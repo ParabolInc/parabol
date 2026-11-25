@@ -41,7 +41,6 @@ const Dashboard = (props: Props) => {
           ...MobileDashSidebar_viewer
           ...DashSidebar_viewer
           ...useNewFeatureSnackbar_viewer
-          ...Page_viewer
           overLimitCopy
           theme
           teams {
@@ -62,7 +61,7 @@ const Dashboard = (props: Props) => {
   const isDesktop = useBreakpoint(Breakpoint.SIDEBAR_LEFT)
   const overLimitCopy = viewer?.overLimitCopy
   const meetingsDashRef = useRef<HTMLDivElement>(null)
-  const dashboardOutlet = useMemo(() => ({viewer, mainRef: meetingsDashRef}), [viewer])
+  const dashboardOutlet = useMemo(() => ({mainRef: meetingsDashRef}), [])
   useSnackNag(overLimitCopy)
   useSnacksForNewMeetings(activeMeetings)
   useNewFeatureSnackbar(viewer)

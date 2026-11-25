@@ -47,6 +47,8 @@ export const meetingsRoute = createRoute({
   loader: async ({context: {queryRefs}}) => ({
     queryRef: await queryRefs.load<MeetingsDashRouteQuery>(meetingsDashRouteQuery, {})
   }),
+  // The page that links home stays up until the meetings arrive
+  pendingMs: Number.POSITIVE_INFINITY,
   component: lazyRouteComponent(
     () => import(/* webpackChunkName: 'MeetingsDash' */ '../../components/MeetingsDashRoute')
   )
@@ -111,10 +113,11 @@ export const pageRoute = createRoute({
   getParentRoute: () => dashboardLayoutRoute,
   path: 'pages/$pageSlug',
   // A public page loads signed out too
-  loader: async ({context: {queryRefs}, params: {pageSlug}}) => {
+  loader: async ({context: {atmosphere, queryRefs}, params: {pageSlug}}) => {
     // The slug ends in the page's code, after a readable title
     const pageId = GQLID.toKey(pageSlug.slice(pageSlug.lastIndexOf('-') + 1), 'page')
-    return {pageId, queryRef: await queryRefs.load<PageEntryQuery>(pageEntryQuery, {pageId})}
+    const variables = {pageId, isSignedIn: !!atmosphere.authObj}
+    return {pageId, queryRef: await queryRefs.load<PageEntryQuery>(pageEntryQuery, variables)}
   },
   component: lazyRouteComponent(
     () => import(/* webpackChunkName: 'PageRoute' */ '../../modules/pages/PageRoute')
