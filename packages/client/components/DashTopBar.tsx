@@ -1,43 +1,26 @@
 import {useNavigate} from '@tanstack/react-router'
-import graphql from 'babel-plugin-relay/macro'
-import {useFragment} from 'react-relay'
-import type {DashTopBar_query$key} from '~/__generated__/DashTopBar_query.graphql'
-import useFeatureLaunch from '~/hooks/useFeatureLaunch'
+import type {PreloadedQuery} from 'react-relay'
+import type {DashboardQuery} from '~/__generated__/DashboardQuery.graphql'
 import {Menu} from '~/ui/icons'
 import parabolLogo from '../styles/theme/images/brand/lockup_color_mark_white_type.svg'
-import LaunchMenuGlow from './LaunchMenuGlow'
+import DashboardQueryData from './DashboardQueryData'
+import DashMenuButtonLabel from './DashMenuButtonLabel'
 import PinnedSnackbarNotifications from './PinnedSnackbarNotifications'
 import PlainButton from './PlainButton/PlainButton'
 import TopBarAvatar from './TopBarAvatar'
 import TopBarHelp from './TopBarHelp'
+import TopBarIcon from './TopBarIcon'
 import TopBarNotifications from './TopBarNotifications'
 import TopBarSearch from './TopBarSearch'
 
 interface Props {
   toggle: () => void
   isSidebarOpen: boolean
-  queryRef: DashTopBar_query$key
+  queryRef: PreloadedQuery<DashboardQuery>
 }
 
 const DashTopBar = (props: Props) => {
   const {toggle, isSidebarOpen, queryRef} = props
-  const data = useFragment(
-    graphql`
-      fragment DashTopBar_query on Query {
-        ...TopBarNotifications_query
-        ...PinnedSnackbarNotifications_query
-        viewer {
-          ...TopBarAvatar_viewer
-          ...TopBarSearch_viewer
-          picture
-          lastMetAt
-        }
-      }
-    `,
-    queryRef
-  )
-  const [reportsLaunch] = useFeatureLaunch('reports', !!data.viewer?.lastMetAt)
-  const menuLaunch = isSidebarOpen ? 'off' : reportsLaunch
   const navigate = useNavigate()
   const gotoHome = () => {
     navigate({to: '/meetings'})
@@ -47,12 +30,13 @@ const DashTopBar = (props: Props) => {
       <div className='flex w-64 shrink-0 items-center text-fg-topbar'>
         <PlainButton
           onClick={toggle}
-          aria-label={
-            menuLaunch === 'new' ? 'Toggle dashboard menu. New: Reports' : 'Toggle dashboard menu'
-          }
           className='relative isolate m-3 rounded-md p-1 text-[24px] leading-4 focus:shadow-[0_0_0_2px_var(--color-sky-400)]'
         >
-          <LaunchMenuGlow status={menuLaunch} />
+          <DashboardQueryData queryRef={queryRef} fallback={<DashMenuButtonLabel hasMet={false} />}>
+            {({viewer}) => (
+              <DashMenuButtonLabel hasMet={!!viewer.lastMetAt} isLaunchHidden={isSidebarOpen} />
+            )}
+          </DashboardQueryData>
           <Menu />
         </PlainButton>
         <button
@@ -64,12 +48,37 @@ const DashTopBar = (props: Props) => {
         </button>
       </div>
       <div className='dashboard-widest:mx-auto flex h-14 w-full dashboard-widest:max-w-[1360px] flex-1 items-center justify-between'>
-        <TopBarSearch viewer={data.viewer} />
+        <DashboardQueryData
+          queryRef={queryRef}
+          fallback={
+            <div inert className='contents'>
+              <TopBarSearch viewer={null} />
+            </div>
+          }
+        >
+          {({viewer}) => <TopBarSearch viewer={viewer} />}
+        </DashboardQueryData>
         <div className='flex max-w-[560px] items-center justify-end pr-4 text-fg-topbar'>
           <TopBarHelp />
-          <TopBarNotifications queryRef={data} />
-          <PinnedSnackbarNotifications queryRef={data} />
-          <TopBarAvatar viewer={data.viewer || null} />
+          <DashboardQueryData
+            queryRef={queryRef}
+            fallback={
+              <div inert className='contents'>
+                <TopBarIcon icon='notifications' ariaLabel='Notifications' />
+                <div className='ml-2 p-1'>
+                  <div className='h-10 w-10 rounded-full bg-search-bg' />
+                </div>
+              </div>
+            }
+          >
+            {(data) => (
+              <>
+                <TopBarNotifications queryRef={data} />
+                <PinnedSnackbarNotifications queryRef={data} />
+                <TopBarAvatar viewer={data.viewer} />
+              </>
+            )}
+          </DashboardQueryData>
         </div>
       </div>
     </div>

@@ -25,6 +25,7 @@ import loadReportPageQuery from '../../modules/reports/loadReportPageQuery'
 import {parseReportPeriodParam} from '../../modules/reports/reportPeriodParam'
 import {readReportSpecParams} from '../../modules/reports/reportSpecParam'
 import {GQLID} from '../../utils/GQLID'
+import {hasStoredThemePreference} from '../../utils/themePreference'
 import {privateLayoutRoute} from './privateRoutes'
 
 export const dashboardLayoutRoute = createRoute({
@@ -35,7 +36,12 @@ export const dashboardLayoutRoute = createRoute({
     if (!atmosphere.authObj) return {queryRef: null}
     // relay-compiler strips null literals (facebook/relay#4488), so null rides in as a variable
     const variables = {first: 5, nullId: null}
-    return {queryRef: await queryRefs.load<DashboardQuery>(dashboardQuery, variables)}
+    // The top bar and sidebar draw at once and fill in as the shell's query answers, so no page waits for it.
+    // A device with no stored theme waits anyway, because the shell says which theme to draw in
+    if (!hasStoredThemePreference()) {
+      return {queryRef: await queryRefs.load<DashboardQuery>(dashboardQuery, variables)}
+    }
+    return {queryRef: queryRefs.start<DashboardQuery>(dashboardQuery, variables)}
   },
   component: lazyRouteComponent(
     () => import(/* webpackChunkName: 'DashboardLayout' */ '../../components/DashboardLayout')
@@ -197,11 +203,7 @@ export const meetingSummaryRoute = createRoute({
   getParentRoute: () => dashboardLayoutRoute,
   path: 'new-summary/$meetingId',
   loader: async ({context: {queryRefs}, params: {meetingId}}) => ({
-    queryRef: await queryRefs.load<NewMeetingSummaryQuery>(newMeetingSummaryQuery, {
-      meetingId,
-      first: 5,
-      nullId: null
-    })
+    queryRef: await queryRefs.load<NewMeetingSummaryQuery>(newMeetingSummaryQuery, {meetingId})
   }),
   component: lazyRouteComponent(
     () =>

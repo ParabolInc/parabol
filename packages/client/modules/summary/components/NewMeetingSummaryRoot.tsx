@@ -8,11 +8,7 @@ import NewMeetingSummary from './NewMeetingSummary'
 
 const NewMeetingSummaryRoot = () => {
   const {urlAction, meetingId = 'demoMeeting'} = useParams({strict: false})
-  const queryRef = useQueryLoaderNow<NewMeetingSummaryQuery>(newMeetingSummaryQuery, {
-    meetingId,
-    first: 5,
-    nullId: null
-  })
+  const queryRef = useQueryLoaderNow<NewMeetingSummaryQuery>(newMeetingSummaryQuery, {meetingId})
   return (
     <Suspense fallback={null}>
       {queryRef && (

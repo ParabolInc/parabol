@@ -6,7 +6,7 @@ import {LeftNavItem} from '../DashNavList/LeftNavItem'
 
 interface Props {
   onClick?: () => void
-  label: string
+  label: ReactNode
   href: string
   Icon: IconComponent
   exact?: boolean

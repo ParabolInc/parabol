@@ -1,11 +1,8 @@
 import {Outlet} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
 import {useMemo, useRef} from 'react'
-import {type PreloadedQuery, usePreloadedQuery} from 'react-relay'
+import type {PreloadedQuery} from 'react-relay'
 import useBreakpoint from '~/hooks/useBreakpoint'
-import useNewFeatureSnackbar from '~/hooks/useNewFeatureSnackbar'
-import useSnackNag from '~/hooks/useSnackNag'
-import useSnacksForNewMeetings from '~/hooks/useSnacksForNewMeetings'
 import {Breakpoint} from '~/types/constEnums'
 import type {DashboardQuery} from '../__generated__/DashboardQuery.graphql'
 import {useOpenSidebarForPagesTrash} from '../hooks/useOpenSidebarForPagesTrash'
@@ -14,11 +11,40 @@ import {SearchProvider} from '../modules/search/SearchContext'
 import {GlobalSearchDialog} from '../modules/search/SearchDialog'
 import DashSidebar from './Dashboard/DashSidebar'
 import MobileDashSidebar from './Dashboard/MobileDashSidebar'
+import DashboardQueryData from './DashboardQueryData'
+import DashboardViewerEffects from './DashboardViewerEffects'
 import DashTopBar from './DashTopBar'
 import MobileDashTopBar from './MobileDashTopBar'
 import SwipeableDashSidebar from './SwipeableDashSidebar'
-import ThemeSync from './ThemeSync'
 import {DashboardOutletContext} from './useDashboardOutlet'
+
+graphql`
+  query DashboardQuery($first: Int!, $after: DateTime, $nullId: ID) {
+    ...TopBarNotifications_query
+    ...PinnedSnackbarNotifications_query
+    viewer {
+      ...TopBarAvatar_viewer
+      ...TopBarSearch_viewer
+      ...StandardHub_viewer
+      ...DashNavList_viewer
+      ...useIsActivitiesEnabled_viewer
+      ...useNewFeatureSnackbar_viewer
+      lastMetAt
+      pageName
+      organizations {
+        id
+        name
+      }
+      overLimitCopy
+      theme
+      teams {
+        activeMeetings {
+          ...useSnacksForNewMeetings_meetings
+        }
+      }
+    }
+  }
+`
 
 interface Props {
   queryRef: PreloadedQuery<DashboardQuery>
@@ -32,59 +58,33 @@ const skipLinkClassName =
 
 const Dashboard = (props: Props) => {
   const {queryRef} = props
-  const data = usePreloadedQuery<DashboardQuery>(
-    graphql`
-      query DashboardQuery($first: Int!, $after: DateTime, $nullId: ID) {
-        ...DashTopBar_query
-        ...MobileDashTopBar_query
-        viewer {
-          ...MobileDashSidebar_viewer
-          ...DashSidebar_viewer
-          ...useNewFeatureSnackbar_viewer
-          overLimitCopy
-          theme
-          teams {
-            activeMeetings {
-              ...useSnacksForNewMeetings_meetings
-            }
-          }
-        }
-      }
-    `,
-    queryRef
-  )
-  const {viewer} = data
-  const {teams} = viewer
-  const activeMeetings = teams.flatMap((team) => team.activeMeetings).filter(Boolean)
   const {isOpen, toggle, handleMenuClick} = useSidebar()
   useOpenSidebarForPagesTrash(isOpen, toggle)
   const isDesktop = useBreakpoint(Breakpoint.SIDEBAR_LEFT)
-  const overLimitCopy = viewer?.overLimitCopy
   const meetingsDashRef = useRef<HTMLDivElement>(null)
   const dashboardOutlet = useMemo(() => ({mainRef: meetingsDashRef}), [])
-  useSnackNag(overLimitCopy)
-  useSnacksForNewMeetings(activeMeetings)
-  useNewFeatureSnackbar(viewer)
 
   return (
     <SearchProvider>
-      <ThemeSync theme={viewer.theme} />
+      <DashboardQueryData queryRef={queryRef}>
+        {({viewer}) => <DashboardViewerEffects viewer={viewer} />}
+      </DashboardQueryData>
       <GlobalSearchDialog />
       <div className={dashLayoutClassName}>
         <a className={skipLinkClassName} href='#main'>
           Skip to content
         </a>
         {isDesktop ? (
-          <DashTopBar queryRef={data} toggle={toggle} isSidebarOpen={isOpen} />
+          <DashTopBar queryRef={queryRef} toggle={toggle} isSidebarOpen={isOpen} />
         ) : (
-          <MobileDashTopBar queryRef={data} toggle={toggle} />
+          <MobileDashTopBar queryRef={queryRef} toggle={toggle} />
         )}
         <div className='flex h-full flex-1 overflow-hidden'>
           {isDesktop ? (
-            <DashSidebar viewerRef={viewer} isOpen={isOpen} />
+            <DashSidebar queryRef={queryRef} isOpen={isOpen} />
           ) : (
             <SwipeableDashSidebar isOpen={isOpen} onToggle={toggle}>
-              <MobileDashSidebar viewerRef={viewer} handleMenuClick={handleMenuClick} />
+              <MobileDashSidebar queryRef={queryRef} handleMenuClick={handleMenuClick} />
             </SwipeableDashSidebar>
           )}
           <main

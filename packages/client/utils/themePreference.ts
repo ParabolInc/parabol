@@ -19,14 +19,19 @@ export const resolveTheme = (
 
 const DEFAULT_THEME_PREFERENCE: ThemePreference = 'system'
 
-export const getStoredThemePreference = (): ThemePreference => {
+const readStoredThemePreference = () => {
   try {
     const stored = window.localStorage.getItem(LocalStorageKey.THEME)
-    return isThemePreference(stored) ? stored : DEFAULT_THEME_PREFERENCE
+    return isThemePreference(stored) ? stored : null
   } catch {
-    return DEFAULT_THEME_PREFERENCE
+    return null
   }
 }
+
+export const getStoredThemePreference = (): ThemePreference =>
+  readStoredThemePreference() ?? DEFAULT_THEME_PREFERENCE
+
+export const hasStoredThemePreference = () => readStoredThemePreference() !== null
 
 export const setStoredThemePreference = (preference: ThemePreference) => {
   try {
