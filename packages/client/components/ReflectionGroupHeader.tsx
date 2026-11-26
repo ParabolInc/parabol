@@ -15,10 +15,16 @@ interface Props {
   meeting: ReflectionGroupHeader_meeting$key
   reflectionGroup: ReflectionGroupHeader_reflectionGroup$key
   portalStatus: PortalStatus
+  isTitlePending: boolean
 }
 
 const ReflectionGroupHeader = forwardRef((props: Props, ref: Ref<HTMLDivElement>) => {
-  const {meeting: meetingRef, reflectionGroup: reflectionGroupRef, portalStatus} = props
+  const {
+    meeting: meetingRef,
+    reflectionGroup: reflectionGroupRef,
+    portalStatus,
+    isTitlePending
+  } = props
   const meeting = useFragment(
     graphql`
       fragment ReflectionGroupHeader_meeting on RetrospectiveMeeting {
@@ -62,6 +68,7 @@ const ReflectionGroupHeader = forwardRef((props: Props, ref: Ref<HTMLDivElement>
     >
       <ReflectionGroupTitleEditor
         isExpanded={isExpanded}
+        isPending={isTitlePending}
         reflectionGroup={reflectionGroup}
         meeting={meeting}
         readOnly={!canEdit}

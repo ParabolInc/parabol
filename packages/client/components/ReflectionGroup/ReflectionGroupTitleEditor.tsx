@@ -6,15 +6,18 @@ import type {ReflectionGroupTitleEditor_meeting$key} from '../../__generated__/R
 import type {ReflectionGroupTitleEditor_reflectionGroup$key} from '../../__generated__/ReflectionGroupTitleEditor_reflectionGroup.graphql'
 import useAtmosphere from '../../hooks/useAtmosphere'
 import useMutationProps from '../../hooks/useMutationProps'
+import useTypedText from '../../hooks/useTypedText'
 import UpdateReflectionGroupTitleMutation from '../../mutations/UpdateReflectionGroupTitleMutation'
 import {cn} from '../../ui/cn'
 import {RETRO_TOPIC_LABEL} from '../../utils/constants'
 import StyledError from '../StyledError'
+import ReflectionGroupTitleText from './ReflectionGroupTitleText'
 
 const TITLE_LINE_HEIGHT = 20
 
 interface Props {
   isExpanded: boolean
+  isPending?: boolean
   reflectionGroup: ReflectionGroupTitleEditor_reflectionGroup$key
   readOnly: boolean
   meeting: ReflectionGroupTitleEditor_meeting$key
@@ -47,6 +50,7 @@ const ReflectionGroupTitleEditor = (props: Props) => {
     meeting: meetingRef,
     reflectionGroup: reflectionGroupRef,
     isExpanded,
+    isPending = false,
     readOnly,
     onLineCountChange
   } = props
@@ -77,6 +81,11 @@ const ReflectionGroupTitleEditor = (props: Props) => {
   const textAreaRef = useRef<HTMLTextAreaElement>(null)
   const measuredRef = useRef<HTMLDivElement>(null)
   const [isEditing, setIsEditing] = useState(false)
+  const [typedTitle, setTypedTitle] = useTypedText(title ?? '', {
+    initialText: isPending ? '' : (title ?? ''),
+    isHeld: isPending,
+    isInstant: isEditing
+  })
 
   useEffect(() => {
     const measuredEl = measuredRef.current
@@ -149,7 +158,9 @@ const ReflectionGroupTitleEditor = (props: Props) => {
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Escape') {
       e.preventDefault()
-      setLocalTitle(initialTitleRef.current ?? null)
+      const initialTitle = initialTitleRef.current ?? null
+      setLocalTitle(initialTitle)
+      setTypedTitle(initialTitle ?? '')
       setIsEditing(false)
       return
     }
@@ -162,9 +173,17 @@ const ReflectionGroupTitleEditor = (props: Props) => {
     'font-sans font-semibold text-[15px] leading-5',
     isExpanded ? 'text-white' : 'text-fg-primary'
   )
+  const titleText = (
+    <ReflectionGroupTitleText
+      isExpanded={isExpanded}
+      isPending={isPending}
+      title={title ?? ''}
+      typedTitle={typedTitle}
+    />
+  )
   return (
     <div className='flex min-w-0 flex-1 flex-col'>
-      <div ref={measuredRef} className='min-w-0'>
+      <div ref={measuredRef} className='min-h-5 min-w-0'>
         {isEditing ? (
           <textarea
             ref={textAreaRef}
@@ -182,10 +201,8 @@ const ReflectionGroupTitleEditor = (props: Props) => {
             rows={1}
             value={title || ''}
           />
-        ) : readOnly ? (
-          <div className={cn(textClass, !isExpanded && 'line-clamp-3', 'wrap-break-word')}>
-            {title}
-          </div>
+        ) : readOnly || isPending ? (
+          <div className={textClass}>{titleText}</div>
         ) : (
           <button
             type='button'
@@ -196,15 +213,7 @@ const ReflectionGroupTitleEditor = (props: Props) => {
               isExpanded ? 'hover:bg-white/10' : 'hover:bg-surface-hover'
             )}
           >
-            <span
-              className={cn(
-                'wrap-break-word',
-                !isExpanded && 'line-clamp-3',
-                !title && (isExpanded ? 'text-white/60' : 'text-fg-muted')
-              )}
-            >
-              {title || RETRO_TOPIC_LABEL}
-            </span>
+            {titleText}
           </button>
         )}
       </div>
