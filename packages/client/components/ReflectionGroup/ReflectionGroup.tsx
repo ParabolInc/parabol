@@ -7,6 +7,7 @@ import type {ReflectionGroup_reflectionGroup$key} from '../../__generated__/Refl
 import useAtmosphere from '../../hooks/useAtmosphere'
 import useEventCallback from '../../hooks/useEventCallback'
 import useExpandedReflections from '../../hooks/useExpandedReflections'
+import {PortalStatus} from '../../hooks/usePortal'
 import {
   DragAttribute,
   ElementWidth,
@@ -14,14 +15,22 @@ import {
   Times
 } from '../../types/constEnums'
 import {cn} from '../../ui/cn'
-import {GROUP} from '../../utils/constants'
+import {GROUP, VOTE} from '../../utils/constants'
+import getReflectionGroupColors from '../../utils/getReflectionGroupColors'
 import type {SwipeColumn} from '../GroupingKanban'
 import type {OpenSpotlight} from '../GroupingKanbanColumn'
 import ReflectionGroupHeader from '../ReflectionGroupHeader'
+import ReflectionGroupVoting from '../ReflectionGroupVoting'
 import ExpandedReflectionStack from '../RetroReflectPhase/ExpandedReflectionStack'
 import DraggableReflectionCard from './DraggableReflectionCard'
+import GroupColorMarker from './GroupColorMarker'
+import ReflectionGroupCount from './ReflectionGroupCount'
+import ReflectionGroupHeadline from './ReflectionGroupHeadline'
 import SuggestedGroupBadge, {type SuggestedGroupBadgeState} from './SuggestedGroupBadge'
 import useSpotlightReflectionGroup from './useSpotlightReflectionGroup'
+
+const HEADLINE_LINE_BUDGET = 6
+const MAX_TITLE_LINES = 3
 
 export const getCardStackPadding = (count: number) => {
   return Math.max(0, Math.min(3, count) - 1) * ReflectionStackPerspective.Y
@@ -65,6 +74,8 @@ const ReflectionGroup = (props: Props) => {
       fragment ReflectionGroup_meeting on RetrospectiveMeeting {
         ...DraggableReflectionCard_meeting
         ...ReflectionGroupHeader_meeting
+        ...ReflectionGroupHeadline_meeting
+        ...ReflectionGroupVoting_meeting
         ...useSpotlightResults_meeting
         id
         localPhase {
@@ -90,12 +101,15 @@ const ReflectionGroup = (props: Props) => {
     graphql`
       fragment ReflectionGroup_reflectionGroup on RetroReflectionGroup {
         ...ReflectionGroupHeader_reflectionGroup
+        ...ReflectionGroupHeadline_reflectionGroup
+        ...ReflectionGroupVoting_reflectionGroup
         promptId
         id
         sortOrder
         titleIsUserDefined
         title
         activeReflectionGroupSimilarity
+        viewerDropTargetDragId
         reflections {
           ...DraggableReflectionCard_reflection
           ...DraggableReflectionCard_staticReflections
@@ -111,6 +125,10 @@ const ReflectionGroup = (props: Props) => {
             isSpotlight
           }
           plaintextContent
+          prompt {
+            question
+            groupColor
+          }
         }
         isExpanded
       }
@@ -125,6 +143,7 @@ const ReflectionGroup = (props: Props) => {
     id: reflectionGroupId,
     titleIsUserDefined,
     activeReflectionGroupSimilarity: similarityScore,
+    viewerDropTargetDragId,
     reflections
   } = reflectionGroup
   const isSourceBeingDragged = reflections.some((r) => r.isViewerDragging)
@@ -137,9 +156,8 @@ const ReflectionGroup = (props: Props) => {
     isBehindSpotlight,
     reflectionIdsToHide
   )
-  const titleInputRef = useRef(null)
-  const expandedTitleInputRef = useRef(null)
   const headerRef = useRef<HTMLDivElement>(null)
+  const [titleLineCount, setTitleLineCount] = useState(1)
   const staticReflections = useMemo(() => {
     return visibleReflections.filter(
       (reflection) =>
@@ -199,9 +217,11 @@ const ReflectionGroup = (props: Props) => {
     }
   }, [])
 
+  // A lone card keeps a title only when someone wrote one, so the card never repeats itself
   const showHeader =
-    (phaseType !== GROUP || titleIsUserDefined || visibleReflections.length > 1 || isEditing) &&
-    !isSpotlightSrcGroup
+    (titleIsUserDefined || visibleReflections.length > 1 || isEditing) && !isSpotlightSrcGroup
+  const isBoxed = showHeader || phaseType === VOTE
+  const isDropTarget = !!viewerDropTargetDragId
 
   // This is the hovered/source card: its matches (score === 1, on other groups) are ringed too
   const isHoverSource = similarityScore === -1 && !isSourceBeingDragged
@@ -228,18 +248,28 @@ const ReflectionGroup = (props: Props) => {
             ? 'idle'
             : null
 
+  const isCardLanding = staticReflections.some((reflection) => reflection.isDropping)
+  const isForming = isCardLanding && staticReflections.length === 2
+  const markerColors = getReflectionGroupColors(reflections.map(({prompt}) => prompt.groupColor))
+  const settledMarkerColors = getReflectionGroupColors(
+    reflections.filter(({isDropping}) => !isDropping).map(({prompt}) => prompt.groupColor)
+  )
+  const markerLabel = markerColors
+    .map((color) => reflections.find(({prompt}) => prompt.groupColor === color)?.prompt.question)
+    .join(' · ')
+  const lineBudget = HEADLINE_LINE_BUDGET - Math.min(titleLineCount, MAX_TITLE_LINES)
+  const showCount = (phaseType === GROUP || phaseType === VOTE) && reflections.length > 1
+
   return (
     <>
       {portal(
         <ExpandedReflectionStack
           header={
             <ReflectionGroupHeader
-              isExpanded
               ref={modalHeaderRef}
               meeting={meeting}
               portalStatus={portalStatus}
               reflectionGroup={reflectionGroup}
-              titleInputRef={expandedTitleInputRef}
             />
           }
           phaseRef={phaseRef}
@@ -260,17 +290,12 @@ const ReflectionGroup = (props: Props) => {
         {...(disableDrop ? null : {[DragAttribute.DROPPABLE]: reflectionGroupId})}
         ref={groupRef}
       >
-        {showHeader && (
-          <ReflectionGroupHeader
-            ref={headerRef}
-            meeting={meeting}
-            reflectionGroup={reflectionGroup}
-            portalStatus={portalStatus}
-            titleInputRef={titleInputRef}
-          />
-        )}
         <div
-          className={cn('relative', showRing && 'rounded ring-2', showRing && litRingClass)}
+          className={cn(
+            'relative isolate rounded',
+            (showRing || isDropTarget) && 'ring-2',
+            isDropTarget ? 'ring-accent-strong' : showRing && litRingClass
+          )}
           style={{
             paddingBottom:
               isSpotlightSrcGroup && !isBehindSpotlight
@@ -281,52 +306,116 @@ const ReflectionGroup = (props: Props) => {
               : `padding-bottom ${Times.REFLECTION_DROP_DURATION}ms, box-shadow 150ms ease`
           }}
         >
-          <div className='relative' ref={stackRef} onClick={onClick}>
-            {visibleReflections.map((reflection) => {
-              const staticIdx = staticReflections.indexOf(reflection)
-              const {id: reflectionId, isDropping} = reflection
-              const isHidden =
-                staticIdx === -1 || isDropping || (isSpotlightSrcGroup && isBehindSpotlight)
-              const multiple = Math.max(0, Math.min(staticIdx, 2))
-              const scaleX =
-                (ElementWidth.REFLECTION_CARD - ReflectionStackPerspective.X * multiple * 2) /
-                ElementWidth.REFLECTION_CARD
-              const translateY = ReflectionStackPerspective.Y * multiple
-              return (
+          <div
+            className={cn(
+              'relative w-74 max-w-full rounded-card transition-shadow duration-200',
+              isBoxed && 'bg-surface-card shadow-[var(--shadow-card)]',
+              isDropTarget && 'shadow-[var(--shadow-card-raised)]'
+            )}
+            onClick={onClick}
+          >
+            {isBoxed && (
+              <GroupColorMarker
+                colors={markerColors}
+                initialColors={settledMarkerColors}
+                label={markerLabel}
+              />
+            )}
+            {showHeader && (
+              <ReflectionGroupHeadline
+                ref={headerRef}
+                meeting={meeting}
+                reflectionGroup={reflectionGroup}
+                isDropTarget={isDropTarget}
+                isForming={isForming}
+                isHidden={portalStatus !== PortalStatus.Exited}
+                onLineCountChange={setTitleLineCount}
+              />
+            )}
+            <div
+              className={cn(
+                'relative',
+                showHeader && 'rounded-b-card border-hairline border-t bg-surface-raised'
+              )}
+              ref={stackRef}
+            >
+              {showHeader && showCount && (
+                <ReflectionGroupCount
+                  count={reflections.length}
+                  isForming={isForming}
+                  // The flying card covers the count, so it rolls once the card has landed
+                  isHeld={isCardLanding}
+                />
+              )}
+              {visibleReflections.map((reflection) => {
+                const staticIdx = staticReflections.indexOf(reflection)
+                const {id: reflectionId, isDropping} = reflection
+                const isHidden =
+                  staticIdx === -1 || isDropping || (isSpotlightSrcGroup && isBehindSpotlight)
+                const isFront =
+                  staticIdx === 0 || (staticIdx === -1 && visibleReflections.length === 1)
+                const multiple = Math.max(0, Math.min(staticIdx, 2))
+                const scaleX =
+                  (ElementWidth.REFLECTION_CARD - ReflectionStackPerspective.X * multiple * 2) /
+                  ElementWidth.REFLECTION_CARD
+                const translateY = ReflectionStackPerspective.Y * multiple
+                return (
+                  <div
+                    key={reflectionId}
+                    className={cn(
+                      'bottom-0 left-0 outline-0',
+                      isFront ? 'relative' : 'absolute',
+                      isHidden && 'invisible'
+                    )}
+                    style={{
+                      transform: `translateY(${translateY}px) scaleX(${scaleX})`,
+                      transition:
+                        isHidden || skipTransition
+                          ? undefined
+                          : `transform ${Times.REFLECTION_DROP_DURATION}ms`,
+                      // The back cards tuck under the headline card, so its shadow falls on them
+                      zIndex: isFront ? 1 : -multiple
+                    }}
+                  >
+                    <DraggableReflectionCard
+                      key={reflection.id}
+                      staticIdx={staticIdx}
+                      isClipped={staticIdx > 0 || isRemoteSpotlightSrc}
+                      isEmbedded={isBoxed && staticIdx === 0}
+                      lineBudget={showHeader && staticIdx === 0 ? lineBudget : undefined}
+                      isDraggable={staticIdx === 0 && !isRemoteSpotlightSrc}
+                      meeting={meeting}
+                      onHoverReflection={onHoverReflection}
+                      openSpotlight={openSpotlight}
+                      reflection={reflection}
+                      staticReflections={staticReflections}
+                      swipeColumn={swipeColumn}
+                      showDragHintAnimation={showDragHintAnimation}
+                    />
+                  </div>
+                )
+              })}
+              {isBoxed && phaseType === VOTE && (
                 <div
-                  key={reflectionId}
-                  className={cn(
-                    'bottom-0 left-0 outline-0',
-                    staticIdx === 0 || (staticIdx === -1 && visibleReflections.length === 1)
-                      ? 'relative'
-                      : 'absolute',
-                    isHidden && 'invisible'
-                  )}
-                  style={{
-                    transform: `translateY(${translateY}px) scaleX(${scaleX})`,
-                    transition:
-                      isHidden || skipTransition
-                        ? undefined
-                        : `transform ${Times.REFLECTION_DROP_DURATION}ms`,
-                    zIndex: 3 - multiple
-                  }}
+                  className='flex justify-end rounded-b-card border-hairline border-t bg-surface-card py-1 pr-2'
+                  onClick={(e) => e.stopPropagation()}
                 >
-                  <DraggableReflectionCard
-                    key={reflection.id}
-                    staticIdx={staticIdx}
-                    isClipped={staticIdx > 0 || isRemoteSpotlightSrc}
-                    isDraggable={staticIdx === 0 && !isRemoteSpotlightSrc}
+                  <ReflectionGroupVoting
+                    isExpanded={false}
                     meeting={meeting}
-                    onHoverReflection={onHoverReflection}
-                    openSpotlight={openSpotlight}
-                    reflection={reflection}
-                    staticReflections={staticReflections}
-                    swipeColumn={swipeColumn}
-                    showDragHintAnimation={showDragHintAnimation}
+                    reflectionGroup={reflectionGroup}
                   />
                 </div>
-              )
-            })}
+              )}
+            </div>
+            {!isBoxed && (
+              <div
+                className={cn(
+                  'pointer-events-none absolute inset-0 z-2 rounded-card bg-callout-info-fill opacity-0 transition-opacity duration-200',
+                  isDropTarget && 'opacity-100'
+                )}
+              />
+            )}
           </div>
           <AnimatePresence>
             {badgeState && (

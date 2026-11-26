@@ -32,6 +32,7 @@ const makeDragState = () => ({
   wasDropping: false,
   targets: [] as TargetBBox[],
   prevTargetId: '',
+  dropTargetGroupId: '',
   isBroadcasting: false,
   dropZoneEl: null as null | HTMLDivElement,
   // dropZoneId: '',
@@ -43,6 +44,8 @@ export type ReflectionDragState = ReturnType<typeof makeDragState>
 
 interface Props {
   isClipped?: boolean
+  isEmbedded?: boolean
+  lineBudget?: number
   isDraggable?: boolean
   meeting: DraggableReflectionCard_meeting$key
   onHoverReflection?: (reflectionId: string | null) => void
@@ -66,6 +69,8 @@ export interface TargetBBox {
 const DraggableReflectionCard = (props: Props) => {
   const {
     isClipped,
+    isEmbedded,
+    lineBudget,
     reflection: reflectionRef,
     staticIdx = 0,
     staticReflections: staticReflectionsRef,
@@ -180,6 +185,8 @@ const DraggableReflectionCard = (props: Props) => {
       <ReflectionCard
         reflectionRef={reflection}
         isClipped={isClipped}
+        isEmbedded={isEmbedded}
+        lineBudget={lineBudget}
         meetingRef={meeting}
         openSpotlight={openSpotlight}
         groupSize={staticReflectionCount}

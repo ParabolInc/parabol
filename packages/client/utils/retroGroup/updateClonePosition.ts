@@ -183,6 +183,11 @@ const updateClonePosition = (targetEl: HTMLDivElement, reflectionId: string, max
     targetEl.id = ''
   })
   clone.setAttribute('acquired', 'true')
+  const cloneBadge = clone.querySelector<HTMLElement>('[data-color-badge]')
+  if (cloneBadge && targetEl.querySelector('[data-embedded]')) {
+    cloneBadge.style.transition = `opacity ${Times.REFLECTION_MARKER_FADE_DURATION}ms ease-out`
+    cloneBadge.style.opacity = '0'
+  }
   maybeUpdate(clone, targetEl, maxTop, Times.REFLECTION_DROP_DURATION)
 }
 

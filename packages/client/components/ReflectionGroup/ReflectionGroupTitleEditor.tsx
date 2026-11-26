@@ -1,6 +1,6 @@
 import graphql from 'babel-plugin-relay/macro'
 import type * as React from 'react'
-import {type RefObject, useRef, useState} from 'react'
+import {useEffect, useLayoutEffect, useRef, useState} from 'react'
 import {commitLocalUpdate, useFragment} from 'react-relay'
 import type {ReflectionGroupTitleEditor_meeting$key} from '../../__generated__/ReflectionGroupTitleEditor_meeting.graphql'
 import type {ReflectionGroupTitleEditor_reflectionGroup$key} from '../../__generated__/ReflectionGroupTitleEditor_reflectionGroup.graphql'
@@ -10,14 +10,15 @@ import UpdateReflectionGroupTitleMutation from '../../mutations/UpdateReflection
 import {cn} from '../../ui/cn'
 import {RETRO_TOPIC_LABEL} from '../../utils/constants'
 import StyledError from '../StyledError'
-import MarqueeText from './MarqueeText'
+
+const TITLE_LINE_HEIGHT = 20
 
 interface Props {
   isExpanded: boolean
   reflectionGroup: ReflectionGroupTitleEditor_reflectionGroup$key
   readOnly: boolean
   meeting: ReflectionGroupTitleEditor_meeting$key
-  titleInputRef: RefObject<HTMLInputElement | null>
+  onLineCountChange?: (lineCount: number) => void
 }
 
 const getValidationError = (
@@ -45,9 +46,9 @@ const ReflectionGroupTitleEditor = (props: Props) => {
   const {
     meeting: meetingRef,
     reflectionGroup: reflectionGroupRef,
-    titleInputRef,
     isExpanded,
-    readOnly
+    readOnly,
+    onLineCountChange
   } = props
   const reflectionGroup = useFragment(
     graphql`
@@ -73,33 +74,63 @@ const ReflectionGroupTitleEditor = (props: Props) => {
   const {id: reflectionGroupId, title} = reflectionGroup
   const dirtyRef = useRef(false)
   const initialTitleRef = useRef(title)
+  const textAreaRef = useRef<HTMLTextAreaElement>(null)
+  const measuredRef = useRef<HTMLDivElement>(null)
   const [isEditing, setIsEditing] = useState(false)
 
-  const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const title = e.target.value
-    commitLocalUpdate(atmosphere, (store) => {
-      const reflectionGroup = store.get(reflectionGroupId)
-      if (!reflectionGroup) return
-      reflectionGroup.setValue(title, 'title')
+  useEffect(() => {
+    const measuredEl = measuredRef.current
+    if (!measuredEl || !onLineCountChange) return
+    const observer = new ResizeObserver(() => {
+      onLineCountChange(Math.max(1, Math.round(measuredEl.clientHeight / TITLE_LINE_HEIGHT)))
     })
+    observer.observe(measuredEl)
+    return () => observer.disconnect()
+  }, [onLineCountChange])
+
+  useLayoutEffect(() => {
+    const textAreaEl = textAreaRef.current
+    if (!textAreaEl) return
+    textAreaEl.style.height = 'auto'
+    textAreaEl.style.height = `${textAreaEl.scrollHeight}px`
+  }, [isEditing, title])
+
+  const setLocalTitle = (nextTitle: string | null) => {
+    commitLocalUpdate(atmosphere, (store) => {
+      store.get(reflectionGroupId)?.setValue(nextTitle, 'title')
+    })
+  }
+
+  const startEditing = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    initialTitleRef.current = title
+    setIsEditing(true)
+    requestAnimationFrame(() => {
+      textAreaRef.current?.focus()
+      textAreaRef.current?.select()
+    })
+  }
+
+  const onChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    const nextTitle = e.target.value.replace(/\n/g, ' ')
+    setLocalTitle(nextTitle)
     if (!dirtyRef.current) return
-    const normalizedTitle = title.trim()
-    const validationError = getValidationError(normalizedTitle, reflectionGroups, reflectionGroupId)
+    const validationError = getValidationError(
+      nextTitle.trim(),
+      reflectionGroups,
+      reflectionGroupId
+    )
     if (!validationError) {
-      if (error) {
-        onCompleted()
-      }
+      if (error) onCompleted()
     } else {
       onError(new Error(validationError))
     }
   }
 
-  const onSubmit = (e: React.FormEvent<HTMLInputElement | HTMLFormElement>) => {
-    e.preventDefault()
+  const submit = () => {
     setIsEditing(false)
     if (submitting || title === initialTitleRef.current || !title) return
     initialTitleRef.current = title
-    // validate
     dirtyRef.current = true
     const normalizedTitle = title.trim()
     const validationError = getValidationError(normalizedTitle, reflectionGroups, reflectionGroupId)
@@ -107,7 +138,6 @@ const ReflectionGroupTitleEditor = (props: Props) => {
       onError(new Error(validationError))
       return
     }
-    titleInputRef.current?.blur()
     submitMutation()
     UpdateReflectionGroupTitleMutation(
       atmosphere,
@@ -116,52 +146,69 @@ const ReflectionGroupTitleEditor = (props: Props) => {
     )
   }
 
-  const onKeyPress = (e: React.KeyboardEvent) => {
+  const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      setLocalTitle(initialTitleRef.current ?? null)
+      setIsEditing(false)
+      return
+    }
     if (e.key !== 'Enter' || e.shiftKey) return
     e.preventDefault()
-    onSubmit(e as any)
+    textAreaRef.current?.blur()
   }
 
+  const textClass = cn(
+    'font-sans font-semibold text-[15px] leading-5',
+    isExpanded ? 'text-white' : 'text-fg-primary'
+  )
   return (
-    <div className='flex items-center'>
-      <div className='flex max-w-full shrink flex-col'>
-        <form className='flex max-w-full shrink' onSubmit={onSubmit}>
-          <div className='relative w-[172px]'>
-            {!isEditing && (
-              <MarqueeText
-                title={title || ''}
-                isExpanded={isExpanded}
-                readOnly={readOnly}
-                onActivateEdit={() => {
-                  setIsEditing(true)
-                  titleInputRef.current?.select()
-                }}
-              />
+    <div className='flex min-w-0 flex-1 flex-col'>
+      <div ref={measuredRef} className='min-w-0'>
+        {isEditing ? (
+          <textarea
+            ref={textAreaRef}
+            aria-label={RETRO_TOPIC_LABEL}
+            className={cn(
+              textClass,
+              '-mx-1 m-0 block w-[calc(100%+8px)] resize-none overflow-hidden rounded-sm border-0 bg-transparent px-1 py-0 outline-none ring-2 ring-accent'
             )}
-            <input
-              className={cn(
-                'm-0 block w-[172px] appearance-none rounded-sm border-0 font-sans outline-0',
-                'px-[.4375rem] py-[.3125rem] text-sm leading-5',
-                'bg-transparent text-left font-semibold shadow-none transition-all duration-200',
-                isExpanded ? 'text-white' : 'text-fg-primary',
-                readOnly ? 'cursor-default' : 'cursor-text'
-              )}
-              onBlur={onSubmit}
-              onChange={onChange}
-              onFocus={() => setIsEditing(true)}
-              onKeyPress={onKeyPress}
-              placeholder={RETRO_TOPIC_LABEL}
-              readOnly={readOnly}
-              ref={titleInputRef}
-              maxLength={200}
-              type='text'
-              value={title || ''}
-              style={!isEditing ? {opacity: 0} : undefined}
-            />
+            maxLength={200}
+            onBlur={submit}
+            onChange={onChange}
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={onKeyDown}
+            placeholder={RETRO_TOPIC_LABEL}
+            rows={1}
+            value={title || ''}
+          />
+        ) : readOnly ? (
+          <div className={cn(textClass, !isExpanded && 'line-clamp-3', 'wrap-break-word')}>
+            {title}
           </div>
-        </form>
-        {error && <StyledError>{error.message}</StyledError>}
+        ) : (
+          <button
+            type='button'
+            onClick={startEditing}
+            className={cn(
+              textClass,
+              '-mx-1 block w-[calc(100%+8px)] cursor-text rounded-sm border-0 bg-transparent px-1 text-left',
+              isExpanded ? 'hover:bg-white/10' : 'hover:bg-surface-hover'
+            )}
+          >
+            <span
+              className={cn(
+                'wrap-break-word',
+                !isExpanded && 'line-clamp-3',
+                !title && (isExpanded ? 'text-white/60' : 'text-fg-muted')
+              )}
+            >
+              {title || RETRO_TOPIC_LABEL}
+            </span>
+          </button>
+        )}
       </div>
+      {error && <StyledError>{error.message}</StyledError>}
     </div>
   )
 }

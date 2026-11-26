@@ -36,8 +36,16 @@ import SpotlightButton from './SpotlightButton'
 import SubmitReflectionButton from './SubmitReflectionButton'
 import UngroupButton from './UngroupButton'
 
+const EMBEDDED_LINE_CLAMP: Record<number, string> = {
+  3: '[[data-embedded]_&_.ProseMirror]:line-clamp-3',
+  4: '[[data-embedded]_&_.ProseMirror]:line-clamp-4',
+  5: '[[data-embedded]_&_.ProseMirror]:line-clamp-5'
+}
+
 interface Props {
   isClipped?: boolean
+  isEmbedded?: boolean
+  lineBudget?: number
   reflectionRef: ReflectionCard_reflection$key
   meetingRef: ReflectionCard_meeting$key
   openSpotlight?: OpenSpotlight
@@ -73,6 +81,8 @@ const ReflectionCard = (props: Props) => {
     meetingRef,
     reflectionRef,
     isClipped,
+    isEmbedded,
+    lineBudget,
     openSpotlight,
     stackCount,
     groupSize,
@@ -349,6 +359,7 @@ const ReflectionCard = (props: Props) => {
       onMouseLeave={() => setIsHovering(false)}
       showDragHintAnimation={showDragHintAnimation}
       ref={reflectionDivRef}
+      data-embedded={isEmbedded || undefined}
       className={cn('py-2', isClipped && 'bg-surface-raised')}
       onFocus={handleEditorFocus}
       onBlur={handleEditorBlur}
@@ -362,6 +373,7 @@ const ReflectionCard = (props: Props) => {
           className={cn(
             'issue-chips issue-chips-wrap flex min-h-6 w-full px-4',
             phaseType === 'discuss' ? undefined : isClipped ? 'max-h-6' : 'max-h-41',
+            !isEditing && lineBudget && EMBEDDED_LINE_CLAMP[lineBudget],
             readOnly ? (phaseType === 'discuss' ? 'select-text' : 'select-none') : undefined
           )}
           editor={editor}
