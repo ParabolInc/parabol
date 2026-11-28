@@ -1,7 +1,9 @@
 import dayjs from 'dayjs'
 import MeetingSeriesId from 'parabol-client/shared/gqlIds/MeetingSeriesId'
 import {toDateTime} from 'parabol-client/shared/rruleUtil'
+import AuthToken from '../database/types/AuthToken'
 import getKysely from '../postgres/getKysely'
+import encodeAuthToken from '../utils/encodeAuthToken'
 import {sendPublic, signUp} from './common'
 
 type Member = Awaited<ReturnType<typeof signUp>>
@@ -289,6 +291,23 @@ test.each(meetingKinds)(
     expect(await selectEndedAt(meetingId)).not.toBeNull()
     expect(await countEndRows(meetingId)).toMatchObject({summaryPages: 1, timelineEvents: 1})
     expect(await selectSummaryTitle(meetingId)).not.toContain('Invalid')
+  },
+  60000
+)
+
+test.each(meetingKinds)(
+  'a $meetingType still ends when its summary page cannot be written',
+  async ({start, endQuery}) => {
+    const owner = await signUp()
+    const outsider = await signUp()
+    const meetingId = await start(owner)
+    const bearerToken = encodeAuthToken(
+      new AuthToken({sub: outsider.userId, tms: [outsider.teamId], rol: 'su'})
+    )
+    const ended = await sendPublic({query: endQuery, variables: {meetingId}, bearerToken})
+    expect(ended.errors).toBeUndefined()
+    expect(await selectEndedAt(meetingId)).not.toBeNull()
+    expect(await countEndRows(meetingId)).toMatchObject({summaryPages: 0})
   },
   60000
 )

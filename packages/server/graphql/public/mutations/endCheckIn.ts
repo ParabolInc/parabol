@@ -20,6 +20,7 @@ import archiveTasksForDB from '../../../safeMutations/archiveTasksForDB'
 import removeSuggestedAction from '../../../safeMutations/removeSuggestedAction'
 import getPhase from '../../../utils/getPhase'
 import {Logger} from '../../../utils/Logger'
+import logError from '../../../utils/logError'
 import publish from '../../../utils/publish'
 import type {DataLoaderWorker} from '../../graphql'
 import isValid from '../../isValid'
@@ -210,12 +211,17 @@ const endCheckIn: MutationResolvers['endCheckIn'] = async (_source, {meetingId},
   }
 
   const [page] = await Promise.all([
-    publishSummaryPage(meetingId, context, info, teamReset),
+    publishSummaryPage(meetingId, context, info, teamReset).catch((e) => {
+      logError(e instanceof Error ? e : new Error(`publishSummaryPage failed: ${e}`), {
+        tags: {meetingId, op: 'publishSummaryPage'}
+      })
+      return null
+    }),
     teamReset,
     pg.insertInto('TimelineEvent').values(events).execute(),
     removeTryCheckInSuggestedAction()
   ])
-  meeting.summaryPageId = page.id
+  if (page) meeting.summaryPageId = page.id
   const data = {
     meetingId,
     teamId,
@@ -224,7 +230,7 @@ const endCheckIn: MutationResolvers['endCheckIn'] = async (_source, {meetingId},
     removedTaskIds
   }
   publish(SubscriptionChannel.TEAM, teamId, 'EndCheckInPayload', data, subOptions)
-  sendSummaryEmail(meetingId, page.id, context, info).catch(Logger.log)
+  if (page) sendSummaryEmail(meetingId, page.id, context, info).catch(Logger.log)
   IntegrationNotifier.endMeeting(dataLoader, meetingId, teamId).catch(Logger.log)
   meetingsEnded.inc({meeting_type: meeting.meetingType})
   return data

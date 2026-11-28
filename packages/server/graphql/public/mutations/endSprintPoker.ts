@@ -10,6 +10,7 @@ import getKysely from '../../../postgres/getKysely'
 import getPhase from '../../../utils/getPhase'
 import getRedis from '../../../utils/getRedis'
 import {Logger} from '../../../utils/Logger'
+import logError from '../../../utils/logError'
 import publish from '../../../utils/publish'
 import isValid from '../../isValid'
 import claimMeetingEnd from '../../mutations/helpers/claimMeetingEnd'
@@ -90,13 +91,18 @@ const endSprintPoker: MutationResolvers['endSprintPoker'] = async (
       })
   )
   const [page] = await Promise.all([
-    publishSummaryPage(meetingId, context, info),
+    publishSummaryPage(meetingId, context, info).catch((e) => {
+      logError(e instanceof Error ? e : new Error(`publishSummaryPage failed: ${e}`), {
+        tags: {meetingId, op: 'publishSummaryPage'}
+      })
+      return null
+    }),
     pg.insertInto('TimelineEvent').values(events).execute()
   ])
-  meeting.summaryPageId = page.id
+  if (page) meeting.summaryPageId = page.id
   const data = {meetingId, teamId, isKill, removedTaskIds}
   publish(SubscriptionChannel.TEAM, teamId, 'EndSprintPokerPayload', data, subOptions)
-  sendSummaryEmail(meetingId, page.id, context, info).catch(Logger.log)
+  if (page) sendSummaryEmail(meetingId, page.id, context, info).catch(Logger.log)
   IntegrationNotifier.endMeeting(dataLoader, meetingId, teamId).catch(Logger.log)
   meetingsEnded.inc({meeting_type: meeting.meetingType})
   return data
