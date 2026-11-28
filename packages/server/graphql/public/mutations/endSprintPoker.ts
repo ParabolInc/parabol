@@ -1,8 +1,8 @@
 import {GraphQLError} from 'graphql'
 import {sql} from 'kysely'
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
-import getMeetingPhase from 'parabol-client/utils/getMeetingPhase'
 import findStageById from 'parabol-client/utils/meetings/findStageById'
+import getEndMeetingEffects from 'parabol-client/utils/meetings/getEndMeetingEffects'
 // TODO: TimelineEventPokerComplete is from the deprecated /database directory
 import TimelineEventPokerComplete from '../../../database/types/TimelineEventPokerComplete'
 import {sendSummaryEmail} from '../../../email/sendSummaryEmail'
@@ -55,7 +55,7 @@ const endSprintPoker: MutationResolvers['endSprintPoker'] = async (
     stage.isComplete = true
     stage.endAt = now
   }
-  const phase = getMeetingPhase(phases)
+  const {isKill} = getEndMeetingEffects(meeting)
   const storyCount = new Set(estimateStages.map(({taskId}) => taskId)).size
   const discussionIds = estimateStages.map((stage) => stage.discussionId)
   const [insights, commentCounts, team, teamMembers, removedTaskIds] = await Promise.all([
@@ -80,7 +80,6 @@ const endSprintPoker: MutationResolvers['endSprintPoker'] = async (
     .where('id', '=', meetingId)
     .execute()
   dataLoader.clearAll('newMeetings')
-  const isKill = !!(phase && phase.phaseType !== 'ESTIMATE')
   const events = teamMembers.map(
     (teamMember) =>
       new TimelineEventPokerComplete({

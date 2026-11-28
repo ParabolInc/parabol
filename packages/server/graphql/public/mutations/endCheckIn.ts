@@ -1,9 +1,10 @@
 import {GraphQLError} from 'graphql'
 import {sql} from 'kysely'
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
-import {AGENDA_ITEMS, LAST_CALL} from 'parabol-client/utils/constants'
-import getMeetingPhase from 'parabol-client/utils/getMeetingPhase'
 import findStageById from 'parabol-client/utils/meetings/findStageById'
+import getEndMeetingEffects, {
+  type EndMeetingEffects
+} from 'parabol-client/utils/meetings/getEndMeetingEffects'
 import {positionAfter} from '../../../../client/shared/sortOrder'
 // TODO: TimelineEventCheckinComplete is from the deprecated /database directory
 import TimelineEventCheckinComplete from '../../../database/types/TimelineEventCheckinComplete'
@@ -110,7 +111,7 @@ const loadCheckInSummary = async (meeting: CheckInMeeting, dataLoader: DataLoade
 const resetTeamAfterCheckIn = async (
   meeting: CheckInMeeting,
   summary: Awaited<ReturnType<typeof loadCheckInSummary>>,
-  isKill: boolean,
+  {archivesDoneTasks, clearsAgenda}: EndMeetingEffects,
   dataLoader: DataLoaderWorker
 ) => {
   const {id: meetingId, teamId} = meeting
@@ -118,12 +119,12 @@ const resetTeamAfterCheckIn = async (
   const userIds = meetingMembers.map(({userId}) => userId)
   const pinnedAgendaItems = await getPinnedAgendaItems(teamId, dataLoader)
   await Promise.all([
-    isKill ? undefined : archiveTasksForDB(doneTasks, meetingId),
-    isKill
-      ? undefined
-      : clearAgendaItems(teamId, dataLoader).then(() =>
+    archivesDoneTasks ? archiveTasksForDB(doneTasks, meetingId) : undefined,
+    clearsAgenda
+      ? clearAgendaItems(teamId, dataLoader).then(() =>
           clonePinnedAgendaItems(pinnedAgendaItems, dataLoader)
-        ),
+        )
+      : undefined,
     updateTaskSortOrders(userIds, tasks)
   ])
 }
@@ -153,7 +154,7 @@ const endCheckIn: MutationResolvers['endCheckIn'] = async (_source, {meetingId},
     stage.isComplete = true
     stage.endAt = now
   }
-  const phase = getMeetingPhase(phases)
+  const endMeetingEffects = getEndMeetingEffects(meeting)
   const [insights, team, teamMembers, removedTaskIds] = await Promise.all([
     gatherInsights(meeting, dataLoader),
     dataLoader.get('teams').loadNonNull(teamId),
@@ -178,8 +179,7 @@ const endCheckIn: MutationResolvers['endCheckIn'] = async (_source, {meetingId},
     .execute()
   dataLoader.clearAll('newMeetings')
 
-  const isKill = !!(phase && ![AGENDA_ITEMS, LAST_CALL].includes(phase.phaseType))
-  const teamReset = resetTeamAfterCheckIn(meeting, summary, isKill, dataLoader)
+  const teamReset = resetTeamAfterCheckIn(meeting, summary, endMeetingEffects, dataLoader)
   const updatedTaskIds = [...tasks, ...doneTasks].map(({id}) => id)
 
   const events = teamMembers.map(
@@ -218,7 +218,7 @@ const endCheckIn: MutationResolvers['endCheckIn'] = async (_source, {meetingId},
   const data = {
     meetingId,
     teamId,
-    isKill,
+    isKill: endMeetingEffects.isKill,
     updatedTaskIds,
     removedTaskIds
   }

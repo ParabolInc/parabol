@@ -1,9 +1,8 @@
 import type {GraphQLResolveInfo} from 'graphql'
 import {sql} from 'kysely'
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
-import {DISCUSS} from 'parabol-client/utils/constants'
-import getMeetingPhase from 'parabol-client/utils/getMeetingPhase'
 import findStageById from 'parabol-client/utils/meetings/findStageById'
+import getEndMeetingEffects from 'parabol-client/utils/meetings/getEndMeetingEffects'
 import TimelineEventRetroComplete from '../../../database/types/TimelineEventRetroComplete'
 import {sendSummaryEmail} from '../../../email/sendSummaryEmail'
 import {meetingsEnded} from '../../../metricsHandler'
@@ -72,7 +71,7 @@ const safeEndRetrospective = async ({
     stage.isComplete = true
     stage.endAt = new Date()
   }
-  const phase = getMeetingPhase(phases)
+  const {isKill, archivesDoneTasks} = getEndMeetingEffects(meeting)
   const emptyTasksRemoved = removeEmptyTasks(meetingId)
   const [insights, retroInsights, team, teamMembers, removedTaskIds] = await Promise.all([
     gatherInsights(meeting, dataLoader),
@@ -100,12 +99,9 @@ const safeEndRetrospective = async ({
     .where('id', '=', meetingId)
     .executeTakeFirst()
   dataLoader.clearAll('newMeetings')
-  const isKill = !!(phase && phase.phaseType !== DISCUSS)
-  const hasUpdatesPhase = phases.some((p) => p.phaseType === 'updates')
-  const doneTasksArchived =
-    hasUpdatesPhase && !isKill
-      ? archiveDoneTasksForMeeting(teamId, meetingId)
-      : Promise.resolve<string[]>([])
+  const doneTasksArchived = archivesDoneTasks
+    ? archiveDoneTasksForMeeting(teamId, meetingId)
+    : Promise.resolve<string[]>([])
   const events = teamMembers.map(
     (teamMember) =>
       new TimelineEventRetroComplete({
