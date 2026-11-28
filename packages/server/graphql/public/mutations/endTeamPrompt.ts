@@ -17,7 +17,6 @@ const endTeamPrompt: MutationResolvers['endTeamPrompt'] = async (
     throw new GraphQLError('Meeting type is not teamPrompt', {extensions: {code: 'BAD_USER_INPUT'}})
   }
   const res = await safeEndTeamPrompt({meeting, context, info})
-  if ('error' in res) throw new GraphQLError(res.error.message, {extensions: {code: 'CONFLICT'}})
   return res
 }
 

@@ -20,7 +20,6 @@ const endTeamHealth: MutationResolvers['endTeamHealth'] = async (
     throw new GraphQLError('Meeting type is not teamHealth', {extensions: {code: 'BAD_USER_INPUT'}})
   }
   const res = await safeEndTeamHealth({meeting, context, info})
-  if ('error' in res) throw new GraphQLError(res.error.message, {extensions: {code: 'CONFLICT'}})
   return res
 }
 

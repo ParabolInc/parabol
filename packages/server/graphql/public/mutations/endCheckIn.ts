@@ -23,6 +23,7 @@ import {Logger} from '../../../utils/Logger'
 import publish from '../../../utils/publish'
 import type {DataLoaderWorker} from '../../graphql'
 import isValid from '../../isValid'
+import claimMeetingEnd from '../../mutations/helpers/claimMeetingEnd'
 import gatherInsights from '../../mutations/helpers/gatherInsights'
 import {IntegrationNotifier} from '../../mutations/helpers/notifications/IntegrationNotifier'
 import removeEmptyTasks from '../../mutations/helpers/removeEmptyTasks'
@@ -148,6 +149,7 @@ const endCheckIn: MutationResolvers['endCheckIn'] = async (_source, {meetingId},
   if (endedAt) throw new GraphQLError('Meeting already ended', {extensions: {code: 'CONFLICT'}})
 
   // RESOLUTION
+  await claimMeetingEnd(meetingId)
   const currentStageRes = findStageById(phases, facilitatorStageId)
   if (currentStageRes) {
     const {stage} = currentStageRes
@@ -167,7 +169,6 @@ const endCheckIn: MutationResolvers['endCheckIn'] = async (_source, {meetingId},
   await pg
     .updateTable('NewMeeting')
     .set({
-      endedAt: now,
       phases: JSON.stringify(phases),
       usedReactjis: JSON.stringify(insights.usedReactjis),
       engagement: insights.engagement,

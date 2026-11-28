@@ -1,5 +1,4 @@
 import {GraphQLError} from 'graphql'
-import {sql} from 'kysely'
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import findStageById from 'parabol-client/utils/meetings/findStageById'
 import getEndMeetingEffects from 'parabol-client/utils/meetings/getEndMeetingEffects'
@@ -13,6 +12,7 @@ import getRedis from '../../../utils/getRedis'
 import {Logger} from '../../../utils/Logger'
 import publish from '../../../utils/publish'
 import isValid from '../../isValid'
+import claimMeetingEnd from '../../mutations/helpers/claimMeetingEnd'
 import gatherInsights from '../../mutations/helpers/gatherInsights'
 import {IntegrationNotifier} from '../../mutations/helpers/notifications/IntegrationNotifier'
 import removeEmptyTasks from '../../mutations/helpers/removeEmptyTasks'
@@ -42,6 +42,7 @@ const endSprintPoker: MutationResolvers['endSprintPoker'] = async (
   if (endedAt) throw new GraphQLError('Meeting already ended', {extensions: {code: 'CONFLICT'}})
 
   // RESOLUTION
+  await claimMeetingEnd(meetingId)
   const estimatePhase = getPhase(phases, 'ESTIMATE')
   const {stages: estimateStages} = estimatePhase
   if (estimateStages.length > 0) {
@@ -70,7 +71,6 @@ const endSprintPoker: MutationResolvers['endSprintPoker'] = async (
   await pg
     .updateTable('NewMeeting')
     .set({
-      endedAt: sql`CURRENT_TIMESTAMP`,
       phases: JSON.stringify(phases),
       commentCount,
       storyCount,
