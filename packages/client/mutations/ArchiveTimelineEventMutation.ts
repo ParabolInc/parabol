@@ -56,7 +56,14 @@ const handleRemoveTimelineEvent = (timelineEventId: string, store: RecordSourceS
     true
   )
   if (archivedTimelineEvent && archivedTimelineEventsConn) {
-    ConnectionHandler.insertEdgeBefore(archivedTimelineEventsConn, archivedTimelineEvent)
+    const archivedEdge = ConnectionHandler.createEdge(
+      store,
+      archivedTimelineEventsConn,
+      archivedTimelineEvent,
+      'TimelineEventEdge'
+    )
+    archivedEdge.setValue(archivedTimelineEvent.getValue('createdAt'), 'cursor')
+    ConnectionHandler.insertEdgeBefore(archivedTimelineEventsConn, archivedEdge)
   }
 }
 
