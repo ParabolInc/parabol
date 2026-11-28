@@ -196,7 +196,7 @@ export const timelineEventTypeMenuIcons: Record<TimelineEventEnum, string | unde
   createdTeam: 'group_add',
   POKER_COMPLETE: CUSTOMIZED_SVG,
   TEAM_PROMPT_COMPLETE: 'group_work',
-  TEAM_HEALTH_COMPLETE: 'health_and_safety'
+  TEAM_HEALTH_COMPLETE: 'monitor_heart'
 }
 
 /* OpenAI */
