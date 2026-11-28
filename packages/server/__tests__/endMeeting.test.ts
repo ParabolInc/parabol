@@ -296,7 +296,7 @@ test.each(meetingKinds)(
 )
 
 test.each(meetingKinds)(
-  'a $meetingType still ends when its summary page cannot be written',
+  'ends a meeting of type $meetingType even when its summary page cannot be written',
   async ({start, endQuery}) => {
     const owner = await signUp()
     const outsider = await signUp()
@@ -307,7 +307,7 @@ test.each(meetingKinds)(
     const ended = await sendPublic({query: endQuery, variables: {meetingId}, bearerToken})
     expect(ended.errors).toBeUndefined()
     expect(await selectEndedAt(meetingId)).not.toBeNull()
-    expect(await countEndRows(meetingId)).toMatchObject({summaryPages: 0})
+    expect(await countEndRows(meetingId)).toMatchObject({summaryPages: 0, timelineEvents: 1})
   },
   60000
 )

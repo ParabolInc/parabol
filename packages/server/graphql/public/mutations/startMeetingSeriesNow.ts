@@ -8,6 +8,7 @@ import {getUpcomingRRuleDates} from '../../../utils/getNextRRuleDate'
 import standardError from '../../../utils/standardError'
 import isValid from '../../isValid'
 import canAdminMeetingSeries from '../../mutations/helpers/canAdminMeetingSeries'
+import logMeetingEndFailure from '../../mutations/helpers/logMeetingEndFailure'
 import rotateSeriesTeamHealthQuestionIds from '../../mutations/helpers/rotateSeriesTeamHealthQuestionIds'
 import safeEndRetrospective from '../../mutations/helpers/safeEndRetrospective'
 import safeEndTeamHealth from '../../mutations/helpers/safeEndTeamHealth'
@@ -89,7 +90,7 @@ const startMeetingSeriesNow: MutationResolvers['startMeetingSeriesNow'] = async 
         return standardError(new Error('Unhandled recurring meeting type'), {tags})
       }
       return endMeeting()
-        .catch((e: Error) => standardError(e, {tags}))
+        .catch((e) => logMeetingEndFailure(e, {tags}))
         .finally(() => meetingDataLoader.dispose())
     })
   )
