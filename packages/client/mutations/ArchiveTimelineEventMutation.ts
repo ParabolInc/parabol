@@ -48,6 +48,7 @@ const handleRemoveTimelineEvent = (timelineEventId: string, store: RecordSourceS
   safeRemoveNodeFromConn(timelineEventId, activeTimelineEventsConn)
 
   const archivedTimelineEvent = store.get(timelineEventId)
+  const createdAt = archivedTimelineEvent?.getValue('createdAt')
   const archivedTimelineEventsConn = getUserTimelineEventsConn(
     viewer,
     null,
@@ -55,14 +56,14 @@ const handleRemoveTimelineEvent = (timelineEventId: string, store: RecordSourceS
     eventTypes,
     true
   )
-  if (archivedTimelineEvent && archivedTimelineEventsConn) {
+  if (archivedTimelineEvent && createdAt && archivedTimelineEventsConn) {
     const archivedEdge = ConnectionHandler.createEdge(
       store,
       archivedTimelineEventsConn,
       archivedTimelineEvent,
       'TimelineEventEdge'
     )
-    archivedEdge.setValue(archivedTimelineEvent.getValue('createdAt'), 'cursor')
+    archivedEdge.setValue(createdAt, 'cursor')
     ConnectionHandler.insertEdgeBefore(archivedTimelineEventsConn, archivedEdge)
   }
 }

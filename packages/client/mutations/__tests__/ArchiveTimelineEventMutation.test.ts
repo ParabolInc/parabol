@@ -42,7 +42,7 @@ const createTimelineConnection = (archived: boolean, nodeIds: string[]) => {
   }
 }
 
-const createEnvironment = () => {
+const createEnvironment = (timelineEventFields: Record<string, unknown>) => {
   const activeConn = createTimelineConnection(false, [timelineEventId])
   const archivedConn = createTimelineConnection(true, [])
   const environment = new Environment({
@@ -62,7 +62,7 @@ const createEnvironment = () => {
           __typename: 'TimelineEventCompletedRetroMeeting',
           id: timelineEventId,
           isActive: true,
-          createdAt
+          ...timelineEventFields
         },
         ...activeConn.records,
         ...archivedConn.records
@@ -87,13 +87,17 @@ describe('archiveTimelineEventNotificationUpdater', () => {
     Object.assign(globalThis, {window: originalWindow})
   })
 
-  it('moves the event from the active list to the archived list as a real edge', () => {
-    const {environment, activeConnId, archivedConnId} = createEnvironment()
+  const archiveTimelineEvent = (environment: Environment) => {
     commitLocalUpdate(environment, (store) => {
       const payload = store.create('client:payload1', 'ArchiveTimelineEventPayload')
       payload.setLinkedRecord(store.get(timelineEventId)!, 'timelineEvent')
       archiveTimelineEventNotificationUpdater(payload, {atmosphere: {} as Atmosphere, store})
     })
+  }
+
+  it('moves the event from the active list to the archived list as a real edge', () => {
+    const {environment, activeConnId, archivedConnId} = createEnvironment({createdAt})
+    archiveTimelineEvent(environment)
     expect(readEdges(environment, activeConnId)).toEqual([])
     const archivedEdges = readEdges(environment, archivedConnId)
     expect(archivedEdges).toHaveLength(1)
@@ -102,5 +106,12 @@ describe('archiveTimelineEventNotificationUpdater', () => {
       cursor: createdAt,
       node: {__ref: timelineEventId}
     })
+  })
+
+  it('leaves the archived list alone when this tab only holds the subscription stub of the event', () => {
+    const {environment, activeConnId, archivedConnId} = createEnvironment({})
+    archiveTimelineEvent(environment)
+    expect(readEdges(environment, activeConnId)).toEqual([])
+    expect(readEdges(environment, archivedConnId)).toEqual([])
   })
 })
