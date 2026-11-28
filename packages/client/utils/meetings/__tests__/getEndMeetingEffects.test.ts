@@ -36,8 +36,8 @@ const pokerPhases = (completedStageIds: string[]) => [
   makePhase('ESTIMATE', ['story1', 'story2'], completedStageIds)
 ]
 
-const pastSoloUpdates = ['icebreaker', 'update1', 'update2']
-const beforeVote = ['icebreaker', 'reviewTasks', 'reflect', 'group']
+const stageIdsPastSoloUpdates = ['icebreaker', 'update1', 'update2']
+const stageIdsBeforeVote = ['icebreaker', 'reviewTasks', 'reflect', 'group']
 
 const earlyEndEffects = {isKill: true, archivesDoneTasks: false, clearsAgenda: false}
 const checkInResetEffects = {isKill: false, archivesDoneTasks: true, clearsAgenda: true}
@@ -69,7 +69,7 @@ describe('getEndMeetingEffects', () => {
     expect(
       getEndMeetingEffects({
         meetingType: 'action',
-        phases: checkInPhases(pastSoloUpdates),
+        phases: checkInPhases(stageIdsPastSoloUpdates),
         facilitatorStageId: 'firstCall'
       })
     ).toEqual(checkInResetEffects)
@@ -79,7 +79,7 @@ describe('getEndMeetingEffects', () => {
     expect(
       getEndMeetingEffects({
         meetingType: 'action',
-        phases: checkInPhases([...pastSoloUpdates, 'firstCall', 'agendaItem']),
+        phases: checkInPhases([...stageIdsPastSoloUpdates, 'firstCall', 'agendaItem']),
         facilitatorStageId: 'lastCall'
       })
     ).toEqual(checkInResetEffects)
@@ -89,7 +89,7 @@ describe('getEndMeetingEffects', () => {
     expect(
       getEndMeetingEffects({
         meetingType: 'action',
-        phases: checkInPhases([...pastSoloUpdates, 'firstCall'], []),
+        phases: checkInPhases([...stageIdsPastSoloUpdates, 'firstCall'], []),
         facilitatorStageId: 'lastCall'
       })
     ).toEqual(checkInResetEffects)
@@ -99,7 +99,7 @@ describe('getEndMeetingEffects', () => {
     expect(
       getEndMeetingEffects({
         meetingType: 'action',
-        phases: checkInPhases([...pastSoloUpdates, 'firstCall']),
+        phases: checkInPhases([...stageIdsPastSoloUpdates, 'firstCall']),
         facilitatorStageId: 'update1'
       })
     ).toEqual(checkInResetEffects)
@@ -109,7 +109,7 @@ describe('getEndMeetingEffects', () => {
     expect(
       getEndMeetingEffects({
         meetingType: 'action',
-        phases: checkInPhases(pastSoloUpdates),
+        phases: checkInPhases(stageIdsPastSoloUpdates),
         facilitatorStageId: 'removedStage'
       })
     ).toEqual(earlyEndEffects)
@@ -119,7 +119,7 @@ describe('getEndMeetingEffects', () => {
     expect(
       getEndMeetingEffects({
         meetingType: 'retrospective',
-        phases: retroPhases([...beforeVote, 'vote'], true),
+        phases: retroPhases([...stageIdsBeforeVote, 'vote'], true),
         facilitatorStageId: 'topic1'
       })
     ).toEqual(retroArchiveEffects)
@@ -129,7 +129,7 @@ describe('getEndMeetingEffects', () => {
     expect(
       getEndMeetingEffects({
         meetingType: 'retrospective',
-        phases: retroPhases([...beforeVote, 'vote', 'topic1', 'topic2'], true),
+        phases: retroPhases([...stageIdsBeforeVote, 'vote', 'topic1', 'topic2'], true),
         facilitatorStageId: 'topic3'
       })
     ).toEqual(retroArchiveEffects)
@@ -139,7 +139,7 @@ describe('getEndMeetingEffects', () => {
     expect(
       getEndMeetingEffects({
         meetingType: 'retrospective',
-        phases: retroPhases(beforeVote, true),
+        phases: retroPhases(stageIdsBeforeVote, true),
         facilitatorStageId: 'vote'
       })
     ).toEqual(retroArchiveEffects)
@@ -156,9 +156,9 @@ describe('getEndMeetingEffects', () => {
   })
 
   test.each<[string, string[], string]>([
-    ['in Discuss', [...beforeVote, 'vote'], 'topic1'],
-    ['on its last Discuss stage', [...beforeVote, 'vote', 'topic1', 'topic2'], 'topic3'],
-    ['in Vote', beforeVote, 'vote']
+    ['in Discuss', [...stageIdsBeforeVote, 'vote'], 'topic1'],
+    ['on its last Discuss stage', [...stageIdsBeforeVote, 'vote', 'topic1', 'topic2'], 'topic3'],
+    ['in Vote', stageIdsBeforeVote, 'vote']
   ])(
     'a retro without Review past tasks ended %s keeps done tasks',
     (_position, completedStageIds, facilitatorStageId) => {
@@ -202,6 +202,16 @@ describe('getEndMeetingEffects', () => {
     ).toEqual(noTeamEffects)
   })
 
+  test('a poker meeting ended on its last story is not an early end', () => {
+    expect(
+      getEndMeetingEffects({
+        meetingType: 'poker',
+        phases: pokerPhases(['icebreaker', 'scope', 'story1']),
+        facilitatorStageId: 'story2'
+      })
+    ).toEqual(noTeamEffects)
+  })
+
   test.each<[MeetingTypeEnum, EndMeetingPhase[], string]>([
     ['teamPrompt', [makePhase('RESPONSES', ['response1'], [])], 'response1'],
     [
@@ -221,7 +231,7 @@ describe('getEndMeetingEffects', () => {
   )
 
   test('leaves the phases it is given unchanged', () => {
-    const phases = checkInPhases(pastSoloUpdates)
+    const phases = checkInPhases(stageIdsPastSoloUpdates)
     phases.forEach((phase) => {
       phase.stages.forEach((stage) => Object.freeze(stage))
       Object.freeze(phase.stages)

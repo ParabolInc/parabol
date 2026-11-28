@@ -31,7 +31,7 @@ const ADD_AGENDA_ITEM = `
 const END_CHECK_IN = `
   mutation EndCheckIn($meetingId: ID!) {
     endCheckIn(meetingId: $meetingId) {
-      __typename
+      isKill
     }
   }
 `
@@ -48,9 +48,9 @@ const CREATE_TASK = `
 
 const startCheckInWithDoneTaskAndAgendaItem = async (owner: Member) => {
   const {teamId, userId, cookie} = owner
-  const started = await sendPublic({query: START_CHECK_IN, variables: {teamId}, cookie})
-  expect(started.errors).toBeUndefined()
-  const meetingId: string = started.data.startCheckIn.meeting.id
+  const startCheckInResult = await sendPublic({query: START_CHECK_IN, variables: {teamId}, cookie})
+  expect(startCheckInResult.errors).toBeUndefined()
+  const meetingId: string = startCheckInResult.data.startCheckIn.meeting.id
   const addedAgendaItem = await sendPublic({
     query: ADD_AGENDA_ITEM,
     variables: {
@@ -120,12 +120,13 @@ test('ending a check-in from First Call archives done tasks and clears the agend
   const owner = await signUp()
   const {meetingId, taskId} = await startCheckInWithDoneTaskAndAgendaItem(owner)
   await moveFacilitatorToFirstCall(meetingId)
-  const ended = await sendPublic({
+  const endCheckInResult = await sendPublic({
     query: END_CHECK_IN,
     variables: {meetingId},
     cookie: owner.cookie
   })
-  expect(ended.errors).toBeUndefined()
+  expect(endCheckInResult.errors).toBeUndefined()
+  expect(endCheckInResult.data.endCheckIn.isKill).toBe(false)
   const {taskTags, agendaItemActiveStates} = await readTeamAfterEnd(owner.teamId, taskId)
   expect(taskTags).toContain('archived')
   expect(agendaItemActiveStates).toEqual([false])
@@ -134,12 +135,13 @@ test('ending a check-in from First Call archives done tasks and clears the agend
 test('ending a check-in before Solo Updates keeps done tasks and the agenda', async () => {
   const owner = await signUp()
   const {meetingId, taskId} = await startCheckInWithDoneTaskAndAgendaItem(owner)
-  const ended = await sendPublic({
+  const endCheckInResult = await sendPublic({
     query: END_CHECK_IN,
     variables: {meetingId},
     cookie: owner.cookie
   })
-  expect(ended.errors).toBeUndefined()
+  expect(endCheckInResult.errors).toBeUndefined()
+  expect(endCheckInResult.data.endCheckIn.isKill).toBe(true)
   const {taskTags, agendaItemActiveStates} = await readTeamAfterEnd(owner.teamId, taskId)
   expect(taskTags).not.toContain('archived')
   expect(agendaItemActiveStates).toEqual([true])
