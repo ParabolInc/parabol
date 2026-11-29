@@ -1,3 +1,4 @@
+import dns from 'dns/promises'
 import http from 'http'
 import type {AddressInfo} from 'net'
 
@@ -131,6 +132,38 @@ describe('fetchUntrusted', () => {
     test('blocks a redirect to a non-http protocol', async () => {
       const mod = loadFetchUntrusted(LOOPBACK_HOSTS)
       expect(await get(mod, '/redirect-to-file', 1_000_000, {maxRedirects: 2})).toBe(null)
+    })
+
+    describe('a hostname', () => {
+      const INTERNAL_HOSTNAME = 'gitlab.corp.example'
+      const resolveToLoopback = () => {
+        jest.spyOn(dns, 'resolve6').mockRejectedValue(new Error('queryAaaa ENODATA'))
+        return jest.spyOn(dns, 'resolve4').mockResolvedValue(['127.0.0.1'])
+      }
+
+      afterEach(() => {
+        jest.restoreAllMocks()
+      })
+
+      test('is blocked when it resolves to a private address', async () => {
+        resolveToLoopback()
+        const mod = loadFetchUntrusted()
+        expect(await get(mod, '/echo-auth', 1_000_000, undefined, INTERNAL_HOSTNAME)).toBe(null)
+        await expect(
+          mod.requestUntrusted(`http://${INTERNAL_HOSTNAME}:${port}/echo-auth`)
+        ).rejects.toMatchObject({extensions: {code: 'BAD_USER_INPUT'}})
+        expect(authSeenByServer).toBe(null)
+      })
+
+      test('is looked up once per connection, not on every request', async () => {
+        const resolve4 = resolveToLoopback()
+        const mod = loadFetchUntrusted(INTERNAL_HOSTNAME)
+        const fetched = await get(mod, '/ok', 1_000_000, undefined, INTERNAL_HOSTNAME)
+        const requested = await mod.requestUntrusted(`http://${INTERNAL_HOSTNAME}:${port}/ok`)
+        expect(fetched?.buffer.toString()).toBe('{"ok":true}')
+        expect(await requested.json()).toEqual({ok: true})
+        expect(resolve4).toHaveBeenCalledTimes(1)
+      })
     })
   })
 
