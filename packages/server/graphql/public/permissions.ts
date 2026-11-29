@@ -290,6 +290,7 @@ const permissionMap: PermissionMap<Resolvers> = {
       not(isEnvVarTrue('AUTH_INTERNAL_DISABLED')),
       rateLimit({perMinute: 50, perHour: 500})
     ),
+    markWhatsNewRead: and(isAuthenticated, hasUnrestrictedGrant),
     modifyCheckInQuestion: isMeetingFacilitator<'Mutation.modifyCheckInQuestion'>('args.meetingId'),
     movePokerTemplateDimension: isTeamMember<'Mutation.movePokerTemplateDimension'>(
       'args.dimensionId',

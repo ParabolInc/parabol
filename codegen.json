@@ -190,6 +190,7 @@
           "JoinMeetingPayload": "./types/JoinMeetingPayload#JoinMeetingPayloadSource",
           "JoinTeamPayload": "./types/JoinTeamPayload#JoinTeamPayloadSource",
           "LinearIntegration": "./types/LinearIntegration#LinearIntegrationSource",
+          "MarkWhatsNewReadPayload": "./types/MarkWhatsNewReadPayload#MarkWhatsNewReadPayloadSource",
           "MattermostIntegration": "./types/MattermostIntegration#MattermostIntegrationSource",
           "MeetingSeries": "../../postgres/types/index#MeetingSeries as MeetingSeriesDB",
           "MeetingTemplate": "../../postgres/types/index#MeetingTemplate as MeetingTemplateDB",

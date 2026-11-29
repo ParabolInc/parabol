@@ -45,6 +45,20 @@ const WHATS_NEW = `
   }
 `
 
+const MARK_READ = `
+  mutation MarkWhatsNewRead($entryId: ID!) {
+    markWhatsNewRead(entryId: $entryId) {
+      whatsNewEntry {
+        id
+        readAt
+      }
+      user {
+        id
+      }
+    }
+  }
+`
+
 const limitedToken = {
   message: 'This access token is limited to specific organizations, teams or pages',
   extensions: {code: 'FORBIDDEN'}
@@ -99,4 +113,51 @@ test("a token limited to a team cannot read What's new", async () => {
   })
   const res = await sendPublic({query: WHATS_NEW, bearerToken})
   expect(res.errors?.[0]).toMatchObject(limitedToken)
+})
+
+test('marking an entry the viewer cannot see is NOT_FOUND and writes nothing', async () => {
+  const {cookie, userId} = await signUp()
+  const res = await sendPublic({
+    query: MARK_READ,
+    variables: {entryId: 'WhatsNew:noSuchEntry'},
+    cookie
+  })
+  expect(res.errors?.[0]?.extensions?.code).toBe('NOT_FOUND')
+  expect(
+    await getKysely()
+      .selectFrom('WhatsNewRead')
+      .select('entryId')
+      .where('userId', '=', userId)
+      .execute()
+  ).toEqual([])
+})
+
+test('a token limited to a team cannot mark entries read', async () => {
+  const {cookie, teamId} = await signUp()
+  const bearerToken = await createToken(cookie, ['USERS_READ', 'USERS_WRITE'], {
+    grantedOrgIds: [],
+    grantedTeamIds: [teamId],
+    grantedPageIds: null
+  })
+  const res = await sendPublic({
+    query: MARK_READ,
+    variables: {entryId: 'WhatsNew:noSuchEntry'},
+    bearerToken
+  })
+  expect(res.errors?.[0]).toMatchObject(limitedToken)
+})
+
+test('a token without users:write cannot mark entries read', async () => {
+  const {cookie} = await signUp()
+  const bearerToken = await createToken(cookie, ['USERS_READ'], {
+    grantedOrgIds: null,
+    grantedTeamIds: null,
+    grantedPageIds: null
+  })
+  const res = await sendPublic({
+    query: MARK_READ,
+    variables: {entryId: 'WhatsNew:noSuchEntry'},
+    bearerToken
+  })
+  expect(res.errors?.[0]?.extensions?.code).toBe('FORBIDDEN')
 })
