@@ -7,6 +7,7 @@ export interface WhatsNewEntryDefinition {
   image: {src: string; alt: string}
   media?: {url: string; label: string}
   action: {label: string; path: `/${string}`}
+  writtenAt: Date
   expiresInDays: number
   needs?: FeatureFlagName
 }

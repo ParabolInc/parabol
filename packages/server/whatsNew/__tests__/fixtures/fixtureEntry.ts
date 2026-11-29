@@ -7,6 +7,7 @@ const fixtureEntry: WhatsNewEntryDefinition = {
   body: ['This entry exists only for tests.'],
   image: {src: fixtureEntryImage, alt: 'A one-pixel test image'},
   action: {label: 'Open Pages', path: '/pages'},
+  writtenAt: new Date('2026-11-29T00:00:00+00:00'),
   expiresInDays: 30
 }
 

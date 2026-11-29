@@ -22,7 +22,7 @@ const entriesWithFileNames = entryFileNames.map((fileName): [string, WhatsNewEnt
 
 const getEntryProblems = (entry: WhatsNewEntryDefinition, fileName: string): string[] => {
   const problems: string[] = []
-  const {id, title, body, image, media, action, expiresInDays, needs} = entry
+  const {id, title, body, image, media, action, writtenAt, expiresInDays, needs} = entry
   if (!/^[a-z][A-Za-z0-9]{2,99}$/.test(id))
     problems.push('id: must be camelCase, 3 to 100 characters')
   if (id !== fileName) problems.push(`id: must equal the file name ${fileName}`)
@@ -38,13 +38,14 @@ const getEntryProblems = (entry: WhatsNewEntryDefinition, fileName: string): str
     if (!/^https:\/\/\S+$/.test(media.url)) problems.push('media.url: must be an https URL')
     if (!media.label.trim()) problems.push('media.label: must not be empty')
   }
+  if (Number.isNaN(writtenAt.getTime())) problems.push('writtenAt: must be a valid date')
   if (!Number.isInteger(expiresInDays) || expiresInDays < 1)
     problems.push('expiresInDays: must be an integer of at least 1')
   if (needs) {
     const flag = getFeatureFlag(needs)
     if (!flag) {
       problems.push(`needs: ${needs} is not a feature flag`)
-    } else if (flag.expiresAt.getTime() < Date.now() + ms(`${expiresInDays}d`)) {
+    } else if (flag.expiresAt.getTime() < writtenAt.getTime() + ms(`${expiresInDays}d`)) {
       problems.push(`needs: ${needs} expires before this entry would`)
     }
   }
@@ -82,27 +83,36 @@ test.each<[string, WhatsNewEntryDefinition, string]>([
     'fixtureEntry'
   ],
   ['body', {...fixtureEntry, body: []}, 'fixtureEntry'],
+  ['writtenAt', {...fixtureEntry, writtenAt: new Date('not a date')}, 'fixtureEntry'],
   ['expiresInDays', {...fixtureEntry, expiresInDays: 1.5}, 'fixtureEntry']
 ])('a bad %s is reported', (field, entry, fileName) => {
   expect(getEntryProblems(entry, fileName).some((problem) => problem.startsWith(field))).toBe(true)
 })
 
-const soonestUnexpiredFlag = Object.values(FEATURE_FLAGS)
-  .filter((flag) => flag.expiresAt.getTime() > Date.now())
-  .sort((a, b) => a.expiresAt.getTime() - b.expiresAt.getTime())[0]
+const anyFlag = Object.values(FEATURE_FLAGS)[0]
 
-if (soonestUnexpiredFlag) {
+if (anyFlag) {
   test('a needs flag that expires before the entry would is reported', () => {
-    const entryNeedingSoonestFlag: WhatsNewEntryDefinition = {
+    const entryNeedingFlag: WhatsNewEntryDefinition = {
       ...fixtureEntry,
-      needs: soonestUnexpiredFlag.featureName,
-      expiresInDays:
-        Math.ceil((soonestUnexpiredFlag.expiresAt.getTime() - Date.now()) / ms('1d')) + 1
+      needs: anyFlag.featureName,
+      writtenAt: new Date(anyFlag.expiresAt.getTime() - ms('10d')),
+      expiresInDays: 11
     }
     expect(
-      getEntryProblems(entryNeedingSoonestFlag, 'fixtureEntry').some((problem) =>
+      getEntryProblems(entryNeedingFlag, 'fixtureEntry').some((problem) =>
         problem.startsWith('needs')
       )
     ).toBe(true)
+  })
+
+  test('a needs flag that lasts until the entry ends is accepted', () => {
+    const entryNeedingFlag: WhatsNewEntryDefinition = {
+      ...fixtureEntry,
+      needs: anyFlag.featureName,
+      writtenAt: new Date(anyFlag.expiresAt.getTime() - ms('10d')),
+      expiresInDays: 10
+    }
+    expect(getEntryProblems(entryNeedingFlag, 'fixtureEntry')).toEqual([])
   })
 }
