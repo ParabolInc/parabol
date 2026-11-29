@@ -12,6 +12,7 @@ import traceAsync from '../../../tracing/traceAsync'
 import {toUTCDateTime} from '../../../utils/getNextRRuleDate'
 import standardError from '../../../utils/standardError'
 import getDefaultTeamFacilitator from '../../mutations/helpers/getDefaultTeamFacilitator'
+import logMeetingEndFailure from '../../mutations/helpers/logMeetingEndFailure'
 import remindTeamHealthResponders from '../../mutations/helpers/remindTeamHealthResponders'
 import rotateSeriesTeamHealthQuestionIds from '../../mutations/helpers/rotateSeriesTeamHealthQuestionIds'
 import safeEndRetrospective from '../../mutations/helpers/safeEndRetrospective'
@@ -72,7 +73,7 @@ const processRecurrence: MutationResolvers['processRecurrence'] = checkSequentia
           }
           // one meeting that cannot be closed must not stop every other series from advancing
           return endMeeting()
-            .catch((e: Error) => standardError(e, {tags}))
+            .catch((e) => logMeetingEndFailure(e, {tags}))
             .finally(() => meetingDataLoader.dispose())
         })
       )

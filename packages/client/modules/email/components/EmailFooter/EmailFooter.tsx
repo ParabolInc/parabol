@@ -32,7 +32,7 @@ const EmailFooter = () => {
           <td>
             <EmptySpace height={8} />
             <div style={finePrintStyle}>
-              {'Parabol, Inc.'}
+              {'Parabol'}
               <br />
               {'1111 6th Ave., Ste 550'}
               <br />
@@ -50,7 +50,7 @@ const EmailFooter = () => {
                 {ContactInfo.TELEPHONE}
               </a>
               <br />
-              {`©${year} Parabol, Inc.`}
+              {`©${year} Parabol`}
             </div>
           </td>
         </tr>

@@ -67,6 +67,11 @@ const TimelineFeedList = (props: Props) => {
                     locked
                   }
                 }
+                ... on TimelineEventTeamHealthComplete {
+                  meeting {
+                    locked
+                  }
+                }
               }
             }
             pageInfo {

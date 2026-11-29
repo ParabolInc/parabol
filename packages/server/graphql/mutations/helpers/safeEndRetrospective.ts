@@ -1,9 +1,7 @@
 import type {GraphQLResolveInfo} from 'graphql'
-import {sql} from 'kysely'
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
-import {DISCUSS} from 'parabol-client/utils/constants'
-import getMeetingPhase from 'parabol-client/utils/getMeetingPhase'
 import findStageById from 'parabol-client/utils/meetings/findStageById'
+import getEndMeetingEffects from 'parabol-client/utils/meetings/getEndMeetingEffects'
 import TimelineEventRetroComplete from '../../../database/types/TimelineEventRetroComplete'
 import {sendSummaryEmail} from '../../../email/sendSummaryEmail'
 import {meetingsEnded} from '../../../metricsHandler'
@@ -15,11 +13,13 @@ import {Logger} from '../../../utils/Logger'
 import logError from '../../../utils/logError'
 import publish from '../../../utils/publish'
 import type {InternalContext} from '../../graphql'
+import claimMeetingEnd from './claimMeetingEnd'
 import endTeamHealthStartedInRetro from './endTeamHealthStartedInRetro'
 import gatherInsights, {gatherRetroInsights} from './gatherInsights'
 import {generateRetroSummary} from './generateRetroSummary'
 import generateWholeMeetingSentimentScore from './generateWholeMeetingSentimentScore'
 import handleCompletedStage from './handleCompletedStage'
+import logMeetingEndFailure from './logMeetingEndFailure'
 import {IntegrationNotifier} from './notifications/IntegrationNotifier'
 import removeEmptyTasks from './removeEmptyTasks'
 import {publishSummaryPage} from './summaryPage/publishSummaryPage'
@@ -66,6 +66,7 @@ const safeEndRetrospective = async ({
   const subOptions = {mutatorId, operationId}
 
   // RESOLUTION
+  await claimMeetingEnd(meetingId)
   const currentStageRes = findStageById(phases, facilitatorStageId)
   if (currentStageRes) {
     const {stage} = currentStageRes
@@ -73,7 +74,7 @@ const safeEndRetrospective = async ({
     stage.isComplete = true
     stage.endAt = new Date()
   }
-  const phase = getMeetingPhase(phases)
+  const {isKill, archivesDoneTasks} = getEndMeetingEffects(meeting)
   const emptyTasksRemoved = removeEmptyTasks(meetingId)
   const [insights, retroInsights, team, teamMembers, removedTaskIds] = await Promise.all([
     gatherInsights(meeting, dataLoader),
@@ -88,7 +89,6 @@ const safeEndRetrospective = async ({
   await getKysely()
     .updateTable('NewMeeting')
     .set({
-      endedAt: sql`CURRENT_TIMESTAMP`,
       phases: JSON.stringify(phases),
       usedReactjis: JSON.stringify(usedReactjis),
       engagement,
@@ -101,12 +101,9 @@ const safeEndRetrospective = async ({
     .where('id', '=', meetingId)
     .executeTakeFirst()
   dataLoader.clearAll('newMeetings')
-  const isKill = !!(phase && phase.phaseType !== DISCUSS)
-  const hasUpdatesPhase = phases.some((p) => p.phaseType === 'updates')
-  const doneTasksArchived =
-    hasUpdatesPhase && !isKill
-      ? archiveDoneTasksForMeeting(teamId, meetingId)
-      : Promise.resolve<string[]>([])
+  const doneTasksArchived = archivesDoneTasks
+    ? archiveDoneTasksForMeeting(teamId, meetingId)
+    : Promise.resolve<string[]>([])
   const events = teamMembers.map(
     (teamMember) =>
       new TimelineEventRetroComplete({
@@ -157,7 +154,9 @@ const safeEndRetrospective = async ({
   // don't await these, but put them after both "publish" calls so the dataloader has the same data
   summarizeRetroMeeting(meeting, context).catch(Logger.log)
   updateTeamGroupingBriefing(teamId).catch(Logger.log)
-  endTeamHealthStartedInRetro(meeting, context, info).catch(logError)
+  endTeamHealthStartedInRetro(meeting, context, info).catch((e) =>
+    logMeetingEndFailure(e, {tags: {meetingId, op: 'endTeamHealthStartedInRetro'}})
+  )
   // do not await sending the email
   if (page) sendSummaryEmail(meetingId, page.id, context, info).catch(Logger.log)
   meetingsEnded.inc({meeting_type: meeting.meetingType})
