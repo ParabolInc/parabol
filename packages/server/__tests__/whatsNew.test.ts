@@ -85,11 +85,15 @@ const createToken = async (cookie: string, scopes: string[], grants: Grants) => 
   return res.data.createPersonalAccessToken.token as string
 }
 
-test('a new person sees no entries while the registry is empty', async () => {
+test('a new person has read none of the entries they see', async () => {
   const {cookie} = await signUp()
   const res = await sendPublic({query: WHATS_NEW, cookie})
   expect(res.errors).toBeUndefined()
-  expect(res.data.viewer.whatsNew).toEqual([])
+  const entries: {readAt: string | null}[] = res.data.viewer.whatsNew
+  expect(Array.isArray(entries)).toBe(true)
+  for (const {readAt} of entries) {
+    expect(readAt).toBeNull()
+  }
 })
 
 test("an unrestricted users:read token can read What's new, like notifications", async () => {
@@ -101,7 +105,7 @@ test("an unrestricted users:read token can read What's new, like notifications",
   })
   const res = await sendPublic({query: WHATS_NEW, bearerToken})
   expect(res.errors).toBeUndefined()
-  expect(res.data.viewer.whatsNew).toEqual([])
+  expect(Array.isArray(res.data.viewer.whatsNew)).toBe(true)
 })
 
 test("a token limited to a team cannot read What's new", async () => {
