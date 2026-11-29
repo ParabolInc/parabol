@@ -1,9 +1,10 @@
+import ms from 'ms'
 import TeamMemberId from 'parabol-client/shared/gqlIds/TeamMemberId'
 import AuthToken from '../database/types/AuthToken'
 import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
 import encodeAuthToken from '../utils/encodeAuthToken'
-import {sendPublic, signUp} from './common'
+import {sendIntranet, sendPublic, signUp} from './common'
 import {createPersonalAccessToken} from './mcpClient'
 
 afterAll(async () => {
@@ -104,9 +105,9 @@ const MENTION_NOTIFICATIONS = `
   }
 `
 
-const MARK_READ = `
-  mutation MarkRead($notificationId: ID!) {
-    setNotificationStatus(notificationId: $notificationId, status: READ) {
+const SET_NOTIFICATION_STATUS = `
+  mutation SetNotificationStatus($notificationId: ID!, $status: NotificationStatusEnum!) {
+    setNotificationStatus(notificationId: $notificationId, status: $status) {
       notification {
         id
         status
@@ -128,6 +129,12 @@ const MARK_READ = `
         }
       }
     }
+  }
+`
+
+const SEND_BATCH_NOTIFICATION_EMAILS = `
+  mutation SendBatchNotificationEmails {
+    sendBatchNotificationEmails
   }
 `
 
@@ -181,8 +188,12 @@ const tokenFor = async (userId: string, tms?: string[]) => {
 }
 
 const startTeamPrompt = async (user: User) => {
-  const started = await send(START_TEAM_PROMPT, {teamId: user.teamId}, {cookie: user.cookie})
-  return started.startTeamPrompt.meeting.id as string
+  const startTeamPromptResult = await send(
+    START_TEAM_PROMPT,
+    {teamId: user.teamId},
+    {cookie: user.cookie}
+  )
+  return startTeamPromptResult.startTeamPrompt.meeting.id as string
 }
 
 const setUpMention = async () => {
@@ -231,45 +242,76 @@ const removeMember = async (owner: User, member: User) => {
   )
 }
 
+const markResponseRepliesWithoutResponseRead = () =>
+  getKysely()
+    .updateTable('Notification')
+    .set({status: 'READ'})
+    .where('type', '=', 'RESPONSE_REPLIED')
+    .where('status', '=', 'UNREAD')
+    .where(({not, exists, selectFrom}) =>
+      not(
+        exists(
+          selectFrom('TeamPromptResponse')
+            .select('TeamPromptResponse.id')
+            .whereRef('TeamPromptResponse.meetingId', '=', 'Notification.meetingId')
+            .whereRef('TeamPromptResponse.userId', '=', 'Notification.userId')
+        )
+      )
+    )
+    .execute()
+
 test('a member removed from a team no longer reads its thread through an old mention', async () => {
   const {owner, member} = await setUpMention()
-  const before = await send(MENTION_NOTIFICATIONS, {}, {bearerToken: await tokenFor(member.userId)})
-  expect(JSON.stringify(before)).toContain(SECRET_TEXT)
+  const notificationsBeforeRemoval = await send(
+    MENTION_NOTIFICATIONS,
+    {},
+    {bearerToken: await tokenFor(member.userId)}
+  )
+  expect(JSON.stringify(notificationsBeforeRemoval)).toContain(SECRET_TEXT)
 
   await removeMember(owner, member)
 
-  const after = await send(MENTION_NOTIFICATIONS, {}, {bearerToken: await tokenFor(member.userId)})
-  expect(nodesOf(after).map(({type}) => type)).not.toContain('DISCUSSION_MENTIONED')
-  expect(nodesOf(after)).toContainEqual(
+  const notificationsAfterRemoval = await send(
+    MENTION_NOTIFICATIONS,
+    {},
+    {bearerToken: await tokenFor(member.userId)}
+  )
+  expect(nodesOf(notificationsAfterRemoval).map(({type}) => type)).not.toContain(
+    'DISCUSSION_MENTIONED'
+  )
+  expect(nodesOf(notificationsAfterRemoval)).toContainEqual(
     expect.objectContaining({type: 'KICKED_OUT', team: {id: owner.teamId}})
   )
-  expect(JSON.stringify(after)).not.toContain(SECRET_TEXT)
+  expect(JSON.stringify(notificationsAfterRemoval)).not.toContain(SECRET_TEXT)
 })
 
 test('an access token held by the removed member hides the thread too', async () => {
   const {owner, member} = await setUpMention()
-  await removeMember(owner, member)
   const bearerToken = await createPersonalAccessToken(
     ['USERS_READ', 'MEETINGS_READ', 'COMMENTS_READ'],
     {
       cookie: member.cookie
     }
   )
+  const notificationsBeforeRemoval = await send(MENTION_NOTIFICATIONS, {}, {bearerToken})
+  expect(JSON.stringify(notificationsBeforeRemoval)).toContain(SECRET_TEXT)
 
-  const data = await send(MENTION_NOTIFICATIONS, {}, {bearerToken})
+  await removeMember(owner, member)
 
-  expect(nodesOf(data).map(({type}) => type)).not.toContain('DISCUSSION_MENTIONED')
-  expect(nodesOf(data).map(({type}) => type)).toContain('KICKED_OUT')
-  expect(JSON.stringify(data)).not.toContain(SECRET_TEXT)
+  const notificationsAfterRemoval = await send(MENTION_NOTIFICATIONS, {}, {bearerToken})
+  const typesAfterRemoval = nodesOf(notificationsAfterRemoval).map(({type}) => type)
+  expect(typesAfterRemoval).not.toContain('DISCUSSION_MENTIONED')
+  expect(typesAfterRemoval).toContain('KICKED_OUT')
+  expect(JSON.stringify(notificationsAfterRemoval)).not.toContain(SECRET_TEXT)
 })
 
 test('someone mentioned from outside the team never sees the thread', async () => {
   const {outsider} = await setUpMention()
 
-  const data = await send(MENTION_NOTIFICATIONS, {}, {cookie: outsider.cookie})
+  const outsiderNotifications = await send(MENTION_NOTIFICATIONS, {}, {cookie: outsider.cookie})
 
-  expect(nodesOf(data).map(({type}) => type)).not.toContain('DISCUSSION_MENTIONED')
-  expect(JSON.stringify(data)).not.toContain(SECRET_TEXT)
+  expect(nodesOf(outsiderNotifications).map(({type}) => type)).not.toContain('DISCUSSION_MENTIONED')
+  expect(JSON.stringify(outsiderNotifications)).not.toContain(SECRET_TEXT)
 })
 
 test('a viewer on no team still gets KICKED_OUT and TEAM_ARCHIVED rows about the team', async () => {
@@ -286,13 +328,13 @@ test('a viewer on no team still gets KICKED_OUT and TEAM_ARCHIVED rows about the
     })
     .execute()
 
-  const data = await send(
+  const notificationsOnNoTeam = await send(
     MENTION_NOTIFICATIONS,
     {},
     {bearerToken: await tokenFor(member.userId, [])}
   )
 
-  const types = nodesOf(data).map(({type}) => type)
+  const types = nodesOf(notificationsOnNoTeam).map(({type}) => type)
   expect(types).toContain('KICKED_OUT')
   expect(types).toContain('TEAM_ARCHIVED')
   expect(types).not.toContain('DISCUSSION_MENTIONED')
@@ -307,9 +349,13 @@ test('rejoining the team shows the mention again', async () => {
     .where('id', '=', TeamMemberId.join(owner.teamId, member.userId))
     .execute()
 
-  const data = await send(MENTION_NOTIFICATIONS, {}, {bearerToken: await tokenFor(member.userId)})
+  const notificationsAfterRejoin = await send(
+    MENTION_NOTIFICATIONS,
+    {},
+    {bearerToken: await tokenFor(member.userId)}
+  )
 
-  expect(JSON.stringify(data)).toContain(SECRET_TEXT)
+  expect(JSON.stringify(notificationsAfterRejoin)).toContain(SECRET_TEXT)
 })
 
 test('hidden rows do not skew pagination', async () => {
@@ -317,7 +363,7 @@ test('hidden rows do not skew pagination', async () => {
   const viewer = await signUp()
   const meetingOnLeftTeam = await startTeamPrompt(owner)
   const meetingOnOwnTeam = await startTeamPrompt(viewer)
-  const base = Date.now()
+  const baseCreatedAt = Date.now()
   const rows = [
     {type: 'MEETING_STAGE_TIME_LIMIT_END', meetingId: meetingOnOwnTeam},
     {type: 'MEETING_STAGE_TIME_LIMIT_END', meetingId: meetingOnLeftTeam},
@@ -334,7 +380,7 @@ test('hidden rows do not skew pagination', async () => {
         ...row,
         id: rowIds[idx]!,
         userId: viewer.userId,
-        createdAt: new Date(base - idx * 60_000)
+        createdAt: new Date(baseCreatedAt - idx * 60_000)
       }))
     )
     .execute()
@@ -354,24 +400,96 @@ test('hidden rows do not skew pagination', async () => {
 
 test('marking an old mention read after leaving does not return its thread', async () => {
   const {owner, member} = await setUpMention()
-  const mentionId = nodesOf(
-    await send(MENTION_NOTIFICATIONS, {}, {bearerToken: await tokenFor(member.userId)})
-  ).find(({type}) => type === 'DISCUSSION_MENTIONED')!.id
+  const memberAuth = {bearerToken: await tokenFor(member.userId)}
+  const mentionId = nodesOf(await send(MENTION_NOTIFICATIONS, {}, memberAuth)).find(
+    ({type}) => type === 'DISCUSSION_MENTIONED'
+  )!.id
+
+  const markReadWhileMember = await send(
+    SET_NOTIFICATION_STATUS,
+    {notificationId: mentionId, status: 'READ'},
+    memberAuth
+  )
+  expect(markReadWhileMember.setNotificationStatus.notification).toMatchObject({
+    id: mentionId,
+    status: 'READ'
+  })
+  expect(JSON.stringify(markReadWhileMember)).toContain(SECRET_TEXT)
+
   await removeMember(owner, member)
-  const auth = {bearerToken: await tokenFor(member.userId)}
-  const kickedOutId = nodesOf(await send(MENTION_NOTIFICATIONS, {}, auth)).find(
+  const formerMemberAuth = {bearerToken: await tokenFor(member.userId)}
+  const kickedOutId = nodesOf(await send(MENTION_NOTIFICATIONS, {}, formerMemberAuth)).find(
     ({type}) => type === 'KICKED_OUT'
   )!.id
 
-  const hidden = await sendPublic({
-    query: MARK_READ,
-    variables: {notificationId: mentionId},
-    ...auth
-  })
+  const hiddenMarkReadResult = await send(
+    SET_NOTIFICATION_STATUS,
+    {notificationId: mentionId, status: 'UNREAD'},
+    formerMemberAuth
+  )
 
-  expect(hidden.errors).toBeUndefined()
-  expect(hidden.data.setNotificationStatus.notification).toBeNull()
-  expect(JSON.stringify(hidden)).not.toContain(SECRET_TEXT)
-  const visible = await send(MARK_READ, {notificationId: kickedOutId}, auth)
-  expect(visible.setNotificationStatus.notification).toEqual({id: kickedOutId, status: 'READ'})
+  expect(hiddenMarkReadResult.setNotificationStatus.notification).toBeNull()
+  expect(JSON.stringify(hiddenMarkReadResult)).not.toContain(SECRET_TEXT)
+  const mentionRow = await getKysely()
+    .selectFrom('Notification')
+    .select('status')
+    .where('id', '=', mentionId)
+    .executeTakeFirstOrThrow()
+  expect(mentionRow.status).toBe('UNREAD')
+  const kickedOutMarkReadData = await send(
+    SET_NOTIFICATION_STATUS,
+    {notificationId: kickedOutId, status: 'READ'},
+    formerMemberAuth
+  )
+  expect(kickedOutMarkReadData.setNotificationStatus.notification).toEqual({
+    id: kickedOutId,
+    status: 'READ'
+  })
+})
+
+test('the digest counts only notifications the recipient can still see', async () => {
+  const {owner, member, outsider, meetingId: meetingOnLeftTeam} = await setUpMention()
+  await removeMember(owner, member)
+  await getKysely()
+    .updateTable('Notification')
+    .set({status: 'READ'})
+    .where('userId', '=', member.userId)
+    .where('type', '=', 'KICKED_OUT')
+    .execute()
+  const recipient = await signUp()
+  const meetingOnOwnTeam = await startTeamPrompt(recipient)
+  await getKysely()
+    .insertInto('Notification')
+    .values({
+      id: generateUID(),
+      type: 'MEETING_STAGE_TIME_LIMIT_END',
+      userId: recipient.userId,
+      meetingId: meetingOnOwnTeam
+    })
+    .execute()
+  const unreadRowsOfLeftAndOutside = await getKysely()
+    .selectFrom('Notification')
+    .select(['userId', 'type', 'meetingId'])
+    .where('userId', 'in', [member.userId, outsider.userId])
+    .where('status', '=', 'UNREAD')
+    .where('createdAt', '>', new Date(Date.now() - ms('1d')))
+    .execute()
+  expect(unreadRowsOfLeftAndOutside).toHaveLength(2)
+  expect(unreadRowsOfLeftAndOutside).toEqual(
+    expect.arrayContaining([
+      {userId: member.userId, type: 'DISCUSSION_MENTIONED', meetingId: meetingOnLeftTeam},
+      {userId: outsider.userId, type: 'DISCUSSION_MENTIONED', meetingId: meetingOnLeftTeam}
+    ])
+  )
+
+  await markResponseRepliesWithoutResponseRead()
+
+  const digest = await sendIntranet({query: SEND_BATCH_NOTIFICATION_EMAILS})
+
+  expect(digest.errors).toBeUndefined()
+  const digestEmails = digest.data.sendBatchNotificationEmails as string[]
+  const emailsAmongTestUsers = digestEmails.filter((email) =>
+    [recipient.email, member.email, outsider.email].includes(email)
+  )
+  expect(emailsAmongTestUsers).toEqual([recipient.email])
 })
