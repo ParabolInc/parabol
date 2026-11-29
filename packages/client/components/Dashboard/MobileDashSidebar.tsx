@@ -17,8 +17,9 @@ import {
   Timeline as TimelineIcon,
   Work as WorkIcon
 } from '~/ui/icons'
-import type {DashSidebar_viewer$key} from '../../__generated__/DashSidebar_viewer.graphql'
+import type {MobileDashSidebar_viewer$key} from '../../__generated__/MobileDashSidebar_viewer.graphql'
 import useFeatureLaunch from '../../hooks/useFeatureLaunch'
+import useHasOrgFeatureFlag from '../../hooks/useHasOrgFeatureFlag'
 import {cn} from '../../ui/cn'
 import {
   AUTHENTICATION_PAGE,
@@ -38,7 +39,7 @@ const isGlobalBannerEnabled = window.__ACTION__.GLOBAL_BANNER_ENABLED
 
 interface Props {
   handleMenuClick: () => void
-  viewerRef: DashSidebar_viewer$key | null
+  viewerRef: MobileDashSidebar_viewer$key | null
 }
 
 // NavSidebar.WIDTH = 256px (max-w-64/min-w-64); GlobalBanner.HEIGHT = 24px (pt-6)
@@ -70,6 +71,7 @@ const MobileDashSidebar = (props: Props) => {
       fragment MobileDashSidebar_viewer on User {
         ...StandardHub_viewer
         ...DashNavList_viewer
+        ...useHasOrgFeatureFlag_viewer @arguments(featureName: "Activities")
         lastMetAt
         organizations {
           id
@@ -79,6 +81,7 @@ const MobileDashSidebar = (props: Props) => {
     `,
     viewerRef
   )
+  const hasActivities = useHasOrgFeatureFlag(viewer)
   const [reportsLaunch, dismissReportsLaunch] = useFeatureLaunch('reports', !!viewer?.lastMetAt)
   if (!viewer) return null
   const {organizations} = viewer
@@ -196,7 +199,7 @@ const MobileDashSidebar = (props: Props) => {
               onClick={handleMenuClick}
               Icon={ForumIcon}
               href={'/meetings'}
-              label={'Meetings'}
+              label={hasActivities ? 'Activities' : 'Meetings'}
             />
             <LeftDashNavItem
               onClick={handleMenuClick}

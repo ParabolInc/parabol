@@ -17,6 +17,7 @@ import {
 } from '~/ui/icons'
 import type {DashSidebar_viewer$key} from '../../__generated__/DashSidebar_viewer.graphql'
 import useFeatureLaunch from '../../hooks/useFeatureLaunch'
+import useHasOrgFeatureFlag from '../../hooks/useHasOrgFeatureFlag'
 import {SearchDialog} from '../../modules/search/SearchDialog'
 import {cn} from '../../ui/cn'
 import {
@@ -54,6 +55,7 @@ const DashSidebar = (props: Props) => {
       fragment DashSidebar_viewer on User {
         ...StandardHub_viewer
         ...DashNavList_viewer
+        ...useHasOrgFeatureFlag_viewer @arguments(featureName: "Activities")
         lastMetAt
         organizations {
           id
@@ -63,6 +65,7 @@ const DashSidebar = (props: Props) => {
     `,
     viewerRef
   )
+  const hasActivities = useHasOrgFeatureFlag(viewer)
   const [reportsLaunch, dismissReportsLaunch] = useFeatureLaunch('reports', !!viewer?.lastMetAt)
 
   if (!viewer) return null
@@ -134,7 +137,11 @@ const DashSidebar = (props: Props) => {
       <nav className={navClassName(isOpen)}>
         <div className='flex h-full w-64 flex-col p-0'>
           <div className='px-3'>
-            <LeftDashNavItem Icon={ForumIcon} href={'/meetings'} label={'Meetings'} />
+            <LeftDashNavItem
+              Icon={ForumIcon}
+              href={'/meetings'}
+              label={hasActivities ? 'Activities' : 'Meetings'}
+            />
             <SearchDialog />
             <LeftDashNavItem Icon={TimelineIcon} href={'/me'} label={'History'} exact />
             <LeftDashNavItem Icon={PlaylistAddCheckIcon} href={'/me/tasks'} label={'Tasks'} />
