@@ -5,6 +5,7 @@ import getMailManager from '../../../email/getMailManager'
 import notificationSummaryCreator from '../../../email/notificationSummaryCreator'
 import ServerEnvironment from '../../../email/ServerEnvironment'
 import getKysely from '../../../postgres/getKysely'
+import isNotificationVisible from '../../../postgres/isNotificationVisible'
 import isValid from '../../isValid'
 import type {MutationResolvers} from '../resolverTypes'
 
@@ -20,33 +21,39 @@ const sendBatchNotificationEmails: MutationResolvers['sendBatchNotificationEmail
   // associated notifications.
   const now = Date.now()
   const yesterday = new Date(now - ms('1d'))
-  const userNotificationCount = await pg
+  const candidates = await pg
     .selectFrom('Notification')
-    .select(({fn}) => ['userId', fn.count('id').as('notificationCount')])
+    .select('userId')
+    .distinct()
     .where('createdAt', '>', yesterday)
     .where('status', '=', 'UNREAD')
-    .groupBy('userId')
     .execute()
 
   // :TODO: (jmtaber129): Filter out team invitations for users who are already on the team.
   // :TODO: (jmtaber129): Filter out "stage timer" notifications if the meeting has already
   // progressed to the next stage.
 
-  const userNotificationMap = new Map(
-    userNotificationCount.map((value) => [value.userId, Number(value.notificationCount)])
-  )
   const {dataLoader} = context
-  const users = (await dataLoader.get('users').loadMany([...userNotificationMap.keys()]))
+  const users = (await dataLoader.get('users').loadMany(candidates.map(({userId}) => userId)))
     .filter(isValid)
     .filter((user) => !user.isRemoved)
 
   // :TODO: (jmtaber129): Filter out users whose only notification is a team invitation
 
-  await Promise.all(
+  const emailsSent = await Promise.all(
     users.map(async (user) => {
       const {email, preferredName} = user
-      const notificationCount = userNotificationMap.get(user.id)!
       const tms = await dataLoader.get('teamIdsByUserId').load(user.id)
+      const {visibleUnreadCount} = await pg
+        .selectFrom('Notification')
+        .select(({fn}) => fn.countAll().as('visibleUnreadCount'))
+        .where('userId', '=', user.id)
+        .where('createdAt', '>', yesterday)
+        .where('status', '=', 'UNREAD')
+        .where(isNotificationVisible(tms))
+        .executeTakeFirstOrThrow()
+      const notificationCount = Number(visibleUnreadCount)
+      if (notificationCount === 0) return null
       const authToken = new AuthToken({
         sub: user.id,
         tms,
@@ -60,16 +67,17 @@ const sendBatchNotificationEmails: MutationResolvers['sendBatchNotificationEmail
         environment
       })
       const mailManager = await getMailManager()
-      return mailManager.sendEmail({
+      await mailManager.sendEmail({
         to: email,
         subject,
         body,
         html,
         tags: ['type:notificationSummary']
       })
+      return email
     })
   )
-  return users.map(({email}) => email)
+  return emailsSent.filter(isValid)
 }
 
 export default sendBatchNotificationEmails

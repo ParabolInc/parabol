@@ -8,22 +8,34 @@ jest.mock('../../../../email/getMailManager', () => ({
   default: () => ({sendEmail: mockSendEmail})
 }))
 jest.mock('../../../../email/ServerEnvironment', () => ({__esModule: true, default: jest.fn()}))
+const mockSummaryCreator = jest.fn(async (_summary: {notificationCount: number}) => ({
+  subject: 'You have new notifications',
+  html: '',
+  body: ''
+}))
 jest.mock('../../../../email/notificationSummaryCreator', () => ({
   __esModule: true,
-  default: async () => ({subject: 'You have new notifications', html: '', body: ''})
+  default: (summary: {notificationCount: number}) => mockSummaryCreator(summary)
 }))
 jest.mock('../../../../postgres/getKysely', () => {
-  const unreadCounts = [
-    {userId: 'activeUser', notificationCount: '2'},
-    {userId: 'deletedUser', notificationCount: '1'}
-  ]
-  const builder = {
-    select: () => builder,
-    where: () => builder,
-    groupBy: () => builder,
-    execute: async () => unreadCounts
+  const candidates = [{userId: 'activeUser'}, {userId: 'deletedUser'}, {userId: 'leftTeamUser'}]
+  const visibleUnreadCounts: Record<string, string> = {activeUser: '2', leftTeamUser: '0'}
+  const createBuilder = () => {
+    let userId = ''
+    const builder = {
+      select: () => builder,
+      distinct: () => builder,
+      where: (column: unknown, _operator?: unknown, value?: unknown) => {
+        if (column === 'userId') userId = String(value)
+        return builder
+      },
+      groupBy: () => builder,
+      execute: async () => candidates,
+      executeTakeFirstOrThrow: async () => ({visibleUnreadCount: visibleUnreadCounts[userId]})
+    }
+    return builder
   }
-  return {__esModule: true, default: () => ({selectFrom: () => builder})}
+  return {__esModule: true, default: () => ({selectFrom: () => createBuilder()})}
 })
 
 const users = [
@@ -33,7 +45,8 @@ const users = [
     email: 'DELETED:deletedUser:1794482562652',
     preferredName: 'Deleted',
     isRemoved: true
-  }
+  },
+  {id: 'leftTeamUser', email: 'left@example.com', preferredName: 'Left', isRemoved: false}
 ]
 const context = {
   dataLoader: {
@@ -53,4 +66,12 @@ test('sends no notification summary to a removed user', async () => {
   expect(sentTo).toEqual(['active@example.com'])
   expect(mockSendEmail).toHaveBeenCalledTimes(1)
   expect(mockSendEmail).toHaveBeenCalledWith(expect.objectContaining({to: 'active@example.com'}))
+})
+
+test('sends no summary to someone whose new notifications are all hidden', async () => {
+  const sentTo = await resolve({}, {}, context, {} as GraphQLResolveInfo)
+
+  expect(sentTo).toEqual(['active@example.com'])
+  expect(mockSendEmail).not.toHaveBeenCalledWith(expect.objectContaining({to: 'left@example.com'}))
+  expect(mockSummaryCreator).toHaveBeenCalledWith(expect.objectContaining({notificationCount: 2}))
 })
