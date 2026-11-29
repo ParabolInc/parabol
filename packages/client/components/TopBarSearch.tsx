@@ -6,7 +6,7 @@ import {useFragment} from 'react-relay'
 import {commitLocalUpdate} from 'relay-runtime'
 import type {TopBarSearch_viewer$key} from '~/__generated__/TopBarSearch_viewer.graphql'
 import useAtmosphere from '~/hooks/useAtmosphere'
-import useHasActivities from '~/hooks/useHasActivities'
+import useIsActivitiesEnabled from '~/hooks/useIsActivitiesEnabled'
 import {useSearchDialog} from '~/modules/search/SearchContext'
 import {Input} from '~/ui/Input/Input'
 import {Close, Search} from '~/ui/icons'
@@ -14,12 +14,12 @@ import matchPath from '~/utils/matchPath'
 import type Atmosphere from '../Atmosphere'
 import {cn} from '../ui/cn'
 
-const getShowSearch = (pathname: string, hasActivities: boolean) => {
+const getShowSearch = (pathname: string, isActivitiesEnabled: boolean) => {
   return (
     pathname.includes('/me/tasks') ||
     !!matchPath('/team/:teamId', pathname) ||
     !!matchPath('/team/:teamId/archive', pathname) ||
-    (!hasActivities && !!matchPath('/meetings', pathname))
+    (!isActivitiesEnabled && !!matchPath('/meetings', pathname))
   )
 }
 interface Props {
@@ -40,12 +40,12 @@ const TopBarSearch = (props: Props) => {
     graphql`
       fragment TopBarSearch_viewer on User {
         dashSearch
-        ...useHasActivities_viewer
+        ...useIsActivitiesEnabled_viewer
       }
     `,
     viewerRef
   )
-  const hasActivities = useHasActivities(viewer)
+  const isActivitiesEnabled = useIsActivitiesEnabled(viewer)
   const dashSearch = viewer?.dashSearch ?? ''
   const inputRef = useRef<HTMLInputElement>(null)
   const atmosphere = useAtmosphere()
@@ -74,7 +74,7 @@ const TopBarSearch = (props: Props) => {
     <div
       className={cn(
         'm-2 flex h-10 max-w-[480px] flex-1 items-center rounded bg-search-bg',
-        getShowSearch(location.pathname, hasActivities) ? 'visible' : 'invisible'
+        getShowSearch(location.pathname, isActivitiesEnabled) ? 'visible' : 'invisible'
       )}
     >
       <Input

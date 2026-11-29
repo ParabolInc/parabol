@@ -19,7 +19,7 @@ import {
 } from '~/ui/icons'
 import type {MobileDashSidebar_viewer$key} from '../../__generated__/MobileDashSidebar_viewer.graphql'
 import useFeatureLaunch from '../../hooks/useFeatureLaunch'
-import useHasActivities from '../../hooks/useHasActivities'
+import useIsActivitiesEnabled from '../../hooks/useIsActivitiesEnabled'
 import {cn} from '../../ui/cn'
 import {
   AUTHENTICATION_PAGE,
@@ -71,7 +71,7 @@ const MobileDashSidebar = (props: Props) => {
       fragment MobileDashSidebar_viewer on User {
         ...StandardHub_viewer
         ...DashNavList_viewer
-        ...useHasActivities_viewer
+        ...useIsActivitiesEnabled_viewer
         lastMetAt
         organizations {
           id
@@ -81,7 +81,7 @@ const MobileDashSidebar = (props: Props) => {
     `,
     viewerRef
   )
-  const hasActivities = useHasActivities(viewer)
+  const isActivitiesEnabled = useIsActivitiesEnabled(viewer)
   const [reportsLaunch, dismissReportsLaunch] = useFeatureLaunch('reports', !!viewer?.lastMetAt)
   if (!viewer) return null
   const {organizations} = viewer
@@ -199,7 +199,7 @@ const MobileDashSidebar = (props: Props) => {
               onClick={handleMenuClick}
               Icon={ForumIcon}
               href={'/meetings'}
-              label={hasActivities ? 'Activities' : 'Meetings'}
+              label={isActivitiesEnabled ? 'Activities' : 'Meetings'}
             />
             <LeftDashNavItem
               onClick={handleMenuClick}
