@@ -144,6 +144,30 @@ test('adds the sibling series the owner is not on to the group, once each', () =
   expect(groupCard.group.series.map(({id}) => id)).toEqual(['groupedA', 'groupedB', 'siblingC'])
 })
 
+test('leaves a cancelled sibling series out of the group', () => {
+  const liveSibling = series('liveSibling', 'teamB', '2026-01-02', {groupId: 'g1'})
+  const cancelledSibling = series('cancelledSibling', 'teamC', '2026-01-01', {
+    groupId: 'g1',
+    cancelledAt: '2026-02-02'
+  })
+  const teams = [
+    team(
+      [],
+      [
+        series('groupedA', 'teamA', '2026-01-03', {
+          groupId: 'g1',
+          groupSeries: [liveSibling, cancelledSibling]
+        })
+      ]
+    )
+  ]
+  const cards = getNowCards({teams, viewerId, teamFilterIds: null})
+  expect(cards).toHaveLength(1)
+  const [groupCard] = cards
+  if (groupCard?.kind !== 'seriesGroup') throw new Error('expected a series group card')
+  expect(groupCard.group.series.map(({id}) => id)).toEqual(['groupedA', 'liveSibling'])
+})
+
 test('narrows every card to the team filter, and a group left with one series becomes that series card', () => {
   const groupMeetingB = meeting('groupMeetingB', 'teamB', '2026-02-05', null)
   const teams = [
