@@ -22,6 +22,7 @@ import {numberVectorToString} from '../../../../embedder/indexing/numberVectorTo
 import type MeetingTemplate from '../../../database/types/MeetingTemplate'
 import {validateOAuthAuthorizationRequest} from '../../../oauth2/validateOAuthAuthorizationRequest'
 import getKysely from '../../../postgres/getKysely'
+import isNotificationVisible from '../../../postgres/isNotificationVisible'
 import {
   selectNewMeetings,
   selectNotifications,
@@ -200,6 +201,7 @@ const User: ReqResolvers<'User'> = {
     // TODO consider moving the requestedFields to all queries
     const nodesPlus1 = await selectNotifications()
       .where('userId', '=', userId)
+      .where(isNotificationVisible(authToken.tms))
       .$if(hasTypes, (qb) => qb.where('type', 'in', types!))
       .$if(!!after, (qb) => qb.where('createdAt', '<', after!))
       .orderBy('createdAt', 'desc')
