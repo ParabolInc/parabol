@@ -104,6 +104,33 @@ const MENTION_NOTIFICATIONS = `
   }
 `
 
+const MARK_READ = `
+  mutation MarkRead($notificationId: ID!) {
+    setNotificationStatus(notificationId: $notificationId, status: READ) {
+      notification {
+        id
+        status
+        ... on NotifyDiscussionMentioned {
+          comment {
+            plaintextContent
+          }
+          discussion {
+            thread(first: 10) {
+              edges {
+                node {
+                  ... on Comment {
+                    plaintextContent
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+`
+
 const PAGED_NOTIFICATIONS = `
   query PagedNotifications($after: DateTime) {
     viewer {
@@ -323,4 +350,28 @@ test('hidden rows do not skew pagination', async () => {
   )
   expect(nodesOf(secondPage).map(({id}) => id)).toEqual([rowIds[4]])
   expect(secondPage.viewer.notifications.pageInfo.hasNextPage).toBe(false)
+})
+
+test('marking an old mention read after leaving does not return its thread', async () => {
+  const {owner, member} = await setUpMention()
+  const mentionId = nodesOf(
+    await send(MENTION_NOTIFICATIONS, {}, {bearerToken: await tokenFor(member.userId)})
+  ).find(({type}) => type === 'DISCUSSION_MENTIONED')!.id
+  await removeMember(owner, member)
+  const auth = {bearerToken: await tokenFor(member.userId)}
+  const kickedOutId = nodesOf(await send(MENTION_NOTIFICATIONS, {}, auth)).find(
+    ({type}) => type === 'KICKED_OUT'
+  )!.id
+
+  const hidden = await sendPublic({
+    query: MARK_READ,
+    variables: {notificationId: mentionId},
+    ...auth
+  })
+
+  expect(hidden.errors).toBeUndefined()
+  expect(hidden.data.setNotificationStatus.notification).toBeNull()
+  expect(JSON.stringify(hidden)).not.toContain(SECRET_TEXT)
+  const visible = await send(MARK_READ, {notificationId: kickedOutId}, auth)
+  expect(visible.setNotificationStatus.notification).toEqual({id: kickedOutId, status: 'READ'})
 })
