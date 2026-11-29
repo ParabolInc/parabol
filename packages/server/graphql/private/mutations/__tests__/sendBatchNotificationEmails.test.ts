@@ -2,29 +2,30 @@ import type {GraphQLResolveInfo} from 'graphql'
 import type {GQLContext} from '../../../graphql'
 import sendBatchNotificationEmails from '../sendBatchNotificationEmails'
 
-const mockSendEmail = jest.fn(async () => true)
+const mockSendEmail = jest.fn(async (_email: {to: string}) => true)
 jest.mock('../../../../email/getMailManager', () => ({
   __esModule: true,
   default: () => ({sendEmail: mockSendEmail})
 }))
 jest.mock('../../../../email/ServerEnvironment', () => ({__esModule: true, default: jest.fn()}))
 type SummaryInput = {notificationCount: number; preferredName: string}
-const mockSummaryCreator = jest.fn(async (_summary: SummaryInput) => ({
-  subject: 'You have new notifications',
-  html: '',
-  body: ''
-}))
+const summaryEmail = {subject: 'You have new notifications', html: '', body: ''}
+const mockSummaryCreator = jest.fn(async (_summary: SummaryInput) => summaryEmail)
 jest.mock('../../../../email/notificationSummaryCreator', () => ({
   __esModule: true,
   default: (summary: SummaryInput) => mockSummaryCreator(summary)
 }))
+const mockLoggerError = jest.fn()
+jest.mock('../../../../utils/Logger', () => ({
+  Logger: {error: (...args: unknown[]) => mockLoggerError(...args)}
+}))
+let mockUserIdsWithRecentUnread: string[] = []
 jest.mock('../../../../postgres/getKysely', () => {
-  const usersWithRecentUnread = [
-    {userId: 'activeUser'},
-    {userId: 'deletedUser'},
-    {userId: 'leftTeamUser'}
-  ]
-  const visibleUnreadCounts: Record<string, string> = {activeUser: '2', leftTeamUser: '0'}
+  const visibleUnreadCounts: Record<string, string> = {
+    activeUser: '2',
+    otherActiveUser: '1',
+    leftTeamUser: '0'
+  }
   const createBuilder = () => {
     let userId = ''
     const builder = {
@@ -35,7 +36,7 @@ jest.mock('../../../../postgres/getKysely', () => {
         return builder
       },
       groupBy: () => builder,
-      execute: async () => usersWithRecentUnread,
+      execute: async () => mockUserIdsWithRecentUnread.map((userId) => ({userId})),
       executeTakeFirstOrThrow: async () => ({visibleUnreadCount: visibleUnreadCounts[userId]})
     }
     return builder
@@ -51,7 +52,8 @@ const users = [
     preferredName: 'Deleted',
     isRemoved: true
   },
-  {id: 'leftTeamUser', email: 'left@example.com', preferredName: 'Left', isRemoved: false}
+  {id: 'leftTeamUser', email: 'left@example.com', preferredName: 'Left', isRemoved: false},
+  {id: 'otherActiveUser', email: 'other@example.com', preferredName: 'Other', isRemoved: false}
 ]
 const context = {
   dataLoader: {
@@ -64,6 +66,12 @@ const context = {
 
 const resolve = sendBatchNotificationEmails
 if (typeof resolve !== 'function') throw new Error('resolver must be a function')
+
+beforeEach(() => {
+  mockUserIdsWithRecentUnread = ['activeUser', 'deletedUser', 'leftTeamUser']
+  mockSendEmail.mockImplementation(async () => true)
+  mockSummaryCreator.mockImplementation(async () => summaryEmail)
+})
 
 test('sends no notification summary to a removed user', async () => {
   const sentTo = await resolve({}, {}, context, {} as GraphQLResolveInfo)
@@ -95,4 +103,35 @@ test('does not report an email the mail provider failed to send', async () => {
   expect(mockSendEmail).toHaveBeenCalledTimes(1)
   expect(mockSendEmail).toHaveBeenCalledWith(expect.objectContaining({to: 'active@example.com'}))
   expect(sentTo).toEqual([])
+})
+
+test.each([
+  [
+    'rendering the summary',
+    () =>
+      mockSummaryCreator.mockImplementation(async ({preferredName}) => {
+        if (preferredName === 'Active') throw new Error('render failed')
+        return summaryEmail
+      })
+  ],
+  [
+    'sending the email',
+    () =>
+      mockSendEmail.mockImplementation(async ({to}) => {
+        if (to === 'active@example.com') throw new Error('send failed')
+        return true
+      })
+  ]
+])('still sends everyone else their email when %s fails for one person', async (_step, failFor) => {
+  mockUserIdsWithRecentUnread = ['activeUser', 'otherActiveUser']
+  failFor()
+
+  const sentTo = await resolve({}, {}, context, {} as GraphQLResolveInfo)
+
+  expect(sentTo).toEqual(['other@example.com'])
+  expect(mockSendEmail).toHaveBeenCalledWith(expect.objectContaining({to: 'other@example.com'}))
+  expect(mockLoggerError).toHaveBeenCalledTimes(1)
+  expect(mockLoggerError).toHaveBeenCalledWith(expect.any(String), expect.any(Error), {
+    userId: 'activeUser'
+  })
 })

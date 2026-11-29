@@ -242,24 +242,6 @@ const removeMember = async (owner: User, member: User) => {
   )
 }
 
-const markResponseRepliesWithoutResponseRead = () =>
-  getKysely()
-    .updateTable('Notification')
-    .set({status: 'READ'})
-    .where('type', '=', 'RESPONSE_REPLIED')
-    .where('status', '=', 'UNREAD')
-    .where(({not, exists, selectFrom}) =>
-      not(
-        exists(
-          selectFrom('TeamPromptResponse')
-            .select('TeamPromptResponse.id')
-            .whereRef('TeamPromptResponse.meetingId', '=', 'Notification.meetingId')
-            .whereRef('TeamPromptResponse.userId', '=', 'Notification.userId')
-        )
-      )
-    )
-    .execute()
-
 test('a member removed from a team no longer reads its thread through an old mention', async () => {
   const {owner, member} = await setUpMention()
   const notificationsBeforeRemoval = await send(
@@ -481,8 +463,6 @@ test('the digest counts only notifications the recipient can still see', async (
       {userId: outsider.userId, type: 'DISCUSSION_MENTIONED', meetingId: meetingOnLeftTeam}
     ])
   )
-
-  await markResponseRepliesWithoutResponseRead()
 
   const digest = await sendIntranet({query: SEND_BATCH_NOTIFICATION_EMAILS})
 

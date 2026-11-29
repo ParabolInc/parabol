@@ -6,6 +6,7 @@ import notificationSummaryCreator from '../../../email/notificationSummaryCreato
 import ServerEnvironment from '../../../email/ServerEnvironment'
 import getKysely from '../../../postgres/getKysely'
 import isNotificationVisible from '../../../postgres/isNotificationVisible'
+import {Logger} from '../../../utils/Logger'
 import isValid from '../../isValid'
 import type {MutationResolvers} from '../resolverTypes'
 
@@ -44,39 +45,46 @@ const sendBatchNotificationEmails: MutationResolvers['sendBatchNotificationEmail
 
   const sentEmailsOrNull = await Promise.all(
     users.map(async (user) => {
-      const {email, preferredName} = user
-      const tms = await dataLoader.get('teamIdsByUserId').load(user.id)
-      const {visibleUnreadCount} = await pg
-        .selectFrom('Notification')
-        .select(({fn}) => fn.countAll().as('visibleUnreadCount'))
-        .where('userId', '=', user.id)
-        .where('createdAt', '>', yesterday)
-        .where('status', '=', 'UNREAD')
-        .where(isNotificationVisible(tms))
-        .executeTakeFirstOrThrow()
-      const notificationCount = Number(visibleUnreadCount)
-      if (notificationCount === 0) return null
-      const authToken = new AuthToken({
-        sub: user.id,
-        tms,
-        rol: 'impersonate'
-      })
-      const environment = new ServerEnvironment({...context, authToken})
-      const {subject, html, body} = await notificationSummaryCreator({
-        preferredName,
-        notificationCount,
-        appOrigin,
-        environment
-      })
-      const mailManager = await getMailManager()
-      const isEmailSent = await mailManager.sendEmail({
-        to: email,
-        subject,
-        body,
-        html,
-        tags: ['type:notificationSummary']
-      })
-      return isEmailSent ? email : null
+      try {
+        const {email, preferredName} = user
+        const tms = await dataLoader.get('teamIdsByUserId').load(user.id)
+        const {visibleUnreadCount} = await pg
+          .selectFrom('Notification')
+          .select(({fn}) => fn.countAll().as('visibleUnreadCount'))
+          .where('userId', '=', user.id)
+          .where('createdAt', '>', yesterday)
+          .where('status', '=', 'UNREAD')
+          .where(isNotificationVisible(tms))
+          .executeTakeFirstOrThrow()
+        const notificationCount = Number(visibleUnreadCount)
+        if (notificationCount === 0) return null
+        const authToken = new AuthToken({
+          sub: user.id,
+          tms,
+          rol: 'impersonate'
+        })
+        const environment = new ServerEnvironment({...context, authToken})
+        const {subject, html, body} = await notificationSummaryCreator({
+          preferredName,
+          notificationCount,
+          appOrigin,
+          environment
+        })
+        const mailManager = await getMailManager()
+        const isEmailSent = await mailManager.sendEmail({
+          to: email,
+          subject,
+          body,
+          html,
+          tags: ['type:notificationSummary']
+        })
+        return isEmailSent ? email : null
+      } catch (error) {
+        Logger.error('sendBatchNotificationEmails: could not send the digest to a user', error, {
+          userId: user.id
+        })
+        return null
+      }
     })
   )
   return sentEmailsOrNull.filter(isValid)
