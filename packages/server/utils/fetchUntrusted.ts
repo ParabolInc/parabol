@@ -228,6 +228,14 @@ const agentOptions = {keepAlive: true, timeout: TIMEOUT_MS, lookup: safeLookup}
 const httpAgent = new GuardedHttpAgent(agentOptions)
 const httpsAgent = new GuardedHttpsAgent(agentOptions)
 
+// net.connect skips the lookup for an IP literal, so one is checked here, before a connection exists.
+// A hostname is left to safeLookup, which checks each new connection: resolving it here as well would
+// cost a DNS round trip on every request, even one that reuses a pooled socket
+const refuseBlockedIpLiteral = async (url: URL) => {
+  const hostname = getHostname(url)
+  if (net.isIP(hostname)) await resolveSafeAddresses(hostname)
+}
+
 const fetchOnce = async (
   url: URL,
   options: {
@@ -237,9 +245,7 @@ const fetchOnce = async (
     signal?: AbortSignal
   }
 ) => {
-  // Reject a bad destination before a request exists, so the guard never has to kill a connection.
-  // IP literals also need this: net.connect skips the lookup for them, leaving only verifyPeer.
-  await resolveSafeAddresses(getHostname(url))
+  await refuseBlockedIpLiteral(url)
   return fetch(url, {
     method: options.method ?? 'GET',
     headers: {'User-Agent': USER_AGENT, ...options.headers},
@@ -418,7 +424,7 @@ export const requestUntrusted = async (
 ) => {
   const url = parseHttpUrl(String(input))
   try {
-    await resolveSafeAddresses(getHostname(url))
+    await refuseBlockedIpLiteral(url)
     return await fetch(url, {
       ...init,
       redirect: 'manual',
