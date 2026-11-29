@@ -84,6 +84,27 @@ const resolveThread = () =>
     .where('id', '=', threadId)
     .execute()
 
+const sendAtTheSameTime = (messages: NewSupportMessage[]) => {
+  const allTransactionsAreOpen = makeBarrier(messages.length)
+  return Promise.all(
+    messages.map((message) =>
+      pg.transaction().execute(async (trx) => {
+        await allTransactionsAreOpen()
+        return insertSupportMessage(trx, message)
+      })
+    )
+  )
+}
+
+const expectTimesToFollowWriteOrder = async (messageIds: number[]) => {
+  const messages = await Promise.all(messageIds.map(getMessage))
+  const [writtenFirst, writtenSecond] = messages.sort((a, b) => a.id - b.id)
+  expect(writtenSecond!.createdAt.getTime()).toBeGreaterThanOrEqual(
+    writtenFirst!.createdAt.getTime()
+  )
+  expect((await getThread()).lastMessageAt).toEqual(writtenSecond!.createdAt)
+}
+
 const waitUntilASendIsWaitingOnTheThread = async () => {
   for (let attempt = 0; attempt < 200; attempt++) {
     const {rows} = await sql<{waiting: number}>`
@@ -267,6 +288,62 @@ test('a message with a NUL in it is stored without the NUL', async () => {
   const message = await getMessage(messageId)
   expect(message.plaintextContent).toBe('Null byte')
   expect(JSON.stringify(message.content)).toContain('Null byte')
+})
+
+test('two people writing at once get times in the order they wrote', async () => {
+  const messageIds = await sendAtTheSameTime([
+    newMessage(parseSupportMessageContent(doc('From the customer'))),
+    newMessage({
+      authorId: staffId,
+      isStaffAuthor: true,
+      ...parseSupportMessageContent(doc('From staff'))
+    })
+  ])
+  expect(new Set(messageIds).size).toBe(2)
+  await expectTimesToFollowWriteOrder(messageIds)
+})
+
+test('a message written later gets a later time, even from a transaction that began earlier', async () => {
+  let startWriting!: () => void
+  const mayStartWriting = new Promise<void>((resolve) => {
+    startWriting = resolve
+  })
+  let markBegun!: () => void
+  const hasBegun = new Promise<void>((resolve) => {
+    markBegun = resolve
+  })
+  const beganEarlier = pg.transaction().execute(async (trx) => {
+    markBegun()
+    await mayStartWriting
+    return insertSupportMessage(
+      trx,
+      newMessage({
+        authorId: staffId,
+        isStaffAuthor: true,
+        ...parseSupportMessageContent(doc('From staff'))
+      })
+    )
+  })
+  await hasBegun
+  await sleep(20)
+  let writtenFirst: number
+  try {
+    writtenFirst = await insert({...parseSupportMessageContent(doc('From the customer'))})
+  } finally {
+    startWriting()
+  }
+  const writtenSecond = await beganEarlier
+  expect(writtenSecond).toBeGreaterThan(writtenFirst)
+  await expectTimesToFollowWriteOrder([writtenFirst, writtenSecond])
+})
+
+test('two long messages that differ only after the first 2000 characters are two messages', async () => {
+  const sharedStart = 'y'.repeat(2000)
+  const first = await insert({...parseSupportMessageContent(doc(`${sharedStart}A`))})
+  const second = await insert({...parseSupportMessageContent(doc(`${sharedStart}B`))})
+  expect(second).not.toBe(first)
+  expect(await countMessages(sharedStart)).toBe(2)
+  expect(await insert({...parseSupportMessageContent(doc(`${sharedStart}A`))})).toBe(first)
 })
 
 test('a thread that does not exist is refused', async () => {

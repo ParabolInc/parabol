@@ -46,6 +46,7 @@ export default async function insertSupportMessage(
     .where('createdBy', '=', authorId)
     .where('isInternal', '=', isInternal)
     .where('plaintextContent', '=', plaintextContent)
+    .where('content', '=', content)
     .orderBy('createdAt', 'desc')
     .executeTakeFirst()
   if (replayedMessage) return replayedMessage.id

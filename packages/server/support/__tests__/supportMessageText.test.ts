@@ -45,6 +45,60 @@ test('the typed characters \\u0000 are kept, because they are not a NUL', () => 
   expect(JSON.stringify(content)).toContain('type \\\\u0000 here')
 })
 
+const paragraphOf = (...nodes: object[]) =>
+  JSON.stringify({type: 'doc', content: [{type: 'paragraph', content: nodes}]})
+
+test('a link whose address hides a NUL never stores a javascript: address', () => {
+  const {content} = parseSupportMessageContent(
+    paragraphOf({
+      type: 'text',
+      text: 'click',
+      marks: [{type: 'link', attrs: {href: 'java\u0000script:alert(1)'}}]
+    })
+  )
+  expect(JSON.stringify(content)).not.toContain('javascript:')
+})
+
+test('a link address is checked after its NULs are removed', () => {
+  const {content} = parseSupportMessageContent(
+    paragraphOf({
+      type: 'text',
+      text: 'click',
+      marks: [{type: 'link', attrs: {href: 'https://exa\u0000mple.com'}}]
+    })
+  )
+  expect(content.content?.[0]?.content?.[0]?.marks).toEqual([
+    {type: 'link', attrs: {href: 'https://example.com'}}
+  ])
+})
+
+test('a NUL inside a key cannot smuggle a link past the link check', () => {
+  const {content} = parseSupportMessageContent(
+    paragraphOf({
+      type: 'text',
+      text: 'click',
+      'mar\u0000ks': [{type: 'link', attrs: {href: 'javascript:alert(1)'}}]
+    })
+  )
+  expect(content.content?.[0]?.content).toEqual([{type: 'text', text: 'click'}])
+})
+
+test('an attribute whose name holds a NUL is dropped, not renamed', () => {
+  const {content} = parseSupportMessageContent(
+    JSON.stringify({
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          attrs: {'da\u0000ta': 'x', keep: 'y'},
+          content: [{type: 'text', text: 'Hi'}]
+        }
+      ]
+    })
+  )
+  expect(content.content?.[0]?.attrs).toEqual({keep: 'y'})
+})
+
 test('plain text or Markdown is refused with the parser’s message', () => {
   expect(() => parseSupportMessageContent('Hello')).toThrow(
     expect.objectContaining({extensions: {code: 'BAD_USER_INPUT'}})
