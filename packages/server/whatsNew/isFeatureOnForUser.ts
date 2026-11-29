@@ -25,10 +25,10 @@ const isFeatureOnForUser = async (
 ) => {
   const {scope} = getFeatureFlag(featureName)
   const ownerIds = await getOwnerIds(userId, scope, dataLoader)
-  const flags = await Promise.all(
+  const ownerFlagStates = await Promise.all(
     ownerIds.map((ownerId) => dataLoader.get('featureFlagByOwnerId').load({ownerId, featureName}))
   )
-  return flags.some(Boolean)
+  return ownerFlagStates.some(Boolean)
 }
 
 export default isFeatureOnForUser

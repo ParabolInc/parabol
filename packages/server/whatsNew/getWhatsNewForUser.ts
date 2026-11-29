@@ -26,7 +26,7 @@ const getWhatsNewForUser = async (
   )
   const readAtByEntryId = new Map(reads.map(({entryId, readAt}) => [entryId, readAt]))
   const now = Date.now()
-  const unexpiredEntries = whatsNewEntries.flatMap((entry, registryIndex) => {
+  const unarchivedEntries = whatsNewEntries.flatMap((entry, registryIndex) => {
     const deliveredAt = deliveredAtByEntryId.get(entry.id)
     if (!deliveredAt) return []
     const expiresAt = new Date(deliveredAt.getTime() + ms(`${entry.expiresInDays}d`))
@@ -35,11 +35,11 @@ const getWhatsNewForUser = async (
     return [{entry, deliveredAt, expiresAt, readAt, registryIndex}]
   })
   const needsMetByEntry = await Promise.all(
-    unexpiredEntries.map(({entry}) =>
+    unarchivedEntries.map(({entry}) =>
       entry.needs ? isFeatureOnForUser(userId, entry.needs, dataLoader) : true
     )
   )
-  return unexpiredEntries
+  return unarchivedEntries
     .filter((_, index) => needsMetByEntry[index])
     .sort(
       (a, b) =>
