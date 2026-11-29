@@ -139,6 +139,8 @@ const MeetingsDash = (props: Props) => {
       .filter((group) => group.series.length > 0)
   }, [seriesGroups, dashSearch, teamFilterIds])
   const maybeTabletPlus = useBreakpoint(Breakpoint.FUZZY_TABLET)
+  const isDesktop = useBreakpoint(Breakpoint.SIDEBAR_LEFT)
+  const fabClearance = isDesktop ? undefined : 'pb-20'
   const cardsPerRow = useCardsPerRow(meetingsDashRef)
   const hasFilteredMeetings =
     filteredMeetings.length > 0 ||
@@ -151,7 +153,9 @@ const MeetingsDash = (props: Props) => {
     <>
       <MeetingsDashHeader viewerRef={viewer} />
       {hasFilteredMeetings ? (
-        <div className={cn('relative flex flex-wrap', maybeTabletPlus ? 'px-5' : 'p-4')}>
+        <div
+          className={cn('relative flex flex-wrap', maybeTabletPlus ? 'px-5' : 'p-4', fabClearance)}
+        >
           <AnimatePresence initial={false}>
             {filteredSeriesGroups.map((group) => {
               // a single series narrowed by the team filter is just a normal card
@@ -196,7 +200,13 @@ const MeetingsDash = (props: Props) => {
             isTeamFilterSelected={!!teamFilterIds}
           />
           {!teamFilterIds ? (
-            <div className={cn('relative flex flex-wrap', maybeTabletPlus ? 'p-0' : 'p-4')}>
+            <div
+              className={cn(
+                'relative flex flex-wrap',
+                maybeTabletPlus ? 'p-0' : 'p-4',
+                fabClearance
+              )}
+            >
               <DemoMeetingCard type='teamHealth' />
               <DemoMeetingCard type='retrospective' />
               <TutorialMeetingCard type='retro' />
