@@ -400,6 +400,7 @@
           "UpsertTeamPromptResponsePayload": "./types/UpsertTeamPromptResponsePayload#UpsertTeamPromptResponsePayloadSource",
           "User": "../../postgres/types/index#User as UserDB",
           "UserLogInPayload": "./types/UserLogInPayload#UserLogInPayloadSource",
+          "WhatsNewEntry": "../../whatsNew/getWhatsNewForUser#UserWhatsNewEntry",
           "RenamePokerTemplateScalePayload": "./types/RenamePokerTemplateScalePayload#RenamePokerTemplateScalePayloadSource",
           "ResetPasswordPayload": "./types/ResetPasswordPayload#ResetPasswordPayloadSource",
           "RevokeOAuthAPIGrantPayload": "./types/RevokeOAuthAPIGrantPayload#RevokeOAuthAPIGrantPayloadSource",

@@ -228,6 +228,11 @@ type User {
   notifications(first: Int!, after: DateTime, types: [NotificationEnum!]): NotificationConnection!
 
   """
+  The What's new entries the viewer can see, newest first: unread ones until they expire, and every one they opened
+  """
+  whatsNew: [WhatsNewEntry!]!
+
+  """
   get a single organization
   """
   organization(
