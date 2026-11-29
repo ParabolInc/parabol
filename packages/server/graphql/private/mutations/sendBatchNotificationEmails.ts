@@ -21,7 +21,7 @@ const sendBatchNotificationEmails: MutationResolvers['sendBatchNotificationEmail
   // associated notifications.
   const now = Date.now()
   const yesterday = new Date(now - ms('1d'))
-  const candidates = await pg
+  const usersWithRecentUnread = await pg
     .selectFrom('Notification')
     .select('userId')
     .distinct()
@@ -34,13 +34,15 @@ const sendBatchNotificationEmails: MutationResolvers['sendBatchNotificationEmail
   // progressed to the next stage.
 
   const {dataLoader} = context
-  const users = (await dataLoader.get('users').loadMany(candidates.map(({userId}) => userId)))
+  const users = (
+    await dataLoader.get('users').loadMany(usersWithRecentUnread.map(({userId}) => userId))
+  )
     .filter(isValid)
     .filter((user) => !user.isRemoved)
 
   // :TODO: (jmtaber129): Filter out users whose only notification is a team invitation
 
-  const emailsSent = await Promise.all(
+  const sentEmailsOrNull = await Promise.all(
     users.map(async (user) => {
       const {email, preferredName} = user
       const tms = await dataLoader.get('teamIdsByUserId').load(user.id)
@@ -67,17 +69,17 @@ const sendBatchNotificationEmails: MutationResolvers['sendBatchNotificationEmail
         environment
       })
       const mailManager = await getMailManager()
-      await mailManager.sendEmail({
+      const isEmailSent = await mailManager.sendEmail({
         to: email,
         subject,
         body,
         html,
         tags: ['type:notificationSummary']
       })
-      return email
+      return isEmailSent ? email : null
     })
   )
-  return emailsSent.filter(isValid)
+  return sentEmailsOrNull.filter(isValid)
 }
 
 export default sendBatchNotificationEmails

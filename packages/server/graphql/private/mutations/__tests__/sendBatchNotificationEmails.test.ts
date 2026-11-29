@@ -8,17 +8,22 @@ jest.mock('../../../../email/getMailManager', () => ({
   default: () => ({sendEmail: mockSendEmail})
 }))
 jest.mock('../../../../email/ServerEnvironment', () => ({__esModule: true, default: jest.fn()}))
-const mockSummaryCreator = jest.fn(async (_summary: {notificationCount: number}) => ({
+type SummaryInput = {notificationCount: number; preferredName: string}
+const mockSummaryCreator = jest.fn(async (_summary: SummaryInput) => ({
   subject: 'You have new notifications',
   html: '',
   body: ''
 }))
 jest.mock('../../../../email/notificationSummaryCreator', () => ({
   __esModule: true,
-  default: (summary: {notificationCount: number}) => mockSummaryCreator(summary)
+  default: (summary: SummaryInput) => mockSummaryCreator(summary)
 }))
 jest.mock('../../../../postgres/getKysely', () => {
-  const candidates = [{userId: 'activeUser'}, {userId: 'deletedUser'}, {userId: 'leftTeamUser'}]
+  const usersWithRecentUnread = [
+    {userId: 'activeUser'},
+    {userId: 'deletedUser'},
+    {userId: 'leftTeamUser'}
+  ]
   const visibleUnreadCounts: Record<string, string> = {activeUser: '2', leftTeamUser: '0'}
   const createBuilder = () => {
     let userId = ''
@@ -30,7 +35,7 @@ jest.mock('../../../../postgres/getKysely', () => {
         return builder
       },
       groupBy: () => builder,
-      execute: async () => candidates,
+      execute: async () => usersWithRecentUnread,
       executeTakeFirstOrThrow: async () => ({visibleUnreadCount: visibleUnreadCounts[userId]})
     }
     return builder
@@ -73,5 +78,21 @@ test('sends no summary to someone whose new notifications are all hidden', async
 
   expect(sentTo).toEqual(['active@example.com'])
   expect(mockSendEmail).not.toHaveBeenCalledWith(expect.objectContaining({to: 'left@example.com'}))
-  expect(mockSummaryCreator).toHaveBeenCalledWith(expect.objectContaining({notificationCount: 2}))
+  expect(mockSummaryCreator).toHaveBeenCalledTimes(1)
+  expect(mockSummaryCreator).toHaveBeenCalledWith(
+    expect.objectContaining({preferredName: 'Active', notificationCount: 2})
+  )
+  expect(mockSummaryCreator).not.toHaveBeenCalledWith(
+    expect.objectContaining({preferredName: 'Left'})
+  )
+})
+
+test('does not report an email the mail provider failed to send', async () => {
+  mockSendEmail.mockResolvedValueOnce(false)
+
+  const sentTo = await resolve({}, {}, context, {} as GraphQLResolveInfo)
+
+  expect(mockSendEmail).toHaveBeenCalledTimes(1)
+  expect(mockSendEmail).toHaveBeenCalledWith(expect.objectContaining({to: 'active@example.com'}))
+  expect(sentTo).toEqual([])
 })
