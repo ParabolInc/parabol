@@ -19,7 +19,7 @@ import {
 } from '~/ui/icons'
 import type {MobileDashSidebar_viewer$key} from '../../__generated__/MobileDashSidebar_viewer.graphql'
 import useFeatureLaunch from '../../hooks/useFeatureLaunch'
-import useHasOrgFeatureFlag from '../../hooks/useHasOrgFeatureFlag'
+import useHasActivities from '../../hooks/useHasActivities'
 import {cn} from '../../ui/cn'
 import {
   AUTHENTICATION_PAGE,
@@ -71,7 +71,7 @@ const MobileDashSidebar = (props: Props) => {
       fragment MobileDashSidebar_viewer on User {
         ...StandardHub_viewer
         ...DashNavList_viewer
-        ...useHasOrgFeatureFlag_viewer @arguments(featureName: "Activities")
+        ...useHasActivities_viewer
         lastMetAt
         organizations {
           id
@@ -81,7 +81,7 @@ const MobileDashSidebar = (props: Props) => {
     `,
     viewerRef
   )
-  const hasActivities = useHasOrgFeatureFlag(viewer)
+  const hasActivities = useHasActivities(viewer)
   const [reportsLaunch, dismissReportsLaunch] = useFeatureLaunch('reports', !!viewer?.lastMetAt)
   if (!viewer) return null
   const {organizations} = viewer

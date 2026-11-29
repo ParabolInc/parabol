@@ -17,7 +17,7 @@ import {
 } from '~/ui/icons'
 import type {DashSidebar_viewer$key} from '../../__generated__/DashSidebar_viewer.graphql'
 import useFeatureLaunch from '../../hooks/useFeatureLaunch'
-import useHasOrgFeatureFlag from '../../hooks/useHasOrgFeatureFlag'
+import useHasActivities from '../../hooks/useHasActivities'
 import {SearchDialog} from '../../modules/search/SearchDialog'
 import {cn} from '../../ui/cn'
 import {
@@ -55,7 +55,7 @@ const DashSidebar = (props: Props) => {
       fragment DashSidebar_viewer on User {
         ...StandardHub_viewer
         ...DashNavList_viewer
-        ...useHasOrgFeatureFlag_viewer @arguments(featureName: "Activities")
+        ...useHasActivities_viewer
         lastMetAt
         organizations {
           id
@@ -65,7 +65,7 @@ const DashSidebar = (props: Props) => {
     `,
     viewerRef
   )
-  const hasActivities = useHasOrgFeatureFlag(viewer)
+  const hasActivities = useHasActivities(viewer)
   const [reportsLaunch, dismissReportsLaunch] = useFeatureLaunch('reports', !!viewer?.lastMetAt)
 
   if (!viewer) return null

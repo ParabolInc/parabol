@@ -6,7 +6,7 @@ import {useFragment} from 'react-relay'
 import {commitLocalUpdate} from 'relay-runtime'
 import type {TopBarSearch_viewer$key} from '~/__generated__/TopBarSearch_viewer.graphql'
 import useAtmosphere from '~/hooks/useAtmosphere'
-import useHasOrgFeatureFlag from '~/hooks/useHasOrgFeatureFlag'
+import useHasActivities from '~/hooks/useHasActivities'
 import {useSearchDialog} from '~/modules/search/SearchContext'
 import {Input} from '~/ui/Input/Input'
 import {Close, Search} from '~/ui/icons'
@@ -40,12 +40,12 @@ const TopBarSearch = (props: Props) => {
     graphql`
       fragment TopBarSearch_viewer on User {
         dashSearch
-        ...useHasOrgFeatureFlag_viewer @arguments(featureName: "Activities")
+        ...useHasActivities_viewer
       }
     `,
     viewerRef
   )
-  const hasActivities = useHasOrgFeatureFlag(viewer)
+  const hasActivities = useHasActivities(viewer)
   const dashSearch = viewer?.dashSearch ?? ''
   const inputRef = useRef<HTMLInputElement>(null)
   const atmosphere = useAtmosphere()
