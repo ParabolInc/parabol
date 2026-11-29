@@ -4,12 +4,19 @@ import type {MigrationConfig} from 'kysely/migration'
 // CREATE INDEX CONCURRENTLY keeps Notification writable while the index builds, and pg forbids it in a transaction.
 export const config: MigrationConfig = {transaction: false}
 
+const isIndexValid = async (db: Kysely<any>, name: string) => {
+  const {rows} = await sql<{indisvalid: boolean}>`
+    SELECT indisvalid FROM pg_index WHERE indexrelid = to_regclass(${`"${name}"`})`.execute(db)
+  return rows[0]?.indisvalid === true
+}
+
 const createIndexConcurrently = async (
   db: Kysely<any>,
   name: string,
   columns: string[],
   where?: RawBuilder<unknown>
 ) => {
+  if (await isIndexValid(db, name)) return
   await sql`DROP INDEX CONCURRENTLY IF EXISTS ${sql.id(name)}`.execute(db)
   await sql`CREATE INDEX CONCURRENTLY ${sql.id(name)} ON "Notification" (${sql.join(columns.map((column) => sql.id(column)))}) ${where ? sql`WHERE ${where}` : sql``}`.execute(
     db
@@ -32,11 +39,7 @@ export async function up(db: Kysely<any>): Promise<void> {
     sql`"pageId" IS NOT NULL`
   )
 
-  const {rows} = await sql<{indisvalid: boolean}>`
-    SELECT i.indisvalid FROM pg_index i
-    JOIN pg_class c ON c.oid = i.indexrelid
-    WHERE c.relname = 'idx_Notification_userId_createdAt'`.execute(db)
-  if (rows[0]?.indisvalid !== true) {
+  if (!(await isIndexValid(db, 'idx_Notification_userId_createdAt'))) {
     throw new Error(
       'idx_Notification_userId_createdAt is not valid; keeping idx_Notification_userId'
     )
