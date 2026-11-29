@@ -1,5 +1,4 @@
 import type {GraphQLResolveInfo} from 'graphql'
-import {sql} from 'kysely'
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import findStageById from 'parabol-client/utils/meetings/findStageById'
 import getEndMeetingEffects from 'parabol-client/utils/meetings/getEndMeetingEffects'
@@ -14,6 +13,7 @@ import {Logger} from '../../../utils/Logger'
 import logError from '../../../utils/logError'
 import publish from '../../../utils/publish'
 import type {InternalContext} from '../../graphql'
+import claimMeetingEnd from './claimMeetingEnd'
 import gatherInsights, {gatherRetroInsights} from './gatherInsights'
 import {generateRetroSummary} from './generateRetroSummary'
 import generateWholeMeetingSentimentScore from './generateWholeMeetingSentimentScore'
@@ -64,6 +64,7 @@ const safeEndRetrospective = async ({
   const subOptions = {mutatorId, operationId}
 
   // RESOLUTION
+  await claimMeetingEnd(meetingId)
   const currentStageRes = findStageById(phases, facilitatorStageId)
   if (currentStageRes) {
     const {stage} = currentStageRes
@@ -86,7 +87,6 @@ const safeEndRetrospective = async ({
   await getKysely()
     .updateTable('NewMeeting')
     .set({
-      endedAt: sql`CURRENT_TIMESTAMP`,
       phases: JSON.stringify(phases),
       usedReactjis: JSON.stringify(usedReactjis),
       engagement,

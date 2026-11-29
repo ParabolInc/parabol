@@ -1,17 +1,15 @@
 import type {GraphQLResolveInfo} from 'graphql'
-import {sql} from 'kysely'
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import TimelineEventTeamHealthComplete from '../../../database/types/TimelineEventTeamHealthComplete'
 import {sendSummaryEmail} from '../../../email/sendSummaryEmail'
 import {meetingsEnded} from '../../../metricsHandler'
 import getKysely from '../../../postgres/getKysely'
 import type {TeamHealthMeeting} from '../../../postgres/types/Meeting'
-import {getUserId} from '../../../utils/authorization'
 import {Logger} from '../../../utils/Logger'
 import logError from '../../../utils/logError'
 import publish from '../../../utils/publish'
-import standardError from '../../../utils/standardError'
 import type {InternalContext} from '../../graphql'
+import claimMeetingEnd from './claimMeetingEnd'
 import gatherInsights from './gatherInsights'
 import {IntegrationNotifier} from './notifications/IntegrationNotifier'
 import queueTeamHealthCategorySummaries from './queueTeamHealthCategorySummaries'
@@ -38,18 +36,13 @@ const safeEndTeamHealth = async ({
   info: GraphQLResolveInfo
 }) => {
   const pg = getKysely()
-  const {authToken, socketId: mutatorId, dataLoader} = context
+  const {socketId: mutatorId, dataLoader} = context
   const operationId = dataLoader.share()
   const subOptions = {mutatorId, operationId}
-  const viewerId = getUserId(authToken)
-  const {endedAt, id: meetingId, teamId} = meeting
-
-  if (endedAt)
-    return standardError(new Error('Meeting already ended'), {
-      userId: viewerId
-    })
+  const {id: meetingId, teamId} = meeting
 
   // RESOLUTION
+  await claimMeetingEnd(meetingId)
   const [insights, phases, team, teamMembers] = await Promise.all([
     gatherInsights(meeting, dataLoader),
     sortTeamHealthResultStages(meeting, dataLoader),
@@ -62,7 +55,6 @@ const safeEndTeamHealth = async ({
   await pg
     .updateTable('NewMeeting')
     .set({
-      endedAt: sql`CURRENT_TIMESTAMP`,
       phases: JSON.stringify(phases),
       usedReactjis: JSON.stringify(insights.usedReactjis),
       engagement: insights.engagement
