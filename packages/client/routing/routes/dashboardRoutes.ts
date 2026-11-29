@@ -1,5 +1,8 @@
 import {createRoute, lazyRouteComponent} from '@tanstack/react-router'
 import dashboardQuery, {type DashboardQuery} from '../../__generated__/DashboardQuery.graphql'
+import meetingsDashRouteQuery, {
+  type MeetingsDashRouteQuery
+} from '../../__generated__/MeetingsDashRouteQuery.graphql'
 import newMeetingSummaryQuery, {
   type NewMeetingSummaryQuery
 } from '../../__generated__/NewMeetingSummaryQuery.graphql'
@@ -37,6 +40,9 @@ export const dashboardLayoutRoute = createRoute({
 export const meetingsRoute = createRoute({
   getParentRoute: () => dashboardLayoutRoute,
   path: 'meetings',
+  loader: async ({context: {queryRefs}}) => ({
+    queryRef: await queryRefs.load<MeetingsDashRouteQuery>(meetingsDashRouteQuery, {})
+  }),
   component: lazyRouteComponent(
     () => import(/* webpackChunkName: 'MeetingsDash' */ '../../components/MeetingsDashRoute')
   )
