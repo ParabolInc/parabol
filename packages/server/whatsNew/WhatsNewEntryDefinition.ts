@@ -1,0 +1,12 @@
+import type {FeatureFlagName} from '../utils/featureFlags'
+
+export interface WhatsNewEntryDefinition {
+  id: string
+  title: string
+  body: string[]
+  image: {src: string; alt: string}
+  media?: {url: string; label: string}
+  action: {label: string; path: `/${string}`}
+  expiresInDays: number
+  needs?: FeatureFlagName
+}
