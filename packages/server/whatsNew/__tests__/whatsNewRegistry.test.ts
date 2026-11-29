@@ -87,19 +87,17 @@ test.each<[string, WhatsNewEntryDefinition, string]>([
   expect(getEntryProblems(entry, fileName).some((problem) => problem.startsWith(field))).toBe(true)
 })
 
-const soonestFlag = Object.values(FEATURE_FLAGS).sort(
-  (a, b) => a.expiresAt.getTime() - b.expiresAt.getTime()
-)[0]
+const soonestUnexpiredFlag = Object.values(FEATURE_FLAGS)
+  .filter((flag) => flag.expiresAt.getTime() > Date.now())
+  .sort((a, b) => a.expiresAt.getTime() - b.expiresAt.getTime())[0]
 
-if (soonestFlag) {
+if (soonestUnexpiredFlag) {
   test('a needs flag that expires before the entry would is reported', () => {
     const entryNeedingSoonestFlag: WhatsNewEntryDefinition = {
       ...fixtureEntry,
-      needs: soonestFlag.featureName,
-      expiresInDays: Math.max(
-        1,
-        Math.ceil((soonestFlag.expiresAt.getTime() - Date.now()) / ms('1d')) + 1
-      )
+      needs: soonestUnexpiredFlag.featureName,
+      expiresInDays:
+        Math.ceil((soonestUnexpiredFlag.expiresAt.getTime() - Date.now()) / ms('1d')) + 1
     }
     expect(
       getEntryProblems(entryNeedingSoonestFlag, 'fixtureEntry').some((problem) =>
