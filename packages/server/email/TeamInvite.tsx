@@ -162,7 +162,7 @@ const TeamInvite = (props: TeamInviteProps) => {
               <Section style={logoCellStyle}>
                 <a href={makeAppURL(appOrigin, 'me')} style={logoLinkStyle}>
                   <Img
-                    alt='Parabol, Inc. Logo'
+                    alt='Parabol Logo'
                     height={42}
                     src={`${ExternalLinks.EMAIL_CDN}email-header-branding-color@3x.png`}
                     width={204}
