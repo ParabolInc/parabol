@@ -12,11 +12,13 @@ const ActivitiesEmpty = (props: Props) => {
   const {name, isTeamFilterSelected} = props
   return (
     <div className='flex flex-col px-2 py-4'>
-      <MeetingsDashEmpty
-        name={name}
-        message={EmptyMeetingViewMessage.NO_ACTIVE_MEETINGS_ON_THE_TEAM}
-        isTeamFilterSelected={isTeamFilterSelected}
-      />
+      <div className='px-1'>
+        <MeetingsDashEmpty
+          name={name}
+          message={EmptyMeetingViewMessage.NO_ACTIVE_MEETINGS_ON_THE_TEAM}
+          isTeamFilterSelected={isTeamFilterSelected}
+        />
+      </div>
       {!isTeamFilterSelected ? (
         <div className='relative flex flex-wrap'>
           <DemoMeetingCard type='teamHealth' />
