@@ -316,10 +316,10 @@ test('a viewer on no team still gets KICKED_OUT and TEAM_ARCHIVED rows about the
     {bearerToken: await tokenFor(member.userId, [])}
   )
 
-  const types = nodesOf(notificationsOnNoTeam).map(({type}) => type)
-  expect(types).toContain('KICKED_OUT')
-  expect(types).toContain('TEAM_ARCHIVED')
-  expect(types).not.toContain('DISCUSSION_MENTIONED')
+  const notificationTypesOnNoTeam = nodesOf(notificationsOnNoTeam).map(({type}) => type)
+  expect(notificationTypesOnNoTeam).toContain('KICKED_OUT')
+  expect(notificationTypesOnNoTeam).toContain('TEAM_ARCHIVED')
+  expect(notificationTypesOnNoTeam).not.toContain('DISCUSSION_MENTIONED')
 })
 
 test('rejoining the team shows the mention again', async () => {
@@ -404,26 +404,26 @@ test('marking an old mention read after leaving does not return its thread', asy
     ({type}) => type === 'KICKED_OUT'
   )!.id
 
-  const hiddenMarkReadResult = await send(
+  const hiddenStatusChangeResult = await send(
     SET_NOTIFICATION_STATUS,
     {notificationId: mentionId, status: 'UNREAD'},
     formerMemberAuth
   )
 
-  expect(hiddenMarkReadResult.setNotificationStatus.notification).toBeNull()
-  expect(JSON.stringify(hiddenMarkReadResult)).not.toContain(SECRET_TEXT)
+  expect(hiddenStatusChangeResult.setNotificationStatus.notification).toBeNull()
+  expect(JSON.stringify(hiddenStatusChangeResult)).not.toContain(SECRET_TEXT)
   const mentionRow = await getKysely()
     .selectFrom('Notification')
     .select('status')
     .where('id', '=', mentionId)
     .executeTakeFirstOrThrow()
   expect(mentionRow.status).toBe('UNREAD')
-  const kickedOutMarkReadData = await send(
+  const kickedOutMarkedRead = await send(
     SET_NOTIFICATION_STATUS,
     {notificationId: kickedOutId, status: 'READ'},
     formerMemberAuth
   )
-  expect(kickedOutMarkReadData.setNotificationStatus.notification).toEqual({
+  expect(kickedOutMarkedRead.setNotificationStatus.notification).toEqual({
     id: kickedOutId,
     status: 'READ'
   })
