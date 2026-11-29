@@ -591,4 +591,15 @@ type User {
   The OAuth 2.0 application behind an authorization request, or null if the request is invalid
   """
   oauthAuthorizationRequest(request: OAuthAuthorizationRequestInput!): OAuthAuthorizationRequest
+  """
+  The support conversations the viewer is in, newest message first
+  """
+  supportThreads(
+    "Only conversations with this status"
+    status: SupportThreadStatusEnum
+  ): [SupportThread!]!
+  """
+  One support conversation the viewer is in, or null
+  """
+  supportThread("supportThread:<code>" id: ID!): SupportThread
 }

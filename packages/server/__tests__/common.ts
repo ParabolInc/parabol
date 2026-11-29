@@ -10,6 +10,9 @@ import AuthToken from '../database/types/AuthToken'
 import getKysely from '../postgres/getKysely'
 import encodeAuthToken from '../utils/encodeAuthToken'
 
+export const toAuthCookie = (authToken: AuthToken) =>
+  `__Host-Http-authToken=${encodeAuthToken(authToken)}`
+
 export const HOST =
   process.env.HOST === 'localhost' ? `localhost:${process.env.PORT}` : process.env.HOST!
 export const PROTOCOL = process.env.PROTO || 'http'
@@ -312,6 +315,53 @@ export const signUpWithEmail = async (emailInput: string) => {
 
 export const signUp = async () => {
   return signUpWithEmail(getTestEmail())
+}
+
+const CREATE_PERSONAL_ACCESS_TOKEN = `
+  mutation CreatePersonalAccessToken(
+    $name: String!
+    $scopes: [OAuthScopeEnum!]!
+    $expiresAt: DateTime!
+    $grantedOrgIds: [ID!]
+    $grantedTeamIds: [ID!]
+    $grantedPageIds: [ID!]
+  ) {
+    createPersonalAccessToken(
+      name: $name
+      scopes: $scopes
+      expiresAt: $expiresAt
+      grantedOrgIds: $grantedOrgIds
+      grantedTeamIds: $grantedTeamIds
+      grantedPageIds: $grantedPageIds
+    ) {
+      token
+    }
+  }
+`
+
+export type PersonalAccessTokenGrants = {
+  grantedOrgIds: string[] | null
+  grantedTeamIds: string[] | null
+  grantedPageIds: string[] | null
+}
+
+export const createPersonalAccessToken = async (
+  cookie: string,
+  scopes: string[],
+  grants: PersonalAccessTokenGrants
+) => {
+  const res = await sendPublic({
+    query: CREATE_PERSONAL_ACCESS_TOKEN,
+    variables: {
+      name: 'test token',
+      scopes,
+      expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+      ...grants
+    },
+    cookie
+  })
+  expect(res.errors).toBeUndefined()
+  return res.data.createPersonalAccessToken.token as string
 }
 
 export const createOrgAdmin = async (email: string) => {

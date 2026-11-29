@@ -19,6 +19,7 @@ import {isReportTeamHealthCheck} from './rules/isReportTeamHealthCheck'
 import {isRestoringOwnTrashedPage} from './rules/isRestoringOwnTrashedPage'
 import {isSet} from './rules/isSet'
 import isSuperUser from './rules/isSuperUser'
+import {isSupportThreadMember} from './rules/isSupportThreadMember'
 import {isTaskVisibleToViewer} from './rules/isTaskVisibleToViewer'
 import {isTeamMember} from './rules/isTeamMember'
 import {isTeamMemberOfMeeting} from './rules/isTeamMemberOfMeeting'
@@ -58,6 +59,8 @@ const canAdministerTeam = or(
   isTeamMember<'Team.id'>('source.id'),
   isViewerBillingLeader<'Team.orgId'>('source.orgId')
 )
+const isSupportChatEnabled = isEnvVarTrue('SUPPORT_CHAT_ENABLED')
+const canReadSupportThreads = and(isSupportChatEnabled, isUserSelf, hasTokenAudience(['action']))
 
 const permissionMap: PermissionMap<Resolvers> = {
   Mutation: {
@@ -778,6 +781,13 @@ const permissionMap: PermissionMap<Resolvers> = {
     preferredName: allow,
     rasterPicture: allow,
     search: and(or(isSuperUser, isUserSelf), hasSearchTypeScope),
+    supportThreads: redactUnless(canReadSupportThreads),
+    supportThread: redactUnless(
+      and(
+        canReadSupportThreads,
+        or(isSupportThreadMember<'User.supportThread'>('args.id'), isSuperUser)
+      )
+    ),
     meetingMember: and(isUserSelf, isTeamMemberOfMeeting<'User.meetingMember'>('args.meetingId')),
     similarReflectionGroups: and(
       isUserSelf,
@@ -798,6 +808,13 @@ const permissionMap: PermissionMap<Resolvers> = {
       )
     ),
     teamMember: and(isUserSelf, isTeamMember<'User.teamMember'>('args.teamId'))
+  },
+  SupportThread: {
+    '*': or(isSupportThreadMember<'SupportThread.id'>('source.id'), isSuperUser),
+    id: allow
+  },
+  SupportAuthor: {
+    userId: redactUnless(or(isSuperUser, not(isTrue<'SupportAuthor.isStaff'>('source.isStaff'))))
   },
   // Anyone handed a Page (an ancestor in a breadcrumb, a notification) gets the fields to show and
   // link to it, plus their own access to it. A synced block page's title is withheld unless the viewer can open it
