@@ -27,6 +27,7 @@ const devServersConfig: Configuration = {
       DOTENV,
       INIT_PUBLIC_PATH,
       path.join(PROJECT_ROOT, 'scripts/toolboxSrc/primeIntegrations.ts'),
+      path.join(PROJECT_ROOT, 'scripts/toolboxSrc/primeWhatsNew.ts'),
       path.join(SERVER_ROOT, 'server.ts')
     ],
     embedder: [
