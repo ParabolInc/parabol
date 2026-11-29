@@ -56,7 +56,9 @@ export async function up(db: Kysely<any>): Promise<void> {
     .addColumn('isInternal', 'boolean', (col) => col.notNull().defaultTo(false))
     .addColumn('source', sql`"SupportMessageSourceEnum"`, (col) => col.notNull().defaultTo('app'))
     .addColumn('emailMessageId', 'varchar(255)', (col) => col.unique())
-    .addColumn('createdAt', 'timestamptz', (col) => col.defaultTo(sql`now()`).notNull())
+    .addColumn('createdAt', 'timestamptz', (col) =>
+      col.defaultTo(sql`date_trunc('milliseconds', now())`).notNull()
+    )
     .addColumn('updatedAt', 'timestamptz', (col) => col.defaultTo(sql`now()`).notNull())
     .execute()
 
