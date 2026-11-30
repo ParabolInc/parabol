@@ -70,6 +70,9 @@ interface Window {
     GLOBAL_BANNER_COLOR: string
     GIF_PROVIDER: 'gifabol' | 'klipy' | ''
     IS_SINGLE_ORG: boolean
+    SUPPORT_CHAT_ENABLED: boolean
+    SUPPORT_EMAIL_ENABLED: boolean
+    SUPPORT_EMAIL_ADDRESS: string
   }
 }
 declare type Json = null | boolean | number | string | Json[] | {[key: string]: Json}
