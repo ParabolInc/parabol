@@ -810,6 +810,7 @@ const permissionMap: PermissionMap<Resolvers> = {
       and(isUserSelf, isViewerOnOrg<'User.organizationUser'>('args.orgId'))
     ),
     unreadNotificationCount: and(isUserSelf, hasUnrestrictedGrant),
+    notification: and(isUserSelf, hasUnrestrictedGrant),
     notifications: and(isUserSelf, hasUnrestrictedGrant),
     whatsNew: and(isUserSelf, hasUnrestrictedGrant),
     oauthAuthorizationRequest: and(isUserSelf, hasTokenAudience(['action'])),
