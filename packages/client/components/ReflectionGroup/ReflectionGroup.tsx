@@ -312,6 +312,7 @@ const ReflectionGroup = (props: Props) => {
           reflectionGroupId={reflectionGroupId}
           openSpotlight={openSpotlight}
           isBehindSpotlight={isBehindSpotlight}
+          isStacked={portalStatus === PortalStatus.Mounted || portalStatus === PortalStatus.Exiting}
         />
       )}
       <div
@@ -374,7 +375,7 @@ const ReflectionGroup = (props: Props) => {
               className={cn(
                 'relative transition-colors duration-300',
                 isHeadlineMounted && 'rounded-b-card',
-                showHeader && 'bg-surface-raised'
+                showHeader && 'bg-surface-group-card'
               )}
               ref={stackRef}
             >
@@ -407,7 +408,8 @@ const ReflectionGroup = (props: Props) => {
                     ref={isFront ? frontSlotRef : undefined}
                     className={cn(
                       'bottom-0 left-0 outline-0',
-                      isFront ? 'relative' : 'absolute',
+                      isFront ? 'relative' : 'absolute [&_[data-card-action]]:invisible',
+                      !isFront && showHeader && '[&_[data-reflection-card]]:bg-surface-group-card',
                       isHidden && 'invisible'
                     )}
                     style={{

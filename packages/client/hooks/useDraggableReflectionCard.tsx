@@ -74,6 +74,12 @@ const useRemotelyDraggedCard = (
     ? [...spotlightResultGroups.map(({id}) => id), spotlightGroupId]
     : []
   const spotlightAnimRef = useRef<number | null>(null)
+  // By the time the drag shows up here, the card has already left its group
+  const wasEmbeddedRef = useRef(false)
+  useEffect(() => {
+    if (staticIdx === -1) return
+    wasEmbeddedRef.current = !!drag.ref?.querySelector('[data-embedded]')
+  })
   const setRemoteCard = (
     isClose: boolean,
     timeRemaining: number,
@@ -117,6 +123,8 @@ const useRemotelyDraggedCard = (
                 }
           }
           animation={animation}
+          isJoiningGroup={isClose && !!drag.ref.querySelector('[data-embedded]')}
+          isLeavingGroup={wasEmbeddedRef.current}
           reflection={reflection}
           meeting={meeting}
         />

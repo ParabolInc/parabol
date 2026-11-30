@@ -1,5 +1,6 @@
 import {Elevation} from '../../styles/elevation'
 import {ZIndex} from '../../types/constEnums'
+import fadeFromGroupCard from './fadeFromGroupCard'
 
 const cloneReflection = (element: HTMLElement, reflectionId: string) => {
   const cloneContainer = document.createElement('div')
@@ -12,13 +13,15 @@ const cloneReflection = (element: HTMLElement, reflectionId: string) => {
   cloneContainer.id = `clone-${reflectionId}`
   const clone = element.cloneNode(true)
   cloneContainer.appendChild(clone)
-  cloneContainer.querySelectorAll('[data-embedded]').forEach((embeddedEl) => {
+  const embeddedEls = cloneContainer.querySelectorAll('[data-embedded]')
+  embeddedEls.forEach((embeddedEl) => {
     embeddedEl.removeAttribute('data-embedded')
   })
   cloneContainer.querySelectorAll('[data-card-action]').forEach((actionEl) => {
     actionEl.remove()
   })
   document.body.appendChild(cloneContainer)
+  embeddedEls.forEach(fadeFromGroupCard)
   return cloneContainer
 }
 

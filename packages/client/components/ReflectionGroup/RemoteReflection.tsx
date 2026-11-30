@@ -1,5 +1,5 @@
 import graphql from 'babel-plugin-relay/macro'
-import {type RefObject, useEffect, useMemo, useRef, useState} from 'react'
+import {type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
 import {commitLocalUpdate, useFragment} from 'react-relay'
 import useSpotlightResults from '~/hooks/useSpotlightResults'
 import type {RemoteReflection_meeting$key} from '../../__generated__/RemoteReflection_meeting.graphql'
@@ -12,6 +12,7 @@ import {DragAttribute, ElementWidth, Times} from '../../types/constEnums'
 import type {DeepNonNullable} from '../../types/generics'
 import {cn} from '../../ui/cn'
 import {VOTE} from '../../utils/constants'
+import fadeFromGroupCard from '../../utils/retroGroup/fadeFromGroupCard'
 import {getMinTop} from '../../utils/retroGroup/updateClonePosition'
 import ReflectionCardAuthor from '../ReflectionCard/ReflectionCardAuthor'
 import ReflectionCardRoot from '../ReflectionCard/ReflectionCardRoot'
@@ -102,12 +103,21 @@ const getStyle = (
 interface Props {
   style: React.CSSProperties
   animation: string | undefined
+  isJoiningGroup: boolean
+  isLeavingGroup: boolean
   reflection: RemoteReflection_reflection$key
   meeting: RemoteReflection_meeting$key
 }
 
 const RemoteReflection = (props: Props) => {
-  const {meeting: meetingRef, reflection: reflectionRef, style, animation} = props
+  const {
+    meeting: meetingRef,
+    reflection: reflectionRef,
+    style,
+    animation,
+    isJoiningGroup,
+    isLeavingGroup
+  } = props
   const reflection = useFragment(
     graphql`
       fragment RemoteReflection_reflection on RetroReflection {
@@ -158,6 +168,10 @@ const RemoteReflection = (props: Props) => {
   >
   const {generateHTML} = useTipTapContext()
   const ref = useRef<HTMLDivElement>(null)
+  const cardRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (isLeavingGroup && cardRef.current) fadeFromGroupCard(cardRef.current)
+  }, [])
   const [html] = useState(() => generateHTML(JSON.parse(content)))
   const timeoutRef = useRef(0)
   const atmosphere = useAtmosphere()
@@ -251,7 +265,13 @@ const RemoteReflection = (props: Props) => {
         )}
         style={{transform, animation, ...nextStyle}}
       >
-        <ReflectionCardRoot>
+        <ReflectionCardRoot
+          ref={cardRef}
+          className={cn(
+            'transition-colors duration-300',
+            isJoiningGroup && 'bg-surface-group-card'
+          )}
+        >
           {!headerTransform && <UserDraggingHeader userId={dragUserId} name={dragUserName} />}
           <HTMLReflection html={html} disableAnonymity={disableAnonymity} />
           {disableAnonymity && (

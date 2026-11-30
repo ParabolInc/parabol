@@ -184,9 +184,13 @@ const updateClonePosition = (targetEl: HTMLDivElement, reflectionId: string, max
   })
   clone.setAttribute('acquired', 'true')
   const cloneBadge = clone.querySelector<HTMLElement>('[data-color-badge]')
-  if (cloneBadge && targetEl.querySelector('[data-embedded]')) {
-    cloneBadge.style.transition = `opacity ${Times.REFLECTION_MARKER_FADE_DURATION}ms ease-out`
+  const cloneCard = clone.querySelector<HTMLElement>('[data-reflection-card]')
+  if (cloneBadge && cloneCard && targetEl.querySelector('[data-embedded]')) {
+    const fade = `${Times.REFLECTION_MARKER_FADE_DURATION}ms ease-out`
+    cloneBadge.style.transition = `opacity ${fade}`
     cloneBadge.style.opacity = '0'
+    cloneCard.style.transition = `background-color ${fade}`
+    cloneCard.style.backgroundColor = 'var(--color-surface-group-card)'
   }
   maybeUpdate(clone, targetEl, maxTop, Times.REFLECTION_DROP_DURATION)
 }
