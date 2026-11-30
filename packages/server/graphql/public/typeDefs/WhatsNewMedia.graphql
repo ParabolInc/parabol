@@ -1,0 +1,7 @@
+"""
+A video or design a What's new entry's image previews, on its own site
+"""
+type WhatsNewMedia {
+  url: String!
+  label: String!
+}

@@ -39,6 +39,7 @@ import getUserDetail from '../../../utils/getUserDetail'
 import {getUserSocketCount} from '../../../utils/getUserSocketCount'
 import logError from '../../../utils/logError'
 import standardError from '../../../utils/standardError'
+import getWhatsNewForUser from '../../../whatsNew/getWhatsNewForUser'
 import errorFilter from '../../errorFilter'
 import type {DataLoaderWorker} from '../../graphql'
 import isValid from '../../isValid'
@@ -223,6 +224,7 @@ const User: ReqResolvers<'User'> = {
       }
     }
   },
+  whatsNew: ({id: userId}, _args, {dataLoader}) => getWhatsNewForUser(userId, dataLoader),
   tasks: async (
     _source,
     {first, after, userIds, teamIds, archived, statusFilters, filterQuery, includeUnassigned},

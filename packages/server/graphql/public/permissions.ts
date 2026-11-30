@@ -290,6 +290,7 @@ const permissionMap: PermissionMap<Resolvers> = {
       not(isEnvVarTrue('AUTH_INTERNAL_DISABLED')),
       rateLimit({perMinute: 50, perHour: 500})
     ),
+    markWhatsNewRead: and(isAuthenticated, hasUnrestrictedGrant),
     modifyCheckInQuestion: isMeetingFacilitator<'Mutation.modifyCheckInQuestion'>('args.meetingId'),
     movePokerTemplateDimension: isTeamMember<'Mutation.movePokerTemplateDimension'>(
       'args.dimensionId',
@@ -769,6 +770,7 @@ const permissionMap: PermissionMap<Resolvers> = {
       and(isUserSelf, isViewerOnOrg<'User.organizationUser'>('args.orgId'))
     ),
     notifications: and(isUserSelf, hasUnrestrictedGrant),
+    whatsNew: and(isUserSelf, hasUnrestrictedGrant),
     oauthAuthorizationRequest: and(isUserSelf, hasTokenAudience(['action'])),
     oauthGrants: and(isUserSelf, hasTokenAudience(['action'])),
     personalAccessTokens: and(isUserSelf, hasTokenAudience(['action'])),

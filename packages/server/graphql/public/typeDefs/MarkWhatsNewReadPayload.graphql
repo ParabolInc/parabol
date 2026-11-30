@@ -1,0 +1,6 @@
+type MarkWhatsNewReadPayload {
+  "The entry, now read"
+  whatsNewEntry: WhatsNewEntry!
+  "The viewer, so counts that include unread entries stay right"
+  user: User!
+}
