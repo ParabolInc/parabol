@@ -24,6 +24,10 @@ jest.mock('babel-plugin-relay/macro', () => ({
     return jest.requireActual(`../../__generated__/${name}.graphql`).default
   }
 }))
+jest.mock('../../Atmosphere', () => ({
+  __esModule: true,
+  default: {getKey: (name: string, variables: unknown) => JSON.stringify({name, variables})}
+}))
 jest.mock('../../hooks/useBreakpoint', () => ({__esModule: true, default: () => true}))
 jest.mock('../SwipeablePanel', () => ({
   __esModule: true,

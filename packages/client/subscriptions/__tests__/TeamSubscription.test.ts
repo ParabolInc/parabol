@@ -6,6 +6,10 @@ jest.mock('babel-plugin-relay/macro', () => ({
   __esModule: true,
   default: () => jest.requireActual('../../__generated__/TeamSubscription.graphql').default
 }))
+jest.mock('../../Atmosphere', () => ({
+  __esModule: true,
+  default: {getKey: (name: string, variables: unknown) => JSON.stringify({name, variables})}
+}))
 
 const orgId = 'org1'
 const teamId = 'team1'

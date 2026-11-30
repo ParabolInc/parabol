@@ -33,44 +33,36 @@ const shareTeamPromptResponses: MutationResolvers['shareTeamPromptResponses'] = 
   if (drafts.length === 0 && !hasSharedAnswer) {
     throw new GraphQLError('Answer at least one prompt to share', {extensions: {code: 'CONFLICT'}})
   }
-  if (drafts.length > 0) {
-    const updatedRows = await getKysely()
-      .updateTable('TeamPromptResponse')
-      .set({sharedAt: sql`CURRENT_TIMESTAMP`})
-      .where(
-        'id',
-        'in',
-        drafts.map(({id}) => id)
+  const updatedRows =
+    drafts.length > 0
+      ? await getKysely()
+          .updateTable('TeamPromptResponse')
+          .set({sharedAt: sql`CURRENT_TIMESTAMP`})
+          .where(
+            'id',
+            'in',
+            drafts.map(({id}) => id)
+          )
+          .where('sharedAt', 'is', null)
+          .returning('id')
+          .execute()
+      : []
+  if (drafts.length > 0) dataLoader.clearAll('teamPromptResponses')
+  const updatedIds = new Set(updatedRows.map(({id}) => id))
+  const sharedResponses = drafts.filter(({id}) => updatedIds.has(id))
+  if (sharedResponses.length > 0) {
+    const notifications = (
+      await Promise.all(
+        sharedResponses.map((response) => createTeamPromptMentionNotifications(undefined, response))
       )
-      .where('sharedAt', 'is', null)
-      .returning('id')
-      .execute()
-    dataLoader.clearAll('teamPromptResponses')
-    const updatedIds = new Set(updatedRows.map(({id}) => id))
-    const shared = drafts.filter(({id}) => updatedIds.has(id))
-    if (shared.length > 0) {
-      const notifications = (
-        await Promise.all(
-          shared.map((response) => createTeamPromptMentionNotifications(undefined, response))
-        )
-      ).flat()
-      notifications.forEach((notification) => {
-        IntegrationNotifier.sendNotificationToUser?.(
-          dataLoader,
-          notification.id,
-          notification.userId
-        )
-        publishNotification(notification, subOptions)
-      })
-      const isFirstShare = viewerResponses.every(({sharedAt}) => !sharedAt)
-      if (isFirstShare) {
-        IntegrationNotifier.standupResponseSubmitted(
-          dataLoader,
-          meetingId,
-          meeting.teamId,
-          viewerId
-        )
-      }
+    ).flat()
+    notifications.forEach((notification) => {
+      IntegrationNotifier.sendNotificationToUser?.(dataLoader, notification.id, notification.userId)
+      publishNotification(notification, subOptions)
+    })
+    const isFirstShare = viewerResponses.every(({sharedAt}) => !sharedAt)
+    if (isFirstShare) {
+      IntegrationNotifier.standupResponseSubmitted(dataLoader, meetingId, meeting.teamId, viewerId)
     }
   }
 
@@ -82,6 +74,15 @@ const shareTeamPromptResponses: MutationResolvers['shareTeamPromptResponses'] = 
     data,
     subOptions
   )
+  if (sharedResponses.length > 0) {
+    publish(
+      SubscriptionChannel.TEAM,
+      meeting.teamId,
+      'ShareTeamPromptResponsesPayload',
+      data,
+      subOptions
+    )
+  }
   return data
 }
 

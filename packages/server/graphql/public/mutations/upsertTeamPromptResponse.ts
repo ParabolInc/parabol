@@ -82,6 +82,16 @@ const upsertTeamPromptResponse: MutationResolvers['upsertTeamPromptResponse'] = 
       data,
       subOptions
     )
+    const hasShareStateChanged = !!oldResponse?.sharedAt !== !!newResponse.sharedAt
+    if (hasShareStateChanged) {
+      publish(
+        SubscriptionChannel.TEAM,
+        meeting.teamId,
+        'UpsertTeamPromptResponsePayload',
+        data,
+        subOptions
+      )
+    }
   }
   return data
 }

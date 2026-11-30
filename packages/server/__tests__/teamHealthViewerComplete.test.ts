@@ -1,4 +1,4 @@
-import {sendPublic, signUp} from './common'
+import {addTeammate, sendPublic, signUp, subscribeToNotifications} from './common'
 
 const START = `
   mutation StartTeamHealth($teamIds: [ID!]!, $templateId: ID!) {
@@ -84,4 +84,63 @@ test('isViewerComplete flips only once every question has an answer', async () =
     expect(res.data.setTeamHealthResponse.meeting.isViewerComplete).toBe(isLast)
     expect(await readIsComplete(meetingId, cookie)).toBe(isLast)
   }
+})
+
+const TEAM_HEALTH_COUNTS = `
+  subscription TeamHealthCounts {
+    teamSubscription {
+      fieldName
+      SetTeamHealthResponsePayload {
+        meeting { id respondentCount isViewerComplete }
+      }
+    }
+  }
+`
+const healthMeetingOf = (message: {payload?: any}) =>
+  message.payload?.data?.teamSubscription?.SetTeamHealthResponsePayload?.meeting
+
+test('the team hears each newly answered Team Health question, and each person reads their own completion', async () => {
+  const owner = await signUp()
+  const teammate = await addTeammate(owner.teamId)
+  const start = await sendPublic({
+    query: START,
+    variables: {teamIds: [owner.teamId], templateId: 'googleProjectAristotleTemplate'},
+    cookie: owner.cookie
+  })
+  const meeting = start.data.startTeamHealth.meetings[0]
+  const responseStages = meeting.phases.find(
+    (phase: any) => phase.phaseType === 'TEAM_HEALTH_RESPONSE'
+  ).stages
+  const ownerToken = owner.cookie.split('__Host-Http-authToken=')[1]!.split(';')[0]!
+  const ownerStream = await subscribeToNotifications(ownerToken, TEAM_HEALTH_COUNTS)
+  const teammateStream = await subscribeToNotifications(teammate.bearerToken, TEAM_HEALTH_COUNTS)
+
+  await sendPublic({
+    query: SPECTATE,
+    variables: {meetingId: meeting.id, isSpectating: false},
+    cookie: owner.cookie
+  })
+  for (const stage of responseStages) {
+    await sendPublic({
+      query: RESPOND,
+      variables: {meetingId: meeting.id, stageId: stage.id, score: 3},
+      cookie: owner.cookie
+    })
+  }
+  const ownerFinished = await ownerStream.waitFor(
+    (message) => healthMeetingOf(message)?.isViewerComplete === true
+  )
+  const teammateHeard = await teammateStream.waitFor((message) => !!healthMeetingOf(message))
+  ownerStream.socket.close()
+  teammateStream.socket.close()
+  expect(healthMeetingOf(ownerFinished)).toEqual({
+    id: meeting.id,
+    respondentCount: 1,
+    isViewerComplete: true
+  })
+  expect(healthMeetingOf(teammateHeard)).toEqual({
+    id: meeting.id,
+    respondentCount: 1,
+    isViewerComplete: false
+  })
 })
