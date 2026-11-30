@@ -1,7 +1,7 @@
 import {isNodeEmpty} from '@tiptap/core'
 import {Node as ProseMirrorNode} from '@tiptap/pm/model'
 import graphql from 'babel-plugin-relay/macro'
-import {type MouseEvent, useEffect, useMemo, useRef, useState} from 'react'
+import {type MouseEvent, useContext, useEffect, useMemo, useRef, useState} from 'react'
 import {commitLocalUpdate, useFragment} from 'react-relay'
 import type {
   NewMeetingPhaseTypeEnum,
@@ -24,6 +24,7 @@ import {Breakpoint} from '../../types/constEnums'
 import {cn} from '../../ui/cn'
 import isPhaseComplete from '../../utils/meetings/isPhaseComplete'
 import isTempId from '../../utils/relay/isTempId'
+import DraggedReflectionIdContext from '../DraggedReflectionIdContext'
 import type {OpenSpotlight} from '../GroupingKanbanColumn'
 import StyledError from '../StyledError'
 import {TipTapEditor} from '../TipTapEditor/TipTapEditor'
@@ -198,6 +199,7 @@ const ReflectionCard = (props: Props) => {
     onModEnter: handleModEnter
   })
   const [isHovering, setIsHovering] = useState(false)
+  const draggedReflectionId = useContext(DraggedReflectionIdContext)
   const isDesktop = useBreakpoint(Breakpoint.SIDEBAR_LEFT)
   const handleEditorFocus = () => {
     if (isTempId(reflectionId) || readOnly) return
@@ -339,9 +341,10 @@ const ReflectionCard = (props: Props) => {
 
   const enableSpotlight =
     phaseType === 'group' && !isSpotlightOpen && !isComplete && !isDemoRoute() && !isEditing
-  const showSpotlight = enableSpotlight && (isHovering || !isDesktop)
+  const showActions = !isDesktop || (isHovering && !draggedReflectionId)
+  const showSpotlight = enableSpotlight && showActions
   const enableUngroup = phaseType === 'group' && !isComplete && !isEditing && (groupSize ?? 0) > 1
-  const showUngroupButton = enableUngroup && (isHovering || !isDesktop)
+  const showUngroupButton = enableUngroup && showActions
   const showEditButton = !readOnly && isFirstEdit
 
   const scrollRef = useRef<HTMLDivElement>(null)

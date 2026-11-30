@@ -15,6 +15,9 @@ const cloneReflection = (element: HTMLElement, reflectionId: string) => {
   cloneContainer.querySelectorAll('[data-embedded]').forEach((embeddedEl) => {
     embeddedEl.removeAttribute('data-embedded')
   })
+  cloneContainer.querySelectorAll('[data-card-action]').forEach((actionEl) => {
+    actionEl.remove()
+  })
   document.body.appendChild(cloneContainer)
   return cloneContainer
 }
