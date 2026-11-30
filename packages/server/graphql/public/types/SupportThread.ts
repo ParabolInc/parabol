@@ -9,13 +9,14 @@ const SupportThread: SupportThreadResolvers = {
   id: ({id}) => SupportThreadId.join(id),
   organization: ({orgId}, _args, {dataLoader}) =>
     dataLoader.get('organizations').loadNonNull(orgId),
-  startedBy: ({id, startedBy}, _args, {dataLoader}) => getSupportAuthor(id, startedBy, dataLoader),
-  resolvedBy: ({id, resolvedBy}, _args, {dataLoader}) =>
-    getSupportAuthor(id, resolvedBy, dataLoader),
-  members: async ({id}, _args, {dataLoader}) => {
+  startedBy: ({id, startedBy}, _args, {authToken, dataLoader}) =>
+    getSupportAuthor(id, startedBy, dataLoader, authToken),
+  resolvedBy: ({id, resolvedBy}, _args, {authToken, dataLoader}) =>
+    getSupportAuthor(id, resolvedBy, dataLoader, authToken),
+  members: async ({id}, _args, {authToken, dataLoader}) => {
     const members = await dataLoader.get('supportThreadMembersByThreadId').load(id)
     const authors = await Promise.all(
-      members.map(({userId}) => getSupportAuthor(id, userId, dataLoader))
+      members.map(({userId}) => getSupportAuthor(id, userId, dataLoader, authToken))
     )
     return authors.filter(isNotNull)
   },

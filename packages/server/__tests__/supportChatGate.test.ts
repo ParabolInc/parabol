@@ -1,7 +1,17 @@
 import {readFileSync} from 'node:fs'
 import path from 'node:path'
 import {addResolversToSchema} from '@graphql-tools/schema'
-import {buildSchema, execute, type GraphQLResolveInfo, type GraphQLSchema, parse} from 'graphql'
+import {
+  buildSchema,
+  execute,
+  type GraphQLOutputType,
+  type GraphQLResolveInfo,
+  type GraphQLSchema,
+  getNamedType,
+  isInterfaceType,
+  isObjectType,
+  parse
+} from 'graphql'
 import hash from 'object-hash'
 import AuthToken from '../database/types/AuthToken'
 import {getNewDataLoader} from '../dataloader/getNewDataLoader'
@@ -26,19 +36,34 @@ const schema = addResolversToSchema({
   inheritResolversFromInterfaces: true
 })
 
-const getFieldNames = (typeName: string) => {
-  const type = typeDefs.getType(typeName)
-  return type && 'getFields' in type ? Object.keys(type.getFields()) : []
+const ROOT_TYPE_NAMES = ['Mutation', 'Query', 'Subscription']
+
+const isSupportType = (type: GraphQLOutputType) => getNamedType(type).name.startsWith('Support')
+
+const carriesSupportType = (type: GraphQLOutputType) => {
+  const namedType = getNamedType(type)
+  return (
+    (isObjectType(namedType) || isInterfaceType(namedType)) &&
+    Object.values(namedType.getFields()).some((field) => isSupportType(field.type))
+  )
 }
 
-const supportOperations: [string, string][] = [
-  ...getFieldNames('Mutation')
-    .filter((fieldName) => /Support/.test(fieldName))
-    .map((fieldName): [string, string] => ['Mutation', fieldName]),
-  ...getFieldNames('User')
-    .filter((fieldName) => fieldName.startsWith('support'))
-    .map((fieldName): [string, string] => ['User', fieldName])
-]
+const findSupportOperations = (schemaToScan: GraphQLSchema) =>
+  Object.values(schemaToScan.getTypeMap())
+    .filter((type) => isObjectType(type) || isInterfaceType(type))
+    .filter(({name}) => !name.startsWith('__') && !name.startsWith('Support'))
+    .flatMap((type) =>
+      Object.values(type.getFields())
+        .filter((field) => {
+          if (ROOT_TYPE_NAMES.includes(type.name) && /support/i.test(field.name)) return true
+          if (type.name === 'User' && field.name.startsWith('support')) return true
+          if (isSupportType(field.type)) return !type.name.endsWith('Payload')
+          return ['Mutation', 'Subscription'].includes(type.name) && carriesSupportType(field.type)
+        })
+        .map((field): [string, string] => [type.name, field.name])
+    )
+
+const supportOperations = findSupportOperations(typeDefs)
 
 const getRule = (typeName: string, fieldName: string) =>
   (permissions as unknown as Record<string, Record<string, ShieldRule> | undefined>)[typeName]?.[
@@ -55,6 +80,11 @@ const freshContext = () => {
     ip: '127.0.0.1',
     _shield: {cache: {}}
   }
+}
+
+const getOperationType = (typeName: string) => {
+  if (typeName === 'Mutation') return 'mutation'
+  return typeName === 'Subscription' ? 'subscription' : 'query'
 }
 
 const resolveRule = (typeName: string, fieldName: string) => {
@@ -74,7 +104,7 @@ const resolveRule = (typeName: string, fieldName: string) => {
     freshContext() as unknown as ResolveArgs[2],
     {
       fieldName,
-      operation: {operation: typeName === 'Mutation' ? 'mutation' : 'query'}
+      operation: {operation: getOperationType(typeName)}
     } as unknown as GraphQLResolveInfo,
     {hashFunction: hash} as unknown as ResolveArgs[4]
   )
@@ -106,6 +136,34 @@ test('every support field and mutation has its own rule', () => {
   supportOperations.forEach(([typeName, fieldName]) =>
     expect(getRule(typeName, fieldName)).toBeDefined()
   )
+})
+
+describe('finding support operations', () => {
+  const sdl = `
+    type Query { viewer: User supportDesk: Int }
+    type Mutation { addPerson: AddPersonPayload! openSupportCase: Int plainThing: PlainPayload }
+    type Subscription { supportFeed: Int }
+    type User { id: ID supportThread: SupportThread }
+    type Organization { lead: SupportAuthor }
+    type AddPersonPayload { thread: SupportThread }
+    type PlainPayload { id: ID }
+    type SupportThread { author: SupportAuthor }
+    type SupportAuthor { name: String }
+  `
+
+  test('finds support fields wherever they land', () => {
+    const found = findSupportOperations(buildSchema(sdl)).map(
+      ([typeName, fieldName]) => `${typeName}.${fieldName}`
+    )
+    expect(found.sort()).toEqual([
+      'Mutation.addPerson',
+      'Mutation.openSupportCase',
+      'Organization.lead',
+      'Query.supportDesk',
+      'Subscription.supportFeed',
+      'User.supportThread'
+    ])
+  })
 })
 
 describe.each([undefined, 'false', 'TRUE'])('with SUPPORT_CHAT_ENABLED=%s', (value) => {

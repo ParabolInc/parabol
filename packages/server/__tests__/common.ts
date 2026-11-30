@@ -345,7 +345,7 @@ export type PersonalAccessTokenGrants = {
   grantedPageIds: string[] | null
 }
 
-export const createPersonalAccessToken = async (
+export const createPatBearerToken = async (
   cookie: string,
   scopes: string[],
   grants: PersonalAccessTokenGrants
