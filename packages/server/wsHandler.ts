@@ -29,6 +29,7 @@ import checkBlacklistJWT from './utils/checkBlacklistJWT'
 import {getTeamMemberUserIds} from './utils/getTeamMemberUserIds'
 import {getUserSocketCount} from './utils/getUserSocketCount'
 import getVerifiedAuthToken from './utils/getVerifiedAuthToken'
+import isRememberedMutation from './utils/isRememberedMutation'
 import isWorthCompressingSocketMessage from './utils/isWorthCompressingSocketMessage'
 import {Logger} from './utils/Logger'
 import parseSessionId from './utils/parseSessionId'
@@ -93,9 +94,6 @@ const dehydrateResult = (result: ExecutionResult) => {
 
 const secondsSinceUpgrade = ({upgradeStartedAt}: Pick<UpgradeData, 'upgradeStartedAt'>) =>
   (performance.now() - upgradeStartedAt) / 1000
-
-// an older client numbers its operations from 1 on every page load, so only a UUID names a single mutation
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export const wsHandler = makeBehavior<{token?: string; docId?: string; sessionId?: string}>({
   onConnect: async (ctx) => {
@@ -233,12 +231,11 @@ export const wsHandler = makeBehavior<{token?: string; docId?: string; sessionId
 
     const rateLimiter = getRateLimiter()
     const isSubscription = docId.startsWith('s')
-    const isMutation = getOperationAST(document, params.operationName)?.operation === 'mutation'
-    const runOperation =
-      isMutation && UUID_REGEX.test(id)
-        ? (operationArgs: ExecutionArgs) =>
-            runMutationOnce(authToken.sub, id, () => execute(operationArgs))
-        : execute
+    const operation = getOperationAST(document, params.operationName)
+    const runOperation = isRememberedMutation(schema, operation, id)
+      ? (operationArgs: ExecutionArgs) =>
+          runMutationOnce(authToken.sub, id, () => execute(operationArgs))
+      : execute
 
     if (isSubscription) {
       resubscribe[id] = async () => {

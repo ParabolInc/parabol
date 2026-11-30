@@ -419,7 +419,7 @@ type Mutation {
     """
     isCommenting: Boolean!
     discussionId: ID!
-  ): EditCommentingPayload! @scope(name: MEETINGS_WRITE)
+  ): EditCommentingPayload! @scope(name: MEETINGS_WRITE) @presence
 
   """
   Export a Parabol page (and optionally its sub-page tree, max 100 pages) to Confluence
@@ -488,7 +488,7 @@ type Mutation {
     isEditing: Boolean!
     meetingId: ID!
     promptId: ID!
-  ): EditReflectionPayload! @scope(name: MEETINGS_WRITE)
+  ): EditReflectionPayload! @scope(name: MEETINGS_WRITE) @presence
 
   """
   Announce to everyone that you are editing a task
@@ -503,7 +503,7 @@ type Mutation {
     true if the editing is starting, false if it is stopping
     """
     isEditing: Boolean!
-  ): EditTaskPayload! @scope(name: TASKS_WRITE)
+  ): EditTaskPayload! @scope(name: TASKS_WRITE) @presence
 
   """
   Finish a check-in meeting
@@ -1039,6 +1039,7 @@ type Mutation {
   """
   setTaskHighlight(taskId: ID!, meetingId: ID!, isHighlighted: Boolean!): SetTaskHighlightPayload!
     @scope(name: MEETINGS_WRITE)
+    @presence
 
   """
   Persist user-submitted feedback about a client error to Postgres
@@ -1112,7 +1113,9 @@ type Mutation {
   """
   Broadcast the current user's drag position to other meeting participants
   """
-  updateDragLocation(input: UpdateDragLocationInput!): Boolean! @scope(name: MEETINGS_WRITE)
+  updateDragLocation(input: UpdateDragLocationInput!): Boolean!
+    @scope(name: MEETINGS_WRITE)
+    @presence
 
   """
   Add or remove tasks from the sprint poker meeting's estimation backlog
@@ -1284,7 +1287,7 @@ type Mutation {
     true if the viewer has started hovering the deck, else false
     """
     isHover: Boolean!
-  ): PokerAnnounceDeckHoverPayload! @scope(name: MEETINGS_WRITE)
+  ): PokerAnnounceDeckHoverPayload! @scope(name: MEETINGS_WRITE) @presence
 
   """
   Move a scale value to an index

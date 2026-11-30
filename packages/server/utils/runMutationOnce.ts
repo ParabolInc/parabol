@@ -10,9 +10,14 @@ import getRedis from './getRedis'
 import {Logger} from './Logger'
 
 // graphql-ws sends a mutation again on the next socket until it gets the reply, even after a tab slept overnight
-const REPLAY_TTL = ms('1d')
+const RAN_TTL = ms('1d')
+// the reply only helps a copy sent soon after, because a page that was away longer fetches what changed
+const REPLY_TTL = ms('15m')
 const MAX_WAIT_FOR_FIRST_RUN = ms('1m')
-const RUNNING = 'running'
+const RUNNING = '0'
+const RAN = '1'
+const SINGLE_REPLY = 'r'
+const STREAMED_REPLY = 's'
 
 type MutationResult = ExecutionResult | AsyncGenerator<ExecutionResult, void, void>
 
@@ -27,10 +32,22 @@ type StoredPayload = Omit<IncrementalExecutionResult, 'errors' | 'incremental'> 
   incremental?: StoredPayload[]
 }
 
-interface StoredMutation {
-  payloads: StoredPayload[]
-  isStream: boolean
+interface ReplayKeys {
+  ranKey: string
+  replyKey: string
 }
+
+const getReplayKeys = (userId: string, operationId: string): ReplayKeys => {
+  const compactId = Buffer.from(operationId.replaceAll('-', ''), 'hex').toString('base64url')
+  return {
+    ranKey: `mutationRan:${userId}:${compactId}`,
+    replyKey: `mutationReply:${userId}:${compactId}`
+  }
+}
+
+const conflict = (message: string): ExecutionResult => ({
+  errors: [new GraphQLError(message, {extensions: {code: 'CONFLICT'}})]
+})
 
 const reviveError = ({message, path, extensions}: StoredError) =>
   new GraphQLError(message, {
@@ -48,26 +65,33 @@ const revivePayload = ({
   ...(incremental && {incremental: incremental.map(revivePayload)})
 })
 
-const replay = ({payloads, isStream}: StoredMutation): MutationResult => {
-  const results = payloads.map(revivePayload)
-  if (!isStream) return results[0]!
+const replay = (storedReply: string): MutationResult => {
+  const storedPayloads: StoredPayload[] = JSON.parse(storedReply.slice(1))
+  const results = storedPayloads.map(revivePayload)
+  if (storedReply[0] !== STREAMED_REPLY) return results[0]!
   return (async function* () {
     yield* results
   })()
 }
 
-// the reply is announced on the key's own channel, so a copy waiting on another server hears it at once
-const store = (key: string, payloads: ExecutionResult[], isStream: boolean) =>
+// the run is announced on its key's own channel, so a copy waiting on another server hears it at once
+const store = ({ranKey, replyKey}: ReplayKeys, payloads: ExecutionResult[], isStream: boolean) =>
   getRedis()
     .pipeline()
-    .set(key, JSON.stringify({payloads, isStream}), 'PX', REPLAY_TTL)
-    .publish(key, 'true')
+    .set(
+      replyKey,
+      `${isStream ? STREAMED_REPLY : SINGLE_REPLY}${JSON.stringify(payloads)}`,
+      'PX',
+      REPLY_TTL
+    )
+    .set(ranKey, RAN, 'PX', RAN_TTL)
+    .publish(ranKey, 'true')
     .exec()
     .catch(Logger.error)
 
 // graphql-ws stops reading a @defer stream when its socket closes, sometimes before the first payload,
 // so the stream is read here to its end for the copy that arrives on the next socket
-const recordStream = (stream: AsyncIterable<ExecutionResult>, key: string) => {
+const recordStream = (stream: AsyncIterable<ExecutionResult>, keys: ReplayKeys) => {
   const payloads: ExecutionResult[] = []
   let isRead = false
   let wakeSender = () => {}
@@ -80,7 +104,7 @@ const recordStream = (stream: AsyncIterable<ExecutionResult>, key: string) => {
     } finally {
       isRead = true
       wakeSender()
-      await store(key, payloads, true)
+      await store(keys, payloads, true)
     }
   })()
   reading.catch(Logger.error)
@@ -101,17 +125,17 @@ const recordStream = (stream: AsyncIterable<ExecutionResult>, key: string) => {
 
 // a copy listens before it reads, so a reply stored in between is still found,
 // and reads again at the deadline in case Redis dropped the announcement
-const waitForFirstRun = async (key: string) => {
-  const replyAnnouncement = await getPubSub().subscribe([key])
-  const giveUp = setTimeout(() => replyAnnouncement.return(), MAX_WAIT_FOR_FIRST_RUN)
+const waitForFirstRun = async (ranKey: string) => {
+  const runAnnouncement = await getPubSub().subscribe([ranKey])
+  const giveUp = setTimeout(() => runAnnouncement.return(), MAX_WAIT_FOR_FIRST_RUN)
   try {
-    const stored = await getRedis().get(key)
-    if (stored !== RUNNING) return stored
-    await replyAnnouncement.next()
-    return await getRedis().get(key)
+    const firstRunState = await getRedis().get(ranKey)
+    if (firstRunState !== RUNNING) return firstRunState
+    await runAnnouncement.next()
+    return await getRedis().get(ranKey)
   } finally {
     clearTimeout(giveUp)
-    await replyAnnouncement.return()
+    await runAnnouncement.return()
   }
 }
 
@@ -120,27 +144,23 @@ const runMutationOnce = async (
   operationId: string,
   runMutation: () => MaybePromise<ExecutionResult | AsyncIterable<ExecutionResult>>
 ): Promise<MutationResult> => {
-  const key = `mutationReplay:${userId}:${operationId}`
-  const previous = await getRedis().set(key, RUNNING, 'PX', REPLAY_TTL, 'NX', 'GET')
+  const keys = getReplayKeys(userId, operationId)
+  const redis = getRedis()
+  const previous = await redis.set(keys.ranKey, RUNNING, 'PX', RAN_TTL, 'NX', 'GET')
   if (previous === null) {
     const result = await runMutation()
-    if (isAsyncIterable(result)) return recordStream(result, key)
-    await store(key, [result], false)
+    if (isAsyncIterable(result)) return recordStream(result, keys)
+    await store(keys, [result], false)
     return result
   }
-  const stored = previous === RUNNING ? await waitForFirstRun(key) : previous
-  if (stored === null) return runMutationOnce(userId, operationId, runMutation)
-  if (stored === RUNNING) {
-    return {
-      errors: [
-        new GraphQLError('Could not confirm that this change was saved. Refresh to check', {
-          extensions: {code: 'CONFLICT'}
-        })
-      ]
-    }
+  const firstRunState = previous === RUNNING ? await waitForFirstRun(keys.ranKey) : previous
+  if (firstRunState === null) return runMutationOnce(userId, operationId, runMutation)
+  if (firstRunState === RUNNING) {
+    return conflict('Could not confirm that this change was saved. Refresh to check')
   }
-  const storedMutation: StoredMutation = JSON.parse(stored)
-  return replay(storedMutation)
+  const storedReply = await redis.get(keys.replyKey)
+  if (storedReply === null) return conflict('This change was already saved. Refresh to see it')
+  return replay(storedReply)
 }
 
 export default runMutationOnce

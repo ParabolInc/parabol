@@ -68,11 +68,17 @@ const UPDATE_TEAM_NAME = `
   }
 `
 
+const UPDATE_DRAG_LOCATION = `
+  mutation WsReplayUpdateDragLocation($input: UpdateDragLocationInput!) {
+    updateDragLocation(input: $input)
+  }
+`
+
 const tokenFromCookie = (cookie: string) =>
   cookie.split('__Host-Http-authToken=')[1]!.split(';')[0]!
 
 const startDiscussion = async () => {
-  const {cookie, teamId} = await signUp()
+  const {cookie, teamId, userId} = await signUp()
   const started = await sendPublic({
     query: `
       mutation WsReplayStartTeamPrompt($teamId: ID!) {
@@ -103,7 +109,7 @@ const startDiscussion = async () => {
     .select('id')
     .where('meetingId', '=', meetingId)
     .executeTakeFirstOrThrow()
-  return {cookie, teamId, token: tokenFromCookie(cookie), discussionId}
+  return {cookie, teamId, userId, meetingId, token: tokenFromCookie(cookie), discussionId}
 }
 
 const newComment = (discussionId: string) => ({
@@ -194,6 +200,24 @@ test('a copy waiting on a slow first run hears from Redis the moment its reply i
   finishFirstRun({data: {addComment: {comment: {id: operationId}}}})
   expect(await secondReply).toEqual(await firstReply)
   expect(runAgain).not.toHaveBeenCalled()
+})
+
+test('a mutation that only reports presence is not remembered', async () => {
+  const {token, teamId, userId, meetingId} = await startDiscussion()
+  const id = randomUUID()
+  const input = {
+    id: randomUUID(),
+    clientHeight: 900,
+    clientWidth: 1400,
+    meetingId,
+    sourceId: randomUUID(),
+    teamId
+  }
+  const firstReplies = await sendOperation(token, id, UPDATE_DRAG_LOCATION, {input})
+  const secondReplies = await sendOperation(token, id, UPDATE_DRAG_LOCATION, {input})
+  expect(firstReplies).toEqual([{id, type: 'next', payload: {data: {updateDragLocation: true}}}])
+  expect(secondReplies).toEqual(firstReplies)
+  expect(await getRedis().keys(`mutationRan:${userId}:*`)).toEqual([])
 })
 
 test('graphql-ws sends an unanswered mutation again with the same id, and it runs once', async () => {
