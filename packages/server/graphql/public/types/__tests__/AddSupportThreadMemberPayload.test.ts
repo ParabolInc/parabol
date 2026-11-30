@@ -25,6 +25,7 @@ import SupportThread from '../SupportThread'
 
 const pg = getKysely()
 const info = {} as GraphQLResolveInfo
+const originalSupportChatEnabled = process.env.SUPPORT_CHAT_ENABLED
 
 const addMember = addSupportThreadMember as ResolverFn<
   AddSupportThreadMemberPayloadSource,
@@ -88,6 +89,7 @@ const send = (authorId: string, text: string, {isStaffAuthor = false, isInternal
   )
 
 beforeAll(async () => {
+  process.env.SUPPORT_CHAT_ENABLED = 'true'
   orgId = `addSupportMemberOrg|${generateUID()}`
   await pg.insertInto('Organization').values({id: orgId, name: 'Add Support Member Org'}).execute()
   customerId = await insertUser('Customer')
@@ -119,6 +121,8 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
+  if (originalSupportChatEnabled === undefined) delete process.env.SUPPORT_CHAT_ENABLED
+  else process.env.SUPPORT_CHAT_ENABLED = originalSupportChatEnabled
   await pg.deleteFrom('Organization').where('id', '=', orgId).execute()
   await pg.deleteFrom('User').where('id', 'in', [customerId, teammateId, staffId]).execute()
   await pg.destroy()

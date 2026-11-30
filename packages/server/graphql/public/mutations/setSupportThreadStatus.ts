@@ -1,6 +1,7 @@
 import {sql} from 'kysely'
 import getKysely from '../../../postgres/getKysely'
 import SupportThreadId from '../../../support/SupportThreadId'
+import supportThreadReopenFields from '../../../support/supportThreadReopenFields'
 import {getUserId} from '../../../utils/authorization'
 import type {MutationResolvers} from '../resolverTypes'
 
@@ -16,7 +17,7 @@ const setSupportThreadStatus: MutationResolvers['setSupportThreadStatus'] = asyn
     .set(
       status === 'resolved'
         ? {status, resolvedAt: sql<Date>`now()`, resolvedBy: viewerId}
-        : {status, resolvedAt: null, resolvedBy: null}
+        : supportThreadReopenFields
     )
     .where('id', '=', threadId)
     .where('status', '!=', status)

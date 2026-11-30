@@ -1189,10 +1189,16 @@ test('a guessed thread id is refused by every mutation that takes one', async ()
     variables: {threadId, userId: customer.userId},
     cookie: customer.cookie
   })
+  const message = await sendPublic({
+    query: ADD,
+    variables: {threadId, content: doc('Replying to a thread I guessed')},
+    cookie: customer.cookie
+  })
   const notFound = {message: 'Support thread not found', extensions: {code: 'NOT_FOUND'}}
   expect(status.errors?.[0]).toMatchObject(notFound)
   expect(seen.errors?.[0]).toMatchObject(notFound)
   expect(member.errors?.[0]).toMatchObject(notFound)
+  expect(message.errors?.[0]).toMatchObject(notFound)
 })
 
 test('a member adds a teammate, who hears about it live and can then open the thread', async () => {
