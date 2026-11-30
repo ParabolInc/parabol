@@ -318,6 +318,8 @@
           "SetNotificationStatusPayload": "./types/SetNotificationStatusPayload#SetNotificationStatusPayloadSource",
           "SetOrgUserRolePayload": "./types/SetOrgUserRolePayload#SetOrgUserRolePayloadSource",
           "SetSlackNotificationPayload": "./types/SetSlackNotificationPayload#SetSlackNotificationPayloadSource",
+          "SetSupportThreadSeenPayload": "./types/SetSupportThreadSeenPayload#SetSupportThreadSeenPayloadSource",
+          "SetSupportThreadStatusPayload": "./types/SetSupportThreadStatusPayload#SetSupportThreadStatusPayloadSource",
           "SetTeamNotificationSettingPayload": "./types/SetTeamNotificationSettingPayload#SetTeamNotificationSettingPayloadSource",
           "ShareTeamPromptResponsesPayload": "./types/ShareTeamPromptResponsesPayload#ShareTeamPromptResponsesPayloadSource",
           "ShareTopicPayload": "./types/ShareTopicPayload#ShareTopicPayloadSource",

@@ -27,6 +27,11 @@ const CREATE = `mutation CreateSupportThread($orgId: ID!, $content: String!) { c
 const ADD = `mutation AddSupportMessage($threadId: ID!, $content: String!) { addSupportMessage(threadId: $threadId, content: $content) { thread { id status } message { id plaintextContent author { userId } } user { id } } }`
 const ADD_AND_READ_THREAD = `mutation AddSupportMessageAndReadThread($threadId: ID!, $content: String!) { addSupportMessage(threadId: $threadId, content: $content) { thread { status resolvedAt resolvedBy { userId } unreadCount messages { plaintextContent isInternal } } } }`
 
+const SET_STATUS = `mutation SetSupportThreadStatus($threadId: ID!, $status: SupportThreadStatusEnum!) { setSupportThreadStatus(threadId: $threadId, status: $status) { thread { status resolvedAt resolvedBy { userId } } user { id } } }`
+const SET_STATUS_AS_AUTHOR = `mutation SetSupportThreadStatusAsAuthor($threadId: ID!, $status: SupportThreadStatusEnum!) { setSupportThreadStatus(threadId: $threadId, status: $status) { thread { status resolvedBy { userId isStaff picture } } } }`
+const SEEN = `mutation SetSupportThreadSeen($threadId: ID!, $messageId: ID!) { setSupportThreadSeen(threadId: $threadId, messageId: $messageId) { thread { id unreadCount } user { id } } }`
+const SUPPORT_THREAD_RESOLVER = `query SupportThreadResolver($id: ID!) { viewer { supportThread(id: $id) { status resolvedBy { userId isStaff picture } } } }`
+
 const SUPPORT_THREAD_PICTURES = `query SupportThreadPictures($id: ID!) { viewer { supportThread(id: $id) { members { isStaff picture } messages { author { isStaff picture } } } } }`
 
 const getInternalFlags = (res: {
@@ -725,6 +730,52 @@ const writeRefusals: WriteRefusal[] = [
         },
         ...credential
       })
+  },
+  {
+    name: 'setSupportThreadStatus from an impersonation session is refused',
+    credentials: 'impersonation',
+    run: ({seeded, credential}) =>
+      sendPublic({
+        query: SET_STATUS,
+        variables: {threadId: SupportThreadId.join(seeded.threadId), status: 'resolved'},
+        ...credential
+      })
+  },
+  {
+    name: 'setSupportThreadStatus from a token with every grant is refused',
+    credentials: 'personalAccessToken',
+    run: ({seeded, credential}) =>
+      sendPublic({
+        query: SET_STATUS,
+        variables: {threadId: SupportThreadId.join(seeded.threadId), status: 'resolved'},
+        ...credential
+      })
+  },
+  {
+    name: 'setSupportThreadSeen from an impersonation session is refused',
+    credentials: 'impersonation',
+    run: ({seeded, credential}) =>
+      sendPublic({
+        query: SEEN,
+        variables: {
+          threadId: SupportThreadId.join(seeded.threadId),
+          messageId: SupportMessageId.join(seeded.staffReplyId)
+        },
+        ...credential
+      })
+  },
+  {
+    name: 'setSupportThreadSeen from a token with every grant is refused',
+    credentials: 'personalAccessToken',
+    run: ({seeded, credential}) =>
+      sendPublic({
+        query: SEEN,
+        variables: {
+          threadId: SupportThreadId.join(seeded.threadId),
+          messageId: SupportMessageId.join(seeded.staffReplyId)
+        },
+        ...credential
+      })
   }
 ]
 
@@ -770,4 +821,277 @@ test.each(writeRefusals)('$name', async ({credentials, run}) => {
   const res = await run({customer, seeded, credential})
   expect(res.errors?.[0]).toMatchObject(refusalsByCredentials[credentials])
   expect(await snapshotSupportThread(seeded, customer.userId)).toEqual(before)
+})
+
+const getSupportThreadStatus = async (threadId: number) =>
+  pg
+    .selectFrom('SupportThread')
+    .select(['status', 'resolvedAt', 'resolvedBy'])
+    .where('id', '=', threadId)
+    .executeTakeFirstOrThrow()
+
+const getLastSeenAt = async (threadId: number, userId: string) => {
+  const {lastSeenAt} = await pg
+    .selectFrom('SupportThreadMember')
+    .select('lastSeenAt')
+    .where('threadId', '=', threadId)
+    .where('userId', '=', userId)
+    .executeTakeFirstOrThrow()
+  return lastSeenAt
+}
+
+const getMessageCreatedAt = async (messageId: number) => {
+  const {createdAt} = await pg
+    .selectFrom('SupportMessage')
+    .select('createdAt')
+    .where('id', '=', messageId)
+    .executeTakeFirstOrThrow()
+  return createdAt
+}
+
+test('resolving records who and when, a second resolve keeps the first, and a customer reply reopens', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  const id = SupportThreadId.join(threadId)
+  const resolve = () =>
+    sendPublic({
+      query: SET_STATUS,
+      variables: {threadId: id, status: 'resolved'},
+      cookie: customer.cookie
+    })
+  const firstResolve = await resolve()
+  const secondResolve = await resolve()
+  expect(firstResolve.errors).toBeUndefined()
+  expect(secondResolve.errors).toBeUndefined()
+  expect(firstResolve.data.setSupportThreadStatus).toMatchObject({
+    thread: {status: 'resolved', resolvedBy: {userId: customer.userId}},
+    user: {id: customer.userId}
+  })
+  expect(firstResolve.data.setSupportThreadStatus.thread.resolvedAt).toEqual(expect.any(String))
+  expect(secondResolve.data.setSupportThreadStatus.thread.resolvedAt).toBe(
+    firstResolve.data.setSupportThreadStatus.thread.resolvedAt
+  )
+  expect(await getSupportThreadStatus(threadId)).toMatchObject({
+    status: 'resolved',
+    resolvedBy: customer.userId
+  })
+  const reply = await sendPublic({
+    query: ADD,
+    variables: {threadId: id, content: doc('Actually, one more question')},
+    cookie: customer.cookie
+  })
+  expect(reply.errors).toBeUndefined()
+  expect(reply.data.addSupportMessage.thread.status).toBe('open')
+})
+
+test('opening a resolved thread clears who and when, and opening it again changes nothing', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  const id = SupportThreadId.join(threadId)
+  const setStatus = (status: 'open' | 'resolved') =>
+    sendPublic({query: SET_STATUS, variables: {threadId: id, status}, cookie: customer.cookie})
+  const expectedOpen = {thread: {status: 'open', resolvedAt: null, resolvedBy: null}}
+
+  const openWhileOpen = await setStatus('open')
+  expect(openWhileOpen.errors).toBeUndefined()
+  expect(openWhileOpen.data.setSupportThreadStatus).toMatchObject(expectedOpen)
+
+  await setStatus('resolved')
+  const opened = await setStatus('open')
+  const openedAgain = await setStatus('open')
+  expect(opened.data.setSupportThreadStatus).toMatchObject(expectedOpen)
+  expect(openedAgain.data.setSupportThreadStatus).toMatchObject(expectedOpen)
+  expect(await getSupportThreadStatus(threadId)).toEqual({
+    status: 'open',
+    resolvedAt: null,
+    resolvedBy: null
+  })
+})
+
+test('a staff member resolving shows the customer Parabol Support, never the staff id or picture', async () => {
+  const {customer, staff, threadId} = await seedForNewCustomer()
+  const staffPicture = `https://example.com/User/${staff.userId}/picture/avatar.png`
+  await pg.updateTable('User').set({picture: staffPicture}).where('id', '=', staff.userId).execute()
+  const id = SupportThreadId.join(threadId)
+  const resolved = await sendPublic({
+    query: SET_STATUS_AS_AUTHOR,
+    variables: {threadId: id, status: 'resolved'},
+    cookie: staff.cookie
+  })
+  const customerView = await sendPublic({
+    query: SUPPORT_THREAD_RESOLVER,
+    variables: {id},
+    cookie: customer.cookie
+  })
+  expect(resolved.errors).toBeUndefined()
+  expect(customerView.errors).toBeUndefined()
+  const expectedResolvedBy = {
+    userId: null,
+    isStaff: true,
+    picture: expect.stringMatching(/mark-color@3x\.png$/)
+  }
+  expect(resolved.data.setSupportThreadStatus.thread).toEqual({
+    status: 'resolved',
+    resolvedBy: expectedResolvedBy
+  })
+  expect(customerView.data.viewer.supportThread).toEqual({
+    status: 'resolved',
+    resolvedBy: expectedResolvedBy
+  })
+  expect((await getSupportThreadStatus(threadId)).resolvedBy).toBe(staff.userId)
+})
+
+test('seen moves to the message the viewer saw and never back', async () => {
+  const {customer, threadId, staffReplyId, customerMessageId} = await seedForNewCustomer()
+  const id = SupportThreadId.join(threadId)
+  const markSeen = (messageId: number) =>
+    sendPublic({
+      query: SEEN,
+      variables: {threadId: id, messageId: SupportMessageId.join(messageId)},
+      cookie: customer.cookie
+    })
+  const staffReplyCreatedAt = await getMessageCreatedAt(staffReplyId)
+  const seenBefore = await getLastSeenAt(threadId, customer.userId)
+  expect(seenBefore!.getTime()).toBeLessThan(staffReplyCreatedAt.getTime())
+
+  const seen = await markSeen(staffReplyId)
+  expect(seen.errors).toBeUndefined()
+  expect(seen.data.setSupportThreadSeen).toMatchObject({
+    thread: {id, unreadCount: 0},
+    user: {id: customer.userId}
+  })
+  expect(await getLastSeenAt(threadId, customer.userId)).toEqual(staffReplyCreatedAt)
+
+  const seenOlder = await markSeen(customerMessageId)
+  expect(seenOlder.errors).toBeUndefined()
+  expect(seenOlder.data.setSupportThreadSeen.thread.unreadCount).toBe(0)
+  expect(await getLastSeenAt(threadId, customer.userId)).toEqual(staffReplyCreatedAt)
+})
+
+test('seen with a message from another thread, an internal note, or a guessed id is refused', async () => {
+  const {customer, staff, threadId, internalNoteId} = await seedForNewCustomer()
+  const otherSeeded = await seedSupportThread({
+    orgId: customer.orgId,
+    customerId: customer.userId,
+    staffId: staff.userId
+  })
+  const id = SupportThreadId.join(threadId)
+  const seen = (messageId: string) =>
+    sendPublic({query: SEEN, variables: {threadId: id, messageId}, cookie: customer.cookie})
+  const lastSeenAtBefore = await getLastSeenAt(threadId, customer.userId)
+
+  const otherThread = await seen(SupportMessageId.join(otherSeeded.staffReplyId))
+  const internalNote = await seen(SupportMessageId.join(internalNoteId))
+  const guessedMessage = await seen(SupportMessageId.join(otherSeeded.internalNoteId + 100000))
+  const garbledMessage = await seen('supportMessage:zzz')
+
+  const notFound = {message: 'Support message not found', extensions: {code: 'NOT_FOUND'}}
+  expect(otherThread.errors?.[0]).toMatchObject(notFound)
+  expect(internalNote.errors?.[0]).toMatchObject(notFound)
+  expect(guessedMessage.errors?.[0]).toMatchObject(notFound)
+  expect(garbledMessage.errors?.[0]).toMatchObject(notFound)
+  expect(await getLastSeenAt(threadId, customer.userId)).toEqual(lastSeenAtBefore)
+})
+
+test('an internal note can be marked seen only in a superuser session', async () => {
+  const {staff, threadId, internalNoteId} = await seedForNewCustomer()
+  const variables = {
+    threadId: SupportThreadId.join(threadId),
+    messageId: SupportMessageId.join(internalNoteId)
+  }
+  await pg
+    .updateTable('SupportThreadMember')
+    .set({lastSeenAt: null})
+    .where('threadId', '=', threadId)
+    .where('userId', '=', staff.userId)
+    .execute()
+
+  const asStaffMember = await sendPublic({query: SEEN, variables, cookie: staff.cookie})
+  expect(asStaffMember.errors?.[0]).toMatchObject({
+    message: 'Support message not found',
+    extensions: {code: 'NOT_FOUND'}
+  })
+  expect(await getLastSeenAt(threadId, staff.userId)).toBeNull()
+
+  const asSuperUser = await sendPublic({query: SEEN, variables, cookie: superUserCookie(staff)})
+  expect(asSuperUser.errors).toBeUndefined()
+  expect(await getLastSeenAt(threadId, staff.userId)).toEqual(
+    await getMessageCreatedAt(internalNoteId)
+  )
+})
+
+type NonMemberCredential = (
+  customer: RefusalSetup['customer']
+) => Promise<RefusalSetup['credential']>
+
+const nonMembers: [string, NonMemberCredential][] = [
+  ['a stranger', async () => ({cookie: (await signUp()).cookie})],
+  [
+    'a customer who left the org',
+    async (customer) => {
+      await pg
+        .updateTable('OrganizationUser')
+        .set({removedAt: new Date()})
+        .where('userId', '=', customer.userId)
+        .where('orgId', '=', customer.orgId)
+        .execute()
+      return {cookie: customer.cookie}
+    }
+  ]
+]
+
+const memberOnlyWrites: [
+  string,
+  (seeded: SeededSupportThread) => {query: string; variables: object}
+][] = [
+  [
+    'setSupportThreadStatus',
+    (seeded) => ({
+      query: SET_STATUS,
+      variables: {threadId: SupportThreadId.join(seeded.threadId), status: 'resolved'}
+    })
+  ],
+  [
+    'setSupportThreadSeen',
+    (seeded) => ({
+      query: SEEN,
+      variables: {
+        threadId: SupportThreadId.join(seeded.threadId),
+        messageId: SupportMessageId.join(seeded.staffReplyId)
+      }
+    })
+  ]
+]
+
+describe.each(nonMembers)('%s', (_who, getCredential) => {
+  test.each(memberOnlyWrites)(
+    'cannot use %s, and nothing changes',
+    async (_mutation, getRequest) => {
+      const {customer, staff: _staff, ...seeded} = await seedForNewCustomer()
+      const credential = await getCredential(customer)
+      const before = await snapshotSupportThread(seeded, customer.userId)
+      const res = await sendPublic({...getRequest(seeded), ...credential})
+      expect(res.errors?.[0]).toMatchObject({
+        message: 'Support thread not found',
+        extensions: {code: 'NOT_FOUND'}
+      })
+      expect(await snapshotSupportThread(seeded, customer.userId)).toEqual(before)
+    }
+  )
+})
+
+test('a guessed thread id is refused by both mutations', async () => {
+  const {customer, staffReplyId} = await seedForNewCustomer()
+  const threadId = SupportThreadId.join(999999999)
+  const status = await sendPublic({
+    query: SET_STATUS,
+    variables: {threadId, status: 'resolved'},
+    cookie: customer.cookie
+  })
+  const seen = await sendPublic({
+    query: SEEN,
+    variables: {threadId, messageId: SupportMessageId.join(staffReplyId)},
+    cookie: customer.cookie
+  })
+  const notFound = {message: 'Support thread not found', extensions: {code: 'NOT_FOUND'}}
+  expect(status.errors?.[0]).toMatchObject(notFound)
+  expect(seen.errors?.[0]).toMatchObject(notFound)
 })
