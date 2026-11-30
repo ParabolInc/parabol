@@ -1,0 +1,10 @@
+"""
+Whether a support conversation is waiting on anyone
+"""
+enum SupportThreadStatusEnum {
+  "Still being talked about"
+  open
+
+  "Marked resolved. A new message from a customer reopens it"
+  resolved
+}

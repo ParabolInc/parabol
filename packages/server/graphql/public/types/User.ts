@@ -30,6 +30,8 @@ import {
   selectTasks
 } from '../../../postgres/select'
 import type {Oauthscopeenum} from '../../../postgres/types/pg'
+import getSupportThreadMember from '../../../support/getSupportThreadMember'
+import SupportThreadId from '../../../support/SupportThreadId'
 import {getUserId, isSuperUser, isTeamMember} from '../../../utils/authorization'
 import type {FeatureFlagName} from '../../../utils/featureFlags'
 import getDomainFromEmail from '../../../utils/getDomainFromEmail'
@@ -923,6 +925,18 @@ const User: ReqResolvers<'User'> = {
     if ('error' in authorization) return null
     const {provider, scopes} = authorization
     return {name: provider.name, scopes, redirectUri: request.redirectUri}
+  },
+  supportThreads: async ({id: userId}, {status}, {dataLoader}) => {
+    const threads = await dataLoader.get('supportThreadsByUserId').load(userId)
+    const members = await Promise.all(
+      threads.map(({id}) => getSupportThreadMember(id, userId, dataLoader))
+    )
+    return threads.filter((thread, idx) => members[idx] && (!status || thread.status === status))
+  },
+  supportThread: async (_source, {id}, {dataLoader}) => {
+    const threadId = SupportThreadId.split(id)
+    if (threadId === null) return null
+    return (await dataLoader.get('supportThreads').load(threadId)) ?? null
   }
 }
 

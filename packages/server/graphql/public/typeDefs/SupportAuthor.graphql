@@ -1,0 +1,11 @@
+"""
+Someone in a support conversation. Never a User, so staff email addresses stay private
+"""
+type SupportAuthor {
+  "Their user id. null for Parabol staff unless the viewer is staff"
+  userId: ID
+  name: String!
+  picture: URL!
+  "true for Parabol staff"
+  isStaff: Boolean!
+}
