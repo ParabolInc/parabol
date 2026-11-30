@@ -113,6 +113,17 @@ pnpm dev
 
 App runs at: https://localhost:3000/
 
+To make your browser trust it in every checkout, create a certificate once with [mkcert](https://github.com/FiloSottile/mkcert):
+
+```bash
+brew install mkcert
+mkcert -install
+mkdir -p ~/.parabol-dev-cert
+mkcert -key-file ~/.parabol-dev-cert/key.pem -cert-file ~/.parabol-dev-cert/cert.pem localhost 127.0.0.1 ::1
+```
+
+`pnpm dev` serves it whenever both files exist. Set `DEV_TLS_KEY_FILE` & `DEV_TLS_CERT_FILE` to keep them somewhere else. Without them, the dev server makes a self-signed certificate that your browser warns about.
+
 ### Deploy
 
 ```bash
