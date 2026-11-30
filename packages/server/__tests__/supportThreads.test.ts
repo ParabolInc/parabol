@@ -80,15 +80,16 @@ const seedSupportThread = async ({
     .values({threadId, userId: staffId, isStaff: true})
     .execute()
   const send = (authorId: string, text: string, isStaffAuthor: boolean, isInternal = false) =>
-    pg.transaction().execute((trx) =>
-      insertSupportMessage(trx, {
+    pg.transaction().execute(async (trx) => {
+      const {messageId} = await insertSupportMessage(trx, {
         threadId,
         authorId,
         isStaffAuthor,
         isInternal,
         ...parseSupportMessageContent(doc(text))
       })
-    )
+      return messageId
+    })
   const customerMessageId = await send(customerId, CUSTOMER_TEXT, false)
   const staffReplyId = await send(staffId, 'Done. Your trial is extended to Dec 14.', true)
   const internalNoteId = await send(
