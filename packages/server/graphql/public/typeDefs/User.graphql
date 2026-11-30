@@ -223,6 +223,26 @@ type User {
   ): MeetingSeries @scope(name: MEETINGS_READ)
 
   """
+  The viewer's notifications for the Notifications page, newest first. Notifications about meetings of teams the viewer is no longer on are left out
+  """
+  notificationList(
+    """
+    How many to return, from 1 to 500
+    """
+    first: Int!
+
+    """
+    The endCursor of the page before
+    """
+    after: String
+
+    """
+    The Inbox window: every unread notification, plus read and clicked ones created after this time. Leave it out for every notification
+    """
+    readAfter: DateTime
+  ): NotificationListConnection!
+
+  """
   How many of the viewer's notifications are unread
   """
   unreadNotificationCount: Int!
