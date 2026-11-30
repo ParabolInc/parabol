@@ -223,6 +223,21 @@ type User {
   ): MeetingSeries @scope(name: MEETINGS_READ)
 
   """
+  How many of the viewer's notifications are unread
+  """
+  unreadNotificationCount: Int!
+
+  """
+  One of the viewer's notifications. null if it is not theirs, does not exist, or is about a meeting of a team they are no longer on
+  """
+  notification(
+    """
+    The notification's id
+    """
+    id: ID!
+  ): Notification
+
+  """
   all the notifications for a single user
   """
   notifications(first: Int!, after: DateTime, types: [NotificationEnum!]): NotificationConnection!

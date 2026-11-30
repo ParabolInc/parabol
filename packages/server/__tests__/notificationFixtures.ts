@@ -1,0 +1,180 @@
+import type {Insertable} from 'kysely'
+import TeamMemberId from 'parabol-client/shared/gqlIds/TeamMemberId'
+import AuthToken from '../database/types/AuthToken'
+import generateUID from '../generateUID'
+import getKysely from '../postgres/getKysely'
+import type {Notification} from '../postgres/types/pg'
+import encodeAuthToken from '../utils/encodeAuthToken'
+import {sendPublic, signUp} from './common'
+
+export const SECRET_TEXT = 'Only this team may read this thread'
+
+export const LIMITED_TOKEN_ERROR = {
+  message: 'This access token is limited to specific organizations, teams or pages',
+  extensions: {code: 'FORBIDDEN'}
+}
+
+const paragraphWithMentions = (text: string, mentions: {userId: string; label: string}[]) =>
+  JSON.stringify({
+    type: 'doc',
+    content: [
+      {
+        type: 'paragraph',
+        content: [
+          {type: 'text', text},
+          ...mentions.map(({userId, label}) => ({type: 'mention', attrs: {id: userId, label}}))
+        ]
+      }
+    ]
+  })
+
+const START_TEAM_PROMPT = `
+  mutation StartTeamPrompt($teamId: ID!) {
+    startTeamPrompt(teamId: $teamId) {
+      meeting {
+        id
+      }
+    }
+  }
+`
+
+const JOIN_MEETING = `
+  mutation JoinMeeting($meetingId: ID!) {
+    joinMeeting(meetingId: $meetingId) {
+      meetingId
+    }
+  }
+`
+
+const ADD_COMMENT = `
+  mutation AddComment($comment: AddCommentInput!) {
+    addComment(comment: $comment) {
+      comment {
+        id
+      }
+    }
+  }
+`
+
+const REMOVE_TEAM_MEMBER = `
+  mutation RemoveTeamMember($teamId: ID!, $userId: ID!) {
+    removeTeamMember(teamId: $teamId, userId: $userId) {
+      __typename
+    }
+  }
+`
+
+export type Auth = {cookie?: string; bearerToken?: string}
+export type TestUser = Awaited<ReturnType<typeof signUp>>
+export type NotificationFixtureRow = Omit<Insertable<Notification>, 'id' | 'userId'> & {id?: string}
+
+export const send = async (query: string, variables: Record<string, unknown>, auth: Auth) => {
+  const res = await sendPublic({query, variables, ...auth})
+  expect(res.errors).toBeUndefined()
+  return res.data
+}
+
+const activeTeamIdsOf = async (userId: string) =>
+  (
+    await getKysely()
+      .selectFrom('TeamMember')
+      .select('teamId')
+      .where('userId', '=', userId)
+      .where('isNotRemoved', '=', true)
+      .execute()
+  ).map(({teamId}) => teamId)
+
+export const tokenFor = async (userId: string, tms?: string[]) => {
+  const teamIds = tms ?? (await activeTeamIdsOf(userId))
+  return encodeAuthToken(new AuthToken({sub: userId, tms: teamIds}))
+}
+
+export const impersonationTokenFor = async (userId: string) =>
+  encodeAuthToken(
+    new AuthToken({sub: userId, tms: await activeTeamIdsOf(userId), rol: 'impersonate'})
+  )
+
+export const insertNotifications = async (userId: string, rows: NotificationFixtureRow[]) => {
+  const rowIds = rows.map((row) => row.id ?? generateUID())
+  await getKysely()
+    .insertInto('Notification')
+    .values(rows.map((row, idx) => ({...row, id: rowIds[idx]!, userId})))
+    .execute()
+  return rowIds
+}
+
+export const startTeamPrompt = async (user: TestUser) => {
+  const startTeamPromptResult = await send(
+    START_TEAM_PROMPT,
+    {teamId: user.teamId},
+    {cookie: user.cookie}
+  )
+  return startTeamPromptResult.startTeamPrompt.meeting.id as string
+}
+
+export const setUpMention = async () => {
+  const owner = await signUp()
+  const member = await signUp()
+  const outsider = await signUp()
+  await getKysely()
+    .insertInto('TeamMember')
+    .values({
+      id: TeamMemberId.join(owner.teamId, member.userId),
+      teamId: owner.teamId,
+      userId: member.userId,
+      isLead: false
+    })
+    .execute()
+  const meetingId = await startTeamPrompt(owner)
+  await send(JOIN_MEETING, {meetingId}, {cookie: owner.cookie})
+  const {id: discussionId} = await getKysely()
+    .selectFrom('Discussion')
+    .select('id')
+    .where('meetingId', '=', meetingId)
+    .where('discussionTopicId', '=', TeamMemberId.join(owner.teamId, owner.userId))
+    .executeTakeFirstOrThrow()
+  await send(
+    ADD_COMMENT,
+    {
+      comment: {
+        content: paragraphWithMentions(SECRET_TEXT, [
+          {userId: member.userId, label: 'member'},
+          {userId: outsider.userId, label: 'outsider'}
+        ]),
+        discussionId,
+        threadSortOrder: 0
+      }
+    },
+    {cookie: owner.cookie}
+  )
+  return {owner, member, outsider, meetingId}
+}
+
+export const removeMember = async (owner: TestUser, member: TestUser) => {
+  await send(
+    REMOVE_TEAM_MEMBER,
+    {teamId: owner.teamId, userId: member.userId},
+    {cookie: owner.cookie}
+  )
+}
+
+export const setUpInterleavedHiddenRows = async () => {
+  const owner = await signUp()
+  const viewer = await signUp()
+  const meetingOnLeftTeam = await startTeamPrompt(owner)
+  const meetingOnOwnTeam = await startTeamPrompt(viewer)
+  const baseCreatedAt = Date.now()
+  const rowsNewestFirst: NotificationFixtureRow[] = [
+    {type: 'MEETING_STAGE_TIME_LIMIT_END', meetingId: meetingOnOwnTeam},
+    {type: 'MEETING_STAGE_TIME_LIMIT_END', meetingId: meetingOnLeftTeam},
+    {type: 'KICKED_OUT', teamId: owner.teamId, evictorUserId: owner.userId},
+    {type: 'MEETING_STAGE_TIME_LIMIT_END', meetingId: meetingOnLeftTeam},
+    {type: 'TEAM_ARCHIVED', teamId: owner.teamId, archivorUserId: owner.userId},
+    {type: 'MEETING_STAGE_TIME_LIMIT_END', meetingId: meetingOnLeftTeam}
+  ]
+  const rowIds = await insertNotifications(
+    viewer.userId,
+    rowsNewestFirst.map((row, idx) => ({...row, createdAt: new Date(baseCreatedAt - idx * 60_000)}))
+  )
+  return {viewer, rowIds}
+}

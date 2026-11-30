@@ -20,9 +20,11 @@ import {
 import {getEmbeddingsTableName} from '../../../../embedder/getEmbeddingsTableName'
 import {numberVectorToString} from '../../../../embedder/indexing/numberVectorToString'
 import type MeetingTemplate from '../../../database/types/MeetingTemplate'
+import getUnreadNotificationCount from '../../../notifications/getUnreadNotificationCount'
 import {validateOAuthAuthorizationRequest} from '../../../oauth2/validateOAuthAuthorizationRequest'
 import getKysely from '../../../postgres/getKysely'
 import isNotificationVisible from '../../../postgres/isNotificationVisible'
+import getVisibleNotification from '../../../postgres/queries/getVisibleNotification'
 import {
   selectNewMeetings,
   selectNotifications,
@@ -198,6 +200,10 @@ const User: ReqResolvers<'User'> = {
       }
     }
   },
+  unreadNotificationCount: (_source, _args, {authToken}) =>
+    getUnreadNotificationCount(getUserId(authToken), authToken.tms),
+  notification: (_source, {id}, {authToken}) =>
+    getVisibleNotification(id, getUserId(authToken), authToken.tms),
   notifications: async (_source, {first, after, types}, {authToken}) => {
     const userId = getUserId(authToken)
     const hasTypes = types ? types.length > 0 : false
