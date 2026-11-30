@@ -689,7 +689,7 @@
     2) prevent a horizontal scrollbar from causing a vertical scrollbar due to the 100vh
   */
   #root {
-    @apply m-0 h-screen w-full bg-surface-app p-0;
+    @apply m-0 h-dvh w-full bg-surface-app p-0;
   }
 
   *,

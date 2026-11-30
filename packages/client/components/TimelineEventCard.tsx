@@ -44,7 +44,8 @@ const TimelineEventCard = (props: Props) => {
         (type === 'retroComplete' ||
           type === 'actionComplete' ||
           type === 'POKER_COMPLETE' ||
-          type === 'TEAM_PROMPT_COMPLETE') ? (
+          type === 'TEAM_PROMPT_COMPLETE' ||
+          type === 'TEAM_HEALTH_COMPLETE') ? (
           <TimelineEventHeaderMenuToggle timelineEventId={timelineEventId} />
         ) : null}
       </div>

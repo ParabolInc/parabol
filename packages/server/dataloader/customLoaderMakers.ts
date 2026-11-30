@@ -923,6 +923,24 @@ export const featureFlagByOwnerId = (parent: RootDataLoader) => {
   )
 }
 
+export const whatsNewReadsByUserId = (parent: RootDataLoader) => {
+  return new DataLoader<string, {entryId: string; readAt: Date}[], string>(
+    async (userIds) => {
+      const reads = await getKysely()
+        .selectFrom('WhatsNewRead')
+        .select(['userId', 'entryId', 'readAt'])
+        .where('userId', 'in', userIds)
+        .execute()
+      return userIds.map((userId) =>
+        reads
+          .filter((read) => read.userId === userId)
+          .map(({entryId, readAt}) => ({entryId, readAt}))
+      )
+    },
+    {...parent.dataLoaderOptions}
+  )
+}
+
 export const publicTemplatesByType = (parent: RootDataLoader) => {
   const redis = getRedis()
   return new NullableDataLoader<MeetingTypeEnum, MeetingTemplate[], string>(

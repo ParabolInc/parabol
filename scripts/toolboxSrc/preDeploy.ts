@@ -6,6 +6,7 @@ import {Logger} from '../../packages/server/utils/Logger'
 import queryMap from '../../queryMap.json'
 import getProjectRoot from '../webpack/utils/getProjectRoot'
 import primeIntegrations from './primeIntegrations'
+import primeWhatsNew from './primeWhatsNew'
 import pushToCDN from './pushToCDN'
 import standaloneMigrations from './standaloneMigrations'
 import waitForServices from './waitForServices'
@@ -43,7 +44,7 @@ const preDeploy = async () => {
   await standaloneMigrations()
 
   // Then we can prime the DB & CDN. pushToCDN adds the env vars to the client assets
-  await Promise.all([storePersistedQueries(), primeIntegrations(), pushToCDN()])
+  await Promise.all([storePersistedQueries(), primeIntegrations(), primeWhatsNew(), pushToCDN()])
   await getKysely().destroy()
   Logger.log(`🚀 Predeploy Complete`)
   process.exit()

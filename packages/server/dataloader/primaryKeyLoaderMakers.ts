@@ -188,6 +188,14 @@ export const newFeatures = primaryKeyLoaderMaker((ids: readonly number[]) => {
   return selectNewFeatures().where('id', 'in', ids).execute()
 })
 
+export const whatsNewDeliveries = primaryKeyLoaderMaker((ids: readonly string[]) => {
+  return getKysely()
+    .selectFrom('WhatsNewEntry')
+    .select(['id', 'deliveredAt'])
+    .where('id', 'in', ids)
+    .execute()
+})
+
 export const teamInvitations = primaryKeyLoaderMaker((ids: readonly string[]) => {
   return selectTeamInvitations().where('id', 'in', ids).execute()
 })

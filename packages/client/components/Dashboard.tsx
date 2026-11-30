@@ -38,7 +38,6 @@ const Dashboard = (props: Props) => {
         ...DashTopBar_query
         ...MobileDashTopBar_query
         viewer {
-          ...MeetingsDash_viewer
           ...MobileDashSidebar_viewer
           ...DashSidebar_viewer
           ...useNewFeatureSnackbar_viewer

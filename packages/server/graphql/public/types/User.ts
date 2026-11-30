@@ -22,6 +22,7 @@ import {numberVectorToString} from '../../../../embedder/indexing/numberVectorTo
 import type MeetingTemplate from '../../../database/types/MeetingTemplate'
 import {validateOAuthAuthorizationRequest} from '../../../oauth2/validateOAuthAuthorizationRequest'
 import getKysely from '../../../postgres/getKysely'
+import isNotificationVisible from '../../../postgres/isNotificationVisible'
 import {
   selectNewMeetings,
   selectNotifications,
@@ -38,6 +39,7 @@ import getUserDetail from '../../../utils/getUserDetail'
 import {getUserSocketCount} from '../../../utils/getUserSocketCount'
 import logError from '../../../utils/logError'
 import standardError from '../../../utils/standardError'
+import getWhatsNewForUser from '../../../whatsNew/getWhatsNewForUser'
 import errorFilter from '../../errorFilter'
 import type {DataLoaderWorker} from '../../graphql'
 import isValid from '../../isValid'
@@ -200,6 +202,7 @@ const User: ReqResolvers<'User'> = {
     // TODO consider moving the requestedFields to all queries
     const nodesPlus1 = await selectNotifications()
       .where('userId', '=', userId)
+      .where(isNotificationVisible(authToken.tms))
       .$if(hasTypes, (qb) => qb.where('type', 'in', types!))
       .$if(!!after, (qb) => qb.where('createdAt', '<', after!))
       .orderBy('createdAt', 'desc')
@@ -221,6 +224,7 @@ const User: ReqResolvers<'User'> = {
       }
     }
   },
+  whatsNew: ({id: userId}, _args, {dataLoader}) => getWhatsNewForUser(userId, dataLoader),
   tasks: async (
     _source,
     {first, after, userIds, teamIds, archived, statusFilters, filterQuery, includeUnassigned},

@@ -188,6 +188,12 @@ const subscription = graphql`
           theme
         }
       }
+      MarkWhatsNewReadPayload {
+        whatsNewEntry {
+          id
+          readAt
+        }
+      }
       CreatePagePayload {
         ...useCreatePageMutation_notification @relay(mask: false)
       }
