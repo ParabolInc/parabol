@@ -19,7 +19,7 @@ export interface NewSupportMessage extends ParsedSupportMessage {
 export default async function insertSupportMessage(
   trx: Transaction<DB>,
   message: NewSupportMessage
-): Promise<number> {
+): Promise<{messageId: number; isReplay: boolean}> {
   const {threadId, authorId, isStaffAuthor, isInternal, content} = message
   const plaintextContent = message.plaintextContent.slice(0, PLAINTEXT_CONTENT_LIMIT)
 
@@ -47,9 +47,21 @@ export default async function insertSupportMessage(
     .where('isInternal', '=', isInternal)
     .where('plaintextContent', '=', plaintextContent)
     .where('content', '=', content)
+    .where(({not, exists, selectFrom}) =>
+      not(
+        exists(
+          selectFrom('SupportMessage as laterMessage')
+            .select('laterMessage.id')
+            .whereRef('laterMessage.threadId', '=', 'SupportMessage.threadId')
+            .whereRef('laterMessage.createdAt', '>', 'SupportMessage.createdAt')
+            .where('laterMessage.createdBy', 'is distinct from', authorId)
+            .where('laterMessage.isInternal', '=', false)
+        )
+      )
+    )
     .orderBy('createdAt', 'desc')
     .executeTakeFirst()
-  if (replayedMessage) return replayedMessage.id
+  if (replayedMessage) return {messageId: replayedMessage.id, isReplay: true}
 
   const {id, createdAt} = await trx
     .insertInto('SupportMessage')
@@ -70,5 +82,5 @@ export default async function insertSupportMessage(
   }
 
   await markSupportThreadSeen(trx, threadId, authorId, createdAt)
-  return id
+  return {messageId: id, isReplay: false}
 }

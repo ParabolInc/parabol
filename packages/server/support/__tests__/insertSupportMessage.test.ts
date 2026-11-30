@@ -37,8 +37,11 @@ const newMessage = (overrides: Partial<NewSupportMessage> = {}): NewSupportMessa
   ...overrides
 })
 
-const insert = (overrides: Partial<NewSupportMessage> = {}) =>
+const send = (overrides: Partial<NewSupportMessage> = {}) =>
   pg.transaction().execute((trx) => insertSupportMessage(trx, newMessage(overrides)))
+
+const insert = async (overrides: Partial<NewSupportMessage> = {}) =>
+  (await send(overrides)).messageId
 
 const makeBarrier = (parties: number) => {
   let arrived = 0
@@ -90,7 +93,8 @@ const sendAtTheSameTime = (messages: NewSupportMessage[]) => {
     messages.map((message) =>
       pg.transaction().execute(async (trx) => {
         await allTransactionsAreOpen()
-        return insertSupportMessage(trx, message)
+        const {messageId} = await insertSupportMessage(trx, message)
+        return messageId
       })
     )
   )
@@ -210,35 +214,68 @@ test('the author’s lastSeenAt moves up to their message and never back', async
 })
 
 test('the same text from the same person within 2 minutes is one message', async () => {
-  const first = await insert({...parseSupportMessageContent(doc('Could we get 2 more weeks?'))})
-  const replayed = await insert({...parseSupportMessageContent(doc('Could we get 2 more weeks?'))})
-  expect(replayed).toBe(first)
+  const content = parseSupportMessageContent(doc('Could we get 2 more weeks?'))
+  const first = await send(content)
+  const replayed = await send(content)
+  expect(first.isReplay).toBe(false)
+  expect(replayed).toEqual({messageId: first.messageId, isReplay: true})
   expect(await countMessages('Could we get 2 more weeks?')).toBe(1)
+})
+
+test('the same text after someone else replied publicly is a new message', async () => {
+  const content = parseSupportMessageContent(doc('Yes'))
+  const first = await send(content)
+  await sleep(5)
+  await insert({
+    authorId: staffId,
+    isStaffAuthor: true,
+    ...parseSupportMessageContent(doc('Shall we extend to Dec 14?'))
+  })
+  const second = await send(content)
+  expect(second.isReplay).toBe(false)
+  expect(second.messageId).not.toBe(first.messageId)
+  expect(await countMessages('Yes')).toBe(2)
+})
+
+test('the same text after someone else’s internal note is still a replay', async () => {
+  const content = parseSupportMessageContent(doc('Yes'))
+  const first = await send(content)
+  await insert({
+    authorId: staffId,
+    isStaffAuthor: true,
+    isInternal: true,
+    ...parseSupportMessageContent(doc('Customer is confirming the extension'))
+  })
+  const second = await send(content)
+  expect(second).toEqual({messageId: first.messageId, isReplay: true})
+  expect(await countMessages('Yes')).toBe(1)
 })
 
 test('two identical sends at once are one message', async () => {
   const content = parseSupportMessageContent(doc('Sent twice at once'))
   const bothTransactionsAreOpen = makeBarrier(2)
-  const send = () =>
+  const sendOnce = () =>
     pg.transaction().execute(async (trx) => {
       await bothTransactionsAreOpen()
       return insertSupportMessage(trx, newMessage(content))
     })
-  const [first, second] = await Promise.all([send(), send()])
-  expect(second).toBe(first)
+  const [first, second] = await Promise.all([sendOnce(), sendOnce()])
+  expect(second.messageId).toBe(first.messageId)
+  expect([first.isReplay, second.isReplay].sort()).toEqual([false, true])
   expect(await countMessages('Sent twice at once')).toBe(1)
 })
 
 test('a send that waits on a send still in flight is replayed, not written again', async () => {
   const content = parseSupportMessageContent(doc('Sent while the first was in flight'))
-  let secondSend: Promise<number> | undefined
+  let secondSend: ReturnType<typeof send> | undefined
   const first = await pg.transaction().execute(async (trx) => {
-    const firstId = await insertSupportMessage(trx, newMessage(content))
-    secondSend = insert(content)
+    const firstSend = await insertSupportMessage(trx, newMessage(content))
+    secondSend = send(content)
     await waitUntilASendIsWaitingOnTheThread()
-    return firstId
+    return firstSend
   })
-  expect(await secondSend).toBe(first)
+  expect(first.isReplay).toBe(false)
+  expect(await secondSend).toEqual({messageId: first.messageId, isReplay: true})
   expect(await countMessages('Sent while the first was in flight')).toBe(1)
 })
 
@@ -315,7 +352,7 @@ test('a message written later gets a later time, even from a transaction that be
   const beganEarlier = pg.transaction().execute(async (trx) => {
     markBegun()
     await mayStartWriting
-    return insertSupportMessage(
+    const {messageId} = await insertSupportMessage(
       trx,
       newMessage({
         authorId: staffId,
@@ -323,6 +360,7 @@ test('a message written later gets a later time, even from a transaction that be
         ...parseSupportMessageContent(doc('From staff'))
       })
     )
+    return messageId
   })
   await hasBegun
   await sleep(20)
