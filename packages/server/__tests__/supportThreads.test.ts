@@ -23,6 +23,10 @@ afterAll(async () => {
 const SUPPORT_THREADS = `query SupportThreadsList { viewer { supportThreads { id subject status isStaffStarted unreadCount resolvedAt organization { id } startedBy { userId isStaff } members { userId isStaff } messages { plaintextContent isInternal source author { userId name isStaff } } } } }`
 const SUPPORT_THREAD = `query SupportThreadOne($id: ID!) { viewer { supportThread(id: $id) { id members { userId isStaff } messages { plaintextContent isInternal author { userId } } } } }`
 
+const CREATE = `mutation CreateSupportThread($orgId: ID!, $content: String!) { createSupportThread(orgId: $orgId, content: $content) { thread { id subject status unreadCount members { userId } messages { plaintextContent author { userId } } } user { id } } }`
+const ADD = `mutation AddSupportMessage($threadId: ID!, $content: String!) { addSupportMessage(threadId: $threadId, content: $content) { thread { id status } message { id plaintextContent author { userId } } user { id } } }`
+const ADD_AND_READ_THREAD = `mutation AddSupportMessageAndReadThread($threadId: ID!, $content: String!) { addSupportMessage(threadId: $threadId, content: $content) { thread { status resolvedAt resolvedBy { userId } unreadCount messages { plaintextContent isInternal } } } }`
+
 const SUPPORT_THREAD_PICTURES = `query SupportThreadPictures($id: ID!) { viewer { supportThread(id: $id) { members { isStaff picture } messages { author { isStaff picture } } } } }`
 
 const getInternalFlags = (res: {
@@ -334,4 +338,436 @@ test('a customer sees staff as the Parabol mark, and a superuser sees their real
   })
   expect(asSuperUser.errors).toBeUndefined()
   expect(getPictures(asSuperUser).staff).toEqual([staffPicture, staffPicture, staffPicture])
+})
+
+const countThreadMessages = async (threadId: string) => {
+  const {count} = await pg
+    .selectFrom('SupportMessage')
+    .select((eb) => eb.fn.countAll().as('count'))
+    .where('threadId', '=', SupportThreadId.split(threadId)!)
+    .executeTakeFirstOrThrow()
+  return Number(count)
+}
+
+const countOrgThreads = async (orgId: string) => {
+  const {count} = await pg
+    .selectFrom('SupportThread')
+    .select((eb) => eb.fn.countAll().as('count'))
+    .where('orgId', '=', orgId)
+    .executeTakeFirstOrThrow()
+  return Number(count)
+}
+
+test('a customer starts a thread about their org and replies in it', async () => {
+  const customer = await signUp()
+  const created = await sendPublic({
+    query: CREATE,
+    variables: {
+      orgId: customer.orgId,
+      content: doc('Billing question', 'Can we pay by invoice?')
+    },
+    cookie: customer.cookie
+  })
+  expect(created.errors).toBeUndefined()
+  expect(created.data.createSupportThread).toMatchObject({
+    thread: {
+      subject: 'Billing question',
+      status: 'open',
+      unreadCount: 0,
+      members: [{userId: customer.userId}],
+      messages: [
+        {
+          plaintextContent: 'Billing question\n\nCan we pay by invoice?',
+          author: {userId: customer.userId}
+        }
+      ]
+    },
+    user: {id: customer.userId}
+  })
+  const added = await sendPublic({
+    query: ADD,
+    variables: {
+      threadId: created.data.createSupportThread.thread.id,
+      content: doc('Also, our VAT number changed')
+    },
+    cookie: customer.cookie
+  })
+  expect(added.errors).toBeUndefined()
+  expect(added.data.addSupportMessage).toMatchObject({
+    message: {
+      plaintextContent: 'Also, our VAT number changed',
+      author: {userId: customer.userId}
+    },
+    user: {id: customer.userId}
+  })
+})
+
+test('starting a thread about an org the viewer is not in is refused and writes nothing', async () => {
+  const [customer, outsider] = await Promise.all([signUp(), signUp()])
+  const res = await sendPublic({
+    query: CREATE,
+    variables: {orgId: customer.orgId, content: doc('Not my org')},
+    cookie: outsider.cookie
+  })
+  expect(res.errors?.[0]).toMatchObject({
+    message: 'Viewer is not on Organization',
+    extensions: {code: 'FORBIDDEN'}
+  })
+  expect(await countOrgThreads(customer.orgId)).toBe(0)
+})
+
+test('a replayed start and a replayed reply each write once', async () => {
+  const customer = await signUp()
+  const start = () =>
+    sendPublic({
+      query: CREATE,
+      variables: {orgId: customer.orgId, content: doc('Started twice')},
+      cookie: customer.cookie
+    })
+  const first = await start()
+  const second = await start()
+  expect(second.errors).toBeUndefined()
+  expect(second.data.createSupportThread.thread.id).toBe(first.data.createSupportThread.thread.id)
+  const threadId = first.data.createSupportThread.thread.id
+  const replyOnce = () =>
+    sendPublic({
+      query: ADD,
+      variables: {threadId, content: doc('Replied twice')},
+      cookie: customer.cookie
+    })
+  const reply = await replyOnce()
+  const replyAgain = await replyOnce()
+  expect(replyAgain.errors).toBeUndefined()
+  expect(replyAgain.data.addSupportMessage.message.id).toBe(reply.data.addSupportMessage.message.id)
+  expect(await countOrgThreads(customer.orgId)).toBe(1)
+  expect(await countThreadMessages(threadId)).toBe(2)
+})
+
+test('a start with the same text but different formatting makes a new thread, and an identical repeat does not', async () => {
+  const customer = await signUp()
+  const plainContent = doc('Same words')
+  const boldContent = JSON.stringify({
+    type: 'doc',
+    content: [
+      {type: 'paragraph', content: [{type: 'text', text: 'Same words', marks: [{type: 'bold'}]}]}
+    ]
+  })
+  const start = (content: string) =>
+    sendPublic({
+      query: CREATE,
+      variables: {orgId: customer.orgId, content},
+      cookie: customer.cookie
+    })
+  const plainStart = await start(plainContent)
+  const boldStart = await start(boldContent)
+  const boldRepeat = await start(boldContent)
+  expect(plainStart.errors).toBeUndefined()
+  expect(boldStart.errors).toBeUndefined()
+  expect(boldRepeat.errors).toBeUndefined()
+  expect(boldStart.data.createSupportThread.thread.id).not.toBe(
+    plainStart.data.createSupportThread.thread.id
+  )
+  expect(boldRepeat.data.createSupportThread.thread.id).toBe(
+    boldStart.data.createSupportThread.thread.id
+  )
+  expect(await countOrgThreads(customer.orgId)).toBe(2)
+  expect(await countThreadMessages(boldStart.data.createSupportThread.thread.id)).toBe(1)
+})
+
+test('two identical starts at once make one thread, and two identical replies at once make one message', async () => {
+  const customer = await signUp()
+  const start = () =>
+    sendPublic({
+      query: CREATE,
+      variables: {orgId: customer.orgId, content: doc('Started twice at once')},
+      cookie: customer.cookie
+    })
+  const [firstStart, secondStart] = await Promise.all([start(), start()])
+  expect(firstStart.errors).toBeUndefined()
+  expect(secondStart.errors).toBeUndefined()
+  expect(secondStart.data.createSupportThread.thread.id).toBe(
+    firstStart.data.createSupportThread.thread.id
+  )
+  const threadId = firstStart.data.createSupportThread.thread.id
+  const reply = () =>
+    sendPublic({
+      query: ADD,
+      variables: {threadId, content: doc('Replied twice at once')},
+      cookie: customer.cookie
+    })
+  const [firstReply, secondReply] = await Promise.all([reply(), reply()])
+  expect(firstReply.errors).toBeUndefined()
+  expect(secondReply.errors).toBeUndefined()
+  expect(secondReply.data.addSupportMessage.message.id).toBe(
+    firstReply.data.addSupportMessage.message.id
+  )
+  expect(await countOrgThreads(customer.orgId)).toBe(1)
+  expect(await countThreadMessages(threadId)).toBe(2)
+})
+
+test('a customer removed from the org loses the thread, and gets it back when re-added', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  const id = SupportThreadId.join(threadId)
+  const setRemovedAt = (removedAt: Date | null) =>
+    pg
+      .updateTable('OrganizationUser')
+      .set({removedAt})
+      .where('userId', '=', customer.userId)
+      .where('orgId', '=', customer.orgId)
+      .execute()
+
+  await setRemovedAt(new Date())
+  const list = await sendPublic({query: SUPPORT_THREADS, cookie: customer.cookie})
+  const one = await sendPublic({query: SUPPORT_THREAD, variables: {id}, cookie: customer.cookie})
+  const reply = await sendPublic({
+    query: ADD,
+    variables: {threadId: id, content: doc('Can anyone hear me?')},
+    cookie: customer.cookie
+  })
+  expect(list.data.viewer.supportThreads).toEqual([])
+  expect(one.data.viewer.supportThread).toBeNull()
+  expect(reply.errors?.[0]).toMatchObject({
+    message: 'Support thread not found',
+    extensions: {code: 'NOT_FOUND'}
+  })
+  expect(await countThreadMessages(id)).toBe(3)
+
+  await setRemovedAt(null)
+  const listAgain = await sendPublic({query: SUPPORT_THREADS, cookie: customer.cookie})
+  expect(listAgain.data.viewer.supportThreads.map(({id}: {id: string}) => id)).toEqual([id])
+})
+
+test('a reply to a thread the viewer is not in is refused and writes nothing', async () => {
+  const {threadId} = await seedForNewCustomer()
+  const stranger = await signUp()
+  const id = SupportThreadId.join(threadId)
+  const res = await sendPublic({
+    query: ADD,
+    variables: {threadId: id, content: doc('Hello from a stranger')},
+    cookie: stranger.cookie
+  })
+  expect(res.errors?.[0]).toMatchObject({
+    message: 'Support thread not found',
+    extensions: {code: 'NOT_FOUND'}
+  })
+  expect(await countThreadMessages(id)).toBe(3)
+})
+
+test('an empty message is refused', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  const id = SupportThreadId.join(threadId)
+  const started = await sendPublic({
+    query: CREATE,
+    variables: {orgId: customer.orgId, content: doc('')},
+    cookie: customer.cookie
+  })
+  const replied = await sendPublic({
+    query: ADD,
+    variables: {threadId: id, content: doc('')},
+    cookie: customer.cookie
+  })
+  const refusal = {message: 'A message needs some text', extensions: {code: 'BAD_USER_INPUT'}}
+  expect(started.errors?.[0]).toMatchObject(refusal)
+  expect(replied.errors?.[0]).toMatchObject(refusal)
+  expect(await countOrgThreads(customer.orgId)).toBe(1)
+  expect(await countThreadMessages(id)).toBe(3)
+})
+
+test('a customer reply reopens a resolved thread, marks it seen, and never returns internal notes', async () => {
+  const {customer, staff, threadId} = await seedForNewCustomer()
+  await pg
+    .updateTable('SupportThread')
+    .set({status: 'resolved', resolvedAt: new Date(), resolvedBy: staff.userId})
+    .where('id', '=', threadId)
+    .execute()
+  const res = await sendPublic({
+    query: ADD_AND_READ_THREAD,
+    variables: {threadId: SupportThreadId.join(threadId), content: doc('One more thing')},
+    cookie: customer.cookie
+  })
+  expect(res.errors).toBeUndefined()
+  expect(res.data.addSupportMessage.thread).toEqual({
+    status: 'open',
+    resolvedAt: null,
+    resolvedBy: null,
+    unreadCount: 0,
+    messages: [
+      {plaintextContent: CUSTOMER_TEXT, isInternal: false},
+      {plaintextContent: 'Done. Your trial is extended to Dec 14.', isInternal: false},
+      {plaintextContent: 'One more thing', isInternal: false}
+    ]
+  })
+})
+
+test('a reply from a staff member of the thread leaves a resolved thread resolved', async () => {
+  const {staff, threadId} = await seedForNewCustomer()
+  await pg
+    .updateTable('SupportThread')
+    .set({status: 'resolved', resolvedAt: new Date(), resolvedBy: staff.userId})
+    .where('id', '=', threadId)
+    .execute()
+  const res = await sendPublic({
+    query: ADD,
+    variables: {threadId: SupportThreadId.join(threadId), content: doc('Anything else?')},
+    cookie: staff.cookie
+  })
+  expect(res.errors).toBeUndefined()
+  expect(res.data.addSupportMessage.thread.status).toBe('resolved')
+})
+
+const snapshotSupportThread = async ({threadId}: SeededSupportThread, customerId: string) => {
+  const {orgId, status, resolvedAt, resolvedBy, lastMessageAt} = await pg
+    .selectFrom('SupportThread')
+    .select(['orgId', 'status', 'resolvedAt', 'resolvedBy', 'lastMessageAt'])
+    .where('id', '=', threadId)
+    .executeTakeFirstOrThrow()
+  const [{count: threadsInOrg}, {count: members}, {count: messages}, {lastSeenAt}] =
+    await Promise.all([
+      pg
+        .selectFrom('SupportThread')
+        .select((eb) => eb.fn.countAll().as('count'))
+        .where('orgId', '=', orgId)
+        .executeTakeFirstOrThrow(),
+      pg
+        .selectFrom('SupportThreadMember')
+        .select((eb) => eb.fn.countAll().as('count'))
+        .where('threadId', '=', threadId)
+        .executeTakeFirstOrThrow(),
+      pg
+        .selectFrom('SupportMessage')
+        .select((eb) => eb.fn.countAll().as('count'))
+        .where('threadId', '=', threadId)
+        .executeTakeFirstOrThrow(),
+      pg
+        .selectFrom('SupportThreadMember')
+        .select('lastSeenAt')
+        .where('threadId', '=', threadId)
+        .where('userId', '=', customerId)
+        .executeTakeFirstOrThrow()
+    ])
+  return {
+    threadsInOrg: Number(threadsInOrg),
+    members: Number(members),
+    messages: Number(messages),
+    status,
+    resolvedAt,
+    resolvedBy,
+    lastMessageAt,
+    lastSeenAt
+  }
+}
+
+type RefusalSetup = {
+  customer: Awaited<ReturnType<typeof signUp>>
+  seeded: SeededSupportThread
+  credential: {cookie?: string; bearerToken?: string}
+}
+
+type WriteRefusal = {
+  name: string
+  credentials: 'impersonation' | 'personalAccessToken' | 'limitedPersonalAccessToken'
+  run: (setup: RefusalSetup) => ReturnType<typeof sendPublic>
+}
+
+const writeRefusals: WriteRefusal[] = [
+  {
+    name: 'createSupportThread from an impersonation session is refused',
+    credentials: 'impersonation',
+    run: ({customer, credential}) =>
+      sendPublic({
+        query: CREATE,
+        variables: {orgId: customer.orgId, content: doc('Started while impersonating')},
+        ...credential
+      })
+  },
+  {
+    name: 'createSupportThread from a token with every grant is refused',
+    credentials: 'personalAccessToken',
+    run: ({customer, credential}) =>
+      sendPublic({
+        query: CREATE,
+        variables: {orgId: customer.orgId, content: doc('Started with a token')},
+        ...credential
+      })
+  },
+  {
+    name: 'createSupportThread from a token limited to the org is refused',
+    credentials: 'limitedPersonalAccessToken',
+    run: ({customer, credential}) =>
+      sendPublic({
+        query: CREATE,
+        variables: {orgId: customer.orgId, content: doc('Started with a limited token')},
+        ...credential
+      })
+  },
+  {
+    name: 'addSupportMessage from an impersonation session is refused',
+    credentials: 'impersonation',
+    run: ({seeded, credential}) =>
+      sendPublic({
+        query: ADD,
+        variables: {
+          threadId: SupportThreadId.join(seeded.threadId),
+          content: doc('Replied while impersonating')
+        },
+        ...credential
+      })
+  },
+  {
+    name: 'addSupportMessage from a token with every grant is refused',
+    credentials: 'personalAccessToken',
+    run: ({seeded, credential}) =>
+      sendPublic({
+        query: ADD,
+        variables: {
+          threadId: SupportThreadId.join(seeded.threadId),
+          content: doc('Replied with a token')
+        },
+        ...credential
+      })
+  }
+]
+
+const credentialBuilders: Record<
+  WriteRefusal['credentials'],
+  (customer: RefusalSetup['customer'], staffId: string) => Promise<RefusalSetup['credential']>
+> = {
+  impersonation: async (customer, staffId) => ({cookie: impersonationCookie(customer, staffId)}),
+  personalAccessToken: async (customer) => ({
+    bearerToken: await createPatBearerToken(
+      customer.cookie,
+      ['USERS_READ', 'USERS_WRITE'],
+      allGrants
+    )
+  }),
+  limitedPersonalAccessToken: async (customer) => ({
+    bearerToken: await createPatBearerToken(customer.cookie, ['USERS_READ', 'USERS_WRITE'], {
+      ...allGrants,
+      grantedOrgIds: [customer.orgId]
+    })
+  })
+}
+
+const refusalsByCredentials: Record<WriteRefusal['credentials'], object> = {
+  impersonation: {
+    message: 'An impersonation session cannot do this',
+    extensions: {code: 'FORBIDDEN'}
+  },
+  personalAccessToken: {
+    message: 'This kind of access token cannot do this',
+    extensions: {code: 'FORBIDDEN'}
+  },
+  limitedPersonalAccessToken: {
+    message: 'This kind of access token cannot do this',
+    extensions: {code: 'FORBIDDEN'}
+  }
+}
+
+test.each(writeRefusals)('$name', async ({credentials, run}) => {
+  const {customer, staff, ...seeded} = await seedForNewCustomer()
+  const credential = await credentialBuilders[credentials](customer, staff.userId)
+  const before = await snapshotSupportThread(seeded, customer.userId)
+  const res = await run({customer, seeded, credential})
+  expect(res.errors?.[0]).toMatchObject(refusalsByCredentials[credentials])
+  expect(await snapshotSupportThread(seeded, customer.userId)).toEqual(before)
 })

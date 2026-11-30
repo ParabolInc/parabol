@@ -70,11 +70,11 @@ const getRule = (typeName: string, fieldName: string) =>
     fieldName
   ]
 
-const freshContext = () => {
+const freshContext = (authToken = new AuthToken({sub: viewerId, tms: []})) => {
   const dataLoader = getNewDataLoader('supportChatGate.test')
   dataLoaders.push(dataLoader)
   return {
-    authToken: new AuthToken({sub: viewerId, tms: []}),
+    authToken,
     dataLoader,
     rateLimiter: new InMemoryRateLimiter(),
     ip: '127.0.0.1',
@@ -87,7 +87,7 @@ const getOperationType = (typeName: string) => {
   return typeName === 'Subscription' ? 'subscription' : 'query'
 }
 
-const resolveRule = (typeName: string, fieldName: string) => {
+const resolveRule = (typeName: string, fieldName: string, authToken?: AuthToken) => {
   const rule = getRule(typeName, fieldName)
   if (!rule) throw new Error(`${typeName}.${fieldName} has no rule`)
   return rule.resolve(
@@ -101,7 +101,7 @@ const resolveRule = (typeName: string, fieldName: string) => {
       content: '{}',
       status: 'resolved'
     },
-    freshContext() as unknown as ResolveArgs[2],
+    freshContext(authToken) as unknown as ResolveArgs[2],
     {
       fieldName,
       operation: {operation: getOperationType(typeName)}
@@ -109,6 +109,22 @@ const resolveRule = (typeName: string, fieldName: string) => {
     {hashFunction: hash} as unknown as ResolveArgs[4]
   )
 }
+
+const supportMutations = supportOperations.filter(([typeName]) => typeName === 'Mutation')
+
+const nonActionAudiences = ['action-pat', 'action-oauth2', 'action-scim']
+
+const impersonationTokens: [string, AuthToken][] = [
+  [
+    'an impersonation session',
+    new AuthToken({sub: viewerId, tms: [], rol: 'impersonate', act: {sub: 'supportGateStaff'}})
+  ],
+  ['a token with only a role', new AuthToken({sub: viewerId, tms: [], rol: 'impersonate'})],
+  [
+    'a token with only an actor',
+    new AuthToken({sub: viewerId, tms: [], act: {sub: 'supportGateStaff'}})
+  ]
+]
 
 const VIEWER_WITH_SUPPORT = `query { viewer { id supportThreads { id } supportThread(id: "${SupportThreadId.join(1)}") { id } } }`
 
@@ -186,6 +202,32 @@ describe.each([undefined, 'false', 'TRUE'])('with SUPPORT_CHAT_ENABLED=%s', (val
     })
     expect(result).toEqual({
       data: {viewer: {id: viewerId, supportThreads: [], supportThread: null}}
+    })
+  })
+})
+
+describe('with SUPPORT_CHAT_ENABLED=true', () => {
+  beforeEach(() => {
+    process.env.SUPPORT_CHAT_ENABLED = 'true'
+  })
+
+  describe.each(nonActionAudiences)('with a token for audience %s', (aud) => {
+    test.each(supportOperations)('%s.%s is refused', async (typeName, fieldName) => {
+      expect(
+        await resolveRule(typeName, fieldName, new AuthToken({sub: viewerId, tms: [], aud}))
+      ).toMatchObject({
+        message: 'This kind of access token cannot do this',
+        extensions: {code: 'FORBIDDEN'}
+      })
+    })
+  })
+
+  describe.each(impersonationTokens)('with %s', (_name, authToken) => {
+    test.each(supportMutations)('%s.%s is refused', async (typeName, fieldName) => {
+      expect(await resolveRule(typeName, fieldName, authToken)).toMatchObject({
+        message: 'An impersonation session cannot do this',
+        extensions: {code: 'FORBIDDEN'}
+      })
     })
   })
 })

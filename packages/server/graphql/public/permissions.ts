@@ -12,6 +12,7 @@ import isAuthenticated from './rules/isAuthenticated'
 import isEnvVarTrue from './rules/isEnvVarTrue'
 import {isMeetingFacilitator} from './rules/isMeetingFacilitator'
 import {isMeetingMember} from './rules/isMeetingMember'
+import {isNotImpersonating} from './rules/isNotImpersonating'
 import {isNull} from './rules/isNull'
 import {isOrgTier} from './rules/isOrgTier'
 import {isReactableInMeeting} from './rules/isReactableInMeeting'
@@ -61,6 +62,12 @@ const canAdministerTeam = or(
 )
 const isSupportChatEnabled = isEnvVarTrue('SUPPORT_CHAT_ENABLED')
 const canReadSupportThreads = and(isSupportChatEnabled, isUserSelf, hasTokenAudience(['action']))
+const canWriteSupportThreads = and(
+  isSupportChatEnabled,
+  isAuthenticated,
+  hasTokenAudience(['action']),
+  isNotImpersonating
+)
 
 const permissionMap: PermissionMap<Resolvers> = {
   Mutation: {
@@ -528,6 +535,16 @@ const permissionMap: PermissionMap<Resolvers> = {
       rateLimit({perMinute: 5, perHour: 20})
     ),
     requestToJoinDomain: and(isAuthenticated, hasUnrestrictedGrant),
+    createSupportThread: and(
+      canWriteSupportThreads,
+      isViewerOnOrg<'Mutation.createSupportThread'>('args.orgId'),
+      rateLimit({perMinute: 5, perHour: 20})
+    ),
+    addSupportMessage: and(
+      canWriteSupportThreads,
+      isSupportThreadMember<'Mutation.addSupportMessage'>('args.threadId'),
+      rateLimit({perMinute: 30, perHour: 300})
+    ),
     updatePage: and(isAuthenticated, hasPageAccess<'Mutation.updatePage'>('args.pageId', 'viewer')),
     updatePageAccess: and(
       isAuthenticated,
