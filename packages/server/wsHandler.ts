@@ -193,14 +193,15 @@ export const wsHandler = makeBehavior<{token?: string; docId?: string; sessionId
     }
     return subResult
   },
-  onOperation: (ctx, id, payload, _args, result) => {
+  onOperation: (ctx, id, payload, args, result) => {
     // graphql-ws has no message that acknowledges a subscribe, so like its author suggests (enisdenjo/graphql-ws#364),
     // a ping carries the client's ackId once the subscription is listening, ahead of its first next message
     const ackId = payload.extensions?.ackId
     if (
       typeof ackId !== 'string' ||
       !(id in ctx.subscriptions) ||
-      !(Symbol.asyncIterator in result)
+      !(Symbol.asyncIterator in result) ||
+      getOperationAST(args.document, args.operationName)?.operation !== 'subscription'
     ) {
       return
     }

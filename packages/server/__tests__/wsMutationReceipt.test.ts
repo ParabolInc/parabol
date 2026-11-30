@@ -17,6 +17,19 @@ const ADD_COMMENT = `
   }
 `
 
+const ADD_COMMENT_DEFERRED = `
+  mutation WsReceiptAddCommentDeferred($comment: AddCommentInput!) {
+    addComment(comment: $comment) {
+      comment {
+        id
+        ... @defer {
+          content
+        }
+      }
+    }
+  }
+`
+
 const TEAM_NAME = `
   query WsReceiptTeamName($teamId: ID!) {
     viewer {
@@ -77,19 +90,22 @@ const sendWithAckId = async (token: string, query: string, variables: Record<str
   )
   await waitFor((message) => message.id === id && ['complete', 'error'].includes(message.type))
   socket.close()
-  const receiptIndex = messages.findIndex(
-    ({type, payload}) => type === 'ping' && payload?.ackId === ackId
-  )
+  const isReceipt = ({type, payload}: (typeof messages)[number]) =>
+    type === 'ping' && payload?.ackId === ackId
+  const receiptIndex = messages.findIndex(isReceipt)
   const replyIndex = messages.findIndex((message) => message.id === id && message.type === 'next')
-  return {receiptIndex, replyIndex}
+  return {receiptIndex, replyIndex, receiptCount: messages.filter(isReceipt).length}
 }
 
-test('the server sends a receipt for a mutation before it replies', async () => {
+test.each([
+  ['a mutation', ADD_COMMENT],
+  ['a mutation with deferred fields', ADD_COMMENT_DEFERRED]
+])('the server sends one receipt for %s before it replies', async (_, query) => {
   const {token, discussionId} = await startDiscussion()
-  const {receiptIndex, replyIndex} = await sendWithAckId(token, ADD_COMMENT, {
+  const {receiptIndex, replyIndex, receiptCount} = await sendWithAckId(token, query, {
     comment: {content: DOC, discussionId, threadSortOrder: 0}
   })
-  expect(receiptIndex).toBeGreaterThan(-1)
+  expect(receiptCount).toBe(1)
   expect(replyIndex).toBeGreaterThan(receiptIndex)
 })
 
