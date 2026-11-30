@@ -5,6 +5,7 @@ import path from 'path'
 import relayConfig from '../../relay.config.js'
 import RelayPersistServer from '../RelayPersistServer.mts'
 import externalizeNodeModules from '../webpack/utils/externalizeNodeModules.mts'
+import getAppVersion from '../webpack/utils/getAppVersion.js'
 import getProjectRoot from '../webpack/utils/getProjectRoot.js'
 import transformRules from '../webpack/utils/transformRules.js'
 import ChildTask from './ChildTask.mts'
@@ -80,7 +81,12 @@ export default class RelayDevServer {
         extensions: ['.js', '.json', '.ts', '.tsx']
       },
       externals: [externalizeNodeModules],
-      plugins: [new rspack.DefinePlugin({__PRODUCTION__: false})],
+      plugins: [
+        new rspack.DefinePlugin({
+          __PRODUCTION__: false,
+          __APP_VERSION__: JSON.stringify(getAppVersion())
+        })
+      ],
       module: {rules: transformRules(PROJECT_ROOT, {builtin: true})}
     })
     return new Promise<void>((resolve) => {
