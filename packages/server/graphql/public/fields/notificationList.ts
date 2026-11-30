@@ -14,8 +14,8 @@ import {getUserId} from '../../../utils/authorization'
 import {CipherId} from '../../../utils/CipherId'
 import type {UserResolvers} from '../resolverTypes'
 
-export const NOTIFICATION_LIST_MAX_FIRST = 500
-export const NOTIFICATION_LIST_MAX_FILTER_IDS = 100
+const NOTIFICATION_LIST_MAX_FIRST = 500
+const NOTIFICATION_LIST_MAX_FILTER_IDS = 100
 
 const decodeAfter = (after: string | null | undefined) => {
   if (after === null || after === undefined) return null
@@ -44,6 +44,11 @@ const getNotificationScope = (
       `teamIds, orgIds and pageIds take at most ${NOTIFICATION_LIST_MAX_FILTER_IDS} ids`,
       {extensions: {code: 'BAD_USER_INPUT'}}
     )
+  }
+  if ([teamIds, orgIds].some((ids) => ids?.some((id) => id.includes('\u0000')))) {
+    throw new GraphQLError('An id contains an invalid character', {
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
   }
   if (teamIds) return {teamIds}
   if (orgIds) return {orgIds}

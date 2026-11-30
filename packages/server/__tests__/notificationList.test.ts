@@ -24,28 +24,8 @@ afterAll(async () => {
   await getKysely().destroy()
 })
 
-const NOTIFICATION_LIST = `
-  query NotificationList($first: Int!, $after: String, $readAfter: DateTime) {
-    viewer {
-      notificationList(first: $first, after: $after, readAfter: $readAfter) {
-        edges {
-          cursor
-          node {
-            id
-            type
-          }
-        }
-        pageInfo {
-          hasNextPage
-          endCursor
-        }
-      }
-    }
-  }
-`
-
-const SCOPED_NOTIFICATION_LIST = `
-  query ScopedNotificationList(
+const notificationListQuery = (extraNodeSelections = '') => `
+  query NotificationList(
     $first: Int!
     $after: String
     $readAfter: DateTime
@@ -67,11 +47,7 @@ const SCOPED_NOTIFICATION_LIST = `
           node {
             id
             type
-            ... on NotifyDiscussionMentioned {
-              comment {
-                plaintextContent
-              }
-            }
+            ${extraNodeSelections}
           }
         }
         pageInfo {
@@ -83,30 +59,23 @@ const SCOPED_NOTIFICATION_LIST = `
   }
 `
 
-const NOTIFICATION_LIST_WITH_RESPONSE = `
-  query NotificationListWithResponse($first: Int!, $after: String, $readAfter: DateTime) {
-    viewer {
-      notificationList(first: $first, after: $after, readAfter: $readAfter) {
-        edges {
-          cursor
-          node {
-            id
-            type
-            ... on NotifyResponseReplied {
-              response {
-                id
-              }
-            }
-          }
-        }
-        pageInfo {
-          hasNextPage
-          endCursor
-        }
-      }
+const NOTIFICATION_LIST = notificationListQuery()
+
+const SCOPED_NOTIFICATION_LIST = notificationListQuery(`
+  ... on NotifyDiscussionMentioned {
+    comment {
+      plaintextContent
     }
   }
-`
+`)
+
+const NOTIFICATION_LIST_WITH_RESPONSE = notificationListQuery(`
+  ... on NotifyResponseReplied {
+    response {
+      id
+    }
+  }
+`)
 
 const BELL_SHAPED_PAGE = `
   query BellShapedNotificationPage($after: DateTime, $first: Int!) {
@@ -246,15 +215,15 @@ test("readAfter keeps every unread notification and only recent read ones, and o
     {...archivedRow(viewer), status: 'READ', createdAt: daysAgo(1)}
   ])
 
-  const inbox = await send(
+  const inboxResponse = await send(
     NOTIFICATION_LIST,
     {first: 500, readAfter: daysAgo(30).toISOString()},
     auth
   )
-  const everything = await send(NOTIFICATION_LIST, {first: 500}, auth)
+  const fullListResponse = await send(NOTIFICATION_LIST, {first: 500}, auth)
 
-  expect(idsOf(inbox)).toEqual([recentUnread, recentClicked, recentRead, oldUnread])
-  expect(idsOf(everything)).toEqual([
+  expect(idsOf(inboxResponse)).toEqual([recentUnread, recentClicked, recentRead, oldUnread])
+  expect(idsOf(fullListResponse)).toEqual([
     recentUnread,
     recentClicked,
     recentRead,
@@ -278,13 +247,13 @@ test("a guessed cursor only narrows the list, and never brings back someone else
   const listAfter = (createdAt: string, id: string) =>
     send(NOTIFICATION_LIST, {first: 500, after: encodeNotificationListCursor(createdAt, id)}, auth)
 
-  const afterOthersRow = await listAfter('2026-11-29T12:00:00.300000Z', othersMiddleRow!)
-  const afterFarFuture = await listAfter('2999-01-01T00:00:00.000000Z', 'zzzz')
-  const afterFarPast = await listAfter('2000-01-01T00:00:00.000000Z', 'a')
+  const afterOthersRowResponse = await listAfter('2026-11-29T12:00:00.300000Z', othersMiddleRow!)
+  const afterFarFutureResponse = await listAfter('2999-01-01T00:00:00.000000Z', 'zzzz')
+  const afterFarPastResponse = await listAfter('2000-01-01T00:00:00.000000Z', 'a')
 
-  expect(idsOf(afterOthersRow)).toEqual([olderRow])
-  expect(idsOf(afterFarFuture)).toEqual([newerRow, olderRow])
-  expect(afterFarPast.viewer.notificationList).toEqual({
+  expect(idsOf(afterOthersRowResponse)).toEqual([olderRow])
+  expect(idsOf(afterFarFutureResponse)).toEqual([newerRow, olderRow])
+  expect(afterFarPastResponse.viewer.notificationList).toEqual({
     edges: [],
     pageInfo: {hasNextPage: false, endCursor: null}
   })
@@ -615,13 +584,13 @@ test.each(['teamIds', 'orgIds', 'pageIds'])(
     const {viewer} = await setUpScopedRows()
     expect(await scopedIds(viewer, {})).toHaveLength(8)
 
-    const emptyList = await send(
+    const emptyListResponse = await send(
       SCOPED_NOTIFICATION_LIST,
       {first: 500, [listName]: []},
       {cookie: viewer.cookie}
     )
 
-    expect(emptyList.viewer.notificationList).toEqual({
+    expect(emptyListResponse.viewer.notificationList).toEqual({
       edges: [],
       pageInfo: {hasNextPage: false, endCursor: null}
     })
@@ -647,28 +616,48 @@ test.each([
 })
 
 test.each(['teamIds', 'orgIds', 'pageIds'])(
-  'more than 100 %s are refused, where tasks would return nothing',
+  'more than 100 %s are refused and exactly 100 are accepted',
   async (listName) => {
     const viewer = await signUp()
     const idsOfLength = (length: number) => Array.from({length}, () => generateUID())
 
-    const tooMany = await sendPublic({
+    const tooManyIdsResponse = await sendPublic({
       query: SCOPED_NOTIFICATION_LIST,
       variables: {first: 10, [listName]: idsOfLength(101)},
       cookie: viewer.cookie
     })
-    const atTheCap = await send(
+    const atCapResponse = await send(
       SCOPED_NOTIFICATION_LIST,
       {first: 10, [listName]: idsOfLength(100)},
       {cookie: viewer.cookie}
     )
 
-    expect(tooMany.errors?.[0]).toMatchObject({
+    expect(tooManyIdsResponse.errors?.[0]).toMatchObject({
       message: 'teamIds, orgIds and pageIds take at most 100 ids',
       extensions: {code: 'BAD_USER_INPUT'}
     })
-    expect(tooMany.data).toBeNull()
-    expect(atTheCap.viewer.notificationList.edges).toEqual([])
+    expect(tooManyIdsResponse.data).toBeNull()
+    expect(atCapResponse.viewer.notificationList.edges).toEqual([])
+  }
+)
+
+test.each(['teamIds', 'orgIds'])(
+  'an id in %s with a NUL character is refused as bad input, not a server error',
+  async (listName) => {
+    const viewer = await signUp()
+
+    const nulIdResponse = await sendPublic({
+      query: SCOPED_NOTIFICATION_LIST,
+      variables: {first: 10, [listName]: [generateUID(), 'no\u0000Such']},
+      cookie: viewer.cookie
+    })
+
+    expect(nulIdResponse.errors).toHaveLength(1)
+    expect(nulIdResponse.errors[0]).toMatchObject({
+      message: 'An id contains an invalid character',
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
+    expect(nulIdResponse.data).toBeNull()
   }
 )
 
