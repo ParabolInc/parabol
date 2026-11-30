@@ -228,6 +228,7 @@ graphql`
     teamId
     name
     createdAt
+    updatedAt
   }
 `
 
