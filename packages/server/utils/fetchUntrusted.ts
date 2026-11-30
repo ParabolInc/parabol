@@ -95,6 +95,33 @@ const isBlockedAddressError = (e: unknown): boolean =>
 /** Blocks that carry no signal for an operator, so they belong at debug instead of the usual level. */
 const isExpectedBlock = (e: unknown) => isBlockedAddressError(e) && !hasAllowlist()
 
+class UnresolvableHostError extends Error {
+  name = 'UnresolvableHostError'
+}
+
+// The host never answered: its name doesn't resolve, nothing listens on the port, or the connection
+// timed out or dropped
+const UNREACHABLE_HOST_CODES = new Set([
+  'EAI_AGAIN',
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'ENOTFOUND',
+  'EPIPE',
+  'ETIMEDOUT'
+])
+
+// Socket errors come from node:net, so they're read by shape rather than instanceof, which fails across realms
+const isUnreachableHostError = (e: unknown): boolean => {
+  if (e instanceof UnresolvableHostError) return true
+  if (typeof e !== 'object' || e === null) return false
+  const {code, cause} = e as {code?: unknown; cause?: unknown}
+  return (
+    (typeof code === 'string' && UNREACHABLE_HOST_CODES.has(code)) || isUnreachableHostError(cause)
+  )
+}
+
 // Resolve a hostname to the addresses we're allowed to connect to.
 // Use dns.resolve4/resolve6 instead of dns.lookup.
 // dns.lookup uses the libuv thread pool (default 4 threads), which
@@ -130,7 +157,7 @@ async function resolveSafeAddresses(hostname: string): Promise<LookupAddress[]> 
   }
 
   if (addresses.length === 0) {
-    throw new Error(`DNS resolution failed: ${hostname}`)
+    throw new UnresolvableHostError(`DNS resolution failed: ${hostname}`)
   }
   if (isAllowlisted) return addresses
 
@@ -404,11 +431,22 @@ export const requestUntrusted = async (
       agent: url.protocol === 'https:' ? httpsAgent : httpAgent
     })
   } catch (e) {
-    if (!isBlockedAddressError(e)) throw e
-    const log = isExpectedBlock(e) ? Logger.debug : Logger.warn
-    log(`requestUntrusted refused ${url.host}`, e)
-    throw new GraphQLError(`Parabol can't connect to ${url.host}, which is on a private network`, {
-      extensions: {code: 'BAD_USER_INPUT'}
-    })
+    if (isBlockedAddressError(e)) {
+      const log = isExpectedBlock(e) ? Logger.debug : Logger.warn
+      log(`requestUntrusted refused ${url.host}`, e)
+      throw new GraphQLError(
+        `Parabol can't connect to ${url.host}, which is on a private network`,
+        {extensions: {code: 'BAD_USER_INPUT'}}
+      )
+    }
+    // A server that is down or misconfigured is the integration failing, not Parabol, so it stays off the
+    // availability SLO
+    if (isUnreachableHostError(e)) {
+      Logger.warn(`requestUntrusted couldn't reach ${url.host}`, e)
+      throw new GraphQLError(`Parabol can't reach ${url.hostname}`, {
+        extensions: {code: 'SERVICE_UNAVAILABLE'}
+      })
+    }
+    throw e
   }
 }

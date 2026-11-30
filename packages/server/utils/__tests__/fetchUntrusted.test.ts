@@ -303,5 +303,35 @@ describe('fetchUntrusted', () => {
       expect(res.status).toBe(302)
       expect(authSeenByServer).toBe(null)
     })
+
+    // isExpectedError decides what counts against the availability SLO. It has to come from the same module
+    // registry as fetchUntrusted, or its GraphQLError is a different class
+    const loadIsExpectedError = () =>
+      (require('../isExpectedError') as typeof import('../isExpectedError')).default
+
+    test('reports a server that refuses the connection as unavailable, not as a server fault', async () => {
+      const closedServer = http.createServer()
+      await new Promise<void>((resolve) => closedServer.listen(0, resolve))
+      const closedPort = (closedServer.address() as AddressInfo).port
+      await new Promise((resolve) => closedServer.close(resolve))
+
+      const mod = loadFetchUntrusted(LOOPBACK_HOSTS)
+      const error = await mod.requestUntrusted(`http://127.0.0.1:${closedPort}/`).catch((e) => e)
+      expect(error).toMatchObject({
+        message: "Parabol can't reach 127.0.0.1",
+        extensions: {code: 'SERVICE_UNAVAILABLE'}
+      })
+      expect(loadIsExpectedError()(error)).toBe(true)
+    })
+
+    test('reports a server whose name does not resolve as unavailable, not as a server fault', async () => {
+      const mod = loadFetchUntrusted(LOOPBACK_HOSTS)
+      const error = await mod.requestUntrusted('http://gitlab.example.invalid/').catch((e) => e)
+      expect(error).toMatchObject({
+        message: "Parabol can't reach gitlab.example.invalid",
+        extensions: {code: 'SERVICE_UNAVAILABLE'}
+      })
+      expect(loadIsExpectedError()(error)).toBe(true)
+    })
   })
 })
