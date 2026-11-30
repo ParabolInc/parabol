@@ -130,6 +130,11 @@ interface RetainedSubscription {
   releaseTimer?: number
 }
 
+interface UnansweredMutation {
+  isReceived: boolean
+  cancel: () => void
+}
+
 export type SubscriptionRequestor = {
   (atmosphere: Atmosphere, variables: any, router: {navigate: NavigateFn}): Disposable
   key: string
@@ -200,6 +205,10 @@ export default class Atmosphere extends Environment {
   private retainedSubscriptions = new Map<string, RetainedSubscription>()
   // by subKey, called each time the server acknowledges that a subscription is listening, including after a reconnect
   subscriptionAckHandlers = new Map<string, () => void>()
+  // by ackId, each mutation sent over the socket without a reply yet. The server acknowledges one as it starts running it
+  private unansweredMutations = new Map<string, UnansweredMutation>()
+  // a mutation was cancelled when its socket closed, so only fetching again shows whether it was saved
+  hasCancelledMutations = false
   // by subKey, messages kept from relay until the query that holds them has been written to the store
   private heldSubscriptionMessages = new Map<string, (() => void)[]>()
   // Our server only sends a single field per subscription, but relay requires every requested field
@@ -252,6 +261,19 @@ export default class Atmosphere extends Environment {
     } catch {
       // invalid cookie, leave authObj null
     }
+  }
+
+  markMutationReceived = (ackId: string) => {
+    const unansweredMutation = this.unansweredMutations.get(ackId)
+    if (unansweredMutation) unansweredMutation.isReceived = true
+  }
+
+  // graphql-ws sends everything still unanswered again on the next socket. A mutation the server received may have
+  // run already, so it is cancelled instead, and one the server never received is sent again
+  cancelReceivedMutations = () => {
+    this.unansweredMutations.forEach((unansweredMutation) => {
+      if (unansweredMutation.isReceived) unansweredMutation.cancel()
+    })
   }
 
   // the client holds what it is given until its socket connects, and sends it again after a reconnect
@@ -409,6 +431,8 @@ export default class Atmosphere extends Environment {
       addBreadcrumb('operation', `${operation.operationKind} ${operation.name}`, traceId)
       const isSubscription = operation.operationKind === 'subscription'
       const subKey = Atmosphere.getKey(operation.name, variables)
+      const mutationAckId = operation.operationKind === 'mutation' ? crypto.randomUUID() : undefined
+      const ackId = isSubscription ? subKey : mutationAckId
       const _next = sink.next
       const _error = sink.error
       sink.error = (error: Error | Error[] | CloseEvent | PayloadError) => {
@@ -476,16 +500,31 @@ export default class Atmosphere extends Environment {
         }
         _next(nextObj)
       }
-      return this.getSubscriptionClient().subscribe(
+      const dispose = this.getSubscriptionClient().subscribe(
         {
           operationName: operation.name,
           query: '',
           docId: operation.id,
           variables,
-          extensions: isSubscription ? {traceparent, ackId: subKey} : {traceparent}
+          extensions: ackId ? {traceparent, ackId} : {traceparent}
         } as any,
         sink as any
       )
+      if (!mutationAckId) return dispose
+      this.unansweredMutations.set(mutationAckId, {
+        isReceived: false,
+        cancel: () => {
+          dispose()
+          this.hasCancelledMutations = true
+          _error(
+            new Error('The connection dropped before this change was confirmed. It may have saved')
+          )
+        }
+      })
+      return () => {
+        this.unansweredMutations.delete(mutationAckId)
+        dispose()
+      }
     })
   }
 

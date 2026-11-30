@@ -1,5 +1,0 @@
-"""
-The mutation only reports presence, like a drag position or who is editing, and keeps nothing.
-Running it twice does no harm, so the server does not remember it to answer a WebSocket mutation sent again.
-"""
-directive @presence on FIELD_DEFINITION

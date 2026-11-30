@@ -82,6 +82,30 @@ const fetchOverSocket = async (
   return collectPayloads(atmosphere.getNetwork().execute(makeRequest(operationKind), {}, {}))
 }
 
+const sendOverSocket = async (operationKind: RequestParameters['operationKind']) => {
+  const {default: Atmosphere} = await import('../Atmosphere')
+  const atmosphere = new Atmosphere()
+  const sentOperations: {
+    payload: {extensions: {ackId?: string}}
+    sink: SocketSink & {complete: () => void}
+    dispose: jest.Mock
+  }[] = []
+  const subscribe = (
+    payload: {extensions: {ackId?: string}},
+    sink: SocketSink & {complete: () => void}
+  ) => {
+    const dispose = jest.fn()
+    sentOperations.push({payload, sink, dispose})
+    return dispose
+  }
+  atmosphere.subscriptionClient = {subscribe} as unknown as Client
+  atmosphere.authObj = {sub: 'user1'} as AuthToken
+  atmosphere.isSocketConnected = true
+  const observer = {next: jest.fn(), error: jest.fn(), complete: jest.fn()}
+  atmosphere.getNetwork().execute(makeRequest(operationKind), {}, {}).subscribe(observer)
+  return {atmosphere, sentOperation: sentOperations[0]!, observer}
+}
+
 const notFound = {message: 'Team not found', extensions: {code: 'NOT_FOUND'}}
 
 const expectedServerError = (message: string, code: string) =>
@@ -214,6 +238,47 @@ describe('Atmosphere', () => {
     it('fails a query the socket ends without a result', async () => {
       const result = fetchOverSocket('query', (sink) => sink.complete())
       await expect(result).rejects.toThrow('TestQuery ended before its last payload')
+    })
+  })
+
+  describe('mutations over the socket', () => {
+    it('asks the server for a receipt for a mutation but not for a query', async () => {
+      const mutation = await sendOverSocket('mutation')
+      const query = await sendOverSocket('query')
+      expect(mutation.sentOperation.payload.extensions.ackId).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+      )
+      expect(query.sentOperation.payload.extensions.ackId).toBeUndefined()
+    })
+
+    it('cancels a mutation the server received when its socket closes, so it is not sent again', async () => {
+      const {atmosphere, sentOperation, observer} = await sendOverSocket('mutation')
+      atmosphere.markMutationReceived(sentOperation.payload.extensions.ackId!)
+      atmosphere.cancelReceivedMutations()
+      expect(sentOperation.dispose).toHaveBeenCalled()
+      expect(observer.error).toHaveBeenCalledWith(
+        new Error('The connection dropped before this change was confirmed. It may have saved')
+      )
+      expect(atmosphere.hasCancelledMutations).toBe(true)
+    })
+
+    it('leaves a mutation the server never received to be sent again', async () => {
+      const {atmosphere, sentOperation, observer} = await sendOverSocket('mutation')
+      atmosphere.cancelReceivedMutations()
+      expect(sentOperation.dispose).not.toHaveBeenCalled()
+      expect(observer.error).not.toHaveBeenCalled()
+      expect(atmosphere.hasCancelledMutations).toBe(false)
+    })
+
+    it('forgets a mutation once it is answered', async () => {
+      const {atmosphere, sentOperation, observer} = await sendOverSocket('mutation')
+      atmosphere.markMutationReceived(sentOperation.payload.extensions.ackId!)
+      sentOperation.sink.next({data: {addComment: {id: 'comment1'}}})
+      sentOperation.sink.complete()
+      atmosphere.cancelReceivedMutations()
+      expect(observer.complete).toHaveBeenCalled()
+      expect(observer.error).not.toHaveBeenCalled()
+      expect(atmosphere.hasCancelledMutations).toBe(false)
     })
   })
 })

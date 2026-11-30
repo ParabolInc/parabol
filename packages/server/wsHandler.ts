@@ -29,13 +29,11 @@ import checkBlacklistJWT from './utils/checkBlacklistJWT'
 import {getTeamMemberUserIds} from './utils/getTeamMemberUserIds'
 import {getUserSocketCount} from './utils/getUserSocketCount'
 import getVerifiedAuthToken from './utils/getVerifiedAuthToken'
-import isRememberedMutation from './utils/isRememberedMutation'
 import isWorthCompressingSocketMessage from './utils/isWorthCompressingSocketMessage'
 import {Logger} from './utils/Logger'
 import parseSessionId from './utils/parseSessionId'
 import publish from './utils/publish'
 import rejectNonWebSocketUpgrade from './utils/rejectNonWebSocketUpgrade'
-import runMutationOnce from './utils/runMutationOnce'
 import {CLIENT_IP_POS} from './utils/uwsGetIP'
 import {extractPersistedOperationId, getPersistedOperation, type ServerContext, yoga} from './yoga'
 
@@ -231,11 +229,6 @@ export const wsHandler = makeBehavior<{token?: string; docId?: string; sessionId
 
     const rateLimiter = getRateLimiter()
     const isSubscription = docId.startsWith('s')
-    const operation = getOperationAST(document, params.operationName)
-    const runOperation = isRememberedMutation(schema, operation, id)
-      ? (operationArgs: ExecutionArgs) =>
-          runMutationOnce(authToken.sub, id, () => execute(operationArgs))
-      : execute
 
     if (isSubscription) {
       resubscribe[id] = async () => {
@@ -281,9 +274,15 @@ export const wsHandler = makeBehavior<{token?: string; docId?: string; sessionId
         _wsAuthTokenAtStart: authToken
       }),
       rootValue: {
-        execute: runOperation,
+        execute,
         subscribe
       }
+    }
+    // the client sends a mutation again after a reconnect only if this receipt never reached it
+    const ackId = params.extensions?.ackId
+    const isMutation = getOperationAST(document, params.operationName)?.operation === 'mutation'
+    if (isMutation && typeof ackId === 'string' && !extra.socket.closed) {
+      extra.socket.send(stringifyMessage({type: MessageType.Ping, payload: {ackId}}))
     }
     return args
   },

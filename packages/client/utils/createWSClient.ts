@@ -147,6 +147,7 @@ export function createWSClient(atmosphere: Atmosphere): Client {
   const url = `${wsProtocol}//${host}`
   let hasConnected = false
   let abruptlyClosed = false
+  let nextId = 1
   let timedOut: number
   let lastPongAt = Date.now()
   let currentSocket: WebSocket | undefined
@@ -166,8 +167,9 @@ export function createWSClient(atmosphere: Atmosphere): Client {
   const subscriptionClient = createClient({
     lazy: false,
     connectionParams: () => ({sessionId: getTabSessionId()}),
-    // the server runs a mutation once per id, and graphql-ws sends it again with the same id after a reconnect
-    generateID: () => crypto.randomUUID(),
+    generateID: () => {
+      return String(nextId++)
+    },
     retryAttempts: Infinity,
     shouldRetry: () => {
       if (!atmosphere.authObj) return false
@@ -207,9 +209,12 @@ export function createWSClient(atmosphere: Atmosphere): Client {
           }, 5_000)
           return
         }
-        // the server acknowledges a subscription with a ping that carries the ackId Atmosphere sent with it
+        // the server acknowledges a subscription, or a mutation it starts running, with a ping that carries
+        // the ackId Atmosphere sent with it
         const ackId = payload?.ackId
-        if (typeof ackId === 'string') atmosphere.subscriptionAckHandlers.get(ackId)?.()
+        if (typeof ackId !== 'string') return
+        atmosphere.subscriptionAckHandlers.get(ackId)?.()
+        atmosphere.markMutationReceived(ackId)
       },
       pong: (received) => {
         if (received) {
@@ -238,6 +243,8 @@ export function createWSClient(atmosphere: Atmosphere): Client {
             })
           })
         }
+        const hadCancelledMutations = atmosphere.hasCancelledMutations
+        atmosphere.hasCancelledMutations = false
         if (abruptlyClosed) {
           // if the client abruptly closed, this is then a reconnect
           abruptlyClosed = false
@@ -245,7 +252,7 @@ export function createWSClient(atmosphere: Atmosphere): Client {
           // A deploy reconnects every client at once, so a client that was connected a moment ago skips the refetch to spare the server
           // A tab that was paused, frozen or asleep through the deploy missed everything since its last pong
           const wasAway = pausedSinceConnect || Date.now() - lastPongAt > MAX_DEPLOY_RECONNECT_GAP
-          if (!isNewVersion || wasAway) {
+          if (!isNewVersion || wasAway || hadCancelledMutations) {
             atmosphere.retries.forEach((retry) => retry())
           }
         }
@@ -254,6 +261,7 @@ export function createWSClient(atmosphere: Atmosphere): Client {
         setConnectedStatus(atmosphere, true)
       },
       closed: (event) => {
+        atmosphere.cancelReceivedMutations()
         // a ping that was waiting on this socket must not terminate the next one
         clearTimeout(timedOut)
         if (atmosphere.isSocketConnected) disconnectedAt = Date.now()
