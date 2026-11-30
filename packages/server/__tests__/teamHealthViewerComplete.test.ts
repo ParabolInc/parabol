@@ -22,7 +22,10 @@ const RESPOND = `
       score: $score
       isAnonymous: true
     ) {
-      meetingId
+      meeting {
+        id
+        isViewerComplete
+      }
     }
   }
 `
@@ -72,8 +75,13 @@ test('isViewerComplete flips only once every question has an answer', async () =
   for (const [idx, stage] of responseStages.entries()) {
     // a skipped question is a deliberate answer, so the last one goes in with a null score
     const score = idx === responseStages.length - 1 ? null : 3
-    await sendPublic({query: RESPOND, variables: {meetingId, stageId: stage.id, score}, cookie})
+    const res = await sendPublic({
+      query: RESPOND,
+      variables: {meetingId, stageId: stage.id, score},
+      cookie
+    })
     const isLast = idx === responseStages.length - 1
+    expect(res.data.setTeamHealthResponse.meeting.isViewerComplete).toBe(isLast)
     expect(await readIsComplete(meetingId, cookie)).toBe(isLast)
   }
 })
