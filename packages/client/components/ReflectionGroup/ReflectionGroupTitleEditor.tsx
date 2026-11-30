@@ -209,8 +209,7 @@ const ReflectionGroupTitleEditor = (props: Props) => {
             onClick={startEditing}
             className={cn(
               textClass,
-              '-mx-1 block w-[calc(100%+8px)] cursor-text rounded-sm border-0 bg-transparent px-1 text-left',
-              isExpanded ? 'hover:bg-white/10' : 'hover:bg-surface-hover'
+              '-mx-1 block w-[calc(100%+8px)] cursor-text rounded-sm border-0 bg-transparent px-1 text-left'
             )}
           >
             {titleText}
