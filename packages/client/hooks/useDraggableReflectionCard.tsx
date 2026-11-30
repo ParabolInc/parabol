@@ -1,5 +1,6 @@
 import type * as React from 'react'
 import {useContext, useEffect, useRef, useState} from 'react'
+import {flushSync} from 'react-dom'
 import {commitLocalUpdate} from 'relay-runtime'
 import type {DraggableReflectionCard_meeting$data} from '~/__generated__/DraggableReflectionCard_meeting.graphql'
 import type {DragReflectionDropTargetTypeEnum} from '~/__generated__/EndDraggingReflectionMutation_meeting.graphql'
@@ -240,19 +241,27 @@ const useDroppingDrag = (
       if (isDropping) {
         drag.timeout = window.setTimeout(
           () => {
-            if (drag.clone) {
-              // local
-              if (document.body.contains(drag.clone)) {
-                document.body.removeChild(drag.clone!)
+            const {clone} = drag
+            drag.clone = null
+            // React would show the card in a later task, so a frame could paint with neither the card nor its clone
+            try {
+              flushSync(() => {
+                commitLocalUpdate(atmosphere, (store) => {
+                  store
+                    .get(reflectionId)!
+                    .setValue(false, 'isDropping')
+                    .setValue(null, 'remoteDrag')
+                })
+              })
+            } finally {
+              if (clone) {
+                // local
+                clone.remove()
+              } else {
+                //remote
+                removeClone(reflectionId, setPortal)
               }
-              drag.clone = null
-            } else {
-              //remote
-              removeClone(reflectionId, setPortal)
             }
-            commitLocalUpdate(atmosphere, (store) => {
-              store.get(reflectionId)!.setValue(false, 'isDropping').setValue(null, 'remoteDrag')
-            })
           },
           remoteDrag ? Times.REFLECTION_REMOTE_DROP_DURATION : Times.REFLECTION_DROP_DURATION
         )
