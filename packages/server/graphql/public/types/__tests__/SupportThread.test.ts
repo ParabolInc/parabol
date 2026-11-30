@@ -1,4 +1,5 @@
 import type {GraphQLResolveInfo} from 'graphql'
+import hash from 'object-hash'
 import AuthToken from '../../../../database/types/AuthToken'
 import {getNewDataLoader} from '../../../../dataloader/getNewDataLoader'
 import generateUID from '../../../../generateUID'
@@ -7,7 +8,9 @@ import type {SupportMessage, SupportThread as SupportThreadDB} from '../../../..
 import doc from '../../../../support/__tests__/doc'
 import insertSupportMessage from '../../../../support/insertSupportMessage'
 import parseSupportMessageContent from '../../../../support/parseSupportMessageContent'
+import type {ShieldRule} from '../../../composeResolvers'
 import type {GQLContext} from '../../../graphql'
+import permissions from '../../permissions'
 import type {ResolverFn} from '../../resolverTypes'
 import SupportThread from '../SupportThread'
 
@@ -20,6 +23,13 @@ const resolveMessages = SupportThread.messages as ResolverFn<
   Pick<GQLContext, 'authToken' | 'dataLoader'>,
   {}
 >
+
+type ResolveArgs = Parameters<ShieldRule['resolve']>
+
+const supportThreadRules = permissions.SupportThread
+const supportThreadRule =
+  supportThreadRules && '*' in supportThreadRules ? supportThreadRules['*'] : undefined
+const originalSupportChatEnabled = process.env.SUPPORT_CHAT_ENABLED
 
 let orgId: string
 let customerId: string
@@ -56,6 +66,10 @@ beforeAll(async () => {
   await pg.insertInto('Organization').values({id: orgId, name: 'Support Thread Org'}).execute()
   customerId = await insertUser('Customer')
   staffId = await insertUser('Staff')
+  await pg
+    .insertInto('OrganizationUser')
+    .values({id: generateUID(), orgId, userId: customerId})
+    .execute()
   const thread = await pg
     .insertInto('SupportThread')
     .values({orgId, subject: 'Trial', startedBy: customerId})
@@ -75,6 +89,8 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
+  if (originalSupportChatEnabled === undefined) delete process.env.SUPPORT_CHAT_ENABLED
+  else process.env.SUPPORT_CHAT_ENABLED = originalSupportChatEnabled
   await pg.deleteFrom('Organization').where('id', '=', orgId).execute()
   await pg.deleteFrom('User').where('id', 'in', [customerId, staffId]).execute()
   await pg.destroy()
@@ -99,4 +115,54 @@ test('a customer reading through a dataloader that already holds an su read gets
   )
   expect(staffMessages.map(({isInternal}) => isInternal)).toEqual([false, true])
   dataLoader.dispose()
+})
+
+describe('the rule on every SupportThread field', () => {
+  const resolveTypeRule = async (authToken: AuthToken) => {
+    if (!supportThreadRule) throw new Error('SupportThread has no rule on all of its fields')
+    const dataLoader = getNewDataLoader('SupportThread.test')
+    const result = await supportThreadRule.resolve(
+      {id: threadId},
+      {},
+      {authToken, dataLoader, _shield: {cache: {}}} as unknown as ResolveArgs[2],
+      {
+        fieldName: 'messages',
+        operation: {operation: 'query'}
+      } as unknown as GraphQLResolveInfo,
+      {hashFunction: hash} as unknown as ResolveArgs[4]
+    )
+    dataLoader.dispose()
+    return result
+  }
+
+  beforeEach(() => {
+    process.env.SUPPORT_CHAT_ENABLED = 'true'
+  })
+
+  test('lets a member of the thread on the web app read it', async () => {
+    expect(await resolveTypeRule(new AuthToken({sub: customerId, tms: []}))).toBe(true)
+  })
+
+  test.each([undefined, 'false', 'TRUE'])(
+    'refuses a member when SUPPORT_CHAT_ENABLED=%s',
+    async (value) => {
+      if (value === undefined) delete process.env.SUPPORT_CHAT_ENABLED
+      else process.env.SUPPORT_CHAT_ENABLED = value
+      expect(await resolveTypeRule(new AuthToken({sub: customerId, tms: []}))).toMatchObject({
+        extensions: {code: 'NOT_IMPLEMENTED'}
+      })
+    }
+  )
+
+  test.each([
+    ['a member', () => ({sub: customerId, tms: []})],
+    [
+      'a superuser outside the thread',
+      () => ({sub: 'supportThreadStranger', tms: [], rol: 'su' as const})
+    ]
+  ])('refuses %s whose token is not for the web app', async (_name, tokenFields) => {
+    expect(await resolveTypeRule(new AuthToken({...tokenFields(), aud: 'mcp'}))).toMatchObject({
+      extensions: {code: 'FORBIDDEN'}
+    })
+  })
 })

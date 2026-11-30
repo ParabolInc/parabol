@@ -810,7 +810,11 @@ const permissionMap: PermissionMap<Resolvers> = {
     teamMember: and(isUserSelf, isTeamMember<'User.teamMember'>('args.teamId'))
   },
   SupportThread: {
-    '*': or(isSupportThreadMember<'SupportThread.id'>('source.id'), isSuperUser),
+    '*': and(
+      isSupportChatEnabled,
+      hasTokenAudience(['action']),
+      or(isSupportThreadMember<'SupportThread.id'>('source.id'), isSuperUser)
+    ),
     id: allow
   },
   SupportAuthor: {
