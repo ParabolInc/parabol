@@ -7,6 +7,7 @@ import type {IncomingMessage, ServerResponse} from 'http'
 import {createRequire} from 'module'
 import path from 'path'
 import clientTransformRules from './utils/clientTransformRules.js'
+import getAppVersion from './utils/getAppVersion.js'
 import getCommitHash from './utils/getCommitHash.js'
 import getProjectRoot from './utils/getProjectRoot.js'
 import ServiceWorkerPlugin from './utils/ServiceWorkerPlugin.js'
@@ -34,7 +35,7 @@ const isProxiedDev = HOST !== 'localhost'
 // Environment variables go in the __ACTION__ object below, not here
 // This build may be deployed to many different environments
 const defines = {
-  __APP_VERSION__: JSON.stringify(process.env.npm_package_version),
+  __APP_VERSION__: JSON.stringify(getAppVersion()),
   __COMMIT_HASH__: JSON.stringify(getCommitHash())
 }
 
