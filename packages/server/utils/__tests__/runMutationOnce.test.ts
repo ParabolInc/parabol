@@ -1,10 +1,17 @@
+import {EventEmitter} from 'node:events'
 import {type ExecutionResult, GraphQLError} from 'graphql'
+import type Redis from 'ioredis'
+import GraphQLRedisPubSub from '../GraphQLRedisPubSub'
+import getPubSub from '../getPubSub'
 import getRedis from '../getRedis'
 import runMutationOnce from '../runMutationOnce'
 
 jest.mock('../getRedis', () => ({__esModule: true, default: jest.fn()}))
+jest.mock('../getPubSub', () => ({__esModule: true, default: jest.fn()}))
 
 const mockGetRedis = getRedis as jest.MockedFunction<typeof getRedis>
+const mockGetPubSub = getPubSub as jest.MockedFunction<typeof getPubSub>
+const KEY = 'mutationReplay:u1:op1'
 const values = new Map<string, string>()
 const set = jest.fn(async (key: string, value: string, ...options: (string | number)[]) => {
   const previous = values.get(key) ?? null
@@ -12,11 +19,38 @@ const set = jest.fn(async (key: string, value: string, ...options: (string | num
   return options.includes('GET') ? previous : 'OK'
 })
 const get = jest.fn(async (key: string) => values.get(key) ?? null)
+const subscriber = Object.assign(new EventEmitter(), {
+  subscribe: jest.fn(async () => {}),
+  unsubscribe: jest.fn(async () => {})
+})
+const pipeline = () => {
+  const commands: (() => Promise<unknown>)[] = []
+  const queue = {
+    set: (...args: Parameters<typeof set>) => {
+      commands.push(() => set(...args))
+      return queue
+    },
+    publish: (channel: string, message: string) => {
+      commands.push(async () => subscriber.emit('message', channel, message))
+      return queue
+    },
+    exec: async () => {
+      for (const command of commands) await command()
+    }
+  }
+  return queue
+}
 
 beforeEach(() => {
   jest.clearAllMocks()
   values.clear()
-  mockGetRedis.mockReturnValue({set, get} as unknown as ReturnType<typeof getRedis>)
+  mockGetRedis.mockReturnValue({set, get, pipeline} as unknown as ReturnType<typeof getRedis>)
+  mockGetPubSub.mockReturnValue(new GraphQLRedisPubSub({} as Redis, subscriber as unknown as Redis))
+})
+
+afterEach(() => {
+  subscriber.removeAllListeners()
+  jest.useRealTimers()
 })
 
 const readAll = async (result: ExecutionResult | AsyncIterable<ExecutionResult>) => {
@@ -36,6 +70,8 @@ const deferredPayloads = [
 async function* streamPayloads() {
   yield* deferredPayloads
 }
+
+const reply = {data: {addComment: {comment: {id: 'c1'}}}}
 
 test('a stream that graphql-ws stops reading before its first payload is stored whole', async () => {
   const firstResult = await runMutationOnce('u1', 'op1', () => streamPayloads())
@@ -59,7 +95,8 @@ test('a replayed error keeps its message, path and code', async () => {
   expect(toWire(replayed)).toEqual(toWire([forbidden]))
 })
 
-test('a copy that arrives while the first one runs waits for its reply', async () => {
+test('a copy that arrives while the first one runs gets its reply the moment it is stored', async () => {
+  jest.useFakeTimers({doNotFake: ['setImmediate']})
   let finishFirstRun = (_result: ExecutionResult) => {}
   const firstReply = runMutationOnce(
     'u1',
@@ -69,9 +106,23 @@ test('a copy that arrives while the first one runs waits for its reply', async (
   await new Promise(setImmediate)
   const runAgain = jest.fn()
   const secondReply = runMutationOnce('u1', 'op1', runAgain)
-  finishFirstRun({data: {addComment: {comment: {id: 'c1'}}}})
+  await new Promise(setImmediate)
+  expect(subscriber.subscribe).toHaveBeenCalledWith(KEY)
+  finishFirstRun(reply)
   expect(await secondReply).toEqual(await firstReply)
   expect(runAgain).not.toHaveBeenCalled()
+  expect(subscriber.unsubscribe).toHaveBeenCalledWith(KEY)
+})
+
+test('a copy reads the stored reply at the deadline when the announcement never came', async () => {
+  jest.useFakeTimers()
+  void runMutationOnce('u1', 'op1', () => new Promise<ExecutionResult>(() => {}))
+  await jest.advanceTimersByTimeAsync(0)
+  const secondReply = runMutationOnce('u1', 'op1', jest.fn())
+  await jest.advanceTimersByTimeAsync(0)
+  values.set(KEY, JSON.stringify({payloads: [reply], isStream: false}))
+  await jest.advanceTimersByTimeAsync(60_000)
+  expect(await secondReply).toEqual(reply)
 })
 
 test('a copy gives up waiting on a first run that never finishes', async () => {
@@ -80,7 +131,6 @@ test('a copy gives up waiting on a first run that never finishes', async () => {
   await jest.advanceTimersByTimeAsync(0)
   const secondReply = runMutationOnce('u1', 'op1', jest.fn())
   await jest.advanceTimersByTimeAsync(60_000)
-  const result = await secondReply
-  jest.useRealTimers()
-  expect(result).toMatchObject({errors: [{extensions: {code: 'CONFLICT'}}]})
+  expect(await secondReply).toMatchObject({errors: [{extensions: {code: 'CONFLICT'}}]})
+  expect(subscriber.unsubscribe).toHaveBeenCalledWith(KEY)
 })

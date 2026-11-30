@@ -1,6 +1,10 @@
 import {randomUUID} from 'node:crypto'
+import type {ExecutionResult} from 'graphql'
 import {createClient} from 'graphql-ws'
 import getKysely from '../postgres/getKysely'
+import getPubSub from '../utils/getPubSub'
+import getRedis from '../utils/getRedis'
+import runMutationOnce from '../utils/runMutationOnce'
 import {connectGraphQLSocket, HOST, persistQuery, sendPublic, signUp, WS_PROTOCOL} from './common'
 
 const DOC = JSON.stringify({
@@ -168,6 +172,28 @@ test('a mutation sent again while the first copy is still running runs once', as
   ])
   expect(secondReplies).toEqual(firstReplies)
   expect(await countComments(discussionId)).toBe(1)
+})
+
+afterAll(async () => {
+  const {publisher, subscriber} = getPubSub()
+  await Promise.all([publisher.quit(), subscriber.quit(), getRedis().quit()])
+})
+
+test('a copy waiting on a slow first run hears from Redis the moment its reply is stored', async () => {
+  const userId = randomUUID()
+  const operationId = randomUUID()
+  let finishFirstRun = (_result: ExecutionResult) => {}
+  const firstReply = runMutationOnce(
+    userId,
+    operationId,
+    () => new Promise<ExecutionResult>((resolve) => (finishFirstRun = resolve))
+  )
+  const runAgain = jest.fn()
+  const secondReply = runMutationOnce(userId, operationId, runAgain)
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  finishFirstRun({data: {addComment: {comment: {id: operationId}}}})
+  expect(await secondReply).toEqual(await firstReply)
+  expect(runAgain).not.toHaveBeenCalled()
 })
 
 test('graphql-ws sends an unanswered mutation again with the same id, and it runs once', async () => {

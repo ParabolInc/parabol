@@ -5,14 +5,13 @@ import type {
 } from '@graphql-tools/utils'
 import {type ExecutionResult, GraphQLError, type GraphQLErrorExtensions} from 'graphql'
 import ms from 'ms'
-import sleep from '../../client/utils/sleep'
+import getPubSub from './getPubSub'
 import getRedis from './getRedis'
 import {Logger} from './Logger'
 
 // graphql-ws sends a mutation again on the next socket until it gets the reply, even after a tab slept overnight
 const REPLAY_TTL = ms('1d')
 const MAX_WAIT_FOR_FIRST_RUN = ms('1m')
-const POLL_INTERVAL = 100
 const RUNNING = 'running'
 
 type MutationResult = ExecutionResult | AsyncGenerator<ExecutionResult, void, void>
@@ -57,8 +56,14 @@ const replay = ({payloads, isStream}: StoredMutation): MutationResult => {
   })()
 }
 
+// the reply is announced on the key's own channel, so a copy waiting on another server hears it at once
 const store = (key: string, payloads: ExecutionResult[], isStream: boolean) =>
-  getRedis().set(key, JSON.stringify({payloads, isStream}), 'PX', REPLAY_TTL).catch(Logger.error)
+  getRedis()
+    .pipeline()
+    .set(key, JSON.stringify({payloads, isStream}), 'PX', REPLAY_TTL)
+    .publish(key, 'true')
+    .exec()
+    .catch(Logger.error)
 
 // graphql-ws stops reading a @defer stream when its socket closes, sometimes before the first payload,
 // so the stream is read here to its end for the copy that arrives on the next socket
@@ -94,14 +99,20 @@ const recordStream = (stream: AsyncIterable<ExecutionResult>, key: string) => {
   })()
 }
 
+// a copy listens before it reads, so a reply stored in between is still found,
+// and reads again at the deadline in case Redis dropped the announcement
 const waitForFirstRun = async (key: string) => {
-  const giveUpAt = Date.now() + MAX_WAIT_FOR_FIRST_RUN
-  while (Date.now() < giveUpAt) {
-    await sleep(POLL_INTERVAL)
+  const replyAnnouncement = await getPubSub().subscribe([key])
+  const giveUp = setTimeout(() => replyAnnouncement.return(), MAX_WAIT_FOR_FIRST_RUN)
+  try {
     const stored = await getRedis().get(key)
     if (stored !== RUNNING) return stored
+    await replyAnnouncement.next()
+    return await getRedis().get(key)
+  } finally {
+    clearTimeout(giveUp)
+    await replyAnnouncement.return()
   }
-  return RUNNING
 }
 
 const runMutationOnce = async (
