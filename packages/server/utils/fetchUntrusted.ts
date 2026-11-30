@@ -1,6 +1,7 @@
 import {fetch, Response} from '@whatwg-node/fetch'
 import type {LookupAddress} from 'dns'
 import dns from 'dns/promises'
+import {GraphQLError} from 'graphql'
 import http from 'http'
 import https from 'https'
 import net, {type LookupFunction} from 'net'
@@ -200,6 +201,14 @@ const agentOptions = {keepAlive: true, timeout: TIMEOUT_MS, lookup: safeLookup}
 const httpAgent = new GuardedHttpAgent(agentOptions)
 const httpsAgent = new GuardedHttpsAgent(agentOptions)
 
+// net.connect skips the lookup for an IP literal, so one is checked here, before a connection exists.
+// A hostname is left to safeLookup, which checks each new connection: resolving it here as well would
+// cost a DNS round trip on every request, even one that reuses a pooled socket
+const refuseBlockedIpLiteral = async (url: URL) => {
+  const hostname = getHostname(url)
+  if (net.isIP(hostname)) await resolveSafeAddresses(hostname)
+}
+
 const fetchOnce = async (
   url: URL,
   options: {
@@ -209,9 +218,7 @@ const fetchOnce = async (
     signal?: AbortSignal
   }
 ) => {
-  // Reject a bad destination before a request exists, so the guard never has to kill a connection.
-  // IP literals also need this: net.connect skips the lookup for them, leaving only verifyPeer.
-  await resolveSafeAddresses(getHostname(url))
+  await refuseBlockedIpLiteral(url)
   return fetch(url, {
     method: options.method ?? 'GET',
     headers: {'User-Agent': USER_AGENT, ...options.headers},
@@ -379,5 +386,29 @@ export const postUntrusted = async (
     const log = isExpectedBlock(e) ? Logger.debug : Logger.warn
     log(`postUntrusted failed for ${host}`, e)
     return null
+  }
+}
+
+// A request to a server an org or team configured, like a self-hosted GitLab, past the same guard. A redirect comes
+// back as the response: the ponyfill drops the guarded agent when one changes protocol
+export const requestUntrusted = async (
+  input: string | URL,
+  init: Parameters<typeof fetch>[1] = {}
+) => {
+  const url = parseHttpUrl(String(input))
+  try {
+    await refuseBlockedIpLiteral(url)
+    return await fetch(url, {
+      ...init,
+      redirect: 'manual',
+      agent: url.protocol === 'https:' ? httpsAgent : httpAgent
+    })
+  } catch (e) {
+    if (!isBlockedAddressError(e)) throw e
+    const log = isExpectedBlock(e) ? Logger.debug : Logger.warn
+    log(`requestUntrusted refused ${url.host}`, e)
+    throw new GraphQLError(`Parabol can't connect to ${url.host}, which is on a private network`, {
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
   }
 }
