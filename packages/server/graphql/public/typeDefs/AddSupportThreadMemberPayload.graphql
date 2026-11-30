@@ -1,0 +1,8 @@
+type AddSupportThreadMemberPayload {
+  thread: SupportThread!
+
+  """
+  The viewer, so counts that include unread support messages stay right
+  """
+  user: User!
+}

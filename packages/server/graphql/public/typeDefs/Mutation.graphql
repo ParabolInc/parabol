@@ -167,6 +167,47 @@ type Mutation {
   ): AddSupportMessagePayload! @scope(name: USERS_WRITE)
 
   """
+  Mark a support conversation resolved, or open it again
+  """
+  setSupportThreadStatus(
+    """
+    supportThread:<code>
+    """
+    threadId: ID!
+    status: SupportThreadStatusEnum!
+  ): SetSupportThreadStatusPayload! @scope(name: USERS_WRITE)
+
+  """
+  Record that the viewer has seen a support conversation up to a message
+  """
+  setSupportThreadSeen(
+    """
+    supportThread:<code>
+    """
+    threadId: ID!
+
+    """
+    supportMessage:<code>, the newest message the viewer has seen
+    """
+    messageId: ID!
+  ): SetSupportThreadSeenPayload! @scope(name: USERS_WRITE)
+
+  """
+  Add someone from the conversation's organization to a support conversation
+  """
+  addSupportThreadMember(
+    """
+    supportThread:<code>
+    """
+    threadId: ID!
+
+    """
+    The person to add, who must be in the conversation's organization
+    """
+    userId: ID!
+  ): AddSupportThreadMemberPayload! @scope(name: USERS_WRITE)
+
+  """
   Create an empty page: a personal page, a team page, or a page inside another page. A top-level personal page needs an access token that isn't limited to specific organizations, teams or pages. Any token can create a page inside a page it can edit, including a token given specific pages, which then reaches the new page too.
   """
   createPage(

@@ -34,4 +34,5 @@ type NotificationSubscriptionPayload {
   UpdateUserThemePayload: UpdateUserThemePayload
   MarkWhatsNewReadPayload: MarkWhatsNewReadPayload
   ExportPagesToConfluencePayload: ExportPagesToConfluencePayload
+  AddSupportThreadMemberPayload: AddSupportThreadMemberPayload
 }

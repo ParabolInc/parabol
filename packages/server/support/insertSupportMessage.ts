@@ -4,6 +4,7 @@ import ms from 'ms'
 import type {DB} from '../postgres/types/pg'
 import markSupportThreadSeen from './markSupportThreadSeen'
 import type {ParsedSupportMessage} from './parseSupportMessageContent'
+import supportThreadReopenFields from './supportThreadReopenFields'
 
 export const SUPPORT_REPLAY_WINDOW = ms('2m')
 
@@ -75,7 +76,7 @@ export default async function insertSupportMessage(
       .set(
         isStaffAuthor
           ? {lastMessageAt: createdAt}
-          : {lastMessageAt: createdAt, status: 'open', resolvedAt: null, resolvedBy: null}
+          : {lastMessageAt: createdAt, ...supportThreadReopenFields}
       )
       .where('id', '=', threadId)
       .execute()

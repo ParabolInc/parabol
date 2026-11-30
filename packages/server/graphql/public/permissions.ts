@@ -27,10 +27,12 @@ import {isTeamMemberOfMeeting} from './rules/isTeamMemberOfMeeting'
 import {isTeamMemberOrOrgLeader} from './rules/isTeamMemberOrOrgLeader'
 import {isTrue} from './rules/isTrue'
 import {isUser} from './rules/isUser'
+import {isUserOnSupportThreadOrg} from './rules/isUserOnSupportThreadOrg'
 import {isUserViewer} from './rules/isUserViewer'
 import {isViewerBillingLeader} from './rules/isViewerBillingLeader'
 import {isViewerOnOrg} from './rules/isViewerOnOrg'
 import {isViewerTeamLead} from './rules/isViewerTeamLead'
+import {isVisibleSupportMessageInThread} from './rules/isVisibleSupportMessageInThread'
 import rateLimit from './rules/rateLimit'
 import {sharesOrgWithViewer} from './rules/sharesOrgWithViewer'
 
@@ -544,6 +546,24 @@ const permissionMap: PermissionMap<Resolvers> = {
       canWriteSupportThreads,
       isSupportThreadMember<'Mutation.addSupportMessage'>('args.threadId'),
       rateLimit({perMinute: 30, perHour: 300})
+    ),
+    setSupportThreadStatus: and(
+      canWriteSupportThreads,
+      isSupportThreadMember<'Mutation.setSupportThreadStatus'>('args.threadId')
+    ),
+    setSupportThreadSeen: and(
+      canWriteSupportThreads,
+      isSupportThreadMember<'Mutation.setSupportThreadSeen'>('args.threadId'),
+      isVisibleSupportMessageInThread<'Mutation.setSupportThreadSeen'>(
+        'args.messageId',
+        'args.threadId'
+      )
+    ),
+    addSupportThreadMember: and(
+      canWriteSupportThreads,
+      or(isSupportThreadMember<'Mutation.addSupportThreadMember'>('args.threadId'), isSuperUser),
+      isUserOnSupportThreadOrg<'Mutation.addSupportThreadMember'>('args.userId', 'args.threadId'),
+      rateLimit({perMinute: 10, perHour: 50})
     ),
     updatePage: and(isAuthenticated, hasPageAccess<'Mutation.updatePage'>('args.pageId', 'viewer')),
     updatePageAccess: and(
