@@ -1,5 +1,8 @@
 import {GraphQLError} from 'graphql'
 import {type SqlBool, sql} from 'kysely'
+import isNotificationInScope, {
+  type NotificationScope
+} from '../../../postgres/isNotificationInScope'
 import isNotificationVisible from '../../../postgres/isNotificationVisible'
 import {
   decodeNotificationListCursor,
@@ -8,9 +11,11 @@ import {
 } from '../../../postgres/queries/notificationListCursor'
 import {selectNotifications} from '../../../postgres/select'
 import {getUserId} from '../../../utils/authorization'
+import {CipherId} from '../../../utils/CipherId'
 import type {UserResolvers} from '../resolverTypes'
 
 export const NOTIFICATION_LIST_MAX_FIRST = 500
+export const NOTIFICATION_LIST_MAX_FILTER_IDS = 100
 
 const decodeAfter = (after: string | null | undefined) => {
   if (after === null || after === undefined) return null
@@ -23,9 +28,32 @@ const decodeAfter = (after: string | null | undefined) => {
   return afterCursor
 }
 
+const getNotificationScope = (
+  teamIds: string[] | null | undefined,
+  orgIds: string[] | null | undefined,
+  pageIds: string[] | null | undefined
+): NotificationScope | null => {
+  const givenLists = [teamIds, orgIds, pageIds].filter((ids) => !!ids)
+  if (givenLists.length > 1) {
+    throw new GraphQLError('Filter by teamIds, orgIds or pageIds, not more than one', {
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
+  }
+  if (givenLists.some((ids) => ids.length > NOTIFICATION_LIST_MAX_FILTER_IDS)) {
+    throw new GraphQLError(
+      `teamIds, orgIds and pageIds take at most ${NOTIFICATION_LIST_MAX_FILTER_IDS} ids`,
+      {extensions: {code: 'BAD_USER_INPUT'}}
+    )
+  }
+  if (teamIds) return {teamIds}
+  if (orgIds) return {orgIds}
+  if (pageIds) return {pageIds: pageIds.map((pageId) => CipherId.fromClient(pageId)[0])}
+  return null
+}
+
 export const notificationList: NonNullable<UserResolvers['notificationList']> = async (
   _source,
-  {first, after, readAfter},
+  {first, after, teamIds, orgIds, pageIds, readAfter},
   {authToken}
 ) => {
   if (first < 1 || first > NOTIFICATION_LIST_MAX_FIRST) {
@@ -34,9 +62,11 @@ export const notificationList: NonNullable<UserResolvers['notificationList']> = 
     })
   }
   const afterCursor = decodeAfter(after)
+  const scope = getNotificationScope(teamIds, orgIds, pageIds)
   const rowsPlusOne = await selectNotifications()
     .where('userId', '=', getUserId(authToken))
     .where(isNotificationVisible(authToken.tms))
+    .$if(!!scope, (qb) => qb.where(isNotificationInScope(scope!)))
     .$if(!!readAfter, (qb) =>
       qb.where((eb) => eb.or([eb('status', '=', 'UNREAD'), eb('createdAt', '>', readAfter!)]))
     )

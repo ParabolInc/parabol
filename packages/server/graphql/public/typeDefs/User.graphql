@@ -237,6 +237,21 @@ type User {
     after: String
 
     """
+    Only notifications about these teams: their meetings, tasks, invitations, removals and archiving. Give at most one of teamIds, orgIds and pageIds
+    """
+    teamIds: [ID!]
+
+    """
+    Only notifications about these organizations: billing, requests to join and prompts to join
+    """
+    orgIds: [ID!]
+
+    """
+    Only notifications about these Pages
+    """
+    pageIds: [ID!]
+
+    """
     The Inbox window: every unread notification, plus read and clicked ones created after this time. Leave it out for every notification
     """
     readAfter: DateTime
