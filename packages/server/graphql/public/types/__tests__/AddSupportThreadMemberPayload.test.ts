@@ -1,4 +1,4 @@
-import {readFileSync} from 'node:fs'
+import {readdirSync, readFileSync} from 'node:fs'
 import path from 'node:path'
 import {addResolversToSchema} from '@graphql-tools/schema'
 import {buildSchema, execute, type GraphQLResolveInfo, parse} from 'graphql'
@@ -34,7 +34,13 @@ const addMember = addSupportThreadMember as ResolverFn<
   MutationAddSupportThreadMemberArgs
 >
 
-const typeDefs = buildSchema(readFileSync(path.join(__dirname, '../../schema.graphql'), 'utf8'))
+const typeDefsDir = path.join(__dirname, '../../typeDefs')
+const typeDefsSdl = readdirSync(typeDefsDir)
+  .filter((fileName) => fileName.endsWith('.graphql') && !fileName.startsWith('_x'))
+  .map((fileName) => readFileSync(path.join(typeDefsDir, fileName), 'utf8'))
+  .join('\n')
+// Skips the _x stubs that only nestGraphQLEndpoints fills in; assumeValidSDL accepts the deletionDate that importTypeDefs strips from @deprecated
+const typeDefs = buildSchema(typeDefsSdl, {assumeValidSDL: true})
 const schema = addResolversToSchema({
   schema: typeDefs,
   resolvers: composeResolvers(
