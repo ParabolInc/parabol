@@ -18,6 +18,7 @@ import * as pageLoaderMakers from './pageLoaderMakers'
 import * as pollLoaders from './pollsLoaders'
 import * as primaryKeyLoaderMakers from './primaryKeyLoaderMakers'
 import * as reportLoaderMakers from './reportLoaderMakers'
+import * as supportLoaderMakers from './supportLoaderMakers'
 import * as teamLoaderMakers from './teamLoaderMakers'
 
 interface LoaderDict {
@@ -44,7 +45,8 @@ const loaderMakers = {
   ...pollLoaders,
   ...azureDevOpsLoaders,
   ...clickUpLoaders,
-  ...reportLoaderMakers
+  ...reportLoaderMakers,
+  ...supportLoaderMakers
 } as const
 
 export type LoaderTypes = typeof loaderMakers

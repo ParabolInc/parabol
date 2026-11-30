@@ -10,6 +10,7 @@ import {
   selectSlackAuths,
   selectSlackNotifications,
   selectSuggestedAction,
+  selectSupportMessages,
   selectTasks,
   selectTeamHealthCategorySummaries,
   selectTeamHealthQuestionPacks,
@@ -174,6 +175,31 @@ export const teamHealthQuestionsByPackId = foreignKeyLoaderMaker(
       .where('packId', 'in', packIds)
       .where('replacedBy', 'is', null)
       .orderBy('TeamHealthQuestion.id')
+      .execute()
+  }
+)
+
+export const supportMessagesByThreadId = foreignKeyLoaderMaker(
+  'supportMessages',
+  'threadId',
+  async (threadIds) => {
+    return selectSupportMessages()
+      .where('threadId', 'in', threadIds)
+      .orderBy('createdAt')
+      .orderBy('id')
+      .execute()
+  }
+)
+
+export const publicSupportMessagesByThreadId = foreignKeyLoaderMaker(
+  'supportMessages',
+  'threadId',
+  async (threadIds) => {
+    return selectSupportMessages()
+      .where('threadId', 'in', threadIds)
+      .where('isInternal', '=', false)
+      .orderBy('createdAt')
+      .orderBy('id')
       .execute()
   }
 )

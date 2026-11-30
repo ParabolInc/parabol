@@ -29,6 +29,9 @@ import {
   type selectSlackAuths,
   type selectSlackNotifications,
   type selectSuggestedAction,
+  type selectSupportMessages,
+  type selectSupportThreadMembers,
+  type selectSupportThreads,
   type selectTaskEstimate,
   type selectTasks,
   type selectTeamInvitations,
@@ -65,6 +68,11 @@ export type {TaskTag} from 'parabol-client/shared/types'
 
 export type OAuthAPIProvider = ExtractTypeFromQueryBuilderSelect<typeof selectOAuthAPIProvider>
 export type OAuthAPICode = ExtractTypeFromQueryBuilderSelect<typeof selectOAuthAPICode>
+export type SupportThread = ExtractTypeFromQueryBuilderSelect<typeof selectSupportThreads>
+export type SupportThreadMember = ExtractTypeFromQueryBuilderSelect<
+  typeof selectSupportThreadMembers
+>
+export type SupportMessage = ExtractTypeFromQueryBuilderSelect<typeof selectSupportMessages>
 
 type ExtractTypeFromQueryBuilderSelect<T extends (...args: any[]) => any> =
   ReturnType<T> extends SelectQueryBuilder<_, _, infer X> ? X : never
