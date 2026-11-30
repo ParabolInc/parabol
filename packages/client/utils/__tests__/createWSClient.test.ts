@@ -2,6 +2,7 @@ import type Atmosphere from '../../Atmosphere'
 import {reportClientWarning} from '../reportClientError'
 
 type ClientOptions = {
+  generateID: () => string
   on: {
     closed: (event: unknown) => void
     connected: (socket: unknown, payload: unknown, wasRetry: boolean) => Promise<void>
@@ -98,6 +99,16 @@ test('a socket that drops after the session signs out stops retrying without rep
   expect(mockSockets).toHaveLength(1)
   expect(loggedToConsole).not.toHaveBeenCalled()
   expect(reportClientWarning).not.toHaveBeenCalled()
+})
+
+test('every operation gets its own UUID, so the server can tell a mutation sent again from a new one', async () => {
+  const {createWSClient} = await import('../createWSClient')
+  createWSClient({authObj: null} as unknown as Atmosphere)
+  const ids = [clientOptions.generateID(), clientOptions.generateID()]
+  ids.forEach((id) => {
+    expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
+  })
+  expect(ids[1]).not.toBe(ids[0])
 })
 
 test.each([

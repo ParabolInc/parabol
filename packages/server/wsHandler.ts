@@ -1,6 +1,6 @@
 import uws from 'uWebSockets.js'
 import type {ExecutionArgs, ExecutionResult} from 'graphql'
-import {type execute, GraphQLError, type subscribe} from 'graphql'
+import {type execute, GraphQLError, getOperationAST, type subscribe} from 'graphql'
 import {CloseCode, handleProtocols, MessageType, stringifyMessage} from 'graphql-ws'
 import {makeBehavior, type UpgradeData} from 'graphql-ws/use/uWebSockets'
 import type http from 'http'
@@ -34,6 +34,7 @@ import {Logger} from './utils/Logger'
 import parseSessionId from './utils/parseSessionId'
 import publish from './utils/publish'
 import rejectNonWebSocketUpgrade from './utils/rejectNonWebSocketUpgrade'
+import runMutationOnce from './utils/runMutationOnce'
 import {CLIENT_IP_POS} from './utils/uwsGetIP'
 import {extractPersistedOperationId, getPersistedOperation, type ServerContext, yoga} from './yoga'
 
@@ -92,6 +93,9 @@ const dehydrateResult = (result: ExecutionResult) => {
 
 const secondsSinceUpgrade = ({upgradeStartedAt}: Pick<UpgradeData, 'upgradeStartedAt'>) =>
   (performance.now() - upgradeStartedAt) / 1000
+
+// an older client numbers its operations from 1 on every page load, so only a UUID names a single mutation
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export const wsHandler = makeBehavior<{token?: string; docId?: string; sessionId?: string}>({
   onConnect: async (ctx) => {
@@ -229,6 +233,12 @@ export const wsHandler = makeBehavior<{token?: string; docId?: string; sessionId
 
     const rateLimiter = getRateLimiter()
     const isSubscription = docId.startsWith('s')
+    const isMutation = getOperationAST(document, params.operationName)?.operation === 'mutation'
+    const runOperation =
+      isMutation && UUID_REGEX.test(id)
+        ? (operationArgs: ExecutionArgs) =>
+            runMutationOnce(authToken.sub, id, () => execute(operationArgs))
+        : execute
 
     if (isSubscription) {
       resubscribe[id] = async () => {
@@ -274,7 +284,7 @@ export const wsHandler = makeBehavior<{token?: string; docId?: string; sessionId
         _wsAuthTokenAtStart: authToken
       }),
       rootValue: {
-        execute,
+        execute: runOperation,
         subscribe
       }
     }

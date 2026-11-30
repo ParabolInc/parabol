@@ -147,7 +147,6 @@ export function createWSClient(atmosphere: Atmosphere): Client {
   const url = `${wsProtocol}//${host}`
   let hasConnected = false
   let abruptlyClosed = false
-  let nextId = 1
   let timedOut: number
   let lastPongAt = Date.now()
   let currentSocket: WebSocket | undefined
@@ -167,9 +166,8 @@ export function createWSClient(atmosphere: Atmosphere): Client {
   const subscriptionClient = createClient({
     lazy: false,
     connectionParams: () => ({sessionId: getTabSessionId()}),
-    generateID: () => {
-      return String(nextId++)
-    },
+    // the server runs a mutation once per id, and graphql-ws sends it again with the same id after a reconnect
+    generateID: () => crypto.randomUUID(),
     retryAttempts: Infinity,
     shouldRetry: () => {
       if (!atmosphere.authObj) return false
