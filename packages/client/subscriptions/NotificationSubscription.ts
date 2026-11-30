@@ -206,6 +206,12 @@ const subscription = graphql`
       ExportPagesToConfluencePayload {
         ...useExportPagesToConfluenceMutation_notification @relay(mask: false)
       }
+      AddSupportThreadMemberPayload {
+        thread {
+          id
+          lastMessageAt
+        }
+      }
     }
   }
 `

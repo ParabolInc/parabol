@@ -1,4 +1,9 @@
+import type {GraphQLResolveInfo} from 'graphql'
+import hash from 'object-hash'
 import AuthToken from '../database/types/AuthToken'
+import {getNewDataLoader} from '../dataloader/getNewDataLoader'
+import type {ShieldRule} from '../graphql/composeResolvers'
+import permissions from '../graphql/public/permissions'
 import getKysely from '../postgres/getKysely'
 import doc from '../support/__tests__/doc'
 import getSupportThreadSubject from '../support/getSupportThreadSubject'
@@ -6,17 +11,23 @@ import insertSupportMessage from '../support/insertSupportMessage'
 import parseSupportMessageContent from '../support/parseSupportMessageContent'
 import SupportMessageId from '../support/SupportMessageId'
 import SupportThreadId from '../support/SupportThreadId'
+import {InMemoryRateLimiter} from '../utils/rateLimiters/InMemoryRateLimiter'
 import {
+  acceptTeamInvitation,
   createPatBearerToken,
   type PersonalAccessTokenGrants,
   sendPublic,
   signUp,
+  subscribeToNotifications,
   toAuthCookie
 } from './common'
 
 const pg = getKysely()
+const originalSupportChatEnabled = process.env.SUPPORT_CHAT_ENABLED
 
 afterAll(async () => {
+  if (originalSupportChatEnabled === undefined) delete process.env.SUPPORT_CHAT_ENABLED
+  else process.env.SUPPORT_CHAT_ENABLED = originalSupportChatEnabled
   await pg.destroy()
 })
 
@@ -31,6 +42,12 @@ const SET_STATUS = `mutation SetSupportThreadStatus($threadId: ID!, $status: Sup
 const SET_STATUS_AS_AUTHOR = `mutation SetSupportThreadStatusAsAuthor($threadId: ID!, $status: SupportThreadStatusEnum!) { setSupportThreadStatus(threadId: $threadId, status: $status) { thread { status resolvedBy { userId isStaff picture } } } }`
 const SEEN = `mutation SetSupportThreadSeen($threadId: ID!, $messageId: ID!) { setSupportThreadSeen(threadId: $threadId, messageId: $messageId) { thread { id unreadCount } user { id } } }`
 const SUPPORT_THREAD_RESOLVER = `query SupportThreadResolver($id: ID!) { viewer { supportThread(id: $id) { status resolvedBy { userId isStaff picture } } } }`
+
+const ADD_MEMBER = `mutation AddSupportThreadMember($threadId: ID!, $userId: ID!) { addSupportThreadMember(threadId: $threadId, userId: $userId) { thread { id members { userId } } user { id } } }`
+const ADD_MEMBER_AND_READ_THREAD = `mutation AddSupportThreadMemberAndReadThread($threadId: ID!, $userId: ID!) { addSupportThreadMember(threadId: $threadId, userId: $userId) { thread { startedBy { userId picture isStaff } members { userId picture isStaff } messages { plaintextContent isInternal author { userId picture isStaff } } } } }`
+const ADDED_SUBSCRIPTION = `subscription SupportMemberAddedSubscription { notificationSubscription { fieldName AddSupportThreadMemberPayload { thread { id lastMessageAt subject unreadCount } user { id } } } }`
+const ADDED_THREAD_SUBSCRIPTION = `subscription SupportMemberAddedThreadSubscription { notificationSubscription { fieldName AddSupportThreadMemberPayload { thread { id unreadCount startedBy { userId picture isStaff } resolvedBy { userId } members { userId picture isStaff } messages { plaintextContent isInternal author { userId picture isStaff } } } user { id } } } }`
+const ADD_TEAM = `mutation AddTeam($newTeam: NewTeamInput!, $invitees: [Email!]) { addTeam(newTeam: $newTeam, invitees: $invitees) { team { id } } }`
 
 const SUPPORT_THREAD_PICTURES = `query SupportThreadPictures($id: ID!) { viewer { supportThread(id: $id) { members { isStaff picture } messages { author { isStaff picture } } } } }`
 
@@ -118,6 +135,51 @@ const seedForNewCustomer = async () => {
     staffId: staff.userId
   })
   return {customer, staff, ...seeded}
+}
+
+const joinOrg = async (customer: Awaited<ReturnType<typeof signUp>>) => {
+  const teammate = await signUp()
+  const created = await sendPublic({
+    query: ADD_TEAM,
+    variables: {
+      newTeam: {name: `Support team ${Date.now()}`, orgId: customer.orgId, isPublic: false},
+      invitees: [teammate.email]
+    },
+    cookie: customer.cookie
+  })
+  expect(created.errors).toBeUndefined()
+  return acceptTeamInvitation(created.data.addTeam.team.id, teammate)
+}
+
+const getSocketToken = (cookie: string) => cookie.split('__Host-Http-authToken=')[1]!.split(';')[0]!
+
+const waitForMemberAdded = async (
+  waitFor: Awaited<ReturnType<typeof subscribeToNotifications>>['waitFor']
+) => {
+  let timer: NodeJS.Timeout | undefined
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), 5000)
+  })
+  const message = await Promise.race([
+    waitFor(
+      ({type, payload}) =>
+        type === 'next' &&
+        payload?.data?.notificationSubscription?.fieldName === 'AddSupportThreadMemberPayload'
+    ),
+    timeout
+  ])
+  clearTimeout(timer)
+  return message?.payload.data.notificationSubscription.AddSupportThreadMemberPayload ?? null
+}
+
+const countMemberRows = async (threadId: number, userId: string) => {
+  const {count} = await pg
+    .selectFrom('SupportThreadMember')
+    .select((eb) => eb.fn.countAll().as('count'))
+    .where('threadId', '=', threadId)
+    .where('userId', '=', userId)
+    .executeTakeFirstOrThrow()
+  return Number(count)
 }
 
 test('a member sees their thread, with staff by name only and no internal notes', async () => {
@@ -752,6 +814,30 @@ const writeRefusals: WriteRefusal[] = [
       })
   },
   {
+    name: 'addSupportThreadMember from an impersonation session is refused',
+    credentials: 'impersonation',
+    run: async ({customer, seeded, credential}) => {
+      const teammate = await joinOrg(customer)
+      return sendPublic({
+        query: ADD_MEMBER,
+        variables: {threadId: SupportThreadId.join(seeded.threadId), userId: teammate.userId},
+        ...credential
+      })
+    }
+  },
+  {
+    name: 'addSupportThreadMember from a token with every grant is refused',
+    credentials: 'personalAccessToken',
+    run: async ({customer, seeded, credential}) => {
+      const teammate = await joinOrg(customer)
+      return sendPublic({
+        query: ADD_MEMBER,
+        variables: {threadId: SupportThreadId.join(seeded.threadId), userId: teammate.userId},
+        ...credential
+      })
+    }
+  },
+  {
     name: 'setSupportThreadSeen from an impersonation session is refused',
     credentials: 'impersonation',
     run: ({seeded, credential}) =>
@@ -1040,8 +1126,15 @@ const nonMembers: [string, NonMemberCredential][] = [
 
 const memberOnlyWrites: [
   string,
-  (seeded: SeededSupportThread) => {query: string; variables: object}
+  (seeded: SeededSupportThread, userId: string) => {query: string; variables: object}
 ][] = [
+  [
+    'addSupportThreadMember',
+    (seeded, userId) => ({
+      query: ADD_MEMBER,
+      variables: {threadId: SupportThreadId.join(seeded.threadId), userId}
+    })
+  ],
   [
     'setSupportThreadStatus',
     (seeded) => ({
@@ -1068,7 +1161,7 @@ describe.each(nonMembers)('%s', (_who, getCredential) => {
       const {customer, staff: _staff, ...seeded} = await seedForNewCustomer()
       const credential = await getCredential(customer)
       const before = await snapshotSupportThread(seeded, customer.userId)
-      const res = await sendPublic({...getRequest(seeded), ...credential})
+      const res = await sendPublic({...getRequest(seeded, customer.userId), ...credential})
       expect(res.errors?.[0]).toMatchObject({
         message: 'Support thread not found',
         extensions: {code: 'NOT_FOUND'}
@@ -1078,7 +1171,7 @@ describe.each(nonMembers)('%s', (_who, getCredential) => {
   )
 })
 
-test('a guessed thread id is refused by both mutations', async () => {
+test('a guessed thread id is refused by every mutation that takes one', async () => {
   const {customer, staffReplyId} = await seedForNewCustomer()
   const threadId = SupportThreadId.join(999999999)
   const status = await sendPublic({
@@ -1091,7 +1184,285 @@ test('a guessed thread id is refused by both mutations', async () => {
     variables: {threadId, messageId: SupportMessageId.join(staffReplyId)},
     cookie: customer.cookie
   })
+  const member = await sendPublic({
+    query: ADD_MEMBER,
+    variables: {threadId, userId: customer.userId},
+    cookie: customer.cookie
+  })
   const notFound = {message: 'Support thread not found', extensions: {code: 'NOT_FOUND'}}
   expect(status.errors?.[0]).toMatchObject(notFound)
   expect(seen.errors?.[0]).toMatchObject(notFound)
+  expect(member.errors?.[0]).toMatchObject(notFound)
 })
+
+test('a member adds a teammate, who hears about it live and can then open the thread', async () => {
+  const customer = await signUp()
+  const teammate = await joinOrg(customer)
+  const created = await sendPublic({
+    query: CREATE,
+    variables: {
+      orgId: customer.orgId,
+      content: doc('Billing question', 'Can we pay by invoice?')
+    },
+    cookie: customer.cookie
+  })
+  expect(created.errors).toBeUndefined()
+  const threadId: string = created.data.createSupportThread.thread.id
+  const {socket, waitFor} = await subscribeToNotifications(
+    getSocketToken(teammate.cookie),
+    ADDED_SUBSCRIPTION
+  )
+  const added = await sendPublic({
+    query: ADD_MEMBER,
+    variables: {threadId, userId: teammate.userId},
+    cookie: customer.cookie
+  })
+  const heard = await waitForMemberAdded(waitFor)
+  socket.close()
+  expect(added.errors).toBeUndefined()
+  expect(
+    added.data.addSupportThreadMember.thread.members
+      .map(({userId}: {userId: string}) => userId)
+      .sort()
+  ).toEqual([customer.userId, teammate.userId].sort())
+  expect(added.data.addSupportThreadMember.user).toEqual({id: customer.userId})
+  expect(heard).toEqual({
+    thread: {
+      id: threadId,
+      lastMessageAt: expect.any(String),
+      subject: 'Billing question',
+      unreadCount: 1
+    },
+    user: {id: teammate.userId}
+  })
+  const list = await sendPublic({query: SUPPORT_THREADS, cookie: teammate.cookie})
+  expect(list.errors).toBeUndefined()
+  expect(list.data.viewer.supportThreads.map(({id}: {id: string}) => id)).toEqual([threadId])
+}, 30_000)
+
+test('someone from another organization cannot be added', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  const outsider = await signUp()
+  const res = await sendPublic({
+    query: ADD_MEMBER,
+    variables: {threadId: SupportThreadId.join(threadId), userId: outsider.userId},
+    cookie: customer.cookie
+  })
+  expect(res.errors?.[0]).toMatchObject({
+    message: 'Only people in the thread’s organization can be added',
+    extensions: {code: 'FORBIDDEN'}
+  })
+  expect(await countMemberRows(threadId, outsider.userId)).toBe(0)
+})
+
+test('someone who left the organization, and a guessed user id, cannot be added', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  const teammate = await joinOrg(customer)
+  await pg
+    .updateTable('OrganizationUser')
+    .set({removedAt: new Date()})
+    .where('userId', '=', teammate.userId)
+    .where('orgId', '=', customer.orgId)
+    .execute()
+  const add = (userId: string) =>
+    sendPublic({
+      query: ADD_MEMBER,
+      variables: {threadId: SupportThreadId.join(threadId), userId},
+      cookie: customer.cookie
+    })
+  const refusal = {
+    message: 'Only people in the thread’s organization can be added',
+    extensions: {code: 'FORBIDDEN'}
+  }
+  expect((await add(teammate.userId)).errors?.[0]).toMatchObject(refusal)
+  expect((await add('local|doesNotExist')).errors?.[0]).toMatchObject(refusal)
+  expect(await countMemberRows(threadId, teammate.userId)).toBe(0)
+})
+
+test('adding someone twice keeps one membership', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  const teammate = await joinOrg(customer)
+  const add = () =>
+    sendPublic({
+      query: ADD_MEMBER,
+      variables: {threadId: SupportThreadId.join(threadId), userId: teammate.userId},
+      cookie: customer.cookie
+    })
+  const first = await add()
+  const second = await add()
+  expect(first.errors).toBeUndefined()
+  expect(second.errors).toBeUndefined()
+  expect(await countMemberRows(threadId, teammate.userId)).toBe(1)
+})
+
+test('a member of a staff-started thread, who did not start it, adds a teammate', async () => {
+  const [customer, staff] = await Promise.all([signUp(), signUp()])
+  const teammate = await joinOrg(customer)
+  const {id: threadId} = await pg
+    .insertInto('SupportThread')
+    .values({
+      orgId: customer.orgId,
+      subject: 'Your trial',
+      isStaffStarted: true,
+      startedBy: staff.userId
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  await pg
+    .insertInto('SupportThreadMember')
+    .values([
+      {threadId, userId: customer.userId, isStaff: false},
+      {threadId, userId: staff.userId, isStaff: true}
+    ])
+    .execute()
+  const res = await sendPublic({
+    query: ADD_MEMBER,
+    variables: {threadId: SupportThreadId.join(threadId), userId: teammate.userId},
+    cookie: customer.cookie
+  })
+  expect(res.errors).toBeUndefined()
+  const member = await pg
+    .selectFrom('SupportThreadMember')
+    .select('isStaff')
+    .where('threadId', '=', threadId)
+    .where('userId', '=', teammate.userId)
+    .executeTakeFirstOrThrow()
+  expect(member.isStaff).toBe(false)
+})
+
+test('a superuser can add someone without being in the thread', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  const teammate = await joinOrg(customer)
+  const superUser = await signUp()
+  const res = await sendPublic({
+    query: ADD_MEMBER,
+    variables: {threadId: SupportThreadId.join(threadId), userId: teammate.userId},
+    cookie: superUserCookie(superUser)
+  })
+  expect(res.errors).toBeUndefined()
+  expect(await countMemberRows(threadId, teammate.userId)).toBe(1)
+  expect(await countMemberRows(threadId, superUser.userId)).toBe(0)
+})
+
+test('someone outside the thread cannot add people to it', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  const teammate = await joinOrg(customer)
+  const stranger = await signUp()
+  const res = await sendPublic({
+    query: ADD_MEMBER,
+    variables: {threadId: SupportThreadId.join(threadId), userId: teammate.userId},
+    cookie: stranger.cookie
+  })
+  expect(res.errors?.[0]).toMatchObject({
+    message: 'Support thread not found',
+    extensions: {code: 'NOT_FOUND'}
+  })
+  expect(await countMemberRows(threadId, teammate.userId)).toBe(0)
+})
+
+test('adding is rate limited per person', async () => {
+  process.env.SUPPORT_CHAT_ENABLED = 'true'
+  const {customer, threadId} = await seedForNewCustomer()
+  const rateLimiter = new InMemoryRateLimiter({scheduleGc: false})
+  const rule = (permissions as unknown as Record<string, Record<string, ShieldRule>>).Mutation!
+    .addSupportThreadMember!
+  const attempt = async () => {
+    const dataLoader = getNewDataLoader('supportThreads.test')
+    const result = await rule.resolve(
+      {},
+      {threadId: SupportThreadId.join(threadId), userId: customer.userId},
+      {
+        authToken: new AuthToken({sub: customer.userId, tms: [customer.teamId]}),
+        dataLoader,
+        rateLimiter,
+        ip: '127.0.0.1',
+        _shield: {cache: {}}
+      } as unknown as Parameters<ShieldRule['resolve']>[2],
+      {
+        fieldName: 'addSupportThreadMember',
+        operation: {operation: 'mutation'}
+      } as unknown as GraphQLResolveInfo,
+      {hashFunction: hash} as unknown as Parameters<ShieldRule['resolve']>[4]
+    )
+    dataLoader.dispose()
+    return result
+  }
+  const results = []
+  for (let count = 0; count < 11; count++) results.push(await attempt())
+  expect(results.slice(0, 10)).toEqual(Array(10).fill(true))
+  expect(results[10]).toMatchObject({extensions: {code: 'TOO_MANY_REQUESTS'}})
+})
+
+test.each([
+  ['a staff member of the thread', true],
+  ['a superuser outside the thread', false]
+])(
+  '%s adds a customer, whose live event has no internal note and no staff identity',
+  async (_who, isInThread) => {
+    const {customer, staff, threadId} = await seedForNewCustomer()
+    const staffPicture = `https://example.com/User/${staff.userId}/picture/avatar.png`
+    await pg
+      .updateTable('User')
+      .set({picture: staffPicture})
+      .where('id', '=', staff.userId)
+      .execute()
+    const teammate = await joinOrg(customer)
+    const superUser = isInThread ? staff : await signUp()
+    const id = SupportThreadId.join(threadId)
+    const {socket, waitFor} = await subscribeToNotifications(
+      getSocketToken(teammate.cookie),
+      ADDED_THREAD_SUBSCRIPTION
+    )
+    const added = await sendPublic({
+      query: ADD_MEMBER_AND_READ_THREAD,
+      variables: {threadId: id, userId: teammate.userId},
+      cookie: superUserCookie(superUser)
+    })
+    const heard = await waitForMemberAdded(waitFor)
+    socket.close()
+
+    expect(added.errors).toBeUndefined()
+    expect(
+      added.data.addSupportThreadMember.thread.messages.map(
+        ({isInternal}: {isInternal: boolean}) => isInternal
+      )
+    ).toEqual([false, false, true])
+    expect(added.data.addSupportThreadMember.thread.members).toContainEqual({
+      userId: staff.userId,
+      picture: staffPicture,
+      isStaff: true
+    })
+
+    const parabolMark = {
+      userId: null,
+      picture: expect.stringMatching(/mark-color@3x\.png$/),
+      isStaff: true
+    }
+    expect(heard).toMatchObject({
+      thread: {id, unreadCount: 2, resolvedBy: null},
+      user: {id: teammate.userId}
+    })
+    expect(
+      heard.thread.messages.map(
+        ({plaintextContent}: {plaintextContent: string}) => plaintextContent
+      )
+    ).toEqual([CUSTOMER_TEXT, 'Done. Your trial is extended to Dec 14.'])
+    expect(heard.thread.messages.map(({isInternal}: {isInternal: boolean}) => isInternal)).toEqual([
+      false,
+      false
+    ])
+    expect(heard.thread.messages[1].author).toEqual(parabolMark)
+    expect(heard.thread.members).toHaveLength(3)
+    expect(heard.thread.members).toContainEqual(parabolMark)
+    expect(heard.thread.members).toContainEqual({
+      userId: teammate.userId,
+      picture: expect.any(String),
+      isStaff: false
+    })
+    const serialized = JSON.stringify(heard)
+    expect(serialized).not.toContain(staff.userId)
+    expect(serialized).not.toContain(staffPicture)
+    expect(serialized).not.toContain('Trial extension approved')
+  },
+  30_000
+)

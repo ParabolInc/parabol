@@ -1,34 +1,6 @@
 import {sql} from 'kysely'
 import getKysely from '../postgres/getKysely'
-import {sendPublic, signUp} from './common'
-
-const acceptInvitation = async <Invitee extends {cookie: string; email: string}>(
-  teamId: string,
-  invitee: Invitee
-) => {
-  const {token} = await getKysely()
-    .selectFrom('TeamInvitation')
-    .select('token')
-    .where('email', '=', invitee.email)
-    .where('teamId', '=', teamId)
-    .executeTakeFirstOrThrow()
-  const accepted = await sendPublic({
-    query: `
-      mutation AcceptTeamInvitation($invitationToken: ID!) {
-        acceptTeamInvitation(invitationToken: $invitationToken) {
-          team {
-            id
-          }
-        }
-      }
-    `,
-    variables: {invitationToken: token},
-    cookie: invitee.cookie
-  })
-  expect(accepted.errors).toBeUndefined()
-  const authToken = accepted.cookie.split('__Host-Http-authToken=')[1].split(';')[0]
-  return {...invitee, cookie: `__Host-Http-authToken=${authToken}`}
-}
+import {acceptTeamInvitation, sendPublic, signUp} from './common'
 
 const createTeamOfInvitees = async (memberCount: number) => {
   const [owner, ...invitees] = await Promise.all(
@@ -54,7 +26,7 @@ const createTeamOfInvitees = async (memberCount: number) => {
   const teamId: string = created.data.addTeam.team.id
   const members = []
   for (const invitee of invitees) {
-    members.push(await acceptInvitation(teamId, invitee))
+    members.push(await acceptTeamInvitation(teamId, invitee))
   }
   const ownerLeft = await sendPublic({
     query: `

@@ -27,6 +27,7 @@ import {isTeamMemberOfMeeting} from './rules/isTeamMemberOfMeeting'
 import {isTeamMemberOrOrgLeader} from './rules/isTeamMemberOrOrgLeader'
 import {isTrue} from './rules/isTrue'
 import {isUser} from './rules/isUser'
+import {isUserOnSupportThreadOrg} from './rules/isUserOnSupportThreadOrg'
 import {isUserViewer} from './rules/isUserViewer'
 import {isViewerBillingLeader} from './rules/isViewerBillingLeader'
 import {isViewerOnOrg} from './rules/isViewerOnOrg'
@@ -557,6 +558,12 @@ const permissionMap: PermissionMap<Resolvers> = {
         'args.messageId',
         'args.threadId'
       )
+    ),
+    addSupportThreadMember: and(
+      canWriteSupportThreads,
+      or(isSupportThreadMember<'Mutation.addSupportThreadMember'>('args.threadId'), isSuperUser),
+      isUserOnSupportThreadOrg<'Mutation.addSupportThreadMember'>('args.userId', 'args.threadId'),
+      rateLimit({perMinute: 10, perHour: 50})
     ),
     updatePage: and(isAuthenticated, hasPageAccess<'Mutation.updatePage'>('args.pageId', 'viewer')),
     updatePageAccess: and(

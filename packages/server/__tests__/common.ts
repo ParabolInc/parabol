@@ -364,6 +364,34 @@ export const createPatBearerToken = async (
   return res.data.createPersonalAccessToken.token as string
 }
 
+export const acceptTeamInvitation = async <Invitee extends {cookie: string; email: string}>(
+  teamId: string,
+  invitee: Invitee
+) => {
+  const {token} = await getKysely()
+    .selectFrom('TeamInvitation')
+    .select('token')
+    .where('email', '=', invitee.email)
+    .where('teamId', '=', teamId)
+    .executeTakeFirstOrThrow()
+  const accepted = await sendPublic({
+    query: `
+      mutation AcceptTeamInvitation($invitationToken: ID!) {
+        acceptTeamInvitation(invitationToken: $invitationToken) {
+          team {
+            id
+          }
+        }
+      }
+    `,
+    variables: {invitationToken: token},
+    cookie: invitee.cookie
+  })
+  expect(accepted.errors).toBeUndefined()
+  const authToken = accepted.cookie.split('__Host-Http-authToken=')[1].split(';')[0]
+  return {...invitee, cookie: `__Host-Http-authToken=${authToken}`}
+}
+
 export const createOrgAdmin = async (email: string) => {
   const {userId, cookie, orgId} = await signUpWithEmail(email)
   const promoteToOrgAdmin = await sendIntranet({
