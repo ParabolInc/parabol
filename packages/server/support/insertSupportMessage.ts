@@ -7,7 +7,7 @@ import type {ParsedSupportMessage} from './parseSupportMessageContent'
 
 export const SUPPORT_REPLAY_WINDOW = ms('2m')
 
-const PLAINTEXT_CONTENT_LIMIT = 2000
+export const SUPPORT_PLAINTEXT_CONTENT_LIMIT = 2000
 
 export interface NewSupportMessage extends ParsedSupportMessage {
   threadId: number
@@ -21,7 +21,7 @@ export default async function insertSupportMessage(
   message: NewSupportMessage
 ): Promise<{messageId: number; isReplay: boolean}> {
   const {threadId, authorId, isStaffAuthor, isInternal, content} = message
-  const plaintextContent = message.plaintextContent.slice(0, PLAINTEXT_CONTENT_LIMIT)
+  const plaintextContent = message.plaintextContent.slice(0, SUPPORT_PLAINTEXT_CONTENT_LIMIT)
 
   // lock in its own statement, so the replay check below sees a send that committed while this one waited
   const lockedThread = await trx

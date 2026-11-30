@@ -137,6 +137,36 @@ type Mutation {
     @scope(name: USERS_WRITE)
 
   """
+  Start a conversation with Parabol Support about an organization the viewer is in
+  """
+  createSupportThread(
+    """
+    The organization the conversation is about
+    """
+    orgId: ID!
+
+    """
+    The first message, as stringified TipTap JSON
+    """
+    content: String!
+  ): CreateSupportThreadPayload! @scope(name: USERS_WRITE)
+
+  """
+  Reply in a support conversation. A reply from a customer reopens a resolved conversation
+  """
+  addSupportMessage(
+    """
+    supportThread:<code>
+    """
+    threadId: ID!
+
+    """
+    The message, as stringified TipTap JSON
+    """
+    content: String!
+  ): AddSupportMessagePayload! @scope(name: USERS_WRITE)
+
+  """
   Create an empty page: a personal page, a team page, or a page inside another page. A top-level personal page needs an access token that isn't limited to specific organizations, teams or pages. Any token can create a page inside a page it can edit, including a token given specific pages, which then reaches the new page too.
   """
   createPage(
