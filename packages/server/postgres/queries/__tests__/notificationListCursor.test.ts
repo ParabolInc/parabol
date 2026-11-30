@@ -19,7 +19,8 @@ afterAll(async () => {
 describe('notification list cursor', () => {
   it.each([
     ['2026-11-29T12:00:00.123456Z', 'q1B2c3'],
-    ['2016-06-01T00:00:00.000000Z', 'a'.repeat(100)]
+    ['2016-06-01T00:00:00.000000Z', 'a'.repeat(100)],
+    ['2024-02-29T23:59:59.999999Z', 'leap-day']
   ])('round-trips %s', (createdAt, id) =>
     expect(decodeNotificationListCursor(encodeNotificationListCursor(createdAt, id))).toEqual({
       createdAt,
@@ -41,6 +42,14 @@ describe('notification list cursor', () => {
     [
       'a date that does not exist',
       btoa(JSON.stringify({createdAt: '2026-02-30T00:00:00.000000Z', id: 'a'}))
+    ],
+    [
+      'a leap day in a year without one',
+      btoa(JSON.stringify({createdAt: '2026-02-29T00:00:00.000000Z', id: 'a'}))
+    ],
+    [
+      'an hour that does not exist',
+      btoa(JSON.stringify({createdAt: '2026-11-29T24:00:00.000000Z', id: 'a'}))
     ],
     [
       'a year Postgres has no timestamp for',
