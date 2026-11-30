@@ -1,0 +1,6 @@
+type NotificationListEdge {
+  "The notification. null when a field asked of it could not be resolved, so one broken notification leaves the rest of the list"
+  node: Notification
+  "An opaque cursor, to pass as after"
+  cursor: String!
+}

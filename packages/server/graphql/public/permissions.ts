@@ -809,6 +809,7 @@ const permissionMap: PermissionMap<Resolvers> = {
       isSuperUser,
       and(isUserSelf, isViewerOnOrg<'User.organizationUser'>('args.orgId'))
     ),
+    notificationList: and(isUserSelf, hasUnrestrictedGrant),
     unreadNotificationCount: and(isUserSelf, hasUnrestrictedGrant),
     notification: and(isUserSelf, hasUnrestrictedGrant),
     notifications: and(isUserSelf, hasUnrestrictedGrant),
