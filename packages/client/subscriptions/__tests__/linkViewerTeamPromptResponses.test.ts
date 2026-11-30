@@ -1,15 +1,14 @@
 import {commitLocalUpdate, Environment, Network, RecordSource, Store} from 'relay-runtime'
+import MeetingSubscriptionRequest from '../../__generated__/MeetingSubscription.graphql'
 import type Atmosphere from '../../Atmosphere'
+import getSubscriptionKey from '../../utils/relay/getSubscriptionKey'
 import linkViewerTeamPromptResponses from '../linkViewerTeamPromptResponses'
-
-jest.mock('../../Atmosphere', () => ({
-  __esModule: true,
-  default: {getKey: (name: string, variables: unknown) => JSON.stringify({name, variables})}
-}))
 
 const viewerId = 'viewer'
 const meetingId = 'meeting1'
-const meetingChannelKey = JSON.stringify({name: 'MeetingSubscription', variables: {meetingId}})
+const meetingChannelKey = getSubscriptionKey(MeetingSubscriptionRequest.operation.name, {
+  meetingId
+})
 const sharedAt = '2026-11-30T09:00:00.000Z'
 
 const response = (id: string, userId: string, responseSharedAt: string | null) => ({
@@ -43,9 +42,13 @@ const receive = (
   linked: {responses?: string[]; teamPromptResponse?: string},
   openSubKeys: string[] = []
 ) => {
+  const checkedSubKeys: string[] = []
   const atmosphere = {
     viewerId,
-    isSubscribed: (subKey: string) => openSubKeys.includes(subKey)
+    isSubscribed: (subKey: string) => {
+      checkedSubKeys.push(subKey)
+      return openSubKeys.includes(subKey)
+    }
   } as Atmosphere
   commitLocalUpdate(environment, (store) => {
     const payload = store.create('client:teamPayload', 'ShareTeamPromptResponsesPayload')
@@ -59,6 +62,7 @@ const receive = (
       payload.setLinkedRecord(store.get(linked.teamPromptResponse)!, 'teamPromptResponse')
     linkViewerTeamPromptResponses(payload, {store, atmosphere})
   })
+  return checkedSubKeys
 }
 
 const linkedIdsOf = (environment: Environment) =>
@@ -86,4 +90,9 @@ test('leaves the list to the meeting channel in a tab that holds it', () => {
   const environment = createEnvironment([])
   receive(environment, {responses: ['ownShared']}, [meetingChannelKey])
   expect(linkedIdsOf(environment)).toEqual([])
+})
+
+test('checks the key the meeting subscription registers under', () => {
+  const checkedSubKeys = receive(createEnvironment([]), {responses: ['ownShared']})
+  expect(checkedSubKeys).toEqual([meetingChannelKey])
 })

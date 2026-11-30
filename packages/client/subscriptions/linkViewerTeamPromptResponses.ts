@@ -1,5 +1,5 @@
-import Atmosphere from '../Atmosphere'
 import type {SharedUpdater} from '../types/relayMutations'
+import getSubscriptionKey from '../utils/relay/getSubscriptionKey'
 
 interface TeamPromptResponseFields {
   userId: string
@@ -18,7 +18,7 @@ const linkViewerTeamPromptResponses: SharedUpdater<TeamPromptResponsesTeamPayloa
 ) => {
   const meeting = payload.getLinkedRecord('meeting')
   if (!meeting) return
-  const meetingSubKey = Atmosphere.getKey('MeetingSubscription', {meetingId: meeting.getDataID()})
+  const meetingSubKey = getSubscriptionKey('MeetingSubscription', {meetingId: meeting.getDataID()})
   if (atmosphere.isSubscribed(meetingSubKey)) return
   const linkedResponses = meeting.getLinkedRecords('responses')
   if (!linkedResponses) return
