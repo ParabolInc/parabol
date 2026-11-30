@@ -16,7 +16,7 @@ const addSupportMessage: MutationResolvers['addSupportMessage'] = async (
   const member = await getSupportThreadMember(threadId, viewerId, dataLoader)
   const message = parseSupportMessageContent(content)
   const pg = getKysely()
-  const messageId = await pg.transaction().execute((trx) =>
+  const {messageId} = await pg.transaction().execute((trx) =>
     insertSupportMessage(trx, {
       ...message,
       threadId,
