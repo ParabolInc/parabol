@@ -54,6 +54,6 @@ type TaskEstimate {
   jiraFieldId: ID
     @deprecated(
       reason: "Read push provenance server-side; no client uses this"
-      deletionDate: "2026-12-02"
+      deletionDate: "2026-12-18"
     )
 }

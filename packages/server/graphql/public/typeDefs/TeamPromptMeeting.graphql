@@ -3,7 +3,7 @@ A standup-style meeting where each team member responds to a shared prompt
 """
 type TeamPromptMeeting implements NewMeeting {
   "The prompt all team members are responding to"
-  meetingPrompt: String! @deprecated(reason: "Use prompts", deletionDate: "2026-12-02")
+  meetingPrompt: String! @deprecated(reason: "Use prompts", deletionDate: "2026-12-18")
 
   """
   The stand-up template whose prompts this meeting answers. Every stand-up has one
