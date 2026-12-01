@@ -6,8 +6,12 @@ import type {
   IdleMeetings_viewer$key
 } from '../../__generated__/IdleMeetings_viewer.graphql'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
+import getDefaultIdlePicks from './getDefaultIdlePicks'
 import getIdleMeetings from './getIdleMeetings'
+import groupIdleMeetingsByAge from './groupIdleMeetingsByAge'
 import IdleMeetingsHeader from './IdleMeetingsHeader'
+import IdleMeetingsTable from './IdleMeetingsTable'
+import useIdlePicks from './useIdlePicks'
 
 export type IdleMeeting = IdleMeetings_viewer$data['teams'][number]['activeMeetings'][number] & {
   idleDays: number
@@ -37,6 +41,7 @@ const IdleMeetings = (props: Props) => {
                 isComplete
               }
             }
+            ...IdleMeetingRow_meeting
           }
         }
       }
@@ -44,11 +49,18 @@ const IdleMeetings = (props: Props) => {
     viewerRef
   )
   const idleMeetings = useMemo(() => getIdleMeetings(viewer.teams, Date.now()), [viewer.teams])
+  const defaultPicks = useMemo(() => getDefaultIdlePicks(idleMeetings), [idleMeetings])
+  const groups = useMemo(() => groupIdleMeetingsByAge(idleMeetings), [idleMeetings])
+  const idleMeetingIds = useMemo(() => idleMeetings.map(({id}) => id), [idleMeetings])
+  const {pickedIds, setPicked} = useIdlePicks(idleMeetingIds, defaultPicks.pickedIds)
   useDocumentTitle('End idle meetings | Parabol', 'Activities')
 
   return (
     <div className='mx-auto flex w-full max-w-280 flex-col fuzzy-tablet:px-5 px-2 fuzzy-tablet:pb-16 pb-12'>
       <IdleMeetingsHeader idleMeetingCount={idleMeetings.length} />
+      {idleMeetings.length > 0 && (
+        <IdleMeetingsTable groups={groups} pickedIds={pickedIds} onSetPicked={setPicked} />
+      )}
     </div>
   )
 }
