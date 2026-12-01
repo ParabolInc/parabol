@@ -30,7 +30,7 @@ export type ShieldRule = Extract<IRules, {resolve: any}>
 
 type Resolver = ResolverFn<any, any, any, any>
 
-const options = {
+export const shieldOptions = {
   allowExternalErrors: false,
   // debug: true makes graphql-shield re-throw exceptions from rule callbacks
   // instead of silently coercing them to `false` (which surfaces to clients
@@ -74,7 +74,7 @@ const wrapResolve = (resolve: Resolver, rule: ShieldRule): Resolver => {
     ensurePermissionCache(context)
     let res: unknown
     try {
-      res = await rule.resolve(source, args, context, info, options)
+      res = await rule.resolve(source, args, context, info, shieldOptions)
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err))
       Logger.error(`Permission rule threw on ${info.parentType.name}.${info.fieldName}`, error)

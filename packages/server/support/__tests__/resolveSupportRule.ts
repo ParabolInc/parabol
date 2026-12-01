@@ -1,8 +1,7 @@
 import type {GraphQLResolveInfo} from 'graphql'
-import hash from 'object-hash'
 import type AuthToken from '../../database/types/AuthToken'
 import {getNewDataLoader} from '../../dataloader/getNewDataLoader'
-import type {ShieldRule} from '../../graphql/composeResolvers'
+import {type ShieldRule, shieldOptions} from '../../graphql/composeResolvers'
 import permissions from '../../graphql/public/permissions'
 import {InMemoryRateLimiter} from '../../utils/rateLimiters/InMemoryRateLimiter'
 import SupportMessageId from '../SupportMessageId'
@@ -58,7 +57,7 @@ export default async function resolveSupportRule(
         fieldName,
         operation: {operation: getOperationType(typeName)}
       } as unknown as GraphQLResolveInfo,
-      {hashFunction: hash} as unknown as ResolveArgs[4]
+      shieldOptions
     )
   } finally {
     dataLoader.dispose()
