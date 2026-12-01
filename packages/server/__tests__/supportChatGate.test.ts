@@ -5,24 +5,20 @@ import {
   buildSchema,
   execute,
   type GraphQLOutputType,
-  type GraphQLResolveInfo,
   type GraphQLSchema,
   getNamedType,
   isInterfaceType,
   isObjectType,
   parse
 } from 'graphql'
-import hash from 'object-hash'
 import AuthToken from '../database/types/AuthToken'
 import {getNewDataLoader} from '../dataloader/getNewDataLoader'
-import composeResolvers, {type ShieldRule} from '../graphql/composeResolvers'
+import composeResolvers from '../graphql/composeResolvers'
 import permissions from '../graphql/public/permissions'
 import getKysely from '../postgres/getKysely'
-import SupportMessageId from '../support/SupportMessageId'
+import resolveSupportRule, {getSupportRule} from '../support/__tests__/resolveSupportRule'
 import SupportThreadId from '../support/SupportThreadId'
 import {InMemoryRateLimiter} from '../utils/rateLimiters/InMemoryRateLimiter'
-
-type ResolveArgs = Parameters<ShieldRule['resolve']>
 
 const viewerId = 'supportGateViewer'
 const dataLoaders: ReturnType<typeof getNewDataLoader>[] = []
@@ -65,12 +61,9 @@ const findSupportOperations = (schemaToScan: GraphQLSchema) =>
 
 const supportOperations = findSupportOperations(typeDefs)
 
-const getRule = (typeName: string, fieldName: string) =>
-  (permissions as unknown as Record<string, Record<string, ShieldRule> | undefined>)[typeName]?.[
-    fieldName
-  ]
+const viewerToken = new AuthToken({sub: viewerId, tms: []})
 
-const freshContext = (authToken = new AuthToken({sub: viewerId, tms: []})) => {
+const freshContext = (authToken = viewerToken) => {
   const dataLoader = getNewDataLoader('supportChatGate.test')
   dataLoaders.push(dataLoader)
   return {
@@ -80,34 +73,6 @@ const freshContext = (authToken = new AuthToken({sub: viewerId, tms: []})) => {
     ip: '127.0.0.1',
     _shield: {cache: {}}
   }
-}
-
-const getOperationType = (typeName: string) => {
-  if (typeName === 'Mutation') return 'mutation'
-  return typeName === 'Subscription' ? 'subscription' : 'query'
-}
-
-const resolveRule = (typeName: string, fieldName: string, authToken?: AuthToken) => {
-  const rule = getRule(typeName, fieldName)
-  if (!rule) throw new Error(`${typeName}.${fieldName} has no rule`)
-  return rule.resolve(
-    typeName === 'User' ? {id: viewerId} : {},
-    {
-      orgId: 'supportGateOrg',
-      id: SupportThreadId.join(1),
-      threadId: SupportThreadId.join(1),
-      messageId: SupportMessageId.join(1),
-      userId: 'supportGateOther',
-      content: '{}',
-      status: 'resolved'
-    },
-    freshContext(authToken) as unknown as ResolveArgs[2],
-    {
-      fieldName,
-      operation: {operation: getOperationType(typeName)}
-    } as unknown as GraphQLResolveInfo,
-    {hashFunction: hash} as unknown as ResolveArgs[4]
-  )
 }
 
 const supportMutations = supportOperations.filter(([typeName]) => typeName === 'Mutation')
@@ -150,7 +115,7 @@ test('every support field and mutation has its own rule', () => {
     ])
   )
   supportOperations.forEach(([typeName, fieldName]) =>
-    expect(getRule(typeName, fieldName)).toBeDefined()
+    expect(getSupportRule(typeName, fieldName)).toBeDefined()
   )
 })
 
@@ -189,7 +154,7 @@ describe.each([undefined, 'false', 'TRUE'])('with SUPPORT_CHAT_ENABLED=%s', (val
   })
 
   test.each(supportOperations)('%s.%s is refused as not enabled', async (typeName, fieldName) => {
-    expect(await resolveRule(typeName, fieldName)).toMatchObject({
+    expect(await resolveSupportRule(typeName, fieldName, {authToken: viewerToken})).toMatchObject({
       extensions: {code: 'NOT_IMPLEMENTED'}
     })
   })
@@ -214,7 +179,9 @@ describe('with SUPPORT_CHAT_ENABLED=true', () => {
   describe.each(nonActionAudiences)('with a token for audience %s', (aud) => {
     test.each(supportOperations)('%s.%s is refused', async (typeName, fieldName) => {
       expect(
-        await resolveRule(typeName, fieldName, new AuthToken({sub: viewerId, tms: [], aud}))
+        await resolveSupportRule(typeName, fieldName, {
+          authToken: new AuthToken({sub: viewerId, tms: [], aud})
+        })
       ).toMatchObject({
         message: 'This kind of access token cannot do this',
         extensions: {code: 'FORBIDDEN'}
@@ -224,7 +191,7 @@ describe('with SUPPORT_CHAT_ENABLED=true', () => {
 
   describe.each(impersonationTokens)('with %s', (_name, authToken) => {
     test.each(supportMutations)('%s.%s is refused', async (typeName, fieldName) => {
-      expect(await resolveRule(typeName, fieldName, authToken)).toMatchObject({
+      expect(await resolveSupportRule(typeName, fieldName, {authToken})).toMatchObject({
         message: 'An impersonation session cannot do this',
         extensions: {code: 'FORBIDDEN'}
       })
