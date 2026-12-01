@@ -12,7 +12,9 @@ import {Breakpoint} from '../../types/constEnums'
 import {cn} from '../../ui/cn'
 import {useQueryParameterParser} from '../../utils/useQueryParameterParser'
 import ActivitiesEmpty from './ActivitiesEmpty'
+import getIdleMeetings from './getIdleMeetings'
 import getNowCards from './getNowCards'
+import IdleMeetingsLink from './IdleMeetingsLink'
 import NowCardList from './NowCardList'
 
 interface Props {
@@ -36,10 +38,19 @@ const Activities = (props: Props) => {
   const {preferredName, teams} = viewer
   const {viewerId} = useAtmosphere()
   const {teamIds} = useQueryParameterParser(viewerId)
-  const nowCards = useMemo(
-    () => getNowCards({teams, viewerId, teamFilterIds: teamIds}),
-    [teams, viewerId, teamIds]
-  )
+  const {nowCards, idleMeetingCount} = useMemo(() => {
+    const idleMeetingIds = new Set(getIdleMeetings(teams, Date.now()).map(({id}) => id))
+    return {
+      nowCards: getNowCards({
+        teams,
+        viewerId,
+        teamFilterIds: teamIds,
+        isIdle: ({id}) => idleMeetingIds.has(id)
+      }),
+      idleMeetingCount: idleMeetingIds.size
+    }
+  }, [teams, viewerId, teamIds])
+  const isNowQuiet = nowCards.length === 0 && idleMeetingCount > 0 && !teamIds
   const isDesktop = useBreakpoint(Breakpoint.SIDEBAR_LEFT)
   useDocumentTitle('Activities | Parabol', 'Activities')
 
@@ -47,15 +58,23 @@ const Activities = (props: Props) => {
     <div className={cn('mx-auto flex w-full max-w-266 flex-col', isDesktop ? 'pb-16' : 'pb-20')}>
       <h1 className='sr-only'>Activities</h1>
       <MeetingsDashHeader viewerRef={viewer} />
-      <div className='flex items-center justify-between px-5 pt-4'>
+      <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-5 pt-4'>
         <h2 className='m-0 font-semibold text-[13px] text-fg-secondary uppercase leading-5 tracking-[.04em]'>
           Now
         </h2>
+        <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
+          {isNowQuiet && (
+            <span className='text-fg-secondary text-sm leading-5'>
+              Nothing is happening right now.
+            </span>
+          )}
+          <IdleMeetingsLink idleMeetingCount={idleMeetingCount} />
+        </div>
       </div>
       {nowCards.length > 0 ? (
         <NowCardList nowCards={nowCards} />
       ) : (
-        <ActivitiesEmpty name={preferredName} isTeamFilterSelected={!!teamIds} />
+        !isNowQuiet && <ActivitiesEmpty name={preferredName} isTeamFilterSelected={!!teamIds} />
       )}
       <p className='m-0 px-5 pt-1 text-fg-muted text-sm leading-5'>
         {'Looking for a past meeting? It is in '}

@@ -229,6 +229,7 @@ graphql`
     name
     createdAt
     updatedAt
+    scheduledEndTime
   }
 `
 

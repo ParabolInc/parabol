@@ -15,6 +15,7 @@ export interface NowCardsInput {
   teams: readonly NowTeam[]
   viewerId: string
   teamFilterIds: readonly string[] | null
+  isIdle: (meeting: NowMeeting) => boolean
 }
 
 const newestFirst = (a: {createdAt: string}, b: {createdAt: string}) =>
@@ -57,7 +58,7 @@ const toGroupCard = (group: MeetingSeriesGroup<NowSeries>): NowCard => {
   return {kind: 'seriesGroup', key: `group-${group.groupId}`, group}
 }
 
-const getNowCards = ({teams, viewerId, teamFilterIds}: NowCardsInput): NowCard[] => {
+const getNowCards = ({teams, viewerId, teamFilterIds, isIdle}: NowCardsInput): NowCard[] => {
   const allSeries = getAllSeries(teams)
   const seriesGroups = getMeetingSeriesGroups(
     allSeries.filter((series) => series.ownerUserId === viewerId)
@@ -88,7 +89,7 @@ const getNowCards = ({teams, viewerId, teamFilterIds}: NowCardsInput): NowCard[]
     ...filteredGroups.map(toGroupCard),
     ...scheduledSeries.filter(isInFilteredTeam).map(toScheduledSeriesCard),
     ...meetings.filter(isInFilteredTeam).map(toMeetingCard)
-  ]
+  ].filter((card) => card.kind !== 'meeting' || !isIdle(card.meeting))
 }
 
 export default getNowCards

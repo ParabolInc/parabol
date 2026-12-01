@@ -1,6 +1,7 @@
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {useIsActivitiesEnabled_viewer$key} from '../__generated__/useIsActivitiesEnabled_viewer.graphql'
+import getIsActivitiesEnabled from '../modules/activities/getIsActivitiesEnabled'
 
 const useIsActivitiesEnabled = (
   viewerRef: useIsActivitiesEnabled_viewer$key | null | undefined
@@ -16,7 +17,7 @@ const useIsActivitiesEnabled = (
     `,
     viewerRef
   )
-  return !!viewer?.organizations.some((organization) => organization.isActivitiesEnabled)
+  return getIsActivitiesEnabled(viewer?.organizations)
 }
 
 export default useIsActivitiesEnabled
