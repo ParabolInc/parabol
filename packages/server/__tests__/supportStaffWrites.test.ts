@@ -4,10 +4,14 @@ import SupportMessageId from '../support/SupportMessageId'
 import SupportThreadId from '../support/SupportThreadId'
 import {createPatBearerToken, sendPublic, signUp} from './common'
 import {
+  ADD_MEMBER,
   allGrants,
   CREATE,
+  countMemberRows,
   INBOX,
   impersonationCookie,
+  joinOrg,
+  SEEN,
   SET_STATUS,
   seedForNewCustomer,
   snapshotSupportThread,
@@ -22,6 +26,7 @@ afterAll(async () => {
 
 const STAFF_ADD = `mutation StaffAddSupportMessage($threadId: ID!, $content: String!, $isInternal: Boolean) { addSupportMessage(threadId: $threadId, content: $content, isInternal: $isInternal) { thread { status members { userId isStaff } } message { id isInternal author { userId isStaff } } } }`
 const CUSTOMER_READ = `query CustomerReadsThread($id: ID!) { viewer { supportThread(id: $id) { messages { plaintextContent isInternal author { userId name picture isStaff } } lastMessage { plaintextContent } } } }`
+const CUSTOMER_READ_RESOLVER = `query CustomerReadsResolver($id: ID!) { viewer { supportThread(id: $id) { status resolvedBy { userId isStaff picture } } } }`
 
 type Customer = Awaited<ReturnType<typeof signUp>>
 type SeededCustomer = Awaited<ReturnType<typeof seedForNewCustomer>>
@@ -62,6 +67,14 @@ const countRowsWrittenBy = async (userId: string) => {
   ])
   return {memberRows: Number(memberRows), messageRows: Number(messageRows)}
 }
+
+const getMemberRow = (threadId: number, userId: string) =>
+  pg
+    .selectFrom('SupportThreadMember')
+    .select('isStaff')
+    .where('threadId', '=', threadId)
+    .where('userId', '=', userId)
+    .executeTakeFirst()
 
 test('a superuser who is not in the thread replies as Parabol Support, and the thread stays resolved', async () => {
   const [customer, superUser] = await Promise.all([signUp(), signUp()])
@@ -241,4 +254,112 @@ test.each<[string, string, (seededCustomer: SeededCustomer) => Promise<WriteCred
   expect(await snapshotSupportThread(seededCustomer, seededCustomer.customer.userId)).toEqual(
     threadBefore
   )
+})
+
+test('a superuser who is not in the thread resolves it, joins as staff, and the customer sees Parabol Support resolved it', async () => {
+  const [customer, superUser] = await Promise.all([signUp(), signUp()])
+  const threadId = await startThread(customer, 'How do I export a retro?')
+  const resolveResult = await sendPublic({
+    query: SET_STATUS,
+    variables: {threadId, status: 'resolved'},
+    cookie: superUserCookie(superUser)
+  })
+  expect(resolveResult.errors).toBeUndefined()
+  expect(await getMemberRow(SupportThreadId.split(threadId)!, superUser.userId)).toEqual({
+    isStaff: true
+  })
+  const customerView = await sendPublic({
+    query: CUSTOMER_READ_RESOLVER,
+    variables: {id: threadId},
+    cookie: customer.cookie
+  })
+  expect(customerView.errors).toBeUndefined()
+  expect(customerView.data.viewer.supportThread).toEqual({
+    status: 'resolved',
+    resolvedBy: {
+      userId: null,
+      isStaff: true,
+      picture: expect.stringMatching(/mark-color@3x\.png$/)
+    }
+  })
+})
+
+test('a superuser reopens a resolved thread', async () => {
+  const [customer, superUser] = await Promise.all([signUp(), signUp()])
+  const threadId = await startThread(customer, 'My invoice is wrong')
+  await resolveThread(customer, threadId)
+  const reopenResult = await sendPublic({
+    query: SET_STATUS,
+    variables: {threadId, status: 'open'},
+    cookie: superUserCookie(superUser)
+  })
+  expect(reopenResult.errors).toBeUndefined()
+  expect(reopenResult.data.setSupportThreadStatus.thread).toMatchObject({
+    status: 'open',
+    resolvedAt: null,
+    resolvedBy: null
+  })
+})
+
+test.each([
+  ['a made-up thread id', SupportThreadId.join(999999999)],
+  ['a thread id that does not parse', 'not-a-thread']
+])(
+  'a superuser resolving %s is not found, and no member row appears',
+  async (_idName, threadId) => {
+    const superUser = await signUp()
+    const resolveResult = await sendPublic({
+      query: SET_STATUS,
+      variables: {threadId, status: 'resolved'},
+      cookie: superUserCookie(superUser)
+    })
+    expect(resolveResult.errors?.[0]).toMatchObject({
+      message: 'Support thread not found',
+      extensions: {code: 'NOT_FOUND'}
+    })
+    expect(await countRowsWrittenBy(superUser.userId)).toEqual({memberRows: 0, messageRows: 0})
+  }
+)
+
+test('a superuser who adds someone joins as staff', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  const [teammate, superUser] = await Promise.all([joinOrg(customer), signUp()])
+  const addResult = await sendPublic({
+    query: ADD_MEMBER,
+    variables: {threadId: SupportThreadId.join(threadId), userId: teammate.userId},
+    cookie: superUserCookie(superUser)
+  })
+  expect(addResult.errors).toBeUndefined()
+  expect(await getMemberRow(threadId, superUser.userId)).toEqual({isStaff: true})
+  expect(await getMemberRow(threadId, teammate.userId)).toEqual({isStaff: false})
+})
+
+test('a superuser in the organization who adds themselves joins as staff', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  const teammate = await joinOrg(customer)
+  const addResult = await sendPublic({
+    query: ADD_MEMBER,
+    variables: {threadId: SupportThreadId.join(threadId), userId: teammate.userId},
+    cookie: superUserCookie(teammate)
+  })
+  expect(addResult.errors).toBeUndefined()
+  expect(await getMemberRow(threadId, teammate.userId)).toEqual({isStaff: true})
+})
+
+test('a superuser who has not written in a thread cannot mark it seen, and gets no member row', async () => {
+  const {threadId, staffReplyId} = await seedForNewCustomer()
+  const superUser = await signUp()
+  const seenResult = await sendPublic({
+    query: SEEN,
+    variables: {
+      threadId: SupportThreadId.join(threadId),
+      messageId: SupportMessageId.join(staffReplyId)
+    },
+    cookie: superUserCookie(superUser)
+  })
+  expect(seenResult.errors?.[0]).toMatchObject({
+    message: 'Support thread not found',
+    extensions: {code: 'NOT_FOUND'}
+  })
+  expect(await countMemberRows(threadId, superUser.userId)).toBe(0)
 })

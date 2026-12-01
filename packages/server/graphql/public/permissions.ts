@@ -558,7 +558,7 @@ const permissionMap: PermissionMap<Resolvers> = {
     ),
     setSupportThreadStatus: and(
       canWriteSupportThreads,
-      isSupportThreadMember<'Mutation.setSupportThreadStatus'>('args.threadId')
+      or(isSupportThreadMember<'Mutation.setSupportThreadStatus'>('args.threadId'), isSuperUser)
     ),
     setSupportThreadSeen: and(
       canWriteSupportThreads,

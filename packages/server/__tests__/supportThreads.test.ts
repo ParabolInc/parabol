@@ -1177,20 +1177,6 @@ test('a member of a staff-started thread, who did not start it, adds a teammate'
   expect(member.isStaff).toBe(false)
 })
 
-test('a superuser can add someone without being in the thread', async () => {
-  const {customer, threadId} = await seedForNewCustomer()
-  const teammate = await joinOrg(customer)
-  const superUser = await signUp()
-  const res = await sendPublic({
-    query: ADD_MEMBER,
-    variables: {threadId: SupportThreadId.join(threadId), userId: teammate.userId},
-    cookie: superUserCookie(superUser)
-  })
-  expect(res.errors).toBeUndefined()
-  expect(await countMemberRows(threadId, teammate.userId)).toBe(1)
-  expect(await countMemberRows(threadId, superUser.userId)).toBe(0)
-})
-
 test('someone outside the thread cannot add people to it', async () => {
   const {customer, threadId} = await seedForNewCustomer()
   const teammate = await joinOrg(customer)
@@ -1284,7 +1270,7 @@ test.each([
       false
     ])
     expect(heard.thread.messages[1].author).toEqual(parabolMark)
-    expect(heard.thread.members).toHaveLength(3)
+    expect(heard.thread.members).toHaveLength(isInThread ? 3 : 4)
     expect(heard.thread.members).toContainEqual(parabolMark)
     expect(heard.thread.members).toContainEqual({
       userId: teammate.userId,
@@ -1293,6 +1279,7 @@ test.each([
     })
     const serialized = JSON.stringify(heard)
     expect(serialized).not.toContain(staff.userId)
+    expect(serialized).not.toContain(superUser.userId)
     expect(serialized).not.toContain(staffPicture)
     expect(serialized).not.toContain('Trial extension approved')
   },
