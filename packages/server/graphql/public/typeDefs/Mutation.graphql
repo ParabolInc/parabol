@@ -172,6 +172,11 @@ type Mutation {
     The message, as stringified TipTap JSON
     """
     content: String!
+
+    """
+    true for a note only Parabol staff see. Parabol staff only
+    """
+    isInternal: Boolean
   ): AddSupportMessagePayload! @scope(name: USERS_WRITE)
 
   """

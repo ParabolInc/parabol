@@ -552,7 +552,8 @@ const permissionMap: PermissionMap<Resolvers> = {
     ),
     addSupportMessage: and(
       canWriteSupportThreads,
-      isSupportThreadMember<'Mutation.addSupportMessage'>('args.threadId'),
+      or(isSupportThreadMember<'Mutation.addSupportMessage'>('args.threadId'), isSuperUser),
+      or(not(isTrue<'Mutation.addSupportMessage'>('args.isInternal')), isSuperUser),
       rateLimit({perMinute: 30, perHour: 300})
     ),
     setSupportThreadStatus: and(
