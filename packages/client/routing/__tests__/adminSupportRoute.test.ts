@@ -86,3 +86,13 @@ test('a thread loads its own query by id', async () => {
   )
   expect(load).toHaveBeenCalledWith(staffThreadViewQuery, {threadId: 'supportThread:abc'})
 })
+
+test('the inbox keeps its data while a thread opens, and reloads only for a new search', () => {
+  const {loaderDeps, pendingMs, staleTime} = adminSupportRoute.options
+  expect(staleTime).toBe(Number.POSITIVE_INFINITY)
+  expect(pendingMs).toBe(Number.POSITIVE_INFINITY)
+  if (typeof loaderDeps !== 'function') throw new Error('adminSupportRoute has no loaderDeps')
+  const search = {filter: 'resolved', q: 'acme'}
+  expect((loaderDeps as (options: unknown) => unknown)({search})).toEqual({search})
+  expect(adminSupportThreadRoute.options.loaderDeps).toBeUndefined()
+})

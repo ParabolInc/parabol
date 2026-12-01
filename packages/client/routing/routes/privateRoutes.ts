@@ -277,6 +277,7 @@ export const adminSupportRoute = createRoute({
       {fetchPolicy: 'network-only'}
     )
   }),
+  staleTime: Number.POSITIVE_INFINITY,
   pendingMs: Number.POSITIVE_INFINITY,
   component: lazyRouteComponent(
     () =>
