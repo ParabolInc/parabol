@@ -4,6 +4,7 @@ import softDeleteUserHelper from '../graphql/mutations/helpers/softDeleteUser'
 import getKysely from '../postgres/getKysely'
 import {blacklistJWT} from '../utils/blacklistJWT'
 import {toEpochSeconds} from '../utils/epochTime'
+import publishAuthTokens from './publishAuthTokens'
 import {SCIMContext} from './SCIMContext'
 import {getUserCategory} from './UserCategory'
 
@@ -59,7 +60,11 @@ export const softDeleteUser = async ({
 
   // all users can be removed from the managed org
   if (orgId) {
-    await removeFromOrg([userId], orgId, undefined, dataLoader)
+    const {removedUsers} = await removeFromOrg([userId], orgId, undefined, dataLoader)
+    await publishAuthTokens(
+      removedUsers.map((removedUser) => removedUser.userId),
+      dataLoader
+    )
   }
 
   // From the view of the SCIM client the user was removed as they're not managed by this SCIM provider anymore

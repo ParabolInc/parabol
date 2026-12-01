@@ -1,8 +1,9 @@
 import faker from 'faker'
 import fs from 'fs'
-import {InvoiceItemType} from '../../client/types/constEnums'
+import {InvoiceItemType, SubscriptionChannel} from '../../client/types/constEnums'
 import adjustUserCount from '../billing/helpers/adjustUserCount'
 import {getNewDataLoader} from '../dataloader/getNewDataLoader'
+import getPubSub from '../utils/getPubSub'
 import {
   createOrgAdmin,
   getTestDomain,
@@ -3071,4 +3072,209 @@ describe('SCIM Bearer Token authentication', () => {
     })
     expect(res.status).toBe(401)
   })
+})
+
+describe('SCIM changes send each person whose teams changed a new session token', () => {
+  const TOKEN_WAIT_MS = 3000
+  const TEST_TIMEOUT_MS = 20_000
+  const GROUP_SCHEMA = 'urn:ietf:params:scim:schemas:core:2.0:Group'
+  const PATCH_SCHEMA = 'urn:ietf:params:scim:api:messages:2.0:PatchOp'
+  let bearerToken: string
+  let orgId: string
+  const domain = getTestDomain()
+
+  beforeAll(async () => {
+    const admin = await createOrgAdmin(`admin@${domain}`)
+    orgId = admin.orgId
+    const samlId = await verifyDomain(domain, orgId)
+    bearerToken = await enableSCIM(samlId, admin.cookie)
+  })
+
+  afterAll(async () => {
+    const {publisher, subscriber} = getPubSub()
+    await Promise.all([publisher.quit(), subscriber.quit()])
+  })
+
+  const sendSCIM = (path: string, method: string, body?: object) =>
+    fetch(`${SCIM_URL}${path}`, {
+      method,
+      headers: {
+        'Content-Type': 'application/scim+json',
+        Authorization: `Bearer ${bearerToken}`
+      },
+      body: body ? JSON.stringify(body) : undefined
+    })
+
+  const createGroup = async (memberIds: string[]) => {
+    const res = await sendSCIM('/Groups', 'POST', {
+      schemas: [GROUP_SCHEMA],
+      displayName: faker.internet.userName(),
+      members: memberIds.map((value) => ({value}))
+    })
+    expect(res.status).toBe(201)
+    const {id} = await res.json()
+    return id as string
+  }
+
+  const addMember = async (groupId: string, userId: string) => {
+    const res = await sendSCIM(`/Groups/${groupId}`, 'PATCH', {
+      schemas: [PATCH_SCHEMA],
+      Operations: [{op: 'add', path: 'members', value: [{value: userId}]}]
+    })
+    expect(res.status).toBe(200)
+  }
+
+  const removeMember = async (groupId: string, userId: string) => {
+    const res = await sendSCIM(`/Groups/${groupId}`, 'PATCH', {
+      schemas: [PATCH_SCHEMA],
+      Operations: [{op: 'remove', path: `members[value eq "${userId}"]`}]
+    })
+    expect(res.status).toBe(200)
+  }
+
+  const signUpManagedUser = async () => (await signUpWithEmail(getTestEmail(domain))).userId
+
+  const signUpExternalOrgUser = async () => {
+    const {userId} = await signUpWithEmail(getTestEmail())
+    await adjustUserCount(userId, orgId, InvoiceItemType.ADD_USER, getNewDataLoader('test-loader'))
+    return userId
+  }
+
+  const getTeamIdsSentTo = async (userId: string, change: () => Promise<unknown>) => {
+    const subscription = await getPubSub().subscribe([
+      `${SubscriptionChannel.NOTIFICATION}.${userId}`
+    ])
+    let timeoutId: ReturnType<typeof setTimeout> | undefined
+    const readTeamIds = async (): Promise<string[] | null> => {
+      const {value, done} = await subscription.next()
+      if (done) return null
+      const {fieldName, AuthTokenPayload} = value.rootValue.notificationSubscription
+      return fieldName === 'AuthTokenPayload' ? AuthTokenPayload.tms : readTeamIds()
+    }
+    try {
+      await change()
+      const timeout = new Promise<null>((resolve) => {
+        timeoutId = setTimeout(resolve, TOKEN_WAIT_MS, null)
+      })
+      return await Promise.race([readTeamIds(), timeout])
+    } finally {
+      clearTimeout(timeoutId)
+      await subscription.return()
+    }
+  }
+
+  test(
+    'Adding a member to a group sends them a token with the team',
+    async () => {
+      const [leadId, memberId] = await Promise.all([signUpManagedUser(), signUpManagedUser()])
+      const groupId = await createGroup([leadId])
+
+      const teamIds = await getTeamIdsSentTo(memberId, () => addMember(groupId, memberId))
+
+      expect(teamIds).toContain(groupId)
+    },
+    TEST_TIMEOUT_MS
+  )
+
+  test(
+    'The first member of an empty group gets a token with the team',
+    async () => {
+      const memberId = await signUpManagedUser()
+      const groupId = await createGroup([])
+
+      const teamIds = await getTeamIdsSentTo(memberId, () => addMember(groupId, memberId))
+
+      expect(teamIds).toContain(groupId)
+    },
+    TEST_TIMEOUT_MS
+  )
+
+  test(
+    'Creating a group sends its lead a token with the team',
+    async () => {
+      const leadId = await signUpManagedUser()
+      let groupId = ''
+
+      const teamIds = await getTeamIdsSentTo(leadId, async () => {
+        groupId = await createGroup([leadId])
+      })
+
+      expect(teamIds).toContain(groupId)
+    },
+    TEST_TIMEOUT_MS
+  )
+
+  test(
+    'Removing a member from a group sends them a token without the team',
+    async () => {
+      const [leadId, memberId] = await Promise.all([signUpManagedUser(), signUpManagedUser()])
+      const groupId = await createGroup([leadId, memberId])
+
+      const teamIds = await getTeamIdsSentTo(memberId, () => removeMember(groupId, memberId))
+
+      expect(teamIds).not.toBeNull()
+      expect(teamIds).not.toContain(groupId)
+    },
+    TEST_TIMEOUT_MS
+  )
+
+  test(
+    'Deleting a group sends its members a token without the team',
+    async () => {
+      const [leadId, memberId] = await Promise.all([signUpManagedUser(), signUpManagedUser()])
+      const groupId = await createGroup([leadId, memberId])
+
+      const teamIds = await getTeamIdsSentTo(memberId, async () => {
+        const res = await sendSCIM(`/Groups/${groupId}`, 'DELETE')
+        expect(res.status).toBe(204)
+      })
+
+      expect(teamIds).not.toBeNull()
+      expect(teamIds).not.toContain(groupId)
+    },
+    TEST_TIMEOUT_MS
+  )
+
+  test(
+    'Deleting an external user sends them a token without the org’s teams',
+    async () => {
+      const [leadId, externalUserId] = await Promise.all([
+        signUpManagedUser(),
+        signUpExternalOrgUser()
+      ])
+      const groupId = await createGroup([leadId, externalUserId])
+
+      const teamIds = await getTeamIdsSentTo(externalUserId, async () => {
+        const res = await sendSCIM(`/Users/${externalUserId}`, 'DELETE')
+        expect(res.status).toBe(204)
+      })
+
+      expect(teamIds).not.toBeNull()
+      expect(teamIds).not.toContain(groupId)
+    },
+    TEST_TIMEOUT_MS
+  )
+
+  test(
+    'Deactivating an external user sends them a token without the org’s teams',
+    async () => {
+      const [leadId, externalUserId] = await Promise.all([
+        signUpManagedUser(),
+        signUpExternalOrgUser()
+      ])
+      const groupId = await createGroup([leadId, externalUserId])
+
+      const teamIds = await getTeamIdsSentTo(externalUserId, async () => {
+        const res = await sendSCIM(`/Users/${externalUserId}`, 'PATCH', {
+          schemas: [PATCH_SCHEMA],
+          Operations: [{op: 'replace', path: 'active', value: false}]
+        })
+        expect(res.status).toBe(200)
+      })
+
+      expect(teamIds).not.toBeNull()
+      expect(teamIds).not.toContain(groupId)
+    },
+    TEST_TIMEOUT_MS
+  )
 })

@@ -1,10 +1,13 @@
 import SCIMMY from 'scimmy'
 import generateUID from '../generateUID'
+import isValid from '../graphql/isValid'
 import getKysely from '../postgres/getKysely'
 import removeMeetingTemplatesForTeam from '../postgres/queries/removeMeetingTemplatesForTeam'
 import safeArchiveTeam from '../safeMutations/safeArchiveTeam'
 import {Logger} from '../utils/Logger'
+import {revalidateYjsConnections} from '../utils/tiptap/revalidateYjsConnections'
 import {logSCIMRequest} from './logSCIMRequest'
+import publishAuthTokens from './publishAuthTokens'
 import {reservedUserIds} from './reservedIds'
 import {SCIMContext} from './SCIMContext'
 
@@ -53,6 +56,10 @@ SCIMMY.Resources.declare(SCIMMY.Resources.Group).degress(async (resource, ctx: S
     }
 
     await pg.updateTable('Team').set({scimCreated: false}).where('id', '=', teamId).execute()
+
+    const memberUserIds = users.filter(isValid).map(({id}) => id)
+    await revalidateYjsConnections({userIds: memberUserIds})
+    await publishAuthTokens(memberUserIds, dataLoader)
   } catch (error) {
     Logger.error('Failed to degress team', {error, teamId})
     throw new SCIMMY.Types.Error(500, 'internalError', 'Failed to degress team')
