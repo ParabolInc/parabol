@@ -13,7 +13,9 @@ import ensureDevUser from './devStack/ensureDevUser.mts'
 import readStack from './devStack/readStack.mts'
 import getProjectRoot from './webpack/utils/getProjectRoot.js'
 
-type AuthTokenModule = {default: new (fields: {sub: string; tms: string[]}) => object}
+type AuthTokenModule = {
+  default: new (fields: {sub: string; tms: string[]; rol?: 'su'}) => object
+}
 type AuthCookieModule = {createCookieHeaders: (authToken: object) => string[]}
 
 const require = createRequire(import.meta.url)
@@ -36,9 +38,11 @@ const parseCookie = (header: string, hostname: string) => {
 }
 
 const devLogin = async () => {
-  const email = process.argv[2]
+  const args = process.argv.slice(2)
+  const email = args.find((arg) => !arg.startsWith('--'))
+  const isSuperUser = args.includes('--su')
   if (!email) {
-    console.error('Usage: pnpm dev:login <email>')
+    console.error('Usage: pnpm dev:login <email> [--su]')
     process.exit(1)
   }
   const stack = readStack()
@@ -61,10 +65,15 @@ const devLogin = async () => {
 
   const client = await connectToPostgres()
   const user = await ensureDevUser(stack, client, email)
+  if (isSuperUser) await client.query('UPDATE "User" SET rol = \'su\' WHERE id = $1', [user.id])
   await client.end()
 
   const {hostname} = new URL(stack.url)
-  const authToken = new AuthToken({sub: user.id, tms: user.tms})
+  const authToken = new AuthToken({
+    sub: user.id,
+    tms: user.tms,
+    rol: isSuperUser ? 'su' : undefined
+  })
   const cookies = createCookieHeaders(authToken).map((header) => parseCookie(header, hostname))
   const storageStatePath = path.join(PROJECT_ROOT, 'dev', 'auth', `${email}.json`)
   fs.mkdirSync(path.dirname(storageStatePath), {recursive: true})
