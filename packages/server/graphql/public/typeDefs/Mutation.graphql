@@ -1941,7 +1941,7 @@ type Mutation {
 
     """
     true to turn the Team Health phase on, false to turn it off. In a retrospective, the team answers
-    its Team Health check there. Turning it on needs a paid plan
+    its Team Health check there
     """
     teamHealthEnabled: Boolean
 
