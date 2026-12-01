@@ -13,6 +13,7 @@ import appOrigin from '../../../appOrigin'
 import getMailManager from '../../../email/getMailManager'
 import teamInviteEmailCreator from '../../../email/teamInviteEmailCreator'
 import generateUID from '../../../generateUID'
+import insertAndPublishNotifications from '../../../notifications/insertAndPublishNotifications'
 import getKysely from '../../../postgres/getKysely'
 import {getUsersByEmails} from '../../../postgres/queries/getUsersByEmails'
 import removeSuggestedAction from '../../../safeMutations/removeSuggestedAction'
@@ -20,7 +21,6 @@ import {getUserId} from '../../../utils/authorization'
 import getBestInvitationMeeting from '../../../utils/getBestInvitationMeeting'
 import logError from '../../../utils/logError'
 import type {GQLContext} from '../../graphql'
-import publishNotification from '../../public/mutations/helpers/publishNotification'
 import type {TeamInvitee} from '../../public/resolverTypes'
 
 const randomBytes = util.promisify(crypto.randomBytes)
@@ -79,8 +79,6 @@ const inviteToTeamHelper = async (
   const {authToken, dataLoader, socketId: mutatorId} = context
   const viewerId = getUserId(authToken)
   const pg = getKysely()
-  const operationId = dataLoader.share()
-  const subOptions = {mutatorId, operationId}
   const now = Date.now()
   const emails = Array.from(new Set(invitees.map(normalizeEmail)))
   // The Email scalar already rejected anything else. This keeps a bad address out of a mail header if a caller skips it
@@ -258,9 +256,6 @@ const inviteToTeamHelper = async (
         teamId
       }
     })
-    if (notifications.length > 0) {
-      await pg.insertInto('Notification').values(notifications).execute()
-    }
 
     const searchParams = {
       utm_source: 'invite email',
@@ -325,9 +320,10 @@ const inviteToTeamHelper = async (
     })
 
     const sentInvitationIds = new Set(sentInvitations.map(({id}) => id))
-    notifications
-      .filter(({invitationId}) => sentInvitationIds.has(invitationId))
-      .forEach((notification) => publishNotification(notification, subOptions))
+    await insertAndPublishNotifications(
+      notifications.filter(({invitationId}) => sentInvitationIds.has(invitationId)),
+      mutatorId
+    )
   }
 
   return {

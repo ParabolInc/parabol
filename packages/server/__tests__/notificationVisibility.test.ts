@@ -5,6 +5,7 @@ import getKysely from '../postgres/getKysely'
 import {sendIntranet, signUp} from './common'
 import {createPersonalAccessToken} from './mcpClient'
 import {
+  insertMentionCopy,
   removeMember,
   SECRET_TEXT,
   send,
@@ -166,7 +167,8 @@ test('an access token held by the removed member hides the thread too', async ()
 })
 
 test('someone mentioned from outside the team never sees the thread', async () => {
-  const {outsider} = await setUpMention()
+  const {member, outsider, meetingId} = await setUpMention()
+  await insertMentionCopy(meetingId, member.userId, outsider.userId)
 
   const outsiderNotifications = await send(MENTION_NOTIFICATIONS, {}, {cookie: outsider.cookie})
 
@@ -285,6 +287,7 @@ test('marking an old mention read after leaving does not return its thread', asy
 
 test('the digest counts only notifications the recipient can still see', async () => {
   const {owner, member, outsider, meetingId: meetingOnLeftTeam} = await setUpMention()
+  await insertMentionCopy(meetingOnLeftTeam, member.userId, outsider.userId)
   await removeMember(owner, member)
   await getKysely()
     .updateTable('Notification')

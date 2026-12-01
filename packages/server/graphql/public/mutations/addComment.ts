@@ -5,39 +5,47 @@ import TeamMemberId from '../../../../client/shared/gqlIds/TeamMemberId'
 import {getAllNodesAttributesByType} from '../../../../client/shared/tiptap/getAllNodesAttributesByType'
 import {serverTipTapExtensions} from '../../../../client/shared/tiptap/serverTipTapExtensions'
 import generateUID from '../../../generateUID'
+import getRecipientsOnTeam from '../../../notifications/getRecipientsOnTeam'
+import insertAndPublishNotifications from '../../../notifications/insertAndPublishNotifications'
 import getKysely from '../../../postgres/getKysely'
 import type {Discussion} from '../../../postgres/types'
 import {getUserId} from '../../../utils/authorization'
 import {convertToTipTap} from '../../../utils/convertToTipTap'
 import publish from '../../../utils/publish'
+import type {DataLoaderWorker} from '../../graphql'
 import {IntegrationNotifier} from '../../mutations/helpers/notifications/IntegrationNotifier'
 import type {MutationResolvers} from '../resolverTypes'
 import getNextThreadSortOrder from './helpers/getNextThreadSortOrder'
-import publishNotification from './helpers/publishNotification'
 
-const getMentionNotifications = (
+const getMentionNotifications = async (
   jsonContent: JSONContent,
   viewerId: string,
   discussion: Discussion,
   commentId: string,
-  meetingId: string
+  meetingId: string,
+  dataLoader: DataLoaderWorker
 ) => {
   const subjectUserId =
     discussion.discussionTopicType === 'teamPromptResponse'
       ? TeamMemberId.split(discussion.discussionTopicId).userId
       : null
 
-  return getAllNodesAttributesByType<{id: string; label: string}>(jsonContent, 'mention')
-    .filter((mention) => ![viewerId, subjectUserId].includes(mention.id))
-    .map((mention) => ({
-      id: generateUID(),
-      type: 'DISCUSSION_MENTIONED' as const,
-      userId: mention.id,
-      meetingId: meetingId,
-      authorId: viewerId,
-      commentId,
-      discussionId: discussion.id
-    }))
+  const mentionedUserIds = getAllNodesAttributesByType<{id: string; label: string}>(
+    jsonContent,
+    'mention'
+  )
+    .map((mention) => mention.id)
+    .filter((mentionedUserId) => ![viewerId, subjectUserId].includes(mentionedUserId))
+  const recipientIds = await getRecipientsOnTeam(mentionedUserIds, discussion.teamId, dataLoader)
+  return recipientIds.map((recipientId) => ({
+    id: generateUID(),
+    type: 'DISCUSSION_MENTIONED' as const,
+    userId: recipientId,
+    meetingId: meetingId,
+    authorId: viewerId,
+    commentId,
+    discussionId: discussion.id
+  }))
 }
 
 const addComment: MutationResolvers['addComment'] = async (
@@ -45,7 +53,6 @@ const addComment: MutationResolvers['addComment'] = async (
   {comment},
   {authToken, dataLoader, socketId: mutatorId}
 ) => {
-  const pg = getKysely()
   const viewerId = getUserId(authToken)
   const operationId = dataLoader.share()
   const subOptions = {mutatorId, operationId}
@@ -85,7 +92,10 @@ const addComment: MutationResolvers['addComment'] = async (
   if (discussion.discussionTopicType === 'teamPromptResponse') {
     const {userId: responseUserId} = TeamMemberId.split(discussion.discussionTopicId)
 
-    if (responseUserId !== viewerId) {
+    const isResponseAuthorOnTeam =
+      responseUserId !== viewerId &&
+      (await getRecipientsOnTeam([responseUserId], discussion.teamId, dataLoader)).length > 0
+    if (isResponseAuthorOnTeam) {
       const notification = {
         id: generateUID(),
         type: 'RESPONSE_REPLIED' as const,
@@ -95,27 +105,21 @@ const addComment: MutationResolvers['addComment'] = async (
         commentId
       }
 
-      await pg.insertInto('Notification').values(notification).execute()
+      await insertAndPublishNotifications([notification], mutatorId)
 
       IntegrationNotifier.sendNotificationToUser?.(dataLoader, notification.id, notification.userId)
-      publishNotification(notification, subOptions)
     }
   }
 
-  const notificationsToAdd = getMentionNotifications(
+  const notificationsToAdd = await getMentionNotifications(
     content,
     viewerId,
     discussion,
     commentId,
-    meetingId
+    meetingId,
+    dataLoader
   )
-
-  if (notificationsToAdd.length) {
-    await pg.insertInto('Notification').values(notificationsToAdd).execute()
-    notificationsToAdd.forEach((notification) => {
-      publishNotification(notification, subOptions)
-    })
-  }
+  await insertAndPublishNotifications(notificationsToAdd, mutatorId)
 
   const data = {commentId, meetingId}
   publish(SubscriptionChannel.MEETING, meetingId, 'AddCommentPayload', data, subOptions)

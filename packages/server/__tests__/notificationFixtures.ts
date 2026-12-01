@@ -14,7 +14,7 @@ export const LIMITED_TOKEN_ERROR = {
   extensions: {code: 'FORBIDDEN'}
 }
 
-const paragraphWithMentions = (text: string, mentions: {userId: string; label: string}[]) =>
+export const paragraphWithMentions = (text: string, mentions: {userId: string; label: string}[]) =>
   JSON.stringify({
     type: 'doc',
     content: [
@@ -27,6 +27,9 @@ const paragraphWithMentions = (text: string, mentions: {userId: string; label: s
       }
     ]
   })
+
+export const mentionsOf = (users: {userId: string}[]) =>
+  users.map(({userId}, idx) => ({userId, label: `person${idx}`}))
 
 const START_TEAM_PROMPT = `
   mutation StartTeamPrompt($teamId: ID!) {
@@ -138,7 +141,7 @@ export const startTeamPrompt = async (user: TestUser) => {
   return startTeamPromptResult.startTeamPrompt.meeting.id as string
 }
 
-export const setUpMention = async () => {
+export const setUpMentionTeam = async () => {
   const owner = await signUp()
   const member = await signUp()
   const outsider = await signUp()
@@ -159,21 +162,51 @@ export const setUpMention = async () => {
     .where('meetingId', '=', meetingId)
     .where('discussionTopicId', '=', TeamMemberId.join(owner.teamId, owner.userId))
     .executeTakeFirstOrThrow()
+  return {owner, member, outsider, meetingId, discussionId}
+}
+
+export const addMentionComment = async (
+  author: TestUser,
+  discussionId: string,
+  mentionedUsers: {userId: string}[]
+) => {
   await send(
     ADD_COMMENT,
     {
       comment: {
-        content: paragraphWithMentions(SECRET_TEXT, [
-          {userId: member.userId, label: 'member'},
-          {userId: outsider.userId, label: 'outsider'}
-        ]),
+        content: paragraphWithMentions(SECRET_TEXT, mentionsOf(mentionedUsers)),
         discussionId,
         threadSortOrder: 0
       }
     },
-    {cookie: owner.cookie}
+    {cookie: author.cookie}
   )
+}
+
+export const setUpMention = async () => {
+  const {owner, member, outsider, meetingId, discussionId} = await setUpMentionTeam()
+  await addMentionComment(owner, discussionId, [member, outsider])
   return {owner, member, outsider, meetingId}
+}
+
+export const insertMentionCopy = async (
+  meetingId: string,
+  fromUserId: string,
+  toUserId: string
+) => {
+  const mention = await getKysely()
+    .selectFrom('Notification')
+    .selectAll()
+    .where('meetingId', '=', meetingId)
+    .where('userId', '=', fromUserId)
+    .where('type', '=', 'DISCUSSION_MENTIONED')
+    .executeTakeFirstOrThrow()
+  const copyId = generateUID()
+  await getKysely()
+    .insertInto('Notification')
+    .values({...mention, id: copyId, userId: toUserId})
+    .execute()
+  return copyId
 }
 
 export const removeMember = async (owner: TestUser, member: TestUser) => {

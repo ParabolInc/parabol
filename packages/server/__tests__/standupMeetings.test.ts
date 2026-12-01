@@ -705,6 +705,40 @@ test('mentions notify when an answer becomes visible, never from a draft', async
   expect(afterEdit).toHaveLength(2)
 })
 
+test('an answer that mentions someone outside the team notifies only the teammate', async () => {
+  const {owner, meeting} = await startTemplatedStandup()
+  const [workingOn] = meeting.prompts
+  const teammate = await addTeammate(owner.teamId)
+  await joinMeeting({bearerToken: teammate.bearerToken}, meeting.id)
+  const outsider = await signUp()
+
+  await sendPublic({
+    query: UPSERT,
+    variables: {
+      meetingId: meeting.id,
+      promptId: workingOn.id,
+      content: paragraphWithMentions('Shipped the parser with ', [
+        {userId: teammate.userId, label: 'Teammate'},
+        {userId: outsider.userId, label: 'Outsider'}
+      ])
+    },
+    cookie: owner.cookie
+  })
+  const shared = await sendPublic({
+    query: SHARE,
+    variables: {meetingId: meeting.id},
+    cookie: owner.cookie
+  })
+
+  expect(shared.errors).toBeUndefined()
+  const meetingNotifications = await getKysely()
+    .selectFrom('Notification')
+    .select(['type', 'userId'])
+    .where('meetingId', '=', meeting.id)
+    .execute()
+  expect(meetingNotifications).toEqual([{type: 'RESPONSE_MENTIONED', userId: teammate.userId}])
+})
+
 test('a draft never leaves the meeting: the count and the summary page only see shared answers', async () => {
   const {owner, meeting} = await startTemplatedStandup()
   const [workingOn, stuckOn] = meeting.prompts
