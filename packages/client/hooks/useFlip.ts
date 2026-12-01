@@ -1,4 +1,4 @@
-import {type RefObject, useRef} from 'react'
+import {type RefObject, useLayoutEffect, useRef} from 'react'
 import requestDoubleAnimationFrame from '../components/RetroReflectPhase/requestDoubleAnimationFrame'
 import type {Dims, Point} from '../types/animations'
 import {BezierCurve, ElementWidth, Times} from '../types/constEnums'
@@ -35,6 +35,11 @@ const useFlip = <T extends HTMLElement = HTMLDivElement>(options: Options<T>) =>
   const instanceRef = useRef<T>(undefined)
   const lastRefCb = (instance: T) => {
     instanceRef.current = instance
+  }
+  // A ref callback would be too early: the header's runs before the cards below it have any text,
+  // and as they fill in, the centered view grows and moves the header away from where it was measured
+  useLayoutEffect(() => {
+    const instance = instanceRef.current
     if (!instance || isAnimatedRef.current || !firstRef || !firstRef.current) {
       return
     }
@@ -67,7 +72,7 @@ const useFlip = <T extends HTMLElement = HTMLDivElement>(options: Options<T>) =>
       style.transition = `all ${Times.REFLECTION_DEAL_TOTAL_DURATION}ms ${BezierCurve.DECELERATE}`
       style.overflow = ''
     })
-  }
+  })
 
   const reverse = () => {
     if (!firstRef) return
