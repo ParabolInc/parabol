@@ -13,7 +13,7 @@ type TeamHealthMeetingMember implements MeetingMember {
   isCheckedIn: Boolean
     @deprecated(
       reason: "Members are checked in when they enter the meeting now & not created beforehand"
-      deletionDate: "2026-12-02"
+      deletionDate: "2026-12-18"
     )
   """
   true if this member is sitting the questions out, excluded from the response set and from the

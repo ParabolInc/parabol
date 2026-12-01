@@ -29,7 +29,7 @@ type PokerMeeting implements NewMeeting {
   templateId: ID!
     @deprecated(
       reason: "The underlying template could be mutated. Use templateRefId"
-      deletionDate: "2026-12-02"
+      deletionDate: "2026-12-18"
     )
 
   """
