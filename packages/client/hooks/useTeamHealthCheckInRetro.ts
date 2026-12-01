@@ -6,10 +6,10 @@ import {setLocalStageAndPhase} from '../utils/relay/updateLocalStage'
 import useAtmosphere from './useAtmosphere'
 import useTeamHealthCheckConnection from './useTeamHealthCheckConnection'
 
-// the retro follows its Team Health check for as long as the retro is open, wherever the viewer is in
-// it. The viewer joins the check on reaching Team Health. The check's local stage starts where the
-// retro's URL says (useInitialSafeRoute), else on its intro, or its results once revealed, and a
-// reveal moves it to the results, as it does in the check itself
+// the viewer joins the retro's Team Health check on reaching Team Health, then follows it wherever
+// they are in the retro. The check's local stage starts where the retro's URL says
+// (useInitialSafeRoute), else on its intro, or its results once revealed, and a reveal moves it to
+// the results
 const useTeamHealthCheckInRetro = (
   meetingRef: useTeamHealthCheckInRetro_meeting$key | null,
   isOnTeamHealth: boolean
@@ -39,8 +39,9 @@ const useTeamHealthCheckInRetro = (
   const meetingId = meeting?.id
   const isEnded = !!meeting?.endedAt
   const hasLocalStage = !!meeting?.localStage
-  const isJoinable = !!meeting && !isEnded && !meeting.viewerMeetingMember
-  useTeamHealthCheckConnection(meetingId, isOnTeamHealth && isJoinable)
+  const isMember = !!meeting?.viewerMeetingMember
+  const isJoinable = !!meeting && !isEnded && !isMember
+  useTeamHealthCheckConnection(meetingId, isMember, isOnTeamHealth && isJoinable)
   const getFirstStageId = (phaseType: 'TEAM_HEALTH_INTRO' | 'TEAM_HEALTH_RESULT') =>
     meeting?.phases.find((phase) => phase.phaseType === phaseType)?.stages[0]?.id
   useEffect(() => {
