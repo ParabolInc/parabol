@@ -6,6 +6,7 @@ export interface IdleBarCopyInput {
   totalCount: number
   defaultPickCount: number
   isDefault: boolean
+  isRetryPicks: boolean
   needsLookMeetingTypes: readonly MeetingTypeEnum[]
 }
 
@@ -17,7 +18,8 @@ export interface IdleBarCopy {
 }
 
 const getHint = (input: IdleBarCopyInput) => {
-  const {defaultPickCount, isDefault, needsLookMeetingTypes} = input
+  const {defaultPickCount, isDefault, isRetryPicks, needsLookMeetingTypes} = input
+  if (isRetryPicks) return 'Picked: the meetings that could not be ended.'
   if (!isDefault) return 'You changed the picks.'
   if (defaultPickCount === 0) {
     return needsLookMeetingTypes.length > 0

@@ -54,7 +54,7 @@ const IdleMeetings = (props: Props) => {
   const defaultPicks = useMemo(() => getDefaultIdlePicks(idleMeetings), [idleMeetings])
   const groups = useMemo(() => groupIdleMeetingsByAge(idleMeetings), [idleMeetings])
   const idleMeetingIds = useMemo(() => idleMeetings.map(({id}) => id), [idleMeetings])
-  const {pickedIds, isDefault, setPicked, resetPicks} = useIdlePicks(
+  const {pickedIds, isDefault, isRetryPicks, setPicked, resetPicks} = useIdlePicks(
     idleMeetingIds,
     defaultPicks.pickedIds
   )
@@ -66,6 +66,7 @@ const IdleMeetings = (props: Props) => {
     totalCount: idleMeetings.length,
     defaultPickCount: defaultPicks.pickedIds.size,
     isDefault,
+    isRetryPicks,
     needsLookMeetingTypes
   })
   useDocumentTitle('End idle meetings | Parabol', 'Activities')
