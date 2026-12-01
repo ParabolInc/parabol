@@ -74,7 +74,6 @@ export type DemoReflectionGroup = {
   summary: string | null
   title: string | null
   discussionPromptQuestion: string | null
-  commentors: any
   createdAt: string | Date
   meeting: any
   prompt: any
@@ -279,7 +278,6 @@ class ClientGraphQLServer extends (EventEmitter as GQLDemoEmitter) {
       reflectionGroupId,
       smartTitle: null,
       title: null,
-      commentors: null,
       voteCount: 0,
       viewerVoteCount: 0,
       createdAt: now,
@@ -756,7 +754,6 @@ class ClientGraphQLServer extends (EventEmitter as GQLDemoEmitter) {
         reflectionGroupId,
         smartTitle,
         title: smartTitle,
-        commentors: null,
         voteCount: 0,
         viewerVoteCount: 0,
         createdAt: now,
