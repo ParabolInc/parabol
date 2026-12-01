@@ -1,12 +1,12 @@
 import reportClientError from '~/utils/reportClientError'
 import {getIdleEndRun, startIdleEndRun, subscribeToIdleEndRun} from '../idleEndRun'
-import {idleEndedMeeting} from './idleMeetingFixtures'
+import {idleRunMeeting} from './idleMeetingFixtures'
 import {flushPromises, makePendingEnd} from './pendingEnds'
 
 jest.mock('~/utils/reportClientError', () => ({__esModule: true, default: jest.fn()}))
 
-const firstMeeting = idleEndedMeeting('first')
-const secondMeeting = idleEndedMeeting('second')
+const firstMeeting = idleRunMeeting('first')
+const secondMeeting = idleRunMeeting('second')
 
 test('tells subscribers which meeting it is on, then hands over the result and clears', async () => {
   const pendingEnds = [makePendingEnd(), makePendingEnd()]
@@ -53,6 +53,42 @@ test('refuses a second run while one is in flight', async () => {
   expect(startIdleEndRun([secondMeeting], secondEndMeeting, () => {})).toBe(true)
   await flushPromises()
   expect(secondEndMeeting).toHaveBeenCalledTimes(1)
+})
+
+test('keeps the run set, and refuses another, until its finish step settles', async () => {
+  let settleFinishStep: () => void = () => {}
+  const finishStep = new Promise<void>((resolve) => {
+    settleFinishStep = resolve
+  })
+  const finishRun = jest.fn(() => finishStep)
+  startIdleEndRun([firstMeeting, secondMeeting], async () => 'ended', finishRun)
+  await flushPromises()
+  expect(finishRun).toHaveBeenCalledTimes(1)
+  expect(getIdleEndRun()).toEqual({meetings: [firstMeeting, secondMeeting], index: 1})
+  expect(
+    startIdleEndRun(
+      [firstMeeting],
+      async () => 'ended',
+      () => {}
+    )
+  ).toBe(false)
+  settleFinishStep()
+  await flushPromises()
+  expect(getIdleEndRun()).toBeNull()
+})
+
+test('hands back the same run object on every read until it publishes a new one', async () => {
+  const pendingEnd = makePendingEnd()
+  startIdleEndRun(
+    [firstMeeting],
+    () => pendingEnd.promise,
+    () => {}
+  )
+  expect(getIdleEndRun()).not.toBeNull()
+  expect(getIdleEndRun()).toBe(getIdleEndRun())
+  pendingEnd.settle('ended')
+  await flushPromises()
+  expect(getIdleEndRun()).toBeNull()
 })
 
 test('starts nothing with no meetings', () => {

@@ -5,7 +5,7 @@ import endMeetingsInSequence, {
   type EndMeetingsResult
 } from './endMeetingsInSequence'
 
-export interface IdleEndedMeeting {
+export interface IdleRunMeeting {
   id: string
   name: string
   meetingType: MeetingTypeEnum
@@ -13,10 +13,10 @@ export interface IdleEndedMeeting {
   teamName: string
 }
 
-export type IdleEndedResult = EndMeetingsResult<IdleEndedMeeting>
+export type IdleEndResult = EndMeetingsResult<IdleRunMeeting>
 
 export interface IdleEndRun {
-  meetings: readonly IdleEndedMeeting[]
+  meetings: readonly IdleRunMeeting[]
   index: number
 }
 
@@ -38,9 +38,9 @@ export const subscribeToIdleEndRun = (listener: () => void) => {
 }
 
 export const startIdleEndRun = (
-  meetings: readonly IdleEndedMeeting[],
-  endMeeting: (meeting: IdleEndedMeeting) => Promise<EndMeetingOutcome>,
-  finishRun: (result: IdleEndedResult) => Promise<void> | void
+  meetings: readonly IdleRunMeeting[],
+  endMeeting: (meeting: IdleRunMeeting) => Promise<EndMeetingOutcome>,
+  finishRun: (result: IdleEndResult) => Promise<void> | void
 ) => {
   if (currentRun || meetings.length === 0) return false
   publishRun({meetings, index: 0})

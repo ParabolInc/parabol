@@ -1,6 +1,6 @@
 import type {NewMeetingPhaseTypeEnum} from '~/__generated__/MeetingCard_meeting.graphql'
 import type {EndMeetingPhase} from '~/utils/meetings/getEndMeetingEffects'
-import type {IdleEndedMeeting} from '../idleEndRun'
+import type {IdleRunMeeting} from '../idleEndRun'
 
 export const phase = (
   phaseType: NewMeetingPhaseTypeEnum,
@@ -30,9 +30,9 @@ export const retroPhases = (hasReviewPastTasks: boolean): EndMeetingPhase[] => [
   phase('discuss', ['topic1', 'topic2'], stageIdsBeforeDiscuss)
 ]
 
-export const onAgenda = ['icebreaker', 'update1', 'firstCall']
+export const stageIdsBeforeAgenda = ['icebreaker', 'update1', 'firstCall']
 
-export const idleEndedMeeting = (id: string): IdleEndedMeeting => ({
+export const idleRunMeeting = (id: string): IdleRunMeeting => ({
   id,
   name: `Retro ${id}`,
   meetingType: 'retrospective',

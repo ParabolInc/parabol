@@ -1,3 +1,6 @@
+import type {GraphQLErrorCode} from '~/utils/relay/GraphQLServerError'
+import reportClientError from '~/utils/reportClientError'
+
 export type EndMeetingOutcome = 'ended' | 'alreadyEnded' | 'failed'
 
 export const END_MEETING_TIMEOUT_MS = 60_000
@@ -7,7 +10,7 @@ export interface EndMeetingsResult<TMeeting> {
   failedMeetings: TMeeting[]
 }
 
-export const getEndMeetingOutcome = (code: string | undefined) =>
+export const getEndMeetingOutcome = (code: GraphQLErrorCode | undefined) =>
   code === 'CONFLICT' ? 'alreadyEnded' : 'failed'
 
 const settleEnd = async <TMeeting>(
@@ -16,7 +19,8 @@ const settleEnd = async <TMeeting>(
 ): Promise<EndMeetingOutcome> => {
   try {
     return await endMeeting(meeting)
-  } catch {
+  } catch (error) {
+    reportClientError(error)
     return 'failed'
   }
 }

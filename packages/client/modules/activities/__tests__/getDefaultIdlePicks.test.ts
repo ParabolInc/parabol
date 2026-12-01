@@ -3,7 +3,7 @@ import type {
   NewMeetingPhaseTypeEnum
 } from '~/__generated__/MeetingCard_meeting.graphql'
 import getDefaultIdlePicks, {type IdlePickCandidate} from '../getDefaultIdlePicks'
-import {checkInPhases, onAgenda, phase, retroPhases} from './idleMeetingFixtures'
+import {checkInPhases, phase, retroPhases, stageIdsBeforeAgenda} from './idleMeetingFixtures'
 
 const checkIn = (
   id: string,
@@ -58,7 +58,7 @@ test('leaves a meeting idle under 30 days unpicked, and not for a look', () => {
 })
 
 test('leaves a check-in that would clear its agenda for a look, and picks one still in Solo Updates', () => {
-  const checkInOnAgenda = checkIn('onAgenda', 40, 'agenda1', onAgenda)
+  const checkInOnAgenda = checkIn('onAgenda', 40, 'agenda1', stageIdsBeforeAgenda)
   const checkInOnSoloUpdates = checkIn('onSoloUpdates', 40, 'update1', ['icebreaker'])
   expect(getDefaultIdlePicks([checkInOnAgenda, checkInOnSoloUpdates])).toEqual(
     picks(['onSoloUpdates'], ['onAgenda'])
@@ -67,7 +67,7 @@ test('leaves a check-in that would clear its agenda for a look, and picks one st
 
 test('still leaves a check-in whose facilitator went back to Solo Updates', () => {
   const checkInBackOnSoloUpdates = checkIn('backOnSoloUpdates', 40, 'update1', [
-    ...onAgenda,
+    ...stageIdsBeforeAgenda,
     'agenda1'
   ])
   expect(getDefaultIdlePicks([checkInBackOnSoloUpdates])).toEqual(picks([], ['backOnSoloUpdates']))

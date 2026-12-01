@@ -1,11 +1,11 @@
 import finishIdleEndRun from '../finishIdleEndRun'
-import type {IdleEndedResult} from '../idleEndRun'
-import {idleEndedMeeting} from './idleMeetingFixtures'
+import type {IdleEndResult} from '../idleEndRun'
+import {idleRunMeeting} from './idleMeetingFixtures'
 
-const firstMeeting = idleEndedMeeting('first')
-const secondMeeting = idleEndedMeeting('second')
-const someEnded: IdleEndedResult = {endedMeetings: [firstMeeting], failedMeetings: [secondMeeting]}
-const noneEnded: IdleEndedResult = {
+const firstMeeting = idleRunMeeting('first')
+const secondMeeting = idleRunMeeting('second')
+const someEnded: IdleEndResult = {endedMeetings: [firstMeeting], failedMeetings: [secondMeeting]}
+const noneEnded: IdleEndResult = {
   endedMeetings: [],
   failedMeetings: [firstMeeting, secondMeeting]
 }

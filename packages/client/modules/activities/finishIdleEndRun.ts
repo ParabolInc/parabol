@@ -1,16 +1,16 @@
 import {getIdleEndedMessage} from './getIdleConfirmCopy'
-import type {IdleEndedResult} from './idleEndRun'
+import type {IdleEndResult} from './idleEndRun'
 
 export interface FinishIdleEndRunOptions {
   pathname: string
-  goToActivities: (idleEnded: IdleEndedResult) => Promise<void>
+  goToActivities: (idleEndResult: IdleEndResult) => Promise<void>
   showSnackbar: (message: string) => void
 }
 
-const finishIdleEndRun = async (idleEnded: IdleEndedResult, options: FinishIdleEndRunOptions) => {
+const finishIdleEndRun = async (idleEndResult: IdleEndResult, options: FinishIdleEndRunOptions) => {
   const {pathname, goToActivities, showSnackbar} = options
-  if (pathname === '/meetings/idle') return goToActivities(idleEnded)
-  const {endedMeetings, failedMeetings} = idleEnded
+  if (pathname === '/meetings/idle') return goToActivities(idleEndResult)
+  const {endedMeetings, failedMeetings} = idleEndResult
   showSnackbar(
     getIdleEndedMessage(endedMeetings.length, endedMeetings.length + failedMeetings.length)
   )

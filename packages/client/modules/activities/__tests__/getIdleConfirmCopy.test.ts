@@ -4,7 +4,7 @@ import getIdleConfirmCopy, {
   getIdleEndingLabel,
   type IdleConfirmMeeting
 } from '../getIdleConfirmCopy'
-import {checkInPhases, onAgenda, phase, retroPhases} from './idleMeetingFixtures'
+import {checkInPhases, phase, retroPhases, stageIdsBeforeAgenda} from './idleMeetingFixtures'
 
 const checkIn = (
   name: string,
@@ -58,7 +58,7 @@ test('asks once for several meetings', () => {
 test('names the one picked check-in that clears its agenda, as the board does', () => {
   const {lines} = getIdleConfirmCopy([
     poker('Q3 estimation'),
-    checkIn('Platform Check-in', 'Platform', 'agenda1', onAgenda)
+    checkIn('Platform Check-in', 'Platform', 'agenda1', stageIdsBeforeAgenda)
   ])
   expect(lines).toEqual([
     sentenceForMany,
@@ -68,8 +68,8 @@ test('names the one picked check-in that clears its agenda, as the board does', 
 
 test('counts several picked check-ins that clear their agendas', () => {
   const {lines} = getIdleConfirmCopy([
-    checkIn('Platform Check-in', 'Platform', 'agenda1', onAgenda),
-    checkIn('Demo Check-in', 'Demo', 'lastCall', [...onAgenda, 'agenda1'])
+    checkIn('Platform Check-in', 'Platform', 'agenda1', stageIdsBeforeAgenda),
+    checkIn('Demo Check-in', 'Demo', 'lastCall', [...stageIdsBeforeAgenda, 'agenda1'])
   ])
   expect(lines[1]).toBe('2 check-ins also clear their teams’ agendas and archive their done tasks.')
 })
@@ -89,7 +89,7 @@ test('names one picked retro that archives done tasks, and counts several', () =
 test('puts the check-in line before the retro line', () => {
   const {lines} = getIdleConfirmCopy([
     retro('Retro #40', 'C Team', true),
-    checkIn('Platform Check-in', 'Platform', 'agenda1', onAgenda)
+    checkIn('Platform Check-in', 'Platform', 'agenda1', stageIdsBeforeAgenda)
   ])
   expect(lines.slice(1)).toEqual([
     'Platform Check-in also clears Platform’s agenda and archives its done tasks.',
@@ -112,7 +112,7 @@ test('adds no line for a check-in ended before its agenda, a plain retro, or a t
 
 test('still adds the line for a check-in whose facilitator went back to Solo Updates', () => {
   const {lines} = getIdleConfirmCopy([
-    checkIn('Platform Check-in', 'Platform', 'update1', [...onAgenda, 'agenda1'])
+    checkIn('Platform Check-in', 'Platform', 'update1', [...stageIdsBeforeAgenda, 'agenda1'])
   ])
   expect(lines[1]).toBe(
     'Platform Check-in also clears Platform’s agenda and archives its done tasks.'
