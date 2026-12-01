@@ -1,13 +1,13 @@
 import getIdleBarCopy, {type IdleBarCopyInput} from '../getIdleBarCopy'
 
-const copyOf = (fields: Partial<IdleBarCopyInput> = {}) =>
+const copyOf = (overrides: Partial<IdleBarCopyInput> = {}) =>
   getIdleBarCopy({
     pickedCount: 4,
     totalCount: 7,
     defaultPickCount: 4,
     isDefault: true,
     needsLookMeetingTypes: [],
-    ...fields
+    ...overrides
   })
 
 test('counts the picks and names the End button by them', () => {
@@ -20,6 +20,9 @@ test('counts the picks and names the End button by them', () => {
 test('says what was picked for you, in the board’s words when only check-ins were left out', () => {
   expect(copyOf({needsLookMeetingTypes: ['action']}).hint).toBe(
     'Picked for you: everything idle a month or more, except a check-in that would clear its team’s agenda.'
+  )
+  expect(copyOf({needsLookMeetingTypes: ['retrospective']}).hint).toBe(
+    'Picked for you: everything idle a month or more, except meetings that would archive their team’s done tasks.'
   )
   expect(copyOf({needsLookMeetingTypes: ['action', 'retrospective']}).hint).toBe(
     'Picked for you: everything idle a month or more, except meetings that would archive their team’s done tasks.'

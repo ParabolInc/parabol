@@ -10,7 +10,9 @@ test('a meeting is idle from 5 whole days without an update', () => {
   expect(OLD_IDLE_DAYS).toBe(30)
   expect(getIdleDays({updatedAt: timeAgo(5 * DAY_MS), scheduledEndTime: null}, now)).toBe(5)
   expect(getIdleDays({updatedAt: timeAgo(5 * DAY_MS - 1), scheduledEndTime: null}, now)).toBeNull()
-  expect(getIdleDays({updatedAt: timeAgo(120 * DAY_MS + 3_600_000)}, now)).toBe(120)
+  expect(
+    getIdleDays({updatedAt: timeAgo(120 * DAY_MS + 3_600_000), scheduledEndTime: undefined}, now)
+  ).toBe(120)
 })
 
 test('a scheduled end still ahead keeps a meeting from being idle, and one already past does not', () => {
@@ -20,8 +22,8 @@ test('a scheduled end still ahead keeps a meeting from being idle, and one alrea
 })
 
 test('a missing, unreadable or future updatedAt means not idle', () => {
-  expect(getIdleDays({}, now)).toBeNull()
-  expect(getIdleDays({updatedAt: null}, now)).toBeNull()
-  expect(getIdleDays({updatedAt: 'not a date'}, now)).toBeNull()
-  expect(getIdleDays({updatedAt: timeAhead(DAY_MS)}, now)).toBeNull()
+  expect(getIdleDays({updatedAt: undefined, scheduledEndTime: undefined}, now)).toBeNull()
+  expect(getIdleDays({updatedAt: null, scheduledEndTime: null}, now)).toBeNull()
+  expect(getIdleDays({updatedAt: 'not a date', scheduledEndTime: null}, now)).toBeNull()
+  expect(getIdleDays({updatedAt: timeAhead(DAY_MS), scheduledEndTime: null}, now)).toBeNull()
 })

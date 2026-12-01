@@ -15,12 +15,14 @@ const emptyContents = {count: null, label: 'Nothing added', isEmpty: true, note:
 const clearsAgendaNote = 'Ending it clears the agenda and archives done tasks'
 const archivesDoneTasksNote = 'Ending it archives the team’s done tasks'
 const reflectionGroupOf = (reflectionCount: number) => ({
-  reflections: Array.from({length: reflectionCount}, (_, idx) => ({id: `reflection${idx}`}))
+  reflections: Array.from({length: reflectionCount}, (_, reflectionIndex) => ({
+    id: `reflection${reflectionIndex}`
+  }))
 })
 
 const retro = (
   facilitatorStageId: string,
-  fields: Partial<IdleContentsMeeting> = {}
+  overrides: Partial<IdleContentsMeeting> = {}
 ): IdleContentsMeeting => ({
   meetingType: 'retrospective',
   facilitatorStageId,
@@ -31,7 +33,7 @@ const retro = (
     phase('discuss', openStages('topic1', 'topic2'))
   ],
   reflectionGroups: [],
-  ...fields
+  ...overrides
 })
 const discussingRetro = (topicStages: StageFields[], hasReviewPastTasks = false) =>
   retro('topicCurrent', {
@@ -65,7 +67,9 @@ const checkIn = (
       phase('lastcall', [stage('lastCall')])
     ],
     team: {
-      agendaItems: Array.from({length: agendaItemCount}, (_, idx) => ({id: `agendaItem${idx}`}))
+      agendaItems: Array.from({length: agendaItemCount}, (_, agendaItemIndex) => ({
+        id: `agendaItem${agendaItemIndex}`
+      }))
     }
   }
 }

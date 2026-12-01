@@ -52,10 +52,19 @@ test('sums up a folded group by its first two names', () => {
   ]
   const summaryOf = (count: number) =>
     groupIdleMeetingsByAge(
-      names.slice(0, count).map((name, idx) => idleMeeting(name, 200 - idx))
+      names.slice(0, count).map((name, nameIndex) => idleMeeting(name, 200 - nameIndex))
     )[0]!.summary
   expect(summaryOf(1)).toBe('Standup')
   expect(summaryOf(2)).toBe('Standup and Platform Retro #12')
   expect(summaryOf(3)).toBe('Standup, Platform Retro #12 and 1 more')
   expect(summaryOf(6)).toBe('Standup, Platform Retro #12 and 4 more')
+})
+
+test('keeps the count of more names when the second name is empty', () => {
+  const meetings = [
+    idleMeeting('Standup', 200),
+    idleMeeting('', 199),
+    idleMeeting('Q3 estimation', 198)
+  ]
+  expect(groupIdleMeetingsByAge(meetings)[0]!.summary).toBe('Standup,  and 1 more')
 })

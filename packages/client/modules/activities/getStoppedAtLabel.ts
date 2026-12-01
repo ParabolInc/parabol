@@ -13,7 +13,7 @@ export interface StoppedAtMeeting {
 const getStoppedAtLabel = (meeting: StoppedAtMeeting): string | null => {
   const phaseType = getMeetingPhase(meeting.phases, meeting.facilitatorStageId)?.phaseType
   if (!phaseType) return null
-  return phaseType === 'RESPONSES' ? 'Responses' : phaseLabelLookup[phaseType]
+  return phaseType === 'RESPONSES' ? 'Responses' : (phaseLabelLookup[phaseType] ?? null)
 }
 
 export default getStoppedAtLabel

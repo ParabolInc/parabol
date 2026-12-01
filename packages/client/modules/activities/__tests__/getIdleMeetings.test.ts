@@ -9,8 +9,18 @@ test('lists every team’s idle open meetings with their idle days, keeping thei
   const teams = [
     {
       activeMeetings: [
-        {id: 'oldRetro', name: 'Retro #40', updatedAt: timeAgo(40 * DAY_MS)},
-        {id: 'freshRetro', name: 'Retro #41', updatedAt: timeAgo(DAY_MS)}
+        {
+          id: 'oldRetro',
+          name: 'Retro #40',
+          updatedAt: timeAgo(40 * DAY_MS),
+          scheduledEndTime: null
+        },
+        {
+          id: 'freshRetro',
+          name: 'Retro #41',
+          updatedAt: timeAgo(DAY_MS),
+          scheduledEndTime: null
+        }
       ]
     },
     {
@@ -21,14 +31,31 @@ test('lists every team’s idle open meetings with their idle days, keeping thei
           updatedAt: timeAgo(40 * DAY_MS),
           scheduledEndTime: timeAhead(DAY_MS)
         },
-        {id: 'recentPoker', name: 'Poker', updatedAt: timeAgo(6 * DAY_MS)}
+        {
+          id: 'recentPoker',
+          name: 'Poker',
+          updatedAt: timeAgo(6 * DAY_MS),
+          scheduledEndTime: null
+        }
       ]
     },
     {activeMeetings: []}
   ]
   expect(getIdleMeetings(teams, now)).toEqual([
-    {id: 'oldRetro', name: 'Retro #40', updatedAt: timeAgo(40 * DAY_MS), idleDays: 40},
-    {id: 'recentPoker', name: 'Poker', updatedAt: timeAgo(6 * DAY_MS), idleDays: 6}
+    {
+      id: 'oldRetro',
+      name: 'Retro #40',
+      updatedAt: timeAgo(40 * DAY_MS),
+      scheduledEndTime: null,
+      idleDays: 40
+    },
+    {
+      id: 'recentPoker',
+      name: 'Poker',
+      updatedAt: timeAgo(6 * DAY_MS),
+      scheduledEndTime: null,
+      idleDays: 6
+    }
   ])
 })
 

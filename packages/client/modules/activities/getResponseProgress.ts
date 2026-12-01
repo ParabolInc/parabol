@@ -14,8 +14,8 @@ export interface ResponseProgress {
   label: string
 }
 
-const isCount = (value: number | null | undefined): value is number =>
-  typeof value === 'number' && Number.isInteger(value) && value >= 0
+const isCount = (candidateCount: number | null | undefined): candidateCount is number =>
+  typeof candidateCount === 'number' && Number.isInteger(candidateCount) && candidateCount >= 0
 
 const getResponseCounts = (meeting: ResponseProgressMeeting, teamMembersCount: number) => {
   const {meetingType, responseCount, respondentCount, meetingMembers} = meeting

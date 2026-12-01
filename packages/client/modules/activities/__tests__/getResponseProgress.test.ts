@@ -5,12 +5,12 @@ const standup = (
   teamMembersCount: number | null | undefined
 ): ResponseProgressMeeting => ({meetingType: 'teamPrompt', responseCount, team: {teamMembersCount}})
 
-const teamHealth = (fields: Partial<ResponseProgressMeeting> = {}): ResponseProgressMeeting => ({
+const teamHealth = (overrides: Partial<ResponseProgressMeeting> = {}): ResponseProgressMeeting => ({
   meetingType: 'teamHealth',
   respondentCount: 4,
   team: {teamMembersCount: 7},
   meetingMembers: [],
-  ...fields
+  ...overrides
 })
 
 test('a standup counts the members who shared an answer, out of the whole team', () => {

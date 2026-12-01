@@ -85,7 +85,7 @@ const getRetroContents = (meeting: IdleContentsMeeting, note: string | null) => 
     }
     default: {
       const reflectionCount = reflectionGroups.reduce(
-        (total, group) => total + group.reflections.length,
+        (reflectionTotal, group) => reflectionTotal + group.reflections.length,
         0
       )
       return toCountedContents(reflectionCount, 'reflection', note)

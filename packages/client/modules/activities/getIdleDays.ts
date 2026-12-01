@@ -4,8 +4,8 @@ export const IDLE_DAYS = 5
 export const OLD_IDLE_DAYS = 30
 
 export interface IdleClockMeeting {
-  updatedAt?: string | null
-  scheduledEndTime?: string | null
+  updatedAt: string | null | undefined
+  scheduledEndTime: string | null | undefined
 }
 
 const getIdleDays = (meeting: IdleClockMeeting, now: number) => {

@@ -48,6 +48,12 @@ test('falls back to how far the meeting got when the facilitator’s stage is go
   expect(getStoppedAtLabel({phases: retroPhases, facilitatorStageId: 'gone'})).toBe('Reflect')
 })
 
+test('has no label for a phase the lookup does not name', () => {
+  expect(
+    getStoppedAtLabel({phases: [phase('lobby', ['lobby1'])], facilitatorStageId: 'lobby1'})
+  ).toBeNull()
+})
+
 test('has no label for a meeting with no phases', () => {
   expect(getStoppedAtLabel({phases: [], facilitatorStageId: 'gone'})).toBeNull()
 })

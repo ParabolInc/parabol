@@ -30,16 +30,17 @@ const getAgeGroupKey = (idleDays: number): IdleAgeGroupKey => {
 }
 
 const getSummary = (names: string[]) => {
-  const [first, second] = names
-  if (!second) return first ?? ''
-  if (names.length === 2) return `${first} and ${second}`
-  return `${first}, ${second} and ${names.length - 2} more`
+  const [firstName = '', secondName = ''] = names
+  if (names.length <= 1) return firstName
+  if (names.length === 2) return `${firstName} and ${secondName}`
+  return `${firstName}, ${secondName} and ${names.length - 2} more`
 }
 
 const getUpdatedAtTime = ({updatedAt}: AgeGroupableMeeting) => Date.parse(updatedAt ?? '') || 0
 
-const oldestFirst = (a: AgeGroupableMeeting, b: AgeGroupableMeeting) =>
-  b.idleDays - a.idleDays || getUpdatedAtTime(a) - getUpdatedAtTime(b)
+const oldestFirst = (meeting: AgeGroupableMeeting, otherMeeting: AgeGroupableMeeting) =>
+  otherMeeting.idleDays - meeting.idleDays ||
+  getUpdatedAtTime(meeting) - getUpdatedAtTime(otherMeeting)
 
 const groupIdleMeetingsByAge = <T extends AgeGroupableMeeting>(
   meetings: readonly T[]

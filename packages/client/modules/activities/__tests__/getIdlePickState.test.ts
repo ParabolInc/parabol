@@ -10,6 +10,14 @@ test('uses the default picks until the viewer changes them', () => {
   })
 })
 
+test('drops a default pick that is no longer in the list while nothing is chosen', () => {
+  const defaultWithEndedIds = new Set(['retro', 'endedElsewhere'])
+  expect(getIdlePickState(null, idleMeetingIds, defaultWithEndedIds)).toEqual({
+    pickedIds: new Set(['retro']),
+    isDefault: true
+  })
+})
+
 test('keeps only the chosen meetings still in the list', () => {
   const chosenIds = new Set(['retro', 'checkIn', 'endedElsewhere'])
   expect(getIdlePickState(chosenIds, idleMeetingIds, defaultPickIds)).toEqual({
