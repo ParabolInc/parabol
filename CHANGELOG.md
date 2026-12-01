@@ -5,6 +5,46 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 This CHANGELOG follows conventions [outlined here](http://keepachangelog.com/).
 
+## [16.10.0](https://github.com/ParabolInc/parabol/compare/v16.9.1...v16.10.0) (2026-12-01)
+
+
+### Added
+
+* **activities:** show when it's your turn ([#14435](https://github.com/ParabolInc/parabol/issues/14435)) ([267d898](https://github.com/ParabolInc/parabol/commit/267d89856da39a38a3710428e0e9677c1f5068b9))
+* **activities:** the Activities page, behind its flag ([#14420](https://github.com/ParabolInc/parabol/issues/14420)) ([bca971a](https://github.com/ParabolInc/parabol/commit/bca971ad09496d9d17ce2eeebb5796cabb39ffb4))
+* **notifications:** let the coming Notifications page count unread notifications and open one ([#14430](https://github.com/ParabolInc/parabol/issues/14430)) ([edf1071](https://github.com/ParabolInc/parabol/commit/edf107185ce1345adfecc7e11255924595bce593))
+* **notifications:** let the coming Notifications page list notifications by team, organization or Page ([#14431](https://github.com/ParabolInc/parabol/issues/14431)) ([035d892](https://github.com/ParabolInc/parabol/commit/035d892af451ad244f0fc97c7587d3641b2bb1c2))
+* **support:** email Parabol Support from Get help ([#14421](https://github.com/ParabolInc/parabol/issues/14421)) ([120478b](https://github.com/ParabolInc/parabol/commit/120478b2f492c468c755050f5fca23f035a892d2))
+* **support:** let people read their support conversations, off by default ([#14426](https://github.com/ParabolInc/parabol/issues/14426)) ([d0e0a83](https://github.com/ParabolInc/parabol/commit/d0e0a839c4132da4425082bd309d31df097ccdcb))
+* **support:** let people resolve support conversations and add teammates, off by default ([#14428](https://github.com/ParabolInc/parabol/issues/14428)) ([1697af1](https://github.com/ParabolInc/parabol/commit/1697af1533f27c7827bab1029b6c367f74357645))
+* **support:** let people start and answer support conversations, off by default ([#14427](https://github.com/ParabolInc/parabol/issues/14427)) ([5b7a557](https://github.com/ParabolInc/parabol/commit/5b7a55783498bcdbf1f49eab830a66c56150ee87))
+* **support:** store support conversations ([#14425](https://github.com/ParabolInc/parabol/issues/14425)) ([79bdacc](https://github.com/ParabolInc/parabol/commit/79bdacc771bd7860eb3cebb60efcf0d049f18316))
+* **whats-new:** let people list and mark What's new entries ([#14423](https://github.com/ParabolInc/parabol/issues/14423)) ([4ef8f7d](https://github.com/ParabolInc/parabol/commit/4ef8f7dd31d40158bdd3ac223542579fbf050408))
+
+
+### Fixed
+
+* **client:** accept a team invitation once when React reruns the effect ([#14404](https://github.com/ParabolInc/parabol/issues/14404)) ([45bc431](https://github.com/ParabolInc/parabol/commit/45bc43180f17a70c576da4627debc8f873ff901f))
+* **dev:** define __APP_VERSION__ for the schema printer ([#14434](https://github.com/ParabolInc/parabol/issues/14434)) ([f6d86c8](https://github.com/ParabolInc/parabol/commit/f6d86c80f5ce88cb7700be9731ee2a4640649021))
+* **email:** use the registered name in the email footer ([#14413](https://github.com/ParabolInc/parabol/issues/14413)) ([542b6c2](https://github.com/ParabolInc/parabol/commit/542b6c26b5ab266fabba680593bac69398079891))
+* **mcp:** link the GraphQL API docs from graphql_query and graphql_mutate ([#14403](https://github.com/ParabolInc/parabol/issues/14403)) ([f6ae24d](https://github.com/ParabolInc/parabol/commit/f6ae24d379203334574f49c06a9e9adffc160aab))
+* **meetings:** end a meeting only once ([#14412](https://github.com/ParabolInc/parabol/issues/14412)) ([f2f6e48](https://github.com/ParabolInc/parabol/commit/f2f6e48d70e355030cb346be9dddb79ba4e4e029))
+* **meetings:** let phones reach the last meeting card ([#14417](https://github.com/ParabolInc/parabol/issues/14417)) ([8b10ad2](https://github.com/ParabolInc/parabol/commit/8b10ad2e61c277857924d3f46d36e3ae8c20fe0b))
+* **notifications:** hide notifications about teams you've left ([#14419](https://github.com/ParabolInc/parabol/issues/14419)) ([13b9a53](https://github.com/ParabolInc/parabol/commit/13b9a531485e99a61cd0c831a560da32e0087980))
+* **server:** coded errors for unreachable integration servers and unreadable images ([#14408](https://github.com/ParabolInc/parabol/issues/14408)) ([514024f](https://github.com/ParabolInc/parabol/commit/514024fbc2ff439aae11d8dc8a3c1685f663dbd4))
+* **server:** send requests to an integration's configured server through the SSRF guard ([#14394](https://github.com/ParabolInc/parabol/issues/14394)) ([1d338a2](https://github.com/ParabolInc/parabol/commit/1d338a2ab328e2dd583c476e35304a026021f835))
+* **timeline:** show, filter and archive Team Health events ([#14409](https://github.com/ParabolInc/parabol/issues/14409)) ([bdee161](https://github.com/ParabolInc/parabol/commit/bdee1618f933702636e9d7baabd134567b37f107))
+* **ui:** show a focus ring on checkboxes ([#14410](https://github.com/ParabolInc/parabol/issues/14410)) ([e3e1e06](https://github.com/ParabolInc/parabol/commit/e3e1e06d13c958e87ad34b4f7115d6a40c8f414a))
+
+
+### Changed
+
+* **dev:** serve a trusted localhost cert when one exists ([#14436](https://github.com/ParabolInc/parabol/issues/14436)) ([714fc64](https://github.com/ParabolInc/parabol/commit/714fc649c61051a66fde15f4efe28e359167c92e))
+* **meetings:** decide what ending a meeting does in one place ([#14411](https://github.com/ParabolInc/parabol/issues/14411)) ([51380b0](https://github.com/ParabolInc/parabol/commit/51380b01089145a593ed387709aac7b937edc18c))
+* **meetings:** load the Meetings page in its route loader ([#14416](https://github.com/ParabolInc/parabol/issues/14416)) ([6c3fa2e](https://github.com/ParabolInc/parabol/commit/6c3fa2e03446aa9f1ae1898b01d1d6fffd6ad079))
+* **notifications:** index notifications by user ([#14415](https://github.com/ParabolInc/parabol/issues/14415)) ([108677c](https://github.com/ParabolInc/parabol/commit/108677c7159a1d26f0e3053a8a55a0687d13c84f))
+* **whats-new:** pour foundation for What's New announcements ([#14422](https://github.com/ParabolInc/parabol/issues/14422)) ([8836f06](https://github.com/ParabolInc/parabol/commit/8836f06dddb93a7ab6a3806d643eaf231c48c060))
+
 ## [16.9.1](https://github.com/ParabolInc/parabol/compare/v16.9.0...v16.9.1) (2026-11-26)
 
 
