@@ -63,9 +63,9 @@ const setTeamHealthResponse: MutationResolvers['setTeamHealthResponse'] = async 
   // that actually changed is worth an LLM call, and a paraphrase already in flight or in hand is
   // never thrown away. A null paraphrase means the last attempt failed, so that one is retried
   const responses = await dataLoader.get('teamHealthResponsesByMeetingId').load(meetingId)
-  const priorResponse = responses.find(
-    (response) => response.userId === viewerId && response.questionId === questionId
-  )
+  const viewerResponses = responses.filter(({userId}) => userId === viewerId)
+  const priorResponse = viewerResponses.find((response) => response.questionId === questionId)
+  const isFirstAnswer = viewerResponses.length === 0
   const isCommentUnchanged = !!nextComment && priorResponse?.comment === nextComment
   const priorParaphrase = priorResponse?.isAnonymous ? priorResponse.commentParaphrased : null
   const isAlreadyAnonymized = isCommentUnchanged && priorParaphrase !== null
@@ -103,6 +103,14 @@ const setTeamHealthResponse: MutationResolvers['setTeamHealthResponse'] = async 
     )
     .execute()
   dataLoader.get('teamHealthResponsesByMeetingId').clear(meetingId)
+  const answeredResponses = await dataLoader.get('teamHealthResponsesByMeetingId').load(meetingId)
+  const isCompletingAnswer =
+    !priorResponse &&
+    responsePhase.stages.every(({questionId: stageQuestionId}) =>
+      answeredResponses.some(
+        (response) => response.userId === viewerId && response.questionId === stageQuestionId
+      )
+    )
   if (nextComment && commentParaphrased === PENDING_PARAPHRASE) {
     // detached: the author shouldn't wait on the LLM, and nobody may read the result until the
     // meeting ends
@@ -120,7 +128,7 @@ const setTeamHealthResponse: MutationResolvers['setTeamHealthResponse'] = async 
     stage: {...stage, meetingId, teamId}
   }
   publish(SubscriptionChannel.MEETING, meetingId, 'SetTeamHealthResponsePayload', data, subOptions)
-  if (!priorResponse) {
+  if (isFirstAnswer || isCompletingAnswer) {
     publish(SubscriptionChannel.TEAM, teamId, 'SetTeamHealthResponsePayload', data, subOptions)
   }
   return data

@@ -1217,3 +1217,32 @@ test('the team hears a shared standup answer and an emptied one, never a draft o
     teamPromptResponse: {id: expect.any(String), userId: owner.userId, sharedAt: null}
   })
 })
+
+test('sharing again with nothing new to share tells the team nothing', async () => {
+  const {owner, meeting} = await startTemplatedStandup()
+  const teammate = await addTeammate(owner.teamId)
+  const {socket, waitFor, messages} = await subscribeToNotifications(
+    teammate.bearerToken,
+    TEAM_STANDUP_COUNTS
+  )
+  const [workingOn] = meeting.prompts
+  const answer = (content: string) =>
+    sendPublic({
+      query: UPSERT,
+      variables: {meetingId: meeting.id, promptId: workingOn.id, content},
+      cookie: owner.cookie
+    })
+  const share = () =>
+    sendPublic({query: SHARE, variables: {meetingId: meeting.id}, cookie: owner.cookie})
+
+  await answer(paragraph('Closed 3 tickets'))
+  await share()
+  const secondShare = await share()
+  expect(secondShare.errors).toBeUndefined()
+  await answer(EMPTY_DOC)
+  await waitFor((message) => teamFieldNameOf(message) === 'UpsertTeamPromptResponsePayload')
+  socket.close()
+  expect(
+    messages.filter((message) => teamFieldNameOf(message) === 'ShareTeamPromptResponsesPayload')
+  ).toHaveLength(1)
+}, 60000)

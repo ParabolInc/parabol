@@ -99,7 +99,7 @@ const TEAM_HEALTH_COUNTS = `
 const healthMeetingOf = (message: {payload?: any}) =>
   message.payload?.data?.teamSubscription?.SetTeamHealthResponsePayload?.meeting
 
-test('the team hears each newly answered Team Health question, and each person reads their own completion', async () => {
+test('the team hears a person’s first answer and the one that completes them, and nothing between', async () => {
   const owner = await signUp()
   const teammate = await addTeammate(owner.teamId)
   const start = await sendPublic({
@@ -111,22 +111,28 @@ test('the team hears each newly answered Team Health question, and each person r
   const responseStages = meeting.phases.find(
     (phase: any) => phase.phaseType === 'TEAM_HEALTH_RESPONSE'
   ).stages
+  expect(responseStages.length).toBeGreaterThan(2)
   const ownerToken = owner.cookie.split('__Host-Http-authToken=')[1]!.split(';')[0]!
   const ownerStream = await subscribeToNotifications(ownerToken, TEAM_HEALTH_COUNTS)
   const teammateStream = await subscribeToNotifications(teammate.bearerToken, TEAM_HEALTH_COUNTS)
+  const answer = (stageId: string, score: number) =>
+    sendPublic({
+      query: RESPOND,
+      variables: {meetingId: meeting.id, stageId, score},
+      cookie: owner.cookie
+    })
 
   await sendPublic({
     query: SPECTATE,
     variables: {meetingId: meeting.id, isSpectating: false},
     cookie: owner.cookie
   })
-  for (const stage of responseStages) {
-    await sendPublic({
-      query: RESPOND,
-      variables: {meetingId: meeting.id, stageId: stage.id, score: 3},
-      cookie: owner.cookie
-    })
+  await answer(responseStages[0].id, 3)
+  await answer(responseStages[0].id, 5)
+  for (const stage of responseStages.slice(1, -1)) {
+    await answer(stage.id, 3)
   }
+  await answer(responseStages.at(-1).id, 3)
   const ownerFinished = await ownerStream.waitFor(
     (message) => healthMeetingOf(message)?.isViewerComplete === true
   )
@@ -143,4 +149,9 @@ test('the team hears each newly answered Team Health question, and each person r
     respondentCount: 1,
     isViewerComplete: false
   })
+  const ownerHealthMeetings = ownerStream.messages.map(healthMeetingOf).filter(Boolean)
+  expect(ownerHealthMeetings).toEqual([
+    {id: meeting.id, respondentCount: 1, isViewerComplete: false},
+    {id: meeting.id, respondentCount: 1, isViewerComplete: true}
+  ])
 })

@@ -621,5 +621,5 @@ export const subscribeToNotifications = async (token: string, query: string) => 
     })
   )
   await waitFor(({type, payload}) => type === 'ping' && payload?.ackId === 'listening')
-  return {socket, waitFor}
+  return {socket, waitFor, messages}
 }
