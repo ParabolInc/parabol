@@ -943,7 +943,8 @@ const User: ReqResolvers<'User'> = {
     const threadId = SupportThreadId.split(id)
     if (threadId === null) return null
     return (await dataLoader.get('supportThreads').load(threadId)) ?? null
-  }
+  },
+  supportInbox: () => ({})
 }
 
 export default User

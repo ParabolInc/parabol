@@ -2,6 +2,7 @@ import DataLoader from 'dataloader'
 import getKysely from '../postgres/getKysely'
 import {selectSupportThreadMembers} from '../postgres/select'
 import type {SupportThread, SupportThreadMember} from '../postgres/types'
+import getSupportInboxCounts, {type SupportInboxCounts} from '../support/getSupportInboxCounts'
 import type RootDataLoader from './RootDataLoader'
 import type {RegisterDependsOn} from './RootDataLoader'
 
@@ -46,6 +47,19 @@ export const supportThreadsByUserId = (parent: RootDataLoader, dependsOn: Regist
       return userIds.map((userId) =>
         memberThreads.filter(({memberId}) => memberId === userId).map(({thread}) => thread)
       )
+    },
+    {
+      ...parent.dataLoaderOptions
+    }
+  )
+}
+
+export const supportInboxCounts = (parent: RootDataLoader, dependsOn: RegisterDependsOn) => {
+  dependsOn('supportThreads')
+  return new DataLoader<'all', SupportInboxCounts, string>(
+    async (keys) => {
+      const counts = await getSupportInboxCounts()
+      return keys.map(() => counts)
     },
     {
       ...parent.dataLoaderOptions

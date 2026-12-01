@@ -91,7 +91,7 @@ const impersonationTokens: [string, AuthToken][] = [
   ]
 ]
 
-const VIEWER_WITH_SUPPORT = `query { viewer { id supportThreads { id } supportThread(id: "${SupportThreadId.join(1)}") { id } } }`
+const VIEWER_WITH_SUPPORT = `query { viewer { id supportThreads { id } supportThread(id: "${SupportThreadId.join(1)}") { id } supportInbox { openCount } } }`
 
 const originalValue = process.env.SUPPORT_CHAT_ENABLED
 
@@ -111,7 +111,8 @@ test('every support field and mutation has its own rule', () => {
   expect(supportOperations).toEqual(
     expect.arrayContaining([
       ['User', 'supportThread'],
-      ['User', 'supportThreads']
+      ['User', 'supportThreads'],
+      ['User', 'supportInbox']
     ])
   )
   supportOperations.forEach(([typeName, fieldName]) =>
@@ -166,7 +167,7 @@ describe.each([undefined, 'false', 'TRUE'])('with SUPPORT_CHAT_ENABLED=%s', (val
       contextValue: freshContext()
     })
     expect(result).toEqual({
-      data: {viewer: {id: viewerId, supportThreads: [], supportThread: null}}
+      data: {viewer: {id: viewerId, supportThreads: [], supportThread: null, supportInbox: null}}
     })
   })
 })

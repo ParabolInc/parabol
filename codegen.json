@@ -335,6 +335,7 @@
           "RetroSuggestedGrouping": "../../postgres/types/index#RetroSuggestedGrouping as RetroSuggestedGroupingDB",
           "SuggestedGroupsPayload": "./types/SuggestedGroupsPayload#SuggestedGroupsPayloadSource",
           "SupportAuthor": "../../support/getSupportAuthor#SupportAuthorSource",
+          "SupportInbox": "./types/SupportInbox#SupportInboxSource",
           "SupportMessage": "../../postgres/types/index#SupportMessage as SupportMessageDB",
           "SupportThread": "../../postgres/types/index#SupportThread as SupportThreadDB",
           "SyncedBlockPlacement": "./types/SyncedBlockPlacement#SyncedBlockPlacementSource",
