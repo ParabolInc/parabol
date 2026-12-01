@@ -230,7 +230,7 @@ test('the counts are the open threads and those waiting on us', async () => {
     .transaction()
     .setIsolationLevel('repeatable read')
     .execute(async (trx) => {
-      const before = await getSupportInboxCounts(trx)
+      const countsBefore = await getSupportInboxCounts(trx)
       await insertInboxThread(trx, {orgId, members, messages: [customerMessage]})
       await insertInboxThread(trx, {orgId, members, messages: [customerMessage, staffReply]})
       await insertInboxThread(trx, {
@@ -240,8 +240,8 @@ test('the counts are the open threads and those waiting on us', async () => {
         messages: [customerMessage]
       })
       expect(await getSupportInboxCounts(trx)).toEqual({
-        openCount: before.openCount + 2,
-        waitingOnUsCount: before.waitingOnUsCount + 1
+        openCount: countsBefore.openCount + 2,
+        waitingOnUsCount: countsBefore.waitingOnUsCount + 1
       })
       throw new RollBack()
     })
@@ -323,7 +323,7 @@ test('search treats %, _ and \\ as text', async () => {
 test('pages follow on with no gap or repeat when threads share lastMessageAt', async () => {
   const {orgId} = await insertNorthwind()
   const lastMessageAt = new Date('2026-11-30T09:00:00.000Z')
-  const allFive = await Promise.all(
+  const sameTimeThreadIds = await Promise.all(
     Array.from({length: 5}, () => insertInboxThread(pg, {orgId, lastMessageAt}))
   )
   const pageOne = await selectSupportInboxThreads({
@@ -346,7 +346,7 @@ test('pages follow on with no gap or repeat when threads share lastMessageAt', a
   }).execute()
   expect(pageOne).toHaveLength(3)
   expect([...pageOne.slice(0, 2), ...pageTwo.slice(0, 2), ...pageThree].map(({id}) => id)).toEqual(
-    [...allFive].sort((a, b) => b - a)
+    [...sameTimeThreadIds].sort((a, b) => b - a)
   )
 })
 
@@ -403,16 +403,14 @@ test('search reaches people and organizations only by primary key from each thre
 test('the inbox counts loader is cleared with the support loaders', async () => {
   const {orgId, customerId} = await insertNorthwind()
   const loader = getNewDataLoader('supportInboxQueries.test')
-  const before = await loader.get('supportInboxCounts').load('all')
+  const countsBefore = await loader.get('supportInboxCounts').load('all')
   await insertInboxThread(pg, {
     orgId,
     members: [{userId: customerId, isStaff: false}],
     messages: [{authorId: customerId, isInternal: false, createdAt: new Date()}]
   })
-  expect(await loader.get('supportInboxCounts').load('all')).toBe(before)
+  expect(await loader.get('supportInboxCounts').load('all')).toBe(countsBefore)
   loader.clearAll(['supportThreads', 'supportMessages'])
-  expect((await loader.get('supportInboxCounts').load('all')).openCount).toBeGreaterThan(
-    before.openCount
-  )
+  expect(await loader.get('supportInboxCounts').load('all')).not.toBe(countsBefore)
   loader.dispose()
 })

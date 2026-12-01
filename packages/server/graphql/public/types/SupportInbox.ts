@@ -22,23 +22,23 @@ const SupportInbox: SupportInboxResolvers = {
     if (after != null && !afterThread) {
       throw new GraphQLError('That cursor is not valid', {extensions: {code: 'BAD_USER_INPUT'}})
     }
-    const rows = await selectSupportInboxThreads({
+    const threadRows = await selectSupportInboxThreads({
       filter,
       search: search ?? null,
       first,
       after: afterThread
     }).execute()
     const supportThreads = dataLoader.get('supportThreads')
-    rows.forEach((row) => {
+    threadRows.forEach((row) => {
       supportThreads.clear(row.id).prime(row.id, row)
     })
-    const edges = rows
+    const edges = threadRows
       .slice(0, first)
       .map((node) => ({cursor: SupportInboxCursor.join(node), node}))
     return {
       edges,
       pageInfo: {
-        hasNextPage: rows.length > first,
+        hasNextPage: threadRows.length > first,
         hasPreviousPage: false,
         startCursor: edges[0]?.cursor ?? null,
         endCursor: edges.at(-1)?.cursor ?? null

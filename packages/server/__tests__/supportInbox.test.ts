@@ -241,8 +241,8 @@ test('a made-up cursor and a first outside 1 to 50 are refused', async () => {
     })
   const badCursor = await inbox(10, 'garbage')
   const beforeYearOne = await inbox(10, `-004714-01-01T00:00:00.000Z|${SupportThreadId.join(1)}`)
-  const zero = await inbox(0)
-  const tooMany = await inbox(51)
+  const firstZeroResult = await inbox(0)
+  const firstOverLimitResult = await inbox(51)
   expect(badCursor.errors?.[0]).toMatchObject({
     message: 'That cursor is not valid',
     extensions: {code: 'BAD_USER_INPUT'}
@@ -251,11 +251,11 @@ test('a made-up cursor and a first outside 1 to 50 are refused', async () => {
     message: 'That cursor is not valid',
     extensions: {code: 'BAD_USER_INPUT'}
   })
-  expect(zero.errors?.[0]).toMatchObject({
+  expect(firstZeroResult.errors?.[0]).toMatchObject({
     message: 'first must be from 1 to 50',
     extensions: {code: 'BAD_USER_INPUT'}
   })
-  expect(tooMany.errors?.[0]).toMatchObject({
+  expect(firstOverLimitResult.errors?.[0]).toMatchObject({
     message: 'first must be from 1 to 50',
     extensions: {code: 'BAD_USER_INPUT'}
   })
