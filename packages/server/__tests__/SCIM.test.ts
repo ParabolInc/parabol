@@ -3074,7 +3074,7 @@ describe('SCIM Bearer Token authentication', () => {
   })
 })
 
-describe('SCIM changes send each person whose teams changed a new session token', () => {
+describe('SCIM changes send each person whose teams changed a new session token and unread count', () => {
   const TOKEN_WAIT_MS = 3000
   const TEST_TIMEOUT_MS = 20_000
   const GROUP_SCHEMA = 'urn:ietf:params:scim:schemas:core:2.0:Group'
@@ -3140,27 +3140,40 @@ describe('SCIM changes send each person whose teams changed a new session token'
     return userId
   }
 
-  const getTeamIdsSentTo = async (userId: string, change: () => Promise<unknown>) => {
+  type PayloadSentToUser = {tms?: string[]; userId?: string}
+
+  const getPayloadSentTo = async (
+    userId: string,
+    payloadName: 'AuthTokenPayload' | 'SetNotificationStatusPayload',
+    change: () => Promise<unknown>
+  ) => {
     const subscription = await getPubSub().subscribe([
       `${SubscriptionChannel.NOTIFICATION}.${userId}`
     ])
     let timeoutId: ReturnType<typeof setTimeout> | undefined
-    const readTeamIds = async (): Promise<string[] | null> => {
+    const readPayload = async (): Promise<PayloadSentToUser | null> => {
       const {value, done} = await subscription.next()
       if (done) return null
-      const {fieldName, AuthTokenPayload} = value.rootValue.notificationSubscription
-      return fieldName === 'AuthTokenPayload' ? AuthTokenPayload.tms : readTeamIds()
+      const subscriptionPayload = value.rootValue.notificationSubscription
+      return subscriptionPayload.fieldName === payloadName
+        ? subscriptionPayload[payloadName]
+        : readPayload()
     }
     try {
       await change()
       const timeout = new Promise<null>((resolve) => {
         timeoutId = setTimeout(resolve, TOKEN_WAIT_MS, null)
       })
-      return await Promise.race([readTeamIds(), timeout])
+      return await Promise.race([readPayload(), timeout])
     } finally {
       clearTimeout(timeoutId)
       await subscription.return()
     }
+  }
+
+  const getTeamIdsSentTo = async (userId: string, change: () => Promise<unknown>) => {
+    const authTokenPayload = await getPayloadSentTo(userId, 'AuthTokenPayload', change)
+    return authTokenPayload?.tms ?? null
   }
 
   test(
@@ -3274,6 +3287,40 @@ describe('SCIM changes send each person whose teams changed a new session token'
 
       expect(teamIds).not.toBeNull()
       expect(teamIds).not.toContain(groupId)
+    },
+    TEST_TIMEOUT_MS
+  )
+
+  test(
+    'Adding a member to a group sends them their unread count',
+    async () => {
+      const [leadId, memberId] = await Promise.all([signUpManagedUser(), signUpManagedUser()])
+      const groupId = await createGroup([leadId])
+
+      const unreadCountPayload = await getPayloadSentTo(
+        memberId,
+        'SetNotificationStatusPayload',
+        () => addMember(groupId, memberId)
+      )
+
+      expect(unreadCountPayload).toMatchObject({userId: memberId})
+    },
+    TEST_TIMEOUT_MS
+  )
+
+  test(
+    'Removing a member from a group sends them their unread count',
+    async () => {
+      const [leadId, memberId] = await Promise.all([signUpManagedUser(), signUpManagedUser()])
+      const groupId = await createGroup([leadId, memberId])
+
+      const unreadCountPayload = await getPayloadSentTo(
+        memberId,
+        'SetNotificationStatusPayload',
+        () => removeMember(groupId, memberId)
+      )
+
+      expect(unreadCountPayload).toMatchObject({userId: memberId})
     },
     TEST_TIMEOUT_MS
   )
