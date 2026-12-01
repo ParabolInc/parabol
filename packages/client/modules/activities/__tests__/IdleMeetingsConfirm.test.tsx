@@ -56,6 +56,45 @@ test('Escape cancels', () => {
   expect(onCancel).toHaveBeenCalledTimes(1)
 })
 
+const pressEscape = (isComposing: boolean, isHandled: boolean) => {
+  const escapeEvent = new KeyboardEvent('keydown', {
+    key: 'Escape',
+    isComposing,
+    bubbles: true,
+    cancelable: true
+  })
+  if (isHandled) escapeEvent.preventDefault()
+  act(() => {
+    document.dispatchEvent(escapeEvent)
+  })
+}
+
+test('Escape that another layer already handled does not cancel', () => {
+  const {onCancel} = renderConfirm()
+  pressEscape(false, true)
+  expect(onCancel).not.toHaveBeenCalled()
+})
+
+test('Escape pressed while composing text does not cancel', () => {
+  const {onCancel} = renderConfirm()
+  pressEscape(true, false)
+  expect(onCancel).not.toHaveBeenCalled()
+})
+
+test('keeps focus on Cancel through the second mousedown of a double click', () => {
+  const {yesButton} = renderConfirm()
+  const mouseDown = (detail: number) => {
+    const mouseDownEvent = new MouseEvent('mousedown', {detail, bubbles: true, cancelable: true})
+    act(() => {
+      yesButton.dispatchEvent(mouseDownEvent)
+    })
+    return mouseDownEvent
+  }
+  expect(mouseDown(1).defaultPrevented).toBe(false)
+  expect(mouseDown(2).defaultPrevented).toBe(true)
+  expect(document.activeElement?.textContent).toBe('Cancel')
+})
+
 test('ignores the second click of a double click, which began on End', () => {
   const {onConfirm, yesButton} = renderConfirm()
   act(() => {

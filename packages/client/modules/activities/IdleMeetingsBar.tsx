@@ -62,7 +62,7 @@ const IdleMeetingsBar = (props: Props) => {
         role='status'
         tabIndex={-1}
         className={cn(
-          'flex min-w-0 flex-col outline-none empty:hidden',
+          'flex min-w-0 flex-col outline-none empty:sr-only',
           step === 'ending' && 'min-h-10 justify-center'
         )}
       >

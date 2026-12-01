@@ -56,12 +56,12 @@ const useEndIdleMeetings = (pickedMeetings: readonly PickedIdleMeeting[]) => {
     const isViewerAtYes = () => atmosphere.viewerId === viewerIdAtYes
     const endMeetingAsViewer = (meeting: IdleRunMeeting) =>
       isViewerAtYes() ? endMeeting(meeting) : Promise.resolve<EndMeetingOutcome>('failed')
-    const goToActivities = (result: IdleEndResult) => {
+    const goToActivities = (idleEndResult: IdleEndResult) => {
       let landingTimer: ReturnType<typeof setTimeout> | undefined
       const landingTimeout = new Promise<void>((resolve) => {
         landingTimer = setTimeout(resolve, GO_TO_ACTIVITIES_TIMEOUT_MS)
       })
-      const activitiesLanding = navigate({to: '/meetings', state: {idleEndResult: result}})
+      const activitiesLanding = navigate({to: '/meetings', state: {idleEndResult}})
       return Promise.race([activitiesLanding, landingTimeout]).finally(() =>
         clearTimeout(landingTimer)
       )

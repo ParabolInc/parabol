@@ -25,7 +25,7 @@ const IdleMeetingsConfirm = (props: Props) => {
 
   useEffect(() => {
     const cancelOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onCancel()
+      if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing) onCancel()
     }
     document.addEventListener('keydown', cancelOnEscape)
     return () => document.removeEventListener('keydown', cancelOnEscape)
@@ -36,6 +36,9 @@ const IdleMeetingsConfirm = (props: Props) => {
       role='group'
       aria-labelledby={titleId}
       aria-describedby={linesId}
+      onMouseDown={(event) => {
+        if (event.detail > 1) event.preventDefault()
+      }}
       className='flex min-w-0 flex-1 flex-wrap items-center gap-3'
     >
       <div className='flex min-w-0 flex-1 basis-64 flex-col gap-0.5 text-fg-primary'>
