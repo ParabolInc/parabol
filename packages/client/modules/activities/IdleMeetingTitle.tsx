@@ -33,7 +33,10 @@ const IdleMeetingTitle = (props: Props) => {
         <MeetingTypeIcon className='text-base' />
       </span>
       <span className='flex min-w-0 flex-col'>
-        <span className='truncate font-semibold text-fg-primary text-sm leading-[18px]'>
+        <span
+          className='truncate font-semibold text-fg-primary text-sm leading-[18px]'
+          title={name}
+        >
           {name}
         </span>
         <span className='text-fg-secondary text-xs leading-4'>

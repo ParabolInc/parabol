@@ -62,7 +62,7 @@ const Activities = (props: Props) => {
         <h2 className='m-0 font-semibold text-[13px] text-fg-secondary uppercase leading-5 tracking-[.04em]'>
           Now
         </h2>
-        <div className='flex flex-wrap items-center gap-x-3'>
+        <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
           {isNowQuiet && (
             <span className='text-fg-secondary text-sm leading-5'>
               Nothing is happening right now.

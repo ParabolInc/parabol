@@ -31,7 +31,7 @@ const IdleMeetingsTable = (props: Props) => {
     <div
       role='table'
       aria-label='Idle open meetings, grouped by time since last activity'
-      className='mx-3 rounded-lg bg-surface-card shadow-card'
+      className='mx-3 overflow-hidden rounded-lg bg-surface-card shadow-card'
     >
       <div role='rowgroup'>
         <div

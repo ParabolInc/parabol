@@ -82,7 +82,9 @@ const IdleMeetingRow = (props: Props) => {
       <IdleMeetingCell>
         <IdleMeetingTitle name={name} meetingType={meetingType} isRecurring={isRecurring} />
       </IdleMeetingCell>
-      <IdleMeetingCell phoneLabel='Team'>{team?.name}</IdleMeetingCell>
+      <IdleMeetingCell phoneLabel='Team'>
+        <span className='wrap-anywhere min-w-0'>{team?.name}</span>
+      </IdleMeetingCell>
       <IdleMeetingCell phoneLabel='Stopped at'>{getStoppedAtLabel(meeting)}</IdleMeetingCell>
       <IdleMeetingCell>
         <IdleMeetingContents meetingRef={meeting} />

@@ -12,13 +12,16 @@ interface Props {
 const IdleMeetingFacilitator = (props: Props) => {
   const {facilitatorUserId, picture, preferredName} = props
   const {viewerId} = useAtmosphere()
+  const facilitatorName = facilitatorUserId === viewerId ? 'You' : preferredName
   return (
     <IdleMeetingCell phoneLabel='Facilitator'>
       <span className='flex min-w-0 items-center gap-2'>
         <Avatar className='size-6'>
           <AvatarImage src={picture} alt='' />
         </Avatar>
-        <span className='truncate'>{facilitatorUserId === viewerId ? 'You' : preferredName}</span>
+        <span className='truncate' title={facilitatorName}>
+          {facilitatorName}
+        </span>
       </span>
     </IdleMeetingCell>
   )
