@@ -22,7 +22,6 @@ interface Options {
   clearTeamPromptResponses: boolean
   dataLoader: DataLoaderWorker
   operationId: string
-  mutatorId?: string
 }
 
 const switchTeamPromptTemplate = async (options: Options) => {
@@ -117,10 +116,7 @@ const switchTeamPromptTemplate = async (options: Options) => {
       {operationId: options.operationId}
     )
   })
-  publishUnreadCount(
-    removedMentionNotifications.map(({userId}) => userId),
-    options.mutatorId
-  )
+  publishUnreadCount(removedMentionNotifications.map(({userId}) => userId))
 }
 
 export default switchTeamPromptTemplate

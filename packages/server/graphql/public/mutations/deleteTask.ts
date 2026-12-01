@@ -41,10 +41,7 @@ const deleteTask: MutationResolvers['deleteTask'] = async (
       publish(SubscriptionChannel.TASK, userId, 'DeleteTaskPayload', data, subOptions)
     }
   })
-  publishUnreadCount(
-    removedNotifications.map(({userId}) => userId),
-    mutatorId
-  )
+  publishUnreadCount(removedNotifications.map(({userId}) => userId))
   return data
 }
 

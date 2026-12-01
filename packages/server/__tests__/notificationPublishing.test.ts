@@ -1,6 +1,12 @@
 import TeamMemberId from 'parabol-client/shared/gqlIds/TeamMemberId'
 import getKysely from '../postgres/getKysely'
-import {acceptTeamInvitation, addTeammate, signUp, subscribeToNotifications} from './common'
+import {
+  acceptTeamInvitation,
+  addTeammate,
+  persistQuery,
+  signUp,
+  subscribeToNotifications
+} from './common'
 import {
   addMentionComment,
   mentionsOf,
@@ -338,4 +344,50 @@ test('deleting a task sends the new count to the people it named, and nobody els
   expect(await rowsFor(member.userId)).toEqual([])
   memberSocket.socket.close()
   bystanderSocket.socket.close()
+})
+
+test('the person a task was assigned to deletes it and the tab they deleted from hears the count drop', async () => {
+  const {owner, member} = await setUpMentionTeam()
+  const createTaskResult = await send(
+    CREATE_TASK,
+    {newTask: {teamId: owner.teamId, status: 'active', userId: member.userId}},
+    {cookie: owner.cookie}
+  )
+  expect(await rowsFor(member.userId)).toEqual([{type: 'TASK_INVOLVES'}])
+  const {socket, waitFor} = await subscribeToNotifications(
+    await tokenFor(member.userId),
+    NOTIFICATION_PAYLOADS
+  )
+  const deleteOperationId = 'delete-task'
+
+  socket.send(
+    JSON.stringify({
+      id: deleteOperationId,
+      type: 'subscribe',
+      payload: {
+        query: '',
+        docId: await persistQuery(DELETE_TASK),
+        variables: {taskId: createTaskResult.createTask.task.id}
+      }
+    })
+  )
+
+  const deleteTaskMessage = await waitFor(
+    (message) =>
+      ['next', 'error'].includes(message.type) &&
+      'id' in message &&
+      message.id === deleteOperationId
+  )
+  expect(deleteTaskMessage.type).toBe('next')
+  expect(deleteTaskMessage.payload.errors).toBeUndefined()
+  const memberCountPayload = await waitForNotificationPayload(
+    waitFor,
+    'SetNotificationStatusPayload'
+  )
+  expect(memberCountPayload).toEqual({
+    notification: null,
+    notifications: [],
+    user: {id: member.userId, unreadNotificationCount: 0}
+  })
+  socket.close()
 })
