@@ -18,13 +18,14 @@ interface Props {
 }
 
 // The toggle is stretched across the row beneath its content, so the info button sits beside the
-// label without being nested inside another button
+// label without being nested inside another button. The info button's negative margin cancels its
+// width, so it never wraps away from the last word, and the label's padding leaves room for it
 const NewMeetingSettingsToggleRow = (props: Props) => {
   const {active, className, label, tooltip, launch = 'off', onClick} = props
   return (
     <div
       className={cn(
-        'relative flex w-full select-none items-center gap-3 rounded-lg bg-surface-well px-4 py-[22px] has-[>button:hover]:bg-surface-hover',
+        'relative flex w-full select-none items-center gap-2 rounded-lg bg-surface-well px-4 py-[22px] has-[>button:hover]:bg-surface-hover',
         className
       )}
     >
@@ -36,13 +37,13 @@ const NewMeetingSettingsToggleRow = (props: Props) => {
         className='absolute inset-0 rounded-lg bg-transparent focus-visible:ring-2 focus-visible:ring-accent'
       />
       <LaunchRing status={launch} />
-      <span className='pointer-events-none relative min-w-0 flex-1 font-semibold text-fg-primary text-xl leading-6'>
+      <span className='pointer-events-none relative min-w-0 flex-1 pr-6 font-semibold text-fg-primary text-xl leading-6'>
         {label}
         <Tooltip>
           <TooltipTrigger asChild>
             <PlainButton
               aria-label={`About ${label}`}
-              className='pointer-events-auto ml-1.5 inline-flex rounded-full align-[-2px] text-fg-muted hover:text-fg-secondary focus-visible:ring-2 focus-visible:ring-accent'
+              className='-mr-6 pointer-events-auto ml-1.5 inline-flex rounded-md align-[-2px] text-fg-muted hover:text-fg-secondary focus-visible:ring-2 focus-visible:ring-accent'
             >
               <Info className='text-lg' />
             </PlainButton>
