@@ -3,15 +3,8 @@ import type {
   NewMeetingPhaseTypeEnum
 } from '~/__generated__/MeetingCard_meeting.graphql'
 import getDefaultIdlePicks, {type IdlePickCandidate} from '../getDefaultIdlePicks'
+import {checkInPhases, onAgenda, phase, retroPhases} from './idleMeetingFixtures'
 
-const phase = (
-  phaseType: NewMeetingPhaseTypeEnum,
-  stageIds: string[],
-  completedStageIds: string[]
-) => ({
-  phaseType,
-  stages: stageIds.map((id) => ({id, isComplete: completedStageIds.includes(id)}))
-})
 const checkIn = (
   id: string,
   idleDays: number,
@@ -22,28 +15,14 @@ const checkIn = (
   idleDays,
   meetingType: 'action',
   facilitatorStageId,
-  phases: [
-    phase('checkin', ['icebreaker'], completedStageIds),
-    phase('updates', ['update1'], completedStageIds),
-    phase('firstcall', ['firstCall'], completedStageIds),
-    phase('agendaitems', ['agenda1', 'agenda2'], completedStageIds),
-    phase('lastcall', ['lastCall'], completedStageIds)
-  ]
+  phases: checkInPhases(completedStageIds)
 })
-const stageIdsBeforeDiscuss = ['icebreaker', 'reviewTasks', 'reflect', 'group', 'vote']
 const retro = (id: string, idleDays: number, hasReviewPastTasks: boolean): IdlePickCandidate => ({
   id,
   idleDays,
   meetingType: 'retrospective',
   facilitatorStageId: 'topic1',
-  phases: [
-    phase('checkin', ['icebreaker'], stageIdsBeforeDiscuss),
-    ...(hasReviewPastTasks ? [phase('updates', ['reviewTasks'], stageIdsBeforeDiscuss)] : []),
-    phase('reflect', ['reflect'], stageIdsBeforeDiscuss),
-    phase('group', ['group'], stageIdsBeforeDiscuss),
-    phase('vote', ['vote'], stageIdsBeforeDiscuss),
-    phase('discuss', ['topic1', 'topic2'], stageIdsBeforeDiscuss)
-  ]
+  phases: retroPhases(hasReviewPastTasks)
 })
 const oneStageMeeting = (
   id: string,
@@ -79,7 +58,7 @@ test('leaves a meeting idle under 30 days unpicked, and not for a look', () => {
 })
 
 test('leaves a check-in that would clear its agenda for a look, and picks one still in Solo Updates', () => {
-  const checkInOnAgenda = checkIn('onAgenda', 40, 'agenda1', ['icebreaker', 'update1', 'firstCall'])
+  const checkInOnAgenda = checkIn('onAgenda', 40, 'agenda1', onAgenda)
   const checkInOnSoloUpdates = checkIn('onSoloUpdates', 40, 'update1', ['icebreaker'])
   expect(getDefaultIdlePicks([checkInOnAgenda, checkInOnSoloUpdates])).toEqual(
     picks(['onSoloUpdates'], ['onAgenda'])
@@ -88,9 +67,7 @@ test('leaves a check-in that would clear its agenda for a look, and picks one st
 
 test('still leaves a check-in whose facilitator went back to Solo Updates', () => {
   const checkInBackOnSoloUpdates = checkIn('backOnSoloUpdates', 40, 'update1', [
-    'icebreaker',
-    'update1',
-    'firstCall',
+    ...onAgenda,
     'agenda1'
   ])
   expect(getDefaultIdlePicks([checkInBackOnSoloUpdates])).toEqual(picks([], ['backOnSoloUpdates']))
