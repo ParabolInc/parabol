@@ -57,10 +57,6 @@ const Organization: OrganizationResolvers = {
     return getFeatureTier({tier, trialStartDate})
   },
   billingTier: ({tier}) => tier,
-  saml: async ({id: orgId}, _args, {dataLoader}) => {
-    const samls = await dataLoader.get('samlsByOrgId').load(orgId)
-    return samls[0] ?? null
-  },
   samls: ({id: orgId}, _args, {dataLoader}) => {
     return dataLoader.get('samlsByOrgId').load(orgId)
   },

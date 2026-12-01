@@ -158,7 +158,6 @@
           "GcalIntegration": "./types/GcalIntegration#GcalIntegrationSource",
           "GmeetIntegration": "./types/GmeetIntegration#GmeetIntegrationSource",
           "ZoomIntegration": "./types/ZoomIntegration#ZoomIntegrationSource",
-          "GenerateGroupsPayload": "./types/GenerateGroupsPayload#GenerateGroupsPayloadSource",
           "GenerateInspirationItemsPayload": "./types/GenerateInspirationItemsPayload#GenerateInspirationItemsPayloadSource",
           "GifResponse": "./types/GifResponse#GifResponseSource",
           "GitHubIntegration": "../../postgres/types/index#GitHubAuth as GitHubAuthDB",

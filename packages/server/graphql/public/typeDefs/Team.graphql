@@ -236,12 +236,6 @@ type Team implements Node {
   autoAssignFacilitator: Boolean!
 
   """
-  Always empty
-  """
-  recentOrgTaskCounts: [IntegrationTaskCount!]!
-    @deprecated(reason: "Use recentOrgServices", deletionDate: "2026-12-18")
-
-  """
   The external task services that tasks created in the last 180 days, across the teams in this team's organization, are linked to, most used first. Services with no linked tasks are left out
   """
   recentOrgServices: [TaskServiceEnum!]!

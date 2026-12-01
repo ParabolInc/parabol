@@ -296,8 +296,6 @@ const User: ReqResolvers<'User'> = {
     return Number(socketCount) > 0
   },
 
-  isPatientZero: ({isPatient0}) => isPatient0,
-
   isRemoved: ({isRemoved}) => !!isRemoved,
 
   isWatched: ({isWatched}) => !!isWatched,
