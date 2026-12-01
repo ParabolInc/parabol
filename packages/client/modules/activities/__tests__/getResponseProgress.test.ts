@@ -1,8 +1,8 @@
 import getResponseProgress, {type ResponseProgressMeeting} from '../getResponseProgress'
 
 const standup = (
-  responseCount: number | undefined,
-  teamMembersCount: number | undefined
+  responseCount: number | null | undefined,
+  teamMembersCount: number | null | undefined
 ): ResponseProgressMeeting => ({meetingType: 'teamPrompt', responseCount, team: {teamMembersCount}})
 
 const teamHealth = (fields: Partial<ResponseProgressMeeting> = {}): ResponseProgressMeeting => ({
@@ -54,4 +54,21 @@ test('a missing count means no progress', () => {
   expect(getResponseProgress({meetingType: 'teamPrompt', responseCount: 4})).toBeNull()
   expect(getResponseProgress(teamHealth({respondentCount: undefined}))).toBeNull()
   expect(getResponseProgress(teamHealth({meetingMembers: undefined}))).toBeNull()
+})
+
+test('a null or non-integer count means no progress', () => {
+  expect(getResponseProgress(standup(null, 7))).toBeNull()
+  expect(getResponseProgress(standup(Number.NaN, 7))).toBeNull()
+  expect(getResponseProgress(standup(4, Number.NaN))).toBeNull()
+  expect(getResponseProgress(standup(4, null))).toBeNull()
+  expect(getResponseProgress(teamHealth({respondentCount: null}))).toBeNull()
+})
+
+test('a check that everyone spectates, with no answers, has no progress', () => {
+  const spectatorOnlyCheck = teamHealth({
+    respondentCount: 0,
+    team: {teamMembersCount: 2},
+    meetingMembers: [{isSpectating: true}, {isSpectating: true}]
+  })
+  expect(getResponseProgress(spectatorOnlyCheck)).toBeNull()
 })
