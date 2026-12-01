@@ -1,9 +1,11 @@
 import {Link} from '@tanstack/react-router'
+import type {RefObject} from 'react'
 import ArrowBack from '../../ui/icons/ArrowBack'
 import plural from '../../utils/plural'
 
 interface Props {
   idleMeetingCount: number
+  headingRef: RefObject<HTMLHeadingElement | null>
 }
 
 const getIntro = (idleMeetingCount: number) => {
@@ -12,7 +14,7 @@ const getIntro = (idleMeetingCount: number) => {
 }
 
 const IdleMeetingsHeader = (props: Props) => {
-  const {idleMeetingCount} = props
+  const {idleMeetingCount, headingRef} = props
   return (
     <>
       <div className='px-3 pt-5'>
@@ -25,7 +27,13 @@ const IdleMeetingsHeader = (props: Props) => {
         </Link>
       </div>
       <div className='px-3 pt-2'>
-        <h1 className='m-0 font-semibold text-2xl text-fg-primary leading-8'>End idle meetings</h1>
+        <h1
+          ref={headingRef}
+          tabIndex={-1}
+          className='m-0 font-semibold text-2xl text-fg-primary leading-8 outline-none'
+        >
+          End idle meetings
+        </h1>
         <p className='m-0 mt-1 text-fg-secondary text-sm leading-5'>{getIntro(idleMeetingCount)}</p>
       </div>
     </>

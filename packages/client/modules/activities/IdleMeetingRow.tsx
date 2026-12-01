@@ -3,23 +3,23 @@ import {useFragment} from 'react-relay'
 import type {IdleMeetingRow_meeting$key} from '../../__generated__/IdleMeetingRow_meeting.graphql'
 import {Checkbox} from '../../ui/Checkbox/Checkbox'
 import {cn} from '../../ui/cn'
-import relativeDate from '../../utils/date/relativeDate'
-import makeDateString from '../../utils/makeDateString'
 import getStoppedAtLabel from './getStoppedAtLabel'
 import IdleMeetingCell from './IdleMeetingCell'
 import IdleMeetingContents from './IdleMeetingContents'
 import IdleMeetingFacilitator from './IdleMeetingFacilitator'
+import IdleMeetingLastActivity from './IdleMeetingLastActivity'
 import IdleMeetingTitle from './IdleMeetingTitle'
 import idleTableColumns from './idleTableColumns'
 
 interface Props {
   meetingRef: IdleMeetingRow_meeting$key
   isPicked: boolean
+  isLocked: boolean
   onToggle: () => void
 }
 
 const IdleMeetingRow = (props: Props) => {
-  const {meetingRef, isPicked, onToggle} = props
+  const {meetingRef, isPicked, isLocked, onToggle} = props
   const meeting = useFragment(
     graphql`
       fragment IdleMeetingRow_meeting on NewMeeting {
@@ -61,11 +61,13 @@ const IdleMeetingRow = (props: Props) => {
   return (
     <div
       role='row'
-      onClick={onToggle}
+      onClick={isLocked ? undefined : onToggle}
       className={cn(
         idleTableColumns,
-        'fuzzy-tablet:min-h-12 cursor-pointer fuzzy-tablet:items-center fuzzy-tablet:gap-y-0 gap-y-1 border-hairline border-t fuzzy-tablet:py-1.5 py-3 pr-3',
-        isPicked && 'bg-surface-row-picked shadow-[inset_3px_0_0_var(--color-accent-active)]'
+        'fuzzy-tablet:min-h-12 fuzzy-tablet:items-center fuzzy-tablet:gap-y-0 gap-y-1 border-hairline border-t fuzzy-tablet:py-1.5 py-3 pr-3',
+        isLocked ? 'cursor-default' : 'cursor-pointer',
+        isPicked && 'bg-surface-row-picked shadow-[inset_3px_0_0_var(--color-accent-active)]',
+        isLocked && !isPicked && 'opacity-50'
       )}
     >
       <div
@@ -74,6 +76,8 @@ const IdleMeetingRow = (props: Props) => {
       >
         <Checkbox
           checked={isPicked}
+          disabled={isLocked}
+          className='disabled:cursor-default'
           onClick={(event) => event.stopPropagation()}
           onCheckedChange={onToggle}
           aria-label={`Select ${name}`}
@@ -89,13 +93,7 @@ const IdleMeetingRow = (props: Props) => {
       <IdleMeetingCell>
         <IdleMeetingContents meetingRef={meeting} />
       </IdleMeetingCell>
-      <IdleMeetingCell phoneLabel='Last activity'>
-        {updatedAt && (
-          <span className='text-fg-secondary' title={`Last activity ${makeDateString(updatedAt)}`}>
-            {relativeDate(updatedAt)}
-          </span>
-        )}
-      </IdleMeetingCell>
+      <IdleMeetingLastActivity updatedAt={updatedAt} />
       <IdleMeetingFacilitator
         facilitatorUserId={facilitatorUserId}
         picture={facilitator?.user?.picture}

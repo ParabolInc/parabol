@@ -9,6 +9,7 @@ import idleTableColumns from './idleTableColumns'
 interface Props {
   groups: IdleAgeGroup<IdleMeeting>[]
   pickedIds: ReadonlySet<string>
+  isLocked: boolean
   onSetPicked: (meetingIds: readonly string[], isPicked: boolean) => void
 }
 
@@ -16,7 +17,7 @@ const columnHeaderClassName =
   'inline-flex items-center gap-1 font-semibold text-fg-secondary text-xs leading-4'
 
 const IdleMeetingsTable = (props: Props) => {
-  const {groups, pickedIds, onSetPicked} = props
+  const {groups, pickedIds, isLocked, onSetPicked} = props
   const [expandedGroupKeys, setExpandedGroupKeys] = useState(
     () => new Set<IdleAgeGroupKey>(['threeMonthsOrMore', 'oneToThreeMonths'])
   )
@@ -70,6 +71,7 @@ const IdleMeetingsTable = (props: Props) => {
           key={group.key}
           group={group}
           pickedIds={pickedIds}
+          isLocked={isLocked}
           isExpanded={expandedGroupKeys.has(group.key)}
           onToggleExpanded={() => toggleExpanded(group.key)}
           onSetPicked={onSetPicked}
