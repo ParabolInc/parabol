@@ -73,7 +73,12 @@ export const seedSupportThread = async ({
 }): Promise<SeededSupportThread> => {
   const {id: threadId} = await pg
     .insertInto('SupportThread')
-    .values({orgId, subject: getSupportThreadSubject(CUSTOMER_TEXT), startedBy: customerId})
+    .values({
+      orgId,
+      subject: getSupportThreadSubject(CUSTOMER_TEXT),
+      startedBy: customerId,
+      lastMessageAt: new Date()
+    })
     .returning('id')
     .executeTakeFirstOrThrow()
   await pg

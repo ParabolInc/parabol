@@ -1,0 +1,11 @@
+"""
+Which support conversations the inbox lists
+"""
+enum SupportInboxFilterEnum {
+  "Every open conversation"
+  open
+  "Open conversations waiting on a reply from Parabol staff"
+  waitingOnUs
+  "Resolved conversations"
+  resolved
+}

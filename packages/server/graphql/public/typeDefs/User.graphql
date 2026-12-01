@@ -652,4 +652,8 @@ type User {
   One support conversation the viewer is in, or null
   """
   supportThread("supportThread:<code>" id: ID!): SupportThread
+  """
+  Every support conversation, for Parabol staff. null for everyone else
+  """
+  supportInbox: SupportInbox
 }

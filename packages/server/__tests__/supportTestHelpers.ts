@@ -19,6 +19,8 @@ export const ADD = `mutation AddSupportMessage($threadId: ID!, $content: String!
 export const SET_STATUS = `mutation SetSupportThreadStatus($threadId: ID!, $status: SupportThreadStatusEnum!) { setSupportThreadStatus(threadId: $threadId, status: $status) { thread { status resolvedAt resolvedBy { userId } } user { id } } }`
 export const SEEN = `mutation SetSupportThreadSeen($threadId: ID!, $messageId: ID!) { setSupportThreadSeen(threadId: $threadId, messageId: $messageId) { thread { id unreadCount } user { id } } }`
 
+export const INBOX = `query SupportInboxPage($filter: SupportInboxFilterEnum!, $search: String, $first: Int!, $after: String) { viewer { supportInbox { openCount waitingOnUsCount threads(filter: $filter, search: $search, first: $first, after: $after) { edges { cursor node { id subject status lastMessage { author { isStaff } } } } pageInfo { hasNextPage endCursor } } } } }`
+
 export const ADD_MEMBER = `mutation AddSupportThreadMember($threadId: ID!, $userId: ID!) { addSupportThreadMember(threadId: $threadId, userId: $userId) { thread { id members { userId } } user { id } } }`
 const ADD_TEAM = `mutation AddTeam($newTeam: NewTeamInput!, $invitees: [Email!]) { addTeam(newTeam: $newTeam, invitees: $invitees) { team { id } } }`
 

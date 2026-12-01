@@ -384,8 +384,16 @@ test('search reaches people and organizations only by primary key from each thre
   const nodesOn = (relationName: string) =>
     flattenPlan(plan).filter((node) => node['Relation Name'] === relationName)
   expect(nodesOn('User').length).toBeGreaterThan(0)
-  nodesOn('User').forEach((node) => expect(node['Index Name']).toBe('User_pkey'))
-  nodesOn('Organization').forEach((node) => expect(node['Index Name']).toBe('Organization_pkey'))
+  expect(nodesOn('Organization').length).toBeGreaterThan(0)
+  nodesOn('User').forEach((node) =>
+    expect(node).toMatchObject({'Index Name': 'User_pkey', 'Index Cond': expect.any(String)})
+  )
+  nodesOn('Organization').forEach((node) =>
+    expect(node).toMatchObject({
+      'Index Name': 'Organization_pkey',
+      'Index Cond': expect.any(String)
+    })
+  )
   expect(nodesOn('SupportThread')[0]!['Index Name']).toBe('idx_SupportThread_status_lastMessageAt')
 })
 

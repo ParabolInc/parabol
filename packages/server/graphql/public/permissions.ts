@@ -66,6 +66,7 @@ const canAdministerTeam = or(
 )
 const isSupportChatEnabled = isEnvVarTrue('SUPPORT_CHAT_ENABLED')
 const canReadSupportThreads = and(isSupportChatEnabled, isUserSelf, hasTokenAudience(['action']))
+const canReadSupportInbox = and(canReadSupportThreads, isSuperUser)
 const canWriteSupportThreads = and(
   isSupportChatEnabled,
   isAuthenticated,
@@ -835,6 +836,7 @@ const permissionMap: PermissionMap<Resolvers> = {
         or(isSupportThreadMember<'User.supportThread'>('args.id'), isSuperUser)
       )
     ),
+    supportInbox: redactUnless(canReadSupportInbox),
     meetingMember: and(isUserSelf, isTeamMemberOfMeeting<'User.meetingMember'>('args.meetingId')),
     similarReflectionGroups: and(
       isUserSelf,
