@@ -400,7 +400,7 @@ class ClientGraphQLServer extends (EventEmitter as GQLDemoEmitter) {
       return {
         viewer: {
           ...user,
-          team: null,
+          team: this.db.team,
           viewerTeamMember: this.db.teamMembers[0]
         }
       }
@@ -409,7 +409,7 @@ class ClientGraphQLServer extends (EventEmitter as GQLDemoEmitter) {
       return {
         viewer: {
           ...this.db.users[0],
-          team: null,
+          team: this.db.team,
           teamMember: this.db.teamMembers[0]
         }
       }
@@ -1548,8 +1548,8 @@ class ClientGraphQLServer extends (EventEmitter as GQLDemoEmitter) {
         edges.push(new DemoThreadableEdge(task as any))
       }
 
-      const meetingMember = this.db.meetingMembers.find((member) => member.userId === userId)!
-      meetingMember.tasks.push(task as any)
+      const meetingMember = this.db.meetingMembers.find((member) => member.userId === ownerId)
+      meetingMember?.tasks.push(task)
       const data = {
         __typename: 'CreateTaskPayload',
         error: null,
@@ -1631,11 +1631,11 @@ class ClientGraphQLServer extends (EventEmitter as GQLDemoEmitter) {
         updatedTask
       }: {
         updatedTask: {
-          content: string
-          status: string
-          sortOrder: number
+          content?: string
+          status?: string
+          sortOrder?: number
           id: string
-          userId: string
+          userId?: string
         }
       },
       userId: string
@@ -1672,7 +1672,8 @@ class ClientGraphQLServer extends (EventEmitter as GQLDemoEmitter) {
         tags: taskUpdates.tags || task.tags,
         teamId: taskUpdates.teamId || task.teamId,
         sortOrder: taskUpdates.sortOrder || task.sortOrder,
-        userId: taskUpdates.userId || task.userId
+        userId: taskUpdates.userId || task.userId,
+        user: this.db.users.find(({id}) => id === taskUpdates.userId)
       })
 
       const data = {
