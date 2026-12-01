@@ -441,6 +441,7 @@ const permissionMap: PermissionMap<Resolvers> = {
     setNotificationStatus: and(
       isAuthenticated,
       hasUnrestrictedGrant,
+      isNotImpersonating,
       or(
         isNull<'Mutation.setNotificationStatus'>('args.notificationId'),
         isNotificationOwner<'Mutation.setNotificationStatus'>('args.notificationId')

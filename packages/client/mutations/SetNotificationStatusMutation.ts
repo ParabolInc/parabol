@@ -25,6 +25,7 @@ const SetNotificationStatusMutation: StandardMutation<
   TSetNotificationStatusMutation,
   OptionalHandlers
 > = (atmosphere, variables, {onError, onCompleted}) => {
+  if (atmosphere.authObj?.rol === 'impersonate') return {dispose: () => {}}
   return commitMutation<TSetNotificationStatusMutation>(atmosphere, {
     mutation,
     variables,

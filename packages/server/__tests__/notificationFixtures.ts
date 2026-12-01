@@ -119,6 +119,7 @@ export const waitForNotificationPayload = async <T = Record<string, unknown>>(
       return (
         type === 'next' &&
         subscriptionPayload?.fieldName === fieldName &&
+        subscriptionPayload[fieldName] != null &&
         matches(subscriptionPayload[fieldName])
       )
     }),

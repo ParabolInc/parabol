@@ -147,3 +147,44 @@ test('a token limited to a team cannot look a notification up', async () => {
 
   expect(limitedResult.errors?.[0]).toMatchObject(LIMITED_TOKEN_ERROR)
 })
+
+const TEAMMATE_FIELD = (selection: string) => `
+  query TeammateNotificationField($teamId: ID!) {
+    viewer {
+      team(teamId: $teamId) {
+        teamMembers {
+          userId
+          user {
+            id
+            ${selection}
+          }
+        }
+      }
+    }
+  }
+`
+
+test("another person's notification fields are refused", async () => {
+  const {owner, member} = await setUpMention()
+  const mentionId = await idOf(member.userId, 'DISCUSSION_MENTIONED')
+
+  for (const [fieldName, selection] of [
+    ['unreadNotificationCount', 'unreadNotificationCount'],
+    ['notification', `notification(id: "${mentionId}") { id }`],
+    ['notificationList', 'notificationList(first: 5) { edges { cursor } }']
+  ] as const) {
+    const fieldResult = await sendPublic({
+      query: TEAMMATE_FIELD(selection),
+      variables: {teamId: owner.teamId},
+      cookie: owner.cookie
+    })
+
+    expect(fieldResult.errors).toHaveLength(1)
+    expect(fieldResult.errors[0]).toMatchObject({
+      message: 'Viewer is incorrect user',
+      extensions: {code: 'FORBIDDEN'}
+    })
+    expect(fieldResult.errors[0].path.at(-1)).toBe(fieldName)
+    expect(JSON.stringify(fieldResult.data)).not.toContain(mentionId)
+  }
+})

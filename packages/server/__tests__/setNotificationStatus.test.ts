@@ -1,9 +1,12 @@
 import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
 import {sendPublic, signUp, subscribeToNotifications} from './common'
+import {createPersonalAccessToken} from './mcpClient'
 import {
   type Auth,
+  impersonationTokenFor,
   insertNotifications,
+  LIMITED_TOKEN_ERROR,
   removeMember,
   SECRET_TEXT,
   send,
@@ -367,5 +370,82 @@ test("someone else's id, an unknown id and a NUL id get the same error", async (
       extensions: {code: 'NOT_FOUND'}
     })
   }
+  expect(await statusOf(othersId!)).toBe('UNREAD')
+})
+
+test('a token limited to a team is refused whichever way it picks', async () => {
+  const viewer = await signUp()
+  const other = await signUp()
+  const [ownId] = await insertNotifications(viewer.userId, [archivedRow(viewer, other, 'UNREAD')])
+  const limitedToken = await createPersonalAccessToken(['USERS_WRITE', 'USERS_READ'], {
+    cookie: viewer.cookie,
+    grantedTeamIds: [viewer.teamId],
+    grantedOrgIds: []
+  })
+
+  for (const selector of [
+    {notificationId: ownId},
+    {notificationIds: [ownId]},
+    {before: oneMinuteFromNow()}
+  ]) {
+    const res = await setStatus({...selector, status: 'READ'}, {bearerToken: limitedToken})
+    expect(res.errors?.[0]).toMatchObject(LIMITED_TOKEN_ERROR)
+  }
+  expect(await statusOf(ownId!)).toBe('UNREAD')
+})
+
+test('an impersonation session is refused whichever way it picks', async () => {
+  const viewer = await signUp()
+  const other = await signUp()
+  const [ownId] = await insertNotifications(viewer.userId, [archivedRow(viewer, other, 'UNREAD')])
+  const [othersId] = await insertNotifications(other.userId, [archivedRow(other, viewer, 'UNREAD')])
+  const impersonationAuth = {bearerToken: await impersonationTokenFor(viewer.userId)}
+  const IMPERSONATION_ERROR = {
+    message: 'An impersonation session cannot do this',
+    extensions: {code: 'FORBIDDEN'}
+  }
+
+  for (const variables of [
+    {notificationId: ownId, status: 'CLICKED'},
+    {notificationIds: [ownId], status: 'READ'},
+    {before: oneMinuteFromNow(), status: 'READ'},
+    {notificationId: othersId, status: 'READ'}
+  ]) {
+    const res = await setStatus(variables, impersonationAuth)
+    expect(res.errors?.[0]).toMatchObject(IMPERSONATION_ERROR)
+  }
+  expect(await Promise.all([ownId!, othersId!].map(statusOf))).toEqual(['UNREAD', 'UNREAD'])
+})
+
+test("the person's own token and an unrestricted access token still mark", async () => {
+  const viewer = await signUp()
+  const other = await signUp()
+  const [firstId, secondId, oldId] = await insertNotifications(viewer.userId, [
+    archivedRow(viewer, other, 'UNREAD'),
+    archivedRow(viewer, other, 'UNREAD'),
+    archivedRow(viewer, other, 'UNREAD', 60)
+  ])
+  const [othersId] = await insertNotifications(other.userId, [archivedRow(other, viewer, 'UNREAD')])
+  const ownAuth = {bearerToken: await tokenFor(viewer.userId)}
+  const unrestrictedToken = await createPersonalAccessToken(['USERS_WRITE', 'USERS_READ'], {
+    cookie: viewer.cookie
+  })
+
+  const markedById = await setStatus({notificationId: firstId, status: 'CLICKED'}, ownAuth)
+  expect(markedById.data.setNotificationStatus.notifications).toEqual([
+    {id: firstId, status: 'CLICKED'}
+  ])
+  const markedByList = await setStatus(
+    {notificationIds: [secondId], status: 'READ'},
+    {bearerToken: unrestrictedToken}
+  )
+  expect(markedByList.data.setNotificationStatus.notifications).toEqual([
+    {id: secondId, status: 'READ'}
+  ])
+  const markedByTime = await setStatus({before: oneMinuteFromNow(), status: 'READ'}, ownAuth)
+  expect(markedByTime.data.setNotificationStatus.notifications).toEqual([
+    {id: oldId, status: 'READ'}
+  ])
+  expect(markedByTime.data.setNotificationStatus.user.unreadNotificationCount).toBe(0)
   expect(await statusOf(othersId!)).toBe('UNREAD')
 })
