@@ -104,7 +104,7 @@ const emailPasswordReset: MutationResolvers['emailPasswordReset'] = async (
       extensions: {code: 'SERVICE_UNAVAILABLE'}
     })
   }
-  return {success: true, userErrors: []}
+  return {success: true}
 }
 
 export default emailPasswordReset

@@ -3,15 +3,6 @@ Return value for acceptTeamInvitation mutation: the team the user joined. Accept
 """
 type AcceptTeamInvitationPayload {
   """
-  Always empty
-  """
-  userErrors: [UserError!]!
-    @deprecated(
-      reason: "Failures throw an error with a code in its extensions instead"
-      deletionDate: "2026-12-02"
-    )
-
-  """
   A new JWT auth token issued after joining the team; the client should replace its current token with this one
   """
   authToken: ID
