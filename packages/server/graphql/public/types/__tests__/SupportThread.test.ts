@@ -24,6 +24,13 @@ const resolveMessages = SupportThread.messages as ResolverFn<
   {}
 >
 
+const resolveLastMessage = SupportThread.lastMessage as ResolverFn<
+  SupportMessage | null,
+  SupportThreadDB,
+  Pick<GQLContext, 'authToken' | 'dataLoader'>,
+  {}
+>
+
 type ResolveArgs = Parameters<ShieldRule['resolve']>
 
 const supportThreadRules = permissions.SupportThread
@@ -114,6 +121,23 @@ test('a customer reading through a dataloader that already holds an su read gets
     info
   )
   expect(staffMessages.map(({isInternal}) => isInternal)).toEqual([false, true])
+  dataLoader.dispose()
+})
+
+test('lastMessage skips an internal note even when the dataloader already holds it', async () => {
+  const dataLoader = getNewDataLoader('SupportThread.test')
+  await dataLoader.get('supportMessagesByThreadId').load(threadId)
+  const thread = await dataLoader.get('supportThreads').loadNonNull(threadId)
+  const lastMessage = await resolveLastMessage(
+    thread,
+    {},
+    {authToken: new AuthToken({sub: customerId, tms: []}), dataLoader},
+    info
+  )
+  expect(lastMessage).toMatchObject({
+    isInternal: false,
+    plaintextContent: 'Could we get 2 more weeks?'
+  })
   dataLoader.dispose()
 })
 

@@ -8,4 +8,8 @@ type SupportAuthor {
   picture: URL!
   "true for Parabol staff"
   isStaff: Boolean!
+  "Their email. Parabol staff only"
+  email: String
+  "Their role in the conversation's organization. Parabol staff only"
+  orgRole: OrgUserRole
 }

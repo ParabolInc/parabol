@@ -24,6 +24,8 @@ type SupportThread {
   members: [SupportAuthor!]!
   "The messages, oldest first. Internal notes only for Parabol staff"
   messages: [SupportMessage!]!
+  "The latest message other than an internal note"
+  lastMessage: SupportMessage
   "Messages from others the viewer has not seen"
   unreadCount: Int!
 }
