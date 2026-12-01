@@ -30,7 +30,7 @@ const MobileDashTopBar = (props: Props) => {
           <Menu />
         </PlainButton>
         <div className='overflow-hidden text-ellipsis whitespace-nowrap pl-4 text-[20px]'>
-          <DashboardQueryData queryRef={queryRef}>
+          <DashboardQueryData queryRef={queryRef} fallback='Parabol'>
             {({viewer}) => viewer.pageName ?? 'Parabol'}
           </DashboardQueryData>
         </div>

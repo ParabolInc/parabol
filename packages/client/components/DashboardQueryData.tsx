@@ -15,8 +15,8 @@ const isLoaded = (queryRef: PreloadedQuery<DashboardQuery>) =>
     .status === 'available'
 
 // Shows the fallback until the shell's query answers, so only this part of the shell waits for it.
-// It switches when the answer arrives instead of suspending: React holds a Suspense reveal until 300ms after its
-// fallback showed, which kept the shell's data off screen for that long when it landed just after the page
+// It switches when the answer arrives instead of suspending, because React would hold a Suspense reveal until 300ms
+// after its fallback showed, even for an answer that arrived right after the shell drew
 const DashboardQueryData = (props: Props) => {
   const {queryRef, fallback = null, children} = props
   const [loadedQueryRef, setLoadedQueryRef] = useState(() => (isLoaded(queryRef) ? queryRef : null))
