@@ -1,6 +1,7 @@
 import {Button} from '../../ui/Button/Button'
 import {Checkbox} from '../../ui/Checkbox/Checkbox'
 import type {IdleBarCopy} from './getIdleBarCopy'
+import getPickCheckedState from './getPickCheckedState'
 
 interface Props {
   copy: IdleBarCopy
@@ -11,17 +12,12 @@ interface Props {
   onReset: () => void
 }
 
-const getSelectAllChecked = (pickedCount: number, totalCount: number) => {
-  if (pickedCount === 0) return false
-  return pickedCount === totalCount ? true : 'indeterminate'
-}
-
 const IdleMeetingsBar = (props: Props) => {
   const {copy, pickedCount, totalCount, isDefault, onSetAllPicked, onReset} = props
   return (
     <div className='sticky top-0 z-3 mx-3 mt-4 mb-2 flex flex-wrap items-center gap-3 rounded-lg bg-surface-app py-2.5 pr-3 pl-4 shadow-[inset_0_0_0_1px_var(--color-hairline-strong)]'>
       <Checkbox
-        checked={getSelectAllChecked(pickedCount, totalCount)}
+        checked={getPickCheckedState(pickedCount, totalCount)}
         onCheckedChange={(checked) => onSetAllPicked(checked === true)}
         aria-label={`Select all ${totalCount}`}
       />

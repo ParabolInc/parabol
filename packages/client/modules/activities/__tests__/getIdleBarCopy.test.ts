@@ -6,6 +6,7 @@ const copyOf = (overrides: Partial<IdleBarCopyInput> = {}) =>
     totalCount: 7,
     defaultPickCount: 4,
     isDefault: true,
+    isRetryPicks: false,
     needsLookMeetingTypes: [],
     ...overrides
   })
@@ -46,5 +47,11 @@ test('says when the picks changed, and offers to put them back', () => {
   expect(changedCopy.resetLabel).toBe('Reset to the 4 picked for you')
   expect(copyOf({pickedCount: 2, defaultPickCount: 0, isDefault: false}).resetLabel).toBe(
     'Clear picks'
+  )
+})
+
+test('says when the picks are the meetings that could not be ended', () => {
+  expect(copyOf({isDefault: false, isRetryPicks: true}).hint).toBe(
+    'Picked: the meetings that could not be ended.'
   )
 })

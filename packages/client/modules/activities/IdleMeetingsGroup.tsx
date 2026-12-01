@@ -3,6 +3,7 @@ import {Checkbox} from '../../ui/Checkbox/Checkbox'
 import {cn} from '../../ui/cn'
 import ExpandMore from '../../ui/icons/ExpandMore'
 import plural from '../../utils/plural'
+import getPickCheckedState from './getPickCheckedState'
 import type {IdleAgeGroup} from './groupIdleMeetingsByAge'
 import IdleMeetingRow from './IdleMeetingRow'
 import type {IdleMeeting} from './IdleMeetings'
@@ -13,11 +14,6 @@ interface Props {
   isExpanded: boolean
   onToggleExpanded: () => void
   onSetPicked: (meetingIds: readonly string[], isPicked: boolean) => void
-}
-
-const getGroupChecked = (pickedCount: number, meetingCount: number) => {
-  if (pickedCount === 0) return false
-  return pickedCount === meetingCount ? true : 'indeterminate'
 }
 
 const IdleMeetingsGroup = (props: Props) => {
@@ -35,7 +31,7 @@ const IdleMeetingsGroup = (props: Props) => {
           <div role='cell' aria-colspan={7} className='flex min-h-12 items-center gap-2.5 pr-4'>
             <span className='flex w-10 flex-none justify-center'>
               <Checkbox
-                checked={getGroupChecked(pickedCount, meetingCount)}
+                checked={getPickCheckedState(pickedCount, meetingCount)}
                 onCheckedChange={(checked) => onSetPicked(groupMeetingIds, checked === true)}
                 aria-label={`Select every meeting idle ${groupLabel}`}
               />
