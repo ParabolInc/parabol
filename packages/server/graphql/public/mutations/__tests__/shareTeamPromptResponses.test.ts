@@ -1,7 +1,8 @@
 import type {GraphQLResolveInfo} from 'graphql'
+import type {Selectable} from 'kysely'
+import type {Notification} from '../../../../postgres/types/pg'
 import type {GQLContext} from '../../../graphql'
 import {IntegrationNotifier} from '../../../mutations/helpers/notifications/IntegrationNotifier'
-import publishNotification from '../helpers/publishNotification'
 import createTeamPromptMentionNotifications from '../helpers/publishTeamPromptMentions'
 import shareTeamPromptResponses from '../shareTeamPromptResponses'
 
@@ -39,7 +40,6 @@ jest.mock('../../../mutations/helpers/notifications/IntegrationNotifier', () => 
   }
 }))
 jest.mock('../../../../utils/publish', () => ({__esModule: true, default: jest.fn()}))
-jest.mock('../helpers/publishNotification', () => ({__esModule: true, default: jest.fn()}))
 jest.mock('../helpers/publishTeamPromptMentions', () => ({
   __esModule: true,
   default: jest.fn(async () => [])
@@ -50,7 +50,6 @@ const {updatedIdBatches, updateResult} = jest.requireMock('../../../../postgres/
   updateResult: {rows: {id: number}[]}
 }
 const standupResponseSubmitted = jest.mocked(IntegrationNotifier.standupResponseSubmitted)
-const publishMention = jest.mocked(publishNotification)
 const createMentions = jest.mocked(createTeamPromptMentionNotifications)
 
 const meetingId = 'meeting1'
@@ -112,22 +111,26 @@ describe('shareTeamPromptResponses', () => {
 
   it('shares every draft and notifies Slack once', async () => {
     updateResult.rows = [{id: 1}, {id: 2}]
-    createMentions.mockResolvedValueOnce([
-      {
-        id: 'notification1',
-        type: 'RESPONSE_MENTIONED',
-        userId: 'teammate1',
-        responseId: 1,
-        meetingId
-      }
-    ])
+    const mentionRow = {
+      id: 'notification1',
+      type: 'RESPONSE_MENTIONED',
+      userId: 'teammate1',
+      responseId: 1,
+      meetingId
+    } as Selectable<Notification>
+    createMentions.mockResolvedValueOnce([mentionRow])
     const res = await run([
       {id: 1, content: filledDoc, sharedAt: null},
       {id: 2, content: filledDoc, sharedAt: null}
     ])
     expect(updatedIdBatches).toEqual([[1, 2]])
     expect(createMentions).toHaveBeenCalledTimes(2)
-    expect(publishMention).toHaveBeenCalledTimes(1)
+    expect(createMentions).toHaveBeenCalledWith(
+      undefined,
+      expect.objectContaining({id: 1}),
+      expect.objectContaining({teamId: 'team1', mutatorId: 'socket1'})
+    )
+    expect(IntegrationNotifier.sendNotificationToUser).toHaveBeenCalledTimes(1)
     expect(standupResponseSubmitted).toHaveBeenCalledTimes(1)
     expect(standupResponseSubmitted).toHaveBeenCalledWith(
       expect.anything(),
@@ -157,7 +160,6 @@ describe('shareTeamPromptResponses', () => {
     ])
     expect(updatedIdBatches).toEqual([[1, 2]])
     expect(createMentions).not.toHaveBeenCalled()
-    expect(publishMention).not.toHaveBeenCalled()
     expect(standupResponseSubmitted).not.toHaveBeenCalled()
     expect(res).toEqual({meetingId, userId: viewerId})
   })

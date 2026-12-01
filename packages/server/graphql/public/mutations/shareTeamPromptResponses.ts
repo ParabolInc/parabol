@@ -7,7 +7,6 @@ import {getUserId} from '../../../utils/authorization'
 import publish from '../../../utils/publish'
 import {IntegrationNotifier} from '../../mutations/helpers/notifications/IntegrationNotifier'
 import type {MutationResolvers} from '../resolverTypes'
-import publishNotification from './helpers/publishNotification'
 import createTeamPromptMentionNotifications from './helpers/publishTeamPromptMentions'
 
 const shareTeamPromptResponses: MutationResolvers['shareTeamPromptResponses'] = async (
@@ -53,12 +52,17 @@ const shareTeamPromptResponses: MutationResolvers['shareTeamPromptResponses'] = 
   if (sharedResponses.length > 0) {
     const notifications = (
       await Promise.all(
-        sharedResponses.map((response) => createTeamPromptMentionNotifications(undefined, response))
+        sharedResponses.map((response) =>
+          createTeamPromptMentionNotifications(undefined, response, {
+            teamId: meeting.teamId,
+            dataLoader,
+            mutatorId
+          })
+        )
       )
     ).flat()
     notifications.forEach((notification) => {
       IntegrationNotifier.sendNotificationToUser?.(dataLoader, notification.id, notification.userId)
-      publishNotification(notification, subOptions)
     })
     const isFirstShare = viewerResponses.every(({sharedAt}) => !sharedAt)
     if (isFirstShare) {

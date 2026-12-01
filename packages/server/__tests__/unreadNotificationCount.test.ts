@@ -4,6 +4,7 @@ import {createPersonalAccessToken} from './mcpClient'
 import {
   type Auth,
   impersonationTokenFor,
+  insertMentionCopy,
   insertNotifications,
   LIMITED_TOKEN_ERROR,
   removeMember,
@@ -72,7 +73,8 @@ test('a removed member stops counting the mention they can no longer open', asyn
 })
 
 test('someone mentioned from outside the team counts nothing', async () => {
-  const {outsider} = await setUpMention()
+  const {member, outsider, meetingId} = await setUpMention()
+  await insertMentionCopy(meetingId, member.userId, outsider.userId)
 
   expect(await countFor({cookie: outsider.cookie})).toBe(0)
 })

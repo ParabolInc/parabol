@@ -1,7 +1,9 @@
 import type {JSONContent} from '@tiptap/core'
 import generateUID from '../../../../generateUID'
-import getKysely from '../../../../postgres/getKysely'
+import getRecipientsOnTeam from '../../../../notifications/getRecipientsOnTeam'
+import insertAndPublishNotifications from '../../../../notifications/insertAndPublishNotifications'
 import type {TeamPromptResponse} from '../../../../postgres/types'
+import type {DataLoaderWorker} from '../../../graphql'
 
 const getMentionedUserIdsFromContent = (content: JSONContent): string[] => {
   if (content.type === 'mention' && content.attrs?.id) {
@@ -17,36 +19,36 @@ const getMentionedUserIdsFromContent = (content: JSONContent): string[] => {
 
 const createTeamPromptMentionNotifications = async (
   oldResponse: TeamPromptResponse | undefined,
-  newResponse: TeamPromptResponse
+  newResponse: TeamPromptResponse,
+  {
+    teamId,
+    dataLoader,
+    mutatorId
+  }: {teamId: string; dataLoader: DataLoaderWorker; mutatorId?: string}
 ) => {
   // Get mentions from previous and new content.
   const newResponseMentions = getMentionedUserIdsFromContent(newResponse.content)
   const oldResponseMentions = oldResponse ? getMentionedUserIdsFromContent(oldResponse.content) : []
 
   // Create notifications that should be added.
-  const addedMentions = Array.from(
-    new Set(
-      newResponseMentions.filter(
-        (mention) => !oldResponseMentions.includes(mention) && newResponse.userId !== mention
-      )
-    )
+  const addedMentions = newResponseMentions.filter(
+    (mention) => !oldResponseMentions.includes(mention) && newResponse.userId !== mention
   )
 
   if (addedMentions.length === 0) {
     return []
   }
 
-  const notificationsToAdd = addedMentions.map((mention) => ({
+  const recipientIds = await getRecipientsOnTeam(addedMentions, teamId, dataLoader)
+  const notificationsToAdd = recipientIds.map((recipientId) => ({
     id: generateUID(),
     type: 'RESPONSE_MENTIONED' as const,
-    userId: mention,
+    userId: recipientId,
     responseId: newResponse.id,
     meetingId: newResponse.meetingId
   }))
 
-  const pg = getKysely()
-  await pg.insertInto('Notification').values(notificationsToAdd).execute()
-  return notificationsToAdd
+  return insertAndPublishNotifications(notificationsToAdd, mutatorId)
 }
 
 export default createTeamPromptMentionNotifications
