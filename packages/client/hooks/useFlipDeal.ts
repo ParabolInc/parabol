@@ -1,5 +1,5 @@
 import {useRef} from 'react'
-import requestDoubleAnimationFrame from '../components/RetroReflectPhase/requestDoubleAnimationFrame'
+import animateFromStart from '../components/RetroReflectPhase/animateFromStart'
 import {BezierCurve, ElementWidth, ReflectionStackPerspective, Times} from '../types/constEnums'
 import type {RefCallbackInstance} from '../types/generics'
 
@@ -27,25 +27,26 @@ const useFlipDeal = (count: number) => {
           Times.REFLECTION_DEAL_CARD_INIT_DELAY) /
           (count - 1)
       )
-      let cardSpacing = 0
-      for (let i = 0; i < count; i++) {
-        const delay = Times.REFLECTION_DEAL_CARD_INIT_DELAY + variableDelay * (count - i - 1)
-        const lastReflection = lastListItemsRef.current[i]
-        if (!lastReflection) return
-        if (i > 0) {
-          const bbox = lastReflection.getBoundingClientRect()
-          const peek = i < 3 ? ReflectionStackPerspective.Y : 0
-          cardSpacing += bbox.height - peek
-        }
-        const scaleX = getScaleX(i)
-        const cachedTransform = `translateY(${-cardSpacing}px)scaleX(${scaleX})`
-        const cachedTransition = `transform ${Times.REFLECTION_DEAL_CARD_DURATION}ms ${delay}ms ${BezierCurve.STANDARD_CURVE}`
-        lastReflection.style.transform = cachedTransform
-        requestDoubleAnimationFrame(() => {
-          lastReflection.style.transition = cachedTransition
-          lastReflection.style.transform = ''
+      const items = lastListItemsRef.current.slice(0, count)
+      const stackItems = () => {
+        let cardSpacing = 0
+        items.forEach((item, i) => {
+          if (!item) return
+          if (i > 0) {
+            const peek = i < 3 ? ReflectionStackPerspective.Y : 0
+            cardSpacing += item.getBoundingClientRect().height - peek
+          }
+          item.style.transform = `translateY(${-cardSpacing}px)scaleX(${getScaleX(i)})`
         })
       }
+      animateFromStart(c, stackItems, () => {
+        items.forEach((item, i) => {
+          if (!item) return
+          const delay = Times.REFLECTION_DEAL_CARD_INIT_DELAY + variableDelay * (count - i - 1)
+          item.style.transition = `transform ${Times.REFLECTION_DEAL_CARD_DURATION}ms ${delay}ms ${BezierCurve.STANDARD_CURVE}`
+          item.style.transform = ''
+        })
+      })
     }
   }
   const reverse = (count: number) => {

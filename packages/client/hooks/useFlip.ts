@@ -1,5 +1,5 @@
 import {type RefObject, useLayoutEffect, useRef} from 'react'
-import requestDoubleAnimationFrame from '../components/RetroReflectPhase/requestDoubleAnimationFrame'
+import animateFromStart from '../components/RetroReflectPhase/animateFromStart'
 import type {Dims, Point} from '../types/animations'
 import {BezierCurve, ElementWidth, Times} from '../types/constEnums'
 
@@ -44,29 +44,33 @@ const useFlip = <T extends HTMLElement = HTMLDivElement>(options: Options<T>) =>
       return
     }
     const firstBBox = firstRef.current.getBoundingClientRect()
-    const lastBBox = instance.getBoundingClientRect()
-    const {style, offsetParent} = instance
-    const parentBBox = offsetParent!.getBoundingClientRect()
-    if (!firstBBox || !lastBBox || !parentBBox) return
-    const {translateX, translateY} = getTranslate(
-      firstBBox,
-      parentBBox,
-      instance,
-      offsetLeft,
-      offsetTop
-    )
+    const {style} = instance
     isAnimatedRef.current = true
     if (isBackground) {
-      const {scaleX, scaleY} = getScale(firstBBox, lastBBox)
       firstRef.current.style.opacity = '0'
       style.opacity = '0'
-      style.transform = `translate(${translateX}px,${translateY}px)scale(${scaleX},${scaleY})`
       style.transformOrigin = '0 0'
     } else {
       style.overflow = 'hidden'
-      style.transform = `translate(${translateX}px,${translateY}px)`
     }
-    requestDoubleAnimationFrame(() => {
+    const moveToStart = () => {
+      const {offsetParent, offsetHeight: height, offsetWidth: width} = instance
+      if (!offsetParent) return
+      const parentBBox = offsetParent.getBoundingClientRect()
+      const {translateX, translateY} = getTranslate(
+        firstBBox,
+        parentBBox,
+        instance,
+        offsetLeft,
+        offsetTop
+      )
+      style.transform = `translate(${translateX}px,${translateY}px)`
+      if (isBackground) {
+        const {scaleX, scaleY} = getScale(firstBBox, {height, width})
+        style.transform += `scale(${scaleX},${scaleY})`
+      }
+    }
+    animateFromStart(instance, moveToStart, () => {
       style.opacity = ''
       style.transform = ''
       style.transition = `all ${Times.REFLECTION_DEAL_TOTAL_DURATION}ms ${BezierCurve.DECELERATE}`
