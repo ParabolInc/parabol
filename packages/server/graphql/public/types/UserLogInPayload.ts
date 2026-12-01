@@ -6,8 +6,7 @@ export type UserLogInPayloadSource = {
 }
 
 const UserLogInPayload: UserLogInPayloadResolvers = {
-  user: ({userId}, _args, {dataLoader}) => dataLoader.get('users').loadNonNull(userId),
-  userErrors: () => []
+  user: ({userId}, _args, {dataLoader}) => dataLoader.get('users').loadNonNull(userId)
 }
 
 export default UserLogInPayload

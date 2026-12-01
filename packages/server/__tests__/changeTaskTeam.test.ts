@@ -41,8 +41,8 @@ const joinTeam = async <Guest extends Member>(host: Member, guest: Guest) => {
     query: `
       mutation AcceptTeamInvitation($invitationToken: ID!) {
         acceptTeamInvitation(invitationToken: $invitationToken) {
-          userErrors {
-            code
+          team {
+            id
           }
         }
       }
@@ -50,7 +50,7 @@ const joinTeam = async <Guest extends Member>(host: Member, guest: Guest) => {
     variables: {invitationToken: token},
     cookie: guest.cookie
   })
-  expect(accepted.data.acceptTeamInvitation.userErrors).toEqual([])
+  expect(accepted.data.acceptTeamInvitation.team).toEqual({id: host.teamId})
   const authToken = accepted.cookie.split('__Host-Http-authToken=')[1].split(';')[0]
   return {...guest, cookie: `__Host-Http-authToken=${authToken}`}
 }
