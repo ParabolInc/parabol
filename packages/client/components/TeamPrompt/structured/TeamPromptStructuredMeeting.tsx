@@ -86,15 +86,18 @@ const TeamPromptStructuredMeeting = (props: Props) => {
     isSeriesTemplate:
       !!meetingSeries && !meetingSeries.cancelledAt && meetingSeries.templateId === templateId
   })
-  const responseId = new URLSearchParams(location.searchStr).get('responseId')
+  const searchParams = new URLSearchParams(location.searchStr)
+  const responseId = searchParams.get('responseId')
+  const linkedStageId = searchParams.get('stageId')
   const scrollRef = useRef<HTMLDivElement>(null)
   const composerRef = useRef<HTMLDivElement>(null)
   const composerApiRef = useRef<TeamPromptComposerApi | null>(null)
 
   useEffect(() => {
-    if (!responseId) return
-    const stage = phases[0]?.stages?.find((stage) =>
-      stage.responses.some((response) => response.id === responseId)
+    if (!responseId && !linkedStageId) return
+    const stage = phases[0]?.stages?.find(
+      ({id, responses}) =>
+        id === linkedStageId || responses.some((response) => response.id === responseId)
     )
     if (!stage) return
     commitLocalUpdate(atmosphere, (store) => {
@@ -103,7 +106,7 @@ const TeamPromptStructuredMeeting = (props: Props) => {
       meetingProxy.setValue(stage.id, 'localStageId')
       meetingProxy.setValue('discussion', 'rightDrawerOpen')
     })
-  }, [responseId])
+  }, [responseId, linkedStageId])
 
   useEffect(() => {
     if (localStageId) return

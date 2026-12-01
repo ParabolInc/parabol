@@ -31,11 +31,6 @@ graphql`
       stage {
         __typename
         id
-        ... on TeamPromptResponseStage {
-          response {
-            id
-          }
-        }
       }
     }
   }
@@ -49,7 +44,7 @@ const mapDiscussionMentionedToToast = (
   const authorName = author ? author.preferredName : 'Anonymous'
   const {id: meetingId, name: meetingName} = meeting
   const {stage} = discussion
-  const {id: stageId, response} = stage ?? {}
+  const stageId = stage?.id
 
   const meetingPath = getMeetingPathParams()
   const notifStageRes = findStageById(meeting.phases, stageId)
@@ -73,7 +68,10 @@ const mapDiscussionMentionedToToast = (
       label: 'See the discussion',
       callback: () => {
         navigate({
-          href: response ? `${directUrl}?responseId=${encodeURIComponent(response.id)}` : directUrl
+          href:
+            stage?.__typename === 'TeamPromptResponseStage'
+              ? `${directUrl}?stageId=${encodeURIComponent(stage.id)}`
+              : directUrl
         })
       }
     }
