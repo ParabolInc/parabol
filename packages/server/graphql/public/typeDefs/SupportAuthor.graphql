@@ -1,5 +1,5 @@
 """
-Someone in a support conversation. Never a User, so staff email addresses stay private
+Someone in a support conversation. Never a User, so customers never see a staff member's email or id
 """
 type SupportAuthor {
   "Their user id. null for Parabol staff unless the viewer is staff"

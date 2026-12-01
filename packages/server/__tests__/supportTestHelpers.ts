@@ -43,17 +43,17 @@ export const allGrants: PersonalAccessTokenGrants = {
 
 export const seedForNewCustomer = async () => {
   const [customer, staff] = await Promise.all([signUp(), signUp()])
-  const seeded = await seedSupportThread({
+  const seededThread = await seedSupportThread({
     orgId: customer.orgId,
     customerId: customer.userId,
     staffId: staff.userId
   })
-  return {customer, staff, ...seeded}
+  return {customer, staff, ...seededThread}
 }
 
 export const joinOrg = async (customer: Awaited<ReturnType<typeof signUp>>) => {
   const teammate = await signUp()
-  const created = await sendPublic({
+  const addTeamResult = await sendPublic({
     query: ADD_TEAM,
     variables: {
       newTeam: {name: `Support team ${Date.now()}`, orgId: customer.orgId, isPublic: false},
@@ -61,8 +61,8 @@ export const joinOrg = async (customer: Awaited<ReturnType<typeof signUp>>) => {
     },
     cookie: customer.cookie
   })
-  expect(created.errors).toBeUndefined()
-  return acceptTeamInvitation(created.data.addTeam.team.id, teammate)
+  expect(addTeamResult.errors).toBeUndefined()
+  return acceptTeamInvitation(addTeamResult.data.addTeam.team.id, teammate)
 }
 
 export const getSocketToken = (cookie: string) =>

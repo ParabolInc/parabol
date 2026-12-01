@@ -26,13 +26,12 @@ export const getSupportRule = (typeName: string, fieldName: string) =>
     fieldName
   ]
 
-export default async function resolveSupportRule(
+export async function resolveShieldRule(
+  rule: ShieldRule,
   typeName: string,
   fieldName: string,
   {authToken, source, args, rateLimiter}: SupportRuleOptions
 ) {
-  const rule = getSupportRule(typeName, fieldName)
-  if (!rule) throw new Error(`${typeName}.${fieldName} has no rule`)
   const dataLoader = getNewDataLoader('resolveSupportRule')
   try {
     return await rule.resolve(
@@ -62,4 +61,14 @@ export default async function resolveSupportRule(
   } finally {
     dataLoader.dispose()
   }
+}
+
+export default async function resolveSupportRule(
+  typeName: string,
+  fieldName: string,
+  options: SupportRuleOptions
+) {
+  const rule = getSupportRule(typeName, fieldName)
+  if (!rule) throw new Error(`${typeName}.${fieldName} has no rule`)
+  return resolveShieldRule(rule, typeName, fieldName, options)
 }
