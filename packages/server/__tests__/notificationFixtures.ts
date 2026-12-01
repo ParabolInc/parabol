@@ -5,7 +5,7 @@ import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
 import type {Notification} from '../postgres/types/pg'
 import encodeAuthToken from '../utils/encodeAuthToken'
-import {sendPublic, signUp} from './common'
+import {sendPublic, signUp, type subscribeToNotifications} from './common'
 
 export const SECRET_TEXT = 'Only this team may read this thread'
 
@@ -101,6 +101,32 @@ export const insertNotifications = async (userId: string, rows: NotificationFixt
     .values(rows.map((row, idx) => ({...row, id: rowIds[idx]!, userId})))
     .execute()
   return rowIds
+}
+
+export const waitForNotificationPayload = async <T = Record<string, unknown>>(
+  waitFor: Awaited<ReturnType<typeof subscribeToNotifications>>['waitFor'],
+  fieldName: string,
+  matches: (payload: T) => boolean = () => true,
+  timeoutMs = 5000
+): Promise<T | null> => {
+  let timer: NodeJS.Timeout | undefined
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), timeoutMs)
+  })
+  const message = await Promise.race([
+    waitFor(({type, payload}) => {
+      const subscriptionPayload = payload?.data?.notificationSubscription
+      return (
+        type === 'next' &&
+        subscriptionPayload?.fieldName === fieldName &&
+        subscriptionPayload[fieldName] != null &&
+        matches(subscriptionPayload[fieldName])
+      )
+    }),
+    timeout
+  ])
+  clearTimeout(timer)
+  return message?.payload.data.notificationSubscription[fieldName] ?? null
 }
 
 export const startTeamPrompt = async (user: TestUser) => {

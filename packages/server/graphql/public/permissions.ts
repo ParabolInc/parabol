@@ -13,6 +13,7 @@ import isEnvVarTrue from './rules/isEnvVarTrue'
 import {isMeetingFacilitator} from './rules/isMeetingFacilitator'
 import {isMeetingMember} from './rules/isMeetingMember'
 import {isNotImpersonating} from './rules/isNotImpersonating'
+import {isNotificationOwner} from './rules/isNotificationOwner'
 import {isNull} from './rules/isNull'
 import {isOrgTier} from './rules/isOrgTier'
 import {isReactableInMeeting} from './rules/isReactableInMeeting'
@@ -438,8 +439,13 @@ const permissionMap: PermissionMap<Resolvers> = {
       'meetingSettings'
     ),
     setNotificationStatus: and(
+      isAuthenticated,
       hasUnrestrictedGrant,
-      isUser<'Mutation.setNotificationStatus'>('args.notificationId', 'notifications')
+      isNotImpersonating,
+      or(
+        isNull<'Mutation.setNotificationStatus'>('args.notificationId'),
+        isNotificationOwner<'Mutation.setNotificationStatus'>('args.notificationId')
+      )
     ),
     setOrgUserRole: or(isSuperUser, isViewerBillingLeader<'Mutation.setOrgUserRole'>('args.orgId')),
     setPhaseFocus: isMeetingFacilitator<'Mutation.setPhaseFocus'>('args.meetingId'),

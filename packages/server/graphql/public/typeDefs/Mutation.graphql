@@ -120,13 +120,21 @@ type Mutation {
   ): ChangeTaskTeamPayload! @scope(name: TASKS_WRITE)
 
   """
-  set the interaction status of a notifcation
+  Set the status of some of the viewer's notifications: one by id, several by id, or every unread one created before a time. Setting READ never changes a clicked notification
   """
   setNotificationStatus(
     """
-    The id of the notification
+    The id of one notification
     """
-    notificationId: ID!
+    notificationId: ID
+    """
+    The ids of up to 500 notifications. Ids that are not the viewer's are ignored
+    """
+    notificationIds: [ID!]
+    """
+    Mark read every unread notification created before this time
+    """
+    before: DateTime
     status: NotificationStatusEnum!
   ): SetNotificationStatusPayload! @scope(name: USERS_WRITE)
 
