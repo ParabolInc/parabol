@@ -44,7 +44,7 @@ const ScopePhaseTabMenuContent = ({tabs, onPick}: Props) => {
 
   return (
     <MenuContent align='end' className='max-h-96 w-[280px]'>
-      <div className='pt-1' onKeyDown={onFilterKeyDown}>
+      <div className='pt-1' onKeyDownCapture={onFilterKeyDown}>
         <MenuSearch
           placeholder='Filter integrations'
           onChange={(event: ChangeEvent<HTMLInputElement>) => changeQuery(event.target.value)}
