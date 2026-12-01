@@ -192,6 +192,7 @@ const MeetingCard = (props: Props) => {
         {isRecurring && (
           <>
             <div
+              aria-hidden='true'
               className='absolute block h-full w-full rounded-card bg-surface-card shadow-[var(--shadow-card)]'
               style={{
                 left: STACK_OFFSET_LEFT[0],
@@ -202,6 +203,7 @@ const MeetingCard = (props: Props) => {
               {imgSection}
             </div>
             <div
+              aria-hidden='true'
               className='absolute block h-full w-full rounded-card bg-surface-card shadow-[var(--shadow-card)]'
               style={{
                 left: STACK_OFFSET_LEFT[1],
@@ -234,7 +236,7 @@ const MeetingCard = (props: Props) => {
                 Recurring
               </span>
             )}
-            <Link to='/meet/$meetingId' params={{meetingId}}>
+            <Link to='/meet/$meetingId' params={{meetingId}} tabIndex={-1} aria-hidden='true'>
               <img
                 src={meetingTypeToIllustration[meetingType]}
                 alt=''
@@ -252,7 +254,11 @@ const MeetingCard = (props: Props) => {
           <div className='pt-1 pr-2 pb-3 pl-4'>
             <div className='relative flex items-center'>
               {locked && (
-                <Link to='/me/organizations/$orgId/billing' params={{orgId}}>
+                <Link
+                  to='/me/organizations/$orgId/billing'
+                  params={{orgId}}
+                  aria-label='Unlock this meeting'
+                >
                   <Lock className='text-tomato-500' />
                 </Link>
               )}
@@ -315,6 +321,7 @@ const MeetingCard = (props: Props) => {
                           center it on the x-height & read low next to a capitalized label */}
                       <span
                         className='ml-1 inline-flex h-5 items-center align-top text-jade-500'
+                        role='img'
                         aria-label='You have answered every question'
                       >
                         <TaskAlt className='text-[16px]' />
