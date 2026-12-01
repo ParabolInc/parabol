@@ -6,12 +6,12 @@ import appOrigin from '../../../appOrigin'
 import getMailManager from '../../../email/getMailManager'
 import pageAccessRequestEmailCreator from '../../../email/pageAccessRequestEmailCreator'
 import generateUID from '../../../generateUID'
+import insertAndPublishNotifications from '../../../notifications/insertAndPublishNotifications'
 import getKysely from '../../../postgres/getKysely'
 import {getUserId} from '../../../utils/authorization'
 import {CipherId} from '../../../utils/CipherId'
 import isValid from '../../isValid'
 import type {MutationResolvers, PageRoleEnum} from '../resolverTypes'
-import publishNotification from './helpers/publishNotification'
 
 const requestPageAccess: MutationResolvers['requestPageAccess'] = async (
   _source,
@@ -20,8 +20,6 @@ const requestPageAccess: MutationResolvers['requestPageAccess'] = async (
 ) => {
   const viewerId = getUserId(authToken)
   const pg = getKysely()
-  const operationId = dataLoader.share()
-  const subOptions = {operationId, mutatorId}
   const [dbPageId, pageSlug] = CipherId.fromClient(pageId)
 
   const [viewer, page, existingRequest, owners] = await Promise.all([
@@ -75,11 +73,7 @@ const requestPageAccess: MutationResolvers['requestPageAccess'] = async (
     pageId: dbPageId
   }))
 
-  await pg.insertInto('Notification').values(notificationsToInsert).execute()
-
-  notificationsToInsert.forEach((notification) => {
-    publishNotification(notification, subOptions)
-  })
+  await insertAndPublishNotifications(notificationsToInsert, mutatorId)
 
   const pageLink = makeAppURL(appOrigin, `pages/${pageSlug}`, {
     searchParams: {

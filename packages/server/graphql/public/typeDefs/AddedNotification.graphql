@@ -12,4 +12,9 @@ type AddedNotification {
   appropriate UI (e.g. NotificationTeamInvitation, NotificationMeetingStageTimeLimitEnd).
   """
   addedNotification: Notification!
+
+  """
+  The person the notification is for, with their new unread count
+  """
+  user: User!
 }

@@ -1,13 +1,13 @@
 import {GraphQLError} from 'graphql'
 import ms from 'ms'
 import generateUID from '../../../generateUID'
+import insertAndPublishNotifications from '../../../notifications/insertAndPublishNotifications'
 import getKysely from '../../../postgres/getKysely'
 import {getUserId} from '../../../utils/authorization'
 import getDomainFromEmail from '../../../utils/getDomainFromEmail'
 import {getEligibleOrgIdsByDomain} from '../../../utils/isRequestToJoinDomainAllowed'
 import isValid from '../../isValid'
 import type {MutationResolvers} from '../resolverTypes'
-import publishNotification from './helpers/publishNotification'
 
 const REQUEST_EXPIRATION_DAYS = 30
 
@@ -16,8 +16,6 @@ const requestToJoinDomain: MutationResolvers['requestToJoinDomain'] = async (
   _args,
   {authToken, dataLoader}
 ) => {
-  const operationId = dataLoader.share()
-  const subOptions = {operationId}
   const pg = getKysely()
   const viewerId = getUserId(authToken)
   const viewer = await dataLoader.get('users').loadNonNull(viewerId)
@@ -67,11 +65,7 @@ const requestToJoinDomain: MutationResolvers['requestToJoinDomain'] = async (
     domainJoinRequestId: insertResult.id
   }))
 
-  await pg.insertInto('Notification').values(notificationsToInsert).execute()
-
-  notificationsToInsert.forEach((notification) => {
-    publishNotification(notification, subOptions)
-  })
+  await insertAndPublishNotifications(notificationsToInsert)
 
   return {success: true}
 }
