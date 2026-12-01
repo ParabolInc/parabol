@@ -52,7 +52,6 @@ const START_TEAM_PROMPT = `
     startTeamPrompt(teamId: $teamId, rrule: $rrule) {
       meeting {
         id
-        meetingPrompt
         template {
           id
         }
@@ -274,7 +273,6 @@ test('startTeamPrompt uses the team default template and freezes its prompts', a
     "What are you stuck on, what's holding you back?",
     'What are you planning to work on next?'
   ])
-  expect(meeting.meetingPrompt).toBe('What are you working on? What has been completed recently?')
 })
 
 test('startTeamPrompt uses the template selected for the team', async () => {

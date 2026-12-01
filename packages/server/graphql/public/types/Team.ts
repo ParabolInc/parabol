@@ -15,7 +15,6 @@ import getRotationOrder from '../mutations/helpers/getRotationOrder'
 import type {TeamResolvers} from '../resolverTypes'
 
 const Team: TeamResolvers = {
-  recentOrgTaskCounts: () => [],
   recentOrgServices: ({orgId}, _args, {dataLoader}) => {
     return dataLoader.get('recentIntegrationServicesByOrgId').load(orgId)
   },

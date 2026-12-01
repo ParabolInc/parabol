@@ -682,10 +682,6 @@ const permissionMap: PermissionMap<Resolvers> = {
       isSuperUser,
       isViewerOnOrg<'Organization.recentReportQuestions'>('source.id')
     ),
-    saml: and(
-      isViewerOnOrg<'Organization.saml'>('source.id'),
-      isOrgTier<'Organization.saml'>('source.id', 'enterprise')
-    ),
     samls: and(
       isViewerOnOrg<'Organization.samls'>('source.id'),
       isOrgTier<'Organization.samls'>('source.id', 'enterprise')

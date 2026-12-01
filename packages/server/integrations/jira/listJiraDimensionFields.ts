@@ -1,8 +1,8 @@
 import {ExternalLinks} from 'parabol-client/types/constEnums'
-import type {JiraIssueMissingEstimationFieldHintEnum} from '../../graphql/public/resolverTypes'
+import type {JiraMissingEstimationFieldHint} from '../../dataloader/atlassianLoaders'
 import type {DimensionFieldCtx, ServiceFieldListing} from '../platform/ServerIntegrationDefinition'
 
-const MISSING_FIELD_DOCS: Record<JiraIssueMissingEstimationFieldHintEnum, string> = {
+const MISSING_FIELD_DOCS: Record<JiraMissingEstimationFieldHint, string> = {
   companyManagedStoryPoints: ExternalLinks.INTEGRATIONS_SUPPORT_JIRA_MISSING_FIELD_COMPANY_MANAGED,
   teamManagedStoryPoints: ExternalLinks.INTEGRATIONS_SUPPORT_JIRA_MISSING_FIELD_TEAM_MANAGED
 }

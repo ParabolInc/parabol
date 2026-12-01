@@ -8,15 +8,6 @@ type RetroReflectionGroup {
   id: ID!
 
   """
-  A list of users currently commenting
-  """
-  commentors: [CommentorDetails!]
-    @deprecated(
-      reason: "Moved to ThreadConnection. Can remove Jun-01-2021"
-      deletionDate: "2026-12-18"
-    )
-
-  """
   The timestamp the meeting was created
   """
   createdAt: DateTime!

@@ -3,7 +3,6 @@ import {decode} from 'jsonwebtoken'
 import ms from 'ms'
 import JiraIssueId from 'parabol-client/integrations/jira/shared/JiraIssueId'
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
-import type {JiraIssueMissingEstimationFieldHintEnum} from '../graphql/private/resolverTypes'
 import AtlassianServerManager, {
   type JiraIssueRaw,
   JiraNoAccessResponseError,
@@ -166,6 +165,7 @@ type JiraIssueField = {
   fieldName: string
   fieldType: 'string' | 'number'
 }
+export type JiraMissingEstimationFieldHint = 'companyManagedStoryPoints' | 'teamManagedStoryPoints'
 export type JiraIssue = {
   cloudId: string
   issueKey: string
@@ -180,7 +180,7 @@ export type JiraIssue = {
   extraFields: ReturnType<typeof generateJiraExtraFields>
   issueType: string
   possibleEstimationFields: JiraIssueField[]
-  missingEstimationFieldHint?: JiraIssueMissingEstimationFieldHintEnum
+  missingEstimationFieldHint?: JiraMissingEstimationFieldHint
   teamId: string
   userId: string
 }
@@ -278,7 +278,7 @@ export const jiraIssue = (
             possibleEstimationFields.sort((a, b) => a.fieldName.localeCompare(b.fieldName))
 
             const simplified = !!issueRes.fields.project?.simplified
-            const missingEstimationFieldHint: JiraIssueMissingEstimationFieldHintEnum | undefined =
+            const missingEstimationFieldHint: JiraMissingEstimationFieldHint | undefined =
               hasDefaultEstimationField(possibleEstimationFields.map(({fieldName}) => fieldName))
                 ? undefined
                 : simplified

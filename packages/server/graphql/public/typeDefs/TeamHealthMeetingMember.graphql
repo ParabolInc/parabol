@@ -8,14 +8,6 @@ type TeamHealthMeetingMember implements MeetingMember {
   id: ID!
 
   """
-  true if present, false if absent, else null
-  """
-  isCheckedIn: Boolean
-    @deprecated(
-      reason: "Members are checked in when they enter the meeting now & not created beforehand"
-      deletionDate: "2026-12-18"
-    )
-  """
   true if this member is sitting the questions out, excluded from the response set and from the
   "N of M" total. The meeting owner defaults to true, everyone else to false
   """
