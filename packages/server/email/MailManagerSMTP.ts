@@ -50,7 +50,7 @@ const composeConfig = () => {
     tls:
       process.env.MAIL_SMTP_USE_TLS === '1'
         ? {
-            rejectUnauthorized: false,
+            rejectUnauthorized: process.env.MAIL_SMTP_ALLOW_INVALID_CERTS !== 'true',
             ciphers: process.env.MAIL_SMTP_CIPHERS
           }
         : undefined
