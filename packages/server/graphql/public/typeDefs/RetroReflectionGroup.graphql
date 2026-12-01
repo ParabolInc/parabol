@@ -13,7 +13,7 @@ type RetroReflectionGroup {
   commentors: [CommentorDetails!]
     @deprecated(
       reason: "Moved to ThreadConnection. Can remove Jun-01-2021"
-      deletionDate: "2026-12-02"
+      deletionDate: "2026-12-18"
     )
 
   """
