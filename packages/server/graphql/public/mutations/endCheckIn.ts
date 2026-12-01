@@ -211,7 +211,11 @@ const endCheckIn: MutationResolvers['endCheckIn'] = async (_source, {meetingId},
   }
 
   const [page] = await Promise.all([
-    publishSummaryPage(meetingId, context, info, teamReset).catch((e) => {
+    publishSummaryPage(meetingId, context, info, {
+      lastActivityAt: meeting.updatedAt,
+      isSeriesEnd: false,
+      contentReady: teamReset
+    }).catch((e) => {
       logError(e instanceof Error ? e : new Error(`publishSummaryPage failed: ${e}`), {
         tags: {meetingId, op: 'publishSummaryPage'}
       })

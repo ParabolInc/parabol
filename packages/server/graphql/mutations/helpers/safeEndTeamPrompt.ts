@@ -33,11 +33,13 @@ const summarizeTeamPrompt = async (meeting: TeamPromptMeeting, context: Internal
 const safeEndTeamPrompt = async ({
   meeting,
   context,
-  info
+  info,
+  isSeriesEnd
 }: {
   meeting: TeamPromptMeeting
   context: InternalContext
   info: GraphQLResolveInfo
+  isSeriesEnd: boolean
 }) => {
   const pg = getKysely()
   const {socketId: mutatorId, dataLoader} = context
@@ -74,7 +76,10 @@ const safeEndTeamPrompt = async ({
   )
   meetingsEnded.inc({meeting_type: meeting.meetingType})
   const [page] = await Promise.all([
-    publishSummaryPage(meetingId, context, info).catch((e) => {
+    publishSummaryPage(meetingId, context, info, {
+      lastActivityAt: meeting.updatedAt,
+      isSeriesEnd
+    }).catch((e) => {
       logError(e instanceof Error ? e : new Error(`publishSummaryPage failed: ${e}`), {
         tags: {meetingId, op: 'publishSummaryPage'}
       })
