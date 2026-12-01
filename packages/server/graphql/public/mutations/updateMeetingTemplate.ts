@@ -23,7 +23,8 @@ const updateMeetingTemplate: MutationResolvers['updateMeetingTemplate'] = async 
     applyToSeries: !!applyToSeries,
     clearTeamPromptResponses: !!clearTeamPromptResponses,
     dataLoader,
-    operationId
+    operationId,
+    mutatorId
   })
 
   const data = {meetingId}

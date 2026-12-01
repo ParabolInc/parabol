@@ -3,6 +3,7 @@ import {sql} from 'kysely'
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import fromTeamMemberId from 'parabol-client/utils/relay/fromTeamMemberId'
 import {serverTipTapExtensions} from '../../../../../client/shared/tiptap/serverTipTapExtensions'
+import publishUnreadCount from '../../../../notifications/publishUnreadCount'
 import getKysely from '../../../../postgres/getKysely'
 import {selectTeamPromptResponses} from '../../../../postgres/select'
 import type {TeamPromptMeeting} from '../../../../postgres/types/Meeting'
@@ -21,6 +22,7 @@ interface Options {
   clearTeamPromptResponses: boolean
   dataLoader: DataLoaderWorker
   operationId: string
+  mutatorId?: string
 }
 
 const switchTeamPromptTemplate = async (options: Options) => {
@@ -72,9 +74,21 @@ const switchTeamPromptTemplate = async (options: Options) => {
     return [createAIComment(discussionId, noteContent, threadSortOrder)]
   })
 
-  await getKysely()
+  const removedMentionNotifications = await getKysely()
     .transaction()
     .execute(async (trx) => {
+      const mentionNotifications =
+        responses.length > 0
+          ? await trx
+              .deleteFrom('Notification')
+              .where(
+                'responseId',
+                'in',
+                responses.map(({id}) => id)
+              )
+              .returning('userId')
+              .execute()
+          : []
       await trx.deleteFrom('TeamPromptResponse').where('meetingId', '=', meetingId).execute()
       await trx
         .updateTable('NewMeeting')
@@ -91,6 +105,7 @@ const switchTeamPromptTemplate = async (options: Options) => {
       if (notes.length > 0) {
         await trx.insertInto('Comment').values(notes).execute()
       }
+      return mentionNotifications
     })
   dataLoader.clearAll(['teamPromptResponses', 'comments', 'meetingSeries'])
   notes.forEach(({id: commentId}) => {
@@ -102,6 +117,10 @@ const switchTeamPromptTemplate = async (options: Options) => {
       {operationId: options.operationId}
     )
   })
+  publishUnreadCount(
+    removedMentionNotifications.map(({userId}) => userId),
+    options.mutatorId
+  )
 }
 
 export default switchTeamPromptTemplate

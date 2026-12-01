@@ -5,6 +5,7 @@ import TeamMemberId from 'parabol-client/shared/gqlIds/TeamMemberId'
 import {toDateTime} from 'parabol-client/shared/rruleUtil'
 import getKysely from '../postgres/getKysely'
 import {addTeammate, sendPublic, signUp, subscribeToNotifications} from './common'
+import {waitForNotificationPayload} from './notificationFixtures'
 
 const ENTERPRISE_TEMPLATE_ID = 'enterpriseDailyStandupTemplate'
 const RRULE = `DTSTART;TZID=America/Toronto:20260520T070000
@@ -969,6 +970,77 @@ test('switching refuses while anyone has an answer, then clears drafts on confir
     .where('discussionId', '=', teammateDiscussionId)
     .execute()
   expect(teammateThread).toHaveLength(0)
+})
+
+const NOTIFICATION_COUNT_PAYLOADS = `
+  subscription NotificationCountPayloads {
+    notificationSubscription {
+      fieldName
+      SetNotificationStatusPayload { notifications { id } user { id unreadNotificationCount } }
+    }
+  }
+`
+
+test('clearing the answers sends the new count to the people they mentioned, and nobody else', async () => {
+  const {owner, meeting} = await startTemplatedStandup()
+  const [workingOn] = meeting.prompts
+  const teammate = await addTeammate(owner.teamId)
+  await joinMeeting({bearerToken: teammate.bearerToken}, meeting.id)
+  const bystander = await addTeammate(owner.teamId)
+  await joinMeeting({bearerToken: bystander.bearerToken}, meeting.id)
+  await sendPublic({
+    query: UPSERT,
+    variables: {
+      meetingId: meeting.id,
+      promptId: workingOn.id,
+      content: paragraphWithMention('Shipped the parser with ', teammate.userId, 'Teammate')
+    },
+    cookie: owner.cookie
+  })
+  await sendPublic({query: SHARE, variables: {meetingId: meeting.id}, cookie: owner.cookie})
+  const mentionRowsFor = (userId: string) =>
+    getKysely()
+      .selectFrom('Notification')
+      .select('status')
+      .where('userId', '=', userId)
+      .where('type', '=', 'RESPONSE_MENTIONED')
+      .execute()
+  expect(await mentionRowsFor(teammate.userId)).toEqual([{status: 'UNREAD'}])
+  const teammateSocket = await subscribeToNotifications(
+    teammate.bearerToken,
+    NOTIFICATION_COUNT_PAYLOADS
+  )
+  const bystanderSocket = await subscribeToNotifications(
+    bystander.bearerToken,
+    NOTIFICATION_COUNT_PAYLOADS
+  )
+  const template = await cloneStandupTemplate({cookie: owner.cookie}, owner.teamId)
+
+  const cleared = await switchTemplate(
+    {cookie: owner.cookie},
+    {meetingId: meeting.id, templateId: template.id, clearTeamPromptResponses: true}
+  )
+
+  expect(cleared.errors).toBeUndefined()
+  const teammateCountPayload = await waitForNotificationPayload(
+    teammateSocket.waitFor,
+    'SetNotificationStatusPayload'
+  )
+  expect(teammateCountPayload).toEqual({
+    notifications: [],
+    user: {id: teammate.userId, unreadNotificationCount: 0}
+  })
+  expect(
+    await waitForNotificationPayload(
+      bystanderSocket.waitFor,
+      'SetNotificationStatusPayload',
+      () => true,
+      1000
+    )
+  ).toBeNull()
+  expect(await mentionRowsFor(teammate.userId)).toEqual([])
+  teammateSocket.socket.close()
+  bystanderSocket.socket.close()
 })
 
 test('applyToSeries changes the series template only when asked', async () => {

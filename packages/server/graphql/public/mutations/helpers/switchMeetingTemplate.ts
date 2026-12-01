@@ -39,11 +39,19 @@ interface Options {
   clearTeamPromptResponses: boolean
   dataLoader: DataLoaderWorker
   operationId: string
+  mutatorId?: string
 }
 
 const switchMeetingTemplate = async (options: Options) => {
-  const {meeting, template, applyToSeries, clearTeamPromptResponses, dataLoader, operationId} =
-    options
+  const {
+    meeting,
+    template,
+    applyToSeries,
+    clearTeamPromptResponses,
+    dataLoader,
+    operationId,
+    mutatorId
+  } = options
   const {id: meetingId, teamId, meetingSeriesId} = meeting
   const {id: templateId} = template
   const series =
@@ -60,7 +68,8 @@ const switchMeetingTemplate = async (options: Options) => {
       seriesIdToUpdate,
       clearTeamPromptResponses,
       dataLoader,
-      operationId
+      operationId,
+      mutatorId
     })
     await updateMeetingTemplateLastUsedAt(templateId, teamId)
   } else {

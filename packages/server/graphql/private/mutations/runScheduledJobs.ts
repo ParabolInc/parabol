@@ -3,6 +3,7 @@ import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import type ScheduledJobMeetingStageTimeLimit from '../../../database/types/ScheduledJobMetingStageTimeLimit'
 import generateUID from '../../../generateUID'
 import {processMeetTranscriptJob} from '../../../integrations/gmeet/processMeetTranscriptJob'
+import insertAndPublishNotifications from '../../../notifications/insertAndPublishNotifications'
 import getKysely from '../../../postgres/getKysely'
 import type {DB} from '../../../postgres/types/pg'
 import {Logger} from '../../../utils/Logger'
@@ -27,17 +28,14 @@ const processMeetingStageTimeLimits = async (
   const {teamId, facilitatorUserId} = meeting
   IntegrationNotifier.endTimeLimit(dataLoader, meetingId, teamId)
 
-  const pg = getKysely()
-  const notification = await pg
-    .insertInto('Notification')
-    .values({
+  const [notification] = await insertAndPublishNotifications([
+    {
       id: generateUID(),
       type: 'MEETING_STAGE_TIME_LIMIT_END',
       meetingId,
       userId: facilitatorUserId!
-    })
-    .returningAll()
-    .executeTakeFirstOrThrow()
+    }
+  ])
   publish(SubscriptionChannel.NOTIFICATION, facilitatorUserId!, 'MeetingStageTimeLimitPayload', {
     notification
   })

@@ -83,7 +83,8 @@ const setMeetingSettings: MutationResolvers['setMeetingSettings'] = async (
       applyToSeries: isRecurring,
       clearTeamPromptResponses: !!clearTeamPromptResponses,
       dataLoader,
-      operationId
+      operationId,
+      mutatorId
     })
   }
 
