@@ -36,6 +36,10 @@ const IdleMeetings = (props: Props) => {
             updatedAt
             scheduledEndTime
             facilitatorStageId
+            team {
+              id
+              name
+            }
             phases {
               phaseType
               stages {
