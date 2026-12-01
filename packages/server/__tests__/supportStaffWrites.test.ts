@@ -8,11 +8,13 @@ import {
   allGrants,
   CREATE,
   countMemberRows,
+  countOrgThreads,
   INBOX,
   impersonationCookie,
   joinOrg,
   SEEN,
   SET_STATUS,
+  SUPPORT_THREADS,
   seedForNewCustomer,
   snapshotSupportThread,
   superUserCookie
@@ -27,6 +29,7 @@ afterAll(async () => {
 const STAFF_ADD = `mutation StaffAddSupportMessage($threadId: ID!, $content: String!, $isInternal: Boolean) { addSupportMessage(threadId: $threadId, content: $content, isInternal: $isInternal) { thread { status members { userId isStaff } } message { id isInternal author { userId isStaff } } } }`
 const CUSTOMER_READ = `query CustomerReadsThread($id: ID!) { viewer { supportThread(id: $id) { messages { plaintextContent isInternal author { userId name picture isStaff } } lastMessage { plaintextContent } } } }`
 const CUSTOMER_READ_RESOLVER = `query CustomerReadsResolver($id: ID!) { viewer { supportThread(id: $id) { status resolvedBy { userId isStaff picture } } } }`
+const START_AS_STAFF = `mutation StartSupportThreadAsStaff($orgId: ID!, $content: String!) { createSupportThread(orgId: $orgId, content: $content, isStaffStarted: true) { thread { id subject isStaffStarted startedBy { userId isStaff } members { userId isStaff } messages { plaintextContent author { userId isStaff } } } user { supportInbox { openCount } } } }`
 
 type Customer = Awaited<ReturnType<typeof signUp>>
 type SeededCustomer = Awaited<ReturnType<typeof seedForNewCustomer>>
@@ -75,6 +78,22 @@ const getMemberRow = (threadId: number, userId: string) =>
     .where('threadId', '=', threadId)
     .where('userId', '=', userId)
     .executeTakeFirst()
+
+const setOrgRole = (
+  orgId: string,
+  userId: string,
+  role: 'BILLING_LEADER' | 'ORG_ADMIN' | null,
+  removedAt: Date | null = null
+) =>
+  pg
+    .updateTable('OrganizationUser')
+    .set({role, removedAt})
+    .where('orgId', '=', orgId)
+    .where('userId', '=', userId)
+    .execute()
+
+const startAsStaff = (orgId: string, credential: WriteCredential, content: string) =>
+  sendPublic({query: START_AS_STAFF, variables: {orgId, content}, ...credential})
 
 test('a superuser who is not in the thread replies as Parabol Support, and the thread stays resolved', async () => {
   const [customer, superUser] = await Promise.all([signUp(), signUp()])
@@ -362,4 +381,167 @@ test('a superuser who has not written in a thread cannot mark it seen, and gets 
     extensions: {code: 'NOT_FOUND'}
   })
   expect(await countMemberRows(threadId, superUser.userId)).toBe(0)
+})
+
+test('a superuser starts a thread with every billing leader and org admin, and nobody else', async () => {
+  const customer = await signUp()
+  const [_plainMember, orgAdmin, leaver] = await Promise.all([
+    joinOrg(customer),
+    joinOrg(customer),
+    joinOrg(customer)
+  ])
+  await Promise.all([
+    setOrgRole(customer.orgId, orgAdmin.userId, 'ORG_ADMIN'),
+    setOrgRole(customer.orgId, leaver.userId, 'BILLING_LEADER', new Date())
+  ])
+  const superUser = await signUp()
+  const staffStartResult = await startAsStaff(
+    customer.orgId,
+    {cookie: superUserCookie(superUser)},
+    doc("You're over the free plan", 'Happy to talk through options.')
+  )
+  expect(staffStartResult.errors).toBeUndefined()
+  expect(staffStartResult.data.createSupportThread.thread).toMatchObject({
+    subject: "You're over the free plan",
+    isStaffStarted: true,
+    startedBy: {userId: superUser.userId, isStaff: true},
+    messages: [{author: {userId: superUser.userId, isStaff: true}}]
+  })
+  expect(staffStartResult.data.createSupportThread.thread.members).toEqual(
+    expect.arrayContaining([
+      {userId: superUser.userId, isStaff: true},
+      {userId: customer.userId, isStaff: false},
+      {userId: orgAdmin.userId, isStaff: false}
+    ])
+  )
+  expect(staffStartResult.data.createSupportThread.thread.members).toHaveLength(3)
+  expect(staffStartResult.data.createSupportThread.user.supportInbox.openCount).toEqual(
+    expect.any(Number)
+  )
+})
+
+test('a billing leader sees the thread as started by Parabol Support, and a plain member does not see it', async () => {
+  const customer = await signUp()
+  const [plainMember, superUser] = await Promise.all([joinOrg(customer), signUp()])
+  const staffStartResult = await startAsStaff(
+    customer.orgId,
+    {cookie: superUserCookie(superUser)},
+    doc('Your renewal is coming up')
+  )
+  expect(staffStartResult.errors).toBeUndefined()
+  const threadId = staffStartResult.data.createSupportThread.thread.id
+  const [leaderView, plainMemberView] = await Promise.all([
+    sendPublic({query: SUPPORT_THREADS, cookie: customer.cookie}),
+    sendPublic({query: SUPPORT_THREADS, cookie: plainMember.cookie})
+  ])
+  expect(leaderView.errors).toBeUndefined()
+  expect(plainMemberView.errors).toBeUndefined()
+  expect(leaderView.data.viewer.supportThreads).toEqual([
+    expect.objectContaining({
+      id: threadId,
+      isStaffStarted: true,
+      startedBy: {userId: null, isStaff: true}
+    })
+  ])
+  expect(plainMemberView.data.viewer.supportThreads).toEqual([])
+})
+
+test('a customer cannot start a thread as staff, even about their own org, and nothing is written', async () => {
+  const customer = await signUp()
+  const staffStartResult = await startAsStaff(
+    customer.orgId,
+    {cookie: customer.cookie},
+    doc('Pretending to be Parabol')
+  )
+  expect(staffStartResult.errors?.[0]).toMatchObject({
+    message: 'Not Parabol Admin',
+    extensions: {code: 'FORBIDDEN'}
+  })
+  expect(await countOrgThreads(customer.orgId)).toBe(0)
+})
+
+test('a superuser who leaves out isStaffStarted cannot start a thread about an org they are not in', async () => {
+  const [customer, superUser] = await Promise.all([signUp(), signUp()])
+  const customerStartResult = await sendPublic({
+    query: CREATE,
+    variables: {orgId: customer.orgId, content: doc('Checking in on your plan')},
+    cookie: superUserCookie(superUser)
+  })
+  expect(customerStartResult.errors?.[0]).toMatchObject({
+    message: 'Viewer is not on Organization',
+    extensions: {code: 'FORBIDDEN'}
+  })
+})
+
+test('an org with no billing leaders is refused, and a made-up org is not found', async () => {
+  const [customer, superUser] = await Promise.all([signUp(), signUp()])
+  await setOrgRole(customer.orgId, customer.userId, null)
+  const {name: orgName} = await pg
+    .selectFrom('Organization')
+    .select('name')
+    .where('id', '=', customer.orgId)
+    .executeTakeFirstOrThrow()
+  const staffCredential = {cookie: superUserCookie(superUser)}
+  const noLeadersResult = await startAsStaff(
+    customer.orgId,
+    staffCredential,
+    doc('Is anyone in charge here?')
+  )
+  const madeUpOrgResult = await startAsStaff(
+    'noSuchOrg',
+    staffCredential,
+    doc('Is anyone in charge here?')
+  )
+  expect(noLeadersResult.errors?.[0]).toMatchObject({
+    message: `${orgName} has no billing leaders to write to`,
+    extensions: {code: 'CONFLICT'}
+  })
+  expect(madeUpOrgResult.errors?.[0]).toMatchObject({
+    message: 'Organization not found',
+    extensions: {code: 'NOT_FOUND'}
+  })
+  expect(await countOrgThreads(customer.orgId)).toBe(0)
+})
+
+test('a replayed staff start makes one thread', async () => {
+  const [customer, superUser] = await Promise.all([signUp(), signUp()])
+  const staffCredential = {cookie: superUserCookie(superUser)}
+  const content = doc('Your trial ends Friday')
+  const firstStartResult = await startAsStaff(customer.orgId, staffCredential, content)
+  const replayedStartResult = await startAsStaff(customer.orgId, staffCredential, content)
+  expect(firstStartResult.errors).toBeUndefined()
+  expect(replayedStartResult.errors).toBeUndefined()
+  expect(replayedStartResult.data.createSupportThread.thread.id).toBe(
+    firstStartResult.data.createSupportThread.thread.id
+  )
+  expect(await countOrgThreads(customer.orgId)).toBe(1)
+})
+
+test.each<[string, string, (customer: Customer, superUser: Customer) => Promise<WriteCredential>]>([
+  [
+    'an impersonation session',
+    'An impersonation session cannot do this',
+    async (customer, superUser) => ({cookie: impersonationCookie(customer, superUser.userId)})
+  ],
+  [
+    'a personal access token',
+    'This kind of access token cannot do this',
+    async (_customer, superUser) => ({
+      bearerToken: await createPatBearerToken(
+        superUserCookie(superUser),
+        ['USERS_READ', 'USERS_WRITE'],
+        allGrants
+      )
+    })
+  ]
+])('a staff start from %s is refused', async (_credentialName, message, getCredential) => {
+  const [customer, superUser] = await Promise.all([signUp(), signUp()])
+  const credential = await getCredential(customer, superUser)
+  const staffStartResult = await startAsStaff(
+    customer.orgId,
+    credential,
+    doc('We noticed something on your account')
+  )
+  expect(staffStartResult.errors?.[0]).toMatchObject({message, extensions: {code: 'FORBIDDEN'}})
+  expect(await countOrgThreads(customer.orgId)).toBe(0)
 })

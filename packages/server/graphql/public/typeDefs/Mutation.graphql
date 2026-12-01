@@ -145,7 +145,7 @@ type Mutation {
     @scope(name: USERS_WRITE)
 
   """
-  Start a conversation with Parabol Support about an organization the viewer is in
+  Start a support conversation about an organization: a customer with Parabol Support, or Parabol staff with the organization's billing leaders
   """
   createSupportThread(
     """
@@ -157,6 +157,11 @@ type Mutation {
     The first message, as stringified TipTap JSON
     """
     content: String!
+
+    """
+    true to start it as Parabol staff with every billing leader of the organization. Parabol staff only
+    """
+    isStaffStarted: Boolean
   ): CreateSupportThreadPayload! @scope(name: USERS_WRITE)
 
   """

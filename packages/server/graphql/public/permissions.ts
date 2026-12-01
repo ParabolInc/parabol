@@ -547,7 +547,13 @@ const permissionMap: PermissionMap<Resolvers> = {
     requestToJoinDomain: and(isAuthenticated, hasUnrestrictedGrant),
     createSupportThread: and(
       canWriteSupportThreads,
-      isViewerOnOrg<'Mutation.createSupportThread'>('args.orgId'),
+      or(
+        and(
+          not(isTrue<'Mutation.createSupportThread'>('args.isStaffStarted')),
+          isViewerOnOrg<'Mutation.createSupportThread'>('args.orgId')
+        ),
+        and(isTrue<'Mutation.createSupportThread'>('args.isStaffStarted'), isSuperUser)
+      ),
       rateLimit({perMinute: 5, perHour: 20})
     ),
     addSupportMessage: and(
