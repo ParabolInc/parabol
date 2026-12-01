@@ -13,6 +13,7 @@ import {
   paragraphWithMentions,
   removeMember,
   send,
+  setUpMention,
   setUpMentionTeam,
   type TestUser,
   tokenFor,
@@ -37,6 +38,36 @@ const ADD_TEAM = `mutation AddTeam($newTeam: NewTeamInput!, $invitees: [Email!])
 const ARCHIVE_TEAM = `mutation ArchiveTeam($teamId: ID!) { archiveTeam(teamId: $teamId) { __typename } }`
 const SET_ORG_USER_ROLE = `mutation SetOrgUserRole($orgId: ID!, $userId: ID!, $role: OrgUserRole) { setOrgUserRole(orgId: $orgId, userId: $userId, role: $role) { __typename } }`
 const DELETE_TASK = `mutation DeleteTask($taskId: ID!) { deleteTask(taskId: $taskId) { __typename } }`
+const INVITE_TO_TEAM = `mutation InviteToTeam($teamId: ID!, $invitees: [Email!]!) { inviteToTeam(teamId: $teamId, invitees: $invitees) { __typename } }`
+const UNREAD_COUNT = `query UnreadCount { viewer { unreadNotificationCount } }`
+const TEAM_CHANGE_PAYLOADS = `
+  subscription TeamChangePayloads {
+    notificationSubscription {
+      fieldName
+      AuthTokenPayload { id }
+      AddedNotification { user { id unreadNotificationCount } }
+      UpdatedNotification { user { id unreadNotificationCount } }
+      SetNotificationStatusPayload { user { id unreadNotificationCount } }
+    }
+  }
+`
+
+const lastUnreadCountHeard = (
+  messages: Awaited<ReturnType<typeof subscribeToNotifications>>['messages']
+) =>
+  messages
+    .filter(({type}) => type === 'next')
+    .map(({payload}) => {
+      const subscriptionPayload = payload?.data?.notificationSubscription
+      return subscriptionPayload?.[subscriptionPayload.fieldName]?.user?.unreadNotificationCount
+    })
+    .filter((unreadCount): unreadCount is number => typeof unreadCount === 'number')
+    .at(-1)
+
+const freshUnreadCount = async (userId: string) => {
+  const unreadCountResult = await send(UNREAD_COUNT, {}, {bearerToken: await tokenFor(userId)})
+  return unreadCountResult.viewer.unreadNotificationCount as number
+}
 
 const joinNewTeam = async (owner: TestUser, invitee: TestUser) => {
   const addTeamResult = await send(
@@ -390,4 +421,42 @@ test('the person a task was assigned to deletes it and the tab they deleted from
     user: {id: member.userId, unreadNotificationCount: 0}
   })
   socket.close()
+})
+
+test('a removed person last hears the unread count of the teams they are still on', async () => {
+  const {owner, member} = await setUpMention()
+  const {socket, waitFor, messages} = await subscribeToNotifications(
+    await tokenFor(member.userId),
+    TEAM_CHANGE_PAYLOADS
+  )
+
+  await removeMember(owner, member)
+
+  await waitForNotificationPayload(waitFor, 'SetNotificationStatusPayload')
+  socket.close()
+  const unreadCountAfterRemoval = await freshUnreadCount(member.userId)
+  expect(unreadCountAfterRemoval).toBe(1)
+  expect(lastUnreadCountHeard(messages)).toBe(unreadCountAfterRemoval)
+})
+
+test('someone who rejoins a team last hears the unread count that includes its old mentions', async () => {
+  const {owner, member} = await setUpMention()
+  await removeMember(owner, member)
+  await send(
+    INVITE_TO_TEAM,
+    {teamId: owner.teamId, invitees: [member.email]},
+    {cookie: owner.cookie}
+  )
+  const {socket, waitFor, messages} = await subscribeToNotifications(
+    await tokenFor(member.userId),
+    TEAM_CHANGE_PAYLOADS
+  )
+
+  await acceptTeamInvitation(owner.teamId, member)
+
+  await waitForNotificationPayload(waitFor, 'SetNotificationStatusPayload')
+  socket.close()
+  const unreadCountAfterRejoining = await freshUnreadCount(member.userId)
+  expect(unreadCountAfterRejoining).toBe(2)
+  expect(lastUnreadCountHeard(messages)).toBe(unreadCountAfterRejoining)
 })

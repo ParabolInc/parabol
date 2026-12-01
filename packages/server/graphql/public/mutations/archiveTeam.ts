@@ -2,6 +2,7 @@ import {GraphQLError} from 'graphql'
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import generateUID from '../../../generateUID'
 import insertAndPublishNotifications from '../../../notifications/insertAndPublishNotifications'
+import publishUnreadCount from '../../../notifications/publishUnreadCount'
 import removeMeetingTemplatesForTeam from '../../../postgres/queries/removeMeetingTemplatesForTeam'
 import safeArchiveTeam from '../../../safeMutations/safeArchiveTeam'
 import {getUserId} from '../../../utils/authorization'
@@ -57,6 +58,7 @@ const archiveTeam: MutationResolvers['archiveTeam'] = async (
     users.filter(isValid).map(async (user) => {
       const tms = await dataLoader.get('teamIdsByUserId').load(user.id)
       publish(SubscriptionChannel.NOTIFICATION, user.id, 'AuthTokenPayload', {tms})
+      publishUnreadCount([user.id])
     })
   )
 
