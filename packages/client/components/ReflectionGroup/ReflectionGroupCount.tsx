@@ -5,8 +5,8 @@ const FADE_IN_DURATION = 200
 
 interface Props {
   count: number
-  isForming: boolean
-  isHeld: boolean
+  isForming?: boolean
+  isHeld?: boolean
 }
 
 const ReflectionGroupCount = (props: Props) => {

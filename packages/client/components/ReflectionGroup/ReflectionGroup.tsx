@@ -284,7 +284,10 @@ const ReflectionGroup = (props: Props) => {
     .map((color) => reflections.find(({prompt}) => prompt.groupColor === color)?.prompt.question)
     .join(' · ')
   const lineBudget = HEADLINE_LINE_BUDGET - Math.min(titleLineCount, MAX_TITLE_LINES)
-  const showCount = (phaseType === GROUP || phaseType === VOTE) && reflections.length > 1
+  const showCount =
+    showHeader && (phaseType === GROUP || phaseType === VOTE) && reflections.length > 1
+  // While opening starts and closing ends, the open cards line up with the closed group
+  const isStacked = portalStatus === PortalStatus.Mounted || portalStatus === PortalStatus.Exiting
   const votesStyle =
     phaseType === VOTE
       ? ({
@@ -310,6 +313,13 @@ const ReflectionGroup = (props: Props) => {
               reflectionGroup={reflectionGroup}
               isTitlePending={isTitlePending}
             />
+          }
+          count={
+            <AnimatePresence initial={false}>
+              {isStacked && showCount && (
+                <ReflectionGroupCount key='count' count={reflections.length} />
+              )}
+            </AnimatePresence>
           }
           phaseRef={phaseRef}
           staticReflections={staticReflections}
@@ -389,7 +399,7 @@ const ReflectionGroup = (props: Props) => {
               ref={stackRef}
             >
               <AnimatePresence initial={false}>
-                {showHeader && showCount && (
+                {showCount && (
                   <ReflectionGroupCount
                     key='count'
                     count={reflections.length}

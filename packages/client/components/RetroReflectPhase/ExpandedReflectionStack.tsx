@@ -9,6 +9,8 @@ import getBBox from './getBBox'
 interface Props {
   closePortal: () => void
   header?: ReactNode
+  /** Goes on the front card, where it sits in the closed group */
+  count?: ReactNode
   phaseRef: RefObject<HTMLDivElement | null>
   staticReflections: readonly any[]
   reflections: readonly any[]
@@ -24,6 +26,7 @@ interface Props {
 const ExpandedReflectionStack = (props: Props) => {
   const {
     header,
+    count,
     staticReflections,
     phaseRef,
     scrollRef,
@@ -83,6 +86,7 @@ const ExpandedReflectionStack = (props: Props) => {
               return (
                 <ExpandedReflection
                   key={reflection.id}
+                  count={count}
                   reflection={reflection}
                   meeting={meeting}
                   openSpotlight={openSpotlight}

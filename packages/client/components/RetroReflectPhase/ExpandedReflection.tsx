@@ -1,4 +1,4 @@
-import {useEffect, useRef} from 'react'
+import {type ReactNode, useEffect, useRef} from 'react'
 import {commitLocalUpdate} from 'relay-runtime'
 import useAtmosphere from '../../hooks/useAtmosphere'
 import type {RefCallbackInstance} from '../../types/generics'
@@ -6,6 +6,7 @@ import type {OpenSpotlight} from '../GroupingKanbanColumn'
 import DraggableReflectionCard from '../ReflectionGroup/DraggableReflectionCard'
 
 interface Props {
+  count?: ReactNode
   idx: number
   reflection: any
   meeting: any
@@ -16,7 +17,7 @@ interface Props {
 
 // this isEditing logic is a little verbose, could use a rewrite
 const ExpandedReflection = (props: Props) => {
-  const {reflection, meeting, openSpotlight, setItemsRef, idx, staticReflections} = props
+  const {count, reflection, meeting, openSpotlight, setItemsRef, idx, staticReflections} = props
   const {id: reflectionId} = reflection
   const staticIdx = staticReflections.indexOf(reflection)
   const atmosphere = useAtmosphere()
@@ -72,15 +73,18 @@ const ExpandedReflection = (props: Props) => {
       ref={setRef}
       onClick={setIsEditing(reflection.id)}
     >
-      <DraggableReflectionCard
-        isDraggable
-        isExpanded
-        meeting={meeting}
-        openSpotlight={openSpotlight}
-        reflection={reflection}
-        staticIdx={staticIdx}
-        staticReflections={staticReflections}
-      />
+      <div className='relative'>
+        {staticIdx === 0 && count}
+        <DraggableReflectionCard
+          isDraggable
+          isExpanded
+          meeting={meeting}
+          openSpotlight={openSpotlight}
+          reflection={reflection}
+          staticIdx={staticIdx}
+          staticReflections={staticReflections}
+        />
+      </div>
     </div>
   )
 }
