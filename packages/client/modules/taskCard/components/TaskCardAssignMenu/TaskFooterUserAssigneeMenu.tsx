@@ -1,23 +1,25 @@
 import graphql from 'babel-plugin-relay/macro'
 import {useMemo} from 'react'
-import {type PreloadedQuery, useFragment, usePreloadedQuery} from 'react-relay'
-import type {AreaEnum} from '~/__generated__/UpdateTaskMutation.graphql'
+import {type PreloadedQuery, usePreloadedQuery} from 'react-relay'
 import {EmptyDropdownMenuItemLabel} from '~/components/EmptyDropdownMenuItemLabel'
 import useSearchFilter from '~/hooks/useSearchFilter'
-import type {TaskFooterUserAssigneeMenu_task$key} from '../../../../__generated__/TaskFooterUserAssigneeMenu_task.graphql'
 import type {TaskFooterUserAssigneeMenuQuery} from '../../../../__generated__/TaskFooterUserAssigneeMenuQuery.graphql'
 import DropdownMenuLabel from '../../../../components/DropdownMenuLabel'
 import MenuAvatar from '../../../../components/MenuAvatar'
-import useAtmosphere from '../../../../hooks/useAtmosphere'
-import UpdateTaskMutation from '../../../../mutations/UpdateTaskMutation'
 import avatarUser from '../../../../styles/theme/images/avatar-user.svg'
 import {MenuItem} from '../../../../ui/Menu/MenuItem'
 import {MenuSearch} from '../../../../ui/Menu/MenuSearch'
 
+export interface AssigneeUser {
+  id: string
+  picture: string
+  preferredName: string
+}
+
 interface Props {
-  area: AreaEnum
   queryRef: PreloadedQuery<TaskFooterUserAssigneeMenuQuery>
-  task: TaskFooterUserAssigneeMenu_task$key
+  ownerId: string | null
+  onAssign: (user: AssigneeUser) => void
 }
 
 const gqlQuery = graphql`
@@ -39,34 +41,15 @@ const gqlQuery = graphql`
   }
 `
 const TaskFooterUserAssigneeMenu = (props: Props) => {
-  const {area, task: taskRef, queryRef} = props
-  const task = useFragment(
-    graphql`
-      fragment TaskFooterUserAssigneeMenu_task on Task {
-        id
-        userId
-        team {
-          id
-        }
-      }
-    `,
-    taskRef
-  )
+  const {queryRef, ownerId, onAssign} = props
   const data = usePreloadedQuery<TaskFooterUserAssigneeMenuQuery>(gqlQuery, queryRef)
   const {viewer} = data
-
-  const {userId, id: taskId} = task
   const {team} = viewer
-  const atmosphere = useAtmosphere()
   const teamMembers = team?.teamMembers || []
   const assignees = useMemo(
-    () => teamMembers.filter(({user}) => user.id !== userId),
-    [userId, teamMembers]
+    () => teamMembers.filter(({user}) => user.id !== ownerId),
+    [ownerId, teamMembers]
   )
-  const handleTaskUpdate = (newAssignee: {user: {id: string}}) => () => {
-    const newUserId = newAssignee.user.id === userId ? null : newAssignee.user.id
-    UpdateTaskMutation(atmosphere, {updatedTask: {id: taskId, userId: newUserId}, area}, {})
-  }
 
   const {
     query,
@@ -88,7 +71,7 @@ const TaskFooterUserAssigneeMenu = (props: Props) => {
       )}
       {matchedAssignees.map((assignee) => {
         return (
-          <MenuItem key={assignee.id} onClick={handleTaskUpdate(assignee)}>
+          <MenuItem key={assignee.id} onClick={() => onAssign(assignee.user)}>
             <MenuAvatar
               alt={assignee.user.preferredName}
               src={assignee.user.picture || avatarUser}
