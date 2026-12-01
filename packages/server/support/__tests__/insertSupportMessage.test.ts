@@ -1,11 +1,11 @@
 import {setTimeout as sleep} from 'node:timers/promises'
 import {sql} from 'kysely'
-import generateUID from '../../generateUID'
 import getKysely from '../../postgres/getKysely'
 import insertSupportMessage, {type NewSupportMessage} from '../insertSupportMessage'
 import markSupportThreadSeen from '../markSupportThreadSeen'
 import parseSupportMessageContent from '../parseSupportMessageContent'
 import doc from './doc'
+import {cleanUpSupportSeeds, insertSupportOrg, insertSupportUser} from './supportSeed'
 
 const pg = getKysely()
 
@@ -13,20 +13,6 @@ let orgId: string
 let customerId: string
 let staffId: string
 let threadId: number
-
-const insertUser = async (label: string) => {
-  const id = `support${label}|${generateUID()}`
-  await pg
-    .insertInto('User')
-    .values({
-      id,
-      email: `${id}@example.com`,
-      picture: 'https://example.com/pic.png',
-      preferredName: id
-    })
-    .execute()
-  return id
-}
 
 const newMessage = (overrides: Partial<NewSupportMessage> = {}): NewSupportMessage => ({
   threadId,
@@ -123,10 +109,9 @@ const waitUntilASendIsWaitingOnTheThread = async () => {
 }
 
 beforeAll(async () => {
-  orgId = `supportOrg|${generateUID()}`
-  await pg.insertInto('Organization').values({id: orgId, name: 'Support Org'}).execute()
-  customerId = await insertUser('Customer')
-  staffId = await insertUser('Staff')
+  orgId = await insertSupportOrg([])
+  customerId = await insertSupportUser('Customer')
+  staffId = await insertSupportUser('Staff')
   const thread = await pg
     .insertInto('SupportThread')
     .values({orgId, subject: 'Billing question', startedBy: customerId})
@@ -157,8 +142,7 @@ beforeEach(async () => {
 })
 
 afterAll(async () => {
-  await pg.deleteFrom('Organization').where('id', '=', orgId).execute()
-  await pg.deleteFrom('User').where('id', 'in', [customerId, staffId]).execute()
+  await cleanUpSupportSeeds()
   await pg.destroy()
 })
 
@@ -220,6 +204,17 @@ test('the same text from the same person within 2 minutes is one message', async
   expect(first.isReplay).toBe(false)
   expect(replayed).toEqual({messageId: first.messageId, isReplay: true})
   expect(await countMessages('Could we get 2 more weeks?')).toBe(1)
+})
+
+test('the same text from someone else within 2 minutes is a new message', async () => {
+  const first = await insert({...parseSupportMessageContent(doc('Thanks!'))})
+  const second = await insert({
+    authorId: staffId,
+    isStaffAuthor: true,
+    ...parseSupportMessageContent(doc('Thanks!'))
+  })
+  expect(second).not.toBe(first)
+  expect(await countMessages('Thanks!')).toBe(2)
 })
 
 test('the same text after someone else replied publicly is a new message', async () => {

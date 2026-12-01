@@ -21,6 +21,7 @@ import {isReportTeamHealthCheck} from './rules/isReportTeamHealthCheck'
 import {isRestoringOwnTrashedPage} from './rules/isRestoringOwnTrashedPage'
 import {isSet} from './rules/isSet'
 import isSuperUser from './rules/isSuperUser'
+import {isSupportMessageVisible} from './rules/isSupportMessageVisible'
 import {isSupportThreadMember} from './rules/isSupportThreadMember'
 import {isTaskVisibleToViewer} from './rules/isTaskVisibleToViewer'
 import {isTeamMember} from './rules/isTeamMember'
@@ -860,7 +861,12 @@ const permissionMap: PermissionMap<Resolvers> = {
     id: allow
   },
   SupportAuthor: {
-    userId: redactUnless(or(isSuperUser, not(isTrue<'SupportAuthor.isStaff'>('source.isStaff'))))
+    userId: redactUnless(or(isSuperUser, not(isTrue<'SupportAuthor.isStaff'>('source.isStaff')))),
+    email: redactUnless(isSuperUser),
+    orgRole: redactUnless(isSuperUser)
+  },
+  SupportMessage: {
+    '*': isSupportMessageVisible
   },
   // Anyone handed a Page (an ancestor in a breadcrumb, a notification) gets the fields to show and
   // link to it, plus their own access to it. A synced block page's title is withheld unless the viewer can open it

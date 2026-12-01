@@ -1,26 +1,33 @@
-import type {GraphQLResolveInfo} from 'graphql'
-import hash from 'object-hash'
 import AuthToken from '../database/types/AuthToken'
-import {getNewDataLoader} from '../dataloader/getNewDataLoader'
-import type {ShieldRule} from '../graphql/composeResolvers'
-import permissions from '../graphql/public/permissions'
 import getKysely from '../postgres/getKysely'
 import doc from '../support/__tests__/doc'
-import getSupportThreadSubject from '../support/getSupportThreadSubject'
-import insertSupportMessage from '../support/insertSupportMessage'
-import parseSupportMessageContent from '../support/parseSupportMessageContent'
+import resolveSupportRule from '../support/__tests__/resolveSupportRule'
+import {
+  CUSTOMER_TEXT,
+  type SeededSupportThread,
+  seedSupportThread
+} from '../support/__tests__/supportSeed'
 import SupportMessageId from '../support/SupportMessageId'
 import SupportThreadId from '../support/SupportThreadId'
 import {InMemoryRateLimiter} from '../utils/rateLimiters/InMemoryRateLimiter'
+import {createPatBearerToken, sendPublic, signUp, subscribeToNotifications} from './common'
 import {
-  acceptTeamInvitation,
-  createPatBearerToken,
-  type PersonalAccessTokenGrants,
-  sendPublic,
-  signUp,
-  subscribeToNotifications,
-  toAuthCookie
-} from './common'
+  ADD,
+  ADD_MEMBER,
+  allGrants,
+  CREATE,
+  countMemberRows,
+  countOrgThreads,
+  getSocketToken,
+  impersonationCookie,
+  joinOrg,
+  SEEN,
+  SET_STATUS,
+  SUPPORT_THREADS,
+  seedForNewCustomer,
+  snapshotSupportThread,
+  superUserCookie
+} from './supportTestHelpers'
 
 const pg = getKysely()
 const originalSupportChatEnabled = process.env.SUPPORT_CHAT_ENABLED
@@ -31,127 +38,22 @@ afterAll(async () => {
   await pg.destroy()
 })
 
-const SUPPORT_THREADS = `query SupportThreadsList { viewer { supportThreads { id subject status isStaffStarted unreadCount resolvedAt organization { id } startedBy { userId isStaff } members { userId isStaff } messages { plaintextContent isInternal source author { userId name isStaff } } } } }`
 const SUPPORT_THREAD = `query SupportThreadOne($id: ID!) { viewer { supportThread(id: $id) { id members { userId isStaff } messages { plaintextContent isInternal author { userId } } } } }`
 
-const CREATE = `mutation CreateSupportThread($orgId: ID!, $content: String!) { createSupportThread(orgId: $orgId, content: $content) { thread { id subject status unreadCount members { userId } messages { plaintextContent author { userId } } } user { id } } }`
-const ADD = `mutation AddSupportMessage($threadId: ID!, $content: String!) { addSupportMessage(threadId: $threadId, content: $content) { thread { id status } message { id plaintextContent author { userId } } user { id } } }`
 const ADD_AND_READ_THREAD = `mutation AddSupportMessageAndReadThread($threadId: ID!, $content: String!) { addSupportMessage(threadId: $threadId, content: $content) { thread { status resolvedAt resolvedBy { userId } unreadCount messages { plaintextContent isInternal } } } }`
 
-const SET_STATUS = `mutation SetSupportThreadStatus($threadId: ID!, $status: SupportThreadStatusEnum!) { setSupportThreadStatus(threadId: $threadId, status: $status) { thread { status resolvedAt resolvedBy { userId } } user { id } } }`
 const SET_STATUS_AS_AUTHOR = `mutation SetSupportThreadStatusAsAuthor($threadId: ID!, $status: SupportThreadStatusEnum!) { setSupportThreadStatus(threadId: $threadId, status: $status) { thread { status resolvedBy { userId isStaff picture } } } }`
-const SEEN = `mutation SetSupportThreadSeen($threadId: ID!, $messageId: ID!) { setSupportThreadSeen(threadId: $threadId, messageId: $messageId) { thread { id unreadCount } user { id } } }`
 const SUPPORT_THREAD_RESOLVER = `query SupportThreadResolver($id: ID!) { viewer { supportThread(id: $id) { status resolvedBy { userId isStaff picture } } } }`
 
-const ADD_MEMBER = `mutation AddSupportThreadMember($threadId: ID!, $userId: ID!) { addSupportThreadMember(threadId: $threadId, userId: $userId) { thread { id members { userId } } user { id } } }`
 const ADD_MEMBER_AND_READ_THREAD = `mutation AddSupportThreadMemberAndReadThread($threadId: ID!, $userId: ID!) { addSupportThreadMember(threadId: $threadId, userId: $userId) { thread { startedBy { userId picture isStaff } members { userId picture isStaff } messages { plaintextContent isInternal author { userId picture isStaff } } } } }`
 const ADDED_SUBSCRIPTION = `subscription SupportMemberAddedSubscription { notificationSubscription { fieldName AddSupportThreadMemberPayload { thread { id lastMessageAt subject unreadCount } user { id } } } }`
 const ADDED_THREAD_SUBSCRIPTION = `subscription SupportMemberAddedThreadSubscription { notificationSubscription { fieldName AddSupportThreadMemberPayload { thread { id unreadCount startedBy { userId picture isStaff } resolvedBy { userId } members { userId picture isStaff } messages { plaintextContent isInternal author { userId picture isStaff } } } user { id } } } }`
-const ADD_TEAM = `mutation AddTeam($newTeam: NewTeamInput!, $invitees: [Email!]) { addTeam(newTeam: $newTeam, invitees: $invitees) { team { id } } }`
 
 const SUPPORT_THREAD_PICTURES = `query SupportThreadPictures($id: ID!) { viewer { supportThread(id: $id) { members { isStaff picture } messages { author { isStaff picture } } } } }`
 
 const getInternalFlags = (res: {
   data: {viewer: {supportThread: {messages: {isInternal: boolean}[]}}}
 }) => res.data.viewer.supportThread.messages.map(({isInternal}) => isInternal)
-
-const CUSTOMER_TEXT = "We're still evaluating. Could we get 2 more weeks?"
-
-const impersonationCookie = (customer: {userId: string; teamId: string}, staffId: string) =>
-  toAuthCookie(
-    new AuthToken({
-      sub: customer.userId,
-      tms: [customer.teamId],
-      rol: 'impersonate',
-      act: {sub: staffId}
-    })
-  )
-
-const superUserCookie = (user: {userId: string}) =>
-  toAuthCookie(new AuthToken({sub: user.userId, tms: [], rol: 'su'}))
-
-const allGrants: PersonalAccessTokenGrants = {
-  grantedOrgIds: null,
-  grantedTeamIds: null,
-  grantedPageIds: null
-}
-
-type SeededSupportThread = {
-  threadId: number
-  customerMessageId: number
-  staffReplyId: number
-  internalNoteId: number
-}
-
-const seedSupportThread = async ({
-  orgId,
-  customerId,
-  staffId
-}: {
-  orgId: string
-  customerId: string
-  staffId: string
-}): Promise<SeededSupportThread> => {
-  const {id: threadId} = await pg
-    .insertInto('SupportThread')
-    .values({orgId, subject: getSupportThreadSubject(CUSTOMER_TEXT), startedBy: customerId})
-    .returning('id')
-    .executeTakeFirstOrThrow()
-  await pg
-    .insertInto('SupportThreadMember')
-    .values({threadId, userId: customerId, isStaff: false})
-    .execute()
-  await pg
-    .insertInto('SupportThreadMember')
-    .values({threadId, userId: staffId, isStaff: true})
-    .execute()
-  const send = (authorId: string, text: string, isStaffAuthor: boolean, isInternal = false) =>
-    pg.transaction().execute(async (trx) => {
-      const {messageId} = await insertSupportMessage(trx, {
-        threadId,
-        authorId,
-        isStaffAuthor,
-        isInternal,
-        ...parseSupportMessageContent(doc(text))
-      })
-      return messageId
-    })
-  const customerMessageId = await send(customerId, CUSTOMER_TEXT, false)
-  const staffReplyId = await send(staffId, 'Done. Your trial is extended to Dec 14.', true)
-  const internalNoteId = await send(
-    staffId,
-    'Trial extension approved by Sales for Acme, 14 days.',
-    true,
-    true
-  )
-  return {threadId, customerMessageId, staffReplyId, internalNoteId}
-}
-
-const seedForNewCustomer = async () => {
-  const [customer, staff] = await Promise.all([signUp(), signUp()])
-  const seeded = await seedSupportThread({
-    orgId: customer.orgId,
-    customerId: customer.userId,
-    staffId: staff.userId
-  })
-  return {customer, staff, ...seeded}
-}
-
-const joinOrg = async (customer: Awaited<ReturnType<typeof signUp>>) => {
-  const teammate = await signUp()
-  const created = await sendPublic({
-    query: ADD_TEAM,
-    variables: {
-      newTeam: {name: `Support team ${Date.now()}`, orgId: customer.orgId, isPublic: false},
-      invitees: [teammate.email]
-    },
-    cookie: customer.cookie
-  })
-  expect(created.errors).toBeUndefined()
-  return acceptTeamInvitation(created.data.addTeam.team.id, teammate)
-}
-
-const getSocketToken = (cookie: string) => cookie.split('__Host-Http-authToken=')[1]!.split(';')[0]!
 
 const waitForMemberAdded = async (
   waitFor: Awaited<ReturnType<typeof subscribeToNotifications>>['waitFor']
@@ -170,16 +72,6 @@ const waitForMemberAdded = async (
   ])
   clearTimeout(timer)
   return message?.payload.data.notificationSubscription.AddSupportThreadMemberPayload ?? null
-}
-
-const countMemberRows = async (threadId: number, userId: string) => {
-  const {count} = await pg
-    .selectFrom('SupportThreadMember')
-    .select((eb) => eb.fn.countAll().as('count'))
-    .where('threadId', '=', threadId)
-    .where('userId', '=', userId)
-    .executeTakeFirstOrThrow()
-  return Number(count)
 }
 
 test('a member sees their thread, with staff by name only and no internal notes', async () => {
@@ -412,15 +304,6 @@ const countThreadMessages = async (threadId: string) => {
     .selectFrom('SupportMessage')
     .select((eb) => eb.fn.countAll().as('count'))
     .where('threadId', '=', SupportThreadId.split(threadId)!)
-    .executeTakeFirstOrThrow()
-  return Number(count)
-}
-
-const countOrgThreads = async (orgId: string) => {
-  const {count} = await pg
-    .selectFrom('SupportThread')
-    .select((eb) => eb.fn.countAll().as('count'))
-    .where('orgId', '=', orgId)
     .executeTakeFirstOrThrow()
   return Number(count)
 }
@@ -681,48 +564,6 @@ test('a reply from a staff member of the thread leaves a resolved thread resolve
   expect(res.errors).toBeUndefined()
   expect(res.data.addSupportMessage.thread.status).toBe('resolved')
 })
-
-const snapshotSupportThread = async ({threadId}: SeededSupportThread, customerId: string) => {
-  const {orgId, status, resolvedAt, resolvedBy, lastMessageAt} = await pg
-    .selectFrom('SupportThread')
-    .select(['orgId', 'status', 'resolvedAt', 'resolvedBy', 'lastMessageAt'])
-    .where('id', '=', threadId)
-    .executeTakeFirstOrThrow()
-  const [{count: threadsInOrg}, {count: members}, {count: messages}, {lastSeenAt}] =
-    await Promise.all([
-      pg
-        .selectFrom('SupportThread')
-        .select((eb) => eb.fn.countAll().as('count'))
-        .where('orgId', '=', orgId)
-        .executeTakeFirstOrThrow(),
-      pg
-        .selectFrom('SupportThreadMember')
-        .select((eb) => eb.fn.countAll().as('count'))
-        .where('threadId', '=', threadId)
-        .executeTakeFirstOrThrow(),
-      pg
-        .selectFrom('SupportMessage')
-        .select((eb) => eb.fn.countAll().as('count'))
-        .where('threadId', '=', threadId)
-        .executeTakeFirstOrThrow(),
-      pg
-        .selectFrom('SupportThreadMember')
-        .select('lastSeenAt')
-        .where('threadId', '=', threadId)
-        .where('userId', '=', customerId)
-        .executeTakeFirstOrThrow()
-    ])
-  return {
-    threadsInOrg: Number(threadsInOrg),
-    members: Number(members),
-    messages: Number(messages),
-    status,
-    resolvedAt,
-    resolvedBy,
-    lastMessageAt,
-    lastSeenAt
-  }
-}
 
 type RefusalSetup = {
   customer: Awaited<ReturnType<typeof signUp>>
@@ -1370,31 +1211,16 @@ test('adding is rate limited per person', async () => {
   process.env.SUPPORT_CHAT_ENABLED = 'true'
   const {customer, threadId} = await seedForNewCustomer()
   const rateLimiter = new InMemoryRateLimiter({scheduleGc: false})
-  const rule = (permissions as unknown as Record<string, Record<string, ShieldRule>>).Mutation!
-    .addSupportThreadMember!
-  const attempt = async () => {
-    const dataLoader = getNewDataLoader('supportThreads.test')
-    const result = await rule.resolve(
-      {},
-      {threadId: SupportThreadId.join(threadId), userId: customer.userId},
-      {
-        authToken: new AuthToken({sub: customer.userId, tms: [customer.teamId]}),
-        dataLoader,
-        rateLimiter,
-        ip: '127.0.0.1',
-        _shield: {cache: {}}
-      } as unknown as Parameters<ShieldRule['resolve']>[2],
-      {
-        fieldName: 'addSupportThreadMember',
-        operation: {operation: 'mutation'}
-      } as unknown as GraphQLResolveInfo,
-      {hashFunction: hash} as unknown as Parameters<ShieldRule['resolve']>[4]
-    )
-    dataLoader.dispose()
-    return result
-  }
   const results = []
-  for (let count = 0; count < 11; count++) results.push(await attempt())
+  for (let count = 0; count < 11; count++) {
+    results.push(
+      await resolveSupportRule('Mutation', 'addSupportThreadMember', {
+        authToken: new AuthToken({sub: customer.userId, tms: [customer.teamId]}),
+        args: {threadId: SupportThreadId.join(threadId), userId: customer.userId},
+        rateLimiter
+      })
+    )
+  }
   expect(results.slice(0, 10)).toEqual(Array(10).fill(true))
   expect(results[10]).toMatchObject({extensions: {code: 'TOO_MANY_REQUESTS'}})
 })

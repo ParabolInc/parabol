@@ -24,6 +24,8 @@ const SupportThread: SupportThreadResolvers = {
     dataLoader
       .get(isSuperUser(authToken) ? 'supportMessagesByThreadId' : 'publicSupportMessagesByThreadId')
       .load(id),
+  lastMessage: async ({id}, _args, {dataLoader}) =>
+    (await dataLoader.get('publicSupportMessagesByThreadId').load(id)).at(-1) ?? null,
   unreadCount: async ({id}, _args, {authToken, dataLoader}) => {
     const viewerId = getUserId(authToken)
     const [member, messages] = await Promise.all([

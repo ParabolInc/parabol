@@ -71,7 +71,13 @@ afterAll(async () => {
 
 test('staff show as the Parabol mark, by name, to anyone but a superuser', async () => {
   const author = await getSupportAuthor(threadId, staffId, getLoader(), customerToken())
-  expect(author).toEqual({userId: staffId, name: 'Staff Name', picture: parabolMark, isStaff: true})
+  expect(author).toEqual({
+    userId: staffId,
+    orgId,
+    name: 'Staff Name',
+    picture: parabolMark,
+    isStaff: true
+  })
   expect(author?.picture).not.toContain(staffId)
 })
 
@@ -92,13 +98,15 @@ test.each([
   const author = await getSupportAuthor(threadId, customerId, getLoader(), getToken())
   expect(author).toEqual({
     userId: customerId,
+    orgId,
     name: 'Customer Name',
     picture: `https://example.com/User/${customerId}/picture/avatar.png`,
     isStaff: false
   })
 })
 
-test('no author for a missing id or a missing user', async () => {
+test('no author for a missing id, a missing user or a missing thread', async () => {
   expect(await getSupportAuthor(threadId, null, getLoader(), customerToken())).toBeNull()
   expect(await getSupportAuthor(threadId, 'nobody', getLoader(), customerToken())).toBeNull()
+  expect(await getSupportAuthor(-1, customerId, getLoader(), customerToken())).toBeNull()
 })
