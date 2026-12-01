@@ -1,5 +1,6 @@
-import {sql} from 'kysely'
+import type {Expression, ExpressionBuilder, SqlBool} from 'kysely'
 import {containsPattern} from '../postgres/containsPattern'
+import type {DB} from '../postgres/types/pg'
 
 export const SUPPORT_INBOX_SEARCH_LIMIT = 100
 
@@ -8,34 +9,62 @@ export const normalizeSupportInboxSearch = (search: string | null | undefined): 
   return term || null
 }
 
-export const isWaitingOnStaff = sql<boolean>`COALESCE((
-  SELECT "SupportThreadMember"."isStaff" IS NOT TRUE
-  FROM "SupportMessage"
-  LEFT JOIN "SupportThreadMember"
-    ON "SupportThreadMember"."threadId" = "SupportMessage"."threadId"
-    AND "SupportThreadMember"."userId" = "SupportMessage"."createdBy"
-  WHERE "SupportMessage"."threadId" = "SupportThread"."id"
-    AND "SupportMessage"."isInternal" = false
-  ORDER BY "SupportMessage"."createdAt" DESC, "SupportMessage"."id" DESC
-  LIMIT 1
-), false)`
+export const isWaitingOnStaff = (eb: ExpressionBuilder<DB, 'SupportThread'>): Expression<SqlBool> =>
+  eb.fn.coalesce(
+    eb
+      .selectFrom('SupportMessage')
+      .leftJoin('SupportThreadMember', (join) =>
+        join
+          .onRef('SupportThreadMember.threadId', '=', 'SupportMessage.threadId')
+          .onRef('SupportThreadMember.userId', '=', 'SupportMessage.createdBy')
+      )
+      .select((messageEb) =>
+        messageEb('SupportThreadMember.isStaff', 'is not', messageEb.lit(true)).as(
+          'isWaitingOnStaff'
+        )
+      )
+      .whereRef('SupportMessage.threadId', '=', 'SupportThread.id')
+      .where('SupportMessage.isInternal', '=', false)
+      .orderBy('SupportMessage.createdAt', 'desc')
+      .orderBy('SupportMessage.id', 'desc')
+      .limit(1),
+    eb.lit(false)
+  )
 
-export const matchesSupportInboxSearch = (term: string) => {
-  const pattern = containsPattern(term)
-  return sql<boolean>`(
-    "SupportThread"."subject" ILIKE ${pattern}
-    OR "SupportThread"."orgId" = ${term}
-    OR (
-      SELECT "Organization"."name" FROM "Organization"
-      WHERE "Organization"."id" = "SupportThread"."orgId"
-    ) ILIKE ${pattern}
-    OR EXISTS (
-      SELECT 1 FROM "SupportThreadMember"
-      WHERE "SupportThreadMember"."threadId" = "SupportThread"."id"
-        AND (
-          SELECT concat_ws(' ', "User"."email", "User"."preferredName") FROM "User"
-          WHERE "User"."id" = "SupportThreadMember"."userId"
-        ) ILIKE ${pattern}
-    )
-  )`
-}
+export const matchesSupportInboxSearch =
+  (term: string) =>
+  (eb: ExpressionBuilder<DB, 'SupportThread'>): Expression<SqlBool> => {
+    const pattern = containsPattern(term)
+    return eb.or([
+      eb('SupportThread.subject', 'ilike', pattern),
+      eb('SupportThread.orgId', '=', term),
+      eb(
+        eb
+          .selectFrom('Organization')
+          .select('Organization.name')
+          .whereRef('Organization.id', '=', 'SupportThread.orgId'),
+        'ilike',
+        pattern
+      ),
+      eb.exists(
+        eb
+          .selectFrom('SupportThreadMember')
+          .select(eb.lit(1).as('matchingMember'))
+          .whereRef('SupportThreadMember.threadId', '=', 'SupportThread.id')
+          .where((memberEb) =>
+            memberEb
+              .selectFrom('User')
+              .select((userEb) =>
+                userEb
+                  .or([
+                    userEb('User.email', 'ilike', pattern),
+                    userEb('User.preferredName', 'ilike', pattern)
+                  ])
+                  .as('isMatchingUser')
+              )
+              .whereRef('User.id', '=', 'SupportThreadMember.userId')
+              .$asScalar()
+          )
+      )
+    ])
+  }
