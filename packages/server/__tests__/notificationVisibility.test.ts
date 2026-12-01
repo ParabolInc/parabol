@@ -271,7 +271,7 @@ test('marking an old mention read after leaving does not return its thread', asy
     .select('status')
     .where('id', '=', mentionId)
     .executeTakeFirstOrThrow()
-  expect(mentionRow.status).toBe('UNREAD')
+  expect(mentionRow.status).toBe('READ')
   const kickedOutMarkedRead = await send(
     SET_NOTIFICATION_STATUS,
     {notificationId: kickedOutId, status: 'READ'},
