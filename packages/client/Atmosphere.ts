@@ -39,6 +39,7 @@ import getTabSessionId from './utils/getTabSessionId'
 import makeTraceparent from './utils/makeTraceparent'
 import {logRelayEvent} from './utils/navigationTimings'
 import GraphQLServerError from './utils/relay/GraphQLServerError'
+import getSubscriptionKey from './utils/relay/getSubscriptionKey'
 import handlerProvider from './utils/relay/handlerProvider'
 import {reportClientWarning, reportUnexpectedGraphQLErrors} from './utils/reportClientError'
 import sleep from './utils/sleep'
@@ -183,9 +184,7 @@ export default class Atmosphere extends Environment {
   // If the session imported the provider manager instead, yjs would be part of the entry bundle
   static current?: Atmosphere
   static closeHandlers = new Set<() => Promise<unknown>>()
-  static getKey = (name: string, variables: Variables | undefined) => {
-    return JSON.stringify({name, variables})
-  }
+  static getKey = getSubscriptionKey
   _authObj: AuthToken | null = null
   get authObj() {
     return this._authObj

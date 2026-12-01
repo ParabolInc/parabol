@@ -3,10 +3,8 @@ import dayjs from 'dayjs'
 import MeetingSeriesId from 'parabol-client/shared/gqlIds/MeetingSeriesId'
 import TeamMemberId from 'parabol-client/shared/gqlIds/TeamMemberId'
 import {toDateTime} from 'parabol-client/shared/rruleUtil'
-import AuthToken from '../database/types/AuthToken'
 import getKysely from '../postgres/getKysely'
-import encodeAuthToken from '../utils/encodeAuthToken'
-import {sendPublic, signUp} from './common'
+import {addTeammate, sendPublic, signUp, subscribeToNotifications} from './common'
 
 const ENTERPRISE_TEMPLATE_ID = 'enterpriseDailyStandupTemplate'
 const RRULE = `DTSTART;TZID=America/Toronto:20260520T070000
@@ -212,30 +210,6 @@ const SELECT_TEMPLATE = `
     }
   }
 `
-
-const authTokenFor = async (userId: string) => {
-  const teamMembers = await getKysely()
-    .selectFrom('TeamMember')
-    .select('teamId')
-    .where('userId', '=', userId)
-    .where('isNotRemoved', '=', true)
-    .execute()
-  return encodeAuthToken(new AuthToken({sub: userId, tms: teamMembers.map(({teamId}) => teamId)}))
-}
-
-const addTeammate = async (teamId: string) => {
-  const teammate = await signUp()
-  await getKysely()
-    .insertInto('TeamMember')
-    .values({
-      id: TeamMemberId.join(teamId, teammate.userId),
-      teamId,
-      userId: teammate.userId,
-      isLead: false
-    })
-    .execute()
-  return {...teammate, bearerToken: await authTokenFor(teammate.userId)}
-}
 
 const startStandup = async (
   auth: {cookie?: string; bearerToken?: string},
@@ -1184,4 +1158,62 @@ test('a template downscoped to another team cannot be selected or started', asyn
   })
   const {meeting} = await startStandup({cookie: outsider.cookie}, outsider.teamId)
   expect(meeting.template.id).toBe(ENTERPRISE_TEMPLATE_ID)
+})
+
+const TEAM_STANDUP_COUNTS = `
+  subscription TeamStandupCounts {
+    teamSubscription {
+      fieldName
+      ShareTeamPromptResponsesPayload {
+        meeting { id responseCount }
+        responses { id userId sharedAt }
+      }
+      UpsertTeamPromptResponsePayload {
+        meeting { id responseCount }
+        teamPromptResponse { id userId sharedAt }
+      }
+    }
+  }
+`
+const teamFieldNameOf = (message: {payload?: any}) =>
+  message.payload?.data?.teamSubscription?.fieldName
+
+test('the team hears a shared standup answer and an emptied one, never a draft or an edit', async () => {
+  const {owner, meeting} = await startTemplatedStandup()
+  const teammate = await addTeammate(owner.teamId)
+  const {socket, waitFor} = await subscribeToNotifications(
+    teammate.bearerToken,
+    TEAM_STANDUP_COUNTS
+  )
+  const [workingOn] = meeting.prompts
+  const answer = (content: string) =>
+    sendPublic({
+      query: UPSERT,
+      variables: {meetingId: meeting.id, promptId: workingOn.id, content},
+      cookie: owner.cookie
+    })
+
+  await answer(paragraph('Closed 3 tickets'))
+  await sendPublic({query: SHARE, variables: {meetingId: meeting.id}, cookie: owner.cookie})
+  const firstCountEvent = await waitFor((message) =>
+    ['ShareTeamPromptResponsesPayload', 'UpsertTeamPromptResponsePayload'].includes(
+      teamFieldNameOf(message)
+    )
+  )
+  expect(teamFieldNameOf(firstCountEvent)).toBe('ShareTeamPromptResponsesPayload')
+  expect(firstCountEvent.payload.data.teamSubscription.ShareTeamPromptResponsesPayload).toEqual({
+    meeting: {id: meeting.id, responseCount: 1},
+    responses: [{id: expect.any(String), userId: owner.userId, sharedAt: expect.any(String)}]
+  })
+
+  await answer(paragraph('Closed 4 tickets'))
+  await answer(EMPTY_DOC)
+  const firstUpsertEvent = await waitFor(
+    (message) => teamFieldNameOf(message) === 'UpsertTeamPromptResponsePayload'
+  )
+  socket.close()
+  expect(firstUpsertEvent.payload.data.teamSubscription.UpsertTeamPromptResponsePayload).toEqual({
+    meeting: {id: meeting.id, responseCount: 0},
+    teamPromptResponse: {id: expect.any(String), userId: owner.userId, sharedAt: null}
+  })
 })

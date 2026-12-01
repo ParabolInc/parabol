@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs'
 import crypto from 'crypto'
 import faker from 'faker'
 import {sql} from 'kysely'
+import TeamMemberId from 'parabol-client/shared/gqlIds/TeamMemberId'
 import {Threshold} from 'parabol-client/types/constEnums'
 import {Doc} from 'yjs'
 import AuthToken from '../database/types/AuthToken'
@@ -390,6 +391,30 @@ export const acceptTeamInvitation = async <Invitee extends {cookie: string; emai
   expect(accepted.errors).toBeUndefined()
   const authToken = accepted.cookie.split('__Host-Http-authToken=')[1].split(';')[0]
   return {...invitee, cookie: `__Host-Http-authToken=${authToken}`}
+}
+
+const authTokenFor = async (userId: string) => {
+  const teamMembers = await getKysely()
+    .selectFrom('TeamMember')
+    .select('teamId')
+    .where('userId', '=', userId)
+    .where('isNotRemoved', '=', true)
+    .execute()
+  return encodeAuthToken(new AuthToken({sub: userId, tms: teamMembers.map(({teamId}) => teamId)}))
+}
+
+export const addTeammate = async (teamId: string) => {
+  const teammate = await signUp()
+  await getKysely()
+    .insertInto('TeamMember')
+    .values({
+      id: TeamMemberId.join(teamId, teammate.userId),
+      teamId,
+      userId: teammate.userId,
+      isLead: false
+    })
+    .execute()
+  return {...teammate, bearerToken: await authTokenFor(teammate.userId)}
 }
 
 export const createOrgAdmin = async (email: string) => {

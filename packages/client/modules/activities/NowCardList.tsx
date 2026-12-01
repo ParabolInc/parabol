@@ -18,7 +18,7 @@ const NowCardList = (props: Props) => {
         {nowCards.map((card) => {
           switch (card.kind) {
             case 'meeting':
-              return <MeetingCard key={card.key} meeting={card.meeting} />
+              return <MeetingCard key={card.key} meeting={card.meeting} showViewerTurn />
             case 'scheduledSeries':
               return <ScheduledSeriesCard key={card.key} series={card.series} />
             case 'seriesGroup':

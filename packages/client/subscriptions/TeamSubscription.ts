@@ -41,6 +41,7 @@ import {addPromptTemplateTeamUpdater} from '../mutations/useAddPromptTemplateMut
 import {addTeamHealthTemplateTeamUpdater} from '../mutations/useAddTeamHealthTemplateMutation'
 import {endTeamHealthTeamUpdater} from '../mutations/useEndTeamHealthMutation'
 import {createSubscription} from './createSubscription'
+import linkViewerTeamPromptResponses from './linkViewerTeamPromptResponses'
 
 const subscription = graphql`
   subscription TeamSubscription {
@@ -240,6 +241,35 @@ const subscription = graphql`
           jiraDisplayFieldIds
         }
       }
+      ShareTeamPromptResponsesPayload {
+        meeting {
+          id
+          responseCount
+        }
+        responses {
+          id
+          userId
+          sharedAt
+        }
+      }
+      UpsertTeamPromptResponsePayload {
+        meeting {
+          id
+          responseCount
+        }
+        teamPromptResponse {
+          id
+          userId
+          sharedAt
+        }
+      }
+      SetTeamHealthResponsePayload {
+        meeting {
+          id
+          respondentCount
+          isViewerComplete
+        }
+      }
     }
   }
 `
@@ -282,7 +312,9 @@ const updateHandlers = {
   RemovePokerTemplateDimensionPayload: removePokerTemplateDimensionTeamUpdater,
   RemovePromptTemplatePayload: removePromptTemplateTeamUpdater,
   RemoveTemplatePromptPayload: removeTemplatePromptTeamUpdater,
-  RemoveTeamMemberPayload: removeTeamMemberTeamUpdater
+  RemoveTeamMemberPayload: removeTeamMemberTeamUpdater,
+  ShareTeamPromptResponsesPayload: linkViewerTeamPromptResponses,
+  UpsertTeamPromptResponsePayload: linkViewerTeamPromptResponses
 } as const
 
 export default createSubscription(subscription, onNextHandlers, updateHandlers)

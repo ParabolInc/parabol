@@ -120,6 +120,9 @@ const setTeamHealthResponse: MutationResolvers['setTeamHealthResponse'] = async 
     stage: {...stage, meetingId, teamId}
   }
   publish(SubscriptionChannel.MEETING, meetingId, 'SetTeamHealthResponsePayload', data, subOptions)
+  if (!priorResponse) {
+    publish(SubscriptionChannel.TEAM, teamId, 'SetTeamHealthResponsePayload', data, subOptions)
+  }
   return data
 }
 
