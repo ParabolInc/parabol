@@ -1,7 +1,8 @@
-import {useEffect} from 'react'
+import {useEffect, useState} from 'react'
 import useAtmosphere from '../hooks/useAtmosphere'
 import useEventCallback from '../hooks/useEventCallback'
 import {useTipTapTaskEditor} from '../hooks/useTipTapTaskEditor'
+import type {AssigneeUser} from '../modules/taskCard/components/TaskCardAssignMenu/TaskFooterUserAssigneeMenu'
 import TaskSendButton from '../modules/taskCard/components/TaskCardFooter/TaskSendButton'
 import TaskCardStatusIndicator from '../modules/taskCard/components/TaskCardStatusIndicator/TaskCardStatusIndicator'
 import {plaintextToTipTap} from '../shared/tiptap/plaintextToTipTap'
@@ -10,6 +11,7 @@ import {SUGGESTED_SEND_SERVICES} from '../utils/getSendServices'
 import isCaretInPlainLine from '../utils/isCaretInPlainLine'
 import isTeamHealthDemoRoute from '../utils/isTeamHealthDemoRoute'
 import DiscussionTaskDraftHint from './DiscussionTaskDraftHint'
+import DiscussionTaskDraftOwner from './DiscussionTaskDraftOwner'
 import {DRAFT_SEND_LABEL} from './DiscussionTaskDraftSend'
 import DiscussionTaskDraftSendRoot from './DiscussionTaskDraftSendRoot'
 import Ellipsis from './Ellipsis/Ellipsis'
@@ -19,16 +21,16 @@ const EMPTY_TASK = JSON.stringify(plaintextToTipTap(''))
 
 interface Props {
   isOpen: boolean
-  picture: string
-  preferredName: string
+  viewer: AssigneeUser
   teamId: string
   onCancel: () => void
-  onCreate: (content: string) => void
+  onCreate: (content: string, userId: string) => void
 }
 
 const DiscussionTaskDraft = (props: Props) => {
-  const {isOpen, picture, preferredName, teamId, onCancel, onCreate} = props
+  const {isOpen, viewer, teamId, onCancel, onCreate} = props
   const atmosphere = useAtmosphere()
+  const [owner, setOwner] = useState(viewer)
   const create = useEventCallback(() => {
     if (!editor || editor.isEmpty) return
     const doc = editor.getJSON()
@@ -36,7 +38,7 @@ const DiscussionTaskDraft = (props: Props) => {
     while (blocks.length > 1 && blocks.at(-1)?.type === 'paragraph' && !blocks.at(-1)?.content) {
       blocks.pop()
     }
-    onCreate(JSON.stringify(doc))
+    onCreate(JSON.stringify(doc), owner.id)
   })
   const cancel = useEventCallback(onCancel)
   const {editor} = useTipTapTaskEditor(EMPTY_TASK, {
@@ -70,11 +72,13 @@ const DiscussionTaskDraft = (props: Props) => {
         </div>
         <TipTapEditor className='min-h-[44px] cursor-text px-4' editor={editor} />
         <div className='flex items-center justify-between py-2 pr-2 pl-4'>
-          <div className='flex min-w-0 items-center'>
-            <img className='mr-1 h-6 w-6 rounded-full' alt='' src={picture} />
-            <span className='truncate font-semibold text-fg-secondary text-xs leading-6'>
-              {preferredName}
-            </span>
+          <div className='flex min-w-0 flex-1 items-center'>
+            <DiscussionTaskDraftOwner
+              owner={owner}
+              teamId={teamId}
+              onChange={setOwner}
+              onAssigned={() => editor.commands.focus('end')}
+            />
           </div>
           {isTeamHealthDemoRoute() ? (
             <TaskSendButton

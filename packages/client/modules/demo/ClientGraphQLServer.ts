@@ -1496,7 +1496,9 @@ class ClientGraphQLServer extends (EventEmitter as GQLDemoEmitter) {
         JSON.stringify(generateJSON('<p></p>', serverTipTapExtensions))
       const doc = JSON.parse(content)
       const tags = getTagsFromTipTapTask(doc)
-      const user = this.db.users.find((user) => user.id === userId)
+      const createdByUser = this.db.users.find((user) => user.id === userId)
+      const ownerId = newTask.userId ?? userId
+      const owner = this.db.users.find((user) => user.id === ownerId)
       const plaintextContent = generateText(doc, serverTipTapExtensions)
       const task = {
         __typename: 'Task',
@@ -1507,7 +1509,7 @@ class ClientGraphQLServer extends (EventEmitter as GQLDemoEmitter) {
         content,
         createdAt: now,
         createdBy: userId,
-        createdByUser: user,
+        createdByUser,
         doneMeetingId: null,
         dueDate: null,
         editors: [],
@@ -1528,8 +1530,8 @@ class ClientGraphQLServer extends (EventEmitter as GQLDemoEmitter) {
         tags,
         teamId: demoTeamId,
         updatedAt: now,
-        userId,
-        user
+        userId: ownerId,
+        user: owner
       }
       this.db.tasks.push(task as any)
       this.db.newMeeting.tasks!.push(task as any)

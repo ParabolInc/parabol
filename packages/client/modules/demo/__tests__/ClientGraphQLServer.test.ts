@@ -191,6 +191,41 @@ describe('ClientGraphQLServer', () => {
     expect(meeting.tasks).toEqual([])
   })
 
+  it('gives a demo task the owner the viewer picked', async () => {
+    const {server} = await createDemoEnvironment()
+    await server.ops.CreateReflectionMutation(
+      {
+        input: {
+          id: 'ref1',
+          groupId: 'ref1Group',
+          content: JSON.stringify({type: 'doc', content: [{type: 'paragraph'}]}),
+          promptId: 'startId',
+          sortOrder: 0
+        }
+      },
+      demoViewerId
+    )
+    const teammateId = server.db.users.find(({id}) => id !== demoViewerId)!.id
+    await server.ops.CreateTaskMutation(
+      {
+        newTask: {
+          id: 'task1',
+          discussionId: 'discussion:ref1Group',
+          status: 'active',
+          sortOrder: 0,
+          threadSortOrder: 0,
+          userId: teammateId
+        }
+      },
+      demoViewerId
+    )
+    expect(server.db.tasks.find(({id}) => id === 'task1')).toMatchObject({
+      userId: teammateId,
+      user: {id: teammateId},
+      createdBy: demoViewerId
+    })
+  })
+
   it('reloads the tasks the demo meeting created and drops the deleted ones', async () => {
     const {server} = await createDemoEnvironment()
     await server.ops.CreateReflectionMutation(
