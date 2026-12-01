@@ -5,6 +5,18 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 This CHANGELOG follows conventions [outlined here](http://keepachangelog.com/).
 
+## [16.10.1](https://github.com/ParabolInc/parabol/compare/v16.10.0...v16.10.1) (2026-12-01)
+
+
+### Fixed
+
+* **meetings:** make meeting cards read cleanly with a screen reader ([#14439](https://github.com/ParabolInc/parabol/issues/14439)) ([d6c8f34](https://github.com/ParabolInc/parabol/commit/d6c8f34c33faa1b46e51da15bc6f897ba0607de6))
+
+
+### Changed
+
+* **activities:** decide which open meetings are idle and what ending them would do ([#14437](https://github.com/ParabolInc/parabol/issues/14437)) ([60bc64d](https://github.com/ParabolInc/parabol/commit/60bc64d77cfda83438b7164c28c49c44646d8a05))
+
 ## [16.10.0](https://github.com/ParabolInc/parabol/compare/v16.9.1...v16.10.0) (2026-12-01)
 
 
