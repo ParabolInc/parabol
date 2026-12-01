@@ -2,9 +2,9 @@ import type {MeetingTypeEnum} from '~/__generated__/MeetingCard_meeting.graphql'
 
 export interface ResponseProgressMeeting {
   meetingType: MeetingTypeEnum
-  responseCount?: number
-  respondentCount?: number
-  team?: {readonly teamMembersCount?: number} | null
+  responseCount?: number | null
+  respondentCount?: number | null
+  team?: {readonly teamMembersCount?: number | null} | null
   meetingMembers?: ReadonlyArray<{readonly isSpectating?: boolean}>
 }
 
@@ -14,27 +14,31 @@ export interface ResponseProgress {
   label: string
 }
 
-const getTotalAndResponded = (meeting: ResponseProgressMeeting, teamMembersCount: number) => {
+const isCount = (candidateCount: number | null | undefined): candidateCount is number =>
+  typeof candidateCount === 'number' && Number.isInteger(candidateCount) && candidateCount >= 0
+
+const getResponseCounts = (meeting: ResponseProgressMeeting, teamMembersCount: number) => {
   const {meetingType, responseCount, respondentCount, meetingMembers} = meeting
   if (meetingType === 'teamPrompt') {
-    if (responseCount === undefined) return null
-    return {respondedCount: responseCount, total: teamMembersCount}
+    if (!isCount(responseCount)) return null
+    return {respondedCount: responseCount, eligibleCount: teamMembersCount}
   }
   if (meetingType === 'teamHealth') {
-    if (respondentCount === undefined || !meetingMembers) return null
+    if (!isCount(respondentCount) || !meetingMembers) return null
     const spectatorCount = meetingMembers.filter((member) => member.isSpectating === true).length
-    return {respondedCount: respondentCount, total: teamMembersCount - spectatorCount}
+    return {respondedCount: respondentCount, eligibleCount: teamMembersCount - spectatorCount}
   }
   return null
 }
 
 const getResponseProgress = (meeting: ResponseProgressMeeting): ResponseProgress | null => {
   const teamMembersCount = meeting.team?.teamMembersCount
-  if (typeof teamMembersCount !== 'number') return null
-  const counts = getTotalAndResponded(meeting, teamMembersCount)
-  if (!counts) return null
-  const {respondedCount, total} = counts
-  const expectedCount = Math.max(total, respondedCount)
+  if (!isCount(teamMembersCount)) return null
+  const responseCounts = getResponseCounts(meeting, teamMembersCount)
+  if (!responseCounts) return null
+  const {respondedCount, eligibleCount} = responseCounts
+  const expectedCount = Math.max(eligibleCount, respondedCount)
+  if (expectedCount === 0) return null
   return {respondedCount, expectedCount, label: `${respondedCount} of ${expectedCount} responded`}
 }
 
