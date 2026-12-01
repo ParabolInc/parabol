@@ -50,6 +50,7 @@ const VOTES_ROOM_CLASS =
   "[&_.ProseMirror]:before:float-right [&_.ProseMirror]:before:h-5 [&_.ProseMirror]:before:w-(--votes-room) [&_.ProseMirror]:before:content-[''] [&_.node-imageBlock]:clear-both [&_.node-imageBlock:first-child]:pt-1"
 
 interface Props {
+  hasGroupCardColor?: boolean
   isClipped?: boolean
   isEmbedded?: boolean
   /** The group's votes sit in this card's top right corner */
@@ -89,6 +90,7 @@ const ReflectionCard = (props: Props) => {
   const {
     meetingRef,
     reflectionRef,
+    hasGroupCardColor,
     isClipped,
     isEmbedded,
     hasVotes,
@@ -369,12 +371,13 @@ const ReflectionCard = (props: Props) => {
 
   return (
     <ReflectionCardRoot
+      hasGroupCardColor={hasGroupCardColor}
       onMouseEnter={() => setIsHovering(true)}
       onMouseLeave={() => setIsHovering(false)}
       showDragHintAnimation={showDragHintAnimation}
       ref={reflectionDivRef}
       data-embedded={isEmbedded || undefined}
-      className={cn('py-2', isClipped && 'bg-surface-raised')}
+      className={cn('py-2', isClipped && !hasGroupCardColor && 'bg-surface-raised')}
       onFocus={handleEditorFocus}
       onBlur={handleEditorBlur}
     >

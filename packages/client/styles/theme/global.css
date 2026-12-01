@@ -154,8 +154,9 @@
   /* A retro column. A step darker than surface-well in light, so the groups on it stand out.
      That puts fg-secondary under AA on it, so text there uses fg-primary in light. */
   --color-surface-column: var(--color-slate-400);
-  /* The top card in a reflection group and the cards tucked behind it. Dark sits between
-     grape-700 and grape-600, because grape-700 is within 1.2:1 of the title above it. */
+  /* A card in a reflection group, and a single card next to the groups so it doesn't change color
+     when it joins one. Dark sits between grape-700 and grape-600, because grape-700 is within
+     1.2:1 of the group title above it. */
   --color-surface-group-card: var(--color-slate-100);
   /* Anything that floats over the page: dialogs, popovers, menus. surface-modal-nested is
      for a modal opened from another modal, so the second layer reads apart from the first. */

@@ -167,6 +167,9 @@ const DraggableReflectionCard = (props: Props) => {
   )
   const canHandleDrag = phaseType === 'group' && !isComplete && isDraggable
   const showDragCursor = isDraggable && canHandleDrag && !isEditing && !isDropping
+  // In Reflect and Discuss, a single card never sits beside a group it could join
+  const hasGroupCardColor =
+    phaseType === 'discuss' ? staticReflectionCount > 1 : phaseType !== 'reflect'
   // slow state updates can mean we miss an onMouseDown event
   const handleDrag = canHandleDrag ? onMouseDown : undefined
   return (
@@ -186,6 +189,7 @@ const DraggableReflectionCard = (props: Props) => {
     >
       <ReflectionCard
         reflectionRef={reflection}
+        hasGroupCardColor={hasGroupCardColor}
         isClipped={isClipped}
         isEmbedded={isEmbedded}
         hasVotes={hasVotes}

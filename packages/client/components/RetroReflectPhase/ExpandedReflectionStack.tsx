@@ -2,7 +2,6 @@ import type * as React from 'react'
 import {type ReactNode, type Ref, type RefObject, useEffect, useMemo} from 'react'
 import {DragAttribute} from '../../types/constEnums'
 import type {RefCallbackInstance} from '../../types/generics'
-import {cn} from '../../ui/cn'
 import type {OpenSpotlight} from '../GroupingKanbanColumn'
 import ExpandedReflection from './ExpandedReflection'
 import getBBox from './getBBox'
@@ -20,8 +19,6 @@ interface Props {
   reflectionGroupId?: string
   openSpotlight?: OpenSpotlight
   isBehindSpotlight?: boolean
-  /** The cards sit where they do in the collapsed group, so they take its color */
-  isStacked?: boolean
 }
 
 const ExpandedReflectionStack = (props: Props) => {
@@ -37,8 +34,7 @@ const ExpandedReflectionStack = (props: Props) => {
     reflectionGroupId,
     meeting,
     openSpotlight,
-    isBehindSpotlight,
-    isStacked
+    isBehindSpotlight
   } = props
   const phaseBBox = useMemo(() => {
     return getBBox(phaseRef.current)
@@ -79,10 +75,7 @@ const ExpandedReflectionStack = (props: Props) => {
         >
           {header}
           <div
-            className={cn(
-              'flex w-min flex-wrap overflow-y-auto overflow-x-hidden p-1.5 [&_[data-reflection-card]]:transition-colors [&_[data-reflection-card]]:duration-200',
-              isStacked && '[&_[data-reflection-card]]:bg-surface-group-card'
-            )}
+            className='flex w-min flex-wrap overflow-y-auto overflow-x-hidden p-1.5'
             ref={scrollRef}
             onClick={closeOnEdge}
           >

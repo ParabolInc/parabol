@@ -82,7 +82,8 @@ const ReflectionGroupVoting = (props: Props) => {
   }
 
   return (
-    <div className='flex w-24 flex-col justify-center'>
+    // sky-400 is too dim on surface-group-card in dark
+    <div className='flex w-24 flex-col justify-center dark:[--color-accent-strong:var(--color-sky-300)]'>
       <div className='flex items-center justify-end'>
         <Button
           variant='flat'
@@ -91,7 +92,7 @@ const ReflectionGroupVoting = (props: Props) => {
           disabled={!canDownvote}
           className={cn(
             upvoteButtonClass,
-            isExpanded ? 'text-sky-400' : 'text-accent',
+            isExpanded ? 'text-sky-400' : 'text-accent-strong',
             getUpvoteButtonHoverClass(isExpanded, !canDownvote)
           )}
           onClick={downvote}
@@ -107,7 +108,7 @@ const ReflectionGroupVoting = (props: Props) => {
                 : 'text-white'
               : viewerVoteCount === 0
                 ? 'text-fg-primary'
-                : 'text-accent'
+                : 'text-accent-strong'
           )}
         >
           <div className='flex h-6 w-6 select-none items-center justify-center'>

@@ -13,7 +13,7 @@ const UngroupButton = (props: Props) => {
   return (
     <ReflectionCardButton
       className={cn(
-        'absolute bottom-1 left-1 bg-surface-card hover:bg-surface-hover',
+        'absolute bottom-1 left-1 bg-surface-group-card hover:bg-surface-hover',
         !showUngroupButton && 'invisible'
       )}
       data-card-action
