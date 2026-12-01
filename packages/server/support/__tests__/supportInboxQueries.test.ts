@@ -135,7 +135,10 @@ test('a cursor round-trips, and nothing else reads as one', () => {
     'garbage',
     '2026-11-30T09:05:00.123Z',
     `soon|${SupportThreadId.join(1)}`,
-    '2026-11-30T09:05:00.123Z|page:1'
+    '2026-11-30T09:05:00.123Z|page:1',
+    `-004714-01-01T00:00:00.000Z|${SupportThreadId.join(1)}`,
+    `+275760-09-13T00:00:00.000Z|${SupportThreadId.join(1)}`,
+    `0000-01-01T00:00:00.000Z|${SupportThreadId.join(1)}`
   ].forEach((cursor) => {
     expect(SupportInboxCursor.split(cursor)).toBeNull()
   })

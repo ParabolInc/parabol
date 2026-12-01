@@ -92,19 +92,19 @@ test('a superuser lists the threads of an org they are not in, with counts', asy
 
 test('a thread leaves waiting on us once staff reply, and shows under resolved once resolved', async () => {
   const [customer, superUser, staffer] = await Promise.all([signUp(), signUp(), signUp()])
-  const created = await sendPublic({
+  const createResult = await sendPublic({
     query: CREATE,
     variables: {orgId: customer.orgId, content: doc(CUSTOMER_TEXT)},
     cookie: customer.cookie
   })
-  expect(created.errors).toBeUndefined()
-  const threadId: string = created.data.createSupportThread.thread.id
+  expect(createResult.errors).toBeUndefined()
+  const threadId: string = createResult.data.createSupportThread.thread.id
   const dbThreadId = SupportThreadId.split(threadId)!
   await pg
     .insertInto('SupportThreadMember')
     .values({threadId: dbThreadId, userId: staffer.userId, isStaff: true})
     .execute()
-  const listed = (res: InboxResponse): InboxThread[] =>
+  const listedThreads = (res: InboxResponse): InboxThread[] =>
     res.data.viewer.supportInbox.threads.edges.map(({node}: InboxEdge) => node)
   const inbox = (filter: string) =>
     sendPublic({
@@ -112,9 +112,9 @@ test('a thread leaves waiting on us once staff reply, and shows under resolved o
       variables: {filter, search: customer.orgId, first: 10},
       cookie: superUserCookie(superUser)
     })
-  const waitingBefore = listed(await inbox('waitingOnUs'))
-  expect(waitingBefore.map(({id}) => id)).toEqual([threadId])
-  expect(waitingBefore.every(({lastMessage}) => !lastMessage.author?.isStaff)).toBe(true)
+  const waitingThreadsBefore = listedThreads(await inbox('waitingOnUs'))
+  expect(waitingThreadsBefore.map(({id}) => id)).toEqual([threadId])
+  expect(waitingThreadsBefore.every(({lastMessage}) => !lastMessage.author?.isStaff)).toBe(true)
   await pg.transaction().execute((trx) =>
     insertSupportMessage(trx, {
       threadId: dbThreadId,
@@ -124,13 +124,13 @@ test('a thread leaves waiting on us once staff reply, and shows under resolved o
       ...parseSupportMessageContent(doc(STAFF_REPLY_TEXT))
     })
   )
-  expect(listed(await inbox('waitingOnUs'))).toEqual([])
+  expect(listedThreads(await inbox('waitingOnUs'))).toEqual([])
   await pg
     .updateTable('SupportThread')
     .set({status: 'resolved', resolvedAt: new Date(), resolvedBy: staffer.userId})
     .where('id', '=', dbThreadId)
     .execute()
-  expect(listed(await inbox('resolved')).map(({id}) => id)).toEqual([threadId])
+  expect(listedThreads(await inbox('resolved')).map(({id}) => id)).toEqual([threadId])
 })
 
 test('a search of %_\\, a NUL and 300 characters answers without errors', async () => {
@@ -147,12 +147,12 @@ test('a search of %_\\, a NUL and 300 characters answers without errors', async 
 test('the second page starts after the first', async () => {
   const [customer, superUser] = await Promise.all([signUp(), signUp()])
   for (const text of ['Where did my retro go?', 'Can we pay by invoice?', 'How do I add a team?']) {
-    const created = await sendPublic({
+    const createResult = await sendPublic({
       query: CREATE,
       variables: {orgId: customer.orgId, content: doc(text)},
       cookie: customer.cookie
     })
-    expect(created.errors).toBeUndefined()
+    expect(createResult.errors).toBeUndefined()
   }
   const inbox = (after?: string) =>
     sendPublic({
@@ -207,26 +207,28 @@ test('pages skip and repeat no thread when threads share one millisecond', async
   ).toEqual([...threadIds].sort((a, b) => b - a).map((id) => SupportThreadId.join(id)))
 })
 
-test.each<[string, (seeded: SeededCustomer) => InboxCredential | Promise<InboxCredential>]>([
-  ['a customer', ({customer}) => ({cookie: customer.cookie})],
+test.each<[string, (seededCustomer: SeededCustomer) => InboxCredential | Promise<InboxCredential>]>(
   [
-    'an impersonation session',
-    ({customer, staff}) => ({cookie: impersonationCookie(customer, staff.userId)})
-  ],
-  [
-    'a personal access token',
-    async ({customer}) => ({
-      bearerToken: await createPatBearerToken(customer.cookie, ['USERS_READ'], allGrants)
-    })
+    ['a customer', ({customer}) => ({cookie: customer.cookie})],
+    [
+      'an impersonation session',
+      ({customer, staff}) => ({cookie: impersonationCookie(customer, staff.userId)})
+    ],
+    [
+      'a personal access token',
+      async ({customer}) => ({
+        bearerToken: await createPatBearerToken(customer.cookie, ['USERS_READ'], allGrants)
+      })
+    ]
   ]
-])('%s gets no inbox, and the rest of the viewer still answers', async (_name, getCredential) => {
-  const seeded = await seedForNewCustomer()
+)('%s gets no inbox, and the rest of the viewer still answers', async (_name, getCredential) => {
+  const seededCustomer = await seedForNewCustomer()
   const res = await sendPublic({
     query: `query { viewer { id supportInbox { openCount } } }`,
-    ...(await getCredential(seeded))
+    ...(await getCredential(seededCustomer))
   })
   expect(res.errors).toBeUndefined()
-  expect(res.data.viewer).toEqual({id: seeded.customer.userId, supportInbox: null})
+  expect(res.data.viewer).toEqual({id: seededCustomer.customer.userId, supportInbox: null})
 })
 
 test('a made-up cursor and a first outside 1 to 50 are refused', async () => {
@@ -238,9 +240,14 @@ test('a made-up cursor and a first outside 1 to 50 are refused', async () => {
       cookie: superUserCookie(superUser)
     })
   const badCursor = await inbox(10, 'garbage')
+  const beforeYearOne = await inbox(10, `-004714-01-01T00:00:00.000Z|${SupportThreadId.join(1)}`)
   const zero = await inbox(0)
   const tooMany = await inbox(51)
   expect(badCursor.errors?.[0]).toMatchObject({
+    message: 'That cursor is not valid',
+    extensions: {code: 'BAD_USER_INPUT'}
+  })
+  expect(beforeYearOne.errors?.[0]).toMatchObject({
     message: 'That cursor is not valid',
     extensions: {code: 'BAD_USER_INPUT'}
   })
