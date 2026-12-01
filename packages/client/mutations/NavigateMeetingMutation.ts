@@ -125,7 +125,9 @@ export const navigateMeetingTeamUpdater: SharedUpdater<NavigateMeetingMutation_t
   const facilitatorStageId = safeProxy(meeting).getValue('facilitatorStageId')
   const oldMeeting = getBaseRecord(store, meetingId)
   if (!oldMeeting) return
-  if (viewerStageId === oldMeeting.facilitatorStageId) {
+  // everyone moves through a Team Health check on their own, on its page and in a retro that shows it
+  const isSelfPaced = meeting.getType() === 'TeamHealthMeeting'
+  if (!isSelfPaced && viewerStageId === oldMeeting.facilitatorStageId) {
     const viewerPhaseType = meeting
       .getLinkedRecord('localPhase')!
       .getValue('phaseType') as NewMeetingPhaseTypeEnum
