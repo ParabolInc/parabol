@@ -15,7 +15,7 @@ export const isSupportThreadMember = <T>(threadIdDotPath: ResolverDotPath<T>) =>
         : SupportThreadId.split(threadIdValue)
       const member =
         typeof threadId === 'number'
-          ? await getSupportThreadMember(threadId, getUserId(authToken), dataLoader)
+          ? await getSupportThreadMember(threadId, getUserId(authToken), authToken, dataLoader)
           : null
       return member
         ? true

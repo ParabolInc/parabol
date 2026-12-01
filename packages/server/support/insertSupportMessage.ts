@@ -2,6 +2,7 @@ import {GraphQLError} from 'graphql'
 import {sql, type Transaction} from 'kysely'
 import ms from 'ms'
 import type {DB} from '../postgres/types/pg'
+import insertSupportThreadMembers from './insertSupportThreadMembers'
 import markSupportThreadSeen from './markSupportThreadSeen'
 import type {ParsedSupportMessage} from './parseSupportMessageContent'
 import supportThreadReopenFields from './supportThreadReopenFields'
@@ -82,6 +83,9 @@ export default async function insertSupportMessage(
       .execute()
   }
 
+  if (isStaffAuthor) {
+    await insertSupportThreadMembers(trx, threadId, [{userId: authorId, isStaff: true}])
+  }
   await markSupportThreadSeen(trx, threadId, authorId, createdAt)
   return {messageId: id, isReplay: false}
 }

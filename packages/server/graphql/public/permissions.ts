@@ -547,17 +547,24 @@ const permissionMap: PermissionMap<Resolvers> = {
     requestToJoinDomain: and(isAuthenticated, hasUnrestrictedGrant),
     createSupportThread: and(
       canWriteSupportThreads,
-      isViewerOnOrg<'Mutation.createSupportThread'>('args.orgId'),
+      or(
+        and(
+          not(isTrue<'Mutation.createSupportThread'>('args.isStaffStarted')),
+          isViewerOnOrg<'Mutation.createSupportThread'>('args.orgId')
+        ),
+        and(isTrue<'Mutation.createSupportThread'>('args.isStaffStarted'), isSuperUser)
+      ),
       rateLimit({perMinute: 5, perHour: 20})
     ),
     addSupportMessage: and(
       canWriteSupportThreads,
-      isSupportThreadMember<'Mutation.addSupportMessage'>('args.threadId'),
+      or(isSupportThreadMember<'Mutation.addSupportMessage'>('args.threadId'), isSuperUser),
+      or(not(isTrue<'Mutation.addSupportMessage'>('args.isInternal')), isSuperUser),
       rateLimit({perMinute: 30, perHour: 300})
     ),
     setSupportThreadStatus: and(
       canWriteSupportThreads,
-      isSupportThreadMember<'Mutation.setSupportThreadStatus'>('args.threadId')
+      or(isSupportThreadMember<'Mutation.setSupportThreadStatus'>('args.threadId'), isSuperUser)
     ),
     setSupportThreadSeen: and(
       canWriteSupportThreads,

@@ -29,7 +29,7 @@ const SupportThread: SupportThreadResolvers = {
   unreadCount: async ({id}, _args, {authToken, dataLoader}) => {
     const viewerId = getUserId(authToken)
     const [member, messages] = await Promise.all([
-      getSupportThreadMember(id, viewerId, dataLoader),
+      getSupportThreadMember(id, viewerId, authToken, dataLoader),
       dataLoader.get('publicSupportMessagesByThreadId').load(id)
     ])
     if (!member) return 0
