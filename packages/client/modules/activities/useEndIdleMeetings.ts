@@ -1,7 +1,5 @@
 import {useNavigate} from '@tanstack/react-router'
-import {useCallback, useEffect, useRef, useState, useSyncExternalStore} from 'react'
-import {fetchQuery} from 'relay-runtime'
-import idleMeetingsRouteQuery from '~/__generated__/IdleMeetingsRouteQuery.graphql'
+import {useCallback, useEffect, useMemo, useState, useSyncExternalStore} from 'react'
 import useAtmosphere from '~/hooks/useAtmosphere'
 import type {EndMeetingOutcome} from './endMeetingsInSequence'
 import finishIdleEndRun from './finishIdleEndRun'
@@ -14,6 +12,7 @@ import {
   subscribeToIdleEndRun
 } from './idleEndRun'
 import useEndMeetings from './useEndMeetings'
+import useIdleReread from './useIdleReread'
 
 export type IdleEndStep = 'reviewing' | 'asking' | 'ending'
 
@@ -27,8 +26,7 @@ const useEndIdleMeetings = (pickedMeetings: readonly PickedIdleMeeting[]) => {
   const endMeeting = useEndMeetings()
   const endingRun = useSyncExternalStore(subscribeToIdleEndRun, getIdleEndRun)
   const [askingStep, setAskingStep] = useState<'reviewing' | 'asking'>('reviewing')
-  const [isRereading, setIsRereading] = useState(false)
-  const rereadCountRef = useRef(0)
+  const {isRereading, reread} = useIdleReread()
   const hasPicks = pickedMeetings.length > 0
 
   useEffect(() => {
@@ -38,15 +36,8 @@ const useEndIdleMeetings = (pickedMeetings: readonly PickedIdleMeeting[]) => {
   const ask = useCallback(() => {
     if (!hasPicks) return
     setAskingStep('asking')
-    setIsRereading(true)
-    const rereadId = ++rereadCountRef.current
-    fetchQuery(atmosphere, idleMeetingsRouteQuery, {}, {fetchPolicy: 'network-only'})
-      .toPromise()
-      .catch(() => {})
-      .finally(() => {
-        if (rereadId === rereadCountRef.current) setIsRereading(false)
-      })
-  }, [atmosphere, hasPicks])
+    reread()
+  }, [hasPicks, reread])
 
   const cancel = useCallback(() => {
     setAskingStep((currentStep) => (currentStep === 'asking' ? 'reviewing' : currentStep))
@@ -94,7 +85,11 @@ const useEndIdleMeetings = (pickedMeetings: readonly PickedIdleMeeting[]) => {
 
   const isAsking = askingStep === 'asking' && hasPicks
   const step: IdleEndStep = endingRun ? 'ending' : isAsking ? 'asking' : 'reviewing'
-  return {step, endingRun, isRereading, ask, cancel, confirm}
+  const lockedPickIds = useMemo(
+    () => new Set((endingRun?.meetings ?? pickedMeetings).map(({id}) => id)),
+    [endingRun, pickedMeetings]
+  )
+  return {step, endingRun, isRereading, lockedPickIds, ask, cancel, confirm}
 }
 
 export default useEndIdleMeetings

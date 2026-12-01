@@ -11,13 +11,14 @@ import type {IdleMeeting} from './IdleMeetings'
 interface Props {
   group: IdleAgeGroup<IdleMeeting>
   pickedIds: ReadonlySet<string>
+  isLocked: boolean
   isExpanded: boolean
   onToggleExpanded: () => void
   onSetPicked: (meetingIds: readonly string[], isPicked: boolean) => void
 }
 
 const IdleMeetingsGroup = (props: Props) => {
-  const {group, pickedIds, isExpanded, onToggleExpanded, onSetPicked} = props
+  const {group, pickedIds, isLocked, isExpanded, onToggleExpanded, onSetPicked} = props
   const {label, meetings, summary} = group
   const rowsId = useId()
   const groupLabel = label.toLowerCase()
@@ -32,6 +33,8 @@ const IdleMeetingsGroup = (props: Props) => {
             <span className='flex w-10 flex-none justify-center'>
               <Checkbox
                 checked={getPickCheckedState(pickedCount, meetingCount)}
+                disabled={isLocked}
+                className='disabled:cursor-default'
                 onCheckedChange={(checked) => onSetPicked(groupMeetingIds, checked === true)}
                 aria-label={`Select every meeting idle ${groupLabel}`}
               />
@@ -76,6 +79,7 @@ const IdleMeetingsGroup = (props: Props) => {
                 key={meeting.id}
                 meetingRef={meeting}
                 isPicked={isPicked}
+                isLocked={isLocked}
                 onToggle={() => onSetPicked([meeting.id], !isPicked)}
               />
             )
