@@ -1,6 +1,9 @@
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
+import type {NonEmptyArray} from 'parabol-client/types/generics'
 import getKysely from '../../../postgres/getKysely'
-import insertSupportThreadMembers from '../../../support/insertSupportThreadMembers'
+import insertSupportThreadMembers, {
+  type NewSupportThreadMember
+} from '../../../support/insertSupportThreadMembers'
 import isSupportStaffWriter from '../../../support/isSupportStaffWriter'
 import SupportThreadId from '../../../support/SupportThreadId'
 import {getUserId} from '../../../utils/authorization'
@@ -16,10 +19,10 @@ const addSupportThreadMember: MutationResolvers['addSupportThreadMember'] = asyn
   const threadId = SupportThreadId.split(threadCode)!
   const operationId = dataLoader.share()
   const isStaffWriter = await isSupportStaffWriter(threadId, viewerId, authToken, dataLoader)
-  const newMembers = [
-    ...(isStaffWriter ? [{userId: viewerId, isStaff: true}] : []),
-    {userId, isStaff: false}
-  ]
+  const addedMember = {userId, isStaff: false}
+  const newMembers: NonEmptyArray<NewSupportThreadMember> = isStaffWriter
+    ? [{userId: viewerId, isStaff: true}, addedMember]
+    : [addedMember]
   await getKysely()
     .transaction()
     .execute((trx) => insertSupportThreadMembers(trx, threadId, newMembers))

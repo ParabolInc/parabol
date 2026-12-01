@@ -129,7 +129,7 @@ test.each<[string, boolean | null, 'su' | null, boolean]>([
   ['a superuser with a staff row', true, 'su', true],
   ['a staff row holder who is no longer a superuser', true, null, false],
   ['a superuser who is a customer member', false, 'su', false]
-])('%s writes as staff: %s', async (_name, rowIsStaff, rol, expected) => {
+])('decides whether %s writes as staff', async (_name, rowIsStaff, rol, isStaffWriter) => {
   if (rowIsStaff !== null) {
     await pg
       .insertInto('SupportThreadMember')
@@ -137,7 +137,7 @@ test.each<[string, boolean | null, 'su' | null, boolean]>([
       .execute()
   }
   const authToken = new AuthToken({sub: employeeId, tms: [], rol})
-  expect(await isEmployeeStaffWriter(authToken)).toBe(expected)
+  expect(await isEmployeeStaffWriter(authToken)).toBe(isStaffWriter)
 })
 
 test('adding a person while a staff message to the same thread is in flight waits for it, and both finish', async () => {
@@ -175,4 +175,45 @@ test('adding a person while a staff message to the same thread is in flight wait
   const results = await Promise.allSettled([staffSend, add])
   expect(results.map(({status}) => status)).toEqual(['fulfilled', 'fulfilled'])
   expect(await getMember(employeeId)).toMatchObject({isStaff: true})
+})
+
+test('adds people in user id order, so an add waiting on the first person holds up nobody after them', async () => {
+  const [firstUserId, secondUserId] =
+    staffId < employeeId ? [staffId, employeeId] : [employeeId, staffId]
+  let releaseFirstUserAdd!: () => void
+  const firstUserAddCanFinish = new Promise<void>((resolve) => {
+    releaseFirstUserAdd = resolve
+  })
+  let firstUserIsBeingAdded!: () => void
+  const firstUserBeingAdded = new Promise<void>((resolve) => {
+    firstUserIsBeingAdded = resolve
+  })
+  const firstUserAdd = pg.transaction().execute(async (trx) => {
+    await insertSupportThreadMembers(trx, threadId, [{userId: firstUserId, isStaff: false}])
+    firstUserIsBeingAdded()
+    await firstUserAddCanFinish
+  })
+  await firstUserBeingAdded
+  let bothUsersAddPid = 0
+  const bothUsersAdd = pg.transaction().execute(async (trx) => {
+    const {rows} = await sql<{pid: number}>`SELECT pg_backend_pid() AS pid`.execute(trx)
+    bothUsersAddPid = rows[0]!.pid
+    await insertSupportThreadMembers(trx, threadId, [
+      {userId: secondUserId, isStaff: true},
+      {userId: firstUserId, isStaff: true}
+    ])
+  })
+  const addSecondUserWithoutWaiting = () =>
+    pg.transaction().execute(async (trx) => {
+      await sql`SET LOCAL lock_timeout = '500ms'`.execute(trx)
+      await insertSupportThreadMembers(trx, threadId, [{userId: secondUserId, isStaff: false}])
+    })
+  try {
+    await waitUntilBackendWaitsOnALock(() => bothUsersAddPid)
+    await expect(addSecondUserWithoutWaiting()).resolves.toBeUndefined()
+  } finally {
+    releaseFirstUserAdd()
+  }
+  const results = await Promise.allSettled([firstUserAdd, bothUsersAdd])
+  expect(results.map(({status}) => status)).toEqual(['fulfilled', 'fulfilled'])
 })

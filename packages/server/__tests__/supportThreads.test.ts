@@ -1270,7 +1270,9 @@ test.each([
     ])
     expect(heard.thread.messages[1].author).toEqual(parabolMark)
     expect(heard.thread.members).toHaveLength(isInThread ? 3 : 4)
-    expect(heard.thread.members).toContainEqual(parabolMark)
+    expect(heard.thread.members.filter(({isStaff}: {isStaff: boolean}) => isStaff)).toEqual(
+      Array(isInThread ? 1 : 2).fill(parabolMark)
+    )
     expect(heard.thread.members).toContainEqual({
       userId: teammate.userId,
       picture: expect.any(String),

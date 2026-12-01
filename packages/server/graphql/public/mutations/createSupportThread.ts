@@ -1,5 +1,6 @@
 import {GraphQLError} from 'graphql'
 import {sql} from 'kysely'
+import type {NonEmptyArray} from 'parabol-client/types/generics'
 import getKysely from '../../../postgres/getKysely'
 import getSupportThreadSubject from '../../../support/getSupportThreadSubject'
 import insertSupportMessage, {
@@ -18,7 +19,7 @@ const getStaffStartMembers = async (
   orgId: string,
   viewerId: string,
   dataLoader: DataLoaderWorker
-): Promise<NewSupportThreadMember[]> => {
+): Promise<NonEmptyArray<NewSupportThreadMember>> => {
   const [org, billingLeaderIds] = await Promise.all([
     dataLoader.get('organizations').load(orgId),
     dataLoader.get('billingLeadersIdsByOrgId').load(orgId)
@@ -26,14 +27,15 @@ const getStaffStartMembers = async (
   if (!org) {
     throw new GraphQLError('Organization not found', {extensions: {code: 'NOT_FOUND'}})
   }
-  if (billingLeaderIds.length === 0) {
+  const otherBillingLeaderIds = billingLeaderIds.filter((userId) => userId !== viewerId)
+  if (otherBillingLeaderIds.length === 0) {
     throw new GraphQLError(`${org.name} has no billing leaders to write to`, {
       extensions: {code: 'CONFLICT'}
     })
   }
   return [
     {userId: viewerId, isStaff: true},
-    ...billingLeaderIds.map((userId) => ({userId, isStaff: false}))
+    ...otherBillingLeaderIds.map((userId) => ({userId, isStaff: false}))
   ]
 }
 
@@ -45,7 +47,7 @@ const createSupportThread: MutationResolvers['createSupportThread'] = async (
   const viewerId = getUserId(authToken)
   const isStaffStart = !!isStaffStarted
   const message = parseSupportMessageContent(content)
-  const newMembers = isStaffStart
+  const newMembers: NonEmptyArray<NewSupportThreadMember> = isStaffStart
     ? await getStaffStartMembers(orgId, viewerId, dataLoader)
     : [{userId: viewerId, isStaff: false}]
   const pg = getKysely()

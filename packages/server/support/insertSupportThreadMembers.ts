@@ -1,5 +1,6 @@
 import {GraphQLError} from 'graphql'
 import type {Transaction} from 'kysely'
+import type {NonEmptyArray} from 'parabol-client/types/generics'
 import type {DB} from '../postgres/types/pg'
 
 export interface NewSupportThreadMember {
@@ -10,7 +11,7 @@ export interface NewSupportThreadMember {
 export default async function insertSupportThreadMembers(
   trx: Transaction<DB>,
   threadId: number,
-  members: NewSupportThreadMember[]
+  members: NonEmptyArray<NewSupportThreadMember>
 ): Promise<void> {
   const lockedThread = await trx
     .selectFrom('SupportThread')
@@ -21,12 +22,12 @@ export default async function insertSupportThreadMembers(
   if (!lockedThread) {
     throw new GraphQLError('Support thread not found', {extensions: {code: 'NOT_FOUND'}})
   }
-  const membersOncePerUser = members.filter(
-    ({userId}, index) => members.findIndex((member) => member.userId === userId) === index
-  )
+  const membersInUserIdOrder = members
+    .filter(({userId}, index) => members.findIndex((member) => member.userId === userId) === index)
+    .sort((a, b) => (a.userId > b.userId ? 1 : -1))
   await trx
     .insertInto('SupportThreadMember')
-    .values(membersOncePerUser.map(({userId, isStaff}) => ({threadId, userId, isStaff})))
+    .values(membersInUserIdOrder.map(({userId, isStaff}) => ({threadId, userId, isStaff})))
     .onConflict((oc) => oc.columns(['threadId', 'userId']).doNothing())
     .execute()
 }

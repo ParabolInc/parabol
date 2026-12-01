@@ -29,7 +29,7 @@ afterAll(async () => {
 })
 
 const STAFF_ADD = `mutation StaffAddSupportMessage($threadId: ID!, $content: String!, $isInternal: Boolean) { addSupportMessage(threadId: $threadId, content: $content, isInternal: $isInternal) { thread { status members { userId isStaff } } message { id isInternal author { userId isStaff } } } }`
-const READ_THREAD = `query ReadSupportThread($id: ID!) { viewer { supportThread(id: $id) { messages { plaintextContent isInternal author { userId name picture isStaff } } lastMessage { plaintextContent } } } }`
+const READ_THREAD = `query ReadSupportThread($id: ID!) { viewer { supportThread(id: $id) { unreadCount members { userId isStaff } messages { plaintextContent isInternal author { userId name picture isStaff } } lastMessage { plaintextContent } } } }`
 const CUSTOMER_READ_RESOLVER = `query CustomerReadsResolver($id: ID!) { viewer { supportThread(id: $id) { status resolvedBy { userId isStaff picture } } } }`
 const START_AS_STAFF = `mutation StartSupportThreadAsStaff($orgId: ID!, $content: String!) { createSupportThread(orgId: $orgId, content: $content, isStaffStarted: true) { thread { id subject isStaffStarted startedBy { userId isStaff } members { userId isStaff } messages { plaintextContent author { userId isStaff } } } user { supportInbox { openCount } } } }`
 
@@ -80,6 +80,22 @@ const getMemberRow = (threadId: number, userId: string) =>
     .where('threadId', '=', threadId)
     .where('userId', '=', userId)
     .executeTakeFirst()
+
+const getThreadStatusFields = (threadId: string) =>
+  pg
+    .selectFrom('SupportThread')
+    .select(['status', 'resolvedAt', 'resolvedBy', 'lastMessageAt'])
+    .where('id', '=', SupportThreadId.split(threadId)!)
+    .executeTakeFirstOrThrow()
+
+const getOrgName = async (orgId: string) => {
+  const {name} = await pg
+    .selectFrom('Organization')
+    .select('name')
+    .where('id', '=', orgId)
+    .executeTakeFirstOrThrow()
+  return name
+}
 
 const setOrgRole = (
   orgId: string,
@@ -169,6 +185,24 @@ test('an internal note reaches staff and never the customer and leaves the threa
     'Billing question'
   )
   expect(JSON.stringify(customerView)).not.toContain('Approved by Sales')
+  expect(customerView.data.viewer.supportThread.unreadCount).toBe(0)
+  expect(customerView.data.viewer.supportThread.members).toEqual([
+    {userId: customer.userId, isStaff: false},
+    {userId: null, isStaff: true}
+  ])
+  const superUserView = await sendPublic({
+    query: READ_THREAD,
+    variables: {id: threadId},
+    cookie: superUserCookie(superUser)
+  })
+  expect(superUserView.errors).toBeUndefined()
+  expect(superUserView.data.viewer.supportThread.messages).toContainEqual(
+    expect.objectContaining({plaintextContent: 'Approved by Sales', isInternal: true})
+  )
+  expect(superUserView.data.viewer.supportThread.members).toContainEqual({
+    userId: superUser.userId,
+    isStaff: true
+  })
   const waitingThreadIds = async () => {
     const inboxResult = await sendPublic({
       query: INBOX,
@@ -222,6 +256,33 @@ test('a Parabol employee who is a customer member still writes as a customer, an
     thread: {status: 'open'},
     message: {author: {userId: customer.userId, isStaff: false}}
   })
+})
+
+test('a Parabol employee who is a customer member writes an internal note as a customer, only staff read it, and the thread stays as it was', async () => {
+  const customer = await signUp()
+  const threadId = await startThread(customer, 'Can we pay by invoice?')
+  await resolveThread(customer, threadId)
+  const threadStatusBefore = await getThreadStatusFields(threadId)
+  const noteResult = await sendPublic({
+    query: STAFF_ADD,
+    variables: {threadId, content: doc('Checked with Sales myself'), isInternal: true},
+    cookie: superUserCookie(customer)
+  })
+  expect(noteResult.errors).toBeUndefined()
+  expect(noteResult.data.addSupportMessage.message).toMatchObject({
+    isInternal: true,
+    author: {userId: customer.userId, isStaff: false}
+  })
+  const internalFlagsReadWith = async (cookie: string) => {
+    const readResult = await sendPublic({query: READ_THREAD, variables: {id: threadId}, cookie})
+    expect(readResult.errors).toBeUndefined()
+    return readResult.data.viewer.supportThread.messages.map(
+      ({isInternal}: {isInternal: boolean}) => isInternal
+    )
+  }
+  expect(await internalFlagsReadWith(customer.cookie)).toEqual([false])
+  expect(await internalFlagsReadWith(superUserCookie(customer))).toEqual([false, true])
+  expect(await getThreadStatusFields(threadId)).toEqual(threadStatusBefore)
 })
 
 test.each([
@@ -320,6 +381,27 @@ test('a superuser reopens a resolved thread', async () => {
     resolvedAt: null,
     resolvedBy: null
   })
+  expect(await getMemberRow(SupportThreadId.split(threadId)!, superUser.userId)).toEqual({
+    isStaff: true
+  })
+})
+
+test('a superuser who resolves a thread that is already resolved joins as staff, and the resolution stays the customer’s', async () => {
+  const [customer, superUser] = await Promise.all([signUp(), signUp()])
+  const threadId = await startThread(customer, 'All sorted, thanks')
+  await resolveThread(customer, threadId)
+  const threadStatusBefore = await getThreadStatusFields(threadId)
+  expect(threadStatusBefore).toMatchObject({status: 'resolved', resolvedBy: customer.userId})
+  const resolveResult = await sendPublic({
+    query: SET_STATUS,
+    variables: {threadId, status: 'resolved'},
+    cookie: superUserCookie(superUser)
+  })
+  expect(resolveResult.errors).toBeUndefined()
+  expect(await getThreadStatusFields(threadId)).toEqual(threadStatusBefore)
+  expect(await getMemberRow(SupportThreadId.split(threadId)!, superUser.userId)).toEqual({
+    isStaff: true
+  })
 })
 
 test.each([
@@ -366,6 +448,27 @@ test('a superuser in the organization who adds themselves joins as staff', async
   expect(addResult.errors).toBeUndefined()
   expect(await getMemberRow(threadId, teammate.userId)).toEqual({isStaff: true})
 })
+
+test.each([
+  ['a made-up thread id', SupportThreadId.join(999999999)],
+  ['a thread id that does not parse', 'not-a-thread']
+])(
+  'a superuser adding someone to %s is not found, and nothing is written',
+  async (_idName, threadId) => {
+    const [customer, superUser] = await Promise.all([signUp(), signUp()])
+    const addResult = await sendPublic({
+      query: ADD_MEMBER,
+      variables: {threadId, userId: customer.userId},
+      cookie: superUserCookie(superUser)
+    })
+    expect(addResult.errors?.[0]).toMatchObject({
+      message: 'Support thread not found',
+      extensions: {code: 'NOT_FOUND'}
+    })
+    expect(await countRowsWrittenBy(superUser.userId)).toEqual({memberRows: 0, messageRows: 0})
+    expect(await countRowsWrittenBy(customer.userId)).toEqual({memberRows: 0, messageRows: 0})
+  }
+)
 
 test('a superuser who has not written in a thread cannot mark it seen, and gets no member row', async () => {
   const {threadId, staffReplyId} = await seedForNewCustomer()
@@ -478,11 +581,6 @@ test('a superuser who leaves out isStaffStarted cannot start a thread about an o
 test('an org with no billing leaders is refused, and a made-up org is not found', async () => {
   const [customer, superUser] = await Promise.all([signUp(), signUp()])
   await setOrgRole(customer.orgId, customer.userId, null)
-  const {name: orgName} = await pg
-    .selectFrom('Organization')
-    .select('name')
-    .where('id', '=', customer.orgId)
-    .executeTakeFirstOrThrow()
   const staffCredential = {cookie: superUserCookie(superUser)}
   const noLeadersResult = await startAsStaff(
     customer.orgId,
@@ -495,7 +593,7 @@ test('an org with no billing leaders is refused, and a made-up org is not found'
     doc('Is anyone in charge here?')
   )
   expect(noLeadersResult.errors?.[0]).toMatchObject({
-    message: `${orgName} has no billing leaders to write to`,
+    message: `${await getOrgName(customer.orgId)} has no billing leaders to write to`,
     extensions: {code: 'CONFLICT'}
   })
   expect(madeUpOrgResult.errors?.[0]).toMatchObject({
@@ -517,6 +615,61 @@ test('a replayed staff start makes one thread', async () => {
     firstStartResult.data.createSupportThread.thread.id
   )
   expect(await countOrgThreads(customer.orgId)).toBe(1)
+})
+
+test('a superuser who is also a billing leader of the org is in their staff-started thread once, as staff', async () => {
+  const customer = await signUp()
+  const employee = await joinOrg(customer)
+  await setOrgRole(customer.orgId, employee.userId, 'BILLING_LEADER')
+  const staffStartResult = await startAsStaff(
+    customer.orgId,
+    {cookie: superUserCookie(employee)},
+    doc('Checking in on your renewal')
+  )
+  expect(staffStartResult.errors).toBeUndefined()
+  const {members} = staffStartResult.data.createSupportThread.thread
+  expect(members.filter(({userId}: {userId: string}) => userId === employee.userId)).toEqual([
+    {userId: employee.userId, isStaff: true}
+  ])
+  expect(members).toContainEqual({userId: customer.userId, isStaff: false})
+})
+
+test('a superuser on the org who starts as a customer and then as staff with the same words gets two threads', async () => {
+  const customer = await signUp()
+  const employee = await joinOrg(customer)
+  const employeeCredential = {cookie: superUserCookie(employee)}
+  const content = doc('A quick question about seats')
+  const customerStartResult = await sendPublic({
+    query: CREATE,
+    variables: {orgId: customer.orgId, content},
+    ...employeeCredential
+  })
+  const staffStartResult = await startAsStaff(customer.orgId, employeeCredential, content)
+  expect(customerStartResult.errors).toBeUndefined()
+  expect(staffStartResult.errors).toBeUndefined()
+  expect(staffStartResult.data.createSupportThread.thread.id).not.toBe(
+    customerStartResult.data.createSupportThread.thread.id
+  )
+  expect(await countOrgThreads(customer.orgId)).toBe(2)
+})
+
+test('a superuser who is the org’s only billing leader has nobody to write to as staff, and nothing is written', async () => {
+  const customer = await signUp()
+  const employee = await joinOrg(customer)
+  await Promise.all([
+    setOrgRole(customer.orgId, customer.userId, null),
+    setOrgRole(customer.orgId, employee.userId, 'BILLING_LEADER')
+  ])
+  const staffStartResult = await startAsStaff(
+    customer.orgId,
+    {cookie: superUserCookie(employee)},
+    doc('Is anyone else in charge here?')
+  )
+  expect(staffStartResult.errors?.[0]).toMatchObject({
+    message: `${await getOrgName(customer.orgId)} has no billing leaders to write to`,
+    extensions: {code: 'CONFLICT'}
+  })
+  expect(await countOrgThreads(customer.orgId)).toBe(0)
 })
 
 test.each<[string, string, (customer: Customer, superUser: Customer) => Promise<WriteCredential>]>([
