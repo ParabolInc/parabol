@@ -191,7 +191,7 @@ test('a task that mentions someone outside the team notifies only the teammate',
 
 test('editing a task to mention someone outside the team notifies only the teammate', async () => {
   const {owner, member, outsider} = await setUpMentionTeam()
-  const created = await send(
+  const createTaskResult = await send(
     CREATE_TASK,
     {newTask: {teamId: owner.teamId, status: 'active'}},
     {cookie: owner.cookie}
@@ -201,7 +201,7 @@ test('editing a task to mention someone outside the team notifies only the teamm
     UPDATE_TASK,
     {
       updatedTask: {
-        id: created.createTask.task.id,
+        id: createTaskResult.createTask.task.id,
         content: paragraphWithMentions('Ship it ', mentionsOf([member, member, outsider]))
       }
     },
