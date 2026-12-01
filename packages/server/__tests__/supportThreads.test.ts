@@ -559,7 +559,7 @@ test('a reply from a staff member of the thread leaves a resolved thread resolve
   const res = await sendPublic({
     query: ADD,
     variables: {threadId: SupportThreadId.join(threadId), content: doc('Anything else?')},
-    cookie: staff.cookie
+    cookie: superUserCookie(staff)
   })
   expect(res.errors).toBeUndefined()
   expect(res.data.addSupportMessage.thread.status).toBe('resolved')
@@ -841,7 +841,7 @@ test('a staff member resolving shows the customer Parabol Support, never the sta
   const resolved = await sendPublic({
     query: SET_STATUS_AS_AUTHOR,
     variables: {threadId: id, status: 'resolved'},
-    cookie: staff.cookie
+    cookie: superUserCookie(staff)
   })
   const customerView = await sendPublic({
     query: SUPPORT_THREAD_RESOLVER,
@@ -850,18 +850,17 @@ test('a staff member resolving shows the customer Parabol Support, never the sta
   })
   expect(resolved.errors).toBeUndefined()
   expect(customerView.errors).toBeUndefined()
-  const expectedResolvedBy = {
-    userId: null,
-    isStaff: true,
-    picture: expect.stringMatching(/mark-color@3x\.png$/)
-  }
   expect(resolved.data.setSupportThreadStatus.thread).toEqual({
     status: 'resolved',
-    resolvedBy: expectedResolvedBy
+    resolvedBy: {userId: staff.userId, isStaff: true, picture: staffPicture}
   })
   expect(customerView.data.viewer.supportThread).toEqual({
     status: 'resolved',
-    resolvedBy: expectedResolvedBy
+    resolvedBy: {
+      userId: null,
+      isStaff: true,
+      picture: expect.stringMatching(/mark-color@3x\.png$/)
+    }
   })
   expect((await getSupportThreadStatus(threadId)).resolvedBy).toBe(staff.userId)
 })
@@ -933,7 +932,7 @@ test('an internal note can be marked seen only in a superuser session', async ()
 
   const asStaffMember = await sendPublic({query: SEEN, variables, cookie: staff.cookie})
   expect(asStaffMember.errors?.[0]).toMatchObject({
-    message: 'Support message not found',
+    message: 'Support thread not found',
     extensions: {code: 'NOT_FOUND'}
   })
   expect(await getLastSeenAt(threadId, staff.userId)).toBeNull()

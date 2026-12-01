@@ -10,5 +10,6 @@ export default async function isSupportStaffWriter(
 ): Promise<boolean> {
   const members = await dataLoader.get('supportThreadMembersByThreadId').load(threadId)
   const viewerMember = members.find(({userId}) => userId === viewerId)
-  return viewerMember ? viewerMember.isStaff : isSuperUser(authToken)
+  if (viewerMember && !viewerMember.isStaff) return false
+  return isSuperUser(authToken)
 }

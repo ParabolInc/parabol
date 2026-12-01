@@ -1,9 +1,11 @@
 import getKysely from '../postgres/getKysely'
 import doc from '../support/__tests__/doc'
+import {STAFF_REPLY_TEXT} from '../support/__tests__/supportSeed'
 import SupportMessageId from '../support/SupportMessageId'
 import SupportThreadId from '../support/SupportThreadId'
 import {createPatBearerToken, sendPublic, signUp} from './common'
 import {
+  ADD,
   ADD_MEMBER,
   allGrants,
   CREATE,
@@ -27,7 +29,7 @@ afterAll(async () => {
 })
 
 const STAFF_ADD = `mutation StaffAddSupportMessage($threadId: ID!, $content: String!, $isInternal: Boolean) { addSupportMessage(threadId: $threadId, content: $content, isInternal: $isInternal) { thread { status members { userId isStaff } } message { id isInternal author { userId isStaff } } } }`
-const CUSTOMER_READ = `query CustomerReadsThread($id: ID!) { viewer { supportThread(id: $id) { messages { plaintextContent isInternal author { userId name picture isStaff } } lastMessage { plaintextContent } } } }`
+const READ_THREAD = `query ReadSupportThread($id: ID!) { viewer { supportThread(id: $id) { messages { plaintextContent isInternal author { userId name picture isStaff } } lastMessage { plaintextContent } } } }`
 const CUSTOMER_READ_RESOLVER = `query CustomerReadsResolver($id: ID!) { viewer { supportThread(id: $id) { status resolvedBy { userId isStaff picture } } } }`
 const START_AS_STAFF = `mutation StartSupportThreadAsStaff($orgId: ID!, $content: String!) { createSupportThread(orgId: $orgId, content: $content, isStaffStarted: true) { thread { id subject isStaffStarted startedBy { userId isStaff } members { userId isStaff } messages { plaintextContent author { userId isStaff } } } user { supportInbox { openCount } } } }`
 
@@ -114,7 +116,7 @@ test('a superuser who is not in the thread replies as Parabol Support, and the t
     isStaff: true
   })
   const customerView = await sendPublic({
-    query: CUSTOMER_READ,
+    query: READ_THREAD,
     variables: {id: threadId},
     cookie: customer.cookie
   })
@@ -153,7 +155,7 @@ test('an internal note reaches staff and never the customer and leaves the threa
   expect(noteResult.errors).toBeUndefined()
   expect(noteResult.data.addSupportMessage.message.isInternal).toBe(true)
   const customerView = await sendPublic({
-    query: CUSTOMER_READ,
+    query: READ_THREAD,
     variables: {id: threadId},
     cookie: customer.cookie
   })
@@ -545,3 +547,68 @@ test.each<[string, string, (customer: Customer, superUser: Customer) => Promise<
   expect(staffStartResult.errors?.[0]).toMatchObject({message, extensions: {code: 'FORBIDDEN'}})
   expect(await countOrgThreads(customer.orgId)).toBe(0)
 })
+
+test('a staffer who is no longer a superuser cannot open or list a thread they worked in, and can again as a superuser', async () => {
+  const {staff, threadId} = await seedForNewCustomer()
+  const id = SupportThreadId.join(threadId)
+  const readAs = async (cookie: string) => {
+    const [listResult, openResult] = await Promise.all([
+      sendPublic({query: SUPPORT_THREADS, cookie}),
+      sendPublic({query: READ_THREAD, variables: {id}, cookie})
+    ])
+    expect(listResult.errors).toBeUndefined()
+    expect(openResult.errors).toBeUndefined()
+    return {
+      listedThreadIds: listResult.data.viewer.supportThreads.map(
+        (thread: {id: string}) => thread.id
+      ),
+      openedThread: openResult.data.viewer.supportThread
+    }
+  }
+  expect(await readAs(staff.cookie)).toEqual({listedThreadIds: [], openedThread: null})
+  expect(await readAs(superUserCookie(staff))).toEqual({
+    listedThreadIds: [id],
+    openedThread: expect.objectContaining({lastMessage: {plaintextContent: STAFF_REPLY_TEXT}})
+  })
+})
+
+test.each<[string, string, (seededCustomer: SeededCustomer) => Promise<Record<string, string>>]>([
+  [
+    'reply',
+    ADD,
+    async ({threadId}) => ({
+      threadId: SupportThreadId.join(threadId),
+      content: doc('Still looking into it')
+    })
+  ],
+  [
+    'resolve the thread',
+    SET_STATUS,
+    async ({threadId}) => ({threadId: SupportThreadId.join(threadId), status: 'resolved'})
+  ],
+  [
+    'add someone',
+    ADD_MEMBER,
+    async ({customer, threadId}) => ({
+      threadId: SupportThreadId.join(threadId),
+      userId: (await joinOrg(customer)).userId
+    })
+  ]
+])(
+  'a staffer who is no longer a superuser cannot %s, nothing is written, and they can again as a superuser',
+  async (_write, query, getVariables) => {
+    const seededCustomer = await seedForNewCustomer()
+    const {customer, staff} = seededCustomer
+    const variables = await getVariables(seededCustomer)
+    const threadBefore = await snapshotSupportThread(seededCustomer, customer.userId)
+    const formerStaffResult = await sendPublic({query, variables, cookie: staff.cookie})
+    expect(formerStaffResult.errors?.[0]).toMatchObject({
+      message: 'Support thread not found',
+      extensions: {code: 'NOT_FOUND'}
+    })
+    expect(await snapshotSupportThread(seededCustomer, customer.userId)).toEqual(threadBefore)
+    const superUserResult = await sendPublic({query, variables, cookie: superUserCookie(staff)})
+    expect(superUserResult.errors).toBeUndefined()
+    expect(await snapshotSupportThread(seededCustomer, customer.userId)).not.toEqual(threadBefore)
+  }
+)

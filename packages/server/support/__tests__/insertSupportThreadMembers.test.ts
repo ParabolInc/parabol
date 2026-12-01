@@ -127,6 +127,7 @@ test.each<[string, boolean | null, 'su' | null, boolean]>([
   ['a superuser with no row', null, 'su', true],
   ['a customer with no row', null, null, false],
   ['a superuser with a staff row', true, 'su', true],
+  ['a staff row holder who is no longer a superuser', true, null, false],
   ['a superuser who is a customer member', false, 'su', false]
 ])('%s writes as staff: %s', async (_name, rowIsStaff, rol, expected) => {
   if (rowIsStaff !== null) {

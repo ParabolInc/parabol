@@ -1,3 +1,4 @@
+import AuthToken from '../../database/types/AuthToken'
 import {getNewDataLoader} from '../../dataloader/getNewDataLoader'
 import generateUID from '../../generateUID'
 import getKysely from '../../postgres/getKysely'
@@ -35,6 +36,9 @@ const getLoader = () => {
   loaders.push(loader)
   return loader
 }
+
+const getMember = (userId: string, rol: 'su' | null = null) =>
+  getSupportThreadMember(threadId, userId, new AuthToken({sub: userId, tms: [], rol}), getLoader())
 
 const setTeammateRemovedAt = (removedAt: Date | null) =>
   pg.updateTable('OrganizationUser').set({removedAt}).where('id', '=', teammateOrgUserId).execute()
@@ -96,7 +100,7 @@ test('a thread id round-trips, and nothing else reads as one', () => {
 })
 
 test('a member still in the org can open the thread', async () => {
-  expect(await getSupportThreadMember(threadId, customerId, getLoader())).toMatchObject({
+  expect(await getMember(customerId)).toMatchObject({
     userId: customerId,
     isStaff: false
   })
@@ -104,20 +108,26 @@ test('a member still in the org can open the thread', async () => {
 
 test('a member removed from the org cannot, and gets it back when re-added', async () => {
   await setTeammateRemovedAt(new Date())
-  expect(await getSupportThreadMember(threadId, teammateId, getLoader())).toBeNull()
+  expect(await getMember(teammateId)).toBeNull()
   await setTeammateRemovedAt(null)
-  expect(await getSupportThreadMember(threadId, teammateId, getLoader())).toMatchObject({
+  expect(await getMember(teammateId)).toMatchObject({
     userId: teammateId
   })
 })
 
-test('a staff member can open it without being in the org', async () => {
-  expect(await getSupportThreadMember(threadId, staffId, getLoader())).toMatchObject({
-    isStaff: true
-  })
+test('a staff member can open it without being in the org while they are a superuser, and not after', async () => {
+  expect(await getMember(staffId, 'su')).toMatchObject({isStaff: true})
+  expect(await getMember(staffId)).toBeNull()
 })
 
 test('someone with no membership, or a thread that does not exist, gets nothing', async () => {
-  expect(await getSupportThreadMember(threadId, strangerId, getLoader())).toBeNull()
-  expect(await getSupportThreadMember(-1, customerId, getLoader())).toBeNull()
+  expect(await getMember(strangerId, 'su')).toBeNull()
+  expect(
+    await getSupportThreadMember(
+      -1,
+      customerId,
+      new AuthToken({sub: customerId, tms: []}),
+      getLoader()
+    )
+  ).toBeNull()
 })

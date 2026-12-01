@@ -934,10 +934,10 @@ const User: ReqResolvers<'User'> = {
     const {provider, scopes} = authorization
     return {name: provider.name, scopes, redirectUri: request.redirectUri}
   },
-  supportThreads: async ({id: userId}, {status}, {dataLoader}) => {
+  supportThreads: async ({id: userId}, {status}, {authToken, dataLoader}) => {
     const threads = await dataLoader.get('supportThreadsByUserId').load(userId)
     const members = await Promise.all(
-      threads.map(({id}) => getSupportThreadMember(id, userId, dataLoader))
+      threads.map(({id}) => getSupportThreadMember(id, userId, authToken, dataLoader))
     )
     return threads.filter((thread, idx) => members[idx] && (!status || thread.status === status))
   },
