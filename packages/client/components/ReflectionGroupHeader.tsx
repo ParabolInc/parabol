@@ -63,7 +63,7 @@ const ReflectionGroupHeader = forwardRef((props: Props, ref: Ref<HTMLDivElement>
 
   return (
     <div
-      className='relative mx-3 flex min-h-8 w-full max-w-74 shrink items-center justify-between gap-2 pr-2 pl-4 text-[14px]'
+      className='relative mx-3 flex w-full max-w-74 shrink-0 items-start justify-between gap-2 py-1.5 pr-2 pl-4 text-[14px]'
       ref={ref}
     >
       <ReflectionGroupTitleEditor
@@ -76,17 +76,19 @@ const ReflectionGroupHeader = forwardRef((props: Props, ref: Ref<HTMLDivElement>
       {phaseType === GROUP && (
         <BaseTag
           className={cn(
-            'mr-1 shrink-0',
+            'mt-0.5 mr-1 shrink-0',
             dialogClosed ? 'bg-slate-600 text-white' : 'bg-surface-card text-fg-primary'
           )}
         >{`${reflections.length} ${plural(reflections.length, 'Card')}`}</BaseTag>
       )}
       {phaseType === VOTE && (
-        <ReflectionGroupVoting
-          isExpanded={isExpanded}
-          reflectionGroup={reflectionGroup}
-          meeting={meeting}
-        />
+        <div className='-my-0.5'>
+          <ReflectionGroupVoting
+            isExpanded={isExpanded}
+            reflectionGroup={reflectionGroup}
+            meeting={meeting}
+          />
+        </div>
       )}
     </div>
   )

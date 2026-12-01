@@ -7,6 +7,9 @@ import useFlipDeal from './useFlipDeal'
 import {PortalStatus} from './usePortal'
 import useRefState from './useRefState'
 
+// The title and votes sit 4px higher in an open group's header than in a collapsed group's title section
+const HEADER_OFFSET_TOP = -4
+
 const shrinkGroupOnExpand = (groupEl: HTMLDivElement) => {
   const {style, scrollHeight} = groupEl
   style.transition = `height ${Times.REFLECTION_DROP_DURATION}ms, padding-bottom ${Times.REFLECTION_DROP_DURATION}ms`
@@ -39,6 +42,7 @@ const useExpandedReflections = (
   })
   const [modalHeaderRef, headerReverse] = useFlip({
     firstRef: headerRef,
+    offsetTop: HEADER_OFFSET_TOP,
     isGroup
   })
   const [setItemsRef, itemsReverse] = useFlipDeal(count)
