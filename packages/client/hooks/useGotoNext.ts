@@ -1,14 +1,19 @@
 import graphql from 'babel-plugin-relay/macro'
-import {useCallback, useRef} from 'react'
+import {type KeyboardEvent, useCallback, useRef} from 'react'
 import {readInlineData} from 'relay-runtime'
 import type {useGotoNext_meeting$key} from '~/__generated__/useGotoNext_meeting.graphql'
 import findStageAfterId from '../utils/meetings/findStageAfterId'
 import findStageById from '../utils/meetings/findStageById'
 import type useGotoStageId from './useGotoStageId'
 
+// A stage can hold steps of its own, like a retro's Team Health check. The arrow keys go through
+// those before they leave the stage. Returns false when there is no step in that direction
+export type StepWithinStage = (direction: 'next' | 'prev') => boolean
+
 export const useGotoNext = (
   meetingRef: useGotoNext_meeting$key,
-  gotoStageId: ReturnType<typeof useGotoStageId>
+  gotoStageId: ReturnType<typeof useGotoStageId>,
+  stepWithinStage?: StepWithinStage
 ) => {
   const ref = useRef<HTMLButtonElement>(null)
   const meeting = readInlineData(
@@ -30,6 +35,7 @@ export const useGotoNext = (
   )
   const gotoNext = useCallback(
     (options: {isHotkey?: boolean} = {}) => {
+      if (options.isHotkey && stepWithinStage?.('next')) return
       const {localStage, phases} = meeting
       const {id: localStageId} = localStage
       const currentStageRes = findStageById(phases, localStageId)
@@ -45,9 +51,20 @@ export const useGotoNext = (
         ref.current && ref.current.focus()
       }
     },
-    [gotoStageId, meeting]
+    [gotoStageId, meeting, stepWithinStage]
   )
-  return {gotoNext, ref}
+  // The hotkeys only work while nothing has focus, so the button steps on its own arrow keys. A step
+  // lets go of the focus, so the hotkeys take the next key, and past the last step one press focuses
+  // the button instead of moving the whole team on. Stopping the event keeps the hotkeys, which then
+  // see nothing focused, from stepping again
+  const stepOnArrowKey = (e: KeyboardEvent) => {
+    const direction = e.key === 'ArrowRight' ? 'next' : e.key === 'ArrowLeft' ? 'prev' : null
+    if (!direction || !stepWithinStage?.(direction)) return false
+    e.stopPropagation()
+    ref.current?.blur()
+    return true
+  }
+  return {gotoNext, stepOnArrowKey, ref}
 }
 
 export default useGotoNext

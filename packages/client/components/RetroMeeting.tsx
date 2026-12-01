@@ -9,6 +9,7 @@ import useAtmosphere from '../hooks/useAtmosphere'
 import type useGotoStageId from '../hooks/useGotoStageId'
 import useMeeting from '../hooks/useMeeting'
 import useRightDrawer from '../hooks/useRightDrawer'
+import useStepThroughTeamHealthInRetro from '../hooks/useStepThroughTeamHealthInRetro'
 import useTeamHealthCheckInRetro from '../hooks/useTeamHealthCheckInRetro'
 import type LocalAtmosphere from '../modules/demo/LocalAtmosphere'
 import NewMeetingAvatarGroup from '../modules/meeting/components/MeetingAvatarGroup/NewMeetingAvatarGroup'
@@ -74,6 +75,7 @@ const RetroMeeting = (props: Props) => {
       fragment RetroMeeting_meeting on RetrospectiveMeeting {
         ...MeetingControlBar_meeting
         ...useMeeting_meeting
+        ...useStepThroughTeamHealthInRetro_meeting
         ...getMissingMeetingPhaseError_meeting
         ...RetroMeetingSidebar_meeting
         ...NewMeetingCheckIn_meeting
@@ -122,8 +124,9 @@ const RetroMeeting = (props: Props) => {
     `,
     meetingRef
   )
+  const stepWithinStage = useStepThroughTeamHealthInRetro(meeting)
   const {toggleSidebar, handleGotoNext, gotoStageId, safeRoute, handleMenuClick, demoPortal} =
-    useMeeting(meeting)
+    useMeeting(meeting, stepWithinStage)
   const atmosphere = useAtmosphere()
   const {id: meetingId, showSidebar, localPhase, meetingSeries, rightDrawerOpen} = meeting
   const {phases, teamHealthMeeting} = meeting
