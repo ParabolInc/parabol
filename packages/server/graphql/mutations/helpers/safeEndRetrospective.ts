@@ -52,11 +52,13 @@ const summarizeRetroMeeting = async (meeting: RetrospectiveMeeting, context: Int
 const safeEndRetrospective = async ({
   meeting,
   context,
-  info
+  info,
+  isSeriesEnd
 }: {
   meeting: RetrospectiveMeeting
   context: InternalContext
   info: GraphQLResolveInfo
+  isSeriesEnd: boolean
 }) => {
   const {socketId: mutatorId, dataLoader} = context
   const {id: meetingId, phases, facilitatorStageId, teamId} = meeting
@@ -129,7 +131,11 @@ const safeEndRetrospective = async ({
   }
   const [page, updatedTaskIds] = await Promise.all([
     // the promise only creates the initial page, the page blocks are generated and sent after resolving
-    publishSummaryPage(meetingId, context, info, doneTasksArchived).catch((e) => {
+    publishSummaryPage(meetingId, context, info, {
+      lastActivityAt: meeting.updatedAt,
+      isSeriesEnd,
+      contentReady: doneTasksArchived
+    }).catch((e) => {
       logError(e instanceof Error ? e : new Error(`publishSummaryPage failed: ${e}`), {
         tags: {meetingId, op: 'publishSummaryPage'}
       })

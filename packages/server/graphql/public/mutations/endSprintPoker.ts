@@ -91,7 +91,10 @@ const endSprintPoker: MutationResolvers['endSprintPoker'] = async (
       })
   )
   const [page] = await Promise.all([
-    publishSummaryPage(meetingId, context, info).catch((e) => {
+    publishSummaryPage(meetingId, context, info, {
+      lastActivityAt: meeting.updatedAt,
+      isSeriesEnd: false
+    }).catch((e) => {
       logError(e instanceof Error ? e : new Error(`publishSummaryPage failed: ${e}`), {
         tags: {meetingId, op: 'publishSummaryPage'}
       })
