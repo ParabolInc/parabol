@@ -1,9 +1,11 @@
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {TeamHealthMeeting_meeting$key} from '~/__generated__/TeamHealthMeeting_meeting.graphql'
+import type {TakeArrowStep} from '../hooks/useGotoNext'
 import useMeeting from '../hooks/useMeeting'
 import useRightDrawer from '../hooks/useRightDrawer'
 import NewMeetingAvatarGroup from '../modules/meeting/components/MeetingAvatarGroup/NewMeetingAvatarGroup'
+import getAdjacentTeamHealthStageId from '../utils/meetings/getAdjacentTeamHealthStageId'
 import MeetingLockedOverlay from './MeetingLockedOverlay'
 import MeetingStyles from './MeetingStyles'
 import MeetingTopBar from './MeetingTopBar'
@@ -29,6 +31,7 @@ const TeamHealthMeeting = (props: Props) => {
         ...TeamHealthDiscussionDrawer_meeting
         ...NewMeetingAvatarGroup_meeting
         ...getTeamHealthDiscussionId_meeting
+        ...getAdjacentTeamHealthStageId_meeting
         id
         showSidebar
         rightDrawerOpen
@@ -36,7 +39,17 @@ const TeamHealthMeeting = (props: Props) => {
     `,
     meetingRef
   )
-  const {gotoStageId, safeRoute, toggleSidebar, handleMenuClick} = useMeeting(meeting)
+  // every stage is open to everyone, so an arrow key never waits for the facilitator to complete one.
+  // The check takes the key even on its first and last pages, where there is nowhere to go
+  const takeArrowStep: TakeArrowStep = (direction, gotoStageId) => {
+    const stageId = getAdjacentTeamHealthStageId(meeting, direction)
+    if (stageId) gotoStageId(stageId)
+    return true
+  }
+  const {gotoStageId, safeRoute, toggleSidebar, handleMenuClick} = useMeeting(
+    meeting,
+    takeArrowStep
+  )
   const [toggleDrawer] = useRightDrawer(meeting.id)
   if (!safeRoute) return null
   const {showSidebar, rightDrawerOpen} = meeting

@@ -6,14 +6,17 @@ import findStageAfterId from '../utils/meetings/findStageAfterId'
 import findStageById from '../utils/meetings/findStageById'
 import type useGotoStageId from './useGotoStageId'
 
-// A stage can hold steps of its own, like a retro's Team Health check. The arrow keys go through
-// those before they leave the stage. Returns false when there is no step in that direction
-export type StepWithinStage = (direction: 'next' | 'prev') => boolean
+// A meeting can step on the arrow keys its own way, like a Team Health check or a retro showing one.
+// Returns false to leave the key to the meeting's stages
+export type TakeArrowStep = (
+  direction: 'next' | 'prev',
+  gotoStageId: ReturnType<typeof useGotoStageId>
+) => boolean
 
 export const useGotoNext = (
   meetingRef: useGotoNext_meeting$key,
   gotoStageId: ReturnType<typeof useGotoStageId>,
-  stepWithinStage?: StepWithinStage
+  takeArrowStep?: TakeArrowStep
 ) => {
   const ref = useRef<HTMLButtonElement>(null)
   const meeting = readInlineData(
@@ -35,7 +38,7 @@ export const useGotoNext = (
   )
   const gotoNext = useCallback(
     (options: {isHotkey?: boolean} = {}) => {
-      if (options.isHotkey && stepWithinStage?.('next')) return
+      if (options.isHotkey && takeArrowStep?.('next', gotoStageId)) return
       const {localStage, phases} = meeting
       const {id: localStageId} = localStage
       const currentStageRes = findStageById(phases, localStageId)
@@ -51,7 +54,7 @@ export const useGotoNext = (
         ref.current && ref.current.focus()
       }
     },
-    [gotoStageId, meeting, stepWithinStage]
+    [gotoStageId, meeting, takeArrowStep]
   )
   // The hotkeys only work while nothing has focus, so the button steps on its own arrow keys. A step
   // lets go of the focus, so the hotkeys take the next key, and past the last step one press focuses
@@ -59,7 +62,7 @@ export const useGotoNext = (
   // see nothing focused, from stepping again
   const stepOnArrowKey = (e: KeyboardEvent) => {
     const direction = e.key === 'ArrowRight' ? 'next' : e.key === 'ArrowLeft' ? 'prev' : null
-    if (!direction || !stepWithinStage?.(direction)) return false
+    if (!direction || !takeArrowStep?.(direction, gotoStageId)) return false
     e.stopPropagation()
     ref.current?.blur()
     return true

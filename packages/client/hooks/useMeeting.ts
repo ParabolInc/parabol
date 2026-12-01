@@ -6,7 +6,7 @@ import useBreakpoint from './useBreakpoint'
 import useDemoMeeting from './useDemoMeeting'
 import useDocumentTitle from './useDocumentTitle'
 import useEndMeetingHotkey from './useEndMeetingHotkey'
-import useGotoNext, {type StepWithinStage} from './useGotoNext'
+import useGotoNext, {type TakeArrowStep} from './useGotoNext'
 import useGotoNextHotkey from './useGotoNextHotkey'
 import useGotoPrevHotkey from './useGotoPrevHotkey'
 import useGotoStageId from './useGotoStageId'
@@ -15,7 +15,7 @@ import useMeetingLocalState from './useMeetingLocalState'
 import useMobileSidebarDefaultClosed from './useMobileSidebarDefaultClosed'
 import useToggleSidebar from './useToggleSidebar'
 
-const useMeeting = (meetingRef: useMeeting_meeting$key, stepWithinStage?: StepWithinStage) => {
+const useMeeting = (meetingRef: useMeeting_meeting$key, takeArrowStep?: TakeArrowStep) => {
   const meeting = readInlineData(
     graphql`
       fragment useMeeting_meeting on NewMeeting @inline {
@@ -37,11 +37,11 @@ const useMeeting = (meetingRef: useMeeting_meeting$key, stepWithinStage?: StepWi
   const {id: meetingId, meetingType, name: meetingName, team} = meeting
   const {name: teamName} = team
   const gotoStageId = useGotoStageId(meeting)
-  const handleGotoNext = useGotoNext(meeting, gotoStageId, stepWithinStage)
+  const handleGotoNext = useGotoNext(meeting, gotoStageId, takeArrowStep)
   const safeRoute = useMeetingLocalState(meeting)
   useEndMeetingHotkey(meetingId, meetingType)
   useGotoNextHotkey(handleGotoNext.gotoNext)
-  useGotoPrevHotkey(meeting, gotoStageId, stepWithinStage)
+  useGotoPrevHotkey(meeting, gotoStageId, takeArrowStep)
   const demoPortal = useDemoMeeting()
   useDocumentTitle(`${meetingName} | ${teamName}`, meetingName)
   const isDesktop = useBreakpoint(Breakpoint.SIDEBAR_LEFT)

@@ -124,9 +124,9 @@ const RetroMeeting = (props: Props) => {
     `,
     meetingRef
   )
-  const stepWithinStage = useStepThroughTeamHealthInRetro(meeting)
+  const takeArrowStep = useStepThroughTeamHealthInRetro(meeting)
   const {toggleSidebar, handleGotoNext, gotoStageId, safeRoute, handleMenuClick, demoPortal} =
-    useMeeting(meeting, stepWithinStage)
+    useMeeting(meeting, takeArrowStep)
   const atmosphere = useAtmosphere()
   const {id: meetingId, showSidebar, localPhase, meetingSeries, rightDrawerOpen} = meeting
   const {phases, teamHealthMeeting} = meeting

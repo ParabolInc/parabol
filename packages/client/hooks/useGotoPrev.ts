@@ -3,13 +3,13 @@ import {useCallback} from 'react'
 import {readInlineData} from 'relay-runtime'
 import type {useGotoPrev_meeting$key} from '~/__generated__/useGotoPrev_meeting.graphql'
 import findStageBeforeId from '../utils/meetings/findStageBeforeId'
-import type {StepWithinStage} from './useGotoNext'
+import type {TakeArrowStep} from './useGotoNext'
 import type useGotoStageId from './useGotoStageId'
 
 export const useGotoPrev = (
   meetingRef: useGotoPrev_meeting$key,
   gotoStageId: ReturnType<typeof useGotoStageId>,
-  stepWithinStage?: StepWithinStage
+  takeArrowStep?: TakeArrowStep
 ) => {
   const meeting = readInlineData(
     graphql`
@@ -28,7 +28,7 @@ export const useGotoPrev = (
     meetingRef
   )
   return useCallback(() => {
-    if (stepWithinStage?.('prev')) return
+    if (takeArrowStep?.('prev', gotoStageId)) return
     const {localStage, phases} = meeting
     const {id: localStageId} = localStage
     const nextStageRes = findStageBeforeId(phases, localStageId)
@@ -39,7 +39,7 @@ export const useGotoPrev = (
     gotoStageId(nextStageId).catch(() => {
       /*ignore*/
     })
-  }, [gotoStageId, meeting, stepWithinStage])
+  }, [gotoStageId, meeting, takeArrowStep])
 }
 
 export default useGotoPrev

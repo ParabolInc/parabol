@@ -1,17 +1,16 @@
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {useStepThroughTeamHealthInRetro_meeting$key} from '~/__generated__/useStepThroughTeamHealthInRetro_meeting.graphql'
-import findStageAfterId from '../utils/meetings/findStageAfterId'
-import findStageBeforeId from '../utils/meetings/findStageBeforeId'
+import getAdjacentTeamHealthStageId from '../utils/meetings/getAdjacentTeamHealthStageId'
 import getTeamHealthCheckShownInRetro from '../utils/meetings/getTeamHealthCheckShownInRetro'
-import type {StepWithinStage} from './useGotoNext'
+import type {TakeArrowStep} from './useGotoNext'
 import useGotoTeamHealthStageInRetro from './useGotoTeamHealthStageInRetro'
 
-// a retro's Team Health stage holds its whole check, so the arrow keys step through the check's intro,
-// questions and results. Until the reveal every result stage shows the same waiting room, the last step
+// a retro's Team Health stage holds its whole check, so the arrow keys step through the check's pages
+// before they leave the stage
 const useStepThroughTeamHealthInRetro = (
   meetingRef: useStepThroughTeamHealthInRetro_meeting$key
-): StepWithinStage => {
+): TakeArrowStep => {
   const meeting = useFragment(
     graphql`
       fragment useStepThroughTeamHealthInRetro_meeting on RetrospectiveMeeting {
@@ -21,23 +20,8 @@ const useStepThroughTeamHealthInRetro = (
           phaseType
         }
         teamHealthMeeting {
+          ...getAdjacentTeamHealthStageId_meeting
           endedAt
-          localPhase {
-            phaseType
-            stages {
-              id
-            }
-          }
-          localStage {
-            id
-          }
-          phases {
-            phaseType
-            stages {
-              id
-              isNavigable
-            }
-          }
         }
       }
     `,
@@ -48,16 +32,9 @@ const useStepThroughTeamHealthInRetro = (
   return (direction) => {
     const check = getTeamHealthCheckShownInRetro(meeting)
     if (!check || meeting.localPhase?.phaseType !== 'TEAM_HEALTH') return false
-    const {endedAt, localPhase, localStage, phases} = check
-    const isInWaitingRoom = !endedAt && localPhase?.phaseType === 'TEAM_HEALTH_RESULT'
-    const currentStage = isInWaitingRoom ? localPhase.stages[0] : localStage
-    if (!currentStage || (isInWaitingRoom && direction === 'next')) return false
-    const adjacentStageRes =
-      direction === 'next'
-        ? findStageAfterId(phases, currentStage.id)
-        : findStageBeforeId(phases, currentStage.id)
-    if (!adjacentStageRes?.stage.isNavigable) return false
-    gotoCheckStage(adjacentStageRes.stage.id)
+    const stageId = getAdjacentTeamHealthStageId(check, direction)
+    if (!stageId) return false
+    gotoCheckStage(stageId)
     return true
   }
 }

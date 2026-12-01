@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useRef} from 'react'
 import handleHotkey from '../utils/meetings/handleHotkey'
-import type {StepWithinStage} from './useGotoNext'
+import type {TakeArrowStep} from './useGotoNext'
 import useGotoPrev from './useGotoPrev'
 import type useGotoStageId from './useGotoStageId'
 import useHotkey from './useHotkey'
@@ -8,9 +8,9 @@ import useHotkey from './useHotkey'
 const useGotoPrevHotkey = (
   meetingRef: any,
   gotoStageId: ReturnType<typeof useGotoStageId>,
-  stepWithinStage?: StepWithinStage
+  takeArrowStep?: TakeArrowStep
 ) => {
-  const gotoPrev = useGotoPrev(meetingRef, gotoStageId, stepWithinStage)
+  const gotoPrev = useGotoPrev(meetingRef, gotoStageId, takeArrowStep)
   const latestHandler = useRef<typeof gotoPrev>(undefined)
   useEffect(() => {
     latestHandler.current = gotoPrev
