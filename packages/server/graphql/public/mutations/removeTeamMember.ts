@@ -1,6 +1,7 @@
 import {GraphQLError} from 'graphql'
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import TeamMemberId from '../../../../client/shared/gqlIds/TeamMemberId'
+import publishUnreadCount from '../../../notifications/publishUnreadCount'
 import {getUserId} from '../../../utils/authorization'
 import publish from '../../../utils/publish'
 import removeTeamMembers from '../../mutations/helpers/removeTeamMembers'
@@ -37,6 +38,7 @@ const removeTeamMember: MutationResolvers['removeTeamMember'] = async (
   const teamMembers = await dataLoader.get('teamMembersByTeamId').load(teamId)
   const tms = await dataLoader.get('teamIdsByUserId').load(userId)
   publish(SubscriptionChannel.NOTIFICATION, userId, 'AuthTokenPayload', {tms})
+  publishUnreadCount([userId])
   const taskIds = [...archivedTaskIds, ...reassignedTaskIds]
   const data = {teamId, teamMemberId, taskIds, notificationId: notificationIds[0], userId}
   publish(SubscriptionChannel.TEAM, teamId, 'RemoveTeamMemberPayload', data, subOptions)

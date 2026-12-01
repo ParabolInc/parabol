@@ -1,10 +1,8 @@
 import {GraphQLError} from 'graphql'
-import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import type Stripe from 'stripe'
 import terminateSubscription from '../../../billing/helpers/terminateSubscription'
 import generateUID from '../../../generateUID'
-import getKysely from '../../../postgres/getKysely'
-import publish from '../../../utils/publish'
+import insertAndPublishNotifications from '../../../notifications/insertAndPublishNotifications'
 import {getStripeManager} from '../../../utils/stripe'
 import type {MutationResolvers} from '../resolverTypes'
 
@@ -18,7 +16,6 @@ const stripeFailPayment: MutationResolvers['stripeFailPayment'] = async (
   {invoiceId},
   {dataLoader}
 ) => {
-  const pg = getKysely()
   const manager = getStripeManager()
 
   // VALIDATION
@@ -100,12 +97,7 @@ const stripeFailPayment: MutationResolvers['stripeFailPayment'] = async (
     userId
   }))
 
-  await pg.insertInto('Notification').values(notifications).execute()
-
-  notifications.forEach((notification) => {
-    const data = {orgId, notificationId: notification.id}
-    publish(SubscriptionChannel.NOTIFICATION, orgId, 'StripeFailPaymentPayload', data)
-  })
+  await insertAndPublishNotifications(notifications)
 
   const notificationId = notifications?.[0]?.id
   const data = {orgId, notificationId}

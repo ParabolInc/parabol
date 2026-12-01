@@ -6,6 +6,7 @@ import {
   SubscriptionChannel
 } from '../../../../client/types/constEnums'
 import AuthToken from '../../../database/types/AuthToken'
+import publishUnreadCount from '../../../notifications/publishUnreadCount'
 import acceptTeamInvitationSafe from '../../../safeMutations/acceptTeamInvitation'
 import {setAuthCookie} from '../../../utils/authCookie'
 import {getUserId, isTeamMember} from '../../../utils/authorization'
@@ -118,6 +119,7 @@ const acceptTeamInvitation: MutationResolvers['acceptTeamInvitation'] = async (
   publish(SubscriptionChannel.NOTIFICATION, viewerId, 'AuthTokenPayload', {
     tms
   })
+  publishUnreadCount([viewerId])
   // https://github.com/ParabolInc/parabol/issues/11167 We need to sleep a bit to let the new authToken propagate
   // To all of the viewer's subscribers (they may have 2 tabs open)
 

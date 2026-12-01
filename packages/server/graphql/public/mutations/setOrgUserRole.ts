@@ -1,24 +1,18 @@
 import {GraphQLError} from 'graphql'
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import generateUID from '../../../generateUID'
+import insertAndPublishNotifications from '../../../notifications/insertAndPublishNotifications'
 import getKysely from '../../../postgres/getKysely'
 import {getUserId, isSuperUser} from '../../../utils/authorization'
 import publish from '../../../utils/publish'
 import type {MutationResolvers} from '../resolverTypes'
 
-const addNotifications = async (orgId: string, userId: string) => {
-  const pg = getKysely()
-  const promotionNotificationId = generateUID()
-  await pg
-    .insertInto('Notification')
-    .values({
-      id: promotionNotificationId,
-      type: 'PROMOTE_TO_BILLING_LEADER',
-      orgId,
-      userId
-    })
-    .execute()
-  return [promotionNotificationId]
+const addNotifications = async (orgId: string, userId: string, mutatorId?: string) => {
+  const promotionNotifications = await insertAndPublishNotifications(
+    [{id: generateUID(), type: 'PROMOTE_TO_BILLING_LEADER', orgId, userId}],
+    mutatorId
+  )
+  return promotionNotifications.map(({id}) => id)
 }
 
 const setOrgUserRole: MutationResolvers['setOrgUserRole'] = async (
@@ -81,7 +75,7 @@ const setOrgUserRole: MutationResolvers['setOrgUserRole'] = async (
 
   // Don't add notification when promoting to org admin.
   const notificationIdsAdded =
-    roleToSet === 'BILLING_LEADER' ? await addNotifications(orgId, userId) : []
+    roleToSet === 'BILLING_LEADER' ? await addNotifications(orgId, userId, mutatorId) : []
 
   const data = {orgId, organizationUserId, notificationIdsAdded}
   publish(SubscriptionChannel.ORGANIZATION, orgId, 'SetOrgUserRolePayload', data, subOptions)

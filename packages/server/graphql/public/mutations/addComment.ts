@@ -92,10 +92,10 @@ const addComment: MutationResolvers['addComment'] = async (
   if (discussion.discussionTopicType === 'teamPromptResponse') {
     const {userId: responseUserId} = TeamMemberId.split(discussion.discussionTopicId)
 
-    const isResponseAuthorOnTeam =
+    const shouldNotifyResponseAuthor =
       responseUserId !== viewerId &&
       (await getRecipientsOnTeam([responseUserId], discussion.teamId, dataLoader)).length > 0
-    if (isResponseAuthorOnTeam) {
+    if (shouldNotifyResponseAuthor) {
       const notification = {
         id: generateUID(),
         type: 'RESPONSE_REPLIED' as const,

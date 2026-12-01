@@ -1,6 +1,7 @@
 import {GraphQLError} from 'graphql'
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import {BATCH_ORG_USER_REMOVAL_LIMIT} from '../../../../client/utils/constants'
+import publishUnreadCount from '../../../notifications/publishUnreadCount'
 import {
   getUserId,
   isSuperUser,
@@ -100,6 +101,7 @@ const removeOrgUsers: MutationResolvers['removeOrgUsers'] = async (
 
   removedUsers.forEach(({userId, tms}) => {
     publish(SubscriptionChannel.NOTIFICATION, userId, 'AuthTokenPayload', {tms})
+    publishUnreadCount([userId])
   })
 
   publish(SubscriptionChannel.ORGANIZATION, orgId, 'RemoveOrgUsersPayload', data, subOptions)

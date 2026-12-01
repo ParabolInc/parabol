@@ -1,6 +1,7 @@
 import SCIMMY from 'scimmy'
 import generateUID from '../generateUID'
 import isValid from '../graphql/isValid'
+import insertAndPublishNotifications from '../notifications/insertAndPublishNotifications'
 import getKysely from '../postgres/getKysely'
 import removeMeetingTemplatesForTeam from '../postgres/queries/removeMeetingTemplatesForTeam'
 import safeArchiveTeam from '../safeMutations/safeArchiveTeam'
@@ -50,11 +51,9 @@ SCIMMY.Resources.declare(SCIMMY.Resources.Group).degress(async (resource, ctx: S
         teamId
       }))
 
-    const pg = getKysely()
-    if (notifications.length) {
-      await pg.insertInto('Notification').values(notifications).execute()
-    }
+    await insertAndPublishNotifications(notifications)
 
+    const pg = getKysely()
     await pg.updateTable('Team').set({scimCreated: false}).where('id', '=', teamId).execute()
 
     const memberUserIds = users.filter(isValid).map(({id}) => id)

@@ -300,8 +300,11 @@ test('the arguments name exactly one way to pick notifications', async () => {
   ]
 
   for (const {variables, message} of refusedCalls) {
-    const res = await setStatus(variables, {cookie: viewer.cookie})
-    expect(res.errors?.[0]).toMatchObject({message, extensions: {code: 'BAD_USER_INPUT'}})
+    const refusedResult = await setStatus(variables, {cookie: viewer.cookie})
+    expect(refusedResult.errors?.[0]).toMatchObject({
+      message,
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
   }
   const emptyListResult = await setStatus(
     {notificationIds: [], status: 'READ'},
@@ -364,8 +367,11 @@ test("someone else's id, an unknown id and a NUL id get the same error", async (
   const [othersId] = await insertNotifications(other.userId, [archivedRow(other, viewer, 'UNREAD')])
 
   for (const notificationId of [othersId, 'noSuchNotification', 'no\u0000Such']) {
-    const res = await setStatus({notificationId, status: 'READ'}, {cookie: viewer.cookie})
-    expect(res.errors?.[0]).toMatchObject({
+    const notFoundResult = await setStatus(
+      {notificationId, status: 'READ'},
+      {cookie: viewer.cookie}
+    )
+    expect(notFoundResult.errors?.[0]).toMatchObject({
       message: 'Notification not found',
       extensions: {code: 'NOT_FOUND'}
     })
@@ -388,8 +394,11 @@ test('a token limited to a team is refused whichever way it picks', async () => 
     {notificationIds: [ownId]},
     {before: oneMinuteFromNow()}
   ]) {
-    const res = await setStatus({...selector, status: 'READ'}, {bearerToken: limitedToken})
-    expect(res.errors?.[0]).toMatchObject(LIMITED_TOKEN_ERROR)
+    const limitedTokenResult = await setStatus(
+      {...selector, status: 'READ'},
+      {bearerToken: limitedToken}
+    )
+    expect(limitedTokenResult.errors?.[0]).toMatchObject(LIMITED_TOKEN_ERROR)
   }
   expect(await statusOf(ownId!)).toBe('UNREAD')
 })
@@ -411,8 +420,8 @@ test('an impersonation session is refused whichever way it picks', async () => {
     {before: oneMinuteFromNow(), status: 'READ'},
     {notificationId: othersId, status: 'READ'}
   ]) {
-    const res = await setStatus(variables, impersonationAuth)
-    expect(res.errors?.[0]).toMatchObject(IMPERSONATION_ERROR)
+    const impersonationResult = await setStatus(variables, impersonationAuth)
+    expect(impersonationResult.errors?.[0]).toMatchObject(IMPERSONATION_ERROR)
   }
   expect(await Promise.all([ownId!, othersId!].map(statusOf))).toEqual(['UNREAD', 'UNREAD'])
 })

@@ -4,6 +4,7 @@ import type CheckInStage from '../../../database/types/CheckInStage'
 import type EstimateStage from '../../../database/types/EstimateStage'
 import type UpdatesStage from '../../../database/types/UpdatesStage'
 import generateUID from '../../../generateUID'
+import insertAndPublishNotifications from '../../../notifications/insertAndPublishNotifications'
 import getKysely from '../../../postgres/getKysely'
 import {selectTasks} from '../../../postgres/select'
 import archiveTasksForDB from '../../../safeMutations/archiveTasksForDB'
@@ -122,9 +123,7 @@ export const removeTeamMembers = async (
         evictorUserId
       }))
     : []
-  if (notifications.length > 0) {
-    await pg.insertInto('Notification').values(notifications).execute()
-  }
+  await insertAndPublishNotifications(notifications)
 
   const archivedTaskIds = await archiveTasksForDB(integratedTasksToArchive)
   const teamAgendaItems = await dataLoader.get('agendaItemsByTeamId').load(teamId)

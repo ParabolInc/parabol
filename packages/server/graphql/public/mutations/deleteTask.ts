@@ -1,5 +1,6 @@
 import {GraphQLError} from 'graphql'
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
+import publishUnreadCount from '../../../notifications/publishUnreadCount'
 import getKysely from '../../../postgres/getKysely'
 import publish from '../../../utils/publish'
 import type {MutationResolvers} from '../resolverTypes'
@@ -22,7 +23,15 @@ const deleteTask: MutationResolvers['deleteTask'] = async (
   // RESOLUTION
   const teamMembers = await dataLoader.get('teamMembersByTeamId').load(teamId)
   const subscribedUserIds = teamMembers.map(({userId}) => userId)
-  await pg.deleteFrom('Task').where('id', '=', taskId).execute()
+  const removedNotifications = await pg.transaction().execute(async (trx) => {
+    const taskNotifications = await trx
+      .deleteFrom('Notification')
+      .where('taskId', '=', taskId)
+      .returning('userId')
+      .execute()
+    await trx.deleteFrom('Task').where('id', '=', taskId).execute()
+    return taskNotifications
+  })
   const {tags, userId: taskUserId} = task
 
   const data = {task}
@@ -32,6 +41,7 @@ const deleteTask: MutationResolvers['deleteTask'] = async (
       publish(SubscriptionChannel.TASK, userId, 'DeleteTaskPayload', data, subOptions)
     }
   })
+  publishUnreadCount(removedNotifications.map(({userId}) => userId))
   return data
 }
 
