@@ -45,6 +45,7 @@ export type ReflectionDragState = ReturnType<typeof makeDragState>
 interface Props {
   isClipped?: boolean
   isEmbedded?: boolean
+  hasVotes?: boolean
   lineBudget?: number
   isDraggable?: boolean
   meeting: DraggableReflectionCard_meeting$key
@@ -70,6 +71,7 @@ const DraggableReflectionCard = (props: Props) => {
   const {
     isClipped,
     isEmbedded,
+    hasVotes,
     lineBudget,
     reflection: reflectionRef,
     staticIdx = 0,
@@ -186,6 +188,7 @@ const DraggableReflectionCard = (props: Props) => {
         reflectionRef={reflection}
         isClipped={isClipped}
         isEmbedded={isEmbedded}
+        hasVotes={hasVotes}
         lineBudget={lineBudget}
         meetingRef={meeting}
         openSpotlight={openSpotlight}

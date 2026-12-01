@@ -13,6 +13,7 @@ import type {ReflectionCard_reflection$key} from '../../__generated__/Reflection
 import useAtmosphere from '../../hooks/useAtmosphere'
 import useBreakpoint from '../../hooks/useBreakpoint'
 import useEventCallback from '../../hooks/useEventCallback'
+import useHasOverflowed from '../../hooks/useHasOverflowed'
 import useMutationProps from '../../hooks/useMutationProps'
 import {useTipTapReflectionEditor} from '../../hooks/useTipTapReflectionEditor'
 import EditReflectionMutation from '../../mutations/EditReflectionMutation'
@@ -43,9 +44,16 @@ const EMBEDDED_LINE_CLAMP: Record<number, string> = {
   5: '[[data-embedded]_&_.ProseMirror]:line-clamp-5'
 }
 
+// An empty float holds the votes' place on the first line, so the rest of the text wraps under them.
+// An image goes below them instead, since it would shrink to fit beside them
+const VOTES_ROOM_CLASS =
+  "[&_.ProseMirror]:before:float-right [&_.ProseMirror]:before:h-5 [&_.ProseMirror]:before:w-(--votes-room) [&_.ProseMirror]:before:content-[''] [&_.node-imageBlock]:clear-both [&_.node-imageBlock:first-child]:pt-1"
+
 interface Props {
   isClipped?: boolean
   isEmbedded?: boolean
+  /** The group's votes sit in this card's top right corner */
+  hasVotes?: boolean
   lineBudget?: number
   reflectionRef: ReflectionCard_reflection$key
   meetingRef: ReflectionCard_meeting$key
@@ -83,6 +91,7 @@ const ReflectionCard = (props: Props) => {
     reflectionRef,
     isClipped,
     isEmbedded,
+    hasVotes,
     lineBudget,
     openSpotlight,
     stackCount,
@@ -354,6 +363,8 @@ const ReflectionCard = (props: Props) => {
       el.scrollTop = isClipped ? el.scrollHeight : 0
     }
   }, [isClipped])
+  // Text that scrolls would slide under the votes, so it starts below them
+  const isTextBelowVotes = useHasOverflowed(scrollRef, !!hasVotes && !!editor)
   if (!editor) return null
 
   return (
@@ -370,13 +381,17 @@ const ReflectionCard = (props: Props) => {
       <ColorBadge phaseType={phaseType as NewMeetingPhaseTypeEnum} reflection={reflection} />
       <div
         ref={scrollRef}
-        className={cn('relative w-full overflow-auto text-fg-primary text-sm leading-5')}
+        className={cn(
+          'relative w-full overflow-auto text-fg-primary text-sm leading-5',
+          isTextBelowVotes && 'mt-6'
+        )}
       >
         <TipTapEditor
           className={cn(
             'issue-chips issue-chips-wrap flex min-h-6 w-full px-4',
             phaseType === 'discuss' ? undefined : isClipped ? 'max-h-6' : 'max-h-41',
             !isEditing && lineBudget && EMBEDDED_LINE_CLAMP[lineBudget],
+            hasVotes && !isTextBelowVotes && VOTES_ROOM_CLASS,
             readOnly ? (phaseType === 'discuss' ? 'select-text' : 'select-none') : undefined
           )}
           editor={editor}

@@ -1,6 +1,6 @@
 import graphql from 'babel-plugin-relay/macro'
 import {AnimatePresence} from 'motion/react'
-import {type RefObject, useEffect, useMemo, useRef, useState} from 'react'
+import {type CSSProperties, type RefObject, useEffect, useMemo, useRef, useState} from 'react'
 import {commitLocalUpdate, useFragment} from 'react-relay'
 import type {ReflectionGroup_meeting$key} from '../../__generated__/ReflectionGroup_meeting.graphql'
 import type {ReflectionGroup_reflectionGroup$key} from '../../__generated__/ReflectionGroup_reflectionGroup.graphql'
@@ -18,6 +18,7 @@ import {
 import {cn} from '../../ui/cn'
 import {GROUP, VOTE} from '../../utils/constants'
 import getReflectionGroupColors from '../../utils/getReflectionGroupColors'
+import getVotesRoom from '../../utils/retroGroup/getVotesRoom'
 import type {SwipeColumn} from '../GroupingKanban'
 import type {OpenSpotlight} from '../GroupingKanbanColumn'
 import ReflectionGroupHeader from '../ReflectionGroupHeader'
@@ -33,6 +34,9 @@ import useSpotlightReflectionGroup from './useSpotlightReflectionGroup'
 
 const HEADLINE_LINE_BUDGET = 6
 const MAX_TITLE_LINES = 3
+// The right padding of the title (pr-3) and of a card's text (px-4)
+const TITLE_INSET = 12
+const CARD_TEXT_INSET = 16
 
 export const getCardStackPadding = (count: number) => {
   return Math.max(0, Math.min(3, count) - 1) * ReflectionStackPerspective.Y
@@ -87,6 +91,7 @@ const ReflectionGroup = (props: Props) => {
           isComplete
         }
         isViewerDragInProgress
+        maxVotesPerGroup
         spotlightGroup {
           id
           reflections {
@@ -138,7 +143,7 @@ const ReflectionGroup = (props: Props) => {
     reflectionGroupRef
   )
   const groupRef = useRef<HTMLDivElement>(null)
-  const {localPhase, localStage, spotlightGroup} = meeting
+  const {localPhase, localStage, maxVotesPerGroup, spotlightGroup} = meeting
   const {phaseType} = localPhase
   const {isComplete} = localStage
   const {
@@ -228,7 +233,6 @@ const ReflectionGroup = (props: Props) => {
   if (showHeader && !isHeadlineMounted) {
     setIsHeadlineMounted(true)
   }
-  const isBoxed = isHeadlineMounted || phaseType === VOTE
   const isTitlePending = usePendingGroupTitle(title, titleIsUserDefined, reflections.length)
   const isDropTarget = !!viewerDropTargetDragId
 
@@ -281,10 +285,16 @@ const ReflectionGroup = (props: Props) => {
     .join(' · ')
   const lineBudget = HEADLINE_LINE_BUDGET - Math.min(titleLineCount, MAX_TITLE_LINES)
   const showCount = (phaseType === GROUP || phaseType === VOTE) && reflections.length > 1
+  const votesStyle =
+    phaseType === VOTE
+      ? ({
+          '--votes-room': `${getVotesRoom(maxVotesPerGroup, isHeadlineMounted ? TITLE_INSET : CARD_TEXT_INSET)}px`
+        } as CSSProperties)
+      : undefined
   const frontSlotRef = useRef<HTMLDivElement>(null)
   useSlotHeightTransition(
     frontSlotRef,
-    isBoxed && staticReflections.length > 0 && !isEditing,
+    isHeadlineMounted && staticReflections.length > 0 && !isEditing,
     Times.REFLECTION_GROUP_RESIZE_DURATION
   )
 
@@ -345,12 +355,13 @@ const ReflectionGroup = (props: Props) => {
           <div
             className={cn(
               'relative w-74 max-w-full rounded-card transition-shadow duration-200',
-              isBoxed && 'bg-surface-card shadow-[var(--shadow-card)]',
+              isHeadlineMounted && 'bg-surface-card shadow-[var(--shadow-card)]',
               isDropTarget && 'shadow-[var(--shadow-card-raised)]'
             )}
+            style={votesStyle}
             onClick={onClick}
           >
-            {isBoxed && (
+            {isHeadlineMounted && (
               <GroupColorMarker
                 colors={markerColors}
                 initialColors={settledMarkerColors}
@@ -426,7 +437,8 @@ const ReflectionGroup = (props: Props) => {
                       key={reflection.id}
                       staticIdx={staticIdx}
                       isClipped={staticIdx > 0 || isRemoteSpotlightSrc}
-                      isEmbedded={isBoxed && staticIdx === 0}
+                      isEmbedded={isHeadlineMounted && staticIdx === 0}
+                      hasVotes={phaseType === VOTE && !isHeadlineMounted}
                       lineBudget={showHeader && staticIdx === 0 ? lineBudget : undefined}
                       isDraggable={staticIdx === 0 && !isRemoteSpotlightSrc}
                       meeting={meeting}
@@ -440,20 +452,8 @@ const ReflectionGroup = (props: Props) => {
                   </div>
                 )
               })}
-              {isBoxed && phaseType === VOTE && (
-                <div
-                  className='flex justify-end rounded-b-card border-hairline border-t bg-surface-card py-1 pr-2'
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <ReflectionGroupVoting
-                    isExpanded={false}
-                    meeting={meeting}
-                    reflectionGroup={reflectionGroup}
-                  />
-                </div>
-              )}
             </div>
-            {!isBoxed && (
+            {!isHeadlineMounted && (
               <div
                 className={cn(
                   'pointer-events-none absolute inset-0 z-2 rounded-card bg-callout-info-fill opacity-0 transition-opacity duration-200',
@@ -462,6 +462,16 @@ const ReflectionGroup = (props: Props) => {
               />
             )}
           </div>
+          {phaseType === VOTE && (
+            // Outside the box, so a click here can't open the group
+            <div className='absolute top-2 right-2 z-10'>
+              <ReflectionGroupVoting
+                isExpanded={false}
+                meeting={meeting}
+                reflectionGroup={reflectionGroup}
+              />
+            </div>
+          )}
           <AnimatePresence>
             {badgeState && (
               <SuggestedGroupBadge

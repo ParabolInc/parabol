@@ -1,5 +1,6 @@
 import {cn} from '../../ui/cn'
 import {RETRO_TOPIC_LABEL} from '../../utils/constants'
+import titleWrapClass from './titleWrapClass'
 
 const PENDING_TITLE_LABEL = 'Naming this group…'
 
@@ -37,10 +38,12 @@ const ReflectionGroupTitleText = (props: Props) => {
   // The finished title sits under the typed one, so the group takes its final height once, not per keystroke
   return (
     <span className='grid'>
-      <span aria-hidden className={cn('wrap-break-word invisible [grid-area:1/1]', clampClass)}>
-        {isPending ? '' : title}
+      <span aria-hidden className={cn('invisible [grid-area:1/1]', clampClass)}>
+        <span className={titleWrapClass}>{isPending ? '' : title}</span>
       </span>
-      <span className={cn('wrap-break-word [grid-area:1/1]', clampClass)}>{typedTitle}</span>
+      <span className={cn('[grid-area:1/1]', clampClass)}>
+        <span className={titleWrapClass}>{typedTitle}</span>
+      </span>
     </span>
   )
 }

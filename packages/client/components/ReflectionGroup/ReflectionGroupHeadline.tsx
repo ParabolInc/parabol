@@ -6,6 +6,7 @@ import type {ReflectionGroupHeadline_meeting$key} from '../../__generated__/Refl
 import type {ReflectionGroupHeadline_reflectionGroup$key} from '../../__generated__/ReflectionGroupHeadline_reflectionGroup.graphql'
 import {Times} from '../../types/constEnums'
 import {cn} from '../../ui/cn'
+import {VOTE} from '../../utils/constants'
 import ReflectionGroupTitleEditor from './ReflectionGroupTitleEditor'
 
 interface Props {
@@ -77,7 +78,14 @@ const ReflectionGroupHeadline = forwardRef((props: Props, ref: Ref<HTMLDivElemen
         ease: 'easeInOut'
       }}
     >
-      <div ref={contentRef} className='flex py-2.5 pr-3 pl-4'>
+      <div
+        ref={contentRef}
+        className={cn(
+          'flex py-2.5 pr-3 pl-4',
+          // The card count hangs 9px above this section's bottom edge, so this keeps it clear of the votes
+          phaseType === VOTE && 'min-h-11'
+        )}
+      >
         <ReflectionGroupTitleEditor
           isExpanded={false}
           isPending={isTitlePending}

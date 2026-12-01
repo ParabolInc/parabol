@@ -113,7 +113,13 @@ const ReflectionGroupVoting = (props: Props) => {
           <div className='flex h-6 w-6 select-none items-center justify-center'>
             <ThumbUp className='h-4.5 w-4.5' />
           </div>
-          <span>{viewerVoteCount}</span>
+          <span
+            className='text-center'
+            // Room for the highest count, so nothing moves when it reaches two digits
+            style={{minWidth: `${String(maxVotesPerGroup).length}ch`}}
+          >
+            {viewerVoteCount}
+          </span>
         </span>
         <Button
           variant='flat'
