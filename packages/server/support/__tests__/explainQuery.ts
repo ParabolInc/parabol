@@ -1,0 +1,30 @@
+import {CompiledQuery, sql} from 'kysely'
+import getKysely from '../../postgres/getKysely'
+
+export type PlanNode = {
+  'Node Type': string
+  'Relation Name'?: string
+  'Index Name'?: string
+  Plans?: PlanNode[]
+}
+
+type ExplainRow = {'QUERY PLAN': {Plan: PlanNode}[]}
+
+export const flattenPlan = (node: PlanNode): PlanNode[] => [
+  node,
+  ...(node.Plans ?? []).flatMap(flattenPlan)
+]
+
+export default async function explainQuery(compiled: CompiledQuery): Promise<PlanNode> {
+  return getKysely()
+    .transaction()
+    .execute(async (trx) => {
+      await sql`SET LOCAL enable_seqscan = off`.execute(trx)
+      const {rows} = await trx.executeQuery<ExplainRow>(
+        CompiledQuery.raw(`EXPLAIN (FORMAT JSON) ${compiled.sql}`, [...compiled.parameters])
+      )
+      const plan = rows[0]?.['QUERY PLAN'][0]?.Plan
+      if (!plan) throw new Error('EXPLAIN returned no plan')
+      return plan
+    })
+}
