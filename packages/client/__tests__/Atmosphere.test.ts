@@ -1,5 +1,6 @@
 import type {Client} from 'graphql-ws'
-import type {GraphQLResponse, RequestParameters} from 'relay-runtime'
+import {commitMutation} from 'react-relay'
+import type {ConcreteRequest, GraphQLResponse, RequestParameters, Variables} from 'relay-runtime'
 import {MAX_SOCKET_MESSAGE_BYTES, TOO_LONG_TO_SEND_ERROR} from '../shared/isTooLongForSocket'
 import type {AuthToken} from '../types/AuthToken'
 
@@ -67,10 +68,7 @@ const fetchOverHTTP = async (
 
 type SocketSink = {next: (value: object) => void; error: (error: unknown) => void}
 
-const fetchOverSocket = async (
-  operationKind: RequestParameters['operationKind'],
-  respond: (sink: SocketSink & {complete: () => void}) => void
-) => {
+const connectOverSocket = async (respond: (sink: SocketSink & {complete: () => void}) => void) => {
   const {default: Atmosphere} = await import('../Atmosphere')
   const atmosphere = new Atmosphere()
   const subscribe = (_payload: unknown, sink: SocketSink & {complete: () => void}) => {
@@ -80,7 +78,16 @@ const fetchOverSocket = async (
   atmosphere.subscriptionClient = {subscribe} as unknown as Client
   atmosphere.authObj = {sub: 'user1'} as AuthToken
   atmosphere.isSocketConnected = true
-  return collectPayloads(atmosphere.getNetwork().execute(makeRequest(operationKind), {}, {}))
+  return atmosphere
+}
+
+const fetchOverSocket = async (
+  operationKind: RequestParameters['operationKind'],
+  respond: (sink: SocketSink & {complete: () => void}) => void,
+  variables: Variables = {}
+) => {
+  const atmosphere = await connectOverSocket(respond)
+  return collectPayloads(atmosphere.getNetwork().execute(makeRequest(operationKind), variables, {}))
 }
 
 const notFound = {message: 'Team not found', extensions: {code: 'NOT_FOUND'}}
@@ -198,32 +205,61 @@ describe('Atmosphere', () => {
   })
 
   describe('operations too long for the socket', () => {
-    it('fails the operation without sending it, and sends the next one', async () => {
-      const {default: Atmosphere} = await import('../Atmosphere')
-      const atmosphere = new Atmosphere()
-      const subscribe = jest.fn((_payload: unknown, sink: SocketSink & {complete: () => void}) => {
-        sink.next({data: {updateTaskContent: {id: 'task1'}}})
-        sink.complete()
-        return () => {}
-      })
-      atmosphere.subscriptionClient = {subscribe} as unknown as Client
-      atmosphere.authObj = {sub: 'user1'} as AuthToken
-      atmosphere.isSocketConnected = true
-      const send = (content: string) =>
-        collectPayloads(atmosphere.getNetwork().execute(makeRequest('mutation'), {content}, {}))
+    const tooLongVariables = {content: 'x'.repeat(MAX_SOCKET_MESSAGE_BYTES)}
+    const tooLongError = expect.objectContaining({
+      name: 'GraphQLServerError',
+      message: TOO_LONG_TO_SEND_ERROR,
+      code: 'BAD_USER_INPUT'
+    })
 
-      await expect(send('x'.repeat(MAX_SOCKET_MESSAGE_BYTES))).rejects.toEqual(
-        expect.objectContaining({
-          name: 'GraphQLServerError',
-          message: TOO_LONG_TO_SEND_ERROR,
-          code: 'BAD_USER_INPUT'
+    it('fails the operation without sending it', async () => {
+      const respond = jest.fn()
+      const result = fetchOverSocket('mutation', respond, tooLongVariables)
+      await expect(result).rejects.toEqual(tooLongError)
+      expect(respond).not.toHaveBeenCalled()
+    })
+
+    it('undoes the optimistic update of a mutation it refuses', async () => {
+      const contentArgument = {defaultValue: null, kind: 'LocalArgument', name: 'content'} as const
+      const mutation: ConcreteRequest = {
+        kind: 'Request',
+        fragment: {
+          kind: 'Fragment',
+          name: 'TestMutation',
+          type: 'Mutation',
+          metadata: null,
+          argumentDefinitions: [contentArgument],
+          selections: []
+        },
+        operation: {
+          kind: 'Operation',
+          name: 'TestMutation',
+          argumentDefinitions: [contentArgument],
+          selections: []
+        },
+        params: {
+          id: 'm_test',
+          name: 'TestMutation',
+          operationKind: 'mutation',
+          text: null,
+          metadata: {}
+        }
+      }
+      const respond = jest.fn()
+      const atmosphere = await connectOverSocket(respond)
+      const error = await new Promise((resolve) => {
+        commitMutation(atmosphere, {
+          mutation,
+          variables: tooLongVariables,
+          optimisticUpdater: (store) => {
+            store.create('client:optimisticComment', 'Comment')
+          },
+          onError: resolve
         })
-      )
-      expect(subscribe).not.toHaveBeenCalled()
-
-      await expect(send('Ship it')).resolves.toEqual([{data: {updateTaskContent: {id: 'task1'}}}])
-      expect(subscribe).toHaveBeenCalledTimes(1)
-      expect(atmosphere.isSocketConnected).toBe(true)
+      })
+      expect(error).toEqual(tooLongError)
+      expect(atmosphere.getStore().getSource().get('client:optimisticComment')).toBeUndefined()
+      expect(respond).not.toHaveBeenCalled()
     })
   })
 

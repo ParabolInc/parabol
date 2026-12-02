@@ -422,12 +422,13 @@ export default class Atmosphere extends Environment {
           message: TOO_LONG_TO_SEND_ERROR,
           extensions: {code: 'BAD_USER_INPUT'}
         } as const
-        sink.error(new GraphQLServerError([tooLongError]))
+        // Relay applies a mutation's optimistic update after subscribing, so the error must come after it to undo it
+        queueMicrotask(() => {
+          if (!sink.closed) sink.error(new GraphQLServerError([tooLongError]))
+        })
         return
       }
-      const _next = sink.next
-      const _error = sink.error
-      sink.error = (error: Error | Error[] | CloseEvent | PayloadError) => {
+      const onSocketError = (error: Error | Error[] | CloseEvent | PayloadError) => {
         if (Array.isArray(error)) {
           const invalidSessionError = error.find(
             (e) => (e as PayloadError).extensions?.code === 'SESSION_INVALIDATED'
@@ -437,26 +438,26 @@ export default class Atmosphere extends Environment {
           } else {
             reportUnexpectedGraphQLErrors(error, operation.name, traceId)
             rememberServerErrors(error)
-            _error(new GraphQLServerError(error, traceId))
+            sink.error(new GraphQLServerError(error, traceId))
           }
         } else if (error instanceof CloseEvent) {
           // convert to an error so subscribers only have to worry about handling Error types
-          _error(new Error(error.reason))
+          sink.error(new Error(error.reason))
         } else {
-          _error(error)
+          sink.error(error)
         }
       }
-      sink.next = (value: any) => {
+      const onSocketNext = (value: any) => {
         if (Array.isArray(value.incremental)) {
           for (const item of value.incremental) {
             reportUnexpectedGraphQLErrors(item.errors, operation.name, traceId)
             rememberServerErrors(item.errors)
             const serverError = toServerError(item, false, traceId)
             if (serverError) {
-              _error(serverError)
+              sink.error(serverError)
               return
             }
-            _next({...item, hasNext: value.hasNext})
+            sink.next({...item, hasNext: value.hasNext})
           }
           return
         }
@@ -467,7 +468,7 @@ export default class Atmosphere extends Environment {
         if (!data && isSubscription) return
         const serverError = toServerError(value, operation.operationKind === 'mutation', traceId)
         if (serverError) {
-          _error(serverError)
+          sink.error(serverError)
           return
         }
         const subscriptionName = data ? Object.keys(data)[0] : undefined
@@ -487,12 +488,16 @@ export default class Atmosphere extends Environment {
             : value
         const heldMessages = isSubscription ? this.heldSubscriptionMessages.get(subKey) : undefined
         if (heldMessages) {
-          heldMessages.push(() => _next(nextObj))
+          heldMessages.push(() => sink.next(nextObj))
           return
         }
-        _next(nextObj)
+        sink.next(nextObj)
       }
-      return this.getSubscriptionClient().subscribe(subscribePayload, sink as any)
+      return this.getSubscriptionClient().subscribe(subscribePayload, {
+        next: onSocketNext,
+        error: onSocketError,
+        complete: () => sink.complete()
+      })
     })
   }
 

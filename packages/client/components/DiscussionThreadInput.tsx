@@ -185,9 +185,24 @@ const DiscussionThreadInput = (props: Props) => {
       threadParentId,
       threadSortOrder: getMaxSortOrder() + SORT_STEP
     }
-    AddCommentMutation(atmosphere, {comment}, {onError, onCompleted})
+    AddCommentMutation(
+      atmosphere,
+      {comment},
+      {
+        onError: (error) => {
+          onError(error)
+          if (editor && !editor.isDestroyed && editor.isEmpty) {
+            // without an update event, so teammates don't see the viewer start typing again
+            editor.commands.setContent(JSON.parse(rawContent), {emitUpdate: false})
+          }
+        },
+        onCompleted: (res, errors) => {
+          onCompleted(res, errors)
+          clearReplyingTo()
+        }
+      }
+    )
     editor?.commands.clearOnSubmit()
-    clearReplyingTo()
   }
   const addTask = (content?: string, userId = viewerId) => {
     const threadParentId = replyingTo?.threadParentId ?? replyingTo?.id
