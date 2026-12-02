@@ -2,6 +2,7 @@ import graphql from 'babel-plugin-relay/macro'
 import {type PreloadedQuery, usePreloadedQuery} from 'react-relay'
 import type {NewSupportThreadOrgSearchQuery} from '../../../__generated__/NewSupportThreadOrgSearchQuery.graphql'
 import getCaughtErrorMessage from '../../../utils/relay/getCaughtErrorMessage'
+import NewSupportThreadNotice from './NewSupportThreadNotice'
 import NewSupportThreadOrgResult, {type PickedSupportOrg} from './NewSupportThreadOrgResult'
 
 interface Props {
@@ -25,13 +26,11 @@ const NewSupportThreadOrgSearch = ({queryRef, pickedOrgId, onPick}: Props) => {
   const data = usePreloadedQuery<NewSupportThreadOrgSearchQuery>(query, queryRef)
   const organizationsResult = data.viewer.supportOrganizations
   const errorMessage = getCaughtErrorMessage(organizationsResult)
-  if (errorMessage) return <p className='m-0 text-fg-secondary text-sm'>{errorMessage}</p>
+  if (errorMessage) return <NewSupportThreadNotice text={errorMessage} />
   const organizations = organizationsResult.ok ? (organizationsResult.value ?? []) : []
   if (organizations.length === 0) {
     return (
-      <p className='m-0 break-words text-fg-secondary text-sm'>
-        {`No organization matches “${queryRef.variables.search}”.`}
-      </p>
+      <NewSupportThreadNotice text={`No organization matches “${queryRef.variables.search}”.`} />
     )
   }
   return (

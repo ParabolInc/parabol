@@ -36,7 +36,7 @@ const NewSupportThreadOrgResult = ({organization: organizationRef, isPicked, onP
       aria-pressed={isPicked}
       onClick={() => onPick({id, name})}
       className={cn(
-        'flex w-full cursor-pointer items-center gap-3 px-3 py-2 text-left',
+        'focus-visible:-outline-offset-2 flex w-full cursor-pointer items-center gap-3 px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-accent',
         isPicked
           ? 'bg-surface-row-picked shadow-[inset_3px_0_0_var(--color-accent-active)]'
           : 'hover:bg-surface-hover'

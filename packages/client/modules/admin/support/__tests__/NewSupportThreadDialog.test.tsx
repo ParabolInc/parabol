@@ -41,7 +41,7 @@ jest.mock('@tanstack/react-router', () => ({
 
 const newThreadId = 'supportThread:new'
 const acme = {id: 'org1', name: 'Acme', activeDomain: 'acme.co', approvedDomains: []}
-const acmePreview = (billingLeaderNames: string[]) => ({
+const acmePreview = (billingLeaders: [userId: string, preferredName: string][]) => ({
   viewer: {
     id: 'viewer',
     organization: {
@@ -49,9 +49,9 @@ const acmePreview = (billingLeaderNames: string[]) => ({
       name: 'Acme',
       tier: 'starter',
       billingTier: 'starter',
-      billingLeaders: billingLeaderNames.map((preferredName) => ({
-        id: `orgUser:${preferredName}`,
-        user: {id: preferredName, preferredName}
+      billingLeaders: billingLeaders.map(([userId, preferredName]) => ({
+        id: `orgUser:${userId}`,
+        user: {id: userId, preferredName}
       }))
     }
   }
@@ -95,12 +95,15 @@ afterEach(() => {
   jest.clearAllMocks()
 })
 
-const renderDialog = (billingLeaderNames: string[], sendResults: Array<() => GraphQLResponse>) => {
+const renderDialog = (
+  billingLeaders: [userId: string, preferredName: string][],
+  sendResults: Array<() => GraphQLResponse>
+) => {
   const fetchFn = jest.fn(async ({name}: RequestParameters, _variables: Variables) => {
     if (name === 'NewSupportThreadOrgSearchQuery') {
       return {data: {viewer: {id: 'viewer', supportOrganizations: [acme]}}}
     }
-    if (name === 'NewSupportThreadOrgPreviewQuery') return {data: acmePreview(billingLeaderNames)}
+    if (name === 'NewSupportThreadOrgPreviewQuery') return {data: acmePreview(billingLeaders)}
     return sendResults.shift()!()
   })
   const environment = new Environment({
@@ -147,7 +150,11 @@ const editor = () =>
 
 test('Send waits for a billing leader and a message, keeps the text when it fails, and opens the sent thread', async () => {
   const {fetchFn, onClose} = renderDialog(
-    ['Ana', 'Bo'],
+    [
+      ['ana', 'Ana'],
+      ['viewer', 'Maya'],
+      ['bo', 'Bo']
+    ],
     [
       () => {
         throw new Error('Slow down')
@@ -158,9 +165,14 @@ test('Send waits for a billing leader and a message, keeps the text when it fail
   expect(findButton('Send').disabled).toBe(true)
   await searchFor('acme')
   await pickAcme()
-  expect(document.body.textContent).toContain('Acme · Starter')
   expect(document.body.textContent).toContain('Goes to every billing leader: Ana and Bo')
+  expect(document.body.textContent).not.toContain('Maya')
+  const tierTags = Array.from(document.body.querySelectorAll('div')).filter(
+    ({textContent}) => textContent === 'Starter'
+  )
+  expect(tierTags).toHaveLength(1)
   expect(findButton('Send').disabled).toBe(true)
+  expect(document.body.querySelector('.ProseMirror')!.getAttribute('aria-label')).toBe('Message')
 
   act(() => editor().commands.insertContent('Hello'))
   expect(findButton('Send').disabled).toBe(false)
@@ -186,8 +198,8 @@ test('Send waits for a billing leader and a message, keeps the text when it fail
   })
 })
 
-test('an organization without billing leaders, or a changed search, leaves nothing to send to', async () => {
-  renderDialog([], [])
+test('an organization whose only billing leader is the viewer, or a changed search, leaves nothing to send to', async () => {
+  renderDialog([['viewer', 'Maya']], [])
   await searchFor('acme')
   await pickAcme()
   act(() => editor().commands.insertContent('Hello'))
@@ -195,7 +207,7 @@ test('an organization without billing leaders, or a changed search, leaves nothi
   expect(findButton('Send').disabled).toBe(true)
 
   await searchFor('acme co')
-  expect(document.body.textContent).not.toContain('Acme · Starter')
+  expect(document.body.textContent).not.toContain('Acme has no billing leaders to write to.')
   expect(findButton('Acmeacme.co · org1').getAttribute('aria-pressed')).toBe('false')
   expect(findButton('Send').disabled).toBe(true)
 })

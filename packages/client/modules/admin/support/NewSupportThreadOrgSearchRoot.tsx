@@ -5,6 +5,7 @@ import newSupportThreadOrgSearchQuery, {
 import ErrorBoundary from '../../../components/ErrorBoundary'
 import {useQueryLoaderNowWithRetry} from '../../../hooks/useQueryLoaderNow'
 import {Loader} from '../../../utils/relay/renderLoader'
+import NewSupportThreadNotice from './NewSupportThreadNotice'
 import type {PickedSupportOrg} from './NewSupportThreadOrgResult'
 import NewSupportThreadOrgSearch from './NewSupportThreadOrgSearch'
 
@@ -22,7 +23,7 @@ const NewSupportThreadOrgSearchRoot = ({search, pickedOrgId, onPick}: Props) => 
     {search, first: MAX_ORGANIZATIONS_SHOWN},
     {preventSuspense: true}
   )
-  const showError = ({message}: Error) => <p className='m-0 text-fg-secondary text-sm'>{message}</p>
+  const showError = ({message}: Error) => <NewSupportThreadNotice text={message} />
   if (error) return showError(error)
   return (
     <Suspense fallback={<Loader />}>

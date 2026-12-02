@@ -5,6 +5,7 @@ import newSupportThreadOrgPreviewQuery, {
 import ErrorBoundary from '../../../components/ErrorBoundary'
 import useQueryLoaderNow from '../../../hooks/useQueryLoaderNow'
 import {Loader} from '../../../utils/relay/renderLoader'
+import NewSupportThreadNotice from './NewSupportThreadNotice'
 import NewSupportThreadOrgPreview from './NewSupportThreadOrgPreview'
 
 interface Props {
@@ -20,9 +21,7 @@ const NewSupportThreadOrgPreviewRoot = ({orgId, onReadyChange}: Props) => {
   )
   return (
     <Suspense fallback={<Loader />}>
-      <ErrorBoundary
-        fallback={({message}) => <p className='m-0 text-fg-secondary text-sm'>{message}</p>}
-      >
+      <ErrorBoundary fallback={({message}) => <NewSupportThreadNotice text={message} />}>
         {queryRef ? (
           <NewSupportThreadOrgPreview queryRef={queryRef} onReadyChange={onReadyChange} />
         ) : (

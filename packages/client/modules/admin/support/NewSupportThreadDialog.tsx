@@ -1,7 +1,5 @@
 import {useNavigate} from '@tanstack/react-router'
-import {useEditorState} from '@tiptap/react'
 import {useId, useState} from 'react'
-import {TipTapEditor} from '../../../components/TipTapEditor/TipTapEditor'
 import {useDebouncedSearch} from '../../../hooks/useDebouncedSearch'
 import useCreateSupportThreadMutation from '../../../mutations/useCreateSupportThreadMutation'
 import {Button} from '../../../ui/Button/Button'
@@ -10,6 +8,7 @@ import {DialogActions} from '../../../ui/Dialog/DialogActions'
 import {DialogContent} from '../../../ui/Dialog/DialogContent'
 import {DialogTitle} from '../../../ui/Dialog/DialogTitle'
 import {Input} from '../../../ui/Input/Input'
+import SupportComposerField from '../../support/SupportComposerField'
 import useSupportComposerEditor from '../../support/useSupportComposerEditor'
 import NewSupportThreadOrgPreviewRoot from './NewSupportThreadOrgPreviewRoot'
 import type {PickedSupportOrg} from './NewSupportThreadOrgResult'
@@ -45,8 +44,7 @@ const NewSupportThreadDialog = ({isOpen, onClose}: Props) => {
       }
     )
   }
-  const {editor} = useSupportComposerEditor('Write a message', send)
-  const isEmpty = useEditorState({editor, selector: ({editor}) => editor?.isEmpty ?? true})
+  const {editor, isEmpty} = useSupportComposerEditor('Write a message', send)
   const searchText = debouncedSearch.trim()
   return (
     <Dialog isOpen={isOpen} onClose={onClose}>
@@ -83,14 +81,7 @@ const NewSupportThreadDialog = ({isOpen, onClose}: Props) => {
               onReadyChange={(isReady) => setReadyOrgId(isReady ? pickedOrg.id : null)}
             />
           )}
-          {editor && (
-            <div className='rounded-md border border-hairline-field bg-surface-input'>
-              <TipTapEditor
-                editor={editor}
-                className='max-h-60 min-w-0 overflow-auto px-3 py-3 text-fg-primary'
-              />
-            </div>
-          )}
+          {editor && <SupportComposerField editor={editor} label='Message' />}
         </div>
         <DialogActions>
           <Button variant='outline' size='md' onClick={onClose}>
