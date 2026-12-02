@@ -1,20 +1,13 @@
 import {type RefObject, useLayoutEffect, useRef} from 'react'
 import animateFromStart from '../components/RetroReflectPhase/animateFromStart'
-import type {Dims, Point} from '../types/animations'
+import type {Point} from '../types/animations'
 import {BezierCurve, ElementWidth, Times} from '../types/constEnums'
 
 interface Options<T> {
-  isBackground?: boolean
   isGroup?: boolean
   firstRef?: RefObject<T | null>
   offsetLeft?: number
   offsetTop?: number
-}
-
-const getScale = (first: Dims, last: Dims) => {
-  const scaleY = first.height / last.height
-  const scaleX = first.width / last.width
-  return {scaleX, scaleY}
 }
 
 const getTranslate = <T extends HTMLElement = HTMLDivElement>(
@@ -30,7 +23,7 @@ const getTranslate = <T extends HTMLElement = HTMLDivElement>(
 }
 
 const useFlip = <T extends HTMLElement = HTMLDivElement>(options: Options<T>) => {
-  const {isBackground, firstRef, offsetLeft = 0, offsetTop = 0, isGroup} = options
+  const {firstRef, offsetLeft = 0, offsetTop = 0, isGroup} = options
   const isAnimatedRef = useRef(false)
   const instanceRef = useRef<T>(undefined)
   const lastRefCb = (instance: T) => {
@@ -46,29 +39,18 @@ const useFlip = <T extends HTMLElement = HTMLDivElement>(options: Options<T>) =>
     const firstBBox = firstRef.current.getBoundingClientRect()
     const {style} = instance
     isAnimatedRef.current = true
-    if (isBackground) {
-      firstRef.current.style.opacity = '0'
-      style.opacity = '0'
-      style.transformOrigin = '0 0'
-    } else {
-      style.overflow = 'hidden'
-    }
+    style.overflow = 'hidden'
     const moveToStart = () => {
-      const {offsetParent, offsetHeight: height, offsetWidth: width} = instance
+      const {offsetParent} = instance
       if (!offsetParent) return
-      const parentBBox = offsetParent.getBoundingClientRect()
       const {translateX, translateY} = getTranslate(
         firstBBox,
-        parentBBox,
+        offsetParent.getBoundingClientRect(),
         instance,
         offsetLeft,
         offsetTop
       )
       style.transform = `translate(${translateX}px,${translateY}px)`
-      if (isBackground) {
-        const {scaleX, scaleY} = getScale(firstBBox, {height, width})
-        style.transform += `scale(${scaleX},${scaleY})`
-      }
     }
     animateFromStart(instance, moveToStart, () => {
       style.opacity = ''
@@ -86,9 +68,6 @@ const useFlip = <T extends HTMLElement = HTMLDivElement>(options: Options<T>) =>
     const reset = () => {
       isAnimatedRef.current = false
       style.overflow = ''
-      if (firstRef.current) {
-        firstRef.current.style.opacity = ''
-      }
     }
     style.transition = `all ${Times.REFLECTION_COLLAPSE_DURATION}ms ${BezierCurve.DECELERATE}`
     if (!firstRef.current || !offsetParent) {
@@ -100,7 +79,6 @@ const useFlip = <T extends HTMLElement = HTMLDivElement>(options: Options<T>) =>
     } else {
       const firstBBox = firstRef.current.getBoundingClientRect()
       const parentBBox = offsetParent.getBoundingClientRect()
-      const lastBBox = instance.getBoundingClientRect()
       const groupOffset = isGroup ? ElementWidth.REFLECTION_CARD_PADDING : 0
       const {translateX, translateY} = getTranslate(
         firstBBox,
@@ -109,20 +87,9 @@ const useFlip = <T extends HTMLElement = HTMLDivElement>(options: Options<T>) =>
         offsetLeft,
         offsetTop - groupOffset
       )
-      if (isBackground) {
-        const {scaleX, scaleY} = getScale(
-          {height: firstRef.current.scrollHeight, width: firstBBox.width},
-          lastBBox
-        )
-        style.transform = `translate(${translateX}px,${translateY}px)scale(${scaleX},${scaleY})`
-      } else {
-        style.transform = `translate(${translateX}px,${translateY}px)`
-      }
+      style.transform = `translate(${translateX}px,${translateY}px)`
       style.transformOrigin = '0 0'
       style.overflow = 'hidden'
-      if (isBackground) {
-        style.opacity = '0'
-      }
     }
     setTimeout(reset, Times.REFLECTION_COLLAPSE_DURATION)
   }

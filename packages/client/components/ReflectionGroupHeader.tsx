@@ -1,5 +1,5 @@
 import graphql from 'babel-plugin-relay/macro'
-import {forwardRef, type Ref} from 'react'
+import {type CSSProperties, forwardRef, type Ref} from 'react'
 import {useFragment} from 'react-relay'
 import type {ReflectionGroupHeader_meeting$key} from '../__generated__/ReflectionGroupHeader_meeting.graphql'
 import type {ReflectionGroupHeader_reflectionGroup$key} from '../__generated__/ReflectionGroupHeader_reflectionGroup.graphql'
@@ -14,6 +14,8 @@ interface Props {
   reflectionGroup: ReflectionGroupHeader_reflectionGroup$key
   portalStatus: PortalStatus
   isTitlePending: boolean
+  /** Makes room for the votes, as in the closed group */
+  style?: CSSProperties
 }
 
 const ReflectionGroupHeader = forwardRef((props: Props, ref: Ref<HTMLDivElement>) => {
@@ -21,7 +23,8 @@ const ReflectionGroupHeader = forwardRef((props: Props, ref: Ref<HTMLDivElement>
     meeting: meetingRef,
     reflectionGroup: reflectionGroupRef,
     portalStatus,
-    isTitlePending
+    isTitlePending,
+    style
   } = props
   const meeting = useFragment(
     graphql`
@@ -57,10 +60,10 @@ const ReflectionGroupHeader = forwardRef((props: Props, ref: Ref<HTMLDivElement>
   return (
     <div
       className={cn(
-        'relative mx-3 flex w-full max-w-74 shrink-0 items-start justify-between gap-2 py-1.5 pl-4 text-[14px]',
-        // Without votes, the title is as wide as it is in the closed group
-        phaseType === VOTE ? 'pr-2' : 'pr-3'
+        'relative mx-3 flex w-full max-w-74 shrink-0 py-2.5 pr-3 pl-4',
+        phaseType === VOTE && 'min-h-11'
       )}
+      style={style}
       ref={ref}
     >
       <ReflectionGroupTitleEditor
@@ -71,12 +74,8 @@ const ReflectionGroupHeader = forwardRef((props: Props, ref: Ref<HTMLDivElement>
         readOnly={!canEdit}
       />
       {phaseType === VOTE && (
-        <div className='-my-0.5'>
-          <ReflectionGroupVoting
-            isExpanded={isExpanded}
-            reflectionGroup={reflectionGroup}
-            meeting={meeting}
-          />
+        <div className='absolute top-2 right-2'>
+          <ReflectionGroupVoting reflectionGroup={reflectionGroup} meeting={meeting} />
         </div>
       )}
     </div>

@@ -178,8 +178,9 @@ const ReflectionGroup = (props: Props) => {
     prevCountRef.current = staticReflections.length
   })
   const stackRef = useRef<HTMLDivElement>(null)
+  const boxRef = useRef<HTMLDivElement>(null)
   const {setItemsRef, scrollRef, bgRef, modalHeaderRef, portal, portalStatus, collapse, expand} =
-    useExpandedReflections(groupRef, stackRef, visibleReflections.length, headerRef)
+    useExpandedReflections(groupRef, stackRef, visibleReflections.length, headerRef, boxRef)
   const atmosphere = useAtmosphere()
   const [isEditing, thisSetIsEditing] = useState(false)
   const isDragPhase = phaseType === 'group' && !isComplete
@@ -312,8 +313,11 @@ const ReflectionGroup = (props: Props) => {
               portalStatus={portalStatus}
               reflectionGroup={reflectionGroup}
               isTitlePending={isTitlePending}
+              style={votesStyle}
             />
           }
+          marker={<GroupColorMarker colors={markerColors} label={markerLabel} />}
+          isStacked={isStacked}
           count={
             <AnimatePresence initial={false}>
               {isStacked && showCount && (
@@ -369,6 +373,7 @@ const ReflectionGroup = (props: Props) => {
             )}
             style={votesStyle}
             onClick={onClick}
+            ref={boxRef}
           >
             {isHeadlineMounted && (
               <GroupColorMarker
@@ -472,11 +477,7 @@ const ReflectionGroup = (props: Props) => {
           {phaseType === VOTE && (
             // Outside the box, so a click here can't open the group
             <div className='absolute top-2 right-2 z-10'>
-              <ReflectionGroupVoting
-                isExpanded={false}
-                meeting={meeting}
-                reflectionGroup={reflectionGroup}
-              />
+              <ReflectionGroupVoting meeting={meeting} reflectionGroup={reflectionGroup} />
             </div>
           )}
           <AnimatePresence>

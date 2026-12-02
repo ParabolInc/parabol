@@ -3,12 +3,10 @@ import {createPortal} from 'react-dom'
 import requestDoubleAnimationFrame from '../components/RetroReflectPhase/requestDoubleAnimationFrame'
 import {ElementWidth, Times} from '../types/constEnums'
 import useFlip from './useFlip'
+import useFlipBackground from './useFlipBackground'
 import useFlipDeal from './useFlipDeal'
 import {PortalStatus} from './usePortal'
 import useRefState from './useRefState'
-
-// The title and votes sit 4px higher in an open group's header than in a collapsed group's title section
-const HEADER_OFFSET_TOP = -4
 
 const shrinkGroupOnExpand = (groupEl: HTMLDivElement) => {
   const {style, scrollHeight} = groupEl
@@ -24,14 +22,16 @@ const useExpandedReflections = (
   groupRef: RefObject<any>,
   stackRef: RefObject<HTMLDivElement | null>,
   count: number,
-  headerRef?: RefObject<HTMLDivElement | null>
+  headerRef?: RefObject<HTMLDivElement | null>,
+  /** A group's title and cards, which its open background grows out of */
+  boxRef?: RefObject<HTMLDivElement | null>
 ) => {
   const offsetLeft = ElementWidth.REFLECTION_CARD_PADDING * 2
   const offsetTop = ElementWidth.REFLECTION_CARD_PADDING * 2
   const isGroup = !!headerRef
-  const [bgRef, bgReverse] = useFlip({
-    isBackground: true,
-    firstRef: groupRef,
+  const [bgRef, bgReverse] = useFlipBackground({
+    firstRef: boxRef ?? groupRef,
+    hiddenRef: groupRef,
     isGroup
   })
   const [scrollRef, scrollReverse] = useFlip({
@@ -42,7 +42,6 @@ const useExpandedReflections = (
   })
   const [modalHeaderRef, headerReverse] = useFlip({
     firstRef: headerRef,
-    offsetTop: HEADER_OFFSET_TOP,
     isGroup
   })
   const [setItemsRef, itemsReverse] = useFlipDeal(count)

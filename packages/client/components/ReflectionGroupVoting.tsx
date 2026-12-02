@@ -11,7 +11,6 @@ import {cn} from '../ui/cn'
 import isTempId from '../utils/relay/isTempId'
 
 interface Props {
-  isExpanded: boolean
   meeting: ReflectionGroupVoting_meeting$key
   reflectionGroup: ReflectionGroupVoting_reflectionGroup$key
 }
@@ -19,15 +18,11 @@ interface Props {
 const upvoteButtonClass =
   'h-6 w-6 p-0 leading-6 hover:shadow-none focus:shadow-none active:shadow-none'
 
-const getUpvoteButtonHoverClass = (isExpanded: boolean, disabled: boolean) =>
-  !disabled &&
-  (isExpanded
-    ? // sits on the dark expanded-stack scrim — invariant
-      'hover:bg-slate-500 focus:bg-slate-500 active:bg-slate-500'
-    : 'hover:bg-surface-hover focus:bg-surface-hover active:bg-surface-hover')
+const upvoteButtonHoverClass =
+  'hover:bg-surface-hover focus:bg-surface-hover active:bg-surface-hover'
 
 const ReflectionGroupVoting = (props: Props) => {
-  const {isExpanded, meeting: meetingRef, reflectionGroup: reflectionGroupRef} = props
+  const {meeting: meetingRef, reflectionGroup: reflectionGroupRef} = props
   const meeting = useFragment(
     graphql`
       fragment ReflectionGroupVoting_meeting on RetrospectiveMeeting {
@@ -92,8 +87,8 @@ const ReflectionGroupVoting = (props: Props) => {
           disabled={!canDownvote}
           className={cn(
             upvoteButtonClass,
-            isExpanded ? 'text-sky-400' : 'text-accent-strong',
-            getUpvoteButtonHoverClass(isExpanded, !canDownvote)
+            'text-accent-strong',
+            canDownvote && upvoteButtonHoverClass
           )}
           onClick={downvote}
         >
@@ -102,13 +97,7 @@ const ReflectionGroupVoting = (props: Props) => {
         <span
           className={cn(
             'flex select-none items-center px-1 font-semibold',
-            isExpanded
-              ? viewerVoteCount === 0
-                ? 'text-slate-200'
-                : 'text-white'
-              : viewerVoteCount === 0
-                ? 'text-fg-primary'
-                : 'text-accent-strong'
+            viewerVoteCount === 0 ? 'text-fg-primary' : 'text-accent-strong'
           )}
         >
           <div className='flex h-6 w-6 select-none items-center justify-center'>
@@ -129,8 +118,8 @@ const ReflectionGroupVoting = (props: Props) => {
           disabled={!canUpvote}
           className={cn(
             upvoteButtonClass,
-            isExpanded ? 'text-white/65' : 'text-fg-secondary',
-            getUpvoteButtonHoverClass(isExpanded, !canUpvote)
+            'text-fg-secondary',
+            canUpvote && upvoteButtonHoverClass
           )}
           onClick={vote}
         >

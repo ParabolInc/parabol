@@ -158,10 +158,7 @@ const ReflectionGroupTitleEditor = (props: Props) => {
     e.currentTarget.blur()
   }
 
-  const textClass = cn(
-    'font-sans font-semibold text-[15px] leading-5',
-    isExpanded ? 'text-white' : 'text-fg-primary'
-  )
+  const textClass = 'font-sans font-semibold text-[15px] text-fg-primary leading-5'
   const titleText = (
     <ReflectionGroupTitleText
       isExpanded={isExpanded}
