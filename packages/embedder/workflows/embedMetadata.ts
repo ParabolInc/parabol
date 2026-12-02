@@ -106,6 +106,7 @@ export const embedMetadata: JobQueueStepRun<
         .onConflict((oc) =>
           oc.columns(['embeddingsMetadataId', 'chunkNumber']).doUpdateSet((eb) => ({
             embedText: eb.ref('excluded.embedText'),
+            tsv: eb.ref('excluded.tsv'),
             embedding: eb.ref('excluded.embedding')
           }))
         )
