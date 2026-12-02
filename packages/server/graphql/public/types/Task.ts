@@ -6,23 +6,34 @@ import {previousPushLabelName} from '../../../integrations/platform/previousPush
 import getKysely from '../../../postgres/getKysely'
 import {selectTaskEstimate} from '../../../postgres/select'
 import type {GetIssueLabelsQuery, GetIssueLabelsQueryVariables} from '../../../types/githubTypes'
-import {getUserId} from '../../../utils/authorization'
+import {getUserId, isSuperUser, isTeamMember} from '../../../utils/authorization'
 import getIssueLabels from '../../../utils/githubQueries/getIssueLabels.graphql'
 import logError from '../../../utils/logError'
+import type {GQLContext} from '../../graphql'
 import isValid from '../../isValid'
 import {resolveTaskIntegration} from '../../resolvers/resolveTaskIntegration'
 import type {ResolversInterfaceTypes, ResolversTypes} from '../resolverTypes'
 import type {ReqResolvers} from './ReqResolvers'
 
+// A task keeps its meeting and discussion when it moves to another team, so check the team each one belongs to.
+// A redacting rule in permissions.ts would also hide the missing-scope error from the Task '*' rule
+const loadReadableDiscussion = async (
+  discussionId: string | null,
+  {authToken, dataLoader}: GQLContext
+) => {
+  if (!discussionId) return null
+  const discussion = await dataLoader.get('discussions').load(discussionId)
+  if (!discussion) return null
+  const canRead = isSuperUser(authToken) || isTeamMember(authToken, discussion.teamId)
+  return canRead ? discussion : null
+}
+
 const Task: Omit<ReqResolvers<'Task'>, 'replies'> = {
   __isTypeOf: ({status}) => !!status,
-  agendaItem: async ({discussionId}, _args, {dataLoader}) => {
-    if (!discussionId) return null
-    const discussion = await dataLoader.get('discussions').load(discussionId)
-    if (!discussion) return null
-    const {discussionTopicId, discussionTopicType} = discussion
-    if (discussionTopicType !== 'agendaItem') return null
-    return dataLoader.get('agendaItems').loadNonNull(discussionTopicId)
+  agendaItem: async ({discussionId}, _args, context) => {
+    const discussion = await loadReadableDiscussion(discussionId, context)
+    if (discussion?.discussionTopicType !== 'agendaItem') return null
+    return context.dataLoader.get('agendaItems').loadNonNull(discussion.discussionTopicId)
   },
 
   taskService: ({integration}, _args) => {
@@ -156,15 +167,15 @@ const Task: Omit<ReqResolvers<'Task'>, 'replies'> = {
     return taskId === highlightedTaskId
   },
 
-  meeting: async ({meetingId}, _args, {dataLoader}) => {
+  meeting: async ({meetingId}, _args, {authToken, dataLoader}) => {
     if (!meetingId) return null
-    return (await dataLoader.get('newMeetings').load(meetingId)) ?? null
+    const meeting = await dataLoader.get('newMeetings').load(meetingId)
+    if (!meeting) return null
+    const canRead = isSuperUser(authToken) || isTeamMember(authToken, meeting.teamId)
+    return canRead ? meeting : null
   },
 
-  discussion: async ({discussionId}, _args, {dataLoader}) => {
-    if (!discussionId) return null
-    return (await dataLoader.get('discussions').load(discussionId)) ?? null
-  }
+  discussion: ({discussionId}, _args, context) => loadReadableDiscussion(discussionId, context)
 }
 
 export default Task

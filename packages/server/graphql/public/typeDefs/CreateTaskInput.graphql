@@ -7,7 +7,7 @@ service (GitHub, GitLab, Jira, etc.) at creation time.
 Required fields: status and teamId.
 
 Failure cases:
-- The viewer is not a member of the meeting specified by meetingId.
+- The viewer is not a member of the meeting specified by meetingId, or that meeting is on a different team than teamId.
 - The discussionId does not belong to the meeting specified by meetingId, or does not belong to the team.
 - The userId is not a member of the team.
 - The integration field refers to a project the viewer is not authorized to push to, or the external

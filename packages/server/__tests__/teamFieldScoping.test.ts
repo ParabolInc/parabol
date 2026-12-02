@@ -1,5 +1,7 @@
 import {randomUUIDv7} from 'crypto'
+import AuthToken from '../database/types/AuthToken'
 import getKysely from '../postgres/getKysely'
+import encodeAuthToken from '../utils/encodeAuthToken'
 import {sendPublic, signUp} from './common'
 
 const TEAM_BASICS = `
@@ -37,6 +39,23 @@ const TEAM_MEETING_SETTINGS = `
   }
 `
 
+const TEAM_MEMBER_TASKS = `
+  query TeamMemberTasks($teamId: ID!) {
+    viewer {
+      team(teamId: $teamId) {
+        teamMembers {
+          userId
+          tasks {
+            edges {
+              node { id }
+            }
+          }
+        }
+      }
+    }
+  }
+`
+
 const addOrgUser = async (orgId: string, userId: string, role: 'BILLING_LEADER' | null) => {
   await getKysely()
     .insertInto('OrganizationUser')
@@ -65,6 +84,27 @@ test('an org leader reads the basics of a team they are not on', async () => {
   // administering the team means seeing who is on it
   expect(team.teamLead.id).toBeTruthy()
   expect(team.teamMembers).toHaveLength(1)
+})
+
+test('an org leader gets no tasks from the members of a team they are not on, but a superuser does', async () => {
+  const member = await signUp()
+  const leader = await signUp()
+  await addOrgUser(member.orgId, leader.userId, 'BILLING_LEADER')
+  const teamMemberTasks = {query: TEAM_MEMBER_TASKS, variables: {teamId: member.teamId}}
+
+  const readByLeader = await sendPublic({...teamMemberTasks, cookie: leader.cookie})
+  expect(readByLeader.errors).toBeUndefined()
+  expect(readByLeader.data.viewer.team.teamMembers).toEqual([{userId: member.userId, tasks: null}])
+
+  const superUserToken = new AuthToken({sub: leader.userId, tms: [leader.teamId], rol: 'su'})
+  const readBySuperUser = await sendPublic({
+    ...teamMemberTasks,
+    bearerToken: encodeAuthToken(superUserToken)
+  })
+  expect(readBySuperUser.errors).toBeUndefined()
+  const [memberTasks] = readBySuperUser.data.viewer.team.teamMembers
+  expect(memberTasks.userId).toBe(member.userId)
+  expect(memberTasks.tasks.edges.length).toBeGreaterThan(0)
 })
 
 test.each([
