@@ -117,6 +117,7 @@ const MAX_REQUEST_BODY_SIZE = MAX_FILE_SIZE_PAID + 1_000_000
 
 export const yoga = createYoga<ServerContext, UserContext>({
   graphqlEndpoint: '/graphql',
+  cors: false,
   landingPage: false,
   logging: Logger,
   maskedErrors: {maskError: maskErrorWithTraceId},
