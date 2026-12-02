@@ -169,7 +169,7 @@ const permissionMap: PermissionMap<Resolvers> = {
     archiveTeam: or(
       isSuperUser,
       isViewerTeamLead<'Mutation.archiveTeam'>('args.teamId'),
-      isViewerBillingLeader<'Mutation.archiveTeam'>('args.teamId', 'teams')
+      hasOrgRole<'Mutation.archiveTeam'>('args.teamId', 'ORG_ADMIN', 'teams')
     ),
     autogroup: isTeamMemberOfMeeting<'Mutation.autogroup'>('args.meetingId'),
     changeTaskTeam: and(
@@ -340,7 +340,7 @@ const permissionMap: PermissionMap<Resolvers> = {
     promoteToTeamLead: or(
       isSuperUser,
       isViewerTeamLead<'Mutation.promoteToTeamLead'>('args.teamId'),
-      isViewerBillingLeader<'Mutation.promoteToTeamLead'>('args.teamId', 'teams')
+      hasOrgRole<'Mutation.promoteToTeamLead'>('args.teamId', 'ORG_ADMIN', 'teams')
     ),
     pushInvitation: and(hasUnrestrictedGrant, rateLimit({perMinute: 10, perHour: 20})),
     refreshSession: and(isAuthenticated, hasTokenAudience(['action'])),
@@ -392,7 +392,7 @@ const permissionMap: PermissionMap<Resolvers> = {
         isTeamMember<'Mutation.removeTeamMember'>('args.teamId')
       ),
       isViewerTeamLead<'Mutation.removeTeamMember'>('args.teamId'),
-      isViewerBillingLeader<'Mutation.removeTeamMember'>('args.teamId', 'teams')
+      hasOrgRole<'Mutation.removeTeamMember'>('args.teamId', 'ORG_ADMIN', 'teams')
     ),
     removeTeamMemberIntegrationAuth:
       isTeamMember<'Mutation.removeTeamMemberIntegrationAuth'>('args.teamId'),
@@ -492,11 +492,11 @@ const permissionMap: PermissionMap<Resolvers> = {
     submitErrorFeedback: rateLimit({perMinute: 5, perHour: 20}),
     toggleAIFeatures: or(
       isSuperUser,
-      isViewerBillingLeader<'Mutation.toggleAIFeatures'>('args.orgId')
+      hasOrgRole<'Mutation.toggleAIFeatures'>('args.orgId', 'ORG_ADMIN')
     ),
     toggleTeamDrawer: isTeamMember<'Mutation.toggleTeamDrawer'>('args.teamId'),
     toggleTeamPrivacy: or(
-      isViewerBillingLeader<'Mutation.toggleTeamPrivacy'>('args.teamId', 'teams'),
+      hasOrgRole<'Mutation.toggleTeamPrivacy'>('args.teamId', 'ORG_ADMIN', 'teams'),
       isViewerTeamLead<'Mutation.toggleTeamPrivacy'>('args.teamId')
     ),
     unlinkMattermostChannel: isTeamMember<'Mutation.unlinkMattermostChannel'>('args.teamId'),

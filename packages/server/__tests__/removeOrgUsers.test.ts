@@ -85,7 +85,7 @@ test('Removing the lead with another member hands the lead and their tasks to a 
       }
     `,
     variables: {teamId, userId: lead!.userId},
-    cookie
+    cookie: oldestMember!.cookie
   })
   expect(promoted.errors).toBeUndefined()
   await createTask(teamId, lead!)

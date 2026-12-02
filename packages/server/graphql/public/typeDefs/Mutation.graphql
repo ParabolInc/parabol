@@ -85,7 +85,7 @@ type Mutation {
   """
   Archive a team: it is hidden from its members, its open invitations expire, its meeting templates
   are deactivated and the other members are notified. Nothing is deleted, and the team stays
-  readable with isArchived true. Needs a team lead, billing leader or super user.
+  readable with isArchived true. Needs a team lead, org admin or super user.
   """
   archiveTeam(
     """

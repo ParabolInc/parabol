@@ -8,7 +8,7 @@ import {getResolverDotPath, type ResolverDotPath} from './getResolverDotPath'
 export const hasOrgRole = <T>(
   dotPath: ResolverDotPath<T>,
   role: Orguserroleenum,
-  dataLoaderName?: 'saml'
+  dataLoaderName?: 'saml' | 'teams'
 ) =>
   rule(`hasOrgRole-${dotPath}-${dataLoaderName ?? 'orgId'}`, {cache: 'strict'})(
     async (source, args, context: RuleContext) => {
