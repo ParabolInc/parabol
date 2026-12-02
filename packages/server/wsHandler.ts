@@ -5,11 +5,7 @@ import {CloseCode, handleProtocols, MessageType, stringifyMessage} from 'graphql
 import {type Extra, makeBehavior, type UpgradeData} from 'graphql-ws/use/uWebSockets'
 import type http from 'http'
 import {decode} from 'jsonwebtoken'
-import {
-  MAX_SOCKET_MESSAGE_BYTES,
-  TOO_LONG_MESSAGES_CLOSE_CODE,
-  TOO_LONG_TO_SEND_ERROR
-} from '../client/shared/isTooLongForSocket'
+import {MAX_SOCKET_MESSAGE_BYTES, TOO_LONG_TO_SEND_ERROR} from '../client/shared/isTooLongForSocket'
 import {SubscriptionChannel} from '../client/types/constEnums'
 import sleep from '../client/utils/sleep'
 import {activeClients} from './activeClients'
@@ -48,7 +44,6 @@ declare module 'graphql-ws/use/uWebSockets' {
     ip: string
     upgradeStartedAt: number
     closed?: true
-    tooLongMessageCount?: number
     authToken?: AuthToken
     user?: {
       id: string
@@ -375,10 +370,8 @@ wsHandler.open = (socket) => {
 }
 
 // uWS closes the socket on a longer message without telling the client why. Taking up to twice the limit lets
-// an outdated client's long operation fail with an error until it reloads. A connected socket that keeps sending
-// them is closed with a code the client retries, so it sends the operation again on a new socket and gets the error
+// an outdated client's long operation fail with an error until it reloads
 wsHandler.maxPayloadLength = 2 * MAX_SOCKET_MESSAGE_BYTES
-const MAX_TOO_LONG_MESSAGES_PER_SOCKET = 2
 const isAcknowledged = (socket: Extra['socket']) =>
   activeClients.get(socket.persistedRequest.headers['sec-websocket-key']!)?.socket === socket
 const handleGraphQLMessage = wsHandler.message!
@@ -386,15 +379,11 @@ wsHandler.message = (socket, message, isBinary) => {
   if (message.byteLength <= MAX_SOCKET_MESSAGE_BYTES) {
     return handleGraphQLMessage(socket, message, isBinary)
   }
-  const graphQLSocket = socket as Extra['socket']
-  const operationId = isAcknowledged(graphQLSocket) ? readSubscribeId(message) : undefined
+  const operationId = isAcknowledged(socket as Extra['socket'])
+    ? readSubscribeId(message)
+    : undefined
   if (!operationId) {
     socket.end(1009, 'Message too big')
-    return
-  }
-  graphQLSocket.tooLongMessageCount = (graphQLSocket.tooLongMessageCount ?? 0) + 1
-  if (graphQLSocket.tooLongMessageCount > MAX_TOO_LONG_MESSAGES_PER_SOCKET) {
-    socket.end(TOO_LONG_MESSAGES_CLOSE_CODE, 'Too many messages too long')
     return
   }
   const tooLongError = new GraphQLError(TOO_LONG_TO_SEND_ERROR, {
