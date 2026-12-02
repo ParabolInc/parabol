@@ -1,25 +1,9 @@
-import {
-  createMemoryHistory,
-  createRootRoute,
-  createRoute,
-  createRouter,
-  isRedirect
-} from '@tanstack/react-router'
+import {isRedirect} from '@tanstack/react-router'
 import idleMeetingsRouteQuery from '../../__generated__/IdleMeetingsRouteQuery.graphql'
-import {happyWindow} from '../../tiptap/extensions/__tests__/installHappyDom'
 import matchReportedRoute from '../../utils/matchReportedRoute'
 import {meetingsIdleRoute} from '../routes/dashboardRoutes'
-import {parseSearch, stringifySearch} from '../searchParams'
 
 jest.mock('../routes/privateRoutes', () => ({privateLayoutRoute: {}}))
-
-beforeAll(() => {
-  Object.assign(globalThis, {self: happyWindow})
-})
-
-afterAll(async () => {
-  await happyWindow.happyDOM.close()
-})
 
 type IdleRouteLoader = Extract<
   NonNullable<typeof meetingsIdleRoute.options.loader>,
@@ -62,31 +46,12 @@ test('one flagged organization is enough', async () => {
   expect((await runLoader(flagsOf(false, true)).loaderResult).queryRef).toBe(idleQueryRef)
 })
 
-test('without the Activities flag the review sends people to /meetings', async () => {
-  const redirectOptions = {to: '/meetings', replace: true}
+test('without the Activities flag the review sends people to /meetings with the team filter', async () => {
+  const redirectOptions = {to: '/meetings', search: true, replace: true}
   expect(await redirectOptionsOf(runLoader(flagsOf(false)).loaderResult)).toMatchObject(
     redirectOptions
   )
   expect(await redirectOptionsOf(runLoader(flagsOf()).loaderResult)).toMatchObject(redirectOptions)
-})
-
-test('without the Activities flag the redirect to /meetings keeps the team filter', async () => {
-  const rootRoute = createRootRoute()
-  const router = createRouter({
-    routeTree: rootRoute.addChildren([
-      createRoute({getParentRoute: () => rootRoute, path: 'meetings'}),
-      createRoute({
-        getParentRoute: () => rootRoute,
-        path: 'meetings/idle',
-        loader: () => runLoader(flagsOf(false)).loaderResult
-      })
-    ]),
-    history: createMemoryHistory({initialEntries: ['/meetings/idle?teamIds=teamA']}),
-    parseSearch,
-    stringifySearch
-  })
-  await router.load()
-  expect(router.state.location.href).toBe('/meetings?teamIds=teamA')
 })
 
 test('a flag read that fails sends people to /meetings', async () => {

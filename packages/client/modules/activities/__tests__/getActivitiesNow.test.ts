@@ -92,17 +92,17 @@ test('has no nudge while no meeting is idle 30 days or more', () => {
 })
 
 test('keeps a series meeting whose scheduled end is ahead on Now, neither idle nor old', () => {
-  const seriesStandup = {
-    ...idleMeeting('seriesStandup', 'teamA', 40),
+  const seriesRetro = {
+    ...idleMeeting('seriesRetro', 'teamA', 40),
     meetingSeries: {cancelledAt: null},
     scheduledEndTime: new Date(now + DAY).toISOString()
   }
   const teams = [
     nowTeam(
-      [seriesStandup],
-      [nowSeries('standups', 'teamA', '2026-06-01', {mostRecentMeeting: seriesStandup})]
+      [seriesRetro],
+      [nowSeries('retros', 'teamA', '2026-06-01', {mostRecentMeeting: seriesRetro})]
     )
   ]
-  expect(cardKeysOf(teams)).toEqual(['seriesStandup'])
+  expect(cardKeysOf(teams)).toEqual(['seriesRetro'])
   expect(activitiesNowOf(teams)).toMatchObject({idleMeetingCount: 0, idleNudgeCounts: null})
 })
