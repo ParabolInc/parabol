@@ -32,7 +32,7 @@ jest.mock('../IdleMeetingsTable', () => ({
   __esModule: true,
   default: (props: typeof mockTable.props) => {
     mockTable.props = props
-    return null
+    return jest.requireActual('react').createElement('div', {'data-testid': 'idle-table'})
   }
 }))
 
@@ -72,6 +72,16 @@ afterEach(async () => {
   jest.resetAllMocks()
 })
 
+const mountReview = () => {
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
+  mountedRoot = root
+  mountedContainer = container
+  act(() => root.render(<IdleMeetingsReview teams={teams} />))
+  return container
+}
+
 test('a review reopened mid-run shows the run as picked and locked, labels its progress, and starts nothing new', () => {
   const endMeetingForRun = jest.fn(() => {
     const pendingEnd = makePendingEnd()
@@ -81,12 +91,7 @@ test('a review reopened mid-run shows the run as picked and locked, labels its p
   const runMeetings = [idleRunMeeting('first'), idleRunMeeting('second')]
   startIdleEndRun(runMeetings, endMeetingForRun, jest.fn())
   const startedRun = getIdleEndRun()
-  const container = document.createElement('div')
-  document.body.appendChild(container)
-  const root = createRoot(container)
-  mountedRoot = root
-  mountedContainer = container
-  act(() => root.render(<IdleMeetingsReview teams={teams} />))
+  const container = mountReview()
   expect(container.querySelector('[role="status"]')?.textContent).toBe('Ending 1 of 2…')
   expect(container.querySelector('[role="group"]')).toBeNull()
   expect(container.querySelectorAll('button')).toHaveLength(0)
@@ -97,4 +102,68 @@ test('a review reopened mid-run shows the run as picked and locked, labels its p
   expect(endMeetingForRun).toHaveBeenCalledTimes(1)
   expect(mockEndMeeting).not.toHaveBeenCalled()
   expect(mockFetchQuery).not.toHaveBeenCalled()
+})
+
+const mouseDownOn = (target: EventTarget, detail: number) => {
+  const mouseDownEvent = new MouseEvent('mousedown', {detail, bubbles: true, cancelable: true})
+  act(() => {
+    target.dispatchEvent(mouseDownEvent)
+  })
+  return mouseDownEvent
+}
+
+const findButton = (container: HTMLElement, label: string) =>
+  [...container.querySelectorAll('button')].find(({textContent}) => textContent === label)!
+
+const askToEnd = async () => {
+  mockFetchQuery.mockReturnValue({toPromise: () => Promise.resolve()})
+  mockEndMeeting.mockImplementation(() => {
+    const pendingEnd = makePendingEnd()
+    pendingEnds.push(pendingEnd)
+    return pendingEnd.promise
+  })
+  const container = mountReview()
+  await act(async () => findButton(container, 'End 3 meetings').click())
+  return container
+}
+
+const confirmYes = (container: HTMLElement) =>
+  act(async () => findButton(container, 'Yes, end 3 meetings').click())
+
+test('lets the second mousedown of a double click through while the review is not asking or ending', () => {
+  const container = mountReview()
+  expect(mouseDownOn(container.querySelector('[role="status"]')!, 2).defaultPrevented).toBe(false)
+})
+
+test('cancels the second mousedown of a double click on End, which lands on Yes, leaving focus on Cancel', async () => {
+  const container = await askToEnd()
+  const yesButton = findButton(container, 'Yes, end 3 meetings')
+  expect(document.activeElement?.textContent).toBe('Cancel')
+  expect(mouseDownOn(yesButton, 1).defaultPrevented).toBe(false)
+  expect(mouseDownOn(yesButton, 2).defaultPrevented).toBe(true)
+  expect(document.activeElement?.textContent).toBe('Cancel')
+})
+
+test('cancels the second mousedown of a double click on Yes, which lands on the progress, leaving focus there', async () => {
+  const container = await askToEnd()
+  await confirmYes(container)
+  const statusRegion = container.querySelector('[role="status"]')!
+  expect(document.activeElement).toBe(statusRegion)
+  expect(mouseDownOn(statusRegion, 1).defaultPrevented).toBe(false)
+  expect(mouseDownOn(statusRegion, 2).defaultPrevented).toBe(true)
+  expect(document.activeElement).toBe(statusRegion)
+})
+
+test('cancels the second mousedown of a double click on Yes that lands on the table below a shorter bar', async () => {
+  const container = await askToEnd()
+  await confirmYes(container)
+  const table = container.querySelector('[data-testid="idle-table"]')!
+  expect(mouseDownOn(table, 2).defaultPrevented).toBe(true)
+})
+
+test('lets a double click outside the review through while it asks and while it ends', async () => {
+  const container = await askToEnd()
+  expect(mouseDownOn(document.body, 2).defaultPrevented).toBe(false)
+  await confirmYes(container)
+  expect(mouseDownOn(document.body, 2).defaultPrevented).toBe(false)
 })
