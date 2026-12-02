@@ -1,14 +1,18 @@
 import {useEffect, useRef} from 'react'
 
-const useHeadingFocusRescue = (isBarShown: boolean) => {
+const useHeadingFocusRescue = (isFocusHolderShown: boolean) => {
   const headingRef = useRef<HTMLHeadingElement>(null)
-  const wasBarShownRef = useRef(isBarShown)
+  const wasFocusHolderShownRef = useRef(isFocusHolderShown)
   useEffect(() => {
-    if (wasBarShownRef.current && !isBarShown && document.activeElement === document.body) {
+    if (
+      wasFocusHolderShownRef.current &&
+      !isFocusHolderShown &&
+      document.activeElement === document.body
+    ) {
       headingRef.current?.focus()
     }
-    wasBarShownRef.current = isBarShown
-  }, [isBarShown])
+    wasFocusHolderShownRef.current = isFocusHolderShown
+  }, [isFocusHolderShown])
   return headingRef
 }
 

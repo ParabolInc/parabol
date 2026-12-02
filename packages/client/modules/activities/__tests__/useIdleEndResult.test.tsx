@@ -18,7 +18,10 @@ const idleEndResult: IdleEndResult = {
 }
 
 const landOnActivities = async (landingResult: IdleEndResult) => {
-  const {router} = await renderAtRoute('/meetings/idle?teamIds=teamA', <IdleEndResultProbe />, null)
+  const {router} = await renderAtRoute('/meetings/idle?teamIds=teamA', {
+    '/meetings': <IdleEndResultProbe />,
+    '/meetings/idle': null
+  })
   await act(async () => {
     await router.navigate({to: '/meetings', search: true, state: {idleEndResult: landingResult}})
     await sleep(10)
