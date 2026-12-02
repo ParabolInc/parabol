@@ -77,8 +77,8 @@ const removeFromOrg = async (
   const users = (await dataLoader.get('users').loadMany(removedUserIds)).filter(isValid)
   await revalidateYjsConnections({userIds: removedUserIds})
 
-  // Expire any pending invitations for these users across all teams in the org
-  if (orgTeamIds.length > 0 && users.length > 0) {
+  // Expire any pending invitations for these users across all teams in the org, archived ones too
+  if (users.length > 0) {
     await pg
       .updateTable('TeamInvitation')
       .set({expiresAt: sql`CURRENT_TIMESTAMP`})
@@ -87,7 +87,9 @@ const removeFromOrg = async (
         'in',
         users.map(({email}) => email)
       )
-      .where('teamId', 'in', orgTeamIds)
+      .where('teamId', 'in', (eb) =>
+        eb.selectFrom('Team').select('Team.id').where('Team.orgId', '=', orgId)
+      )
       .where('acceptedAt', 'is', null)
       .execute()
   }

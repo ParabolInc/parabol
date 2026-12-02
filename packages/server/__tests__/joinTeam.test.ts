@@ -1,5 +1,6 @@
+import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
-import {sendPublic, signUp} from './common'
+import {getOrgMembership, sendPublic, signUp} from './common'
 
 const VIEWER_TEAMS_QUERY = `
   query ViewerTeams {
@@ -7,6 +8,16 @@ const VIEWER_TEAMS_QUERY = `
       teams {
         id
         sortOrder
+      }
+    }
+  }
+`
+
+const JOIN_TEAM_MUTATION = `
+  mutation JoinTeam($teamId: ID!) {
+    joinTeam(teamId: $teamId) {
+      team {
+        id
       }
     }
   }
@@ -72,26 +83,39 @@ test('Joining a public team over HTTP sets a cookie that is on the team', async 
   expect(accepted.errors).toBeUndefined()
   const orgMemberCookie = toCookieHeader(accepted.cookie)
 
-  const joined = await sendPublic({
-    query: `
-      mutation JoinTeam($teamId: ID!) {
-        joinTeam(teamId: $teamId) {
-          team {
-            id
-          }
-        }
-      }
-    `,
+  const joinResponse = await sendPublic({
+    query: JOIN_TEAM_MUTATION,
     variables: {teamId: publicTeamId},
     cookie: orgMemberCookie
   })
-  expect(joined.errors).toBeUndefined()
-  expect(joined.data.joinTeam.team.id).toBe(publicTeamId)
+  expect(joinResponse.errors).toBeUndefined()
+  expect(joinResponse.data.joinTeam.team.id).toBe(publicTeamId)
 
   const teams = await sendPublic({
     query: VIEWER_TEAMS_QUERY,
-    cookie: joined.cookie ? toCookieHeader(joined.cookie) : orgMemberCookie
+    cookie: joinResponse.cookie ? toCookieHeader(joinResponse.cookie) : orgMemberCookie
   })
   expect(teams.errors).toBeUndefined()
   expect(teams.data.viewer.teams).toContainEqual(expect.objectContaining({id: publicTeamId}))
+})
+
+test('Nobody can join an archived public team', async () => {
+  const [owner, joiner] = await Promise.all([signUp(), signUp()])
+  const {orgId, teamId} = owner
+  const {userId, cookie} = joiner
+  const pg = getKysely()
+  await pg.insertInto('OrganizationUser').values({id: generateUID(), orgId, userId}).execute()
+  await pg
+    .updateTable('Team')
+    .set({isArchived: true, isPublic: true})
+    .where('id', '=', teamId)
+    .execute()
+
+  const joinResponse = await sendPublic({query: JOIN_TEAM_MUTATION, variables: {teamId}, cookie})
+
+  expect(joinResponse).toMatchObject({
+    data: null,
+    errors: [{message: 'Team not found', extensions: {code: 'NOT_FOUND'}}]
+  })
+  expect(await getOrgMembership(userId, orgId)).toEqual({isOnOrg: true, teamIds: []})
 })
