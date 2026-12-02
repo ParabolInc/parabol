@@ -55,3 +55,28 @@ test('Back onto an earlier search shows it in the box and leaves the URL alone',
   expect(router.state.location.search).toEqual({q: 'acme'})
   expect(searchBox.value).toBe('acme')
 })
+
+test('two quick Backs land on the earlier search and keep it', async () => {
+  const router = createTestRouter({
+    routes: {'/admin/support': <SupportInboxSearch />},
+    initialEntry: '/admin/support?q=beta'
+  })
+  router.history.push('/admin/support?q=acme')
+  router.history.push('/admin/support?q=beta')
+  await act(async () => {
+    root.render(<RouterProvider router={router} />)
+    await wait(10)
+  })
+  const searchBox = container.querySelector('input')!
+
+  await act(async () => {
+    router.history.back()
+    await wait(50)
+  })
+  await act(async () => {
+    router.history.back()
+    await wait(600)
+  })
+  expect(router.state.location.search).toEqual({q: 'beta'})
+  expect(searchBox.value).toBe('beta')
+})

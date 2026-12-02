@@ -17,7 +17,9 @@ const SupportInboxSearch = () => {
 
   if (routeSearch !== previousRouteSearch) {
     setPreviousRouteSearch(routeSearch)
-    if (routeSearch.trim() !== debouncedSearch.trim()) setSearchInput(routeSearch)
+    if (routeSearch.trim() !== debouncedSearch.trim() || debouncedSearch !== searchInput) {
+      setSearchInput(routeSearch)
+    }
   }
 
   useEffect(() => {
