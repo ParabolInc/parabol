@@ -13,7 +13,7 @@ import {getUserId} from '../../../utils/authorization'
 import {EmbeddingTimeoutError} from '../../../utils/EmbeddingTimeoutError'
 import {Logger} from '../../../utils/Logger'
 import {getUserQueryJobData, publishToEmbedder} from '../../mutations/helpers/publishToEmbedder'
-import type {SearchTypeEnum, UserResolvers} from '../resolverTypes'
+import type {UserResolvers} from '../resolverTypes'
 
 export const SEARCH_EMBEDDING_TIMEOUT_MS = 3000
 export const KEYWORD_FALLBACK_LOG_MESSAGE = 'Page search used keyword results'
@@ -57,6 +57,14 @@ const decodeCursor = (after: string | null | undefined) => {
   const {codes, maxScore} = decodedAfter as {codes: (number | string)[]; maxScore: number}
   if (!Array.isArray(codes) || codes.length < 1 || !maxScore) return null
   return {afterIds: codes, maxScore}
+}
+
+const getRecentOffset = (after: string | null | undefined) => {
+  if (!after) return 0
+  const cursor = decodePageSearchCursor(after)
+  if (cursor?.ranking !== 'recent')
+    throw new GraphQLError(SEARCH_CURSOR_ERROR, {extensions: {code: 'BAD_USER_INPUT'}})
+  return cursor.position
 }
 export const search: NonNullable<UserResolvers['search']> = async (
   _source,
@@ -171,6 +179,7 @@ export const search: NonNullable<UserResolvers['search']> = async (
         edges
       }
     }
+    const recentOffset = getRecentOffset(after)
     const results = await pg
       .selectFrom('EmbeddingsMetadata')
       .where('EmbeddingsMetadata.objectType', '=', type)
@@ -180,22 +189,18 @@ export const search: NonNullable<UserResolvers['search']> = async (
           // we don't update discussion topics, so we only use refUpdatedAt
           .where((eb) => eb.between('refUpdatedAt', dateRange!.startAt, dateRange!.endAt))
       )
-      .select(['refId', 'fullText', 'objectType'])
+      .orderBy('refUpdatedAt', 'desc')
+      .orderBy('id', 'desc')
+      .offset(recentOffset)
+      .limit(first + 1)
+      .select('refId')
       .execute()
+    const edges = results
+      .map(({refId}) => ({...noQueryEdge, nodeTypeName: type, nodeId: refId}))
+      .slice(0, first)
     return {
-      pageInfo: {
-        hasNextPage: results.length > first,
-        hasPreviousPage: false,
-        endCursor: results.at(-1)?.refId,
-        startCursor: null
-      },
-      edges: results
-        .map((page) => ({
-          ...noQueryEdge,
-          nodeTypeName: page.objectType as SearchTypeEnum,
-          nodeId: page.refId
-        }))
-        .slice(0, first)
+      pageInfo: getPageSearchPageInfo('recent', recentOffset, edges.length, results.length > first),
+      edges
     }
   }
   if (type === 'page') {
