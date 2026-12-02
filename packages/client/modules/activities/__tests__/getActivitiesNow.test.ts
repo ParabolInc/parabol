@@ -4,7 +4,7 @@ import getDefaultIdlePicks from '../getDefaultIdlePicks'
 import getIdleMeetings from '../getIdleMeetings'
 import type {NowTeam} from '../getNowCards'
 import {checkInPhases, stageIdsBeforeAgenda} from './idleMeetingFixtures'
-import {nowMeeting, nowTeam, viewerId} from './nowCardFixtures'
+import {nowMeeting, nowSeries, nowTeam, viewerId} from './nowCardFixtures'
 
 const now = Date.parse('2026-12-02T12:00:00.000Z')
 const idleMeeting = (id: string, teamId: string, idleDays: number) => ({
@@ -43,13 +43,13 @@ test('counts idle meetings on every team while the team filter narrows Now (D5)'
 })
 
 test('calls Now quiet only when every open meeting is idle and no team filter is set (D2)', () => {
-  const allIdle = [nowTeam([idleMeeting('stale', 'teamA', 6)], [])]
-  const someIdle = [
+  const allIdleTeams = [nowTeam([idleMeeting('stale', 'teamA', 6)], [])]
+  const someIdleTeams = [
     nowTeam([nowMeeting('fresh', 'teamA', '2026-12-01'), idleMeeting('stale', 'teamA', 6)], [])
   ]
-  expect(activitiesNowOf(allIdle).isNowQuiet).toBe(true)
-  expect(activitiesNowOf(allIdle, ['teamA']).isNowQuiet).toBe(false)
-  expect(activitiesNowOf(someIdle).isNowQuiet).toBe(false)
+  expect(activitiesNowOf(allIdleTeams).isNowQuiet).toBe(true)
+  expect(activitiesNowOf(allIdleTeams, ['teamA']).isNowQuiet).toBe(false)
+  expect(activitiesNowOf(someIdleTeams).isNowQuiet).toBe(false)
   expect(activitiesNowOf([nowTeam([], [])]).isNowQuiet).toBe(false)
 })
 
@@ -94,9 +94,15 @@ test('has no nudge while no meeting is idle 30 days or more', () => {
 test('keeps a series meeting whose scheduled end is ahead on Now, neither idle nor old', () => {
   const seriesStandup = {
     ...idleMeeting('seriesStandup', 'teamA', 40),
+    meetingSeries: {cancelledAt: null},
     scheduledEndTime: new Date(now + DAY).toISOString()
   }
-  const teams = [nowTeam([seriesStandup], [])]
+  const teams = [
+    nowTeam(
+      [seriesStandup],
+      [nowSeries('standups', 'teamA', '2026-06-01', {mostRecentMeeting: seriesStandup})]
+    )
+  ]
   expect(cardKeysOf(teams)).toEqual(['seriesStandup'])
   expect(activitiesNowOf(teams)).toMatchObject({idleMeetingCount: 0, idleNudgeCounts: null})
 })

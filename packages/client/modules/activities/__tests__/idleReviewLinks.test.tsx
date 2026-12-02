@@ -16,9 +16,17 @@ test('the back link takes the team filter back to Activities', async () => {
   expect(linkHref('Activities')).toBe('/meetings?teamIds=teamA')
 })
 
-test('with no team filter, the links add no search', async () => {
+test('with no team filter, the idle link adds no search', async () => {
   await renderAtRoute('/meetings', <IdleMeetingsLink idleMeetingCount={1} />)
   expect(linkHref('1 idle open meeting · Review')).toBe('/meetings/idle')
+})
+
+test('with no team filter, the back link adds no search', async () => {
+  await renderAtRoute(
+    '/meetings/idle',
+    <IdleMeetingsHeader idleMeetingCount={1} headingRef={createRef<HTMLHeadingElement>()} />
+  )
+  expect(linkHref('Activities')).toBe('/meetings')
 })
 
 test('linkHref is undefined when no link has that text', async () => {
