@@ -34,6 +34,10 @@ import {
 import type {Oauthscopeenum} from '../../../postgres/types/pg'
 import getSupportThreadMember from '../../../support/getSupportThreadMember'
 import SupportThreadId from '../../../support/SupportThreadId'
+import selectSupportOrganizations, {
+  SUPPORT_ORGANIZATION_SEARCH_LIMIT
+} from '../../../support/selectSupportOrganizations'
+import {normalizeSupportInboxSearch} from '../../../support/supportInboxConditions'
 import {getUserId, isSuperUser, isTeamMember} from '../../../utils/authorization'
 import type {FeatureFlagName} from '../../../utils/featureFlags'
 import getDomainFromEmail from '../../../utils/getDomainFromEmail'
@@ -944,7 +948,22 @@ const User: ReqResolvers<'User'> = {
     if (threadId === null) return null
     return (await dataLoader.get('supportThreads').load(threadId)) ?? null
   },
-  supportInbox: () => ({})
+  supportInbox: () => ({}),
+  supportOrganizations: async (_source, {search, first}, {dataLoader}) => {
+    if (first < 1 || first > SUPPORT_ORGANIZATION_SEARCH_LIMIT) {
+      throw new GraphQLError(`first must be from 1 to ${SUPPORT_ORGANIZATION_SEARCH_LIMIT}`, {
+        extensions: {code: 'BAD_USER_INPUT'}
+      })
+    }
+    const term = normalizeSupportInboxSearch(search)
+    if (!term) return []
+    const organizationRows = await selectSupportOrganizations({search: term, first}).execute()
+    const organizations = dataLoader.get('organizations')
+    organizationRows.forEach((row) => {
+      organizations.clear(row.id).prime(row.id, row)
+    })
+    return organizationRows
+  }
 }
 
 export default User

@@ -651,4 +651,13 @@ type User {
   Every support conversation, for Parabol staff. null for everyone else
   """
   supportInbox: SupportInbox
+  """
+  Organizations whose name contains the search, or whose domain or id is the search, best match first. Parabol staff only
+  """
+  supportOrganizations(
+    "A name needs at least 3 characters; a domain or an id matches at any length"
+    search: String!
+    "From 1 to 20"
+    first: Int!
+  ): [Organization!]
 }

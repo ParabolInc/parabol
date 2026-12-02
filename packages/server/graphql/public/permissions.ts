@@ -840,6 +840,7 @@ const permissionMap: PermissionMap<Resolvers> = {
       )
     ),
     supportInbox: redactUnless(canReadSupportInbox),
+    supportOrganizations: and(canReadSupportInbox, rateLimit({perMinute: 60, perHour: 600})),
     meetingMember: and(isUserSelf, isTeamMemberOfMeeting<'User.meetingMember'>('args.meetingId')),
     similarReflectionGroups: and(
       isUserSelf,

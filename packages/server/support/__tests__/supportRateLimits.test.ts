@@ -63,6 +63,16 @@ const rateLimitRows: RateLimitRow[] = [
       authToken: asCustomer(seed),
       args: {threadId: SupportThreadId.join(seed.threadId), content: doc('Rate limited reply')}
     })
+  ],
+  [
+    'User',
+    'supportOrganizations',
+    60,
+    (seed) => ({
+      authToken: new AuthToken({sub: seed.superUserId, tms: [], rol: 'su'}),
+      source: {id: seed.superUserId},
+      args: {search: 'acme', first: 8}
+    })
   ]
 ]
 

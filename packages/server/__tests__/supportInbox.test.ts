@@ -1,3 +1,4 @@
+import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
 import doc from '../support/__tests__/doc'
 import {CUSTOMER_TEXT, STAFF_REPLY_TEXT, seedSupportThread} from '../support/__tests__/supportSeed'
@@ -207,19 +208,23 @@ test('pages skip and repeat no thread when threads share one millisecond', async
   ).toEqual([...threadIds].sort((a, b) => b - a).map((id) => SupportThreadId.join(id)))
 })
 
+const customerCredential = ({customer}: SeededCustomer): InboxCredential => ({
+  cookie: customer.cookie
+})
+const impersonationCredential = ({customer, staff}: SeededCustomer): InboxCredential => ({
+  cookie: impersonationCookie(customer, staff.userId)
+})
+const personalAccessTokenCredential = async ({
+  customer
+}: SeededCustomer): Promise<InboxCredential> => ({
+  bearerToken: await createPatBearerToken(customer.cookie, ['USERS_READ'], allGrants)
+})
+
 test.each<[string, (seededCustomer: SeededCustomer) => InboxCredential | Promise<InboxCredential>]>(
   [
-    ['a customer', ({customer}) => ({cookie: customer.cookie})],
-    [
-      'an impersonation session',
-      ({customer, staff}) => ({cookie: impersonationCookie(customer, staff.userId)})
-    ],
-    [
-      'a personal access token',
-      async ({customer}) => ({
-        bearerToken: await createPatBearerToken(customer.cookie, ['USERS_READ'], allGrants)
-      })
-    ]
+    ['a customer', customerCredential],
+    ['an impersonation session', impersonationCredential],
+    ['a personal access token', personalAccessTokenCredential]
   ]
 )('%s gets no inbox, and the rest of the viewer still answers', async (_name, getCredential) => {
   const seededCustomer = await seedForNewCustomer()
@@ -259,4 +264,92 @@ test('a made-up cursor and a first outside 1 to 50 are refused', async () => {
     message: 'first must be from 1 to 50',
     extensions: {code: 'BAD_USER_INPUT'}
   })
+})
+
+const ORG_SEARCH = `query SupportOrgSearch($search: String!, $first: Int!) { viewer { supportOrganizations(search: $search, first: $first) { id name activeDomain approvedDomains tier billingLeaders { user { id } } } } }`
+
+test('a superuser finds an org by name, domain or id, and each result carries all three', async () => {
+  const customer = await signUp()
+  const uid = generateUID().toLowerCase()
+  await pg
+    .updateTable('Organization')
+    .set({name: `Northwind ${uid}`, activeDomain: `nw-${uid}.example.com`})
+    .where('id', '=', customer.orgId)
+    .execute()
+  const superUser = await signUp()
+  for (const term of [`northwind ${uid}`, `nw-${uid}.example.com`, customer.orgId]) {
+    const res = await sendPublic({
+      query: ORG_SEARCH,
+      variables: {search: term, first: 8},
+      cookie: superUserCookie(superUser)
+    })
+    expect(res.errors).toBeUndefined()
+    expect(res.data.viewer.supportOrganizations).toEqual([
+      expect.objectContaining({
+        id: customer.orgId,
+        name: `Northwind ${uid}`,
+        activeDomain: `nw-${uid}.example.com`,
+        tier: 'starter',
+        billingLeaders: [{user: {id: customer.userId}}]
+      })
+    ])
+  }
+})
+
+test.each<
+  [string, (seededCustomer: SeededCustomer) => InboxCredential | Promise<InboxCredential>, string]
+>([
+  ['a customer', customerCredential, 'Not Parabol Admin'],
+  ['an impersonation session', impersonationCredential, 'Not Parabol Admin'],
+  [
+    'a personal access token',
+    personalAccessTokenCredential,
+    'This kind of access token cannot do this'
+  ]
+])(
+  '%s cannot search organizations, and the rest of the viewer still answers',
+  async (_name, getCredential, message) => {
+    const seededCustomer = await seedForNewCustomer()
+    const res = await sendPublic({
+      query: `query SupportOrgSearchWithViewer($search: String!, $first: Int!) { viewer { id supportOrganizations(search: $search, first: $first) { id } } }`,
+      variables: {search: seededCustomer.customer.orgId, first: 8},
+      ...(await getCredential(seededCustomer))
+    })
+    expect(res.data.viewer).toEqual({
+      id: seededCustomer.customer.userId,
+      supportOrganizations: null
+    })
+    expect(res.errors?.[0]).toMatchObject({message, extensions: {code: 'FORBIDDEN'}})
+  }
+)
+
+test('a first outside 1 to 20 is refused', async () => {
+  const superUser = await signUp()
+  const searchOrgs = (first: number) =>
+    sendPublic({
+      query: ORG_SEARCH,
+      variables: {search: 'acme', first},
+      cookie: superUserCookie(superUser)
+    })
+  const firstZeroResult = await searchOrgs(0)
+  const firstOverLimitResult = await searchOrgs(21)
+  expect(firstZeroResult.errors?.[0]).toMatchObject({
+    message: 'first must be from 1 to 20',
+    extensions: {code: 'BAD_USER_INPUT'}
+  })
+  expect(firstOverLimitResult.errors?.[0]).toMatchObject({
+    message: 'first must be from 1 to 20',
+    extensions: {code: 'BAD_USER_INPUT'}
+  })
+})
+
+test('an organization search of %_\\, a NUL and 300 characters answers without errors', async () => {
+  const superUser = await signUp()
+  const res = await sendPublic({
+    query: ORG_SEARCH,
+    variables: {search: `%_\\${'\u0000'}${'x'.repeat(300)}`, first: 8},
+    cookie: superUserCookie(superUser)
+  })
+  expect(res.errors).toBeUndefined()
+  expect(res.data.viewer.supportOrganizations).toEqual([])
 })
