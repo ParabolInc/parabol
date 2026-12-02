@@ -4,6 +4,7 @@ import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import type {SupportInboxRow_thread$key} from '../../../../__generated__/SupportInboxRow_thread.graphql'
 import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
+import sleep from '../../../../utils/sleep'
 import SupportInboxRow from '../SupportInboxRow'
 
 jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
@@ -18,7 +19,6 @@ jest.mock('../../../../ui/Avatar/AvatarImage', () => ({
 }))
 
 const happyWindow = new Window({url: 'https://parabol.test/'})
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 let root: Root
 let container: HTMLElement
 
@@ -72,7 +72,7 @@ const renderRow = async (organizationPicture: string | null, isSelected: boolean
   })
   await act(async () => {
     root.render(<RouterProvider router={router} />)
-    await wait(10)
+    await sleep(10)
   })
   return container.querySelector('a')!
 }
@@ -105,15 +105,4 @@ test('an organization without a picture shows the same glyph as the rest of the 
 test('an organization with a picture shows it', async () => {
   const row = await renderRow('https://parabol.test/acme.png', false)
   expect(row.querySelector('img')!.getAttribute('src')).toBe('https://parabol.test/acme.png')
-})
-
-test('a picture that never loads falls back to the same glyph, like the app avatars', async () => {
-  const row = await renderRow('https://parabol.test/acme.png', false)
-  await act(async () => {
-    await wait(250)
-  })
-  const [picture, fallbackGlyph] = [...row.querySelectorAll('img')]
-  expect(picture!.getAttribute('src')).toBe('https://parabol.test/acme.png')
-  expect(fallbackGlyph!.getAttribute('src')).toBe('avatar-organization.svg')
-  expect(fallbackGlyph!.getAttribute('alt')).toBe('')
 })

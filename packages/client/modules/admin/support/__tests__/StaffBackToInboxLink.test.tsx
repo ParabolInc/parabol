@@ -3,10 +3,10 @@ import {Window} from 'happy-dom'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
+import sleep from '../../../../utils/sleep'
 import StaffBackToInboxLink from '../StaffBackToInboxLink'
 
 const happyWindow = new Window({url: 'https://parabol.test/'})
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 let root: Root
 let container: HTMLElement
 
@@ -45,7 +45,7 @@ test('the way back reads Back to Inbox beside an arrow, and keeps the search it 
   })
   await act(async () => {
     root.render(<RouterProvider router={router} />)
-    await wait(10)
+    await sleep(10)
   })
   const link = container.querySelector('a')!
   expect(link.textContent).toBe('Back to Inbox')

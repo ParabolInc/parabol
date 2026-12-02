@@ -2,15 +2,12 @@ import {Link} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {SupportInboxRow_thread$key} from '../../../__generated__/SupportInboxRow_thread.graphql'
-import defaultOrgAvatar from '../../../styles/theme/images/avatar-organization.svg'
-import {Avatar} from '../../../ui/Avatar/Avatar'
-import {AvatarFallback} from '../../../ui/Avatar/AvatarFallback'
-import {AvatarImage} from '../../../ui/Avatar/AvatarImage'
 import {cn} from '../../../ui/cn'
 import formatSupportInboxAge from './formatSupportInboxAge'
 import getSupportThreadPerson from './getSupportThreadPerson'
 import getSupportThreadStatusLabel from './getSupportThreadStatusLabel'
 import getSupportTierLabel from './getSupportTierLabel'
+import SupportOrgAvatar from './SupportOrgAvatar'
 
 interface Props {
   thread: SupportInboxRow_thread$key
@@ -62,12 +59,7 @@ const SupportInboxRow = ({thread: threadRef, isSelected}: Props) => {
           : 'hover:bg-surface-hover'
       )}
     >
-      <Avatar aria-hidden className='size-8'>
-        <AvatarImage src={orgPicture || defaultOrgAvatar} alt='' />
-        <AvatarFallback delayMs={200}>
-          <img src={defaultOrgAvatar} alt='' className='size-full' />
-        </AvatarFallback>
-      </Avatar>
+      <SupportOrgAvatar picture={orgPicture} />
       <div className='flex min-w-0 flex-1 flex-col gap-0.5 text-sm'>
         <div className='flex items-baseline gap-2'>
           <span className='flex-1 truncate font-semibold text-fg-primary'>{orgName}</span>

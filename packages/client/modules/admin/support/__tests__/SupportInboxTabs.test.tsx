@@ -4,6 +4,7 @@ import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import type {SupportInboxTabs_inbox$key} from '../../../../__generated__/SupportInboxTabs_inbox.graphql'
 import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
+import sleep from '../../../../utils/sleep'
 import SupportInboxTabs from '../SupportInboxTabs'
 
 jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
@@ -13,7 +14,6 @@ jest.mock('react-relay', () => ({
 }))
 
 const happyWindow = new Window({url: 'https://parabol.test/'})
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 let root: Root
 let container: HTMLElement
 
@@ -50,7 +50,7 @@ test('the selected tab is underlined like the other selected tabs in the app', a
   })
   await act(async () => {
     root.render(<RouterProvider router={router} />)
-    await wait(10)
+    await sleep(10)
   })
   const [openTab, waitingTab, resolvedTab] = [...container.querySelectorAll('a')]
   expect(waitingTab!.textContent).toBe('Waiting on us · 1')
