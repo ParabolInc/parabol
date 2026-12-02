@@ -1,7 +1,8 @@
+import {sql} from 'kysely'
 import generateUID from '../../generateUID'
 import getKysely from '../../postgres/getKysely'
 import selectSupportOrganizations from '../selectSupportOrganizations'
-import explainQuery, {flattenPlan} from './explainQuery'
+import explainQuery, {flattenPlan, type PlanNode} from './explainQuery'
 import {cleanUpSupportSeeds, insertSupportOrg, insertSupportUser} from './supportSeed'
 
 const pg = getKysely()
@@ -96,42 +97,64 @@ test('results stop at first', async () => {
   expect(await search(uid, 3)).toHaveLength(3)
 })
 
-test('the search reads organizations only through indexes', async () => {
-  const plan = await explainQuery(
-    selectSupportOrganizations({search: 'acme.example.com', first: 8}).compile()
-  )
-  const planNodes = flattenPlan(plan)
-  expect(planNodes.filter((node) => node['Node Type'] === 'Seq Scan')).toEqual([])
-  expect(planNodes.map((node) => node['Index Name'])).toEqual(
-    expect.arrayContaining([
-      'idx_Organization_name_trgm',
-      'Organization_pkey',
-      'idx_Organization_activeDomain',
-      'SAMLDomain_pkey'
-    ])
-  )
-  expect(
-    planNodes.filter((node) => node['Relation Name'] === 'OrganizationApprovedDomain')
-  ).toEqual([
-    expect.objectContaining({
-      'Index Name': expect.stringMatching(/^idx_OrganizationApprovedDomain_(orgId_)?domain$/),
-      'Index Cond': expect.stringContaining('domain')
-    })
-  ])
-})
+const isReadByIndexCondition = (node: PlanNode) =>
+  node['Node Type'] === 'Bitmap Heap Scan' || node['Index Cond'] !== undefined
 
-test.each(['%_\\', '...', 'a..', '😀😀'])(
-  'a search of %j, with fewer than 3 letters or digits, reads organizations only by key',
-  async (letterlessSearch) => {
+describe('with as many organizations as a real database', () => {
+  const PLANNER_ORGANIZATION_COUNT = 5000
+  const plannerOrgIdPrefix = `plannerOrg-${generateUID()}-`
+
+  beforeAll(async () => {
+    await pg
+      .insertInto('Organization')
+      .values(
+        Array.from({length: PLANNER_ORGANIZATION_COUNT}, (_, orgNumber) => ({
+          id: `${plannerOrgIdPrefix}${orgNumber}`,
+          name: `Planner org ${orgNumber}`
+        }))
+      )
+      .execute()
+    await sql`ANALYZE "Organization"`.execute(pg)
+  })
+
+  afterAll(async () => {
+    await pg.deleteFrom('Organization').where('id', 'like', `${plannerOrgIdPrefix}%`).execute()
+  })
+
+  test('the search reads organizations only through indexes', async () => {
     const plan = await explainQuery(
-      selectSupportOrganizations({search: letterlessSearch, first: 8}).compile()
+      selectSupportOrganizations({search: 'acme.example.com', first: 8}).compile(),
+      {onlyIndexConditions: true}
     )
-    const organizationScans = flattenPlan(plan).filter(
-      (node) => node['Relation Name'] === 'Organization'
+    const planNodes = flattenPlan(plan)
+    expect(
+      planNodes.filter((node) => node['Relation Name'] && !isReadByIndexCondition(node))
+    ).toEqual([])
+    expect(
+      planNodes.filter((node) => node['Index Cond']).map((node) => node['Index Name'])
+    ).toEqual(
+      expect.arrayContaining([
+        'idx_Organization_name_trgm',
+        'Organization_pkey',
+        'idx_Organization_activeDomain',
+        'SAMLDomain_pkey',
+        expect.stringMatching(/^idx_OrganizationApprovedDomain_(orgId_)?domain$/)
+      ])
     )
-    expect(organizationScans.length).toBeGreaterThan(0)
-    organizationScans.forEach((node) =>
-      expect(node).toMatchObject({'Index Cond': expect.any(String)})
-    )
-  }
-)
+  })
+
+  test.each(['%_\\', '...', 'a..', '😀😀'])(
+    'a search of %j, with fewer than 3 letters or digits, reads organizations only by key',
+    async (letterlessSearch) => {
+      const plan = await explainQuery(
+        selectSupportOrganizations({search: letterlessSearch, first: 8}).compile(),
+        {onlyIndexConditions: true}
+      )
+      const organizationScans = flattenPlan(plan).filter(
+        (node) => node['Relation Name'] === 'Organization'
+      )
+      expect(organizationScans.length).toBeGreaterThan(0)
+      expect(organizationScans.filter((node) => !isReadByIndexCondition(node))).toEqual([])
+    }
+  )
+})
