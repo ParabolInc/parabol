@@ -83,6 +83,7 @@ test('the open thread is picked with the same fill and bar as other picked rows'
   expect(row.className).toContain('bg-surface-row-picked')
   expect(row.className).toContain('shadow-[inset_3px_0_0_var(--color-accent-active)]')
   expect(row.className).not.toContain('border-l-2')
+  expect(row.className).not.toContain('hover:bg-surface-hover')
 })
 
 test('another thread is not picked', async () => {
@@ -90,6 +91,7 @@ test('another thread is not picked', async () => {
   expect(row.getAttribute('aria-current')).toBeNull()
   expect(row.className).not.toContain('bg-surface-row-picked')
   expect(row.className).not.toContain('shadow-[inset_3px_0_0_var(--color-accent-active)]')
+  expect(row.className).toContain('hover:bg-surface-hover')
 })
 
 test('an organization without a picture shows the same glyph as the rest of the app, not an initial', async () => {
@@ -103,4 +105,15 @@ test('an organization without a picture shows the same glyph as the rest of the 
 test('an organization with a picture shows it', async () => {
   const row = await renderRow('https://parabol.test/acme.png', false)
   expect(row.querySelector('img')!.getAttribute('src')).toBe('https://parabol.test/acme.png')
+})
+
+test('a picture that never loads falls back to the same glyph, like the app avatars', async () => {
+  const row = await renderRow('https://parabol.test/acme.png', false)
+  await act(async () => {
+    await wait(250)
+  })
+  const [picture, fallbackGlyph] = [...row.querySelectorAll('img')]
+  expect(picture!.getAttribute('src')).toBe('https://parabol.test/acme.png')
+  expect(fallbackGlyph!.getAttribute('src')).toBe('avatar-organization.svg')
+  expect(fallbackGlyph!.getAttribute('alt')).toBe('')
 })
