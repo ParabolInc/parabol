@@ -49,7 +49,12 @@ const SupportInboxPage = ({queryRef}: Props) => {
             <p className='m-0 text-fg-secondary text-sm'>Shared by all Parabol staff</p>
           </div>
           {supportInbox && <SupportInboxTabs inbox={supportInbox} filter={filter} />}
-          <SupportInboxList query={data} filter={filter} search={search ?? null} />
+          <SupportInboxList
+            key={`${filter}:${search ?? ''}`}
+            query={data}
+            filter={filter}
+            search={search ?? null}
+          />
         </section>
         <div
           className={cn(
