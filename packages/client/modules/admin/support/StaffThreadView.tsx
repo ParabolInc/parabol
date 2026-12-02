@@ -4,6 +4,7 @@ import {type PreloadedQuery, usePreloadedQuery} from 'react-relay'
 import type {StaffThreadViewQuery} from '../../../__generated__/StaffThreadViewQuery.graphql'
 import SupportMessageList from '../../support/SupportMessageList'
 import StaffBackToInboxLink from './StaffBackToInboxLink'
+import StaffReplyBox from './StaffReplyBox'
 import StaffThreadHeader from './StaffThreadHeader'
 import SupportThreadEmpty from './SupportThreadEmpty'
 
@@ -29,11 +30,25 @@ const StaffThreadView = ({queryRef}: Props) => {
   const data = usePreloadedQuery<StaffThreadViewQuery>(query, queryRef)
   const {supportThread} = data.viewer
   const threadId = supportThread?.id
+  const messages = supportThread?.messages
   const messagesRegionRef = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
+  const isAtNewestRef = useRef(true)
+  const scrollToNewest = () => {
     const messagesRegion = messagesRegionRef.current
-    if (messagesRegion) messagesRegion.scrollTop = messagesRegion.scrollHeight
-  }, [threadId])
+    if (!messagesRegion) return
+    messagesRegion.scrollTop = messagesRegion.scrollHeight
+    isAtNewestRef.current = true
+  }
+  const onScroll = () => {
+    const messagesRegion = messagesRegionRef.current
+    if (!messagesRegion) return
+    const {scrollTop, scrollHeight, clientHeight} = messagesRegion
+    isAtNewestRef.current = scrollTop + clientHeight >= scrollHeight - 20
+  }
+  useLayoutEffect(scrollToNewest, [threadId])
+  useLayoutEffect(() => {
+    if (isAtNewestRef.current) scrollToNewest()
+  }, [messages])
   if (!supportThread) {
     return (
       <div className='flex min-h-0 flex-1 flex-col'>
@@ -49,9 +64,14 @@ const StaffThreadView = ({queryRef}: Props) => {
   return (
     <div className='flex min-h-0 flex-1 flex-col'>
       <StaffThreadHeader thread={supportThread} />
-      <div ref={messagesRegionRef} className='min-h-0 flex-1 overflow-y-auto py-4'>
+      <div
+        ref={messagesRegionRef}
+        onScroll={onScroll}
+        className='min-h-0 flex-1 overflow-y-auto py-4'
+      >
         <SupportMessageList messages={supportThread.messages} />
       </div>
+      <StaffReplyBox key={supportThread.id} threadId={supportThread.id} onSent={scrollToNewest} />
     </div>
   )
 }

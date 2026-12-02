@@ -5,6 +5,7 @@ import TierTag from '../../../components/Tag/TierTag'
 import {OrgUserRoleLabel} from '../../../types/constEnums'
 import getSupportThreadPerson from './getSupportThreadPerson'
 import StaffBackToInboxLink from './StaffBackToInboxLink'
+import SupportThreadStatusButton from './SupportThreadStatusButton'
 
 interface Props {
   thread: StaffThreadHeader_thread$key
@@ -14,6 +15,7 @@ const StaffThreadHeader = ({thread: threadRef}: Props) => {
   const thread = useFragment(
     graphql`
       fragment StaffThreadHeader_thread on SupportThread {
+        id
         status
         isStaffStarted
         organization {
@@ -30,7 +32,7 @@ const StaffThreadHeader = ({thread: threadRef}: Props) => {
     `,
     threadRef
   )
-  const {status, organization} = thread
+  const {id, status, organization} = thread
   const person = getSupportThreadPerson(thread)
   const {orgRole} = person
   const details = [person.email, orgRole && OrgUserRoleLabel[orgRole]].filter(Boolean).join(' · ')
@@ -50,9 +52,12 @@ const StaffThreadHeader = ({thread: threadRef}: Props) => {
           />
         </div>
       </div>
-      <span className='shrink-0 text-fg-secondary text-sm'>
-        {status === 'resolved' ? 'Resolved' : 'Open'}
-      </span>
+      <div className='flex shrink-0 items-center gap-3'>
+        <span className='text-fg-secondary text-sm'>
+          {status === 'resolved' ? 'Resolved' : 'Open'}
+        </span>
+        <SupportThreadStatusButton threadId={id} status={status} />
+      </div>
     </header>
   )
 }

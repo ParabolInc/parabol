@@ -19,7 +19,6 @@ const SupportMessageRow = ({message: messageRef}: Props) => {
       fragment SupportMessageRow_message on SupportMessage {
         content
         createdAt
-        isInternal
         author {
           name
           picture
@@ -29,7 +28,7 @@ const SupportMessageRow = ({message: messageRef}: Props) => {
     `,
     messageRef
   )
-  const {content, createdAt, isInternal, author} = message
+  const {content, createdAt, author} = message
   const {editor} = useTipTapCommentEditor(content, {readOnly: true})
   if (!editor) return null
   return (
@@ -42,9 +41,6 @@ const SupportMessageRow = ({message: messageRef}: Props) => {
             <span className='rounded-sm border border-hairline px-1 text-fg-secondary text-xs'>
               Parabol
             </span>
-          )}
-          {isInternal && (
-            <span className='font-semibold text-fg-secondary text-xs'>Internal note</span>
           )}
           <span className='text-fg-secondary text-xs'>{formatSupportMessageTime(createdAt)}</span>
         </div>

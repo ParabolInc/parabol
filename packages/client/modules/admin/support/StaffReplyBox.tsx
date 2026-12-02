@@ -1,0 +1,44 @@
+import {useState} from 'react'
+import useAddSupportMessageMutation from '../../../mutations/useAddSupportMessageMutation'
+import {cn} from '../../../ui/cn'
+import SupportComposer from '../../support/SupportComposer'
+import StaffReplyModeToggle, {type StaffReplyMode} from './StaffReplyModeToggle'
+
+interface Props {
+  threadId: string
+  onSent: () => void
+}
+
+const StaffReplyBox = ({threadId, onSent}: Props) => {
+  const [mode, setMode] = useState<StaffReplyMode>('reply')
+  const [execute, submitting] = useAddSupportMessageMutation()
+  const isNote = mode === 'note'
+  const send = (content: string, clearEditor: () => void) => {
+    execute(
+      {variables: {threadId, content, isInternal: isNote}},
+      {
+        onSuccess: () => {
+          clearEditor()
+          onSent()
+        }
+      }
+    )
+  }
+  return (
+    <div className='flex shrink-0 flex-col gap-2 border-hairline border-t px-4 pt-2 pb-4'>
+      <StaffReplyModeToggle mode={mode} onChange={setMode} />
+      <div className={cn('flex flex-col gap-2 rounded-md', isNote && 'bg-surface-well p-2')}>
+        <SupportComposer
+          placeholder={isNote ? 'Write an internal note' : 'Write a reply'}
+          isSubmitting={submitting}
+          onSend={send}
+        />
+        {isNote && (
+          <p className='m-0 text-fg-secondary text-xs'>Only Parabol staff see internal notes.</p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+export default StaffReplyBox
