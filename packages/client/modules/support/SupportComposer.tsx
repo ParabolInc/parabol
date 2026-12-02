@@ -12,7 +12,10 @@ interface Props {
 const SupportComposer = ({placeholder, isSubmitting, onSend}: Props) => {
   const send = () => {
     if (!editor || editor.isEmpty || isSubmitting) return
-    onSend(JSON.stringify(editor.getJSON()), () => editor.commands.clearContent())
+    const sentContent = JSON.stringify(editor.getJSON())
+    onSend(sentContent, () => {
+      if (JSON.stringify(editor.getJSON()) === sentContent) editor.commands.clearContent()
+    })
   }
   const {editor} = useSupportComposerEditor(placeholder, send)
   const isEmpty = useEditorState({editor, selector: ({editor}) => editor?.isEmpty ?? true})

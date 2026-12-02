@@ -28,6 +28,32 @@ jest.mock('../../../../hooks/useAtmosphere', () => ({
   default: () => ({eventEmitter: {emit: jest.fn()}})
 }))
 
+const createdAt = '2026-11-30T14:40:00.000Z'
+const addedReply = {
+  addSupportMessage: {
+    thread: {
+      id: 't',
+      subject: 'Billing',
+      status: 'open',
+      isStaffStarted: false,
+      lastMessageAt: createdAt,
+      organization: {id: 'o', name: 'Acme', picture: null, tier: 'team'},
+      startedBy: {name: 'Jo'},
+      lastMessage: {id: 'm', author: {isStaff: true}},
+      messages: [
+        {
+          id: 'm',
+          isInternal: false,
+          createdAt,
+          content: '{}',
+          author: {name: 'Maya', picture: 'https://parabol.test/maya.png', isStaff: true}
+        }
+      ]
+    },
+    user: {id: 'u', supportInbox: {openCount: 3, waitingOnUsCount: 0}}
+  }
+}
+
 let root: Root
 let container: HTMLElement
 
@@ -46,9 +72,12 @@ afterEach(() => {
   container.remove()
 })
 
-test('after switching to Internal note, Enter sends a note', () => {
-  const fetchFn = jest.fn(
-    (_request: RequestParameters, _variables: Variables) => new Promise<GraphQLResponse>(() => {})
+const renderReplyBox = (
+  sendToServer: (variables: Variables) => Promise<GraphQLResponse>,
+  onSent = () => {}
+) => {
+  const fetchFn = jest.fn((_request: RequestParameters, variables: Variables) =>
+    sendToServer(variables)
   )
   const environment = new Environment({
     network: Network.create(fetchFn),
@@ -58,11 +87,22 @@ test('after switching to Internal note, Enter sends a note', () => {
     root.render(
       <RelayEnvironmentProvider environment={environment}>
         <TooltipProvider>
-          <StaffReplyBox threadId='t' onSent={() => {}} />
+          <StaffReplyBox threadId='t' onSent={onSent} />
         </TooltipProvider>
       </RelayEnvironmentProvider>
     )
   })
+  const editorElement = container.querySelector('.ProseMirror') as HTMLElement & {editor: Editor}
+  const {editor} = editorElement
+  const type = (text: string) => act(() => editor.commands.insertContent(text))
+  const pressEnter = () => {
+    editorElement.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}))
+  }
+  return {fetchFn, editor, type, pressEnter}
+}
+
+test('after switching to Internal note, Enter sends a note', () => {
+  const {fetchFn, type, pressEnter} = renderReplyBox(() => new Promise(() => {}))
   const noteButton = Array.from(container.querySelectorAll('button')).find(
     (button) => button.textContent === 'Internal note'
   )!
@@ -70,16 +110,55 @@ test('after switching to Internal note, Enter sends a note', () => {
   expect(container.querySelector('[data-placeholder]')?.getAttribute('data-placeholder')).toBe(
     'Write an internal note'
   )
-  const editorElement = container.querySelector('.ProseMirror') as HTMLElement & {editor: Editor}
-  act(() => {
-    editorElement.editor.commands.insertContent('Psst')
-  })
-  act(() => {
-    editorElement.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}))
-  })
+  type('Psst')
+  act(() => pressEnter())
   expect(fetchFn.mock.calls[0]![1]).toEqual({
     threadId: 't',
     content: expect.stringContaining('Psst'),
     isInternal: true
   })
+})
+
+test('a reply is not sent as a note', () => {
+  const {fetchFn, type, pressEnter} = renderReplyBox(() => new Promise(() => {}))
+  type('Hello')
+  act(() => pressEnter())
+  expect(fetchFn.mock.calls[0]![1]).toEqual({
+    threadId: 't',
+    content: expect.stringContaining('Hello'),
+    isInternal: false
+  })
+})
+
+test('a send the server refuses keeps the text', async () => {
+  const {editor, type, pressEnter} = renderReplyBox(async () => {
+    throw new Error('This message is too long')
+  })
+  type('Hello')
+  await act(async () => pressEnter())
+  expect(editor.getText()).toBe('Hello')
+})
+
+test('a successful send clears the text', async () => {
+  const onSent = jest.fn()
+  const {editor, type, pressEnter} = renderReplyBox(async () => ({data: addedReply}), onSent)
+  type('Hello')
+  await act(async () => pressEnter())
+  expect(editor.isEmpty).toBe(true)
+  expect(onSent).toHaveBeenCalledTimes(1)
+})
+
+test('text typed while a send is in flight survives the send', async () => {
+  let finishSend: (response: GraphQLResponse) => void = () => {}
+  const {editor, type, pressEnter} = renderReplyBox(
+    () =>
+      new Promise((resolve) => {
+        finishSend = resolve
+      })
+  )
+  type('Hello')
+  act(() => pressEnter())
+  type(' again')
+  await act(async () => finishSend({data: addedReply}))
+  expect(editor.getText()).toBe('Hello again')
 })

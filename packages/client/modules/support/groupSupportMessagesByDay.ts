@@ -11,23 +11,24 @@ const groupSupportMessagesByDay = <T extends {createdAt: string}>(
   messages: readonly T[],
   now: Date
 ) => {
-  const days: {label: string; messages: T[]}[] = []
-  let currentDay = ''
+  const messagesByDay: {dayKey: string; label: string; messages: T[]}[] = []
+  let currentDayKey = ''
   let currentDayMessages: T[] = []
   for (const message of messages) {
     const sentAt = new Date(message.createdAt)
-    const day = sentAt.toDateString()
-    if (day !== currentDay) {
-      currentDay = day
+    const dayKey = sentAt.toDateString()
+    if (dayKey !== currentDayKey) {
+      currentDayKey = dayKey
       currentDayMessages = []
-      days.push({
+      messagesByDay.push({
+        dayKey,
         label: `${getDayLabel(sentAt, now)} ${formatSupportMessageTime(message.createdAt)}`,
         messages: currentDayMessages
       })
     }
     currentDayMessages.push(message)
   }
-  return days
+  return messagesByDay
 }
 
 export default groupSupportMessagesByDay

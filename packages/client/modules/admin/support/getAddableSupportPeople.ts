@@ -10,12 +10,13 @@ const getAddableSupportPeople = <Person extends SupportPerson>(
   search: string
 ): Person[] => {
   const memberIds = new Set(memberUserIds)
-  const needle = search.trim().toLowerCase()
+  const normalizedSearch = search.toLowerCase()
   return people
     .filter(
       ({userId, name, email}) =>
         !memberIds.has(userId) &&
-        (name.toLowerCase().includes(needle) || email.toLowerCase().includes(needle))
+        (name.toLowerCase().includes(normalizedSearch) ||
+          email.toLowerCase().includes(normalizedSearch))
     )
     .sort((a, b) => a.name.localeCompare(b.name, undefined, {sensitivity: 'base'}))
 }

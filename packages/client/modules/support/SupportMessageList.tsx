@@ -24,11 +24,11 @@ const SupportMessageList = ({messages: messagesRef}: Props) => {
     `,
     messagesRef
   )
-  const days = groupSupportMessagesByDay(messages, new Date())
+  const messagesByDay = groupSupportMessagesByDay(messages, new Date())
   return (
     <div className='flex flex-col'>
-      {days.map(({label, messages: dayMessages}) => (
-        <Fragment key={label}>
+      {messagesByDay.map(({dayKey, label, messages: dayMessages}) => (
+        <Fragment key={dayKey}>
           <SupportDateDivider label={label} />
           {dayMessages.map((message) =>
             message.isInternal ? (

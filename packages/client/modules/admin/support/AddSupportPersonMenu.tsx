@@ -8,6 +8,8 @@ import {MenuSearch} from '../../../ui/Menu/MenuSearch'
 import getAddableSupportPeople from './getAddableSupportPeople'
 import SupportThreadPersonRow from './SupportThreadPersonRow'
 
+const MAX_PEOPLE_SHOWN = 50
+
 interface Props {
   queryRef: PreloadedQuery<AddSupportPersonMenuQuery>
   memberUserIds: readonly string[]
@@ -52,7 +54,10 @@ const AddSupportPersonMenu = ({queryRef, memberUserIds, onAdd}: Props) => {
     orgRole: node.role ?? null
   }))
   const searchText = search.trim()
-  const addablePeople = getAddableSupportPeople(people, memberUserIds, searchText)
+  const addablePeople = getAddableSupportPeople(people, memberUserIds, searchText).slice(
+    0,
+    MAX_PEOPLE_SHOWN
+  )
   return (
     <>
       <MenuSearch

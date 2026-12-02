@@ -42,11 +42,11 @@ const OrgContextPanel = ({thread: threadRef}: Props) => {
   const {id: threadId, organization, members} = thread
   const {id: orgId, name: orgName, picture: orgPicture, tier} = organization
   const [addMember] = useAddSupportThreadMemberMutation()
-  const customers = members.filter(({isStaff}) => !isStaff)
+  const customerMembers = members.filter(({isStaff}) => !isStaff)
   const memberUserIds = members.flatMap(({userId}) => (userId ? [userId] : []))
   return (
     <aside
-      aria-label='Organization'
+      aria-label='Organization and people'
       className='flex shrink-0 flex-col gap-5 border-hairline border-t p-4 lg:w-70 lg:overflow-y-auto lg:border-t-0 lg:border-l'
     >
       <section className='flex flex-col gap-3'>
@@ -70,7 +70,7 @@ const OrgContextPanel = ({thread: threadRef}: Props) => {
       <section className='flex flex-col gap-3'>
         <h3 className='m-0 font-semibold text-fg-secondary text-xs'>People in this thread</h3>
         <ul className='m-0 flex list-none flex-col gap-3 p-0'>
-          {customers.map(({userId, name, picture, email, orgRole}) => (
+          {customerMembers.map(({userId, name, picture, email, orgRole}) => (
             <li key={userId ?? name}>
               <SupportThreadPersonRow
                 name={name}

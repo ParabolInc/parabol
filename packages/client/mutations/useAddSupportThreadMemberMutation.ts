@@ -15,26 +15,15 @@ const mutation = graphql`
   }
 `
 
-type Handlers = {
-  onSuccess?: () => void
-}
-
 const useAddSupportThreadMemberMutation = () => {
   const [commit, submitting] = useMutation<TAddSupportThreadMemberMutation>(mutation)
   const atmosphere = useAtmosphere()
-  const execute = (
-    config: UseMutationConfig<TAddSupportThreadMemberMutation>,
-    handlers?: Handlers
-  ) => {
+  const execute = (config: UseMutationConfig<TAddSupportThreadMemberMutation>) => {
     const showError = snackOnError(atmosphere, 'addSupportThreadMemberError')
     return commit({
       onCompleted: (_res, errors) => {
         const error = errors?.[0]
-        if (error) {
-          showError(error)
-          return
-        }
-        handlers?.onSuccess?.()
+        if (error) showError(error)
       },
       onError: showError,
       ...config

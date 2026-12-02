@@ -1,0 +1,136 @@
+import '../../../tiptap/extensions/__tests__/installHappyDom'
+import {act} from 'react'
+import {createRoot, type Root} from 'react-dom/client'
+import {RelayEnvironmentProvider, useLazyLoadQuery} from 'react-relay'
+import {Environment, Network, RecordSource, Store} from 'relay-runtime'
+import staffThreadViewQuery, {
+  type StaffThreadViewQuery
+} from '../../../__generated__/StaffThreadViewQuery.graphql'
+import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
+import SupportMessageList from '../SupportMessageList'
+
+jest.mock('babel-plugin-relay/macro', () => ({
+  __esModule: true,
+  default: (strings: TemplateStringsArray) => {
+    const [, name] = strings.join('').match(/(?:fragment|query|mutation|subscription)\s+(\w+)/)!
+    return jest.requireActual(`../../../__generated__/${name}.graphql`).default
+  }
+}))
+
+const toTipTapContent = (text: string) =>
+  JSON.stringify({type: 'doc', content: [{type: 'paragraph', content: [{type: 'text', text}]}]})
+
+const maya = {name: 'Maya', picture: 'https://parabol.test/maya.png', isStaff: true}
+const jo = {name: 'Jo', picture: 'https://parabol.test/jo.png', isStaff: false}
+const threadWithANote = {
+  viewer: {
+    id: 'v',
+    supportThread: {
+      id: 't',
+      status: 'open',
+      isStaffStarted: false,
+      organization: {id: 'o', name: 'Acme', tier: 'team', picture: null},
+      startedBy: {name: 'Jo', email: 'jo@acme.co', orgRole: null},
+      members: [],
+      messages: [
+        {
+          id: 'm1',
+          isInternal: false,
+          createdAt: new Date(2026, 10, 30, 9, 5).toISOString(),
+          content: toTipTapContent('Can you check our invoice?'),
+          author: jo
+        },
+        {
+          id: 'm2',
+          isInternal: true,
+          createdAt: new Date(2026, 10, 30, 9, 12).toISOString(),
+          content: toTipTapContent('Their card expired last week'),
+          author: maya
+        }
+      ]
+    }
+  }
+}
+
+const ThreadMessages = () => {
+  const data = useLazyLoadQuery<StaffThreadViewQuery>(staffThreadViewQuery, {threadId: 't'})
+  const messages = data.viewer.supportThread?.messages
+  return messages ? <SupportMessageList messages={messages} /> : null
+}
+
+let root: Root
+let container: HTMLElement
+
+beforeAll(() => {
+  Object.assign(globalThis, {DOMRect: happyWindow.DOMRect})
+})
+
+beforeEach(() => {
+  container = document.createElement('div')
+  document.body.appendChild(container)
+  root = createRoot(container)
+})
+
+afterEach(() => {
+  act(() => root.unmount())
+  container.remove()
+  jest.useRealTimers()
+})
+
+const threadEnvironment = () =>
+  new Environment({
+    network: Network.create(() => ({data: threadWithANote})),
+    store: new Store(new RecordSource())
+  })
+
+const renderThreadMessages = (environment: Environment) => {
+  act(() => {
+    root.render(
+      <RelayEnvironmentProvider environment={environment}>
+        <ThreadMessages />
+      </RelayEnvironmentProvider>
+    )
+  })
+}
+
+test('an internal note is framed as one only staff see, and a reply is not', () => {
+  renderThreadMessages(threadEnvironment())
+  expect(container.textContent).toContain('Can you check our invoice?')
+  const noteFrameLabels = Array.from(container.querySelectorAll('p')).filter(
+    ({textContent}) => textContent === 'Internal note · only staff see this:'
+  )
+  expect(noteFrameLabels).toHaveLength(1)
+  const noteFrameText = noteFrameLabels[0]!.parentElement!.textContent
+  expect(noteFrameText).toContain('Their card expired last week')
+  expect(noteFrameText).not.toContain('Can you check our invoice?')
+})
+
+test('at midnight a day relabels without remounting its messages', () => {
+  jest.useFakeTimers({
+    doNotFake: [
+      'setTimeout',
+      'clearTimeout',
+      'setInterval',
+      'clearInterval',
+      'setImmediate',
+      'clearImmediate',
+      'nextTick',
+      'queueMicrotask',
+      'requestAnimationFrame',
+      'cancelAnimationFrame',
+      'requestIdleCallback',
+      'cancelIdleCallback',
+      'hrtime',
+      'performance'
+    ]
+  })
+  const environment = threadEnvironment()
+  jest.setSystemTime(new Date(2026, 10, 30, 23, 59))
+  renderThreadMessages(environment)
+  expect(container.textContent).toContain('Today 9:05 AM')
+  const replyEditor = container.querySelector('.ProseMirror')
+  jest.setSystemTime(new Date(2026, 11, 1, 0, 1))
+  renderThreadMessages(environment)
+  expect(container.textContent).toContain('Yesterday 9:05 AM')
+  expect(container.contains(replyEditor)).toBe(true)
+})
