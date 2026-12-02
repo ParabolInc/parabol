@@ -198,7 +198,7 @@ const DiscussionThreadInput = (props: Props) => {
         },
         onCompleted: (res, errors) => {
           onCompleted(res, errors)
-          clearReplyingTo()
+          if (editor && !editor.isDestroyed && editor.isEmpty) clearReplyingTo()
         }
       }
     )
