@@ -117,7 +117,6 @@
           "ArchiveTimelineEventPayload": "./types/ArchiveTimelineEventPayload#ArchiveTimelineEventPayloadSource",
           "AtlassianIntegration": "../../postgres/types/index#AtlassianAuth as AtlassianAuthDB",
           "AuthTokenPayload": "./types/AuthTokenPayload#AuthTokenPayloadSource",
-          "AutogroupPayload": "./types/AutogroupPayload#AutogroupPayloadSource",
           "AzureDevOpsIntegration": "./types/AzureDevOpsIntegration#AzureDevOpsIntegrationSource",
           "AzureDevOpsRemoteProject": "./types/AzureDevOpsRemoteProject#AzureDevOpsRemoteProjectSource",
           "AzureDevOpsWorkItem": "./types/AzureDevOpsWorkItem#AzureDevOpsWorkItemSource",

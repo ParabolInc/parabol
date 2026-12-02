@@ -36,9 +36,6 @@ const subscription = graphql`
       AddTranscriptionBotPayload {
         ...AddTranscriptionBotMutation_meeting
       }
-      AutogroupPayload {
-        ...AutogroupMutation_meeting @relay(mask: false)
-      }
       ResetReflectionGroupsPayload {
         ...ResetReflectionGroupsMutation_meeting @relay(mask: false)
       }
