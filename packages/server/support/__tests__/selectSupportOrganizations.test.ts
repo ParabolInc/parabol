@@ -72,7 +72,7 @@ test('a removed approved domain no longer finds its org, and a domain never matc
   expect(await search(`a-${uid}.example`)).toEqual([])
 })
 
-test('fewer than 3 characters match no names', async () => {
+test('fewer than 3 letters or digits match no names', async () => {
   const uid = generateUID().toLowerCase()
   const twoLetterOrgId = await insertSupportOrg([], `${uid.slice(0, 2)} two letters`)
   expect(await search(uid.slice(0, 2))).not.toContain(twoLetterOrgId)
