@@ -2,9 +2,11 @@ import faker from 'faker'
 import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
 import {
+  acceptTeamInvitation,
   getTestDomain,
   getTestEmail,
   SIGNUP_WITH_PASSWORD_MUTATION,
+  sendIntranet,
   sendPublic,
   signUp
 } from './common'
@@ -634,4 +636,174 @@ test('Pending invites are invalidated when user is removed from org', async () =
     data: null,
     errors: [{message: 'The invitation has expired', extensions: {code: 'CONFLICT'}}]
   })
+})
+
+const createInviteLink = async (cookie: string, teamId: string) => {
+  const createLinkResult = await sendPublic({
+    query: `
+      query CreateInviteLink($teamId: ID!) {
+        viewer {
+          team(teamId: $teamId) {
+            massInvitation {
+              id
+            }
+          }
+        }
+      }
+    `,
+    variables: {teamId},
+    cookie
+  })
+  expect(createLinkResult.errors).toBeUndefined()
+  return createLinkResult.data.viewer.team.massInvitation.id as string
+}
+
+const openInviteLink = async (token: string) => {
+  const openLinkResult = await sendPublic({
+    query: `
+      query OpenInviteLink($token: ID!) {
+        massInvitation(token: $token) {
+          errorType
+          inviterName
+          teamId
+          teamName
+        }
+      }
+    `,
+    variables: {token}
+  })
+  expect(openLinkResult.errors).toBeUndefined()
+  return openLinkResult.data.massInvitation
+}
+
+const acceptInviteLink = (cookie: string, token: string) =>
+  sendPublic({
+    query: ACCEPT_TEAM_INVITATION_MUTATION,
+    variables: {invitationToken: token},
+    cookie
+  })
+
+const workingLink = (teamId: string) => ({
+  errorType: null,
+  inviterName: expect.any(String),
+  teamId,
+  teamName: expect.any(String)
+})
+
+const invalidLink = {errorType: 'notFound', inviterName: null, teamId: null, teamName: null}
+
+const invalidInvitationError = {
+  data: null,
+  errors: [{message: 'The invitation is not valid', extensions: {code: 'NOT_FOUND'}}]
+}
+
+const getInvitationsByToken = (token: string) =>
+  getKysely().selectFrom('TeamInvitation').select('id').where('token', '=', token).execute()
+
+test('An invite link stops working once its creator is removed from the org', async () => {
+  const [owner, invitee, newcomer] = await Promise.all([signUp(), signUp(), signUp()])
+  const {teamId, orgId} = owner
+  await inviteToTeam(owner.cookie, teamId, [invitee.email])
+  const linkCreator = await acceptTeamInvitation(teamId, invitee)
+  const token = await createInviteLink(linkCreator.cookie, teamId)
+  expect(await openInviteLink(token)).toEqual(workingLink(teamId))
+
+  const removeResult = await sendPublic({
+    query: `
+      mutation RemoveOrgUsers($userIds: [ID!]!, $orgId: ID!) {
+        removeOrgUsers(userIds: $userIds, orgId: $orgId) {
+          removedUserIds
+        }
+      }
+    `,
+    variables: {userIds: [linkCreator.userId], orgId},
+    cookie: owner.cookie
+  })
+  expect(removeResult).toMatchObject({
+    data: {removeOrgUsers: {removedUserIds: [linkCreator.userId]}}
+  })
+
+  expect(await openInviteLink(token)).toEqual(invalidLink)
+  expect(await acceptInviteLink(linkCreator.cookie, token)).toMatchObject(invalidInvitationError)
+  expect(await acceptInviteLink(newcomer.cookie, token)).toMatchObject(invalidInvitationError)
+
+  const pg = getKysely()
+  const [teamMembers, organizationUsers, invitations] = await Promise.all([
+    pg
+      .selectFrom('TeamMember')
+      .select('userId')
+      .where('teamId', '=', teamId)
+      .where('isNotRemoved', '=', true)
+      .execute(),
+    pg
+      .selectFrom('OrganizationUser')
+      .select('userId')
+      .where('orgId', '=', orgId)
+      .where('removedAt', 'is', null)
+      .execute(),
+    getInvitationsByToken(token)
+  ])
+  expect(teamMembers).toEqual([{userId: owner.userId}])
+  expect(organizationUsers).toEqual([{userId: owner.userId}])
+  expect(invitations).toEqual([])
+}, 15000)
+
+test('An invite link from an org admin who is not on the team works until they lose that role', async () => {
+  const [owner, admin, newcomer, lateNewcomer] = await Promise.all([
+    signUp(),
+    signUp(),
+    signUp(),
+    signUp()
+  ])
+  const {teamId, orgId} = owner
+  await getKysely()
+    .insertInto('OrganizationUser')
+    .values({id: generateUID(), orgId, userId: admin.userId, role: 'ORG_ADMIN'})
+    .execute()
+  const token = await createInviteLink(admin.cookie, teamId)
+  expect(await openInviteLink(token)).toEqual(workingLink(teamId))
+  expect(await acceptInviteLink(newcomer.cookie, token)).toMatchObject({
+    data: {acceptTeamInvitation: {team: {id: teamId}}}
+  })
+
+  const demoteResult = await sendIntranet({
+    query: `
+      mutation SetOrgUserRole($orgId: ID!, $userId: ID!, $role: OrgUserRole) {
+        setOrgUserRole(orgId: $orgId, userId: $userId, role: $role) {
+          __typename
+        }
+      }
+    `,
+    variables: {orgId, userId: admin.userId, role: 'BILLING_LEADER'}
+  })
+  expect(demoteResult).toMatchObject({
+    data: {setOrgUserRole: {__typename: 'SetOrgUserRolePayload'}}
+  })
+
+  expect(await openInviteLink(token)).toEqual(invalidLink)
+  expect(await acceptInviteLink(lateNewcomer.cookie, token)).toMatchObject(invalidInvitationError)
+}, 15000)
+
+test('An invite link stops working once its team is archived', async () => {
+  const [owner, newcomer] = await Promise.all([signUp(), signUp()])
+  const {cookie, teamId} = owner
+  const token = await createInviteLink(cookie, teamId)
+  expect(await openInviteLink(token)).toEqual(workingLink(teamId))
+
+  const archiveResult = await sendPublic({
+    query: `
+      mutation ArchiveTeam($teamId: ID!) {
+        archiveTeam(teamId: $teamId) {
+          __typename
+        }
+      }
+    `,
+    variables: {teamId},
+    cookie
+  })
+  expect(archiveResult).toMatchObject({data: {archiveTeam: {__typename: 'ArchiveTeamPayload'}}})
+
+  expect(await openInviteLink(token)).toEqual(invalidLink)
+  expect(await acceptInviteLink(newcomer.cookie, token)).toMatchObject(invalidInvitationError)
+  expect(await getInvitationsByToken(token)).toEqual([])
 })
