@@ -1,5 +1,5 @@
 import {useLocation} from '@tanstack/react-router'
-import {useMemo, useRef} from 'react'
+import {type MouseEvent, useMemo} from 'react'
 import type {IdleMeetings_viewer$data} from '../../__generated__/IdleMeetings_viewer.graphql'
 import getIdleBarCopy from './getIdleBarCopy'
 import getIdleConfirmCopy, {getIdleEndingLabel} from './getIdleConfirmCopy'
@@ -8,12 +8,15 @@ import IdleMeetingsHeader from './IdleMeetingsHeader'
 import IdleMeetingsTable from './IdleMeetingsTable'
 import useEndIdleMeetings from './useEndIdleMeetings'
 import useHeadingFocusRescue from './useHeadingFocusRescue'
-import useHoldFocusThroughDoubleClick from './useHoldFocusThroughDoubleClick'
 import useIdleMeetings from './useIdleMeetings'
 import useIdlePicks from './useIdlePicks'
 
 interface Props {
   teams: IdleMeetings_viewer$data['teams']
+}
+
+const cancelDoubleClick = (event: MouseEvent) => {
+  if (event.detail > 1) event.preventDefault()
 }
 
 const IdleMeetingsReview = (props: Props) => {
@@ -40,11 +43,12 @@ const IdleMeetingsReview = (props: Props) => {
     useEndIdleMeetings(pickedMeetings)
   const isBarShown = idleMeetings.length > 0 || step !== 'reviewing'
   const headingRef = useHeadingFocusRescue(isBarShown)
-  const reviewRootRef = useRef<HTMLDivElement>(null)
-  useHoldFocusThroughDoubleClick(reviewRootRef, step !== 'reviewing')
 
   return (
-    <div ref={reviewRootRef} className='contents'>
+    <div
+      className='flex flex-col'
+      onMouseDownCapture={step === 'reviewing' ? undefined : cancelDoubleClick}
+    >
       <IdleMeetingsHeader idleMeetingCount={idleMeetings.length} headingRef={headingRef} />
       {isBarShown && (
         <>

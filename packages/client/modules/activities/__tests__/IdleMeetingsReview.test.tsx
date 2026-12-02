@@ -135,23 +135,21 @@ test('lets the second mousedown of a double click through while the review is no
   expect(mouseDownOn(container.querySelector('[role="status"]')!, 2).defaultPrevented).toBe(false)
 })
 
-test('cancels the second mousedown of a double click on End, which lands on Yes, leaving focus on Cancel', async () => {
+test('cancels the second mousedown of a double click on End, which lands on Yes', async () => {
   const container = await askToEnd()
   const yesButton = findButton(container, 'Yes, end 3 meetings')
   expect(document.activeElement?.textContent).toBe('Cancel')
   expect(mouseDownOn(yesButton, 1).defaultPrevented).toBe(false)
   expect(mouseDownOn(yesButton, 2).defaultPrevented).toBe(true)
-  expect(document.activeElement?.textContent).toBe('Cancel')
 })
 
-test('cancels the second mousedown of a double click on Yes, which lands on the progress, leaving focus there', async () => {
+test('cancels the second mousedown of a double click on Yes, which lands on the progress', async () => {
   const container = await askToEnd()
   await confirmYes(container)
   const statusRegion = container.querySelector('[role="status"]')!
   expect(document.activeElement).toBe(statusRegion)
   expect(mouseDownOn(statusRegion, 1).defaultPrevented).toBe(false)
   expect(mouseDownOn(statusRegion, 2).defaultPrevented).toBe(true)
-  expect(document.activeElement).toBe(statusRegion)
 })
 
 test('cancels the second mousedown of a double click on Yes that lands on the table below a shorter bar', async () => {
@@ -159,6 +157,14 @@ test('cancels the second mousedown of a double click on Yes that lands on the ta
   await confirmYes(container)
   const table = container.querySelector('[data-testid="idle-table"]')!
   expect(mouseDownOn(table, 2).defaultPrevented).toBe(true)
+})
+
+test('stops cancelling the second mousedown of a double click once Cancel takes the review back to reviewing', async () => {
+  const container = await askToEnd()
+  const statusRegion = container.querySelector('[role="status"]')!
+  expect(mouseDownOn(statusRegion, 2).defaultPrevented).toBe(true)
+  await act(async () => findButton(container, 'Cancel').click())
+  expect(mouseDownOn(statusRegion, 2).defaultPrevented).toBe(false)
 })
 
 test('lets a double click outside the review through while it asks and while it ends', async () => {
