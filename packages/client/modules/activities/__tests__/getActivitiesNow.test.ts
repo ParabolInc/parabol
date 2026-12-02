@@ -1,5 +1,5 @@
 import {DAY} from '~/utils/date/relativeDate'
-import getActivitiesNow from '../getActivitiesNow'
+import getActivitiesNow, {type ActivitiesNowInput} from '../getActivitiesNow'
 import getDefaultIdlePicks from '../getDefaultIdlePicks'
 import getIdleMeetings from '../getIdleMeetings'
 import type {NowTeam} from '../getNowCards'
@@ -17,10 +17,19 @@ const clearingCheckIn = (id: string, teamId: string, idleDays: number) => ({
   phases: checkInPhases(stageIdsBeforeAgenda),
   facilitatorStageId: 'agenda1'
 })
-const activitiesNowOf = (teams: NowTeam[], teamFilterIds: string[] | null = null) =>
-  getActivitiesNow({teams, viewerId, teamFilterIds, now})
-const cardKeysOf = (teams: NowTeam[], teamFilterIds: string[] | null = null) =>
-  activitiesNowOf(teams, teamFilterIds).nowCards.map(({key}) => key)
+type ActivitiesNowOptions = Partial<Omit<ActivitiesNowInput, 'teams' | 'viewerId' | 'now'>>
+const activitiesNowOf = (teams: NowTeam[], options: ActivitiesNowOptions = {}) =>
+  getActivitiesNow({
+    teams,
+    viewerId,
+    now,
+    teamFilterIds: null,
+    hasLandedWithResult: false,
+    isIdleEndRunning: false,
+    ...options
+  })
+const cardKeysOf = (teams: NowTeam[], options: ActivitiesNowOptions = {}) =>
+  activitiesNowOf(teams, options).nowCards.map(({key}) => key)
 
 test('drops idle meetings from Now and counts them', () => {
   const teams = [
@@ -35,8 +44,8 @@ test('counts idle meetings on every team while the team filter narrows Now (D5)'
     nowTeam([nowMeeting('fresh', 'teamA', '2026-12-01')], []),
     nowTeam([idleMeeting('staleElsewhere', 'teamB', 40)], [])
   ]
-  expect(cardKeysOf(teams, ['teamA'])).toEqual(['fresh'])
-  expect(activitiesNowOf(teams, ['teamA'])).toMatchObject({
+  expect(cardKeysOf(teams, {teamFilterIds: ['teamA']})).toEqual(['fresh'])
+  expect(activitiesNowOf(teams, {teamFilterIds: ['teamA']})).toMatchObject({
     idleMeetingCount: 1,
     idleNudgeCounts: {readyCount: 1, needsLookCount: 0, recentCount: 0}
   })
@@ -48,7 +57,7 @@ test('calls Now quiet only when every open meeting is idle and no team filter is
     nowTeam([nowMeeting('fresh', 'teamA', '2026-12-01'), idleMeeting('stale', 'teamA', 6)], [])
   ]
   expect(activitiesNowOf(allIdleTeams).isNowQuiet).toBe(true)
-  expect(activitiesNowOf(allIdleTeams, ['teamA']).isNowQuiet).toBe(false)
+  expect(activitiesNowOf(allIdleTeams, {teamFilterIds: ['teamA']}).isNowQuiet).toBe(false)
   expect(activitiesNowOf(someIdleTeams).isNowQuiet).toBe(false)
   expect(activitiesNowOf([nowTeam([], [])]).isNowQuiet).toBe(false)
 })
@@ -86,9 +95,47 @@ test('counts a meeting idle 30 days as old and one idle 29 days as recent', () =
   })
 })
 
-test('has no nudge while no meeting is idle 30 days or more', () => {
+test('keeps the quiet link and has no nudge while no meeting is idle 30 days or more', () => {
   const teams = [nowTeam([idleMeeting('recentRetro', 'teamA', 29)], [])]
-  expect(activitiesNowOf(teams)).toMatchObject({idleNudgeCounts: null, idleMeetingCount: 1})
+  expect(activitiesNowOf(teams)).toMatchObject({
+    idleNudgeCounts: null,
+    idleMeetingCount: 1,
+    isIdleLinkShown: true
+  })
+})
+
+test('swaps the quiet link for the nudge while a meeting is idle 30 days or more', () => {
+  expect(activitiesNowOf([nowTeam([idleMeeting('oldRetro', 'teamA', 40)], [])])).toMatchObject({
+    idleNudgeCounts: {readyCount: 1, needsLookCount: 0, recentCount: 0},
+    isIdleLinkShown: false
+  })
+})
+
+test('holds the nudge back on the visit that landed with a result, showing the quiet link', () => {
+  const teams = [nowTeam([idleMeeting('oldRetro', 'teamA', 40)], [])]
+  expect(activitiesNowOf(teams, {hasLandedWithResult: true})).toMatchObject({
+    idleNudgeCounts: null,
+    idleMeetingCount: 1,
+    isIdleLinkShown: true
+  })
+})
+
+test('holds the nudge back while a bulk end runs in this tab, showing the quiet link', () => {
+  const teams = [nowTeam([idleMeeting('oldRetro', 'teamA', 40)], [])]
+  expect(activitiesNowOf(teams, {isIdleEndRunning: true})).toMatchObject({
+    idleNudgeCounts: null,
+    idleMeetingCount: 1,
+    isIdleLinkShown: true
+  })
+})
+
+test('shows neither the nudge nor the quiet link when nothing is idle', () => {
+  expect(
+    activitiesNowOf([nowTeam([nowMeeting('fresh', 'teamA', '2026-12-01')], [])])
+  ).toMatchObject({
+    idleNudgeCounts: null,
+    isIdleLinkShown: false
+  })
 })
 
 test('keeps a series meeting whose scheduled end is ahead on Now, neither idle nor old', () => {

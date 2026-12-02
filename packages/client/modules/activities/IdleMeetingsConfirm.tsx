@@ -1,5 +1,6 @@
 import {useEffect, useId, useRef} from 'react'
 import {Button} from '../../ui/Button/Button'
+import focusOutlineClassName from './focusOutlineClassName'
 import type {IdleConfirmCopy} from './getIdleConfirmCopy'
 
 interface Props {
@@ -8,9 +9,6 @@ interface Props {
   onCancel: () => void
   onConfirm: () => void
 }
-
-const focusOutlineClassName =
-  'focus-visible:outline-2 focus-visible:outline-accent-strong focus-visible:outline-solid focus-visible:outline-offset-2'
 
 const IdleMeetingsConfirm = (props: Props) => {
   const {confirmCopy, isRereading, onCancel, onConfirm} = props

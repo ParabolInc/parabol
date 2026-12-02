@@ -11,6 +11,8 @@ export interface IdleNudgeCounts {
 
 export interface ActivitiesNowInput extends Omit<NowCardsInput, 'isIdle'> {
   now: number
+  hasLandedWithResult: boolean
+  isIdleEndRunning: boolean
 }
 
 export interface ActivitiesNow {
@@ -18,10 +20,11 @@ export interface ActivitiesNow {
   idleMeetingCount: number
   isNowQuiet: boolean
   idleNudgeCounts: IdleNudgeCounts | null
+  isIdleLinkShown: boolean
 }
 
 const getActivitiesNow = (input: ActivitiesNowInput): ActivitiesNow => {
-  const {teams, viewerId, teamFilterIds, now} = input
+  const {teams, viewerId, teamFilterIds, now, hasLandedWithResult, isIdleEndRunning} = input
   const idleMeetings = getIdleMeetings(teams, now)
   const idleMeetingIds = new Set(idleMeetings.map(({id}) => id))
   const nowCards = getNowCards({
@@ -33,17 +36,21 @@ const getActivitiesNow = (input: ActivitiesNowInput): ActivitiesNow => {
   const idleMeetingCount = idleMeetingIds.size
   const {pickedIds, needsLookIds} = getDefaultIdlePicks(idleMeetings)
   const hasOldIdleMeetings = pickedIds.size + needsLookIds.size > 0
-  return {
-    nowCards,
-    idleMeetingCount,
-    isNowQuiet: nowCards.length === 0 && idleMeetingCount > 0 && !teamFilterIds,
-    idleNudgeCounts: hasOldIdleMeetings
+  const isIdleNudgeHeld = hasLandedWithResult || isIdleEndRunning
+  const idleNudgeCounts =
+    hasOldIdleMeetings && !isIdleNudgeHeld
       ? {
           readyCount: pickedIds.size,
           needsLookCount: needsLookIds.size,
           recentCount: idleMeetings.filter(({idleDays}) => idleDays < OLD_IDLE_DAYS).length
         }
       : null
+  return {
+    nowCards,
+    idleMeetingCount,
+    isNowQuiet: nowCards.length === 0 && idleMeetingCount > 0 && !teamFilterIds,
+    idleNudgeCounts,
+    isIdleLinkShown: idleMeetingCount > 0 && !idleNudgeCounts
   }
 }
 
