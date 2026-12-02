@@ -1,10 +1,10 @@
-import {Link} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {StaffThreadHeader_thread$key} from '../../../__generated__/StaffThreadHeader_thread.graphql'
 import getSupportRoleLabel from './getSupportRoleLabel'
 import getSupportThreadPerson from './getSupportThreadPerson'
 import {getSupportPlanLabel} from './getSupportTierLabel'
+import StaffBackToInboxLink from './StaffBackToInboxLink'
 
 interface Props {
   thread: StaffThreadHeader_thread$key
@@ -41,13 +41,7 @@ const StaffThreadHeader = ({thread: threadRef}: Props) => {
   return (
     <header className='flex shrink-0 items-start gap-4 border-hairline border-b px-4 py-3'>
       <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
-        <Link
-          to='/admin/support'
-          search={true}
-          className='w-fit text-accent-strong text-sm md:hidden'
-        >
-          Back to inbox
-        </Link>
+        <StaffBackToInboxLink />
         <h2 className='m-0 truncate font-semibold text-base text-fg-primary'>
           {`${organization.name} · ${person.name}`}
         </h2>
