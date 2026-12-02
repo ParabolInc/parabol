@@ -49,10 +49,15 @@ test('a dismissed result stays dismissed, and the visit still counts as a landin
 test('the next visit has no result', async () => {
   const router = await landOnActivities(idleEndResult)
   await act(async () => {
-    await router.navigate({to: '/meetings/idle'})
-    await router.navigate({to: '/meetings'})
+    router.history.back()
     await sleep(10)
   })
+  expect(router.state.location.pathname).toBe('/meetings/idle')
+  await act(async () => {
+    router.history.forward()
+    await sleep(10)
+  })
+  expect(router.state.location.pathname).toBe('/meetings')
   expect(latestState.current).toMatchObject({idleEndResult: null, hasLandedWithResult: false})
 })
 

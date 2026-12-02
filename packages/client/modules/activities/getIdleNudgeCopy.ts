@@ -7,10 +7,18 @@ export interface IdleNudgeCopy {
 }
 
 const getReadyBody = (readyCount: number) =>
-  `${plural(readyCount, 'It has', 'They have')} had no activity for a month or more, and ending ${plural(readyCount, 'it', 'them')} saves what was shared to ${plural(readyCount, 'its summary', 'their summaries')}.`
+  plural(
+    readyCount,
+    'It has had no activity for a month or more, and ending it saves what was shared to its summary.',
+    'They have had no activity for a month or more, and ending them saves what was shared to their summaries.'
+  )
 
 const getNeedsLookBody = (needsLookCount: number) =>
-  `${plural(needsLookCount, 'It has', 'They have')} had no activity for a month or more, but ending ${plural(needsLookCount, 'it', 'them')} would archive ${plural(needsLookCount, 'its team’s', 'their teams’')} done tasks, so the review leaves ${plural(needsLookCount, 'it', 'them')} for you to pick.`
+  plural(
+    needsLookCount,
+    'It has had no activity for a month or more, but ending it would archive its team’s done tasks, so the review leaves it for you to pick.',
+    'They have had no activity for a month or more, but ending them would archive their teams’ done tasks, so the review leaves them for you to pick.'
+  )
 
 const getTail = ({readyCount, needsLookCount, recentCount}: IdleNudgeCounts) => {
   const tailParts: string[] = []
