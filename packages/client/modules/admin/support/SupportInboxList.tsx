@@ -48,7 +48,7 @@ const SupportInboxList = ({query: queryRef, filter, search}: Props) => {
   const edges = paginationRes.data.viewer.supportInbox?.threads.edges ?? []
   if (edges.length === 0) {
     return (
-      <p className='p-6 text-center text-fg-secondary text-sm'>
+      <p className='break-words p-6 text-center text-fg-secondary text-sm'>
         {getSupportInboxEmptyLine(filter, search)}
       </p>
     )

@@ -33,8 +33,6 @@ const SupportInboxRow = ({thread: threadRef, isSelected}: Props) => {
         }
         startedBy {
           name
-          email
-          orgRole
         }
         lastMessage {
           author {
@@ -57,12 +55,15 @@ const SupportInboxRow = ({thread: threadRef, isSelected}: Props) => {
       aria-current={isSelected ? 'page' : undefined}
       className={cn(
         'flex gap-3 border-hairline border-b border-l-2 px-4 py-3 text-fg-primary hover:bg-surface-hover hover:text-fg-primary focus:text-fg-primary',
-        isSelected ? 'border-l-accent bg-surface-hover' : 'border-l-transparent'
+        isSelected ? 'border-l-accent-strong bg-surface-hover' : 'border-l-transparent'
       )}
     >
       <Avatar aria-hidden className='size-8'>
         <AvatarImage src={orgPicture ?? undefined} alt='' />
-        <AvatarFallback delayMs={200} className='font-semibold text-fg-primary text-sm'>
+        <AvatarFallback
+          delayMs={orgPicture ? 200 : undefined}
+          className='font-semibold text-fg-primary text-sm'
+        >
           {orgName.charAt(0).toUpperCase()}
         </AvatarFallback>
       </Avatar>
@@ -73,8 +74,9 @@ const SupportInboxRow = ({thread: threadRef, isSelected}: Props) => {
             {formatSupportInboxAge(lastMessageAt, new Date())}
           </span>
         </div>
-        <span className='truncate text-fg-secondary'>
-          {`${person.name} · ${getSupportTierLabel(tier)}`}
+        <span className='flex min-w-0 text-fg-secondary'>
+          <span className='min-w-0 truncate'>{person.name}</span>
+          <span className='shrink-0 whitespace-pre'>{` · ${getSupportTierLabel(tier)}`}</span>
         </span>
         <span className='truncate text-fg-primary'>{subject}</span>
         <span className='flex gap-2 text-xs'>
