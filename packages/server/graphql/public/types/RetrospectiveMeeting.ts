@@ -62,8 +62,10 @@ const RetrospectiveMeeting: RetrospectiveMeetingResolvers = {
   commentCount: ({commentCount}) => commentCount || 0,
   disableAnonymity: ({disableAnonymity}) => disableAnonymity ?? false,
   meetingMembers: async ({id: meetingId}, _args, {dataLoader}) => {
-    const res = await dataLoader.get('meetingMembersByMeetingId').load(meetingId)
-    return res as RetroMeetingMember[]
+    const meetingMembers = (await dataLoader
+      .get('meetingMembersByMeetingId')
+      .load(meetingId)) as RetroMeetingMember[]
+    return meetingMembers.toSorted((a, b) => (a.id < b.id ? -1 : 1))
   },
   summary: ({summary}) => (summary === '<loading>' ? null : summary),
   isLoadingSummary: ({summary}) => summary === '<loading>',

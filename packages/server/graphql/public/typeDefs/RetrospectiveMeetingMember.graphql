@@ -15,16 +15,18 @@ type RetrospectiveMeetingMember implements MeetingMember {
   userId: ID!
 
   """
-  The last time a meeting was updated (stage completed, finished, etc)
+  The last time a meeting was updated (stage completed, finished, etc). Null unless the viewer is
+  this member
   """
-  updatedAt: DateTime!
+  updatedAt: DateTime
 
   """
   The tasks assigned to members during the meeting
   """
   tasks: [Task!]!
   """
-  The number of votes this member has left to cast in the voting phase
+  The number of votes this member has left to cast in the voting phase. Null unless the viewer is
+  this member
   """
-  votesRemaining: Int!
+  votesRemaining: Int
 }

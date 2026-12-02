@@ -4,7 +4,7 @@ Return value for voteForReflectionGroup mutation
 type VoteForReflectionGroupPayload {
   "The meeting where the vote occurred"
   meeting: RetrospectiveMeeting
-  "The meeting member who voted"
+  "The meeting member who voted. Only set for the voter, because votes are anonymous"
   meetingMember: RetrospectiveMeetingMember
   "The reflection group that received the vote"
   reflectionGroup: RetroReflectionGroup
