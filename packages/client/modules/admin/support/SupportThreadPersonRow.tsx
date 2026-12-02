@@ -1,6 +1,6 @@
 import type {OrgUserRole} from '../../../__generated__/StaffThreadHeader_thread.graphql'
 import InviteeAvatar from '../../../components/InviteeField/InviteeAvatar'
-import getSupportRoleLabel from './getSupportRoleLabel'
+import {OrgUserRoleLabel} from '../../../types/constEnums'
 
 interface Props {
   name: string
@@ -10,7 +10,7 @@ interface Props {
 }
 
 const SupportThreadPersonRow = ({name, picture, email, orgRole}: Props) => {
-  const detail = [getSupportRoleLabel(orgRole), email].filter(Boolean).join(' · ')
+  const detail = [orgRole && OrgUserRoleLabel[orgRole], email].filter(Boolean).join(' · ')
   return (
     <div className='flex items-start gap-3'>
       <span aria-hidden className='shrink-0'>

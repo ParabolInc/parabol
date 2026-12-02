@@ -34,7 +34,7 @@ afterEach(() => {
   container.remove()
 })
 
-const renderPanel = (organizationPicture: string | null) => {
+const renderPanel = (organizationPicture: string | null, billingTier = 'team') => {
   const thread = {
     id: 'supportThread:abc',
     organization: {
@@ -42,7 +42,7 @@ const renderPanel = (organizationPicture: string | null) => {
       name: 'Acme',
       picture: organizationPicture,
       tier: 'team',
-      billingTier: 'team'
+      billingTier
     },
     members: []
   } as unknown as OrgContextPanel_thread$key
@@ -69,4 +69,12 @@ test('a picture that never loads falls back to the same glyph', async () => {
   expect(picture!.getAttribute('src')).toBe('https://parabol.test/acme.png')
   expect(fallbackGlyph!.getAttribute('src')).toBe('avatar-organization.svg')
   expect(avatar.textContent).toBe('')
+})
+
+test.each([
+  ['team', 'Team'],
+  ['starter', 'Free Trial']
+])('an organization on Team paying for %s shows the %s tag', (billingTier, label) => {
+  renderPanel(null, billingTier)
+  expect(container.textContent).toContain(`Acme${label}`)
 })
