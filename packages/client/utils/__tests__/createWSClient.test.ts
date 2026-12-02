@@ -1,5 +1,7 @@
 import type Atmosphere from '../../Atmosphere'
 import {reportClientWarning} from '../reportClientError'
+import {TOO_LONG_TO_SEND_ERROR} from '../withMessageLimit'
+import FakeGraphQLServerSocket from './FakeGraphQLServerSocket'
 
 type ClientOptions = {
   on: {
@@ -9,29 +11,7 @@ type ClientOptions = {
 }
 
 let clientOptions: ClientOptions
-const mockSockets: MockWebSocket[] = []
-
-class MockWebSocket {
-  static CONNECTING = 0
-  static OPEN = 1
-  static CLOSING = 2
-  static CLOSED = 3
-  readyState = MockWebSocket.CONNECTING
-  onopen: (() => void) | null = null
-  onmessage: ((event: {data: string}) => void) | null = null
-  onerror: ((event: unknown) => void) | null = null
-  onclose: ((event: unknown) => void) | null = null
-  constructor() {
-    mockSockets.push(this)
-  }
-  send() {}
-  close() {}
-  dropConnection() {
-    this.readyState = MockWebSocket.CLOSED
-    this.onerror?.({isTrusted: true})
-    this.onclose?.({code: 1006, reason: '', wasClean: false})
-  }
-}
+const sockets = FakeGraphQLServerSocket.instances
 
 jest.mock('graphql-ws', () => {
   const graphqlWs = jest.requireActual('graphql-ws')
@@ -39,7 +19,7 @@ jest.mock('graphql-ws', () => {
     ...graphqlWs,
     createClient: (options: ClientOptions) => {
       clientOptions = options
-      return graphqlWs.createClient({...options, webSocketImpl: MockWebSocket})
+      return graphqlWs.createClient(options)
     }
   }
 })
@@ -52,7 +32,13 @@ const loggedToConsole = jest.fn()
 beforeEach(() => {
   jest.clearAllMocks()
   jest.useFakeTimers()
-  mockSockets.length = 0
+  sockets.length = 0
+  FakeGraphQLServerSocket.sentMessages = []
+  FakeGraphQLServerSocket.ackPayload = {version: '15.16.0', maxMessageBytes: 16 * 1024}
+  Object.defineProperty(globalThis, 'WebSocket', {
+    value: FakeGraphQLServerSocket,
+    configurable: true
+  })
   console.error = loggedToConsole
   Object.assign(globalThis, {__APP_VERSION__: '15.16.0'})
   Object.defineProperty(globalThis, 'window', {
@@ -93,9 +79,9 @@ test('a socket that drops after the session signs out stops retrying without rep
   const atmosphere = {authObj: {sub: 'user1'}} as unknown as Atmosphere
   createWSClient(atmosphere)
   atmosphere.authObj = null
-  mockSockets.at(-1)!.dropConnection()
+  sockets.at(-1)!.dropConnection()
   await jest.advanceTimersByTimeAsync(60_000)
-  expect(mockSockets).toHaveLength(1)
+  expect(sockets).toHaveLength(1)
   expect(loggedToConsole).not.toHaveBeenCalled()
   expect(reportClientWarning).not.toHaveBeenCalled()
 })
@@ -109,7 +95,7 @@ test.each([
     const {createWSClient} = await import('../createWSClient')
     const atmosphere = {authObj: {sub: 'user1'}} as unknown as Atmosphere
     createWSClient(atmosphere)
-    mockSockets.at(-1)!.onclose?.({code, reason, wasClean: true})
+    sockets.at(-1)!.close(code, reason)
     await jest.advanceTimersByTimeAsync(0)
     expect(reportClientWarning).toHaveBeenCalledTimes(1)
     expect(reportClientWarning).toHaveBeenCalledWith(
@@ -119,6 +105,24 @@ test.each([
     expect(loggedToConsole).not.toHaveBeenCalled()
   }
 )
+
+test('an operation over the limit the server gave in connection_ack fails without being sent', async () => {
+  const {createWSClient} = await import('../createWSClient')
+  const atmosphere = {authObj: {sub: 'user1'}} as unknown as Atmosphere
+  const client = createWSClient(atmosphere)
+  await jest.advanceTimersByTimeAsync(10)
+  const error = new Promise((resolve) => {
+    const variables = {text: 'x'.repeat(16 * 1024)}
+    client.subscribe({query: '', variables}, {next: () => {}, error: resolve, complete: () => {}})
+  })
+  await jest.advanceTimersByTimeAsync(10)
+  expect(await error).toEqual([
+    {message: TOO_LONG_TO_SEND_ERROR, extensions: {code: 'BAD_USER_INPUT'}}
+  ])
+  const sentTypes = FakeGraphQLServerSocket.sentMessages.map((sent) => JSON.parse(sent).type)
+  expect(sentTypes).toEqual(['connection_init'])
+  expect(sockets).toHaveLength(1)
+})
 
 type Workers = {installing?: object; waiting?: object; active?: object}
 

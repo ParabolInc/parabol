@@ -123,14 +123,14 @@ const DiscussionThreadInput = (props: Props) => {
   } = discussion
   const {id: teamId} = team
   const atmosphere = useAtmosphere()
-  const clearReplyingTo = useEventCallback(() => {
+  const clearReplyingTo = useEventCallback((onlyIfReplyingToId?: string) => {
     if (!isReply) return
     commitLocalUpdate(atmosphere, (store) => {
-      store
-        .getRoot()
-        .getLinkedRecord('viewer')
-        ?.getLinkedRecord('discussion', {id: discussionId})
-        ?.setValue(null, 'replyingTo')
+      const discussionRecord = store.get(discussionId)
+      if (!discussionRecord) return
+      const replyingToId = discussionRecord.getLinkedRecord('replyingTo')?.getDataID()
+      if (onlyIfReplyingToId && replyingToId !== onlyIfReplyingToId) return
+      discussionRecord.setValue(null, 'replyingTo')
     })
   })
   const {viewerId} = atmosphere
@@ -157,18 +157,27 @@ const DiscussionThreadInput = (props: Props) => {
   })
 
   useTipTapTypingStatus(editor, discussionId, isAnonymousComment)
+  const isSendingRef = useRef(false)
+  useEffect(() => {
+    const replyingToId = replyingTo?.id
+    if (!isReply || !editor || !replyingToId) return
+    // a reply composer that goes away while its reply sends, as when the topic changes, takes its target with it
+    editor.on('destroy', () => {
+      if (isSendingRef.current && editor.isEmpty) clearReplyingTo(replyingToId)
+    })
+  }, [editor])
   const {submitting, onError, onCompleted, submitMutation} = useMutationProps()
 
   useInitialLocalState(discussionId, 'isAnonymousComment', false)
 
   const toggleAnonymous = () => {
     commitLocalUpdate(atmosphere, (store) => {
-      const discussion = store
-        .getRoot()
-        .getLinkedRecord('viewer')
-        ?.getLinkedRecord('discussion', {id: discussionId})
-      if (!discussion) return
-      discussion.setValue(!discussion.getValue('isAnonymousComment'), 'isAnonymousComment')
+      const discussionRecord = store.get(discussionId)
+      if (!discussionRecord) return
+      discussionRecord.setValue(
+        !discussionRecord.getValue('isAnonymousComment'),
+        'isAnonymousComment'
+      )
     })
     editor?.commands.focus('end')
   }
@@ -177,6 +186,7 @@ const DiscussionThreadInput = (props: Props) => {
 
   const addComment = (rawContent: string) => {
     submitMutation()
+    isSendingRef.current = true
     const threadParentId = replyingTo?.threadParentId ?? replyingTo?.id
     const comment = {
       content: rawContent,
@@ -185,9 +195,26 @@ const DiscussionThreadInput = (props: Props) => {
       threadParentId,
       threadSortOrder: getMaxSortOrder() + SORT_STEP
     }
-    AddCommentMutation(atmosphere, {comment}, {onError, onCompleted})
+    AddCommentMutation(
+      atmosphere,
+      {comment},
+      {
+        onError: (error) => {
+          isSendingRef.current = false
+          onError(error)
+          if (editor && !editor.isDestroyed && editor.isEmpty) {
+            // without an update event, so teammates don't see the viewer start typing again
+            editor.commands.setContent(JSON.parse(rawContent), {emitUpdate: false})
+          }
+        },
+        onCompleted: (res, errors) => {
+          isSendingRef.current = false
+          onCompleted(res, errors)
+          if (editor && !editor.isDestroyed && editor.isEmpty) clearReplyingTo()
+        }
+      }
+    )
     editor?.commands.clearOnSubmit()
-    clearReplyingTo()
   }
   const addTask = (content?: string, userId = viewerId) => {
     const threadParentId = replyingTo?.threadParentId ?? replyingTo?.id
@@ -246,7 +273,7 @@ const DiscussionThreadInput = (props: Props) => {
     if (autoFocus) editor?.commands.focus('end')
   }, [discussionId, editor, autoFocus])
   const containerRef = useRef<HTMLDivElement>(null)
-  useClickAway(containerRef, clearReplyingTo)
+  useClickAway(containerRef, () => clearReplyingTo())
   if (!editor) return null
   return (
     <div

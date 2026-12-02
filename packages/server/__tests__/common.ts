@@ -592,17 +592,21 @@ export const truncatePGTables = async (...tables: string[]) => {
   )
 }
 
-export const subscribeToNotifications = async (token: string, query: string) => {
-  const docId = await persistQuery(query)
+export const getSocketToken = (cookie: string) =>
+  cookie.split('__Host-Http-authToken=')[1]!.split(';')[0]!
+
+type SocketMessage = {type: string; id?: string; payload?: any}
+
+export const openGraphQLSocket = async (token: string) => {
   const socket = new WebSocket(`${WS_PROTOCOL}://${HOST}/`, 'graphql-transport-ws')
-  const messages: {type: string; payload?: any}[] = []
+  const messages: SocketMessage[] = []
   const listeners: (() => void)[] = []
   socket.addEventListener('message', (event) => {
     messages.push(JSON.parse(String(event.data)))
     listeners.forEach((listener) => listener())
   })
-  const waitFor = (predicate: (message: {type: string; payload?: any}) => boolean) =>
-    new Promise<{type: string; payload?: any}>((resolve) => {
+  const waitFor = (predicate: (message: SocketMessage) => boolean) =>
+    new Promise<SocketMessage>((resolve) => {
       const check = () => {
         const message = messages.find(predicate)
         if (message) resolve(message)
@@ -613,6 +617,12 @@ export const subscribeToNotifications = async (token: string, query: string) => 
   await new Promise((resolve) => socket.addEventListener('open', resolve))
   socket.send(JSON.stringify({type: 'connection_init', payload: {token}}))
   await waitFor(({type}) => type === 'connection_ack')
+  return {socket, waitFor, messages}
+}
+
+export const subscribeToNotifications = async (token: string, query: string) => {
+  const docId = await persistQuery(query)
+  const {socket, waitFor, messages} = await openGraphQLSocket(token)
   socket.send(
     JSON.stringify({
       id: '1',
