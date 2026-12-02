@@ -1,1 +1,3 @@
-export const DELETED_USER_NAME = 'Deleted User'
+const DELETED_USER_NAME = 'Deleted User'
+
+export default DELETED_USER_NAME

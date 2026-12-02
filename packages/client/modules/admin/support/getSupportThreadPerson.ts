@@ -1,5 +1,5 @@
 import type {OrgUserRole} from '../../../__generated__/StaffThreadHeader_thread.graphql'
-import {DELETED_USER_NAME} from '../../support/DELETED_USER_NAME'
+import DELETED_USER_NAME from '../../support/DELETED_USER_NAME'
 
 interface SupportThreadStarter {
   name: string

@@ -6,7 +6,7 @@ import ThreadedItemWrapper from '../../components/ThreadedItemWrapper'
 import {TipTapEditor} from '../../components/TipTapEditor/TipTapEditor'
 import {useTipTapCommentEditor} from '../../hooks/useTipTapCommentEditor'
 import deletedAvatar from '../../styles/theme/images/deleted-avatar-placeholder.svg'
-import {DELETED_USER_NAME} from './DELETED_USER_NAME'
+import DELETED_USER_NAME from './DELETED_USER_NAME'
 import formatSupportMessageTime from './formatSupportMessageTime'
 
 interface Props {

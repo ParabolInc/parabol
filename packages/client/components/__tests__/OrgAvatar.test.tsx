@@ -1,10 +1,10 @@
 import {Window} from 'happy-dom'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
-import sleep from '../../../../utils/sleep'
-import SupportOrgAvatar from '../SupportOrgAvatar'
+import sleep from '../../utils/sleep'
+import OrgAvatar from '../OrgAvatar'
 
-jest.mock('../../../../ui/Avatar/AvatarImage', () => ({
+jest.mock('../../ui/Avatar/AvatarImage', () => ({
   AvatarImage: ({src, alt}: {src?: string; alt?: string}) =>
     jest.requireActual('react').createElement('img', {src, alt})
 }))
@@ -37,8 +37,8 @@ afterEach(async () => {
   container.remove()
 })
 
-const renderAvatar = async (props: Parameters<typeof SupportOrgAvatar>[0]) => {
-  await act(async () => root.render(<SupportOrgAvatar {...props} />))
+const renderAvatar = async (props: Parameters<typeof OrgAvatar>[0]) => {
+  await act(async () => root.render(<OrgAvatar {...props} />))
   return container.firstElementChild!
 }
 

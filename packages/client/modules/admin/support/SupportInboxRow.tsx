@@ -2,12 +2,12 @@ import {Link} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {SupportInboxRow_thread$key} from '../../../__generated__/SupportInboxRow_thread.graphql'
+import OrgAvatar from '../../../components/OrgAvatar'
 import {cn} from '../../../ui/cn'
 import formatSupportInboxAge from './formatSupportInboxAge'
 import getSupportThreadPerson from './getSupportThreadPerson'
 import getSupportThreadStatusLabel from './getSupportThreadStatusLabel'
 import getSupportTierLabel from './getSupportTierLabel'
-import SupportOrgAvatar from './SupportOrgAvatar'
 
 interface Props {
   thread: SupportInboxRow_thread$key
@@ -59,7 +59,7 @@ const SupportInboxRow = ({thread: threadRef, isSelected}: Props) => {
           : 'hover:bg-surface-hover'
       )}
     >
-      <SupportOrgAvatar picture={orgPicture} />
+      <OrgAvatar picture={orgPicture} />
       <div className='flex min-w-0 flex-1 flex-col gap-0.5 text-sm'>
         <div className='flex items-baseline gap-2'>
           <span className='flex-1 truncate font-semibold text-fg-primary'>{orgName}</span>
