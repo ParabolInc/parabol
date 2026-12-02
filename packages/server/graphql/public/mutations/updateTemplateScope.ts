@@ -1,10 +1,12 @@
 import {GraphQLError} from 'graphql'
+import type {Transaction} from 'kysely'
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import type {SharingScopeEnum as ESharingScope} from '../../../database/types/MeetingTemplate'
 import PokerTemplate from '../../../database/types/PokerTemplate'
 import generateUID from '../../../generateUID'
 import getKysely from '../../../postgres/getKysely'
 import type {MeetingTypeEnum} from '../../../postgres/types/Meeting'
+import type {DB} from '../../../postgres/types/pg'
 import {getUserId, isTeamMember, isUserOrgAdmin} from '../../../utils/authorization'
 import publish from '../../../utils/publish'
 import type {MutationResolvers} from '../resolverTypes'
@@ -88,6 +90,19 @@ const updateTemplateScope: MutationResolvers['updateTemplateScope'] = async (
   const shouldClone = !!usedMeeting
   let clonedTemplateId: string | undefined
 
+  // Waits for a parallel scope change to commit, so only one of them clones the template
+  const deactivateTemplate = async (trx: Transaction<DB>) => {
+    const {numUpdatedRows} = await trx
+      .updateTable('MeetingTemplate')
+      .set({isActive: false})
+      .where('id', '=', templateId)
+      .where('isActive', '=', true)
+      .executeTakeFirst()
+    if (numUpdatedRows === 0n) {
+      throw new GraphQLError('Template not found', {extensions: {code: 'NOT_FOUND'}})
+    }
+  }
+
   const clonePromptTemplate = async () => {
     const pg = getKysely()
     const clonedTemplate = {
@@ -118,33 +133,33 @@ const updateTemplateScope: MutationResolvers['updateTemplateScope'] = async (
         removedAt: null
       }
     })
-    await pg
-      .with('MeetingTemplateInsert', (qc) =>
-        qc.insertInto('MeetingTemplate').values(clonedTemplate)
-      )
-      .with('MeetingTemplateDeactivate', (qc) =>
-        qc.updateTable('MeetingTemplate').set({isActive: false}).where('id', '=', templateId)
-      )
-      .with('RemovePrompts', (qc) =>
-        qc.updateTable('TemplatePrompt').set({removedAt: now}).where('id', 'in', promptIds)
-      )
-      .with('RepointSeries', (qc) =>
-        qc
-          .updateTable('MeetingSeries')
-          .set({templateId: clonedTemplate.id})
-          .where('templateId', '=', templateId)
-          .where('teamId', '=', teamId)
-      )
-      .with('RepointSettings', (qc) =>
-        qc
-          .updateTable('MeetingSettings')
-          .set({selectedTemplateId: clonedTemplate.id})
-          .where('selectedTemplateId', '=', templateId)
-          .where('teamId', '=', teamId)
-      )
-      .insertInto('TemplatePrompt')
-      .values(clonedPrompts.map((p) => ({...p, sortOrder: String(p.sortOrder)})))
-      .execute()
+    await pg.transaction().execute(async (trx) => {
+      await deactivateTemplate(trx)
+      await trx
+        .with('MeetingTemplateInsert', (qc) =>
+          qc.insertInto('MeetingTemplate').values(clonedTemplate)
+        )
+        .with('RemovePrompts', (qc) =>
+          qc.updateTable('TemplatePrompt').set({removedAt: now}).where('id', 'in', promptIds)
+        )
+        .with('RepointSeries', (qc) =>
+          qc
+            .updateTable('MeetingSeries')
+            .set({templateId: clonedTemplate.id})
+            .where('templateId', '=', templateId)
+            .where('teamId', '=', teamId)
+        )
+        .with('RepointSettings', (qc) =>
+          qc
+            .updateTable('MeetingSettings')
+            .set({selectedTemplateId: clonedTemplate.id})
+            .where('selectedTemplateId', '=', templateId)
+            .where('teamId', '=', teamId)
+        )
+        .insertInto('TemplatePrompt')
+        .values(clonedPrompts.map((p) => ({...p, sortOrder: String(p.sortOrder)})))
+        .execute()
+    })
     dataLoader.clearAll(['templatePrompts', 'meetingTemplates', 'meetingSeries', 'meetingSettings'])
   }
 
@@ -169,19 +184,21 @@ const updateTemplateScope: MutationResolvers['updateTemplateScope'] = async (
     }))
 
     await getKysely()
-      .with('MeetingTemplateInsert', (qc) =>
-        qc.insertInto('MeetingTemplate').values(clonedTemplate)
-      )
-      .with('MeetingTemplateDeactivate', (qc) =>
-        qc.updateTable('MeetingTemplate').set({isActive: false}).where('id', '=', templateId)
-      )
-      .with('TemplateDimensionInsert', (qc) =>
-        qc.insertInto('TemplateDimension').values(clonedDimensions)
-      )
-      .updateTable('TemplateDimension')
-      .set({removedAt: now})
-      .where('id', 'in', dimensionIds)
-      .execute()
+      .transaction()
+      .execute(async (trx) => {
+        await deactivateTemplate(trx)
+        await trx
+          .with('MeetingTemplateInsert', (qc) =>
+            qc.insertInto('MeetingTemplate').values(clonedTemplate)
+          )
+          .with('TemplateDimensionInsert', (qc) =>
+            qc.insertInto('TemplateDimension').values(clonedDimensions)
+          )
+          .updateTable('TemplateDimension')
+          .set({removedAt: now})
+          .where('id', 'in', dimensionIds)
+          .execute()
+      })
     dataLoader.clearAll(['templateDimensions', 'meetingTemplates'])
   }
 
