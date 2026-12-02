@@ -13,10 +13,12 @@ import {cn} from '../../ui/cn'
 import {useQueryParameterParser} from '../../utils/useQueryParameterParser'
 import ActivitiesEmpty from './ActivitiesEmpty'
 import getActivitiesNow from './getActivitiesNow'
+import IdleEndedBanner from './IdleEndedBanner'
 import IdleNudge from './IdleNudge'
 import {useIdleEndRun} from './idleEndRun'
 import NowCardList from './NowCardList'
 import NowHeader from './NowHeader'
+import useHeadingFocusRescue from './useHeadingFocusRescue'
 import useIdleEndResult from './useIdleEndResult'
 
 interface Props {
@@ -40,7 +42,8 @@ const Activities = (props: Props) => {
   const {preferredName, teams} = viewer
   const {viewerId} = useAtmosphere()
   const {teamIds} = useQueryParameterParser(viewerId)
-  const {hasLandedWithResult} = useIdleEndResult()
+  const {idleEndResult, hasLandedWithResult, dismissIdleEndResult} = useIdleEndResult()
+  const nowHeadingRef = useHeadingFocusRescue(!!idleEndResult)
   const isIdleEndRunning = !!useIdleEndRun()
   const {nowCards, idleMeetingCount, isNowQuiet, idleNudgeCounts, isIdleLinkShown} = useMemo(
     () =>
@@ -61,11 +64,15 @@ const Activities = (props: Props) => {
     <div className={cn('mx-auto flex w-full max-w-266 flex-col', isDesktop ? 'pb-16' : 'pb-20')}>
       <h1 className='sr-only'>Activities</h1>
       <MeetingsDashHeader viewerRef={viewer} />
+      {idleEndResult && (
+        <IdleEndedBanner idleEndResult={idleEndResult} onDismiss={dismissIdleEndResult} />
+      )}
       {idleNudgeCounts && <IdleNudge idleNudgeCounts={idleNudgeCounts} />}
       <NowHeader
         isNowQuiet={isNowQuiet}
         idleMeetingCount={idleMeetingCount}
         isIdleLinkShown={isIdleLinkShown}
+        headingRef={nowHeadingRef}
       />
       {nowCards.length > 0 && <NowCardList nowCards={nowCards} />}
       {nowCards.length === 0 && !isNowQuiet && (

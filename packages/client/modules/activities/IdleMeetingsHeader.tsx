@@ -1,7 +1,9 @@
 import {Link} from '@tanstack/react-router'
 import type {RefObject} from 'react'
+import {cn} from '../../ui/cn'
 import ArrowBack from '../../ui/icons/ArrowBack'
 import plural from '../../utils/plural'
+import focusOutlineClassName from './focusOutlineClassName'
 
 interface Props {
   idleMeetingCount: number
@@ -21,7 +23,10 @@ const IdleMeetingsHeader = (props: Props) => {
         <Link
           to='/meetings'
           search={true}
-          className='inline-flex items-center gap-1 rounded-xs font-semibold text-accent-strong text-sm leading-5 focus-visible:outline-2 focus-visible:outline-accent-strong focus-visible:outline-solid focus-visible:outline-offset-2'
+          className={cn(
+            'inline-flex items-center gap-1 rounded-xs font-semibold text-accent-strong text-sm leading-5',
+            focusOutlineClassName
+          )}
         >
           <ArrowBack className='text-base' />
           Activities
