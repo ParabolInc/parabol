@@ -4,6 +4,8 @@ import {Logger} from './Logger'
 
 const SERVER_SECRET_BUFFER = Buffer.from(process.env.SERVER_SECRET!, 'base64')
 
+export const CLOCK_TOLERANCE_SECONDS = 10
+
 const getVerifiedAuthToken = (
   jwt: string | undefined | null,
   logErrors = true,
@@ -16,7 +18,7 @@ const getVerifiedAuthToken = (
   try {
     const authToken = verify(jwt, SERVER_SECRET_BUFFER, {
       algorithms: ['HS256'],
-      clockTolerance: 10,
+      clockTolerance: CLOCK_TOLERANCE_SECONDS,
       ignoreExpiration
     }) as AuthToken
     return authToken.aud === audience ? authToken : null

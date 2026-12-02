@@ -20,6 +20,7 @@ import getReqAuth from './utils/getReqAuth'
 import {getBearerToken} from './utils/getRequestCredential'
 import {Logger} from './utils/Logger'
 import {redisStoreOrNetwork} from './utils/redisStoreOrNetwork'
+import removeRevokedAccess from './utils/removeRevokedAccess'
 
 let placeholderBuffer: Buffer | undefined
 const servePlaceholderImage = async (res: HttpResponse) => {
@@ -156,8 +157,9 @@ export const assetProxyHandler = uWSAsyncHandler(async (res: HttpResponse, req: 
   const rawFilename = segmentMatch[4] ?? ''
 
   const bearerToken = getBearerToken(req.getHeader('authorization'))
-  const sessionAuthToken = getReqAuth(req)
-  if (!sessionAuthToken && bearerToken) {
+  const requestSessionToken = getReqAuth(req)
+  const sessionAuthToken = requestSessionToken && (await removeRevokedAccess(requestSessionToken))
+  if (!requestSessionToken && bearerToken) {
     const denialStatus = await getBearerDenialStatus(bearerToken, scope, scopeCode, assetType)
     if (denialStatus) {
       res.writeStatus(denialStatus).end()

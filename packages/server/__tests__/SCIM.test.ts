@@ -14,6 +14,7 @@ import {
   sendPublic,
   signUpWithEmail
 } from './common'
+import {tokenFor} from './notificationFixtures'
 
 const SCIM_URL = `${PROTOCOL}://${HOST}/scim`
 
@@ -3321,6 +3322,84 @@ describe('SCIM changes send each person whose teams changed a new session token 
       )
 
       expect(unreadCountPayload).toMatchObject({userId: memberId})
+    },
+    TEST_TIMEOUT_MS
+  )
+
+  const canReadTeam = async (bearerToken: string, teamId: string) => {
+    const res = await sendPublic({
+      query: `
+        query SCIMEarlierSessionTeam($teamId: ID!) {
+          viewer {
+            team(teamId: $teamId) {
+              id
+            }
+          }
+        }
+      `,
+      variables: {teamId},
+      bearerToken
+    })
+    return res.data?.viewer?.team?.id === teamId
+  }
+
+  test(
+    'Removing a member from a group keeps their earlier sessions off the team, and not off their other teams',
+    async () => {
+      const leadId = await signUpManagedUser()
+      const member = await signUpWithEmail(getTestEmail(domain))
+      const groupId = await createGroup([leadId, member.userId])
+      const earlierSession = await tokenFor(member.userId)
+      expect(await canReadTeam(earlierSession, groupId)).toBe(true)
+
+      await removeMember(groupId, member.userId)
+
+      expect(await canReadTeam(earlierSession, groupId)).toBe(false)
+      expect(await canReadTeam(earlierSession, member.teamId)).toBe(true)
+    },
+    TEST_TIMEOUT_MS
+  )
+
+  test(
+    'Deactivating an external user keeps their earlier sessions off the org’s teams',
+    async () => {
+      const [leadId, externalUserId] = await Promise.all([
+        signUpManagedUser(),
+        signUpExternalOrgUser()
+      ])
+      const groupId = await createGroup([leadId, externalUserId])
+      const earlierSession = await tokenFor(externalUserId)
+      expect(await canReadTeam(earlierSession, groupId)).toBe(true)
+
+      const res = await sendSCIM(`/Users/${externalUserId}`, 'PATCH', {
+        schemas: [PATCH_SCHEMA],
+        Operations: [{op: 'replace', path: 'active', value: false}]
+      })
+      expect(res.status).toBe(200)
+
+      expect(await canReadTeam(earlierSession, groupId)).toBe(false)
+    },
+    TEST_TIMEOUT_MS
+  )
+
+  test(
+    'Adding the members of an emptied group back gives their earlier sessions the team again',
+    async () => {
+      const [leadId, memberId] = await Promise.all([signUpManagedUser(), signUpManagedUser()])
+      const groupId = await createGroup([leadId, memberId])
+      const [leadSession, memberSession] = await Promise.all([tokenFor(leadId), tokenFor(memberId)])
+      await removeMember(groupId, memberId)
+      await removeMember(groupId, leadId)
+      expect(await canReadTeam(memberSession, groupId)).toBe(false)
+
+      const res = await sendSCIM(`/Groups/${groupId}`, 'PATCH', {
+        schemas: [PATCH_SCHEMA],
+        Operations: [{op: 'add', path: 'members', value: [{value: leadId}, {value: memberId}]}]
+      })
+      expect(res.status).toBe(200)
+
+      expect(await canReadTeam(leadSession, groupId)).toBe(true)
+      expect(await canReadTeam(memberSession, groupId)).toBe(true)
     },
     TEST_TIMEOUT_MS
   )

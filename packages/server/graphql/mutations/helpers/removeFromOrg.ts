@@ -8,6 +8,7 @@ import {revalidateYjsConnections} from '../../../utils/tiptap/revalidateYjsConne
 import type {DataLoaderWorker} from '../../graphql'
 import isValid from '../../isValid'
 import reassignMeetingSeriesOwner from './reassignMeetingSeriesOwner'
+import removeFromArchivedTeams from './removeFromArchivedTeams'
 import removeTeamMembers from './removeTeamMembers'
 import resolveDowngradeToStarter from './resolveDowngradeToStarter'
 
@@ -59,6 +60,9 @@ const removeFromOrg = async (
   const taskIds = perTeamRes.flatMap((res) => [...res.archivedTaskIds, ...res.reassignedTaskIds])
   const kickOutNotificationIds = perTeamRes.flatMap((res) => res.notificationIds)
   const activeMeetingIds = perTeamRes.flatMap((res) => res.activeMeetingIds)
+  // an archived team keeps its members, and a token issued before it was archived may still list it
+  await removeFromArchivedTeams(userIds, orgId)
+  dataLoader.clearAll('teamMembers')
 
   const organizationUsers = await pg
     .updateTable('OrganizationUser')

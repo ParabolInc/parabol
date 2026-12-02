@@ -5,16 +5,14 @@ import {
   LOCKED_MESSAGE,
   SubscriptionChannel
 } from '../../../../client/types/constEnums'
-import AuthToken from '../../../database/types/AuthToken'
-import publishUnreadCount from '../../../notifications/publishUnreadCount'
 import acceptTeamInvitationSafe from '../../../safeMutations/acceptTeamInvitation'
-import {setAuthCookie} from '../../../utils/authCookie'
 import {getUserId, isTeamMember} from '../../../utils/authorization'
 import publish from '../../../utils/publish'
 import RedisLock from '../../../utils/RedisLock'
 import activatePrevSlackAuth from '../../mutations/helpers/activatePrevSlackAuth'
 import handleInvitationToken from '../../mutations/helpers/handleInvitationToken'
 import type {MutationResolvers} from '../resolverTypes'
+import addTeamToAuthToken from './helpers/addTeamToAuthToken'
 import {getIsAnyUserOrgLocked} from './helpers/getIsAnyUserOrgLocked'
 import {getIsUserIdApprovedByOrg} from './helpers/getIsUserIdApprovedByOrg'
 
@@ -88,9 +86,7 @@ const acceptTeamInvitation: MutationResolvers['acceptTeamInvitation'] = async (
   )
   activatePrevSlackAuth(viewerId, teamId, dataLoader)
   await redisLock.unlock()
-  const tms = authToken.tms ? authToken.tms.concat(teamId) : [teamId]
-  // IMPORTANT! mutate the current authToken so any queries or subscriptions can get the latest
-  authToken.tms = tms
+  await addTeamToAuthToken(context, teamId)
   const teamMemberId = toTeamMemberId(teamId, viewerId)
 
   const data = {
@@ -99,29 +95,6 @@ const acceptTeamInvitation: MutationResolvers['acceptTeamInvitation'] = async (
     teamMemberId,
     invitationNotificationIds
   }
-
-  const nextAuthToken = new AuthToken({
-    tms,
-    sub: viewerId,
-    rol: authToken.rol,
-    exp: authToken.exp,
-    act: authToken.act,
-    aud: authToken.aud,
-    scope: authToken.scope
-  })
-  // This is to triage https://github.com/ParabolInc/parabol/issues/11167. We know it worked if we don't see it again
-  context.authToken = nextAuthToken
-  // if this gets called without a websocket (context.request), we need to set it: https://github.com/ParabolInc/parabol/issues/12610
-  if (context.request) {
-    setAuthCookie(context, nextAuthToken)
-  }
-  // Send the new team member a welcome & a new token
-  publish(SubscriptionChannel.NOTIFICATION, viewerId, 'AuthTokenPayload', {
-    tms
-  })
-  publishUnreadCount([viewerId])
-  // https://github.com/ParabolInc/parabol/issues/11167 We need to sleep a bit to let the new authToken propagate
-  // To all of the viewer's subscribers (they may have 2 tabs open)
 
   // remove the old notifications
   if (invitationNotificationIds.length > 0) {

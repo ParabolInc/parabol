@@ -1,8 +1,7 @@
 import ms from 'ms'
-import TeamMemberId from 'parabol-client/shared/gqlIds/TeamMemberId'
 import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
-import {sendIntranet, signUp} from './common'
+import {acceptTeamInvitation, sendIntranet, signUp} from './common'
 import {createPersonalAccessToken} from './mcpClient'
 import {
   insertMentionCopy,
@@ -91,6 +90,14 @@ const SET_NOTIFICATION_STATUS = `
 const SEND_BATCH_NOTIFICATION_EMAILS = `
   mutation SendBatchNotificationEmails {
     sendBatchNotificationEmails
+  }
+`
+
+const INVITE_TO_TEAM = `
+  mutation RejoinInviteToTeam($teamId: ID!, $invitees: [Email!]!) {
+    inviteToTeam(teamId: $teamId, invitees: $invitees) {
+      __typename
+    }
   }
 `
 
@@ -205,11 +212,12 @@ test('a viewer on no team still gets KICKED_OUT and TEAM_ARCHIVED rows about the
 test('rejoining the team shows the mention again', async () => {
   const {owner, member} = await setUpMention()
   await removeMember(owner, member)
-  await getKysely()
-    .updateTable('TeamMember')
-    .set({isNotRemoved: true})
-    .where('id', '=', TeamMemberId.join(owner.teamId, member.userId))
-    .execute()
+  await send(
+    INVITE_TO_TEAM,
+    {teamId: owner.teamId, invitees: [member.email]},
+    {cookie: owner.cookie}
+  )
+  await acceptTeamInvitation(owner.teamId, member)
 
   const notificationsAfterRejoin = await send(
     MENTION_NOTIFICATIONS,

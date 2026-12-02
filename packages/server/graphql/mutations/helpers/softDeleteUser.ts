@@ -35,13 +35,18 @@ const removePageAcces = async (userId: string) => {
 }
 
 const softDeleteUser = async (userIdToDelete: string, dataLoader: DataLoaderWorker) => {
-  const orgUsers = await dataLoader.get('organizationUsersByUserId').load(userIdToDelete)
+  const [orgUsers, teamMembers] = await Promise.all([
+    dataLoader.get('organizationUsersByUserId').load(userIdToDelete),
+    // read first, because leaving an org also ends the memberships of its archived teams
+    dataLoader
+      .get('teamMembersByUserId')
+      .load(userIdToDelete)
+  ])
   const orgIds = orgUsers.map((orgUser) => orgUser.orgId)
 
   await Promise.all(
     orgIds.map((orgId) => removeFromOrg([userIdToDelete], orgId, undefined, dataLoader))
   )
-  const teamMembers = await dataLoader.get('teamMembersByUserId').load(userIdToDelete)
   const teamIds = teamMembers.map(({teamId}) => teamId)
 
   await Promise.all([

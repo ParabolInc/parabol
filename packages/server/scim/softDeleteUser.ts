@@ -4,7 +4,7 @@ import softDeleteUserHelper from '../graphql/mutations/helpers/softDeleteUser'
 import getKysely from '../postgres/getKysely'
 import {blacklistJWT} from '../utils/blacklistJWT'
 import {toEpochSeconds} from '../utils/epochTime'
-import publishAuthTokens from './publishAuthTokens'
+import publishAuthTokens from '../utils/publishAuthTokens'
 import {SCIMContext} from './SCIMContext'
 import {getUserCategory} from './UserCategory'
 
