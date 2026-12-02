@@ -30,6 +30,7 @@ const SupportInboxRow = ({thread: threadRef, isSelected}: Props) => {
           name
           picture
           tier
+          billingTier
         }
         startedBy {
           name
@@ -44,7 +45,7 @@ const SupportInboxRow = ({thread: threadRef, isSelected}: Props) => {
     threadRef
   )
   const {id, subject, isStaffStarted, lastMessageAt, organization} = thread
-  const {name: orgName, picture: orgPicture, tier} = organization
+  const {name: orgName, picture: orgPicture, tier, billingTier} = organization
   const person = getSupportThreadPerson(thread)
   const statusLabel = getSupportThreadStatusLabel(thread)
   return (
@@ -76,7 +77,9 @@ const SupportInboxRow = ({thread: threadRef, isSelected}: Props) => {
         </div>
         <span className='flex min-w-0 text-fg-secondary'>
           <span className='min-w-0 truncate'>{person.name}</span>
-          <span className='shrink-0 whitespace-pre'>{` · ${getSupportTierLabel(tier)}`}</span>
+          <span className='shrink-0 whitespace-pre'>
+            {` · ${getSupportTierLabel({tier, billingTier})}`}
+          </span>
         </span>
         <span className='truncate text-fg-primary'>{subject}</span>
         <span className='flex gap-2 text-xs'>

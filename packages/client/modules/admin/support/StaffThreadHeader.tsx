@@ -19,6 +19,7 @@ const StaffThreadHeader = ({thread: threadRef}: Props) => {
         organization {
           name
           tier
+          billingTier
         }
         startedBy {
           name
@@ -34,7 +35,7 @@ const StaffThreadHeader = ({thread: threadRef}: Props) => {
   const details = [
     person.email,
     getSupportRoleLabel(person.orgRole),
-    getSupportPlanLabel(organization.tier)
+    getSupportPlanLabel(organization)
   ]
     .filter(Boolean)
     .join(' · ')

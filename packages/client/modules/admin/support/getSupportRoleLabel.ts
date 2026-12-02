@@ -1,8 +1,8 @@
 export type SupportOrgRole = 'BILLING_LEADER' | 'ORG_ADMIN'
 
 const ROLE_LABELS: Record<SupportOrgRole, string> = {
-  BILLING_LEADER: 'Billing leader',
-  ORG_ADMIN: 'Org admin'
+  BILLING_LEADER: 'Billing Leader',
+  ORG_ADMIN: 'Org Admin'
 }
 
 const getSupportRoleLabel = (role: SupportOrgRole | null | undefined) =>
