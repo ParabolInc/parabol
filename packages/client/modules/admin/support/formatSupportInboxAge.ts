@@ -7,10 +7,12 @@ const formatSupportInboxAge = (date: string | Date, now: Date) => {
   if (elapsedMs < HOUR) return `${Math.floor(elapsedMs / MIN)}m`
   if (elapsedMs < DAY) return `${Math.floor(elapsedMs / HOUR)}h`
   if (elapsedMs < 7 * DAY) return sentAt.toLocaleDateString('en-US', {weekday: 'short'})
-  if (sentAt.getFullYear() !== now.getFullYear()) {
-    return sentAt.toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric'})
-  }
-  return sentAt.toLocaleDateString('en-US', {month: 'short', day: 'numeric'})
+  const isThisYear = sentAt.getFullYear() === now.getFullYear()
+  return sentAt.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    ...(isThisYear ? {} : {year: 'numeric'})
+  })
 }
 
 export default formatSupportInboxAge

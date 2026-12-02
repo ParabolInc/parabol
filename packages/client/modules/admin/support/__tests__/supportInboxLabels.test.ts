@@ -51,7 +51,7 @@ test.each([
 })
 test('a staff-started thread is about its billing leaders, and a deleted starter reads Deleted user', () => {
   expect(getSupportThreadPerson({isStaffStarted: true, startedBy: {name: 'Maya'}}).name).toBe(
-    'Billing leaders'
+    'Billing Leaders'
   )
   expect(getSupportThreadPerson({isStaffStarted: false, startedBy: null}).name).toBe('Deleted user')
   expect(

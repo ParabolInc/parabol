@@ -1,15 +1,15 @@
-import type {SupportOrgRole} from './getSupportRoleLabel'
+import type {OrgUserRole} from '../../../__generated__/StaffThreadHeader_thread.graphql'
 
 interface SupportThreadStarter {
   name: string
   email?: string | null
-  orgRole?: SupportOrgRole | null
+  orgRole?: OrgUserRole | null
 }
 
 interface SupportThreadPerson {
   name: string
   email: string | null
-  orgRole: SupportOrgRole | null
+  orgRole: OrgUserRole | null
 }
 
 const getSupportThreadPerson = (thread: {
@@ -17,7 +17,7 @@ const getSupportThreadPerson = (thread: {
   startedBy: SupportThreadStarter | null | undefined
 }): SupportThreadPerson => {
   const {isStaffStarted, startedBy} = thread
-  if (isStaffStarted) return {name: 'Billing leaders', email: null, orgRole: null}
+  if (isStaffStarted) return {name: 'Billing Leaders', email: null, orgRole: null}
   if (!startedBy) return {name: 'Deleted user', email: null, orgRole: null}
   const {name, email, orgRole} = startedBy
   return {name, email: email ?? null, orgRole: orgRole ?? null}
