@@ -3,12 +3,14 @@ import {activeEmbeddingDefinition} from '../../../../embedder/activeEmbeddingMod
 import {RRF_K} from '../../../postgres/expressions'
 import getKysely from '../../../postgres/getKysely'
 import {getEmbeddingsByRRF} from '../../../postgres/queries/getEmbeddingsByRRF'
+import {getOrganizationsByKeyword} from '../../../postgres/queries/getOrganizationsByKeyword'
 import {getPagesByKeyword} from '../../../postgres/queries/getPagesByKeyword'
 import {getPagesByRRF} from '../../../postgres/queries/getPagesByRRF'
 import {
   decodePageSearchCursor,
   getPageSearchPageInfo
 } from '../../../postgres/queries/pageSearchCursor'
+import {normalizeSupportInboxSearch} from '../../../support/supportInboxConditions'
 import {getUserId} from '../../../utils/authorization'
 import {EmbeddingTimeoutError} from '../../../utils/EmbeddingTimeoutError'
 import {Logger} from '../../../utils/Logger'
@@ -114,6 +116,21 @@ export const search: NonNullable<UserResolvers['search']> = async (
   const metadataTeamIds: [string, ...string[]] = resourceGrants
     ? ['aGhostTeam', ...(inTeamIds ?? authToken.tms)]
     : (pageTeamIds ?? ['aGhostTeam', ...authToken.tms])
+
+  if (type === 'organization') {
+    if ([inTeamIds, startAt, endAt, dateField, inAlpha, after].some((arg) => arg != null)) {
+      throw new GraphQLError('An organization search takes only query and first', {
+        extensions: {code: 'BAD_USER_INPUT'}
+      })
+    }
+    const organizationQuery = normalizeSupportInboxSearch(inQuery)
+    return {
+      pageInfo: {hasNextPage: false, hasPreviousPage: false, startCursor: null, endCursor: null},
+      edges: organizationQuery
+        ? await getOrganizationsByKeyword({query: organizationQuery, first})
+        : []
+    }
+  }
 
   if (query.length === 0) {
     const noQueryEdge = {

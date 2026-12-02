@@ -1,6 +1,7 @@
 import {allow, and, not, or} from 'graphql-shield'
 import {redactUnless, type ShieldRule} from '../composeResolvers'
 import type {Resolvers} from './resolverTypes'
+import {forSearchType} from './rules/forSearchType'
 import {hasOrgRole} from './rules/hasOrgRole'
 import {hasPageAccess} from './rules/hasPageAccess'
 import {hasReachableDuplicatePlacement} from './rules/hasReachableDuplicatePlacement'
@@ -831,7 +832,17 @@ const permissionMap: PermissionMap<Resolvers> = {
     picture: allow,
     preferredName: allow,
     rasterPicture: allow,
-    search: and(or(isSuperUser, isUserSelf), hasSearchTypeScope),
+    search: and(
+      or(isSuperUser, isUserSelf),
+      hasSearchTypeScope,
+      forSearchType(
+        'organization',
+        and(
+          canReadSupportInbox,
+          rateLimit({perMinute: 60, perHour: 600, cache: 'strict', bucket: 'organizationSearch'})
+        )
+      )
+    ),
     supportThreads: redactUnless(canReadSupportThreads),
     supportThread: redactUnless(
       and(
@@ -840,7 +851,6 @@ const permissionMap: PermissionMap<Resolvers> = {
       )
     ),
     supportInbox: redactUnless(canReadSupportInbox),
-    supportOrganizations: and(canReadSupportInbox, rateLimit({perMinute: 60, perHour: 600})),
     meetingMember: and(isUserSelf, isTeamMemberOfMeeting<'User.meetingMember'>('args.meetingId')),
     similarReflectionGroups: and(
       isUserSelf,

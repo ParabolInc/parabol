@@ -8,4 +8,6 @@ enum SearchTypeEnum {
   meetingTemplate
   "A topic from a retrospective discussion"
   retrospectiveDiscussionTopic
+  "An organization, found by a word of its name, its domain or its id. For Parabol staff only"
+  organization
 }

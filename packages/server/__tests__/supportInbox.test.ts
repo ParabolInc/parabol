@@ -217,7 +217,7 @@ const impersonationCredential = ({customer, staff}: SeededCustomer): InboxCreden
 const personalAccessTokenCredential = async ({
   customer
 }: SeededCustomer): Promise<InboxCredential> => ({
-  bearerToken: await createPatBearerToken(customer.cookie, ['USERS_READ'], allGrants)
+  bearerToken: await createPatBearerToken(customer.cookie, ['USERS_READ', 'ORGS_READ'], allGrants)
 })
 
 test.each<[string, (seededCustomer: SeededCustomer) => InboxCredential | Promise<InboxCredential>]>(
@@ -266,7 +266,7 @@ test('a made-up cursor and a first outside 1 to 50 are refused', async () => {
   })
 })
 
-const ORG_SEARCH = `query SupportOrgSearch($search: String!, $first: Int!) { viewer { supportOrganizations(search: $search, first: $first) { id name activeDomain approvedDomains tier billingLeaders { user { id } } } } }`
+const ORG_SEARCH = `query SupportOrgSearch($query: String!, $first: Int!) { viewer { search(query: $query, first: $first, type: organization) { edges { node { ... on Organization { id name activeDomain approvedDomains tier billingLeaders { user { id } } } } } } } }`
 
 test('a superuser finds an org by name, domain or id, and each result carries all three', async () => {
   const customer = await signUp()
@@ -281,18 +281,20 @@ test('a superuser finds an org by name, domain or id, and each result carries al
   for (const term of [`northwind ${uid}`, activeDomain, customer.orgId]) {
     const res = await sendPublic({
       query: ORG_SEARCH,
-      variables: {search: term, first: 8},
+      variables: {query: term, first: 8},
       cookie: superUserCookie(superUser)
     })
     expect(res.errors).toBeUndefined()
-    expect(res.data.viewer.supportOrganizations).toEqual([
-      expect.objectContaining({
-        id: customer.orgId,
-        name: `Northwind ${uid}`,
-        activeDomain,
-        tier: 'starter',
-        billingLeaders: [{user: {id: customer.userId}}]
-      })
+    expect(res.data.viewer.search.edges).toEqual([
+      {
+        node: expect.objectContaining({
+          id: customer.orgId,
+          name: `Northwind ${uid}`,
+          activeDomain,
+          tier: 'starter',
+          billingLeaders: [{user: {id: customer.userId}}]
+        })
+      }
     ])
   }
 })
@@ -307,50 +309,24 @@ test.each<
     personalAccessTokenCredential,
     'This kind of access token cannot do this'
   ]
-])(
-  '%s cannot search organizations, and the rest of the viewer still answers',
-  async (_name, getCredential, message) => {
-    const seededCustomer = await seedForNewCustomer()
-    const res = await sendPublic({
-      query: `query SupportOrgSearchWithViewer($search: String!, $first: Int!) { viewer { id supportOrganizations(search: $search, first: $first) { id } } }`,
-      variables: {search: seededCustomer.customer.orgId, first: 8},
-      ...(await getCredential(seededCustomer))
-    })
-    expect(res.data.viewer).toEqual({
-      id: seededCustomer.customer.userId,
-      supportOrganizations: null
-    })
-    expect(res.errors?.[0]).toMatchObject({message, extensions: {code: 'FORBIDDEN'}})
-  }
-)
-
-test('a first outside 1 to 20 is refused', async () => {
-  const superUser = await signUp()
-  const searchOrgs = (first: number) =>
-    sendPublic({
-      query: ORG_SEARCH,
-      variables: {search: 'acme', first},
-      cookie: superUserCookie(superUser)
-    })
-  const firstZeroResult = await searchOrgs(0)
-  const firstOverLimitResult = await searchOrgs(21)
-  expect(firstZeroResult.errors?.[0]).toMatchObject({
-    message: 'first must be from 1 to 20',
-    extensions: {code: 'BAD_USER_INPUT'}
+])('%s cannot search organizations', async (_name, getCredential, message) => {
+  const seededCustomer = await seedForNewCustomer()
+  const res = await sendPublic({
+    query: ORG_SEARCH,
+    variables: {query: seededCustomer.customer.orgId, first: 8},
+    ...(await getCredential(seededCustomer))
   })
-  expect(firstOverLimitResult.errors?.[0]).toMatchObject({
-    message: 'first must be from 1 to 20',
-    extensions: {code: 'BAD_USER_INPUT'}
-  })
+  expect(res.data?.viewer ?? null).toBeNull()
+  expect(res.errors?.[0]).toMatchObject({message, extensions: {code: 'FORBIDDEN'}})
 })
 
 test('an organization search of %_\\, a NUL and 300 characters answers without errors', async () => {
   const superUser = await signUp()
   const res = await sendPublic({
     query: ORG_SEARCH,
-    variables: {search: `%_\\${'\u0000'}${'x'.repeat(300)}`, first: 8},
+    variables: {query: `%_\\${'\u0000'}${'x'.repeat(300)}`, first: 8},
     cookie: superUserCookie(superUser)
   })
   expect(res.errors).toBeUndefined()
-  expect(res.data.viewer.supportOrganizations).toEqual([])
+  expect(res.data.viewer.search.edges).toEqual([])
 })

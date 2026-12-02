@@ -37,6 +37,8 @@ const seedRateLimitThread = async (): Promise<RateLimitSeed> => {
 }
 
 const asCustomer = (seed: RateLimitSeed) => new AuthToken({sub: seed.customerId, tms: []})
+const asSuperUser = (seed: RateLimitSeed) =>
+  new AuthToken({sub: seed.superUserId, tms: [], rol: 'su'})
 
 type RateLimitRow = [
   typeName: string,
@@ -66,12 +68,12 @@ const rateLimitRows: RateLimitRow[] = [
   ],
   [
     'User',
-    'supportOrganizations',
+    'search',
     60,
     (seed) => ({
-      authToken: new AuthToken({sub: seed.superUserId, tms: [], rol: 'su'}),
+      authToken: asSuperUser(seed),
       source: {id: seed.superUserId},
-      args: {search: 'acme', first: 8}
+      args: {query: 'acme', first: 8, type: 'organization'}
     })
   ]
 ]
@@ -91,3 +93,25 @@ test.each(rateLimitRows)(
     expect(results[limit]).toMatchObject({extensions: {code: 'TOO_MANY_REQUESTS'}})
   }
 )
+
+test('page searches are never limited and leave organization searches their own count', async () => {
+  const seed = await seedRateLimitThread()
+  const rateLimiter = new InMemoryRateLimiter({scheduleGc: false})
+  const searchAs = (type: string, query: string) =>
+    resolveSupportRule('User', 'search', {
+      authToken: asSuperUser(seed),
+      source: {id: seed.superUserId},
+      args: {query, first: 8, type},
+      rateLimiter
+    })
+  for (let count = 0; count < 100; count++) {
+    expect(await searchAs('page', `page ${count}`)).toBe(true)
+  }
+  for (let count = 0; count < 60; count++) {
+    expect(await searchAs('organization', `org ${count}`)).toBe(true)
+  }
+  expect(await searchAs('organization', 'org 60')).toMatchObject({
+    extensions: {code: 'TOO_MANY_REQUESTS'}
+  })
+  expect(await searchAs('page', 'page 100')).toBe(true)
+})
