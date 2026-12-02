@@ -29,6 +29,7 @@ import {
 import type StrictEventEmitter from 'strict-event-emitter-types'
 import type {AtmosphereSignOutMutation} from './__generated__/AtmosphereSignOutMutation.graphql'
 import type {Snack, SnackbarRemoveFn} from './components/Snackbar'
+import isTooLongForSocket, {TOO_LONG_TO_SEND_ERROR} from './shared/isTooLongForSocket'
 import {AuthToken} from './types/AuthToken'
 import type {NavigateFn} from './types/relayMutations'
 import {getAuthCookie, onAuthCookieChange} from './utils/authCookie'
@@ -408,6 +409,22 @@ export default class Atmosphere extends Environment {
       addBreadcrumb('operation', `${operation.operationKind} ${operation.name}`, traceId)
       const isSubscription = operation.operationKind === 'subscription'
       const subKey = Atmosphere.getKey(operation.name, variables)
+      const subscribePayload = {
+        operationName: operation.name,
+        query: '',
+        docId: operation.id,
+        variables,
+        extensions: isSubscription ? {traceparent, ackId: subKey} : {traceparent}
+      }
+      if (isTooLongForSocket(subscribePayload)) {
+        const tooLongError = {
+          name: 'GraphQLError',
+          message: TOO_LONG_TO_SEND_ERROR,
+          extensions: {code: 'BAD_USER_INPUT'}
+        } as const
+        sink.error(new GraphQLServerError([tooLongError]))
+        return
+      }
       const _next = sink.next
       const _error = sink.error
       sink.error = (error: Error | Error[] | CloseEvent | PayloadError) => {
@@ -475,16 +492,7 @@ export default class Atmosphere extends Environment {
         }
         _next(nextObj)
       }
-      return this.getSubscriptionClient().subscribe(
-        {
-          operationName: operation.name,
-          query: '',
-          docId: operation.id,
-          variables,
-          extensions: isSubscription ? {traceparent, ackId: subKey} : {traceparent}
-        } as any,
-        sink as any
-      )
+      return this.getSubscriptionClient().subscribe(subscribePayload, sink as any)
     })
   }
 

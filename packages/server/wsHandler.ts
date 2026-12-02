@@ -1,10 +1,11 @@
 import uws from 'uWebSockets.js'
 import type {ExecutionArgs, ExecutionResult} from 'graphql'
 import {type execute, GraphQLError, type subscribe} from 'graphql'
-import {CloseCode, handleProtocols, MessageType, stringifyMessage} from 'graphql-ws'
+import {CloseCode, handleProtocols, MessageType, parseMessage, stringifyMessage} from 'graphql-ws'
 import {makeBehavior, type UpgradeData} from 'graphql-ws/use/uWebSockets'
 import type http from 'http'
 import {decode} from 'jsonwebtoken'
+import {MAX_SOCKET_MESSAGE_BYTES, TOO_LONG_TO_SEND_ERROR} from '../client/shared/isTooLongForSocket'
 import {SubscriptionChannel} from '../client/types/constEnums'
 import sleep from '../client/utils/sleep'
 import {activeClients} from './activeClients'
@@ -92,6 +93,15 @@ const dehydrateResult = (result: ExecutionResult) => {
 
 const secondsSinceUpgrade = ({upgradeStartedAt}: Pick<UpgradeData, 'upgradeStartedAt'>) =>
   (performance.now() - upgradeStartedAt) / 1000
+
+const getSubscribeId = (message: ArrayBuffer) => {
+  try {
+    const parsedMessage = parseMessage(Buffer.from(message).toString())
+    return parsedMessage.type === MessageType.Subscribe ? parsedMessage.id : undefined
+  } catch {
+    return undefined
+  }
+}
 
 export const wsHandler = makeBehavior<{token?: string; docId?: string; sessionId?: string}>({
   onConnect: async (ctx) => {
@@ -365,6 +375,25 @@ wsHandler.open = (socket) => {
   socket.send = (message, isBinary, compress) =>
     send(message, isBinary, compress ?? isWorthCompressingSocketMessage(message))
   openGraphQLSocket(socket)
+}
+
+// uWS closes the socket on a longer message without telling the client why, so it takes more than the limit
+// and fails an outdated client's long operation with an error instead
+wsHandler.maxPayloadLength = 64 * MAX_SOCKET_MESSAGE_BYTES
+const handleGraphQLMessage = wsHandler.message!
+wsHandler.message = (socket, message, isBinary) => {
+  if (message.byteLength <= MAX_SOCKET_MESSAGE_BYTES) {
+    return handleGraphQLMessage(socket, message, isBinary)
+  }
+  const operationId = getSubscribeId(message)
+  if (!operationId) {
+    socket.end(1009, 'Message too big')
+    return
+  }
+  const tooLongError = new GraphQLError(TOO_LONG_TO_SEND_ERROR, {
+    extensions: {code: 'BAD_USER_INPUT'}
+  })
+  socket.send(stringifyMessage({id: operationId, type: MessageType.Error, payload: [tooLongError]}))
 }
 
 // Hack because graphql-ws doesn't support a way to extract the IP address, so we override the upgrade method

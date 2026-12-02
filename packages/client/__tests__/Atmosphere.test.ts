@@ -1,5 +1,6 @@
 import type {Client} from 'graphql-ws'
 import type {GraphQLResponse, RequestParameters} from 'relay-runtime'
+import {MAX_SOCKET_MESSAGE_BYTES, TOO_LONG_TO_SEND_ERROR} from '../shared/isTooLongForSocket'
 import type {AuthToken} from '../types/AuthToken'
 
 jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
@@ -193,6 +194,36 @@ describe('Atmosphere', () => {
         sink.complete()
       })
       await expect(result).resolves.toEqual([])
+    })
+  })
+
+  describe('operations too long for the socket', () => {
+    it('fails the operation without sending it, and sends the next one', async () => {
+      const {default: Atmosphere} = await import('../Atmosphere')
+      const atmosphere = new Atmosphere()
+      const subscribe = jest.fn((_payload: unknown, sink: SocketSink & {complete: () => void}) => {
+        sink.next({data: {updateTaskContent: {id: 'task1'}}})
+        sink.complete()
+        return () => {}
+      })
+      atmosphere.subscriptionClient = {subscribe} as unknown as Client
+      atmosphere.authObj = {sub: 'user1'} as AuthToken
+      atmosphere.isSocketConnected = true
+      const send = (content: string) =>
+        collectPayloads(atmosphere.getNetwork().execute(makeRequest('mutation'), {content}, {}))
+
+      await expect(send('x'.repeat(MAX_SOCKET_MESSAGE_BYTES))).rejects.toEqual(
+        expect.objectContaining({
+          name: 'GraphQLServerError',
+          message: TOO_LONG_TO_SEND_ERROR,
+          code: 'BAD_USER_INPUT'
+        })
+      )
+      expect(subscribe).not.toHaveBeenCalled()
+
+      await expect(send('Ship it')).resolves.toEqual([{data: {updateTaskContent: {id: 'task1'}}}])
+      expect(subscribe).toHaveBeenCalledTimes(1)
+      expect(atmosphere.isSocketConnected).toBe(true)
     })
   })
 
