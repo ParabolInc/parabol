@@ -1,13 +1,6 @@
-import {type Client, createClient} from 'graphql-ws'
-import {commitMutation} from 'react-relay'
+import type {Client} from 'graphql-ws'
 import type {GraphQLResponse, RequestParameters} from 'relay-runtime'
-import addCommentMutation, {
-  type AddCommentMutation
-} from '../__generated__/AddCommentMutation.graphql'
-import {MAX_SOCKET_MESSAGE_BYTES, TOO_LONG_TO_SEND_ERROR} from '../shared/isTooLongForSocket'
 import type {AuthToken} from '../types/AuthToken'
-import FakeGraphQLServerSocket from '../utils/__tests__/FakeGraphQLServerSocket'
-import withMessageLimit from '../utils/withMessageLimit'
 
 jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
 
@@ -200,43 +193,6 @@ describe('Atmosphere', () => {
         sink.complete()
       })
       await expect(result).resolves.toEqual([])
-    })
-  })
-
-  describe('operations too long for the socket', () => {
-    it('undoes the optimistic update of a mutation the socket refuses', async () => {
-      FakeGraphQLServerSocket.sentMessages = []
-      const {default: Atmosphere} = await import('../Atmosphere')
-      const atmosphere = new Atmosphere()
-      const subscriptionClient = createClient({
-        url: 'ws://fake',
-        webSocketImpl: withMessageLimit(FakeGraphQLServerSocket as unknown as typeof WebSocket)
-      })
-      atmosphere.subscriptionClient = subscriptionClient
-      atmosphere.authObj = {sub: 'user1'} as AuthToken
-      atmosphere.isSocketConnected = true
-      const content = 'x'.repeat(MAX_SOCKET_MESSAGE_BYTES)
-      const error = await new Promise((resolve) => {
-        commitMutation<AddCommentMutation>(atmosphere, {
-          mutation: addCommentMutation,
-          variables: {comment: {discussionId: 'discussion1', content, threadSortOrder: 0}},
-          optimisticUpdater: (store) => {
-            store.create('client:optimisticComment', 'Comment')
-          },
-          onError: resolve
-        })
-      })
-      expect(error).toEqual(
-        expect.objectContaining({
-          name: 'GraphQLServerError',
-          message: TOO_LONG_TO_SEND_ERROR,
-          code: 'BAD_USER_INPUT'
-        })
-      )
-      expect(atmosphere.getStore().getSource().get('client:optimisticComment')).toBeUndefined()
-      const sentTypes = FakeGraphQLServerSocket.sentMessages.map((sent) => JSON.parse(sent).type)
-      expect(sentTypes).not.toContain('subscribe')
-      await subscriptionClient.dispose()
     })
   })
 

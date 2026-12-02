@@ -1,4 +1,3 @@
-import {MAX_SOCKET_MESSAGE_BYTES} from 'parabol-client/shared/isTooLongForSocket'
 import {getSocketToken, openGraphQLSocket, persistQuery, signUp} from './common'
 
 const VIEWER_QUERY = `
@@ -18,13 +17,16 @@ const subscribeMessageOfBytes = (byteCount: number, id: string, docId: string) =
 const openSignedInSocket = async () => {
   const {cookie, userId} = await signUp()
   const docId = await persistQuery(VIEWER_QUERY)
-  return {userId, docId, ...(await openGraphQLSocket(getSocketToken(cookie)))}
+  const graphQLSocket = await openGraphQLSocket(getSocketToken(cookie))
+  const ack = graphQLSocket.messages.find(({type}) => type === 'connection_ack')
+  return {userId, docId, maxMessageBytes: ack?.payload?.maxMessageBytes, ...graphQLSocket}
 }
 
-test('a message at the limit runs', async () => {
-  const {userId, docId, socket, waitFor} = await openSignedInSocket()
-  const message = subscribeMessageOfBytes(MAX_SOCKET_MESSAGE_BYTES, 'atLimit', docId)
-  expect(Buffer.byteLength(message)).toBe(MAX_SOCKET_MESSAGE_BYTES)
+test('the server gives its limit in connection_ack and runs a message that long', async () => {
+  const {userId, docId, maxMessageBytes, socket, waitFor} = await openSignedInSocket()
+  expect(maxMessageBytes).toBe(16 * 1024)
+  const message = subscribeMessageOfBytes(maxMessageBytes, 'atLimit', docId)
+  expect(Buffer.byteLength(message)).toBe(maxMessageBytes)
   socket.send(message)
   const result = await waitFor(({id, type}) => id === 'atLimit' && type === 'next')
   expect(result.payload).toEqual({data: {viewer: {id: userId}}})
@@ -32,11 +34,11 @@ test('a message at the limit runs', async () => {
 })
 
 test('a message over the limit closes the socket', async () => {
-  const {docId, socket, messages} = await openSignedInSocket()
+  const {docId, maxMessageBytes, socket, messages} = await openSignedInSocket()
   const closeCode = new Promise<number>((resolve) =>
     socket.addEventListener('close', (event) => resolve(event.code))
   )
-  socket.send(subscribeMessageOfBytes(MAX_SOCKET_MESSAGE_BYTES + 1, 'overLimit', docId))
+  socket.send(subscribeMessageOfBytes(maxMessageBytes + 1, 'overLimit', docId))
   expect(await closeCode).toBe(1006)
   expect(messages.filter(({id}) => id)).toEqual([])
 })

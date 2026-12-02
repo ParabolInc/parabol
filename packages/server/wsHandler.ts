@@ -5,7 +5,6 @@ import {CloseCode, handleProtocols, MessageType, stringifyMessage} from 'graphql
 import {makeBehavior, type UpgradeData} from 'graphql-ws/use/uWebSockets'
 import type http from 'http'
 import {decode} from 'jsonwebtoken'
-import {MAX_SOCKET_MESSAGE_BYTES} from '../client/shared/isTooLongForSocket'
 import {SubscriptionChannel} from '../client/types/constEnums'
 import sleep from '../client/utils/sleep'
 import {activeClients} from './activeClients'
@@ -94,6 +93,10 @@ const dehydrateResult = (result: ExecutionResult) => {
 const secondsSinceUpgrade = ({upgradeStartedAt}: Pick<UpgradeData, 'upgradeStartedAt'>) =>
   (performance.now() - upgradeStartedAt) / 1000
 
+// uWebSockets.js closes a socket on any message longer than WebSocketBehavior.maxPayloadLength, which defaults to
+// 16 * 1024 (declared in uWebSockets.js v20.67.0 index.d.ts). wsHandler sets it from here and onConnect tells the client
+const MAX_SOCKET_MESSAGE_BYTES = 16 * 1024
+
 export const wsHandler = makeBehavior<{token?: string; docId?: string; sessionId?: string}>({
   onConnect: async (ctx) => {
     const {connectionParams, extra} = ctx
@@ -143,7 +146,7 @@ export const wsHandler = makeBehavior<{token?: string; docId?: string; sessionId
     if (socketCount === 0) {
       handleFirstConnection(user, teamIds).catch(Logger.log)
     }
-    return {version: __APP_VERSION__}
+    return {version: __APP_VERSION__, maxMessageBytes: MAX_SOCKET_MESSAGE_BYTES}
   },
   async onNext(context, _id, payload, {contextValue}, result) {
     const isSubscription = (payload as any).docId.startsWith('s')
@@ -368,7 +371,6 @@ wsHandler.open = (socket) => {
   openGraphQLSocket(socket)
 }
 
-// uWS closes a socket that sends a longer message. The client fails such an operation instead of sending it
 wsHandler.maxPayloadLength = MAX_SOCKET_MESSAGE_BYTES
 
 // Hack because graphql-ws doesn't support a way to extract the IP address, so we override the upgrade method

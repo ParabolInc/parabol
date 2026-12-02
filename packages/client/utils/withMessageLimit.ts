@@ -1,12 +1,33 @@
 import {MessageType, parseMessage, stringifyMessage} from 'graphql-ws'
-import isTooLongForSocket, {TOO_LONG_TO_SEND_ERROR} from '../shared/isTooLongForSocket'
 
-// The server closes a socket that sends a message over the limit, so an operation that long fails here instead
+export const TOO_LONG_TO_SEND_ERROR = 'This is too long to send. Shorten it and try again.'
+
+const textEncoder = new TextEncoder()
+
+// The server closes a socket that sends a message longer than uWebSockets.js's maxPayloadLength (set in wsHandler.ts)
+// and says how long that is in connection_ack, so an operation that long fails here instead. An older server doesn't say
 const withMessageLimit = (BaseWebSocket: typeof WebSocket) =>
   class MessageLimitedWebSocket extends BaseWebSocket {
+    maxMessageBytes: number | undefined
+
+    constructor(...args: ConstructorParameters<typeof WebSocket>) {
+      super(...args)
+      const readMaxMessageBytes = (event: MessageEvent) => {
+        const message = parseMessage(event.data)
+        if (message.type !== MessageType.ConnectionAck) return
+        this.removeEventListener('message', readMaxMessageBytes)
+        const maxMessageBytes = message.payload?.maxMessageBytes
+        if (typeof maxMessageBytes === 'number') this.maxMessageBytes = maxMessageBytes
+      }
+      this.addEventListener('message', readMaxMessageBytes)
+    }
+
     send(data: Parameters<WebSocket['send']>[0]) {
-      const message =
-        typeof data === 'string' && isTooLongForSocket(data) ? parseMessage(data) : undefined
+      const isTooLong =
+        typeof data === 'string' &&
+        this.maxMessageBytes !== undefined &&
+        textEncoder.encode(data).byteLength > this.maxMessageBytes
+      const message = isTooLong ? parseMessage(data) : undefined
       if (message?.type !== MessageType.Subscribe) {
         super.send(data)
         return
