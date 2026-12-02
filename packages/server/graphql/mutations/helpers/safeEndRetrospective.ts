@@ -14,12 +14,10 @@ import logError from '../../../utils/logError'
 import publish from '../../../utils/publish'
 import type {InternalContext} from '../../graphql'
 import claimMeetingEnd from './claimMeetingEnd'
-import endTeamHealthStartedInRetro from './endTeamHealthStartedInRetro'
 import gatherInsights, {gatherRetroInsights} from './gatherInsights'
 import {generateRetroSummary} from './generateRetroSummary'
 import generateWholeMeetingSentimentScore from './generateWholeMeetingSentimentScore'
 import handleCompletedStage from './handleCompletedStage'
-import logMeetingEndFailure from './logMeetingEndFailure'
 import {IntegrationNotifier} from './notifications/IntegrationNotifier'
 import removeEmptyTasks from './removeEmptyTasks'
 import {publishSummaryPage} from './summaryPage/publishSummaryPage'
@@ -154,9 +152,6 @@ const safeEndRetrospective = async ({
   // don't await these, but put them after both "publish" calls so the dataloader has the same data
   summarizeRetroMeeting(meeting, context).catch(Logger.log)
   updateTeamGroupingBriefing(teamId).catch(Logger.log)
-  endTeamHealthStartedInRetro(meeting, context, info).catch((e) =>
-    logMeetingEndFailure(e, {tags: {meetingId, op: 'endTeamHealthStartedInRetro'}})
-  )
   // do not await sending the email
   if (page) sendSummaryEmail(meetingId, page.id, context, info).catch(Logger.log)
   meetingsEnded.inc({meeting_type: meeting.meetingType})

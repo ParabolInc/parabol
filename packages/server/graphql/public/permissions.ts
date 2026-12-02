@@ -714,8 +714,6 @@ const permissionMap: PermissionMap<Resolvers> = {
   RetrospectiveMeeting: {
     viewerInspirationIssues:
       isMeetingMember<'RetrospectiveMeeting.viewerInspirationIssues'>('source.id'),
-    startedTeamHealthMeeting:
-      isTeamMemberOfMeeting<'RetrospectiveMeeting.startedTeamHealthMeeting'>('source.id'),
     teamHealthMeeting: isTeamMemberOfMeeting<'RetrospectiveMeeting.teamHealthMeeting'>('source.id')
   },
   TeamMember: {

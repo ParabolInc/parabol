@@ -2180,8 +2180,8 @@ type Mutation {
     """
     A retrospective of the team that starts the check from its Team Health phase, which then shows
     it for good. Only the retro's facilitator may pass it, while the retro has no check. The check
-    is a one-off that ends when the retro ends. If the team already has a check open, the retro
-    takes that one instead of starting a second, and it stays open when the retro ends
+    is a one-off that stays open until its results are revealed. If the team already has a check
+    open, the retro takes that one instead of starting a second
     """
     retroMeetingId: ID
   ): StartTeamHealthPayload! @scope(name: MEETINGS_WRITE)

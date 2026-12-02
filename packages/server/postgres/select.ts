@@ -331,6 +331,7 @@ export const selectNewMeetings = () => {
       'templateRefId',
       'meetingPrompt',
       'summaryPageId',
+      'teamHealthMeetingId',
       fn('to_json', ['phases']).as('phases'),
       fn('to_json', ['usedReactjis']).as('usedReactjis'),
       fn('to_json', ['transcription']).as('transcription'),

@@ -9,8 +9,7 @@ interface Props {
   meeting: RetroTeamHealthStart_meeting$key
 }
 
-// a retro without a check: its facilitator can start one, which closes with the retro, or take the
-// one the team has open
+// a retro without a check: its facilitator can start one, or take the one the team has open
 const RetroTeamHealthStart = (props: Props) => {
   const {meeting: meetingRef} = props
   const meeting = useFragment(

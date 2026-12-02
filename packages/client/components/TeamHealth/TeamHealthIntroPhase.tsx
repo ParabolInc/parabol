@@ -73,9 +73,6 @@ const TeamHealthIntroPhase = (props: Props) => {
     graphql`
       fragment TeamHealthIntroPhase_retroMeeting on RetrospectiveMeeting {
         ...RetroTeamHealthStart_meeting
-        startedTeamHealthMeeting {
-          id
-        }
       }
     `,
     retroMeetingRef ?? null
@@ -96,13 +93,6 @@ const TeamHealthIntroPhase = (props: Props) => {
     meetingMembers,
     phases
   } = meeting
-  // a check the retro started has no schedule of its own: it closes with the retro
-  const closesAt =
-    retroMeeting?.startedTeamHealthMeeting?.id === meetingId
-      ? 'this retro ends'
-      : meetingSeriesId && scheduledEndTime
-        ? dayjs(scheduledEndTime).format('ddd h:mm A')
-        : null
   const responsePhase = phases.find((phase) => phase.phaseType === 'TEAM_HEALTH_RESPONSE')
   const responseStages = responsePhase?.stages.filter(isNotNull) ?? []
   const firstResponseStageId = responseStages[0]?.id
@@ -143,10 +133,10 @@ const TeamHealthIntroPhase = (props: Props) => {
         <div className='mt-1 text-fg-secondary'>
           {team.name} · {responseStages.length} questions · about 2 minutes
         </div>
-        {closesAt && (
+        {meetingSeriesId && scheduledEndTime && (
           <div className='mt-4 flex items-center gap-2 rounded-full bg-surface-well px-4 py-2 font-semibold text-fg-secondary text-sm'>
             <Schedule fontSize='small' />
-            {`Open until ${closesAt} · auto-reveals at close`}
+            Open until {dayjs(scheduledEndTime).format('ddd h:mm A')} · auto-reveals at close
           </div>
         )}
         <TeamHealthReminderPrompt meeting={meeting} />

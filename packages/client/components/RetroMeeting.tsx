@@ -142,8 +142,8 @@ const RetroMeeting = (props: Props) => {
     showInspiration ? 'inspiration' : teamHealthDiscussionId ? 'discussion' : 'settings',
     false
   )
-  // a check the retro started reveals just after the retro ends, so the retro keeps following its
-  // check, but joins only a check it shows
+  // a check can reveal after its retro ends, so the retro keeps following its check, but joins only a
+  // check it shows
   useTeamHealthCheckInRetro(
     teamHealthMeeting ?? null,
     localPhaseType === 'TEAM_HEALTH' && !!shownCheck

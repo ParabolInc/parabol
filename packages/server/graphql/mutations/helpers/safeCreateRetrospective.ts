@@ -4,6 +4,8 @@ import type {MeetingTypeEnum, RetrospectiveMeeting} from '../../../postgres/type
 import type {RetroMeetingPhase} from '../../../postgres/types/NewMeetingPhase'
 import type {DataLoaderWorker} from '../../graphql'
 import createNewMeetingPhases from './createNewMeetingPhases'
+import getOpenTeamHealthMeeting from './getOpenTeamHealthMeeting'
+import getRetroTeamHealthStage from './getRetroTeamHealthStage'
 import insertNewMeeting from './insertNewMeeting'
 
 const safeCreateRetrospective = async (
@@ -34,13 +36,18 @@ const safeCreateRetrospective = async (
     meetingType,
     dataLoader
   )
+  // a retro with Team Health shows the check the team has open as it starts
+  const openCheck = getRetroTeamHealthStage(phases)
+    ? await getOpenTeamHealthMeeting(teamId, dataLoader)
+    : null
 
   const meeting = new MeetingRetrospective({
     id: meetingId,
     meetingCount,
     phases,
     ...meetingSettings,
-    name
+    name,
+    teamHealthMeetingId: openCheck?.id ?? null
   }) as RetrospectiveMeeting
   try {
     await insertNewMeeting(meeting, inserts)

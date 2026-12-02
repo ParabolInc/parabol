@@ -50,6 +50,7 @@ export type RetrospectiveMeeting = BaseNewMeeting &
     | 'reflectionCount'
     | 'recallBotId'
     | 'videoMeetingURL'
+    | 'teamHealthMeetingId'
   > & {
     meetingType: 'retrospective'
     phases: RetroMeetingPhase[]

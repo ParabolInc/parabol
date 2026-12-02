@@ -30,7 +30,6 @@ import type {MeetingTypeEnum} from '../../../postgres/types/Meeting'
 import type {NewMeetingPhase, NewMeetingStage} from '../../../postgres/types/NewMeetingPhase'
 import type {DB} from '../../../postgres/types/pg'
 import type {DataLoaderWorker} from '../../graphql'
-import getOpenTeamHealthMeeting from './getOpenTeamHealthMeeting'
 
 export const primePhases = (phases: GenericMeetingPhase[], startIndex = 0) => {
   const [firstPhase, secondPhase] = [phases[startIndex], phases[startIndex + 1]]
@@ -98,14 +97,10 @@ const createNewMeetingPhases = async <T extends NewMeetingPhase = NewMeetingPhas
             meetingCount,
             stages: [new CheckInStage(facilitatorTeamMemberId, positionAfter(''))]
           })
-        case 'TEAM_HEALTH': {
+        case 'TEAM_HEALTH':
           // the one-question pulse is retired: with no question and no labels to vote on, the stage
-          // shows a Team Health check, starting with the one the team has open
-          const openCheck = await getOpenTeamHealthMeeting(teamId, dataLoader)
-          const stage = new TeamHealthStage('', [])
-          stage.teamHealthMeetingId = openCheck?.id ?? null
-          return new TeamHealthPhase({stages: [stage]})
-        }
+          // shows the retro's Team Health check
+          return new TeamHealthPhase({stages: [new TeamHealthStage('', [])]})
         case REFLECT:
           return new ReflectPhase(teamId, durations)
         case DISCUSS: {

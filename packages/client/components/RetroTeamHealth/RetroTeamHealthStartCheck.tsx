@@ -77,7 +77,7 @@ const RetroTeamHealthStartCheck = (props: Props) => {
         </fieldset>
         <div className='mt-5 flex items-center justify-between gap-4'>
           <span className='text-fg-secondary text-sm'>
-            Closes when this retro ends. Answers stay anonymous.
+            Open until revealed. Answers stay anonymous.
           </span>
           <Button variant='primary' shape='default' size='lg' disabled={submitting} onClick={start}>
             Start check
