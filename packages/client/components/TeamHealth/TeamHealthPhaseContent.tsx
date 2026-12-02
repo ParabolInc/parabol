@@ -2,28 +2,11 @@ import graphql from 'babel-plugin-relay/macro'
 import {Suspense} from 'react'
 import {useFragment} from 'react-relay'
 import type {TeamHealthIntroPhase_retroMeeting$key} from '~/__generated__/TeamHealthIntroPhase_retroMeeting.graphql'
-import type {
-  NewMeetingPhaseTypeEnum,
-  TeamHealthPhaseContent_meeting$key
-} from '~/__generated__/TeamHealthPhaseContent_meeting.graphql'
-import lazyPreload, {type LazyPreloadedComponent} from '../../utils/lazyPreload'
-
-const phaseLookup: Partial<Record<NewMeetingPhaseTypeEnum, LazyPreloadedComponent>> = {
-  TEAM_HEALTH_INTRO: lazyPreload(
-    () => import(/* webpackChunkName: 'TeamHealthIntroPhase' */ './TeamHealthIntroPhase')
-  ),
-  TEAM_HEALTH_RESPONSE: lazyPreload(
-    () => import(/* webpackChunkName: 'TeamHealthResponsePhase' */ './TeamHealthResponsePhase')
-  ),
-  TEAM_HEALTH_RESULT: lazyPreload(
-    () => import(/* webpackChunkName: 'TeamHealthResultPhase' */ './TeamHealthResultPhase')
-  )
-}
-
-// the result phase is a waiting room until the owner reveals, which is the act of ending the meeting
-const TeamHealthSubmittedPhase: LazyPreloadedComponent = lazyPreload(
-  () => import(/* webpackChunkName: 'TeamHealthSubmittedPhase' */ './TeamHealthSubmittedPhase')
-)
+import type {TeamHealthPhaseContent_meeting$key} from '~/__generated__/TeamHealthPhaseContent_meeting.graphql'
+import TeamHealthIntroPhase from './TeamHealthIntroPhase'
+import TeamHealthResponsePhase from './TeamHealthResponsePhase'
+import TeamHealthResultPhase from './TeamHealthResultPhase'
+import TeamHealthSubmittedPhase from './TeamHealthSubmittedPhase'
 
 interface Props {
   meeting: TeamHealthPhaseContent_meeting$key
@@ -32,6 +15,7 @@ interface Props {
   retroMeeting?: TeamHealthIntroPhase_retroMeeting$key
 }
 
+// unlike other meetings' phases, these aren't lazy: a lazy phase's first render leaves the check blank for about 300 ms
 const TeamHealthPhaseContent = (props: Props) => {
   const {meeting: meetingRef, gotoStageId, retroMeeting} = props
   const meeting = useFragment(
@@ -50,16 +34,26 @@ const TeamHealthPhaseContent = (props: Props) => {
     meetingRef
   )
   const {endedAt, localPhase} = meeting
-  const localPhaseType = localPhase?.phaseType
-  const isAwaitingReveal = localPhaseType === 'TEAM_HEALTH_RESULT' && !endedAt
-  const Phase = isAwaitingReveal
-    ? TeamHealthSubmittedPhase
-    : localPhaseType
-      ? phaseLookup[localPhaseType]
-      : undefined
+  const phaseType = localPhase?.phaseType
   return (
     <Suspense fallback={''}>
-      {Phase && <Phase meeting={meeting} gotoStageId={gotoStageId} retroMeeting={retroMeeting} />}
+      {phaseType === 'TEAM_HEALTH_INTRO' && (
+        <TeamHealthIntroPhase
+          meeting={meeting}
+          gotoStageId={gotoStageId}
+          retroMeeting={retroMeeting}
+        />
+      )}
+      {phaseType === 'TEAM_HEALTH_RESPONSE' && (
+        <TeamHealthResponsePhase meeting={meeting} gotoStageId={gotoStageId} />
+      )}
+      {/* the result phase is a waiting room until the owner reveals, which is the act of ending the meeting */}
+      {phaseType === 'TEAM_HEALTH_RESULT' &&
+        (endedAt ? (
+          <TeamHealthResultPhase meeting={meeting} gotoStageId={gotoStageId} />
+        ) : (
+          <TeamHealthSubmittedPhase meeting={meeting} gotoStageId={gotoStageId} />
+        ))}
     </Suspense>
   )
 }
