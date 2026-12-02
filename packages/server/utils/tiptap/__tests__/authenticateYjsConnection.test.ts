@@ -119,7 +119,7 @@ test('rejects names that cannot be a page', async () => {
 
 test('rejects a session that signed out', async () => {
   const jti = generateUID()
-  await blacklistJWTSession(jti, toEpochSeconds(new Date()) + 3600)
+  await blacklistJWTSession(jti)
   await expect(
     authenticate(CipherId.toClient(pageId, 'page'), ownerId, {jti, connectedAt: Date.now() - 1000})
   ).rejects.toMatchObject({reason: 'Unauthenticated'})
@@ -128,7 +128,7 @@ test('rejects a session that signed out', async () => {
 test('keeps a refreshed session working only on sockets opened before the refresh', async () => {
   const jti = generateUID()
   const refreshedAt = Date.now()
-  await blacklistJWTSession(jti, toEpochSeconds(new Date()) + 3600, refreshedAt)
+  await blacklistJWTSession(jti, {refreshedAt})
   const documentName = CipherId.toClient(pageId, 'page')
   expect(
     await authenticate(documentName, ownerId, {jti, connectedAt: refreshedAt - 1000})

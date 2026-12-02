@@ -6,7 +6,7 @@ import {MutationResolvers} from '../resolverTypes'
 
 const refreshSession: MutationResolvers['refreshSession'] = async (_source, {}, context) => {
   const {authToken, dataLoader} = context
-  const {rol, sub, jti, exp, tms: tokenTeamIds} = authToken!
+  const {rol, sub, jti, tms: tokenTeamIds} = authToken!
 
   if (rol === 'impersonate') {
     throw new GraphQLError('Cannot refresh an impersonation session', {
@@ -25,9 +25,9 @@ const refreshSession: MutationResolvers['refreshSession'] = async (_source, {}, 
     rol === user.rol && new Set(tms).symmetricDifference(new Set(tokenTeamIds)).size === 0
   if (isCurrent) return true
 
-  if (jti && exp) {
+  if (jti) {
     const hasLostAccess = rol !== user.rol || tokenTeamIds.some((teamId) => !tms.includes(teamId))
-    await blacklistJWTSession(jti, exp, hasLostAccess ? undefined : Date.now())
+    await blacklistJWTSession(jti, {refreshedAt: hasLostAccess ? undefined : Date.now()})
   }
 
   context.authToken = new AuthToken({sub, rol: user.rol, tms})
