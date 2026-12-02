@@ -1,10 +1,10 @@
 """
-A reflection group in RetrospectiveMeeting.resetReflectionGroups: a snapshot of the board taken
-when suggested groups are accepted, which resetReflectionGroups uses to restore that arrangement.
+One entry in RetrospectiveMeeting.resetReflectionGroups: a group that accepting suggested groups
+merged into another group, with the cards it held, so resetReflectionGroups can move them back.
 """
 type AutogroupReflectionGroup {
   """
-  The group's title when the snapshot was taken
+  The group's title before it was merged
   """
   groupTitle: String!
 

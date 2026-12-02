@@ -8,8 +8,8 @@ type RetrospectiveMeeting implements NewMeeting {
   id: ID!
 
   """
-  The groups that existed before suggested groups were last accepted, so resetReflectionGroups can
-  put them back
+  The groups that accepting suggested groups last merged into others, with their cards, so
+  resetReflectionGroups can move them back
   """
   resetReflectionGroups: [AutogroupReflectionGroup!]
 
