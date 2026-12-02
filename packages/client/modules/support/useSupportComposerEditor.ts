@@ -1,11 +1,10 @@
 import useEventCallback from '../../hooks/useEventCallback'
 import {useTipTapCommentEditor} from '../../hooks/useTipTapCommentEditor'
-
-const EMPTY_DOC = '{"type":"doc","content":[{"type":"paragraph"}]}'
+import {emptyBlockContent} from '../../shared/tiptap/emptyBlockContent'
 
 const useSupportComposerEditor = (placeholder: string, onEnter: () => void) => {
   const stableEnter = useEventCallback(onEnter)
-  const {editor} = useTipTapCommentEditor(EMPTY_DOC, {
+  const {editor} = useTipTapCommentEditor(emptyBlockContent, {
     placeholder,
     onEnter: stableEnter,
     onEscape: () => editor?.commands.blur()

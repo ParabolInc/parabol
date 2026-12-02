@@ -6,7 +6,7 @@ import {Environment, Network, RecordSource, Store} from 'relay-runtime'
 import staffThreadViewQuery, {
   type StaffThreadViewQuery
 } from '../../../__generated__/StaffThreadViewQuery.graphql'
-import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
+import {plaintextToTipTap} from '../../../shared/tiptap/plaintextToTipTap'
 import SupportMessageList from '../SupportMessageList'
 
 jest.mock('babel-plugin-relay/macro', () => ({
@@ -16,9 +16,6 @@ jest.mock('babel-plugin-relay/macro', () => ({
     return jest.requireActual(`../../../__generated__/${name}.graphql`).default
   }
 }))
-
-const toTipTapContent = (text: string) =>
-  JSON.stringify({type: 'doc', content: [{type: 'paragraph', content: [{type: 'text', text}]}]})
 
 const maya = {name: 'Maya', picture: 'https://parabol.test/maya.png', isStaff: true}
 const jo = {name: 'Jo', picture: 'https://parabol.test/jo.png', isStaff: false}
@@ -37,14 +34,14 @@ const threadWithANote = {
           id: 'm1',
           isInternal: false,
           createdAt: new Date(2026, 10, 30, 9, 5).toISOString(),
-          content: toTipTapContent('Can you check our invoice?'),
+          content: JSON.stringify(plaintextToTipTap('Can you check our invoice?')),
           author: jo
         },
         {
           id: 'm2',
           isInternal: true,
           createdAt: new Date(2026, 10, 30, 9, 12).toISOString(),
-          content: toTipTapContent('Their card expired last week'),
+          content: JSON.stringify(plaintextToTipTap('Their card expired last week')),
           author: maya
         }
       ]
@@ -60,10 +57,6 @@ const ThreadMessages = () => {
 
 let root: Root
 let container: HTMLElement
-
-beforeAll(() => {
-  Object.assign(globalThis, {DOMRect: happyWindow.DOMRect})
-})
 
 beforeEach(() => {
   container = document.createElement('div')
@@ -103,6 +96,19 @@ test('an internal note is framed as one only staff see, and a reply is not', () 
   const noteFrameText = noteFrameLabels[0]!.parentElement!.textContent
   expect(noteFrameText).toContain('Their card expired last week')
   expect(noteFrameText).not.toContain('Can you check our invoice?')
+})
+
+test('a note from a deleted account is signed Deleted User, as the app names one', () => {
+  const {supportThread} = threadWithANote.viewer
+  const noteByDeletedAuthor = {...supportThread.messages[1]!, author: null}
+  const environment = new Environment({
+    network: Network.create(() => ({
+      data: {viewer: {id: 'v', supportThread: {...supportThread, messages: [noteByDeletedAuthor]}}}
+    })),
+    store: new Store(new RecordSource())
+  })
+  renderThreadMessages(environment)
+  expect(container.textContent).toContain('Deleted User · 9:12 AM')
 })
 
 test('at midnight a day relabels without remounting its messages', () => {

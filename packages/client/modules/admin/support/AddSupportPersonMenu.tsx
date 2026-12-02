@@ -1,8 +1,9 @@
 import graphql from 'babel-plugin-relay/macro'
-import {useState} from 'react'
+import {useMemo} from 'react'
 import {type PreloadedQuery, usePreloadedQuery} from 'react-relay'
 import type {AddSupportPersonMenuQuery} from '../../../__generated__/AddSupportPersonMenuQuery.graphql'
 import {EmptyDropdownMenuItemLabel} from '../../../components/EmptyDropdownMenuItemLabel'
+import useSearchFilter from '../../../hooks/useSearchFilter'
 import {MenuItem} from '../../../ui/Menu/MenuItem'
 import {MenuSearch} from '../../../ui/Menu/MenuSearch'
 import getAddableSupportPeople from './getAddableSupportPeople'
@@ -42,35 +43,40 @@ const query = graphql`
 
 const AddSupportPersonMenu = ({queryRef, memberUserIds, onAdd}: Props) => {
   const data = usePreloadedQuery<AddSupportPersonMenuQuery>(query, queryRef)
-  const [search, setSearch] = useState('')
   const {organization} = data.viewer
+  const organizationUsers = organization?.organizationUsers
+  const addablePeople = useMemo(() => {
+    const people = (organizationUsers?.edges ?? []).map(({node}) => ({
+      userId: node.user.id,
+      name: node.user.preferredName,
+      email: node.user.email,
+      picture: node.user.picture,
+      orgRole: node.role ?? null
+    }))
+    return getAddableSupportPeople(people, memberUserIds)
+  }, [organizationUsers, memberUserIds])
+  const {
+    query: search,
+    filteredItems,
+    onQueryChange
+  } = useSearchFilter(addablePeople, ({name, email}) => `${name} ${email}`)
   if (!organization) return null
-  const {name: orgName, organizationUsers} = organization
-  const people = organizationUsers.edges.map(({node}) => ({
-    userId: node.user.id,
-    name: node.user.preferredName,
-    email: node.user.email,
-    picture: node.user.picture,
-    orgRole: node.role ?? null
-  }))
+  const {name: orgName} = organization
   const searchText = search.trim()
-  const addablePeople = getAddableSupportPeople(people, memberUserIds, searchText).slice(
-    0,
-    MAX_PEOPLE_SHOWN
-  )
+  const shownPeople = filteredItems.slice(0, MAX_PEOPLE_SHOWN)
   return (
     <>
       <MenuSearch
         placeholder={`Search people in ${orgName}`}
-        onChange={(e) => setSearch(e.target.value)}
+        onChange={onQueryChange}
         value={search}
       />
-      {addablePeople.length === 0 && (
+      {shownPeople.length === 0 && (
         <EmptyDropdownMenuItemLabel>
           {searchText ? `No people match “${searchText}”.` : `No one else in ${orgName}.`}
         </EmptyDropdownMenuItemLabel>
       )}
-      {addablePeople.map(({userId, name, email, picture, orgRole}) => (
+      {shownPeople.map(({userId, name, email, picture, orgRole}) => (
         <MenuItem key={userId} onSelect={() => onAdd(userId)}>
           <SupportThreadPersonRow name={name} picture={picture} email={email} orgRole={orgRole} />
         </MenuItem>

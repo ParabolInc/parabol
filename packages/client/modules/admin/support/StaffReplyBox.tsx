@@ -27,7 +27,11 @@ const StaffReplyBox = ({threadId, onSent}: Props) => {
   return (
     <div className='flex shrink-0 flex-col gap-2 border-hairline border-t px-4 pt-2 pb-4'>
       <StaffReplyModeToggle mode={mode} onChange={setMode} />
-      <div className={cn('flex flex-col gap-2 rounded-md', isNote && 'bg-surface-well p-2')}>
+      <div
+        role='tabpanel'
+        aria-label={isNote ? 'Internal note' : 'Reply'}
+        className={cn('flex flex-col gap-2 rounded-md', isNote && 'bg-surface-well p-2')}
+      >
         <SupportComposer
           placeholder={isNote ? 'Write an internal note' : 'Write a reply'}
           isSubmitting={submitting}

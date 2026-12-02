@@ -1,10 +1,11 @@
+import formatSupportDate from './formatSupportDate'
 import formatSupportMessageTime from './formatSupportMessageTime'
 
 const getDayLabel = (sentAt: Date, now: Date) => {
   const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
   if (sentAt.toDateString() === now.toDateString()) return 'Today'
   if (sentAt.toDateString() === yesterday.toDateString()) return 'Yesterday'
-  return sentAt.toLocaleDateString('en-US', {month: 'short', day: 'numeric'})
+  return formatSupportDate(sentAt, now)
 }
 
 const groupSupportMessagesByDay = <T extends {createdAt: string}>(

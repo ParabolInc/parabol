@@ -25,6 +25,7 @@ for (const key of [
   'MutationObserver',
   'ResizeObserver',
   'DOMParser',
+  'DOMRect',
   'MouseEvent',
   'ClipboardEvent',
   'PointerEvent',

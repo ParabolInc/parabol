@@ -13,7 +13,6 @@ import {
   Store,
   type Variables
 } from 'relay-runtime'
-import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
 import StaffReplyBox from '../StaffReplyBox'
 
 jest.mock('babel-plugin-relay/macro', () => ({
@@ -56,10 +55,6 @@ const addedReply = {
 
 let root: Root
 let container: HTMLElement
-
-beforeAll(() => {
-  Object.assign(globalThis, {DOMRect: happyWindow.DOMRect})
-})
 
 beforeEach(() => {
   container = document.createElement('div')
@@ -107,6 +102,9 @@ test('after switching to Internal note, Enter sends a note', () => {
     (button) => button.textContent === 'Internal note'
   )!
   act(() => noteButton.click())
+  const composerPanel = container.querySelector('[role="tabpanel"]')!
+  expect(composerPanel.getAttribute('aria-label')).toBe('Internal note')
+  expect(composerPanel.querySelector('.ProseMirror')).not.toBeNull()
   expect(container.querySelector('[data-placeholder]')?.getAttribute('data-placeholder')).toBe(
     'Write an internal note'
   )
@@ -140,12 +138,15 @@ test('a send the server refuses keeps the text', async () => {
   expect(editor.getText()).toBe('Hello')
 })
 
-test('a successful send clears the text', async () => {
+test('a successful send clears the text the way the app clears a sent comment', async () => {
   const onSent = jest.fn()
   const {editor, type, pressEnter} = renderReplyBox(async () => ({data: addedReply}), onSent)
+  const clearedOnSubmit = jest.fn()
+  editor.on('clearOnSubmit', clearedOnSubmit)
   type('Hello')
   await act(async () => pressEnter())
   expect(editor.isEmpty).toBe(true)
+  expect(clearedOnSubmit).toHaveBeenCalledTimes(1)
   expect(onSent).toHaveBeenCalledTimes(1)
 })
 
@@ -157,9 +158,12 @@ test('text typed while a send is in flight survives the send', async () => {
         finishSend = resolve
       })
   )
+  const clearedOnSubmit = jest.fn()
+  editor.on('clearOnSubmit', clearedOnSubmit)
   type('Hello')
   act(() => pressEnter())
   type(' again')
   await act(async () => finishSend({data: addedReply}))
   expect(editor.getText()).toBe('Hello again')
+  expect(clearedOnSubmit).not.toHaveBeenCalled()
 })

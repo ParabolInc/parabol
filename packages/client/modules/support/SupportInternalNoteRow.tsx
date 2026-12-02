@@ -3,6 +3,7 @@ import {useFragment} from 'react-relay'
 import type {SupportInternalNoteRow_message$key} from '../../__generated__/SupportInternalNoteRow_message.graphql'
 import {TipTapEditor} from '../../components/TipTapEditor/TipTapEditor'
 import {useTipTapCommentEditor} from '../../hooks/useTipTapCommentEditor'
+import {DELETED_USER_NAME} from './DELETED_USER_NAME'
 import SupportInternalNoteFrame from './SupportInternalNoteFrame'
 
 interface Props {
@@ -27,7 +28,10 @@ const SupportInternalNoteRow = ({message: messageRef}: Props) => {
   if (!editor) return null
   return (
     <div className='pr-4 pb-3 pl-13'>
-      <SupportInternalNoteFrame authorName={author?.name ?? 'Deleted user'} createdAt={createdAt}>
+      <SupportInternalNoteFrame
+        authorName={author?.name ?? DELETED_USER_NAME}
+        createdAt={createdAt}
+      >
         <TipTapEditor editor={editor} className='text-fg-primary' />
       </SupportInternalNoteFrame>
     </div>

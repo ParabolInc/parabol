@@ -30,8 +30,11 @@ test('a day keeps its key when its label changes at midnight, and a year apart i
   ]
   const groupsToday = groupSupportMessagesByDay(messages, now)
   const groupsTomorrow = groupSupportMessagesByDay(messages, new Date(2026, 11, 1, 0, 1))
-  expect(groupsToday.map(({label}) => label)).toEqual(['Nov 30 9:05 AM', 'Today 9:05 AM'])
-  expect(groupsTomorrow.map(({label}) => label)).toEqual(['Nov 30 9:05 AM', 'Yesterday 9:05 AM'])
+  expect(groupsToday.map(({label}) => label)).toEqual(['Nov 30, 2025 9:05 AM', 'Today 9:05 AM'])
+  expect(groupsTomorrow.map(({label}) => label)).toEqual([
+    'Nov 30, 2025 9:05 AM',
+    'Yesterday 9:05 AM'
+  ])
   expect(groupsToday.map(({dayKey}) => dayKey)).toEqual([
     sentLastYear.toDateString(),
     sentToday.toDateString()

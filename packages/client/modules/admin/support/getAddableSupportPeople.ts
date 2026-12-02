@@ -1,23 +1,15 @@
 interface SupportPerson {
   userId: string
   name: string
-  email: string
 }
 
 const getAddableSupportPeople = <Person extends SupportPerson>(
   people: readonly Person[],
-  memberUserIds: readonly string[],
-  search: string
+  memberUserIds: readonly string[]
 ): Person[] => {
   const memberIds = new Set(memberUserIds)
-  const normalizedSearch = search.toLowerCase()
   return people
-    .filter(
-      ({userId, name, email}) =>
-        !memberIds.has(userId) &&
-        (name.toLowerCase().includes(normalizedSearch) ||
-          email.toLowerCase().includes(normalizedSearch))
-    )
+    .filter(({userId}) => !memberIds.has(userId))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, {sensitivity: 'base'}))
 }
 

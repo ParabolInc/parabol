@@ -2,6 +2,7 @@ import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {OrgContextPanel_thread$key} from '../../../__generated__/OrgContextPanel_thread.graphql'
 import useAddSupportThreadMemberMutation from '../../../mutations/useAddSupportThreadMemberMutation'
+import defaultOrgAvatar from '../../../styles/theme/images/avatar-organization.svg'
 import {Avatar} from '../../../ui/Avatar/Avatar'
 import {AvatarFallback} from '../../../ui/Avatar/AvatarFallback'
 import {AvatarImage} from '../../../ui/Avatar/AvatarImage'
@@ -54,12 +55,9 @@ const OrgContextPanel = ({thread: threadRef}: Props) => {
         <h3 className='m-0 font-semibold text-fg-secondary text-xs'>Organization</h3>
         <div className='flex items-center gap-3'>
           <Avatar aria-hidden className='size-8'>
-            <AvatarImage src={orgPicture ?? undefined} alt='' />
-            <AvatarFallback
-              delayMs={orgPicture ? 200 : undefined}
-              className='font-semibold text-fg-primary text-sm'
-            >
-              {orgName.charAt(0).toUpperCase()}
+            <AvatarImage src={orgPicture || defaultOrgAvatar} alt='' />
+            <AvatarFallback delayMs={200}>
+              <img src={defaultOrgAvatar} alt='' className='size-full' />
             </AvatarFallback>
           </Avatar>
           <div className='flex min-w-0 flex-1 flex-col text-sm'>

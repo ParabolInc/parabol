@@ -7,14 +7,5 @@ const people = [
 ]
 
 test('people already in the thread are left out, and the rest sort by name', () => {
-  expect(getAddableSupportPeople(people, ['u1'], '').map(({userId}) => userId)).toEqual([
-    'u2',
-    'u3'
-  ])
-})
-
-test('the search matches a name or an email, in any case', () => {
-  expect(getAddableSupportPeople(people, [], 'LOPEZ').map(({userId}) => userId)).toEqual(['u2'])
-  expect(getAddableSupportPeople(people, [], 'priya@').map(({userId}) => userId)).toEqual(['u3'])
-  expect(getAddableSupportPeople(people, [], 'nobody')).toEqual([])
+  expect(getAddableSupportPeople(people, ['u1']).map(({userId}) => userId)).toEqual(['u2', 'u3'])
 })

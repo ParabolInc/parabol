@@ -14,14 +14,14 @@ const SupportComposer = ({placeholder, isSubmitting, onSend}: Props) => {
     if (!editor || editor.isEmpty || isSubmitting) return
     const sentContent = JSON.stringify(editor.getJSON())
     onSend(sentContent, () => {
-      if (JSON.stringify(editor.getJSON()) === sentContent) editor.commands.clearContent()
+      if (JSON.stringify(editor.getJSON()) === sentContent) editor.commands.clearOnSubmit()
     })
   }
   const {editor} = useSupportComposerEditor(placeholder, send)
   const isEmpty = useEditorState({editor, selector: ({editor}) => editor?.isEmpty ?? true})
   if (!editor) return null
   return (
-    <div className='flex items-end rounded-md border border-hairline-field bg-surface-card'>
+    <div className='flex items-end rounded-md border border-hairline-field bg-surface-input'>
       <TipTapEditor
         editor={editor}
         className='max-h-60 min-w-0 grow overflow-auto px-3 py-3 text-fg-primary'

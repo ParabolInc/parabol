@@ -1,9 +1,10 @@
+import type {SupportThreadStatusEnum} from '../../../__generated__/useSetSupportThreadStatusMutation.graphql'
 import useSetSupportThreadStatusMutation from '../../../mutations/useSetSupportThreadStatusMutation'
 import {Button} from '../../../ui/Button/Button'
 
 interface Props {
   threadId: string
-  status: 'open' | 'resolved'
+  status: SupportThreadStatusEnum
 }
 
 const SupportThreadStatusButton = ({threadId, status}: Props) => {
