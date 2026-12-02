@@ -2,10 +2,10 @@ import uws from 'uWebSockets.js'
 import type {ExecutionArgs, ExecutionResult} from 'graphql'
 import {type execute, GraphQLError, type subscribe} from 'graphql'
 import {CloseCode, handleProtocols, MessageType, stringifyMessage} from 'graphql-ws'
-import {type Extra, makeBehavior, type UpgradeData} from 'graphql-ws/use/uWebSockets'
+import {makeBehavior, type UpgradeData} from 'graphql-ws/use/uWebSockets'
 import type http from 'http'
 import {decode} from 'jsonwebtoken'
-import {MAX_SOCKET_MESSAGE_BYTES, TOO_LONG_TO_SEND_ERROR} from '../client/shared/isTooLongForSocket'
+import {MAX_SOCKET_MESSAGE_BYTES} from '../client/shared/isTooLongForSocket'
 import {SubscriptionChannel} from '../client/types/constEnums'
 import sleep from '../client/utils/sleep'
 import {activeClients} from './activeClients'
@@ -34,7 +34,6 @@ import isWorthCompressingSocketMessage from './utils/isWorthCompressingSocketMes
 import {Logger} from './utils/Logger'
 import parseSessionId from './utils/parseSessionId'
 import publish from './utils/publish'
-import readSubscribeId from './utils/readSubscribeId'
 import rejectNonWebSocketUpgrade from './utils/rejectNonWebSocketUpgrade'
 import {CLIENT_IP_POS} from './utils/uwsGetIP'
 import {extractPersistedOperationId, getPersistedOperation, type ServerContext, yoga} from './yoga'
@@ -369,28 +368,8 @@ wsHandler.open = (socket) => {
   openGraphQLSocket(socket)
 }
 
-// uWS closes the socket on a longer message without telling the client why. Taking up to twice the limit lets
-// an outdated client's long operation fail with an error until it reloads
-wsHandler.maxPayloadLength = 2 * MAX_SOCKET_MESSAGE_BYTES
-const isAcknowledged = (socket: Extra['socket']) =>
-  activeClients.get(socket.persistedRequest.headers['sec-websocket-key']!)?.socket === socket
-const handleGraphQLMessage = wsHandler.message!
-wsHandler.message = (socket, message, isBinary) => {
-  if (message.byteLength <= MAX_SOCKET_MESSAGE_BYTES) {
-    return handleGraphQLMessage(socket, message, isBinary)
-  }
-  const operationId = isAcknowledged(socket as Extra['socket'])
-    ? readSubscribeId(message)
-    : undefined
-  if (!operationId) {
-    socket.end(1009, 'Message too big')
-    return
-  }
-  const tooLongError = new GraphQLError(TOO_LONG_TO_SEND_ERROR, {
-    extensions: {code: 'BAD_USER_INPUT'}
-  })
-  socket.send(stringifyMessage({id: operationId, type: MessageType.Error, payload: [tooLongError]}))
-}
+// uWS closes a socket that sends a longer message. The client fails such an operation instead of sending it
+wsHandler.maxPayloadLength = MAX_SOCKET_MESSAGE_BYTES
 
 // Hack because graphql-ws doesn't support a way to extract the IP address, so we override the upgrade method
 wsHandler.upgrade = async (res, req, context) => {

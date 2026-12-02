@@ -29,7 +29,6 @@ import {
 import type StrictEventEmitter from 'strict-event-emitter-types'
 import type {AtmosphereSignOutMutation} from './__generated__/AtmosphereSignOutMutation.graphql'
 import type {Snack, SnackbarRemoveFn} from './components/Snackbar'
-import isTooLongForSocket, {TOO_LONG_TO_SEND_ERROR} from './shared/isTooLongForSocket'
 import {AuthToken} from './types/AuthToken'
 import type {NavigateFn} from './types/relayMutations'
 import {getAuthCookie, onAuthCookieChange} from './utils/authCookie'
@@ -409,26 +408,9 @@ export default class Atmosphere extends Environment {
       addBreadcrumb('operation', `${operation.operationKind} ${operation.name}`, traceId)
       const isSubscription = operation.operationKind === 'subscription'
       const subKey = Atmosphere.getKey(operation.name, variables)
-      const subscribePayload = {
-        operationName: operation.name,
-        query: '',
-        docId: operation.id,
-        variables,
-        extensions: isSubscription ? {traceparent, ackId: subKey} : {traceparent}
-      }
-      if (isTooLongForSocket(subscribePayload)) {
-        const tooLongError = {
-          name: 'GraphQLError',
-          message: TOO_LONG_TO_SEND_ERROR,
-          extensions: {code: 'BAD_USER_INPUT'}
-        } as const
-        // Relay applies a mutation's optimistic update after subscribing, so the error must come after it to undo it
-        queueMicrotask(() => {
-          if (!sink.closed) sink.error(new GraphQLServerError([tooLongError]))
-        })
-        return
-      }
-      const onSocketError = (error: Error | Error[] | CloseEvent | PayloadError) => {
+      const _next = sink.next
+      const _error = sink.error
+      sink.error = (error: Error | Error[] | CloseEvent | PayloadError) => {
         if (Array.isArray(error)) {
           const invalidSessionError = error.find(
             (e) => (e as PayloadError).extensions?.code === 'SESSION_INVALIDATED'
@@ -438,26 +420,26 @@ export default class Atmosphere extends Environment {
           } else {
             reportUnexpectedGraphQLErrors(error, operation.name, traceId)
             rememberServerErrors(error)
-            sink.error(new GraphQLServerError(error, traceId))
+            _error(new GraphQLServerError(error, traceId))
           }
         } else if (error instanceof CloseEvent) {
           // convert to an error so subscribers only have to worry about handling Error types
-          sink.error(new Error(error.reason))
+          _error(new Error(error.reason))
         } else {
-          sink.error(error)
+          _error(error)
         }
       }
-      const onSocketNext = (value: any) => {
+      sink.next = (value: any) => {
         if (Array.isArray(value.incremental)) {
           for (const item of value.incremental) {
             reportUnexpectedGraphQLErrors(item.errors, operation.name, traceId)
             rememberServerErrors(item.errors)
             const serverError = toServerError(item, false, traceId)
             if (serverError) {
-              sink.error(serverError)
+              _error(serverError)
               return
             }
-            sink.next({...item, hasNext: value.hasNext})
+            _next({...item, hasNext: value.hasNext})
           }
           return
         }
@@ -468,7 +450,7 @@ export default class Atmosphere extends Environment {
         if (!data && isSubscription) return
         const serverError = toServerError(value, operation.operationKind === 'mutation', traceId)
         if (serverError) {
-          sink.error(serverError)
+          _error(serverError)
           return
         }
         const subscriptionName = data ? Object.keys(data)[0] : undefined
@@ -488,16 +470,21 @@ export default class Atmosphere extends Environment {
             : value
         const heldMessages = isSubscription ? this.heldSubscriptionMessages.get(subKey) : undefined
         if (heldMessages) {
-          heldMessages.push(() => sink.next(nextObj))
+          heldMessages.push(() => _next(nextObj))
           return
         }
-        sink.next(nextObj)
+        _next(nextObj)
       }
-      return this.getSubscriptionClient().subscribe(subscribePayload, {
-        next: onSocketNext,
-        error: onSocketError,
-        complete: () => sink.complete()
-      })
+      return this.getSubscriptionClient().subscribe(
+        {
+          operationName: operation.name,
+          query: '',
+          docId: operation.id,
+          variables,
+          extensions: isSubscription ? {traceparent, ackId: subKey} : {traceparent}
+        } as any,
+        sink as any
+      )
     })
   }
 

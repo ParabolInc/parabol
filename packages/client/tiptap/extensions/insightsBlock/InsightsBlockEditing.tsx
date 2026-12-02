@@ -12,7 +12,6 @@ import {SpecificMeetingPickerRoot} from '../../../components/SpecificMeetingPick
 import {TeamPickerComboboxRoot} from '../../../components/TeamPickerComboboxRoot'
 import useAtmosphere from '../../../hooks/useAtmosphere'
 import useMutationProps from '../../../hooks/useMutationProps'
-import isTooLongForSocket, {TOO_LONG_TO_SEND_ERROR} from '../../../shared/isTooLongForSocket'
 import {quickHash} from '../../../shared/utils/quickHash'
 import {Button} from '../../../ui/Button/Button'
 import type {InsightsBlockAttrs} from './InsightsBlock'
@@ -74,6 +73,11 @@ export const InsightsBlockEditing = (props: NodeViewProps) => {
       updateAttributes({editing: false})
       return
     }
+    submitMutation()
+    let first = true
+    const request = getRequest(queryNode).params
+    const {id, name} = request
+    let buffer = `# ${title}\n`
     const showError = (message: string | undefined) => {
       atmosphere.eventEmitter.emit('addSnackbar', {
         key: 'insightsBlockGenError',
@@ -81,29 +85,12 @@ export const InsightsBlockEditing = (props: NodeViewProps) => {
         autoDismiss: 5
       })
     }
-    const request = getRequest(queryNode).params
-    const {id, name} = request
-    const insightsPayload = {
-      operationName: name,
-      docId: id,
-      query: '',
-      variables: {
-        meetingIds: selectedMeetingIds,
-        prompt
-      }
-    }
-    if (isTooLongForSocket(insightsPayload)) {
-      showError(TOO_LONG_TO_SEND_ERROR)
-      return
-    }
-    submitMutation()
-    let first = true
-    let buffer = `# ${title}\n`
     const sink = {
       error: (err: unknown) => {
         console.error(err)
         const firstError = Array.isArray(err) ? err[0] : err
         showError((firstError as Error | undefined)?.message)
+        onCompleted()
       },
       next: (val: ExecutionResult) => {
         try {
@@ -137,7 +124,18 @@ export const InsightsBlockEditing = (props: NodeViewProps) => {
       }
     }
 
-    atmosphere.getSubscriptionClient().subscribe(insightsPayload, sink)
+    atmosphere.getSubscriptionClient().subscribe(
+      {
+        operationName: name,
+        docId: id,
+        query: '',
+        variables: {
+          meetingIds: selectedMeetingIds,
+          prompt
+        }
+      } as any,
+      sink
+    )
   }
   if (!isLoggedIn) {
     return (
