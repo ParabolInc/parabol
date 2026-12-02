@@ -300,8 +300,13 @@ export const adminSupportThreadRoute = createRoute({
   getParentRoute: () => adminSupportRoute,
   path: '$threadId',
   loader: async ({context: {queryRefs}, params: {threadId}}) => ({
-    queryRef: await queryRefs.load<StaffThreadViewQuery>(staffThreadViewQuery, {threadId})
+    queryRef: await queryRefs.load<StaffThreadViewQuery>(
+      staffThreadViewQuery,
+      {threadId},
+      {fetchPolicy: 'network-only'}
+    )
   }),
+  staleTime: Number.POSITIVE_INFINITY,
   component: lazyRouteComponent(
     () =>
       import(

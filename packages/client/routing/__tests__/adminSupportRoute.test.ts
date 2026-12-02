@@ -77,17 +77,21 @@ test('the inbox loads its query from the search, from the network every time', a
   )
 })
 
-test('a thread loads its own query by id', async () => {
+test('a thread loads its own query by id, from the network every time', async () => {
   const load = jest.fn(async () => ({}))
   await callLoader(
     adminSupportThreadRoute,
     {queryRefs: {load}},
     {params: {threadId: 'supportThread:abc'}}
   )
-  expect(load).toHaveBeenCalledWith(staffThreadViewQuery, {threadId: 'supportThread:abc'})
+  expect(load).toHaveBeenCalledWith(
+    staffThreadViewQuery,
+    {threadId: 'supportThread:abc'},
+    {fetchPolicy: 'network-only'}
+  )
 })
 
-test('the inbox keeps its data while a thread opens, and reloads only for a new search', () => {
+test('the inbox keeps its data while a thread opens, reloads only for a new search, and a search keeps the open thread', () => {
   const {loaderDeps, pendingMs, staleTime} = adminSupportRoute.options
   expect(staleTime).toBe(Number.POSITIVE_INFINITY)
   expect(pendingMs).toBe(Number.POSITIVE_INFINITY)
@@ -95,4 +99,5 @@ test('the inbox keeps its data while a thread opens, and reloads only for a new 
   const search = {filter: 'resolved', q: 'acme'}
   expect((loaderDeps as (options: unknown) => unknown)({search})).toEqual({search})
   expect(adminSupportThreadRoute.options.loaderDeps).toBeUndefined()
+  expect(adminSupportThreadRoute.options.staleTime).toBe(Number.POSITIVE_INFINITY)
 })

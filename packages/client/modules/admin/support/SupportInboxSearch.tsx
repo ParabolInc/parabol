@@ -2,6 +2,7 @@ import {useLocation, useNavigate} from '@tanstack/react-router'
 import {useEffect, useState} from 'react'
 import {useDebouncedSearch} from '../../../hooks/useDebouncedSearch'
 import {Input} from '../../../ui/Input/Input'
+import getSupportInboxSearchToWrite from './getSupportInboxSearchToWrite'
 
 const SEARCH_LABEL = 'Search orgs, people, threads'
 
@@ -10,17 +11,24 @@ const SupportInboxSearch = () => {
     select: ({searchStr}) => new URLSearchParams(searchStr).get('q') ?? ''
   })
   const [searchInput, setSearchInput] = useState(routeSearch)
+  const [previousRouteSearch, setPreviousRouteSearch] = useState(routeSearch)
   const {debouncedSearch} = useDebouncedSearch(searchInput)
   const navigate = useNavigate()
 
+  if (routeSearch !== previousRouteSearch) {
+    setPreviousRouteSearch(routeSearch)
+    if (routeSearch.trim() !== debouncedSearch.trim()) setSearchInput(routeSearch)
+  }
+
   useEffect(() => {
-    if (debouncedSearch === routeSearch) return
+    const searchToWrite = getSupportInboxSearchToWrite({searchInput, debouncedSearch, routeSearch})
+    if (searchToWrite === null) return
     navigate({
       to: '.',
-      search: (prev) => ({...prev, q: debouncedSearch || undefined}),
+      search: (prev) => ({...prev, q: searchToWrite}),
       replace: true
     })
-  }, [debouncedSearch, routeSearch])
+  }, [searchInput, debouncedSearch, routeSearch])
 
   return (
     <Input
