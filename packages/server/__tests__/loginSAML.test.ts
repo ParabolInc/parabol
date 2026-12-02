@@ -1,10 +1,15 @@
 import base64url from 'base64url'
+import {randomUUID} from 'crypto'
 import faker from 'faker'
+import ms from 'ms'
 import * as samlify from 'samlify'
 import type {RequestInfo} from 'samlify/types/src/types'
 import getKysely from '../postgres/getKysely'
+import getRedis from '../utils/getRedis'
+import getSAMLEntityId from '../utils/getSAMLEntityId'
+import {createSAMLMetadataChangeRequest} from '../utils/samlMetadataChangeRequest'
 import {samlXMLValidator} from '../utils/samlXMLValidator'
-import {sendIntranet} from './common'
+import {getTestDomain, getTestEmail, HOST, PROTOCOL, sendIntranet} from './common'
 
 // Test-only RSA key pair (self-signed cert valid for 100 years, no real security value)
 const TEST_PRIVATE_KEY = `-----BEGIN PRIVATE KEY-----
@@ -78,8 +83,8 @@ const buildIdpMetadata = (certBody: string) => `<?xml version="1.0" encoding="UT
 const DOMAIN = 'example.com'
 const TEST_EMAIL = `test@${DOMAIN}`
 
-const createSAMLRecord = async (idpMetadata: string) => {
-  const companyName = faker.company.companyName()
+const createSAMLRecord = async (idpMetadata: string, domain = DOMAIN) => {
+  const companyName = `${faker.company.companyName()} ${Date.now()}`
   const samlName = faker.helpers.slugify(companyName).toLowerCase()
   const orgId = `${samlName}-orgId`
 
@@ -95,7 +100,7 @@ const createSAMLRecord = async (idpMetadata: string) => {
     `,
     variables: {
       slug: samlName,
-      addDomains: [DOMAIN],
+      addDomains: [domain],
       orgId
     }
   })
@@ -120,8 +125,28 @@ const createSAMLRecord = async (idpMetadata: string) => {
   return samlName
 }
 
+interface SignedResponseOptions {
+  email?: string
+  recipient?: string
+  audience?: string
+  confirmationExpiresAt?: Date
+  inResponseTo?: string
+}
+
 // Build a signed SAML response dynamically with fresh timestamps
-const buildSignedResponse = async (idpMetadata: string) => {
+const buildSignedResponse = async (
+  idpMetadata: string,
+  samlName: string,
+  options: SignedResponseOptions = {}
+) => {
+  const fiveMinutesLater = new Date(Date.now() + ms('5m'))
+  const {
+    email = TEST_EMAIL,
+    recipient = `${PROTOCOL}://${HOST}/saml/${samlName}`,
+    audience = getSAMLEntityId(samlName),
+    confirmationExpiresAt = fiveMinutesLater,
+    inResponseTo
+  } = options
   samlify.setSchemaValidator(samlXMLValidator)
   const idp = samlify.IdentityProvider({
     metadata: idpMetadata,
@@ -141,34 +166,31 @@ const buildSignedResponse = async (idpMetadata: string) => {
   const sp = samlify.ServiceProvider({})
 
   const now = new Date().toISOString()
-  const fiveMinutesLater = new Date(Date.now() + 5 * 60 * 1000).toISOString()
-  const id = `_test${Date.now()}`
+  const id = `_${randomUUID()}`
   const {context: samlResponseBase64} = await idp.createLoginResponse(
     sp,
     {} as unknown as RequestInfo,
     'post',
-    {email: TEST_EMAIL},
+    {email},
     (template: string) => ({
       id,
       context: samlify.SamlLib.replaceTagsByValue(template, {
         ID: id,
-        AssertionID: `_assertion${Date.now()}`,
-        Destination: '',
-        Audience: '',
-        EntityID: '',
-        SubjectRecipient: '',
+        AssertionID: `_${randomUUID()}`,
+        Destination: recipient,
+        Audience: audience,
+        SubjectRecipient: recipient,
         Issuer: IDP_ENTITY_ID,
         IssueInstant: now,
-        AssertionConsumerServiceURL: '',
         StatusCode: 'urn:oasis:names:tc:SAML:2.0:status:Success',
         ConditionsNotBefore: now,
-        ConditionsNotOnOrAfter: fiveMinutesLater,
-        SubjectConfirmationDataNotOnOrAfter: fiveMinutesLater,
+        ConditionsNotOnOrAfter: fiveMinutesLater.toISOString(),
+        SubjectConfirmationDataNotOnOrAfter: confirmationExpiresAt.toISOString(),
         NameIDFormat: 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress',
-        NameID: TEST_EMAIL,
-        InResponseTo: '',
+        NameID: email,
+        InResponseTo: inResponseTo,
         AuthnStatement: '',
-        attrEmail: TEST_EMAIL
+        attrEmail: email
       })
     })
   )
@@ -194,6 +216,15 @@ const loginSAML = (samlName: string, samlResponse: string, relayState: object) =
   })
 }
 
+const ADDRESS_ERROR = {
+  message:
+    "This SSO response is for a different app or connection. Please check the ACS URL and Entity ID in your IdP's settings.",
+  extensions: {code: 'FORBIDDEN'}
+}
+
+// Nothing answers here, so a failed fetch shows that the resolver got past the stored metadata
+const UNREACHABLE_METADATA_URL = 'https://127.0.0.1/metadata'
+
 describe('loginSAML', () => {
   const idpMetadata = buildIdpMetadata(TEST_CERT_BODY)
   let samlName: string
@@ -202,15 +233,140 @@ describe('loginSAML', () => {
     samlName = await createSAMLRecord(idpMetadata)
   })
 
+  afterAll(async () => {
+    await getRedis().quit()
+  })
+
   test('signs in with a response signed by the stored IdP', async () => {
-    const samlResponse = await buildSignedResponse(idpMetadata)
+    const samlResponse = await buildSignedResponse(idpMetadata, samlName)
     const saml = await loginSAML(samlName, samlResponse, {})
 
     expect(saml).toEqual({data: {loginSAML: {authToken: expect.anything()}}})
   })
 
+  test('signs in with a response to a request from Parabol', async () => {
+    const samlResponse = await buildSignedResponse(idpMetadata, samlName, {
+      inResponseTo: `_${randomUUID()}`
+    })
+    const saml = await loginSAML(samlName, samlResponse, {})
+
+    expect(saml).toEqual({data: {loginSAML: {authToken: expect.anything()}}})
+  })
+
+  test('signs in when the Recipient has http, a port, a query string and different case', async () => {
+    const {hostname} = new URL(`${PROTOCOL}://${HOST}`)
+    const samlResponse = await buildSignedResponse(idpMetadata, samlName, {
+      recipient: `http://${hostname.toUpperCase()}:8443/SAML/${samlName.toUpperCase()}?source=idp`
+    })
+    const saml = await loginSAML(samlName, samlResponse, {})
+
+    expect(saml).toEqual({data: {loginSAML: {authToken: expect.anything()}}})
+  })
+
+  test('signs in when only the Audience is different', async () => {
+    const samlResponse = await buildSignedResponse(idpMetadata, samlName, {audience: 'Parabol'})
+    const saml = await loginSAML(samlName, samlResponse, {})
+
+    expect(saml).toEqual({data: {loginSAML: {authToken: expect.anything()}}})
+  })
+
+  test('signs in a new user when the stored metadata starts with a byte order mark', async () => {
+    const domain = getTestDomain()
+    const markedSAMLName = await createSAMLRecord(`\uFEFF${idpMetadata}`, domain)
+    const samlResponse = await buildSignedResponse(idpMetadata, markedSAMLName, {
+      email: getTestEmail(domain)
+    })
+    const saml = await loginSAML(markedSAMLName, samlResponse, {})
+
+    expect(saml).toEqual({data: {loginSAML: {authToken: expect.anything()}}})
+  })
+
+  test('refuses the same response the second time', async () => {
+    const samlResponse = await buildSignedResponse(idpMetadata, samlName)
+    const firstSAML = await loginSAML(samlName, samlResponse, {})
+    const secondSAML = await loginSAML(samlName, samlResponse, {})
+
+    expect(firstSAML).toEqual({data: {loginSAML: {authToken: expect.anything()}}})
+    expect(secondSAML.data).toBeNull()
+    expect(secondSAML.errors).toMatchObject([
+      {message: 'ERR_REPLAYED_ASSERTION', extensions: {code: 'BAD_USER_INPUT'}}
+    ])
+  })
+
+  test('refuses an expired response', async () => {
+    const samlResponse = await buildSignedResponse(idpMetadata, samlName, {
+      confirmationExpiresAt: new Date(Date.now() - ms('1m'))
+    })
+    const saml = await loginSAML(samlName, samlResponse, {})
+
+    expect(saml.data).toBeNull()
+    expect(saml.errors).toMatchObject([
+      {message: 'ERR_SUBJECT_UNCONFIRMED', extensions: {code: 'BAD_USER_INPUT'}}
+    ])
+  })
+
+  test('refuses a response that changed after it was signed', async () => {
+    const samlResponse = await buildSignedResponse(idpMetadata, samlName)
+    const changedXML = Buffer.from(samlResponse, 'base64url')
+      .toString()
+      .replaceAll(TEST_EMAIL, getTestEmail(DOMAIN))
+    const changedResponse = Buffer.from(changedXML).toString('base64url')
+    const saml = await loginSAML(samlName, changedResponse, {})
+
+    expect(saml.data).toBeNull()
+    expect(saml.errors).toMatchObject([
+      {message: 'FAILED_TO_VERIFY_SIGNATURE', extensions: {code: 'BAD_USER_INPUT'}}
+    ])
+  })
+
+  test('refuses a response for a different connection, without repeating its name', async () => {
+    const otherSAMLName = await createSAMLRecord(idpMetadata, getTestDomain())
+    const samlResponse = await buildSignedResponse(idpMetadata, otherSAMLName)
+    const saml = await loginSAML(samlName, samlResponse, {})
+
+    expect(saml.data).toBeNull()
+    expect(saml.errors).toMatchObject([ADDRESS_ERROR])
+    expect(JSON.stringify(saml)).not.toContain(otherSAMLName)
+  })
+
+  test('refuses a response for a different app, without repeating its address or creating a user', async () => {
+    const email = getTestEmail(DOMAIN)
+    const samlResponse = await buildSignedResponse(idpMetadata, samlName, {
+      email,
+      recipient: 'https://other.example.net/saml/acs',
+      audience: 'https://other.example.net/metadata'
+    })
+    const saml = await loginSAML(samlName, samlResponse, {})
+
+    expect(saml.data).toBeNull()
+    expect(saml.errors).toMatchObject([ADDRESS_ERROR])
+    expect(JSON.stringify(saml)).not.toContain('other.example.net')
+    const user = await getKysely()
+      .selectFrom('User')
+      .select('id')
+      .where('email', '=', email)
+      .executeTakeFirst()
+    expect(user).toBeUndefined()
+  })
+
+  test('a metadata change skips stored metadata that cannot be read', async () => {
+    const unreadableSAMLName = await createSAMLRecord('not metadata', getTestDomain())
+    const metadataChangeId = await createSAMLMetadataChangeRequest({
+      samlId: unreadableSAMLName,
+      metadataURL: UNREACHABLE_METADATA_URL,
+      requestedBy: 'local|admin'
+    })
+    const samlResponse = await buildSignedResponse(idpMetadata, unreadableSAMLName)
+    const saml = await loginSAML(unreadableSAMLName, samlResponse, {metadataChangeId})
+
+    expect(saml.data).toBeNull()
+    expect(saml.errors).toMatchObject([
+      {message: 'Metadata URL could not be fetched', extensions: {code: 'SERVICE_UNAVAILABLE'}}
+    ])
+  })
+
   test('ignores a metadataURL placed in the RelayState', async () => {
-    const samlResponse = await buildSignedResponse(idpMetadata)
+    const samlResponse = await buildSignedResponse(idpMetadata, samlName)
     const saml = await loginSAML(samlName, samlResponse, {
       metadataURL: 'https://attacker.example/metadata'
     })
@@ -225,7 +381,7 @@ describe('loginSAML', () => {
   })
 
   test('rejects a metadata change request the server did not issue', async () => {
-    const samlResponse = await buildSignedResponse(idpMetadata)
+    const samlResponse = await buildSignedResponse(idpMetadata, samlName)
     const saml = await loginSAML(samlName, samlResponse, {
       metadataChangeId: 'not-issued-by-the-server'
     })

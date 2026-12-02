@@ -56,3 +56,21 @@ test('Should refresh with cacheDuration expired', async () => {
   }
   expect(shouldRefreshMetadata(doc)).toBe(true)
 })
+
+test('Should read metadata that starts with a byte order mark', async () => {
+  const now = new Date()
+  const metadata = `\uFEFF${getMetadata(`validUntil="${now.toISOString()}"`)}`
+  const doc = {
+    metadata,
+    updatedAt: new Date()
+  }
+  expect(shouldRefreshMetadata(doc)).toBe(true)
+})
+
+test('Should refresh metadata that cannot be read', async () => {
+  const doc = {
+    metadata: 'not metadata',
+    updatedAt: new Date()
+  }
+  expect(shouldRefreshMetadata(doc)).toBe(true)
+})

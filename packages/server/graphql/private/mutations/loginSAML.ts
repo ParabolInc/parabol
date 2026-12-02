@@ -13,8 +13,12 @@ import {USER_PREFERRED_NAME_LIMIT} from '../../../postgres/constants'
 import getKysely from '../../../postgres/getKysely'
 import {getUserByEmail} from '../../../postgres/queries/getUsersByEmails'
 import encodeAuthToken from '../../../utils/encodeAuthToken'
+import getRedis from '../../../utils/getRedis'
+import getSAMLEntityId from '../../../utils/getSAMLEntityId'
 import {isSingleTenantSSO} from '../../../utils/getSAMLURLFromEmail'
 import {getSSOMetadataFromURL} from '../../../utils/getSSOMetadataFromURL'
+import isSAMLResponseForConnection from '../../../utils/isSAMLResponseForConnection'
+import {Logger} from '../../../utils/Logger'
 import logError from '../../../utils/logError'
 import {annotateLogContext} from '../../../utils/requestLogContext'
 import {consumeSAMLMetadataChangeRequest} from '../../../utils/samlMetadataChangeRequest'
@@ -26,7 +30,23 @@ import type {MutationResolvers} from '../resolverTypes'
 import {generateIdenticon} from './helpers/generateIdenticon'
 import {shouldRefreshMetadata} from './helpers/shouldRefreshMetadata'
 
-const serviceProvider = samlify.ServiceProvider({})
+const serviceProvider = samlify.ServiceProvider({
+  // every connection shares this provider, so isSAMLResponseForConnection checks the address instead
+  wantAudienceCheck: false,
+  replayCache: {
+    saveIfAbsent: async (key, expiresAt) => {
+      const result = await getRedis()
+        .set(`samlAssertion:${key}`, '1', 'PXAT', expiresAt.getTime(), 'NX')
+        .catch((originalError) => {
+          throw new GraphQLError('Could not check if the SSO response was already used', {
+            originalError,
+            extensions: {code: 'INTERNAL_SERVER_ERROR'}
+          })
+        })
+      return result === 'OK'
+    }
+  }
+})
 samlify.setSchemaValidator(samlXMLValidator)
 
 const CLAIM_SPEC = {
@@ -125,7 +145,7 @@ const loginSAML: MutationResolvers['loginSAML'] = async (
     annotateLogContext({orgId})
   }
 
-  const shouldRefresh = shouldRefreshMetadata(doc)
+  const shouldRefresh = !newMetadataURL && shouldRefreshMetadata(doc)
   const fetchMetadataUrl = newMetadataURL || (shouldRefresh ? existingMetadataURL : null)
   if (fetchMetadataUrl) {
     console.log('Fetching new SAML metadata', {
@@ -144,13 +164,24 @@ const loginSAML: MutationResolvers['loginSAML'] = async (
       extensions: {code: 'NOT_FOUND'}
     })
   }
-  const idp = samlify.IdentityProvider({metadata})
+  let idp
+  try {
+    idp = samlify.IdentityProvider({metadata: metadata.trim()})
+  } catch (e) {
+    Logger.warn('Could not read SAML metadata', {
+      extras: {samlId: normalizedName, reason: String(e).slice(0, 200)}
+    })
+    throw new GraphQLError('Invalid metadata. It could not be read', {
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
+  }
   let loginResponse
   try {
     loginResponse = await serviceProvider.parseLoginResponse(idp, 'post', {
       body
     })
   } catch (e) {
+    if (e instanceof GraphQLError) throw e
     const message =
       e instanceof Error ? e.message : typeof e === 'string' ? e : 'parseLoginResponse failed'
     throw new GraphQLError(message, {extensions: {code: 'BAD_USER_INPUT'}})
@@ -162,6 +193,12 @@ const loginSAML: MutationResolvers['loginSAML'] = async (
   }
 
   const {extract} = loginResponse
+  if (!isSAMLResponseForConnection(extract, normalizedName)) {
+    throw new GraphQLError(
+      "This SSO response is for a different app or connection. Please check the ACS URL and Entity ID in your IdP's settings.",
+      {extensions: {code: 'FORBIDDEN'}}
+    )
+  }
   const attributes = extract.attributes ?? {}
   const nameID = extract.nameID!
   const normalizedAttributes = Object.fromEntries(
@@ -238,6 +275,14 @@ const loginSAML: MutationResolvers['loginSAML'] = async (
       .set({metadata: newMetadata, metadataURL: fetchMetadataUrl})
       .where('id', '=', normalizedName)
       .execute()
+  }
+
+  const {audience} = extract
+  const entityId = getSAMLEntityId(normalizedName)
+  if (![audience ?? []].flat().includes(entityId)) {
+    Logger.warn('Accepted a SAML response with a different audience', {
+      extras: {samlId: normalizedName, audience, entityId}
+    })
   }
 
   if (user) {

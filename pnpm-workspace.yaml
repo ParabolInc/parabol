@@ -37,7 +37,6 @@ overrides:
   ansi-regex: '^5.0.1'
   json-schema: '^0.4.0'
   nanoid: '^3.3.18'
-  '@xmldom/xmldom': '^0.8.15'
   simple-get: '^4.0.1'
   caniuse-lite: '~1.0.0'
   git-url-parse: 12.0.0
