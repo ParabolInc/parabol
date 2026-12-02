@@ -33,6 +33,7 @@ const StaffThreadView = ({queryRef}: Props) => {
   const {supportThread} = data.viewer
   const threadId = supportThread?.id
   const messages = supportThread?.messages
+  const threadViewRef = useRef<HTMLDivElement>(null)
   const messagesRegionRef = useRef<HTMLDivElement>(null)
   const isAtNewestRef = useRef(true)
   const scrollToNewest = () => {
@@ -47,7 +48,11 @@ const StaffThreadView = ({queryRef}: Props) => {
     const {scrollTop, scrollHeight, clientHeight} = messagesRegion
     isAtNewestRef.current = scrollTop + clientHeight >= scrollHeight - 20
   }
-  useLayoutEffect(scrollToNewest, [threadId])
+  useLayoutEffect(() => {
+    const threadView = threadViewRef.current
+    if (threadView) threadView.scrollTop = 0
+    scrollToNewest()
+  }, [threadId])
   useLayoutEffect(() => {
     if (isAtNewestRef.current) scrollToNewest()
   }, [messages])
@@ -64,7 +69,10 @@ const StaffThreadView = ({queryRef}: Props) => {
     )
   }
   return (
-    <div className='flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden'>
+    <div
+      ref={threadViewRef}
+      className='flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden'
+    >
       <div className='flex h-full min-w-0 flex-none flex-col lg:h-auto lg:flex-1'>
         <StaffThreadHeader thread={supportThread} />
         <div
