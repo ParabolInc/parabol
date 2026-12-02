@@ -93,8 +93,8 @@ const discussion = {
 let root: Root
 let container: ReturnType<typeof happyWindow.document.createElement>
 
-const sendReply = async () => {
-  await act(async () =>
+const renderReply = () =>
+  act(async () =>
     root.render(
       <DiscussionThreadInput
         allowedThreadables={['comment']}
@@ -106,6 +106,9 @@ const sendReply = async () => {
       />
     )
   )
+
+const sendReply = async () => {
+  await renderReply()
   const sendButton = container.querySelector('[data-send]') as unknown as {click: () => void}
   await act(async () => sendButton.click())
   return jest.mocked(AddCommentMutation).mock.calls.at(-1)![2] as unknown as SendHandlers
@@ -146,16 +149,28 @@ test('text typed while a reply sends stays open', async () => {
   expect(mockStore.replyingToId).toBe('comment1')
 })
 
+const unmountThenDestroyEditor = async () => {
+  await act(async () => root.unmount())
+  mockEditor.destroy()
+}
+
 test('a reply to another comment, opened while one sends, stays open', async () => {
   const {onCompleted} = await sendReply()
   mockStore.replyingToId = 'comment2'
-  mockEditor.destroy()
+  await unmountThenDestroyEditor()
   await act(async () => onCompleted({}))
   expect(mockStore.replyingToId).toBe('comment2')
 })
 
-test('a reply composer that goes away empty after a send takes its target with it', async () => {
+test('a reply composer that goes away while its reply sends takes its target with it', async () => {
   await sendReply()
-  mockEditor.destroy()
+  await unmountThenDestroyEditor()
   expect(mockStore.replyingToId).toBe(null)
+})
+
+test('a reply composer that goes away with nothing sending leaves its target to the one reopened', async () => {
+  await renderReply()
+  mockEditor.isEmpty = true
+  await unmountThenDestroyEditor()
+  expect(mockStore.replyingToId).toBe('comment1')
 })

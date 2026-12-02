@@ -1,4 +1,5 @@
-// Answers like Parabol's server: acknowledges the connection with its limit and gives every operation one result
+// Answers like Parabol's server: acknowledges the connection with its limit and gives every operation one result.
+// Messages reach their listeners the way a browser delivers them, with microtasks run after each listener
 export default class FakeGraphQLServerSocket extends EventTarget {
   static CONNECTING = 0
   static OPEN = 1
@@ -9,19 +10,54 @@ export default class FakeGraphQLServerSocket extends EventTarget {
   static sentMessages: string[] = []
   readyState = FakeGraphQLServerSocket.CONNECTING
   onopen: (() => void) | null = null
-  onmessage: ((event: MessageEvent) => void) | null = null
   onclose: ((event: {code: number; reason: string}) => void) | null = null
   onerror: ((event: unknown) => void) | null = null
+  private messageListeners: EventListener[] = []
+  private messageHandler: ((event: MessageEvent) => void) | null = null
 
   constructor() {
     super()
     FakeGraphQLServerSocket.instances.push(this)
-    this.addEventListener('message', (event) => this.onmessage?.(event as MessageEvent))
     setTimeout(() => {
       if (this.readyState !== FakeGraphQLServerSocket.CONNECTING) return
       this.readyState = FakeGraphQLServerSocket.OPEN
       this.onopen?.()
     })
+  }
+
+  // like a browser, onmessage takes its place among the listeners when it is first set
+  get onmessage() {
+    return this.messageHandler
+  }
+
+  set onmessage(handler) {
+    if (handler && !this.messageHandler) {
+      this.messageListeners.push((event) => this.messageHandler?.(event as MessageEvent))
+    }
+    this.messageHandler = handler
+  }
+
+  addEventListener(type: string, listener: EventListenerOrEventListenerObject | null) {
+    if (type !== 'message' || typeof listener !== 'function') {
+      super.addEventListener(type, listener)
+      return
+    }
+    this.messageListeners.push(listener)
+  }
+
+  removeEventListener(type: string, listener: EventListenerOrEventListenerObject | null) {
+    if (type !== 'message') {
+      super.removeEventListener(type, listener)
+      return
+    }
+    this.messageListeners = this.messageListeners.filter((existing) => existing !== listener)
+  }
+
+  // a dispatch from script runs every listener before any microtask
+  dispatchEvent(event: Event) {
+    if (event.type !== 'message') return super.dispatchEvent(event)
+    ;[...this.messageListeners].forEach((listener) => listener(event))
+    return true
   }
 
   send(data: string) {
@@ -48,8 +84,12 @@ export default class FakeGraphQLServerSocket extends EventTarget {
   }
 
   private reply(message: object) {
-    setTimeout(() =>
-      this.dispatchEvent(new MessageEvent('message', {data: JSON.stringify(message)}))
-    )
+    setTimeout(async () => {
+      const event = new MessageEvent('message', {data: JSON.stringify(message)})
+      for (const listener of [...this.messageListeners]) {
+        listener(event)
+        await new Promise((resolve) => setTimeout(resolve))
+      }
+    })
   }
 }

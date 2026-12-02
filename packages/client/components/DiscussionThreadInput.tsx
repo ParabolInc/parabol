@@ -157,12 +157,13 @@ const DiscussionThreadInput = (props: Props) => {
   })
 
   useTipTapTypingStatus(editor, discussionId, isAnonymousComment)
+  const isSendingRef = useRef(false)
   useEffect(() => {
     const replyingToId = replyingTo?.id
     if (!isReply || !editor || !replyingToId) return
-    // an empty reply composer that goes away, as when the topic changes after a send, takes its target with it
+    // a reply composer that goes away while its reply sends, as when the topic changes, takes its target with it
     editor.on('destroy', () => {
-      if (editor.isEmpty) clearReplyingTo(replyingToId)
+      if (isSendingRef.current && editor.isEmpty) clearReplyingTo(replyingToId)
     })
   }, [editor])
   const {submitting, onError, onCompleted, submitMutation} = useMutationProps()
@@ -185,6 +186,7 @@ const DiscussionThreadInput = (props: Props) => {
 
   const addComment = (rawContent: string) => {
     submitMutation()
+    isSendingRef.current = true
     const threadParentId = replyingTo?.threadParentId ?? replyingTo?.id
     const comment = {
       content: rawContent,
@@ -198,6 +200,7 @@ const DiscussionThreadInput = (props: Props) => {
       {comment},
       {
         onError: (error) => {
+          isSendingRef.current = false
           onError(error)
           if (editor && !editor.isDestroyed && editor.isEmpty) {
             // without an update event, so teammates don't see the viewer start typing again
@@ -205,6 +208,7 @@ const DiscussionThreadInput = (props: Props) => {
           }
         },
         onCompleted: (res, errors) => {
+          isSendingRef.current = false
           onCompleted(res, errors)
           if (editor && !editor.isDestroyed && editor.isEmpty) clearReplyingTo()
         }

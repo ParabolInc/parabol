@@ -93,6 +93,7 @@ export const InsightsBlockEditing = (props: NodeViewProps) => {
     }
     const sink = {
       error: (err: unknown) => {
+        if (!Array.isArray(err)) console.error(err)
         const firstError = Array.isArray(err) ? err[0] : err
         onError({
           message: hasMessage(firstError) ? firstError.message : 'Error generating insights'

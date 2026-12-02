@@ -19,6 +19,8 @@ const withMessageLimit = (BaseWebSocket: typeof WebSocket) =>
         const maxMessageBytes = message.payload?.maxMessageBytes
         if (typeof maxMessageBytes === 'number') this.maxMessageBytes = maxMessageBytes
       }
+      // added before graphql-ws sets onmessage, because a browser runs microtasks between listeners
+      // and graphql-ws would send its first operation before a later listener read the limit
       this.addEventListener('message', readMaxMessageBytes)
     }
 

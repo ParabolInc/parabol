@@ -71,6 +71,14 @@ test.each([
   }
 )
 
+test('fails an operation over the limit that was waiting for the connection', async () => {
+  const client = connect(['overLimit'], [])
+  const overLimit = payloadForMessageOf(MAX_MESSAGE_BYTES + 1, 'overLimit')
+  expect(await run(client, overLimit)).toEqual({error: tooLongError})
+  expect(sentSubscribeIds()).toEqual([])
+  await client.dispose()
+})
+
 test('sends anything when the server gives no limit', async () => {
   FakeGraphQLServerSocket.ackPayload = {}
   const client = connect(['long'], [])
