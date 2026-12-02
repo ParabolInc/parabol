@@ -592,9 +592,18 @@ export const truncatePGTables = async (...tables: string[]) => {
   )
 }
 
+// node's WebSocket can send a cookie with the upgrade, like a browser does, but the DOM's types leave that option out
+export const CookieWebSocket = WebSocket as unknown as new (
+  url: string,
+  options: {protocols?: string; headers: Record<string, string>}
+) => WebSocket
+
 export const subscribeToNotifications = async (token: string, query: string) => {
   const docId = await persistQuery(query)
-  const socket = new WebSocket(`${WS_PROTOCOL}://${HOST}/`, 'graphql-transport-ws')
+  const socket = new CookieWebSocket(`${WS_PROTOCOL}://${HOST}/`, {
+    protocols: 'graphql-transport-ws',
+    headers: {cookie: `__Host-Http-authToken=${token}`}
+  })
   const messages: {type: string; payload?: any}[] = []
   const listeners: (() => void)[] = []
   socket.addEventListener('message', (event) => {
@@ -611,7 +620,7 @@ export const subscribeToNotifications = async (token: string, query: string) => 
       check()
     })
   await new Promise((resolve) => socket.addEventListener('open', resolve))
-  socket.send(JSON.stringify({type: 'connection_init', payload: {token}}))
+  socket.send(JSON.stringify({type: 'connection_init'}))
   await waitFor(({type}) => type === 'connection_ack')
   socket.send(
     JSON.stringify({

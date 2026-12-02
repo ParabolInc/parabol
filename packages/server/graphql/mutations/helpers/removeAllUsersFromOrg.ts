@@ -11,7 +11,8 @@ const removeAllUsersFromOrg = async (orgId: string) => {
     .where('removedAt', 'is', null)
     .returning('userId')
     .execute()
-  if (removedOrganizationUsers.length === 0) return
+  const removedUserIds = removedOrganizationUsers.map(({userId}) => userId)
+  if (removedUserIds.length === 0) return removedUserIds
   // best effort, like adjustUserCount: a missing audit row must not fail the removal above
   await pg
     .insertInto('OrganizationUserAudit')
@@ -27,6 +28,7 @@ const removeAllUsersFromOrg = async (orgId: string) => {
     .catch((e) =>
       Logger.error(`Failed to write OrganizationUserAudit removals for org ${orgId}`, e)
     )
+  return removedUserIds
 }
 
 export default removeAllUsersFromOrg

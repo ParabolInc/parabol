@@ -7,6 +7,9 @@ import {
 } from '@hocuspocus/server'
 import {unpack} from 'msgpackr'
 import {SubscriptionChannel} from '../../../client/types/constEnums'
+import {activeYjsSockets} from '../../activeClients'
+import {SERVICE_RESTART} from '../../closeGraphQLSocketWhenIdle'
+import {revalidateGraphQLSockets} from '../../revalidateGraphQLSockets'
 import {CipherId} from '../CipherId'
 import {Logger} from '../Logger'
 import publish from '../publish'
@@ -69,7 +72,17 @@ export class RedisPublisher implements Extension {
     })
   }
 
-  private async revalidate({pageIds, userIds}: YjsRevalidation) {
+  private async revalidate({pageIds, userIds, hasEndedSession}: YjsRevalidation) {
+    const graphQLSocketChecks = revalidateGraphQLSockets(userIds, !!hasEndedSession)
+    // A refreshed token stays live on a socket opened before the refresh, so the checks below miss a session that
+    // signed out after one. Each socket reconnects with the cookie its browser has now
+    if (hasEndedSession) {
+      const userIdSet = new Set(userIds)
+      Array.from(activeYjsSockets).forEach((socket) => {
+        const {userId} = socket.getUserData()
+        if (userId && userIdSet.has(userId)) socket.end(SERVICE_RESTART, 'Session changed')
+      })
+    }
     const pageChecks = Array.from(this.documentConnections, ([channelName, document]) => {
       const pageId = Number(channelName.split(':')[1])
       const isTargetPage = pageIds.includes(pageId)
@@ -82,7 +95,7 @@ export class RedisPublisher implements Extension {
         }
       )
     })
-    await Promise.all([...pageChecks, ...this.revalidateMeetings(userIds)])
+    await Promise.all([graphQLSocketChecks, ...pageChecks, ...this.revalidateMeetings(userIds)])
   }
 
   private revalidateMeetings(userIds: string[]) {

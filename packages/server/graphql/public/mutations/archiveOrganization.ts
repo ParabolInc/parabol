@@ -6,6 +6,7 @@ import publishUnreadCount from '../../../notifications/publishUnreadCount'
 import type {User} from '../../../postgres/types'
 import safeArchiveTeam from '../../../safeMutations/safeArchiveTeam'
 import publish from '../../../utils/publish'
+import {revalidateYjsConnections} from '../../../utils/tiptap/revalidateYjsConnections'
 import isValid from '../../isValid'
 import removeAllUsersFromOrg from '../../mutations/helpers/removeAllUsersFromOrg'
 import type {MutationResolvers} from '../resolverTypes'
@@ -57,7 +58,11 @@ const archiveOrganization: MutationResolvers['archiveOrganization'] = async (
 
   const uniqueUserIds = Array.from(new Set(allUserIds))
 
-  await Promise.all([removeAllUsersFromOrg(orgId), removeTeamsLimitObjects(orgId, dataLoader)])
+  const [removedUserIds] = await Promise.all([
+    removeAllUsersFromOrg(orgId),
+    removeTeamsLimitObjects(orgId, dataLoader)
+  ])
+  await revalidateYjsConnections({userIds: [...new Set([...uniqueUserIds, ...removedUserIds])]})
 
   const data = {
     orgId,

@@ -25,7 +25,7 @@ export const blacklistJWT = async (userId: string, iat: number, mutatorId?: stri
     {userId},
     {mutatorId}
   )
-  await revalidateYjsConnections({userIds: [userId]})
+  await revalidateYjsConnections({userIds: [userId], hasEndedSession: true})
 }
 
 // blacklist a single session by jti. A refresh that took nothing away records when it happened, so sockets opened before it keep working

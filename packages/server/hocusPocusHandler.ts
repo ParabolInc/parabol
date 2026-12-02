@@ -13,6 +13,7 @@ import type {SerializedHTTPRequest} from './utils/tiptap/RedisServerAffinity'
 
 export type HocusPocusSocketData = {
   ip: string
+  userId?: string
   sessionId?: string
   serializedHTTPRequest: SerializedHTTPRequest
   socket: HocusPocusWebSocket
@@ -71,7 +72,11 @@ export const hocusPocusHandler: WebSocketBehavior<HocusPocusSocketData> = {
     userData.socket = new HocusPocusWebSocket(ws)
     runWithLogContext(getSocketLogContext(userData), () => {
       try {
-        redisHocusPocus.onSocketOpen(userData.socket, userData.serializedHTTPRequest)
+        const {userId} = redisHocusPocus.onSocketOpen(
+          userData.socket,
+          userData.serializedHTTPRequest
+        )
+        userData.userId = userId
       } catch (e) {
         Logger.error('hocusPocusHandler: failed to open socket', e, {ip: userData.ip})
         userData.socket.close(1011)
