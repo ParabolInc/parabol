@@ -1,9 +1,9 @@
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {StaffThreadHeader_thread$key} from '../../../__generated__/StaffThreadHeader_thread.graphql'
-import getSupportRoleLabel from './getSupportRoleLabel'
+import TierTag from '../../../components/Tag/TierTag'
+import {OrgUserRoleLabel} from '../../../types/constEnums'
 import getSupportThreadPerson from './getSupportThreadPerson'
-import {getSupportPlanLabel} from './getSupportTierLabel'
 import StaffBackToInboxLink from './StaffBackToInboxLink'
 
 interface Props {
@@ -32,13 +32,8 @@ const StaffThreadHeader = ({thread: threadRef}: Props) => {
   )
   const {status, organization} = thread
   const person = getSupportThreadPerson(thread)
-  const details = [
-    person.email,
-    getSupportRoleLabel(person.orgRole),
-    getSupportPlanLabel(organization)
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  const {orgRole} = person
+  const details = [person.email, orgRole && OrgUserRoleLabel[orgRole]].filter(Boolean).join(' · ')
   return (
     <header className='flex shrink-0 items-start gap-4 border-hairline border-b px-4 py-3'>
       <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
@@ -46,7 +41,14 @@ const StaffThreadHeader = ({thread: threadRef}: Props) => {
         <h2 className='m-0 truncate font-semibold text-base text-fg-primary'>
           {`${organization.name} · ${person.name}`}
         </h2>
-        <p className='m-0 truncate text-fg-secondary text-sm'>{details}</p>
+        <div className='flex min-w-0 items-center'>
+          {details && <p className='m-0 truncate text-fg-secondary text-sm'>{details}</p>}
+          <TierTag
+            tier={organization.tier}
+            billingTier={organization.billingTier}
+            className='shrink-0 first:ml-0'
+          />
+        </div>
       </div>
       <span className='shrink-0 text-fg-secondary text-sm'>
         {status === 'resolved' ? 'Resolved' : 'Open'}

@@ -47,19 +47,23 @@ afterEach(async () => {
   container.remove()
 })
 
-const renderRow = async (organizationPicture: string | null, isSelected: boolean) => {
+const renderRow = async (
+  organizationPicture: string | null,
+  isSelected: boolean,
+  {lastMessageAt = new Date().toISOString(), tier = 'team', billingTier = 'team'} = {}
+) => {
   const thread = {
     id: 'supportThread:abc',
     subject: 'Billing question',
     status: 'open',
     isStaffStarted: false,
-    lastMessageAt: new Date().toISOString(),
+    lastMessageAt,
     organization: {
       id: 'org1',
       name: 'Acme',
       picture: organizationPicture,
-      tier: 'team',
-      billingTier: 'team'
+      tier,
+      billingTier
     },
     startedBy: {name: 'Maya'},
     lastMessage: {author: {isStaff: false}}
@@ -105,4 +109,19 @@ test('an organization without a picture shows the same glyph as the rest of the 
 test('an organization with a picture shows it', async () => {
   const row = await renderRow('https://parabol.test/acme.png', false)
   expect(row.querySelector('img')!.getAttribute('src')).toBe('https://parabol.test/acme.png')
+})
+
+test('the last message time reads like every other relative time in the app', async () => {
+  const threeHoursAgo = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString()
+  const row = await renderRow(null, false, {lastMessageAt: threeHoursAgo})
+  expect(row.textContent).toContain('3 hours ago')
+})
+
+test.each([
+  ['team', 'team', 'Team'],
+  ['starter', 'starter', 'Starter'],
+  ['team', 'starter', 'Free Trial']
+])('an organization on %s paying for %s shows the %s tag', async (tier, billingTier, label) => {
+  const row = await renderRow(null, false, {tier, billingTier})
+  expect(row.textContent).toContain(`Maya${label}`)
 })

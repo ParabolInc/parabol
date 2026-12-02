@@ -3,11 +3,11 @@ import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {SupportInboxRow_thread$key} from '../../../__generated__/SupportInboxRow_thread.graphql'
 import OrgAvatar from '../../../components/OrgAvatar'
+import TierTag from '../../../components/Tag/TierTag'
 import {cn} from '../../../ui/cn'
-import formatSupportInboxAge from './formatSupportInboxAge'
+import relativeDate from '../../../utils/date/relativeDate'
 import getSupportThreadPerson from './getSupportThreadPerson'
 import getSupportThreadStatusLabel from './getSupportThreadStatusLabel'
-import getSupportTierLabel from './getSupportTierLabel'
 
 interface Props {
   thread: SupportInboxRow_thread$key
@@ -63,16 +63,12 @@ const SupportInboxRow = ({thread: threadRef, isSelected}: Props) => {
       <div className='flex min-w-0 flex-1 flex-col gap-0.5 text-sm'>
         <div className='flex items-baseline gap-2'>
           <span className='flex-1 truncate font-semibold text-fg-primary'>{orgName}</span>
-          <span className='shrink-0 text-fg-secondary text-xs'>
-            {formatSupportInboxAge(lastMessageAt, new Date())}
-          </span>
+          <span className='shrink-0 text-fg-secondary text-xs'>{relativeDate(lastMessageAt)}</span>
         </div>
-        <span className='flex min-w-0 text-fg-secondary'>
+        <div className='flex min-w-0 items-center text-fg-secondary'>
           <span className='min-w-0 truncate'>{person.name}</span>
-          <span className='shrink-0 whitespace-pre'>
-            {` · ${getSupportTierLabel({tier, billingTier})}`}
-          </span>
-        </span>
+          <TierTag tier={tier} billingTier={billingTier} className='shrink-0' />
+        </div>
         <span className='truncate text-fg-primary'>{subject}</span>
         <span className='flex gap-2 text-xs'>
           <span

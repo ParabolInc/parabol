@@ -390,6 +390,11 @@ export enum TierLabel {
   ENTERPRISE = 'Enterprise'
 }
 
+export enum OrgUserRoleLabel {
+  BILLING_LEADER = 'Billing Leader',
+  ORG_ADMIN = 'Org Admin'
+}
+
 export enum Threshold {
   MAX_NUMBER_OF_TASKS_TO_LOAD = 1000,
   AUTO_PAUSE = 2592000000, // 30 days
