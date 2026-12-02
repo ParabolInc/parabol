@@ -1,7 +1,6 @@
 import graphql from 'babel-plugin-relay/macro'
 import {type Dispatch, type SetStateAction, useEffect, useRef, useState} from 'react'
 import {commitLocalUpdate, useFragment} from 'react-relay'
-import type {RecordSourceSelectorProxy} from 'relay-runtime'
 import type {DiscussionThreadInput_discussion$key} from '~/__generated__/DiscussionThreadInput_discussion.graphql'
 import type {DiscussionThreadInput_viewer$key} from '~/__generated__/DiscussionThreadInput_viewer.graphql'
 import useAtmosphere from '~/hooks/useAtmosphere'
@@ -124,22 +123,16 @@ const DiscussionThreadInput = (props: Props) => {
   } = discussion
   const {id: teamId} = team
   const atmosphere = useAtmosphere()
-  const getDiscussionRecord = (store: RecordSourceSelectorProxy) =>
-    store.getRoot().getLinkedRecord('viewer')?.getLinkedRecord('discussion', {id: discussionId})
-  const clearReplyingTo = useEventCallback(() => {
+  const clearReplyingTo = useEventCallback((onlyIfReplyingToId?: string) => {
     if (!isReply) return
     commitLocalUpdate(atmosphere, (store) => {
-      getDiscussionRecord(store)?.setValue(null, 'replyingTo')
+      const discussionRecord = store.get(discussionId)
+      if (!discussionRecord) return
+      const replyingToId = discussionRecord.getLinkedRecord('replyingTo')?.getDataID()
+      if (onlyIfReplyingToId && replyingToId !== onlyIfReplyingToId) return
+      discussionRecord.setValue(null, 'replyingTo')
     })
   })
-  const clearSentReplyingTo = (sentReplyingToId: string | undefined) => {
-    if (!isReply || (editor && !editor.isDestroyed && !editor.isEmpty)) return
-    commitLocalUpdate(atmosphere, (store) => {
-      const discussionRecord = getDiscussionRecord(store)
-      if (discussionRecord?.getLinkedRecord('replyingTo')?.getDataID() !== sentReplyingToId) return
-      discussionRecord?.setValue(null, 'replyingTo')
-    })
-  }
   const {viewerId} = atmosphere
   const [initialContent] = useState(() => {
     return replyingTo?.createdByUser && replyingTo.createdByUser.id !== viewerId
@@ -164,18 +157,26 @@ const DiscussionThreadInput = (props: Props) => {
   })
 
   useTipTapTypingStatus(editor, discussionId, isAnonymousComment)
+  useEffect(() => {
+    const replyingToId = replyingTo?.id
+    if (!isReply || !editor || !replyingToId) return
+    // an empty reply composer that goes away, as when the topic changes after a send, takes its target with it
+    editor.on('destroy', () => {
+      if (editor.isEmpty) clearReplyingTo(replyingToId)
+    })
+  }, [editor])
   const {submitting, onError, onCompleted, submitMutation} = useMutationProps()
 
   useInitialLocalState(discussionId, 'isAnonymousComment', false)
 
   const toggleAnonymous = () => {
     commitLocalUpdate(atmosphere, (store) => {
-      const discussion = store
-        .getRoot()
-        .getLinkedRecord('viewer')
-        ?.getLinkedRecord('discussion', {id: discussionId})
-      if (!discussion) return
-      discussion.setValue(!discussion.getValue('isAnonymousComment'), 'isAnonymousComment')
+      const discussionRecord = store.get(discussionId)
+      if (!discussionRecord) return
+      discussionRecord.setValue(
+        !discussionRecord.getValue('isAnonymousComment'),
+        'isAnonymousComment'
+      )
     })
     editor?.commands.focus('end')
   }
@@ -184,7 +185,6 @@ const DiscussionThreadInput = (props: Props) => {
 
   const addComment = (rawContent: string) => {
     submitMutation()
-    const sentReplyingToId = replyingTo?.id
     const threadParentId = replyingTo?.threadParentId ?? replyingTo?.id
     const comment = {
       content: rawContent,
@@ -206,7 +206,7 @@ const DiscussionThreadInput = (props: Props) => {
         },
         onCompleted: (res, errors) => {
           onCompleted(res, errors)
-          clearSentReplyingTo(sentReplyingToId)
+          if (editor && !editor.isDestroyed && editor.isEmpty) clearReplyingTo()
         }
       }
     )
@@ -269,7 +269,7 @@ const DiscussionThreadInput = (props: Props) => {
     if (autoFocus) editor?.commands.focus('end')
   }, [discussionId, editor, autoFocus])
   const containerRef = useRef<HTMLDivElement>(null)
-  useClickAway(containerRef, clearReplyingTo)
+  useClickAway(containerRef, () => clearReplyingTo())
   if (!editor) return null
   return (
     <div
