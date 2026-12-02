@@ -67,12 +67,13 @@ const devLogin = async () => {
   const user = await ensureDevUser(stack, client, email)
   if (isSuperUser) await client.query('UPDATE "User" SET rol = \'su\' WHERE id = $1', [user.id])
   await client.end()
+  const rol = isSuperUser ? 'su' : user.rol
 
   const {hostname} = new URL(stack.url)
   const authToken = new AuthToken({
     sub: user.id,
     tms: user.tms,
-    rol: isSuperUser ? 'su' : undefined
+    rol: rol ?? undefined
   })
   const cookies = createCookieHeaders(authToken).map((header) => parseCookie(header, hostname))
   const storageStatePath = path.join(PROJECT_ROOT, 'dev', 'auth', `${email}.json`)
