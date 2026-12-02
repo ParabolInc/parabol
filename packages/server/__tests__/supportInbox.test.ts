@@ -5,7 +5,7 @@ import {CUSTOMER_TEXT, STAFF_REPLY_TEXT, seedSupportThread} from '../support/__t
 import insertSupportMessage from '../support/insertSupportMessage'
 import parseSupportMessageContent from '../support/parseSupportMessageContent'
 import SupportThreadId from '../support/SupportThreadId'
-import {createPatBearerToken, sendPublic, signUp} from './common'
+import {createPatBearerToken, getTestDomain, sendPublic, signUp} from './common'
 import {
   allGrants,
   CREATE,
@@ -271,13 +271,14 @@ const ORG_SEARCH = `query SupportOrgSearch($search: String!, $first: Int!) { vie
 test('a superuser finds an org by name, domain or id, and each result carries all three', async () => {
   const customer = await signUp()
   const uid = generateUID().toLowerCase()
+  const activeDomain = getTestDomain()
   await pg
     .updateTable('Organization')
-    .set({name: `Northwind ${uid}`, activeDomain: `nw-${uid}.example.com`})
+    .set({name: `Northwind ${uid}`, activeDomain})
     .where('id', '=', customer.orgId)
     .execute()
   const superUser = await signUp()
-  for (const term of [`northwind ${uid}`, `nw-${uid}.example.com`, customer.orgId]) {
+  for (const term of [`northwind ${uid}`, activeDomain, customer.orgId]) {
     const res = await sendPublic({
       query: ORG_SEARCH,
       variables: {search: term, first: 8},
@@ -288,7 +289,7 @@ test('a superuser finds an org by name, domain or id, and each result carries al
       expect.objectContaining({
         id: customer.orgId,
         name: `Northwind ${uid}`,
-        activeDomain: `nw-${uid}.example.com`,
+        activeDomain,
         tier: 'starter',
         billingLeaders: [{user: {id: customer.userId}}]
       })

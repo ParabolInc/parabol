@@ -1,10 +1,13 @@
-import type {NotNull} from 'kysely'
+import {type NotNull, sql} from 'kysely'
 import {containsPattern, startsWithPattern} from '../postgres/containsPattern'
 import getKysely from '../postgres/getKysely'
 import {selectOrganizations} from '../postgres/select'
 
 export const SUPPORT_ORGANIZATION_NAME_MIN_LENGTH = 3
 export const SUPPORT_ORGANIZATION_SEARCH_LIMIT = 20
+
+const countTrigramWordCharacters = (text: string) => text.match(/[\p{L}\p{Nd}]/gu)?.length ?? 0
+const lower = (text: string) => sql<string>`lower(${text})`
 
 export default function selectSupportOrganizations({
   search,
@@ -14,17 +17,16 @@ export default function selectSupportOrganizations({
   first: number
 }) {
   const pg = getKysely()
-  const lowercaseSearch = search.toLowerCase()
   const orgIdsByIdOrDomain = pg
     .selectFrom('Organization')
     .select('id')
     .where('id', '=', search)
-    .union(pg.selectFrom('Organization').select('id').where('activeDomain', '=', lowercaseSearch))
+    .union(pg.selectFrom('Organization').select('id').where('activeDomain', '=', lower(search)))
     .union(
       pg
         .selectFrom('OrganizationApprovedDomain')
         .select('orgId as id')
-        .where('domain', '=', lowercaseSearch)
+        .where('domain', '=', lower(search))
         .where('removedAt', 'is', null)
     )
     .union(
@@ -32,19 +34,17 @@ export default function selectSupportOrganizations({
         .selectFrom('SAMLDomain')
         .innerJoin('SAML', 'SAML.id', 'SAMLDomain.samlId')
         .select('SAML.orgId as id')
-        .where('SAMLDomain.domain', '=', lowercaseSearch)
+        .where('SAMLDomain.domain', '=', lower(search))
         .where('SAML.orgId', 'is not', null)
         .$narrowType<{id: NotNull}>()
     )
   const matchingOrgIds =
-    search.length >= SUPPORT_ORGANIZATION_NAME_MIN_LENGTH
+    countTrigramWordCharacters(search) >= SUPPORT_ORGANIZATION_NAME_MIN_LENGTH
       ? orgIdsByIdOrDomain.union(
           pg
             .selectFrom('Organization')
             .select('id')
-            .where(({eb, fn}) =>
-              eb(fn('lower', ['name']), 'like', containsPattern(lowercaseSearch))
-            )
+            .where(({eb, fn}) => eb(fn('lower', ['name']), 'like', lower(containsPattern(search))))
         )
       : orgIdsByIdOrDomain
   return selectOrganizations()
@@ -52,7 +52,7 @@ export default function selectSupportOrganizations({
     .orderBy(({eb}) => eb('Organization.id', '=', search), 'desc')
     .orderBy(
       ({eb, fn}) =>
-        eb(fn('lower', ['Organization.name']), 'like', startsWithPattern(lowercaseSearch)),
+        eb(fn('lower', ['Organization.name']), 'like', lower(startsWithPattern(search))),
       'desc'
     )
     .orderBy(({fn}) => fn('lower', ['Organization.name']))

@@ -112,5 +112,26 @@ test('the search reads organizations only through indexes', async () => {
   )
   expect(
     planNodes.filter((node) => node['Relation Name'] === 'OrganizationApprovedDomain')
-  ).toEqual([expect.objectContaining({'Index Cond': expect.stringContaining('domain')})])
+  ).toEqual([
+    expect.objectContaining({
+      'Index Name': expect.stringMatching(/^idx_OrganizationApprovedDomain_(orgId_)?domain$/),
+      'Index Cond': expect.stringContaining('domain')
+    })
+  ])
 })
+
+test.each(['%_\\', '...', 'a..', '😀😀'])(
+  'a search of %j, with fewer than 3 letters or digits, reads organizations only by key',
+  async (letterlessSearch) => {
+    const plan = await explainQuery(
+      selectSupportOrganizations({search: letterlessSearch, first: 8}).compile()
+    )
+    const organizationScans = flattenPlan(plan).filter(
+      (node) => node['Relation Name'] === 'Organization'
+    )
+    expect(organizationScans.length).toBeGreaterThan(0)
+    organizationScans.forEach((node) =>
+      expect(node).toMatchObject({'Index Cond': expect.any(String)})
+    )
+  }
+)
