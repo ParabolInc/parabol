@@ -24,14 +24,18 @@ afterAll(async () => {
   await happyWindow.happyDOM.close()
 })
 
-const renderAtRoute = async (initialEntry: string, element: ReactNode) => {
+const renderAtRoute = async (
+  initialEntry: string,
+  element: ReactNode,
+  idleReviewElement: ReactNode = element
+) => {
   const container = document.createElement('div')
   document.body.appendChild(container)
   const root = createRoot(container)
   mountedRoot = root
   mountedContainer = container
   const router = createTestRouter({
-    routes: {'/meetings': element, '/meetings/idle': element},
+    routes: {'/meetings': element, '/meetings/idle': idleReviewElement},
     initialEntry
   })
   await act(async () => {
