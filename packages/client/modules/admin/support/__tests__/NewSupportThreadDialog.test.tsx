@@ -15,6 +15,7 @@ import {
   type Variables
 } from 'relay-runtime'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
+import GraphQLServerError from '../../../../utils/relay/GraphQLServerError'
 import NewSupportThreadDialog from '../NewSupportThreadDialog'
 
 MotionGlobalConfig.skipAnimations = true
@@ -95,15 +96,19 @@ afterEach(() => {
   jest.clearAllMocks()
 })
 
-const acmeSearch: GraphQLResponse = {data: {viewer: {id: 'viewer', supportOrganizations: [acme]}}}
+const acmeSearch = (): GraphQLResponse => ({
+  data: {
+    viewer: {id: 'viewer', search: {edges: [{node: {__typename: 'Organization', ...acme}}]}}
+  }
+})
 
 const renderDialog = (
   billingLeaders: [userId: string, preferredName: string][],
   sendResults: Array<() => GraphQLResponse>,
-  searchResponse = acmeSearch
+  search = acmeSearch
 ) => {
   const fetchFn = jest.fn(async ({name}: RequestParameters, _variables: Variables) => {
-    if (name === 'NewSupportThreadOrgSearchQuery') return searchResponse
+    if (name === 'NewSupportThreadOrgSearchQuery') return search()
     if (name === 'NewSupportThreadOrgPreviewQuery') return {data: acmePreview(billingLeaders)}
     return sendResults.shift()!()
   })
@@ -216,16 +221,10 @@ test('an organization whose only billing leader is the viewer, or a changed sear
 
 test('a rate-limited search shows the server’s message in place of the results', async () => {
   const message = 'Too Many Requests. Contact support to increase rate limit'
-  renderDialog([], [], {
-    data: {viewer: {id: 'viewer', supportOrganizations: null}},
-    errors: [
-      {
-        name: 'GraphQLError',
-        message,
-        path: ['viewer', 'supportOrganizations'],
-        extensions: {message, code: 'TOO_MANY_REQUESTS'}
-      }
-    ]
+  renderDialog([], [], () => {
+    throw new GraphQLServerError([
+      {name: 'GraphQLError', message, extensions: {code: 'TOO_MANY_REQUESTS'}}
+    ])
   })
   await searchFor('acme')
   expect(document.body.textContent).toContain(message)
