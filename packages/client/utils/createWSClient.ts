@@ -2,6 +2,7 @@ import {type Client, CloseCode, createClient} from 'graphql-ws'
 import ms from 'ms'
 import {commitLocalUpdate} from 'relay-runtime'
 import type Atmosphere from '../Atmosphere'
+import {TOO_LONG_MESSAGES_CLOSE_CODE} from '../shared/isTooLongForSocket'
 import {addBreadcrumb} from './clientBreadcrumbs'
 import {isClientOutdated, setConnectedServerVersion} from './connectedServerVersion'
 import {createBackgroundSocketPause} from './createBackgroundSocketPause'
@@ -18,7 +19,8 @@ const FAILURE_CLOSE_CODES = new Set<number>([
   CloseCode.BadResponse,
   CloseCode.ConnectionAcknowledgementTimeout,
   CloseCode.SubscriberAlreadyExists,
-  CloseCode.TooManyInitialisationRequests
+  CloseCode.TooManyInitialisationRequests,
+  TOO_LONG_MESSAGES_CLOSE_CODE
 ])
 
 const setConnectedStatus = (atmosphere: Atmosphere, isConnected: boolean) => {

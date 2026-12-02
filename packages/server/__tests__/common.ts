@@ -592,6 +592,9 @@ export const truncatePGTables = async (...tables: string[]) => {
   )
 }
 
+export const getSocketToken = (cookie: string) =>
+  cookie.split('__Host-Http-authToken=')[1]!.split(';')[0]!
+
 type SocketMessage = {type: string; id?: string; payload?: any}
 
 export const openGraphQLSocket = async (token: string) => {

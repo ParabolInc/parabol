@@ -67,9 +67,6 @@ export const joinOrg = async (customer: Awaited<ReturnType<typeof signUp>>) => {
   return acceptTeamInvitation(addTeamResult.data.addTeam.team.id, teammate)
 }
 
-export const getSocketToken = (cookie: string) =>
-  cookie.split('__Host-Http-authToken=')[1]!.split(';')[0]!
-
 export const countMemberRows = async (threadId: number, userId: string) => {
   const {count} = await pg
     .selectFrom('SupportThreadMember')

@@ -10,7 +10,13 @@ import {
 import SupportMessageId from '../support/SupportMessageId'
 import SupportThreadId from '../support/SupportThreadId'
 import {InMemoryRateLimiter} from '../utils/rateLimiters/InMemoryRateLimiter'
-import {createPatBearerToken, sendPublic, signUp, subscribeToNotifications} from './common'
+import {
+  createPatBearerToken,
+  getSocketToken,
+  sendPublic,
+  signUp,
+  subscribeToNotifications
+} from './common'
 import {
   ADD,
   ADD_MEMBER,
@@ -18,7 +24,6 @@ import {
   CREATE,
   countMemberRows,
   countOrgThreads,
-  getSocketToken,
   impersonationCookie,
   joinOrg,
   SEEN,
