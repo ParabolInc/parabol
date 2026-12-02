@@ -132,9 +132,6 @@ const SummarySheet = (props: Props) => {
     if (!printWindow) return
     printWindow.document.write(`
       <html>
-        <head>
-          <title>Parabol: ${name} Summary</title>
-        </head>
         <body>
           ${printStyles}
           ${sheetRef.current?.outerHTML}
@@ -142,6 +139,7 @@ const SummarySheet = (props: Props) => {
       </html>
     `)
     printWindow.document.close()
+    printWindow.document.title = `Parabol: ${name} Summary`
     printWindow.focus()
     printWindow.print()
     printWindow.onafterprint = () => {
