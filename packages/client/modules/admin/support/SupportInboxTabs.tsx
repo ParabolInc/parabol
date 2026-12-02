@@ -1,13 +1,13 @@
 import {Link} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
+import type {SupportInboxFilterEnum} from '../../../__generated__/SupportInboxPageQuery.graphql'
 import type {SupportInboxTabs_inbox$key} from '../../../__generated__/SupportInboxTabs_inbox.graphql'
 import {cn} from '../../../ui/cn'
-import type {SupportInboxFilter} from './parseSupportInboxSearch'
 
 interface Props {
   inbox: SupportInboxTabs_inbox$key
-  filter: SupportInboxFilter
+  filter: SupportInboxFilterEnum
 }
 
 const SupportInboxTabs = ({inbox: inboxRef, filter: selectedFilter}: Props) => {
@@ -21,7 +21,7 @@ const SupportInboxTabs = ({inbox: inboxRef, filter: selectedFilter}: Props) => {
     inboxRef
   )
   const {openCount, waitingOnUsCount} = inbox
-  const tabs: {filter: SupportInboxFilter; label: string}[] = [
+  const tabs: {filter: SupportInboxFilterEnum; label: string}[] = [
     {filter: 'open', label: `Open · ${openCount}`},
     {filter: 'waitingOnUs', label: `Waiting on us · ${waitingOnUsCount}`},
     {filter: 'resolved', label: 'Resolved'}
@@ -39,7 +39,7 @@ const SupportInboxTabs = ({inbox: inboxRef, filter: selectedFilter}: Props) => {
             className={cn(
               '-mb-px border-b-2 py-2 text-sm hover:text-fg-primary focus:text-fg-primary',
               isSelected
-                ? 'border-accent font-semibold text-fg-primary'
+                ? 'border-accent-active font-semibold text-fg-primary'
                 : 'border-transparent text-fg-secondary'
             )}
           >

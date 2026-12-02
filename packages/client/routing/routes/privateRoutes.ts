@@ -32,6 +32,7 @@ import type Atmosphere from '../../Atmosphere'
 import parseSupportInboxSearch, {
   SUPPORT_INBOX_PAGE_SIZE
 } from '../../modules/admin/support/parseSupportInboxSearch'
+import {AuthTokenRole} from '../../types/constEnums'
 import {rootRoute} from './rootRoute'
 
 const DemoSummary = lazyRouteComponent(
@@ -263,7 +264,8 @@ export const impersonateRoute = createRoute({
 })
 const requireSupportStaff = ({context: {atmosphere}}: {context: {atmosphere: Atmosphere}}) => {
   if (!window.__ACTION__.SUPPORT_CHAT_ENABLED) throw notFound()
-  if (atmosphere.authObj?.rol !== 'su') throw redirect({to: '/meetings', replace: true})
+  if (atmosphere.authObj?.rol !== AuthTokenRole.SUPER_USER)
+    throw redirect({to: '/meetings', replace: true})
 }
 export const adminSupportRoute = createRoute({
   getParentRoute: () => privateLayoutRoute,

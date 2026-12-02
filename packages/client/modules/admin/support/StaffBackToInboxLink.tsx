@@ -1,4 +1,5 @@
 import {Link} from '@tanstack/react-router'
+import {ArrowBack} from '../../../ui/icons'
 
 const StaffBackToInboxLink = () => {
   return (
@@ -6,9 +7,10 @@ const StaffBackToInboxLink = () => {
       to='/admin/support'
       search={true}
       activeOptions={{exact: true}}
-      className='w-fit text-accent-strong text-sm md:hidden'
+      className='inline-flex w-fit items-center gap-1 text-accent-strong text-sm md:hidden'
     >
-      Back to inbox
+      <ArrowBack className='size-4' />
+      Back to Inbox
     </Link>
   )
 }

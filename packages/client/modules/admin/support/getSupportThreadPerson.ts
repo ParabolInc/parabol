@@ -1,5 +1,7 @@
 import type {OrgUserRole} from '../../../__generated__/StaffThreadHeader_thread.graphql'
 
+export const DELETED_USER_NAME = 'Deleted User'
+
 interface SupportThreadStarter {
   name: string
   email?: string | null
@@ -18,7 +20,7 @@ const getSupportThreadPerson = (thread: {
 }): SupportThreadPerson => {
   const {isStaffStarted, startedBy} = thread
   if (isStaffStarted) return {name: 'Billing Leaders', email: null, orgRole: null}
-  if (!startedBy) return {name: 'Deleted user', email: null, orgRole: null}
+  if (!startedBy) return {name: DELETED_USER_NAME, email: null, orgRole: null}
   const {name, email, orgRole} = startedBy
   return {name, email: email ?? null, orgRole: orgRole ?? null}
 }

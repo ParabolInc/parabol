@@ -49,11 +49,11 @@ test.each([
 ] as const)('%s reads %s', (_name, thread, label) => {
   expect(getSupportThreadStatusLabel(thread)).toBe(label)
 })
-test('a staff-started thread is about its billing leaders, and a deleted starter reads Deleted user', () => {
+test('a staff-started thread is about its billing leaders, and a deleted starter reads Deleted User', () => {
   expect(getSupportThreadPerson({isStaffStarted: true, startedBy: {name: 'Maya'}}).name).toBe(
     'Billing Leaders'
   )
-  expect(getSupportThreadPerson({isStaffStarted: false, startedBy: null}).name).toBe('Deleted user')
+  expect(getSupportThreadPerson({isStaffStarted: false, startedBy: null}).name).toBe('Deleted User')
   expect(
     getSupportThreadPerson({
       isStaffStarted: false,

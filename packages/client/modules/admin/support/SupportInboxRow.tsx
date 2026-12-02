@@ -2,8 +2,8 @@ import {Link} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {SupportInboxRow_thread$key} from '../../../__generated__/SupportInboxRow_thread.graphql'
+import defaultOrgAvatar from '../../../styles/theme/images/avatar-organization.svg'
 import {Avatar} from '../../../ui/Avatar/Avatar'
-import {AvatarFallback} from '../../../ui/Avatar/AvatarFallback'
 import {AvatarImage} from '../../../ui/Avatar/AvatarImage'
 import {cn} from '../../../ui/cn'
 import formatSupportInboxAge from './formatSupportInboxAge'
@@ -55,18 +55,12 @@ const SupportInboxRow = ({thread: threadRef, isSelected}: Props) => {
       search={true}
       aria-current={isSelected ? 'page' : undefined}
       className={cn(
-        'flex gap-3 border-hairline border-b border-l-2 px-4 py-3 text-fg-primary hover:bg-surface-hover hover:text-fg-primary focus:text-fg-primary',
-        isSelected ? 'border-l-accent-strong bg-surface-hover' : 'border-l-transparent'
+        'flex gap-3 border-hairline border-b px-4 py-3 text-fg-primary hover:bg-surface-hover hover:text-fg-primary focus:text-fg-primary',
+        isSelected && 'bg-surface-row-picked shadow-[inset_3px_0_0_var(--color-accent-active)]'
       )}
     >
       <Avatar aria-hidden className='size-8'>
-        <AvatarImage src={orgPicture ?? undefined} alt='' />
-        <AvatarFallback
-          delayMs={orgPicture ? 200 : undefined}
-          className='font-semibold text-fg-primary text-sm'
-        >
-          {orgName.charAt(0).toUpperCase()}
-        </AvatarFallback>
+        <AvatarImage src={orgPicture || defaultOrgAvatar} alt='' />
       </Avatar>
       <div className='flex min-w-0 flex-1 flex-col gap-0.5 text-sm'>
         <div className='flex items-baseline gap-2'>

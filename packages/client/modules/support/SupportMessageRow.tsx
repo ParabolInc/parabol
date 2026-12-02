@@ -6,6 +6,7 @@ import ThreadedItemWrapper from '../../components/ThreadedItemWrapper'
 import {TipTapEditor} from '../../components/TipTapEditor/TipTapEditor'
 import {useTipTapCommentEditor} from '../../hooks/useTipTapCommentEditor'
 import deletedAvatar from '../../styles/theme/images/deleted-avatar-placeholder.svg'
+import {DELETED_USER_NAME} from '../admin/support/getSupportThreadPerson'
 import formatSupportMessageTime from './formatSupportMessageTime'
 
 interface Props {
@@ -36,7 +37,7 @@ const SupportMessageRow = ({message: messageRef}: Props) => {
       <ThreadedAvatarColumn isReply={false} picture={author?.picture ?? deletedAvatar} />
       <div className='flex min-w-0 flex-1 flex-col pr-4 pb-3'>
         <div className='flex flex-wrap items-center gap-2 pt-1 text-sm'>
-          <span className='font-semibold text-fg-primary'>{author?.name ?? 'Deleted user'}</span>
+          <span className='font-semibold text-fg-primary'>{author?.name ?? DELETED_USER_NAME}</span>
           {author?.isStaff && (
             <span className='rounded-sm border border-hairline px-1 text-fg-secondary text-xs'>
               Parabol

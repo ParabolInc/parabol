@@ -1,12 +1,16 @@
-export type SupportInboxFilter = 'open' | 'waitingOnUs' | 'resolved'
+import type {SupportInboxFilterEnum} from '../../../__generated__/SupportInboxPageQuery.graphql'
 
 export const SUPPORT_INBOX_PAGE_SIZE = 25
 
-const FILTERS: readonly SupportInboxFilter[] = ['open', 'waitingOnUs', 'resolved']
+const FILTERS = [
+  'open',
+  'waitingOnUs',
+  'resolved'
+] as const satisfies readonly SupportInboxFilterEnum[]
 
 const parseSupportInboxSearch = (
   searchStr: string
-): {filter: SupportInboxFilter; search: string | null} => {
+): {filter: SupportInboxFilterEnum; search: string | null} => {
   const searchParams = new URLSearchParams(searchStr)
   const filterParam = searchParams.get('filter')
   const filter = FILTERS.find((supportInboxFilter) => supportInboxFilter === filterParam) ?? 'open'

@@ -3,14 +3,15 @@ import graphql from 'babel-plugin-relay/macro'
 import {usePaginationFragment} from 'react-relay'
 import type {SupportInboxList_query$key} from '../../../__generated__/SupportInboxList_query.graphql'
 import type {SupportInboxListPaginationQuery} from '../../../__generated__/SupportInboxListPaginationQuery.graphql'
+import type {SupportInboxFilterEnum} from '../../../__generated__/SupportInboxPageQuery.graphql'
 import useLoadNextOnScrollBottom from '../../../hooks/useLoadNextOnScrollBottom'
 import getSupportInboxEmptyLine from './getSupportInboxEmptyLine'
-import {SUPPORT_INBOX_PAGE_SIZE, type SupportInboxFilter} from './parseSupportInboxSearch'
+import {SUPPORT_INBOX_PAGE_SIZE} from './parseSupportInboxSearch'
 import SupportInboxRow from './SupportInboxRow'
 
 interface Props {
   query: SupportInboxList_query$key
-  filter: SupportInboxFilter
+  filter: SupportInboxFilterEnum
   search: string | null
 }
 
