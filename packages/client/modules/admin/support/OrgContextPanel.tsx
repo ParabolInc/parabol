@@ -1,13 +1,13 @@
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {OrgContextPanel_thread$key} from '../../../__generated__/OrgContextPanel_thread.graphql'
+import OrgAvatar from '../../../components/OrgAvatar'
 import useAddSupportThreadMemberMutation from '../../../mutations/useAddSupportThreadMemberMutation'
 import {Button} from '../../../ui/Button/Button'
 import {Menu} from '../../../ui/Menu/Menu'
 import {MenuContent} from '../../../ui/Menu/MenuContent'
 import AddSupportPersonMenuRoot from './AddSupportPersonMenuRoot'
 import getSupportTierLabel from './getSupportTierLabel'
-import SupportOrgAvatar from './SupportOrgAvatar'
 import SupportThreadPersonRow from './SupportThreadPersonRow'
 
 interface Props {
@@ -51,7 +51,7 @@ const OrgContextPanel = ({thread: threadRef}: Props) => {
       <section className='flex flex-col gap-3'>
         <h3 className='m-0 font-semibold text-fg-secondary text-xs'>Organization</h3>
         <div className='flex items-center gap-3'>
-          <SupportOrgAvatar picture={orgPicture} />
+          <OrgAvatar picture={orgPicture} />
           <div className='flex min-w-0 flex-1 flex-col text-sm'>
             <span className='wrap-anywhere font-semibold text-fg-primary'>{orgName}</span>
             <span className='text-fg-secondary text-xs'>

@@ -3,7 +3,7 @@ import {useFragment} from 'react-relay'
 import type {SupportInternalNoteRow_message$key} from '../../__generated__/SupportInternalNoteRow_message.graphql'
 import {TipTapEditor} from '../../components/TipTapEditor/TipTapEditor'
 import {useTipTapCommentEditor} from '../../hooks/useTipTapCommentEditor'
-import {DELETED_USER_NAME} from './DELETED_USER_NAME'
+import DELETED_USER_NAME from './DELETED_USER_NAME'
 import SupportInternalNoteFrame from './SupportInternalNoteFrame'
 
 interface Props {
