@@ -37,7 +37,7 @@ const addedReply = {
       status: 'open',
       isStaffStarted: false,
       lastMessageAt: createdAt,
-      organization: {id: 'o', name: 'Acme', picture: null, tier: 'team'},
+      organization: {id: 'o', name: 'Acme', picture: null, tier: 'team', billingTier: 'team'},
       startedBy: {name: 'Jo'},
       lastMessage: {id: 'm', author: {isStaff: true}},
       messages: [
@@ -131,11 +131,12 @@ test('a reply is not sent as a note', () => {
 })
 
 test('a send the server refuses keeps the text', async () => {
-  const {editor, type, pressEnter} = renderReplyBox(async () => {
+  const {fetchFn, editor, type, pressEnter} = renderReplyBox(async () => {
     throw new Error('This message is too long')
   })
   type('Hello')
   await act(async () => pressEnter())
+  expect(fetchFn).toHaveBeenCalledTimes(1)
   expect(editor.getText()).toBe('Hello')
 })
 

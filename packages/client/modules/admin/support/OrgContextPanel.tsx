@@ -26,6 +26,7 @@ const OrgContextPanel = ({thread: threadRef}: Props) => {
           name
           picture
           tier
+          billingTier
         }
         members {
           userId
@@ -40,7 +41,7 @@ const OrgContextPanel = ({thread: threadRef}: Props) => {
     threadRef
   )
   const {id: threadId, organization, members} = thread
-  const {id: orgId, name: orgName, picture: orgPicture, tier} = organization
+  const {id: orgId, name: orgName, picture: orgPicture, tier, billingTier} = organization
   const [addMember] = useAddSupportThreadMemberMutation()
   const customerMembers = members.filter(({isStaff}) => !isStaff)
   const memberUserIds = members.flatMap(({userId}) => (userId ? [userId] : []))
@@ -63,7 +64,9 @@ const OrgContextPanel = ({thread: threadRef}: Props) => {
           </Avatar>
           <div className='flex min-w-0 flex-1 flex-col text-sm'>
             <span className='wrap-anywhere font-semibold text-fg-primary'>{orgName}</span>
-            <span className='text-fg-secondary text-xs'>{getSupportTierLabel(tier)}</span>
+            <span className='text-fg-secondary text-xs'>
+              {getSupportTierLabel({tier, billingTier})}
+            </span>
           </div>
         </div>
       </section>

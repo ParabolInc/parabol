@@ -1,6 +1,7 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
+import type {OrgUserRole} from '../../../../__generated__/StaffThreadHeader_thread.graphql'
 import SupportThreadPersonRow from '../SupportThreadPersonRow'
 
 let root: Root
@@ -17,7 +18,7 @@ afterEach(() => {
   container.remove()
 })
 
-const render = (orgRole: 'BILLING_LEADER' | 'ORG_ADMIN' | null) => {
+const render = (orgRole: OrgUserRole | null) => {
   act(() => {
     root.render(
       <SupportThreadPersonRow
@@ -34,7 +35,7 @@ const render = (orgRole: 'BILLING_LEADER' | 'ORG_ADMIN' | null) => {
 test('a person with a role reads their name, then role and email, with their initials as the avatar', () => {
   const text = render('BILLING_LEADER')
   expect(text).toContain('Ana Lopez')
-  expect(text).toContain('Billing leader · ana@acme.co')
+  expect(text).toContain('Billing Leader · ana@acme.co')
   expect(text).toContain('AL')
 })
 

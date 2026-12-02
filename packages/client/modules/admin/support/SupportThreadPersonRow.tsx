@@ -1,14 +1,15 @@
+import type {OrgUserRole} from '../../../__generated__/StaffThreadHeader_thread.graphql'
 import {initials} from '../../../shared/initials'
 import {Avatar} from '../../../ui/Avatar/Avatar'
 import {AvatarFallback} from '../../../ui/Avatar/AvatarFallback'
 import {AvatarImage} from '../../../ui/Avatar/AvatarImage'
-import getSupportRoleLabel, {type SupportOrgRole} from './getSupportRoleLabel'
+import getSupportRoleLabel from './getSupportRoleLabel'
 
 interface Props {
   name: string
   picture: string
   email: string | null
-  orgRole: SupportOrgRole | null
+  orgRole: OrgUserRole | null
 }
 
 const SupportThreadPersonRow = ({name, picture, email, orgRole}: Props) => {

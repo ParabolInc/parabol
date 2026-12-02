@@ -35,7 +35,7 @@ const addedNote = {
       status: 'open',
       isStaffStarted: false,
       lastMessageAt: createdAt,
-      organization: {id: 'o', name: 'Acme', picture: null, tier: 'team'},
+      organization: {id: 'o', name: 'Acme', picture: null, tier: 'team', billingTier: 'team'},
       startedBy: {name: 'Jo'},
       lastMessage: {id: 'm0', author: {isStaff: false}},
       messages: [{id: 'm', isInternal: true, createdAt, content: '{}', author: staffAuthor}]

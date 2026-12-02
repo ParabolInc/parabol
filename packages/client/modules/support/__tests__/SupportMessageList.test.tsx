@@ -29,7 +29,7 @@ const threadWithANote = {
       id: 't',
       status: 'open',
       isStaffStarted: false,
-      organization: {id: 'o', name: 'Acme', tier: 'team', picture: null},
+      organization: {id: 'o', name: 'Acme', tier: 'team', billingTier: 'team', picture: null},
       startedBy: {name: 'Jo', email: 'jo@acme.co', orgRole: null},
       members: [],
       messages: [
