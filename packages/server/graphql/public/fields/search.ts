@@ -45,18 +45,12 @@ const getPageSearchCursor = (after: string | null | undefined) => {
 
 const SEARCH_CURSOR_ERROR = 'after must be an endCursor from the same search'
 
-const decodeCursor = (after: string | null | undefined) => {
-  if (!after) return null
-  let decodedAfter: unknown
-  try {
-    decodedAfter = JSON.parse(atob(after))
-  } catch {
+const getSearchOffset = (after: string | null | undefined) => {
+  if (!after) return 0
+  const cursor = decodePageSearchCursor(after)
+  if (cursor?.ranking !== 'fused')
     throw new GraphQLError(SEARCH_CURSOR_ERROR, {extensions: {code: 'BAD_USER_INPUT'}})
-  }
-  if (!decodedAfter) return null
-  const {codes, maxScore} = decodedAfter as {codes: (number | string)[]; maxScore: number}
-  if (!Array.isArray(codes) || codes.length < 1 || !maxScore) return null
-  return {afterIds: codes, maxScore}
+  return cursor.position
 }
 export const search: NonNullable<UserResolvers['search']> = async (
   _source,
@@ -254,6 +248,7 @@ export const search: NonNullable<UserResolvers['search']> = async (
       return fallBackToKeyword('fused ranking failed', error)
     }
   }
+  const offset = getSearchOffset(after)
   const queryVector = await publishToEmbedder({
     jobType: 'userQuery:start',
     dataLoader,
@@ -267,7 +262,7 @@ export const search: NonNullable<UserResolvers['search']> = async (
     query,
     queryVector,
     dateRange,
-    after: decodeCursor(after),
+    offset,
     alpha,
     k: RRF_K,
     first,

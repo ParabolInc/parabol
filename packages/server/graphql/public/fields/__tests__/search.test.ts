@@ -297,6 +297,13 @@ it.each([
   expect(getPagesByKeyword).not.toHaveBeenCalled()
 })
 
+it('rejects a keyword cursor for a meeting template search', async () => {
+  await expect(
+    callSearch({query: 'retro', type: 'meetingTemplate', after: keywordCursorAfterTwenty})
+  ).rejects.toThrow('after must be an endCursor from the same search')
+  expect(publishToEmbedder).not.toHaveBeenCalled()
+})
+
 it('treats a whitespace-only query like an empty one', async () => {
   await callSearch({query: '   '})
   expect(publishToEmbedder).not.toHaveBeenCalled()
