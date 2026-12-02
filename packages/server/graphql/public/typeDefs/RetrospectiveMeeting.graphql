@@ -221,9 +221,11 @@ type RetrospectiveMeeting implements NewMeeting {
   reflectionGroups(sortBy: ReflectionGroupSortEnum): [RetroReflectionGroup!]!
 
   """
-  The Team Health check the retro's Team Health phase shows, which never changes once set: the team's
-  open check when the retro started, else the one started or picked up from the retro. Null when
-  there is none, or the retro has no Team Health phase
+  The Team Health check the retro's Team Health phase shows. Until that phase is complete, it is the
+  team's open check, the one that closes soonest, so a check started elsewhere mid-retro shows too.
+  The check is saved to the retro for good when the phase completes, when the retro ends after
+  reaching it, when the check reveals its results while the retro shows it, or when the retro starts
+  the check itself. Null when there is none, or the retro has no Team Health phase
   """
   teamHealthMeeting: TeamHealthMeeting
 

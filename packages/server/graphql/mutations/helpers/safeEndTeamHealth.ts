@@ -13,6 +13,7 @@ import claimMeetingEnd from './claimMeetingEnd'
 import gatherInsights from './gatherInsights'
 import {IntegrationNotifier} from './notifications/IntegrationNotifier'
 import queueTeamHealthCategorySummaries from './queueTeamHealthCategorySummaries'
+import saveRevealedTeamHealthMeeting from './saveRevealedTeamHealthMeeting'
 import sortTeamHealthResultStages from './sortTeamHealthResultStages'
 import summarizeTeamHealthCategories from './summarizeTeamHealthCategories'
 import {publishSummaryPage} from './summaryPage/publishSummaryPage'
@@ -44,6 +45,7 @@ const safeEndTeamHealth = async ({
 
   // RESOLUTION
   await claimMeetingEnd(meetingId)
+  await saveRevealedTeamHealthMeeting(meeting, dataLoader)
   const [insights, phases, team, teamMembers] = await Promise.all([
     gatherInsights(meeting, dataLoader),
     sortTeamHealthResultStages(meeting, dataLoader),

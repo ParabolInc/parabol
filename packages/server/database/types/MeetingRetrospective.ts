@@ -20,7 +20,6 @@ interface Input {
   videoMeetingURL?: string | null
   meetingSeriesId?: number | null
   scheduledEndTime?: Date | null
-  teamHealthMeetingId?: string | null
 }
 
 export default class MeetingRetrospective extends Meeting {
@@ -41,7 +40,6 @@ export default class MeetingRetrospective extends Meeting {
   videoMeetingURL?: string | null
   autogroupReflectionGroups?: AutogroupReflectionGroupType[] | null
   resetReflectionGroups?: AutogroupReflectionGroupType[] | null
-  teamHealthMeetingId: string | null
 
   constructor(input: Input) {
     const {
@@ -61,8 +59,7 @@ export default class MeetingRetrospective extends Meeting {
       recallBotId,
       videoMeetingURL,
       meetingSeriesId,
-      scheduledEndTime,
-      teamHealthMeetingId
+      scheduledEndTime
     } = input
     super({
       id,
@@ -84,6 +81,5 @@ export default class MeetingRetrospective extends Meeting {
     this.resetReflectionGroups = resetReflectionGroups
     this.recallBotId = recallBotId
     this.videoMeetingURL = videoMeetingURL
-    this.teamHealthMeetingId = teamHealthMeetingId ?? null
   }
 }

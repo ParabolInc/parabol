@@ -6,6 +6,7 @@ import type {
 import {getUserId} from '../../../utils/authorization'
 import filterTasksByMeeting from '../../../utils/filterTasksByMeeting'
 import getPhase from '../../../utils/getPhase'
+import getRetroTeamHealthMeeting from '../../mutations/helpers/getRetroTeamHealthMeeting'
 import {resolveForSU} from '../../resolvers'
 import gatherInspirationIssues from '../mutations/helpers/gatherInspirationIssues'
 import toInspirationIssue from '../mutations/helpers/toInspirationIssue'
@@ -112,11 +113,7 @@ const RetrospectiveMeeting: RetrospectiveMeetingResolvers = {
     return filterTasksByMeeting(teamTasks, meetingId, viewerId)
   },
   topicCount: ({topicCount}) => topicCount || 0,
-  teamHealthMeeting: async ({teamHealthMeetingId}, _args, {dataLoader}) => {
-    if (!teamHealthMeetingId) return null
-    const teamHealthMeeting = await dataLoader.get('newMeetings').load(teamHealthMeetingId)
-    return teamHealthMeeting?.meetingType === 'teamHealth' ? teamHealthMeeting : null
-  },
+  teamHealthMeeting: (retro, _args, {dataLoader}) => getRetroTeamHealthMeeting(retro, dataLoader),
   votesRemaining: async ({id: meetingId}, _args, {dataLoader}) => {
     const meetingMembers = (await dataLoader
       .get('meetingMembersByMeetingId')

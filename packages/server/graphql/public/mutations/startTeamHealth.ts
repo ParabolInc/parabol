@@ -9,6 +9,7 @@ import getKysely from '../../../postgres/getKysely'
 import updateMeetingTemplateLastUsedAt from '../../../postgres/queries/updateMeetingTemplateLastUsedAt'
 import {getUserId, isTeamMember} from '../../../utils/authorization'
 import {isImmediateOccurrence} from '../../../utils/isImmediateOccurrence'
+import logError from '../../../utils/logError'
 import publish from '../../../utils/publish'
 import RedisLockQueue from '../../../utils/RedisLockQueue'
 import type {DataLoaderWorker} from '../../graphql'
@@ -22,6 +23,7 @@ import isStartMeetingLocked from '../../mutations/helpers/isStartMeetingLocked'
 import {IntegrationNotifier} from '../../mutations/helpers/notifications/IntegrationNotifier'
 import rotateSeriesTeamHealthQuestionIds from '../../mutations/helpers/rotateSeriesTeamHealthQuestionIds'
 import safeCreateTeamHealth from '../../mutations/helpers/safeCreateTeamHealth'
+import syncRetrosWithTeamHealthCheck from '../../mutations/helpers/syncRetrosWithTeamHealthCheck'
 import type {CreateGcalEventInput, MutationResolvers} from '../resolverTypes'
 import assertTemplateAccess from './helpers/assertTemplateAccess'
 import {createMeetingMember} from './joinMeeting'
@@ -56,7 +58,7 @@ type StartForTeamResult = {
   meetingId: string | null
 }
 
-// a retro shows one check for good, so a check already attached stays
+// a check started from a retro is the retro's for good, so a check already saved to it stays
 const attachCheckToRetro = async (
   retroMeetingId: string,
   teamHealthMeetingId: string,
@@ -294,10 +296,9 @@ const startTeamHealth: MutationResolvers['startTeamHealth'] = async (
         extensions: {code: 'CONFLICT'}
       })
     }
-    // a second check beside the open one would split the team's answers, so the retro takes that one
+    // a second check beside the open one would split the team's answers, so the retro shows that one
     const openCheck = await getOpenTeamHealthMeeting(retro.teamId, dataLoader)
     if (openCheck) {
-      await attachCheckToRetro(retroMeetingId, openCheck.id, dataLoader)
       publishRetroCheck(retroMeetingId, operationId)
       return {meetingIds: [openCheck.id], teamIds: [retro.teamId]}
     }
@@ -387,6 +388,7 @@ const startTeamHealth: MutationResolvers['startTeamHealth'] = async (
   if (retroMeetingId && retroStartedMeetingId) {
     publishRetroCheck(retroMeetingId, operationId)
   }
+  meetingIds.forEach((meetingId) => syncRetrosWithTeamHealthCheck(meetingId).catch(logError))
 
   return {meetingIds, teamIds: startedTeamIds}
 }

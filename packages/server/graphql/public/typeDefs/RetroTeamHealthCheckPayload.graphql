@@ -1,6 +1,6 @@
 """
-Published to a retrospective when a Team Health check is attached to it, or when the check it shows
-reveals its results, so the retro's Team Health phase follows along
+Published to a retrospective when the Team Health check it shows may have changed: a check started
+from it, or a check on its team started or revealed its results, so its Team Health phase follows along
 """
 type RetroTeamHealthCheckPayload {
   "The retrospective whose Team Health check changed"

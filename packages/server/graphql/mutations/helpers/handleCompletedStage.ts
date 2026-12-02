@@ -12,6 +12,7 @@ import generateDiscussionPrompt from './generateDiscussionPrompt'
 import {publishToEmbedder} from './publishToEmbedder'
 import recordSuggestedGroupingOutcome from './recordSuggestedGroupingOutcome'
 import removeEmptyReflections from './removeEmptyReflections'
+import saveRetroTeamHealthMeeting from './saveRetroTeamHealthMeeting'
 
 /*
  * handle side effects when a stage is completed
@@ -101,6 +102,8 @@ const handleCompletedRetrospectiveStage = async (
       })
     ])
     return {[VOTE]: data}
+  } else if (stage.phaseType === 'TEAM_HEALTH') {
+    await saveRetroTeamHealthMeeting(meeting, dataLoader)
   }
   return {}
 }
