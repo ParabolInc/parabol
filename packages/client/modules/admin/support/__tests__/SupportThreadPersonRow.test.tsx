@@ -2,9 +2,9 @@ import '../../../../tiptap/extensions/__tests__/installHappyDom'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import type {OrgUserRole} from '../../../../__generated__/StaffThreadHeader_thread.graphql'
+import sleep from '../../../../utils/sleep'
 import SupportThreadPersonRow from '../SupportThreadPersonRow'
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 let root: Root
 let container: HTMLElement
 
@@ -40,7 +40,7 @@ test('a person with a role reads their name, then role and email, and their init
   const avatar = container.querySelector('[aria-hidden="true"]')!
   expect(avatar.textContent).toBe('')
   await act(async () => {
-    await wait(250)
+    await sleep(250)
   })
   expect(avatar.textContent).toBe('AL')
 })

@@ -13,7 +13,7 @@ const modeOptions: {mode: StaffReplyMode; label: string}[] = [
 ]
 
 const tabClass =
-  '-mb-px inline-flex h-9 items-center border-transparent border-b-2 font-semibold text-[13px] text-fg-secondary leading-4 hover:text-fg-primary aria-selected:border-accent-active aria-selected:text-fg-primary'
+  'inline-flex h-9 items-center border-transparent border-b-2 font-semibold text-[13px] text-fg-secondary leading-4 hover:text-fg-primary aria-selected:border-accent-active aria-selected:text-fg-primary'
 
 const StaffReplyModeToggle = ({mode: selectedMode, onChange}: Props) => {
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {

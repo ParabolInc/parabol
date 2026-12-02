@@ -70,9 +70,9 @@ afterEach(() => {
   jest.useRealTimers()
 })
 
-const threadEnvironment = () =>
+const threadEnvironment = (data: Record<string, unknown> = threadWithANote) =>
   new Environment({
-    network: Network.create(() => ({data: threadWithANote})),
+    network: Network.create(() => ({data})),
     store: new Store(new RecordSource())
   })
 
@@ -101,13 +101,11 @@ test('an internal note is framed as one only staff see, and a reply is not', () 
 test('a note from a deleted account is signed Deleted User, as the app names one', () => {
   const {supportThread} = threadWithANote.viewer
   const noteByDeletedAuthor = {...supportThread.messages[1]!, author: null}
-  const environment = new Environment({
-    network: Network.create(() => ({
-      data: {viewer: {id: 'v', supportThread: {...supportThread, messages: [noteByDeletedAuthor]}}}
-    })),
-    store: new Store(new RecordSource())
-  })
-  renderThreadMessages(environment)
+  renderThreadMessages(
+    threadEnvironment({
+      viewer: {id: 'v', supportThread: {...supportThread, messages: [noteByDeletedAuthor]}}
+    })
+  )
   expect(container.textContent).toContain('Deleted User · 9:12 AM')
 })
 

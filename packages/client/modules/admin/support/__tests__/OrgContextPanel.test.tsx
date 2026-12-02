@@ -2,6 +2,7 @@ import '../../../../tiptap/extensions/__tests__/installHappyDom'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import type {OrgContextPanel_thread$key} from '../../../../__generated__/OrgContextPanel_thread.graphql'
+import sleep from '../../../../utils/sleep'
 import OrgContextPanel from '../OrgContextPanel'
 
 jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
@@ -19,7 +20,6 @@ jest.mock('../../../../ui/Avatar/AvatarImage', () => ({
     jest.requireActual('react').createElement('img', {src, alt})
 }))
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 let root: Root
 let container: HTMLElement
 
@@ -63,7 +63,7 @@ test('an organization without a picture shows the same glyph as the inbox row, n
 test('a picture that never loads falls back to the same glyph', async () => {
   const avatar = renderPanel('https://parabol.test/acme.png')
   await act(async () => {
-    await wait(250)
+    await sleep(250)
   })
   const [picture, fallbackGlyph] = Array.from(avatar.querySelectorAll('img'))
   expect(picture!.getAttribute('src')).toBe('https://parabol.test/acme.png')

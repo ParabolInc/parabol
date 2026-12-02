@@ -65,17 +65,17 @@ test('two quick Backs land on the earlier search and keep it', async () => {
   router.history.push('/admin/support?q=beta')
   await act(async () => {
     root.render(<RouterProvider router={router} />)
-    await wait(10)
+    await sleep(10)
   })
   const searchBox = container.querySelector('input')!
 
   await act(async () => {
     router.history.back()
-    await wait(50)
+    await sleep(50)
   })
   await act(async () => {
     router.history.back()
-    await wait(600)
+    await sleep(600)
   })
   expect(router.state.location.search).toEqual({q: 'beta'})
   expect(searchBox.value).toBe('beta')

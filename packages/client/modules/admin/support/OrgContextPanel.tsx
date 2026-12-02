@@ -2,15 +2,12 @@ import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {OrgContextPanel_thread$key} from '../../../__generated__/OrgContextPanel_thread.graphql'
 import useAddSupportThreadMemberMutation from '../../../mutations/useAddSupportThreadMemberMutation'
-import defaultOrgAvatar from '../../../styles/theme/images/avatar-organization.svg'
-import {Avatar} from '../../../ui/Avatar/Avatar'
-import {AvatarFallback} from '../../../ui/Avatar/AvatarFallback'
-import {AvatarImage} from '../../../ui/Avatar/AvatarImage'
 import {Button} from '../../../ui/Button/Button'
 import {Menu} from '../../../ui/Menu/Menu'
 import {MenuContent} from '../../../ui/Menu/MenuContent'
 import AddSupportPersonMenuRoot from './AddSupportPersonMenuRoot'
 import getSupportTierLabel from './getSupportTierLabel'
+import SupportOrgAvatar from './SupportOrgAvatar'
 import SupportThreadPersonRow from './SupportThreadPersonRow'
 
 interface Props {
@@ -54,12 +51,7 @@ const OrgContextPanel = ({thread: threadRef}: Props) => {
       <section className='flex flex-col gap-3'>
         <h3 className='m-0 font-semibold text-fg-secondary text-xs'>Organization</h3>
         <div className='flex items-center gap-3'>
-          <Avatar aria-hidden className='size-8'>
-            <AvatarImage src={orgPicture || defaultOrgAvatar} alt='' />
-            <AvatarFallback delayMs={200}>
-              <img src={defaultOrgAvatar} alt='' className='size-full' />
-            </AvatarFallback>
-          </Avatar>
+          <SupportOrgAvatar picture={orgPicture} />
           <div className='flex min-w-0 flex-1 flex-col text-sm'>
             <span className='wrap-anywhere font-semibold text-fg-primary'>{orgName}</span>
             <span className='text-fg-secondary text-xs'>
