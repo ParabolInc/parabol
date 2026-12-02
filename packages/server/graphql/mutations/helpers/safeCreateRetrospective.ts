@@ -55,6 +55,8 @@ const safeCreateRetrospective = async (
     // meeting already started
     return null
   }
+  // looking up the open check cached the team's meetings from before this one
+  dataLoader.get('activeMeetingsByTeamId').clear(teamId)
   return meeting
 }
 
