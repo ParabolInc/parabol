@@ -47,7 +47,7 @@ const NewSupportThreadOrgPreview = ({queryRef, onReadyChange}: Props) => {
     <div className='flex flex-col gap-1 text-fg-secondary text-sm'>
       <div className='flex items-center'>
         <span className='wrap-anywhere'>{name}</span>
-        <TierTag tier={tier} billingTier={billingTier} />
+        <TierTag tier={tier} billingTier={billingTier} className='shrink-0' />
       </div>
       <p className='wrap-anywhere m-0'>
         {isReady

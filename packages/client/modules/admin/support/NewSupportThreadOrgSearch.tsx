@@ -3,12 +3,12 @@ import {type PreloadedQuery, usePreloadedQuery} from 'react-relay'
 import type {NewSupportThreadOrgSearchQuery} from '../../../__generated__/NewSupportThreadOrgSearchQuery.graphql'
 import getCaughtErrorMessage from '../../../utils/relay/getCaughtErrorMessage'
 import NewSupportThreadNotice from './NewSupportThreadNotice'
-import NewSupportThreadOrgResult, {type PickedSupportOrg} from './NewSupportThreadOrgResult'
+import NewSupportThreadOrgResult from './NewSupportThreadOrgResult'
 
 interface Props {
   queryRef: PreloadedQuery<NewSupportThreadOrgSearchQuery>
   pickedOrgId: string | null
-  onPick: (org: PickedSupportOrg) => void
+  onPick: (orgId: string) => void
 }
 
 const query = graphql`

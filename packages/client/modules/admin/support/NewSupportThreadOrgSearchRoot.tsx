@@ -6,7 +6,6 @@ import ErrorBoundary from '../../../components/ErrorBoundary'
 import {useQueryLoaderNowWithRetry} from '../../../hooks/useQueryLoaderNow'
 import {Loader} from '../../../utils/relay/renderLoader'
 import NewSupportThreadNotice from './NewSupportThreadNotice'
-import type {PickedSupportOrg} from './NewSupportThreadOrgResult'
 import NewSupportThreadOrgSearch from './NewSupportThreadOrgSearch'
 
 const MAX_ORGANIZATIONS_SHOWN = 8
@@ -14,7 +13,7 @@ const MAX_ORGANIZATIONS_SHOWN = 8
 interface Props {
   search: string
   pickedOrgId: string | null
-  onPick: (org: PickedSupportOrg) => void
+  onPick: (orgId: string) => void
 }
 
 const NewSupportThreadOrgSearchRoot = ({search, pickedOrgId, onPick}: Props) => {

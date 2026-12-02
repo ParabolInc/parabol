@@ -95,14 +95,15 @@ afterEach(() => {
   jest.clearAllMocks()
 })
 
+const acmeSearch: GraphQLResponse = {data: {viewer: {id: 'viewer', supportOrganizations: [acme]}}}
+
 const renderDialog = (
   billingLeaders: [userId: string, preferredName: string][],
-  sendResults: Array<() => GraphQLResponse>
+  sendResults: Array<() => GraphQLResponse>,
+  searchResponse = acmeSearch
 ) => {
   const fetchFn = jest.fn(async ({name}: RequestParameters, _variables: Variables) => {
-    if (name === 'NewSupportThreadOrgSearchQuery') {
-      return {data: {viewer: {id: 'viewer', supportOrganizations: [acme]}}}
-    }
+    if (name === 'NewSupportThreadOrgSearchQuery') return searchResponse
     if (name === 'NewSupportThreadOrgPreviewQuery') return {data: acmePreview(billingLeaders)}
     return sendResults.shift()!()
   })
@@ -171,6 +172,7 @@ test('Send waits for a billing leader and a message, keeps the text when it fail
     ({textContent}) => textContent === 'Starter'
   )
   expect(tierTags).toHaveLength(1)
+  expect(tierTags[0]!.className).toContain('shrink-0')
   expect(findButton('Send').disabled).toBe(true)
   expect(document.body.querySelector('.ProseMirror')!.getAttribute('aria-label')).toBe('Message')
 
@@ -210,4 +212,23 @@ test('an organization whose only billing leader is the viewer, or a changed sear
   expect(document.body.textContent).not.toContain('Acme has no billing leaders to write to.')
   expect(findButton('Acmeacme.co · org1').getAttribute('aria-pressed')).toBe('false')
   expect(findButton('Send').disabled).toBe(true)
+})
+
+test('a rate-limited search shows the server’s message in place of the results', async () => {
+  const message = 'Too Many Requests. Contact support to increase rate limit'
+  renderDialog([], [], {
+    data: {viewer: {id: 'viewer', supportOrganizations: null}},
+    errors: [
+      {
+        name: 'GraphQLError',
+        message,
+        path: ['viewer', 'supportOrganizations'],
+        extensions: {message, code: 'TOO_MANY_REQUESTS'}
+      }
+    ]
+  })
+  await searchFor('acme')
+  expect(document.body.textContent).toContain(message)
+  expect(document.body.querySelectorAll('button[aria-pressed]')).toHaveLength(0)
+  expect(document.body.textContent).not.toContain('No organization matches')
 })
