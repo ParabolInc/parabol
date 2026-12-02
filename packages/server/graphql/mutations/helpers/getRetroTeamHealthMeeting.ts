@@ -1,22 +1,23 @@
 import type {RetrospectiveMeeting} from '../../../postgres/types/Meeting'
 import type {DataLoaderWorker} from '../../graphql'
 import getOpenTeamHealthMeeting from './getOpenTeamHealthMeeting'
-import getRetroTeamHealthStage from './getRetroTeamHealthStage'
+import getRetroTeamHealthPhase from './getRetroTeamHealthPhase'
 
-// the check a retro shows: the one saved to it, else, until its Team Health phase is complete, the
-// team's open check. Recurring retros and checks never pair up early that way, and a check started
-// elsewhere mid-retro still shows. saveRetroTeamHealthMeeting saves it once the retro is done with it
+// the check a retro shows: the one saved to its Team Health phase, else, until that phase is complete,
+// the team's open check. Recurring retros and checks never pair up early that way, and a check started
+// elsewhere mid-retro still shows. The check is saved once the retro is done with it
 const getRetroTeamHealthMeeting = async (
-  retro: Pick<RetrospectiveMeeting, 'teamHealthMeetingId' | 'phases' | 'endedAt' | 'teamId'>,
+  retro: Pick<RetrospectiveMeeting, 'phases' | 'endedAt' | 'teamId'>,
   dataLoader: DataLoaderWorker
 ) => {
-  const {teamHealthMeetingId, phases, endedAt, teamId} = retro
-  if (teamHealthMeetingId) {
-    const check = await dataLoader.get('newMeetings').load(teamHealthMeetingId)
+  const {phases, endedAt, teamId} = retro
+  const phase = getRetroTeamHealthPhase(phases)
+  if (!phase) return null
+  if (phase.teamHealthMeetingId) {
+    const check = await dataLoader.get('newMeetings').load(phase.teamHealthMeetingId)
     return check?.meetingType === 'teamHealth' ? check : null
   }
-  const stage = getRetroTeamHealthStage(phases)
-  if (!stage || stage.isComplete || endedAt) return null
+  if (phase.stages[0].isComplete || endedAt) return null
   return getOpenTeamHealthMeeting(teamId, dataLoader)
 }
 

@@ -162,6 +162,8 @@ export interface ReflectPhase extends GenericMeetingPhase {
 export interface TeamHealthPhase extends GenericMeetingPhase {
   phaseType: 'TEAM_HEALTH'
   stages: [TeamHealthStage]
+  // in a retro, the Team Health check this phase showed, saved once the retro is done with it
+  teamHealthMeetingId?: string | null
 }
 
 export interface TeamPromptResponsesPhase extends GenericMeetingPhase {

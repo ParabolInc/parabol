@@ -1,7 +1,7 @@
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import {getNewDataLoader} from '../../../dataloader/getNewDataLoader'
 import publish from '../../../utils/publish'
-import getRetroTeamHealthStage from './getRetroTeamHealthStage'
+import getRetroTeamHealthPhase from './getRetroTeamHealthPhase'
 
 // when a check starts or reveals, the team's running retros that show it, or still show whichever
 // check is open, are told to read theirs again. Teammates who never opened Team Health aren't members
@@ -17,9 +17,10 @@ const syncRetrosWithTeamHealthCheck = async (teamHealthMeetingId: string) => {
       .load(teamHealthMeeting.teamId)
     const retros = activeMeetings.filter((meeting) => {
       if (meeting.meetingType !== 'retrospective') return false
-      if (meeting.teamHealthMeetingId) return meeting.teamHealthMeetingId === teamHealthMeetingId
-      const stage = getRetroTeamHealthStage(meeting.phases)
-      return !!stage && !stage.isComplete
+      const phase = getRetroTeamHealthPhase(meeting.phases)
+      if (!phase) return false
+      if (phase.teamHealthMeetingId) return phase.teamHealthMeetingId === teamHealthMeetingId
+      return !phase.stages[0].isComplete
     })
     if (retros.length === 0) return
     const operationId = dataLoader.share()
