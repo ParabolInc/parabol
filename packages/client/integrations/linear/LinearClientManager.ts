@@ -2,9 +2,10 @@ import type Atmosphere from '../../Atmosphere'
 import {OAUTH_LOCAL_STORAGE_KEY} from '../../components/AuthProvider'
 import type {MenuMutationProps} from '../../hooks/useMutationProps'
 import AddTeamMemberIntegrationAuthMutation from '../../mutations/AddTeamMemberIntegrationAuthMutation'
+import {toSafeHref} from '../../shared/embed/normalizeEmbedUrl'
 import getOAuthPopupFeatures from '../../utils/getOAuthPopupFeatures'
 import makeHref from '../../utils/makeHref'
-import {ERROR_POPUP_BLOCKED} from '../../utils/oauthPopupError'
+import {ERROR_INVALID_SERVER_ADDRESS, ERROR_POPUP_BLOCKED} from '../../utils/oauthPopupError'
 
 class LinearClientManager {
   static SCOPES = 'read,write'
@@ -18,8 +19,13 @@ class LinearClientManager {
     provider: {id: string; clientId: string; serverBaseUrl: string},
     mutationProps: MenuMutationProps
   ) {
-    const {id: providerId, clientId, serverBaseUrl} = provider
+    const {id: providerId, clientId} = provider
     const {submitting, onError, onCompleted, submitMutation} = mutationProps
+    const serverBaseUrl = toSafeHref(provider.serverBaseUrl)
+    if (!serverBaseUrl) {
+      onError({message: ERROR_INVALID_SERVER_ADDRESS})
+      return
+    }
 
     const hash = Math.random().toString(36).substring(5)
     const providerState = btoa(

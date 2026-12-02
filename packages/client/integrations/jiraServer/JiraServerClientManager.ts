@@ -3,6 +3,7 @@ import type Atmosphere from '../../Atmosphere'
 import type {MenuMutationProps} from '../../hooks/useMutationProps'
 import AddTeamMemberIntegrationAuthMutation from '../../mutations/AddTeamMemberIntegrationAuthMutation'
 import CreateOAuth1AuthorizeUrlMutation from '../../mutations/CreateOAuth1AuthorizeUrlMutation'
+import {toSafeHref} from '../../shared/embed/normalizeEmbedUrl'
 import getOAuthPopupFeatures from '../../utils/getOAuthPopupFeatures'
 import {ERROR_POPUP_BLOCKED} from '../../utils/oauthPopupError'
 
@@ -29,12 +30,13 @@ class JiraServerClientManager {
 
     const onUrlCompleted = (result: TCreateOAuth1AuthorizeUrlMutation['response']) => {
       if (popup) {
-        if (!result.createOAuth1AuthorizeUrl.url) {
+        const url = toSafeHref(result.createOAuth1AuthorizeUrl.url)
+        if (!url) {
           onError(new Error('Unable to start the Jira Server authorization'))
           popup.close()
           return
         }
-        popup.location.href = result.createOAuth1AuthorizeUrl.url
+        popup.location.href = url
       }
     }
 

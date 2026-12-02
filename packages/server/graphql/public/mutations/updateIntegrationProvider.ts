@@ -2,7 +2,9 @@ import {GraphQLError} from 'graphql'
 import IntegrationProviderId from 'parabol-client/shared/gqlIds/IntegrationProviderId'
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import isMSTeamsAppLink, {MS_TEAMS_APP_LINK_ERROR} from 'parabol-client/utils/isMSTeamsAppLink'
+import {isNotNull} from 'parabol-client/utils/predicates'
 import getKysely from '../../../postgres/getKysely'
+import deactivateAuthsOnServerChange from '../../../postgres/queries/deactivateAuthsOnServerChange'
 import {getUserId, isSuperUser, isTeamMember, isUserOrgAdmin} from '../../../utils/authorization'
 import publish from '../../../utils/publish'
 import {MattermostNotifier} from '../../mutations/helpers/notifications/MattermostNotifier'
@@ -44,10 +46,13 @@ const updateIntegrationProvider: MutationResolvers['updateIntegrationProvider'] 
     throw new GraphQLError('Invalid provider ID', {extensions: {code: 'BAD_USER_INPUT'}})
   }
   const {teamId: oldTeamId, orgId: oldOrgId, scope: oldScope, authStrategy} = currentProvider
+  const scope = newScope ?? oldScope
+  const teamId = scope === 'team' ? newTeamId || oldTeamId : null
+  const orgId = scope === 'org' ? newOrgId || oldOrgId : null
 
-  const [oldTeam, newTeam] = await Promise.all([
+  const [oldTeam, team] = await Promise.all([
     oldTeamId ? dataLoader.get('teams').load(oldTeamId) : null,
-    newTeamId ? dataLoader.get('teams').load(newTeamId) : null
+    teamId ? dataLoader.get('teams').load(teamId) : null
   ])
 
   if (newScope === 'global' && (newTeamId || newOrgId)) {
@@ -55,12 +60,12 @@ const updateIntegrationProvider: MutationResolvers['updateIntegrationProvider'] 
       extensions: {code: 'BAD_USER_INPUT'}
     })
   }
-  if (newScope === 'org' && (!newOrgId || newTeamId)) {
+  if ((scope === 'org' && !orgId) || (newScope === 'org' && newTeamId)) {
     throw new GraphQLError('Organization providers must have an `orgId` and no `teamId`', {
       extensions: {code: 'BAD_USER_INPUT'}
     })
   }
-  if (newScope === 'team' && !newTeamId) {
+  if (scope === 'team' && !teamId) {
     throw new GraphQLError('Team providers must have a `teamId`', {
       extensions: {code: 'BAD_USER_INPUT'}
     })
@@ -68,14 +73,14 @@ const updateIntegrationProvider: MutationResolvers['updateIntegrationProvider'] 
 
   // AUTH
   if (!isSuperUser(authToken)) {
-    if (oldScope === 'global' || newScope === 'global') {
+    if (oldScope === 'global' || scope === 'global') {
       throw new GraphQLError('Must be a super user to add a global provider', {
         extensions: {code: 'FORBIDDEN'}
       })
     }
     if (
       (oldScope === 'org' && !(await isUserOrgAdmin(viewerId, oldOrgId!, dataLoader))) ||
-      (newScope === 'org' && !(await isUserOrgAdmin(viewerId, newOrgId!, dataLoader)))
+      (scope === 'org' && !(await isUserOrgAdmin(viewerId, orgId!, dataLoader)))
     ) {
       throw new GraphQLError(
         'Must be an organization admin to add an integration provider on organization level',
@@ -86,9 +91,9 @@ const updateIntegrationProvider: MutationResolvers['updateIntegrationProvider'] 
       (oldScope === 'team' &&
         !isTeamMember(authToken, oldTeamId!) &&
         !(await isUserOrgAdmin(viewerId, oldTeam!.orgId, dataLoader))) ||
-      (newScope === 'team' &&
-        !isTeamMember(authToken, newTeamId!) &&
-        !(await isUserOrgAdmin(viewerId, newTeam!.orgId, dataLoader)))
+      (scope === 'team' &&
+        !isTeamMember(authToken, teamId!) &&
+        !(team && (await isUserOrgAdmin(viewerId, team.orgId, dataLoader))))
     ) {
       throw new GraphQLError('Must be on the team for the integration provider', {
         extensions: {code: 'FORBIDDEN'}
@@ -96,14 +101,8 @@ const updateIntegrationProvider: MutationResolvers['updateIntegrationProvider'] 
     }
   }
   if (context.resourceGrants) {
-    const orgIds = [
-      oldScope === 'org' ? oldOrgId : null,
-      newScope === 'org' ? newOrgId : null
-    ].filter(Boolean) as string[]
-    const teamIds = [
-      oldScope === 'team' ? oldTeamId : null,
-      newScope === 'team' ? newTeamId : null
-    ].filter(Boolean) as string[]
+    const orgIds = [oldOrgId, orgId].filter(isNotNull)
+    const teamIds = [oldTeamId, teamId].filter(isNotNull)
     const [orgAccess, teamAccess] = await Promise.all([
       Promise.all(orgIds.map((id) => context.resourceGrants!.hasOrg(id))),
       Promise.all(teamIds.map((id) => context.resourceGrants!.hasTeam(id)))
@@ -145,25 +144,31 @@ const updateIntegrationProvider: MutationResolvers['updateIntegrationProvider'] 
     throw new GraphQLError(MS_TEAMS_APP_LINK_ERROR, {extensions: {code: 'BAD_USER_INPUT'}})
   }
 
-  const teamId = newTeamId || oldTeamId
-  const orgId = newOrgId || oldOrgId
-  const scope = newScope ?? oldScope
-
   // RESOLUTION
-  await pg
-    .updateTable('IntegrationProvider')
-    .set({
-      ...oAuth2ProviderMetadataInput,
-      ...webhookProviderMetadataInput,
-      scope,
-      ...(scope === 'global'
-        ? {orgId: null, teamId: null}
-        : scope === 'org'
-          ? {orgId, teamId: null}
-          : {orgId: null, teamId})
-    })
-    .where('id', '=', providerDbId)
-    .execute()
+  await pg.transaction().execute(async (trx) => {
+    const currentProviderQuery = trx
+      .selectFrom('IntegrationProvider')
+      .select('id')
+      .where('id', '=', providerDbId)
+    await currentProviderQuery.forNoKeyUpdate().execute()
+    await trx
+      .with('deactivatedAuths', (qc) =>
+        deactivateAuthsOnServerChange(qc, currentProviderQuery, {
+          scope,
+          serverBaseUrl: oAuth2ProviderMetadataInput?.serverBaseUrl
+        })
+      )
+      .updateTable('IntegrationProvider')
+      .set({
+        ...oAuth2ProviderMetadataInput,
+        ...webhookProviderMetadataInput,
+        scope,
+        orgId,
+        teamId
+      })
+      .where('id', '=', providerDbId)
+      .execute()
+  })
   if (currentProvider.service === 'mattermost') {
     const {webhookUrl} = currentProvider
     const newWebhookUrl = webhookProviderMetadataInput?.webhookUrl
