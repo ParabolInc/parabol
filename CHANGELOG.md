@@ -5,6 +5,19 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 This CHANGELOG follows conventions [outlined here](http://keepachangelog.com/).
 
+## [16.12.0](https://github.com/ParabolInc/parabol/compare/v16.11.0...v16.12.0) (2026-12-02)
+
+
+### Added
+
+* **support:** add the staff support inbox at /admin/support, off by default ([#14489](https://github.com/ParabolInc/parabol/issues/14489)) ([a0a19fa](https://github.com/ParabolInc/parabol/commit/a0a19faad63cd5436a3a013318dfad7c32796e24))
+* **support:** reply, add notes, resolve and add people from the staff inbox ([#14492](https://github.com/ParabolInc/parabol/issues/14492)) ([11756dd](https://github.com/ParabolInc/parabol/commit/11756dda128ba44deb7077a68c0e1b5999a45947))
+
+
+### Fixed
+
+* **activities:** turn idle meeting groups like a Pages details toggle ([#14495](https://github.com/ParabolInc/parabol/issues/14495)) ([8e97956](https://github.com/ParabolInc/parabol/commit/8e97956651b52c7634f06cb4a20520c8f0abf416))
+
 ## [16.11.0](https://github.com/ParabolInc/parabol/compare/v16.10.1...v16.11.0) (2026-12-01)
 
 
