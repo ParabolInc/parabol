@@ -1,6 +1,7 @@
 import graphql from 'babel-plugin-relay/macro'
 import {type Dispatch, type SetStateAction, useEffect, useRef, useState} from 'react'
 import {commitLocalUpdate, useFragment} from 'react-relay'
+import type {RecordSourceSelectorProxy} from 'relay-runtime'
 import type {DiscussionThreadInput_discussion$key} from '~/__generated__/DiscussionThreadInput_discussion.graphql'
 import type {DiscussionThreadInput_viewer$key} from '~/__generated__/DiscussionThreadInput_viewer.graphql'
 import useAtmosphere from '~/hooks/useAtmosphere'
@@ -123,16 +124,22 @@ const DiscussionThreadInput = (props: Props) => {
   } = discussion
   const {id: teamId} = team
   const atmosphere = useAtmosphere()
+  const getDiscussionRecord = (store: RecordSourceSelectorProxy) =>
+    store.getRoot().getLinkedRecord('viewer')?.getLinkedRecord('discussion', {id: discussionId})
   const clearReplyingTo = useEventCallback(() => {
     if (!isReply) return
     commitLocalUpdate(atmosphere, (store) => {
-      store
-        .getRoot()
-        .getLinkedRecord('viewer')
-        ?.getLinkedRecord('discussion', {id: discussionId})
-        ?.setValue(null, 'replyingTo')
+      getDiscussionRecord(store)?.setValue(null, 'replyingTo')
     })
   })
+  const clearSentReplyingTo = (sentReplyingToId: string | undefined) => {
+    if (!isReply || (editor && !editor.isDestroyed && !editor.isEmpty)) return
+    commitLocalUpdate(atmosphere, (store) => {
+      const discussionRecord = getDiscussionRecord(store)
+      if (discussionRecord?.getLinkedRecord('replyingTo')?.getDataID() !== sentReplyingToId) return
+      discussionRecord?.setValue(null, 'replyingTo')
+    })
+  }
   const {viewerId} = atmosphere
   const [initialContent] = useState(() => {
     return replyingTo?.createdByUser && replyingTo.createdByUser.id !== viewerId
@@ -177,6 +184,7 @@ const DiscussionThreadInput = (props: Props) => {
 
   const addComment = (rawContent: string) => {
     submitMutation()
+    const sentReplyingToId = replyingTo?.id
     const threadParentId = replyingTo?.threadParentId ?? replyingTo?.id
     const comment = {
       content: rawContent,
@@ -198,7 +206,7 @@ const DiscussionThreadInput = (props: Props) => {
         },
         onCompleted: (res, errors) => {
           onCompleted(res, errors)
-          if (editor && !editor.isDestroyed && editor.isEmpty) clearReplyingTo()
+          clearSentReplyingTo(sentReplyingToId)
         }
       }
     )
