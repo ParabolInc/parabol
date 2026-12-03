@@ -171,21 +171,23 @@ export const meetingRoute = createRoute({
   loader: async ({
     context: {atmosphere, navigate, queryRefs},
     params: {meetingId},
-    abortController
+    abortController,
+    location
   }) => {
-    // the subscription and the meeting query are too big for the entry bundle
-    const {default: joinMeeting} = await import(
-      /* webpackChunkName: 'joinMeeting' */ '../joinMeeting'
+    // the subscription and the meeting and thread queries are too big for the entry bundle
+    const [{default: joinMeeting}, {default: warmDiscussionThread}] = await Promise.all([
+      import(/* webpackChunkName: 'joinMeeting' */ '../joinMeeting'),
+      import(/* webpackChunkName: 'joinMeeting' */ '../warmDiscussionThread')
+    ])
+    const queryRef = await joinMeeting(
+      atmosphere,
+      {navigate},
+      queryRefs,
+      meetingId,
+      abortController.signal
     )
-    return {
-      queryRef: await joinMeeting(
-        atmosphere,
-        {navigate},
-        queryRefs,
-        meetingId,
-        abortController.signal
-      )
-    }
+    warmDiscussionThread(atmosphere, queryRefs, meetingId, location.pathname)
+    return {queryRef}
   },
   // a meeting replaces the whole page, so the page that opened it stays up until the meeting can show
   pendingMs: Number.POSITIVE_INFINITY,
