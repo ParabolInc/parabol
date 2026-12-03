@@ -46,7 +46,6 @@ const TeamPromptStructuredMeeting = (props: Props) => {
         ...TeamPromptMobileSheets_meeting
         id
         endedAt
-        localStageId
         template {
           id
           name
@@ -76,7 +75,7 @@ const TeamPromptStructuredMeeting = (props: Props) => {
   const {safeRoute} = useMeeting(meeting)
   const location = useLocation()
   const isMobile = useIsMobile()
-  const {id: meetingId, localStageId, endedAt, phases, template, meetingSeries} = meeting
+  const {id: meetingId, endedAt, phases, template, meetingSeries} = meeting
   const templateId = template?.id
   useTemplateSwitchedSnackbar({
     meetingId,
@@ -106,10 +105,11 @@ const TeamPromptStructuredMeeting = (props: Props) => {
   }, [responseId])
 
   useEffect(() => {
-    if (localStageId) return
     if (!window.matchMedia(`(min-width: ${Breakpoint.SIDEBAR_LEFT}px)`).matches) return
     commitLocalUpdate(atmosphere, (store) => {
-      store.get(meetingId)?.setValue(endedAt ? 'discussion' : 'inspiration', 'rightDrawerOpen')
+      const meetingProxy = store.get(meetingId)
+      if (!meetingProxy || meetingProxy.getValue('localStageId')) return
+      meetingProxy.setValue(endedAt ? 'discussion' : 'inspiration', 'rightDrawerOpen')
     })
   }, [])
 
