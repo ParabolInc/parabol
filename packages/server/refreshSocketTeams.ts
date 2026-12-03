@@ -1,7 +1,7 @@
 import type {Extra} from 'graphql-ws/use/uWebSockets'
 import closeGraphQLSocketWhenIdle from './closeGraphQLSocketWhenIdle'
-import getActiveTeamIds from './postgres/queries/getActiveTeamIds'
 import resubscribeSocket from './resubscribeSocket'
+import {getActiveTeamIds} from './utils/getActiveTeamIds'
 import {Logger} from './utils/Logger'
 
 // A socket's new token copies the teams of an earlier one, which may have lost some since, so read them again.

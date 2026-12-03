@@ -1,3 +1,4 @@
+import {useSyncExternalStore} from 'react'
 import type {MeetingTypeEnum} from '~/__generated__/MeetingCard_meeting.graphql'
 import reportClientError from '~/utils/reportClientError'
 import endMeetingsInSequence, {
@@ -36,6 +37,8 @@ export const subscribeToIdleEndRun = (listener: () => void) => {
     listeners.delete(listener)
   }
 }
+
+export const useIdleEndRun = () => useSyncExternalStore(subscribeToIdleEndRun, getIdleEndRun)
 
 export const startIdleEndRun = (
   meetings: readonly IdleRunMeeting[],

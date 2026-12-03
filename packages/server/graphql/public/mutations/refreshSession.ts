@@ -6,7 +6,8 @@ import {MutationResolvers} from '../resolverTypes'
 
 const refreshSession: MutationResolvers['refreshSession'] = async (_source, {}, context) => {
   const {authToken, dataLoader} = context
-  const {rol, sub, jti, tms: tokenTeamIds} = authToken!
+  const {rol, sub, jti} = authToken!
+  const tokenTeamIds = context.tokenTeamIds ?? authToken!.tms
 
   if (rol === 'impersonate') {
     throw new GraphQLError('Cannot refresh an impersonation session', {

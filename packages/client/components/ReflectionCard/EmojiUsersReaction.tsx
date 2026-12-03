@@ -3,11 +3,7 @@ import {memo} from 'react'
 import {useFragment} from 'react-relay'
 import type {EmojiUsersReaction_reactji$key} from '~/__generated__/EmojiUsersReaction_reactji.graphql'
 import useAtmosphere from '../../hooks/useAtmosphere'
-
-const LIST_FORMATTER =
-  Intl.ListFormat !== undefined
-    ? new Intl.ListFormat('en', {style: 'long', type: 'conjunction'})
-    : {format: (arr: string[]) => arr.join(', ')} // fallback for safari pre Big Sur
+import formatNameList from '../../utils/formatNameList'
 
 interface Props {
   reactjiRef: EmojiUsersReaction_reactji$key
@@ -36,7 +32,7 @@ const EmojiUsersReaction = ({reactjiRef, reactjiName}: Props) => {
 
   return (
     <div className='wrap-break-word flex max-h-75 max-w-70 flex-col items-center justify-center overflow-auto whitespace-normal'>
-      {LIST_FORMATTER.format(userNames)}
+      {formatNameList(userNames)}
       {reactjiName && <span className='text-fg-muted'>reacted with {reactjiName}</span>}
     </div>
   )

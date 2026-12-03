@@ -1,4 +1,5 @@
 import {Frequency, RRule, type Weekday} from 'rrule'
+import formatNameList from './formatNameList'
 import plural from './plural'
 
 export type DayFullName =
@@ -120,12 +121,7 @@ export const toHumanReadable = (
     if (selectedDaysCount === 5 && selectedDays.every((day) => day.isWeekday))
       return interval > 1 ? `Every ${intervalString} on weekdays` : 'Every weekday'
 
-    const formatter =
-      Intl.ListFormat !== undefined
-        ? new Intl.ListFormat('en', {style: 'long', type: 'conjunction'})
-        : {format: (arr: string[]) => arr.join(', ')} // fallback for safari pre Big Sur
-
-    const formatted = formatter.format(
+    const formatted = formatNameList(
       selectedDays.map((day) =>
         useShortNames && selectedDaysCount > shortDayNameAfter ? day.shortName : day.name
       )

@@ -10,6 +10,7 @@ import RowInfo from '../../../../components/Row/RowInfo'
 import RowInfoHeader from '../../../../components/Row/RowInfoHeader'
 import RowInfoHeading from '../../../../components/Row/RowInfoHeading'
 import BaseTag from '../../../../components/Tag/BaseTag'
+import {OrgUserRoleLabel} from '../../../../types/constEnums'
 import {cn} from '../../../../ui/cn'
 import lazyPreload from '../../../../utils/lazyPreload'
 import LeaveOrgModal from '../LeaveOrgModal/LeaveOrgModal'
@@ -74,7 +75,7 @@ const BillingLeader = (props: Props) => {
         </RowInfoHeader>
       </RowInfo>
       {billingLeader.role === 'ORG_ADMIN' && (
-        <BaseTag className='bg-gold-500 text-white'>Org Admin</BaseTag>
+        <BaseTag className='bg-gold-500 text-white'>{OrgUserRoleLabel.ORG_ADMIN}</BaseTag>
       )}
       <RowActions>
         <div className='flex items-center justify-end'>

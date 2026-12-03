@@ -1,4 +1,10 @@
 """
-A single search result — may be a page, discussion topic, meeting template, or fixed activity
+A single search result — may be a page, discussion topic, meeting template, fixed activity, or organization
 """
-union SearchResultItem = Page | Discussion | PromptTemplate | PokerTemplate | FixedActivity
+union SearchResultItem =
+  | Page
+  | Discussion
+  | PromptTemplate
+  | PokerTemplate
+  | FixedActivity
+  | Organization

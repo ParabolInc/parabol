@@ -21,6 +21,7 @@ import BaseTag from '../../../../components/Tag/BaseTag'
 import InactiveTag from '../../../../components/Tag/InactiveTag'
 import RoleTag from '../../../../components/Tag/RoleTag'
 import defaultUserAvatar from '../../../../styles/theme/images/avatar-user.svg'
+import {OrgUserRoleLabel} from '../../../../types/constEnums'
 import lazyPreload from '../../../../utils/lazyPreload'
 import LeaveOrgModal from '../LeaveOrgModal/LeaveOrgModal'
 import RemoveFromOrgModal from '../RemoveFromOrgModal/RemoveFromOrgModal'
@@ -65,8 +66,10 @@ const UserInfo = ({preferredName, email, isBillingLeader, isOrgAdmin, inactive}:
   <RowInfo className='pl-0'>
     <RowInfoHeader>
       <RowInfoHeading>{preferredName}</RowInfoHeading>
-      {isBillingLeader && <RoleTag>Billing Leader</RoleTag>}
-      {isOrgAdmin && <BaseTag className='bg-gold-500 text-white'>Org Admin</BaseTag>}
+      {isBillingLeader && <RoleTag>{OrgUserRoleLabel.BILLING_LEADER}</RoleTag>}
+      {isOrgAdmin && (
+        <BaseTag className='bg-gold-500 text-white'>{OrgUserRoleLabel.ORG_ADMIN}</BaseTag>
+      )}
       {inactive && !isBillingLeader && !isOrgAdmin && <InactiveTag>Inactive</InactiveTag>}
     </RowInfoHeader>
     <RowInfoLink href={`mailto:${email}`} title='Send an email'>

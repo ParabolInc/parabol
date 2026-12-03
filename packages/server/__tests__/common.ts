@@ -604,14 +604,14 @@ export const subscribeToNotifications = async (token: string, query: string) => 
     protocols: 'graphql-transport-ws',
     headers: {cookie: `__Host-Http-authToken=${token}`}
   })
-  const messages: {type: string; payload?: any}[] = []
+  const messages: {id?: string; type: string; payload?: any}[] = []
   const listeners: (() => void)[] = []
   socket.addEventListener('message', (event) => {
     messages.push(JSON.parse(String(event.data)))
     listeners.forEach((listener) => listener())
   })
-  const waitFor = (predicate: (message: {type: string; payload?: any}) => boolean) =>
-    new Promise<{type: string; payload?: any}>((resolve) => {
+  const waitFor = (predicate: (message: {id?: string; type: string; payload?: any}) => boolean) =>
+    new Promise<{id?: string; type: string; payload?: any}>((resolve) => {
       const check = () => {
         const message = messages.find(predicate)
         if (message) resolve(message)
@@ -631,4 +631,18 @@ export const subscribeToNotifications = async (token: string, query: string) => 
   )
   await waitFor(({type, payload}) => type === 'ping' && payload?.ackId === 'listening')
   return {socket, waitFor, messages}
+}
+
+export const sendOverSocket = async (
+  {socket, waitFor}: Awaited<ReturnType<typeof subscribeToNotifications>>,
+  query: string,
+  variables?: Record<string, any>
+) => {
+  const docId = await persistQuery(query)
+  const operationId = crypto.randomUUID()
+  socket.send(
+    JSON.stringify({id: operationId, type: 'subscribe', payload: {query: '', docId, variables}})
+  )
+  const {payload} = await waitFor(({id, type}) => id === operationId && type === 'next')
+  return payload
 }

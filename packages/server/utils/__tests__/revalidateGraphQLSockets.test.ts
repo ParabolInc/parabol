@@ -7,9 +7,8 @@ import {Logger} from '../Logger'
 import SubscriptionIterator from '../SubscriptionIterator'
 
 const mockGetActiveTeamIds = jest.fn<Promise<string[]>, [string]>()
-jest.mock('../../postgres/queries/getActiveTeamIds', () => ({
-  __esModule: true,
-  default: (userId: string) => mockGetActiveTeamIds(userId)
+jest.mock('../getActiveTeamIds', () => ({
+  getActiveTeamIds: (userId: string) => mockGetActiveTeamIds(userId)
 }))
 
 const SERVICE_RESTART = 1012

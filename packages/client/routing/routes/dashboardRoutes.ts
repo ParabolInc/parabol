@@ -62,7 +62,7 @@ export const meetingsIdleRoute = createRoute({
     )
     const flagRead = await atmosphere.fetchQuery<IdleMeetingsRouteQuery>(idleMeetingsRouteQuery, {})
     if (flagRead instanceof Error || !getIsActivitiesEnabled(flagRead.viewer.organizations)) {
-      throw redirect({to: '/meetings', replace: true})
+      throw redirect({to: '/meetings', search: true, replace: true})
     }
     return {queryRef}
   },

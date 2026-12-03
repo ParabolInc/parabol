@@ -5,6 +5,59 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 This CHANGELOG follows conventions [outlined here](http://keepachangelog.com/).
 
+## [16.12.0](https://github.com/ParabolInc/parabol/compare/v16.11.0...v16.12.0) (2026-12-02)
+
+
+### Added
+
+* **support:** add the staff support inbox at /admin/support, off by default ([#14489](https://github.com/ParabolInc/parabol/issues/14489)) ([a0a19fa](https://github.com/ParabolInc/parabol/commit/a0a19faad63cd5436a3a013318dfad7c32796e24))
+* **support:** reply, add notes, resolve and add people from the staff inbox ([#14492](https://github.com/ParabolInc/parabol/issues/14492)) ([11756dd](https://github.com/ParabolInc/parabol/commit/11756dda128ba44deb7077a68c0e1b5999a45947))
+
+
+### Fixed
+
+* **activities:** turn idle meeting groups like a Pages details toggle ([#14495](https://github.com/ParabolInc/parabol/issues/14495)) ([8e97956](https://github.com/ParabolInc/parabol/commit/8e97956651b52c7634f06cb4a20520c8f0abf416))
+
+## [16.11.0](https://github.com/ParabolInc/parabol/compare/v16.10.1...v16.11.0) (2026-12-01)
+
+
+### Added
+
+* **activities:** end picked idle meetings from the review bar ([#14462](https://github.com/ParabolInc/parabol/issues/14462)) ([c2a2bcb](https://github.com/ParabolInc/parabol/commit/c2a2bcbb2a3ae8de1620817d533d886b8ee04f61))
+* **activities:** review idle meetings, grouped by age ([#14440](https://github.com/ParabolInc/parabol/issues/14440)) ([f5582d2](https://github.com/ParabolInc/parabol/commit/f5582d2915661bec49813a45ab881403bce33702))
+* **notifications:** let the coming Notifications page mark many notifications read at once ([#14444](https://github.com/ParabolInc/parabol/issues/14444)) ([0b790eb](https://github.com/ParabolInc/parabol/commit/0b790eb63c0934810afa16ecba2296cb567ca3d0))
+* **server:** delete 20 deprecated API fields ([#14472](https://github.com/ParabolInc/parabol/issues/14472)) ([831d3c8](https://github.com/ParabolInc/parabol/commit/831d3c88157775f33db8171e1c546d47eb3af218))
+* **server:** remove the deprecated userErrors fields ([#14468](https://github.com/ParabolInc/parabol/issues/14468)) ([840fa83](https://github.com/ParabolInc/parabol/commit/840fa83bb1a3471ed09ba00bb4c418a58840e160))
+* **support:** let Parabol staff list every support conversation, off by default ([#14466](https://github.com/ParabolInc/parabol/issues/14466)) ([d52cd4f](https://github.com/ParabolInc/parabol/commit/d52cd4f33959ba2f5915c6f04df286f7ec7f8a27))
+* **support:** let Parabol staff reply, add notes, resolve and start conversations, off by default ([#14471](https://github.com/ParabolInc/parabol/issues/14471)) ([25e61f7](https://github.com/ParabolInc/parabol/commit/25e61f76684c2b8ceaa2f22961a41b65fbeaa5cd))
+* **support:** show Parabol staff who is in a support conversation, off by default ([#14464](https://github.com/ParabolInc/parabol/issues/14464)) ([acaf914](https://github.com/ParabolInc/parabol/commit/acaf9147b66c2f3da8b130541d2f0485ac0633c8))
+* **tasks:** pick who owns a task while drafting it in the discussion panel ([#14453](https://github.com/ParabolInc/parabol/issues/14453)) ([9f584af](https://github.com/ParabolInc/parabol/commit/9f584af21f363cda417d2eab9565024ab5bcc134))
+
+
+### Fixed
+
+* **client:** send a mount effect's mutation once when React reruns it ([#14406](https://github.com/ParabolInc/parabol/issues/14406)) ([3cdea5e](https://github.com/ParabolInc/parabol/commit/3cdea5e7437201d701844f9e1af895dadb2b4143))
+* **demo:** list teammates in the retro demo's task owner menu ([#14458](https://github.com/ParabolInc/parabol/issues/14458)) ([20d7e80](https://github.com/ParabolInc/parabol/commit/20d7e8044e27a5fb44202597d94a238743536289))
+* **email:** verify the SMTP server certificate when MAIL_SMTP_USE_TLS is on ([#14442](https://github.com/ParabolInc/parabol/issues/14442)) ([de9384c](https://github.com/ParabolInc/parabol/commit/de9384c70559c8c13862f3ac5d66718d8dee6486))
+* **meetings:** skip transcript lookups when someone ends a meeting idle over a week ([#14450](https://github.com/ParabolInc/parabol/issues/14450)) ([c8a9943](https://github.com/ParabolInc/parabol/commit/c8a99436c418c5ad81b4f761aa05d6f5212cf97c))
+* **menus:** let arrow keys move between a menu's search box and its items ([#14457](https://github.com/ParabolInc/parabol/issues/14457)) ([2e18ea3](https://github.com/ParabolInc/parabol/commit/2e18ea3cda3df05c863c6f341f48c55b8d93dc75))
+* **notifications:** send the unread count with new notifications, and notify only teammates ([#14445](https://github.com/ParabolInc/parabol/issues/14445)) ([5f5cbdb](https://github.com/ParabolInc/parabol/commit/5f5cbdb4058614024d169bedbb54b902f173ef26))
+* **notifications:** show every new notification right away ([#14446](https://github.com/ParabolInc/parabol/issues/14446)) ([6607171](https://github.com/ParabolInc/parabol/commit/660717124f6e435d15879396d79cbc8fcfa218b5))
+* self-hostd license requires 14 days action ([#14465](https://github.com/ParabolInc/parabol/issues/14465)) ([58e735f](https://github.com/ParabolInc/parabol/commit/58e735f9a82bb44e0fd353cbe623c79ab04eaecb))
+* **server:** send a new session token when SCIM changes someone's teams ([#14449](https://github.com/ParabolInc/parabol/issues/14449)) ([0a70f9a](https://github.com/ParabolInc/parabol/commit/0a70f9afb2e3a4b82d13a74081f7df17ff00ffe1))
+* **server:** send the unread count when SCIM changes someone's teams ([#14460](https://github.com/ParabolInc/parabol/issues/14460)) ([1b498f2](https://github.com/ParabolInc/parabol/commit/1b498f249bb644fb9ee21ab52290bc735af6f3e0))
+* **tasks:** keep task columns from widening when a card is hovered ([#14448](https://github.com/ParabolInc/parabol/issues/14448)) ([753e899](https://github.com/ParabolInc/parabol/commit/753e899337aae013c89f63d1282e1e22d6b31fc7))
+* **tasks:** keep the task watermark under the meeting bar ([#14459](https://github.com/ParabolInc/parabol/issues/14459)) ([022b1be](https://github.com/ParabolInc/parabol/commit/022b1be7011dbc4dcaf740cdcb883df55b54c34a))
+
+
+### Changed
+
+* **activities:** add the helpers that end idle meetings ([#14454](https://github.com/ParabolInc/parabol/issues/14454)) ([0b0ba42](https://github.com/ParabolInc/parabol/commit/0b0ba421ba7482d734091ec8eae0a12c3ed8a395))
+* **activities:** hand picked idle meetings to the end run ([#14461](https://github.com/ParabolInc/parabol/issues/14461)) ([683349f](https://github.com/ParabolInc/parabol/commit/683349f3e08020ac35d773bae6066321447c9515))
+* **activities:** keep every pick change on the idle review ([#14455](https://github.com/ParabolInc/parabol/issues/14455)) ([f4d02d9](https://github.com/ParabolInc/parabol/commit/f4d02d95cbb098b95fab5d5cd9125fe6a09ccd66))
+* **billing:** remove the dead teams-limit lock job ([#14443](https://github.com/ParabolInc/parabol/issues/14443)) ([b13b385](https://github.com/ParabolInc/parabol/commit/b13b385e60ff5a0055ba4877a32a1ea9b2b905ab))
+* **server:** move 24 deprecation dates to Dec 18 ([#14469](https://github.com/ParabolInc/parabol/issues/14469)) ([eb911fa](https://github.com/ParabolInc/parabol/commit/eb911fa803e6ca1f56569130114c91e1c697ea66))
+
 ## [16.10.1](https://github.com/ParabolInc/parabol/compare/v16.10.0...v16.10.1) (2026-12-01)
 
 

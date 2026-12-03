@@ -20,9 +20,8 @@ jest.mock('../getRedis', () => ({
 }))
 
 const mockGetActiveTeamIds = jest.fn<Promise<string[]>, [string]>()
-jest.mock('../../postgres/queries/getActiveTeamIds', () => ({
-  __esModule: true,
-  default: (userId: string) => mockGetActiveTeamIds(userId)
+jest.mock('../getActiveTeamIds', () => ({
+  getActiveTeamIds: (userId: string) => mockGetActiveTeamIds(userId)
 }))
 
 const VIEWER_ID = 'upgradingViewer'
