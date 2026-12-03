@@ -35,11 +35,6 @@ const DiscussionMentioned = (props: Props) => {
           stage {
             __typename
             id
-            ... on TeamPromptResponseStage {
-              response {
-                id
-              }
-            }
           }
         }
       }
@@ -51,14 +46,16 @@ const DiscussionMentioned = (props: Props) => {
   const authorPicture = author ? author.picture : anonymousAvatar
   const authorName = author ? author.preferredName : 'Anonymous'
   const {stage} = discussion
-  const {id: stageId, response} = stage ?? {}
   const {id: meetingId, name: meetingName} = meeting
 
-  const directUrl = stageId ? fromStageIdToUrl(stageId, meeting) : `/meet/${meetingId}`
+  const directUrl = stage ? fromStageIdToUrl(stage.id, meeting) : `/meet/${meetingId}`
 
   const goThere = () => {
     navigate({
-      href: response ? `${directUrl}?responseId=${encodeURIComponent(response.id)}` : directUrl
+      href:
+        stage?.__typename === 'TeamPromptResponseStage'
+          ? `${directUrl}?stageId=${encodeURIComponent(stage.id)}`
+          : directUrl
     })
   }
 

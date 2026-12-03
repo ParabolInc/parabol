@@ -66,7 +66,8 @@ const TeamPromptMobileMeeting = ({meetingRef}: Props) => {
   const hasViewerShared = !!getMemberSharedAt(viewerStage?.responses ?? [])
   const {shared, waiting} = sortTeamStages(stages, viewerId)
   const location = useLocation()
-  const hasResponseLink = new URLSearchParams(location.searchStr).has('responseId')
+  const searchParams = new URLSearchParams(location.searchStr)
+  const hasResponseLink = searchParams.has('responseId') || searchParams.has('stageId')
   const [activeTab, setActiveTab] = useState<TeamPromptMobileTab>(
     hasViewerShared || !!endedAt || hasResponseLink || !viewerStage ? 'team' : 'mine'
   )

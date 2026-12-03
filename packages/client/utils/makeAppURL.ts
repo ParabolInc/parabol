@@ -9,6 +9,7 @@ interface Options {
   searchParams?: {
     openNotifs?: string
     responseId?: string
+    stageId?: string
     redirectTo?: string
     email?: string
     share?: boolean
