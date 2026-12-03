@@ -43,8 +43,7 @@ module.exports = {
   externals: [
     nodeExternals({
       allowlist: [/parabol-client/, /parabol-server/]
-    }),
-    {sharp: 'commonjs sharp'}
+    })
   ],
   plugins: [
     new webpack.DefinePlugin({
