@@ -1,3 +1,4 @@
+import {useEditorState} from '@tiptap/react'
 import useEventCallback from '../../hooks/useEventCallback'
 import {useTipTapCommentEditor} from '../../hooks/useTipTapCommentEditor'
 import {emptyBlockContent} from '../../shared/tiptap/emptyBlockContent'
@@ -9,7 +10,8 @@ const useSupportComposerEditor = (placeholder: string, onEnter: () => void) => {
     onEnter: stableEnter,
     onEscape: () => editor?.commands.blur()
   })
-  return {editor}
+  const isEmpty = useEditorState({editor, selector: ({editor}) => editor?.isEmpty ?? true})
+  return {editor, isEmpty}
 }
 
 export default useSupportComposerEditor

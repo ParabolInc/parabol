@@ -24,7 +24,7 @@ interface Params {
     dateField: 'createdAt' | 'updatedAt'
   } | null
   teamIds: [string, ...string[]]
-  type: Exclude<SearchTypeEnum, 'page'>
+  type: Exclude<SearchTypeEnum, 'page' | 'organization'>
 }
 
 export const getEmbeddingsByRRF = async (params: Params) => {
