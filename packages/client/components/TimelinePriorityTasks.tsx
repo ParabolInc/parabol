@@ -9,6 +9,8 @@ import {useMemo} from 'react'
 import {useFragment} from 'react-relay'
 import {Whatshot} from '~/ui/icons'
 import type {TimelinePriorityTasks_viewer$key} from '../__generated__/TimelinePriorityTasks_viewer.graphql'
+import type {TaskStatusEnum} from '../__generated__/UpdateTaskMutation.graphql'
+import DraggableTaskWrapper from '../containers/TaskCard/DraggableTaskWrapper'
 import useAtmosphere from '../hooks/useAtmosphere'
 import useEventCallback from '../hooks/useEventCallback'
 import UpdateTaskMutation from '../mutations/UpdateTaskMutation'
@@ -92,13 +94,15 @@ const TimelinePriorityTasks = (props: Props) => {
             </div>
             <div className='w-full' {...dropProvided.droppableProps} ref={dropProvided.innerRef}>
               {activeTasks.map((task, idx) => (
-                <NullableTask
-                  key={task.id}
-                  area='userDash'
-                  task={task}
-                  isDraggable
-                  draggableIndex={idx}
-                />
+                <DraggableTaskWrapper key={task.id} draggableId={task.id} index={idx}>
+                  {(dragSnapshot) => (
+                    <NullableTask
+                      area='userDash'
+                      task={task}
+                      isDraggingOver={dragSnapshot.draggingOver as TaskStatusEnum}
+                    />
+                  )}
+                </DraggableTaskWrapper>
               ))}
               {dropProvided.placeholder}
             </div>

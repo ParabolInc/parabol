@@ -2,7 +2,7 @@ import Highlight from '@tiptap/extension-highlight'
 import {TaskItem, TaskList} from '@tiptap/extension-list'
 import Mention from '@tiptap/extension-mention'
 import {Placeholder} from '@tiptap/extensions'
-import {type Editor, Extension, generateText, type JSONContent, useEditor} from '@tiptap/react'
+import {type Editor, Extension, type JSONContent, useEditor} from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import {useMemo} from 'react'
 import {useUploadUserAsset} from '~/mutations/useUploadUserAsset'
@@ -11,7 +11,7 @@ import {LoomExtension} from '../components/TipTapEditor/LoomExtension'
 import {TiptapLinkExtension} from '../components/TipTapEditor/TiptapLinkExtension'
 import {SafeTextStyleKit} from '../shared/tiptap/extensions/SafeTextStyleKit'
 import {SubscriptSuperscriptKit} from '../shared/tiptap/extensions/SubscriptSuperscriptKit'
-import {mentionConfig, serverTipTapExtensions} from '../shared/tiptap/serverTipTapExtensions'
+import {mentionConfig} from '../shared/tiptap/serverTipTapExtensions'
 import FileBlock from '../tiptap/extensions/fileBlock/FileBlock'
 import {FileUpload} from '../tiptap/extensions/fileUpload/FileUpload'
 import {fileUploadSettledMeta} from '../tiptap/extensions/fileUpload/onUploadTipTapFile'
@@ -145,8 +145,7 @@ export const useTipTapTaskEditor = (
       onBlur,
       onUpdate: ({transaction}) => {
         if (transaction.getMeta(fileUploadSettledMeta)) onUploadSettled?.()
-      },
-      autofocus: generateText(contentJSON, serverTipTapExtensions).length === 0
+      }
     },
     []
   )

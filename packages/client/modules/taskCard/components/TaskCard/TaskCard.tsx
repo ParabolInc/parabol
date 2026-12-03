@@ -113,12 +113,8 @@ const TaskCard = memo((props: Props) => {
   }
 
   useEffect(() => {
-    if (isDraggingOver) {
-      if (!editor.isEmpty) {
-        handleCardUpdate()
-      }
-    }
-  }, [!!isDraggingOver, editor, handleCardUpdate])
+    if (editor.isEmpty && editor.isEditable) editor.commands.focus()
+  }, [editor])
 
   const taskEditor = (
     <div
