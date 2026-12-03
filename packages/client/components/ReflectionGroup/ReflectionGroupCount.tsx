@@ -1,23 +1,38 @@
 import {motion, useReducedMotion} from 'motion/react'
-import {useRef} from 'react'
+import {useEffect, useRef, useState} from 'react'
 import useFloatAboveClone from '../../hooks/useFloatAboveClone'
-import RollingCount from './RollingCount'
+import RollingCount, {ROLL_DURATION} from './RollingCount'
 
 const FADE_IN_DURATION = 200
 
 interface Props {
   count: number
   isForming?: boolean
-  isHeld?: boolean
-  /** A card landing in the group, whose flying copy the count stays on top of */
+  /** A card landing in the group. The count rolls to its new number as the card lands */
   landingReflectionId?: string
+  landingMs?: number
+  /** The group is hidden, so the count mustn't float over what covers it */
+  isHidden?: boolean
 }
 
 const ReflectionGroupCount = (props: Props) => {
-  const {count, isForming, isHeld, landingReflectionId} = props
+  const {count, isForming, landingReflectionId, landingMs = 0, isHidden} = props
   const isReducedMotion = useReducedMotion()
   const ref = useRef<HTMLDivElement>(null)
-  useFloatAboveClone(ref, landingReflectionId)
+  const [rolledLandingId, setRolledLandingId] = useState<string | null>(null)
+  if (!landingReflectionId && rolledLandingId) {
+    setRolledLandingId(null)
+  }
+  const isHeld = !!landingReflectionId && rolledLandingId !== landingReflectionId
+  useEffect(() => {
+    if (!landingReflectionId) return
+    const timer = window.setTimeout(
+      () => setRolledLandingId(landingReflectionId),
+      Math.max(0, landingMs - ROLL_DURATION)
+    )
+    return () => window.clearTimeout(timer)
+  }, [landingReflectionId, landingMs])
+  useFloatAboveClone(ref, isHidden ? undefined : landingReflectionId)
   return (
     <motion.div
       ref={ref}

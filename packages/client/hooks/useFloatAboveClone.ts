@@ -53,6 +53,8 @@ const useFloatAboveClone = (
           bottom = Math.max(bottom, rect.bottom - clip.bottom)
           left = Math.max(left, clip.left - rect.left)
         })
+        // Copied every frame, so an animation in the element, like a rolling number, plays on the copy too
+        float.replaceChildren(...Array.from(anchor.cloneNode(true).childNodes))
         float.style.transform = `translate(${rect.left}px,${rect.top}px)`
         float.style.clipPath = `inset(${top}px ${right}px ${bottom}px ${left}px)`
         float.style.opacity = getComputedStyle(anchor).opacity

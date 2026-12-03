@@ -3,7 +3,7 @@ import {useEffect, useState} from 'react'
 import plural from '../../utils/plural'
 import RollingDigit from './RollingDigit'
 
-const ROLL_DURATION = 380
+export const ROLL_DURATION = 200
 const STEP_DURATION = 90
 
 interface Props {

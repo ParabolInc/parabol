@@ -262,8 +262,9 @@ const ReflectionGroup = (props: Props) => {
             ? 'idle'
             : null
 
-  const landingReflection = staticReflections.find((reflection) => reflection.isDropping)
-  const isCardLanding = !!landingReflection
+  const isCardLanding = staticReflections.some((reflection) => reflection.isDropping)
+  // Your own card lands from the moment you let go, before the server says it's no longer being dragged
+  const landingReflection = visibleReflections.find((reflection) => reflection.isDropping)
   const isLoneCardLifted =
     visibleReflections.length === 1 &&
     staticReflections.length === 0 &&
@@ -410,14 +411,13 @@ const ReflectionGroup = (props: Props) => {
                     key='count'
                     count={reflections.length}
                     isForming={isForming}
-                    // The count rolls once the card has landed, so the new number arrives with it
-                    isHeld={isCardLanding}
-                    landingReflectionId={
-                      // A group that's open or behind Spotlight is hidden, so its count mustn't float over them
-                      portalStatus === PortalStatus.Exited && !isBehindSpotlight
-                        ? landingReflection?.id
-                        : undefined
+                    landingReflectionId={landingReflection?.id}
+                    landingMs={
+                      landingReflection?.remoteDrag
+                        ? Times.REFLECTION_REMOTE_DROP_DURATION
+                        : Times.REFLECTION_DROP_DURATION
                     }
+                    isHidden={portalStatus !== PortalStatus.Exited || isBehindSpotlight}
                   />
                 )}
               </AnimatePresence>
