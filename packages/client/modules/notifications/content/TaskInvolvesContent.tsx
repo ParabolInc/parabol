@@ -34,7 +34,7 @@ const TaskInvolvesContent = ({notification: notificationRef, children}: Props) =
   )
   const {preferredName, picture} = changeAuthor.user
   return children({
-    avatar: {kind: 'person', name: preferredName, picture},
+    avatar: {kind: 'person', picture},
     message: (
       <>
         <b>{preferredName}</b> {involvement === 'MENTIONEE' ? 'mentioned you in' : 'assigned you'} a

@@ -35,12 +35,8 @@ const renderAvatar = async (source: NotificationAvatarSource, className?: string
 }
 
 test.each([
-  ['a person with a picture', {kind: 'person', name: 'Sam Kim', picture: 'sam.png'}, 'sam.png'],
-  [
-    'a person without a picture',
-    {kind: 'person', name: 'Sam Kim', picture: null},
-    'avatar-user.svg'
-  ],
+  ['a person with a picture', {kind: 'person', picture: 'sam.png'}, 'sam.png'],
+  ['a person without a picture', {kind: 'person', picture: null}, 'avatar-user.svg'],
   ['an anonymous author', {kind: 'anonymous'}, 'anonymous-avatar.svg'],
   ['Parabol', {kind: 'parabol'}, 'mark-color.svg'],
   [
@@ -68,7 +64,7 @@ test('an organization with a picture shows it', async () => {
 })
 
 test('a person whose picture never loads falls back to the default user image', async () => {
-  const avatar = await renderAvatar({kind: 'person', name: 'Sam Kim', picture: 'sam.png'})
+  const avatar = await renderAvatar({kind: 'person', picture: 'sam.png'})
   await act(async () => {
     await sleep(250)
   })
@@ -78,7 +74,7 @@ test('a person whose picture never loads falls back to the default user image', 
 })
 
 test.each([
-  ['a person', {kind: 'person', name: 'Sam Kim', picture: null}],
+  ['a person', {kind: 'person', picture: null}],
   ['an anonymous author', {kind: 'anonymous'}],
   ['Parabol', {kind: 'parabol'}],
   ['an organization', {kind: 'organization', picture: null}]

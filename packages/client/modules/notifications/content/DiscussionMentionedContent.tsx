@@ -37,7 +37,7 @@ const DiscussionMentionedContent = ({notification: notificationRef, children}: P
   )
   const authorName = author?.preferredName ?? 'Anonymous'
   const avatar: NotificationAvatarSource = author
-    ? {kind: 'person', name: authorName, picture: author.picture}
+    ? {kind: 'person', picture: author.picture}
     : {kind: 'anonymous'}
   return children({
     avatar,

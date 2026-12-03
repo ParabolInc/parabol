@@ -1,7 +1,7 @@
 import type {ReactNode} from 'react'
 
 export type NotificationAvatarSource =
-  | {kind: 'person'; name: string; picture: string | null}
+  | {kind: 'person'; picture: string | null}
   | {kind: 'anonymous'}
   | {kind: 'parabol'}
   | {kind: 'organization'; picture: string | null}

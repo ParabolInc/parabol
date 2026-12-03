@@ -68,7 +68,7 @@ test.each([
       boldTexts: ['Sam Kim', 'C Team'],
       place: 'C Team',
       action: {label: 'Open C Team’s tasks', href: '/team/team1'},
-      avatar: {kind: 'person', name: 'Sam Kim', picture: 'sam.png'}
+      avatar: {kind: 'person', picture: 'sam.png'}
     }
   ],
   [
@@ -139,16 +139,16 @@ test.each([
       action: {label: 'See the discussion', href: '/meet/standup1/responses?responseId=response1'}
     }
   ]
-])('describes %s', (_caseName, ContentComponent, fixture, expected) => {
+])('describes %s', (_caseName, ContentComponent, fixture, expectedContent) => {
   mockFragmentData = fixture
-  const captured = captureNotificationContent((render) => (
+  const capturedNotification = captureNotificationContent((render) => (
     <ContentComponent notification={{} as never}>{render}</ContentComponent>
   ))
   expect({
-    ...captured.content,
-    messageText: captured.messageText,
-    boldTexts: captured.boldTexts
-  }).toMatchObject(expected)
+    ...capturedNotification.content,
+    messageText: capturedNotification.messageText,
+    boldTexts: capturedNotification.boldTexts
+  }).toMatchObject(expectedContent)
 })
 
 test('lists the types the page can show', () => {

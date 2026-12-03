@@ -14,13 +14,13 @@ export const captureNotificationContent = (
   element: (render: NotificationContentRender) => ReactElement
 ) => {
   const capturedContents: NotificationContent[] = []
-  const rendered = renderIntoNewContainer(
+  const renderedContentComponent = renderIntoNewContainer(
     element((content) => {
       capturedContents.push(content)
       return null
     })
   )
-  rendered.unmount()
+  renderedContentComponent.unmount()
   const [content] = capturedContents
   if (!content) throw new Error('The content component never called its render prop')
   const renderedMessage = renderIntoNewContainer(<>{content.message}</>)

@@ -33,7 +33,7 @@ const ResponseMentionedContent = ({notification: notificationRef, children}: Pro
   )
   const {preferredName, picture} = response.user
   return children({
-    avatar: {kind: 'person', name: preferredName, picture},
+    avatar: {kind: 'person', picture},
     message: (
       <>
         <b>{preferredName}</b> mentioned you in their response in <b>{meeting.name}</b>
