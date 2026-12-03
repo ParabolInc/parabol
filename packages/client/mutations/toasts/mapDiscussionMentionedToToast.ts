@@ -3,8 +3,8 @@ import type {mapDiscussionMentionedToToast_notification$data} from '../../__gene
 import type {Snack} from '../../components/Snackbar'
 import type {OnNextNavigateContext} from '../../types/relayMutations'
 import findStageById from '../../utils/meetings/findStageById'
-import fromStageIdToUrl from '../../utils/meetings/fromStageIdToUrl'
 import getMeetingPathParams from '../../utils/meetings/getMeetingPathParams'
+import getMentionedDiscussionHref from '../../utils/meetings/getMentionedDiscussionHref'
 import makeNotificationToastKey from './makeNotificationToastKey'
 import type {UnmaskedNotification} from './mapNotificationToToast'
 
@@ -58,7 +58,7 @@ const mapDiscussionMentionedToToast = (
     return null
   }
 
-  const directUrl = stageId ? fromStageIdToUrl(stageId, meeting) : `/meet/${meetingId}`
+  const href = getMentionedDiscussionHref(meetingId, meeting, stage)
 
   return {
     key: makeNotificationToastKey(notificationId),
@@ -67,12 +67,7 @@ const mapDiscussionMentionedToToast = (
     action: {
       label: 'See the discussion',
       callback: () => {
-        navigate({
-          href:
-            stage?.__typename === 'TeamPromptResponseStage'
-              ? `${directUrl}?stageId=${encodeURIComponent(stage.id)}`
-              : directUrl
-        })
+        navigate({href})
       }
     }
   }

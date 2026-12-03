@@ -5,6 +5,7 @@ import NotificationAction from '~/components/NotificationAction'
 import type {ResponseReplied_notification$key} from '../__generated__/ResponseReplied_notification.graphql'
 import {useTipTapCommentEditor} from '../hooks/useTipTapCommentEditor'
 import anonymousAvatar from '../styles/theme/images/anonymous-avatar.svg'
+import getStandupResponseHref from '../utils/meetings/getStandupResponseHref'
 import NotificationTemplate from './NotificationTemplate'
 import {TipTapEditor} from './TipTapEditor/TipTapEditor'
 
@@ -43,7 +44,7 @@ const ResponseReplied = (props: Props) => {
 
   const {id: meetingId, name: meetingName} = meeting
   const goThere = () => {
-    navigate({href: `/meet/${meetingId}/responses?responseId=${encodeURIComponent(response.id)}`})
+    navigate({href: getStandupResponseHref(meetingId, response.id)})
   }
 
   const {editor} = useTipTapCommentEditor(comment.content, {
