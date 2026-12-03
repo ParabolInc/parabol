@@ -7,6 +7,7 @@ import type {NotificationsPage_viewer$key} from '../../../__generated__/Notifica
 import type {NotificationStatusEnum} from '../../../__generated__/useInboxNotifications_viewer.graphql'
 import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
+import backLinkClassName from '../../../ui/backLinkClassName'
 import sleep from '../../../utils/sleep'
 import type {NotificationContent} from '../content/NotificationContent'
 import NotificationsPage from '../NotificationsPage'
@@ -14,7 +15,7 @@ import type {InboxNotification} from '../useInboxNotifications'
 
 const mockBreakpoint = {isWide: true, listeners: new Set<() => void>()}
 const mockPaneMounts: string[] = []
-let mockInboxNotifications: InboxNotification[]
+const mockInbox = {notifications: [] as InboxNotification[], listeners: new Set<() => void>()}
 
 const MockPane = ({notificationId}: {notificationId: string}) => {
   useEffect(() => {
@@ -37,10 +38,19 @@ jest.mock('react-relay', () => ({
 }))
 jest.mock('../useInboxNotifications', () => ({
   __esModule: true,
-  default: () => ({
-    notifications: mockInboxNotifications,
-    unreadNotificationCount: mockInboxNotifications.filter(({status}) => status === 'UNREAD').length
-  })
+  default: () => {
+    const notifications: InboxNotification[] = jest.requireActual('react').useSyncExternalStore(
+      (onChange: () => void) => {
+        mockInbox.listeners.add(onChange)
+        return () => mockInbox.listeners.delete(onChange)
+      },
+      () => mockInbox.notifications
+    )
+    return {
+      notifications,
+      unreadNotificationCount: notifications.filter(({status}) => status === 'UNREAD').length
+    }
+  }
 }))
 jest.mock('../../../hooks/useBreakpoint', () => ({
   __esModule: true,
@@ -125,7 +135,7 @@ const renderPage = async ({
   initialEntry = '/notifications'
 }: RenderOptions) => {
   mockBreakpoint.isWide = isWide
-  mockInboxNotifications = notifications
+  mockInbox.notifications = notifications
   const router = createTestRouter({
     routes: {'/notifications': <NotificationsPage viewerRef={viewerRef} />, '/meetings': <div />},
     initialEntry
@@ -141,6 +151,21 @@ const resizeTo = async (isWide: boolean) => {
   mockBreakpoint.isWide = isWide
   await act(async () => {
     mockBreakpoint.listeners.forEach((notify) => notify())
+    await sleep(10)
+  })
+}
+
+const changeInbox = async (notifications: InboxNotification[]) => {
+  mockInbox.notifications = notifications
+  await act(async () => {
+    mockInbox.listeners.forEach((notify) => notify())
+    await sleep(10)
+  })
+}
+
+const goToBarePage = async (router: ReturnType<typeof createTestRouter>) => {
+  await act(async () => {
+    await router.navigate({to: '/notifications'})
     await sleep(10)
   })
 }
@@ -217,6 +242,7 @@ test('below 1024 px a selection hides the list and Back returns to it', async ()
   expect(backLink.querySelector('.sr-only')!.textContent).toBe('Back to ')
   expect(backLink.getAttribute('href')).toBe('/notifications')
   expect(backLink.getAttribute('aria-current')).toBeNull()
+  expect(backLink.className.startsWith(backLinkClassName)).toBe(true)
   expect(backLink.className).toContain('sidebar-left:hidden')
   expect(backLink.className).toContain('focus-visible:outline-accent-strong')
   await clickAndSettle(backLink)
@@ -263,16 +289,56 @@ test('moving the selection mounts a fresh pane for the new notification', async 
   expect(mockPaneMounts).toEqual(['n2', 'n3'])
 })
 
-test('arrives once per mount, so clearing the selection does not select again', async () => {
+test('a second navigation to the bare page selects the newest unread again', async () => {
   const {router} = await renderPage({isWide: true})
   expect(router.state.location.href).toBe('/notifications?notification=n2')
-  await act(async () => {
-    await router.navigate({to: '/notifications'})
-    await sleep(10)
-  })
+  await changeInbox([
+    makeNotification('n1', 'READ'),
+    makeNotification('n2', 'READ'),
+    makeNotification('n3', 'UNREAD')
+  ])
+  expect(router.state.location.href).toBe('/notifications?notification=n2')
+  await goToBarePage(router)
+  expect(router.state.location.href).toBe('/notifications?notification=n3')
+  expect(router.history.length).toBe(2)
+  expect(getPane()!.getAttribute('data-pane')).toBe('n3')
+  expect(mockPaneMounts).toEqual(['n2', 'n3'])
+})
+
+test('a navigation to the bare page selects the newest unread after a deep link too', async () => {
+  const {router} = await renderPage({isWide: true, initialEntry: '/notifications?notification=n1'})
+  expect(mockPaneMounts).toEqual(['n1'])
+  await goToBarePage(router)
+  expect(router.state.location.href).toBe('/notifications?notification=n2')
+  expect(mockPaneMounts).toEqual(['n1', 'n2'])
+})
+
+test('a navigation to the bare page below 1024 px selects nothing', async () => {
+  const {router} = await renderPage({isWide: false, initialEntry: '/notifications?notification=n1'})
+  await goToBarePage(router)
   expect(router.state.location.href).toBe('/notifications')
   expect(getPane()).toBeNull()
-  expect(mockPaneMounts).toEqual(['n2'])
+  expect(mockPaneMounts).toEqual(['n1'])
+})
+
+test('a list change alone selects nothing', async () => {
+  const {router} = await renderPage({isWide: true, notifications: readNotifications})
+  expect(getCaughtUpHeading()).toBeDefined()
+  await changeInbox([makeNotification('n9', 'UNREAD'), ...readNotifications])
+  expect(router.state.location.href).toBe('/notifications')
+  expect(router.history.length).toBe(1)
+  expect(getPane()).toBeNull()
+  expect(mockPaneMounts).toEqual([])
+})
+
+test('resizing back to wide at the same location selects nothing after a list change', async () => {
+  const {router} = await renderPage({isWide: true, notifications: readNotifications})
+  await changeInbox([makeNotification('n9', 'UNREAD'), ...readNotifications])
+  await resizeTo(false)
+  await resizeTo(true)
+  expect(router.state.location.href).toBe('/notifications')
+  expect(getPane()).toBeNull()
+  expect(mockPaneMounts).toEqual([])
 })
 
 test('selects on arrival when a narrow page becomes wide with nothing selected', async () => {
