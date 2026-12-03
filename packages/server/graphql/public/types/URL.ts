@@ -1,5 +1,6 @@
 import {GraphQLError} from 'graphql'
 import {Kind} from 'graphql/language'
+import isHttpUrl from '../../../utils/isHttpUrl'
 import type {UrlScalarConfig} from '../resolverTypes'
 
 const parseURL = (value: string) => {
@@ -11,8 +12,7 @@ const parseURL = (value: string) => {
   if (value.length > 2083) {
     throw new GraphQLError('URL is too long', {extensions: {code: 'BAD_USER_INPUT'}})
   }
-  // canParse allows https:example.com, but a browser can open that as a path on the current site
-  if (!/^\s*https?:\/\//i.test(value) || !globalThis.URL.canParse(value)) {
+  if (!isHttpUrl(value)) {
     throw new GraphQLError('Not a valid URL', {extensions: {code: 'BAD_USER_INPUT'}})
   }
   return value

@@ -2,10 +2,9 @@ import {Providers} from '~/types/constEnums'
 import type Atmosphere from '../../Atmosphere'
 import type {MenuMutationProps} from '../../hooks/useMutationProps'
 import AddTeamMemberIntegrationAuthMutation from '../../mutations/AddTeamMemberIntegrationAuthMutation'
-import {toSafeHref} from '../../shared/embed/normalizeEmbedUrl'
 import getOAuthPopupFeatures from '../../utils/getOAuthPopupFeatures'
 import makeHref from '../../utils/makeHref'
-import {ERROR_INVALID_SERVER_ADDRESS, ERROR_POPUP_BLOCKED} from '../../utils/oauthPopupError'
+import {ERROR_POPUP_BLOCKED} from '../../utils/oauthPopupError'
 
 class GitLabClientManager {
   static SCOPES = Providers.GITLAB_SCOPE
@@ -21,13 +20,7 @@ class GitLabClientManager {
     const providerState = Math.random().toString(36).substring(5)
 
     const redirectUri = makeHref('/auth/gitlab')
-    const uri = toSafeHref(
-      `${serverBaseUrl}/oauth/authorize?client_id=${clientId}&scope=${GitLabClientManager.SCOPES}&state=${providerState}&redirect_uri=${redirectUri}&response_type=code`
-    )
-    if (!uri) {
-      onError({message: ERROR_INVALID_SERVER_ADDRESS})
-      return
-    }
+    const uri = `${serverBaseUrl}/oauth/authorize?client_id=${clientId}&scope=${GitLabClientManager.SCOPES}&state=${providerState}&redirect_uri=${redirectUri}&response_type=code`
 
     const popup = window.open(
       uri,
