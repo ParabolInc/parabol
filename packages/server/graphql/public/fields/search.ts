@@ -34,20 +34,17 @@ const embedWithinBudget = async (embed: () => Promise<Float32Array | Error | und
   }
 }
 
-const SEARCH_CURSOR_ERROR = 'after must be an endCursor from the same search'
-
-const getPageSearchCursor = (after: string | null | undefined) => {
+const getSearchCursor = (
+  after: string | null | undefined,
+  allowedRankings: PageSearchRanking[]
+) => {
   if (!after) return null
   const cursor = decodePageSearchCursor(after)
-  if (!cursor) throw new GraphQLError(SEARCH_CURSOR_ERROR, {extensions: {code: 'BAD_USER_INPUT'}})
+  if (!cursor || !allowedRankings.includes(cursor.ranking))
+    throw new GraphQLError('after must be an endCursor from the same search', {
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
   return cursor
-}
-
-const getSearchOffset = (after: string | null | undefined, ranking: PageSearchRanking) => {
-  const cursor = getPageSearchCursor(after)
-  if (cursor && cursor.ranking !== ranking)
-    throw new GraphQLError(SEARCH_CURSOR_ERROR, {extensions: {code: 'BAD_USER_INPUT'}})
-  return cursor?.position ?? 0
 }
 export const search: NonNullable<UserResolvers['search']> = async (
   _source,
@@ -117,7 +114,7 @@ export const search: NonNullable<UserResolvers['search']> = async (
     }
     // show most recent for that user
     if (type === 'page') {
-      const recentOffset = getSearchOffset(after, 'recent')
+      const recentOffset = getSearchCursor(after, ['recent'])?.position ?? 0
       const results = await pg
         .selectFrom('PageAccess')
         .innerJoin('Page', 'PageAccess.pageId', `Page.id`)
@@ -191,10 +188,7 @@ export const search: NonNullable<UserResolvers['search']> = async (
     }
   }
   if (type === 'page') {
-    const pageCursor = getPageSearchCursor(after)
-    if (pageCursor?.ranking === 'recent' || (alpha === 0 && pageCursor?.ranking === 'fused')) {
-      throw new GraphQLError(SEARCH_CURSOR_ERROR, {extensions: {code: 'BAD_USER_INPUT'}})
-    }
+    const pageCursor = getSearchCursor(after, alpha === 0 ? ['keyword'] : ['fused', 'keyword'])
     const pageOffset = pageCursor?.position ?? 0
     const getKeywordResults = () =>
       getPagesByKeyword({
@@ -248,7 +242,7 @@ export const search: NonNullable<UserResolvers['search']> = async (
       return fallBackToKeyword('fused ranking failed', error)
     }
   }
-  const offset = getSearchOffset(after, 'fused')
+  const offset = getSearchCursor(after, ['fused'])?.position ?? 0
   const queryVector = await publishToEmbedder({
     jobType: 'userQuery:start',
     dataLoader,
