@@ -1,6 +1,5 @@
-import {useEditorState} from '@tiptap/react'
 import SendCommentButton from '../../components/SendCommentButton'
-import {TipTapEditor} from '../../components/TipTapEditor/TipTapEditor'
+import SupportComposerField from './SupportComposerField'
 import useSupportComposerEditor from './useSupportComposerEditor'
 
 interface Props {
@@ -17,20 +16,15 @@ const SupportComposer = ({placeholder, isSubmitting, onSend}: Props) => {
       if (JSON.stringify(editor.getJSON()) === sentContent) editor.commands.clearOnSubmit()
     })
   }
-  const {editor} = useSupportComposerEditor(placeholder, send)
-  const isEmpty = useEditorState({editor, selector: ({editor}) => editor?.isEmpty ?? true})
+  const {editor, isEmpty} = useSupportComposerEditor(placeholder, send)
   if (!editor) return null
   return (
-    <div className='flex items-end rounded-md border border-hairline-field bg-surface-input'>
-      <TipTapEditor
-        editor={editor}
-        className='max-h-60 min-w-0 grow overflow-auto px-3 py-3 text-fg-primary'
-      />
+    <SupportComposerField editor={editor}>
       <SendCommentButton
         commentSubmitState={isEmpty || isSubmitting ? 'idle' : 'typing'}
         onSubmit={send}
       />
-    </div>
+    </SupportComposerField>
   )
 }
 

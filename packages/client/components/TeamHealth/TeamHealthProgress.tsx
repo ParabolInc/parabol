@@ -82,9 +82,7 @@ const TeamHealthProgress = (props: Props) => {
         {respondentCount} of {total} teammates voted
       </div>
       {pendingNames.length > 0 && (
-        <div className='text-fg-muted text-sm'>
-          Still waiting on {formatNameList(pendingNames, 'conjunction')}
-        </div>
+        <div className='text-fg-muted text-sm'>Still waiting on {formatNameList(pendingNames)}</div>
       )}
     </div>
   )

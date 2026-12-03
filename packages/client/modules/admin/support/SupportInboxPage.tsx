@@ -2,7 +2,10 @@ import {Outlet, useMatchRoute} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
 import {type PreloadedQuery, usePreloadedQuery} from 'react-relay'
 import type {SupportInboxPageQuery} from '../../../__generated__/SupportInboxPageQuery.graphql'
+import {Button} from '../../../ui/Button/Button'
 import {cn} from '../../../ui/cn'
+import {useDialogState} from '../../../ui/Dialog/useDialogState'
+import NewSupportThreadDialog from './NewSupportThreadDialog'
 import StaffSupportHeader from './StaffSupportHeader'
 import SupportInboxList from './SupportInboxList'
 import SupportInboxTabs from './SupportInboxTabs'
@@ -33,6 +36,7 @@ const SupportInboxPage = ({queryRef}: Props) => {
   const {filter, search} = queryRef.variables
   const matchRoute = useMatchRoute()
   const isThreadOpen = !!matchRoute({to: '/admin/support/$threadId'})
+  const newThreadDialog = useDialogState()
   return (
     <div className='flex h-dvh flex-col bg-surface-well'>
       <StaffSupportHeader />
@@ -44,9 +48,14 @@ const SupportInboxPage = ({queryRef}: Props) => {
             isThreadOpen ? 'hidden' : 'flex'
           )}
         >
-          <div className='px-4 pt-4 pb-2'>
-            <h2 className='m-0 font-semibold text-base text-fg-primary'>Inbox</h2>
-            <p className='m-0 text-fg-secondary text-sm'>Shared by all Parabol staff</p>
+          <div className='flex items-start gap-3 px-4 pt-4 pb-2'>
+            <div className='min-w-0 flex-1'>
+              <h2 className='m-0 font-semibold text-base text-fg-primary'>Inbox</h2>
+              <p className='m-0 text-fg-secondary text-sm'>Shared by all Parabol staff</p>
+            </div>
+            <Button variant='outline' size='sm' onClick={newThreadDialog.open}>
+              New thread
+            </Button>
           </div>
           {supportInbox && <SupportInboxTabs inbox={supportInbox} filter={filter} />}
           <SupportInboxList
@@ -65,6 +74,7 @@ const SupportInboxPage = ({queryRef}: Props) => {
           <Outlet />
         </div>
       </div>
+      <NewSupportThreadDialog isOpen={newThreadDialog.isOpen} onClose={newThreadDialog.close} />
     </div>
   )
 }

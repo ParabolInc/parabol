@@ -6,7 +6,8 @@ import type {OAuthScopeEnum, SearchTypeEnum, UserSearchArgs} from '../resolverTy
 const SEARCH_TYPE_SCOPES = {
   page: 'pages:read',
   meetingTemplate: 'templates:read',
-  retrospectiveDiscussionTopic: 'meetings:read'
+  retrospectiveDiscussionTopic: 'meetings:read',
+  organization: 'orgs:read'
 } as const satisfies Record<SearchTypeEnum, OAuthScopeEnum>
 
 export const hasSearchTypeScope = rule('hasSearchTypeScope', {cache: 'no_cache'})(
