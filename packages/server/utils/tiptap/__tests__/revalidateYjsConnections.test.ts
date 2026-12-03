@@ -148,7 +148,7 @@ test('closes only the connection of the session that signed out', async () => {
   const otherDevice = makeConnection(collaboratorId)
   openPage(pageId, [signedOut, otherDevice])
 
-  await blacklistJWTSession(signedOut.context.jti, toEpochSeconds(new Date()) + 3600)
+  await blacklistJWTSession(signedOut.context.jti)
   await revalidateYjsConnections({userIds: [collaboratorId]})
   await settle()
 

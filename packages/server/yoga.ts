@@ -37,6 +37,7 @@ import {useErrorLogging} from './utils/useErrorLogging'
 import {useNestedSchemaFallback} from './utils/useNestedSchemaFallback'
 import {useRemoveDuplicateTransferEncoding} from './utils/useRemoveDuplicateTransferEncoding'
 import {useSchemaLink} from './utils/useSchemaLink'
+import {useSocketSubscriptions} from './utils/useSocketSubscriptions'
 import {useVendorWait} from './utils/vendorWait'
 
 type OperationResolvers = QueryResolvers & MutationResolvers
@@ -132,6 +133,8 @@ export const yoga = createYoga<ServerContext, UserContext>({
   maskedErrors: {maskError: maskErrorWithTraceId},
   maxRequestBodySize: MAX_REQUEST_BODY_SIZE,
   plugins: [
+    // first, so a refused subscription never starts a trace span that only its subscribe would end
+    useSocketSubscriptions,
     useRemoveDuplicateTransferEncoding,
     useSchemaLink,
     useNestedSchemaFallback(),
