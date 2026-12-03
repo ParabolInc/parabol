@@ -49,14 +49,6 @@ const getSearchOffset = (after: string | null | undefined, ranking: PageSearchRa
     throw new GraphQLError(SEARCH_CURSOR_ERROR, {extensions: {code: 'BAD_USER_INPUT'}})
   return cursor?.position ?? 0
 }
-
-const getRecentOffset = (after: string | null | undefined) => {
-  if (!after) return 0
-  const cursor = decodePageSearchCursor(after)
-  if (cursor?.ranking !== 'recent')
-    throw new GraphQLError(SEARCH_CURSOR_ERROR, {extensions: {code: 'BAD_USER_INPUT'}})
-  return cursor.position
-}
 export const search: NonNullable<UserResolvers['search']> = async (
   _source,
   {
@@ -113,6 +105,7 @@ export const search: NonNullable<UserResolvers['search']> = async (
     : (pageTeamIds ?? ['aGhostTeam', ...authToken.tms])
 
   if (query.length === 0) {
+    const recentOffset = getSearchOffset(after, 'recent')
     const noQueryEdge = {
       score: {
         keyword: 0,
@@ -125,7 +118,6 @@ export const search: NonNullable<UserResolvers['search']> = async (
     }
     // show most recent for that user
     if (type === 'page') {
-      const recentOffset = getSearchOffset(after, 'recent')
       const results = await pg
         .selectFrom('PageAccess')
         .innerJoin('Page', 'PageAccess.pageId', `Page.id`)
@@ -171,7 +163,6 @@ export const search: NonNullable<UserResolvers['search']> = async (
         edges
       }
     }
-    const recentOffset = getRecentOffset(after)
     const results = await pg
       .selectFrom('EmbeddingsMetadata')
       .where('EmbeddingsMetadata.objectType', '=', type)
