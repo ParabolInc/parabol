@@ -12,7 +12,7 @@ export const mockModelIdDefinitionsWithStandIn = () => {
     ...actual,
     modelIdDefinitions: {
       ...actual.modelIdDefinitions,
-      [STAND_IN_MODEL_ID]: {...harrier, tableSuffix: 'standIn', relatedDiscussionPrompt: null}
+      [STAND_IN_MODEL_ID]: {...harrier, tableSuffix: 'standIn'}
     }
   }
 }

@@ -50,8 +50,8 @@ environment variables, here given with example configuration:
 
 ## Embedding models
 
-`ai_models/modelIdDefinitions` holds each model's settings: its tables, its page
-chunker, its prompts, and its cut-offs for page search, template search, Related
+`ai_models/modelIdDefinitions` holds each model's settings: its tables, its
+prompts, and its cut-offs for page search, template search, Related
 Discussions and Similar Wording. A cut-off only means something for the model it
 was tuned on, so a new model brings its own.
 

@@ -96,12 +96,10 @@ export const modelIdDefinitions = {
     precision: 16,
     tableSuffix: 'harrier270m',
     languages: embeddingLanguages,
-    chunker: 'sections',
     pageVectorFloor: 0.4,
     pageAlpha: 0.005,
     searchPrompt:
       'Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery: ',
-    discussionText: 'plain',
     relatedDiscussionPrompt:
       'Instruct: Given a topic from a team retrospective, retrieve past topics about the same issue\nQuery: ',
     relatedDiscussionFloor: 0.62,

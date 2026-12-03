@@ -31,15 +31,3 @@ export const planChunkReuse = (
   })
   return {deleteIds: [...unclaimed.values()].flat().map(({id}) => id), toEmbed}
 }
-
-export const planPositionalReuse = (
-  existing: ExistingChunk[],
-  embedTexts: string[]
-): ChunkReusePlan => ({
-  deleteIds: existing
-    .filter(({chunkNumber}) => (chunkNumber ?? -1) >= embedTexts.length)
-    .map(({id}) => id),
-  toEmbed: embedTexts.flatMap((text, chunkIndex) =>
-    existing[chunkIndex]?.embedText === text ? [] : [{chunkIndex, chunkNumber: chunkIndex}]
-  )
-})

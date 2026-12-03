@@ -29,7 +29,6 @@ const unitVector = Array.from(
 const mockEmbedder = {
   tableName: getEmbeddingsTableName(activeEmbeddingModelId),
   languages: ['en'],
-  discussionText: 'plain',
   reflectionPrompt: PROMPT,
   chunkText: jest.fn(async (text: string) => [text]),
   getEmbedding: jest.fn(async (): Promise<number[] | Error> => unitVector)

@@ -6,20 +6,13 @@ import type {ModelId} from '../../../embedder/ai_models/modelIdDefinitions'
 import {getEmbeddingsTableName} from '../../../embedder/getEmbeddingsTableName'
 import numberVectorToString from '../../../embedder/indexing/numberVectorToString'
 import {JobQueueError} from '../../../embedder/JobQueueError'
-import {
-  findRelatedDiscussions,
-  getStepAfterEmbeddingTopic
-} from '../../../embedder/workflows/findRelatedDiscussions'
+import {findRelatedDiscussions} from '../../../embedder/workflows/findRelatedDiscussions'
 import pickRelatedDiscussions from '../../../embedder/workflows/helpers/pickRelatedDiscussions'
 import {publishSimilarRetroTopics} from '../../../embedder/workflows/helpers/publishSimilarRetroTopics'
 import {getNewDataLoader} from '../../dataloader/getNewDataLoader'
 import generateUID from '../../generateUID'
 import getKysely from '../../postgres/getKysely'
-import {STAND_IN_MODEL_ID} from './standInEmbeddingModel'
 
-jest.mock('../../../embedder/ai_models/modelIdDefinitions', () =>
-  jest.requireActual('./standInEmbeddingModel').mockModelIdDefinitionsWithStandIn()
-)
 jest.mock('../../../embedder/ai_models/ModelManager', () => ({
   __esModule: true,
   default: () => ({getEmbedder: () => mockEmbedder})
@@ -283,11 +276,6 @@ it('retries when the embedding fails', async () => {
   expect(result).toBeInstanceOf(JobQueueError)
   expect((result as JobQueueError).retry).toBe(true)
   expect(publishSimilarRetroTopics).not.toHaveBeenCalled()
-})
-
-it('goes straight to related topics on a model with a prompt, and through rerank without one', () => {
-  expect(getStepAfterEmbeddingTopic(HARRIER)).toBe('findRelatedDiscussions')
-  expect(getStepAfterEmbeddingTopic(STAND_IN_MODEL_ID)).toBe('getSimilarRetroTopics')
 })
 
 it('posts no comment when nothing is related', async () => {

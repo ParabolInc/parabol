@@ -17,20 +17,15 @@ import {URLRegex} from '../regex'
 import {AbstractModel} from './AbstractModel'
 import type {ModelId} from './modelIdDefinitions'
 
-export type PageChunkerName = 'markdown' | 'sections'
-export type DiscussionTextFormat = 'narrated' | 'plain'
-
 export interface EmbeddingModelParams {
   embeddingDimensions: number
   precision: 32 | 16
   tableSuffix: string
   languages: readonly ISO6391[]
-  chunker: PageChunkerName
   pageVectorFloor: number
   pageAlpha: number
   searchPrompt: string
-  discussionText: DiscussionTextFormat
-  relatedDiscussionPrompt: string | null
+  relatedDiscussionPrompt: string
   relatedDiscussionFloor: number
   relatedDiscussionCandidateFloor: number
   reflectionPrompt: string
@@ -51,9 +46,7 @@ export abstract class AbstractEmbeddingsModel extends AbstractModel {
   readonly tableName: EmbeddingsTable
   readonly pagesTableName: EmbeddingsPagesTable
   readonly languages: readonly ISO6391[]
-  readonly chunker: PageChunkerName
   readonly searchPrompt: string
-  readonly discussionText: DiscussionTextFormat
   readonly reflectionPrompt: string
   readonly modelId: ModelId
   isReady = false
@@ -64,9 +57,7 @@ export abstract class AbstractEmbeddingsModel extends AbstractModel {
     this.embeddingDimensions = modelParams.embeddingDimensions
     this.embeddingPrecision = modelParams.precision
     this.languages = modelParams.languages
-    this.chunker = modelParams.chunker
     this.searchPrompt = modelParams.searchPrompt
-    this.discussionText = modelParams.discussionText
     this.reflectionPrompt = modelParams.reflectionPrompt
     this.maxInputTokens = maxTokens
     this.tableName = getEmbeddingsTableName(modelId)
