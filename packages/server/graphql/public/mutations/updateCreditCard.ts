@@ -1,7 +1,6 @@
 import {GraphQLError} from 'graphql'
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import type Stripe from 'stripe'
-import removeTeamsLimitObjects from '../../../billing/helpers/removeTeamsLimitObjects'
 import getKysely from '../../../postgres/getKysely'
 import {toCreditCard} from '../../../postgres/helpers/toCreditCard'
 import publish from '../../../utils/publish'
@@ -82,7 +81,6 @@ const updateCreditCard: MutationResolvers['updateCreditCard'] = async (
   if (unpaidInvoice) {
     throw new GraphQLError('Could not pay failed invoices', {extensions: {code: 'CONFLICT'}})
   }
-  await removeTeamsLimitObjects(orgId, dataLoader)
 
   const teams = await dataLoader.get('teamsByOrgIds').load(orgId)
   const teamIds = teams.map(({id}) => id)

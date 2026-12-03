@@ -1,6 +1,5 @@
 import {GraphQLError} from 'graphql'
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
-import removeTeamsLimitObjects from '../../../billing/helpers/removeTeamsLimitObjects'
 import type Team from '../../../database/types/Team'
 import publishUnreadCount from '../../../notifications/publishUnreadCount'
 import type {User} from '../../../postgres/types'
@@ -57,7 +56,7 @@ const archiveOrganization: MutationResolvers['archiveOrganization'] = async (
 
   const uniqueUserIds = Array.from(new Set(allUserIds))
 
-  await Promise.all([removeAllUsersFromOrg(orgId), removeTeamsLimitObjects(orgId, dataLoader)])
+  await removeAllUsersFromOrg(orgId)
 
   const data = {
     orgId,
