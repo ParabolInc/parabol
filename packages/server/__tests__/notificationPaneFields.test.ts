@@ -46,7 +46,7 @@ const RECIPIENT_ONLY_FIELDS: [typeName: string, fieldName: string][] = [
 const paneFieldsOf = async (id: string, auth: Auth) =>
   (await send(PANE_FIELDS, {id}, auth)).viewer.notification
 
-const endMeeting = (meetingId: string) =>
+const markMeetingEnded = (meetingId: string) =>
   getKysely()
     .updateTable('NewMeeting')
     .set({endedAt: new Date()})
@@ -99,12 +99,12 @@ test("an archived team's notice counts only that team's ended activities", async
   const {teamId, teammate} = await joinNewTeam(owner, await signUp())
   const openMeetingId = await startTeamPrompt({...teammate, teamId})
   const otherTeamMeetingId = await startTeamPrompt(owner)
-  await endMeeting(otherTeamMeetingId)
+  await markMeetingEnded(otherTeamMeetingId)
   await send(ARCHIVE_TEAM, {teamId}, {cookie: owner.cookie})
   const archivedId = await notificationIdOf(teammate.userId, 'TEAM_ARCHIVED')
 
   const beforeEndPaneFields = await paneFieldsOf(archivedId, {cookie: teammate.cookie})
-  await endMeeting(openMeetingId)
+  await markMeetingEnded(openMeetingId)
   const afterEndPaneFields = await paneFieldsOf(archivedId, {cookie: teammate.cookie})
 
   expect(beforeEndPaneFields).toEqual({

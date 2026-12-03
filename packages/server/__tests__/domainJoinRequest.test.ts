@@ -37,8 +37,8 @@ test('A request id with no request resolves to null', async () => {
     .executeTakeFirstOrThrow()
   const requestId = DomainJoinRequestId.join((max ?? 0) + 1000)
 
-  const res = await queryDomainJoinRequest(requestId, cookie)
-  expect(res).toEqual({data: {viewer: {domainJoinRequest: null}}})
+  const joinRequestResponse = await queryDomainJoinRequest(requestId, cookie)
+  expect(joinRequestResponse).toEqual({data: {viewer: {domainJoinRequest: null}}})
 })
 
 test.each<{name: string; expiresAt: Date; resolves: boolean}>([
@@ -63,8 +63,8 @@ test.each<{name: string; expiresAt: Date; resolves: boolean}>([
     .executeTakeFirstOrThrow()
   const requestId = DomainJoinRequestId.join(id)
 
-  const res = await queryDomainJoinRequest(requestId, cookie)
-  expect(res).toEqual({
+  const joinRequestResponse = await queryDomainJoinRequest(requestId, cookie)
+  expect(joinRequestResponse).toEqual({
     data: {viewer: {domainJoinRequest: resolves ? {id: requestId, domain} : null}}
   })
 })
@@ -87,8 +87,8 @@ test('asking again after a request expires renews it and tells the lead once mor
   const requestId = DomainJoinRequestId.join(requestDbId)
 
   await expireDomainJoinRequest(requester.userId, domain)
-  const afterExpiry = await queryDomainJoinRequest(requestId, lead.cookie)
-  expect(afterExpiry.data.viewer.domainJoinRequest).toBeNull()
+  const expiredRequestResponse = await queryDomainJoinRequest(requestId, lead.cookie)
+  expect(expiredRequestResponse.data.viewer.domainJoinRequest).toBeNull()
 
   expect(await askToJoinDomain(requester)).toBe(true)
   const renewedRequest = await domainJoinRequestRowOf(requester.userId, domain)
@@ -98,8 +98,8 @@ test('asking again after a request expires renews it and tells the lead once mor
     {domainJoinRequestId: requestDbId},
     {domainJoinRequestId: requestDbId}
   ])
-  const afterRenewal = await queryDomainJoinRequest(requestId, lead.cookie)
-  expect(afterRenewal.data.viewer.domainJoinRequest).toEqual({id: requestId, domain})
+  const renewedRequestResponse = await queryDomainJoinRequest(requestId, lead.cookie)
+  expect(renewedRequestResponse.data.viewer.domainJoinRequest).toEqual({id: requestId, domain})
 
   expect(await askToJoinDomain(requester)).toBe(true)
   expect(await leadJoinRequestRows()).toHaveLength(2)

@@ -175,7 +175,7 @@ export const joinNewTeam = async (owner: TestUser, invitee: TestUser) => {
   const addTeamResult = await send(
     ADD_TEAM,
     {
-      newTeam: {name: `N4 team ${generateUID()}`, orgId: owner.orgId, isPublic: false},
+      newTeam: {name: `Team ${generateUID()}`, orgId: owner.orgId, isPublic: false},
       invitees: [invitee.email]
     },
     {cookie: owner.cookie}
@@ -290,8 +290,12 @@ export const setUpDomainJoin = async () => {
 }
 
 export const askToJoinDomain = async (requester: TestUser) => {
-  const data = await send(REQUEST_TO_JOIN_DOMAIN, {}, {cookie: requester.cookie})
-  return data.requestToJoinDomain.success as boolean
+  const requestToJoinDomainResult = await send(
+    REQUEST_TO_JOIN_DOMAIN,
+    {},
+    {cookie: requester.cookie}
+  )
+  return requestToJoinDomainResult.requestToJoinDomain.success as boolean
 }
 
 export const domainJoinRequestRowOf = (createdBy: string, domain: string) =>
