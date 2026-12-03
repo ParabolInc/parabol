@@ -55,8 +55,9 @@ export const fetchAssetBuffer = async (
     const res = await fetch(presignedUrl)
     if (!res.ok) return null
     const mimeType =
-      res.headers.get('Content-Type') ??
-      (mime.lookup(parsed.partialPath) || 'application/octet-stream')
+      mime.lookup(parsed.partialPath) ||
+      res.headers.get('Content-Type') ||
+      'application/octet-stream'
     return {buffer: Buffer.from(await res.arrayBuffer()), mimeType}
   } catch {
     return null

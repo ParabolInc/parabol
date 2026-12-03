@@ -11,11 +11,6 @@ import {publishSimilarRetroTopics} from './helpers/publishSimilarRetroTopics'
 const MAX_RELATED_DISCUSSIONS = 3
 const MAX_CANDIDATES = 10
 
-export const getStepAfterEmbeddingTopic = (modelId: ModelId) =>
-  modelIdDefinitions[modelId].relatedDiscussionPrompt
-    ? 'findRelatedDiscussions'
-    : 'getSimilarRetroTopics'
-
 export const findRelatedDiscussions: JobQueueStepRun<{
   embeddingsMetadataId: number
   modelId: ModelId

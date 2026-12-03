@@ -3,6 +3,7 @@ import appOrigin from '../appOrigin'
 import generateUID from '../generateUID'
 import type {AssetScopeEnum} from '../graphql/public/resolverTypes'
 import isContentHashed from '../utils/isContentHashed'
+import getUserFileContentType from './getUserFileContentType'
 
 export type FileAssetDir = 'store' | 'build'
 
@@ -13,7 +14,11 @@ export type PartialPath =
   | `__debug__/${string}`
   | `build/${string}`
 
-export type PutFileOptions = {contentDisposition?: string; cacheControl?: string}
+export type PutFileOptions = {
+  contentDisposition?: string
+  contentType?: string
+  cacheControl?: string
+}
 
 export default abstract class FileStoreManager {
   abstract baseUrl: string
@@ -64,7 +69,10 @@ export default abstract class FileStoreManager {
     partialPath: PartialPath
   ) {
     const fullPath = this.prependPath(partialPath)
-    await this.putFile(file, fullPath, {contentDisposition: 'attachment'})
+    await this.putFile(file, fullPath, {
+      contentDisposition: 'attachment',
+      contentType: getUserFileContentType(partialPath)
+    })
     return makeAppURL(appOrigin, `/assets/${partialPath}`)
   }
   async putUserAvatar(

@@ -5,6 +5,8 @@ import makeAppURL from 'parabol-client/utils/makeAppURL'
 import appOrigin from '../../appOrigin'
 import type {PartialPath} from '../../fileStorage/FileStoreManager'
 import getFileStoreManager from '../../fileStorage/getFileStoreManager'
+import {compressImage} from '../../utils/compressImage'
+import {readBodyCapped} from '../../utils/fetchUntrusted'
 import fetchWithRetry from '../../utils/fetchWithRetry'
 import {Logger} from '../../utils/Logger'
 import type AtlassianServerManager from './AtlassianServerManager'
@@ -57,14 +59,16 @@ export const downloadAndCacheImage = async (
   }
 
   const contentType = res.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase()
-  const ext = contentType ? mime.extension(contentType) : null
+  const ext = contentType?.startsWith('image/') ? mime.extension(contentType) : null
   if (!ext) {
     await res.body?.cancel()
     return null
   }
 
+  // an SVG would be stored with a generic type, which an <img> can't show, so it becomes an AVIF
+  const isSVG = ext === 'svg'
   const hash = createImageUrlHash(fetchUrl)
-  const partialPath = `Team/${teamId}/assets/${hash}.${ext}` as PartialPath
+  const partialPath = `Team/${teamId}/assets/${hash}.${isSVG ? 'avif' : ext}` as PartialPath
 
   const fileStoreManager = await getFileStoreManager()
   const exists = await fileStoreManager.checkExists(partialPath)
@@ -73,13 +77,16 @@ export const downloadAndCacheImage = async (
     return makeAppURL(appOrigin, `/assets/${partialPath}`)
   }
 
-  const buffer = Buffer.from(await res.arrayBuffer())
-  if (buffer.byteLength > MAX_IMAGE_SIZE) {
-    Logger.log(`Jira Image too large: ${fetchUrl}`)
+  let image: Buffer
+  try {
+    const downloadedImage = await readBodyCapped(res.body, MAX_IMAGE_SIZE)
+    image = isSVG ? (await compressImage(downloadedImage, ext)).buffer : downloadedImage
+  } catch (e) {
+    Logger.log(`Jira Image read fail: ${fetchUrl}`, e)
     return null
   }
 
-  return fileStoreManager.putUserFile(buffer, partialPath)
+  return fileStoreManager.putUserFile(image, partialPath)
 }
 
 export const processJiraImages = async (

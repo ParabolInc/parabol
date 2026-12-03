@@ -5,7 +5,6 @@ import {VECTOR_MIN_PAGE_BYTES} from '../../server/postgres/queries/getPagesByRRF
 import type {DB} from '../../server/postgres/types/pg'
 import getRedis from '../../server/utils/getRedis'
 import {Logger} from '../../server/utils/Logger'
-import {getEmbedderJobPriority} from '../getEmbedderJobPriority'
 import {
   type EmbeddingsPagesTable,
   type EmbeddingsTable,
@@ -17,20 +16,15 @@ import {URLRegex} from '../regex'
 import {AbstractModel} from './AbstractModel'
 import type {ModelId} from './modelIdDefinitions'
 
-export type PageChunkerName = 'markdown' | 'sections'
-export type DiscussionTextFormat = 'narrated' | 'plain'
-
 export interface EmbeddingModelParams {
   embeddingDimensions: number
   precision: 32 | 16
   tableSuffix: string
   languages: readonly ISO6391[]
-  chunker: PageChunkerName
   pageVectorFloor: number
   pageAlpha: number
   searchPrompt: string
-  discussionText: DiscussionTextFormat
-  relatedDiscussionPrompt: string | null
+  relatedDiscussionPrompt: string
   relatedDiscussionFloor: number
   relatedDiscussionCandidateFloor: number
   reflectionPrompt: string
@@ -39,6 +33,9 @@ export interface EmbeddingModelParams {
   templateSearchGap: number
 }
 
+// Keep this a literal equal to FIRST_FILL_PRIORITY. Don't import getEmbedderJobPriority's module here: it loads the
+// server's dataloaders, which drags most of the server (and sharp) into the toolbox's createEmbeddingsTables build
+const FILL_BASE_PRIORITY = 500_000_000
 const FILL_TIER_STEP = 10_000_000
 
 const daysSince = (column: string) =>
@@ -51,9 +48,7 @@ export abstract class AbstractEmbeddingsModel extends AbstractModel {
   readonly tableName: EmbeddingsTable
   readonly pagesTableName: EmbeddingsPagesTable
   readonly languages: readonly ISO6391[]
-  readonly chunker: PageChunkerName
   readonly searchPrompt: string
-  readonly discussionText: DiscussionTextFormat
   readonly reflectionPrompt: string
   readonly modelId: ModelId
   isReady = false
@@ -64,9 +59,7 @@ export abstract class AbstractEmbeddingsModel extends AbstractModel {
     this.embeddingDimensions = modelParams.embeddingDimensions
     this.embeddingPrecision = modelParams.precision
     this.languages = modelParams.languages
-    this.chunker = modelParams.chunker
     this.searchPrompt = modelParams.searchPrompt
-    this.discussionText = modelParams.discussionText
     this.reflectionPrompt = modelParams.reflectionPrompt
     this.maxInputTokens = maxTokens
     this.tableName = getEmbeddingsTableName(modelId)
@@ -163,7 +156,6 @@ export abstract class AbstractEmbeddingsModel extends AbstractModel {
 
   async createEmbeddingsForModel(db: Kysely<DB> = getKysely()) {
     Logger.log(`Queueing EmbeddingsMetadata, Pages into EmbeddingsJobQueueV2 for ${this.modelId}`)
-    const basePriority = await getEmbedderJobPriority('modelUpdate', null, 0)
     await db
       .insertInto('EmbeddingsJobQueueV2')
       .columns(['jobType', 'priority', 'embeddingsMetadataId', 'modelId', 'jobData'])
@@ -171,7 +163,7 @@ export abstract class AbstractEmbeddingsModel extends AbstractModel {
         selectFrom('EmbeddingsMetadata')
           .select(({ref}) => [
             sql.lit('embed:start').as('jobType'),
-            sql<number>`${sql.lit(basePriority)} + CASE
+            sql<number>`${sql.lit(FILL_BASE_PRIORITY)} + CASE
               WHEN "teamId" = 'aGhostTeam' OR "objectType" = 'retroReflection' THEN 0
               WHEN "objectType" = 'meetingTemplate' THEN ${sql.lit(FILL_TIER_STEP)}
               ELSE ${sql.lit(2 * FILL_TIER_STEP)} + ${daysSince('refUpdatedAt')}
@@ -214,7 +206,7 @@ export abstract class AbstractEmbeddingsModel extends AbstractModel {
         selectFrom('Page')
           .select(({ref}) => [
             sql.lit('embedPage:start').as('jobType'),
-            sql<number>`${sql.lit(basePriority + 3 * FILL_TIER_STEP)} + ${daysSince('updatedAt')}`.as(
+            sql<number>`${sql.lit(FILL_BASE_PRIORITY + 3 * FILL_TIER_STEP)} + ${daysSince('updatedAt')}`.as(
               'priority'
             ),
             ref('id').as('pageId'),

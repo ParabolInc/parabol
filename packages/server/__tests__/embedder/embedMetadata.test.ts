@@ -11,6 +11,7 @@ import {embedMetadata} from '../../../embedder/workflows/embedMetadata'
 import {getNewDataLoader} from '../../dataloader/getNewDataLoader'
 import generateUID from '../../generateUID'
 import getKysely from '../../postgres/getKysely'
+import {STAND_IN_MODEL_ID} from './standInEmbeddingModel'
 
 jest.mock('../../../embedder/ai_models/ModelManager', () => ({
   __esModule: true,
@@ -28,7 +29,6 @@ const unitVector = Array.from(
 const mockEmbedder = {
   tableName: getEmbeddingsTableName(activeEmbeddingModelId),
   languages: ['en'],
-  discussionText: 'plain',
   reflectionPrompt: PROMPT,
   chunkText: jest.fn(async (text: string) => [text]),
   getEmbedding: jest.fn(async (): Promise<number[] | Error> => unitVector)
@@ -97,10 +97,6 @@ it.each([
 })
 
 describe('when the text is rebuilt', () => {
-  const OTHER_MODEL: ModelId = 'Parabol/harrier-oss-v1-270m-ONNX-INT8'
-  const QWEN3: ModelId = 'Svenni551/Qwen3-Embedding-0.6B-ONNX-INT8'
-  const notActive = activeEmbeddingModelId === OTHER_MODEL ? QWEN3 : OTHER_MODEL
-
   const storedText = async (id: number) => {
     const {fullText} = await pg
       .selectFrom('EmbeddingsMetadata')
@@ -142,7 +138,7 @@ describe('when the text is rebuilt', () => {
 
   it("embeds it for another model and leaves the active model's text alone", async () => {
     const id = await insertMetadata('meetingTemplate', 'old text')
-    await rebuild(id, notActive)
+    await rebuild(id, STAND_IN_MODEL_ID)
     expect(mockEmbedder.getEmbedding).toHaveBeenCalledWith('rebuilt text')
     expect(await storedText(id)).toBe('old text')
   })

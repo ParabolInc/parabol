@@ -1,6 +1,7 @@
 import {loadQuery, type PreloadedQuery} from 'react-relay'
 import {
   type ConcreteRequest,
+  commitLocalUpdate,
   createOperationDescriptor,
   type FetchPolicy,
   fetchQuery,
@@ -117,14 +118,17 @@ export const createQueryRefs = (environment: IEnvironment, reconnectHandlers: Se
     const existing = entries.get(key)
     // network-only joins a request in flight, never one that already answered. An answered one is reused only while
     // the store still holds all it selects, as Relay's own store-or-network requires, so a mutation that left part
-    // of it missing, like a new pin's card for another period, loads it again
+    // of it missing, like a new pin's card for another period, loads it again. A page on screen keeps its
+    // reference while a reconnect refreshes it
+    const hasUsableData = (entry: QueryRefEntry) => {
+      const {status} = environment.check(createOperationDescriptor(query, variables))
+      return status === 'available' || (entry.leases > 0 && status === 'stale')
+    }
     const canJoin =
       existing &&
       !existing.queryRef.isDisposed &&
       !existing.hasFailed &&
-      (!existing.isSettled ||
-        (fetchPolicy !== 'network-only' &&
-          environment.check(createOperationDescriptor(query, variables)).status === 'available'))
+      (!existing.isSettled || (fetchPolicy !== 'network-only' && hasUsableData(existing)))
     if (existing && !canJoin) replace(existing)
     const entry = existing && canJoin ? existing : createEntry(key, query, variables, fetchPolicy)
     entry.idleSince = Date.now()
@@ -154,9 +158,11 @@ export const createQueryRefs = (environment: IEnvironment, reconnectHandlers: Se
     }
   }
 
-  // After a reconnect, a shown page refreshes in place and keeps what it has if the refresh fails.
-  // A store-only reference shows what its owner fetched, like a joined meeting, so the owner refreshes it
-  const refetchShown = () => {
+  // The store missed whatever changed while the socket was down, so after a reconnect everything in it is stale: a page
+  // that isn't showing loads again when it next opens, and a shown page refreshes in place, keeping what it has if
+  // the refresh fails. A store-only reference shows what its owner fetched, like a joined meeting, so the owner refreshes it
+  const refreshAfterReconnect = () => {
+    commitLocalUpdate(environment, (store) => store.invalidateStore())
     entries.forEach(({leases, query, queryRef, fetchPolicy}) => {
       if (leases === 0 || fetchPolicy === 'store-only') return
       fetchQuery(environment, query, queryRef.variables, {fetchPolicy: 'network-only'}).subscribe({
@@ -166,7 +172,7 @@ export const createQueryRefs = (environment: IEnvironment, reconnectHandlers: Se
       })
     })
   }
-  reconnectHandlers.add(refetchShown)
+  reconnectHandlers.add(refreshAfterReconnect)
 
   return {load, start, lease, sweep}
 }

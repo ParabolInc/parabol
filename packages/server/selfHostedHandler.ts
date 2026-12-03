@@ -1,7 +1,9 @@
 import type {HttpRequest, HttpResponse} from 'uWebSockets.js'
 import fs from 'fs'
+import mime from 'mime-types'
 import path from 'path'
 import getProjectRoot from '../../scripts/webpack/utils/getProjectRoot'
+import getUserFileContentType from './fileStorage/getUserFileContentType'
 import {
   getContentType,
   makeDiskETag,
@@ -45,16 +47,20 @@ export const createSelfHostedHandler = (rootDir: string) => {
       sendStatus(res, '404 Not Found')
       return
     }
+    const fileType = getContentType(pathname)
+    const contentType = getUserFileContentType(path.relative(root, pathname))
     sendStaticFile(res, request, {
-      type: getContentType(pathname),
+      // an <img> can't show an SVG sent as the generic type, so an SVG relies on the headers below
+      type: fileType === 'image/svg+xml' ? fileType : mime.contentType(contentType) || contentType,
       // an upload can be replaced under the same name, so the client checks its copy each time
       cacheControl: 'no-cache',
       etag: makeDiskETag(stats),
       size: stats.size,
       pathname,
       // like the cloud file stores, an upload opened on its own is downloaded, not shown,
-      // so an uploaded page or SVG can't run a script on the app's origin
-      headers: {'Content-Disposition': 'attachment'}
+      // so an uploaded page or SVG can't run a script on the app's origin.
+      // If a browser shows it anyway, the sandbox still blocks its scripts
+      headers: {'Content-Disposition': 'attachment', 'Content-Security-Policy': 'sandbox'}
     })
   }
 }
