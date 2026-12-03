@@ -16,6 +16,7 @@ export interface GQLContext {
   dataLoader: DataLoaderWorker
   request: Request
   resourceGrants?: ResourceGrants
+  tokenTeamIds?: string[]
 }
 
 // Rules run before isAuthenticated has passed (and() runs its rules in parallel), so they see a signed-out caller's null token
