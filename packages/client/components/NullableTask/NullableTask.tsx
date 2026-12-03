@@ -1,20 +1,29 @@
 import type {DraggableProvided, DraggableStateSnapshot} from '@hello-pangea/dnd'
+import type {Editor, JSONContent} from '@tiptap/react'
 import graphql from 'babel-plugin-relay/macro'
+import {useMemo, useState} from 'react'
 import {useFragment} from 'react-relay'
 import type {AreaEnum, TaskStatusEnum} from '~/__generated__/UpdateTaskMutation.graphql'
 import useEventCallback from '~/hooks/useEventCallback'
 import type {NullableTask_task$key} from '../../__generated__/NullableTask_task.graphql'
 import DraggableTaskWrapper from '../../containers/TaskCard/DraggableTaskWrapper'
 import useAtmosphere from '../../hooks/useAtmosphere'
+import useMediaQuery from '../../hooks/useMediaQuery'
 import useTaskChildFocus from '../../hooks/useTaskChildFocus'
-import {useTipTapTaskEditor} from '../../hooks/useTipTapTaskEditor'
 import TaskCardContainer from '../../modules/taskCard/containers/TaskCard/TaskCardContainer'
 import DeleteTaskMutation from '../../mutations/DeleteTaskMutation'
 import UpdateTaskMutation from '../../mutations/UpdateTaskMutation'
 import {isEqualWhenSerialized} from '../../shared/isEqualWhenSerialized'
+import isEmptyTipTapDoc from '../../shared/tiptap/isEmptyTipTapDoc'
 import isTaskArchived from '../../utils/isTaskArchived'
 import isTempId from '../../utils/relay/isTempId'
 import NullCard from '../NullCard/NullCard'
+import TaskEditorLoader from './TaskEditorLoader'
+
+// The editor draws these with node views, which static markup can't match
+const NODE_VIEW_TYPES = ['imageBlock', 'fileBlock', 'fileUpload', 'taskItem']
+const hasNodeView = (node: JSONContent): boolean =>
+  NODE_VIEW_TYPES.includes(node.type ?? '') || !!node.content?.some(hasNodeView)
 
 type Props = {
   area: AreaEnum
@@ -72,6 +81,18 @@ const NullableTask = (props: Props) => {
   const atmosphere = useAtmosphere()
   const isArchived = isTaskArchived(tags)
   const readOnly = isTempId(taskId) || isArchived || isIntegration
+  const [editor, setEditor] = useState<Editor | null>(null)
+  const [isEditorRequested, setIsEditorRequested] = useState(false)
+  const loadEditor = useEventCallback(() => setIsEditorRequested(true))
+  const {isEmpty, canBeStatic} = useMemo(() => {
+    const contentJSON = JSON.parse(content) as JSONContent
+    const isEmpty = isEmptyTipTapDoc(contentJSON)
+    // an empty card takes focus & shows the editor's placeholder
+    return {isEmpty, canBeStatic: !isEmpty && !hasNodeView(contentJSON)}
+  }, [content])
+  // a finger can't hover a card to load its editor before a tap, & swapping it in mid-tap cancels the tap
+  const hasTouchscreen = useMediaQuery('(any-pointer: coarse)')
+  const isEditorNeeded = isEditorRequested || hasTouchscreen || !canBeStatic
 
   const {isTaskFocused} = useTaskChildFocus(taskId)
 
@@ -96,21 +117,15 @@ const NullableTask = (props: Props) => {
     editor?.commands.blur()
   })
 
-  const {editor} = useTipTapTaskEditor(content, {
-    atmosphere,
-    teamId,
-    readOnly,
-    onModEnter: onModEnter,
-    onUploadSettled: handleCardUpdate
-  })
-
-  const showTask = editor && (!editor.isEmpty || createdBy === atmosphere.viewerId || isIntegration)
+  const showTask = !isEmpty || createdBy === atmosphere.viewerId || isIntegration
   const renderTask = (_dragProvided?: DraggableProvided, dragSnapshot?: DraggableStateSnapshot) =>
     showTask ? (
       <TaskCardContainer
         area={area}
         className={className}
         editor={editor}
+        loadEditor={loadEditor}
+        readOnly={readOnly}
         isDraggingOver={dragSnapshot?.draggingOver as TaskStatusEnum}
         isAgenda={isAgenda}
         task={task}
@@ -121,14 +136,27 @@ const NullableTask = (props: Props) => {
     ) : (
       <NullCard className={className} preferredName={preferredName} />
     )
-  if (isDraggable) {
-    return (
-      <DraggableTaskWrapper draggableId={taskId} index={draggableIndex}>
-        {renderTask}
-      </DraggableTaskWrapper>
-    )
-  }
-  return renderTask()
+  return (
+    <>
+      {isEditorNeeded && (
+        <TaskEditorLoader
+          content={content}
+          teamId={teamId}
+          readOnly={readOnly}
+          onModEnter={onModEnter}
+          onUploadSettled={handleCardUpdate}
+          onEditorChange={setEditor}
+        />
+      )}
+      {isDraggable ? (
+        <DraggableTaskWrapper draggableId={taskId} index={draggableIndex}>
+          {renderTask}
+        </DraggableTaskWrapper>
+      ) : (
+        renderTask()
+      )}
+    </>
+  )
 }
 
 export default NullableTask

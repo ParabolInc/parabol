@@ -1,6 +1,6 @@
 import type {Editor} from '@tiptap/core'
 import graphql from 'babel-plugin-relay/macro'
-import {memo, Suspense, useEffect} from 'react'
+import {memo, Suspense, useEffect, useRef} from 'react'
 import {commitLocalUpdate, useFragment} from 'react-relay'
 import type {TaskCard_task$key} from '~/__generated__/TaskCard_task.graphql'
 import type {AreaEnum, TaskStatusEnum} from '~/__generated__/UpdateTaskMutation.graphql'
@@ -8,6 +8,10 @@ import EditingStatus from '~/components/EditingStatus/EditingStatus'
 import {cn} from '~/ui/cn'
 import TaskWatermark from '../../../../components/TaskWatermark'
 import {TipTapEditor} from '../../../../components/TipTapEditor/TipTapEditor'
+import {
+  type FocusPoint,
+  TipTapStaticContent
+} from '../../../../components/TipTapEditor/TipTapStaticContent'
 import useAtmosphere from '../../../../hooks/useAtmosphere'
 import type {UseTaskChild} from '../../../../hooks/useTaskChildFocus'
 import UpdateTaskMutation from '../../../../mutations/UpdateTaskMutation'
@@ -23,7 +27,8 @@ interface Props {
   area: AreaEnum
   isTaskFocused: boolean
   isTaskHovered: boolean
-  editor: Editor
+  editor: Editor | null
+  readOnly: boolean
   handleCardUpdate: () => void
   isAgenda: boolean
   isDraggingOver: TaskStatusEnum | undefined
@@ -41,6 +46,7 @@ const TaskCard = memo((props: Props) => {
     isTaskFocused,
     isTaskHovered,
     editor,
+    readOnly,
     handleCardUpdate,
     isAgenda,
     isDraggingOver,
@@ -51,6 +57,7 @@ const TaskCard = memo((props: Props) => {
     graphql`
       fragment TaskCard_task on Task @argumentDefinitions(meetingId: {type: "ID"}) {
         ...TaskCardIntegration_task @defer
+        content
         discussionId
         editors {
           userId
@@ -71,6 +78,7 @@ const TaskCard = memo((props: Props) => {
   const isPrivate = isTaskPrivate(task.tags)
   const isArchived = isTaskArchived(task.tags)
   const toggleTag = (tagId: string) => {
+    if (!editor) return
     const {state, view} = editor
     const {doc, schema, tr} = state
     if (task.tags.includes(tagId)) {
@@ -93,7 +101,7 @@ const TaskCard = memo((props: Props) => {
     const nextContent = JSON.stringify(editor.getJSON())
     UpdateTaskMutation(atmosphere, {updatedTask: {id: taskId, content: nextContent}}, {})
   }
-  const {taskService, status, id: taskId, isHighlighted, editors, discussionId} = task
+  const {taskService, status, id: taskId, isHighlighted, editors, discussionId, content} = task
   const atmosphere = useAtmosphere()
   const {viewerId} = atmosphere
   const isIntegrated = !!taskService
@@ -114,11 +122,19 @@ const TaskCard = memo((props: Props) => {
 
   useEffect(() => {
     if (isDraggingOver) {
-      if (!editor.isEmpty) {
+      if (editor && !editor.isEmpty) {
         handleCardUpdate()
       }
     }
   }, [!!isDraggingOver, editor, handleCardUpdate])
+
+  const pendingFocusRef = useRef<{focusPoint?: FocusPoint} | null>(null)
+  useEffect(() => {
+    if (!editor || !pendingFocusRef.current) return
+    const {focusPoint} = pendingFocusRef.current
+    pendingFocusRef.current = null
+    editor.commands.focus(focusPoint && editor.view.posAtCoords(focusPoint)?.pos)
+  }, [editor])
 
   const taskEditor = (
     <div
@@ -129,14 +145,25 @@ const TaskCard = memo((props: Props) => {
       }}
       onFocus={() => addTaskChild('root')}
     >
-      <TipTapEditor
-        className='min-h-[44px] px-4'
-        editor={editor}
-        // biome-ignore lint/correctness/useHookAtTopLevel: legacy
-        useLinkEditor={() => useTaskChild('editor-link-changer')}
-        onBlur={onFocusChange(false)}
-        onFocus={onFocusChange(true)}
-      />
+      {editor ? (
+        <TipTapEditor
+          className='min-h-[44px] px-4'
+          editor={editor}
+          // biome-ignore lint/correctness/useHookAtTopLevel: legacy
+          useLinkEditor={() => useTaskChild('editor-link-changer')}
+          onBlur={onFocusChange(false)}
+          onFocus={onFocusChange(true)}
+        />
+      ) : (
+        <TipTapStaticContent
+          className='min-h-[44px] px-4'
+          content={content}
+          editable={!readOnly}
+          onFocusRequest={(focusPoint) => {
+            pendingFocusRef.current = {focusPoint}
+          }}
+        />
+      )}
     </div>
   )
 
