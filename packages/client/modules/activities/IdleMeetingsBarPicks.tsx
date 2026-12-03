@@ -1,5 +1,7 @@
 import type {RefObject} from 'react'
 import {Button} from '../../ui/Button/Button'
+import {cn} from '../../ui/cn'
+import focusOutlineClassName from './focusOutlineClassName'
 import type {IdleBarCopy} from './getIdleBarCopy'
 
 interface Props {
@@ -19,7 +21,10 @@ const IdleMeetingsBarPicks = (props: Props) => {
         <Button
           variant='link'
           onClick={onReset}
-          className='h-auto p-0 font-semibold text-[13px] text-accent-strong focus-visible:outline-2 focus-visible:outline-accent-strong focus-visible:outline-solid focus-visible:outline-offset-2'
+          className={cn(
+            'h-auto p-0 font-semibold text-[13px] text-accent-strong',
+            focusOutlineClassName
+          )}
         >
           {copy.resetLabel}
         </Button>
@@ -30,7 +35,7 @@ const IdleMeetingsBarPicks = (props: Props) => {
         size='md'
         disabled={pickedCount === 0}
         onClick={onAsk}
-        className='ml-auto focus-visible:outline-2 focus-visible:outline-accent-strong focus-visible:outline-solid focus-visible:outline-offset-2'
+        className={cn('ml-auto', focusOutlineClassName)}
       >
         {copy.endLabel}
       </Button>

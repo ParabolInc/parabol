@@ -6,6 +6,7 @@ import IconLabel from '../../../../components/IconLabel'
 import useAtmosphere from '../../../../hooks/useAtmosphere'
 import useMutationProps from '../../../../hooks/useMutationProps'
 import RemoveOrgUsersMutation from '../../../../mutations/RemoveOrgUsersMutation'
+import {OrgUserRoleLabel} from '../../../../types/constEnums'
 import {Button} from '../../../../ui/Button/Button'
 import {Dialog} from '../../../../ui/Dialog/Dialog'
 import {DialogActions} from '../../../../ui/Dialog/DialogActions'
@@ -51,7 +52,7 @@ const RemoveFromOrgModal = (props: Props) => {
     let reason = ''
     if (isSelf) reason = 'Yourself'
     else if (isOrgAdmin) reason = 'Organization Admin'
-    else if (isBillingLeader) reason = 'Billing Leader'
+    else if (isBillingLeader) reason = OrgUserRoleLabel.BILLING_LEADER
     return {user: organizationUser.user, reason, isRemovable: !reason}
   })
 

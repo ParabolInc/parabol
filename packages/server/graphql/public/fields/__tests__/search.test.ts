@@ -291,11 +291,25 @@ it.each([
   ['a fused cursor with alpha 0', {after: fusedCursorAfterTwenty, alpha: 0}]
 ])('rejects %s for a page search', async (_label, args) => {
   await expect(callSearch({query: 'retro', ...args})).rejects.toThrow(
-    'after must be an endCursor from the same page search'
+    'after must be an endCursor from the same search'
   )
   expect(publishToEmbedder).not.toHaveBeenCalled()
   expect(getPagesByKeyword).not.toHaveBeenCalled()
 })
+
+it.each(['keyword', 'recent'] as const)(
+  'rejects a %s cursor for a meeting template search',
+  async (ranking) => {
+    await expect(
+      callSearch({
+        query: 'retro',
+        type: 'meetingTemplate',
+        after: encodePageSearchCursor(ranking, 20)
+      })
+    ).rejects.toThrow('after must be an endCursor from the same search')
+    expect(publishToEmbedder).not.toHaveBeenCalled()
+  }
+)
 
 it('treats a whitespace-only query like an empty one', async () => {
   await callSearch({query: '   '})
@@ -441,7 +455,59 @@ describe('recent pages for an empty query', () => {
     'rejects a %s cursor from a page search with a query',
     async (ranking) =>
       expect(recentPages({after: encodePageSearchCursor(ranking, 2)})).rejects.toThrow(
-        'after must be an endCursor from the same page search'
+        'after must be an endCursor from the same search'
       )
   )
+})
+
+describe('recent meeting templates for an empty query', () => {
+  const templateTeamId = `team-search-recent-templates-${Date.now()}`
+  const templateContext = {
+    authToken: {sub: viewerId, tms: [templateTeamId]},
+    dataLoader
+  } as unknown as GQLContext
+  const templateIds = ['oldest', 'older', 'newest'].map((name) => `${name}-${templateTeamId}`)
+
+  const recentTemplates = async (after?: string) => {
+    if (typeof search !== 'function') throw new Error('search must be a resolver function')
+    const results = await search(
+      {} as User,
+      {query: '', first: 2, after, type: 'meetingTemplate', teamIds: [templateTeamId]},
+      templateContext,
+      {} as GraphQLResolveInfo
+    )
+    return results as PageSearchResults
+  }
+
+  beforeAll(() =>
+    getKysely()
+      .insertInto('EmbeddingsMetadata')
+      .values(
+        templateIds.map((refId, index) => ({
+          objectType: 'meetingTemplate' as const,
+          refId,
+          teamId: templateTeamId,
+          refUpdatedAt: new Date(`2026-01-0${index + 1}T00:00:00Z`)
+        }))
+      )
+      .execute()
+  )
+
+  afterAll(() =>
+    getKysely().deleteFrom('EmbeddingsMetadata').where('teamId', '=', templateTeamId).execute()
+  )
+
+  it('pages through recent templates from the cursor, newest first', async () => {
+    const firstPage = await recentTemplates()
+    expect(firstPage.edges.map(({nodeId}) => nodeId)).toEqual([templateIds[2], templateIds[1]])
+    expect(firstPage.pageInfo.hasNextPage).toBe(true)
+    const secondPage = await recentTemplates(firstPage.pageInfo.endCursor!)
+    expect(secondPage.edges.map(({nodeId}) => nodeId)).toEqual([templateIds[0]])
+    expect(secondPage.pageInfo.hasNextPage).toBe(false)
+  })
+
+  it('rejects a cursor from a search with a query', () =>
+    expect(recentTemplates(encodePageSearchCursor('fused', 2))).rejects.toThrow(
+      'after must be an endCursor from the same search'
+    ))
 })

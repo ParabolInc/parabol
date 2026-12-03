@@ -623,7 +623,7 @@ type User {
     startAt: DateTime
     endAt: DateTime
     dateField: SearchDateTypeEnum
-    "Alpha controls the weight given to vector (semantic) search vs. keyword search. 1.0 = pure vector, 0.0 = pure keyword. Defaults to 0.01 for pages and 0.25 otherwise."
+    "Alpha controls the weight given to vector (semantic) search vs. keyword search. 1.0 = pure vector, 0.0 = pure keyword. Defaults to 0.01 for pages and 0.25 for meeting templates and discussion topics. An organization search takes no alpha."
     alpha: Float
   ): SearchResultConnection!
   "The user's personal access tokens for API access"
