@@ -211,12 +211,6 @@ export const suggestedGroupsDuration = new Histogram({
   registers: [register]
 })
 
-export const legacyAutogroups = new Counter({
-  name: 'parabol_legacy_autogroups_total',
-  help: 'Boards rearranged by the deprecated autogroup mutation, which only clients older than suggested groups call',
-  registers: [register]
-})
-
 export const confluenceExportDuration = new Histogram({
   name: 'parabol_confluence_export_duration_seconds',
   help: 'Seconds to export pages to Confluence, by whether every, some or no page made it',

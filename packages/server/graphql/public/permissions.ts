@@ -172,7 +172,6 @@ const permissionMap: PermissionMap<Resolvers> = {
       isViewerTeamLead<'Mutation.archiveTeam'>('args.teamId'),
       isViewerBillingLeader<'Mutation.archiveTeam'>('args.teamId', 'teams')
     ),
-    autogroup: isTeamMemberOfMeeting<'Mutation.autogroup'>('args.meetingId'),
     changeTaskTeam: and(
       isTeamMember<'Mutation.changeTaskTeam'>('args.teamId'),
       isTeamMember<'Mutation.changeTaskTeam'>('args.taskId', 'tasks'),

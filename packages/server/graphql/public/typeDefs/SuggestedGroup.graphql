@@ -1,7 +1,6 @@
 """
 One proposed cluster of reflections. A proposal only — generateSuggestedGroups never moves a
-card, and the deprecated autogroup mutation is the one remaining way to rearrange the board.
-The client renders these as an outline on hover.
+card; acceptSuggestedGroups applies the proposals. The client renders these as an outline on hover.
 """
 type SuggestedGroup {
   """
