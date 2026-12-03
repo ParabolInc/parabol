@@ -1,10 +1,7 @@
 import {GraphQLError} from 'graphql'
 import {Kind} from 'graphql/language'
-import {urlRegex} from 'parabol-client/validation/regex'
+import isHttpUrl from '../../../utils/isHttpUrl'
 import type {UrlScalarConfig} from '../resolverTypes'
-
-// urlRegex has the g flag, so its test() resumes from the previous match and fails every other call
-const urlPattern = new RegExp(urlRegex.source)
 
 const parseURL = (value: string) => {
   if (value.length < 1) {
@@ -15,7 +12,7 @@ const parseURL = (value: string) => {
   if (value.length > 2083) {
     throw new GraphQLError('URL is too long', {extensions: {code: 'BAD_USER_INPUT'}})
   }
-  if (!urlPattern.test(value)) {
+  if (!isHttpUrl(value)) {
     throw new GraphQLError('Not a valid URL', {extensions: {code: 'BAD_USER_INPUT'}})
   }
   return value
