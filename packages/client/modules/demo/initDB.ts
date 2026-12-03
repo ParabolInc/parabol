@@ -606,6 +606,7 @@ const initNewMeeting = (
     templateId: 'startStopContinueTemplate',
     nextAutoGroupThreshold: null,
     prevMeeting: null,
+    teamHealthMeeting: null,
     scheduledEndTime: null,
     viewerMeetingMember,
     reflectionGroups: [] as any[],
