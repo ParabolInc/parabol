@@ -1,5 +1,6 @@
 import getKysely from '../postgres/getKysely'
 import {
+  addTeammate,
   createOrgAdmin,
   createPage,
   getTestEmail,
@@ -169,6 +170,37 @@ test('a PAT reads a team file only with teams:read and an org file only with org
   expect((await fetchAsset(teamPath, {authorization: withOrgs})).status).toBe(403)
   expect((await fetchAsset(orgPath, {authorization: withOrgs})).status).toBe(307)
   expect((await fetchAsset(orgPath, {authorization: withTeams})).status).toBe(403)
+})
+
+const TEAM_QUERY = `
+  query Team($teamId: ID!) {
+    viewer {
+      team(teamId: $teamId) {
+        id
+      }
+    }
+  }
+`
+
+test('an access token loses an archived team the same as a session does', async () => {
+  const {userId, cookie} = await signUp()
+  const [team] = await getUserTeams(userId)
+  const path = await uploadAsset({cookie}, 'Team', team!.id)
+  const teammate = await addTeammate(team!.id)
+  const bearerToken = await createToken(teammate.cookie, ['TEAMS_READ', 'USERS_READ'])
+  const readTeam = (auth: {cookie?: string; bearerToken?: string}) =>
+    sendPublic({query: TEAM_QUERY, variables: {teamId: team!.id}, ...auth})
+  expect((await fetchAsset(path, {authorization: `Bearer ${bearerToken}`})).status).toBe(307)
+  expect((await readTeam({bearerToken})).data.viewer.team.id).toBe(team!.id)
+
+  await getKysely().updateTable('Team').set({isArchived: true}).where('id', '=', team!.id).execute()
+
+  expect((await fetchAsset(path, {authorization: `Bearer ${bearerToken}`})).status).toBe(403)
+  const tokenRead = await readTeam({bearerToken})
+  const sessionRead = await readTeam({cookie: teammate.cookie})
+  expect(tokenRead.data?.viewer.team ?? null).toBeNull()
+  expect(sessionRead.data?.viewer.team ?? null).toBeNull()
+  expect(tokenRead.errors?.[0]?.extensions?.code).toBe(sessionRead.errors?.[0]?.extensions?.code)
 })
 
 test('a PAT reads an avatar without any read scope', async () => {

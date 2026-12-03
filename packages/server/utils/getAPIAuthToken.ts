@@ -8,8 +8,8 @@ import recordUserActivity from './recordUserActivity'
 
 const getAPIAuthToken = async (grant: APIGrant, dataLoader: DataLoaderWorker) => {
   const {userId, scopes, aud, resourceGrants} = grant
-  const [teamMembers, user] = await Promise.all([
-    dataLoader.get('teamMembersByUserId').load(userId),
+  const [teamIds, user] = await Promise.all([
+    dataLoader.get('teamIdsByUserId').load(userId),
     dataLoader.get('users').load(userId)
   ])
   if (!user || user.isRemoved) {
@@ -18,11 +18,8 @@ const getAPIAuthToken = async (grant: APIGrant, dataLoader: DataLoaderWorker) =>
     })
   }
   await recordUserActivity(user).catch(Logger.error)
-  const memberTeamIds = teamMembers.map(({teamId}: {teamId: string}) => teamId)
-  const isTeamGranted = await Promise.all(
-    memberTeamIds.map((teamId) => resourceGrants.hasTeam(teamId))
-  )
-  const tms = memberTeamIds.filter((_, idx) => isTeamGranted[idx])
+  const isTeamGranted = await Promise.all(teamIds.map((teamId) => resourceGrants.hasTeam(teamId)))
+  const tms = teamIds.filter((_, idx) => isTeamGranted[idx])
   return new AuthToken({
     sub: userId,
     tms,

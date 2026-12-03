@@ -30,6 +30,7 @@ import {useAPIAccess} from './utils/useAPIAccess'
 import {useArmor} from './utils/useArmor'
 import {useAuditLogs} from './utils/useAuditLogs'
 import {useCheckBlacklist} from './utils/useCheckBlacklist'
+import {useCurrentTeamIds} from './utils/useCurrentTeamIds'
 import {useDisposeDataloader} from './utils/useDisposeDataloader'
 import {useErrorLogging} from './utils/useErrorLogging'
 import {useNestedSchemaFallback} from './utils/useNestedSchemaFallback'
@@ -49,6 +50,8 @@ export interface ServerContext {
   res: uws.HttpResponse
   ip: string
   authToken: AuthToken | null
+  // the teams an HTTP request's token was issued with. authToken.tms holds the current ones
+  tokenTeamIds?: string[]
   docId?: string | null | undefined
   // the cost of the adhoc query. undefined if it is a persisted query
   apiCost?: number
@@ -127,6 +130,7 @@ export const yoga = createYoga<ServerContext, UserContext>({
     useNestedSchemaFallback(),
     useDisposeDataloader,
     useAPIAccess(),
+    useCurrentTeamIds(),
     useArmor(),
     useAuditLogs({
       excludeArgs: {
