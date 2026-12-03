@@ -3,13 +3,15 @@ import DomainJoinRequestId from 'parabol-client/shared/gqlIds/DomainJoinRequestI
 import AuthToken from '../database/types/AuthToken'
 import getKysely from '../postgres/getKysely'
 import resolveSupportRule from '../support/__tests__/resolveSupportRule'
-import {getTestEmail, signUp, signUpWithEmail} from './common'
+import {getTestEmail, sendPublic, signUp, signUpWithEmail} from './common'
+import {createPersonalAccessToken} from './mcpClient'
 import {
   ARCHIVE_TEAM,
   type Auth,
   askToJoinDomain,
   domainJoinRequestRowOf,
   expireDomainJoinRequest,
+  impersonationTokenFor,
   insertDomainJoinRequest,
   insertNotifications,
   joinNewTeam,
@@ -32,6 +34,15 @@ const PANE_FIELDS = `
         ... on NotifyKickedOut { organization { id name } }
         ... on NotifyTeamArchived { completedMeetingsCount team { id isArchived } }
         ... on NotifyPromptToJoinOrg { activeDomain domainJoinRequest { id domain } }
+      }
+    }
+  }
+`
+const PAYMENT_BRAND = `
+  query PaymentBrand($id: ID!) {
+    viewer {
+      notification(id: $id) {
+        ... on NotifyPaymentRejected { brand }
       }
     }
   }
@@ -78,6 +89,28 @@ test('a payment rejection names the card the way the billing page does', async (
     brand: 'Visa',
     last4: '4242'
   })
+})
+
+test('a rejected card needs the orgs scope for an access token, and none for an impersonation token', async () => {
+  const viewer = await signUp()
+  const [rejectedId] = await insertNotifications(viewer.userId, [
+    {type: 'PAYMENT_REJECTED', orgId: viewer.orgId, brand: 'visa', last4: 4242}
+  ])
+  const usersOnlyToken = await createPersonalAccessToken(['USERS_READ'], {cookie: viewer.cookie})
+
+  const usersOnlyResult = await sendPublic({
+    query: PAYMENT_BRAND,
+    variables: {id: rejectedId},
+    bearerToken: usersOnlyToken
+  })
+
+  expect(usersOnlyResult.errors?.[0]).toMatchObject({
+    message: 'Access token is missing required scope: orgs:read',
+    extensions: {code: 'FORBIDDEN'}
+  })
+  expect(
+    await paneFieldsOf(rejectedId!, {bearerToken: await impersonationTokenFor(viewer.userId)})
+  ).toEqual({id: rejectedId, brand: 'Visa', last4: '4242'})
 })
 
 test('a removal notice still names the organization after the person leaves it', async () => {
@@ -128,24 +161,24 @@ test("a prompt to join shows the person's own request only while it is live", as
   const otherRequester = await signUpWithEmail(getTestEmail(domain))
   const otherDomain = `0.${domain}`
   const promptId = await notificationIdOf(requester.userId, 'PROMPT_TO_JOIN_ORG')
-  const auth = {cookie: requester.cookie}
+  const requesterAuth = {cookie: requester.cookie}
   await insertDomainJoinRequest(requester.userId, otherDomain, new Date(Date.now() + ms('30d')))
 
-  expect((await paneFieldsOf(promptId, auth)).domainJoinRequest).toBeNull()
+  expect((await paneFieldsOf(promptId, requesterAuth)).domainJoinRequest).toBeNull()
   await askToJoinDomain(otherRequester)
-  expect((await paneFieldsOf(promptId, auth)).domainJoinRequest).toBeNull()
+  expect((await paneFieldsOf(promptId, requesterAuth)).domainJoinRequest).toBeNull()
   await askToJoinDomain(requester)
   const {id: requestDbId} = await domainJoinRequestRowOf(requester.userId, domain)
   const liveRequest = {id: DomainJoinRequestId.join(requestDbId), domain}
-  expect(await paneFieldsOf(promptId, auth)).toEqual({
+  expect(await paneFieldsOf(promptId, requesterAuth)).toEqual({
     id: promptId,
     activeDomain: domain,
     domainJoinRequest: liveRequest
   })
   await expireDomainJoinRequest(requester.userId, domain)
-  expect((await paneFieldsOf(promptId, auth)).domainJoinRequest).toBeNull()
+  expect((await paneFieldsOf(promptId, requesterAuth)).domainJoinRequest).toBeNull()
   await askToJoinDomain(requester)
-  expect((await paneFieldsOf(promptId, auth)).domainJoinRequest).toEqual(liveRequest)
+  expect((await paneFieldsOf(promptId, requesterAuth)).domainJoinRequest).toEqual(liveRequest)
 })
 
 test.each(RECIPIENT_ONLY_FIELDS)(

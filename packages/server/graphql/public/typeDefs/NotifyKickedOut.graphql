@@ -44,7 +44,7 @@ type NotifyKickedOut implements Notification {
   team: Team!
 
   """
-  The organization of the team. Its id, name and picture stay readable after the recipient leaves it
+  The organization of the team. Its id, name and picture stay readable after the recipient is removed from it
   """
   organization: Organization! @scope(name: ORGS_READ)
 }

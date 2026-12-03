@@ -8,7 +8,7 @@ type NotifyPaymentRejected implements Notification {
   organization: Organization!
 
   """
-  The brand of the card that was rejected, capitalised as the billing page shows it
+  The brand of the card that was rejected, capitalized as the billing page shows it
   """
   brand: String! @scope(name: ORGS_READ)
 
