@@ -261,6 +261,14 @@ export const removeMember = async (owner: TestUser, member: TestUser) => {
   )
 }
 
+export const removeFromEveryTeam = async (userId: string) => {
+  await getKysely()
+    .updateTable('TeamMember')
+    .set({isNotRemoved: false})
+    .where('userId', '=', userId)
+    .execute()
+}
+
 export const setUpInterleavedHiddenRows = async () => {
   const owner = await signUp()
   const viewer = await signUp()

@@ -72,7 +72,6 @@ const updateCreditCard: MutationResolvers['updateCreditCard'] = async (
   if (openInvoices.length) {
     for (const invoice of openInvoices) {
       const invoiceResult = await manager.payInvoice(invoice.id)
-      // Unlock teams only if all invoices are paid
       if (invoiceResult.status !== 'paid') {
         unpaidInvoice = true
       }
