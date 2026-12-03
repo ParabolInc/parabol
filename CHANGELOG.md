@@ -5,6 +5,29 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 This CHANGELOG follows conventions [outlined here](http://keepachangelog.com/).
 
+## [16.13.0](https://github.com/ParabolInc/parabol/compare/v16.12.0...v16.13.0) (2026-12-03)
+
+
+### Added
+
+* **activities:** point at old idle meetings ([#14507](https://github.com/ParabolInc/parabol/issues/14507)) ([6cfd194](https://github.com/ParabolInc/parabol/commit/6cfd194ec1d7e2c52c298fdfcb8bfffe9feb39b2))
+* **retro:** answer and review the team's Team Health check in a retro ([#14309](https://github.com/ParabolInc/parabol/issues/14309)) ([ca5096d](https://github.com/ParabolInc/parabol/commit/ca5096dcb664b0521391ba2f47d0593a345084e9))
+* **support:** start a support conversation with any organization from the staff inbox, off by default ([#14496](https://github.com/ParabolInc/parabol/issues/14496)) ([45b6ef7](https://github.com/ParabolInc/parabol/commit/45b6ef7030a84d962d08fd8252f7b50ab797a3ca))
+
+
+### Fixed
+
+* **activities:** keep the team filter and focus around the idle review ([#14499](https://github.com/ParabolInc/parabol/issues/14499)) ([2ff0d84](https://github.com/ParabolInc/parabol/commit/2ff0d848f61f7d5f26cef3834121a201e5793680))
+* **auth:** check a session's teams against the database on HTTP requests ([#14504](https://github.com/ParabolInc/parabol/issues/14504)) ([e0d15a9](https://github.com/ParabolInc/parabol/commit/e0d15a9bc9f576ec7e09cc0a42dfb636636ab991))
+* **auth:** refuse subscriptions to access tokens ([#14511](https://github.com/ParabolInc/parabol/issues/14511)) ([f5abbf7](https://github.com/ParabolInc/parabol/commit/f5abbf77be42aed5e9ed1803f3aadd6f196528c1))
+* **client:** open standup response links on the Discussion tab ([#14498](https://github.com/ParabolInc/parabol/issues/14498)) ([c974c52](https://github.com/ParabolInc/parabol/commit/c974c52a8bd5f010cb13a58d1c75367882b419c8))
+* **embedder:** refresh keyword search words when a template or discussion is re-embedded ([#14501](https://github.com/ParabolInc/parabol/issues/14501)) ([3500d04](https://github.com/ParabolInc/parabol/commit/3500d0475124c23342b49e276ecb9ae84bbd539a))
+* **embedder:** stop search matching text that was removed from a template or discussion ([#14506](https://github.com/ParabolInc/parabol/issues/14506)) ([8574034](https://github.com/ParabolInc/parabol/commit/8574034b9d21e2bad20697eced7baa398b527b93))
+* **search:** continue template and discussion searches on the next page ([#14502](https://github.com/ParabolInc/parabol/issues/14502)) ([2c010b5](https://github.com/ParabolInc/parabol/commit/2c010b54815b6c010262b6d55f494b11f9e6a5ac))
+* **search:** page recent templates and discussions in the database ([#14503](https://github.com/ParabolInc/parabol/issues/14503)) ([89bca9a](https://github.com/ParabolInc/parabol/commit/89bca9ad4d603b20484a6f2750cf4a92e4d0bd5c))
+* **search:** return team health templates from a meeting template search ([#14500](https://github.com/ParabolInc/parabol/issues/14500)) ([897d925](https://github.com/ParabolInc/parabol/commit/897d925a377c5bac40c4cd37d4d8ee321dba5b14))
+* **websocket:** fail an operation with an unknown query id instead of closing the socket ([#14505](https://github.com/ParabolInc/parabol/issues/14505)) ([4145ba4](https://github.com/ParabolInc/parabol/commit/4145ba4f194bd5e8754425e5ca3191299384c2ec))
+
 ## [16.12.0](https://github.com/ParabolInc/parabol/compare/v16.11.0...v16.12.0) (2026-12-02)
 
 
