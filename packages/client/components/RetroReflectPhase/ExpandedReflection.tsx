@@ -4,6 +4,7 @@ import useAtmosphere from '../../hooks/useAtmosphere'
 import useSlotHeightTransition from '../../hooks/useSlotHeightTransition'
 import {Times} from '../../types/constEnums'
 import type {RefCallbackInstance} from '../../types/generics'
+import {cn} from '../../ui/cn'
 import type {OpenSpotlight} from '../GroupingKanbanColumn'
 import DraggableReflectionCard from '../ReflectionGroup/DraggableReflectionCard'
 
@@ -85,7 +86,8 @@ const ExpandedReflection = (props: Props) => {
           ref={setRef}
           onClick={setIsEditing(reflection.id)}
         >
-          <div className='relative'>
+          {/* Hidden while its flying copy lands on it, as on the board */}
+          <div className={cn('relative', reflection.isDropping && 'invisible')}>
             {staticIdx === 0 && count}
             <DraggableReflectionCard
               isDraggable
