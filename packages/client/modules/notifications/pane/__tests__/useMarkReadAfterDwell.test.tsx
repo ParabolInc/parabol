@@ -24,6 +24,7 @@ const unreadNotification = {id: 'n1', status: 'UNREAD'} as const
 
 let root: Root
 let container: HTMLElement
+let pageVisibility: DocumentVisibilityState
 
 const render = (notification: Props['notification']) => {
   act(() => root.render(<Probe notification={notification} />))
@@ -35,9 +36,28 @@ const advance = (ms: number) => {
   })
 }
 
+const setPageVisibility = (visibility: DocumentVisibilityState) => {
+  pageVisibility = visibility
+  act(() => {
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+}
+
+beforeAll(() => {
+  Object.defineProperty(document, 'visibilityState', {
+    configurable: true,
+    get: () => pageVisibility
+  })
+})
+
+afterAll(() => {
+  Reflect.deleteProperty(document, 'visibilityState')
+})
+
 beforeEach(() => {
   jest.useFakeTimers()
   mockExecute.mockClear()
+  pageVisibility = 'visible'
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -105,4 +125,40 @@ test('marks nothing when the notification is marked clicked during the dwell', (
   render({id: 'n1', status: 'CLICKED'})
   advance(1000)
   expect(mockExecute).not.toHaveBeenCalled()
+})
+
+test('marks once, and leaves a failed mark that Relay rolls back to UNREAD alone', () => {
+  render(unreadNotification)
+  advance(READ_DWELL_MS)
+  expect(mockExecute).toHaveBeenCalledTimes(1)
+  render({id: 'n1', status: 'READ'})
+  render({id: 'n1', status: 'UNREAD'})
+  advance(READ_DWELL_MS * 10)
+  expect(mockExecute).toHaveBeenCalledTimes(1)
+})
+
+test('waits while the page is hidden and starts the dwell once it is visible', () => {
+  setPageVisibility('hidden')
+  render(unreadNotification)
+  advance(READ_DWELL_MS * 10)
+  expect(mockExecute).not.toHaveBeenCalled()
+  setPageVisibility('visible')
+  advance(READ_DWELL_MS - 1)
+  expect(mockExecute).not.toHaveBeenCalled()
+  advance(1)
+  expect(mockExecute).toHaveBeenCalledTimes(1)
+  expect(mockExecute).toHaveBeenCalledWith({variables: {notificationId: 'n1', status: 'READ'}})
+})
+
+test('a page hidden during the dwell marks nothing until it has been visible a full dwell', () => {
+  render(unreadNotification)
+  advance(200)
+  setPageVisibility('hidden')
+  advance(READ_DWELL_MS * 10)
+  expect(mockExecute).not.toHaveBeenCalled()
+  setPageVisibility('visible')
+  advance(READ_DWELL_MS - 1)
+  expect(mockExecute).not.toHaveBeenCalled()
+  advance(1)
+  expect(mockExecute).toHaveBeenCalledTimes(1)
 })

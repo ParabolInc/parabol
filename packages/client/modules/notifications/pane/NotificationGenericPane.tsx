@@ -4,10 +4,8 @@ import type {NotificationGenericPane_notification$key} from '../../../__generate
 import useRefreshInterval from '../../../hooks/useRefreshInterval'
 import {MIN} from '../../../utils/date/relativeDate'
 import NotificationContentPicker from '../content/NotificationContentPicker'
-import SHOWN_NOTIFICATION_TYPES from '../content/shownNotificationTypes'
 import NotificationPaneAction from './NotificationPaneAction'
 import NotificationPaneHeader from './NotificationPaneHeader'
-import NotificationPaneNotFound from './NotificationPaneNotFound'
 import NotificationResolvedLine from './NotificationResolvedLine'
 
 interface Props {
@@ -19,7 +17,6 @@ const NotificationGenericPane = ({notification: notificationRef}: Props) => {
     graphql`
       fragment NotificationGenericPane_notification on Notification {
         id
-        type
         createdAt
         ...NotificationContentPicker_notification
       }
@@ -27,8 +24,7 @@ const NotificationGenericPane = ({notification: notificationRef}: Props) => {
     notificationRef
   )
   useRefreshInterval(MIN)
-  const {id, type, createdAt} = notification
-  if (!SHOWN_NOTIFICATION_TYPES.has(type)) return <NotificationPaneNotFound />
+  const {id, createdAt} = notification
   return (
     <NotificationContentPicker notification={notification}>
       {(content) => (

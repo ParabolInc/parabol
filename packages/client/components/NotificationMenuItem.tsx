@@ -1,8 +1,8 @@
 import {type ReactNode, useEffect, useRef} from 'react'
+import {READ_DWELL_MS} from '../modules/notifications/pane/useMarkReadAfterDwell'
 import {MenuItem} from '../ui/Menu/MenuItem'
 
-// you must see 90% of the row for MINIMUM_VIEW_TIME before it counts as viewed
-const MINIMUM_VIEW_TIME = 300
+// you must see 90% of the row for READ_DWELL_MS before it counts as viewed
 const VIEW_THRESHOLD = 0.9
 
 interface Props {
@@ -34,7 +34,7 @@ const NotificationMenuItem = (props: Props) => {
         timer = window.setTimeout(() => {
           observer.disconnect()
           onViewRef.current?.()
-        }, MINIMUM_VIEW_TIME)
+        }, READ_DWELL_MS)
       },
       {threshold: VIEW_THRESHOLD}
     )

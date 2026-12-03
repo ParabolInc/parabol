@@ -8,7 +8,13 @@ import NotificationDetailPane from '../NotificationDetailPane'
 import {READ_DWELL_MS} from '../useMarkReadAfterDwell'
 
 const mockExecute = jest.fn()
-let mockData: {viewer: {notification: {id: string; status: string} | null}}
+interface PaneNotification {
+  id: string
+  status: string
+  type: string
+}
+
+let mockData: {viewer: {notification: PaneNotification | null}}
 
 jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
 jest.mock('react-relay', () => ({
@@ -51,7 +57,7 @@ afterEach(() => {
   jest.useRealTimers()
 })
 
-const renderPane = (notification: {id: string; status: string} | null, footer?: string) => {
+const renderPane = (notification: PaneNotification | null, footer?: string) => {
   mockData = {viewer: {notification}}
   act(() => root.render(<NotificationDetailPane queryRef={queryRef} footer={footer} />))
 }
@@ -65,14 +71,24 @@ test("shows the not-found line when the notification can't be read", () => {
   expect(mockExecute).not.toHaveBeenCalled()
 })
 
+test("shows the not-found line for a type the page can't show, and marks nothing", () => {
+  renderPane({id: 'n1', status: 'UNREAD', type: 'MENTIONED'})
+  expect(container.textContent).toBe('That notification was not found.')
+  expect(container.querySelector('h2')).toBeNull()
+  act(() => {
+    jest.advanceTimersByTime(READ_DWELL_MS * 10)
+  })
+  expect(mockExecute).not.toHaveBeenCalled()
+})
+
 test('shows the picked pane for the notification', () => {
-  renderPane({id: 'n1', status: 'READ'})
+  renderPane({id: 'n1', status: 'READ', type: 'DISCUSSION_MENTIONED'})
   expect(container.querySelector('h2')!.textContent).toBe('The picked pane')
   expect(container.textContent).not.toContain('not found')
 })
 
 test('marks the shown notification read after the dwell', () => {
-  renderPane({id: 'n1', status: 'UNREAD'})
+  renderPane({id: 'n1', status: 'UNREAD', type: 'DISCUSSION_MENTIONED'})
   act(() => {
     jest.advanceTimersByTime(READ_DWELL_MS - 1)
   })
@@ -84,7 +100,7 @@ test('marks the shown notification read after the dwell', () => {
 })
 
 test('draws the footer after the content', () => {
-  renderPane({id: 'n1', status: 'READ'}, 'Press J and K')
+  renderPane({id: 'n1', status: 'READ', type: 'DISCUSSION_MENTIONED'}, 'Press J and K')
   const content = container.querySelector('h2')!
   expect(container.textContent).toBe('The picked panePress J and K')
   expect(content.nextSibling!.textContent).toBe('Press J and K')

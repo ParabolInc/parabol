@@ -66,19 +66,10 @@ afterEach(async () => {
   container.remove()
 })
 
-interface RenderOptions {
-  type?: string
-  content?: NotificationContent
-}
-
-const renderPane = async ({
-  type = 'DISCUSSION_MENTIONED',
-  content = openDiscussionContent
-}: RenderOptions = {}) => {
+const renderPane = async (content: NotificationContent = openDiscussionContent) => {
   mockContent = content
   const notification = {
     id: 'notification1',
-    type,
     createdAt: new Date(Date.now() - 2 * HOUR).toISOString()
   } as unknown as NotificationGenericPane_notification$key
   const router = createTestRouter({
@@ -105,19 +96,19 @@ test('shows the header sentence, place and time, and the main action', async () 
 })
 
 test('shows the time alone when the notification has no place', async () => {
-  await renderPane({content: {...openDiscussionContent, place: null}})
+  await renderPane({...openDiscussionContent, place: null})
   expect(container.querySelector('p')!.textContent).toBe('2 hours ago')
 })
 
 test('shows no action for an informational type', async () => {
-  await renderPane({type: 'KICKED_OUT', content: {...openDiscussionContent, action: null}})
+  await renderPane({...openDiscussionContent, action: null})
   expect(container.querySelector('h2')).not.toBeNull()
   expect(mainActions()).toHaveLength(0)
   expect(container.querySelector('a, button')).toBeNull()
 })
 
 test('a resolved label replaces the action with the resolved line', async () => {
-  await renderPane({content: {...openDiscussionContent, resolvedLabel: 'Marked done'}})
+  await renderPane({...openDiscussionContent, resolvedLabel: 'Marked done'})
   const resolvedLine = container.querySelector('[role=status]')!
   expect(resolvedLine.textContent).toBe('Marked done')
   expect(resolvedLine.className).toContain(CALLOUT_TONE_STYLES.tip.frameClass)
@@ -130,11 +121,4 @@ test('a resolved label replaces the action with the resolved line', async () => 
   expect(resolvedLine.compareDocumentPosition(container.querySelector('h2')!)).toBe(
     Node.DOCUMENT_POSITION_FOLLOWING
   )
-})
-
-test("shows the not-found line for a type the page can't show", async () => {
-  await renderPane({type: 'MENTIONED'})
-  expect(container.textContent).toBe('That notification was not found.')
-  expect(container.querySelector('h2')).toBeNull()
-  expect(mainActions()).toHaveLength(0)
 })
