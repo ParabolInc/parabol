@@ -61,7 +61,7 @@ const useEndIdleMeetings = (pickedMeetings: readonly PickedIdleMeeting[]) => {
       const landingTimeout = new Promise<void>((resolve) => {
         landingTimer = setTimeout(resolve, GO_TO_ACTIVITIES_TIMEOUT_MS)
       })
-      const activitiesLanding = navigate({to: '/meetings', state: {idleEndResult}})
+      const activitiesLanding = navigate({to: '/meetings', search: true, state: {idleEndResult}})
       return Promise.race([activitiesLanding, landingTimeout]).finally(() =>
         clearTimeout(landingTimer)
       )

@@ -12,6 +12,7 @@ const IdleMeetingsLink = (props: Props) => {
   return (
     <Link
       to='/meetings/idle'
+      search={true}
       className='inline-flex items-center gap-1 rounded-xs font-semibold text-accent-strong text-sm leading-5 hover:underline focus-visible:outline-2 focus-visible:outline-accent-strong focus-visible:outline-solid focus-visible:outline-offset-2'
     >
       <Schedule className='text-base' />

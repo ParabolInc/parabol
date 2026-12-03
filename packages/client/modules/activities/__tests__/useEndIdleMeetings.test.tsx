@@ -139,6 +139,7 @@ test('hands the run the picks as plain data, in the order given, and lands on Ac
   expect(mockEndMeeting.mock.calls).toEqual(meetingsToEnd.map((meeting) => [meeting]))
   expect(mockNavigate).toHaveBeenCalledWith({
     to: '/meetings',
+    search: true,
     state: {idleEndResult: {endedMeetings: meetingsToEnd, failedMeetings: []}}
   })
   expect(mockAtmosphere.eventEmitter.emit).not.toHaveBeenCalled()

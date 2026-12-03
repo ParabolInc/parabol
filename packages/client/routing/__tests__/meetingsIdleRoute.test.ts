@@ -46,8 +46,8 @@ test('one flagged organization is enough', async () => {
   expect((await runLoader(flagsOf(false, true)).loaderResult).queryRef).toBe(idleQueryRef)
 })
 
-test('without the Activities flag the review sends people to /meetings', async () => {
-  const redirectOptions = {to: '/meetings', replace: true}
+test('without the Activities flag the review sends people to /meetings with the team filter', async () => {
+  const redirectOptions = {to: '/meetings', search: true, replace: true}
   expect(await redirectOptionsOf(runLoader(flagsOf(false)).loaderResult)).toMatchObject(
     redirectOptions
   )

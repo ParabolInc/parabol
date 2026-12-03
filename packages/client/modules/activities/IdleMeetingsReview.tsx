@@ -1,5 +1,5 @@
 import {useLocation} from '@tanstack/react-router'
-import {useMemo} from 'react'
+import {type MouseEvent, useMemo} from 'react'
 import type {IdleMeetings_viewer$data} from '../../__generated__/IdleMeetings_viewer.graphql'
 import getIdleBarCopy from './getIdleBarCopy'
 import getIdleConfirmCopy, {getIdleEndingLabel} from './getIdleConfirmCopy'
@@ -13,6 +13,10 @@ import useIdlePicks from './useIdlePicks'
 
 interface Props {
   teams: IdleMeetings_viewer$data['teams']
+}
+
+const cancelDoubleClick = (event: MouseEvent) => {
+  if (event.detail > 1) event.preventDefault()
 }
 
 const IdleMeetingsReview = (props: Props) => {
@@ -41,7 +45,10 @@ const IdleMeetingsReview = (props: Props) => {
   const headingRef = useHeadingFocusRescue(isBarShown)
 
   return (
-    <>
+    <div
+      className='flex flex-col'
+      onMouseDownCapture={step === 'reviewing' ? undefined : cancelDoubleClick}
+    >
       <IdleMeetingsHeader idleMeetingCount={idleMeetings.length} headingRef={headingRef} />
       {isBarShown && (
         <>
@@ -77,7 +84,7 @@ const IdleMeetingsReview = (props: Props) => {
           />
         </>
       )}
-    </>
+    </div>
   )
 }
 
