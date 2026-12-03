@@ -10,13 +10,14 @@ import PinnedSnackbarNotifications from './PinnedSnackbarNotifications'
 import PlainButton from './PlainButton/PlainButton'
 import TopBarAvatar from './TopBarAvatar'
 import TopBarHelp from './TopBarHelp'
+import TopBarIcon from './TopBarIcon'
 import TopBarNotifications from './TopBarNotifications'
 import TopBarSearch from './TopBarSearch'
 
 interface Props {
   toggle: () => void
   isSidebarOpen: boolean
-  queryRef: DashTopBar_query$key
+  queryRef: DashTopBar_query$key | null
 }
 
 const DashTopBar = (props: Props) => {
@@ -36,7 +37,7 @@ const DashTopBar = (props: Props) => {
     `,
     queryRef
   )
-  const [reportsLaunch] = useFeatureLaunch('reports', !!data.viewer?.lastMetAt)
+  const [reportsLaunch] = useFeatureLaunch('reports', !!data?.viewer?.lastMetAt)
   const menuLaunch = isSidebarOpen ? 'off' : reportsLaunch
   const navigate = useNavigate()
   const gotoHome = () => {
@@ -64,12 +65,18 @@ const DashTopBar = (props: Props) => {
         </button>
       </div>
       <div className='dashboard-widest:mx-auto flex h-14 w-full dashboard-widest:max-w-[1360px] flex-1 items-center justify-between'>
-        <TopBarSearch viewer={data.viewer} />
+        <TopBarSearch viewer={data?.viewer ?? null} />
         <div className='flex max-w-[560px] items-center justify-end pr-4 text-fg-topbar'>
           <TopBarHelp />
-          <TopBarNotifications queryRef={data} />
-          <PinnedSnackbarNotifications queryRef={data} />
-          <TopBarAvatar viewer={data.viewer || null} />
+          {data ? (
+            <>
+              <TopBarNotifications queryRef={data} />
+              <PinnedSnackbarNotifications queryRef={data} />
+            </>
+          ) : (
+            <TopBarIcon inert icon='notifications' ariaLabel='Notifications' />
+          )}
+          <TopBarAvatar viewer={data?.viewer ?? null} />
         </div>
       </div>
     </div>

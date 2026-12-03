@@ -10,6 +10,7 @@ import {useTipTapTaskEditor} from '../hooks/useTipTapTaskEditor'
 import SetNotificationStatusMutation from '../mutations/SetNotificationStatusMutation'
 import {plaintextToTipTap} from '../shared/tiptap/plaintextToTipTap'
 import {ASSIGNEE, MENTIONEE} from '../utils/constants'
+import getTeamTasksPath from '../utils/getTeamTasksPath'
 import NotificationTemplate from './NotificationTemplate'
 import {TipTapEditor} from './TipTapEditor/TipTapEditor'
 
@@ -84,8 +85,7 @@ const TaskInvolves = (props: Props) => {
       {notificationId, status: 'CLICKED'},
       {onError, onCompleted}
     )
-    const archiveSuffix = tags.includes('archived') ? '/archive' : ''
-    navigate({href: `/team/${teamId}${archiveSuffix}`})
+    navigate({href: getTeamTasksPath(teamId, tags)})
   }
   const preposition = involvement === MENTIONEE ? ' in' : ''
   if (!editor) return null

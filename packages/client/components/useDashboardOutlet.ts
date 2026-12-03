@@ -1,8 +1,6 @@
 import {createContext, type RefObject, useContext} from 'react'
-import type {DashboardQuery} from '../__generated__/DashboardQuery.graphql'
 
 interface DashboardOutlet {
-  viewer: DashboardQuery['response']['viewer']
   mainRef: RefObject<HTMLDivElement | null>
 }
 

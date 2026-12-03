@@ -11,9 +11,7 @@ graphql`
       id
       ...mapDiscussionMentionedToToast_notification @relay(mask: false) @alias
       ...mapResponseMentionedToToast_notification @relay(mask: false) @alias
-      ...mapMentionedToToast_notification @relay(mask: false) @alias
       ...mapResponseRepliedToToast_notification @relay(mask: false) @alias
-      ...mapTeamsLimitReminderToToast_notification @relay(mask: false) @alias
       ...mapPromptToJoinOrgToToast_notification @relay(mask: false) @alias
       ...mapRequestToJoinOrgToToast_notification @relay(mask: false) @alias
       ...mapTeamHealthResponseDueToToast_notification @relay(mask: false) @alias

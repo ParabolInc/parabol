@@ -1,6 +1,5 @@
 import {GraphQLError} from 'graphql'
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
-import removeTeamsLimitObjects from '../../../billing/helpers/removeTeamsLimitObjects'
 import getKysely from '../../../postgres/getKysely'
 import {toCreditCard} from '../../../postgres/helpers/toCreditCard'
 import publish from '../../../utils/publish'
@@ -55,24 +54,21 @@ const upgradeToTeamTier: MutationResolvers['upgradeToTeamTier'] = async (
   // RESOLUTION
   // the customer could've changed CCs, so go through the whole update process
   const creditCard = await getCCFromCustomer(customer)
-  await Promise.all([
-    pg
-      .updateTable('Organization')
-      .set({
-        creditCard: toCreditCard(creditCard),
-        isPaid: true,
-        tier: 'team',
-        tierLimitExceededAt: null,
-        scheduledLockAt: null,
-        lockedAt: null,
-        trialStartDate: null,
-        stripeId,
-        stripeSubscriptionId
-      })
-      .where('id', '=', orgId)
-      .execute(),
-    removeTeamsLimitObjects(orgId, dataLoader)
-  ])
+  await pg
+    .updateTable('Organization')
+    .set({
+      creditCard: toCreditCard(creditCard),
+      isPaid: true,
+      tier: 'team',
+      tierLimitExceededAt: null,
+      scheduledLockAt: null,
+      lockedAt: null,
+      trialStartDate: null,
+      stripeId,
+      stripeSubscriptionId
+    })
+    .where('id', '=', orgId)
+    .execute()
   organization.tier = 'team'
 
   if (userId) {

@@ -2,6 +2,7 @@ import {readFileSync} from 'node:fs'
 import path from 'node:path'
 import OrgPlansAndBillingQuery from 'parabol-client/__generated__/OrgPlansAndBillingQuery.graphql'
 import getKysely from '../postgres/getKysely'
+import {toCreditCard} from '../postgres/helpers/toCreditCard'
 import {sendPublic, signUp} from './common'
 
 const INVITE_TO_TEAM_MUTATION = `
@@ -31,6 +32,20 @@ const getPersistedOrgPlansAndBillingQuery = () => {
   ) as Record<string, string>
   return queryMap[OrgPlansAndBillingQuery.params.id!]!
 }
+
+const CARD_ON_FILE_QUERY = `
+  query CardOnFile($orgId: ID!) {
+    viewer {
+      organization(orgId: $orgId) {
+        creditCard {
+          brand
+          last4
+          expiry
+        }
+      }
+    }
+  }
+`
 
 const signUpOrgMember = async () => {
   const [owner, member] = await Promise.all([signUp(), signUp()])
@@ -80,4 +95,26 @@ test('a billing leader gets the invoices on the plans and billing page', async (
 
   expect(res.errors).toBeUndefined()
   expect(res.data.viewer.invoices).toMatchObject({edges: []})
+})
+
+test('the card on file shows all four digits of a card ending in 0042', async () => {
+  const owner = await signUp()
+  await getKysely()
+    .updateTable('Organization')
+    .set({creditCard: toCreditCard({brand: 'Visa', expiry: '09/27', last4: 42})})
+    .where('id', '=', owner.orgId)
+    .execute()
+
+  const cardOnFileResult = await sendPublic({
+    query: CARD_ON_FILE_QUERY,
+    variables: {orgId: owner.orgId},
+    cookie: owner.cookie
+  })
+
+  expect(cardOnFileResult.errors).toBeUndefined()
+  expect(cardOnFileResult.data.viewer.organization.creditCard).toEqual({
+    brand: 'Visa',
+    last4: '0042',
+    expiry: '09/27'
+  })
 })

@@ -54,12 +54,8 @@ const EmailDiscussionMentioned = (props: Props) => {
         }
         discussion {
           stage {
+            __typename
             id
-            ... on TeamPromptResponseStage {
-              response {
-                id
-              }
-            }
           }
         }
       }
@@ -72,16 +68,13 @@ const EmailDiscussionMentioned = (props: Props) => {
 
   const {stage} = discussion
   const {id: meetingId, name: meetingName} = meeting
-  const {id: stageId, response} = stage ?? {}
 
-  const directUrl = stageId ? fromStageIdToUrl(stageId, meeting) : `/meet/${meetingId}`
+  const directUrl = stage ? fromStageIdToUrl(stage.id, meeting) : `/meet/${meetingId}`
 
-  const searchParams = response?.id
-    ? {
-        ...notificationSummaryUrlParams,
-        responseId: response?.id
-      }
-    : notificationSummaryUrlParams
+  const searchParams =
+    stage?.__typename === 'TeamPromptResponseStage'
+      ? {...notificationSummaryUrlParams, stageId: stage.id}
+      : notificationSummaryUrlParams
 
   const linkUrl = makeAppURL(appOrigin, directUrl, {
     searchParams

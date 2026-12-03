@@ -41,6 +41,7 @@ import getMonthlyStreak from '../../../utils/getMonthlyStreak'
 import getSAMLURLFromEmail from '../../../utils/getSAMLURLFromEmail'
 import getUserDetail from '../../../utils/getUserDetail'
 import {getUserSocketCount} from '../../../utils/getUserSocketCount'
+import isDomainJoinRequestExpired from '../../../utils/isDomainJoinRequestExpired'
 import logError from '../../../utils/logError'
 import standardError from '../../../utils/standardError'
 import getWhatsNewForUser from '../../../whatsNew/getWhatsNewForUser'
@@ -691,7 +692,7 @@ const User: ReqResolvers<'User'> = {
       .get('domainJoinRequests')
       .load(DomainJoinRequestId.split(requestId))
     const domain = getDomainFromEmail(email)
-    if (!request || domain !== request.domain) {
+    if (!request || domain !== request.domain || isDomainJoinRequestExpired(request)) {
       return null
     }
     return request
@@ -751,14 +752,7 @@ const User: ReqResolvers<'User'> = {
       return activity.scope !== 'TEAM' || teamIds.includes(activity.teamId)
     })
 
-    if (!__PRODUCTION__) {
-      if (parabolActivities!.length + allUserActivities.length > first) {
-        throw new GraphQLError(
-          'Please implement pagination for User.activities or increase `first` for the query',
-          {extensions: {code: 'INTERNAL_SERVER_ERROR'}}
-        )
-      }
-    } else if (parabolActivities!.length + allUserActivities.length > 1000) {
+    if (parabolActivities!.length + allUserActivities.length > 1000) {
       logError(new Error('User.activities exceeds 1000 activities'), {
         userId,
         extras: {
@@ -769,11 +763,12 @@ const User: ReqResolvers<'User'> = {
     const getScore = (activity: MeetingTemplate, teamIds: string[]) => {
       const SEASONAL = 1 << 8 // put seasonal templates at the top
       const IS_STANDUP = 1 << 7 // prioritize standups but less than seasonal
-      const USED_LAST_90 = 1 << 7 // next, show all templates used within the last 90 days
-      const ON_TEAM = 1 << 6 // tiebreak by putting team templates first
-      const ON_ORG = 1 << 5 // then org templates
-      const IS_FREE = 1 << 4 // then free parabol templates
-      const USED_LAST_30 = 1 << 3 // tiebreak on being used in last 30
+      const ON_TEAM = 1 << 6 // then the viewer's teams' own templates
+      const ON_ORG = 1 << 5 // then their orgs' templates
+      // lastUsedAt counts every team's use, so for parabol templates it reads as popularity
+      const USED_LAST_90 = 1 << 4 // then templates used within the last 90 days
+      const IS_FREE = 1 << 3 // then free parabol templates
+      const USED_LAST_30 = 1 << 2 // tiebreak on being used in last 30
       const {hideStartingAt, teamId, orgId, lastUsedAt, isFree} = activity
       const isStandup = activity.type === 'teamPrompt'
       const isSeasonal = !!hideStartingAt
@@ -798,7 +793,7 @@ const User: ReqResolvers<'User'> = {
         sortOrder: getScore(activity, teamIds)
       }))
       .filter((activity) => !type || activity.type === type)
-      .sort((a, b) => (a.sortOrder > b.sortOrder ? -1 : 1))
+      .sort((a, b) => b.sortOrder - a.sortOrder)
     return connectionFromTemplateArray(allActivities, first, after)
   },
   templateSearch: async ({id: userId}, {search}, {authToken, dataLoader, resourceGrants}) => {

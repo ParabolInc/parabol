@@ -17,7 +17,9 @@ import claimMeetingEnd from './claimMeetingEnd'
 import gatherInsights, {gatherRetroInsights} from './gatherInsights'
 import {generateRetroSummary} from './generateRetroSummary'
 import generateWholeMeetingSentimentScore from './generateWholeMeetingSentimentScore'
+import getRetroTeamHealthPhase from './getRetroTeamHealthPhase'
 import handleCompletedStage from './handleCompletedStage'
+import keepRetroTeamHealthMeeting from './keepRetroTeamHealthMeeting'
 import {IntegrationNotifier} from './notifications/IntegrationNotifier'
 import removeEmptyTasks from './removeEmptyTasks'
 import {publishSummaryPage} from './summaryPage/publishSummaryPage'
@@ -67,6 +69,11 @@ const safeEndRetrospective = async ({
 
   // RESOLUTION
   await claimMeetingEnd(meetingId)
+  // a retro that reached Team Health keeps the check it showed, completed or not
+  const teamHealthStage = getRetroTeamHealthPhase(phases)?.stages[0]
+  if (teamHealthStage?.startAt && !teamHealthStage.isComplete) {
+    await keepRetroTeamHealthMeeting(meeting, dataLoader)
+  }
   const currentStageRes = findStageById(phases, facilitatorStageId)
   if (currentStageRes) {
     const {stage} = currentStageRes

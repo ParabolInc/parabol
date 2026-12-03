@@ -3,6 +3,7 @@ import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import NotificationAction from '~/components/NotificationAction'
 import type {ResponseMentioned_notification$key} from '../__generated__/ResponseMentioned_notification.graphql'
+import getStandupResponseHref from '../utils/meetings/getStandupResponseHref'
 import NotificationTemplate from './NotificationTemplate'
 
 interface Props {
@@ -36,7 +37,7 @@ const ResponseMentioned = (props: Props) => {
 
   const {id: meetingId, name: meetingName} = meeting
   const goThere = () => {
-    navigate({href: `/meet/${meetingId}/responses?responseId=${encodeURIComponent(response.id)}`})
+    navigate({href: getStandupResponseHref(meetingId, response.id)})
   }
 
   const message = `${authorName} mentioned you in their response in ${meetingName}.`

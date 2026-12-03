@@ -4,12 +4,10 @@ import {positionAfter} from '../../../../client/shared/sortOrder'
 import {PALETTE} from '../../../../client/styles/paletteV3'
 import generateUID from '../../../generateUID'
 import getKysely from '../../../postgres/getKysely'
-import decrementFreeTemplatesRemaining from '../../../postgres/queries/decrementFreeTemplatesRemaining'
 import {getUserId, isTeamMember, isUserInOrg} from '../../../utils/authorization'
-import getUserDetail from '../../../utils/getUserDetail'
 import publish from '../../../utils/publish'
-import {getFeatureTier} from '../../types/helpers/getFeatureTier'
 import type {MutationResolvers} from '../resolverTypes'
+import claimFreeTemplate from './helpers/claimFreeTemplate'
 import promptTemplateRules from './helpers/promptTemplateRules'
 
 const addPromptTemplate: MutationResolvers['addPromptTemplate'] = async (
@@ -22,17 +20,11 @@ const addPromptTemplate: MutationResolvers['addPromptTemplate'] = async (
   const subOptions = {operationId, mutatorId}
   const viewerId = getUserId(authToken)
 
-  const [teamTemplates, viewerTeam, freeTemplatesRemaining] = await Promise.all([
+  const [teamTemplates, viewerTeam] = await Promise.all([
     dataLoader.get('meetingTemplatesByType').load({meetingType: type, teamId}),
-    dataLoader.get('teams').loadNonNull(teamId),
-    getUserDetail(viewerId, promptTemplateRules[type].freeTemplatesColumn, dataLoader)
+    dataLoader.get('teams').loadNonNull(teamId)
   ])
   const org = await dataLoader.get('organizations').loadNonNull(viewerTeam.orgId)
-  if (getFeatureTier(org) === 'starter' && freeTemplatesRemaining === 0) {
-    throw new GraphQLError('You have reached the limit of free custom templates.', {
-      extensions: {code: 'UPGRADE_REQUIRED'}
-    })
-  }
 
   const parentTemplate = parentTemplateId
     ? await dataLoader.get('meetingTemplates').load(parentTemplateId)
@@ -107,14 +99,12 @@ const addPromptTemplate: MutationResolvers['addPromptTemplate'] = async (
         }
       ]
 
-  await Promise.all([
-    pg
-      .with('MeetingTemplateInsert', (qc) => qc.insertInto('MeetingTemplate').values(newTemplate))
-      .insertInto('TemplatePrompt')
-      .values(newPrompts)
-      .execute(),
-    decrementFreeTemplatesRemaining(viewerId, promptTemplateRules[type].freeTemplatesColumn)
-  ])
+  await claimFreeTemplate(viewerId, rules.freeTemplatesColumn, org)
+  await pg
+    .with('MeetingTemplateInsert', (qc) => qc.insertInto('MeetingTemplate').values(newTemplate))
+    .insertInto('TemplatePrompt')
+    .values(newPrompts)
+    .execute()
   dataLoader.clearAll(['meetingTemplates', 'userDetails'])
 
   const data = {templateId: newTemplate.id}

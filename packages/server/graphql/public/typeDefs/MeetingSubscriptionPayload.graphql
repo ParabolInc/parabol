@@ -4,11 +4,6 @@ A discriminated union of all possible meeting subscription event payloads
 type MeetingSubscriptionPayload {
   fieldName: String!
   AddTranscriptionBotPayload: AddTranscriptionBotPayload
-  AutogroupPayload: AutogroupPayload
-    @deprecated(
-      reason: "Superseded by SuggestedGroupsPayload. Still selected by current clients so they re-render the board when a client loaded before the SuggestedGroups release calls the deprecated autogroup mutation. Delete with that mutation."
-      deletionDate: "2026-12-18"
-    )
   AddCommentPayload: AddCommentPayload
   CreatePollPayload: CreatePollPayload
   AddReactjiToReactablePayload: AddReactjiToReactablePayload
@@ -30,6 +25,7 @@ type MeetingSubscriptionPayload {
   AcceptSuggestedGroupsPayload: AcceptSuggestedGroupsPayload
   ResetRetroMeetingToGroupStagePayload: ResetRetroMeetingToGroupStagePayload
   UngroupReflectionPayload: UngroupReflectionPayload
+  RetroTeamHealthCheckPayload: RetroTeamHealthCheckPayload
   RevealTeamHealthVotesPayload: RevealTeamHealthVotesPayload
   SetMeetingMusicPayload: SetMeetingMusicPayload
   SetPhaseFocusPayload: SetPhaseFocusPayload

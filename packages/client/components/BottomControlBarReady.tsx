@@ -1,5 +1,5 @@
 import graphql from 'babel-plugin-relay/macro'
-import {useMemo} from 'react'
+import {type KeyboardEvent, useMemo} from 'react'
 import {useFragment} from 'react-relay'
 import type {BottomControlBarReady_meeting$key} from '~/__generated__/BottomControlBarReady_meeting.graphql'
 import useAtmosphere from '~/hooks/useAtmosphere'
@@ -10,7 +10,6 @@ import {ArrowForward, CheckCircle, CheckCircleOutline} from '~/ui/icons'
 import {Tooltip} from '~/ui/Tooltip/Tooltip'
 import {TooltipContent} from '~/ui/Tooltip/TooltipContent'
 import {TooltipTrigger} from '~/ui/Tooltip/TooltipTrigger'
-import handleRightArrow from '~/utils/handleRightArrow'
 import type {NewMeetingPhaseTypeEnum} from '../__generated__/BottomControlBarReady_meeting.graphql'
 import {cn} from '../ui/cn'
 import BottomControlBarProgress from './BottomControlBarProgress'
@@ -78,7 +77,7 @@ const BottomControlBarReady = (props: Props) => {
   const {id: meetingId, localPhase, localStage, meetingMembers} = meeting
   const stages = localPhase.stages || []
   const {id: stageId, isComplete, isViewerReady, phaseType} = localStage
-  const {gotoNext, ref} = handleGotoNext
+  const {gotoNext, stepOnArrowKey, ref} = handleGotoNext
 
   const connectedMeetingMembers = useMemo(() => {
     return meetingMembers.filter(
@@ -118,11 +117,10 @@ const BottomControlBarReady = (props: Props) => {
       setConfirmingButton('next')
     }
   }
-  const onKeyDown = isNext
-    ? handleRightArrow(() => {
-        gotoNext()
-      })
-    : undefined
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (stepOnArrowKey(e)) return
+    if (isNext && e.key === 'ArrowRight') gotoNext()
+  }
   let label = ''
   if (isNext) {
     label = progress === 1.0 ? 'Next' : `${readyCount} / ${activeCount - 1} Ready`

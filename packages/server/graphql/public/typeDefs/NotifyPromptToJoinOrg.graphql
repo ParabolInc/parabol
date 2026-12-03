@@ -24,4 +24,9 @@ type NotifyPromptToJoinOrg implements Notification {
   Active domain
   """
   activeDomain: String!
+
+  """
+  The recipient's own request to join an organization at activeDomain. null if they have not asked, or the request has expired
+  """
+  domainJoinRequest: DomainJoinRequest @scope(name: ORGS_READ)
 }

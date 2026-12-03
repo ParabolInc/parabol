@@ -83,16 +83,12 @@ const MobileDashSidebar = (props: Props) => {
   )
   const isActivitiesEnabled = useIsActivitiesEnabled(viewer)
   const [reportsLaunch, dismissReportsLaunch] = useFeatureLaunch('reports', !!viewer?.lastMetAt)
-  if (!viewer) return null
-  const {organizations} = viewer
-
   if (match) {
-    const orgIdFromParams = match.orgId
-    const currentOrg = organizations.find((org) => org.id === orgIdFromParams)
-    const {id: orgId, name} = currentOrg ?? {}
+    const {orgId} = match
+    const name = viewer?.organizations.find((org) => org.id === orgId)?.name
     return (
       <div className={dashSidebarClassName}>
-        <StandardHub handleMenuClick={handleMenuClick} viewer={viewer} />
+        <StandardHub handleMenuClick={handleMenuClick} viewer={viewer ?? null} />
         <div className={navBlockClassName}>
           <nav className={navClassName}>
             <div className={topNavItemsWrapClassName}>
@@ -175,7 +171,7 @@ const MobileDashSidebar = (props: Props) => {
 
   return (
     <div className={dashSidebarClassName}>
-      <StandardHub handleMenuClick={handleMenuClick} viewer={viewer} />
+      <StandardHub handleMenuClick={handleMenuClick} viewer={viewer ?? null} />
       <div className={navBlockClassName}>
         <nav className={navClassName}>
           <div className={topNavItemsWrapClassName}>
@@ -231,7 +227,7 @@ const MobileDashSidebar = (props: Props) => {
               label={'Add a Team'}
             />
           </div>
-          <DashNavList closeMobileSidebar={handleMenuClick} viewerRef={viewer} />
+          {viewer && <DashNavList closeMobileSidebar={handleMenuClick} viewerRef={viewer} />}
         </nav>
       </div>
       <div className={dashHRClassName} />

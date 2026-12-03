@@ -11,6 +11,7 @@ graphql`
   fragment useAddTeamHealthTemplateMutation_team on AddTeamHealthTemplatePayload {
     teamHealthTemplate {
       ...ActivityDetails_template
+      ...RetroTeamHealthTemplateOption_template
       id
       teamId
     }
@@ -42,6 +43,12 @@ export const addTeamHealthTemplateTeamUpdater: SharedUpdater<
     'ActivityLibrary_availableTemplates'
   )
   putTemplateInConnection(template, allTemplatesLibraryConn, store)
+  const retroTemplatesConn = ConnectionHandler.getConnection(
+    viewer,
+    'RetroTeamHealthStartCheck_availableTemplates',
+    {type: 'teamHealth'}
+  )
+  putTemplateInConnection(template, retroTemplatesConn, store)
 }
 
 const useAddTeamHealthTemplateMutation = () => {

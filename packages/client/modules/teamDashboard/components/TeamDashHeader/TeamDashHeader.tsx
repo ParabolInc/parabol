@@ -1,4 +1,4 @@
-import {Link, useLocation, useNavigate} from '@tanstack/react-router'
+import {Link, useLocation, useNavigate, useRouter} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
 import {useEffect} from 'react'
 import {useFragment} from 'react-relay'
@@ -15,6 +15,12 @@ const linkClassName =
 
 const secondLinkClassName =
   'mr-0 ml-2 cursor-pointer font-semibold text-[12px] text-accent leading-3 outline-none hover:text-fg-primary focus:text-fg-primary active:text-fg-primary'
+
+const tabs = [
+  {label: 'Activity', to: '/team/$teamId'},
+  {label: 'Tasks', to: '/team/$teamId/tasks'},
+  {label: 'Integrations', to: '/team/$teamId/integrations'}
+] as const
 
 interface Props {
   team: TeamDashHeader_team$key
@@ -46,6 +52,7 @@ const TeamDashHeader = (props: Props) => {
   const {organization, id: teamId, name: teamName, teamMembers} = team
   const {name: orgName, id: orgId} = organization
   const navigate = useNavigate()
+  const router = useRouter()
   const location = useLocation()
   const {inviteResults} = location.state
 
@@ -54,19 +61,8 @@ const TeamDashHeader = (props: Props) => {
     navigate({href: location.href, replace: true})
   }, [inviteResults])
 
-  const tabs = [
-    {label: 'Activity', path: 'activity'},
-    {label: 'Tasks', path: 'tasks'},
-    {label: 'Integrations', path: 'integrations'}
-  ]
-
-  const activePath = location.pathname.split('/').pop()
-  const activeTab = tabs.find((tab) => tab.path === activePath) ? activePath : 'activity'
-  const activeIdx = tabs.findIndex((tab) => tab.path === activeTab)
-
-  const handleTabClick = (path: string) => {
-    navigate({href: `/team/${teamId}/${path}`})
-  }
+  const tabIdx = tabs.findIndex(({to}) => to.replace('$teamId', teamId) === location.pathname)
+  const activeIdx = Math.max(0, tabIdx)
 
   return (
     <DashSectionHeader>
@@ -109,8 +105,13 @@ const TeamDashHeader = (props: Props) => {
         activeIdx={activeIdx}
         className='full-w max-w-none border-hairline border-b border-solid'
       >
-        {tabs.map((tab) => (
-          <Tab key={tab.path} label={tab.label} onClick={() => handleTabClick(tab.path)} />
+        {tabs.map(({label, to}) => (
+          <Tab
+            key={to}
+            label={label}
+            onClick={() => navigate({to, params: {teamId}})}
+            onPointerEnter={() => router.preloadRoute({to, params: {teamId}})}
+          />
         ))}
       </Tabs>
     </DashSectionHeader>

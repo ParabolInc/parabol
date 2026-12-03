@@ -1,9 +1,11 @@
 import crypto from 'crypto'
+import http from 'http'
+import https from 'https'
 import AuthToken from '../database/types/AuthToken'
 import getKysely from '../postgres/getKysely'
 import encodeAuthToken from '../utils/encodeAuthToken'
 import getVerifiedAuthToken from '../utils/getVerifiedAuthToken'
-import {HOST, PROTOCOL, sendPublic, signUp} from './common'
+import {createPatBearerToken, HOST, PROTOCOL, persistQuery, sendPublic, signUp} from './common'
 import {createClient, createCode, createPKCEPair} from './oauthClient'
 
 const ORIGIN = `${PROTOCOL}://${HOST}`
@@ -334,4 +336,136 @@ test('the Bearer scheme is case-insensitive', async () => {
     expect(body.errors).toBeUndefined()
     expect(body.data.viewer.id).toBe(app.userId)
   }
+})
+
+const OTHER_ORIGIN = 'https://www.example.org'
+
+const postOperation = async (
+  headers: Record<string, string>,
+  query = 'query OtherOriginViewer { viewer { id } }',
+  variables: Record<string, string> = {}
+) => {
+  const body = new FormData()
+  body.append('operations', JSON.stringify({docId: await persistQuery(query), variables}))
+  body.append('map', '{}')
+  return fetch(`${ORIGIN}/graphql`, {method: 'POST', headers, body})
+}
+
+const getCORSHeaders = ({headers}: Response) =>
+  [...headers.keys()].filter((name) => name.startsWith('access-control-'))
+
+test('a signed-in request from another origin is refused', async () => {
+  const {cookie} = await signUp()
+  const response = await postOperation({cookie, origin: OTHER_ORIGIN})
+  expect(response.status).toBe(403)
+  expect(getCORSHeaders(response)).toEqual([])
+})
+
+test('an invalid bearer token does not exempt a request from another origin', async () => {
+  const {cookie} = await signUp()
+  const response = await postOperation({
+    cookie,
+    origin: OTHER_ORIGIN,
+    authorization: 'Bearer invalid'
+  })
+  expect(response.status).toBe(403)
+  expect(getCORSHeaders(response)).toEqual([])
+})
+
+test('a signed-in request with no Origin, or with our own, works and gets no CORS headers', async () => {
+  const {userId, cookie} = await signUp()
+  const originHeaders: Record<string, string>[] = [
+    {},
+    {origin: ORIGIN},
+    {origin: ORIGIN, 'sec-fetch-site': 'same-origin'}
+  ]
+  for (const headers of originHeaders) {
+    const response = await postOperation({cookie, ...headers})
+    expect(getCORSHeaders(response)).toEqual([])
+    const body = await response.json()
+    expect(body.data.viewer.id).toBe(userId)
+  }
+})
+
+test('a sign-in from another origin is refused and sets no cookie', async () => {
+  const {email, password} = await signUp()
+  const signIn = (headers: Record<string, string>) =>
+    postOperation(
+      headers,
+      `
+        mutation OtherOriginLogin($email: ID!, $password: String!) {
+          loginWithPassword(email: $email, password: $password) {
+            user {
+              id
+            }
+          }
+        }
+      `,
+      {email, password}
+    )
+  const refused = await signIn({origin: OTHER_ORIGIN})
+  expect(refused.status).toBe(403)
+  expect(refused.headers.get('set-cookie')).toBeNull()
+
+  const allowed = await signIn({})
+  expect(allowed.headers.get('set-cookie')).toContain('__Host-Http-authToken=')
+})
+
+test('a PAT or an OAuth access token works from another origin, in either token header', async () => {
+  const app = await createApp()
+  const tokens = [
+    await createPatBearerToken(app.cookie, ['USERS_READ'], {
+      grantedOrgIds: null,
+      grantedTeamIds: null,
+      grantedPageIds: null
+    }),
+    await getAccessToken(app)
+  ]
+  for (const token of tokens) {
+    for (const header of ['authorization', 'x-application-authorization']) {
+      const response = await postOperation({[header]: `Bearer ${token}`, origin: OTHER_ORIGIN})
+      expect(getCORSHeaders(response)).toEqual([])
+      const body = await response.json()
+      expect(body.data.viewer.id).toBe(app.userId)
+    }
+  }
+})
+
+const getHandshakeStatus = (path: string, headers: Record<string, string> = {}) =>
+  new Promise<number | undefined>((resolve, reject) => {
+    const {request} = PROTOCOL === 'https' ? https : http
+    const handshake = request(`${ORIGIN}${path}`, {
+      headers: {
+        connection: 'Upgrade',
+        upgrade: 'websocket',
+        'sec-websocket-key': crypto.randomBytes(16).toString('base64'),
+        'sec-websocket-version': '13',
+        ...headers
+      }
+    })
+    handshake.on('upgrade', ({statusCode}, socket) => {
+      socket.destroy()
+      resolve(statusCode)
+    })
+    handshake.on('response', ({statusCode}) => {
+      handshake.destroy()
+      resolve(statusCode)
+    })
+    handshake.on('error', reject)
+    handshake.end()
+  })
+
+test.each(['/', '/yjs'])('the socket at %s refuses another origin', async (path) => {
+  expect(await getHandshakeStatus(path, {origin: OTHER_ORIGIN})).toBe(403)
+  expect(await getHandshakeStatus(path, {'sec-fetch-site': 'same-site'})).toBe(403)
+})
+
+test.each(['/', '/yjs'])('the socket at %s opens with no Origin, or with our own', async (path) => {
+  expect(await getHandshakeStatus(path)).toBe(101)
+  expect(await getHandshakeStatus(path, {origin: ORIGIN})).toBe(101)
+})
+
+test.each(['/', '/yjs'])('an API token does not exempt the socket at %s', async (path) => {
+  const headers = {origin: OTHER_ORIGIN, authorization: 'Bearer pat_x'}
+  expect(await getHandshakeStatus(path, headers)).toBe(403)
 })

@@ -6,12 +6,12 @@ import useFeatureLaunch from '../hooks/useFeatureLaunch'
 import LaunchMenuGlow from './LaunchMenuGlow'
 import PlainButton from './PlainButton/PlainButton'
 import TopBarHelp from './TopBarHelp'
-//import TopBarIcon from './TopBarIcon'
+import TopBarIcon from './TopBarIcon'
 import TopBarNotifications from './TopBarNotifications'
 
 interface Props {
   toggle: () => void
-  queryRef: MobileDashTopBar_query$key
+  queryRef: MobileDashTopBar_query$key | null
 }
 
 const MobileDashTopBar = (props: Props) => {
@@ -28,7 +28,7 @@ const MobileDashTopBar = (props: Props) => {
     `,
     queryRef
   )
-  const {viewer} = data
+  const viewer = data?.viewer
   const pageName = viewer?.pageName ?? 'Parabol'
   const [reportsLaunch] = useFeatureLaunch('reports', !!viewer?.lastMetAt)
   return (
@@ -54,7 +54,11 @@ const MobileDashTopBar = (props: Props) => {
         {/* Disable search in mobile for now
             <TopBarIcon icon={'search'} ariaLabel={'Search'} /> */}
         <TopBarHelp />
-        <TopBarNotifications queryRef={data || null} />
+        {data ? (
+          <TopBarNotifications queryRef={data} />
+        ) : (
+          <TopBarIcon inert icon='notifications' ariaLabel='Notifications' />
+        )}
       </div>
     </div>
   )

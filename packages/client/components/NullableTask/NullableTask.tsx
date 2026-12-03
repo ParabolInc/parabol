@@ -1,10 +1,9 @@
-import type {DraggableProvided, DraggableStateSnapshot} from '@hello-pangea/dnd'
 import graphql from 'babel-plugin-relay/macro'
+import {useEffect} from 'react'
 import {useFragment} from 'react-relay'
 import type {AreaEnum, TaskStatusEnum} from '~/__generated__/UpdateTaskMutation.graphql'
 import useEventCallback from '~/hooks/useEventCallback'
 import type {NullableTask_task$key} from '../../__generated__/NullableTask_task.graphql'
-import DraggableTaskWrapper from '../../containers/TaskCard/DraggableTaskWrapper'
 import useAtmosphere from '../../hooks/useAtmosphere'
 import useTaskChildFocus from '../../hooks/useTaskChildFocus'
 import {useTipTapTaskEditor} from '../../hooks/useTipTapTaskEditor'
@@ -16,34 +15,25 @@ import isTaskArchived from '../../utils/isTaskArchived'
 import isTempId from '../../utils/relay/isTempId'
 import NullCard from '../NullCard/NullCard'
 
-type Props = {
+interface Props {
   area: AreaEnum
   className?: string
   isAgenda?: boolean
+  isDraggingOver?: TaskStatusEnum
   task: NullableTask_task$key
   isViewerMeetingSection?: boolean
   meetingId?: string
-} & (
-  | {
-      isDraggable?: false | undefined
-      draggableIndex?: undefined
-    }
-  | {
-      isDraggable: true
-      draggableIndex: number
-    }
-)
+}
 
 const NullableTask = (props: Props) => {
   const {
     area,
     className,
     isAgenda,
+    isDraggingOver,
     task: taskRef,
     isViewerMeetingSection,
-    meetingId,
-    isDraggable,
-    draggableIndex
+    meetingId
   } = props
   const task = useFragment(
     graphql`
@@ -104,31 +94,36 @@ const NullableTask = (props: Props) => {
     onUploadSettled: handleCardUpdate
   })
 
+  useEffect(() => {
+    if (!editor) return
+    let isEdited = false
+    const markEdited = () => {
+      isEdited = true
+    }
+    editor.on('update', markEdited)
+    // a card unmounts without a blur to save it when it's dragged or scrolled away, so keep what was typed
+    return () => {
+      editor.off('update', markEdited)
+      if (isEdited && !editor.isEmpty) handleCardUpdate()
+    }
+  }, [editor])
+
   const showTask = editor && (!editor.isEmpty || createdBy === atmosphere.viewerId || isIntegration)
-  const renderTask = (_dragProvided?: DraggableProvided, dragSnapshot?: DraggableStateSnapshot) =>
-    showTask ? (
-      <TaskCardContainer
-        area={area}
-        className={className}
-        editor={editor}
-        isDraggingOver={dragSnapshot?.draggingOver as TaskStatusEnum}
-        isAgenda={isAgenda}
-        task={task}
-        isViewerMeetingSection={isViewerMeetingSection}
-        meetingId={meetingId}
-        handleCardUpdate={handleCardUpdate}
-      />
-    ) : (
-      <NullCard className={className} preferredName={preferredName} />
-    )
-  if (isDraggable) {
-    return (
-      <DraggableTaskWrapper draggableId={taskId} index={draggableIndex}>
-        {renderTask}
-      </DraggableTaskWrapper>
-    )
-  }
-  return renderTask()
+  return showTask ? (
+    <TaskCardContainer
+      area={area}
+      className={className}
+      editor={editor}
+      isDraggingOver={isDraggingOver}
+      isAgenda={isAgenda}
+      task={task}
+      isViewerMeetingSection={isViewerMeetingSection}
+      meetingId={meetingId}
+      handleCardUpdate={handleCardUpdate}
+    />
+  ) : (
+    <NullCard className={className} preferredName={preferredName} />
+  )
 }
 
 export default NullableTask

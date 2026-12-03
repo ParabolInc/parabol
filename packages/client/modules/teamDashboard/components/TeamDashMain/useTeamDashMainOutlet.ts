@@ -1,12 +1,8 @@
 import {createContext, useContext} from 'react'
 import type {TeamDashMainQuery} from '../../../../__generated__/TeamDashMainQuery.graphql'
 
-type TeamDashMainViewer = TeamDashMainQuery['response']['viewer']
-
 interface TeamDashMainOutlet {
-  viewer: TeamDashMainViewer
-  team: NonNullable<TeamDashMainViewer['team']>
-  teamId: string
+  team: NonNullable<TeamDashMainQuery['response']['viewer']['team']>
 }
 
 export const TeamDashMainOutletContext = createContext<TeamDashMainOutlet | null>(null)

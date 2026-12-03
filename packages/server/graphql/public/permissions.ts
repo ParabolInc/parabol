@@ -54,6 +54,8 @@ export type PermissionMap<T> = {
 }
 
 const isUserSelf = isUserViewer<'User.id'>('source.id')
+const isNotificationRecipient = isUserViewer<'Notification.userId'>('source.userId')
+const isRecipientWithUnrestrictedGrant = and(isNotificationRecipient, hasUnrestrictedGrant)
 const isOnUserOrg = redactUnless(
   or(isSuperUser, isUserSelf, sharesOrgWithViewer<'User.id'>('source.id'))
 )
@@ -172,7 +174,6 @@ const permissionMap: PermissionMap<Resolvers> = {
       isViewerTeamLead<'Mutation.archiveTeam'>('args.teamId'),
       isViewerBillingLeader<'Mutation.archiveTeam'>('args.teamId', 'teams')
     ),
-    autogroup: isTeamMemberOfMeeting<'Mutation.autogroup'>('args.meetingId'),
     changeTaskTeam: and(
       isTeamMember<'Mutation.changeTaskTeam'>('args.teamId'),
       isTeamMember<'Mutation.changeTaskTeam'>('args.taskId', 'tasks'),
@@ -487,7 +488,13 @@ const permissionMap: PermissionMap<Resolvers> = {
     // that the resolver unwraps via MeetingSeriesId.split before any dataloader lookup).
     startRetrospective: isTeamMember<'Mutation.startRetrospective'>('args.teamId'),
     startSprintPoker: isTeamMember<'Mutation.startSprintPoker'>('args.teamId'),
-    startTeamHealth: isTeamMemberOrOrgLeader<'Mutation.startTeamHealth'>('args.teamIds'),
+    startTeamHealth: and(
+      isTeamMemberOrOrgLeader<'Mutation.startTeamHealth'>('args.teamIds'),
+      or(
+        isNull<'Mutation.startTeamHealth'>('args.retroMeetingId'),
+        isMeetingFacilitator<'Mutation.startTeamHealth'>('args.retroMeetingId')
+      )
+    ),
     startTeamPrompt: isTeamMember<'Mutation.startTeamPrompt'>('args.teamId'),
     // no isAuthenticated: errors can occur pre-auth (parity with the legacy Google Form flow)
     submitErrorFeedback: rateLimit({perMinute: 5, perHour: 20}),
@@ -760,7 +767,15 @@ const permissionMap: PermissionMap<Resolvers> = {
   },
   RetrospectiveMeeting: {
     viewerInspirationIssues:
-      isMeetingMember<'RetrospectiveMeeting.viewerInspirationIssues'>('source.id')
+      isMeetingMember<'RetrospectiveMeeting.viewerInspirationIssues'>('source.id'),
+    teamHealthMeeting: isTeamMemberOfMeeting<'RetrospectiveMeeting.teamHealthMeeting'>('source.id')
+  },
+  // Votes are anonymous, and either field could link a vote to the person who cast it
+  RetrospectiveMeetingMember: {
+    updatedAt: redactUnless(isUserViewer<'RetrospectiveMeetingMember.updatedAt'>('source.userId')),
+    votesRemaining: redactUnless(
+      isUserViewer<'RetrospectiveMeetingMember.votesRemaining'>('source.userId')
+    )
   },
   TeamMember: {
     integrations: isUserViewer<'TeamMember.integrations'>('source.userId'),
@@ -792,6 +807,19 @@ const permissionMap: PermissionMap<Resolvers> = {
   },
   ClickUpIntegration: {
     tasks: isUserViewer<'ClickUpIntegration.tasks'>('source.userId')
+  },
+  NotifyKickedOut: {
+    organization: isRecipientWithUnrestrictedGrant
+  },
+  NotifyPaymentRejected: {
+    brand: isRecipientWithUnrestrictedGrant,
+    last4: isRecipientWithUnrestrictedGrant
+  },
+  NotifyPromptToJoinOrg: {
+    domainJoinRequest: isRecipientWithUnrestrictedGrant
+  },
+  NotifyTeamArchived: {
+    completedMeetingsCount: isRecipientWithUnrestrictedGrant
   },
   // Another user's User object is a public profile, plus their presence for anyone in one of their orgs.
   // Everything else is for the user themself
