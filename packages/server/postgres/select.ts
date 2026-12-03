@@ -513,6 +513,18 @@ export const selectOAuthAPIGrant = () => {
     .select(({fn}) => [fn<string[]>('to_json', ['scopes']).as('scopes')])
 }
 
+export const selectSupportThreads = () => {
+  return getKysely().selectFrom('SupportThread').selectAll()
+}
+
+export const selectSupportThreadMembers = () => {
+  return getKysely().selectFrom('SupportThreadMember').selectAll()
+}
+
+export const selectSupportMessages = () => {
+  return getKysely().selectFrom('SupportMessage').selectAll()
+}
+
 export const selectOAuthAPICode = () => {
   return getKysely()
     .selectFrom('OAuthAPICode')

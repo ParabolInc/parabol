@@ -402,6 +402,7 @@ const initDemoTeam = (
     teamMembers,
     tasks: {edges: [], pageInfo: {endCursor: null, hasNextPage: false}},
     qualAIMeetingsCount: 0,
+    recentOrgServices: [],
     autoAssignFacilitator: false,
     facilitatorRotation: [],
     viewerTeamMember: null

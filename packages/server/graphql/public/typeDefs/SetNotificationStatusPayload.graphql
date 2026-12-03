@@ -3,7 +3,17 @@ Return value for setNotificationStatus mutation
 """
 type SetNotificationStatusPayload {
   """
-  The updated notification
+  The notification named by notificationId. null if it is about a meeting of a team the viewer is no longer on
   """
   notification: Notification
+
+  """
+  The notifications this call changed. A notification that can no longer be shown is null
+  """
+  notifications: [Notification]!
+
+  """
+  The viewer, with their new unread count
+  """
+  user: User!
 }

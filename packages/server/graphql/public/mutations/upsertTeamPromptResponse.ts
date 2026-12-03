@@ -11,7 +11,6 @@ import {parseEditorDoc} from '../../../utils/convertToTipTap'
 import publish from '../../../utils/publish'
 import {IntegrationNotifier} from '../../mutations/helpers/notifications/IntegrationNotifier'
 import type {MutationResolvers} from '../resolverTypes'
-import publishNotification from './helpers/publishNotification'
 import createTeamPromptMentionNotifications from './helpers/publishTeamPromptMentions'
 
 const EMPTY_DOC = JSON.stringify({type: 'doc', content: []})
@@ -66,10 +65,13 @@ const upsertTeamPromptResponse: MutationResolvers['upsertTeamPromptResponse'] = 
   const newResponse = await dataLoader.get('teamPromptResponses').loadNonNull(responseId)
   const oldResponse = viewerResponses.find(({id}) => id === responseId)
   if (newResponse.sharedAt) {
-    const notifications = await createTeamPromptMentionNotifications(oldResponse, newResponse)
+    const notifications = await createTeamPromptMentionNotifications(oldResponse, newResponse, {
+      teamId: meeting.teamId,
+      dataLoader,
+      mutatorId
+    })
     notifications.forEach((notification) => {
       IntegrationNotifier.sendNotificationToUser?.(dataLoader, notification.id, notification.userId)
-      publishNotification(notification, subOptions)
     })
   }
 
@@ -82,6 +84,16 @@ const upsertTeamPromptResponse: MutationResolvers['upsertTeamPromptResponse'] = 
       data,
       subOptions
     )
+    const hasShareStateChanged = !!oldResponse?.sharedAt !== !!newResponse.sharedAt
+    if (hasShareStateChanged) {
+      publish(
+        SubscriptionChannel.TEAM,
+        meeting.teamId,
+        'UpsertTeamPromptResponsePayload',
+        data,
+        subOptions
+      )
+    }
   }
   return data
 }

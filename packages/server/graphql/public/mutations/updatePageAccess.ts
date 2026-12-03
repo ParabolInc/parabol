@@ -9,6 +9,7 @@ import appOrigin from '../../../appOrigin'
 import getMailManager from '../../../email/getMailManager'
 import pageSharedEmailCreator from '../../../email/pageSharedEmailCreator'
 import generateUID from '../../../generateUID'
+import insertAndPublishNotifications from '../../../notifications/insertAndPublishNotifications'
 import getKysely from '../../../postgres/getKysely'
 import {getUserByEmail} from '../../../postgres/queries/getUsersByEmails'
 import {selectDescendantPages} from '../../../postgres/select'
@@ -22,7 +23,6 @@ import {revalidateYjsConnections} from '../../../utils/tiptap/revalidateYjsConne
 import {DataLoaderWorker} from '../../graphql'
 import type {MutationResolvers, PageRoleEnum, PageSubjectEnum} from '../resolverTypes'
 import {PAGE_ROLES} from '../rules/hasPageAccess'
-import publishNotification from './helpers/publishNotification'
 
 const utmParams = {
   utm_source: 'shared page email',
@@ -323,26 +323,25 @@ const updatePageAccess: MutationResolvers['updatePageAccess'] = async (
   await revalidateYjsConnections({pageTreeIds: [dbPageId]})
 
   // notifications
-  let notification: {id: string; userId: string} | undefined
   if (role) {
     let invitationEmail = newUser ? nextSubjectId : null
     if (nextSubjectType === 'user') {
-      const [user, newNotification] = await Promise.all([
+      const [user] = await Promise.all([
         dataLoader.get('users').load(nextSubjectId),
-        pg
-          .insertInto('Notification')
-          .values({
-            id: generateUID(),
-            type: 'PAGE_ACCESS_GRANTED',
-            userId: nextSubjectId,
-            ownerId: viewerId,
-            pageId: dbPageId,
-            role
-          })
-          .returningAll()
-          .executeTakeFirst()
+        insertAndPublishNotifications(
+          [
+            {
+              id: generateUID(),
+              type: 'PAGE_ACCESS_GRANTED',
+              userId: nextSubjectId,
+              ownerId: viewerId,
+              pageId: dbPageId,
+              role
+            }
+          ],
+          mutatorId
+        )
       ])
-      notification = newNotification
       if (user?.sendPageInvitationEmail) {
         invitationEmail = user.email
       }
@@ -393,9 +392,6 @@ const updatePageAccess: MutationResolvers['updatePageAccess'] = async (
     }
   }
   await publishPageNotification(dbPageId, 'UpdatePageAccessPayload', data, subOptions, dataLoader)
-  if (notification) {
-    publishNotification(notification, subOptions)
-  }
   for (const userId of lockedOutUserIds) {
     publish(SubscriptionChannel.NOTIFICATION, userId, 'UpdatePageAccessPayload', data, subOptions)
   }

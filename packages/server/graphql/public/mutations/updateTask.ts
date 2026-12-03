@@ -89,7 +89,9 @@ const updateTask: MutationResolvers['updateTask'] = async (
     newTask,
     task,
     viewer,
-    usersToIgnore
+    usersToIgnore,
+    dataLoader,
+    mutatorId
   )
   const data = {isPrivatized, taskId, notificationsToAdd}
   teamMembers.forEach(({userId}) => {

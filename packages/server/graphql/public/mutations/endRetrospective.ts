@@ -22,7 +22,7 @@ const endRetrospective: MutationResolvers['endRetrospective'] = async (
   if (endedAt) throw new GraphQLError('Meeting already ended', {extensions: {code: 'CONFLICT'}})
 
   // RESOLUTION
-  const res = await safeEndRetrospective({meeting, context, info})
+  const res = await safeEndRetrospective({meeting, context, info, isSeriesEnd: false})
   return res
 }
 

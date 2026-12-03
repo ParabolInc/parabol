@@ -1,10 +1,9 @@
 import type {Selectable} from 'kysely'
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
-import processTeamsLimitsJob from '../../../database/types/processTeamsLimitsJob'
 import type ScheduledJobMeetingStageTimeLimit from '../../../database/types/ScheduledJobMetingStageTimeLimit'
-import type ScheduledTeamLimitsJob from '../../../database/types/ScheduledTeamLimitsJob'
 import generateUID from '../../../generateUID'
 import {processMeetTranscriptJob} from '../../../integrations/gmeet/processMeetTranscriptJob'
+import insertAndPublishNotifications from '../../../notifications/insertAndPublishNotifications'
 import getKysely from '../../../postgres/getKysely'
 import type {DB} from '../../../postgres/types/pg'
 import {Logger} from '../../../utils/Logger'
@@ -29,17 +28,14 @@ const processMeetingStageTimeLimits = async (
   const {teamId, facilitatorUserId} = meeting
   IntegrationNotifier.endTimeLimit(dataLoader, meetingId, teamId)
 
-  const pg = getKysely()
-  const notification = await pg
-    .insertInto('Notification')
-    .values({
+  const [notification] = await insertAndPublishNotifications([
+    {
       id: generateUID(),
       type: 'MEETING_STAGE_TIME_LIMIT_END',
       meetingId,
       userId: facilitatorUserId!
-    })
-    .returningAll()
-    .executeTakeFirstOrThrow()
+    }
+  ])
   publish(SubscriptionChannel.NOTIFICATION, facilitatorUserId!, 'MeetingStageTimeLimitPayload', {
     notification
   })
@@ -59,8 +55,6 @@ const processJob = async (job: Selectable<DB['ScheduledJob']>, dataLoader: DataL
   } else if (job.type === 'MEET_TRANSCRIPT') {
     if (!job.meetingId) return
     return processMeetTranscriptJob(job.meetingId, dataLoader).catch(Logger.error)
-  } else if (job.type === 'LOCK_ORGANIZATION' || job.type === 'WARN_ORGANIZATION') {
-    return processTeamsLimitsJob(job as ScheduledTeamLimitsJob, dataLoader).catch(Logger.error)
   }
 }
 

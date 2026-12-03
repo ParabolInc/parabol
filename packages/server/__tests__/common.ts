@@ -4,11 +4,16 @@ import bcrypt from 'bcryptjs'
 import crypto from 'crypto'
 import faker from 'faker'
 import {sql} from 'kysely'
+import TeamMemberId from 'parabol-client/shared/gqlIds/TeamMemberId'
 import {Threshold} from 'parabol-client/types/constEnums'
 import {Doc} from 'yjs'
 import AuthToken from '../database/types/AuthToken'
 import getKysely from '../postgres/getKysely'
+import type {Integrationproviderserviceenum} from '../postgres/types/pg'
 import encodeAuthToken from '../utils/encodeAuthToken'
+
+export const toAuthCookie = (authToken: AuthToken) =>
+  `__Host-Http-authToken=${encodeAuthToken(authToken)}`
 
 export const HOST =
   process.env.HOST === 'localhost' ? `localhost:${process.env.PORT}` : process.env.HOST!
@@ -314,6 +319,149 @@ export const signUp = async () => {
   return signUpWithEmail(getTestEmail())
 }
 
+const CREATE_PERSONAL_ACCESS_TOKEN = `
+  mutation CreatePersonalAccessToken(
+    $name: String!
+    $scopes: [OAuthScopeEnum!]!
+    $expiresAt: DateTime!
+    $grantedOrgIds: [ID!]
+    $grantedTeamIds: [ID!]
+    $grantedPageIds: [ID!]
+  ) {
+    createPersonalAccessToken(
+      name: $name
+      scopes: $scopes
+      expiresAt: $expiresAt
+      grantedOrgIds: $grantedOrgIds
+      grantedTeamIds: $grantedTeamIds
+      grantedPageIds: $grantedPageIds
+    ) {
+      token
+    }
+  }
+`
+
+export type PersonalAccessTokenGrants = {
+  grantedOrgIds: string[] | null
+  grantedTeamIds: string[] | null
+  grantedPageIds: string[] | null
+}
+
+export const createPatBearerToken = async (
+  cookie: string,
+  scopes: string[],
+  grants: PersonalAccessTokenGrants
+) => {
+  const res = await sendPublic({
+    query: CREATE_PERSONAL_ACCESS_TOKEN,
+    variables: {
+      name: 'test token',
+      scopes,
+      expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+      ...grants
+    },
+    cookie
+  })
+  expect(res.errors).toBeUndefined()
+  return res.data.createPersonalAccessToken.token as string
+}
+
+export const acceptTeamInvitation = async <Invitee extends {cookie: string; email: string}>(
+  teamId: string,
+  invitee: Invitee
+) => {
+  const {token} = await getKysely()
+    .selectFrom('TeamInvitation')
+    .select('token')
+    .where('email', '=', invitee.email)
+    .where('teamId', '=', teamId)
+    .executeTakeFirstOrThrow()
+  const accepted = await sendPublic({
+    query: `
+      mutation AcceptTeamInvitation($invitationToken: ID!) {
+        acceptTeamInvitation(invitationToken: $invitationToken) {
+          team {
+            id
+          }
+        }
+      }
+    `,
+    variables: {invitationToken: token},
+    cookie: invitee.cookie
+  })
+  expect(accepted.errors).toBeUndefined()
+  const authToken = accepted.cookie.split('__Host-Http-authToken=')[1].split(';')[0]
+  return {...invitee, cookie: `__Host-Http-authToken=${authToken}`}
+}
+
+const authTokenFor = async (userId: string) => {
+  const teamMembers = await getKysely()
+    .selectFrom('TeamMember')
+    .select('teamId')
+    .where('userId', '=', userId)
+    .where('isNotRemoved', '=', true)
+    .execute()
+  return encodeAuthToken(new AuthToken({sub: userId, tms: teamMembers.map(({teamId}) => teamId)}))
+}
+
+export const addTeammate = async (teamId: string) => {
+  const teammate = await signUp()
+  await getKysely()
+    .insertInto('TeamMember')
+    .values({
+      id: TeamMemberId.join(teamId, teammate.userId),
+      teamId,
+      userId: teammate.userId,
+      isLead: false
+    })
+    .execute()
+  return {...teammate, bearerToken: await authTokenFor(teammate.userId)}
+}
+
+export const connectIntegration = async (
+  userId: string,
+  teamId: string,
+  provider: {service: Integrationproviderserviceenum; serverBaseUrl: string}
+) => {
+  const {service, serverBaseUrl} = provider
+  const pg = getKysely()
+  const existingProvider = await pg
+    .selectFrom('IntegrationProvider')
+    .select('id')
+    .where('service', '=', service)
+    .where('isActive', '=', true)
+    .executeTakeFirst()
+  const providerId =
+    existingProvider?.id ??
+    (
+      await pg
+        .insertInto('IntegrationProvider')
+        .values({
+          service,
+          authStrategy: 'oauth2',
+          scope: 'global',
+          clientId: 'test-client',
+          clientSecret: 'test-secret',
+          serverBaseUrl
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow()
+    ).id
+  await pg
+    .insertInto('TeamMemberIntegrationAuth')
+    .values({
+      userId,
+      teamId,
+      providerId,
+      service,
+      isActive: true,
+      accessToken: 'test-token',
+      providerUserId: `${service}-${userId}`
+    })
+    .execute()
+  return providerId
+}
+
 export const createOrgAdmin = async (email: string) => {
   const {userId, cookie, orgId} = await signUpWithEmail(email)
   const promoteToOrgAdmin = await sendIntranet({
@@ -473,5 +621,5 @@ export const subscribeToNotifications = async (token: string, query: string) => 
     })
   )
   await waitFor(({type, payload}) => type === 'ping' && payload?.ackId === 'listening')
-  return {socket, waitFor}
+  return {socket, waitFor, messages}
 }

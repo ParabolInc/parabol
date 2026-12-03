@@ -20,8 +20,11 @@ import {
 import {getEmbeddingsTableName} from '../../../../embedder/getEmbeddingsTableName'
 import {numberVectorToString} from '../../../../embedder/indexing/numberVectorToString'
 import type MeetingTemplate from '../../../database/types/MeetingTemplate'
+import getUnreadNotificationCount from '../../../notifications/getUnreadNotificationCount'
 import {validateOAuthAuthorizationRequest} from '../../../oauth2/validateOAuthAuthorizationRequest'
 import getKysely from '../../../postgres/getKysely'
+import isNotificationVisible from '../../../postgres/isNotificationVisible'
+import getVisibleNotification from '../../../postgres/queries/getVisibleNotification'
 import {
   selectNewMeetings,
   selectNotifications,
@@ -29,6 +32,8 @@ import {
   selectTasks
 } from '../../../postgres/select'
 import type {Oauthscopeenum} from '../../../postgres/types/pg'
+import getSupportThreadMember from '../../../support/getSupportThreadMember'
+import SupportThreadId from '../../../support/SupportThreadId'
 import {getUserId, isSuperUser, isTeamMember} from '../../../utils/authorization'
 import type {FeatureFlagName} from '../../../utils/featureFlags'
 import getDomainFromEmail from '../../../utils/getDomainFromEmail'
@@ -38,6 +43,7 @@ import getUserDetail from '../../../utils/getUserDetail'
 import {getUserSocketCount} from '../../../utils/getUserSocketCount'
 import logError from '../../../utils/logError'
 import standardError from '../../../utils/standardError'
+import getWhatsNewForUser from '../../../whatsNew/getWhatsNewForUser'
 import errorFilter from '../../errorFilter'
 import type {DataLoaderWorker} from '../../graphql'
 import isValid from '../../isValid'
@@ -47,6 +53,7 @@ import connectionFromTasks from '../../queries/helpers/connectionFromTasks'
 import connectionFromTemplateArray from '../../queries/helpers/connectionFromTemplateArray'
 import {aiPrompts} from '../fields/aiPrompts'
 import {invoices} from '../fields/invoices'
+import {notificationList} from '../fields/notificationList'
 import {pageInsights} from '../fields/pageInsights'
 import {pages} from '../fields/pages'
 import {search} from '../fields/search'
@@ -194,12 +201,18 @@ const User: ReqResolvers<'User'> = {
       }
     }
   },
+  notificationList,
+  unreadNotificationCount: (_source, _args, {authToken}) =>
+    getUnreadNotificationCount(getUserId(authToken), authToken.tms),
+  notification: (_source, {id}, {authToken}) =>
+    getVisibleNotification(id, getUserId(authToken), authToken.tms),
   notifications: async (_source, {first, after, types}, {authToken}) => {
     const userId = getUserId(authToken)
     const hasTypes = types ? types.length > 0 : false
     // TODO consider moving the requestedFields to all queries
     const nodesPlus1 = await selectNotifications()
       .where('userId', '=', userId)
+      .where(isNotificationVisible(authToken.tms))
       .$if(hasTypes, (qb) => qb.where('type', 'in', types!))
       .$if(!!after, (qb) => qb.where('createdAt', '<', after!))
       .orderBy('createdAt', 'desc')
@@ -221,6 +234,7 @@ const User: ReqResolvers<'User'> = {
       }
     }
   },
+  whatsNew: ({id: userId}, _args, {dataLoader}) => getWhatsNewForUser(userId, dataLoader),
   tasks: async (
     _source,
     {first, after, userIds, teamIds, archived, statusFilters, filterQuery, includeUnassigned},
@@ -917,7 +931,20 @@ const User: ReqResolvers<'User'> = {
     if ('error' in authorization) return null
     const {provider, scopes} = authorization
     return {name: provider.name, scopes, redirectUri: request.redirectUri}
-  }
+  },
+  supportThreads: async ({id: userId}, {status}, {authToken, dataLoader}) => {
+    const threads = await dataLoader.get('supportThreadsByUserId').load(userId)
+    const members = await Promise.all(
+      threads.map(({id}) => getSupportThreadMember(id, userId, authToken, dataLoader))
+    )
+    return threads.filter((thread, idx) => members[idx] && (!status || thread.status === status))
+  },
+  supportThread: async (_source, {id}, {dataLoader}) => {
+    const threadId = SupportThreadId.split(id)
+    if (threadId === null) return null
+    return (await dataLoader.get('supportThreads').load(threadId)) ?? null
+  },
+  supportInbox: () => ({})
 }
 
 export default User

@@ -218,9 +218,64 @@ type User {
   ): MeetingSeries @scope(name: MEETINGS_READ)
 
   """
+  The viewer's notifications for the Notifications page, newest first. Notifications about meetings of teams the viewer is no longer on are left out
+  """
+  notificationList(
+    """
+    How many to return, from 1 to 500
+    """
+    first: Int!
+
+    """
+    The endCursor of the page before
+    """
+    after: String
+
+    """
+    Only notifications about these teams: their meetings, tasks, invitations, removals and archiving. Give at most one of teamIds, orgIds and pageIds
+    """
+    teamIds: [ID!]
+
+    """
+    Only notifications about these organizations: billing, requests to join and prompts to join
+    """
+    orgIds: [ID!]
+
+    """
+    Only notifications about these Pages
+    """
+    pageIds: [ID!]
+
+    """
+    The Inbox window: every unread notification, plus read and clicked ones created after this time. Leave it out for every notification
+    """
+    readAfter: DateTime
+  ): NotificationListConnection!
+
+  """
+  How many of the viewer's notifications are unread
+  """
+  unreadNotificationCount: Int!
+
+  """
+  One of the viewer's notifications. null if it is not theirs, does not exist, or is about a meeting of a team they are no longer on
+  """
+  notification(
+    """
+    The notification's id
+    """
+    id: ID!
+  ): Notification
+
+  """
   all the notifications for a single user
   """
   notifications(first: Int!, after: DateTime, types: [NotificationEnum!]): NotificationConnection!
+
+  """
+  The What's new entries the viewer can see, newest first: unread ones until they expire, and every one they opened
+  """
+  whatsNew: [WhatsNewEntry!]!
 
   """
   get a single organization
@@ -581,4 +636,19 @@ type User {
   The OAuth 2.0 application behind an authorization request, or null if the request is invalid
   """
   oauthAuthorizationRequest(request: OAuthAuthorizationRequestInput!): OAuthAuthorizationRequest
+  """
+  The support conversations the viewer is in, newest message first
+  """
+  supportThreads(
+    "Only conversations with this status"
+    status: SupportThreadStatusEnum
+  ): [SupportThread!]!
+  """
+  One support conversation the viewer is in, or null
+  """
+  supportThread("supportThread:<code>" id: ID!): SupportThread
+  """
+  Every support conversation, for Parabol staff. null for everyone else
+  """
+  supportInbox: SupportInbox
 }

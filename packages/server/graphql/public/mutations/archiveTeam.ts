@@ -1,7 +1,8 @@
 import {GraphQLError} from 'graphql'
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import generateUID from '../../../generateUID'
-import getKysely from '../../../postgres/getKysely'
+import insertAndPublishNotifications from '../../../notifications/insertAndPublishNotifications'
+import publishUnreadCount from '../../../notifications/publishUnreadCount'
 import removeMeetingTemplatesForTeam from '../../../postgres/queries/removeMeetingTemplatesForTeam'
 import safeArchiveTeam from '../../../safeMutations/safeArchiveTeam'
 import {getUserId} from '../../../utils/authorization'
@@ -15,7 +16,6 @@ const archiveTeam: MutationResolvers['archiveTeam'] = async (
   {teamId},
   {authToken, dataLoader, socketId: mutatorId}
 ) => {
-  const pg = getKysely()
   const operationId = dataLoader.share()
   const subOptions = {operationId, mutatorId}
 
@@ -43,9 +43,7 @@ const archiveTeam: MutationResolvers['archiveTeam'] = async (
       archivorUserId: viewerId
     }))
 
-  if (notifications.length) {
-    await pg.insertInto('Notification').values(notifications).execute()
-  }
+  await insertAndPublishNotifications(notifications, mutatorId)
 
   const data = {
     teamId,
@@ -60,6 +58,7 @@ const archiveTeam: MutationResolvers['archiveTeam'] = async (
     users.filter(isValid).map(async (user) => {
       const tms = await dataLoader.get('teamIdsByUserId').load(user.id)
       publish(SubscriptionChannel.NOTIFICATION, user.id, 'AuthTokenPayload', {tms})
+      publishUnreadCount([user.id])
     })
   )
 

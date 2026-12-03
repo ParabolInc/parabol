@@ -81,11 +81,11 @@ const startMeetingSeriesNow: MutationResolvers['startMeetingSeriesNow'] = async 
       const tags = {meetingId: meeting.id, meetingType: meeting.meetingType}
       const endMeeting = async () => {
         if (meeting.meetingType === 'teamPrompt') {
-          return safeEndTeamPrompt({meeting, context: endContext, info})
+          return safeEndTeamPrompt({meeting, context: endContext, info, isSeriesEnd: true})
         } else if (meeting.meetingType === 'retrospective') {
-          return safeEndRetrospective({meeting, context: endContext, info})
+          return safeEndRetrospective({meeting, context: endContext, info, isSeriesEnd: true})
         } else if (meeting.meetingType === 'teamHealth') {
-          return safeEndTeamHealth({meeting, context: endContext, info})
+          return safeEndTeamHealth({meeting, context: endContext, info, isSeriesEnd: true})
         }
         return standardError(new Error('Unhandled recurring meeting type'), {tags})
       }

@@ -1,32 +1,17 @@
 import getKysely from '../postgres/getKysely'
 import {CipherId} from '../utils/CipherId'
-import {createOrgAdmin, getTestEmail, getUserTeams, sendPublic} from './common'
+import {
+  createOrgAdmin,
+  createPatBearerToken,
+  getTestEmail,
+  getUserTeams,
+  type PersonalAccessTokenGrants,
+  sendPublic
+} from './common'
 
 afterAll(async () => {
   await getKysely().destroy()
 })
-
-const CREATE_PERSONAL_ACCESS_TOKEN = `
-  mutation CreatePersonalAccessToken(
-    $name: String!
-    $scopes: [OAuthScopeEnum!]!
-    $expiresAt: DateTime!
-    $grantedOrgIds: [ID!]
-    $grantedTeamIds: [ID!]
-    $grantedPageIds: [ID!]
-  ) {
-    createPersonalAccessToken(
-      name: $name
-      scopes: $scopes
-      expiresAt: $expiresAt
-      grantedOrgIds: $grantedOrgIds
-      grantedTeamIds: $grantedTeamIds
-      grantedPageIds: $grantedPageIds
-    ) {
-      token
-    }
-  }
-`
 
 const ADD_ORG = `
   mutation AddOrg($newTeam: NewTeamInput!, $orgName: String!) {
@@ -110,27 +95,6 @@ const OPEN_PAGE = `
   }
 `
 
-type Grants = {
-  grantedOrgIds: string[] | null
-  grantedTeamIds: string[] | null
-  grantedPageIds: string[] | null
-}
-
-const createToken = async (cookie: string, scopes: string[], grants: Grants) => {
-  const res = await sendPublic({
-    query: CREATE_PERSONAL_ACCESS_TOKEN,
-    variables: {
-      name: 'page list',
-      scopes,
-      expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-      ...grants
-    },
-    cookie
-  })
-  expect(res.errors).toBeUndefined()
-  return res.data.createPersonalAccessToken.token as string
-}
-
 const createPage = async (bearerToken: string, teamId?: string) => {
   const res = await sendPublic({query: CREATE_PAGE, variables: {teamId}, bearerToken})
   expect(res.errors).toBeUndefined()
@@ -148,7 +112,7 @@ const setUpPages = async () => {
   expect(added.errors).toBeUndefined()
   const teamB = added.data.addOrg.team.id as string
 
-  const authorOnBothTeams = await createToken(cookie, ['PAGES_WRITE'], {
+  const authorOnBothTeams = await createPatBearerToken(cookie, ['PAGES_WRITE'], {
     grantedOrgIds: null,
     grantedTeamIds: null,
     grantedPageIds: null
@@ -209,7 +173,11 @@ type PageName = keyof Setup['pages']
 const namesOf = (pages: Setup['pages'], pageIds: string[]) =>
   (Object.keys(pages) as PageName[]).filter((name) => pageIds.includes(pages[name])).sort()
 
-test.each<{grant: string; grants: (setup: Setup) => Grants; reaches: PageName[]}>([
+test.each<{
+  grant: string
+  grants: (setup: Setup) => PersonalAccessTokenGrants
+  reaches: PageName[]
+}>([
   {
     grant: 'one whole org, as the token dialog saves it',
     grants: ({orgA}) => ({grantedOrgIds: [orgA], grantedTeamIds: [], grantedPageIds: null}),
@@ -247,7 +215,11 @@ test.each<{grant: string; grants: (setup: Setup) => Grants; reaches: PageName[]}
   'a token granted $grant lists and finds exactly the pages it can open',
   async ({grants, reaches}) => {
     const setup = await setUpPages()
-    const bearerToken = await createToken(setup.cookie, ['USERS_READ', 'PAGES_READ'], grants(setup))
+    const bearerToken = await createPatBearerToken(
+      setup.cookie,
+      ['USERS_READ', 'PAGES_READ'],
+      grants(setup)
+    )
 
     const listedIds = await listPageIds(bearerToken)
     const recentIds = await searchPageIds(bearerToken, '')
@@ -274,7 +246,7 @@ test('a token granted one subpage of a shared page lists it among shared pages',
   })
   expect(copied.errors).toBeUndefined()
   const subpage = copied.data.duplicatePage.page.id as string
-  const bearerToken = await createToken(cookie, ['USERS_READ', 'PAGES_READ'], {
+  const bearerToken = await createPatBearerToken(cookie, ['USERS_READ', 'PAGES_READ'], {
     grantedOrgIds: [],
     grantedTeamIds: [],
     grantedPageIds: [subpage]
@@ -292,7 +264,7 @@ test('a token granted one team lists another team page shared with it among shar
     cookie
   })
   expect(shared.errors).toBeUndefined()
-  const bearerToken = await createToken(cookie, ['USERS_READ', 'PAGES_READ'], {
+  const bearerToken = await createPatBearerToken(cookie, ['USERS_READ', 'PAGES_READ'], {
     grantedOrgIds: [],
     grantedTeamIds: [teamA],
     grantedPageIds: null
@@ -311,7 +283,7 @@ test('a token granted one private subpage lists it among top-level private pages
   })
   expect(copied.errors).toBeUndefined()
   const subpage = copied.data.duplicatePage.page.id as string
-  const bearerToken = await createToken(cookie, ['USERS_READ', 'PAGES_READ'], {
+  const bearerToken = await createPatBearerToken(cookie, ['USERS_READ', 'PAGES_READ'], {
     grantedOrgIds: [],
     grantedTeamIds: [],
     grantedPageIds: [subpage]
@@ -335,7 +307,7 @@ test('a token granted one page lists, finds and opens the pages nested under it 
   const child = await copyInto(pages.privatePage)
   const grandchild = await copyInto(child)
   const outsideCopy = await copyInto(pages.teamAPage)
-  const bearerToken = await createToken(cookie, ['USERS_READ', 'PAGES_READ'], {
+  const bearerToken = await createPatBearerToken(cookie, ['USERS_READ', 'PAGES_READ'], {
     grantedOrgIds: [],
     grantedTeamIds: [],
     grantedPageIds: [pages.privatePage]

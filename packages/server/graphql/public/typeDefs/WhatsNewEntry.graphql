@@ -1,0 +1,23 @@
+"""
+A What's new entry from the code, as the viewer sees it on this deployment
+"""
+type WhatsNewEntry {
+  "WhatsNew:<slug>"
+  id: ID!
+  title: String!
+  "The body's paragraphs, in order"
+  body: [String!]!
+  imageUrl: String!
+  imageAlt: String!
+  "A video or design the image previews, on its own site. null if the entry has none"
+  media: WhatsNewMedia
+  actionLabel: String!
+  "The app path the primary button opens, such as /pages"
+  actionPath: String!
+  "When this deployment got the entry. Its expiry counts from here"
+  createdAt: DateTime!
+  "When it stops showing to anyone who has not opened it"
+  expiresAt: DateTime!
+  "When the viewer opened it. null if unread"
+  readAt: DateTime
+}

@@ -1,5 +1,8 @@
-import {createRoute, lazyRouteComponent} from '@tanstack/react-router'
+import {createRoute, lazyRouteComponent, redirect} from '@tanstack/react-router'
 import dashboardQuery, {type DashboardQuery} from '../../__generated__/DashboardQuery.graphql'
+import idleMeetingsRouteQuery, {
+  type IdleMeetingsRouteQuery
+} from '../../__generated__/IdleMeetingsRouteQuery.graphql'
 import meetingsDashRouteQuery, {
   type MeetingsDashRouteQuery
 } from '../../__generated__/MeetingsDashRouteQuery.graphql'
@@ -16,6 +19,7 @@ import reportsRedirectQuery, {
 import shareTopicModalQuery, {
   type ShareTopicModalQuery
 } from '../../__generated__/ShareTopicModalQuery.graphql'
+import getIsActivitiesEnabled from '../../modules/activities/getIsActivitiesEnabled'
 import findReportPin from '../../modules/reports/findReportPin'
 import loadReportPageQuery from '../../modules/reports/loadReportPageQuery'
 import {parseReportPeriodParam} from '../../modules/reports/reportPeriodParam'
@@ -45,6 +49,28 @@ export const meetingsRoute = createRoute({
   }),
   component: lazyRouteComponent(
     () => import(/* webpackChunkName: 'MeetingsDash' */ '../../components/MeetingsDashRoute')
+  )
+})
+export const meetingsIdleRoute = createRoute({
+  getParentRoute: () => dashboardLayoutRoute,
+  path: 'meetings/idle',
+  loader: async ({context: {atmosphere, queryRefs}}) => {
+    const queryRef = await queryRefs.load<IdleMeetingsRouteQuery>(
+      idleMeetingsRouteQuery,
+      {},
+      {fetchPolicy: 'network-only'}
+    )
+    const flagRead = await atmosphere.fetchQuery<IdleMeetingsRouteQuery>(idleMeetingsRouteQuery, {})
+    if (flagRead instanceof Error || !getIsActivitiesEnabled(flagRead.viewer.organizations)) {
+      throw redirect({to: '/meetings', replace: true})
+    }
+    return {queryRef}
+  },
+  component: lazyRouteComponent(
+    () =>
+      import(
+        /* webpackChunkName: 'IdleMeetingsRoute' */ '../../modules/activities/IdleMeetingsRoute'
+      )
   )
 })
 // Outside the team route, whose query sends people without access to the team elsewhere

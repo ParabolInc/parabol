@@ -1,6 +1,6 @@
 import useBreakpoint from '~/hooks/useBreakpoint'
 import {Breakpoint, ExternalLinks} from '~/types/constEnums'
-import {Bookmark, Comment, Keyboard} from '~/ui/icons'
+import {Bookmark, Keyboard, MailOutline} from '~/ui/icons'
 import useSWVersion from '../hooks/useSWVersion'
 import {MenuContent} from '../ui/Menu/MenuContent'
 import {MenuItem} from '../ui/Menu/MenuItem'
@@ -16,11 +16,9 @@ const TopBarHelpMenu = (props: Props) => {
   const {toggleShortcuts} = props
   const swVersion = useSWVersion()
   const isDesktop = useBreakpoint(Breakpoint.SIDEBAR_LEFT)
+  const {SUPPORT_EMAIL_ENABLED, SUPPORT_EMAIL_ADDRESS} = window.__ACTION__
   const gotoSupport = () => {
     window.open(ExternalLinks.SUPPORT, '_blank', 'noreferrer')
-  }
-  const gotoContact = () => {
-    window.open(ExternalLinks.CONTACT, '_blank', 'noreferrer')
   }
   const gotoVersion = () => {
     window.open(
@@ -41,10 +39,17 @@ const TopBarHelpMenu = (props: Props) => {
           {'Keyboard Shortcuts'}
         </MenuItem>
       )}
-      <MenuItem className={itemClassName} onSelect={gotoContact}>
-        <Comment className={iconClassName} />
-        {'Get help'}
-      </MenuItem>
+      {SUPPORT_EMAIL_ENABLED && (
+        <MenuItem asChild className={itemClassName}>
+          <a
+            href={`mailto:${SUPPORT_EMAIL_ADDRESS}`}
+            className='hover:text-fg-primary focus:text-fg-primary'
+          >
+            <MailOutline className={iconClassName} />
+            {'Email Parabol Support'}
+          </a>
+        </MenuItem>
+      )}
       <MenuItem className='text-fg-muted text-xs' onSelect={gotoVersion}>
         Version {__APP_VERSION__}
         {swVersion !== __APP_VERSION__ && ` (sw${swVersion ?? ' unknown'})`}

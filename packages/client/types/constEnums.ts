@@ -390,6 +390,11 @@ export enum TierLabel {
   ENTERPRISE = 'Enterprise'
 }
 
+export enum OrgUserRoleLabel {
+  BILLING_LEADER = 'Billing Leader',
+  ORG_ADMIN = 'Org Admin'
+}
+
 export enum Threshold {
   MAX_NUMBER_OF_TASKS_TO_LOAD = 1000,
   AUTO_PAUSE = 2592000000, // 30 days
@@ -397,7 +402,6 @@ export enum Threshold {
   JWT_LIFESPAN = 2592000000, // 30 days
   MASS_INVITATION_TOKEN_LIFESPAN = 2592000000, // 30 days
   TEAM_INVITATION_LIFESPAN = 2592000000, // 30 days
-  FINAL_WARNING_DAYS_BEFORE_LOCK = 7,
   MAX_FREE_TEAMS = 100,
   MAX_ACCOUNT_PASSWORD_ATTEMPTS = 10,
   MAX_ACCOUNT_DAILY_PASSWORD_RESETS = 3,

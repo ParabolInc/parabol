@@ -20,6 +20,10 @@ import RetroDiscussPhaseMeetingFragment, {
 import SetMeetingMusicMutationRequest, {
   type SetMeetingMusicMutation as SetMeetingMusicMutationType
 } from '../../../__generated__/SetMeetingMusicMutation.graphql'
+import TaskFooterIntegrateMenuQueryRequest from '../../../__generated__/TaskFooterIntegrateMenuQuery.graphql'
+import TaskFooterUserAssigneeMenuQueryRequest, {
+  type TaskFooterUserAssigneeMenuQuery as TaskFooterUserAssigneeMenuQueryType
+} from '../../../__generated__/TaskFooterUserAssigneeMenuQuery.graphql'
 import TaskSendControlQueryRequest, {
   type TaskSendControlQuery as TaskSendControlQueryType
 } from '../../../__generated__/TaskSendControlQuery.graphql'
@@ -30,7 +34,7 @@ import type Atmosphere from '../../../Atmosphere'
 import {setMeetingMusicMeetingUpdater} from '../../../mutations/SetMeetingMusicMutation'
 import {RetroDemo} from '../../../types/constEnums'
 import handlerProvider from '../../../utils/relay/handlerProvider'
-import {demoViewerId} from '../initDB'
+import {demoTeamId, demoViewerId} from '../initDB'
 import type LocalAtmosphere from '../LocalAtmosphere'
 
 jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
@@ -135,6 +139,27 @@ describe('ClientGraphQLServer', () => {
     )
   })
 
+  it.each([
+    ['send button', TaskSendControlQueryRequest],
+    ['send menu', TaskFooterIntegrateMenuQueryRequest]
+  ])(
+    'lists the demo teammates in the assignee menu after a task card opens its %s',
+    async (_label, sendQueryRequest) => {
+      const {environment, server} = await createDemoEnvironment()
+      const variables = {teamId: demoTeamId}
+      await fetchQuery(environment, sendQueryRequest, variables).toPromise()
+      const data = await fetchQuery<TaskFooterUserAssigneeMenuQueryType>(
+        environment,
+        TaskFooterUserAssigneeMenuQueryRequest,
+        variables,
+        {fetchPolicy: 'store-or-network'}
+      ).toPromise()
+      expect(data?.viewer.team?.teamMembers.map(({user}) => user.id)).toEqual(
+        server.db.users.map(({id}) => id)
+      )
+    }
+  )
+
   it('lets the demo viewer take reflections out of a group', async () => {
     const {environment, server} = await createDemoEnvironment()
     const reflectionIds = ['ref1', 'ref2', 'ref3']
@@ -189,6 +214,79 @@ describe('ClientGraphQLServer', () => {
     const {environment} = await createDemoEnvironment()
     const meeting = await loadDiscussPhaseMeeting(environment)
     expect(meeting.tasks).toEqual([])
+  })
+
+  it('gives a demo task the owner the viewer picked', async () => {
+    const {server} = await createDemoEnvironment()
+    await server.ops.CreateReflectionMutation(
+      {
+        input: {
+          id: 'ref1',
+          groupId: 'ref1Group',
+          content: JSON.stringify({type: 'doc', content: [{type: 'paragraph'}]}),
+          promptId: 'startId',
+          sortOrder: 0
+        }
+      },
+      demoViewerId
+    )
+    const teammateId = server.db.users.find(({id}) => id !== demoViewerId)!.id
+    await server.ops.CreateTaskMutation(
+      {
+        newTask: {
+          id: 'task1',
+          discussionId: 'discussion:ref1Group',
+          status: 'active',
+          sortOrder: 0,
+          threadSortOrder: 0,
+          userId: teammateId
+        }
+      },
+      demoViewerId
+    )
+    expect(server.db.tasks.find(({id}) => id === 'task1')).toMatchObject({
+      userId: teammateId,
+      user: {id: teammateId},
+      createdBy: demoViewerId
+    })
+    const taskIdsOf = (memberUserId: string) =>
+      server.db.meetingMembers.find(({userId}) => userId === memberUserId)!.tasks.map(({id}) => id)
+    expect(taskIdsOf(teammateId)).toEqual(['task1'])
+    expect(taskIdsOf(demoViewerId)).toEqual([])
+  })
+
+  it('hands a demo task to the teammate the viewer picks', async () => {
+    const {server} = await createDemoEnvironment()
+    await server.ops.CreateReflectionMutation(
+      {
+        input: {
+          id: 'ref1',
+          groupId: 'ref1Group',
+          content: JSON.stringify({type: 'doc', content: [{type: 'paragraph'}]}),
+          promptId: 'startId',
+          sortOrder: 0
+        }
+      },
+      demoViewerId
+    )
+    await server.ops.CreateTaskMutation(
+      {
+        newTask: {
+          id: 'task1',
+          discussionId: 'discussion:ref1Group',
+          status: 'active',
+          sortOrder: 0,
+          threadSortOrder: 0
+        }
+      },
+      demoViewerId
+    )
+    const teammateId = server.db.users.find(({id}) => id !== demoViewerId)!.id
+    const payload = server.ops.UpdateTaskMutation(
+      {updatedTask: {id: 'task1', userId: teammateId}},
+      demoViewerId
+    )
+    expect(payload?.updateTask.task).toMatchObject({userId: teammateId, user: {id: teammateId}})
   })
 
   it('reloads the tasks the demo meeting created and drops the deleted ones', async () => {

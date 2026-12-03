@@ -228,6 +228,8 @@ graphql`
     teamId
     name
     createdAt
+    updatedAt
+    scheduledEndTime
   }
 `
 

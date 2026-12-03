@@ -63,11 +63,11 @@ const processRecurrence: MutationResolvers['processRecurrence'] = checkSequentia
           const tags = {meetingId: meeting.id, meetingType: meeting.meetingType}
           const endMeeting = async () => {
             if (meeting.meetingType === 'teamPrompt') {
-              return safeEndTeamPrompt({meeting, context, info})
+              return safeEndTeamPrompt({meeting, context, info, isSeriesEnd: true})
             } else if (meeting.meetingType === 'retrospective') {
-              return safeEndRetrospective({meeting, context, info})
+              return safeEndRetrospective({meeting, context, info, isSeriesEnd: true})
             } else if (meeting.meetingType === 'teamHealth') {
-              return safeEndTeamHealth({meeting, context, info})
+              return safeEndTeamHealth({meeting, context, info, isSeriesEnd: true})
             }
             return standardError(new Error('Unhandled recurring meeting type'), {tags})
           }
