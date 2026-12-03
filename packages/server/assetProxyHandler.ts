@@ -161,8 +161,9 @@ export const assetProxyHandler = uWSAsyncHandler(async (res: HttpResponse, req: 
 
   const bearerToken = getBearerToken(req.getHeader('authorization'))
   const requestSessionToken = getReqAuth(req)
+  // a refreshed cookie still loads assets, like a socket's token, because checkAccess reads the database, not its teams
   const sessionAuthToken =
-    requestSessionToken && !(await checkBlacklistJWT(requestSessionToken))
+    requestSessionToken && !(await checkBlacklistJWT(requestSessionToken, true))
       ? requestSessionToken
       : null
   if (!requestSessionToken && bearerToken) {

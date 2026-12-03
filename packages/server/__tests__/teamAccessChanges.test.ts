@@ -150,6 +150,12 @@ const SIGN_OUT = `
   }
 `
 
+const REFRESH_SESSION = `
+  mutation TeamAccessChangesRefreshSession {
+    refreshSession
+  }
+`
+
 const SERVER_COOKIE = '__Host-Http-authToken='
 const tokenOf = (cookie: string) => cookie.split(SERVER_COOKIE)[1]!.split(';')[0]!
 
@@ -364,4 +370,15 @@ test('an asset request with a session that signed out, by cookie or by bearer to
     expect(signedOutResponse.status).toBe(200)
     expect(signedOutResponse.headers.get('content-type')).toBe('image/png')
   }
+})
+
+// a browser's image requests can still carry the old cookie while the refresh's new one is on its way
+test('an asset request with a session that was just refreshed still gets the team’s files', async () => {
+  const member = await signUp()
+  const teamAsset = await uploadTeamAsset(member.cookie, member.teamId)
+  await addTeam(member.cookie, member.orgId)
+
+  await send(REFRESH_SESSION, {}, {cookie: member.cookie})
+
+  expect((await fetchAsset(teamAsset, {cookie: member.cookie})).status).toBe(307)
 })
