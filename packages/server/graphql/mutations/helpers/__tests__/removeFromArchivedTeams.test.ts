@@ -23,6 +23,8 @@ const teams = [
 ]
 const teamIds = teams.map(({id}) => id)
 
+let meetingSummariesPageId: number
+
 const getMembership = (teamId: string) =>
   pg
     .selectFrom('TeamMember')
@@ -78,9 +80,27 @@ beforeAll(async () => {
       plaintextContent: 'a task the archived team keeps'
     })
     .execute()
+  const {id: pageId} = await pg
+    .insertInto('Page')
+    .values({userId: leadId, teamId: sharedTeamId, isMeetingTOC: true, sortOrder: 'a0'})
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  meetingSummariesPageId = pageId
+  await pg
+    .updateTable('Team')
+    .set({meetingTOCpageId: pageId})
+    .where('id', '=', sharedTeamId)
+    .execute()
+  await pg.insertInto('PageUserAccess').values({pageId, userId: leadId, role: 'owner'}).execute()
 })
 
 afterAll(async () => {
+  await pg
+    .updateTable('Team')
+    .set({meetingTOCpageId: null})
+    .where('id', '=', sharedTeamId)
+    .execute()
+  await pg.deleteFrom('Page').where('id', '=', meetingSummariesPageId).execute()
   await pg.deleteFrom('Task').where('id', '=', soloTeamTaskId).execute()
   await pg.deleteFrom('TeamMember').where('teamId', 'in', teamIds).execute()
   await pg.deleteFrom('Team').where('id', 'in', teamIds).execute()
@@ -89,13 +109,19 @@ afterAll(async () => {
   await pg.destroy()
 })
 
-test('leaving the archived teams of an org hands each lead to a member who stays and keeps their tasks', async () => {
+test('leaving the archived teams of an org hands each lead and Meeting Summaries page to a member who stays, and keeps their tasks', async () => {
   await removeFromArchivedTeams([leadId], orgId)
 
   expect(await getMembership(sharedTeamId)).toEqual([
     {userId: leadId, isNotRemoved: false, isLead: false},
     {userId: memberId, isNotRemoved: true, isLead: true}
   ])
+  const meetingSummariesAccess = await pg
+    .selectFrom('PageUserAccess')
+    .select(['userId', 'role'])
+    .where('pageId', '=', meetingSummariesPageId)
+    .execute()
+  expect(meetingSummariesAccess).toEqual([{userId: memberId, role: 'owner'}])
   expect(await getMembership(soloTeamId)).toEqual([
     {userId: leadId, isNotRemoved: false, isLead: false}
   ])
