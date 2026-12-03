@@ -5,6 +5,30 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 This CHANGELOG follows conventions [outlined here](http://keepachangelog.com/).
 
+## [16.14.0](https://github.com/ParabolInc/parabol/compare/v16.13.0...v16.14.0) (2026-12-03)
+
+
+### Added
+
+* **server:** delete the deprecated autogroup fields ([#14474](https://github.com/ParabolInc/parabol/issues/14474)) ([ad82827](https://github.com/ParabolInc/parabol/commit/ad8282742beeed15215e6e832a45c8a51165e432))
+
+
+### Fixed
+
+* **client:** set the summary print window's title as text ([#14477](https://github.com/ParabolInc/parabol/issues/14477)) ([f0a003a](https://github.com/ParabolInc/parabol/commit/f0a003a6cae5f9bf2d1b15a61dc6b6752b79c4f9))
+* **notifications:** renew expired join requests and show all four card digits ([#14513](https://github.com/ParabolInc/parabol/issues/14513)) ([1f12213](https://github.com/ParabolInc/parabol/commit/1f1221327d6ba09df93199d53d357ade520dab0d))
+* **server:** build the SAML sign-in redirect with URLSearchParams ([#14475](https://github.com/ParabolInc/parabol/issues/14475)) ([e14b08f](https://github.com/ParabolInc/parabol/commit/e14b08f4914b61920e7e1bd443cd2e5e2fcf24f8))
+* **server:** check every segment of /assets and /build paths ([#14476](https://github.com/ParabolInc/parabol/issues/14476)) ([626b6af](https://github.com/ParabolInc/parabol/commit/626b6af8e283be0021f13ff8c8c0b6d286fb3a58))
+* **server:** keep another member's retro votes private ([#14479](https://github.com/ParabolInc/parabol/issues/14479)) ([8eddd51](https://github.com/ParabolInc/parabol/commit/8eddd513e2c51d5e190c59aff0a9623c951da0bb))
+
+
+### Changed
+
+* **client:** draw the dashboard before its data on first loads and sign-in ([#14470](https://github.com/ParabolInc/parabol/issues/14470)) ([0e4cc68](https://github.com/ParabolInc/parabol/commit/0e4cc68eb5594d12eabf2fa6d18f16dec4dc15ab))
+* **client:** link standup mentions by stage ([#14473](https://github.com/ParabolInc/parabol/issues/14473)) ([8ce1f38](https://github.com/ParabolInc/parabol/commit/8ce1f3868d11e8e0b7dda8d7aff92546da61c79a))
+* **client:** read the dashboard's query once, in the dashboard ([#14514](https://github.com/ParabolInc/parabol/issues/14514)) ([3f6bd97](https://github.com/ParabolInc/parabol/commit/3f6bd97b117e8619e39d88a8cfff9ae124edcaf5))
+* **notifications:** remove old mention and teams-limit notifications ([#14516](https://github.com/ParabolInc/parabol/issues/14516)) ([f47e9ce](https://github.com/ParabolInc/parabol/commit/f47e9cee7025d544685bb702146b7f4df3042c8a))
+
 ## [16.13.0](https://github.com/ParabolInc/parabol/compare/v16.12.0...v16.13.0) (2026-12-03)
 
 
