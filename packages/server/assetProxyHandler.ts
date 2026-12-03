@@ -62,9 +62,9 @@ export const checkAccess = async (
       // all team avatars (not yet implemented) are visible to all users
       return true
     } else {
-      if (resourceGrants && !(await resourceGrants.hasTeam(scopeCode))) return false
-      const teamIds = await getActiveTeamIds(viewerId)
-      if (teamIds.includes(scopeCode)) return true
+      const teamIds =
+        authToken?.aud === 'action' ? await getActiveTeamIds(viewerId) : authToken?.tms
+      if (teamIds?.includes(scopeCode)) return true
     }
   } else if (scope === 'Organization') {
     if (assetType === 'picture' || assetType === 'idpMetadata' || assetType === 'idpMetadata.xml') {

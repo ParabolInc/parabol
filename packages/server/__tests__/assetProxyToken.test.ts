@@ -171,6 +171,16 @@ test('a PAT reads a team file only with teams:read and an org file only with org
   expect((await fetchAsset(orgPath, {authorization: withTeams})).status).toBe(403)
 })
 
+test('a PAT with teams:read still reads the files of an archived team', async () => {
+  const {userId, cookie} = await signUp()
+  const [team] = await getUserTeams(userId)
+  const path = await uploadAsset({cookie}, 'Team', team!.id)
+  const token = await createToken(cookie, ['TEAMS_READ'])
+  await getKysely().updateTable('Team').set({isArchived: true}).where('id', '=', team!.id).execute()
+  const res = await fetchAsset(path, {authorization: `Bearer ${token}`})
+  expect(res.status).toBe(307)
+})
+
 test('a PAT reads an avatar without any read scope', async () => {
   const {userId, cookie} = await signUp()
   const token = await createToken(cookie, ['PAGES_WRITE'])
