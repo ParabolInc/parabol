@@ -1,6 +1,5 @@
 import {useMatchRoute} from '@tanstack/react-router'
-import graphql from 'babel-plugin-relay/macro'
-import {useFragment} from 'react-relay'
+import type {PreloadedQuery} from 'react-relay'
 import {
   Add as AddIcon,
   AppRegistration as AppRegistrationIcon,
@@ -15,9 +14,7 @@ import {
   Timeline as TimelineIcon,
   Work as WorkIcon
 } from '~/ui/icons'
-import type {DashSidebar_viewer$key} from '../../__generated__/DashSidebar_viewer.graphql'
-import useFeatureLaunch from '../../hooks/useFeatureLaunch'
-import useIsActivitiesEnabled from '../../hooks/useIsActivitiesEnabled'
+import type {DashboardQuery} from '../../__generated__/DashboardQuery.graphql'
 import {SearchDialog} from '../../modules/search/SearchDialog'
 import {cn} from '../../ui/cn'
 import {
@@ -28,10 +25,13 @@ import {
   ORG_SETTINGS_PAGE,
   TEAMS_PAGE
 } from '../../utils/constants'
+import {markFeatureLaunchSeen} from '../../utils/featureLaunches'
+import DashboardQueryData from '../DashboardQueryData'
 import DashNavList from '../DashNavList/DashNavList'
 import SideBarStartMeetingButton from '../SideBarStartMeetingButton'
-import LaunchNavGlow from './LaunchNavGlow'
 import LeftDashNavItem from './LeftDashNavItem'
+import MeetingsNavLabel from './MeetingsNavLabel'
+import ReportsLaunchNavGlow from './ReportsLaunchNavGlow'
 
 const navClassName = (isOpen: boolean) =>
   cn(
@@ -42,39 +42,16 @@ const navClassName = (isOpen: boolean) =>
 
 interface Props {
   isOpen: boolean
-  viewerRef: DashSidebar_viewer$key | null
+  queryRef: PreloadedQuery<DashboardQuery>
 }
 
 const DashSidebar = (props: Props) => {
-  const {isOpen, viewerRef} = props
+  const {isOpen, queryRef} = props
   const matchRoute = useMatchRoute()
   const match = matchRoute({to: '/me/organizations/$orgId', fuzzy: true})
 
-  const viewer = useFragment(
-    graphql`
-      fragment DashSidebar_viewer on User {
-        ...StandardHub_viewer
-        ...DashNavList_viewer
-        ...useIsActivitiesEnabled_viewer
-        lastMetAt
-        organizations {
-          id
-          name
-        }
-      }
-    `,
-    viewerRef
-  )
-  const isActivitiesEnabled = useIsActivitiesEnabled(viewer)
-  const [reportsLaunch, dismissReportsLaunch] = useFeatureLaunch('reports', !!viewer?.lastMetAt)
-
-  if (!viewer) return null
-  const {organizations} = viewer
-
   if (match) {
-    const orgIdFromParams = match.orgId
-    const currentOrg = organizations.find((org) => org.id === orgIdFromParams)
-    const {id: orgId, name} = currentOrg ?? {}
+    const {orgId} = match
     return (
       <div className='flex flex-col bg-surface-app print:hidden'>
         <SideBarStartMeetingButton isOpen={isOpen} />
@@ -90,7 +67,9 @@ const DashSidebar = (props: Props) => {
                 />
                 <div className='mt-4 mb-1 flex min-h-[32px] items-center'>
                   <span className='flex-1 pl-3 font-semibold text-base text-fg-nav leading-6'>
-                    {name}
+                    <DashboardQueryData queryRef={queryRef}>
+                      {({viewer}) => viewer.organizations.find((org) => org.id === orgId)?.name}
+                    </DashboardQueryData>
                   </span>
                 </div>
                 <LeftDashNavItem
@@ -140,22 +119,35 @@ const DashSidebar = (props: Props) => {
             <LeftDashNavItem
               Icon={ForumIcon}
               href={'/meetings'}
-              label={isActivitiesEnabled ? 'Activities' : 'Meetings'}
+              label={
+                <DashboardQueryData
+                  queryRef={queryRef}
+                  fallback={<MeetingsNavLabel viewerRef={null} />}
+                >
+                  {({viewer}) => <MeetingsNavLabel viewerRef={viewer} />}
+                </DashboardQueryData>
+              }
             />
             <SearchDialog />
             <LeftDashNavItem Icon={TimelineIcon} href={'/me'} label={'History'} exact />
             <LeftDashNavItem Icon={PlaylistAddCheckIcon} href={'/me/tasks'} label={'Tasks'} />
             <LeftDashNavItem
-              onClick={dismissReportsLaunch}
+              onClick={() => markFeatureLaunchSeen('reports')}
               Icon={PollOutlinedIcon}
               href={'/reports'}
               label={'Reports'}
-              decoration={<LaunchNavGlow status={reportsLaunch} />}
+              decoration={
+                <DashboardQueryData queryRef={queryRef}>
+                  {({viewer}) => <ReportsLaunchNavGlow hasMet={!!viewer.lastMetAt} />}
+                </DashboardQueryData>
+              }
             />
             <LeftDashNavItem Icon={AddIcon} href={'/newteam'} label={'Add a Team'} />
           </div>
           <div className='overflow-y-auto'>
-            <DashNavList viewerRef={viewer} />
+            <DashboardQueryData queryRef={queryRef}>
+              {({viewer}) => <DashNavList viewerRef={viewer} />}
+            </DashboardQueryData>
           </div>
         </div>
       </nav>

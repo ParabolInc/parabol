@@ -170,6 +170,15 @@ test('an answered query is reused while the store holds all of its data, and loa
   check.mockRestore()
 })
 
+test('start hands back a reference before its first payload, and a load of the same query shares its request', async () => {
+  const {queryRefs} = createRegistry()
+  const startedRef = queryRefs.start(teamContainerQuery, {teamId: 'team1'})
+  const load = queryRefs.load(teamContainerQuery, {teamId: 'team1'})
+  expect(mockRequests).toHaveLength(1)
+  mockRequests[0]!.answer()
+  expect(await load).toBe(startedRef)
+})
+
 test('a load after a failed request starts a new one', async () => {
   const {queryRefs} = createRegistry()
   const failedLoad = queryRefs.load(teamContainerQuery, {teamId: 'team1'})

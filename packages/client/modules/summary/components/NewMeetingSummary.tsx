@@ -19,10 +19,8 @@ interface Props {
 }
 
 const query = graphql`
-  query NewMeetingSummaryQuery($meetingId: ID!, $first: Int!, $after: DateTime, $nullId: ID) {
-    ...DashTopBar_query
+  query NewMeetingSummaryQuery($meetingId: ID!) {
     viewer {
-      ...DashSidebar_viewer
       meeting(meetingId: $meetingId) {
         ...MeetingSummaryEmail_meeting
         ...MeetingLockedOverlay_meeting
