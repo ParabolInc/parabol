@@ -13,8 +13,6 @@ import {
 } from '../../../utils/authorization'
 import type {FeatureFlagName} from '../../../utils/featureFlags'
 import {getStripeManager} from '../../../utils/stripe'
-import isValid from '../../isValid'
-import getRunnableTeamHealthTemplates from '../../mutations/helpers/getRunnableTeamHealthTemplates'
 import {getFeatureTier} from '../../types/helpers/getFeatureTier'
 import type {OrganizationResolvers} from '../resolverTypes'
 
@@ -23,20 +21,6 @@ const MAX_ACTIVE_USER_COUNT_TIMES = 366
 const Organization: OrganizationResolvers = {
   approvedDomains: async ({id: orgId}, _args, {dataLoader}) => {
     return dataLoader.get('organizationApprovedDomainsByOrgId').load(orgId)
-  },
-  recentTeamHealthTemplates: async ({id: orgId}, _args, {dataLoader}) => {
-    const teams = await dataLoader.get('teamsByOrgIds').load(orgId)
-    const templateUses = (
-      await dataLoader.get('teamMeetingTemplateByTeamId').loadMany(teams.map(({id}) => id))
-    )
-      .filter(isValid)
-      .flat()
-      .sort((a, b) => b.lastUsedAt.getTime() - a.lastUsedAt.getTime())
-    return getRunnableTeamHealthTemplates(
-      templateUses.map(({templateId}) => templateId),
-      {orgId},
-      dataLoader
-    )
   },
   meetingStats: async ({id: orgId}, _args, {dataLoader}) => {
     return dataLoader.get('meetingStatsByOrgId').load(orgId)

@@ -9,7 +9,6 @@ import {getUserId, isTeamMember} from '../../../utils/authorization'
 import type {FeatureFlagName} from '../../../utils/featureFlags'
 import standardError from '../../../utils/standardError'
 import isValid from '../../isValid'
-import getRunnableTeamHealthTemplates from '../../mutations/helpers/getRunnableTeamHealthTemplates'
 import connectionFromTasks from '../../queries/helpers/connectionFromTasks'
 import {getFeatureTier} from '../../types/helpers/getFeatureTier'
 import getRotationOrder from '../mutations/helpers/getRotationOrder'
@@ -144,21 +143,6 @@ const Team: TeamResolvers = {
   scales: async ({id: teamId}, _args, {dataLoader}) => {
     const availableScales = await dataLoader.get('scalesByTeamId').loadMany([teamId, 'aGhostTeam'])
     return availableScales.filter(isValid).flat()
-  },
-  recentTeamHealthTemplates: async ({id: teamId, orgId}, _args, {dataLoader}) => {
-    const [activeMeetings, endedChecks] = await Promise.all([
-      dataLoader.get('activeMeetingsByTeamId').load(teamId),
-      dataLoader.get('teamHealthChecksByTeamId').load(teamId)
-    ])
-    const openCheckTemplateIds = activeMeetings.flatMap((meeting) =>
-      meeting.meetingType === 'teamHealth' ? [meeting.templateId] : []
-    )
-    const endedCheckTemplateIds = endedChecks.map(({templateId}) => templateId)
-    return getRunnableTeamHealthTemplates(
-      [...openCheckTemplateIds, ...endedCheckTemplateIds],
-      {orgId, teamId},
-      dataLoader
-    )
   },
   sortOrder: (source, _args) => {
     if ('sortOrder' in source) {

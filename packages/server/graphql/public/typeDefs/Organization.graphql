@@ -277,10 +277,4 @@ type Organization {
   The feature flags the org has enabled
   """
   orgFeatureFlags: [OwnedFeatureFlag!]!
-
-  """
-  The Team Health templates this organization's teams have run that every team in it can run, the most
-  recent first
-  """
-  recentTeamHealthTemplates: [TeamHealthTemplate!]! @scope(name: TEMPLATES_READ)
 }

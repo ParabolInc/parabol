@@ -5,35 +5,19 @@ import type {RetroTeamHealthStartCheckQuery} from '~/__generated__/RetroTeamHeal
 import {MonitorHeart, OpenInNew} from '~/ui/icons'
 import useStartTeamHealthMutation from '../../mutations/useStartTeamHealthMutation'
 import {Button} from '../../ui/Button/Button'
-import {isNotNull} from '../../utils/predicates'
 import RetroTeamHealthTemplateOption from './RetroTeamHealthTemplateOption'
 
 export const query = graphql`
-  query RetroTeamHealthStartCheckQuery($teamId: ID!) {
+  query RetroTeamHealthStartCheckQuery {
     viewer {
-      team(teamId: $teamId) {
-        recentTeamHealthTemplates {
-          id
-          ...RetroTeamHealthTemplateOption_template
-        }
-        organization {
-          recentTeamHealthTemplates {
+      availableTemplates(first: 2000, type: teamHealth)
+        @connection(key: "RetroTeamHealthStartCheck_availableTemplates") {
+        edges {
+          node {
             id
             ...RetroTeamHealthTemplateOption_template
           }
         }
-      }
-      everythingBagel: activity(activityId: "everythingBagelTemplate") {
-        id
-        ...RetroTeamHealthTemplateOption_template
-      }
-      projectAristotle: activity(activityId: "googleProjectAristotleTemplate") {
-        id
-        ...RetroTeamHealthTemplateOption_template
-      }
-      squadHealthCheck: activity(activityId: "spotifySquadHealthCheckTemplate") {
-        id
-        ...RetroTeamHealthTemplateOption_template
       }
     }
   }
@@ -48,16 +32,7 @@ interface Props {
 const RetroTeamHealthStartCheck = (props: Props) => {
   const {queryRef, retroMeetingId, teamId} = props
   const {viewer} = usePreloadedQuery<RetroTeamHealthStartCheckQuery>(query, queryRef)
-  const {team, everythingBagel, projectAristotle, squadHealthCheck} = viewer
-  const teamTemplates = team?.recentTeamHealthTemplates ?? []
-  const orgTemplates = team?.organization.recentTeamHealthTemplates ?? []
-  const builtInTemplates = [everythingBagel, projectAristotle, squadHealthCheck].filter(isNotNull)
-  const templates = [...teamTemplates, ...orgTemplates, ...builtInTemplates]
-    .filter(
-      (template, idx, allTemplates) => allTemplates.findIndex(({id}) => id === template.id) === idx
-    )
-    .slice(0, 3)
-  const lastUsedTemplateId = teamTemplates[0]?.id
+  const templates = viewer.availableTemplates.edges.map(({node}) => node).slice(0, 3)
   const [selectedTemplateId, setSelectedTemplateId] = useState(templates[0]?.id)
   const [startTeamHealth, submitting] = useStartTeamHealthMutation()
   const detailsUrl = `/activity-library/details/${selectedTemplateId}`
@@ -90,7 +65,6 @@ const RetroTeamHealthStartCheck = (props: Props) => {
               key={template.id}
               template={template}
               isSelected={template.id === selectedTemplateId}
-              isLastUsed={template.id === lastUsedTemplateId}
               onSelect={() => setSelectedTemplateId(template.id)}
             />
           ))}
