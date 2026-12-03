@@ -124,11 +124,10 @@ export const search: NonNullable<UserResolvers['search']> = async (
       })
     }
     const organizationQuery = normalizeSupportInboxSearch(inQuery)
+    if (organizationQuery) return getOrganizationsByKeyword({query: organizationQuery, first})
     return {
       pageInfo: {hasNextPage: false, hasPreviousPage: false, startCursor: null, endCursor: null},
-      edges: organizationQuery
-        ? await getOrganizationsByKeyword({query: organizationQuery, first})
-        : []
+      edges: []
     }
   }
 

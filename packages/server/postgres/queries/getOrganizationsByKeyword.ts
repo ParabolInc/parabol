@@ -3,19 +3,14 @@ import type {SearchResultEdgeSource} from '../../graphql/public/types/SearchResu
 import {pagePrefixTerms, pagePrefixTsQuery, pageTitleTsv, RRF_K} from '../expressions'
 import getKysely from '../getKysely'
 
-export const getOrganizationsByKeyword = async ({
-  query,
-  first
-}: {
-  query: string
-  first: number
-}): Promise<SearchResultEdgeSource[]> => {
+export const getOrganizationsByKeyword = async ({query, first}: {query: string; first: number}) => {
   const domain = query.toLowerCase()
   const rows = await getKysely()
-    .with('SearchTerms', (qb) =>
-      qb.selectNoFrom(pagePrefixTsQuery(pagePrefixTerms(query, false), '&').as('terms'))
+    .with(
+      (cte) => cte('SearchTerms').materialized(),
+      (qb) => qb.selectNoFrom(pagePrefixTsQuery(pagePrefixTerms(query, false), '&').as('terms'))
     )
-    .with('MatchingOrgIds', (qb) =>
+    .with('ExactOrgIds', (qb) =>
       qb
         .selectFrom('Organization')
         .select('id')
@@ -37,26 +32,25 @@ export const getOrganizationsByKeyword = async ({
             .where('SAML.orgId', 'is not', null)
             .$narrowType<{id: NotNull}>()
         )
-        .union(
-          qb
-            .selectFrom('Organization')
-            .crossJoin('SearchTerms')
-            .select('Organization.id')
-            .where((eb) =>
-              eb(pageTitleTsv(eb.ref('Organization.name')), '@@', eb.ref('SearchTerms.terms'))
-            )
-        )
     )
     .selectFrom('Organization')
-    .crossJoin('SearchTerms')
-    .where('Organization.id', 'in', (eb) => eb.selectFrom('MatchingOrgIds').select('id'))
+    .where((eb) =>
+      eb.or([
+        eb('Organization.id', 'in', eb.selectFrom('ExactOrgIds').select('id')),
+        eb(
+          pageTitleTsv(eb.ref('Organization.name')),
+          '@@',
+          eb.selectFrom('SearchTerms').select('terms')
+        )
+      ])
+    )
     .select((eb) => [
       'Organization.id',
       eb.fn
         .coalesce(
           eb.fn<number>('ts_rank_cd', [
             pageTitleTsv(eb.ref('Organization.name')),
-            eb.ref('SearchTerms.terms'),
+            eb.selectFrom('SearchTerms').select('terms'),
             eb.lit(0)
           ]),
           eb.lit(0)
@@ -67,9 +61,9 @@ export const getOrganizationsByKeyword = async ({
     .orderBy('nameScore', 'desc')
     .orderBy((eb) => eb.fn('lower', ['Organization.name']))
     .orderBy('Organization.id')
-    .limit(first)
+    .limit(first + 1)
     .execute()
-  return rows.map(({id, nameScore}, idx) => ({
+  const edges: SearchResultEdgeSource[] = rows.slice(0, first).map(({id, nameScore}, idx) => ({
     nodeTypeName: 'organization',
     nodeId: id,
     score: {
@@ -81,4 +75,13 @@ export const getOrganizationsByKeyword = async ({
     },
     snippets: []
   }))
+  return {
+    pageInfo: {
+      hasNextPage: rows.length > first,
+      hasPreviousPage: false,
+      startCursor: null,
+      endCursor: null
+    },
+    edges
+  }
 }
