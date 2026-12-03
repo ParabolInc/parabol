@@ -188,6 +188,19 @@ test('a load after a failed request starts a new one', async () => {
   expect(mockRequests).toHaveLength(2)
 })
 
+test('after a reconnect an idle answered query loads again, while an open page keeps its reference', async () => {
+  const {queryRefs, reconnect} = createRegistry()
+  const check = jest.spyOn(environment, 'check')
+  const [openPageRef, idleRef] = await loadTeams(queryRefs, ['open', 'idle'])
+  queryRefs.lease(openPageRef!)
+  reconnect()
+  check.mockReturnValue({status: 'stale'})
+  expect(queryRefs.start(teamContainerQuery, {teamId: 'open'})).toBe(openPageRef)
+  expect(queryRefs.start(teamContainerQuery, {teamId: 'idle'})).not.toBe(idleRef)
+  expect(mockRequests).toHaveLength(3)
+  check.mockRestore()
+})
+
 test('a reconnect refreshes the queries open pages show, not idle ones or ones their owner fetches', async () => {
   const {queryRefs, reconnect} = createRegistry()
   const [openPageRef] = await loadTeams(queryRefs, ['open', 'idle'])
