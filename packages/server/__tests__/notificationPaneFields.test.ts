@@ -1,14 +1,19 @@
+import DomainJoinRequestId from 'parabol-client/shared/gqlIds/DomainJoinRequestId'
 import AuthToken from '../database/types/AuthToken'
 import getKysely from '../postgres/getKysely'
 import resolveSupportRule from '../support/__tests__/resolveSupportRule'
-import {signUp} from './common'
+import {getTestEmail, signUp, signUpWithEmail} from './common'
 import {
   ARCHIVE_TEAM,
   type Auth,
+  askToJoinDomain,
+  domainJoinRequestRowOf,
+  expireDomainJoinRequest,
   insertNotifications,
   joinNewTeam,
   notificationIdOf,
   send,
+  setUpDomainJoin,
   startTeamPrompt,
   tokenFor
 } from './notificationFixtures'
@@ -23,6 +28,7 @@ const PANE_FIELDS = `
         ... on NotifyPaymentRejected { brand last4 }
         ... on NotifyKickedOut { organization { id name } }
         ... on NotifyTeamArchived { completedMeetingsCount team { id isArchived } }
+        ... on NotifyPromptToJoinOrg { activeDomain domainJoinRequest { id domain } }
       }
     }
   }
@@ -33,7 +39,8 @@ const RECIPIENT_ONLY_FIELDS: [typeName: string, fieldName: string][] = [
   ['NotifyPaymentRejected', 'brand'],
   ['NotifyPaymentRejected', 'last4'],
   ['NotifyKickedOut', 'organization'],
-  ['NotifyTeamArchived', 'completedMeetingsCount']
+  ['NotifyTeamArchived', 'completedMeetingsCount'],
+  ['NotifyPromptToJoinOrg', 'domainJoinRequest']
 ]
 
 const paneFieldsOf = async (id: string, auth: Auth) =>
@@ -106,6 +113,29 @@ test("an archived team's notice counts only that team's ended activities", async
     team: {id: teamId, isArchived: true}
   })
   expect(afterEndPaneFields.completedMeetingsCount).toBe(1)
+})
+
+test("a prompt to join shows the person's own request only while it is live", async () => {
+  const {domain, requester} = await setUpDomainJoin()
+  const otherRequester = await signUpWithEmail(getTestEmail(domain))
+  const promptId = await notificationIdOf(requester.userId, 'PROMPT_TO_JOIN_ORG')
+  const auth = {cookie: requester.cookie}
+
+  expect((await paneFieldsOf(promptId, auth)).domainJoinRequest).toBeNull()
+  await askToJoinDomain(otherRequester)
+  expect((await paneFieldsOf(promptId, auth)).domainJoinRequest).toBeNull()
+  await askToJoinDomain(requester)
+  const {id: requestDbId} = await domainJoinRequestRowOf(requester.userId, domain)
+  const liveRequest = {id: DomainJoinRequestId.join(requestDbId), domain}
+  expect(await paneFieldsOf(promptId, auth)).toEqual({
+    id: promptId,
+    activeDomain: domain,
+    domainJoinRequest: liveRequest
+  })
+  await expireDomainJoinRequest(requester.userId, domain)
+  expect((await paneFieldsOf(promptId, auth)).domainJoinRequest).toBeNull()
+  await askToJoinDomain(requester)
+  expect((await paneFieldsOf(promptId, auth)).domainJoinRequest).toEqual(liveRequest)
 })
 
 test.each(RECIPIENT_ONLY_FIELDS)(

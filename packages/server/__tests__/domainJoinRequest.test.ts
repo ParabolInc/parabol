@@ -2,7 +2,12 @@ import ms from 'ms'
 import DomainJoinRequestId from 'parabol-client/shared/gqlIds/DomainJoinRequestId'
 import getKysely from '../postgres/getKysely'
 import {getTestDomain, getTestEmail, sendPublic, signUp, signUpWithEmail} from './common'
-import {askToJoinDomain, expireDomainJoinRequest, setUpDomainJoin} from './notificationFixtures'
+import {
+  askToJoinDomain,
+  domainJoinRequestRowOf,
+  expireDomainJoinRequest,
+  setUpDomainJoin
+} from './notificationFixtures'
 
 afterAll(async () => {
   await getKysely().destroy()
@@ -66,13 +71,6 @@ test.each<{name: string; expiresAt: Date; resolves: boolean}>([
 
 test('asking again after a request expires renews it and tells the lead once more', async () => {
   const {domain, lead, requester} = await setUpDomainJoin()
-  const requestRow = () =>
-    getKysely()
-      .selectFrom('DomainJoinRequest')
-      .selectAll()
-      .where('createdBy', '=', requester.userId)
-      .where('domain', '=', domain)
-      .executeTakeFirstOrThrow()
   const leadJoinRequestRows = () =>
     getKysely()
       .selectFrom('Notification')
@@ -85,7 +83,7 @@ test('asking again after a request expires renews it and tells the lead once mor
   expect(await askToJoinDomain(requester)).toBe(true)
   expect(await askToJoinDomain(requester)).toBe(true)
   expect(await leadJoinRequestRows()).toHaveLength(1)
-  const {id: requestDbId} = await requestRow()
+  const {id: requestDbId} = await domainJoinRequestRowOf(requester.userId, domain)
   const requestId = DomainJoinRequestId.join(requestDbId)
 
   await expireDomainJoinRequest(requester.userId, domain)
@@ -93,7 +91,7 @@ test('asking again after a request expires renews it and tells the lead once mor
   expect(afterExpiry.data.viewer.domainJoinRequest).toBeNull()
 
   expect(await askToJoinDomain(requester)).toBe(true)
-  const renewedRequest = await requestRow()
+  const renewedRequest = await domainJoinRequestRowOf(requester.userId, domain)
   expect(renewedRequest.id).toBe(requestDbId)
   expect(renewedRequest.expiresAt!.getTime()).toBeGreaterThan(Date.now() + ms('29d'))
   expect(await leadJoinRequestRows()).toEqual([

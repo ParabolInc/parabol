@@ -800,6 +800,9 @@ const permissionMap: PermissionMap<Resolvers> = {
     brand: isNotificationRecipient,
     last4: isNotificationRecipient
   },
+  NotifyPromptToJoinOrg: {
+    domainJoinRequest: isNotificationRecipient
+  },
   NotifyTeamArchived: {
     completedMeetingsCount: isNotificationRecipient
   },

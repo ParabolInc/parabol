@@ -345,6 +345,18 @@ export const completedMeetingsByTeamId = foreignKeyLoaderMaker(
       .execute()
   }
 )
+
+export const domainJoinRequestsByCreatedBy = foreignKeyLoaderMaker(
+  'domainJoinRequests',
+  'createdBy',
+  (userIds) =>
+    getKysely()
+      .selectFrom('DomainJoinRequest')
+      .selectAll()
+      .where('createdBy', 'in', userIds)
+      .execute()
+)
+
 export const activeMeetingSeriesByTeamId = foreignKeyLoaderMaker(
   'meetingSeries',
   'teamId',

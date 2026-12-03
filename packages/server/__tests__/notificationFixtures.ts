@@ -294,6 +294,14 @@ export const askToJoinDomain = async (requester: TestUser) => {
   return data.requestToJoinDomain.success as boolean
 }
 
+export const domainJoinRequestRowOf = (createdBy: string, domain: string) =>
+  getKysely()
+    .selectFrom('DomainJoinRequest')
+    .selectAll()
+    .where('createdBy', '=', createdBy)
+    .where('domain', '=', domain)
+    .executeTakeFirstOrThrow()
+
 export const expireDomainJoinRequest = (createdBy: string, domain: string) =>
   getKysely()
     .updateTable('DomainJoinRequest')
