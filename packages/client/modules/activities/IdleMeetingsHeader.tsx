@@ -2,6 +2,7 @@ import {Link} from '@tanstack/react-router'
 import type {RefObject} from 'react'
 import ArrowBack from '../../ui/icons/ArrowBack'
 import plural from '../../utils/plural'
+import idleLinkClassName from './idleLinkClassName'
 
 interface Props {
   idleMeetingCount: number
@@ -18,10 +19,7 @@ const IdleMeetingsHeader = (props: Props) => {
   return (
     <>
       <div className='px-3 pt-5'>
-        <Link
-          to='/meetings'
-          className='inline-flex items-center gap-1 rounded-xs font-semibold text-accent-strong text-sm leading-5 focus-visible:outline-2 focus-visible:outline-accent-strong focus-visible:outline-solid focus-visible:outline-offset-2'
-        >
+        <Link to='/meetings' search={true} className={idleLinkClassName}>
           <ArrowBack className='text-base' />
           Activities
         </Link>

@@ -24,8 +24,8 @@ const callMutation = async (stack: DevStack, name: string, variables: Record<str
 
 // tms mirrors the teamIdsByUserId dataloader: the teams the user is still on that are not archived
 const getUser = async (client: Client, email: string) => {
-  const {rows} = await client.query<{id: string; tms: string[]}>(
-    `SELECT u.id, COALESCE(array_agg(t.id) FILTER (WHERE t.id IS NOT NULL), '{}') AS tms
+  const {rows} = await client.query<{id: string; rol: 'su' | null; tms: string[]}>(
+    `SELECT u.id, u.rol, COALESCE(array_agg(t.id) FILTER (WHERE t.id IS NOT NULL), '{}') AS tms
     FROM "User" u
     LEFT JOIN "TeamMember" tm ON tm."userId" = u.id AND tm."isNotRemoved" = true
     LEFT JOIN "Team" t ON t.id = tm."teamId" AND t."isArchived" = false

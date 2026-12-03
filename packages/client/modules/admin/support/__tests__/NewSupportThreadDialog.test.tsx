@@ -1,0 +1,233 @@
+import '../../../../tiptap/extensions/__tests__/installHappyDom'
+import {Provider as TooltipProvider} from '@radix-ui/react-tooltip'
+import type {Editor} from '@tiptap/core'
+import {MotionGlobalConfig} from 'motion/react'
+import {act} from 'react'
+import {createRoot, type Root} from 'react-dom/client'
+import {RelayEnvironmentProvider} from 'react-relay'
+import {
+  Environment,
+  type GraphQLResponse,
+  Network,
+  RecordSource,
+  type RequestParameters,
+  Store,
+  type Variables
+} from 'relay-runtime'
+import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
+import GraphQLServerError from '../../../../utils/relay/GraphQLServerError'
+import NewSupportThreadDialog from '../NewSupportThreadDialog'
+
+MotionGlobalConfig.skipAnimations = true
+
+const mockNavigate = jest.fn()
+const mockEmit = jest.fn()
+let mockAtmosphere: Environment | undefined
+
+jest.mock('babel-plugin-relay/macro', () => ({
+  __esModule: true,
+  default: (strings: TemplateStringsArray) => {
+    const [, name] = strings.join('').match(/(?:fragment|query|mutation|subscription)\s+(\w+)/)!
+    return jest.requireActual(`../../../../__generated__/${name}.graphql`).default
+  }
+}))
+jest.mock('../../../../hooks/useAtmosphere', () => ({
+  __esModule: true,
+  default: () => mockAtmosphere
+}))
+jest.mock('@tanstack/react-router', () => ({
+  ...jest.requireActual('@tanstack/react-router'),
+  useNavigate: () => mockNavigate
+}))
+
+const newThreadId = 'supportThread:new'
+const acme = {id: 'org1', name: 'Acme', activeDomain: 'acme.co', approvedDomains: []}
+const acmePreview = (billingLeaders: [userId: string, preferredName: string][]) => ({
+  viewer: {
+    id: 'viewer',
+    organization: {
+      id: 'org1',
+      name: 'Acme',
+      tier: 'starter',
+      billingTier: 'starter',
+      billingLeaders: billingLeaders.map(([userId, preferredName]) => ({
+        id: `orgUser:${userId}`,
+        user: {id: userId, preferredName}
+      }))
+    }
+  }
+})
+const createdThread = {
+  createSupportThread: {
+    thread: {
+      id: newThreadId,
+      subject: 'Hello',
+      status: 'open',
+      isStaffStarted: true,
+      lastMessageAt: '2026-11-30T14:40:00.000Z',
+      organization: {
+        id: 'org1',
+        name: 'Acme',
+        picture: null,
+        tier: 'starter',
+        billingTier: 'starter'
+      },
+      startedBy: {name: 'Maya'},
+      lastMessage: {id: 'message', author: {isStaff: true}}
+    },
+    user: {id: 'viewer', supportInbox: {openCount: 1, waitingOnUsCount: 0}}
+  }
+}
+
+let root: Root
+let container: HTMLElement
+
+beforeEach(() => {
+  jest.useFakeTimers({doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate']})
+  container = document.createElement('div')
+  document.body.appendChild(container)
+  root = createRoot(container)
+})
+
+afterEach(() => {
+  act(() => root.unmount())
+  container.remove()
+  jest.useRealTimers()
+  jest.clearAllMocks()
+})
+
+const getAcmeSearchResponse = (): GraphQLResponse => ({
+  data: {
+    viewer: {id: 'viewer', search: {edges: [{node: {__typename: 'Organization', ...acme}}]}}
+  }
+})
+
+const renderDialog = (
+  billingLeaders: [userId: string, preferredName: string][],
+  sendResults: Array<() => GraphQLResponse>,
+  getSearchResponse = getAcmeSearchResponse
+) => {
+  const fetchFn = jest.fn(async ({name}: RequestParameters, _variables: Variables) => {
+    if (name === 'NewSupportThreadOrgSearchQuery') return getSearchResponse()
+    if (name === 'NewSupportThreadOrgPreviewQuery') return {data: acmePreview(billingLeaders)}
+    return sendResults.shift()!()
+  })
+  const environment = new Environment({
+    network: Network.create(fetchFn),
+    store: new Store(new RecordSource())
+  })
+  mockAtmosphere = Object.assign(environment, {retries: new Set(), eventEmitter: {emit: mockEmit}})
+  const onClose = jest.fn()
+  act(() => {
+    root.render(
+      <RelayEnvironmentProvider environment={environment}>
+        <TooltipProvider>
+          <NewSupportThreadDialog isOpen onClose={onClose} />
+        </TooltipProvider>
+      </RelayEnvironmentProvider>
+    )
+  })
+  return {fetchFn, onClose}
+}
+
+const settle = () => act(async () => {})
+const findButton = (label: string) =>
+  Array.from(document.body.querySelectorAll('button')).find(
+    ({textContent}) => textContent === label
+  )!
+const searchFor = async (text: string) => {
+  const searchBox = document.body.querySelector('input[type="search"]')!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(happyWindow.HTMLInputElement.prototype, 'value')!.set!.call(
+      searchBox,
+      text
+    )
+    searchBox.dispatchEvent(new Event('input', {bubbles: true}))
+  })
+  await act(async () => jest.advanceTimersByTime(500))
+  await settle()
+}
+const pickAcme = async () => {
+  await act(async () => findButton('Acmeacme.co · org1').click())
+  await settle()
+}
+const editor = () =>
+  (document.body.querySelector('.ProseMirror') as HTMLElement & {editor: Editor}).editor
+
+test('Send waits for a billing leader and a message, keeps the text when it fails, and opens the sent thread', async () => {
+  const {fetchFn, onClose} = renderDialog(
+    [
+      ['ana', 'Ana'],
+      ['viewer', 'Maya'],
+      ['bo', 'Bo']
+    ],
+    [
+      () => {
+        throw new Error('Slow down')
+      },
+      () => ({data: createdThread})
+    ]
+  )
+  expect(findButton('Send').disabled).toBe(true)
+  await searchFor('acme')
+  await pickAcme()
+  expect(document.body.textContent).toContain('Goes to every billing leader: Ana and Bo')
+  expect(document.body.textContent).not.toContain('Maya')
+  const tierTags = Array.from(document.body.querySelectorAll('div')).filter(
+    ({textContent}) => textContent === 'Starter'
+  )
+  expect(tierTags).toHaveLength(1)
+  expect(tierTags[0]!.className).toContain('shrink-0')
+  expect(findButton('Send').disabled).toBe(true)
+  expect(document.body.querySelector('.ProseMirror')!.getAttribute('aria-label')).toBe('Message')
+
+  act(() => editor().commands.insertContent('Hello'))
+  expect(findButton('Send').disabled).toBe(false)
+  await act(async () => findButton('Send').click())
+  expect(mockEmit).toHaveBeenCalledWith(
+    'addSnackbar',
+    expect.objectContaining({message: 'Slow down'})
+  )
+  expect(editor().getText()).toBe('Hello')
+  expect(onClose).not.toHaveBeenCalled()
+
+  await act(async () => findButton('Send').click())
+  expect(fetchFn.mock.calls.at(-1)![1]).toEqual({
+    orgId: 'org1',
+    content: expect.stringContaining('Hello'),
+    isStaffStarted: true
+  })
+  expect(onClose).toHaveBeenCalledTimes(1)
+  expect(mockNavigate).toHaveBeenCalledWith({
+    to: '/admin/support/$threadId',
+    params: {threadId: newThreadId},
+    search: true
+  })
+})
+
+test('an organization whose only billing leader is the viewer, or a changed search, leaves nothing to send to', async () => {
+  renderDialog([['viewer', 'Maya']], [])
+  await searchFor('acme')
+  await pickAcme()
+  act(() => editor().commands.insertContent('Hello'))
+  expect(document.body.textContent).toContain('Acme has no billing leaders to write to.')
+  expect(findButton('Send').disabled).toBe(true)
+
+  await searchFor('acme co')
+  expect(document.body.textContent).not.toContain('Acme has no billing leaders to write to.')
+  expect(findButton('Acmeacme.co · org1').getAttribute('aria-pressed')).toBe('false')
+  expect(findButton('Send').disabled).toBe(true)
+})
+
+test('a rate-limited search shows the server’s message in place of the results', async () => {
+  const message = 'Too Many Requests. Contact support to increase rate limit'
+  renderDialog([], [], () => {
+    throw new GraphQLServerError([
+      {name: 'GraphQLError', message, extensions: {code: 'TOO_MANY_REQUESTS'}}
+    ])
+  })
+  await searchFor('acme')
+  expect(document.body.textContent).toContain(message)
+  expect(document.body.querySelectorAll('button[aria-pressed]')).toHaveLength(0)
+  expect(document.body.textContent).not.toContain('No organization matches')
+})

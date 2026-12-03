@@ -3,6 +3,7 @@ import getEndMeetingEffects, {
   type EndMeetingEffects
 } from '~/utils/meetings/getEndMeetingEffects'
 import plural from '~/utils/plural'
+import getEndedCountLabel from './getEndedCountLabel'
 
 export interface IdleConfirmMeeting extends EndingMeeting {
   name: string
@@ -55,11 +56,7 @@ const getIdleConfirmCopy = (pickedMeetings: readonly IdleConfirmMeeting[]): Idle
 export const getIdleEndingLabel = (index: number, total: number) =>
   `Ending ${index + 1} of ${total}…`
 
-export const getIdleEndedMessage = (endedCount: number, totalCount: number) => {
-  const idleMeetings = `idle ${plural(totalCount, 'meeting')}`
-  if (endedCount === 0) return `Couldn’t end ${totalCount} ${idleMeetings}.`
-  if (endedCount === totalCount) return `Ended ${totalCount} ${idleMeetings}.`
-  return `Ended ${endedCount} of ${totalCount} ${idleMeetings}.`
-}
+export const getIdleEndedMessage = (endedCount: number, totalCount: number) =>
+  `${getEndedCountLabel(endedCount, totalCount, 'idle meeting')}.`
 
 export default getIdleConfirmCopy

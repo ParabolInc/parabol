@@ -4,6 +4,7 @@ import path from 'node:path'
 import {useDeferStream} from '@graphql-yoga/plugin-defer-stream'
 import {usePersistedOperations} from '@graphql-yoga/plugin-persisted-operations'
 import {useCookies} from '@whatwg-node/server-plugin-cookies'
+import {GraphQLError} from 'graphql'
 import {createYoga, type GraphQLParams, useReadinessCheck} from 'graphql-yoga'
 import {sql} from 'kysely'
 import getProjectRoot from '../../scripts/webpack/utils/getProjectRoot'
@@ -30,6 +31,7 @@ import {useAPIAccess} from './utils/useAPIAccess'
 import {useArmor} from './utils/useArmor'
 import {useAuditLogs} from './utils/useAuditLogs'
 import {useCheckBlacklist} from './utils/useCheckBlacklist'
+import {useCurrentTeamIds} from './utils/useCurrentTeamIds'
 import {useDisposeDataloader} from './utils/useDisposeDataloader'
 import {useErrorLogging} from './utils/useErrorLogging'
 import {useNestedSchemaFallback} from './utils/useNestedSchemaFallback'
@@ -49,6 +51,8 @@ export interface ServerContext {
   res: uws.HttpResponse
   ip: string
   authToken: AuthToken | null
+  // the teams an HTTP request's token was issued with. authToken.tms holds the current ones
+  tokenTeamIds?: string[]
   docId?: string | null | undefined
   // the cost of the adhoc query. undefined if it is a persisted query
   apiCost?: number
@@ -112,6 +116,11 @@ export const getPersistedOperation = async (docId: string) => {
   return queryString || null
 }
 
+export const makeUnknownOperationError = () =>
+  new GraphQLError('Parabol doesn’t recognize this request', {
+    extensions: {code: 'PERSISTED_QUERY_NOT_IN_LIST'}
+  })
+
 // the largest upload plus the multipart boundaries and operations JSON that wrap it
 const MAX_REQUEST_BODY_SIZE = MAX_FILE_SIZE_PAID + 1_000_000
 
@@ -127,6 +136,7 @@ export const yoga = createYoga<ServerContext, UserContext>({
     useNestedSchemaFallback(),
     useDisposeDataloader,
     useAPIAccess(),
+    useCurrentTeamIds(),
     useArmor(),
     useAuditLogs({
       excludeArgs: {
@@ -232,7 +242,8 @@ export const yoga = createYoga<ServerContext, UserContext>({
       },
       skipDocumentValidation: true,
       extractPersistedOperationId,
-      getPersistedOperation
+      getPersistedOperation,
+      customErrors: {notFound: makeUnknownOperationError}
     }),
     useCheckBlacklist(),
     useLicenseReadOnly(),
