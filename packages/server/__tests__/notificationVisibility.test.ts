@@ -396,3 +396,34 @@ test('notifications of retired types never show, count, open or fill a page', as
     expect((await send(RETIRED_TYPES_PROBE, {retiredId}, auth)).viewer.notification).toBeNull()
   }
 })
+
+test('notifications of retired types stay hidden from a viewer on no team', async () => {
+  const viewer = await signUp()
+  const insertedIds = await insertNotifications(viewer.userId, [
+    {type: 'PAYMENT_REJECTED', orgId: viewer.orgId, brand: 'Visa', last4: 4242},
+    {type: 'MENTIONED', senderName: 'Old mention', meetingName: 'Old retro'},
+    {
+      type: 'TEAMS_LIMIT_REMINDER',
+      orgId: viewer.orgId,
+      orgName: 'Old org',
+      scheduledLockAt: new Date('2023-10-28T00:00:00.000Z')
+    },
+    {type: 'TEAMS_LIMIT_EXCEEDED', orgId: viewer.orgId, orgName: 'Old org'}
+  ])
+  const [liveId, mentionedId] = insertedIds
+  const insertedIdsOf = (connection: {edges: {node: {id: string}}[]}) =>
+    connection.edges.map(({node}) => node.id).filter((id) => insertedIds.includes(id))
+  await getKysely()
+    .updateTable('TeamMember')
+    .set({isNotRemoved: false})
+    .where('userId', '=', viewer.userId)
+    .execute()
+
+  const probeOnNoTeam = (
+    await send(RETIRED_TYPES_PROBE, {retiredId: mentionedId!}, {cookie: viewer.cookie})
+  ).viewer
+
+  expect(insertedIdsOf(probeOnNoTeam.notifications)).toEqual([liveId])
+  expect(insertedIdsOf(probeOnNoTeam.notificationList)).toEqual([liveId])
+  expect(probeOnNoTeam.notification).toBeNull()
+})

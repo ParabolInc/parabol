@@ -202,6 +202,7 @@ describe('SlackNotifier.sendNotificationToUser', () => {
   })
 
   it('sends nothing for a MENTIONED notification, which nothing creates any more', async () => {
+    mockPostMessage.mockResolvedValue({ok: true})
     const loaderNamesRequested: string[] = []
     const dataLoader = {
       get: (loaderName: string) => {
@@ -210,15 +211,15 @@ describe('SlackNotifier.sendNotificationToUser', () => {
           loadNonNull: async () =>
             loaderName === 'notifications'
               ? {id: 'mentioned1', type: 'MENTIONED', userId: 'user1', meetingId: 'meeting1'}
-              : meeting,
-          load: async () => []
+              : {...meeting, teamId: team.id},
+          load: async () => (loaderName === 'slackAuthByUserId' ? [notificationChannel.auth] : [])
         }
       }
     } as unknown as DataLoaderWorker
 
     await SlackNotifier.sendNotificationToUser(dataLoader, 'mentioned1', 'user1')
 
-    expect(loaderNamesRequested).toEqual(['notifications'])
     expect(mockPostMessage).not.toHaveBeenCalled()
+    expect(loaderNamesRequested).toEqual(['notifications'])
   })
 })
