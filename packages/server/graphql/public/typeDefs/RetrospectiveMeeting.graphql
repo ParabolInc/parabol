@@ -8,18 +8,8 @@ type RetrospectiveMeeting implements NewMeeting {
   id: ID!
 
   """
-  Always null on meetings whose reflect phase completed after the SuggestedGroups release: nothing
-  writes this any more. Only meetings grouped before that release still carry a value.
-  Use `suggestedGrouping`.
-  """
-  autogroupReflectionGroups: [AutogroupReflectionGroup!]
-    @deprecated(
-      reason: "Use suggestedGrouping. Nothing writes this field any more, so it is null for every meeting grouped after the SuggestedGroups release. Retained only so the deprecated autogroup mutation still works for meetings pre-warmed before it, and so clients loaded before it do not error on the selection. Delete together with the autogroup mutation and the NewMeeting.autogroupReflectionGroups column once the parabol_legacy_autogroups_total metric stops increasing."
-      deletionDate: "2026-12-18"
-    )
-
-  """
-  The groups that existed before the autogrouping
+  The groups that accepting suggested groups last merged into others, with their cards, so
+  resetReflectionGroups can move them back
   """
   resetReflectionGroups: [AutogroupReflectionGroup!]
 
@@ -219,6 +209,15 @@ type RetrospectiveMeeting implements NewMeeting {
   The grouped reflections
   """
   reflectionGroups(sortBy: ReflectionGroupSortEnum): [RetroReflectionGroup!]!
+
+  """
+  The Team Health check the retro's Team Health phase shows. Until that phase is complete, it is the
+  team's open check, the one that closes soonest, so a check started elsewhere mid-retro shows too.
+  The check is saved to the retro for good when the phase completes, when the retro ends after
+  reaching it, when the check reveals its results while the retro shows it, or when the retro starts
+  the check itself. Null when there is none, or the retro has no Team Health phase
+  """
+  teamHealthMeeting: TeamHealthMeeting
 
   """
   The number of tasks generated in the meeting

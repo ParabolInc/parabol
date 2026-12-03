@@ -112,6 +112,8 @@ const createMeetingMember = (teammate: DemoTeammate, connectedAt: string): DemoM
 const createTeamMember = (teammate: DemoTeammate): DemoTeamMember => ({
   id: TeamMemberId.join(TEAM_ID, teammate.id),
   userId: teammate.id,
+  isLead: teammate.id === demoFacilitator.id,
+  isOrgAdmin: false,
   user: {...toUser(teammate), email: teammate.email}
 })
 
@@ -123,7 +125,6 @@ const viewerMeetingMember: DemoViewerMeetingMember = {
   teamMember: {
     id: TeamMemberId.join(TEAM_ID, demoViewer.id),
     isLead: false,
-    isOrgAdmin: false,
     integrations: {
       id: `teamHealthDemoIntegrations:${demoViewer.id}`,
       mattermost: emptyNotificationIntegration,
@@ -169,6 +170,8 @@ export const createTeamHealthDemoMeetingResponse = (
     summaryPageId: null,
     meetingSeriesId: null,
     meetingSeries: null,
+    // only a retro selects it, but Relay types it onto every meeting
+    teamHealthMeeting: null,
     teamId: TEAM_ID,
     facilitatorUserId: demoFacilitator.id,
     facilitatorStageId: resultStages[0]!.id,

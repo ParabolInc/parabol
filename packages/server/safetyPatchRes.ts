@@ -82,7 +82,11 @@ const safetyPatchRes = (res: HttpResponse) => {
     if (res.done) {
       Logger.warn(`uWS: Called writeHeader after done`)
     }
-    res.headers.push([key, value])
+    const safeValue = typeof value === 'string' ? value.replace(/[\r\n\0]/g, '') : value
+    if (safeValue !== value) {
+      Logger.warn(`uWS: Removed line breaks or NULs from the ${key} header`)
+    }
+    res.headers.push([key, safeValue])
     return res
   }
 

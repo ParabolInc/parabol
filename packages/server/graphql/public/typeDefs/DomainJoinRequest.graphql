@@ -3,7 +3,8 @@ A request submitted by a user to join an organization whose activeDomain matches
 the domain of their email address. Team leads in that organization receive a
 notification and can accept the request via acceptRequestToJoinDomain, which adds
 the requester to one or more of their teams. Requests expire after 30 days and are
-deduplicated per (createdBy, domain) pair.
+deduplicated per (createdBy, domain) pair. Asking again after a request has expired
+renews the same request.
 """
 type DomainJoinRequest {
   """

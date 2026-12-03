@@ -21,6 +21,7 @@ const requestToJoinDomain: MutationResolvers['requestToJoinDomain'] = async (
   const viewer = await dataLoader.get('users').loadNonNull(viewerId)
   const domain = getDomainFromEmail(viewer.email)
   const now = new Date()
+  const expiresAt = new Date(now.getTime() + ms(`${REQUEST_EXPIRATION_DAYS}d`))
 
   const orgIds = await getEligibleOrgIdsByDomain(domain, viewerId, dataLoader)
 
@@ -32,17 +33,22 @@ const requestToJoinDomain: MutationResolvers['requestToJoinDomain'] = async (
 
   const insertResult = await pg
     .insertInto('DomainJoinRequest')
-    .values({
-      createdBy: viewerId,
-      domain,
-      expiresAt: new Date(now.getTime() + ms(`${REQUEST_EXPIRATION_DAYS}d`))
-    })
-    .onConflict((oc) => oc.columns(['createdBy', 'domain']).doNothing())
+    .values({createdBy: viewerId, domain, expiresAt})
+    .onConflict((oc) =>
+      oc
+        .columns(['createdBy', 'domain'])
+        .doUpdateSet({expiresAt})
+        .where((eb) =>
+          eb.or([
+            eb('DomainJoinRequest.expiresAt', 'is', null),
+            eb('DomainJoinRequest.expiresAt', '<=', now)
+          ])
+        )
+    )
     .returning('id')
     .executeTakeFirst()
 
   if (!insertResult) {
-    // Request is already exists, lets return success without sending duplicate notifications
     return {success: true}
   }
 

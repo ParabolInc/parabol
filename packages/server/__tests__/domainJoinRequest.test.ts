@@ -1,3 +1,4 @@
+import ms from 'ms'
 import DomainJoinRequestId from 'parabol-client/shared/gqlIds/DomainJoinRequestId'
 import TeamMemberId from 'parabol-client/shared/gqlIds/TeamMemberId'
 import generateUID from '../generateUID'
@@ -10,23 +11,17 @@ import {
   signUp,
   signUpWithEmail
 } from './common'
+import {
+  askToJoinDomain,
+  domainJoinRequestRowOf,
+  expireDomainJoinRequest,
+  insertDomainJoinRequest,
+  setUpDomainJoin
+} from './notificationFixtures'
 
 afterAll(async () => {
   await getKysely().destroy()
 })
-
-const addDomainJoinRequest = async (createdBy: string, domain: string) => {
-  const {id} = await getKysely()
-    .insertInto('DomainJoinRequest')
-    .values({
-      createdBy,
-      domain,
-      expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 30)
-    })
-    .returning('id')
-    .executeTakeFirstOrThrow()
-  return DomainJoinRequestId.join(id)
-}
 
 const queryDomainJoinRequest = (requestId: string, cookie: string) =>
   sendPublic({
@@ -52,18 +47,68 @@ test('A request id with no request resolves to null', async () => {
     .executeTakeFirstOrThrow()
   const requestId = DomainJoinRequestId.join((max ?? 0) + 1000)
 
-  const res = await queryDomainJoinRequest(requestId, cookie)
-  expect(res).toEqual({data: {viewer: {domainJoinRequest: null}}})
+  const joinRequestResponse = await queryDomainJoinRequest(requestId, cookie)
+  expect(joinRequestResponse).toEqual({data: {viewer: {domainJoinRequest: null}}})
 })
 
-test('A request for the viewer domain still resolves', async () => {
+test.each<{name: string; expiresAt: Date; resolves: boolean}>([
+  {
+    name: 'A request for the viewer domain still resolves',
+    expiresAt: new Date(Date.now() + ms('30d')),
+    resolves: true
+  },
+  {
+    name: 'A request past its expiry resolves to null',
+    expiresAt: new Date(Date.now() - ms('1m')),
+    resolves: false
+  }
+])('$name', async ({expiresAt, resolves}) => {
   const domain = getTestDomain()
   const requester = await signUpWithEmail(getTestEmail(domain))
   const {cookie} = await signUpWithEmail(getTestEmail(domain))
-  const requestId = await addDomainJoinRequest(requester.userId, domain)
+  const {id} = await insertDomainJoinRequest(requester.userId, domain, expiresAt)
+  const requestId = DomainJoinRequestId.join(id)
 
-  const res = await queryDomainJoinRequest(requestId, cookie)
-  expect(res).toEqual({data: {viewer: {domainJoinRequest: {id: requestId, domain}}}})
+  const joinRequestResponse = await queryDomainJoinRequest(requestId, cookie)
+  expect(joinRequestResponse).toEqual({
+    data: {viewer: {domainJoinRequest: resolves ? {id: requestId, domain} : null}}
+  })
+})
+
+test('asking again after a request expires renews it and tells the lead once more', async () => {
+  const {domain, lead, requester} = await setUpDomainJoin()
+  const leadJoinRequestRows = () =>
+    getKysely()
+      .selectFrom('Notification')
+      .select('domainJoinRequestId')
+      .where('userId', '=', lead.userId)
+      .where('type', '=', 'REQUEST_TO_JOIN_ORG')
+      .where('requestCreatedBy', '=', requester.userId)
+      .execute()
+
+  expect(await askToJoinDomain(requester)).toBe(true)
+  expect(await askToJoinDomain(requester)).toBe(true)
+  expect(await leadJoinRequestRows()).toHaveLength(1)
+  const {id: requestDbId} = await domainJoinRequestRowOf(requester.userId, domain)
+  const requestId = DomainJoinRequestId.join(requestDbId)
+
+  await expireDomainJoinRequest(requester.userId, domain)
+  const expiredRequestResponse = await queryDomainJoinRequest(requestId, lead.cookie)
+  expect(expiredRequestResponse.data.viewer.domainJoinRequest).toBeNull()
+
+  expect(await askToJoinDomain(requester)).toBe(true)
+  const renewedRequest = await domainJoinRequestRowOf(requester.userId, domain)
+  expect(renewedRequest.id).toBe(requestDbId)
+  expect(renewedRequest.expiresAt!.getTime()).toBeGreaterThan(Date.now() + ms('29d'))
+  expect(await leadJoinRequestRows()).toEqual([
+    {domainJoinRequestId: requestDbId},
+    {domainJoinRequestId: requestDbId}
+  ])
+  const renewedRequestResponse = await queryDomainJoinRequest(requestId, lead.cookie)
+  expect(renewedRequestResponse.data.viewer.domainJoinRequest).toEqual({id: requestId, domain})
+
+  expect(await askToJoinDomain(requester)).toBe(true)
+  expect(await leadJoinRequestRows()).toHaveLength(2)
 })
 
 const acceptRequestToJoinDomain = (requestId: string, teamId: string, cookie: string) =>
@@ -106,7 +151,12 @@ test('The lead of an active team can approve a request, but the lead of an archi
       isLead: true
     })
     .execute()
-  const requestId = await addDomainJoinRequest(userId, domain)
+  const {id: requestDbId} = await insertDomainJoinRequest(
+    userId,
+    domain,
+    new Date(Date.now() + ms('30d'))
+  )
+  const requestId = DomainJoinRequestId.join(requestDbId)
 
   const requesterApproval = await acceptRequestToJoinDomain(
     requestId,

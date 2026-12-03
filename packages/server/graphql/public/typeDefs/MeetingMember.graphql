@@ -38,7 +38,8 @@ interface MeetingMember {
   userId: ID!
 
   """
-  The last time a meeting was updated (stage completed, finished, etc)
+  The last time a meeting was updated (stage completed, finished, etc). In a retro, null unless the
+  viewer is this member
   """
-  updatedAt: DateTime!
+  updatedAt: DateTime
 }

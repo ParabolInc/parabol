@@ -334,7 +334,6 @@ export const selectNewMeetings = () => {
       fn('to_json', ['phases']).as('phases'),
       fn('to_json', ['usedReactjis']).as('usedReactjis'),
       fn('to_json', ['transcription']).as('transcription'),
-      fn('to_json', ['autogroupReflectionGroups']).as('autogroupReflectionGroups'),
       fn('to_json', ['resetReflectionGroups']).as('resetReflectionGroups')
     ])
   return query as AssertedQuery<typeof query, AnyMeeting>
