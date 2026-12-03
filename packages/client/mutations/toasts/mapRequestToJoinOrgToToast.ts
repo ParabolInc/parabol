@@ -2,6 +2,7 @@ import graphql from 'babel-plugin-relay/macro'
 import type {mapRequestToJoinOrgToToast_notification$data} from '../../__generated__/mapRequestToJoinOrgToToast_notification.graphql'
 import type {Snack} from '../../components/Snackbar'
 import type {OnNextNavigateContext} from '../../types/relayMutations'
+import openRequestToJoinOrgReview from '../../utils/openRequestToJoinOrgReview'
 import makeNotificationToastKey from './makeNotificationToastKey'
 import type {UnmaskedNotification} from './mapNotificationToToast'
 
@@ -29,17 +30,7 @@ const mapRequestToJoinOrgToToast = (
     action: {
       label: 'Review',
       callback: () => {
-        navigate({
-          to: '.',
-          params: true,
-          search: true,
-          hash: true,
-          state: {orgJoinRequestId: domainJoinRequestId},
-          mask: {
-            to: '/organization-join-request/$requestId',
-            params: {requestId: domainJoinRequestId}
-          }
-        })
+        openRequestToJoinOrgReview(navigate, domainJoinRequestId)
       }
     },
     secondaryAction: {

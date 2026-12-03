@@ -2,6 +2,7 @@ import {useNavigate} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {RequestToJoinOrgNotification_notification$key} from '~/__generated__/RequestToJoinOrgNotification_notification.graphql'
+import openRequestToJoinOrgReview from '../utils/openRequestToJoinOrgReview'
 import NotificationAction from './NotificationAction'
 import NotificationTemplate from './NotificationTemplate'
 
@@ -29,14 +30,7 @@ const RequestToJoinOrgNotification = (props: Props) => {
   const {name, email, picture, domainJoinRequestId} = notification
 
   const onActionClick = () => {
-    navigate({
-      to: '.',
-      params: true,
-      search: true,
-      hash: true,
-      state: {orgJoinRequestId: domainJoinRequestId},
-      mask: {to: '/organization-join-request/$requestId', params: {requestId: domainJoinRequestId}}
-    })
+    openRequestToJoinOrgReview(navigate, domainJoinRequestId)
   }
 
   return (
