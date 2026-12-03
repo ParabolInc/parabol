@@ -1,6 +1,6 @@
 import {useEffect, useId, useRef} from 'react'
 import {Button} from '../../ui/Button/Button'
-import focusOutlineClassName from './focusOutlineClassName'
+import focusOutlineClassName from '../../ui/focusOutlineClassName'
 import type {IdleConfirmCopy} from './getIdleConfirmCopy'
 
 interface Props {
