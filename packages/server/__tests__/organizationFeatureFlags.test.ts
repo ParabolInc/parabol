@@ -32,16 +32,18 @@ const getFlags = (featureName: string, cookie: string) =>
 test.each(['Activities', 'Notifications'])(
   'an organization granted %s has it, and other organizations do not',
   async (flagName) => {
-    const flagged = await signUp()
-    const unflagged = await signUp()
+    const flaggedAccount = await signUp()
+    const unflaggedAccount = await signUp()
 
-    const res = await applyFlag(flagName, [flagged.orgId])
+    const applyResponse = await applyFlag(flagName, [flaggedAccount.orgId])
 
-    expect(res).toEqual({data: {applyFeatureFlag: {organizations: [{id: flagged.orgId}]}}})
-    expect(await getFlags(flagName, flagged.cookie)).toEqual({
+    expect(applyResponse).toEqual({
+      data: {applyFeatureFlag: {organizations: [{id: flaggedAccount.orgId}]}}
+    })
+    expect(await getFlags(flagName, flaggedAccount.cookie)).toEqual({
       data: {viewer: {organizations: [{hasFlag: true}]}}
     })
-    expect(await getFlags(flagName, unflagged.cookie)).toEqual({
+    expect(await getFlags(flagName, unflaggedAccount.cookie)).toEqual({
       data: {viewer: {organizations: [{hasFlag: false}]}}
     })
   }

@@ -1,5 +1,7 @@
 import underlineTabClassName from '../../components/underlineTabClassName'
 import {cn} from '../../ui/cn'
+import focusOutlineClassName from '../../ui/focusOutlineClassName'
+import getUnreadCountBadgeText from './getUnreadCountBadgeText'
 
 export const INBOX_TAB_ID = 'notifications-inbox-tab'
 export const INBOX_PANEL_ID = 'notifications-inbox-panel'
@@ -8,7 +10,11 @@ interface Props {
   unreadCount: number
 }
 
-const tabClassName = cn(underlineTabClassName, 'h-11 flex-none px-3 text-sm')
+const tabClassName = cn(
+  underlineTabClassName,
+  focusOutlineClassName,
+  'focus-visible:-outline-offset-2 h-11 flex-none px-3 text-sm'
+)
 
 const NotificationsTabs = ({unreadCount}: Props) => (
   <div role='tablist' aria-label='Notifications' className='flex border-hairline border-b px-1'>
@@ -21,7 +27,13 @@ const NotificationsTabs = ({unreadCount}: Props) => (
       tabIndex={0}
       className={tabClassName}
     >
-      {unreadCount > 0 ? `Inbox · ${unreadCount}` : 'Inbox'}
+      Inbox
+      {unreadCount > 0 && (
+        <>
+          <span aria-hidden> · {getUnreadCountBadgeText(unreadCount)}</span>
+          <span className='sr-only'> {unreadCount} unread</span>
+        </>
+      )}
     </button>
     <button
       type='button'

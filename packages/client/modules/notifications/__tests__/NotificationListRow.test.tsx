@@ -5,6 +5,7 @@ import {createRoot, type Root} from 'react-dom/client'
 import type {NotificationListRow_notification$key} from '../../../__generated__/NotificationListRow_notification.graphql'
 import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
+import {CALLOUT_TONE_STYLES} from '../../../tiptap/extensions/callout/calloutToneStyles'
 import sleep from '../../../utils/sleep'
 import type {NotificationContent} from '../content/NotificationContent'
 import NotificationListRow from '../NotificationListRow'
@@ -68,15 +69,13 @@ interface RenderOptions {
   isSelected?: boolean
   replace?: boolean
   content?: NotificationContent
-  initialEntry?: string
 }
 
 const renderRow = async ({
   status = 'UNREAD',
   isSelected = false,
   replace = false,
-  content = openDiscussionContent,
-  initialEntry = '/notifications'
+  content = openDiscussionContent
 }: RenderOptions = {}) => {
   mockContent = content
   const notification = {
@@ -95,7 +94,7 @@ const renderRow = async ({
         />
       )
     },
-    initialEntry
+    initialEntry: '/notifications'
   })
   await act(async () => {
     root.render(<RouterProvider router={router} />)
@@ -171,8 +170,11 @@ test('a resolved label replaces the action', async () => {
   })
   expect(metaLine.textContent).not.toContain('Open discussion')
   expect(metaLine.querySelector('.text-accent-strong')).toBeNull()
-  const resolvedMark = metaLine.querySelector('svg')!.parentElement!
+  const resolvedCheck = metaLine.querySelector('svg')!
+  const resolvedMark = resolvedCheck.parentElement!
   expect(resolvedMark.textContent).toBe('Marked done')
+  expect(resolvedMark.className).toContain('text-fg-primary')
+  expect(resolvedCheck.getAttribute('class')).toContain(CALLOUT_TONE_STYLES.tip.iconClass)
 })
 
 test('the row links to its selection', async () => {
