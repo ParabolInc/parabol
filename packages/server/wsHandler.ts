@@ -35,7 +35,13 @@ import parseSessionId from './utils/parseSessionId'
 import publish from './utils/publish'
 import rejectNonWebSocketUpgrade from './utils/rejectNonWebSocketUpgrade'
 import {CLIENT_IP_POS} from './utils/uwsGetIP'
-import {extractPersistedOperationId, getPersistedOperation, type ServerContext, yoga} from './yoga'
+import {
+  extractPersistedOperationId,
+  getPersistedOperation,
+  makeUnknownOperationError,
+  type ServerContext,
+  yoga
+} from './yoga'
 
 declare module 'graphql-ws/use/uWebSockets' {
   interface UpgradeData {
@@ -215,6 +221,7 @@ export const wsHandler = makeBehavior<{token?: string; docId?: string; sessionId
     const {ip, authToken, socketId, sessionId, resubscribe} = extra
     const docId = extractPersistedOperationId(params as any)
     const query = await getPersistedOperation(docId!)
+    if (!query) return [makeUnknownOperationError()]
     const {schema, execute, subscribe, parse, contextFactory} = yoga.getEnveloped({
       ...ctx,
       // armor requires a docId to know this isn't an adhoc query

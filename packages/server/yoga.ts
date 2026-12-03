@@ -4,6 +4,7 @@ import path from 'node:path'
 import {useDeferStream} from '@graphql-yoga/plugin-defer-stream'
 import {usePersistedOperations} from '@graphql-yoga/plugin-persisted-operations'
 import {useCookies} from '@whatwg-node/server-plugin-cookies'
+import {GraphQLError} from 'graphql'
 import {createYoga, type GraphQLParams, useReadinessCheck} from 'graphql-yoga'
 import {sql} from 'kysely'
 import getProjectRoot from '../../scripts/webpack/utils/getProjectRoot'
@@ -111,6 +112,11 @@ export const getPersistedOperation = async (docId: string) => {
   }
   return queryString || null
 }
+
+export const makeUnknownOperationError = () =>
+  new GraphQLError('Parabol doesn’t recognize this request', {
+    extensions: {code: 'PERSISTED_QUERY_NOT_IN_LIST'}
+  })
 
 // the largest upload plus the multipart boundaries and operations JSON that wrap it
 const MAX_REQUEST_BODY_SIZE = MAX_FILE_SIZE_PAID + 1_000_000
@@ -232,7 +238,8 @@ export const yoga = createYoga<ServerContext, UserContext>({
       },
       skipDocumentValidation: true,
       extractPersistedOperationId,
-      getPersistedOperation
+      getPersistedOperation,
+      customErrors: {notFound: makeUnknownOperationError}
     }),
     useCheckBlacklist(),
     useLicenseReadOnly(),
