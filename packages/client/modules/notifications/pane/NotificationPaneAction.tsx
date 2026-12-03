@@ -32,10 +32,7 @@ const NotificationPaneAction = ({notificationId, action}: Props) => {
       variant='dialogPrimary'
       size='md'
       aria-disabled={hasActed}
-      className={cn(
-        focusOutlineClassName,
-        'aria-disabled:pointer-events-none aria-disabled:opacity-50'
-      )}
+      className={cn(focusOutlineClassName, 'aria-disabled:opacity-50')}
       onClick={() => {
         if (hasActed) return
         setHasActed(true)

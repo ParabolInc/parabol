@@ -143,6 +143,21 @@ describe('a button action', () => {
     expect(document.activeElement).toBe(button)
   })
 
+  test('takes a second click itself, acting nothing and keeping focus', async () => {
+    const onAct = jest.fn()
+    await renderAction({label: 'Request to join', onAct})
+    const button = container.querySelector('button')!
+    act(() => button.focus())
+
+    await click(button)
+    await click(button)
+
+    expect(button.className).not.toContain('aria-disabled:pointer-events-none')
+    expect(onAct).toHaveBeenCalledTimes(1)
+    expect(mockExecute).toHaveBeenCalledTimes(1)
+    expect(document.activeElement).toBe(button)
+  })
+
   test('takes the focus outline', async () => {
     await renderAction({label: 'Accept invitation', onAct: jest.fn()})
     expect(container.querySelector('button')!.className).toContain(
