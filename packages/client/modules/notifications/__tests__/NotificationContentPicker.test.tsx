@@ -1,6 +1,7 @@
 import '../../../tiptap/extensions/__tests__/installHappyDom'
 import {act} from 'react'
 import {createRoot} from 'react-dom/client'
+import pickerFragmentNode from '~/__generated__/NotificationContentPicker_notification.graphql'
 import NotificationContentPicker from '../content/NotificationContentPicker'
 import SHOWN_NOTIFICATION_TYPES from '../content/shownNotificationTypes'
 
@@ -147,6 +148,15 @@ test.each([...SHOWN_NOTIFICATION_TYPES])('the picker describes %s', (type) => {
 
 test('every picker fixture is a shown type', () => {
   expect(Object.keys(contentFixtureByType).sort()).toEqual([...SHOWN_NOTIFICATION_TYPES].sort())
+})
+
+test('every picker branch has a fixture', () => {
+  const branchAliasNames = pickerFragmentNode.selections.flatMap(
+    ({kind, name}: {kind: string; name?: string}) =>
+      kind === 'AliasedInlineFragmentSpread' && name ? [name] : []
+  )
+  const fixtureAliasNames = Object.values(contentFixtureByType).map(({aliasName}) => aliasName)
+  expect(branchAliasNames.sort()).toEqual(fixtureAliasNames.sort())
 })
 
 test('the picker describes nothing for a type the page does not show', () => {
