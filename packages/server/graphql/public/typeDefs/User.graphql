@@ -454,7 +454,7 @@ type User {
   domains: [Company!]! @scope(name: ORGS_READ)
 
   """
-  Domain join request
+  A request to join an organization on the viewer's email domain. null if it does not exist, is for another domain, or has expired
   """
   domainJoinRequest(requestId: ID!): DomainJoinRequest @scope(name: ORGS_READ)
 

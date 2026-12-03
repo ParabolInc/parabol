@@ -1,11 +1,20 @@
 import type {Insertable} from 'kysely'
+import ms from 'ms'
 import TeamMemberId from 'parabol-client/shared/gqlIds/TeamMemberId'
 import AuthToken from '../database/types/AuthToken'
 import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
 import type {Notification} from '../postgres/types/pg'
 import encodeAuthToken from '../utils/encodeAuthToken'
-import {acceptTeamInvitation, sendPublic, signUp, type subscribeToNotifications} from './common'
+import {
+  acceptTeamInvitation,
+  getTestDomain,
+  getTestEmail,
+  sendPublic,
+  signUp,
+  signUpWithEmail,
+  type subscribeToNotifications
+} from './common'
 
 export const SECRET_TEXT = 'Only this team may read this thread'
 
@@ -66,6 +75,14 @@ const REMOVE_TEAM_MEMBER = `
   mutation RemoveTeamMember($teamId: ID!, $userId: ID!) {
     removeTeamMember(teamId: $teamId, userId: $userId) {
       __typename
+    }
+  }
+`
+
+const REQUEST_TO_JOIN_DOMAIN = `
+  mutation RequestToJoinDomain {
+    requestToJoinDomain {
+      success
     }
   }
 `
@@ -264,3 +281,23 @@ export const setUpInterleavedHiddenRows = async () => {
   )
   return {viewer, rowIds}
 }
+
+export const setUpDomainJoin = async () => {
+  const domain = getTestDomain()
+  const lead = await signUpWithEmail(getTestEmail(domain))
+  const requester = await signUpWithEmail(getTestEmail(domain))
+  return {domain, lead, requester}
+}
+
+export const askToJoinDomain = async (requester: TestUser) => {
+  const data = await send(REQUEST_TO_JOIN_DOMAIN, {}, {cookie: requester.cookie})
+  return data.requestToJoinDomain.success as boolean
+}
+
+export const expireDomainJoinRequest = (createdBy: string, domain: string) =>
+  getKysely()
+    .updateTable('DomainJoinRequest')
+    .set({expiresAt: new Date(Date.now() - ms('1m'))})
+    .where('createdBy', '=', createdBy)
+    .where('domain', '=', domain)
+    .execute()

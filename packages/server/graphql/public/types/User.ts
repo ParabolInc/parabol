@@ -41,6 +41,7 @@ import getMonthlyStreak from '../../../utils/getMonthlyStreak'
 import getSAMLURLFromEmail from '../../../utils/getSAMLURLFromEmail'
 import getUserDetail from '../../../utils/getUserDetail'
 import {getUserSocketCount} from '../../../utils/getUserSocketCount'
+import isDomainJoinRequestExpired from '../../../utils/isDomainJoinRequestExpired'
 import logError from '../../../utils/logError'
 import standardError from '../../../utils/standardError'
 import getWhatsNewForUser from '../../../whatsNew/getWhatsNewForUser'
@@ -691,7 +692,7 @@ const User: ReqResolvers<'User'> = {
       .get('domainJoinRequests')
       .load(DomainJoinRequestId.split(requestId))
     const domain = getDomainFromEmail(email)
-    if (!request || domain !== request.domain) {
+    if (!request || domain !== request.domain || isDomainJoinRequestExpired(request)) {
       return null
     }
     return request
