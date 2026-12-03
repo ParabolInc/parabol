@@ -5,6 +5,31 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 This CHANGELOG follows conventions [outlined here](http://keepachangelog.com/).
 
+## [16.14.1](https://github.com/ParabolInc/parabol/compare/v16.14.0...v16.14.1) (2026-12-03)
+
+
+### Fixed
+
+* check integration server addresses and provider owners ([#14484](https://github.com/ParabolInc/parabol/issues/14484)) ([625d457](https://github.com/ParabolInc/parabol/commit/625d4573cd4bd9fc62022543689544c3224578d6))
+* **client:** give each team tab its own query ([#14523](https://github.com/ParabolInc/parabol/issues/14523)) ([01581ee](https://github.com/ParabolInc/parabol/commit/01581ee9de2f5af3f04ad65f98fac9db20925ab0))
+* **client:** load an organization's teams and integrations only on their tabs ([#14525](https://github.com/ParabolInc/parabol/issues/14525)) ([74fa0fc](https://github.com/ParabolInc/parabol/commit/74fa0fc3b4db60de32bf0a56c9c702aa023d36fc))
+* **client:** load cached pages again after the socket reconnects ([#14529](https://github.com/ParabolInc/parabol/issues/14529)) ([a737975](https://github.com/ParabolInc/parabol/commit/a7379758c0c1e9cd8b42ce447656b5f32e3a7795))
+* **client:** render only the task cards near each column's scroll window ([#14515](https://github.com/ParabolInc/parabol/issues/14515)) ([14c7261](https://github.com/ParabolInc/parabol/commit/14c7261498241ee124266b97cd6ab1f51e586002))
+* **client:** start a meeting's discussion thread as soon as the meeting loads ([#14526](https://github.com/ParabolInc/parabol/issues/14526)) ([d4fe05e](https://github.com/ParabolInc/parabol/commit/d4fe05ee87d0444600273278440111a8a682eb0e))
+* **server:** check the session when a subscription starts ([#14488](https://github.com/ParabolInc/parabol/issues/14488)) ([c3518fd](https://github.com/ParabolInc/parabol/commit/c3518fd3af9346d9dd4cc8cca5132cad947461ed))
+* **server:** claim a free custom template with one conditional write ([#14481](https://github.com/ParabolInc/parabol/issues/14481)) ([34e91e7](https://github.com/ParabolInc/parabol/commit/34e91e741a25440627fdb9146bd7400eea581040))
+* **server:** refuse an access token's subscription before an HTTP one ([#14524](https://github.com/ParabolInc/parabol/issues/14524)) ([c8c8230](https://github.com/ParabolInc/parabol/commit/c8c8230332703ebd412adc048dd58ae920aecb24))
+* **server:** refuse browser requests from other origins ([#14483](https://github.com/ParabolInc/parabol/issues/14483)) ([03ddb1a](https://github.com/ParabolInc/parabol/commit/03ddb1ab03794380cc3d004ad404b3f7ab737410))
+* **server:** store uploads that a browser could run with a generic type ([#14486](https://github.com/ParabolInc/parabol/issues/14486)) ([9801228](https://github.com/ParabolInc/parabol/commit/98012283e00a10a7d2aec4e27bdf76756defe787))
+
+
+### Changed
+
+* **embedder:** retire every embedding model but Harrier and drop their tables ([#14528](https://github.com/ParabolInc/parabol/issues/14528)) ([f032d4c](https://github.com/ParabolInc/parabol/commit/f032d4ceaa31804d10ef988bf36200d19036d6fa))
+* list perf commits under Fixed in the changelog ([#14527](https://github.com/ParabolInc/parabol/issues/14527)) ([2223d3a](https://github.com/ParabolInc/parabol/commit/2223d3a7204550c21cc37d5306933fdfe6028c17))
+* **notifications:** describe meeting notifications for the coming Notifications page ([#14517](https://github.com/ParabolInc/parabol/issues/14517)) ([e1dd9d4](https://github.com/ParabolInc/parabol/commit/e1dd9d49561785bf251643c63ef22914bbebff07))
+* **notifications:** describe team, organization and Page notifications for the coming Notifications page ([#14519](https://github.com/ParabolInc/parabol/issues/14519)) ([2b6a068](https://github.com/ParabolInc/parabol/commit/2b6a0684c09300f4e61901873cb985ebd2165ec0))
+
 ## [16.14.0](https://github.com/ParabolInc/parabol/compare/v16.13.0...v16.14.0) (2026-12-03)
 
 
