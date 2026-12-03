@@ -7,6 +7,7 @@ import {
   insertMentionCopy,
   insertNotifications,
   LIMITED_TOKEN_ERROR,
+  removeFromEveryTeam,
   removeMember,
   send,
   setUpMention,
@@ -82,8 +83,9 @@ test('someone mentioned from outside the team counts nothing', async () => {
 test('a viewer on no team still counts their removal notice', async () => {
   const {owner, member} = await setUpMention()
   await removeMember(owner, member)
+  await removeFromEveryTeam(member.userId)
 
-  expect(await countFor({bearerToken: await tokenFor(member.userId, [])})).toBe(1)
+  expect(await countFor({bearerToken: await tokenFor(member.userId)})).toBe(1)
 })
 
 test('an unrestricted token and an impersonation token read the same count; a limited token is refused', async () => {

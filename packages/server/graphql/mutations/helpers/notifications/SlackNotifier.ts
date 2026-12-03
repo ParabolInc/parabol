@@ -358,42 +358,6 @@ const getSlackMessageForNotification = async (
       title,
       buttonText: 'See their response'
     }
-  } else if (notification.type === 'MENTIONED') {
-    // This type is no longer created anywhere in the app but is still in the DB.
-    // We should remove this logic & the remaining DB notifications
-    const authorName = notification.senderName ?? 'Someone'
-    const {meetingId} = notification
-
-    let location = 'message'
-    let buttonText = 'See their message'
-    const searchParams = {
-      utm_source: 'slack mention notification',
-      utm_medium: 'product',
-      utm_campaign: 'notifications'
-    }
-    let buttonUrl = makeAppURL(appOrigin, `meet/${meetingId}`, {
-      searchParams
-    })
-
-    if (notification.retroDiscussStageIdx) {
-      buttonText = 'See their reflection'
-      location = 'reflection'
-      buttonUrl = makeAppURL(
-        appOrigin,
-        `meet/${meetingId}/discuss/${notification.retroDiscussStageIdx}`,
-        {
-          searchParams
-        }
-      )
-    }
-
-    const title = `*${authorName}* mentioned you in their ${location} in *${meeting.name}*`
-
-    return {
-      buttonUrl,
-      title,
-      buttonText
-    }
   } else if (notification.type === 'TEAM_HEALTH_RESPONSE_DUE') {
     const {scheduledEndTime} = meeting
     if (!scheduledEndTime) return null
@@ -747,7 +711,6 @@ export const SlackNotifier = {
     if (
       notification.type !== 'RESPONSE_MENTIONED' &&
       notification.type !== 'RESPONSE_REPLIED' &&
-      notification.type !== 'MENTIONED' &&
       notification.type !== 'TEAM_HEALTH_RESPONSE_DUE'
     ) {
       return

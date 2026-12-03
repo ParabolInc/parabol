@@ -6,6 +6,9 @@ import {sendIntranet, signUp} from './common'
 import {createPersonalAccessToken} from './mcpClient'
 import {
   insertMentionCopy,
+  insertNotifications,
+  type NotificationFixtureRow,
+  removeFromEveryTeam,
   removeMember,
   SECRET_TEXT,
   send,
@@ -116,10 +119,41 @@ const PAGED_NOTIFICATIONS = `
   }
 `
 
+const RETIRED_TYPES_PROBE = `
+  query RetiredTypesProbe($retiredId: ID!) {
+    viewer {
+      notifications(first: 20) { edges { node { id } } }
+      notificationList(first: 20) { edges { node { id } } }
+      firstTwo: notificationList(first: 2) { edges { node { id } } pageInfo { hasNextPage } }
+      unreadNotificationCount
+      notification(id: $retiredId) { id }
+      pinnedNotifications: notifications(first: 10, types: [TEAMS_LIMIT_REMINDER, PROMPT_TO_JOIN_ORG, REQUEST_TO_JOIN_ORG]) {
+        edges { node { id } }
+      }
+    }
+  }
+`
+
 type NotificationNode = {id: string; type: string; team?: {id: string}}
 type NotificationsData = {viewer: {notifications: {edges: {node: NotificationNode}[]}}}
 
 const nodesOf = (data: NotificationsData) => data.viewer.notifications.edges.map(({node}) => node)
+
+const idsAmong = (connection: {edges: {node: {id: string}}[]}, insertedIds: string[]) =>
+  connection.edges.map(({node}) => node.id).filter((id) => insertedIds.includes(id))
+
+const makeLiveAndRetiredRows = (orgId: string) =>
+  ({
+    paymentRejected: {type: 'PAYMENT_REJECTED', orgId, brand: 'Visa', last4: 4242},
+    mentioned: {type: 'MENTIONED', senderName: 'Old mention', meetingName: 'Old retro'},
+    teamsLimitReminder: {
+      type: 'TEAMS_LIMIT_REMINDER',
+      orgId,
+      orgName: 'Old org',
+      scheduledLockAt: new Date('2023-10-28T00:00:00.000Z')
+    },
+    teamsLimitExceeded: {type: 'TEAMS_LIMIT_EXCEEDED', orgId, orgName: 'Old org'}
+  }) as const satisfies Record<string, NotificationFixtureRow>
 
 test('a member removed from a team no longer reads its thread through an old mention', async () => {
   const {owner, member} = await setUpMention()
@@ -179,6 +213,7 @@ test('someone mentioned from outside the team never sees the thread', async () =
 test('a viewer on no team still gets KICKED_OUT and TEAM_ARCHIVED rows about the team', async () => {
   const {owner, member} = await setUpMention()
   await removeMember(owner, member)
+  await removeFromEveryTeam(member.userId)
   await getKysely()
     .insertInto('Notification')
     .values({
@@ -193,7 +228,7 @@ test('a viewer on no team still gets KICKED_OUT and TEAM_ARCHIVED rows about the
   const notificationsOnNoTeam = await send(
     MENTION_NOTIFICATIONS,
     {},
-    {bearerToken: await tokenFor(member.userId, [])}
+    {bearerToken: await tokenFor(member.userId)}
   )
 
   const notificationTypesOnNoTeam = nodesOf(notificationsOnNoTeam).map(({type}) => type)
@@ -329,4 +364,64 @@ test('the digest counts only notifications the recipient can still see', async (
     [recipient.email, member.email, outsider.email].includes(email)
   )
   expect(emailsAmongTestUsers).toEqual([recipient.email])
+})
+
+test('notifications of retired types never show, count, open or fill a page', async () => {
+  const viewer = await signUp()
+  const auth = {cookie: viewer.cookie}
+  const unreadCountBefore = (await send(RETIRED_TYPES_PROBE, {retiredId: 'none'}, auth)).viewer
+    .unreadNotificationCount
+  const {paymentRejected, mentioned, teamsLimitReminder, teamsLimitExceeded} =
+    makeLiveAndRetiredRows(viewer.orgId)
+  const rowsNewestFirst: NotificationFixtureRow[] = [
+    paymentRejected,
+    mentioned,
+    paymentRejected,
+    teamsLimitReminder,
+    teamsLimitExceeded,
+    paymentRejected
+  ]
+  const insertedIds = await insertNotifications(
+    viewer.userId,
+    rowsNewestFirst.map((row, idx) => ({
+      ...row,
+      createdAt: new Date(Date.now() + (6 - idx) * 60_000)
+    }))
+  )
+  const [newestLiveId, mentionedId, middleLiveId, reminderId, exceededId, oldestLiveId] =
+    insertedIds
+  const liveIds = [newestLiveId, middleLiveId, oldestLiveId]
+
+  const retiredProbe = (await send(RETIRED_TYPES_PROBE, {retiredId: mentionedId!}, auth)).viewer
+  expect(idsAmong(retiredProbe.notifications, insertedIds)).toEqual(liveIds)
+  expect(idsAmong(retiredProbe.notificationList, insertedIds)).toEqual(liveIds)
+  expect(idsAmong(retiredProbe.firstTwo, insertedIds)).toEqual([newestLiveId, middleLiveId])
+  expect(retiredProbe.firstTwo.pageInfo.hasNextPage).toBe(true)
+  expect(retiredProbe.unreadNotificationCount).toBe(unreadCountBefore + 3)
+  expect(idsAmong(retiredProbe.pinnedNotifications, insertedIds)).toEqual([])
+  for (const retiredId of [mentionedId, reminderId, exceededId]) {
+    expect((await send(RETIRED_TYPES_PROBE, {retiredId}, auth)).viewer.notification).toBeNull()
+  }
+})
+
+test('notifications of retired types stay hidden from a viewer on no team', async () => {
+  const viewer = await signUp()
+  const {paymentRejected, mentioned, teamsLimitReminder, teamsLimitExceeded} =
+    makeLiveAndRetiredRows(viewer.orgId)
+  const insertedIds = await insertNotifications(viewer.userId, [
+    paymentRejected,
+    mentioned,
+    teamsLimitReminder,
+    teamsLimitExceeded
+  ])
+  const [liveId, mentionedId] = insertedIds
+  await removeFromEveryTeam(viewer.userId)
+
+  const probeOnNoTeam = (
+    await send(RETIRED_TYPES_PROBE, {retiredId: mentionedId!}, {cookie: viewer.cookie})
+  ).viewer
+
+  expect(idsAmong(probeOnNoTeam.notifications, insertedIds)).toEqual([liveId])
+  expect(idsAmong(probeOnNoTeam.notificationList, insertedIds)).toEqual([liveId])
+  expect(probeOnNoTeam.notification).toBeNull()
 })
