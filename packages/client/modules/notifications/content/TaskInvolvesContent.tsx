@@ -1,6 +1,7 @@
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {TaskInvolvesContent_notification$key} from '~/__generated__/TaskInvolvesContent_notification.graphql'
+import getTeamTasksPath from '../../../utils/getTeamTasksPath'
 import type {NotificationContentRender} from './NotificationContent'
 
 interface Props {
@@ -32,7 +33,6 @@ const TaskInvolvesContent = ({notification: notificationRef, children}: Props) =
     notificationRef
   )
   const {preferredName, picture} = changeAuthor.user
-  const archiveSuffix = task?.tags.includes('archived') ? '/archive' : ''
   return children({
     avatar: {kind: 'person', name: preferredName, picture},
     message: (
@@ -43,7 +43,7 @@ const TaskInvolvesContent = ({notification: notificationRef, children}: Props) =
     ),
     place: team.name,
     action: task
-      ? {label: `Open ${team.name}’s tasks`, href: `/team/${team.id}${archiveSuffix}`}
+      ? {label: `Open ${team.name}’s tasks`, href: getTeamTasksPath(team.id, task.tags)}
       : null
   })
 }
