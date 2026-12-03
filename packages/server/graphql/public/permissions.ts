@@ -768,6 +768,13 @@ const permissionMap: PermissionMap<Resolvers> = {
       isMeetingMember<'RetrospectiveMeeting.viewerInspirationIssues'>('source.id'),
     teamHealthMeeting: isTeamMemberOfMeeting<'RetrospectiveMeeting.teamHealthMeeting'>('source.id')
   },
+  // Votes are anonymous, and either field could link a vote to the person who cast it
+  RetrospectiveMeetingMember: {
+    updatedAt: redactUnless(isUserViewer<'RetrospectiveMeetingMember.updatedAt'>('source.userId')),
+    votesRemaining: redactUnless(
+      isUserViewer<'RetrospectiveMeetingMember.votesRemaining'>('source.userId')
+    )
+  },
   TeamMember: {
     integrations: isUserViewer<'TeamMember.integrations'>('source.userId'),
     prevUsedRepoIntegrations: isTeamMember<'TeamMember.prevUsedRepoIntegrations'>('source.teamId'),
