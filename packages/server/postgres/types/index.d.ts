@@ -65,6 +65,7 @@ import {
 } from './pg'
 
 export type {TaskTag} from 'parabol-client/shared/types'
+export type {CreditCard} from '../select'
 
 export type OAuthAPIProvider = ExtractTypeFromQueryBuilderSelect<typeof selectOAuthAPIProvider>
 export type OAuthAPICode = ExtractTypeFromQueryBuilderSelect<typeof selectOAuthAPICode>

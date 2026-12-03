@@ -5,6 +5,7 @@ import {
   type Auth,
   impersonationTokenFor,
   LIMITED_TOKEN_ERROR,
+  notificationIdOf,
   removeMember,
   SECRET_TEXT,
   send,
@@ -49,19 +50,9 @@ const NOTIFICATION_LOOKUP = `
 const lookUp = async (id: string, auth: Auth) =>
   (await send(NOTIFICATION_LOOKUP, {id}, auth)).viewer.notification
 
-const idOf = async (userId: string, type: 'DISCUSSION_MENTIONED' | 'KICKED_OUT') =>
-  (
-    await getKysely()
-      .selectFrom('Notification')
-      .select('id')
-      .where('userId', '=', userId)
-      .where('type', '=', type)
-      .executeTakeFirstOrThrow()
-  ).id
-
 test("opens the viewer's own notification, thread and all", async () => {
   const {member} = await setUpMention()
-  const mentionId = await idOf(member.userId, 'DISCUSSION_MENTIONED')
+  const mentionId = await notificationIdOf(member.userId, 'DISCUSSION_MENTIONED')
 
   const mention = await lookUp(mentionId, {bearerToken: await tokenFor(member.userId)})
 
@@ -71,14 +62,14 @@ test("opens the viewer's own notification, thread and all", async () => {
 
 test("someone else's notification id is null", async () => {
   const {owner, member} = await setUpMention()
-  const mentionId = await idOf(member.userId, 'DISCUSSION_MENTIONED')
+  const mentionId = await notificationIdOf(member.userId, 'DISCUSSION_MENTIONED')
 
   expect(await lookUp(mentionId, {cookie: owner.cookie})).toBeNull()
 })
 
 test('after removal the old mention is null and the removal notice opens', async () => {
   const {owner, member} = await setUpMention()
-  const mentionId = await idOf(member.userId, 'DISCUSSION_MENTIONED')
+  const mentionId = await notificationIdOf(member.userId, 'DISCUSSION_MENTIONED')
   await removeMember(owner, member)
   const formerMemberAuth = {bearerToken: await tokenFor(member.userId)}
 
@@ -91,7 +82,7 @@ test('after removal the old mention is null and the removal notice opens', async
   expect(mentionResult.errors).toBeUndefined()
   expect(mentionResult.data.viewer.notification).toBeNull()
   expect(JSON.stringify(mentionResult)).not.toContain(SECRET_TEXT)
-  const kickedOutId = await idOf(member.userId, 'KICKED_OUT')
+  const kickedOutId = await notificationIdOf(member.userId, 'KICKED_OUT')
   expect(await lookUp(kickedOutId, formerMemberAuth)).toEqual({
     __typename: 'NotifyKickedOut',
     id: kickedOutId,
@@ -121,7 +112,7 @@ test('an id with a NUL character is null, not an error', async () => {
 
 test("an impersonation token opens the person's notification", async () => {
   const {member} = await setUpMention()
-  const mentionId = await idOf(member.userId, 'DISCUSSION_MENTIONED')
+  const mentionId = await notificationIdOf(member.userId, 'DISCUSSION_MENTIONED')
 
   const mention = await lookUp(mentionId, {
     bearerToken: await impersonationTokenFor(member.userId)
@@ -132,7 +123,7 @@ test("an impersonation token opens the person's notification", async () => {
 
 test('a token limited to a team cannot look a notification up', async () => {
   const {member} = await setUpMention()
-  const mentionId = await idOf(member.userId, 'DISCUSSION_MENTIONED')
+  const mentionId = await notificationIdOf(member.userId, 'DISCUSSION_MENTIONED')
   const limitedToken = await createPersonalAccessToken(['USERS_READ'], {
     cookie: member.cookie,
     grantedTeamIds: [member.teamId],
@@ -166,7 +157,7 @@ const TEAMMATE_FIELD = (selection: string) => `
 
 test("another person's notification fields are refused", async () => {
   const {owner, member} = await setUpMention()
-  const mentionId = await idOf(member.userId, 'DISCUSSION_MENTIONED')
+  const mentionId = await notificationIdOf(member.userId, 'DISCUSSION_MENTIONED')
 
   for (const [fieldName, selection] of [
     ['unreadNotificationCount', 'unreadNotificationCount'],

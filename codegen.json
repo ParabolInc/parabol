@@ -126,6 +126,7 @@
           "ClickUpTask": "./types/ClickUpTask#ClickUpTaskSource",
           "Comment": "../../postgres/types/index#Comment as CommentDB",
           "Company": "./types/Company#CompanySource",
+          "CreditCard": "../../postgres/types/index#CreditCard as CreditCardDB",
           "CreateImposterTokenPayload": "./types/CreateImposterTokenPayload#CreateImposterTokenPayloadSource",
           "CreatePersonalAccessTokenPayload": "./types/CreatePersonalAccessTokenPayload#CreatePersonalAccessTokenPayloadSource",
           "CreatePollPayload": "./types/CreatePollPayload#CreatePollPayloadSource",

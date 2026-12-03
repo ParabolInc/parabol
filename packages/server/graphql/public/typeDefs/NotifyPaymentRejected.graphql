@@ -8,6 +8,16 @@ type NotifyPaymentRejected implements Notification {
   organization: Organization!
 
   """
+  The brand of the card that was rejected, capitalized as the billing page shows it
+  """
+  brand: String! @scope(name: ORGS_READ)
+
+  """
+  The last 4 digits of the card that was rejected
+  """
+  last4: String! @scope(name: ORGS_READ)
+
+  """
   A shortid for the notification
   """
   id: ID!

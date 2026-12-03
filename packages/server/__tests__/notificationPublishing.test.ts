@@ -8,14 +8,16 @@ import {
   subscribeToNotifications
 } from './common'
 import {
+  ADD_TEAM,
+  ARCHIVE_TEAM,
   addMentionComment,
+  joinNewTeam,
   mentionsOf,
   paragraphWithMentions,
   removeMember,
   send,
   setUpMention,
   setUpMentionTeam,
-  type TestUser,
   tokenFor,
   waitForNotificationPayload
 } from './notificationFixtures'
@@ -34,8 +36,6 @@ const NOTIFICATION_PAYLOADS = `
 `
 const CREATE_TASK = `mutation CreateTask($newTask: CreateTaskInput!) { createTask(newTask: $newTask) { task { id } } }`
 const UPDATE_TASK = `mutation UpdateTask($updatedTask: UpdateTaskInput!) { updateTask(updatedTask: $updatedTask) { task { id } } }`
-const ADD_TEAM = `mutation AddTeam($newTeam: NewTeamInput!, $invitees: [Email!]) { addTeam(newTeam: $newTeam, invitees: $invitees) { team { id } } }`
-const ARCHIVE_TEAM = `mutation ArchiveTeam($teamId: ID!) { archiveTeam(teamId: $teamId) { __typename } }`
 const SET_ORG_USER_ROLE = `mutation SetOrgUserRole($orgId: ID!, $userId: ID!, $role: OrgUserRole) { setOrgUserRole(orgId: $orgId, userId: $userId, role: $role) { __typename } }`
 const DELETE_TASK = `mutation DeleteTask($taskId: ID!) { deleteTask(taskId: $taskId) { __typename } }`
 const INVITE_TO_TEAM = `mutation InviteToTeam($teamId: ID!, $invitees: [Email!]!) { inviteToTeam(teamId: $teamId, invitees: $invitees) { __typename } }`
@@ -67,17 +67,6 @@ const lastUnreadCountHeard = (
 const freshUnreadCount = async (userId: string) => {
   const unreadCountResult = await send(UNREAD_COUNT, {}, {bearerToken: await tokenFor(userId)})
   return unreadCountResult.viewer.unreadNotificationCount as number
-}
-
-const joinNewTeam = async (owner: TestUser, invitee: TestUser) => {
-  const addTeamResult = await send(
-    ADD_TEAM,
-    {newTeam: {name: 'N4 team', orgId: owner.orgId, isPublic: false}, invitees: [invitee.email]},
-    {cookie: owner.cookie}
-  )
-  const teamId = addTeamResult.addTeam.team.id as string
-  const teammate = await acceptTeamInvitation(teamId, invitee)
-  return {teamId, teammate}
 }
 
 test('an invitation reaches the person live with their new unread count', async () => {

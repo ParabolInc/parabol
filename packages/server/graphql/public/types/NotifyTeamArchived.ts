@@ -8,6 +8,11 @@ const NotifyTeamArchived: NotifyTeamArchivedResolvers = {
 
   team: async ({teamId}, _args, {dataLoader}) => {
     return dataLoader.get('teams').loadNonNull(teamId)
+  },
+
+  completedMeetingsCount: async ({teamId}, _args, {dataLoader}) => {
+    const completedMeetings = await dataLoader.get('completedMeetingsByTeamId').load(teamId)
+    return completedMeetings.length
   }
 }
 
