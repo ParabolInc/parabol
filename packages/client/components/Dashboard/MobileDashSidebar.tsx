@@ -1,5 +1,6 @@
 import {useMatchRoute} from '@tanstack/react-router'
-import type {PreloadedQuery} from 'react-relay'
+import graphql from 'babel-plugin-relay/macro'
+import {useFragment} from 'react-relay'
 import {
   AccountBox as AccountBoxIcon,
   Add as AddIcon,
@@ -16,7 +17,9 @@ import {
   Timeline as TimelineIcon,
   Work as WorkIcon
 } from '~/ui/icons'
-import type {DashboardQuery} from '../../__generated__/DashboardQuery.graphql'
+import type {MobileDashSidebar_viewer$key} from '../../__generated__/MobileDashSidebar_viewer.graphql'
+import useFeatureLaunch from '../../hooks/useFeatureLaunch'
+import useIsActivitiesEnabled from '../../hooks/useIsActivitiesEnabled'
 import {cn} from '../../ui/cn'
 import {
   AUTHENTICATION_PAGE,
@@ -26,20 +29,17 @@ import {
   ORG_SETTINGS_PAGE,
   TEAMS_PAGE
 } from '../../utils/constants'
-import {markFeatureLaunchSeen} from '../../utils/featureLaunches'
-import DashboardQueryData from '../DashboardQueryData'
 import DashNavList from '../DashNavList/DashNavList'
 import StandardHub from '../StandardHub/StandardHub'
+import LaunchNavGlow from './LaunchNavGlow'
 import LeftDashNavItem from './LeftDashNavItem'
 import LeftDashParabol from './LeftDashNavParabol'
-import MeetingsNavLabel from './MeetingsNavLabel'
-import ReportsLaunchNavGlow from './ReportsLaunchNavGlow'
 
 const isGlobalBannerEnabled = window.__ACTION__.GLOBAL_BANNER_ENABLED
 
 interface Props {
   handleMenuClick: () => void
-  queryRef: PreloadedQuery<DashboardQuery>
+  viewerRef: MobileDashSidebar_viewer$key | null
 }
 
 // NavSidebar.WIDTH = 256px (max-w-64/min-w-64); GlobalBanner.HEIGHT = 24px (pt-6)
@@ -62,27 +62,33 @@ const navItemsWrapClassName = 'px-3 pt-2.5 pb-0'
 const footerClassName = 'mt-auto flex flex-col justify-end p-2'
 
 const MobileDashSidebar = (props: Props) => {
-  const {handleMenuClick, queryRef} = props
+  const {handleMenuClick, viewerRef} = props
   const matchRoute = useMatchRoute()
   const match = matchRoute({to: '/me/organizations/$orgId', fuzzy: true})
-  const standardHub = (
-    <DashboardQueryData
-      queryRef={queryRef}
-      fallback={
-        <div className='flex w-full bg-surface-topbar p-2'>
-          <div className='h-10 w-10 rounded-full bg-search-bg' />
-        </div>
-      }
-    >
-      {({viewer}) => <StandardHub handleMenuClick={handleMenuClick} viewer={viewer} />}
-    </DashboardQueryData>
-  )
 
+  const viewer = useFragment(
+    graphql`
+      fragment MobileDashSidebar_viewer on User {
+        ...StandardHub_viewer
+        ...DashNavList_viewer
+        ...useIsActivitiesEnabled_viewer
+        lastMetAt
+        organizations {
+          id
+          name
+        }
+      }
+    `,
+    viewerRef
+  )
+  const isActivitiesEnabled = useIsActivitiesEnabled(viewer)
+  const [reportsLaunch, dismissReportsLaunch] = useFeatureLaunch('reports', !!viewer?.lastMetAt)
   if (match) {
     const {orgId} = match
+    const name = viewer?.organizations.find((org) => org.id === orgId)?.name
     return (
       <div className={dashSidebarClassName}>
-        {standardHub}
+        <StandardHub handleMenuClick={handleMenuClick} viewer={viewer ?? null} />
         <div className={navBlockClassName}>
           <nav className={navClassName}>
             <div className={topNavItemsWrapClassName}>
@@ -111,9 +117,7 @@ const MobileDashSidebar = (props: Props) => {
               />
               <div className='mt-4 mb-1 flex min-h-[32px] items-center'>
                 <span className='flex-1 pl-3 font-semibold text-base text-fg-nav leading-6'>
-                  <DashboardQueryData queryRef={queryRef}>
-                    {({viewer}) => viewer.organizations.find((org) => org.id === orgId)?.name}
-                  </DashboardQueryData>
+                  {name}
                 </span>
               </div>
               <LeftDashNavItem
@@ -167,7 +171,7 @@ const MobileDashSidebar = (props: Props) => {
 
   return (
     <div className={dashSidebarClassName}>
-      {standardHub}
+      <StandardHub handleMenuClick={handleMenuClick} viewer={viewer ?? null} />
       <div className={navBlockClassName}>
         <nav className={navClassName}>
           <div className={topNavItemsWrapClassName}>
@@ -191,14 +195,7 @@ const MobileDashSidebar = (props: Props) => {
               onClick={handleMenuClick}
               Icon={ForumIcon}
               href={'/meetings'}
-              label={
-                <DashboardQueryData
-                  queryRef={queryRef}
-                  fallback={<MeetingsNavLabel viewerRef={null} />}
-                >
-                  {({viewer}) => <MeetingsNavLabel viewerRef={viewer} />}
-                </DashboardQueryData>
-              }
+              label={isActivitiesEnabled ? 'Activities' : 'Meetings'}
             />
             <LeftDashNavItem
               onClick={handleMenuClick}
@@ -215,17 +212,13 @@ const MobileDashSidebar = (props: Props) => {
             />
             <LeftDashNavItem
               onClick={() => {
-                markFeatureLaunchSeen('reports')
+                dismissReportsLaunch()
                 handleMenuClick()
               }}
               Icon={PollOutlinedIcon}
               href={'/reports'}
               label={'Reports'}
-              decoration={
-                <DashboardQueryData queryRef={queryRef}>
-                  {({viewer}) => <ReportsLaunchNavGlow hasMet={!!viewer.lastMetAt} />}
-                </DashboardQueryData>
-              }
+              decoration={<LaunchNavGlow status={reportsLaunch} />}
             />
             <LeftDashNavItem
               onClick={handleMenuClick}
@@ -234,9 +227,7 @@ const MobileDashSidebar = (props: Props) => {
               label={'Add a Team'}
             />
           </div>
-          <DashboardQueryData queryRef={queryRef}>
-            {({viewer}) => <DashNavList closeMobileSidebar={handleMenuClick} viewerRef={viewer} />}
-          </DashboardQueryData>
+          {viewer && <DashNavList closeMobileSidebar={handleMenuClick} viewerRef={viewer} />}
         </nav>
       </div>
       <div className={dashHRClassName} />
