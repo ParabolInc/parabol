@@ -1,8 +1,8 @@
 import uws from 'uWebSockets.js'
 import type {ExecutionArgs, ExecutionResult} from 'graphql'
 import {type execute, GraphQLError, getOperationAST, type subscribe} from 'graphql'
-import {CloseCode, handleProtocols, MessageType, stringifyMessage} from 'graphql-ws'
-import {makeBehavior, type UpgradeData} from 'graphql-ws/use/uWebSockets'
+import {CloseCode, handleProtocols, MessageType, parseMessage, stringifyMessage} from 'graphql-ws'
+import {type Extra, makeBehavior, type UpgradeData} from 'graphql-ws/use/uWebSockets'
 import type http from 'http'
 import {decode} from 'jsonwebtoken'
 import {SubscriptionChannel} from '../client/types/constEnums'
@@ -49,11 +49,20 @@ import {
   yoga
 } from './yoga'
 
+type SubscriptionRestart = {
+  isCompletedByClient: boolean
+  onOldSubCompleted: (canRestart: boolean) => void
+}
+
 declare module 'graphql-ws/use/uWebSockets' {
   interface UpgradeData {
     ip: string
     upgradeStartedAt: number
     closed?: true
+    // A restart ends a subscription, waits for graphql-ws to complete it, then starts its id again. graphql-ws ignores a
+    // complete for an id it isn't running, so one the client sends meanwhile is kept here, where the message handler,
+    // which only gets the socket, can find it
+    subscriptionRestarts?: Map<string, SubscriptionRestart>
     authToken?: AuthToken
     user?: {
       id: string
@@ -70,8 +79,6 @@ declare module 'graphql-ws/use/uWebSockets' {
     socketId: string
     sessionId?: string
     resubscribe: Record<string, () => Promise<void>>
-    // a restart waits for graphql-ws to complete the subscription it ended before it starts the id again
-    completionWaiters: Record<string, (canRestart: boolean) => void>
     // every subscription that is listening, including any that graphql-ws lost track of
     eventIterators: Set<SubscriptionIterator>
     latestTeamRead?: symbol
@@ -144,7 +151,6 @@ export const wsHandler = makeBehavior<{docId?: string; sessionId?: string}>({
     extra.sessionId = parseSessionId(connectionParams?.sessionId)
     extra.viewerId = viewerId
     extra.resubscribe = {}
-    extra.completionWaiters = {}
     extra.eventIterators = new Set()
     extra.dataLoaders = {}
     activeClients.add(extra)
@@ -261,15 +267,21 @@ export const wsHandler = makeBehavior<{docId?: string; sessionId?: string}>({
         if (!oldSub || !('return' in oldSub)) return
         // Ending it doesn't stop an event it already pulled. Once that is sent, graphql-ws completes the id and frees
         // it after onComplete, so a restart sent sooner would be completed and dropped along with it
-        const oldSubCompleted = new Promise<boolean>((resolve) => {
-          extra.completionWaiters[id] = resolve
-        })
+        const {promise: oldSubCompleted, resolve: onOldSubCompleted} =
+          Promise.withResolvers<boolean>()
+        const restart: SubscriptionRestart = {isCompletedByClient: false, onOldSubCompleted}
+        const subscriptionRestarts = (extra.socket.subscriptionRestarts ??= new Map())
+        subscriptionRestarts.set(id, restart)
         delete ctx.subscriptions[id]
-        await oldSub.return(undefined)
-        const canRestart = await oldSubCompleted
-        if (!canRestart) return
-        await new Promise((resolve) => setImmediate(resolve))
-        if (ctx.extra.socket.closed) return
+        try {
+          await oldSub.return(undefined)
+          const canRestart = await oldSubCompleted
+          if (!canRestart) return
+          await new Promise((resolve) => setImmediate(resolve))
+        } finally {
+          subscriptionRestarts.delete(id)
+        }
+        if (ctx.extra.socket.closed || restart.isCompletedByClient) return
         const encoder = new TextEncoder()
         const arrayBuffer = encoder.encode(JSON.stringify({type: 'subscribe', id, payload: params}))
           .buffer as ArrayBuffer
@@ -316,21 +328,19 @@ export const wsHandler = makeBehavior<{docId?: string; sessionId?: string}>({
   },
   onComplete: (ctx, id) => {
     const {extra} = ctx
-    const {dataLoaders, resubscribe, completionWaiters} = extra
+    const {dataLoaders, resubscribe} = extra
     dataLoaders[id]?.dispose()
     delete dataLoaders[id]
     delete resubscribe[id]
-    completionWaiters[id]?.(true)
-    delete completionWaiters[id]
+    extra.socket.subscriptionRestarts?.get(id)?.onOldSubCompleted(true)
     // graphql-ws sends the complete message after this returns, so the socket can close on the next tick
     if (extra.onIdle && Object.keys(dataLoaders).length === 0) setImmediate(extra.onIdle)
   },
   onError: (ctx, id) => {
-    const {resubscribe, completionWaiters} = ctx.extra
+    const {resubscribe, socket} = ctx.extra
     // the client treats an error as the end of the operation, so nothing may start it again
     delete resubscribe[id]
-    completionWaiters[id]?.(false)
-    delete completionWaiters[id]
+    socket.subscriptionRestarts?.get(id)?.onOldSubCompleted(false)
   },
   onDisconnect: async (ctx) => {
     const {extra} = ctx
@@ -361,8 +371,7 @@ export const wsHandler = makeBehavior<{docId?: string; sessionId?: string}>({
     extra.resubscribe = {}
     activeClients.delete(extra)
     extra.socket.closed = true
-    Object.values(extra.completionWaiters).forEach((resolve) => resolve(false))
-    extra.completionWaiters = {}
+    extra.socket.subscriptionRestarts?.forEach(({onOldSubCompleted}) => onOldSubCompleted(false))
 
     // Wait for the notification subscription to unsubscribe
     // Don't do it in notificationSubscription because
@@ -411,6 +420,28 @@ wsHandler.open = (socket) => {
   socket.send = (message, isBinary, compress) =>
     send(message, isBinary, compress ?? isWorthCompressingSocketMessage(message))
   openGraphQLSocket(socket)
+}
+
+const getCompletedOperationId = (message: ArrayBuffer) => {
+  try {
+    const clientMessage = parseMessage(Buffer.from(message).toString())
+    return clientMessage.type === MessageType.Complete ? clientMessage.id : undefined
+  } catch {
+    // graphql-ws closes the socket for a message it can't read
+    return undefined
+  }
+}
+
+const handleGraphQLMessage = wsHandler.message!
+wsHandler.message = (socket, message, isBinary) => {
+  const {subscriptionRestarts} = socket as Extra['socket']
+  // only a socket with a restart under way reads its messages twice
+  if (subscriptionRestarts?.size) {
+    const completedId = getCompletedOperationId(message)
+    const restart = completedId ? subscriptionRestarts.get(completedId) : undefined
+    if (restart) restart.isCompletedByClient = true
+  }
+  return handleGraphQLMessage(socket, message, isBinary)
 }
 
 // Hack because graphql-ws doesn't support a way to extract the IP address, so we override the upgrade method
