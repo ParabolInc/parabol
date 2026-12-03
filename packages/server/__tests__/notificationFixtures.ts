@@ -41,7 +41,7 @@ const START_TEAM_PROMPT = `
   }
 `
 
-const JOIN_MEETING = `
+export const JOIN_MEETING = `
   mutation JoinMeeting($meetingId: ID!) {
     joinMeeting(meetingId: $meetingId) {
       meetingId
