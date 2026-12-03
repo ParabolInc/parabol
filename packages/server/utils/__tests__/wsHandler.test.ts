@@ -1,5 +1,6 @@
 import type {ExecutionArgs, ExecutionResult} from 'graphql'
 import {parse} from 'graphql'
+import type {Extra} from 'graphql-ws/use/uWebSockets'
 import type {InternalContext} from '../../graphql/graphql'
 import {broadcastSubscription} from '../../graphql/public/broadcastSubscription'
 import {revalidateGraphQLSockets} from '../../revalidateGraphQLSockets'
@@ -96,6 +97,35 @@ const subscribe = (socket: GraphQLSocket, id: string) => {
   })
 }
 
+// the next subscription pulls an event it is still sending, like one waiting on its dataloader, so ending it takes effect after that
+const holdNextEvent = () => {
+  let sendEvent = () => {}
+  mockSubscribe.mockImplementationOnce(async () => {
+    const eventSent = new Promise<void>((resolve) => {
+      sendEvent = resolve
+    })
+    const eventStream: AsyncIterableIterator<unknown> = {
+      next: async () => {
+        await eventSent
+        return {done: true, value: undefined}
+      },
+      return: async () => ({done: true, value: undefined}),
+      throw: async () => ({done: true, value: undefined}),
+      [Symbol.asyncIterator]: () => eventStream
+    }
+    return eventStream
+  })
+  return () => sendEvent()
+}
+
+// runs every pending promise callback without firing a timer, so a restart stays a tick away from starting again
+const settlePromises = async () => {
+  for (let i = 0; i < 100; i++) await Promise.resolve()
+}
+
+const restartsUnderWay = (socket: GraphQLSocket) =>
+  (socket as Extra['socket']).subscriptionRestarts?.size ?? 0
+
 const holdStarts = () => {
   let releaseStarts = () => {}
   startsHeldUntil = new Promise((resolve) => {
@@ -161,29 +191,16 @@ test('a subscription that is still starting when its socket loses a team listens
 
 test('a restart while the subscription is still sending an event starts it again once the event is sent, and the client never hears it ended', async () => {
   const {socket, messages} = await openSocket()
-  let sendEvent = () => {}
-  // it has pulled an event it is still sending, like one waiting on its dataloader, so ending it takes effect after that
-  mockSubscribe.mockImplementationOnce(async () => {
-    const eventSent = new Promise<void>((resolve) => {
-      sendEvent = resolve
-    })
-    const eventStream: AsyncIterableIterator<unknown> = {
-      next: async () => {
-        await eventSent
-        return {done: true, value: undefined}
-      },
-      return: async () => ({done: true, value: undefined}),
-      throw: async () => ({done: true, value: undefined}),
-      [Symbol.asyncIterator]: () => eventStream
-    }
-    return eventStream
-  })
+  const sendEvent = holdNextEvent()
   subscribe(socket, 'teamEvents')
   await jest.advanceTimersByTimeAsync(10)
 
   await revalidateGraphQLSockets([VIEWER_ID], false)
   await jest.advanceTimersByTimeAsync(1000)
   await jest.advanceTimersByTimeAsync(10)
+  // while it waits, the client's keep-alive ping and its complete for another operation leave the restart going
+  await receive(socket, {type: 'complete', id: 'otherOperation'})
+  await receive(socket, {type: 'ping'})
   sendEvent()
   await jest.advanceTimersByTimeAsync(10)
 
@@ -193,6 +210,48 @@ test('a restart while the subscription is still sending an event starts it again
   )
   expect(acknowledgements).toHaveLength(2)
   expect(teamIdsListening()).toEqual([['keptTeam']])
+  expect(restartsUnderWay(socket)).toBe(0)
+})
+
+test('a subscription the client completes while a restart waits for its event is not started again', async () => {
+  const {socket, messages} = await openSocket()
+  const sendEvent = holdNextEvent()
+  subscribe(socket, 'teamEvents')
+  await jest.advanceTimersByTimeAsync(10)
+
+  await revalidateGraphQLSockets([VIEWER_ID], false)
+  await jest.advanceTimersByTimeAsync(1010)
+  await receive(socket, {type: 'complete', id: 'teamEvents'})
+  sendEvent()
+  await jest.advanceTimersByTimeAsync(10)
+
+  expect(subscriptionStarts).toEqual([])
+  const acknowledgements = messages.filter(
+    ({type, payload}) => type === 'ping' && payload?.ackId === 'teamEvents'
+  )
+  expect(acknowledgements).toHaveLength(1)
+  expect(restartsUnderWay(socket)).toBe(0)
+})
+
+test('a subscription the client completes after its event is sent, as the restart waits to start it again, is not started again', async () => {
+  const {socket, messages} = await openSocket()
+  const sendEvent = holdNextEvent()
+  subscribe(socket, 'teamEvents')
+  await jest.advanceTimersByTimeAsync(10)
+
+  await revalidateGraphQLSockets([VIEWER_ID], false)
+  await jest.advanceTimersByTimeAsync(1010)
+  sendEvent()
+  await settlePromises()
+  await receive(socket, {type: 'complete', id: 'teamEvents'})
+  await jest.advanceTimersByTimeAsync(10)
+
+  expect(subscriptionStarts).toEqual([])
+  const acknowledgements = messages.filter(
+    ({type, payload}) => type === 'ping' && payload?.ackId === 'teamEvents'
+  )
+  expect(acknowledgements).toHaveLength(1)
+  expect(restartsUnderWay(socket)).toBe(0)
 })
 
 test('a subscription whose event fails while a restart waits for it is not started again, because the client heard it ended', async () => {
@@ -227,6 +286,7 @@ test('a subscription whose event fails while a restart waits for it is not start
   )
   expect(acknowledgements).toHaveLength(1)
   expect(subscriptionStarts).toEqual([])
+  expect(restartsUnderWay(socket)).toBe(0)
 })
 
 test('a subscription id used again while both starts outlast a lost team leaves one subscription, without the team', async () => {
