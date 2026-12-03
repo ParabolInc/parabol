@@ -76,9 +76,15 @@ export const embedMetadata: JobQueueStepRun<
       forceBuildText: true
     })
   }
+  const existingChunks = await pg
+    .selectFrom(embeddingModel.tableName)
+    .select('id')
+    .where('embeddingsMetadataId', '=', embeddingsMetadataId)
+    .execute()
   // Cannot use summarization strategy if generation model has same context length as embedding model
   // We must split the text & not tokens because BERT tokenizer is not trained for linebreaks e.g. \n\n
   let firstChunkVector: number[] | undefined
+  const writtenIds = new Set<number>()
   const errors = await Promise.all(
     chunks.map(async (chunk, chunkNumber) => {
       const embeddingVector = await embeddingModel.getEmbedding(
@@ -92,7 +98,7 @@ export const embedMetadata: JobQueueStepRun<
         })
       }
       if (chunkNumber === 0) firstChunkVector = embeddingVector
-      await pg
+      const {id} = await pg
         // cast to any because these types won't be available in CI
         .insertInto(embeddingModel.tableName)
         .values({
@@ -109,7 +115,9 @@ export const embedMetadata: JobQueueStepRun<
             embedding: eb.ref('excluded.embedding')
           }))
         )
-        .execute()
+        .returning('id')
+        .executeTakeFirstOrThrow()
+      writtenIds.add(id)
       return undefined
     })
   )
@@ -120,6 +128,11 @@ export const embedMetadata: JobQueueStepRun<
       .publish(channelName, msg)
       .catch(() => {})
   }
+  if (firstError) return firstError
+  const deleteIds = existingChunks.map(({id}) => id).filter((id) => !writtenIds.has(id))
+  if (deleteIds.length > 0) {
+    await pg.deleteFrom(embeddingModel.tableName).where('id', 'in', deleteIds).execute()
+  }
   // Logger.log(`Embedded ${embeddingsMetadataId} -> ${model}`)
-  return firstError || data
+  return data
 }
