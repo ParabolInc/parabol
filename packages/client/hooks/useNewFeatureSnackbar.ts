@@ -6,7 +6,7 @@ import DismissNewFeatureMutation from '../mutations/DismissNewFeatureMutation'
 import useAtmosphere from './useAtmosphere'
 import useMutationProps from './useMutationProps'
 
-const useNewFeatureSnackbar = (viewerRef: useNewFeatureSnackbar_viewer$key) => {
+const useNewFeatureSnackbar = (viewerRef: useNewFeatureSnackbar_viewer$key | null) => {
   const atmosphere = useAtmosphere()
   const {onError, onCompleted} = useMutationProps()
   const viewer = useFragment(
@@ -22,7 +22,7 @@ const useNewFeatureSnackbar = (viewerRef: useNewFeatureSnackbar_viewer$key) => {
     `,
     viewerRef
   )
-  const {newFeature} = viewer
+  const newFeature = viewer?.newFeature
 
   useEffect(() => {
     if (!newFeature) return
