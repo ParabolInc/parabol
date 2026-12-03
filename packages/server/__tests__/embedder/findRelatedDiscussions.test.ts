@@ -15,7 +15,11 @@ import {publishSimilarRetroTopics} from '../../../embedder/workflows/helpers/pub
 import {getNewDataLoader} from '../../dataloader/getNewDataLoader'
 import generateUID from '../../generateUID'
 import getKysely from '../../postgres/getKysely'
+import {STAND_IN_MODEL_ID} from './standInEmbeddingModel'
 
+jest.mock('../../../embedder/ai_models/modelIdDefinitions', () =>
+  jest.requireActual('./standInEmbeddingModel').mockModelIdDefinitionsWithStandIn()
+)
 jest.mock('../../../embedder/ai_models/ModelManager', () => ({
   __esModule: true,
   default: () => ({getEmbedder: () => mockEmbedder})
@@ -29,7 +33,6 @@ jest.mock('../../../embedder/workflows/helpers/pickRelatedDiscussions', () => ({
 }))
 
 const HARRIER: ModelId = 'Parabol/harrier-oss-v1-270m-ONNX-INT8'
-const QWEN3: ModelId = 'Svenni551/Qwen3-Embedding-0.6B-ONNX-INT8'
 const PROMPT =
   'Instruct: Given a topic from a team retrospective, retrieve past topics about the same issue\nQuery: '
 const tableName = getEmbeddingsTableName(activeEmbeddingModelId)
@@ -284,7 +287,7 @@ it('retries when the embedding fails', async () => {
 
 it('goes straight to related topics on a model with a prompt, and through rerank without one', () => {
   expect(getStepAfterEmbeddingTopic(HARRIER)).toBe('findRelatedDiscussions')
-  expect(getStepAfterEmbeddingTopic(QWEN3)).toBe('getSimilarRetroTopics')
+  expect(getStepAfterEmbeddingTopic(STAND_IN_MODEL_ID)).toBe('getSimilarRetroTopics')
 })
 
 it('posts no comment when nothing is related', async () => {

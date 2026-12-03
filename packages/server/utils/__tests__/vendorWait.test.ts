@@ -35,7 +35,7 @@ test.each([
   ['parabol-assets.s3.us-east-1.amazonaws.com', 'amazonaws.com'],
   ['generativelanguage.googleapis.com', 'googleapis.com'],
   ['jira.customer.example', 'other'],
-  ['tei-qwen3', null],
+  ['tei-harrier', null],
   ['valkey.parabol.local', null],
   ['10.4.0.12', null],
   ['[::1]', null],

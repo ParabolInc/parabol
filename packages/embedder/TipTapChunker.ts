@@ -72,7 +72,7 @@ export class TipTapChunker {
   }
 
   private estimateTokens(text: string) {
-    // Qwen3 has such a large context window that if we're off by even 50% it doesn't really matter
+    // The model's context window is so much larger than a chunk that even a 50% error doesn't matter
     // Speed is more important here
     return text.length / 4
   }
