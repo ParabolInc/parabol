@@ -6,6 +6,8 @@ import {sendIntranet, signUp} from './common'
 import {createPersonalAccessToken} from './mcpClient'
 import {
   insertMentionCopy,
+  insertNotifications,
+  type NotificationFixtureRow,
   removeMember,
   SECRET_TEXT,
   send,
@@ -111,6 +113,21 @@ const PAGED_NOTIFICATIONS = `
           hasNextPage
           endCursor
         }
+      }
+    }
+  }
+`
+
+const RETIRED_TYPES_PROBE = `
+  query RetiredTypesProbe($retiredId: ID!) {
+    viewer {
+      notifications(first: 20) { edges { node { id } } }
+      notificationList(first: 20) { edges { node { id } } }
+      firstTwo: notificationList(first: 2) { edges { node { id } } pageInfo { hasNextPage } }
+      unreadNotificationCount
+      notification(id: $retiredId) { id }
+      pinnedNotifications: notifications(first: 10, types: [TEAMS_LIMIT_REMINDER, PROMPT_TO_JOIN_ORG, REQUEST_TO_JOIN_ORG]) {
+        edges { node { id } }
       }
     }
   }
@@ -329,4 +346,53 @@ test('the digest counts only notifications the recipient can still see', async (
     [recipient.email, member.email, outsider.email].includes(email)
   )
   expect(emailsAmongTestUsers).toEqual([recipient.email])
+})
+
+test('notifications of retired types never show, count, open or fill a page', async () => {
+  const viewer = await signUp()
+  const auth = {cookie: viewer.cookie}
+  const unreadCountBefore = (await send(RETIRED_TYPES_PROBE, {retiredId: 'none'}, auth)).viewer
+    .unreadNotificationCount
+  const paymentRejected = {
+    type: 'PAYMENT_REJECTED',
+    orgId: viewer.orgId,
+    brand: 'Visa',
+    last4: 4242
+  } as const
+  const rowsNewestFirst: NotificationFixtureRow[] = [
+    paymentRejected,
+    {type: 'MENTIONED', senderName: 'Old mention', meetingName: 'Old retro'},
+    paymentRejected,
+    {
+      type: 'TEAMS_LIMIT_REMINDER',
+      orgId: viewer.orgId,
+      orgName: 'Old org',
+      scheduledLockAt: new Date('2023-10-28T00:00:00.000Z')
+    },
+    {type: 'TEAMS_LIMIT_EXCEEDED', orgId: viewer.orgId, orgName: 'Old org'},
+    paymentRejected
+  ]
+  const insertedIds = await insertNotifications(
+    viewer.userId,
+    rowsNewestFirst.map((row, idx) => ({
+      ...row,
+      createdAt: new Date(Date.now() + (6 - idx) * 60_000)
+    }))
+  )
+  const [newestLiveId, mentionedId, middleLiveId, reminderId, exceededId, oldestLiveId] =
+    insertedIds
+  const insertedIdsOf = (connection: {edges: {node: {id: string}}[]}) =>
+    connection.edges.map(({node}) => node.id).filter((id) => insertedIds.includes(id))
+  const liveIds = [newestLiveId, middleLiveId, oldestLiveId]
+
+  const retiredProbe = (await send(RETIRED_TYPES_PROBE, {retiredId: mentionedId!}, auth)).viewer
+  expect(insertedIdsOf(retiredProbe.notifications)).toEqual(liveIds)
+  expect(insertedIdsOf(retiredProbe.notificationList)).toEqual(liveIds)
+  expect(insertedIdsOf(retiredProbe.firstTwo)).toEqual([newestLiveId, middleLiveId])
+  expect(retiredProbe.firstTwo.pageInfo.hasNextPage).toBe(true)
+  expect(retiredProbe.unreadNotificationCount).toBe(unreadCountBefore + 3)
+  expect(insertedIdsOf(retiredProbe.pinnedNotifications)).toEqual([])
+  for (const retiredId of [mentionedId, reminderId, exceededId]) {
+    expect((await send(RETIRED_TYPES_PROBE, {retiredId}, auth)).viewer.notification).toBeNull()
+  }
 })

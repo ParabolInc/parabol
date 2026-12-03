@@ -7,8 +7,9 @@ import type {AnyMeeting} from '../../../../../postgres/types/Meeting'
 import getRedis from '../../../../../utils/getRedis'
 import logError from '../../../../../utils/logError'
 import SlackServerManager from '../../../../../utils/SlackServerManager'
+import type {DataLoaderWorker} from '../../../../graphql'
 import removeSlackAuths from '../../removeSlackAuths'
-import {SlackSingleChannelNotifier} from '../SlackNotifier'
+import {SlackNotifier, SlackSingleChannelNotifier} from '../SlackNotifier'
 
 jest.mock('../../../../../utils/SlackServerManager')
 jest.mock('../../../../../utils/logError')
@@ -192,5 +193,32 @@ describe('SlackSingleChannelNotifier on a renamed meeting', () => {
     expect(res).toEqual({error: new Error('message_not_found')})
     expect(mockSet).not.toHaveBeenCalled()
     expect(logError).not.toHaveBeenCalled()
+  })
+})
+
+describe('SlackNotifier.sendNotificationToUser', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+  })
+
+  it('sends nothing for a MENTIONED notification, which nothing creates any more', async () => {
+    const loaderNamesRequested: string[] = []
+    const dataLoader = {
+      get: (loaderName: string) => {
+        loaderNamesRequested.push(loaderName)
+        return {
+          loadNonNull: async () =>
+            loaderName === 'notifications'
+              ? {id: 'mentioned1', type: 'MENTIONED', userId: 'user1', meetingId: 'meeting1'}
+              : meeting,
+          load: async () => []
+        }
+      }
+    } as unknown as DataLoaderWorker
+
+    await SlackNotifier.sendNotificationToUser(dataLoader, 'mentioned1', 'user1')
+
+    expect(loaderNamesRequested).toEqual(['notifications'])
+    expect(mockPostMessage).not.toHaveBeenCalled()
   })
 })
