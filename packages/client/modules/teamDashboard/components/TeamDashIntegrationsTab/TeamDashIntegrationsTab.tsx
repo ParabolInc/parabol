@@ -1,21 +1,20 @@
-import {lazy} from 'react'
+import type {PreloadedQuery} from 'react-relay'
+import type {ProviderListQuery} from '../../../../__generated__/ProviderListQuery.graphql'
+import ProviderList from '../ProviderList/ProviderList'
 
 interface Props {
-  teamRef: string
+  queryRef: PreloadedQuery<ProviderListQuery>
+  teamId: string
 }
-const TeamIntegrationsRoot = lazy(
-  () =>
-    import(
-      /* webpackChunkName: 'TeamIntegrationsRoot' */ '../../containers/TeamIntegrationsRoot/TeamIntegrationsRoot'
-    )
-)
 
 const TeamDashIntegrationsTab = (props: Props) => {
-  const {teamRef} = props
+  const {queryRef, teamId} = props
   return (
     <div className='flex w-full flex-wrap px-4'>
       <div className='m-0'>
-        <TeamIntegrationsRoot teamId={teamRef} />
+        <div className='flex flex-col items-center px-4 py-0'>
+          <ProviderList queryRef={queryRef} teamId={teamId} />
+        </div>
       </div>
     </div>
   )

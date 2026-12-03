@@ -5,7 +5,6 @@ import {type PreloadedQuery, usePreloadedQuery} from 'react-relay'
 import type {TeamDashMainQuery} from '~/__generated__/TeamDashMainQuery.graphql'
 import StartMeetingFAB from '../../../../components/StartMeetingFAB'
 import useDocumentTitle from '../../../../hooks/useDocumentTitle'
-import getTeamIdFromPathname from '../../../../utils/getTeamIdFromPathname'
 import TeamTasksHeaderContainer from '../../containers/TeamTasksHeader/TeamTasksHeaderContainer'
 import TeamDrawer from './TeamDrawer'
 import {TeamDashMainOutletContext} from './useTeamDashMainOutlet'
@@ -25,7 +24,6 @@ const TeamDashMain = (props: Props) => {
             ...TeamTasksHeaderContainer_team
             ...TeamDashActivityTab_team
           }
-          ...TeamDashTasksTab_viewer
           ...TeamDrawer_viewer
         }
       }
@@ -36,11 +34,10 @@ const TeamDashMain = (props: Props) => {
   const {viewer} = data
   const team = viewer.team!
   const {name: teamName} = team
-  const teamId = getTeamIdFromPathname()
   useDocumentTitle(`Team Dashboard | ${teamName}`, teamName)
   const matchRoute = useMatchRoute()
   const isIntegrationsTab = !!matchRoute({to: '/team/$teamId/integrations'})
-  const teamDashMainOutlet = useMemo(() => ({viewer, team, teamId}), [viewer, team, teamId])
+  const teamDashMainOutlet = useMemo(() => ({team}), [team])
 
   return (
     <div className='flex h-full w-full'>

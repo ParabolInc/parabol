@@ -1,8 +1,8 @@
 import {useNavigate} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
 import {Suspense} from 'react'
-import {useFragment} from 'react-relay'
-import type {TeamDashTasksTab_viewer$key} from '~/__generated__/TeamDashTasksTab_viewer.graphql'
+import {type PreloadedQuery, usePreloadedQuery} from 'react-relay'
+import type {TeamDashTasksTabQuery} from '~/__generated__/TeamDashTasksTabQuery.graphql'
 import DashFilterToggle from '~/components/DashFilterToggle/DashFilterToggle'
 import DashSectionHeader from '../../../../components/Dashboard/DashSectionHeader'
 import DashNavControl from '../../../../components/DashNavControl/DashNavControl'
@@ -19,31 +19,33 @@ const TeamDashTeamMemberMenu = lazyPreload(
 )
 
 interface Props {
-  viewerRef: TeamDashTasksTab_viewer$key
+  queryRef: PreloadedQuery<TeamDashTasksTabQuery>
 }
 
 const TeamDashTasksTab = (props: Props) => {
-  const {viewerRef} = props
-  const viewer = useFragment(
+  const {queryRef} = props
+  const {viewer} = usePreloadedQuery<TeamDashTasksTabQuery>(
     graphql`
-      fragment TeamDashTasksTab_viewer on User {
-        team(teamId: $teamId) {
-          ...TeamDashTeamMemberMenu_team
-          id
-          name
-          teamMemberFilter {
-            user {
-              preferredName
+      query TeamDashTasksTabQuery($teamId: ID!) {
+        viewer {
+          team(teamId: $teamId) {
+            ...TeamDashTeamMemberMenu_team
+            id
+            name
+            teamMemberFilter {
+              user {
+                preferredName
+              }
+            }
+            teamMembers(sortBy: "preferredName") {
+              id
             }
           }
-          teamMembers(sortBy: "preferredName") {
-            id
-          }
+          ...TeamColumnsContainer_viewer
         }
-        ...TeamColumnsContainer_viewer
       }
     `,
-    viewerRef
+    queryRef
   )
 
   const navigate = useNavigate()
