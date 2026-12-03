@@ -133,15 +133,19 @@ test('a PAT needs templates:read to search meeting templates', async () => {
   const {userId, cookie} = await createOrgAdmin(getTestEmail())
   const [team] = await getUserTeams(userId)
   const teamId = team!.id
-  const added = await sendPublic({query: ADD_POKER_TEMPLATE, variables: {teamId}, cookie})
-  expect(added.errors).toBeUndefined()
-  const templateId = added.data.addPokerTemplate.pokerTemplate.id as string
+  const addTemplateResponse = await sendPublic({
+    query: ADD_POKER_TEMPLATE,
+    variables: {teamId},
+    cookie
+  })
+  expect(addTemplateResponse.errors).toBeUndefined()
+  const templateId = addTemplateResponse.data.addPokerTemplate.pokerTemplate.id as string
   const startAt = await indexTemplate(templateId, teamId)
 
   const pagesOnly = await createToken(cookie, ['USERS_READ', 'PAGES_READ'])
-  const denied = await search({bearerToken: pagesOnly}, 'meetingTemplate')
-  expect(denied.errors?.[0]?.message).toBe(`${MISSING_SCOPE}: templates:read`)
-  expect(denied.errors?.[0]?.extensions?.code).toBe('FORBIDDEN')
+  const deniedSearchResponse = await search({bearerToken: pagesOnly}, 'meetingTemplate')
+  expect(deniedSearchResponse.errors?.[0]?.message).toBe(`${MISSING_SCOPE}: templates:read`)
+  expect(deniedSearchResponse.errors?.[0]?.extensions?.code).toBe('FORBIDDEN')
 
   const bearerToken = await createToken(cookie, ['USERS_READ', 'TEMPLATES_READ'])
   expect(foundIds(await search({bearerToken}, 'meetingTemplate', startAt))).toContain(templateId)
@@ -151,9 +155,13 @@ test('a PAT with templates:read finds team health templates', async () => {
   const {userId, cookie} = await createOrgAdmin(getTestEmail())
   const [team] = await getUserTeams(userId)
   const teamId = team!.id
-  const added = await sendPublic({query: ADD_TEAM_HEALTH_TEMPLATE, variables: {teamId}, cookie})
-  expect(added.errors).toBeUndefined()
-  const templateId = added.data.addTeamHealthTemplate.teamHealthTemplate.id as string
+  const addTemplateResponse = await sendPublic({
+    query: ADD_TEAM_HEALTH_TEMPLATE,
+    variables: {teamId},
+    cookie
+  })
+  expect(addTemplateResponse.errors).toBeUndefined()
+  const templateId = addTemplateResponse.data.addTeamHealthTemplate.teamHealthTemplate.id as string
   const startAt = await indexTemplate(templateId, teamId)
 
   const bearerToken = await createToken(cookie, ['USERS_READ', 'TEMPLATES_READ'])
