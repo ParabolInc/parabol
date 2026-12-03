@@ -196,6 +196,7 @@ test.each([
     {ownerName: 'Ana Lopez', ownerPicture: null, role: 'viewer', page: {id: 'page:7', title: null}},
     {
       messageText: 'Ana Lopez invited you to view the page <Untitled>',
+      boldTexts: ['Ana Lopez', 'view', '<Untitled>'],
       place: null,
       action: {label: 'View page', href: '/pages/7'}
     }

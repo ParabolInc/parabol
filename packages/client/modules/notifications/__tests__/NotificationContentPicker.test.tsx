@@ -146,6 +146,26 @@ test.each([...SHOWN_NOTIFICATION_TYPES])('the picker describes %s', (type) => {
   expect(countRenderedContents(pickerData)).toBe(1)
 })
 
+test('lists the types the page can show', () => {
+  expect([...SHOWN_NOTIFICATION_TYPES].sort()).toEqual([
+    'DISCUSSION_MENTIONED',
+    'KICKED_OUT',
+    'MEETING_STAGE_TIME_LIMIT_END',
+    'PAGE_ACCESS_GRANTED',
+    'PAGE_ACCESS_REQUESTED',
+    'PAYMENT_REJECTED',
+    'PROMOTE_TO_BILLING_LEADER',
+    'PROMPT_TO_JOIN_ORG',
+    'REQUEST_TO_JOIN_ORG',
+    'RESPONSE_MENTIONED',
+    'RESPONSE_REPLIED',
+    'TASK_INVOLVES',
+    'TEAM_ARCHIVED',
+    'TEAM_HEALTH_RESPONSE_DUE',
+    'TEAM_INVITATION'
+  ])
+})
+
 test('every picker fixture is a shown type', () => {
   expect(Object.keys(contentFixtureByType).sort()).toEqual([...SHOWN_NOTIFICATION_TYPES].sort())
 })
