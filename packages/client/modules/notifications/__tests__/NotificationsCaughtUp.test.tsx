@@ -2,10 +2,20 @@ import '../../../tiptap/extensions/__tests__/installHappyDom'
 import {RouterProvider} from '@tanstack/react-router'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
+import type {useIsActivitiesEnabled_viewer$key} from '../../../__generated__/useIsActivitiesEnabled_viewer.graphql'
 import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
 import sleep from '../../../utils/sleep'
 import NotificationsCaughtUp from '../NotificationsCaughtUp'
+
+let mockIsActivitiesEnabled = true
+
+jest.mock('../../../hooks/useIsActivitiesEnabled', () => ({
+  __esModule: true,
+  default: () => mockIsActivitiesEnabled
+}))
+
+const viewerRef = {} as unknown as useIsActivitiesEnabled_viewer$key
 
 let root: Root
 let container: HTMLElement
@@ -19,6 +29,7 @@ afterAll(async () => {
 })
 
 beforeEach(() => {
+  mockIsActivitiesEnabled = true
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -32,7 +43,10 @@ afterEach(async () => {
 
 const renderCaughtUp = async () => {
   const router = createTestRouter({
-    routes: {'/notifications': <NotificationsCaughtUp />, '/meetings': <div />},
+    routes: {
+      '/notifications': <NotificationsCaughtUp viewerRef={viewerRef} />,
+      '/meetings': <div />
+    },
     initialEntry: '/notifications'
   })
   await act(async () => {
@@ -63,16 +77,29 @@ test('draws a decorative illustration', async () => {
   expect(illustration.className).toContain('dark:brightness-[.94]')
 })
 
-test('offers an outline link to Activities as the only interactive element', async () => {
+test.each([
+  {isActivitiesEnabled: true, label: 'Go to Activities'},
+  {isActivitiesEnabled: false, label: 'Go to Meetings'}
+])(
+  'offers an outline link named as the nav names /meetings when isActivitiesEnabled=$isActivitiesEnabled',
+  async ({isActivitiesEnabled, label}) => {
+    mockIsActivitiesEnabled = isActivitiesEnabled
+    await renderCaughtUp()
+    const links = container.querySelectorAll('a')
+    expect(links).toHaveLength(1)
+    expect(container.querySelectorAll('button')).toHaveLength(0)
+    const meetingsLink = links[0]!
+    expect(meetingsLink.textContent).toBe(label)
+    expect(meetingsLink.getAttribute('href')).toBe('/meetings')
+    expect(meetingsLink.className).toContain('border-hairline-strong')
+    expect(meetingsLink.className).toContain('focus-visible:outline-accent-strong')
+  }
+)
+
+test('centres the illustration, words and link in the pane', async () => {
   await renderCaughtUp()
-  const links = container.querySelectorAll('a')
-  expect(links).toHaveLength(1)
-  expect(container.querySelectorAll('button')).toHaveLength(0)
-  const activitiesLink = links[0]!
-  expect(activitiesLink.textContent).toBe('Go to Activities')
-  expect(activitiesLink.getAttribute('href')).toBe('/meetings')
-  expect(activitiesLink.className).toContain('border-hairline-strong')
-  expect(activitiesLink.className).toContain('focus-visible:outline-accent-strong')
+  const caughtUp = container.querySelector('h2')!.parentElement!
+  expect(caughtUp.className).toBe('m-auto flex min-h-0 flex-col px-6 py-3 items-center text-center')
 })
 
 test('the link goes to Activities', async () => {

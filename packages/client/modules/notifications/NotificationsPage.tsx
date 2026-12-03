@@ -25,6 +25,7 @@ const NotificationsPage = ({viewerRef}: Props) => {
     graphql`
       fragment NotificationsPage_viewer on User {
         ...useInboxNotifications_viewer
+        ...useIsActivitiesEnabled_viewer
       }
     `,
     viewerRef
@@ -70,7 +71,7 @@ const NotificationsPage = ({viewerRef}: Props) => {
             <NotificationDetailPaneRoot key={selectedId} notificationId={selectedId} />
           </>
         ) : (
-          isCaughtUp && <NotificationsCaughtUp />
+          isCaughtUp && <NotificationsCaughtUp viewerRef={viewer} />
         )}
       </div>
     </div>

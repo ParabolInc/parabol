@@ -8,6 +8,7 @@ import type {NotificationStatusEnum} from '../../../__generated__/useInboxNotifi
 import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
 import backLinkClassName from '../../../ui/backLinkClassName'
+import focusOutlineClassName from '../../../ui/focusOutlineClassName'
 import sleep from '../../../utils/sleep'
 import type {NotificationContent} from '../content/NotificationContent'
 import NotificationsPage from '../NotificationsPage'
@@ -246,9 +247,8 @@ test('below 1024 px a selection hides the list and Back returns to it', async ()
   expect(backLink.querySelector('.sr-only')!.textContent).toBe('Back to ')
   expect(backLink.getAttribute('href')).toBe('/notifications')
   expect(backLink.getAttribute('aria-current')).toBeNull()
-  expect(backLink.className.startsWith(backLinkClassName)).toBe(true)
-  expect(backLink.className).toContain('sidebar-left:hidden')
-  expect(backLink.className).toContain('focus-visible:outline-accent-strong')
+  expect(backLink.className).toBe(`${backLinkClassName} ${focusOutlineClassName}`)
+  expect(backLink.parentElement!.className).toBe('sidebar-left:hidden px-4 pt-4')
   await clickAndSettle(backLink)
   expect(router.state.location.href).toBe('/notifications')
   expect(getListColumn().classList.contains('hidden')).toBe(false)

@@ -83,19 +83,19 @@ describe('a link action', () => {
     expect(router.state.location.pathname).toBe('/meet/meeting1')
   })
 
-  test('acts once however often it is clicked', async () => {
+  test('never locks, so it opens its page and marks it clicked every time', async () => {
     const router = await renderAction(linkAction)
     await click(container.querySelector('a')!)
     await act(async () => router.navigate({to: '/notifications'}))
     const link = container.querySelector('a')!
-    expect(link.getAttribute('aria-disabled')).toBe('true')
-    expect(link.className).toContain('aria-disabled:opacity-50')
+    expect(link.hasAttribute('aria-disabled')).toBe(false)
+    expect(link.className).not.toContain('aria-disabled:')
 
     await click(link)
-    await click(link)
 
-    expect(mockExecute).toHaveBeenCalledTimes(1)
-    expect(router.state.location.pathname).toBe('/notifications')
+    expect(mockExecute).toHaveBeenCalledTimes(2)
+    expect(mockExecute).toHaveBeenLastCalledWith(clickedVariables)
+    expect(router.state.location.pathname).toBe('/meet/meeting1')
   })
 })
 
@@ -122,13 +122,25 @@ describe('a button action', () => {
     const button = container.querySelector('button')!
 
     await click(button)
-    expect(button.disabled).toBe(true)
-    expect(button.className).toContain('disabled:opacity-50')
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    expect(button.className).toContain('aria-disabled:opacity-50')
     await click(button)
     await click(button)
 
     expect(mockExecute).toHaveBeenCalledTimes(1)
     expect(onAct).toHaveBeenCalledTimes(1)
+  })
+
+  test('keeps keyboard focus once it locks', async () => {
+    await renderAction({label: 'Accept invitation', onAct: jest.fn()})
+    const button = container.querySelector('button')!
+    act(() => button.focus())
+
+    await click(button)
+
+    expect(button.disabled).toBe(false)
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    expect(document.activeElement).toBe(button)
   })
 
   test('takes the focus outline', async () => {

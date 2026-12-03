@@ -15,25 +15,13 @@ interface Props {
 const NotificationPaneAction = ({notificationId, action}: Props) => {
   const [execute] = useSetNotificationStatusMutation()
   const [hasActed, setHasActed] = useState(false)
-  const markClickedOnce = () => {
-    if (hasActed) return false
-    setHasActed(true)
+  const markClicked = () => {
     execute({variables: {notificationId, status: 'CLICKED'}})
-    return true
   }
   if ('href' in action) {
     return (
-      <Button
-        asChild
-        variant='dialogPrimary'
-        size='md'
-        disabled={hasActed}
-        className={cn(
-          focusOutlineClassName,
-          'aria-disabled:pointer-events-none aria-disabled:opacity-50'
-        )}
-      >
-        <Link {...hrefOptions(action.href)} onClick={markClickedOnce}>
+      <Button asChild variant='dialogPrimary' size='md' className={focusOutlineClassName}>
+        <Link {...hrefOptions(action.href)} onClick={markClicked}>
           {action.label}
         </Link>
       </Button>
@@ -43,10 +31,16 @@ const NotificationPaneAction = ({notificationId, action}: Props) => {
     <Button
       variant='dialogPrimary'
       size='md'
-      disabled={hasActed}
-      className={focusOutlineClassName}
+      aria-disabled={hasActed}
+      className={cn(
+        focusOutlineClassName,
+        'aria-disabled:pointer-events-none aria-disabled:opacity-50'
+      )}
       onClick={() => {
-        if (markClickedOnce()) action.onAct()
+        if (hasActed) return
+        setHasActed(true)
+        markClicked()
+        action.onAct()
       }}
     >
       {action.label}

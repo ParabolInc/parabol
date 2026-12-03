@@ -81,6 +81,24 @@ test("shows the not-found line for a type the page can't show, and marks nothing
   expect(mockExecute).not.toHaveBeenCalled()
 })
 
+test.each([
+  {shown: 'nothing', notification: null},
+  {shown: 'an unshown type', notification: {id: 'n1', status: 'READ', type: 'MENTIONED'}}
+])('centres the not-found line in the pane column when it finds $shown', ({notification}) => {
+  renderPane(notification)
+  const frame = container.firstElementChild!
+  expect(frame.classList.contains('my-auto')).toBe(true)
+  expect(frame.classList.contains('mx-auto')).toBe(true)
+  expect(frame.firstElementChild!.className).toBe(
+    'flex h-full items-center justify-center p-6 text-center text-fg-secondary'
+  )
+})
+
+test('keeps the shown pane at the top of the pane column', () => {
+  renderPane({id: 'n1', status: 'READ', type: 'DISCUSSION_MENTIONED'})
+  expect(container.firstElementChild!.classList.contains('my-auto')).toBe(false)
+})
+
 test('shows the picked pane for the notification', () => {
   renderPane({id: 'n1', status: 'READ', type: 'DISCUSSION_MENTIONED'})
   expect(container.querySelector('h2')!.textContent).toBe('The picked pane')

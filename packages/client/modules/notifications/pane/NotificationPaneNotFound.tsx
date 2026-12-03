@@ -1,7 +1,7 @@
-import SupportThreadEmpty from '../../admin/support/SupportThreadEmpty'
+import DetailPaneMessage from '../../../components/DetailPaneMessage'
 
 const NotificationPaneNotFound = () => (
-  <SupportThreadEmpty message='That notification was not found.' />
+  <DetailPaneMessage message='That notification was not found.' />
 )
 
 export default NotificationPaneNotFound

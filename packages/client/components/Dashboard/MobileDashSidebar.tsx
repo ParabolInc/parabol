@@ -20,6 +20,7 @@ import {
 import type {MobileDashSidebar_viewer$key} from '../../__generated__/MobileDashSidebar_viewer.graphql'
 import useFeatureLaunch from '../../hooks/useFeatureLaunch'
 import useIsActivitiesEnabled from '../../hooks/useIsActivitiesEnabled'
+import getMeetingsNavLabel from '../../modules/activities/getMeetingsNavLabel'
 import {cn} from '../../ui/cn'
 import {
   AUTHENTICATION_PAGE,
@@ -195,7 +196,7 @@ const MobileDashSidebar = (props: Props) => {
               onClick={handleMenuClick}
               Icon={ForumIcon}
               href={'/meetings'}
-              label={isActivitiesEnabled ? 'Activities' : 'Meetings'}
+              label={getMeetingsNavLabel(isActivitiesEnabled)}
             />
             <LeftDashNavItem
               onClick={handleMenuClick}
