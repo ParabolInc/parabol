@@ -7,6 +7,7 @@ import useIsNotificationsEnabled from '~/hooks/useIsNotificationsEnabled'
 import {Menu} from '~/ui/icons'
 import parabolLogo from '../styles/theme/images/brand/lockup_color_mark_white_type.svg'
 import LaunchMenuGlow from './LaunchMenuGlow'
+import OpenNotifsRedirect from './OpenNotifsRedirect'
 import PinnedSnackbarNotifications from './PinnedSnackbarNotifications'
 import PlainButton from './PlainButton/PlainButton'
 import TopBarAvatar from './TopBarAvatar'
@@ -77,6 +78,7 @@ const DashTopBar = (props: Props) => {
             ) : (
               <TopBarIcon inert icon='notifications' ariaLabel='Notifications' />
             ))}
+          {isNotificationsEnabled && data?.viewer && <OpenNotifsRedirect />}
           {data && <PinnedSnackbarNotifications queryRef={data} />}
           <TopBarAvatar viewer={data?.viewer ?? null} />
         </div>

@@ -1,8 +1,11 @@
 import '../../tiptap/extensions/__tests__/installHappyDom'
+import {RouterProvider} from '@tanstack/react-router'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import type {MobileDashTopBar_query$key} from '../../__generated__/MobileDashTopBar_query.graphql'
+import {createTestRouter, destroyTestRouters} from '../../routing/__tests__/testRouter'
 import {happyWindow} from '../../tiptap/extensions/__tests__/installHappyDom'
+import sleep from '../../utils/sleep'
 import MobileDashTopBar from '../MobileDashTopBar'
 
 let mockQuery: object | null
@@ -46,28 +49,40 @@ beforeEach(() => {
 
 afterEach(async () => {
   await act(async () => root.unmount())
+  destroyTestRouters()
   container.remove()
 })
 
-const renderTopBar = async (isNotificationsEnabled: boolean, isViewerLoaded: boolean) => {
+const renderTopBar = async (
+  isNotificationsEnabled: boolean,
+  isViewerLoaded: boolean,
+  initialEntry = '/meetings'
+) => {
   mockIsNotificationsEnabled = isNotificationsEnabled
   mockQuery = isViewerLoaded ? {viewer: {pageName: 'Activities', lastMetAt: null}} : null
-  await act(async () =>
-    root.render(
-      <MobileDashTopBar toggle={jest.fn()} queryRef={{} as unknown as MobileDashTopBar_query$key} />
-    )
+  const topBar = (
+    <MobileDashTopBar toggle={jest.fn()} queryRef={{} as unknown as MobileDashTopBar_query$key} />
   )
-  return container.textContent
+  const router = createTestRouter({
+    routes: {'/meetings': topBar, '/me/tasks': topBar, '/notifications': topBar},
+    initialEntry
+  })
+  await act(async () => {
+    root.render(<RouterProvider router={router} />)
+    await sleep(10)
+  })
+  return router
 }
 
 test('unflagged people see the bell', async () => {
-  expect(await renderTopBar(false, true)).toContain('Bell')
+  await renderTopBar(false, true)
+  expect(container.textContent).toContain('Bell')
 })
 
 test('flagged people lose the bell', async () => {
-  const text = await renderTopBar(true, true)
-  expect(text).not.toContain('Bell')
-  expect(text).toContain('Activities')
+  await renderTopBar(true, true)
+  expect(container.textContent).not.toContain('Bell')
+  expect(container.textContent).toContain('Activities')
 })
 
 test('while the viewer loads, unflagged people see the placeholder bell', async () => {
@@ -78,4 +93,16 @@ test('while the viewer loads, unflagged people see the placeholder bell', async 
 test('while the viewer loads, flagged people see no bell at all', async () => {
   await renderTopBar(true, false)
   expect(container.querySelector('button[aria-label="Notifications"]')).toBeNull()
+})
+
+test('a flagged person who follows the digest link lands on the Notifications page', async () => {
+  const router = await renderTopBar(true, true, '/me/tasks?openNotifs=1&utm_medium=email')
+  expect(router.state.location.pathname).toBe('/notifications')
+  expect(router.state.location.searchStr).toBe('')
+})
+
+test('an unflagged person who follows the digest link stays on the page, where the bell opens', async () => {
+  const router = await renderTopBar(false, true, '/me/tasks?openNotifs=1')
+  expect(router.state.location.pathname).toBe('/me/tasks')
+  expect(container.textContent).toContain('Bell')
 })

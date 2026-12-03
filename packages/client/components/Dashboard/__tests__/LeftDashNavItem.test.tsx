@@ -5,9 +5,9 @@ import {createRoot, type Root} from 'react-dom/client'
 import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
 import {Notifications as NotificationsIcon} from '../../../ui/icons'
+import getAccessibleText from '../../../utils/__tests__/getAccessibleText'
 import sleep from '../../../utils/sleep'
 import LeftDashNavItem from '../LeftDashNavItem'
-import getAccessibleText from './getAccessibleText'
 
 let root: Root
 let container: HTMLElement

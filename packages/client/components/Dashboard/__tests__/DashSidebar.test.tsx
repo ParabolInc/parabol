@@ -5,9 +5,9 @@ import {createRoot, type Root} from 'react-dom/client'
 import type {DashSidebar_viewer$key} from '../../../__generated__/DashSidebar_viewer.graphql'
 import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
+import getAccessibleText from '../../../utils/__tests__/getAccessibleText'
 import sleep from '../../../utils/sleep'
 import DashSidebar from '../DashSidebar'
-import getAccessibleText from './getAccessibleText'
 
 let mockViewer: object
 let mockIsNotificationsEnabled: boolean

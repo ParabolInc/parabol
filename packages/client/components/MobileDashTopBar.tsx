@@ -5,6 +5,7 @@ import type {MobileDashTopBar_query$key} from '../__generated__/MobileDashTopBar
 import useFeatureLaunch from '../hooks/useFeatureLaunch'
 import useIsNotificationsEnabled from '../hooks/useIsNotificationsEnabled'
 import LaunchMenuGlow from './LaunchMenuGlow'
+import OpenNotifsRedirect from './OpenNotifsRedirect'
 import PlainButton from './PlainButton/PlainButton'
 import TopBarHelp from './TopBarHelp'
 import TopBarIcon from './TopBarIcon'
@@ -63,6 +64,7 @@ const MobileDashTopBar = (props: Props) => {
           ) : (
             <TopBarIcon inert icon='notifications' ariaLabel='Notifications' />
           ))}
+        {isNotificationsEnabled && viewer && <OpenNotifsRedirect />}
       </div>
     </div>
   )
