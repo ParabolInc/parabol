@@ -6,10 +6,7 @@ import type {ModelId} from '../../../embedder/ai_models/modelIdDefinitions'
 import {getEmbeddingsTableName} from '../../../embedder/getEmbeddingsTableName'
 import numberVectorToString from '../../../embedder/indexing/numberVectorToString'
 import {JobQueueError} from '../../../embedder/JobQueueError'
-import {
-  findRelatedDiscussions,
-  getStepAfterEmbeddingTopic
-} from '../../../embedder/workflows/findRelatedDiscussions'
+import {findRelatedDiscussions} from '../../../embedder/workflows/findRelatedDiscussions'
 import pickRelatedDiscussions from '../../../embedder/workflows/helpers/pickRelatedDiscussions'
 import {publishSimilarRetroTopics} from '../../../embedder/workflows/helpers/publishSimilarRetroTopics'
 import {getNewDataLoader} from '../../dataloader/getNewDataLoader'
@@ -29,7 +26,6 @@ jest.mock('../../../embedder/workflows/helpers/pickRelatedDiscussions', () => ({
 }))
 
 const HARRIER: ModelId = 'Parabol/harrier-oss-v1-270m-ONNX-INT8'
-const QWEN3: ModelId = 'Svenni551/Qwen3-Embedding-0.6B-ONNX-INT8'
 const PROMPT =
   'Instruct: Given a topic from a team retrospective, retrieve past topics about the same issue\nQuery: '
 const tableName = getEmbeddingsTableName(activeEmbeddingModelId)
@@ -280,11 +276,6 @@ it('retries when the embedding fails', async () => {
   expect(result).toBeInstanceOf(JobQueueError)
   expect((result as JobQueueError).retry).toBe(true)
   expect(publishSimilarRetroTopics).not.toHaveBeenCalled()
-})
-
-it('goes straight to related topics on a model with a prompt, and through rerank without one', () => {
-  expect(getStepAfterEmbeddingTopic(HARRIER)).toBe('findRelatedDiscussions')
-  expect(getStepAfterEmbeddingTopic(QWEN3)).toBe('getSimilarRetroTopics')
 })
 
 it('posts no comment when nothing is related', async () => {

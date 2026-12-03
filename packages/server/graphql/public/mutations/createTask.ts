@@ -10,8 +10,10 @@ import dndNoise from 'parabol-client/utils/dndNoise'
 import toTeamMemberId from 'parabol-client/utils/relay/toTeamMemberId'
 import generateUID from '../../../generateUID'
 import updatePrevUsedRepoIntegrationsCache from '../../../integrations/updatePrevUsedRepoIntegrationsCache'
+import getRecipientsOnTeam from '../../../notifications/getRecipientsOnTeam'
+import insertAndPublishNotifications from '../../../notifications/insertAndPublishNotifications'
 import getKysely from '../../../postgres/getKysely'
-import type {Task} from '../../../postgres/types/index.d'
+import type {Task, TeamMember} from '../../../postgres/types/index.d'
 import type {Notification} from '../../../postgres/types/pg'
 import {getUserId} from '../../../utils/authorization'
 import {convertToTipTap} from '../../../utils/convertToTipTap'
@@ -69,14 +71,14 @@ const validateTaskDiscussionId = async (
 }
 
 const handleAddTaskNotifications = async (
-  teamMembers: any[],
+  teamMembers: TeamMember[],
   task: Pick<Task, 'id' | 'content' | 'tags' | 'userId'>,
   viewerId: string,
   teamId: string,
   meetingId: string | undefined | null,
-  subOptions: {operationId: string; mutatorId: string}
+  subOptions: {operationId: string; mutatorId: string},
+  dataLoader: DataLoaderWorker
 ) => {
-  const pg = getKysely()
   const {id: taskId, content, tags, userId} = task
   const usersIdsToIgnore = await getUsersToIgnore(meetingId)
 
@@ -96,28 +98,35 @@ const handleAddTaskNotifications = async (
   }
 
   const jsonContent = JSON.parse(content)
-  getAllNodesAttributesByType<{id: string; label: string}>(jsonContent, 'mention')
+  const mentionedUserIds = getAllNodesAttributesByType<{id: string; label: string}>(
+    jsonContent,
+    'mention'
+  )
+    .map((mention) => mention.id)
     .filter(
-      (mention) =>
-        mention.id !== viewerId && mention.id !== userId && !usersIdsToIgnore.includes(mention.id)
+      (mentionedUserId) =>
+        mentionedUserId !== viewerId &&
+        mentionedUserId !== userId &&
+        !usersIdsToIgnore.includes(mentionedUserId)
     )
-    .forEach((mentionee) => {
-      notificationsToAdd.push({
-        id: generateUID(),
-        type: 'TASK_INVOLVES' as const,
-        userId: mentionee.id,
-        involvement: 'MENTIONEE',
-        taskId,
-        changeAuthorId,
-        teamId
-      })
+  const mentioneeIds = await getRecipientsOnTeam(mentionedUserIds, teamId, dataLoader)
+  mentioneeIds.forEach((mentioneeId) => {
+    notificationsToAdd.push({
+      id: generateUID(),
+      type: 'TASK_INVOLVES' as const,
+      userId: mentioneeId,
+      involvement: 'MENTIONEE',
+      taskId,
+      changeAuthorId,
+      teamId
     })
+  })
 
   const notificationIds = notificationsToAdd.map((n) => n.id!)
   const data = {taskId, notificationIds}
 
   if (notificationsToAdd.length) {
-    await pg.insertInto('Notification').values(notificationsToAdd).execute()
+    await insertAndPublishNotifications(notificationsToAdd, subOptions.mutatorId)
     notificationsToAdd.forEach((notification) => {
       publish(
         SubscriptionChannel.NOTIFICATION,
@@ -231,7 +240,8 @@ const createTask: MutationResolvers['createTask'] = async (
     {
       operationId,
       mutatorId
-    }
+    },
+    dataLoader
   ).catch(() => [] as string[])
 
   return {taskId, notificationIds}

@@ -6,6 +6,7 @@ import type {OrgAdminActionMenu_organization$key} from '../__generated__/OrgAdmi
 import type {OrgAdminActionMenu_organizationUser$key} from '../__generated__/OrgAdminActionMenu_organizationUser.graphql'
 import useMutationProps from '../hooks/useMutationProps'
 import SetOrgUserRoleMutation from '../mutations/SetOrgUserRoleMutation'
+import {OrgUserRoleLabel} from '../types/constEnums'
 import {Button} from '../ui/Button/Button'
 import {Menu} from '../ui/Menu/Menu'
 import {MenuContent} from '../ui/Menu/MenuContent'
@@ -80,7 +81,8 @@ export const OrgAdminActionMenu = (props: Props) => {
 
   const isOrgAdmin = role === 'ORG_ADMIN'
   const isBillingLeader = role === 'BILLING_LEADER'
-  const roleName = role === 'ORG_ADMIN' ? 'Org Admin' : 'Billing Leader'
+  const roleName =
+    role === 'ORG_ADMIN' ? OrgUserRoleLabel.ORG_ADMIN : OrgUserRoleLabel.BILLING_LEADER
   const canRemoveRole =
     role &&
     ((isViewerOrgAdmin && (!isSelf || !isViewerLastOrgAdmin)) ||
@@ -97,13 +99,19 @@ export const OrgAdminActionMenu = (props: Props) => {
     >
       <MenuContent align='end' sideOffset={4}>
         {isViewerOrgAdmin && !isOrgAdmin && (
-          <MenuItem onSelect={setRole('ORG_ADMIN')}>{'Promote to Org Admin'}</MenuItem>
+          <MenuItem
+            onSelect={setRole('ORG_ADMIN')}
+          >{`Promote to ${OrgUserRoleLabel.ORG_ADMIN}`}</MenuItem>
         )}
         {isViewerBillingLeaderPlus && !isOrgAdmin && !isBillingLeader && (
-          <MenuItem onSelect={setRole('BILLING_LEADER')}>{'Promote to Billing Leader'}</MenuItem>
+          <MenuItem
+            onSelect={setRole('BILLING_LEADER')}
+          >{`Promote to ${OrgUserRoleLabel.BILLING_LEADER}`}</MenuItem>
         )}
         {isViewerOrgAdmin && isOrgAdmin && (!isSelf || !isViewerLastOrgAdmin) && (
-          <MenuItem onSelect={setRole('BILLING_LEADER')}>{'Change to Billing Leader'}</MenuItem>
+          <MenuItem
+            onSelect={setRole('BILLING_LEADER')}
+          >{`Change to ${OrgUserRoleLabel.BILLING_LEADER}`}</MenuItem>
         )}
         {canRemoveRole && <MenuItem onSelect={setRole(null)}>{`Remove ${roleName} role`}</MenuItem>}
         {isSelf &&

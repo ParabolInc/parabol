@@ -69,4 +69,7 @@ type TeamSubscriptionPayload {
   UpdateTemplateCategoryPayload: UpdateTemplateCategoryPayload
   JoinTeamPayload: JoinTeamPayload
   SetJiraDisplayFieldIdsPayload: SetJiraDisplayFieldIdsPayload
+  ShareTeamPromptResponsesPayload: ShareTeamPromptResponsesPayload
+  UpsertTeamPromptResponsePayload: UpsertTeamPromptResponsePayload
+  SetTeamHealthResponsePayload: SetTeamHealthResponsePayload
 }

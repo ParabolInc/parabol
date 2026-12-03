@@ -12,6 +12,7 @@ graphql`
       id
       respondentCount
       respondentUserIds
+      isViewerComplete
     }
     stage {
       id

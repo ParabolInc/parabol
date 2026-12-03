@@ -1,0 +1,7 @@
+"""
+A page of the viewer's notifications, with opaque cursors
+"""
+type NotificationListConnection {
+  pageInfo: PageInfo!
+  edges: [NotificationListEdge!]!
+}

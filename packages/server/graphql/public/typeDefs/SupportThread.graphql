@@ -1,0 +1,31 @@
+"""
+A conversation between people in an organization and Parabol Support
+"""
+type SupportThread {
+  "supportThread:<code>"
+  id: ID!
+  "The organization the conversation is about"
+  organization: Organization!
+  "The first line of the first message"
+  subject: String!
+  status: SupportThreadStatusEnum!
+  "true if Parabol staff started it"
+  isStaffStarted: Boolean!
+  "Who started it. null if their account was deleted"
+  startedBy: SupportAuthor
+  "Who last marked it resolved. null while open"
+  resolvedBy: SupportAuthor
+  createdAt: DateTime!
+  "When its latest message, other than an internal note, was written"
+  lastMessageAt: DateTime!
+  "When it was last marked resolved. null while open"
+  resolvedAt: DateTime
+  "Everyone in the conversation, first added first"
+  members: [SupportAuthor!]!
+  "The messages, oldest first. Internal notes only for Parabol staff"
+  messages: [SupportMessage!]!
+  "The latest message other than an internal note"
+  lastMessage: SupportMessage
+  "Messages from others the viewer has not seen"
+  unreadCount: Int!
+}

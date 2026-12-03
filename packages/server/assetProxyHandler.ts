@@ -11,8 +11,10 @@ import type {AssetScopeEnum} from './graphql/public/resolverTypes'
 import uWSAsyncHandler from './graphql/uWSAsyncHandler'
 import {atlassianProxyHandler} from './integrations/jira/atlassianProxyHandler'
 import getKysely from './postgres/getKysely'
-import {getUserId, isTeamMember} from './utils/authorization'
+import {getUserId} from './utils/authorization'
 import {CipherId} from './utils/CipherId'
+import decodePlainPathSegments from './utils/decodePlainPathSegments'
+import {getActiveTeamIds} from './utils/getActiveTeamIds'
 import getAPIAuthToken from './utils/getAPIAuthToken'
 import getAPIGrant from './utils/getAPIGrant'
 import {canScopesReadAsset} from './utils/getAssetOwnerScope'
@@ -61,7 +63,9 @@ export const checkAccess = async (
       // all team avatars (not yet implemented) are visible to all users
       return true
     } else {
-      if (isTeamMember(authToken, scopeCode)) return true
+      const teamIds =
+        authToken?.aud === 'action' ? await getActiveTeamIds(viewerId) : authToken?.tms
+      if (teamIds?.includes(scopeCode)) return true
     }
   } else if (scope === 'Organization') {
     if (assetType === 'picture' || assetType === 'idpMetadata' || assetType === 'idpMetadata.xml') {
@@ -93,19 +97,9 @@ export const checkAccess = async (
   return false
 }
 
-const isPlainSegment = (segment: string) =>
-  segment !== '' && segment !== '.' && segment !== '..' && !/[\\/]/.test(segment)
-
 const decodePartialPath = (rawPath: string) => {
-  const rawSegments = rawPath.split('/')
-  if (rawSegments.length > 4) return null
-  let segments: string[]
-  try {
-    segments = rawSegments.map(decodeURIComponent)
-  } catch {
-    return null
-  }
-  return segments.every(isPlainSegment) ? (segments.join('/') as PartialPath) : null
+  const segments = decodePlainPathSegments(rawPath)
+  return segments && segments.length <= 4 ? (segments.join('/') as PartialPath) : null
 }
 
 const isUnauthenticated = (error: unknown) =>

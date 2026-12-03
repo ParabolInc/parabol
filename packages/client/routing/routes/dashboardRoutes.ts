@@ -1,5 +1,11 @@
-import {createRoute, lazyRouteComponent} from '@tanstack/react-router'
+import {createRoute, lazyRouteComponent, redirect} from '@tanstack/react-router'
 import dashboardQuery, {type DashboardQuery} from '../../__generated__/DashboardQuery.graphql'
+import idleMeetingsRouteQuery, {
+  type IdleMeetingsRouteQuery
+} from '../../__generated__/IdleMeetingsRouteQuery.graphql'
+import meetingsDashRouteQuery, {
+  type MeetingsDashRouteQuery
+} from '../../__generated__/MeetingsDashRouteQuery.graphql'
 import newMeetingSummaryQuery, {
   type NewMeetingSummaryQuery
 } from '../../__generated__/NewMeetingSummaryQuery.graphql'
@@ -13,11 +19,13 @@ import reportsRedirectQuery, {
 import shareTopicModalQuery, {
   type ShareTopicModalQuery
 } from '../../__generated__/ShareTopicModalQuery.graphql'
+import getIsActivitiesEnabled from '../../modules/activities/getIsActivitiesEnabled'
 import findReportPin from '../../modules/reports/findReportPin'
 import loadReportPageQuery from '../../modules/reports/loadReportPageQuery'
 import {parseReportPeriodParam} from '../../modules/reports/reportPeriodParam'
 import {readReportSpecParams} from '../../modules/reports/reportSpecParam'
 import {GQLID} from '../../utils/GQLID'
+import {hasStoredThemePreference} from '../../utils/themePreference'
 import {privateLayoutRoute} from './privateRoutes'
 
 export const dashboardLayoutRoute = createRoute({
@@ -28,7 +36,12 @@ export const dashboardLayoutRoute = createRoute({
     if (!atmosphere.authObj) return {queryRef: null}
     // relay-compiler strips null literals (facebook/relay#4488), so null rides in as a variable
     const variables = {first: 5, nullId: null}
-    return {queryRef: await queryRefs.load<DashboardQuery>(dashboardQuery, variables)}
+    // The top bar and sidebar draw at once and fill in as the shell's query answers, so no page waits for it.
+    // A device with no stored theme waits anyway, because the shell says which theme to draw in
+    if (!hasStoredThemePreference()) {
+      return {queryRef: await queryRefs.load<DashboardQuery>(dashboardQuery, variables)}
+    }
+    return {queryRef: queryRefs.start<DashboardQuery>(dashboardQuery, variables)}
   },
   component: lazyRouteComponent(
     () => import(/* webpackChunkName: 'DashboardLayout' */ '../../components/DashboardLayout')
@@ -37,8 +50,35 @@ export const dashboardLayoutRoute = createRoute({
 export const meetingsRoute = createRoute({
   getParentRoute: () => dashboardLayoutRoute,
   path: 'meetings',
+  loader: async ({context: {queryRefs}}) => ({
+    queryRef: await queryRefs.load<MeetingsDashRouteQuery>(meetingsDashRouteQuery, {})
+  }),
+  // The page that links home stays up until the meetings arrive
+  pendingMs: Number.POSITIVE_INFINITY,
   component: lazyRouteComponent(
     () => import(/* webpackChunkName: 'MeetingsDash' */ '../../components/MeetingsDashRoute')
+  )
+})
+export const meetingsIdleRoute = createRoute({
+  getParentRoute: () => dashboardLayoutRoute,
+  path: 'meetings/idle',
+  loader: async ({context: {atmosphere, queryRefs}}) => {
+    const queryRef = await queryRefs.load<IdleMeetingsRouteQuery>(
+      idleMeetingsRouteQuery,
+      {},
+      {fetchPolicy: 'network-only'}
+    )
+    const flagRead = await atmosphere.fetchQuery<IdleMeetingsRouteQuery>(idleMeetingsRouteQuery, {})
+    if (flagRead instanceof Error || !getIsActivitiesEnabled(flagRead.viewer.organizations)) {
+      throw redirect({to: '/meetings', search: true, replace: true})
+    }
+    return {queryRef}
+  },
+  component: lazyRouteComponent(
+    () =>
+      import(
+        /* webpackChunkName: 'IdleMeetingsRoute' */ '../../modules/activities/IdleMeetingsRoute'
+      )
   )
 })
 // Outside the team route, whose query sends people without access to the team elsewhere
@@ -79,10 +119,11 @@ export const pageRoute = createRoute({
   getParentRoute: () => dashboardLayoutRoute,
   path: 'pages/$pageSlug',
   // A public page loads signed out too
-  loader: async ({context: {queryRefs}, params: {pageSlug}}) => {
+  loader: async ({context: {atmosphere, queryRefs}, params: {pageSlug}}) => {
     // The slug ends in the page's code, after a readable title
     const pageId = GQLID.toKey(pageSlug.slice(pageSlug.lastIndexOf('-') + 1), 'page')
-    return {pageId, queryRef: await queryRefs.load<PageEntryQuery>(pageEntryQuery, {pageId})}
+    const variables = {pageId, isSignedIn: !!atmosphere.authObj}
+    return {pageId, queryRef: await queryRefs.load<PageEntryQuery>(pageEntryQuery, variables)}
   },
   component: lazyRouteComponent(
     () => import(/* webpackChunkName: 'PageRoute' */ '../../modules/pages/PageRoute')
@@ -162,11 +203,7 @@ export const meetingSummaryRoute = createRoute({
   getParentRoute: () => dashboardLayoutRoute,
   path: 'new-summary/$meetingId',
   loader: async ({context: {queryRefs}, params: {meetingId}}) => ({
-    queryRef: await queryRefs.load<NewMeetingSummaryQuery>(newMeetingSummaryQuery, {
-      meetingId,
-      first: 5,
-      nullId: null
-    })
+    queryRef: await queryRefs.load<NewMeetingSummaryQuery>(newMeetingSummaryQuery, {meetingId})
   }),
   component: lazyRouteComponent(
     () =>

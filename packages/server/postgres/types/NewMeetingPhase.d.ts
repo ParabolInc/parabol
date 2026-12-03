@@ -53,6 +53,8 @@ export interface ReflectStage extends GenericMeetingStage {
   phaseType: 'reflect'
 }
 
+// a retro's Team Health stage. Older retros ran a one-question pulse here, with labels to vote on.
+// Without labels, the stage shows the retro's Team Health check instead
 export interface TeamHealthStage extends GenericMeetingStage {
   phaseType: 'TEAM_HEALTH'
   votes: {
@@ -160,6 +162,8 @@ export interface ReflectPhase extends GenericMeetingPhase {
 export interface TeamHealthPhase extends GenericMeetingPhase {
   phaseType: 'TEAM_HEALTH'
   stages: [TeamHealthStage]
+  // in a retro, the Team Health check this phase showed, saved once the retro is done with it
+  teamHealthMeetingId?: string | null
 }
 
 export interface TeamPromptResponsesPhase extends GenericMeetingPhase {

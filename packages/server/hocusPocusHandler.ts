@@ -7,6 +7,7 @@ import {redisHocusPocus} from './hocusPocus'
 import {websocketMessagesDropped} from './metricsHandler'
 import {Logger} from './utils/Logger'
 import parseSessionId from './utils/parseSessionId'
+import rejectCrossOriginRequest from './utils/rejectCrossOriginRequest'
 import rejectNonWebSocketUpgrade from './utils/rejectNonWebSocketUpgrade'
 import {runWithLogContext} from './utils/requestLogContext'
 import type {SerializedHTTPRequest} from './utils/tiptap/RedisServerAffinity'
@@ -30,6 +31,7 @@ export const hocusPocusHandler: WebSocketBehavior<HocusPocusSocketData> = {
   compression: uws.SHARED_COMPRESSOR | uws.SHARED_DECOMPRESSOR,
   upgrade(res, req, context) {
     if (rejectNonWebSocketUpgrade(res, req)) return
+    if (rejectCrossOriginRequest(res, req)) return
     // a server handing its documents to the others must not take them back
     if (getIsRefusingSockets()) {
       res.end()

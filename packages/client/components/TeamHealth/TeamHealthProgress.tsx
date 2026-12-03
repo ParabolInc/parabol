@@ -1,4 +1,5 @@
 import {cn} from '../../ui/cn'
+import formatNameList from '../../utils/formatNameList'
 import Avatar from '../Avatar/Avatar'
 
 interface Respondent {
@@ -20,11 +21,6 @@ interface Props {
 
 // beyond this the row wraps into a wall of faces, so the rest collapse into a +N chip
 const MAX_AVATARS = 8
-
-const nameListFormatter =
-  Intl.ListFormat !== undefined
-    ? new Intl.ListFormat('en', {style: 'long', type: 'conjunction'})
-    : {format: (names: string[]) => names.join(', ')} // fallback for safari pre Big Sur
 
 const TeamHealthProgress = (props: Props) => {
   const {respondentCount, respondentUserIds, respondents, className} = props
@@ -86,9 +82,7 @@ const TeamHealthProgress = (props: Props) => {
         {respondentCount} of {total} teammates voted
       </div>
       {pendingNames.length > 0 && (
-        <div className='text-fg-muted text-sm'>
-          Still waiting on {nameListFormatter.format(pendingNames)}
-        </div>
+        <div className='text-fg-muted text-sm'>Still waiting on {formatNameList(pendingNames)}</div>
       )}
     </div>
   )

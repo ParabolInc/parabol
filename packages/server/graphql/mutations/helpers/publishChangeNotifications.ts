@@ -1,16 +1,19 @@
 import {getAllNodesAttributesByType} from '../../../../client/shared/tiptap/getAllNodesAttributesByType'
 import generateUID from '../../../generateUID'
-import getKysely from '../../../postgres/getKysely'
+import getRecipientsOnTeam from '../../../notifications/getRecipientsOnTeam'
+import insertAndPublishNotifications from '../../../notifications/insertAndPublishNotifications'
 import type {Task} from '../../../postgres/types'
 import type {TaskInvolvesNotification} from '../../../postgres/types/Notification'
+import type {DataLoaderWorker} from '../../graphql'
 
 const publishChangeNotifications = async (
   task: Task,
   oldTask: Task,
   changeUser: {id: string; email: string},
-  usersToIgnore: string[]
+  usersToIgnore: string[],
+  dataLoader: DataLoaderWorker,
+  mutatorId?: string
 ) => {
-  const pg = getKysely()
   const changeAuthorId = `${changeUser.id}::${task.teamId}`
   const oldContentJSON = JSON.parse(oldTask.content)
   const contentJSON = JSON.parse(task.content)
@@ -21,7 +24,11 @@ const publishChangeNotifications = async (
     : getAllNodesAttributesByType<{id: string}>(oldContentJSON, 'mention').map(({id}) => id)
   const mentions = isPrivate
     ? []
-    : getAllNodesAttributesByType<{id: string}>(contentJSON, 'mention').map(({id}) => id)
+    : await getRecipientsOnTeam(
+        getAllNodesAttributesByType<{id: string}>(contentJSON, 'mention').map(({id}) => id),
+        task.teamId,
+        dataLoader
+      )
   // intersect the mentions to get the ones to add and remove
   const userIdsToRemove = oldMentions.filter((userId) => !mentions.includes(userId))
   const notificationsToAdd = mentions
@@ -63,10 +70,8 @@ const publishChangeNotifications = async (
   }
 
   // update changes in the db
-  if (notificationsToAdd.length) {
-    await pg.insertInto('Notification').values(notificationsToAdd).execute()
-  }
-  return {notificationsToAdd}
+  const insertedNotifications = await insertAndPublishNotifications(notificationsToAdd, mutatorId)
+  return {notificationsToAdd: insertedNotifications}
 }
 
 export default publishChangeNotifications

@@ -34,7 +34,7 @@ const Header = (props: Props) => {
           <td align={align ?? 'left'} style={cellStyle}>
             <a style={linkStyle} href={dashURL}>
               <img
-                alt='Parabol, Inc. Logo'
+                alt='Parabol Logo'
                 height={42}
                 src={`${ExternalLinks.EMAIL_CDN}email-header-branding-color@3x.png`}
                 style={imageStyle}

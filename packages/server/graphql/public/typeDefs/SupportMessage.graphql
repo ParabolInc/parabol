@@ -1,0 +1,14 @@
+type SupportMessage {
+  "supportMessage:<code>"
+  id: ID!
+  "null if the author's account was deleted"
+  author: SupportAuthor
+  "The rich-text body, Prosemirror JSON serialised as a string"
+  content: String!
+  "The body without formatting, up to 2000 characters"
+  plaintextContent: String!
+  "true for a note only Parabol staff see"
+  isInternal: Boolean!
+  source: SupportMessageSourceEnum!
+  createdAt: DateTime!
+}

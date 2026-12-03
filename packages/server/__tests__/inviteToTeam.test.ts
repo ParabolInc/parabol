@@ -553,18 +553,18 @@ test('Accepted invite token cannot be reused after leaving the team', async () =
   expect(acceptResult).toMatchObject({data: {acceptTeamInvitation: {team: {id: teamId}}}})
 
   // User2 leaves the team
-  const teamMemberId = `${user2Id}::${teamId}`
-  await sendPublic({
+  const left = await sendPublic({
     query: `
-      mutation RemoveTeamMember($teamMemberId: ID!) {
-        removeTeamMember(teamMemberId: $teamMemberId) {
+      mutation RemoveTeamMember($teamId: ID!, $userId: ID!) {
+        removeTeamMember(teamId: $teamId, userId: $userId) {
           __typename
         }
       }
     `,
-    variables: {teamMemberId},
+    variables: {teamId, userId: user2Id},
     cookie: user2Cookie
   })
+  expect(left.errors).toBeUndefined()
 
   // User2 tries to accept the same invite token again — should fail
   const reAcceptResult = await sendPublic({

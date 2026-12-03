@@ -6,6 +6,7 @@ It runs the whole stack as 1 foreground process, so ctrl+c stops everything.
 - A git worktree that has no `.env` yet gets a copy of the one in the main checkout
 - `pnpm install --frozen-lockfile` runs before any task starts, so `node_modules` catches up with a pull or a branch switch that changed dependencies
 - If `PORT` & `SOCKET_PORT` are taken, e.g. by the stack of another worktree, both move up by 10 until they are free
+- `https://localhost` uses the certificate in `~/.parabol-dev-cert` when it exists, so browsers trust it in every worktree. See [Installation](../README.md#installation) to create it
 - `pnpm dev --isolated` gives the checkout its own database (`<POSTGRES_DB>_<directory name>`), its own valkey db, local file storage & the debug mailer
 - `pnpm dev --mattermost` also runs the Mattermost plugin dev server
 - `DEV_RUN_ONLY` runs a subset of the tasks. It is a comma-separated list of: Webpack Servers, Socket Server, Embedder, Dev Server, Flush Valkey, PG Migrations, Relay Compiler, GraphQL Codegen, Kysely Codegen

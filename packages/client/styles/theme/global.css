@@ -181,6 +181,7 @@
   --color-surface-topbar: var(--color-grape-700);
   --color-surface-input: var(--color-white);
   --color-surface-nav-active: var(--color-slate-300);
+  --color-surface-row-picked: var(--color-slate-300);
   /* hover matches the selected fill so a hovered row reads the same as the
      selected one; the selected row is set apart by its accent border */
   --color-surface-nav-hover: var(--color-slate-300);
@@ -475,6 +476,8 @@
   --color-surface-topbar: var(--color-grape-800);
   --color-surface-input: var(--color-grape-950);
   --color-surface-nav-active: var(--color-grape-750);
+  /* picked rows sit below the card because surface-nav-active equals it */
+  --color-surface-row-picked: var(--color-grape-800);
   /* hover matches the selected fill; the selected row is set apart by its accent border */
   --color-surface-nav-hover: var(--color-grape-750);
   /* translucent, so it lightens whatever row fill sits under it (hover or active) */
@@ -562,6 +565,7 @@
   --color-surface-topbar: var(--color-grape-700);
   --color-surface-input: var(--color-white);
   --color-surface-nav-active: var(--color-slate-300);
+  --color-surface-row-picked: var(--color-slate-300);
   /* hover matches the selected fill so a hovered row reads the same as the
      selected one; the selected row is set apart by its accent border */
   --color-surface-nav-hover: var(--color-slate-300);
@@ -712,7 +716,7 @@
     2) prevent a horizontal scrollbar from causing a vertical scrollbar due to the 100vh
   */
   #root {
-    @apply m-0 h-screen w-full bg-surface-app p-0;
+    @apply m-0 h-dvh w-full bg-surface-app p-0;
   }
 
   *,

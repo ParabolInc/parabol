@@ -13,8 +13,7 @@
 - **PGAdmin:** available on 5050 with credentials on the `.env` file. Connect using the values of `PGADMIN_DEFAULT_EMAIL` and `PGADMIN_DEFAULT_PASSWORD` from the `.env`. Data mounted on a volume pgadmin-data.
 - **Valkey:** available on 6379 with the data mounted on a volume valkey-data.
 - **Redis Commander:** available on 8081.
-- **Text Embedding Inference:** toolkit to deploy and serve open source text embeddings and sequence classification models. Exposed on 3040. More information in [their Github](https://github.com/huggingface/text-embeddings-inference).
-- **Harrier Text Embedding Inference:** serves the Harrier model on 3041. It only starts with `COMPOSE_PROFILES=harrier pnpm db:start`.
+- **Text Embedding Inference:** serves the Harrier embedding model on 3041. More information in [their Github](https://github.com/huggingface/text-embeddings-inference).
 
 ### Configue PGAdmin
 

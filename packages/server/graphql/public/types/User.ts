@@ -20,8 +20,11 @@ import {
 import {getEmbeddingsTableName} from '../../../../embedder/getEmbeddingsTableName'
 import {numberVectorToString} from '../../../../embedder/indexing/numberVectorToString'
 import type MeetingTemplate from '../../../database/types/MeetingTemplate'
+import getUnreadNotificationCount from '../../../notifications/getUnreadNotificationCount'
 import {validateOAuthAuthorizationRequest} from '../../../oauth2/validateOAuthAuthorizationRequest'
 import getKysely from '../../../postgres/getKysely'
+import isNotificationVisible from '../../../postgres/isNotificationVisible'
+import getVisibleNotification from '../../../postgres/queries/getVisibleNotification'
 import {
   selectNewMeetings,
   selectNotifications,
@@ -29,6 +32,8 @@ import {
   selectTasks
 } from '../../../postgres/select'
 import type {Oauthscopeenum} from '../../../postgres/types/pg'
+import getSupportThreadMember from '../../../support/getSupportThreadMember'
+import SupportThreadId from '../../../support/SupportThreadId'
 import {getUserId, isSuperUser, isTeamMember} from '../../../utils/authorization'
 import type {FeatureFlagName} from '../../../utils/featureFlags'
 import getDomainFromEmail from '../../../utils/getDomainFromEmail'
@@ -36,8 +41,10 @@ import getMonthlyStreak from '../../../utils/getMonthlyStreak'
 import getSAMLURLFromEmail from '../../../utils/getSAMLURLFromEmail'
 import getUserDetail from '../../../utils/getUserDetail'
 import {getUserSocketCount} from '../../../utils/getUserSocketCount'
+import isDomainJoinRequestExpired from '../../../utils/isDomainJoinRequestExpired'
 import logError from '../../../utils/logError'
 import standardError from '../../../utils/standardError'
+import getWhatsNewForUser from '../../../whatsNew/getWhatsNewForUser'
 import errorFilter from '../../errorFilter'
 import type {DataLoaderWorker} from '../../graphql'
 import isValid from '../../isValid'
@@ -47,6 +54,7 @@ import connectionFromTasks from '../../queries/helpers/connectionFromTasks'
 import connectionFromTemplateArray from '../../queries/helpers/connectionFromTemplateArray'
 import {aiPrompts} from '../fields/aiPrompts'
 import {invoices} from '../fields/invoices'
+import {notificationList} from '../fields/notificationList'
 import {pageInsights} from '../fields/pageInsights'
 import {pages} from '../fields/pages'
 import {search} from '../fields/search'
@@ -194,12 +202,18 @@ const User: ReqResolvers<'User'> = {
       }
     }
   },
+  notificationList,
+  unreadNotificationCount: (_source, _args, {authToken}) =>
+    getUnreadNotificationCount(getUserId(authToken), authToken.tms),
+  notification: (_source, {id}, {authToken}) =>
+    getVisibleNotification(id, getUserId(authToken), authToken.tms),
   notifications: async (_source, {first, after, types}, {authToken}) => {
     const userId = getUserId(authToken)
     const hasTypes = types ? types.length > 0 : false
     // TODO consider moving the requestedFields to all queries
     const nodesPlus1 = await selectNotifications()
       .where('userId', '=', userId)
+      .where(isNotificationVisible(authToken.tms))
       .$if(hasTypes, (qb) => qb.where('type', 'in', types!))
       .$if(!!after, (qb) => qb.where('createdAt', '<', after!))
       .orderBy('createdAt', 'desc')
@@ -221,6 +235,7 @@ const User: ReqResolvers<'User'> = {
       }
     }
   },
+  whatsNew: ({id: userId}, _args, {dataLoader}) => getWhatsNewForUser(userId, dataLoader),
   tasks: async (
     _source,
     {first, after, userIds, teamIds, archived, statusFilters, filterQuery, includeUnassigned},
@@ -295,8 +310,6 @@ const User: ReqResolvers<'User'> = {
     const socketCount = await getUserSocketCount(userId)
     return Number(socketCount) > 0
   },
-
-  isPatientZero: ({isPatient0}) => isPatient0,
 
   isRemoved: ({isRemoved}) => !!isRemoved,
 
@@ -679,7 +692,7 @@ const User: ReqResolvers<'User'> = {
       .get('domainJoinRequests')
       .load(DomainJoinRequestId.split(requestId))
     const domain = getDomainFromEmail(email)
-    if (!request || domain !== request.domain) {
+    if (!request || domain !== request.domain || isDomainJoinRequestExpired(request)) {
       return null
     }
     return request
@@ -739,14 +752,7 @@ const User: ReqResolvers<'User'> = {
       return activity.scope !== 'TEAM' || teamIds.includes(activity.teamId)
     })
 
-    if (!__PRODUCTION__) {
-      if (parabolActivities!.length + allUserActivities.length > first) {
-        throw new GraphQLError(
-          'Please implement pagination for User.activities or increase `first` for the query',
-          {extensions: {code: 'INTERNAL_SERVER_ERROR'}}
-        )
-      }
-    } else if (parabolActivities!.length + allUserActivities.length > 1000) {
+    if (parabolActivities!.length + allUserActivities.length > 1000) {
       logError(new Error('User.activities exceeds 1000 activities'), {
         userId,
         extras: {
@@ -757,11 +763,12 @@ const User: ReqResolvers<'User'> = {
     const getScore = (activity: MeetingTemplate, teamIds: string[]) => {
       const SEASONAL = 1 << 8 // put seasonal templates at the top
       const IS_STANDUP = 1 << 7 // prioritize standups but less than seasonal
-      const USED_LAST_90 = 1 << 7 // next, show all templates used within the last 90 days
-      const ON_TEAM = 1 << 6 // tiebreak by putting team templates first
-      const ON_ORG = 1 << 5 // then org templates
-      const IS_FREE = 1 << 4 // then free parabol templates
-      const USED_LAST_30 = 1 << 3 // tiebreak on being used in last 30
+      const ON_TEAM = 1 << 6 // then the viewer's teams' own templates
+      const ON_ORG = 1 << 5 // then their orgs' templates
+      // lastUsedAt counts every team's use, so for parabol templates it reads as popularity
+      const USED_LAST_90 = 1 << 4 // then templates used within the last 90 days
+      const IS_FREE = 1 << 3 // then free parabol templates
+      const USED_LAST_30 = 1 << 2 // tiebreak on being used in last 30
       const {hideStartingAt, teamId, orgId, lastUsedAt, isFree} = activity
       const isStandup = activity.type === 'teamPrompt'
       const isSeasonal = !!hideStartingAt
@@ -786,7 +793,7 @@ const User: ReqResolvers<'User'> = {
         sortOrder: getScore(activity, teamIds)
       }))
       .filter((activity) => !type || activity.type === type)
-      .sort((a, b) => (a.sortOrder > b.sortOrder ? -1 : 1))
+      .sort((a, b) => b.sortOrder - a.sortOrder)
     return connectionFromTemplateArray(allActivities, first, after)
   },
   templateSearch: async ({id: userId}, {search}, {authToken, dataLoader, resourceGrants}) => {
@@ -919,7 +926,20 @@ const User: ReqResolvers<'User'> = {
     if ('error' in authorization) return null
     const {provider, scopes} = authorization
     return {name: provider.name, scopes, redirectUri: request.redirectUri}
-  }
+  },
+  supportThreads: async ({id: userId}, {status}, {authToken, dataLoader}) => {
+    const threads = await dataLoader.get('supportThreadsByUserId').load(userId)
+    const members = await Promise.all(
+      threads.map(({id}) => getSupportThreadMember(id, userId, authToken, dataLoader))
+    )
+    return threads.filter((thread, idx) => members[idx] && (!status || thread.status === status))
+  },
+  supportThread: async (_source, {id}, {dataLoader}) => {
+    const threadId = SupportThreadId.split(id)
+    if (threadId === null) return null
+    return (await dataLoader.get('supportThreads').load(threadId)) ?? null
+  },
+  supportInbox: () => ({})
 }
 
 export default User

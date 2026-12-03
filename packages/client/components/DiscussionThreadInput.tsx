@@ -81,6 +81,7 @@ const DiscussionThreadInput = (props: Props) => {
   const viewer = useFragment(
     graphql`
       fragment DiscussionThreadInput_viewer on User {
+        id
         picture
         preferredName
       }
@@ -109,7 +110,7 @@ const DiscussionThreadInput = (props: Props) => {
     `,
     discussionRef
   )
-  const {picture, preferredName} = viewer
+  const {picture} = viewer
   const isReply = !!props.isReply
   const isDisabled = !!props.isDisabled
   const {
@@ -188,8 +189,7 @@ const DiscussionThreadInput = (props: Props) => {
     editor?.commands.clearOnSubmit()
     clearReplyingTo()
   }
-  const addTask = (content?: string) => {
-    const {viewerId} = atmosphere
+  const addTask = (content?: string, userId = viewerId) => {
     const threadParentId = replyingTo?.threadParentId ?? replyingTo?.id
     const newTask = {
       status: 'active',
@@ -199,7 +199,7 @@ const DiscussionThreadInput = (props: Props) => {
       meetingId,
       threadParentId,
       threadSortOrder: getMaxSortOrder() + SORT_STEP,
-      userId: viewerId,
+      userId,
       teamId
     } as const
     CreateTaskMutation(atmosphere, {newTask}, {})
@@ -220,8 +220,8 @@ const DiscussionThreadInput = (props: Props) => {
     setTaskDraft?.((draft) => draft && {...draft, isOpen: false})
     editor?.commands.focus('end')
   }
-  const createTask = (content: string) => {
-    addTask(content)
+  const createTask = (content: string, userId: string) => {
+    addTask(content, userId)
     closeTaskDraft()
   }
 
@@ -274,8 +274,7 @@ const DiscussionThreadInput = (props: Props) => {
       {hasTabs && hasTaskDraft && (
         <DiscussionTaskDraft
           isOpen={activeTab === 'task'}
-          picture={picture}
-          preferredName={preferredName}
+          viewer={viewer}
           teamId={teamId}
           onCancel={closeTaskDraft}
           onCreate={createTask}

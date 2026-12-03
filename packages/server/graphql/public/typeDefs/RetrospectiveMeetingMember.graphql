@@ -7,14 +7,6 @@ type RetrospectiveMeetingMember implements MeetingMember {
   """
   id: ID!
 
-  """
-  true if present, false if absent, else null
-  """
-  isCheckedIn: Boolean
-    @deprecated(
-      reason: "Members are checked in when they enter the meeting now & not created beforehand"
-      deletionDate: "2026-12-02"
-    )
   meetingId: ID!
   meetingType: MeetingTypeEnum!
   teamId: ID!
@@ -23,16 +15,18 @@ type RetrospectiveMeetingMember implements MeetingMember {
   userId: ID!
 
   """
-  The last time a meeting was updated (stage completed, finished, etc)
+  The last time a meeting was updated (stage completed, finished, etc). Null unless the viewer is
+  this member
   """
-  updatedAt: DateTime!
+  updatedAt: DateTime
 
   """
   The tasks assigned to members during the meeting
   """
   tasks: [Task!]!
   """
-  The number of votes this member has left to cast in the voting phase
+  The number of votes this member has left to cast in the voting phase. Null unless the viewer is
+  this member
   """
-  votesRemaining: Int!
+  votesRemaining: Int
 }

@@ -15,6 +15,7 @@ import {Logger} from '../utils/Logger'
 import {getVisibleUserIds} from './getVisibleUserIds'
 import {logSCIMRequest} from './logSCIMRequest'
 import {mapGroupToSCIM} from './mapToSCIM'
+import publishAuthTokens from './publishAuthTokens'
 import {reservedUserIds} from './reservedIds'
 import {SCIMContext} from './SCIMContext'
 
@@ -34,7 +35,7 @@ const createEmptyTeam = async (team: Team) => {
         id: generateUID(),
         teamId,
         meetingType: 'retrospective',
-        phaseTypes: ['checkin', 'TEAM_HEALTH', 'updates', 'reflect', 'group', 'vote', 'discuss'],
+        phaseTypes: ['checkin', 'updates', 'reflect', 'group', 'vote', 'discuss'],
         disableAnonymity: false,
         maxVotesPerGroup: MeetingSettingsThreshold.RETROSPECTIVE_MAX_VOTES_PER_GROUP_DEFAULT,
         totalVotes: MeetingSettingsThreshold.RETROSPECTIVE_TOTAL_VOTES_DEFAULT,
@@ -92,11 +93,13 @@ const applyMembers = async (
     (m) => visibleUserIds.includes(m.userId) && !members.some((member) => member.value === m.userId)
   )
 
+  const addedUserIds: string[] = []
   if (existingMembers.length === 0 && toAdd.length > 0) {
     // If there are no existing members, we need to add the first one as lead
     // We also unarchive the team, because empty teams are always archived
     const teamLead = toAdd.shift()!
     await acceptTeamInvitation(team, teamLead.value, dataLoader, true)
+    addedUserIds.push(teamLead.value)
     const pg = getKysely()
     await pg.updateTable('Team').set({isArchived: false}).where('id', '=', team.id).execute()
   }
@@ -105,6 +108,7 @@ const applyMembers = async (
     toAdd.map(async (member) => {
       try {
         await acceptTeamInvitation(team, member.value, dataLoader)
+        addedUserIds.push(member.value)
       } catch (e) {
         Logger.error(`Failed to add user ${member.value} to team ${group.id}: ${e}`)
       }
@@ -112,9 +116,11 @@ const applyMembers = async (
   )
 
   // Add before removing, so replacing every member hands the lead to a new member instead of archiving the team
+  const departedUserIds: string[] = []
   if (toRemove.length > 0) {
     const userIdsToRemove = toRemove.map(({userId}) => userId)
     const {removedUserIds} = await removeTeamMembers(group.id, userIdsToRemove, {}, dataLoader)
+    departedUserIds.push(...removedUserIds)
     const notRemovedUserIds = userIdsToRemove.filter((userId) => !removedUserIds.includes(userId))
     if (notRemovedUserIds.length > 0) {
       Logger.error(`Failed to remove users ${notRemovedUserIds.join(', ')} from team ${group.id}`)
@@ -122,6 +128,7 @@ const applyMembers = async (
   }
 
   dataLoader.get('teamMembersByTeamId').clear(group.id)
+  await publishAuthTokens([...addedUserIds, ...departedUserIds], dataLoader)
   return group
 }
 
@@ -237,6 +244,7 @@ SCIMMY.Resources.declare(SCIMMY.Resources.Group).ingress(
         } else {
           await createTeamAndLeader(teamLead, validNewTeam, dataLoader)
           await applyMembers({...instance, id: teamId}, saml, dataLoader)
+          await publishAuthTokens([teamLead.id], dataLoader)
         }
 
         return mapGroupToSCIM(validNewTeam, saml, dataLoader)

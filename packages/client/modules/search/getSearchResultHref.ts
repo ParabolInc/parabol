@@ -1,14 +1,8 @@
 import graphql from 'babel-plugin-relay/macro'
 import {readInlineData} from 'relay-runtime'
 import type {getSearchResultHref_page$key} from '../../__generated__/getSearchResultHref_page.graphql'
-import {getPageSlug} from '../../tiptap/getPageSlug'
+import getPagePath from '../../tiptap/getPagePath'
 import {getSyncedBlockHash} from '../../tiptap/syncedBlockHash'
-import {GQLID} from '../../utils/GQLID'
-
-const getPagePath = (id: string, title: string | null | undefined) => {
-  const [pageCode] = GQLID.fromKey(id)
-  return {pageCode: Number(pageCode), path: `/pages/${getPageSlug(Number(pageCode), title)}`}
-}
 
 export const getSearchResultHref = (pageRef: getSearchResultHref_page$key) => {
   const page = readInlineData(

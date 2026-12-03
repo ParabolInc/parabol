@@ -1,4 +1,4 @@
-import type {FindStageByIdPhase} from './findStageById'
+import type {FindStageByIdPhase, FindStageByIdStage} from './findStageById'
 
 const findStageBeforeId = <T extends FindStageByIdPhase>(
   phases: readonly T[] | null | undefined,
@@ -10,7 +10,7 @@ const findStageBeforeId = <T extends FindStageByIdPhase>(
     const phase = phases[ii]!
     const {stages} = phase
     for (let jj = stages.length - 1; jj >= 0; jj--) {
-      const stage = stages[jj]!
+      const stage = stages[jj] as T['stages'][number] & FindStageByIdStage
       if (stageFound) {
         return {phase, stage}
       }

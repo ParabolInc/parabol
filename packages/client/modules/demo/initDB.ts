@@ -402,6 +402,7 @@ const initDemoTeam = (
     teamMembers,
     tasks: {edges: [], pageInfo: {endCursor: null, hasNextPage: false}},
     qualAIMeetingsCount: 0,
+    recentOrgServices: [],
     autoAssignFacilitator: false,
     facilitatorRotation: [],
     viewerTeamMember: null
@@ -605,6 +606,7 @@ const initNewMeeting = (
     templateId: 'startStopContinueTemplate',
     nextAutoGroupThreshold: null,
     prevMeeting: null,
+    teamHealthMeeting: null,
     scheduledEndTime: null,
     viewerMeetingMember,
     reflectionGroups: [] as any[],

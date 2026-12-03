@@ -1,15 +1,15 @@
-import {Link, useNavigate} from '@tanstack/react-router'
+import {Link} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
 import {motion} from 'motion/react'
 import {useState} from 'react'
 import {useFragment} from 'react-relay'
 import {Lock, TaskAlt} from '~/ui/icons'
 import type {MeetingCard_meeting$key} from '../__generated__/MeetingCard_meeting.graphql'
-import useAtmosphere from '../hooks/useAtmosphere'
 import useBreakpoint from '../hooks/useBreakpoint'
 import useMeetingMemberAvatars from '../hooks/useMeetingMemberAvatars'
 import {useMeetingSeriesDate} from '../hooks/useMeetingSeriesDate'
-import useStartMeetingSeriesNowMutation from '../mutations/useStartMeetingSeriesNowMutation'
+import useMeetingTurnStatus from '../hooks/useMeetingTurnStatus'
+import useStartSeriesNow from '../hooks/useStartSeriesNow'
 import {Breakpoint, ElementWidth} from '../types/constEnums'
 import {cn} from '../ui/cn'
 import {Menu} from '../ui/Menu/Menu'
@@ -31,6 +31,7 @@ import CardButton from './CardButton'
 import {EditMeetingSeriesModal} from './EditMeetingSeriesModal'
 import IconLabel from './IconLabel'
 import MeetingCardOptionsMenuRoot from './MeetingCardOptionsMenuRoot'
+import MeetingCardPresence from './MeetingCardPresence'
 import MeetingSeriesManager from './MeetingSeriesManager'
 import {EndRecurringMeetingModal} from './Recurrence/EndRecurringMeetingModal'
 import StartMeetingSeriesNowDialog from './StartMeetingSeriesNowDialog'
@@ -41,14 +42,16 @@ const STACK_OFFSET_TOP = {0: 3, 1: 2} as const
 
 interface Props {
   meeting: MeetingCard_meeting$key
+  showViewerTurn?: boolean
 }
 
 const MeetingCard = (props: Props) => {
-  const {meeting: meetingRef} = props
+  const {meeting: meetingRef, showViewerTurn = false} = props
   const meeting = useFragment(
     graphql`
       fragment MeetingCard_meeting on NewMeeting {
         ...useMeetingMemberAvatars_meeting
+        ...useMeetingTurnStatus_meeting
         ...EndRecurringMeetingModal_meeting
         ...useMeetingSeriesDate_meeting
         id
@@ -109,6 +112,7 @@ const MeetingCard = (props: Props) => {
   } = meeting
   const [cardElement, setCardElement] = useState<HTMLDivElement | null>(null)
   const connectedUsers = useMeetingMemberAvatars(meeting, cardElement)
+  const {isViewerTurn, responseProgress} = useMeetingTurnStatus(meeting)
   const {label: dateLabel, tooltip: readableNextMeetingDate} = useMeetingSeriesDate(meeting)
   const maybeTabletPlus = useBreakpoint(Breakpoint.FUZZY_TABLET)
   const [isCopied, setIsCopied] = useState(false)
@@ -121,34 +125,13 @@ const MeetingCard = (props: Props) => {
 
   const [isRecurrenceSettingsOpen, setIsRecurrenceSettingsOpen] = useState(false)
   const [isEndRecurringMeetingOpen, setIsEndRecurringMeetingOpen] = useState(false)
-  const [isStartSeriesNowOpen, setIsStartSeriesNowOpen] = useState(false)
-  const atmosphere = useAtmosphere()
-  const navigate = useNavigate()
-  const [startSeriesNow, isStartingSeries] = useStartMeetingSeriesNowMutation()
-
-  const startNextMeeting = () => {
-    if (!meetingSeries || isStartingSeries) return
-    setIsStartSeriesNowOpen(false)
-    startSeriesNow({
-      variables: {meetingSeriesId: meetingSeries.id},
-      onCompleted: (res) => {
-        // an owner can schedule for teams they are not on, & cannot join those meetings
-        const {meeting: nextMeeting} = res.startMeetingSeriesNow
-        if (nextMeeting) {
-          navigate({to: '/meet/$meetingId', params: {meetingId: nextMeeting.id}})
-          return
-        }
-        atmosphere.eventEmitter.emit('addSnackbar', {
-          key: 'startMeetingSeriesNow',
-          autoDismiss: 5,
-          showDismissButton: true,
-          message: 'Started the next meeting for each team'
-        })
-      }
-    })
-  }
-  // a meeting that already ended has nothing to confirm; a running one is ended by the next
-  const onStartSeriesNow = () => (endedAt ? startNextMeeting() : setIsStartSeriesNowOpen(true))
+  const {
+    isStartSeriesNowOpen,
+    closeStartSeriesNow,
+    startNextMeeting,
+    onStartSeriesNow,
+    isStartingSeries
+  } = useStartSeriesNow({meetingSeriesId: meetingSeries?.id, endedAt})
 
   if (!team) {
     // 95% sure there's a bug in relay causing this
@@ -163,6 +146,8 @@ const MeetingCard = (props: Props) => {
   const meetingPhaseLabel = isCompleted
     ? 'Completed'
     : (meetingPhase && phaseLabelLookup[meetingPhase.phaseType]) || 'Complete'
+  const statusLabel =
+    showViewerTurn && !isCompleted && responseProgress ? responseProgress.label : meetingPhaseLabel
 
   const imgSection = (
     <div className='relative block rounded-t-card'>
@@ -207,6 +192,7 @@ const MeetingCard = (props: Props) => {
         {isRecurring && (
           <>
             <div
+              aria-hidden='true'
               className='absolute block h-full w-full rounded-card bg-surface-card shadow-[var(--shadow-card)]'
               style={{
                 left: STACK_OFFSET_LEFT[0],
@@ -217,6 +203,7 @@ const MeetingCard = (props: Props) => {
               {imgSection}
             </div>
             <div
+              aria-hidden='true'
               className='absolute block h-full w-full rounded-card bg-surface-card shadow-[var(--shadow-card)]'
               style={{
                 left: STACK_OFFSET_LEFT[1],
@@ -249,7 +236,7 @@ const MeetingCard = (props: Props) => {
                 Recurring
               </span>
             )}
-            <Link to='/meet/$meetingId' params={{meetingId}}>
+            <Link to='/meet/$meetingId' params={{meetingId}} tabIndex={-1} aria-hidden='true'>
               <img
                 src={meetingTypeToIllustration[meetingType]}
                 alt=''
@@ -267,7 +254,11 @@ const MeetingCard = (props: Props) => {
           <div className='pt-1 pr-2 pb-3 pl-4'>
             <div className='relative flex items-center'>
               {locked && (
-                <Link to='/me/organizations/$orgId/billing' params={{orgId}}>
+                <Link
+                  to='/me/organizations/$orgId/billing'
+                  params={{orgId}}
+                  aria-label='Unlock this meeting'
+                >
                   <Lock className='text-tomato-500' />
                 </Link>
               )}
@@ -321,7 +312,7 @@ const MeetingCard = (props: Props) => {
             </div>
             <Link to='/meet/$meetingId' params={{meetingId}}>
               <span className='wrap-break-word block pt-1 pb-2 text-fg-muted text-sm'>
-                {teamName} • {meetingPhaseLabel}
+                {teamName} • {statusLabel}
                 {isViewerComplete && (
                   <Tooltip>
                     <TooltipTrigger asChild>
@@ -330,6 +321,7 @@ const MeetingCard = (props: Props) => {
                           center it on the x-height & read low next to a capitalized label */}
                       <span
                         className='ml-1 inline-flex h-5 items-center align-top text-jade-500'
+                        role='img'
                         aria-label='You have answered every question'
                       >
                         <TaskAlt className='text-[16px]' />
@@ -340,7 +332,21 @@ const MeetingCard = (props: Props) => {
                 )}
               </span>
             </Link>
-            <AvatarList users={connectedUsers} size={28} borderColor='var(--color-surface-card)' />
+            {showViewerTurn ? (
+              <MeetingCardPresence
+                users={connectedUsers}
+                isViewerTurn={isViewerTurn}
+                meetingId={meetingId}
+                meetingName={isRecurring ? meetingSeries.title : name}
+                meetingType={meetingType}
+              />
+            ) : (
+              <AvatarList
+                users={connectedUsers}
+                size={28}
+                borderColor='var(--color-surface-card)'
+              />
+            )}
           </div>
           {meeting && (
             <EndRecurringMeetingModal
@@ -354,7 +360,7 @@ const MeetingCard = (props: Props) => {
           {isRecurring && (
             <StartMeetingSeriesNowDialog
               isOpen={isStartSeriesNowOpen}
-              onClose={() => setIsStartSeriesNowOpen(false)}
+              onClose={closeStartSeriesNow}
               onConfirm={startNextMeeting}
               isSubmitting={isStartingSeries}
               // the siblings are only handed to the owner, who is the one that can start them

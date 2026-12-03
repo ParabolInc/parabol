@@ -14,6 +14,7 @@ const eventTypes = [
   'POKER_COMPLETE',
   'TEAM_PROMPT_COMPLETE',
   'actionComplete',
+  'TEAM_HEALTH_COMPLETE',
   'createdTeam',
   'joinedParabol'
 ] as const

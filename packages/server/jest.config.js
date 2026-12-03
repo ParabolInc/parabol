@@ -1,6 +1,7 @@
 module.exports = {
   testEnvironment: 'node',
   transform: {
+    '\\.(png|jpg)$': '<rootDir>/../client/jest-transform-svg.js',
     '\\.(gql|graphql)$': './__tests__/jest-transform-graphql-shim.js',
     '^.+\\.(t|j)sx?$': [
       '@swc/jest',
@@ -26,6 +27,7 @@ module.exports = {
   },
   testRegex: '/__tests__/.*.test\\.ts?$',
   globals: {
+    __APP_VERSION__: 'test',
     __PRODUCTION__: false,
     __NESTED_USAGE__: null,
     __NESTED_TYPE_DEFS__: null

@@ -29,9 +29,7 @@ import getKysely from '../../../postgres/getKysely'
 import type {MeetingTypeEnum} from '../../../postgres/types/Meeting'
 import type {NewMeetingPhase, NewMeetingStage} from '../../../postgres/types/NewMeetingPhase'
 import type {DB} from '../../../postgres/types/pg'
-import isPhaseAvailable from '../../../utils/isPhaseAvailable'
 import type {DataLoaderWorker} from '../../graphql'
-import {getFeatureTier} from '../../types/helpers/getFeatureTier'
 
 export const primePhases = (phases: GenericMeetingPhase[], startIndex = 0) => {
   const [firstPhase, secondPhase] = [phases[startIndex], phases[startIndex + 1]]
@@ -81,19 +79,16 @@ const createNewMeetingPhases = async <T extends NewMeetingPhase = NewMeetingPhas
   dataLoader: DataLoaderWorker
 ) => {
   const pg = getKysely()
-  const [meetingSettings, stageDurations, team] = await Promise.all([
+  const [meetingSettings, stageDurations] = await Promise.all([
     dataLoader.get('meetingSettingsByType').loadNonNull({teamId, meetingType}),
-    getPastStageDurations(teamId, dataLoader),
-    dataLoader.get('teams').loadNonNull(teamId)
+    getPastStageDurations(teamId, dataLoader)
   ])
-  const org = await dataLoader.get('organizations').loadNonNull(team.orgId)
   const {phaseTypes} = meetingSettings
   const facilitatorTeamMemberId = toTeamMemberId(teamId, facilitatorUserId)
   const inserts = [] as InsertQueryBuilder<DB, any, any>[]
 
-  const tier = getFeatureTier(org)
   const phases = (await Promise.all(
-    phaseTypes.filter(isPhaseAvailable(tier)).map(async (phaseType) => {
+    phaseTypes.map(async (phaseType) => {
       const durations = stageDurations[phaseType]
       switch (phaseType) {
         case CHECKIN:
@@ -103,11 +98,9 @@ const createNewMeetingPhases = async <T extends NewMeetingPhase = NewMeetingPhas
             stages: [new CheckInStage(facilitatorTeamMemberId, positionAfter(''))]
           })
         case 'TEAM_HEALTH':
-          return new TeamHealthPhase({
-            stages: [
-              new TeamHealthStage('How are you feeling about work today?', ['😀', '😐', '😢'])
-            ]
-          })
+          // the one-question pulse is retired: with no question and no labels to vote on, the stage
+          // shows the retro's Team Health check
+          return new TeamHealthPhase({stages: [new TeamHealthStage('', [])]})
         case REFLECT:
           return new ReflectPhase(teamId, durations)
         case DISCUSS: {

@@ -15,7 +15,9 @@ const AddedNotification: AddedNotificationResolvers = {
     }
 
     return notification
-  }
+  },
+  user: (_source, _args, {dataLoader, authToken}) =>
+    dataLoader.get('users').loadNonNull(getUserId(authToken))
 }
 
 export default AddedNotification

@@ -8,6 +8,7 @@ import numberVectorToString from '../../../../../embedder/indexing/numberVectorT
 import {getNewDataLoader} from '../../../../dataloader/getNewDataLoader'
 import generateUID from '../../../../generateUID'
 import getKysely from '../../../../postgres/getKysely'
+import type {PageSearchResults} from '../../../../postgres/queries/getPagesByKeyword'
 import type {User as UserType} from '../../../../postgres/types'
 import type {GQLContext} from '../../../graphql'
 import {publishToEmbedder} from '../../../mutations/helpers/publishToEmbedder'
@@ -92,6 +93,20 @@ const callTemplateSearch = async () => {
   return (results as {name: string}[]).map(({name}) => name)
 }
 
+const searchTemplatePage = async (after?: string) => {
+  const dataLoader = getNewDataLoader('templateSearchTest')
+  const {search: userSearch} = User
+  if (typeof userSearch !== 'function') throw new Error('search must be a function')
+  const {edges, pageInfo} = (await userSearch(
+    {id: userId} as UserType,
+    {query: search, first: 2, after, alpha: 1, type: 'meetingTemplate', teamIds: [teamId]},
+    {authToken: {sub: userId, tms: [teamId]}, dataLoader} as unknown as GQLContext,
+    {} as GraphQLResolveInfo
+  )) as PageSearchResults
+  dataLoader.dispose()
+  return {templateIds: edges.map(({nodeId}) => nodeId), pageInfo}
+}
+
 beforeAll(async () => {
   await pg
     .insertInto('Organization')
@@ -155,4 +170,13 @@ it('finds nothing when the best match is under the floor', async () => {
   mockActiveDefinition.templateSearchFloor = 0.9
   mockActiveDefinition.templateSearchGap = 0.05
   expect(await callTemplateSearch()).toEqual([])
+})
+
+it('continues a search on the next page', async () => {
+  const firstPage = await searchTemplatePage()
+  expect(firstPage.templateIds).toEqual([`close${suffix}`, `near${suffix}`])
+  expect(firstPage.pageInfo.hasNextPage).toBe(true)
+  const secondPage = await searchTemplatePage(firstPage.pageInfo.endCursor!)
+  expect(secondPage.templateIds).toEqual([`weak${suffix}`, `offTopic${suffix}`])
+  expect(secondPage.pageInfo.hasNextPage).toBe(false)
 })

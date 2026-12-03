@@ -1,0 +1,10 @@
+"""
+Where a support message was written
+"""
+enum SupportMessageSourceEnum {
+  "Written in Parabol"
+  app
+
+  "Sent by email"
+  email
+}

@@ -1,5 +1,4 @@
 import {GraphQLError} from 'graphql'
-import removeTeamsLimitObjects from '../../../billing/helpers/removeTeamsLimitObjects'
 import getKysely from '../../../postgres/getKysely'
 import {getUserByEmail} from '../../../postgres/queries/getUsersByEmails'
 import type {User} from '../../../postgres/types'
@@ -123,24 +122,21 @@ const draftEnterpriseInvoice: MutationResolvers['draftEnterpriseInvoice'] = asyn
     plan ?? undefined
   )
 
-  await Promise.all([
-    pg
-      .updateTable('Organization')
-      .set({
-        periodEnd: fromEpochSeconds(subscription.current_period_end),
-        periodStart: fromEpochSeconds(subscription.current_period_start),
-        stripeSubscriptionId: subscription.id,
-        tier: 'enterprise',
-        tierLimitExceededAt: null,
-        scheduledLockAt: null,
-        lockedAt: null,
-        updatedAt: now,
-        trialStartDate: null
-      })
-      .where('id', '=', orgId)
-      .execute(),
-    removeTeamsLimitObjects(orgId, dataLoader)
-  ])
+  await pg
+    .updateTable('Organization')
+    .set({
+      periodEnd: fromEpochSeconds(subscription.current_period_end),
+      periodStart: fromEpochSeconds(subscription.current_period_start),
+      stripeSubscriptionId: subscription.id,
+      tier: 'enterprise',
+      tierLimitExceededAt: null,
+      scheduledLockAt: null,
+      lockedAt: null,
+      updatedAt: now,
+      trialStartDate: null
+    })
+    .where('id', '=', orgId)
+    .execute()
 
   dataLoader.get('organizations').clear(orgId)
   return {orgId}

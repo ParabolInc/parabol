@@ -35,6 +35,15 @@ export const FEATURE_FLAGS = {
     createdAt: new Date('2026-07-27T00:00:00+00:00'),
     updatedAt: new Date('2026-07-27T00:00:00+00:00'),
     isPublic: false
+  },
+  Activities: {
+    featureName: 'Activities',
+    scope: 'Organization',
+    description: 'The Activities page, which replaces Meetings',
+    expiresAt: new Date('2027-06-30T00:00:00+00:00'),
+    createdAt: new Date('2026-11-28T00:00:00+00:00'),
+    updatedAt: new Date('2026-11-28T00:00:00+00:00'),
+    isPublic: false
   }
 } as const satisfies Record<string, FeatureFlag>
 

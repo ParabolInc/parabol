@@ -1,0 +1,116 @@
+import {GraphQLError} from 'graphql'
+import {sql} from 'kysely'
+import type {NonEmptyArray} from 'parabol-client/types/generics'
+import getKysely from '../../../postgres/getKysely'
+import getSupportThreadSubject from '../../../support/getSupportThreadSubject'
+import insertSupportMessage, {
+  SUPPORT_PLAINTEXT_CONTENT_LIMIT,
+  SUPPORT_REPLAY_WINDOW
+} from '../../../support/insertSupportMessage'
+import insertSupportThreadMembers, {
+  type NewSupportThreadMember
+} from '../../../support/insertSupportThreadMembers'
+import parseSupportMessageContent from '../../../support/parseSupportMessageContent'
+import {getUserId} from '../../../utils/authorization'
+import type {DataLoaderWorker} from '../../graphql'
+import type {MutationResolvers} from '../resolverTypes'
+
+const getStaffStartMembers = async (
+  orgId: string,
+  viewerId: string,
+  dataLoader: DataLoaderWorker
+): Promise<NonEmptyArray<NewSupportThreadMember>> => {
+  const [org, billingLeaderIds] = await Promise.all([
+    dataLoader.get('organizations').load(orgId),
+    dataLoader.get('billingLeadersIdsByOrgId').load(orgId)
+  ])
+  if (!org) {
+    throw new GraphQLError('Organization not found', {extensions: {code: 'NOT_FOUND'}})
+  }
+  const otherBillingLeaderIds = billingLeaderIds.filter((userId) => userId !== viewerId)
+  if (otherBillingLeaderIds.length === 0) {
+    throw new GraphQLError(`${org.name} has no billing leaders to write to`, {
+      extensions: {code: 'CONFLICT'}
+    })
+  }
+  return [
+    {userId: viewerId, isStaff: true},
+    ...otherBillingLeaderIds.map((userId) => ({userId, isStaff: false}))
+  ]
+}
+
+const createSupportThread: MutationResolvers['createSupportThread'] = async (
+  _source,
+  {orgId, content, isStaffStarted},
+  {authToken, dataLoader}
+) => {
+  const viewerId = getUserId(authToken)
+  const isStaffStart = !!isStaffStarted
+  const message = parseSupportMessageContent(content)
+  const newMembers: NonEmptyArray<NewSupportThreadMember> = isStaffStart
+    ? await getStaffStartMembers(orgId, viewerId, dataLoader)
+    : [{userId: viewerId, isStaff: false}]
+  const pg = getKysely()
+  const threadId = await pg.transaction().execute(async (trx) => {
+    await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`createSupportThread:${viewerId}`}, 0))`.execute(
+      trx
+    )
+
+    const replayedThread = await trx
+      .selectFrom('SupportThread')
+      .innerJoin('SupportThreadMember', 'SupportThreadMember.threadId', 'SupportThread.id')
+      .select('SupportThread.id')
+      .where('SupportThreadMember.userId', '=', viewerId)
+      .where('SupportThread.startedBy', '=', viewerId)
+      .where('SupportThread.orgId', '=', orgId)
+      .where('SupportThread.isStaffStarted', '=', isStaffStart)
+      .where(
+        'SupportThread.createdAt',
+        '>',
+        sql<Date>`now() - make_interval(secs => ${SUPPORT_REPLAY_WINDOW / 1000})`
+      )
+      .where((eb) => {
+        const getFirstMessage = () =>
+          eb
+            .selectFrom('SupportMessage')
+            .whereRef('SupportMessage.threadId', '=', 'SupportThread.id')
+            .orderBy('SupportMessage.createdAt')
+            .orderBy('SupportMessage.id')
+            .limit(1)
+        return eb.and([
+          eb(
+            getFirstMessage().select('SupportMessage.plaintextContent'),
+            '=',
+            message.plaintextContent.slice(0, SUPPORT_PLAINTEXT_CONTENT_LIMIT)
+          ),
+          eb(getFirstMessage().select('SupportMessage.content'), '=', message.content)
+        ])
+      })
+      .executeTakeFirst()
+    if (replayedThread) return replayedThread.id
+
+    const {id} = await trx
+      .insertInto('SupportThread')
+      .values({
+        orgId,
+        subject: getSupportThreadSubject(message.plaintextContent),
+        startedBy: viewerId,
+        isStaffStarted: isStaffStart
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow()
+    await insertSupportThreadMembers(trx, id, newMembers)
+    await insertSupportMessage(trx, {
+      ...message,
+      threadId: id,
+      authorId: viewerId,
+      isStaffAuthor: isStaffStart,
+      isInternal: false
+    })
+    return id
+  })
+  dataLoader.clearAll(['supportThreads', 'supportMessages'])
+  return {threadId}
+}
+
+export default createSupportThread

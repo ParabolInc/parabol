@@ -113,7 +113,7 @@ export default class S3Manager extends FileStoreManager {
       Body: Buffer.from(file),
       Bucket: this.bucket,
       Key: fullPath,
-      ContentType: mime.lookup(fullPath) || 'application/octet-stream',
+      ContentType: options?.contentType || mime.lookup(fullPath) || 'application/octet-stream',
       ...(options?.contentDisposition && {ContentDisposition: options.contentDisposition}),
       ...(options?.cacheControl && {CacheControl: options.cacheControl})
     }

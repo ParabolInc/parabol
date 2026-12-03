@@ -1,0 +1,21 @@
+import type {ReactNode} from 'react'
+
+export type NotificationAvatarSource =
+  | {kind: 'person'; picture: string | null}
+  | {kind: 'anonymous'}
+  | {kind: 'parabol'}
+  | {kind: 'organization'; picture: string | null}
+
+export type NotificationContentAction =
+  | {label: string; href: string}
+  | {label: string; onAct: () => void}
+
+export interface NotificationContent {
+  avatar: NotificationAvatarSource
+  message: ReactNode
+  place: string | null
+  action: NotificationContentAction | null
+  resolvedLabel?: string
+}
+
+export type NotificationContentRender = (content: NotificationContent) => ReactNode

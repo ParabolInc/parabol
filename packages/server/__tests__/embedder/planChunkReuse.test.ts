@@ -1,4 +1,4 @@
-import {planChunkReuse, planPositionalReuse} from '../../../embedder/planChunkReuse'
+import {planChunkReuse} from '../../../embedder/planChunkReuse'
 
 const rows = (...embedTexts: string[]) =>
   embedTexts.map((embedText, chunkNumber) => ({id: 100 + chunkNumber, chunkNumber, embedText}))
@@ -49,28 +49,4 @@ it('fills a gap in the chunk numbers without touching a kept row', () => {
     deleteIds: [101],
     toEmbed: [{chunkIndex: 1, chunkNumber: 0}]
   })
-})
-
-describe('by position', () => {
-  it('re-embeds every chunk that moved', () =>
-    expect(planPositionalReuse(rows('A', 'B'), ['X', 'A', 'B'])).toEqual({
-      deleteIds: [],
-      toEmbed: [
-        {chunkIndex: 0, chunkNumber: 0},
-        {chunkIndex: 1, chunkNumber: 1},
-        {chunkIndex: 2, chunkNumber: 2}
-      ]
-    }))
-
-  it('keeps a chunk in its place', () =>
-    expect(planPositionalReuse(rows('A', 'B'), ['A', 'X'])).toEqual({
-      deleteIds: [],
-      toEmbed: [{chunkIndex: 1, chunkNumber: 1}]
-    }))
-
-  it('deletes the rows past the last chunk', () =>
-    expect(planPositionalReuse(rows('A', 'B', 'C'), ['A'])).toEqual({
-      deleteIds: [101, 102],
-      toEmbed: []
-    }))
 })

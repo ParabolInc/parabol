@@ -47,13 +47,4 @@ type TaskEstimate {
   The discussionId where the estimated was discussed
   """
   discussionId: ID
-
-  """
-  If the task comes from jira, this is the jira field that the estimate refers to
-  """
-  jiraFieldId: ID
-    @deprecated(
-      reason: "Read push provenance server-side; no client uses this"
-      deletionDate: "2026-12-02"
-    )
 }

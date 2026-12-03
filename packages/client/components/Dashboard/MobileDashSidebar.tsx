@@ -17,8 +17,9 @@ import {
   Timeline as TimelineIcon,
   Work as WorkIcon
 } from '~/ui/icons'
-import type {DashSidebar_viewer$key} from '../../__generated__/DashSidebar_viewer.graphql'
+import type {MobileDashSidebar_viewer$key} from '../../__generated__/MobileDashSidebar_viewer.graphql'
 import useFeatureLaunch from '../../hooks/useFeatureLaunch'
+import useIsActivitiesEnabled from '../../hooks/useIsActivitiesEnabled'
 import {cn} from '../../ui/cn'
 import {
   AUTHENTICATION_PAGE,
@@ -38,7 +39,7 @@ const isGlobalBannerEnabled = window.__ACTION__.GLOBAL_BANNER_ENABLED
 
 interface Props {
   handleMenuClick: () => void
-  viewerRef: DashSidebar_viewer$key | null
+  viewerRef: MobileDashSidebar_viewer$key | null
 }
 
 // NavSidebar.WIDTH = 256px (max-w-64/min-w-64); GlobalBanner.HEIGHT = 24px (pt-6)
@@ -70,6 +71,7 @@ const MobileDashSidebar = (props: Props) => {
       fragment MobileDashSidebar_viewer on User {
         ...StandardHub_viewer
         ...DashNavList_viewer
+        ...useIsActivitiesEnabled_viewer
         lastMetAt
         organizations {
           id
@@ -79,17 +81,14 @@ const MobileDashSidebar = (props: Props) => {
     `,
     viewerRef
   )
+  const isActivitiesEnabled = useIsActivitiesEnabled(viewer)
   const [reportsLaunch, dismissReportsLaunch] = useFeatureLaunch('reports', !!viewer?.lastMetAt)
-  if (!viewer) return null
-  const {organizations} = viewer
-
   if (match) {
-    const orgIdFromParams = match.orgId
-    const currentOrg = organizations.find((org) => org.id === orgIdFromParams)
-    const {id: orgId, name} = currentOrg ?? {}
+    const {orgId} = match
+    const name = viewer?.organizations.find((org) => org.id === orgId)?.name
     return (
       <div className={dashSidebarClassName}>
-        <StandardHub handleMenuClick={handleMenuClick} viewer={viewer} />
+        <StandardHub handleMenuClick={handleMenuClick} viewer={viewer ?? null} />
         <div className={navBlockClassName}>
           <nav className={navClassName}>
             <div className={topNavItemsWrapClassName}>
@@ -172,7 +171,7 @@ const MobileDashSidebar = (props: Props) => {
 
   return (
     <div className={dashSidebarClassName}>
-      <StandardHub handleMenuClick={handleMenuClick} viewer={viewer} />
+      <StandardHub handleMenuClick={handleMenuClick} viewer={viewer ?? null} />
       <div className={navBlockClassName}>
         <nav className={navClassName}>
           <div className={topNavItemsWrapClassName}>
@@ -196,7 +195,7 @@ const MobileDashSidebar = (props: Props) => {
               onClick={handleMenuClick}
               Icon={ForumIcon}
               href={'/meetings'}
-              label={'Meetings'}
+              label={isActivitiesEnabled ? 'Activities' : 'Meetings'}
             />
             <LeftDashNavItem
               onClick={handleMenuClick}
@@ -228,7 +227,7 @@ const MobileDashSidebar = (props: Props) => {
               label={'Add a Team'}
             />
           </div>
-          <DashNavList closeMobileSidebar={handleMenuClick} viewerRef={viewer} />
+          {viewer && <DashNavList closeMobileSidebar={handleMenuClick} viewerRef={viewer} />}
         </nav>
       </div>
       <div className={dashHRClassName} />

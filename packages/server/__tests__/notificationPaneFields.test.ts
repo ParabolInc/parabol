@@ -1,0 +1,209 @@
+import ms from 'ms'
+import DomainJoinRequestId from 'parabol-client/shared/gqlIds/DomainJoinRequestId'
+import AuthToken from '../database/types/AuthToken'
+import getKysely from '../postgres/getKysely'
+import resolveSupportRule from '../support/__tests__/resolveSupportRule'
+import {getTestEmail, sendPublic, signUp, signUpWithEmail} from './common'
+import {createPersonalAccessToken} from './mcpClient'
+import {
+  ARCHIVE_TEAM,
+  type Auth,
+  askToJoinDomain,
+  domainJoinRequestRowOf,
+  expireDomainJoinRequest,
+  impersonationTokenFor,
+  insertDomainJoinRequest,
+  insertNotifications,
+  joinNewTeam,
+  LIMITED_TOKEN_ERROR,
+  notificationIdOf,
+  send,
+  setUpDomainJoin,
+  startTeamPrompt,
+  tokenFor
+} from './notificationFixtures'
+
+afterAll(() => getKysely().destroy())
+
+const PANE_FIELDS = `
+  query NotificationPaneFields($id: ID!) {
+    viewer {
+      notification(id: $id) {
+        id
+        ... on NotifyPaymentRejected { brand last4 }
+        ... on NotifyKickedOut { organization { id name } }
+        ... on NotifyTeamArchived { completedMeetingsCount team { id isArchived } }
+        ... on NotifyPromptToJoinOrg { activeDomain domainJoinRequest { id domain } }
+      }
+    }
+  }
+`
+const PAYMENT_BRAND = `
+  query PaymentBrand($id: ID!) {
+    viewer {
+      notification(id: $id) {
+        ... on NotifyPaymentRejected { brand }
+      }
+    }
+  }
+`
+const REMOVE_ORG_USERS = `mutation RemoveOrgUsers($orgId: ID!, $userIds: [ID!]!) { removeOrgUsers(orgId: $orgId, userIds: $userIds) { __typename } }`
+
+const RECIPIENT_ONLY_FIELDS: [typeName: string, fieldName: string][] = [
+  ['NotifyPaymentRejected', 'brand'],
+  ['NotifyPaymentRejected', 'last4'],
+  ['NotifyKickedOut', 'organization'],
+  ['NotifyTeamArchived', 'completedMeetingsCount'],
+  ['NotifyPromptToJoinOrg', 'domainJoinRequest']
+]
+const GRANTS_LIMITED_TO_ONE_TEAM = {
+  grantedOrgIds: [],
+  grantedTeamIds: ['paneTeam'],
+  grantedPageIds: null
+}
+
+const paneFieldsOf = async (id: string, auth: Auth) =>
+  (await send(PANE_FIELDS, {id}, auth)).viewer.notification
+
+const markMeetingEnded = (meetingId: string) =>
+  getKysely()
+    .updateTable('NewMeeting')
+    .set({endedAt: new Date()})
+    .where('id', '=', meetingId)
+    .execute()
+
+test('a payment rejection names the card the way the billing page does', async () => {
+  const viewer = await signUp()
+  const [zeroLedCardId, fullCardId] = await insertNotifications(viewer.userId, [
+    {type: 'PAYMENT_REJECTED', orgId: viewer.orgId, brand: 'mastercard', last4: 42},
+    {type: 'PAYMENT_REJECTED', orgId: viewer.orgId, brand: 'Visa', last4: 4242}
+  ])
+
+  expect(await paneFieldsOf(zeroLedCardId!, {cookie: viewer.cookie})).toEqual({
+    id: zeroLedCardId,
+    brand: 'Mastercard',
+    last4: '0042'
+  })
+  expect(await paneFieldsOf(fullCardId!, {cookie: viewer.cookie})).toEqual({
+    id: fullCardId,
+    brand: 'Visa',
+    last4: '4242'
+  })
+})
+
+test('a rejected card needs the orgs scope for an access token, and none for an impersonation token', async () => {
+  const viewer = await signUp()
+  const [rejectedId] = await insertNotifications(viewer.userId, [
+    {type: 'PAYMENT_REJECTED', orgId: viewer.orgId, brand: 'visa', last4: 4242}
+  ])
+  const usersOnlyToken = await createPersonalAccessToken(['USERS_READ'], {cookie: viewer.cookie})
+
+  const usersOnlyResult = await sendPublic({
+    query: PAYMENT_BRAND,
+    variables: {id: rejectedId},
+    bearerToken: usersOnlyToken
+  })
+
+  expect(usersOnlyResult.errors?.[0]).toMatchObject({
+    message: 'Access token is missing required scope: orgs:read',
+    extensions: {code: 'FORBIDDEN'}
+  })
+  expect(
+    await paneFieldsOf(rejectedId!, {bearerToken: await impersonationTokenFor(viewer.userId)})
+  ).toEqual({id: rejectedId, brand: 'Visa', last4: '4242'})
+})
+
+test('a removal notice still names the organization after the person leaves it', async () => {
+  const owner = await signUp()
+  const {teammate} = await joinNewTeam(owner, await signUp())
+  await send(
+    REMOVE_ORG_USERS,
+    {orgId: owner.orgId, userIds: [teammate.userId]},
+    {cookie: owner.cookie}
+  )
+  const {name: orgName} = await getKysely()
+    .selectFrom('Organization')
+    .select('name')
+    .where('id', '=', owner.orgId)
+    .executeTakeFirstOrThrow()
+  const kickedOutId = await notificationIdOf(teammate.userId, 'KICKED_OUT')
+  const formerMemberAuth = {bearerToken: await tokenFor(teammate.userId)}
+
+  expect((await paneFieldsOf(kickedOutId, formerMemberAuth)).organization).toEqual({
+    id: owner.orgId,
+    name: orgName
+  })
+})
+
+test("an archived team's notice counts only that team's ended activities", async () => {
+  const owner = await signUp()
+  const {teamId, teammate} = await joinNewTeam(owner, await signUp())
+  const openMeetingId = await startTeamPrompt({...teammate, teamId})
+  const otherTeamMeetingId = await startTeamPrompt(owner)
+  await markMeetingEnded(otherTeamMeetingId)
+  await send(ARCHIVE_TEAM, {teamId}, {cookie: owner.cookie})
+  const archivedId = await notificationIdOf(teammate.userId, 'TEAM_ARCHIVED')
+
+  const beforeEndPaneFields = await paneFieldsOf(archivedId, {cookie: teammate.cookie})
+  await markMeetingEnded(openMeetingId)
+  const afterEndPaneFields = await paneFieldsOf(archivedId, {cookie: teammate.cookie})
+
+  expect(beforeEndPaneFields).toEqual({
+    id: archivedId,
+    completedMeetingsCount: 0,
+    team: {id: teamId, isArchived: true}
+  })
+  expect(afterEndPaneFields.completedMeetingsCount).toBe(1)
+})
+
+test("a prompt to join shows the person's own request only while it is live", async () => {
+  const {domain, requester} = await setUpDomainJoin()
+  const otherRequester = await signUpWithEmail(getTestEmail(domain))
+  const otherDomain = `0.${domain}`
+  const promptId = await notificationIdOf(requester.userId, 'PROMPT_TO_JOIN_ORG')
+  const requesterAuth = {cookie: requester.cookie}
+  await insertDomainJoinRequest(requester.userId, otherDomain, new Date(Date.now() + ms('30d')))
+
+  expect((await paneFieldsOf(promptId, requesterAuth)).domainJoinRequest).toBeNull()
+  await askToJoinDomain(otherRequester)
+  expect((await paneFieldsOf(promptId, requesterAuth)).domainJoinRequest).toBeNull()
+  await askToJoinDomain(requester)
+  const {id: requestDbId} = await domainJoinRequestRowOf(requester.userId, domain)
+  const liveRequest = {id: DomainJoinRequestId.join(requestDbId), domain}
+  expect(await paneFieldsOf(promptId, requesterAuth)).toEqual({
+    id: promptId,
+    activeDomain: domain,
+    domainJoinRequest: liveRequest
+  })
+  await expireDomainJoinRequest(requester.userId, domain)
+  expect((await paneFieldsOf(promptId, requesterAuth)).domainJoinRequest).toBeNull()
+  await askToJoinDomain(requester)
+  expect((await paneFieldsOf(promptId, requesterAuth)).domainJoinRequest).toEqual(liveRequest)
+})
+
+test.each(RECIPIENT_ONLY_FIELDS)(
+  "%s.%s answers only the notification's recipient, and not through a token limited to one team",
+  async (typeName, fieldName) => {
+    const source = {userId: 'paneRecipient'}
+
+    expect(
+      await resolveSupportRule(typeName, fieldName, {
+        authToken: new AuthToken({sub: 'paneRecipient', tms: []}),
+        source
+      })
+    ).toBe(true)
+    expect(
+      await resolveSupportRule(typeName, fieldName, {
+        authToken: new AuthToken({sub: 'someoneElse', tms: []}),
+        source
+      })
+    ).toMatchObject({message: 'Viewer is incorrect user', extensions: {code: 'FORBIDDEN'}})
+    expect(
+      await resolveSupportRule(typeName, fieldName, {
+        authToken: new AuthToken({sub: 'paneRecipient', tms: []}),
+        source,
+        grants: GRANTS_LIMITED_TO_ONE_TEAM
+      })
+    ).toMatchObject(LIMITED_TOKEN_ERROR)
+  }
+)

@@ -17,6 +17,7 @@ import {requireInstanceLicense} from './license/instanceLicense'
 import listenHandler from './listenHandler'
 import llmsTxtHandler from './mcp/llmsTxtHandler'
 import mcpHandler, {mcpMethodNotAllowedHandler, mcpPreflightHandler} from './mcp/mcpHandler'
+import openAIAppsChallengeHandler from './mcp/openAIAppsChallengeHandler'
 import {ENABLE_METRICS, METRICS_PORT, metricsHandler} from './metricsHandler'
 import authorizationServerMetadataHandler from './oauth2/authorizationServerMetadataHandler'
 import authorizeHandler from './oauth2/authorizeHandler'
@@ -33,12 +34,13 @@ import {createStaticFileHandler} from './staticFileHandler'
 import {flushTracing} from './tracing/initTracing'
 import traceHttpRoute from './tracing/traceHttpRoute'
 import traceOutboundHttp from './tracing/traceOutboundHttp'
-import getReqAuth from './utils/getReqAuth'
+import getReqAuth, {getReqCredential} from './utils/getReqAuth'
 import {Logger, setAccountLogContextLoader} from './utils/Logger'
 import loadAccountLogContext from './utils/loadAccountLogContext'
 import logProcessWarnings from './utils/logProcessWarnings'
 import parseSessionId from './utils/parseSessionId'
 import registerFatalErrorHandlers from './utils/registerFatalErrorHandlers'
+import rejectCrossOriginRequest from './utils/rejectCrossOriginRequest'
 import SAMLHandler from './utils/SAMLHandler'
 import logHocuspocusWarnings from './utils/tiptap/logHocuspocusWarnings'
 import uwsGetIP from './utils/uwsGetIP'
@@ -102,6 +104,10 @@ const app = uws
   .post('/client-errors', traceHttpRoute('/client-errors', clientErrorsHandler))
   .post('/client-metrics', traceHttpRoute('/client-metrics', clientMetricsHandler))
   .post('/graphql', async (res, req) => {
+    const {kind} = getReqCredential(req)
+    // a browser never attaches these tokens by itself
+    const isAPIToken = kind === 'pat' || kind === 'oauth'
+    if (!isAPIToken && rejectCrossOriginRequest(res, req)) return
     // uWS deletes the req before the first await, so we must read it now
     const ip = uwsGetIP(res, req)
     const authToken = getReqAuth(req)
@@ -126,6 +132,10 @@ const app = uws
     traceHttpRoute('/.well-known/oauth-protected-resource/mcp', protectedResourceMetadataHandler)
   )
   .get('/llms.txt', traceHttpRoute('/llms.txt', llmsTxtHandler))
+  .get(
+    '/.well-known/openai-apps-challenge',
+    traceHttpRoute('/.well-known/openai-apps-challenge', openAIAppsChallengeHandler)
+  )
   .post('/mcp', traceHttpRoute('/mcp', mcpHandler))
   .get('/mcp', mcpMethodNotAllowedHandler)
   .del('/mcp', mcpMethodNotAllowedHandler)

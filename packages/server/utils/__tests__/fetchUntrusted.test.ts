@@ -1,8 +1,9 @@
+import dns from 'dns/promises'
 import http from 'http'
 import type {AddressInfo} from 'net'
 
-// fetchUntrusted reads __APP_VERSION__ (a build-time define) for its User-Agent
-Object.assign(globalThis, {__APP_VERSION__: 'test'})
+// A dev server allows every address, so these check the guard a production build runs
+Object.assign(globalThis, {__PRODUCTION__: true})
 
 // SSRF_ALLOWED_HOSTS is read when the module loads, so each scenario needs a fresh copy
 const loadFetchUntrusted = (allowedHosts?: string) => {
@@ -132,6 +133,38 @@ describe('fetchUntrusted', () => {
       const mod = loadFetchUntrusted(LOOPBACK_HOSTS)
       expect(await get(mod, '/redirect-to-file', 1_000_000, {maxRedirects: 2})).toBe(null)
     })
+
+    describe('a hostname', () => {
+      const INTERNAL_HOSTNAME = 'gitlab.corp.example'
+      const resolveToLoopback = () => {
+        jest.spyOn(dns, 'resolve6').mockRejectedValue(new Error('queryAaaa ENODATA'))
+        return jest.spyOn(dns, 'resolve4').mockResolvedValue(['127.0.0.1'])
+      }
+
+      afterEach(() => {
+        jest.restoreAllMocks()
+      })
+
+      test('is blocked when it resolves to a private address', async () => {
+        resolveToLoopback()
+        const mod = loadFetchUntrusted()
+        expect(await get(mod, '/echo-auth', 1_000_000, undefined, INTERNAL_HOSTNAME)).toBe(null)
+        await expect(
+          mod.requestUntrusted(`http://${INTERNAL_HOSTNAME}:${port}/echo-auth`)
+        ).rejects.toMatchObject({extensions: {code: 'BAD_USER_INPUT'}})
+        expect(authSeenByServer).toBe(null)
+      })
+
+      test('is looked up once per connection, not on every request', async () => {
+        const resolve4 = resolveToLoopback()
+        const mod = loadFetchUntrusted(INTERNAL_HOSTNAME)
+        const fetched = await get(mod, '/ok', 1_000_000, undefined, INTERNAL_HOSTNAME)
+        const requested = await mod.requestUntrusted(`http://${INTERNAL_HOSTNAME}:${port}/ok`)
+        expect(fetched?.buffer.toString()).toBe('{"ok":true}')
+        expect(await requested.json()).toEqual({ok: true})
+        expect(resolve4).toHaveBeenCalledTimes(1)
+      })
+    })
   })
 
   describe('redirects', () => {
@@ -244,6 +277,61 @@ describe('fetchUntrusted', () => {
       expect(await post(loadFetchUntrusted('mattermost.internal,10.0.0.0/8'), '127.0.0.1')).toBe(
         null
       )
+    })
+  })
+
+  describe('requestUntrusted', () => {
+    const request = (mod: typeof import('../fetchUntrusted'), path: string) =>
+      mod.requestUntrusted(`http://127.0.0.1:${port}${path}`, {
+        headers: {Authorization: 'Bearer token'}
+      })
+
+    test("refuses a private IP as the configuring user's mistake when the allowlist is empty", async () => {
+      await expect(request(loadFetchUntrusted(), '/echo-auth')).rejects.toMatchObject({
+        extensions: {code: 'BAD_USER_INPUT'}
+      })
+      expect(authSeenByServer).toBe(null)
+    })
+
+    test("sends the caller's request when the host is allowlisted", async () => {
+      const res = await request(loadFetchUntrusted(LOOPBACK_HOSTS), '/echo-auth')
+      expect(await res.json()).toEqual({auth: 'Bearer token'})
+    })
+
+    test('returns a redirect instead of following it', async () => {
+      const res = await request(loadFetchUntrusted(LOOPBACK_HOSTS), '/redirect-same-origin')
+      expect(res.status).toBe(302)
+      expect(authSeenByServer).toBe(null)
+    })
+
+    // isExpectedError decides what counts against the availability SLO. It has to come from the same module
+    // registry as fetchUntrusted, or its GraphQLError is a different class
+    const loadIsExpectedError = () =>
+      (require('../isExpectedError') as typeof import('../isExpectedError')).default
+
+    test('reports a server that refuses the connection as unavailable, not as a server fault', async () => {
+      const closedServer = http.createServer()
+      await new Promise<void>((resolve) => closedServer.listen(0, resolve))
+      const closedPort = (closedServer.address() as AddressInfo).port
+      await new Promise((resolve) => closedServer.close(resolve))
+
+      const mod = loadFetchUntrusted(LOOPBACK_HOSTS)
+      const error = await mod.requestUntrusted(`http://127.0.0.1:${closedPort}/`).catch((e) => e)
+      expect(error).toMatchObject({
+        message: "Parabol can't reach 127.0.0.1",
+        extensions: {code: 'SERVICE_UNAVAILABLE'}
+      })
+      expect(loadIsExpectedError()(error)).toBe(true)
+    })
+
+    test('reports a server whose name does not resolve as unavailable, not as a server fault', async () => {
+      const mod = loadFetchUntrusted(LOOPBACK_HOSTS)
+      const error = await mod.requestUntrusted('http://gitlab.example.invalid/').catch((e) => e)
+      expect(error).toMatchObject({
+        message: "Parabol can't reach gitlab.example.invalid",
+        extensions: {code: 'SERVICE_UNAVAILABLE'}
+      })
+      expect(loadIsExpectedError()(error)).toBe(true)
     })
   })
 })

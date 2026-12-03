@@ -3,14 +3,11 @@ import AuthToken from '../database/types/AuthToken'
 import generateUID from '../generateUID'
 import {getFreshTokenIfNeeded} from '../getFreshTokenIfNeeded'
 import getKysely from '../postgres/getKysely'
-import encodeAuthToken from '../utils/encodeAuthToken'
 import getVerifiedAuthToken from '../utils/getVerifiedAuthToken'
-import {sendPublic, signUp} from './common'
+import {sendPublic, signUp, toAuthCookie} from './common'
 
 const createImposterToken = (sub: string, tms: string[]) =>
   new AuthToken({sub, tms, rol: 'impersonate', lifespan_ms: ms('2h')})
-
-const toAuthCookie = (authToken: AuthToken) => `__Host-Http-authToken=${encodeAuthToken(authToken)}`
 
 const getAuthTokenFromSetCookie = (setCookie: string) =>
   getVerifiedAuthToken(setCookie.split('__Host-Http-authToken=')[1]?.split(';')[0])

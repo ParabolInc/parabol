@@ -1,6 +1,7 @@
 const path = require('path')
 const nodeExternals = require('webpack-node-externals')
 const transformRules = require('./utils/transformRules')
+const getAppVersion = require('./utils/getAppVersion')
 const getProjectRoot = require('./utils/getProjectRoot')
 const webpack = require('webpack')
 
@@ -46,6 +47,7 @@ module.exports = {
   ],
   plugins: [
     new webpack.DefinePlugin({
+      __APP_VERSION__: JSON.stringify(getAppVersion()),
       __PRODUCTION__: true
     })
     // new CircularDependencyPlugin({

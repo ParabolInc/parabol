@@ -1,4 +1,5 @@
 import {sendIntranet, sendPublic, signUp, subscribeToNotifications} from './common'
+import {waitForNotificationPayload} from './notificationFixtures'
 
 const NOTIFICATION_SUBSCRIPTION = `
   subscription MeetingStageTimeLimitNotificationSubscription {
@@ -10,6 +11,15 @@ const NOTIFICATION_SUBSCRIPTION = `
           status
           createdAt
           meetingId
+        }
+      }
+      AddedNotification {
+        addedNotification {
+          id
+          type
+        }
+        user {
+          unreadNotificationCount
         }
       }
     }
@@ -67,15 +77,23 @@ test('the facilitator receives a meeting stage time limit notification when the 
       type === 'next' &&
       payload?.data?.notificationSubscription?.fieldName === 'MeetingStageTimeLimitPayload'
   )
-  socket.close()
 
   expect(message.payload.errors).toBeUndefined()
-  expect(message.payload.data.notificationSubscription.MeetingStageTimeLimitPayload).toEqual({
+  const timeLimitPayload =
+    message.payload.data.notificationSubscription.MeetingStageTimeLimitPayload
+  expect(timeLimitPayload).toEqual({
     notification: {
       id: expect.any(String),
       status: 'UNREAD',
       createdAt: expect.any(String),
       meetingId
     }
+  })
+
+  const addedPayload = await waitForNotificationPayload(waitFor, 'AddedNotification')
+  socket.close()
+  expect(addedPayload).toEqual({
+    addedNotification: {id: timeLimitPayload.notification.id, type: 'MEETING_STAGE_TIME_LIMIT_END'},
+    user: {unreadNotificationCount: 1}
   })
 }, 20_000)

@@ -26,6 +26,7 @@ import getKysely from './postgres/getKysely'
 import socketDrainSchedule from './socketDrainSchedule'
 import {createCookieHeaders, getAuthTokenFromCookie} from './utils/authCookie'
 import checkBlacklistJWT from './utils/checkBlacklistJWT'
+import {getActiveTeamIds} from './utils/getActiveTeamIds'
 import {getTeamMemberUserIds} from './utils/getTeamMemberUserIds'
 import {getUserSocketCount} from './utils/getUserSocketCount'
 import getVerifiedAuthToken from './utils/getVerifiedAuthToken'
@@ -33,9 +34,16 @@ import isWorthCompressingSocketMessage from './utils/isWorthCompressingSocketMes
 import {Logger} from './utils/Logger'
 import parseSessionId from './utils/parseSessionId'
 import publish from './utils/publish'
+import rejectCrossOriginRequest from './utils/rejectCrossOriginRequest'
 import rejectNonWebSocketUpgrade from './utils/rejectNonWebSocketUpgrade'
 import {CLIENT_IP_POS} from './utils/uwsGetIP'
-import {extractPersistedOperationId, getPersistedOperation, type ServerContext, yoga} from './yoga'
+import {
+  extractPersistedOperationId,
+  getPersistedOperation,
+  makeUnknownOperationError,
+  type ServerContext,
+  yoga
+} from './yoga'
 
 declare module 'graphql-ws/use/uWebSockets' {
   interface UpgradeData {
@@ -103,9 +111,12 @@ export const wsHandler = makeBehavior<{token?: string; docId?: string; sessionId
       if (typeof token === 'string') {
         const verifiedToken = getVerifiedAuthToken(token)
         if (!verifiedToken?.sub) return false
-        const isBlacklistedJWT = await checkBlacklistJWT(verifiedToken)
+        const [isBlacklistedJWT, teamIds] = await Promise.all([
+          checkBlacklistJWT(verifiedToken),
+          getActiveTeamIds(verifiedToken.sub)
+        ])
         if (isBlacklistedJWT) return false
-        authToken = verifiedToken
+        authToken = {...verifiedToken, tms: teamIds}
       }
     }
     if (!authToken) return false
@@ -215,6 +226,7 @@ export const wsHandler = makeBehavior<{token?: string; docId?: string; sessionId
     const {ip, authToken, socketId, sessionId, resubscribe} = extra
     const docId = extractPersistedOperationId(params as any)
     const query = await getPersistedOperation(docId!)
+    if (!query) return [makeUnknownOperationError()]
     const {schema, execute, subscribe, parse, contextFactory} = yoga.getEnveloped({
       ...ctx,
       // armor requires a docId to know this isn't an adhoc query
@@ -370,6 +382,7 @@ wsHandler.open = (socket) => {
 // Hack because graphql-ws doesn't support a way to extract the IP address, so we override the upgrade method
 wsHandler.upgrade = async (res, req, context) => {
   if (rejectNonWebSocketUpgrade(res, req)) return
+  if (rejectCrossOriginRequest(res, req)) return
   // check isRefusingSockets here instead of the onConnect handler because onConnect can only send a 4403 FORBIDDEN
   // which is what we send when we want to invalidate a session (ie log them out)
   // Here, we want them to keep trying, and hopefully they get proxied to a different server that is not shutting down
@@ -421,7 +434,7 @@ wsHandler.upgrade = async (res, req, context) => {
   if (typeof token === 'string') {
     const authToken = getVerifiedAuthToken(token)
     const viewerId = authToken?.sub
-    const [isBlacklistedJWT, user, tmsRows] =
+    const [isBlacklistedJWT, user, teamIds] =
       authToken && viewerId
         ? await Promise.all([
             checkBlacklistJWT(authToken),
@@ -431,14 +444,7 @@ wsHandler.upgrade = async (res, req, context) => {
               .where('id', '=', viewerId)
               .where('isRemoved', '=', false)
               .executeTakeFirst(),
-            getKysely()
-              .selectFrom('TeamMember')
-              .innerJoin('Team', 'Team.id', 'TeamMember.teamId')
-              .select('TeamMember.teamId')
-              .where('TeamMember.userId', '=', viewerId)
-              .where('TeamMember.isNotRemoved', '=', true)
-              .where('Team.isArchived', '=', false)
-              .execute()
+            getActiveTeamIds(viewerId)
           ])
         : ([true, null, []] as const)
 
@@ -453,10 +459,7 @@ wsHandler.upgrade = async (res, req, context) => {
       upgradeData.authToken = {} as AuthToken
     } else {
       upgradeData.user = user
-      freshToken = getFreshTokenIfNeeded(
-        authToken,
-        tmsRows.map((r) => r.teamId)
-      )
+      freshToken = getFreshTokenIfNeeded(authToken, teamIds)
       upgradeData.authToken = freshToken || authToken
     }
   }

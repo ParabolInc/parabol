@@ -188,6 +188,12 @@ const subscription = graphql`
           theme
         }
       }
+      MarkWhatsNewReadPayload {
+        whatsNewEntry {
+          id
+          readAt
+        }
+      }
       CreatePagePayload {
         ...useCreatePageMutation_notification @relay(mask: false)
       }
@@ -199,6 +205,12 @@ const subscription = graphql`
       }
       ExportPagesToConfluencePayload {
         ...useExportPagesToConfluenceMutation_notification @relay(mask: false)
+      }
+      AddSupportThreadMemberPayload {
+        thread {
+          id
+          lastMessageAt
+        }
       }
     }
   }

@@ -50,8 +50,8 @@ environment variables, here given with example configuration:
 
 ## Embedding models
 
-`ai_models/modelIdDefinitions` holds each model's settings: its tables, its page
-chunker, its prompts, and its cut-offs for page search, template search, Related
+`ai_models/modelIdDefinitions` holds each model's settings: its tables, its
+prompts, and its cut-offs for page search, template search, Related
 Discussions and Similar Wording. A cut-off only means something for the model it
 was tuned on, so a new model brings its own.
 
@@ -65,12 +65,9 @@ vectors. New content is queued for every listed model, the later ones behind liv
 so each keeps up while it fills and after a swap.
 
 Every model's tables have the same columns, so the generated types only need one
-model's. `pnpm pg:generate` and `pnpm dev` leave the others out with
-`--exclude-pattern`, which moves to the old model when CI's env moves to the new one.
-
-To try Harrier locally, start its service with
-`COMPOSE_PROFILES=harrier pnpm db:start` and use the commented line in
-`.env.example`. Stop it with `COMPOSE_PROFILES=harrier pnpm db:stop`.
+model's. While a second model is listed, leave its tables out of `pnpm pg:generate`
+and `pnpm dev` with kysely-codegen's `--exclude-pattern`, and move the pattern to the
+old model when CI's env moves to the new one.
 
 ### Moving to a new model
 
