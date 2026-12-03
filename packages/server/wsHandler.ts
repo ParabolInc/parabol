@@ -28,7 +28,7 @@ import refreshSocketTeams from './refreshSocketTeams'
 import {revalidateNewGraphQLSocket} from './revalidateGraphQLSockets'
 import socketDrainSchedule from './socketDrainSchedule'
 import {createCookieHeaders, getAuthTokenFromCookie} from './utils/authCookie'
-import checkBlacklistJWT, {getRevokedAccess} from './utils/checkBlacklistJWT'
+import checkBlacklistJWT from './utils/checkBlacklistJWT'
 import {getActiveTeamIds} from './utils/getActiveTeamIds'
 import {getTeamMemberUserIds} from './utils/getTeamMemberUserIds'
 import {getUserSocketCount} from './utils/getUserSocketCount'
@@ -460,10 +460,10 @@ wsHandler.upgrade = async (res, req, context) => {
   if (typeof token === 'string') {
     const authToken = getVerifiedAuthToken(token)
     const viewerId = authToken?.sub
-    const [revokedAccess, user, teamIds] =
+    const [isBlacklistedJWT, user, teamIds] =
       authToken && viewerId
         ? await Promise.all([
-            getRevokedAccess(authToken),
+            checkBlacklistJWT(authToken),
             getKysely()
               .selectFrom('User')
               .select(['id', 'inactive', 'lastSeenAt', 'email'])
@@ -472,7 +472,7 @@ wsHandler.upgrade = async (res, req, context) => {
               .executeTakeFirst(),
             getActiveTeamIds(viewerId)
           ])
-        : ([{isEnded: true, lostTeamIds: []}, null, []] as const)
+        : ([true, null, []] as const)
 
     if (isAborted) {
       websocketConnectDuration.observe({outcome: 'abandoned'}, secondsSinceUpgrade(upgradeData))
@@ -480,10 +480,9 @@ wsHandler.upgrade = async (res, req, context) => {
     }
     // We cannot reject here with a 401 because it will be swallowed by the browser and the client cannot distinguish it from other connection errors
     // Without a token, onConnect rejects it once the connection is established
-    if (authToken && !revokedAccess.isEnded && user) {
+    if (authToken && !isBlacklistedJWT && user) {
       upgradeData.user = user
-      // also when the database still lists a lost team, so a removal that didn't complete stops blocking it
-      freshToken = getFreshTokenIfNeeded(authToken, teamIds, revokedAccess.lostTeamIds.length > 0)
+      freshToken = getFreshTokenIfNeeded(authToken, teamIds)
       upgradeData.authToken = freshToken || authToken
     }
   }

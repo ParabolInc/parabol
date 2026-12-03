@@ -1,5 +1,4 @@
 import getKysely from '../../../postgres/getKysely'
-import {revokeTeamAccess} from '../../../utils/blacklistJWT'
 
 // Not removeTeamMembers, which deletes the tasks of a team its last member leaves
 const removeFromArchivedTeams = async (userIds: string[], orgId: string) => {
@@ -36,10 +35,6 @@ const removeFromArchivedTeams = async (userIds: string[], orgId: string) => {
           .where('id', '=', nextTeamLead.id)
           .execute()
       }
-      await revokeTeamAccess(
-        teamId,
-        departingMembers.map(({userId}) => userId)
-      )
       await trx
         .updateTable('TeamMember')
         .set({isNotRemoved: false, isLead: false})

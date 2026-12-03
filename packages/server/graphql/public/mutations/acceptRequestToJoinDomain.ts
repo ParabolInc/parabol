@@ -8,7 +8,6 @@ import publishUnreadCount from '../../../notifications/publishUnreadCount'
 import getKysely from '../../../postgres/getKysely'
 import {getUserById} from '../../../postgres/queries/getUsersByIds'
 import {getUserId} from '../../../utils/authorization'
-import {restoreTeamAccess} from '../../../utils/blacklistJWT'
 import publish from '../../../utils/publish'
 import RedisLock from '../../../utils/RedisLock'
 import isValid from '../../isValid'
@@ -110,7 +109,6 @@ const acceptRequestToJoinDomain: MutationResolvers['acceptRequestToJoinDomain'] 
       await adjustUserCount(userId, orgId, InvoiceItemType.ADD_USER, dataLoader)
     }
 
-    await restoreTeamAccess(validTeam, userId)
     await pg
       .insertInto('TeamMember')
       .values({

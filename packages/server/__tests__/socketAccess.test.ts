@@ -3,8 +3,6 @@ import sleep from 'parabol-client/utils/sleep'
 import {Doc} from 'yjs'
 import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
-import {revokeTeamAccess} from '../utils/blacklistJWT'
-import getRedis from '../utils/getRedis'
 import {
   acceptTeamInvitation,
   CookieWebSocket,
@@ -19,9 +17,7 @@ import {send, startTeamPrompt, type TestUser, tokenFor} from './notificationFixt
 // a removal or a sign-out reaches an open socket a second after it happens
 jest.setTimeout(30_000)
 
-afterAll(async () => {
-  await Promise.all([getRedis().quit(), getKysely().destroy()])
-})
+afterAll(() => getKysely().destroy())
 
 const TEAM_EVENTS = `
   subscription SocketAccessTeamEvents {
@@ -98,14 +94,6 @@ const ADD_TEAM = `
       team {
         id
       }
-    }
-  }
-`
-
-const ACCEPT_TEAM_INVITATION = `
-  mutation SocketAccessAcceptTeamInvitation($invitationToken: ID!) {
-    acceptTeamInvitation(invitationToken: $invitationToken) {
-      __typename
     }
   }
 `
@@ -411,23 +399,6 @@ const joinTeam = async (owner: TestUser, member: TestUser) => {
 
 const removeFromTeam = (owner: TestUser, teamId: string, userId: string) =>
   send(REMOVE_TEAM_MEMBER, {teamId, userId}, {cookie: owner.cookie})
-
-// someone who joined before gets a new invitation, so the one still open is the one to accept
-const rejoinTeam = async (owner: TestUser, member: TestUser) => {
-  await send(
-    INVITE_TO_TEAM,
-    {teamId: owner.teamId, invitees: [member.email]},
-    {cookie: owner.cookie}
-  )
-  const {token} = await getKysely()
-    .selectFrom('TeamInvitation')
-    .select('token')
-    .where('email', '=', member.email)
-    .where('teamId', '=', owner.teamId)
-    .where('acceptedAt', 'is', null)
-    .executeTakeFirstOrThrow()
-  await send(ACCEPT_TEAM_INVITATION, {invitationToken: token}, {cookie: member.cookie})
-}
 
 // returns the new team and the cookie that lists it
 const addTeam = async (cookie: string, orgId: string, invitees?: string[]) => {
@@ -765,39 +736,4 @@ test('signing out closes the page sockets of the session, and a page open on ano
     otherDevicePage.destroy()
     otherDeviceSocket.destroy()
   }
-})
-
-test('someone who rejoins a team right after leaving it gets it back on the same socket', async () => {
-  const owner = await signUp()
-  const member = await joinTeam(owner, await signUp())
-  const client = await openGraphQLSocket(tokenOf(member.cookie))
-  expect(await client.connect()).toBe(true)
-  expect((await client.subscribe(NOTIFICATION_EVENTS)).outcome).toBe(true)
-  await removeFromTeam(owner, owner.teamId, member.userId)
-  expect(await waitForTeamAccess(client, owner.teamId, false)).toBe(true)
-
-  await rejoinTeam(owner, member)
-
-  expect(await waitForTeamAccess(client, owner.teamId, true)).toBe(true)
-  expect(await hasTeamAccess(client, member.teamId)).toBe(true)
-})
-
-test('a socket open when someone loses a team leaves it out of new subscriptions and queries before the database change commits', async () => {
-  const owner = await signUp()
-  const member = await joinTeam(owner, await signUp())
-  const client = await openGraphQLSocket(tokenOf(member.cookie))
-  expect(await client.connect()).toBe(true)
-  expect(await hasTeamAccess(client, owner.teamId)).toBe(true)
-
-  // the record a removal writes before its database change commits, which no socket hears about
-  await revokeTeamAccess(owner.teamId, [member.userId])
-
-  // subscribes first, because a query would take the team out of the token the subscription shares
-  const teamEvents = await client.subscribe(TEAM_EVENTS)
-  expect(teamEvents.outcome).toBe(true)
-  expect(await teamsHeardAfterRenames(client, teamEvents.id, owner, member)).toEqual([
-    member.teamId
-  ])
-  expect(await hasTeamAccess(client, owner.teamId)).toBe(false)
-  expect(await hasTeamAccess(client, member.teamId)).toBe(true)
 })

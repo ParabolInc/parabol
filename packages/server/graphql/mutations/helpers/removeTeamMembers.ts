@@ -8,7 +8,6 @@ import insertAndPublishNotifications from '../../../notifications/insertAndPubli
 import getKysely from '../../../postgres/getKysely'
 import {selectTasks} from '../../../postgres/select'
 import archiveTasksForDB from '../../../safeMutations/archiveTasksForDB'
-import {revokeTeamAccess} from '../../../utils/blacklistJWT'
 import {revalidateYjsConnections} from '../../../utils/tiptap/revalidateYjsConnections'
 import errorFilter from '../../errorFilter'
 import type {DataLoaderWorker} from '../../graphql'
@@ -74,11 +73,6 @@ export const removeTeamMembers = async (
       .set({isNotRemoved: false})
       .where('id', 'in', departingTeamMemberIds)
       .execute()
-    // last, so the removal rolls back if their earlier sessions can't be kept off the team
-    await revokeTeamAccess(
-      teamId,
-      departingMembers.map(({userId}) => userId)
-    )
     return {departingMembers, nextTeamLead}
   })
   if (!membership) {

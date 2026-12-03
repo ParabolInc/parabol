@@ -13,6 +13,7 @@ import {atlassianProxyHandler} from './integrations/jira/atlassianProxyHandler'
 import getKysely from './postgres/getKysely'
 import {getUserId} from './utils/authorization'
 import {CipherId} from './utils/CipherId'
+import checkBlacklistJWT from './utils/checkBlacklistJWT'
 import {getActiveTeamIds} from './utils/getActiveTeamIds'
 import getAPIAuthToken from './utils/getAPIAuthToken'
 import getAPIGrant from './utils/getAPIGrant'
@@ -21,7 +22,6 @@ import getReqAuth from './utils/getReqAuth'
 import {getBearerToken} from './utils/getRequestCredential'
 import {Logger} from './utils/Logger'
 import {redisStoreOrNetwork} from './utils/redisStoreOrNetwork'
-import removeRevokedAccess from './utils/removeRevokedAccess'
 
 let placeholderBuffer: Buffer | undefined
 const servePlaceholderImage = async (res: HttpResponse) => {
@@ -161,7 +161,10 @@ export const assetProxyHandler = uWSAsyncHandler(async (res: HttpResponse, req: 
 
   const bearerToken = getBearerToken(req.getHeader('authorization'))
   const requestSessionToken = getReqAuth(req)
-  const sessionAuthToken = requestSessionToken && (await removeRevokedAccess(requestSessionToken))
+  const sessionAuthToken =
+    requestSessionToken && !(await checkBlacklistJWT(requestSessionToken))
+      ? requestSessionToken
+      : null
   if (!requestSessionToken && bearerToken) {
     const denialStatus = await getBearerDenialStatus(bearerToken, scope, scopeCode, assetType)
     if (denialStatus) {

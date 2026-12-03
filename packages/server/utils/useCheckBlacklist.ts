@@ -1,19 +1,22 @@
 import type {Plugin} from 'graphql-yoga'
 import type {ServerContext} from '../yoga'
-import removeRevokedAccess from './removeRevokedAccess'
+import checkBlacklistJWT from './checkBlacklistJWT'
 
-const removeRevokedContextAccess = async ({
+const removeBlacklistedToken = async ({
   args: {contextValue}
 }: {
   args: {contextValue: ServerContext}
 }) => {
   const {authToken, socketId} = contextValue
   if (!authToken?.sub || !authToken?.iat) return
-  contextValue.authToken = await removeRevokedAccess(authToken, !!socketId)
+  const isBlacklisted = await checkBlacklistJWT(authToken, !!socketId)
+  if (isBlacklisted) {
+    contextValue.authToken = null
+  }
 }
 
 // a subscription starts through onSubscribe and never reaches onExecute
 export const useCheckBlacklist = (): Plugin<ServerContext> => ({
-  onExecute: removeRevokedContextAccess,
-  onSubscribe: removeRevokedContextAccess
+  onExecute: removeBlacklistedToken,
+  onSubscribe: removeBlacklistedToken
 })

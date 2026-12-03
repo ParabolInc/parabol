@@ -11,7 +11,6 @@ import type {SAMLSource} from '../graphql/public/types/SAML'
 import {USER_PREFERRED_NAME_LIMIT} from '../postgres/constants'
 import getKysely from '../postgres/getKysely'
 import acceptTeamInvitation from '../safeMutations/acceptTeamInvitation'
-import {restoreTeamAccess} from '../utils/blacklistJWT'
 import {Logger} from '../utils/Logger'
 import publishAuthTokens from '../utils/publishAuthTokens'
 import {getVisibleUserIds} from './getVisibleUserIds'
@@ -95,7 +94,6 @@ const applyMembers = async (
   )
 
   const addedUserIds: string[] = []
-  let teamToJoin = team
   if (existingMembers.length === 0 && toAdd.length > 0) {
     // If there are no existing members, we need to add the first one as lead
     // We also unarchive the team, because empty teams are always archived
@@ -104,15 +102,12 @@ const applyMembers = async (
     addedUserIds.push(teamLead.value)
     const pg = getKysely()
     await pg.updateTable('Team').set({isArchived: false}).where('id', '=', team.id).execute()
-    teamToJoin = {...team, isArchived: false}
-    // the lead joined while the team was archived, so their earlier sessions get it back only once it is active
-    await restoreTeamAccess(teamToJoin, teamLead.value)
   }
 
   await Promise.all(
     toAdd.map(async (member) => {
       try {
-        await acceptTeamInvitation(teamToJoin, member.value, dataLoader)
+        await acceptTeamInvitation(team, member.value, dataLoader)
         addedUserIds.push(member.value)
       } catch (e) {
         Logger.error(`Failed to add user ${member.value} to team ${group.id}: ${e}`)

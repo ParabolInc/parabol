@@ -1,10 +1,8 @@
 import {SubscriptionChannel, Threshold} from 'parabol-client/types/constEnums'
 import getKysely from '../postgres/getKysely'
-import type {Team} from '../postgres/types'
 import {toEpochSeconds} from './epochTime'
-import {getBlacklistJWTKey, getBlacklistJWTSessionKey, getLostTeamKey} from './getBlacklistJWTKey'
+import {getBlacklistJWTKey, getBlacklistJWTSessionKey} from './getBlacklistJWTKey'
 import getRedis from './getRedis'
-import {CLOCK_TOLERANCE_SECONDS} from './getVerifiedAuthToken'
 import publish from './publish'
 import {revalidateYjsConnections} from './tiptap/revalidateYjsConnections'
 
@@ -39,27 +37,4 @@ export const blacklistJWTSession = async (
   const key = getBlacklistJWTSessionKey(jti)
   const redis = getRedis()
   await redis.set(key, refreshedAt ? `refreshed:${refreshedAt}` : 1, 'EX', RECORD_LIFESPAN_SECONDS)
-}
-
-// Tokens issued before now can't use the team. The margin also covers a token issued in the same second, by a server
-// whose clock runs ahead, or from a team list read just before the change.
-// The records go in one MULTI, so a connection lost on the way writes none of them, and a command that fails inside it
-// still fails the change
-export const revokeTeamAccess = async (teamId: string, userIds: string[]) => {
-  if (userIds.length === 0) return
-  const lostAt = toEpochSeconds(new Date()) + CLOCK_TOLERANCE_SECONDS
-  const transaction = getRedis().multi()
-  userIds.forEach((userId) => {
-    transaction.set(getLostTeamKey(userId, teamId), lostAt, 'EX', RECORD_LIFESPAN_SECONDS)
-  })
-  const results = await transaction.exec()
-  // exec() reports a failed command in its results instead of rejecting
-  const commandError = results?.find(([error]) => error)?.[0]
-  if (commandError) throw commandError
-}
-
-// an archived team stays out of every token issued before it was archived, even for someone who joins it
-export const restoreTeamAccess = async (team: Pick<Team, 'id' | 'isArchived'>, userId: string) => {
-  if (team.isArchived) return
-  await getRedis().del(getLostTeamKey(userId, team.id))
 }

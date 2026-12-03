@@ -60,7 +60,7 @@ const removeFromOrg = async (
   const taskIds = perTeamRes.flatMap((res) => [...res.archivedTaskIds, ...res.reassignedTaskIds])
   const kickOutNotificationIds = perTeamRes.flatMap((res) => res.notificationIds)
   const activeMeetingIds = perTeamRes.flatMap((res) => res.activeMeetingIds)
-  // an archived team keeps its members, and a token issued before it was archived may still list it
+  // an archived team keeps its members, so unarchiving it would hand it back to someone who left the organization
   await removeFromArchivedTeams(userIds, orgId)
   dataLoader.clearAll('teamMembers')
 

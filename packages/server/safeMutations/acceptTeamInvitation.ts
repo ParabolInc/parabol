@@ -8,7 +8,6 @@ import type {DataLoaderWorker} from '../graphql/graphql'
 import updateNotification from '../graphql/public/mutations/helpers/updateNotification'
 import getKysely from '../postgres/getKysely'
 import type {Team} from '../postgres/types'
-import {restoreTeamAccess} from '../utils/blacklistJWT'
 
 const handleFirstAcceptedInvitation = async (
   team: Team,
@@ -85,7 +84,6 @@ const acceptTeamInvitation = async (
     await adjustUserCount(userId, orgId, InvoiceItemType.ADD_USER, dataLoader)
   }
   const teamLeadUserIdWithNewActions = await handleFirstAcceptedInvitation(team, dataLoader)
-  await restoreTeamAccess(team, userId)
   const invitationNotifications = await pg
     .with('TeamMemberInsert', (qc) =>
       qc

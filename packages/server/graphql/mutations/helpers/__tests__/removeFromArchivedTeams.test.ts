@@ -3,30 +3,6 @@ import generateUID from '../../../../generateUID'
 import getKysely from '../../../../postgres/getKysely'
 import removeFromArchivedTeams from '../removeFromArchivedTeams'
 
-const mockRedisSet = jest.fn<Promise<unknown>, unknown[]>()
-// a transaction runs the commands it queued when exec() is called
-const mockTransaction = () => {
-  const queuedSets: unknown[][] = []
-  const transaction: {
-    set: (...args: unknown[]) => unknown
-    exec: () => Promise<[null, unknown][]>
-  } = {
-    set: (...args: unknown[]) => {
-      queuedSets.push(args)
-      return transaction
-    },
-    exec: async () => {
-      const results = await Promise.all(queuedSets.map((args) => mockRedisSet(...args)))
-      return results.map((result) => [null, result])
-    }
-  }
-  return transaction
-}
-jest.mock('../../../../utils/getRedis', () => ({
-  __esModule: true,
-  default: () => ({multi: () => mockTransaction()})
-}))
-
 const pg = getKysely()
 const orgId = generateUID()
 const otherOrgId = generateUID()
@@ -113,23 +89,7 @@ afterAll(async () => {
   await pg.destroy()
 })
 
-test('someone stays on the archived teams when their earlier sessions cannot be kept off them', async () => {
-  mockRedisSet.mockRejectedValue(new Error('Redis is unavailable'))
-
-  await expect(removeFromArchivedTeams([leadId], orgId)).rejects.toThrow('Redis is unavailable')
-
-  expect(await getMembership(sharedTeamId)).toEqual([
-    {userId: leadId, isNotRemoved: true, isLead: true},
-    {userId: memberId, isNotRemoved: true, isLead: false}
-  ])
-  expect(await getMembership(soloTeamId)).toEqual([
-    {userId: leadId, isNotRemoved: true, isLead: true}
-  ])
-})
-
-test('leaving the archived teams of an org hands each lead to a member who stays, keeps their tasks and keeps earlier sessions off them', async () => {
-  mockRedisSet.mockResolvedValue('OK')
-
+test('leaving the archived teams of an org hands each lead to a member who stays and keeps their tasks', async () => {
   await removeFromArchivedTeams([leadId], orgId)
 
   expect(await getMembership(sharedTeamId)).toEqual([
@@ -145,10 +105,6 @@ test('leaving the archived teams of an org hands each lead to a member who stays
     .where('teamId', '=', soloTeamId)
     .execute()
   expect(soloTeamTasks).toEqual([{id: soloTeamTaskId}])
-  const lostTeamKeys = mockRedisSet.mock.calls.map(([key]) => key)
-  expect(lostTeamKeys.sort()).toEqual(
-    [`jwt:team:${leadId}:${sharedTeamId}`, `jwt:team:${leadId}:${soloTeamId}`].sort()
-  )
 })
 
 test('leaving the archived teams of an org leaves its active teams and the teams of other orgs alone', async () => {
