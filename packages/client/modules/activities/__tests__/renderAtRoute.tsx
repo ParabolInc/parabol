@@ -8,32 +8,32 @@ import sleep from '../../../utils/sleep'
 let mountedRoot: Root | null = null
 let mountedContainer: HTMLElement | null = null
 
-beforeAll(() => {
-  Object.assign(globalThis, {self: happyWindow})
-})
-
-afterEach(async () => {
+const unmountRoute = async () => {
   await act(async () => mountedRoot?.unmount())
   destroyTestRouters()
   mountedContainer?.remove()
   mountedRoot = null
   mountedContainer = null
+}
+
+beforeAll(() => {
+  Object.assign(globalThis, {self: happyWindow})
 })
+
+afterEach(unmountRoute)
 
 afterAll(async () => {
   await happyWindow.happyDOM.close()
 })
 
-const renderAtRoute = async (initialEntry: string, element: ReactNode) => {
+const renderAtRoute = async (initialEntry: string, routes: Record<string, ReactNode>) => {
+  await unmountRoute()
   const container = document.createElement('div')
   document.body.appendChild(container)
   const root = createRoot(container)
   mountedRoot = root
   mountedContainer = container
-  const router = createTestRouter({
-    routes: {'/meetings': element, '/meetings/idle': element},
-    initialEntry
-  })
+  const router = createTestRouter({routes, initialEntry})
   await act(async () => {
     root.render(<RouterProvider router={router} />)
     await sleep(10)

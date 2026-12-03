@@ -3,6 +3,7 @@ import {Checkbox} from '../../ui/Checkbox/Checkbox'
 import {cn} from '../../ui/cn'
 import ArrowRight from '../../ui/icons/ArrowRight'
 import plural from '../../utils/plural'
+import focusOutlineClassName from './focusOutlineClassName'
 import getPickCheckedState from './getPickCheckedState'
 import type {IdleAgeGroup} from './groupIdleMeetingsByAge'
 import IdleMeetingRow from './IdleMeetingRow'
@@ -44,7 +45,10 @@ const IdleMeetingsGroup = (props: Props) => {
               aria-expanded={isExpanded}
               aria-controls={rowsId}
               onClick={onToggleExpanded}
-              className='inline-flex cursor-pointer items-center gap-1.5 rounded-xs font-semibold text-fg-primary text-sm leading-5 focus-visible:outline-2 focus-visible:outline-accent-strong focus-visible:outline-solid focus-visible:outline-offset-2'
+              className={cn(
+                'inline-flex cursor-pointer items-center gap-1.5 rounded-xs font-semibold text-fg-primary text-sm leading-5',
+                focusOutlineClassName
+              )}
             >
               <ArrowRight className={cn(isExpanded && 'rotate-90')} />
               {label}

@@ -1,16 +1,10 @@
 import {useNavigate} from '@tanstack/react-router'
-import {useCallback, useEffect, useMemo, useState, useSyncExternalStore} from 'react'
+import {useCallback, useEffect, useMemo, useState} from 'react'
 import useAtmosphere from '~/hooks/useAtmosphere'
 import type {EndMeetingOutcome} from './endMeetingsInSequence'
 import finishIdleEndRun from './finishIdleEndRun'
 import type {IdleMeeting} from './IdleMeetings'
-import {
-  getIdleEndRun,
-  type IdleEndResult,
-  type IdleRunMeeting,
-  startIdleEndRun,
-  subscribeToIdleEndRun
-} from './idleEndRun'
+import {type IdleEndResult, type IdleRunMeeting, startIdleEndRun, useIdleEndRun} from './idleEndRun'
 import useEndMeetings from './useEndMeetings'
 import useIdleReread from './useIdleReread'
 
@@ -24,7 +18,7 @@ const useEndIdleMeetings = (pickedMeetings: readonly PickedIdleMeeting[]) => {
   const atmosphere = useAtmosphere()
   const navigate = useNavigate()
   const endMeeting = useEndMeetings()
-  const endingRun = useSyncExternalStore(subscribeToIdleEndRun, getIdleEndRun)
+  const endingRun = useIdleEndRun()
   const [askingStep, setAskingStep] = useState<'reviewing' | 'asking'>('reviewing')
   const {isRereading, reread} = useIdleReread()
   const hasPicks = pickedMeetings.length > 0
