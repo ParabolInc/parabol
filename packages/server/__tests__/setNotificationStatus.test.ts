@@ -7,6 +7,7 @@ import {
   impersonationTokenFor,
   insertNotifications,
   LIMITED_TOKEN_ERROR,
+  notificationIdOf,
   removeMember,
   SECRET_TEXT,
   send,
@@ -81,15 +82,6 @@ const archivedRow = (
   createdAt: new Date(Date.now() - minutesAgo * 60_000)
 })
 const oneMinuteFromNow = () => new Date(Date.now() + 60_000).toISOString()
-const idOfType = async (userId: string, type: 'DISCUSSION_MENTIONED' | 'KICKED_OUT') =>
-  (
-    await getKysely()
-      .selectFrom('Notification')
-      .select('id')
-      .where('userId', '=', userId)
-      .where('type', '=', type)
-      .executeTakeFirstOrThrow()
-  ).id
 
 type StatusPayload = {
   notification: {id: string; status: string} | null
@@ -256,8 +248,8 @@ test("someone else's ids are ignored", async () => {
 test('a notification about a team the viewer left stays as it is', async () => {
   const {owner, member} = await setUpMention()
   await removeMember(owner, member)
-  const kickedOutId = await idOfType(member.userId, 'KICKED_OUT')
-  const mentionId = await idOfType(member.userId, 'DISCUSSION_MENTIONED')
+  const kickedOutId = await notificationIdOf(member.userId, 'KICKED_OUT')
+  const mentionId = await notificationIdOf(member.userId, 'DISCUSSION_MENTIONED')
 
   const res = await setStatus(
     {before: oneMinuteFromNow(), status: 'READ'},

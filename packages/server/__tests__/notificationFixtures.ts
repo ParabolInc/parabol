@@ -5,7 +5,7 @@ import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
 import type {Notification} from '../postgres/types/pg'
 import encodeAuthToken from '../utils/encodeAuthToken'
-import {sendPublic, signUp, type subscribeToNotifications} from './common'
+import {acceptTeamInvitation, sendPublic, signUp, type subscribeToNotifications} from './common'
 
 export const SECRET_TEXT = 'Only this team may read this thread'
 
@@ -30,6 +30,9 @@ export const paragraphWithMentions = (text: string, mentions: {userId: string; l
 
 export const mentionsOf = (users: {userId: string}[]) =>
   users.map(({userId}, idx) => ({userId, label: `person${idx}`}))
+
+export const ADD_TEAM = `mutation AddTeam($newTeam: NewTeamInput!, $invitees: [Email!]) { addTeam(newTeam: $newTeam, invitees: $invitees) { team { id } } }`
+export const ARCHIVE_TEAM = `mutation ArchiveTeam($teamId: ID!) { archiveTeam(teamId: $teamId) { __typename } }`
 
 const START_TEAM_PROMPT = `
   mutation StartTeamPrompt($teamId: ID!) {
@@ -76,6 +79,16 @@ export const send = async (query: string, variables: Record<string, unknown>, au
   expect(res.errors).toBeUndefined()
   return res.data
 }
+
+export const notificationIdOf = async (userId: string, type: Notification['type']) =>
+  (
+    await getKysely()
+      .selectFrom('Notification')
+      .select('id')
+      .where('userId', '=', userId)
+      .where('type', '=', type)
+      .executeTakeFirstOrThrow()
+  ).id
 
 const activeTeamIdsOf = async (userId: string) =>
   (
@@ -139,6 +152,20 @@ export const startTeamPrompt = async (user: TestUser) => {
     {cookie: user.cookie}
   )
   return startTeamPromptResult.startTeamPrompt.meeting.id as string
+}
+
+export const joinNewTeam = async (owner: TestUser, invitee: TestUser) => {
+  const addTeamResult = await send(
+    ADD_TEAM,
+    {
+      newTeam: {name: `N4 team ${generateUID()}`, orgId: owner.orgId, isPublic: false},
+      invitees: [invitee.email]
+    },
+    {cookie: owner.cookie}
+  )
+  const teamId = addTeamResult.addTeam.team.id as string
+  const teammate = await acceptTeamInvitation(teamId, invitee)
+  return {teamId, teammate}
 }
 
 export const setUpMentionTeam = async () => {

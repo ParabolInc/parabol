@@ -32,4 +32,9 @@ type NotifyTeamArchived implements Notification {
   The ID of the user who should see this notification
   """
   userId: ID!
+
+  """
+  How many of the team's meetings had ended. Only the recipient can read it
+  """
+  completedMeetingsCount: Int!
 }

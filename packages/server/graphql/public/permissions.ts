@@ -53,6 +53,7 @@ export type PermissionMap<T> = {
 }
 
 const isUserSelf = isUserViewer<'User.id'>('source.id')
+const isNotificationRecipient = isUserViewer<'Notification.userId'>('source.userId')
 const isOnUserOrg = redactUnless(
   or(isSuperUser, isUserSelf, sharesOrgWithViewer<'User.id'>('source.id'))
 )
@@ -791,6 +792,16 @@ const permissionMap: PermissionMap<Resolvers> = {
   },
   ClickUpIntegration: {
     tasks: isUserViewer<'ClickUpIntegration.tasks'>('source.userId')
+  },
+  NotifyKickedOut: {
+    organization: isNotificationRecipient
+  },
+  NotifyPaymentRejected: {
+    brand: isNotificationRecipient,
+    last4: isNotificationRecipient
+  },
+  NotifyTeamArchived: {
+    completedMeetingsCount: isNotificationRecipient
   },
   // Another user's User object is a public profile, plus their presence for anyone in one of their orgs.
   // Everything else is for the user themself
