@@ -6,6 +6,7 @@ import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
 import type {Notification} from '../postgres/types/pg'
 import encodeAuthToken from '../utils/encodeAuthToken'
+import {getActiveTeamIds} from '../utils/getActiveTeamIds'
 import {
   acceptTeamInvitation,
   getTestDomain,
@@ -107,24 +108,12 @@ export const notificationIdOf = async (userId: string, type: Notification['type'
       .executeTakeFirstOrThrow()
   ).id
 
-const activeTeamIdsOf = async (userId: string) =>
-  (
-    await getKysely()
-      .selectFrom('TeamMember')
-      .select('teamId')
-      .where('userId', '=', userId)
-      .where('isNotRemoved', '=', true)
-      .execute()
-  ).map(({teamId}) => teamId)
-
-export const tokenFor = async (userId: string, tms?: string[]) => {
-  const teamIds = tms ?? (await activeTeamIdsOf(userId))
-  return encodeAuthToken(new AuthToken({sub: userId, tms: teamIds}))
-}
+export const tokenFor = async (userId: string) =>
+  encodeAuthToken(new AuthToken({sub: userId, tms: await getActiveTeamIds(userId)}))
 
 export const impersonationTokenFor = async (userId: string) =>
   encodeAuthToken(
-    new AuthToken({sub: userId, tms: await activeTeamIdsOf(userId), rol: 'impersonate'})
+    new AuthToken({sub: userId, tms: await getActiveTeamIds(userId), rol: 'impersonate'})
   )
 
 export const insertNotifications = async (userId: string, rows: NotificationFixtureRow[]) => {
