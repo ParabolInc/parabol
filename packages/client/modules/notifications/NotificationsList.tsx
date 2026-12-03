@@ -16,17 +16,18 @@ const NotificationsList = ({notifications, selectedId, isWide}: Props) => {
     return <p className='break-words p-6 text-center text-fg-secondary text-sm'>Nothing here yet</p>
   }
   return (
-    <>
+    <ul className='m-0 list-none p-0'>
       {notifications.map(({id, notificationRef}) => (
-        <NotificationListRow
-          key={id}
-          notification={notificationRef}
-          isSelected={id === selectedId}
-          now={now}
-          replace={isWide}
-        />
+        <li key={id}>
+          <NotificationListRow
+            notification={notificationRef}
+            isSelected={id === selectedId}
+            now={now}
+            replace={isWide}
+          />
+        </li>
       ))}
-    </>
+    </ul>
   )
 }
 

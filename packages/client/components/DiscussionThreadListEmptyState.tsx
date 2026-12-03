@@ -1,4 +1,4 @@
-import EmptyDiscussionIllustration from '../../../static/images/illustrations/discussions.png'
+import EmptyStateIllustration from './EmptyStateIllustration'
 
 interface Props {
   isReadOnly?: boolean
@@ -20,13 +20,7 @@ const DiscussionThreadListEmptyState = (props: Props) => {
 
   return (
     <div className='m-auto flex min-h-0 flex-col px-6 py-3'>
-      <div className='mx-auto my-[14px] w-40 text-center min-[380px]:w-[260px]'>
-        <img
-          className='h-auto w-4/5 dark:brightness-[.94]'
-          alt=''
-          src={EmptyDiscussionIllustration}
-        />
-      </div>
+      <EmptyStateIllustration />
       <div className='text-center text-fg-secondary text-sm leading-5'>{message}</div>
     </div>
   )
