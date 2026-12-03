@@ -1,0 +1,121 @@
+import '../../../tiptap/extensions/__tests__/installHappyDom'
+import {RouterProvider} from '@tanstack/react-router'
+import {act} from 'react'
+import {createRoot, type Root} from 'react-dom/client'
+import type {MobileDashSidebar_viewer$key} from '../../../__generated__/MobileDashSidebar_viewer.graphql'
+import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/testRouter'
+import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
+import sleep from '../../../utils/sleep'
+import getAccessibleText from './getAccessibleText'
+
+let mockViewer: object
+let mockIsNotificationsEnabled: boolean
+
+jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
+jest.mock('react-relay', () => ({
+  ...jest.requireActual('react-relay'),
+  useFragment: () => mockViewer
+}))
+jest.mock('../../../hooks/useIsNotificationsEnabled', () => ({
+  __esModule: true,
+  default: () => mockIsNotificationsEnabled
+}))
+jest.mock('../../../hooks/useIsActivitiesEnabled', () => ({
+  __esModule: true,
+  default: () => true
+}))
+jest.mock('../../../hooks/useFeatureLaunch', () => ({
+  __esModule: true,
+  default: () => ['off', jest.fn()]
+}))
+jest.mock('../../DashNavList/DashNavList', () => ({__esModule: true, default: () => null}))
+jest.mock('../../StandardHub/StandardHub', () => ({__esModule: true, default: () => null}))
+
+let root: Root
+let container: HTMLElement
+let MobileDashSidebar: typeof import('../MobileDashSidebar').default
+
+beforeAll(async () => {
+  Object.assign(globalThis, {self: happyWindow})
+  Object.assign(happyWindow, {__ACTION__: {GLOBAL_BANNER_ENABLED: false}})
+  MobileDashSidebar = (await import('../MobileDashSidebar')).default
+})
+
+afterAll(async () => {
+  await happyWindow.happyDOM.close()
+})
+
+beforeEach(() => {
+  container = document.createElement('div')
+  document.body.appendChild(container)
+  root = createRoot(container)
+})
+
+afterEach(async () => {
+  await act(async () => root.unmount())
+  destroyTestRouters()
+  container.remove()
+})
+
+const renderSidebar = async (
+  isNotificationsEnabled: boolean,
+  handleMenuClick: () => void = jest.fn(),
+  unreadNotificationCount = 0
+) => {
+  mockIsNotificationsEnabled = isNotificationsEnabled
+  mockViewer = {unreadNotificationCount, lastMetAt: null, organizations: []}
+  const router = createTestRouter({
+    routes: {
+      '/meetings': (
+        <MobileDashSidebar
+          handleMenuClick={handleMenuClick}
+          viewerRef={{} as unknown as MobileDashSidebar_viewer$key}
+        />
+      ),
+      '/notifications': null
+    },
+    initialEntry: '/meetings'
+  })
+  await act(async () => {
+    root.render(<RouterProvider router={router} />)
+    await sleep(10)
+  })
+  return Array.from(container.querySelectorAll('a'))
+}
+
+test('flagged people get Notifications after Activities, with the count the server sends', async () => {
+  const links = await renderSidebar(true, jest.fn(), 7)
+  expect(links.map((link) => getAccessibleText(link))).toEqual([
+    'My Settings',
+    'Sign Out',
+    'Activities',
+    'Notifications7 unread',
+    'History',
+    'Tasks',
+    'Reports',
+    'Add a Team'
+  ])
+})
+
+test('picking Notifications closes the drawer', async () => {
+  const handleMenuClick = jest.fn()
+  const links = await renderSidebar(true, handleMenuClick)
+  const notificationsLink = links.find((link) => getAccessibleText(link) === 'Notifications')!
+  await act(async () => {
+    notificationsLink.click()
+  })
+  expect(handleMenuClick).toHaveBeenCalledTimes(1)
+})
+
+test('unflagged people see today’s nav', async () => {
+  const links = await renderSidebar(false, jest.fn(), 7)
+  expect(links.map((link) => getAccessibleText(link))).toEqual([
+    'My Settings',
+    'Sign Out',
+    'Activities',
+    'History',
+    'Tasks',
+    'Reports',
+    'Add a Team'
+  ])
+})

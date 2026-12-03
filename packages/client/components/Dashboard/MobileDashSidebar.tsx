@@ -12,6 +12,7 @@ import {
   Group as GroupIcon,
   Groups as GroupsIcon,
   Key as KeyIcon,
+  Notifications as NotificationsIcon,
   PlaylistAddCheck as PlaylistAddCheckIcon,
   PollOutlined as PollOutlinedIcon,
   Timeline as TimelineIcon,
@@ -20,6 +21,7 @@ import {
 import type {MobileDashSidebar_viewer$key} from '../../__generated__/MobileDashSidebar_viewer.graphql'
 import useFeatureLaunch from '../../hooks/useFeatureLaunch'
 import useIsActivitiesEnabled from '../../hooks/useIsActivitiesEnabled'
+import useIsNotificationsEnabled from '../../hooks/useIsNotificationsEnabled'
 import getMeetingsNavLabel from '../../modules/activities/getMeetingsNavLabel'
 import {cn} from '../../ui/cn'
 import {
@@ -73,7 +75,9 @@ const MobileDashSidebar = (props: Props) => {
         ...StandardHub_viewer
         ...DashNavList_viewer
         ...useIsActivitiesEnabled_viewer
+        ...useIsNotificationsEnabled_viewer
         lastMetAt
+        unreadNotificationCount
         organizations {
           id
           name
@@ -83,6 +87,7 @@ const MobileDashSidebar = (props: Props) => {
     viewerRef
   )
   const isActivitiesEnabled = useIsActivitiesEnabled(viewer)
+  const isNotificationsEnabled = useIsNotificationsEnabled(viewer)
   const [reportsLaunch, dismissReportsLaunch] = useFeatureLaunch('reports', !!viewer?.lastMetAt)
   if (match) {
     const {orgId} = match
@@ -198,6 +203,22 @@ const MobileDashSidebar = (props: Props) => {
               href={'/meetings'}
               label={getMeetingsNavLabel(isActivitiesEnabled)}
             />
+            {isNotificationsEnabled && (
+              <LeftDashNavItem
+                onClick={handleMenuClick}
+                Icon={NotificationsIcon}
+                href={'/notifications'}
+                label={'Notifications'}
+                count={
+                  viewer
+                    ? {
+                        value: viewer.unreadNotificationCount,
+                        label: `${viewer.unreadNotificationCount} unread`
+                      }
+                    : undefined
+                }
+              />
+            )}
             <LeftDashNavItem
               onClick={handleMenuClick}
               Icon={TimelineIcon}

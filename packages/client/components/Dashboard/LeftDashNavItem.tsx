@@ -1,7 +1,9 @@
 import {Link, useMatchRoute} from '@tanstack/react-router'
 import {forwardRef, type ReactNode, type Ref} from 'react'
 import type {IconComponent} from '~/ui/icons'
+import getUnreadCountBadgeText from '../../modules/notifications/getUnreadCountBadgeText'
 import {cn} from '../../ui/cn'
+import Badge from '../Badge/Badge'
 import {LeftNavItem} from '../DashNavList/LeftNavItem'
 
 interface Props {
@@ -11,10 +13,11 @@ interface Props {
   Icon: IconComponent
   exact?: boolean
   decoration?: ReactNode
+  count?: {value: number; label: string}
 }
 
 const LeftDashNavItem = forwardRef((props: Props, ref: Ref<HTMLDivElement>) => {
-  const {label, Icon, href, onClick, exact, decoration} = props
+  const {label, Icon, href, onClick, exact, decoration, count} = props
   const matchRoute = useMatchRoute()
   const match = matchRoute({to: href || '/', fuzzy: !exact})
   const isActive = href && !!match
@@ -47,6 +50,14 @@ const LeftDashNavItem = forwardRef((props: Props, ref: Ref<HTMLDivElement>) => {
           <LeftNavItem>
             <span className='pl-1'>{label}</span>
           </LeftNavItem>
+          {count && count.value > 0 && (
+            <span className='ml-auto flex items-center pl-2'>
+              <Badge aria-hidden className='bg-surface-selected text-fg-selected shadow-none'>
+                {getUnreadCountBadgeText(count.value)}
+              </Badge>
+              <span className='sr-only'>{count.label}</span>
+            </span>
+          )}
         </LinkWrapper>
       </div>
     </div>

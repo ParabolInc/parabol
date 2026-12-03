@@ -105,6 +105,25 @@ describe('NotificationSubscription', () => {
     expect(snapshot.isMissingData).toBe(false)
   })
 
+  it.each([
+    ['AddedNotification', 'addedNotification'],
+    ['UpdatedNotification', 'updatedNotification']
+  ])('keeps the unread count the server sends with %s', (fieldName, notificationField) => {
+    const atmosphere = createTestAtmosphere({
+      notificationSubscription: {
+        fieldName,
+        [fieldName]: {
+          [notificationField]: null,
+          user: {id: viewerId, unreadNotificationCount: 4}
+        }
+      }
+    })
+
+    NotificationSubscription(atmosphere, {}, {navigate: jest.fn()})
+
+    expect(atmosphere.getStore().getSource().get(viewerId)?.unreadNotificationCount).toBe(4)
+  })
+
   it('skips a payload the server could not resolve, so later store updates still apply', () => {
     const atmosphere = createTestAtmosphere({
       notificationSubscription: {
