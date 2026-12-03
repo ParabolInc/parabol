@@ -65,7 +65,7 @@ export const createQueryRefs = (environment: IEnvironment, reconnectHandlers: Se
       .forEach(release)
   }
 
-  const start = (
+  const createEntry = (
     key: string,
     query: ConcreteRequest,
     variables: VariablesOf<OperationType>,
@@ -103,8 +103,8 @@ export const createQueryRefs = (environment: IEnvironment, reconnectHandlers: Se
     if (entry.leases === 0) entry.queryRef.releaseQuery()
   }
 
-  // Resolves on the query's first payload, so the router keeps the old page up until the new one has data
-  const load = async <TQuery extends OperationType>(
+  // Hands back the query's reference at once, for a layout that draws its page while its own query loads
+  const start = <TQuery extends OperationType>(
     query: ConcreteRequest,
     variables: VariablesOf<TQuery>,
     {fetchPolicy = 'store-or-network'}: LoadOptions = {}
@@ -126,10 +126,20 @@ export const createQueryRefs = (environment: IEnvironment, reconnectHandlers: Se
         (fetchPolicy !== 'network-only' &&
           environment.check(createOperationDescriptor(query, variables)).status === 'available'))
     if (existing && !canJoin) replace(existing)
-    const entry = existing && canJoin ? existing : start(key, query, variables, fetchPolicy)
+    const entry = existing && canJoin ? existing : createEntry(key, query, variables, fetchPolicy)
     entry.idleSince = Date.now()
-    await entry.queryRef.source?.toPromise()
     return entry.queryRef as PreloadedQuery<TQuery>
+  }
+
+  // Resolves on the query's first payload, so the router keeps the old page up until the new one has data
+  const load = async <TQuery extends OperationType>(
+    query: ConcreteRequest,
+    variables: VariablesOf<TQuery>,
+    options?: LoadOptions
+  ) => {
+    const queryRef = start<TQuery>(query, variables, options)
+    await queryRef.source?.toPromise()
+    return queryRef
   }
 
   const lease = <TQuery extends OperationType>(queryRef: PreloadedQuery<TQuery>) => {
@@ -158,5 +168,5 @@ export const createQueryRefs = (environment: IEnvironment, reconnectHandlers: Se
   }
   reconnectHandlers.add(refetchShown)
 
-  return {load, lease, sweep}
+  return {load, start, lease, sweep}
 }

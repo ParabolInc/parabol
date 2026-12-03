@@ -1,4 +1,7 @@
 import {createRoute, lazyRouteComponent} from '@tanstack/react-router'
+import providerListQuery, {
+  type ProviderListQuery
+} from '../../__generated__/ProviderListQuery.graphql'
 import teamArchiveQuery, {type TeamArchiveQuery} from '../../__generated__/TeamArchiveQuery.graphql'
 import teamContainerQuery, {
   type TeamContainerQuery
@@ -6,6 +9,9 @@ import teamContainerQuery, {
 import teamDashMainQuery, {
   type TeamDashMainQuery
 } from '../../__generated__/TeamDashMainQuery.graphql'
+import teamDashTasksTabQuery, {
+  type TeamDashTasksTabQuery
+} from '../../__generated__/TeamDashTasksTabQuery.graphql'
 import teamSettingsQuery, {
   type TeamSettingsQuery
 } from '../../__generated__/TeamSettingsQuery.graphql'
@@ -74,6 +80,10 @@ export const teamDashMainLayoutRoute = createRoute({
 export const teamTasksRoute = createRoute({
   getParentRoute: () => teamDashMainLayoutRoute,
   path: 'tasks',
+  pendingMs: Number.POSITIVE_INFINITY,
+  loader: async ({context: {queryRefs}, params: {teamId}}) => ({
+    queryRef: await queryRefs.load<TeamDashTasksTabQuery>(teamDashTasksTabQuery, {teamId})
+  }),
   component: lazyRouteComponent(
     () =>
       import(
@@ -84,6 +94,10 @@ export const teamTasksRoute = createRoute({
 export const teamIntegrationsRoute = createRoute({
   getParentRoute: () => teamDashMainLayoutRoute,
   path: 'integrations',
+  pendingMs: Number.POSITIVE_INFINITY,
+  loader: async ({context: {queryRefs}, params: {teamId}}) => ({
+    queryRef: await queryRefs.load<ProviderListQuery>(providerListQuery, {teamId})
+  }),
   component: lazyRouteComponent(
     () =>
       import(

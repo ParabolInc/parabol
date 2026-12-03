@@ -9,8 +9,7 @@ const PageRoute = () => {
   const dashboard = useDashboardOutlet()
   const {queryRef, pageId} = routeApi.useLoaderData()
   useQueryRefLease(queryRef)
-  if (!dashboard) return <PageEntry queryRef={queryRef} viewerRef={null} isPublic pageId={pageId} />
-  return <PageEntry queryRef={queryRef} viewerRef={dashboard.viewer} pageId={pageId} />
+  return <PageEntry queryRef={queryRef} isPublic={!dashboard} pageId={pageId} />
 }
 
 export default PageRoute

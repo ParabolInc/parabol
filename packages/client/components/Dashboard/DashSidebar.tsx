@@ -68,13 +68,9 @@ const DashSidebar = (props: Props) => {
   const isActivitiesEnabled = useIsActivitiesEnabled(viewer)
   const [reportsLaunch, dismissReportsLaunch] = useFeatureLaunch('reports', !!viewer?.lastMetAt)
 
-  if (!viewer) return null
-  const {organizations} = viewer
-
   if (match) {
-    const orgIdFromParams = match.orgId
-    const currentOrg = organizations.find((org) => org.id === orgIdFromParams)
-    const {id: orgId, name} = currentOrg ?? {}
+    const {orgId} = match
+    const name = viewer?.organizations.find((org) => org.id === orgId)?.name
     return (
       <div className='flex flex-col bg-surface-app print:hidden'>
         <SideBarStartMeetingButton isOpen={isOpen} />
@@ -154,9 +150,7 @@ const DashSidebar = (props: Props) => {
             />
             <LeftDashNavItem Icon={AddIcon} href={'/newteam'} label={'Add a Team'} />
           </div>
-          <div className='overflow-y-auto'>
-            <DashNavList viewerRef={viewer} />
-          </div>
+          <div className='overflow-y-auto'>{viewer && <DashNavList viewerRef={viewer} />}</div>
         </div>
       </nav>
     </div>

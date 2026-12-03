@@ -72,6 +72,7 @@ const TopBarSearch = (props: Props) => {
 
   return (
     <div
+      inert={!viewer}
       className={cn(
         'm-2 flex h-10 max-w-[480px] flex-1 items-center rounded bg-search-bg',
         getShowSearch(location.pathname, isActivitiesEnabled) ? 'visible' : 'invisible'

@@ -2,18 +2,9 @@ import {useNavigate} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import NotificationAction from '~/components/NotificationAction'
-import type {
-  PageAccessRequested_notification$key,
-  PageRoleEnum
-} from '../__generated__/PageAccessRequested_notification.graphql'
+import type {PageAccessRequested_notification$key} from '../__generated__/PageAccessRequested_notification.graphql'
+import getPageRoleVerb from '../utils/getPageRoleVerb'
 import NotificationTemplate from './NotificationTemplate'
-
-const pageRoles = {
-  owner: 'edit',
-  editor: 'edit',
-  commenter: 'comment on',
-  viewer: 'view'
-} as const satisfies Record<PageRoleEnum, string>
 
 interface Props {
   notification: PageAccessRequested_notification$key
@@ -42,7 +33,7 @@ const PageAccessRequested = (props: Props) => {
   )
   const {name, email, picture, page, role} = notification
   const {id: pageId, title, isSyncedBlock} = page
-  const pageAccess = pageRoles[role] ?? 'view'
+  const pageAccess = getPageRoleVerb(role)
 
   const goThere = () => {
     const pageSlug = pageId.split(':')[1]

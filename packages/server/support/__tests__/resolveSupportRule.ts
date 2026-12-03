@@ -3,6 +3,7 @@ import type AuthToken from '../../database/types/AuthToken'
 import {getNewDataLoader} from '../../dataloader/getNewDataLoader'
 import {type ShieldRule, shieldOptions} from '../../graphql/composeResolvers'
 import permissions from '../../graphql/public/permissions'
+import {ResourceGrants, type SerializedResourceGrants} from '../../graphql/public/ResourceGrants'
 import {InMemoryRateLimiter} from '../../utils/rateLimiters/InMemoryRateLimiter'
 import SupportMessageId from '../SupportMessageId'
 import SupportThreadId from '../SupportThreadId'
@@ -14,6 +15,7 @@ export type SupportRuleOptions = {
   source?: Record<string, unknown>
   args?: Record<string, unknown>
   rateLimiter?: InMemoryRateLimiter
+  grants?: SerializedResourceGrants
 }
 
 const getOperationType = (typeName: string) => {
@@ -30,7 +32,7 @@ export async function resolveShieldRule(
   rule: ShieldRule,
   typeName: string,
   fieldName: string,
-  {authToken, source, args, rateLimiter}: SupportRuleOptions
+  {authToken, source, args, rateLimiter, grants}: SupportRuleOptions
 ) {
   const dataLoader = getNewDataLoader('resolveSupportRule')
   try {
@@ -50,6 +52,15 @@ export async function resolveShieldRule(
         dataLoader,
         rateLimiter: rateLimiter ?? new InMemoryRateLimiter({scheduleGc: false}),
         ip: '127.0.0.1',
+        resourceGrants:
+          grants &&
+          new ResourceGrants(
+            authToken.sub,
+            grants.grantedOrgIds,
+            grants.grantedTeamIds,
+            grants.grantedPageIds,
+            dataLoader
+          ),
         _shield: {cache: {}}
       } as unknown as ResolveArgs[2],
       {

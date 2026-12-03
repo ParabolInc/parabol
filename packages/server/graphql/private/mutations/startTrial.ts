@@ -1,5 +1,4 @@
 import {GraphQLError} from 'graphql'
-import removeTeamsLimitObjects from '../../../billing/helpers/removeTeamsLimitObjects'
 import getKysely from '../../../postgres/getKysely'
 import type {MutationResolvers} from '../resolverTypes'
 
@@ -24,19 +23,16 @@ const startTrial: MutationResolvers['startTrial'] = async (_source, {orgId}, {da
   }
 
   // RESOLUTION
-  await Promise.all([
-    pg
-      .updateTable('Organization')
-      .set({
-        trialStartDate: now,
-        tierLimitExceededAt: null,
-        scheduledLockAt: null,
-        lockedAt: null
-      })
-      .where('id', '=', orgId)
-      .execute(),
-    removeTeamsLimitObjects(orgId, dataLoader)
-  ])
+  await pg
+    .updateTable('Organization')
+    .set({
+      trialStartDate: now,
+      tierLimitExceededAt: null,
+      scheduledLockAt: null,
+      lockedAt: null
+    })
+    .where('id', '=', orgId)
+    .execute()
   organization.trialStartDate = now
 
   return {orgId}

@@ -34,12 +34,13 @@ import {createStaticFileHandler} from './staticFileHandler'
 import {flushTracing} from './tracing/initTracing'
 import traceHttpRoute from './tracing/traceHttpRoute'
 import traceOutboundHttp from './tracing/traceOutboundHttp'
-import getReqAuth from './utils/getReqAuth'
+import getReqAuth, {getReqCredential} from './utils/getReqAuth'
 import {Logger, setAccountLogContextLoader} from './utils/Logger'
 import loadAccountLogContext from './utils/loadAccountLogContext'
 import logProcessWarnings from './utils/logProcessWarnings'
 import parseSessionId from './utils/parseSessionId'
 import registerFatalErrorHandlers from './utils/registerFatalErrorHandlers'
+import rejectCrossOriginRequest from './utils/rejectCrossOriginRequest'
 import SAMLHandler from './utils/SAMLHandler'
 import logHocuspocusWarnings from './utils/tiptap/logHocuspocusWarnings'
 import uwsGetIP from './utils/uwsGetIP'
@@ -103,6 +104,10 @@ const app = uws
   .post('/client-errors', traceHttpRoute('/client-errors', clientErrorsHandler))
   .post('/client-metrics', traceHttpRoute('/client-metrics', clientMetricsHandler))
   .post('/graphql', async (res, req) => {
+    const {kind} = getReqCredential(req)
+    // a browser never attaches these tokens by itself
+    const isAPIToken = kind === 'pat' || kind === 'oauth'
+    if (!isAPIToken && rejectCrossOriginRequest(res, req)) return
     // uWS deletes the req before the first await, so we must read it now
     const ip = uwsGetIP(res, req)
     const authToken = getReqAuth(req)

@@ -6,6 +6,7 @@ import type {
 import {getUserId} from '../../../utils/authorization'
 import filterTasksByMeeting from '../../../utils/filterTasksByMeeting'
 import getPhase from '../../../utils/getPhase'
+import getRetroTeamHealthMeeting from '../../mutations/helpers/getRetroTeamHealthMeeting'
 import {resolveForSU} from '../../resolvers'
 import gatherInspirationIssues from '../mutations/helpers/gatherInspirationIssues'
 import toInspirationIssue from '../mutations/helpers/toInspirationIssue'
@@ -62,8 +63,10 @@ const RetrospectiveMeeting: RetrospectiveMeetingResolvers = {
   commentCount: ({commentCount}) => commentCount || 0,
   disableAnonymity: ({disableAnonymity}) => disableAnonymity ?? false,
   meetingMembers: async ({id: meetingId}, _args, {dataLoader}) => {
-    const res = await dataLoader.get('meetingMembersByMeetingId').load(meetingId)
-    return res as RetroMeetingMember[]
+    const meetingMembers = (await dataLoader
+      .get('meetingMembersByMeetingId')
+      .load(meetingId)) as RetroMeetingMember[]
+    return meetingMembers.toSorted((a, b) => (a.id < b.id ? -1 : 1))
   },
   summary: ({summary}) => (summary === '<loading>' ? null : summary),
   isLoadingSummary: ({summary}) => summary === '<loading>',
@@ -112,6 +115,7 @@ const RetrospectiveMeeting: RetrospectiveMeetingResolvers = {
     return filterTasksByMeeting(teamTasks, meetingId, viewerId)
   },
   topicCount: ({topicCount}) => topicCount || 0,
+  teamHealthMeeting: (retro, _args, {dataLoader}) => getRetroTeamHealthMeeting(retro, dataLoader),
   votesRemaining: async ({id: meetingId}, _args, {dataLoader}) => {
     const meetingMembers = (await dataLoader
       .get('meetingMembersByMeetingId')

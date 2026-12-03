@@ -1,11 +1,21 @@
 import type {Insertable} from 'kysely'
+import ms from 'ms'
 import TeamMemberId from 'parabol-client/shared/gqlIds/TeamMemberId'
 import AuthToken from '../database/types/AuthToken'
 import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
 import type {Notification} from '../postgres/types/pg'
 import encodeAuthToken from '../utils/encodeAuthToken'
-import {sendPublic, signUp, type subscribeToNotifications} from './common'
+import {getActiveTeamIds} from '../utils/getActiveTeamIds'
+import {
+  acceptTeamInvitation,
+  getTestDomain,
+  getTestEmail,
+  sendPublic,
+  signUp,
+  signUpWithEmail,
+  type subscribeToNotifications
+} from './common'
 
 export const SECRET_TEXT = 'Only this team may read this thread'
 
@@ -31,6 +41,9 @@ export const paragraphWithMentions = (text: string, mentions: {userId: string; l
 export const mentionsOf = (users: {userId: string}[]) =>
   users.map(({userId}, idx) => ({userId, label: `person${idx}`}))
 
+export const ADD_TEAM = `mutation AddTeam($newTeam: NewTeamInput!, $invitees: [Email!]) { addTeam(newTeam: $newTeam, invitees: $invitees) { team { id } } }`
+export const ARCHIVE_TEAM = `mutation ArchiveTeam($teamId: ID!) { archiveTeam(teamId: $teamId) { __typename } }`
+
 const START_TEAM_PROMPT = `
   mutation StartTeamPrompt($teamId: ID!) {
     startTeamPrompt(teamId: $teamId) {
@@ -41,7 +54,7 @@ const START_TEAM_PROMPT = `
   }
 `
 
-const JOIN_MEETING = `
+export const JOIN_MEETING = `
   mutation JoinMeeting($meetingId: ID!) {
     joinMeeting(meetingId: $meetingId) {
       meetingId
@@ -67,6 +80,14 @@ const REMOVE_TEAM_MEMBER = `
   }
 `
 
+const REQUEST_TO_JOIN_DOMAIN = `
+  mutation RequestToJoinDomain {
+    requestToJoinDomain {
+      success
+    }
+  }
+`
+
 export type Auth = {cookie?: string; bearerToken?: string}
 export type TestUser = Awaited<ReturnType<typeof signUp>>
 export type NotificationFixtureRow = Omit<Insertable<Notification>, 'id' | 'userId'> & {id?: string}
@@ -77,24 +98,22 @@ export const send = async (query: string, variables: Record<string, unknown>, au
   return res.data
 }
 
-const activeTeamIdsOf = async (userId: string) =>
+export const notificationIdOf = async (userId: string, type: Notification['type']) =>
   (
     await getKysely()
-      .selectFrom('TeamMember')
-      .select('teamId')
+      .selectFrom('Notification')
+      .select('id')
       .where('userId', '=', userId)
-      .where('isNotRemoved', '=', true)
-      .execute()
-  ).map(({teamId}) => teamId)
+      .where('type', '=', type)
+      .executeTakeFirstOrThrow()
+  ).id
 
-export const tokenFor = async (userId: string, tms?: string[]) => {
-  const teamIds = tms ?? (await activeTeamIdsOf(userId))
-  return encodeAuthToken(new AuthToken({sub: userId, tms: teamIds}))
-}
+export const tokenFor = async (userId: string) =>
+  encodeAuthToken(new AuthToken({sub: userId, tms: await getActiveTeamIds(userId)}))
 
 export const impersonationTokenFor = async (userId: string) =>
   encodeAuthToken(
-    new AuthToken({sub: userId, tms: await activeTeamIdsOf(userId), rol: 'impersonate'})
+    new AuthToken({sub: userId, tms: await getActiveTeamIds(userId), rol: 'impersonate'})
   )
 
 export const insertNotifications = async (userId: string, rows: NotificationFixtureRow[]) => {
@@ -139,6 +158,20 @@ export const startTeamPrompt = async (user: TestUser) => {
     {cookie: user.cookie}
   )
   return startTeamPromptResult.startTeamPrompt.meeting.id as string
+}
+
+export const joinNewTeam = async (owner: TestUser, invitee: TestUser) => {
+  const addTeamResult = await send(
+    ADD_TEAM,
+    {
+      newTeam: {name: `Team ${generateUID()}`, orgId: owner.orgId, isPublic: false},
+      invitees: [invitee.email]
+    },
+    {cookie: owner.cookie}
+  )
+  const teamId = addTeamResult.addTeam.team.id as string
+  const teammate = await acceptTeamInvitation(teamId, invitee)
+  return {teamId, teammate}
 }
 
 export const setUpMentionTeam = async () => {
@@ -217,6 +250,14 @@ export const removeMember = async (owner: TestUser, member: TestUser) => {
   )
 }
 
+export const removeFromEveryTeam = async (userId: string) => {
+  await getKysely()
+    .updateTable('TeamMember')
+    .set({isNotRemoved: false})
+    .where('userId', '=', userId)
+    .execute()
+}
+
 export const setUpInterleavedHiddenRows = async () => {
   const owner = await signUp()
   const viewer = await signUp()
@@ -237,3 +278,42 @@ export const setUpInterleavedHiddenRows = async () => {
   )
   return {viewer, rowIds}
 }
+
+export const setUpDomainJoin = async () => {
+  const domain = getTestDomain()
+  const lead = await signUpWithEmail(getTestEmail(domain))
+  const requester = await signUpWithEmail(getTestEmail(domain))
+  return {domain, lead, requester}
+}
+
+export const askToJoinDomain = async (requester: TestUser) => {
+  const requestToJoinDomainResult = await send(
+    REQUEST_TO_JOIN_DOMAIN,
+    {},
+    {cookie: requester.cookie}
+  )
+  return requestToJoinDomainResult.requestToJoinDomain.success as boolean
+}
+
+export const insertDomainJoinRequest = (createdBy: string, domain: string, expiresAt: Date) =>
+  getKysely()
+    .insertInto('DomainJoinRequest')
+    .values({createdBy, domain, expiresAt})
+    .returning('id')
+    .executeTakeFirstOrThrow()
+
+export const domainJoinRequestRowOf = (createdBy: string, domain: string) =>
+  getKysely()
+    .selectFrom('DomainJoinRequest')
+    .selectAll()
+    .where('createdBy', '=', createdBy)
+    .where('domain', '=', domain)
+    .executeTakeFirstOrThrow()
+
+export const expireDomainJoinRequest = (createdBy: string, domain: string) =>
+  getKysely()
+    .updateTable('DomainJoinRequest')
+    .set({expiresAt: new Date(Date.now() - ms('1m'))})
+    .where('createdBy', '=', createdBy)
+    .where('domain', '=', domain)
+    .execute()

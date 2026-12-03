@@ -1,7 +1,7 @@
 import graphql from 'babel-plugin-relay/macro'
-import dayjs from 'dayjs'
 import type {EmailTeamHealthResponseDue_notification$key} from 'parabol-client/__generated__/EmailTeamHealthResponseDue_notification.graphql'
 import {useFragment} from 'react-relay'
+import getTeamHealthClosesAt from '../../../../components/TeamHealth/getTeamHealthClosesAt'
 import makeAppURL from '../../../../utils/makeAppURL'
 import {notificationSummaryUrlParams} from '../NotificationSummaryEmail'
 import EmailNotificationTemplate from './EmailNotificationTemplate'
@@ -32,7 +32,7 @@ const EmailTeamHealthResponseDue = (props: Props) => {
   )
   const {meeting} = notification
   const {id: meetingId, name: meetingName, scheduledEndTime, team} = meeting
-  const closesAt = scheduledEndTime ? dayjs(scheduledEndTime).format('ddd h:mm A') : 'soon'
+  const closesAt = getTeamHealthClosesAt(scheduledEndTime)
 
   const linkUrl = makeAppURL(appOrigin, `/meet/${meetingId}/respond`, {
     searchParams: notificationSummaryUrlParams

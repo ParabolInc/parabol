@@ -14,6 +14,7 @@ import getKysely from './postgres/getKysely'
 import {getUserId} from './utils/authorization'
 import {CipherId} from './utils/CipherId'
 import checkBlacklistJWT from './utils/checkBlacklistJWT'
+import decodePlainPathSegments from './utils/decodePlainPathSegments'
 import {getActiveTeamIds} from './utils/getActiveTeamIds'
 import getAPIAuthToken from './utils/getAPIAuthToken'
 import getAPIGrant from './utils/getAPIGrant'
@@ -97,19 +98,9 @@ export const checkAccess = async (
   return false
 }
 
-const isPlainSegment = (segment: string) =>
-  segment !== '' && segment !== '.' && segment !== '..' && !/[\\/]/.test(segment)
-
 const decodePartialPath = (rawPath: string) => {
-  const rawSegments = rawPath.split('/')
-  if (rawSegments.length > 4) return null
-  let segments: string[]
-  try {
-    segments = rawSegments.map(decodeURIComponent)
-  } catch {
-    return null
-  }
-  return segments.every(isPlainSegment) ? (segments.join('/') as PartialPath) : null
+  const segments = decodePlainPathSegments(rawPath)
+  return segments && segments.length <= 4 ? (segments.join('/') as PartialPath) : null
 }
 
 const isUnauthenticated = (error: unknown) =>
