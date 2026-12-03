@@ -133,13 +133,14 @@ export const yoga = createYoga<ServerContext, UserContext>({
   maskedErrors: {maskError: maskErrorWithTraceId},
   maxRequestBodySize: MAX_REQUEST_BODY_SIZE,
   plugins: [
-    // first, so a refused subscription never starts a trace span that only its subscribe would end
-    useSocketSubscriptions,
     useRemoveDuplicateTransferEncoding,
     useSchemaLink,
     useNestedSchemaFallback(),
     useDisposeDataloader,
     useAPIAccess(),
+    // after useAPIAccess, which tells an access token why it can't subscribe, and before useErrorLogging and useTracing,
+    // so a refused subscription never starts a trace span that only its subscribe would end
+    useSocketSubscriptions,
     useCurrentTeamIds(),
     useArmor(),
     useAuditLogs({
