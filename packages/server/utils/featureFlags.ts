@@ -44,6 +44,15 @@ export const FEATURE_FLAGS = {
     createdAt: new Date('2026-11-28T00:00:00+00:00'),
     updatedAt: new Date('2026-11-28T00:00:00+00:00'),
     isPublic: false
+  },
+  Notifications: {
+    featureName: 'Notifications',
+    scope: 'Organization',
+    description: 'The Notifications page, which replaces the bell and History',
+    expiresAt: new Date('2027-06-30T00:00:00+00:00'),
+    createdAt: new Date('2026-12-03T00:00:00+00:00'),
+    updatedAt: new Date('2026-12-03T00:00:00+00:00'),
+    isPublic: false
   }
 } as const satisfies Record<string, FeatureFlag>
 
