@@ -1,6 +1,8 @@
 import {type ReactNode, useEffect, useRef} from 'react'
 import {commitLocalUpdate} from 'relay-runtime'
 import useAtmosphere from '../../hooks/useAtmosphere'
+import useSlotHeightTransition from '../../hooks/useSlotHeightTransition'
+import {Times} from '../../types/constEnums'
 import type {RefCallbackInstance} from '../../types/generics'
 import type {OpenSpotlight} from '../GroupingKanbanColumn'
 import DraggableReflectionCard from '../ReflectionGroup/DraggableReflectionCard'
@@ -18,7 +20,7 @@ interface Props {
 // this isEditing logic is a little verbose, could use a rewrite
 const ExpandedReflection = (props: Props) => {
   const {count, reflection, meeting, openSpotlight, setItemsRef, idx, staticReflections} = props
-  const {id: reflectionId} = reflection
+  const {id: reflectionId, isEditing} = reflection
   const staticIdx = staticReflections.indexOf(reflection)
   const atmosphere = useAtmosphere()
   const watchForClickRef = useRef<((e: MouseEvent) => void) | null>(null)
@@ -51,6 +53,9 @@ const ExpandedReflection = (props: Props) => {
     setItemsRef(idx)(c)
     cardRef.current = c
   }
+  const slotRef = useRef<HTMLDivElement>(null)
+  // A lifted card's slot closes as slowly as a lone card's on the board, and opens again if the card comes back
+  useSlotHeightTransition(slotRef, !isEditing, Times.REFLECTION_DROP_DURATION)
   useEffect(() => {
     return () => {
       if (watchForClickRef.current) {
@@ -64,27 +69,36 @@ const ExpandedReflection = (props: Props) => {
       })
     }
   }, [])
-  if (staticIdx === -1) return null
+  const isLifted = staticIdx === -1
   return (
     <div
-      className='p-1.5'
-      style={{zIndex: staticReflections.length - staticIdx - 1}}
-      id={reflection.id}
-      ref={setRef}
-      onClick={setIsEditing(reflection.id)}
+      ref={slotRef}
+      className='w-full'
+      style={isLifted ? undefined : {zIndex: staticReflections.length - staticIdx - 1}}
     >
-      <div className='relative'>
-        {staticIdx === 0 && count}
-        <DraggableReflectionCard
-          isDraggable
-          isExpanded
-          meeting={meeting}
-          openSpotlight={openSpotlight}
-          reflection={reflection}
-          staticIdx={staticIdx}
-          staticReflections={staticReflections}
-        />
-      </div>
+      {isLifted ? (
+        <div />
+      ) : (
+        <div
+          className='p-1.5'
+          id={reflection.id}
+          ref={setRef}
+          onClick={setIsEditing(reflection.id)}
+        >
+          <div className='relative'>
+            {staticIdx === 0 && count}
+            <DraggableReflectionCard
+              isDraggable
+              isExpanded
+              meeting={meeting}
+              openSpotlight={openSpotlight}
+              reflection={reflection}
+              staticIdx={staticIdx}
+              staticReflections={staticReflections}
+            />
+          </div>
+        </div>
+      )}
     </div>
   )
 }
