@@ -10,7 +10,7 @@ import RetroTeamHealthTemplateOption from './RetroTeamHealthTemplateOption'
 export const query = graphql`
   query RetroTeamHealthStartCheckQuery {
     viewer {
-      availableTemplates(first: 2000, type: teamHealth)
+      availableTemplates(first: 3, type: teamHealth)
         @connection(key: "RetroTeamHealthStartCheck_availableTemplates") {
         edges {
           node {

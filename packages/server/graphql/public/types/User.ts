@@ -751,14 +751,7 @@ const User: ReqResolvers<'User'> = {
       return activity.scope !== 'TEAM' || teamIds.includes(activity.teamId)
     })
 
-    if (!__PRODUCTION__) {
-      if (parabolActivities!.length + allUserActivities.length > first) {
-        throw new GraphQLError(
-          'Please implement pagination for User.activities or increase `first` for the query',
-          {extensions: {code: 'INTERNAL_SERVER_ERROR'}}
-        )
-      }
-    } else if (parabolActivities!.length + allUserActivities.length > 1000) {
+    if (parabolActivities!.length + allUserActivities.length > 1000) {
       logError(new Error('User.activities exceeds 1000 activities'), {
         userId,
         extras: {
