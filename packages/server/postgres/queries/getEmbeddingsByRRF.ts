@@ -9,6 +9,8 @@ import {cosineSimilarity, RRF, rank, tsHeadline, tsvSimilarity} from '../express
 import getKysely from '../getKysely'
 import {getPageSearchPageInfo} from './pageSearchCursor'
 
+const CANDIDATE_POOL_SIZE = 200
+
 interface Params {
   query: string
   queryVector: Float32Array
@@ -63,13 +65,14 @@ export const getEmbeddingsByRRF = async (params: Params) => {
         .selectAll('Model')
         .select(({eb}) => cosineSimilarity(eb, 'embedding', queryVector).as('v_similarity'))
         .orderBy('v_similarity', 'desc')
-        .limit(first + 100)
+        .orderBy('id', 'desc')
+        .limit(CANDIDATE_POOL_SIZE)
     )
     .with('VectorRank', (qb) =>
       qb
         .selectFrom('VectorSimilarity')
         .selectAll('VectorSimilarity')
-        .select(({eb}) => rank(eb, 'v_similarity').as('v_rank'))
+        .select(({eb}) => rank(eb, 'v_similarity', 'id').as('v_rank'))
     )
     .with('KeywordSimilarity', (qb) =>
       qb
@@ -79,14 +82,15 @@ export const getEmbeddingsByRRF = async (params: Params) => {
         // Always do a where match, since that can be completed in the GIN index
         .whereRef('tsv', '@@', 'Model.webQuery')
         .orderBy('k_similarity', 'desc')
-        .limit(first + 100)
+        .orderBy('id', 'desc')
+        .limit(CANDIDATE_POOL_SIZE)
     )
     .with('KeywordRank', (qb) =>
       qb
         .selectFrom('KeywordSimilarity')
         .selectAll('KeywordSimilarity')
         .select(({eb}) => [
-          rank(eb, 'k_similarity').as('k_rank')
+          rank(eb, 'k_similarity', 'id').as('k_rank')
           // This is different from the Pages embeddings, since embedText is sometimes null here
           // fn
           //   .coalesce('KeywordSimilarity.embedText', 'fullText')

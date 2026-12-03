@@ -291,18 +291,25 @@ it.each([
   ['a fused cursor with alpha 0', {after: fusedCursorAfterTwenty, alpha: 0}]
 ])('rejects %s for a page search', async (_label, args) => {
   await expect(callSearch({query: 'retro', ...args})).rejects.toThrow(
-    'after must be an endCursor from the same page search'
+    'after must be an endCursor from the same search'
   )
   expect(publishToEmbedder).not.toHaveBeenCalled()
   expect(getPagesByKeyword).not.toHaveBeenCalled()
 })
 
-it('rejects a keyword cursor for a meeting template search', async () => {
-  await expect(
-    callSearch({query: 'retro', type: 'meetingTemplate', after: keywordCursorAfterTwenty})
-  ).rejects.toThrow('after must be an endCursor from the same search')
-  expect(publishToEmbedder).not.toHaveBeenCalled()
-})
+it.each(['keyword', 'recent'] as const)(
+  'rejects a %s cursor for a meeting template search',
+  async (ranking) => {
+    await expect(
+      callSearch({
+        query: 'retro',
+        type: 'meetingTemplate',
+        after: encodePageSearchCursor(ranking, 20)
+      })
+    ).rejects.toThrow('after must be an endCursor from the same search')
+    expect(publishToEmbedder).not.toHaveBeenCalled()
+  }
+)
 
 it('treats a whitespace-only query like an empty one', async () => {
   await callSearch({query: '   '})
@@ -448,7 +455,7 @@ describe('recent pages for an empty query', () => {
     'rejects a %s cursor from a page search with a query',
     async (ranking) =>
       expect(recentPages({after: encodePageSearchCursor(ranking, 2)})).rejects.toThrow(
-        'after must be an endCursor from the same page search'
+        'after must be an endCursor from the same search'
       )
   )
 })

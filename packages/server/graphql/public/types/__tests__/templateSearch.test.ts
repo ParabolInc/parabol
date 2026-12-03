@@ -104,7 +104,7 @@ const searchTemplatePage = async (after?: string) => {
     {} as GraphQLResolveInfo
   )) as PageSearchResults
   dataLoader.dispose()
-  return {templateIds: edges.map(({nodeId}) => nodeId), endCursor: pageInfo.endCursor}
+  return {templateIds: edges.map(({nodeId}) => nodeId), pageInfo}
 }
 
 beforeAll(async () => {
@@ -175,6 +175,8 @@ it('finds nothing when the best match is under the floor', async () => {
 it('continues a search on the next page', async () => {
   const firstPage = await searchTemplatePage()
   expect(firstPage.templateIds).toEqual([`close${suffix}`, `near${suffix}`])
-  const secondPage = await searchTemplatePage(firstPage.endCursor!)
+  expect(firstPage.pageInfo.hasNextPage).toBe(true)
+  const secondPage = await searchTemplatePage(firstPage.pageInfo.endCursor!)
   expect(secondPage.templateIds).toEqual([`weak${suffix}`, `offTopic${suffix}`])
+  expect(secondPage.pageInfo.hasNextPage).toBe(false)
 })
