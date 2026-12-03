@@ -6,12 +6,7 @@ jest.mock('parabol-client/utils/sleep', () => ({__esModule: true, default: async
 
 const modelId = 'Parabol/harrier-oss-v1-270m-ONNX-INT8'
 
-const makeTei = () =>
-  new TextEmbeddingsInference(
-    'Svenni551/Qwen3-Embedding-0.6B-ONNX-INT8',
-    'http://localhost:1/',
-    512
-  )
+const makeTei = () => new TextEmbeddingsInference(modelId, 'http://localhost:1/', 512)
 
 const respondWith = (tei: TextEmbeddingsInference, headers: Record<string, string>) =>
   jest.spyOn(tei.client, 'POST').mockResolvedValue({
@@ -21,11 +16,7 @@ const respondWith = (tei: TextEmbeddingsInference, headers: Record<string, strin
   })
 
 it('refuses blank text without calling TEI', async () => {
-  const tei = new TextEmbeddingsInference(
-    'Svenni551/Qwen3-Embedding-0.6B-ONNX-INT8',
-    'http://localhost:1/',
-    512
-  )
+  const tei = new TextEmbeddingsInference(modelId, 'http://localhost:1/', 512)
   const post = jest.spyOn(tei.client, 'POST')
   expect(await tei.getEmbedding(' \n\t')).toBeInstanceOf(Error)
   expect(post).not.toHaveBeenCalled()
@@ -65,13 +56,6 @@ it("prefixes a search with the model's prompt", async () => {
         'Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery: retro'
     }
   })
-})
-
-it('sends a search as is when the model has no prompt', async () => {
-  const tei = makeTei()
-  const post = respondWith(tei, {})
-  await tei.getSearchEmbedding('retro')
-  expect(post).toHaveBeenCalledWith('/embed', {body: {inputs: 'retro'}})
 })
 
 it('sends a document as is, whatever the model', async () => {

@@ -1,6 +1,7 @@
 import {FIRST_FILL_PRIORITY} from '../../../embedder/getEmbedderJobPriority'
 import generateUID from '../../generateUID'
 import getKysely from '../../postgres/getKysely'
+import {STAND_IN_MODEL_ID} from './standInEmbeddingModel'
 
 jest.mock('../../utils/getRedis', () => ({
   __esModule: true,
@@ -23,7 +24,6 @@ jest.mock('../../../embedder/getEmbedderJobPriority', () => {
 })
 
 const HARRIER = 'Parabol/harrier-oss-v1-270m-ONNX-INT8'
-const QWEN3 = 'Svenni551/Qwen3-Embedding-0.6B-ONNX-INT8'
 const entry = (modelId: string, port: number) => ({
   model: `text-embeddings-inference:${modelId}`,
   url: `http://localhost:${port}/`,
@@ -82,7 +82,10 @@ afterAll(async () => {
 })
 
 it('embeds a new card for every listed model, the inactive ones behind live work', async () => {
-  const publishToEmbedder = loadPublishToEmbedder([entry(HARRIER, 3041), entry(QWEN3, 3040)])
+  const publishToEmbedder = loadPublishToEmbedder([
+    entry(HARRIER, 3041),
+    entry(STAND_IN_MODEL_ID, 3040)
+  ])
   await publishToEmbedder({
     jobType: 'embed:start',
     embeddingsMetadataId,
@@ -94,15 +97,18 @@ it('embeds a new card for every listed model, the inactive ones behind live work
     priority: 123_456,
     jobData: {requestId: 9, channelName: 'embedderResponse:test'}
   })
-  expect(inactive).toMatchObject({modelId: QWEN3, jobData: {forceBuildText: true}})
+  expect(inactive).toMatchObject({modelId: STAND_IN_MODEL_ID, jobData: {forceBuildText: true}})
   expect(inactive!.priority).toBeGreaterThanOrEqual(FIRST_FILL_PRIORITY)
 })
 
 it('waits for page edits to settle for every listed model', async () => {
-  const publishToEmbedder = loadPublishToEmbedder([entry(HARRIER, 3041), entry(QWEN3, 3040)])
+  const publishToEmbedder = loadPublishToEmbedder([
+    entry(HARRIER, 3041),
+    entry(STAND_IN_MODEL_ID, 3040)
+  ])
   await publishToEmbedder({jobType: 'embedPage:start', pageId})
   const jobs = await queuedJobs()
-  expect(jobs.map(({modelId}) => modelId)).toEqual([HARRIER, QWEN3])
+  expect(jobs.map(({modelId}) => modelId)).toEqual([HARRIER, STAND_IN_MODEL_ID])
   jobs.forEach(({runAfter}) => expect(runAfter.getTime()).toBeGreaterThan(Date.now() + 15_000))
 })
 

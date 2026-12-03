@@ -1,9 +1,8 @@
 import {TiptapTransformer} from '@hocuspocus/transformer'
-import {generateText, type JSONContent} from '@tiptap/core'
+import type {JSONContent} from '@tiptap/core'
 import {sql} from 'kysely'
 import type {TipTapSerializedContent} from 'parabol-client/shared/tiptap/TipTapSerializedContent'
 import {applyUpdate, Doc} from 'yjs'
-import {serverTipTapExtensions} from '../../client/shared/tiptap/serverTipTapExtensions'
 import getKysely from '../../server/postgres/getKysely'
 import {Logger} from '../../server/utils/Logger'
 import getModelManager from '../ai_models/ModelManager'
@@ -14,9 +13,8 @@ import {getTSV, type TSVLanguage} from '../getSupportedLanguages'
 import {numberVectorToString} from '../indexing/numberVectorToString'
 import {inferLanguage} from '../inferLanguage'
 import {JobQueueError} from '../JobQueueError'
-import {planChunkReuse, planPositionalReuse} from '../planChunkReuse'
+import {planChunkReuse} from '../planChunkReuse'
 import {SectionChunker} from '../SectionChunker'
-import {TipTapChunker} from '../TipTapChunker'
 
 export interface EmbedPageData {
   pageId: number
@@ -79,29 +77,14 @@ export const embedPage: JobQueueStepRun<EmbedPageData> = async (context) => {
   const yDoc = new Doc()
   applyUpdate(yDoc, page.yDoc)
   const content = TiptapTransformer.fromYdoc(yDoc, 'default') as TipTapSerializedContent
-  const usesSectionChunker = embeddingModel.chunker === 'sections'
-  const fullText = usesSectionChunker
-    ? (content.content as JSONContent[]).map(getSearchText).join('\n')
-    : generateText(content, serverTipTapExtensions)
+  const fullText = (content.content as JSONContent[]).map(getSearchText).join('\n')
   const language = inferLanguage(fullText, 5)
   const tsvLanguage = getTSV(language)
-
-  if (
-    !usesSectionChunker &&
-    (!language || !tsvLanguage || !embeddingModel.languages.includes(language))
-  ) {
-    return new JobQueueError(`pageId ${pageId} is written in unsupported language: ${language}`)
-  }
-  const chunker = usesSectionChunker
-    ? new SectionChunker({language})
-    : new TipTapChunker({language})
-  const chunks: PageChunk[] = chunker.chunk(content)
-  const toStoredText = ({text, embeddingText}: PageChunk) =>
-    usesSectionChunker ? embeddingText : text
-  const storedTexts = chunks.map(toStoredText)
-  const {deleteIds, toEmbed} = usesSectionChunker
-    ? planChunkReuse(existingChunks, storedTexts)
-    : planPositionalReuse(existingChunks, storedTexts)
+  const chunks: PageChunk[] = new SectionChunker({language}).chunk(content)
+  const {deleteIds, toEmbed} = planChunkReuse(
+    existingChunks,
+    chunks.map(({embeddingText}) => embeddingText)
+  )
   const startedAt = Date.now()
   let tokens = 0
   for (const {chunkIndex, chunkNumber} of toEmbed) {
@@ -119,7 +102,7 @@ export const embedPage: JobQueueStepRun<EmbedPageData> = async (context) => {
         .columns(['embedText', 'tsv', 'embedding', 'pageId', 'chunkNumber', 'pageUpdatedAt'])
         .expression((eb) =>
           eb
-            .selectFrom(sql`(SELECT ${toStoredText(chunk)}::text as val)`.as('input'))
+            .selectFrom(sql`(SELECT ${embeddingText}::text as val)`.as('input'))
             .select([
               sql<string>`val`.as('val'),
               weightedTsvector(
