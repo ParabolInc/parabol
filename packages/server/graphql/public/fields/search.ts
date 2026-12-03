@@ -8,7 +8,8 @@ import {getPagesByKeyword} from '../../../postgres/queries/getPagesByKeyword'
 import {getPagesByRRF} from '../../../postgres/queries/getPagesByRRF'
 import {
   decodePageSearchCursor,
-  getPageSearchPageInfo
+  getPageSearchPageInfo,
+  type PageSearchRanking
 } from '../../../postgres/queries/pageSearchCursor'
 import {normalizeSupportInboxSearch} from '../../../support/supportInboxConditions'
 import {getUserId} from '../../../utils/authorization'
@@ -35,30 +36,17 @@ const embedWithinBudget = async (embed: () => Promise<Float32Array | Error | und
   }
 }
 
-const PAGE_SEARCH_CURSOR_ERROR = 'after must be an endCursor from the same page search'
-
-const getPageSearchCursor = (after: string | null | undefined) => {
+const getSearchCursor = (
+  after: string | null | undefined,
+  allowedRankings: PageSearchRanking[]
+) => {
   if (!after) return null
   const cursor = decodePageSearchCursor(after)
-  if (!cursor)
-    throw new GraphQLError(PAGE_SEARCH_CURSOR_ERROR, {extensions: {code: 'BAD_USER_INPUT'}})
+  if (!cursor || !allowedRankings.includes(cursor.ranking))
+    throw new GraphQLError('after must be an endCursor from the same search', {
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
   return cursor
-}
-
-const SEARCH_CURSOR_ERROR = 'after must be an endCursor from the same search'
-
-const decodeCursor = (after: string | null | undefined) => {
-  if (!after) return null
-  let decodedAfter: unknown
-  try {
-    decodedAfter = JSON.parse(atob(after))
-  } catch {
-    throw new GraphQLError(SEARCH_CURSOR_ERROR, {extensions: {code: 'BAD_USER_INPUT'}})
-  }
-  if (!decodedAfter) return null
-  const {codes, maxScore} = decodedAfter as {codes: (number | string)[]; maxScore: number}
-  if (!Array.isArray(codes) || codes.length < 1 || !maxScore) return null
-  return {afterIds: codes, maxScore}
 }
 export const search: NonNullable<UserResolvers['search']> = async (
   _source,
@@ -98,8 +86,6 @@ export const search: NonNullable<UserResolvers['search']> = async (
       })
     }
   }
-  const pageCursor = type === 'page' ? getPageSearchCursor(after) : null
-  const pageOffset = pageCursor?.position ?? 0
   const pg = getKysely()
   const dateRange =
     startAt || endAt
@@ -144,9 +130,7 @@ export const search: NonNullable<UserResolvers['search']> = async (
     }
     // show most recent for that user
     if (type === 'page') {
-      if (pageCursor && pageCursor.ranking !== 'recent') {
-        throw new GraphQLError(PAGE_SEARCH_CURSOR_ERROR, {extensions: {code: 'BAD_USER_INPUT'}})
-      }
+      const recentOffset = getSearchCursor(after, ['recent'])?.position ?? 0
       const results = await pg
         .selectFrom('PageAccess')
         .innerJoin('Page', 'PageAccess.pageId', `Page.id`)
@@ -171,7 +155,7 @@ export const search: NonNullable<UserResolvers['search']> = async (
         )
         .orderBy('Page.updatedAt', 'desc')
         .orderBy('Page.id', 'desc')
-        .offset(pageOffset)
+        .offset(recentOffset)
         .limit(first + 1)
         .select('Page.id')
         .execute()
@@ -183,7 +167,12 @@ export const search: NonNullable<UserResolvers['search']> = async (
         }))
         .slice(0, first)
       return {
-        pageInfo: getPageSearchPageInfo('recent', pageOffset, edges.length, results.length > first),
+        pageInfo: getPageSearchPageInfo(
+          'recent',
+          recentOffset,
+          edges.length,
+          results.length > first
+        ),
         edges
       }
     }
@@ -215,9 +204,8 @@ export const search: NonNullable<UserResolvers['search']> = async (
     }
   }
   if (type === 'page') {
-    if (pageCursor?.ranking === 'recent' || (alpha === 0 && pageCursor?.ranking === 'fused')) {
-      throw new GraphQLError(PAGE_SEARCH_CURSOR_ERROR, {extensions: {code: 'BAD_USER_INPUT'}})
-    }
+    const pageCursor = getSearchCursor(after, alpha === 0 ? ['keyword'] : ['fused', 'keyword'])
+    const pageOffset = pageCursor?.position ?? 0
     const getKeywordResults = () =>
       getPagesByKeyword({
         query,
@@ -270,6 +258,7 @@ export const search: NonNullable<UserResolvers['search']> = async (
       return fallBackToKeyword('fused ranking failed', error)
     }
   }
+  const offset = getSearchCursor(after, ['fused'])?.position ?? 0
   const queryVector = await publishToEmbedder({
     jobType: 'userQuery:start',
     dataLoader,
@@ -283,7 +272,7 @@ export const search: NonNullable<UserResolvers['search']> = async (
     query,
     queryVector,
     dateRange,
-    after: decodeCursor(after),
+    offset,
     alpha,
     k: RRF_K,
     first,

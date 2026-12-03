@@ -122,9 +122,10 @@ export const pagePrefixTsQuery = (terms: Expression<string[] | null>, operator: 
 
 export function rank<DB, TB extends keyof DB>(
   eb: ExpressionBuilder<DB, TB>,
-  column: StringReference<DB, TB>
+  column: StringReference<DB, TB>,
+  tieBreakColumn: StringReference<DB, TB>
 ) {
-  return sql<number>`row_number() over(order by ${eb.ref(column)} desc)::int`
+  return sql<number>`row_number() over(order by ${eb.ref(column)} desc, ${eb.ref(tieBreakColumn)} desc)::int`
 }
 
 export function cosineDistance<DB, TB extends keyof DB>(
