@@ -18,8 +18,6 @@ const query = graphql`
         ...OrgNav_organization
         ...OrgPlansAndBilling_organization
         ...OrgDetails_organization
-        ...OrgTeams_organization
-        ...OrgIntegrations_organization
         isBillingLeader
       }
     }
