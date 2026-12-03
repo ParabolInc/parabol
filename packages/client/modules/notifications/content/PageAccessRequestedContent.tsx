@@ -1,9 +1,8 @@
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {PageAccessRequestedContent_notification$key} from '~/__generated__/PageAccessRequestedContent_notification.graphql'
-import {getPageSlug} from '../../../tiptap/getPageSlug'
-import {GQLID} from '../../../utils/GQLID'
-import PAGE_ROLE_VERBS from '../../../utils/pageRoleVerbs'
+import getPagePath from '../../../tiptap/getPagePath'
+import getPageRoleVerb from '../../../utils/getPageRoleVerb'
 import type {NotificationContentRender} from './NotificationContent'
 
 interface Props {
@@ -28,7 +27,6 @@ const PageAccessRequestedContent = ({notification: notificationRef, children}: P
     `,
     notificationRef
   )
-  const [pageCode] = GQLID.fromKey(page.id)
   const requesterName = name || email
   const pageTitle = page.title || '<Untitled>'
   return children({
@@ -39,14 +37,13 @@ const PageAccessRequestedContent = ({notification: notificationRef, children}: P
       </>
     ) : (
       <>
-        <b>{requesterName}</b> requested to <b>{PAGE_ROLE_VERBS[role] ?? 'view'}</b>{' '}
-        <b>{pageTitle}</b>
+        <b>{requesterName}</b> requested to <b>{getPageRoleVerb(role)}</b> <b>{pageTitle}</b>
       </>
     ),
     place: page.title || null,
     action: {
       label: 'Review permissions',
-      href: `/pages/${getPageSlug(pageCode, page.title)}?share`
+      href: `${getPagePath(page.id, page.title).path}?share`
     }
   })
 }

@@ -7,4 +7,6 @@ const PAGE_ROLE_VERBS: Record<PageRoleEnum, string> = {
   viewer: 'view'
 }
 
-export default PAGE_ROLE_VERBS
+const getPageRoleVerb = (role: PageRoleEnum) => PAGE_ROLE_VERBS[role] ?? 'view'
+
+export default getPageRoleVerb

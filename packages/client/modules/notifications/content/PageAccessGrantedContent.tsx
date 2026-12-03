@@ -1,9 +1,8 @@
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {PageAccessGrantedContent_notification$key} from '~/__generated__/PageAccessGrantedContent_notification.graphql'
-import {getPageSlug} from '../../../tiptap/getPageSlug'
-import {GQLID} from '../../../utils/GQLID'
-import PAGE_ROLE_VERBS from '../../../utils/pageRoleVerbs'
+import getPagePath from '../../../tiptap/getPagePath'
+import getPageRoleVerb from '../../../utils/getPageRoleVerb'
 import type {NotificationContentRender} from './NotificationContent'
 
 interface Props {
@@ -26,17 +25,16 @@ const PageAccessGrantedContent = ({notification: notificationRef, children}: Pro
     `,
     notificationRef
   )
-  const [pageCode] = GQLID.fromKey(page.id)
   return children({
     avatar: {kind: 'person', picture: ownerPicture ?? null},
     message: (
       <>
-        <b>{ownerName}</b> invited you to <b>{PAGE_ROLE_VERBS[role] ?? 'view'}</b> the page{' '}
+        <b>{ownerName}</b> invited you to <b>{getPageRoleVerb(role)}</b> the page{' '}
         <b>{page.title || '<Untitled>'}</b>
       </>
     ),
     place: page.title || null,
-    action: {label: 'View page', href: `/pages/${getPageSlug(pageCode, page.title)}`}
+    action: {label: 'View page', href: getPagePath(page.id, page.title).path}
   })
 }
 

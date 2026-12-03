@@ -3,7 +3,7 @@ import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import NotificationAction from '~/components/NotificationAction'
 import type {PageAccessRequested_notification$key} from '../__generated__/PageAccessRequested_notification.graphql'
-import PAGE_ROLE_VERBS from '../utils/pageRoleVerbs'
+import getPageRoleVerb from '../utils/getPageRoleVerb'
 import NotificationTemplate from './NotificationTemplate'
 
 interface Props {
@@ -33,7 +33,7 @@ const PageAccessRequested = (props: Props) => {
   )
   const {name, email, picture, page, role} = notification
   const {id: pageId, title, isSyncedBlock} = page
-  const pageAccess = PAGE_ROLE_VERBS[role] ?? 'view'
+  const pageAccess = getPageRoleVerb(role)
 
   const goThere = () => {
     const pageSlug = pageId.split(':')[1]
