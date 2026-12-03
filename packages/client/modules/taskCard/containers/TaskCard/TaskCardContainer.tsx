@@ -14,9 +14,7 @@ import TaskCard from '../../components/TaskCard/TaskCard'
 
 interface Props {
   area: AreaEnum
-  editor: Editor | null
-  loadEditor: () => void
-  readOnly: boolean
+  editor: Editor
   className?: string
   isAgenda: boolean | undefined
   isDraggingOver: TaskStatusEnum | undefined
@@ -30,8 +28,6 @@ interface Props {
 const TaskCardContainer = memo((props: Props) => {
   const {
     editor,
-    loadEditor,
-    readOnly,
     className,
     isDraggingOver,
     task: taskRef,
@@ -71,7 +67,7 @@ const TaskCardContainer = memo((props: Props) => {
     })
   }, [isHighlighted])
 
-  useScrollIntoView(ref, !!editor?.isEmpty)
+  useScrollIntoView(ref, editor.isEmpty)
   useClickAway(ref, () => setIsTaskHovered(false))
   return (
     <div
@@ -80,14 +76,11 @@ const TaskCardContainer = memo((props: Props) => {
       onMouseEnter={() => setIsTaskHovered(true)}
       onMouseLeave={() => setIsTaskHovered(false)}
       onMouseOver={() => setIsTaskHovered(true)}
-      onPointerEnter={loadEditor}
-      onFocus={loadEditor}
       ref={ref}
     >
       <TaskCard
         area={area}
         editor={editor}
-        readOnly={readOnly}
         handleCardUpdate={handleCardUpdate}
         isTaskFocused={isTaskFocused()}
         isTaskHovered={isTaskHovered}

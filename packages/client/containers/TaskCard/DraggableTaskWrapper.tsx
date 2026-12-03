@@ -1,17 +1,19 @@
-import {Draggable, type DraggableProvided, type DraggableStateSnapshot} from '@hello-pangea/dnd'
+import {Draggable, type DraggableStateSnapshot} from '@hello-pangea/dnd'
+import type {CSSProperties, ReactNode} from 'react'
+import {cn} from '../../ui/cn'
 import isTempId from '../../utils/relay/isTempId'
 
 interface Props {
   draggableId: string
   index: number
-  children(
-    provided: DraggableProvided,
-    snapshot: DraggableStateSnapshot
-  ): React.ReactElement<HTMLElement>
+  className?: string
+  style?: CSSProperties
+  measureRef?: (element: HTMLElement | null) => void
+  children(dragSnapshot: DraggableStateSnapshot): ReactNode
 }
 
 const DraggableTaskWrapper = (props: Props) => {
-  const {draggableId, index, children} = props
+  const {draggableId, index, className, style, measureRef, children} = props
   return (
     <Draggable
       draggableId={draggableId}
@@ -19,14 +21,19 @@ const DraggableTaskWrapper = (props: Props) => {
       isDragDisabled={isTempId(draggableId)}
       disableInteractiveElementBlocking={false}
     >
-      {(dragProvided: DraggableProvided, dragSnapshot: DraggableStateSnapshot) => (
+      {(dragProvided, dragSnapshot) => (
         <div
-          className='px-3 py-1.5 outline-none'
-          ref={dragProvided.innerRef}
+          data-index={index}
+          className={cn('px-3 py-1.5 outline-none', className)}
+          ref={(element) => {
+            dragProvided.innerRef(element)
+            measureRef?.(element)
+          }}
           {...dragProvided.draggableProps}
           {...dragProvided.dragHandleProps}
+          style={{...dragProvided.draggableProps.style, ...style}}
         >
-          {children(dragProvided, dragSnapshot)}
+          {children(dragSnapshot)}
         </div>
       )}
     </Draggable>
