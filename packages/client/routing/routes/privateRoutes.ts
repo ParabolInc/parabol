@@ -1,4 +1,4 @@
-import {createRoute, lazyRouteComponent, redirect} from '@tanstack/react-router'
+import {createRoute, lazyRouteComponent, notFound, redirect} from '@tanstack/react-router'
 import MeetingSeriesId from 'parabol-client/shared/gqlIds/MeetingSeriesId'
 import {parseMeetingSeriesIdFromSlug} from 'parabol-client/shared/meetingSeriesSlug'
 import activityDetailsQuery, {
@@ -19,9 +19,20 @@ import meetingSeriesManagementPageQuery, {
 import oAuthAuthorizeQuery, {
   type OAuthAuthorizeQuery
 } from '../../__generated__/OAuthAuthorizeQuery.graphql'
+import staffThreadViewQuery, {
+  type StaffThreadViewQuery
+} from '../../__generated__/StaffThreadViewQuery.graphql'
+import supportInboxPageQuery, {
+  type SupportInboxPageQuery
+} from '../../__generated__/SupportInboxPageQuery.graphql'
 import viewerNotOnTeamQuery, {
   type ViewerNotOnTeamQuery
 } from '../../__generated__/ViewerNotOnTeamQuery.graphql'
+import type Atmosphere from '../../Atmosphere'
+import parseSupportInboxSearch, {
+  SUPPORT_INBOX_PAGE_SIZE
+} from '../../modules/admin/support/parseSupportInboxSearch'
+import {AuthTokenRole} from '../../types/constEnums'
 import {rootRoute} from './rootRoute'
 
 const DemoSummary = lazyRouteComponent(
@@ -248,6 +259,60 @@ export const impersonateRoute = createRoute({
     () =>
       import(
         /* webpackChunkName: 'ImpersonateContainer' */ '../../modules/admin/containers/Impersonate/ImpersonateContainer'
+      )
+  )
+})
+const requireSupportStaff = ({context: {atmosphere}}: {context: {atmosphere: Atmosphere}}) => {
+  if (!window.__ACTION__.SUPPORT_CHAT_ENABLED) throw notFound()
+  if (atmosphere.authObj?.rol !== AuthTokenRole.SUPER_USER)
+    throw redirect({to: '/meetings', replace: true})
+}
+export const adminSupportRoute = createRoute({
+  getParentRoute: () => privateLayoutRoute,
+  path: 'admin/support',
+  beforeLoad: requireSupportStaff,
+  loaderDeps: ({search}) => ({search}),
+  loader: async ({context: {queryRefs}, location}) => ({
+    queryRef: await queryRefs.load<SupportInboxPageQuery>(
+      supportInboxPageQuery,
+      {...parseSupportInboxSearch(location.searchStr), first: SUPPORT_INBOX_PAGE_SIZE},
+      {fetchPolicy: 'network-only'}
+    )
+  }),
+  staleTime: Number.POSITIVE_INFINITY,
+  pendingMs: Number.POSITIVE_INFINITY,
+  component: lazyRouteComponent(
+    () =>
+      import(
+        /* webpackChunkName: 'SupportInboxRoute' */ '../../modules/admin/support/SupportInboxRoute'
+      )
+  )
+})
+export const adminSupportIndexRoute = createRoute({
+  getParentRoute: () => adminSupportRoute,
+  path: '/',
+  component: lazyRouteComponent(
+    () =>
+      import(
+        /* webpackChunkName: 'SupportThreadEmpty' */ '../../modules/admin/support/SupportThreadEmpty'
+      )
+  )
+})
+export const adminSupportThreadRoute = createRoute({
+  getParentRoute: () => adminSupportRoute,
+  path: '$threadId',
+  loader: async ({context: {queryRefs}, params: {threadId}}) => ({
+    queryRef: await queryRefs.load<StaffThreadViewQuery>(
+      staffThreadViewQuery,
+      {threadId},
+      {fetchPolicy: 'network-only'}
+    )
+  }),
+  staleTime: Number.POSITIVE_INFINITY,
+  component: lazyRouteComponent(
+    () =>
+      import(
+        /* webpackChunkName: 'SupportThreadRoute' */ '../../modules/admin/support/SupportThreadRoute'
       )
   )
 })

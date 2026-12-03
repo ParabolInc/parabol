@@ -3,17 +3,20 @@ import {activeEmbeddingDefinition} from '../../../../embedder/activeEmbeddingMod
 import {RRF_K} from '../../../postgres/expressions'
 import getKysely from '../../../postgres/getKysely'
 import {getEmbeddingsByRRF} from '../../../postgres/queries/getEmbeddingsByRRF'
+import {getOrganizationsByKeyword} from '../../../postgres/queries/getOrganizationsByKeyword'
 import {getPagesByKeyword} from '../../../postgres/queries/getPagesByKeyword'
 import {getPagesByRRF} from '../../../postgres/queries/getPagesByRRF'
 import {
   decodePageSearchCursor,
-  getPageSearchPageInfo
+  getPageSearchPageInfo,
+  type PageSearchRanking
 } from '../../../postgres/queries/pageSearchCursor'
+import {normalizeSupportInboxSearch} from '../../../support/supportInboxConditions'
 import {getUserId} from '../../../utils/authorization'
 import {EmbeddingTimeoutError} from '../../../utils/EmbeddingTimeoutError'
 import {Logger} from '../../../utils/Logger'
 import {getUserQueryJobData, publishToEmbedder} from '../../mutations/helpers/publishToEmbedder'
-import type {SearchTypeEnum, UserResolvers} from '../resolverTypes'
+import type {UserResolvers} from '../resolverTypes'
 
 export const SEARCH_EMBEDDING_TIMEOUT_MS = 3000
 export const KEYWORD_FALLBACK_LOG_MESSAGE = 'Page search used keyword results'
@@ -33,30 +36,17 @@ const embedWithinBudget = async (embed: () => Promise<Float32Array | Error | und
   }
 }
 
-const PAGE_SEARCH_CURSOR_ERROR = 'after must be an endCursor from the same page search'
-
-const getPageSearchCursor = (after: string | null | undefined) => {
+const getSearchCursor = (
+  after: string | null | undefined,
+  allowedRankings: PageSearchRanking[]
+) => {
   if (!after) return null
   const cursor = decodePageSearchCursor(after)
-  if (!cursor)
-    throw new GraphQLError(PAGE_SEARCH_CURSOR_ERROR, {extensions: {code: 'BAD_USER_INPUT'}})
+  if (!cursor || !allowedRankings.includes(cursor.ranking))
+    throw new GraphQLError('after must be an endCursor from the same search', {
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
   return cursor
-}
-
-const SEARCH_CURSOR_ERROR = 'after must be an endCursor from the same search'
-
-const decodeCursor = (after: string | null | undefined) => {
-  if (!after) return null
-  let decodedAfter: unknown
-  try {
-    decodedAfter = JSON.parse(atob(after))
-  } catch {
-    throw new GraphQLError(SEARCH_CURSOR_ERROR, {extensions: {code: 'BAD_USER_INPUT'}})
-  }
-  if (!decodedAfter) return null
-  const {codes, maxScore} = decodedAfter as {codes: (number | string)[]; maxScore: number}
-  if (!Array.isArray(codes) || codes.length < 1 || !maxScore) return null
-  return {afterIds: codes, maxScore}
 }
 export const search: NonNullable<UserResolvers['search']> = async (
   _source,
@@ -96,8 +86,6 @@ export const search: NonNullable<UserResolvers['search']> = async (
       })
     }
   }
-  const pageCursor = type === 'page' ? getPageSearchCursor(after) : null
-  const pageOffset = pageCursor?.position ?? 0
   const pg = getKysely()
   const dateRange =
     startAt || endAt
@@ -115,6 +103,20 @@ export const search: NonNullable<UserResolvers['search']> = async (
     ? ['aGhostTeam', ...(inTeamIds ?? authToken.tms)]
     : (pageTeamIds ?? ['aGhostTeam', ...authToken.tms])
 
+  if (type === 'organization') {
+    if ([inTeamIds, startAt, endAt, dateField, inAlpha, after].some((arg) => arg != null)) {
+      throw new GraphQLError('An organization search takes only query and first', {
+        extensions: {code: 'BAD_USER_INPUT'}
+      })
+    }
+    const organizationQuery = normalizeSupportInboxSearch(inQuery)
+    if (organizationQuery) return getOrganizationsByKeyword({query: organizationQuery, first})
+    return {
+      pageInfo: {hasNextPage: false, hasPreviousPage: false, startCursor: null, endCursor: null},
+      edges: []
+    }
+  }
+
   if (query.length === 0) {
     const noQueryEdge = {
       score: {
@@ -128,9 +130,7 @@ export const search: NonNullable<UserResolvers['search']> = async (
     }
     // show most recent for that user
     if (type === 'page') {
-      if (pageCursor && pageCursor.ranking !== 'recent') {
-        throw new GraphQLError(PAGE_SEARCH_CURSOR_ERROR, {extensions: {code: 'BAD_USER_INPUT'}})
-      }
+      const recentOffset = getSearchCursor(after, ['recent'])?.position ?? 0
       const results = await pg
         .selectFrom('PageAccess')
         .innerJoin('Page', 'PageAccess.pageId', `Page.id`)
@@ -155,7 +155,7 @@ export const search: NonNullable<UserResolvers['search']> = async (
         )
         .orderBy('Page.updatedAt', 'desc')
         .orderBy('Page.id', 'desc')
-        .offset(pageOffset)
+        .offset(recentOffset)
         .limit(first + 1)
         .select('Page.id')
         .execute()
@@ -167,10 +167,16 @@ export const search: NonNullable<UserResolvers['search']> = async (
         }))
         .slice(0, first)
       return {
-        pageInfo: getPageSearchPageInfo('recent', pageOffset, edges.length, results.length > first),
+        pageInfo: getPageSearchPageInfo(
+          'recent',
+          recentOffset,
+          edges.length,
+          results.length > first
+        ),
         edges
       }
     }
+    const recentOffset = getSearchCursor(after, ['recent'])?.position ?? 0
     const results = await pg
       .selectFrom('EmbeddingsMetadata')
       .where('EmbeddingsMetadata.objectType', '=', type)
@@ -180,28 +186,23 @@ export const search: NonNullable<UserResolvers['search']> = async (
           // we don't update discussion topics, so we only use refUpdatedAt
           .where((eb) => eb.between('refUpdatedAt', dateRange!.startAt, dateRange!.endAt))
       )
-      .select(['refId', 'fullText', 'objectType'])
+      .orderBy('refUpdatedAt', 'desc')
+      .orderBy('id', 'desc')
+      .offset(recentOffset)
+      .limit(first + 1)
+      .select('refId')
       .execute()
+    const edges = results
+      .map(({refId}) => ({...noQueryEdge, nodeTypeName: type, nodeId: refId}))
+      .slice(0, first)
     return {
-      pageInfo: {
-        hasNextPage: results.length > first,
-        hasPreviousPage: false,
-        endCursor: results.at(-1)?.refId,
-        startCursor: null
-      },
-      edges: results
-        .map((page) => ({
-          ...noQueryEdge,
-          nodeTypeName: page.objectType as SearchTypeEnum,
-          nodeId: page.refId
-        }))
-        .slice(0, first)
+      pageInfo: getPageSearchPageInfo('recent', recentOffset, edges.length, results.length > first),
+      edges
     }
   }
   if (type === 'page') {
-    if (pageCursor?.ranking === 'recent' || (alpha === 0 && pageCursor?.ranking === 'fused')) {
-      throw new GraphQLError(PAGE_SEARCH_CURSOR_ERROR, {extensions: {code: 'BAD_USER_INPUT'}})
-    }
+    const pageCursor = getSearchCursor(after, alpha === 0 ? ['keyword'] : ['fused', 'keyword'])
+    const pageOffset = pageCursor?.position ?? 0
     const getKeywordResults = () =>
       getPagesByKeyword({
         query,
@@ -254,6 +255,7 @@ export const search: NonNullable<UserResolvers['search']> = async (
       return fallBackToKeyword('fused ranking failed', error)
     }
   }
+  const offset = getSearchCursor(after, ['fused'])?.position ?? 0
   const queryVector = await publishToEmbedder({
     jobType: 'userQuery:start',
     dataLoader,
@@ -267,7 +269,7 @@ export const search: NonNullable<UserResolvers['search']> = async (
     query,
     queryVector,
     dateRange,
-    after: decodeCursor(after),
+    offset,
     alpha,
     k: RRF_K,
     first,

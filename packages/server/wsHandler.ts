@@ -26,6 +26,7 @@ import getKysely from './postgres/getKysely'
 import socketDrainSchedule from './socketDrainSchedule'
 import {createCookieHeaders, getAuthTokenFromCookie} from './utils/authCookie'
 import checkBlacklistJWT from './utils/checkBlacklistJWT'
+import {getActiveTeamIds} from './utils/getActiveTeamIds'
 import {getTeamMemberUserIds} from './utils/getTeamMemberUserIds'
 import {getUserSocketCount} from './utils/getUserSocketCount'
 import getVerifiedAuthToken from './utils/getVerifiedAuthToken'
@@ -35,7 +36,13 @@ import parseSessionId from './utils/parseSessionId'
 import publish from './utils/publish'
 import rejectNonWebSocketUpgrade from './utils/rejectNonWebSocketUpgrade'
 import {CLIENT_IP_POS} from './utils/uwsGetIP'
-import {extractPersistedOperationId, getPersistedOperation, type ServerContext, yoga} from './yoga'
+import {
+  extractPersistedOperationId,
+  getPersistedOperation,
+  makeUnknownOperationError,
+  type ServerContext,
+  yoga
+} from './yoga'
 
 declare module 'graphql-ws/use/uWebSockets' {
   interface UpgradeData {
@@ -103,9 +110,12 @@ export const wsHandler = makeBehavior<{token?: string; docId?: string; sessionId
       if (typeof token === 'string') {
         const verifiedToken = getVerifiedAuthToken(token)
         if (!verifiedToken?.sub) return false
-        const isBlacklistedJWT = await checkBlacklistJWT(verifiedToken)
+        const [isBlacklistedJWT, teamIds] = await Promise.all([
+          checkBlacklistJWT(verifiedToken),
+          getActiveTeamIds(verifiedToken.sub)
+        ])
         if (isBlacklistedJWT) return false
-        authToken = verifiedToken
+        authToken = {...verifiedToken, tms: teamIds}
       }
     }
     if (!authToken) return false
@@ -215,6 +225,7 @@ export const wsHandler = makeBehavior<{token?: string; docId?: string; sessionId
     const {ip, authToken, socketId, sessionId, resubscribe} = extra
     const docId = extractPersistedOperationId(params as any)
     const query = await getPersistedOperation(docId!)
+    if (!query) return [makeUnknownOperationError()]
     const {schema, execute, subscribe, parse, contextFactory} = yoga.getEnveloped({
       ...ctx,
       // armor requires a docId to know this isn't an adhoc query
@@ -421,7 +432,7 @@ wsHandler.upgrade = async (res, req, context) => {
   if (typeof token === 'string') {
     const authToken = getVerifiedAuthToken(token)
     const viewerId = authToken?.sub
-    const [isBlacklistedJWT, user, tmsRows] =
+    const [isBlacklistedJWT, user, teamIds] =
       authToken && viewerId
         ? await Promise.all([
             checkBlacklistJWT(authToken),
@@ -431,14 +442,7 @@ wsHandler.upgrade = async (res, req, context) => {
               .where('id', '=', viewerId)
               .where('isRemoved', '=', false)
               .executeTakeFirst(),
-            getKysely()
-              .selectFrom('TeamMember')
-              .innerJoin('Team', 'Team.id', 'TeamMember.teamId')
-              .select('TeamMember.teamId')
-              .where('TeamMember.userId', '=', viewerId)
-              .where('TeamMember.isNotRemoved', '=', true)
-              .where('Team.isArchived', '=', false)
-              .execute()
+            getActiveTeamIds(viewerId)
           ])
         : ([true, null, []] as const)
 
@@ -453,10 +457,7 @@ wsHandler.upgrade = async (res, req, context) => {
       upgradeData.authToken = {} as AuthToken
     } else {
       upgradeData.user = user
-      freshToken = getFreshTokenIfNeeded(
-        authToken,
-        tmsRows.map((r) => r.teamId)
-      )
+      freshToken = getFreshTokenIfNeeded(authToken, teamIds)
       upgradeData.authToken = freshToken || authToken
     }
   }

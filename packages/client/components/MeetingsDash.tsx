@@ -230,6 +230,15 @@ graphql`
     createdAt
     updatedAt
     scheduledEndTime
+    meetingType
+    facilitatorStageId
+    phases {
+      phaseType
+      stages {
+        id
+        isComplete
+      }
+    }
   }
 `
 

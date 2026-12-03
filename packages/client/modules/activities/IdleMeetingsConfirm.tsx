@@ -1,5 +1,6 @@
 import {useEffect, useId, useRef} from 'react'
 import {Button} from '../../ui/Button/Button'
+import focusOutlineClassName from './focusOutlineClassName'
 import type {IdleConfirmCopy} from './getIdleConfirmCopy'
 
 interface Props {
@@ -8,9 +9,6 @@ interface Props {
   onCancel: () => void
   onConfirm: () => void
 }
-
-const focusOutlineClassName =
-  'focus-visible:outline-2 focus-visible:outline-accent-strong focus-visible:outline-solid focus-visible:outline-offset-2'
 
 const IdleMeetingsConfirm = (props: Props) => {
   const {confirmCopy, isRereading, onCancel, onConfirm} = props
@@ -36,9 +34,6 @@ const IdleMeetingsConfirm = (props: Props) => {
       role='group'
       aria-labelledby={titleId}
       aria-describedby={linesId}
-      onMouseDown={(event) => {
-        if (event.detail > 1) event.preventDefault()
-      }}
       className='flex min-w-0 flex-1 flex-wrap items-center gap-3'
     >
       <div className='flex min-w-0 flex-1 basis-64 flex-col gap-0.5 text-fg-primary'>

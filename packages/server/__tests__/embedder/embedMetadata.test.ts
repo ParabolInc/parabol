@@ -1,3 +1,4 @@
+import {sql} from 'kysely'
 import {
   activeEmbeddingDefinition,
   activeEmbeddingModelId
@@ -79,6 +80,22 @@ it('embeds everything else as it reads', async () => {
   expect(mockEmbedder.getEmbedding).toHaveBeenCalledWith('Start Stop Continue')
 })
 
+it.each([
+  ['fewer', ['old start', 'old middle', 'old end'], ['new text']],
+  ['more', ['old text'], ['new start', 'new end']]
+])('keeps only the new chunks when there are %s of them', async (_, oldChunks, newChunks) => {
+  mockEmbedder.chunkText.mockResolvedValueOnce(oldChunks).mockResolvedValueOnce(newChunks)
+  const id = await insertMetadata('meetingTemplate', 'any text')
+  await run(id)
+  await run(id)
+  const storedChunks = await pg
+    .selectFrom(mockEmbedder.tableName)
+    .select(sql<boolean>`tsv @@ plainto_tsquery('english', 'old')`.as('matchesOldText'))
+    .where('embeddingsMetadataId', '=', id)
+    .execute()
+  expect(storedChunks).toEqual(newChunks.map(() => ({matchesOldText: false})))
+})
+
 describe('when the text is rebuilt', () => {
   const OTHER_MODEL: ModelId = 'Parabol/harrier-oss-v1-270m-ONNX-INT8'
   const QWEN3: ModelId = 'Svenni551/Qwen3-Embedding-0.6B-ONNX-INT8'
@@ -107,6 +124,20 @@ describe('when the text is rebuilt', () => {
     const id = await insertMetadata('meetingTemplate', 'old text')
     await rebuild(id, activeEmbeddingModelId!)
     expect(await storedText(id)).toBe('rebuilt text')
+  })
+
+  it('matches the new words in a keyword search, not the old ones', async () => {
+    const id = await insertMetadata('meetingTemplate', 'old text')
+    await run(id)
+    await rebuild(id, activeEmbeddingModelId!)
+    const keywordMatches = (word: string) =>
+      pg
+        .selectFrom(mockEmbedder.tableName)
+        .select(sql<boolean>`tsv @@ plainto_tsquery('english', ${word})`.as('isMatch'))
+        .where('embeddingsMetadataId', '=', id)
+        .executeTakeFirstOrThrow()
+    expect(await keywordMatches('rebuilt')).toEqual({isMatch: true})
+    expect(await keywordMatches('old')).toEqual({isMatch: false})
   })
 
   it("embeds it for another model and leaves the active model's text alone", async () => {
