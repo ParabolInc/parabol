@@ -1,20 +1,23 @@
-import {useLocation, useNavigate} from '@tanstack/react-router'
+import {useNavigate, useRouterState} from '@tanstack/react-router'
 import {useEffect, useRef} from 'react'
 import getNewestUnreadNotificationId from './getNewestUnreadNotificationId'
+import getSelectedNotificationId from './getSelectedNotificationId'
 import type {InboxNotification} from './useInboxNotifications'
 
 interface Input {
   isWide: boolean
-  selectedId: string | null
   notifications: readonly InboxNotification[]
 }
 
-const useSelectNewestUnreadOnArrival = ({isWide, selectedId, notifications}: Input) => {
+const useSelectNewestUnreadOnArrival = ({isWide, notifications}: Input) => {
   const navigate = useNavigate()
-  const locationKey = useLocation({select: ({state}) => state.__TSR_key ?? null})
+  const resolvedLocation = useRouterState({select: ({resolvedLocation}) => resolvedLocation})
   const arrivedLocationKeyRef = useRef<string | null | undefined>(undefined)
   useEffect(() => {
-    if (!isWide || selectedId !== null || arrivedLocationKeyRef.current === locationKey) return
+    if (!isWide || resolvedLocation?.pathname !== '/notifications') return
+    const locationKey = resolvedLocation.state.__TSR_key ?? null
+    if (getSelectedNotificationId(resolvedLocation.searchStr) !== null) return
+    if (arrivedLocationKeyRef.current === locationKey) return
     arrivedLocationKeyRef.current = locationKey
     const newestUnreadId = getNewestUnreadNotificationId(notifications)
     if (!newestUnreadId) return
@@ -23,7 +26,7 @@ const useSelectNewestUnreadOnArrival = ({isWide, selectedId, notifications}: Inp
       search: (prev) => ({...prev, notification: newestUnreadId}),
       replace: true
     })
-  }, [isWide, selectedId, locationKey, notifications, navigate])
+  }, [isWide, resolvedLocation, notifications, navigate])
 }
 
 export default useSelectNewestUnreadOnArrival

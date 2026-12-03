@@ -1,5 +1,5 @@
 import '../../../tiptap/extensions/__tests__/installHappyDom'
-import {RouterProvider} from '@tanstack/react-router'
+import {Outlet, RouterProvider} from '@tanstack/react-router'
 import {act, useEffect} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import type {NotificationListRow_notification$key} from '../../../__generated__/NotificationListRow_notification.graphql'
@@ -137,7 +137,11 @@ const renderPage = async ({
   mockBreakpoint.isWide = isWide
   mockInbox.notifications = notifications
   const router = createTestRouter({
-    routes: {'/notifications': <NotificationsPage viewerRef={viewerRef} />, '/meetings': <div />},
+    routes: {
+      '/notifications': <NotificationsPage viewerRef={viewerRef} />,
+      '/meetings': <div />,
+      '/team/$teamId': <div />
+    },
     initialEntry
   })
   await act(async () => {
@@ -319,6 +323,69 @@ test('a navigation to the bare page below 1024 px selects nothing', async () => 
   expect(router.state.location.href).toBe('/notifications')
   expect(getPane()).toBeNull()
   expect(mockPaneMounts).toEqual(['n1'])
+})
+
+test.each(['/meetings', '/team/team1'])(
+  'leaving a wide page with unread notifications for %s lands there and selects nothing',
+  async (destination) => {
+    const {router} = await renderPage({isWide: true})
+    expect(router.state.location.href).toBe('/notifications?notification=n2')
+    await act(async () => {
+      await router.navigate({href: destination})
+      await sleep(10)
+    })
+    expect(router.state.location.href).toBe(destination)
+    expect(router.state.resolvedLocation!.href).toBe(destination)
+    expect(mockPaneMounts).toEqual(['n2'])
+  }
+)
+
+test('leaving the bare page while wide and unread lands on the next page and selects nothing', async () => {
+  const {router} = await renderPage({isWide: true, notifications: readNotifications})
+  await changeInbox(mixedNotifications)
+  expect(router.state.location.href).toBe('/notifications')
+  await act(async () => {
+    await router.navigate({to: '/meetings'})
+    await sleep(10)
+  })
+  expect(router.state.location.href).toBe('/meetings')
+  expect(mockPaneMounts).toEqual([])
+})
+
+test('selects nothing while the router has settled on another page', async () => {
+  mockBreakpoint.isWide = true
+  mockInbox.notifications = mixedNotifications
+  const router = createTestRouter({
+    routes: {'/notifications': null, '/meetings': null},
+    rootComponent: () => (
+      <>
+        <NotificationsPage viewerRef={viewerRef} />
+        <Outlet />
+      </>
+    ),
+    initialEntry: '/meetings'
+  })
+  await act(async () => {
+    root.render(<RouterProvider router={router} />)
+    await sleep(10)
+  })
+  expect(router.state.resolvedLocation!.href).toBe('/meetings')
+  expect(router.state.location.href).toBe('/meetings')
+  expect(mockPaneMounts).toEqual([])
+})
+
+test('browser Back from a wide page with unread notifications returns to the page before', async () => {
+  const {router} = await renderPage({isWide: true, initialEntry: '/meetings'})
+  await goToBarePage(router)
+  expect(router.state.location.href).toBe('/notifications?notification=n2')
+  expect(router.history.length).toBe(2)
+  await act(async () => {
+    router.history.back()
+    await sleep(10)
+  })
+  expect(router.state.location.href).toBe('/meetings')
+  expect(router.state.resolvedLocation!.href).toBe('/meetings')
+  expect(mockPaneMounts).toEqual(['n2'])
 })
 
 test('a list change alone selects nothing', async () => {

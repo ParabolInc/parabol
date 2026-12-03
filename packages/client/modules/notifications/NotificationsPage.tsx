@@ -32,7 +32,7 @@ const NotificationsPage = ({viewerRef}: Props) => {
   const {notifications, unreadNotificationCount} = useInboxNotifications(viewer)
   const isWide = useBreakpoint(Breakpoint.SIDEBAR_LEFT)
   const selectedId = useLocation({select: ({searchStr}) => getSelectedNotificationId(searchStr)})
-  useSelectNewestUnreadOnArrival({isWide, selectedId, notifications})
+  useSelectNewestUnreadOnArrival({isWide, notifications})
   useDocumentTitle('Notifications | Parabol', 'Notifications')
   const isCaughtUp = isWide && getNewestUnreadNotificationId(notifications) === null
   return (
