@@ -85,8 +85,8 @@ const REMOVE_PROMPT = `
 `
 
 const ADD_POKER_TEMPLATE = `
-  mutation AddPokerTemplate($teamId: ID!) {
-    addPokerTemplate(teamId: $teamId) {
+  mutation AddPokerTemplate($teamId: ID!, $parentTemplateId: ID) {
+    addPokerTemplate(teamId: $teamId, parentTemplateId: $parentTemplateId) {
       pokerTemplate {
         id
       }
@@ -164,6 +164,23 @@ const STANDUP_SETTINGS = `
   }
 `
 
+const POKER_SETTINGS = `
+  query PokerSettings($teamId: ID!) {
+    viewer {
+      freeCustomPokerTemplatesRemaining
+      team(teamId: $teamId) {
+        meetingSettings(meetingType: poker) {
+          ... on PokerMeetingSettings {
+            teamTemplates {
+              id
+            }
+          }
+        }
+      }
+    }
+  }
+`
+
 const AVAILABLE_STANDUP_TEMPLATES = `
   query AvailableStandupTemplates {
     viewer {
@@ -190,6 +207,20 @@ const AVAILABLE_STANDUP_TEMPLATES = `
 const getStandupSettings = async (teamId: string, cookie: string) => {
   const res = await sendPublic({query: STANDUP_SETTINGS, variables: {teamId}, cookie})
   return res.data.viewer
+}
+
+const getPokerSettings = async (teamId: string, cookie: string) => {
+  const res = await sendPublic({query: POKER_SETTINGS, variables: {teamId}, cookie})
+  return res.data.viewer
+}
+
+const expectTwoOfTenParallelCreatesToSucceed = async (
+  request: Parameters<typeof sendPublic>[0]
+) => {
+  const responses = await Promise.all(Array.from({length: 10}, () => sendPublic(request)))
+  expect(responses.filter(({data}) => data)).toHaveLength(2)
+  const errorCodes = responses.flatMap(({errors}) => errors?.[0].extensions?.code ?? [])
+  expect(errorCodes).toEqual(Array(8).fill('UPGRADE_REQUIRED'))
 }
 
 test('seeded standup templates are PromptTemplates with prompts', async () => {
@@ -330,6 +361,32 @@ test('starter tier is limited by freeCustomStandupTemplatesRemaining', async () 
       message: 'You have reached the limit of free custom templates.'
     })
   ])
+})
+
+test('parallel standup template creates stop at the starter limit', async () => {
+  const {teamId, cookie} = await signUp()
+  await expectTwoOfTenParallelCreatesToSucceed({
+    query: ADD_PROMPT_TEMPLATE,
+    variables: {teamId, type: STANDUP},
+    cookie
+  })
+
+  const viewer = await getStandupSettings(teamId, cookie)
+  expect(viewer.freeCustomStandupTemplatesRemaining).toBe(0)
+  expect(viewer.team.meetingSettings.teamTemplates).toHaveLength(2)
+})
+
+test('parallel poker template creates stop at the starter limit', async () => {
+  const {teamId, cookie} = await signUp()
+  await expectTwoOfTenParallelCreatesToSucceed({
+    query: ADD_POKER_TEMPLATE,
+    variables: {teamId},
+    cookie
+  })
+
+  const viewer = await getPokerSettings(teamId, cookie)
+  expect(viewer.freeCustomPokerTemplatesRemaining).toBe(0)
+  expect(viewer.team.meetingSettings.teamTemplates).toHaveLength(2)
 })
 
 test('addPromptTemplate rejects a team the viewer is not on', async () => {
@@ -719,6 +776,22 @@ test('addPromptTemplate rejects a parent template of another type', async () => 
     cookie
   })
   expect(res.errors).toEqual([expect.objectContaining({message: 'Parent template not found'})])
+})
+
+test('addPokerTemplate rejects a retro parent template without using a free template', async () => {
+  const {teamId, cookie} = await signUp()
+  const res = await sendPublic({
+    query: ADD_POKER_TEMPLATE,
+    variables: {teamId, parentTemplateId: 'workingStuckTemplate'},
+    cookie
+  })
+  expect(res.errors?.[0]).toMatchObject({
+    message: 'Parent template not found',
+    extensions: {code: 'NOT_FOUND'}
+  })
+
+  const viewer = await getPokerSettings(teamId, cookie)
+  expect(viewer.freeCustomPokerTemplatesRemaining).toBe(2)
 })
 
 test('standup templates are capped at 5 prompts', async () => {
