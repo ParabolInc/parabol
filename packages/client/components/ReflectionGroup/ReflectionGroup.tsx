@@ -262,7 +262,8 @@ const ReflectionGroup = (props: Props) => {
             ? 'idle'
             : null
 
-  const isCardLanding = staticReflections.some((reflection) => reflection.isDropping)
+  const landingReflection = staticReflections.find((reflection) => reflection.isDropping)
+  const isCardLanding = !!landingReflection
   const isLoneCardLifted =
     visibleReflections.length === 1 &&
     staticReflections.length === 0 &&
@@ -409,8 +410,14 @@ const ReflectionGroup = (props: Props) => {
                     key='count'
                     count={reflections.length}
                     isForming={isForming}
-                    // The flying card covers the count, so it rolls once the card has landed
+                    // The count rolls once the card has landed, so the new number arrives with it
                     isHeld={isCardLanding}
+                    landingReflectionId={
+                      // A group that's open or behind Spotlight is hidden, so its count mustn't float over them
+                      portalStatus === PortalStatus.Exited && !isBehindSpotlight
+                        ? landingReflection?.id
+                        : undefined
+                    }
                   />
                 )}
               </AnimatePresence>
