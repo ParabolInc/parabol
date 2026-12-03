@@ -118,15 +118,6 @@ type TeamPromptResponseStage implements NewMeetingStage & DiscussionThreadStage 
   teamMember: TeamMember!
 
   """
-  The response to the prompt
-  """
-  response: TeamPromptResponse
-    @deprecated(
-      reason: "A member has one response per prompt. Use responses"
-      deletionDate: "2027-01-15"
-    )
-
-  """
   The member's responses in this stand-up, one per prompt. Another member's responses are only
   returned once shared
   """

@@ -4,7 +4,13 @@ import MeetingSeriesId from 'parabol-client/shared/gqlIds/MeetingSeriesId'
 import TeamMemberId from 'parabol-client/shared/gqlIds/TeamMemberId'
 import {toDateTime} from 'parabol-client/shared/rruleUtil'
 import getKysely from '../postgres/getKysely'
-import {addTeammate, sendPublic, signUp, subscribeToNotifications} from './common'
+import {
+  addTeammate,
+  getMeetingSettingsId,
+  sendPublic,
+  signUp,
+  subscribeToNotifications
+} from './common'
 import {waitForNotificationPayload} from './notificationFixtures'
 
 const ENTERPRISE_TEMPLATE_ID = 'enterpriseDailyStandupTemplate'
@@ -828,17 +834,17 @@ test('a draft cannot be reacted to until it is shared', async () => {
   expect(onShared.errors).toBeUndefined()
 })
 
-const UPDATE_MEETING_TEMPLATE = `
-  mutation UpdateMeetingTemplate(
+const SWITCH_MEETING_TEMPLATE = `
+  mutation SwitchMeetingTemplate(
+    $settingsId: ID!
     $meetingId: ID!
     $templateId: ID!
-    $applyToSeries: Boolean
     $clearTeamPromptResponses: Boolean
   ) {
-    updateMeetingTemplate(
+    setMeetingSettings(
+      settingsId: $settingsId
       meetingId: $meetingId
       templateId: $templateId
-      applyToSeries: $applyToSeries
       clearTeamPromptResponses: $clearTeamPromptResponses
     ) {
       meeting {
@@ -866,15 +872,18 @@ const cloneStandupTemplate = async (auth: {cookie: string}, teamId: string) => {
   return created.data.addPromptTemplate.template as {id: string; prompts: {id: string}[]}
 }
 
-const switchTemplate = (
-  auth: {cookie?: string; bearerToken?: string},
+const switchTemplate = async (
+  owner: {cookie: string; teamId: string},
   variables: {
     meetingId: string
     templateId: string
-    applyToSeries?: boolean
     clearTeamPromptResponses?: boolean
   }
-) => sendPublic({query: UPDATE_MEETING_TEMPLATE, variables, ...auth})
+) => {
+  const {cookie, teamId} = owner
+  const settingsId = await getMeetingSettingsId({cookie}, teamId, 'teamPrompt')
+  return sendPublic({query: SWITCH_MEETING_TEMPLATE, variables: {settingsId, ...variables}, cookie})
+}
 
 const discussionIdFor = async (meetingId: string, userId: string) => {
   const {phases} = await getKysely()
@@ -889,12 +898,9 @@ const discussionIdFor = async (meetingId: string, userId: string) => {
 test('a stand-up switches to a template made after it started and shows its questions', async () => {
   const {owner, meeting} = await startTemplatedStandup()
   const template = await cloneStandupTemplate({cookie: owner.cookie}, owner.teamId)
-  const res = await switchTemplate(
-    {cookie: owner.cookie},
-    {meetingId: meeting.id, templateId: template.id}
-  )
+  const res = await switchTemplate(owner, {meetingId: meeting.id, templateId: template.id})
   expect(res.errors).toBeUndefined()
-  const switched = res.data.updateMeetingTemplate.meeting
+  const switched = res.data.setMeetingSettings.meeting
   expect(switched.template.id).toBe(template.id)
   expect(switched.prompts.map(({id}: {id: string}) => id)).toEqual(
     template.prompts.map(({id}) => id)
@@ -932,17 +938,15 @@ test('switching refuses while anyone has an answer, then clears drafts on confir
     .execute()
   const template = await cloneStandupTemplate({cookie: owner.cookie}, owner.teamId)
 
-  const refused = await switchTemplate(
-    {cookie: owner.cookie},
-    {meetingId: meeting.id, templateId: template.id}
-  )
+  const refused = await switchTemplate(owner, {meetingId: meeting.id, templateId: template.id})
   expect(refused.errors?.[0]?.extensions?.code).toBe('CONFLICT')
   expect(refused.errors?.[0]?.extensions?.answeredCount).toBe(2)
 
-  const cleared = await switchTemplate(
-    {cookie: owner.cookie},
-    {meetingId: meeting.id, templateId: template.id, clearTeamPromptResponses: true}
-  )
+  const cleared = await switchTemplate(owner, {
+    meetingId: meeting.id,
+    templateId: template.id,
+    clearTeamPromptResponses: true
+  })
   expect(cleared.errors).toBeUndefined()
   const pg = getKysely()
   const remaining = await pg
@@ -1014,10 +1018,11 @@ test('clearing the answers sends the new count to the people they mentioned, and
   )
   const template = await cloneStandupTemplate({cookie: owner.cookie}, owner.teamId)
 
-  const cleared = await switchTemplate(
-    {cookie: owner.cookie},
-    {meetingId: meeting.id, templateId: template.id, clearTeamPromptResponses: true}
-  )
+  const cleared = await switchTemplate(owner, {
+    meetingId: meeting.id,
+    templateId: template.id,
+    clearTeamPromptResponses: true
+  })
 
   expect(cleared.errors).toBeUndefined()
   const teammateCountPayload = await waitForNotificationPayload(
@@ -1041,7 +1046,7 @@ test('clearing the answers sends the new count to the people they mentioned, and
   bystanderSocket.socket.close()
 })
 
-test('applyToSeries changes the series template only when asked', async () => {
+test('switching a recurring stand-up’s template changes its series template too', async () => {
   const owner = await signUp()
   const {meeting, meetingSeries} = await startStandup(
     {cookie: owner.cookie},
@@ -1056,26 +1061,19 @@ test('applyToSeries changes the series template only when asked', async () => {
         .where('id', '=', MeetingSeriesId.split(meetingSeries.id))
         .executeTakeFirstOrThrow()
     ).templateId
-  const first = await cloneStandupTemplate({cookie: owner.cookie}, owner.teamId)
-  const second = await cloneStandupTemplate({cookie: owner.cookie}, owner.teamId)
-
-  await switchTemplate({cookie: owner.cookie}, {meetingId: meeting.id, templateId: first.id})
+  const template = await cloneStandupTemplate({cookie: owner.cookie}, owner.teamId)
   expect(await seriesTemplateId()).toBe(ENTERPRISE_TEMPLATE_ID)
-  await switchTemplate(
-    {cookie: owner.cookie},
-    {meetingId: meeting.id, templateId: second.id, applyToSeries: true}
-  )
-  expect(await seriesTemplateId()).toBe(second.id)
+
+  const res = await switchTemplate(owner, {meetingId: meeting.id, templateId: template.id})
+  expect(res.errors).toBeUndefined()
+  expect(await seriesTemplateId()).toBe(template.id)
 })
 
 test('switching rejects a template from another org and an ended meeting', async () => {
   const {owner, meeting} = await startTemplatedStandup()
   const outsider = await signUp()
   const foreign = await cloneStandupTemplate({cookie: outsider.cookie}, outsider.teamId)
-  const foreignRes = await switchTemplate(
-    {cookie: owner.cookie},
-    {meetingId: meeting.id, templateId: foreign.id}
-  )
+  const foreignRes = await switchTemplate(owner, {meetingId: meeting.id, templateId: foreign.id})
   expect(foreignRes.errors?.[0]?.extensions?.code).toBe('NOT_FOUND')
 
   await sendPublic({
@@ -1084,10 +1082,7 @@ test('switching rejects a template from another org and an ended meeting', async
     cookie: owner.cookie
   })
   const own = await cloneStandupTemplate({cookie: owner.cookie}, owner.teamId)
-  const endedRes = await switchTemplate(
-    {cookie: owner.cookie},
-    {meetingId: meeting.id, templateId: own.id}
-  )
+  const endedRes = await switchTemplate(owner, {meetingId: meeting.id, templateId: own.id})
   expect(endedRes.errors?.[0]?.extensions?.code).toBe('CONFLICT')
 })
 

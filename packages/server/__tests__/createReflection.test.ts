@@ -1,5 +1,5 @@
 import getKysely from '../postgres/getKysely'
-import {sendPublic, signUp} from './common'
+import {getMeetingSettingsId, sendPublic, signUp} from './common'
 
 const paragraph = (text: string) =>
   JSON.stringify({type: 'doc', content: [{type: 'paragraph', content: [{type: 'text', text}]}]})
@@ -126,9 +126,9 @@ const SELECT_TEMPLATE = `
   }
 `
 
-const UPDATE_MEETING_TEMPLATE = `
-  mutation UpdateMeetingTemplate($meetingId: ID!, $templateId: ID!) {
-    updateMeetingTemplate(meetingId: $meetingId, templateId: $templateId) {
+const SWITCH_MEETING_TEMPLATE = `
+  mutation SwitchMeetingTemplate($settingsId: ID!, $meetingId: ID!, $templateId: ID!) {
+    setMeetingSettings(settingsId: $settingsId, meetingId: $meetingId, templateId: $templateId) {
       meeting {
         id
       }
@@ -318,10 +318,11 @@ test('createReflection follows a meeting switched to another template before any
   const {meetingId, promptId: originalPromptId} = await startRetro(teamId, cookie)
   const {id: templateId, prompts} = await addRetroTemplate(teamId, cookie)
   const switchedPromptId = prompts[0]!.id
+  const settingsId = await getMeetingSettingsId({cookie}, teamId, 'retrospective')
 
   const switched = await sendPublic({
-    query: UPDATE_MEETING_TEMPLATE,
-    variables: {meetingId, templateId},
+    query: SWITCH_MEETING_TEMPLATE,
+    variables: {settingsId, meetingId, templateId},
     cookie
   })
   expect(switched.errors).toBeUndefined()

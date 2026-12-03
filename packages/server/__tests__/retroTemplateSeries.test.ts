@@ -2,7 +2,7 @@ import dayjs from 'dayjs'
 import MeetingSeriesId from 'parabol-client/shared/gqlIds/MeetingSeriesId'
 import {toDateTime} from 'parabol-client/shared/rruleUtil'
 import getKysely from '../postgres/getKysely'
-import {sendPublic, signUp} from './common'
+import {getMeetingSettingsId, sendPublic, signUp} from './common'
 
 const WEEKDAY_CODES = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
 const immediateRrule = () => {
@@ -24,9 +24,9 @@ const START_RETRO = `
   }
 `
 
-const UPDATE_MEETING_TEMPLATE = `
-  mutation UpdateMeetingTemplate($meetingId: ID!, $templateId: ID!, $applyToSeries: Boolean) {
-    updateMeetingTemplate(meetingId: $meetingId, templateId: $templateId, applyToSeries: $applyToSeries) {
+const SWITCH_MEETING_TEMPLATE = `
+  mutation SwitchMeetingTemplate($settingsId: ID!, $meetingId: ID!, $templateId: ID!) {
+    setMeetingSettings(settingsId: $settingsId, meetingId: $meetingId, templateId: $templateId) {
       meeting {
         id
       }
@@ -55,7 +55,7 @@ const START_SERIES_NOW = `
   }
 `
 
-test('a recurring retro changes its series template only when asked, and the next retro uses it', async () => {
+test('switching a recurring retro’s template changes its series template, and the next retro uses it', async () => {
   const owner = await signUp()
   const auth = {cookie: owner.cookie}
   const started = await sendPublic({
@@ -74,29 +74,17 @@ test('a recurring retro changes its series template only when asked, and the nex
         .where('id', '=', seriesId)
         .executeTakeFirstOrThrow()
     ).templateId
-  const originalTemplateId = await seriesTemplateId()
+  expect(await seriesTemplateId()).not.toBe('safariPremortemTemplate')
+  const settingsId = await getMeetingSettingsId(auth, owner.teamId, 'retrospective')
 
-  const thisMeetingOnly = await sendPublic({
-    query: UPDATE_MEETING_TEMPLATE,
-    variables: {meetingId: meeting.id, templateId: 'speedCarTemplate'},
+  const switched = await sendPublic({
+    query: SWITCH_MEETING_TEMPLATE,
+    variables: {settingsId, meetingId: meeting.id, templateId: 'safariPremortemTemplate'},
     ...auth
   })
-  expect(thisMeetingOnly.errors).toBeUndefined()
-  expect(await seriesTemplateId()).toBe(originalTemplateId)
-
-  const forward = await sendPublic({
-    query: UPDATE_MEETING_TEMPLATE,
-    variables: {meetingId: meeting.id, templateId: 'safariPremortemTemplate', applyToSeries: true},
-    ...auth
-  })
-  expect(forward.errors).toBeUndefined()
+  expect(switched.errors).toBeUndefined()
   expect(await seriesTemplateId()).toBe('safariPremortemTemplate')
 
-  await sendPublic({
-    query: UPDATE_MEETING_TEMPLATE,
-    variables: {meetingId: meeting.id, templateId: 'speedCarTemplate'},
-    ...auth
-  })
   const ended = await sendPublic({query: END_RETRO, variables: {meetingId: meeting.id}, ...auth})
   expect(ended.errors).toBeUndefined()
   const next = await sendPublic({

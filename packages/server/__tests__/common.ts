@@ -160,6 +160,29 @@ export async function sendPublic(req: {
   }
 }
 
+export const getMeetingSettingsId = async (
+  auth: {cookie?: string; bearerToken?: string},
+  teamId: string,
+  meetingType: 'retrospective' | 'teamPrompt'
+) => {
+  const res = await sendPublic({
+    query: `
+      query MeetingSettingsId($teamId: ID!, $meetingType: MeetingTypeEnum!) {
+        viewer {
+          team(teamId: $teamId) {
+            meetingSettings(meetingType: $meetingType) {
+              id
+            }
+          }
+        }
+      }
+    `,
+    variables: {teamId, meetingType},
+    ...auth
+  })
+  return res.data.viewer.team.meetingSettings.id as string
+}
+
 export const SIGNUP_WITH_PASSWORD_MUTATION = `
   mutation SignUpWithPasswordMutation(
     $email: ID!

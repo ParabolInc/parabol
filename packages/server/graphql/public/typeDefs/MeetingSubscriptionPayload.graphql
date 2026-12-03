@@ -54,7 +54,6 @@ type MeetingSubscriptionPayload {
   SetTaskEstimatePayload: SetTaskEstimatePayload
   UpsertTeamPromptResponsePayload: UpsertTeamPromptResponsePayload
   ShareTeamPromptResponsesPayload: ShareTeamPromptResponsesPayload
-  UpdateMeetingTemplatePayload: UpdateMeetingTemplatePayload
   SetMeetingSettingsPayload: SetMeetingSettingsPayload
   SuggestedGroupsPayload: SuggestedGroupsPayload
 }
