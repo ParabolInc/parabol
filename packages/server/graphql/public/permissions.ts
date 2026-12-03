@@ -834,14 +834,11 @@ const permissionMap: PermissionMap<Resolvers> = {
     rasterPicture: allow,
     search: and(
       or(isSuperUser, isUserSelf),
-      hasSearchTypeScope,
       forSearchType(
         'organization',
-        and(
-          canReadSupportInbox,
-          rateLimit({perMinute: 60, perHour: 600, cache: 'strict', bucket: 'organizationSearch'})
-        )
-      )
+        and(canReadSupportInbox, rateLimit({perMinute: 60, perHour: 600, cache: 'strict'}))
+      ),
+      hasSearchTypeScope
     ),
     supportThreads: redactUnless(canReadSupportThreads),
     supportThread: redactUnless(

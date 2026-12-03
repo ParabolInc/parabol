@@ -96,7 +96,7 @@ afterEach(() => {
   jest.clearAllMocks()
 })
 
-const acmeSearch = (): GraphQLResponse => ({
+const getAcmeSearchResponse = (): GraphQLResponse => ({
   data: {
     viewer: {id: 'viewer', search: {edges: [{node: {__typename: 'Organization', ...acme}}]}}
   }
@@ -105,10 +105,10 @@ const acmeSearch = (): GraphQLResponse => ({
 const renderDialog = (
   billingLeaders: [userId: string, preferredName: string][],
   sendResults: Array<() => GraphQLResponse>,
-  search = acmeSearch
+  getSearchResponse = getAcmeSearchResponse
 ) => {
   const fetchFn = jest.fn(async ({name}: RequestParameters, _variables: Variables) => {
-    if (name === 'NewSupportThreadOrgSearchQuery') return search()
+    if (name === 'NewSupportThreadOrgSearchQuery') return getSearchResponse()
     if (name === 'NewSupportThreadOrgPreviewQuery') return {data: acmePreview(billingLeaders)}
     return sendResults.shift()!()
   })

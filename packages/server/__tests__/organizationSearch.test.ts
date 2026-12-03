@@ -5,22 +5,24 @@ import {
   insertSupportOrg,
   insertSupportUser
 } from '../support/__tests__/supportSeed'
-import {sendPublic, signUp} from './common'
-import {superUserCookie} from './supportTestHelpers'
+import {createPatBearerToken, getTestDomain, sendPublic, signUp} from './common'
+import {allGrants, impersonationCookie, superUserCookie} from './supportTestHelpers'
 
 const pg = getKysely()
 const samlIds: string[] = []
 let staffCookie: string
 
-const ORG_SEARCH = `query OrganizationSearch($query: String!, $first: Int!, $teamIds: [ID!], $startAt: DateTime, $endAt: DateTime, $dateField: SearchDateTypeEnum, $alpha: Float, $after: String) { viewer { search(query: $query, first: $first, type: organization, teamIds: $teamIds, startAt: $startAt, endAt: $endAt, dateField: $dateField, alpha: $alpha, after: $after) { pageInfo { hasNextPage } edges { snippets score { keywordRank } node { ... on Organization { id } } } } } }`
+const ORG_SEARCH = `query OrganizationSearch($query: String!, $first: Int!, $teamIds: [ID!], $startAt: DateTime, $endAt: DateTime, $dateField: SearchDateTypeEnum, $alpha: Float, $after: String) { viewer { search(query: $query, first: $first, type: organization, teamIds: $teamIds, startAt: $startAt, endAt: $endAt, dateField: $dateField, alpha: $alpha, after: $after) { pageInfo { hasNextPage } edges { snippets score { keywordRank } node { ... on Organization { id name activeDomain approvedDomains tier billingLeaders { user { id } } } } } } } }`
 
-type OrganizationEdge = {snippets: string[]; score: {keywordRank: number}; node: {id: string}}
+type OrganizationEdge = {node: {id: string}}
+type Customer = Awaited<ReturnType<typeof signUp>>
+type Credential = {cookie: string} | {bearerToken: string}
 
 const searchOrgs = (query: string, variables: Record<string, unknown> = {}) =>
   sendPublic({query: ORG_SEARCH, variables: {query, first: 8, ...variables}, cookie: staffCookie})
 
-const search = async (query: string, first = 8) => {
-  const res = await searchOrgs(query, {first})
+const search = async (query: string) => {
+  const res = await searchOrgs(query)
   expect(res.errors).toBeUndefined()
   return res.data.viewer.search.edges.map(({node}: OrganizationEdge) => node.id) as string[]
 }
@@ -63,6 +65,30 @@ afterAll(async () => {
   await pg.destroy()
 })
 
+test('a superuser finds an org by name, domain or id, and each result carries all three', async () => {
+  const customer = await signUp()
+  const uid = generateUID().toLowerCase()
+  const activeDomain = getTestDomain()
+  await pg
+    .updateTable('Organization')
+    .set({name: `Northwind ${uid}`, activeDomain})
+    .where('id', '=', customer.orgId)
+    .execute()
+  for (const query of [`northwind ${uid}`, activeDomain, customer.orgId]) {
+    const res = await searchOrgs(query)
+    expect(res.errors).toBeUndefined()
+    expect(res.data.viewer.search.edges.map(({node}: OrganizationEdge) => node)).toEqual([
+      expect.objectContaining({
+        id: customer.orgId,
+        name: `Northwind ${uid}`,
+        activeDomain,
+        tier: 'starter',
+        billingLeaders: [{user: {id: customer.userId}}]
+      })
+    ])
+  }
+})
+
 test('a name matches by the start of its words, in any case, and not from the middle of a word', async () => {
   const uid = generateUID().toLowerCase()
   const orgId = await insertSupportOrg([], `Acme ${uid} Corp`)
@@ -71,10 +97,10 @@ test('a name matches by the start of its words, in any case, and not from the mi
   }
   expect(await search(`cme ${uid}`)).toEqual([])
   const res = await searchOrgs(`acme ${uid}`)
-  expect(res.data.viewer.search).toEqual({
-    pageInfo: {hasNextPage: false},
-    edges: [{snippets: [], score: {keywordRank: 1}, node: {id: orgId}}]
-  })
+  expect(res.data.viewer.search.pageInfo).toEqual({hasNextPage: false})
+  expect(res.data.viewer.search.edges).toEqual([
+    {snippets: [], score: {keywordRank: 1}, node: expect.objectContaining({id: orgId})}
+  ])
 })
 
 test('every word must match, and names that tie on the words come in name order', async () => {
@@ -120,12 +146,12 @@ test('% and _ are text, so they match no letters', async () => {
   }
 })
 
-test('results stop at first', async () => {
+test('results stop at first, and say there are more', async () => {
   const uid = generateUID().toLowerCase()
   await Promise.all([1, 2, 3, 4, 5].map((orgNumber) => insertSupportOrg([], `${uid} ${orgNumber}`)))
   const res = await searchOrgs(uid, {first: 3})
   expect(res.data.viewer.search.edges).toHaveLength(3)
-  expect(res.data.viewer.search.pageInfo.hasNextPage).toBe(false)
+  expect(res.data.viewer.search.pageInfo.hasNextPage).toBe(true)
 })
 
 test.each(['', '   ', '\u0000'])('a search of %j gives no organizations', async (query) => {
@@ -145,6 +171,40 @@ test.each<[string, Record<string, unknown>]>([
     message: 'An organization search takes only query and first',
     extensions: {code: 'BAD_USER_INPUT'}
   })
+})
+
+const patCredential =
+  (scopes: string[]) =>
+  async (customer: Customer): Promise<Credential> => ({
+    bearerToken: await createPatBearerToken(customer.cookie, scopes, allGrants)
+  })
+
+test.each<[string, (customer: Customer) => Credential | Promise<Credential>, string]>([
+  ['a customer', (customer) => ({cookie: customer.cookie}), 'Not Parabol Admin'],
+  [
+    'an impersonation session',
+    async (customer) => ({cookie: impersonationCookie(customer, (await signUp()).userId)}),
+    'Not Parabol Admin'
+  ],
+  [
+    'a personal access token with orgs:read',
+    patCredential(['USERS_READ', 'ORGS_READ']),
+    'This kind of access token cannot do this'
+  ],
+  [
+    'a personal access token without orgs:read',
+    patCredential(['USERS_READ']),
+    'This kind of access token cannot do this'
+  ]
+])('%s cannot search organizations', async (_name, getCredential, message) => {
+  const customer = await signUp()
+  const res = await sendPublic({
+    query: ORG_SEARCH,
+    variables: {query: customer.orgId, first: 8},
+    ...(await getCredential(customer))
+  })
+  expect(res.data?.viewer ?? null).toBeNull()
+  expect(res.errors?.[0]).toMatchObject({message, extensions: {code: 'FORBIDDEN'}})
 })
 
 test.each([
