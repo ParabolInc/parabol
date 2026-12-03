@@ -1,5 +1,5 @@
 import getKysely from '../postgres/getKysely'
-import {connectIntegration, sendIntranet, sendPublic, signUp} from './common'
+import {sendIntranet, sendPublic, signUp} from './common'
 
 const DELETE_USER_MUTATION = `
   mutation DeleteUser($userId: ID, $email: ID) {
@@ -92,14 +92,37 @@ test('Delete user', async () => {
 
 test('Deleting a user ends their integration logins on the teams they were on', async () => {
   const {email, userId, teamId} = await signUp()
-  await connectIntegration(userId, teamId, {
-    service: 'github',
-    serverBaseUrl: 'https://github.com'
-  })
+  const pg = getKysely()
+  // scoped to this user's own team, so no other test races to create the same provider
+  const {id: providerId} = await pg
+    .insertInto('IntegrationProvider')
+    .values({
+      service: 'github',
+      authStrategy: 'oauth2',
+      scope: 'team',
+      teamId,
+      clientId: 'test-client',
+      clientSecret: 'test-secret',
+      serverBaseUrl: 'https://github.com'
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  await pg
+    .insertInto('TeamMemberIntegrationAuth')
+    .values({
+      userId,
+      teamId,
+      providerId,
+      service: 'github',
+      isActive: true,
+      accessToken: 'test-token',
+      providerUserId: `github-${userId}`
+    })
+    .execute()
 
   await sendIntranet({query: DELETE_USER_MUTATION, variables: {email}})
 
-  const integrationLogins = await getKysely()
+  const integrationLogins = await pg
     .selectFrom('TeamMemberIntegrationAuth')
     .select('isActive')
     .where('userId', '=', userId)
