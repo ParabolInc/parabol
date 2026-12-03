@@ -298,6 +298,13 @@ export const askToJoinDomain = async (requester: TestUser) => {
   return requestToJoinDomainResult.requestToJoinDomain.success as boolean
 }
 
+export const insertDomainJoinRequest = (createdBy: string, domain: string, expiresAt: Date) =>
+  getKysely()
+    .insertInto('DomainJoinRequest')
+    .values({createdBy, domain, expiresAt})
+    .returning('id')
+    .executeTakeFirstOrThrow()
+
 export const domainJoinRequestRowOf = (createdBy: string, domain: string) =>
   getKysely()
     .selectFrom('DomainJoinRequest')

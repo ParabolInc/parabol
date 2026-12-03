@@ -6,6 +6,7 @@ import {
   askToJoinDomain,
   domainJoinRequestRowOf,
   expireDomainJoinRequest,
+  insertDomainJoinRequest,
   setUpDomainJoin
 } from './notificationFixtures'
 
@@ -56,11 +57,7 @@ test.each<{name: string; expiresAt: Date; resolves: boolean}>([
   const domain = getTestDomain()
   const requester = await signUpWithEmail(getTestEmail(domain))
   const {cookie} = await signUpWithEmail(getTestEmail(domain))
-  const {id} = await getKysely()
-    .insertInto('DomainJoinRequest')
-    .values({createdBy: requester.userId, domain, expiresAt})
-    .returning('id')
-    .executeTakeFirstOrThrow()
+  const {id} = await insertDomainJoinRequest(requester.userId, domain, expiresAt)
   const requestId = DomainJoinRequestId.join(id)
 
   const joinRequestResponse = await queryDomainJoinRequest(requestId, cookie)

@@ -1,3 +1,4 @@
+import ms from 'ms'
 import DomainJoinRequestId from 'parabol-client/shared/gqlIds/DomainJoinRequestId'
 import AuthToken from '../database/types/AuthToken'
 import getKysely from '../postgres/getKysely'
@@ -9,6 +10,7 @@ import {
   askToJoinDomain,
   domainJoinRequestRowOf,
   expireDomainJoinRequest,
+  insertDomainJoinRequest,
   insertNotifications,
   joinNewTeam,
   notificationIdOf,
@@ -120,6 +122,7 @@ test("a prompt to join shows the person's own request only while it is live", as
   const otherRequester = await signUpWithEmail(getTestEmail(domain))
   const promptId = await notificationIdOf(requester.userId, 'PROMPT_TO_JOIN_ORG')
   const auth = {cookie: requester.cookie}
+  await insertDomainJoinRequest(requester.userId, `0.${domain}`, new Date(Date.now() + ms('30d')))
 
   expect((await paneFieldsOf(promptId, auth)).domainJoinRequest).toBeNull()
   await askToJoinDomain(otherRequester)
