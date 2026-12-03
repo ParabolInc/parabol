@@ -1,6 +1,6 @@
-import getKysely from '../getKysely'
+import getKysely from '../postgres/getKysely'
 
-const getActiveTeamIds = async (userId: string) => {
+export const getActiveTeamIds = async (userId: string) => {
   const teamMembers = await getKysely()
     .selectFrom('TeamMember')
     .innerJoin('Team', 'Team.id', 'TeamMember.teamId')
@@ -11,5 +11,3 @@ const getActiveTeamIds = async (userId: string) => {
     .execute()
   return teamMembers.map(({teamId}) => teamId)
 }
-
-export default getActiveTeamIds

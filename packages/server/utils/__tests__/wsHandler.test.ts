@@ -25,9 +25,8 @@ jest.mock('../../yoga', () => ({
 }))
 
 const mockGetActiveTeamIds = jest.fn<Promise<string[]>, [string]>()
-jest.mock('../../postgres/queries/getActiveTeamIds', () => ({
-  __esModule: true,
-  default: (userId: string) => mockGetActiveTeamIds(userId)
+jest.mock('../getActiveTeamIds', () => ({
+  getActiveTeamIds: (userId: string) => mockGetActiveTeamIds(userId)
 }))
 
 // the person has other sockets open, so connecting and closing this one tells nobody

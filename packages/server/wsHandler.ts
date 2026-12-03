@@ -24,12 +24,12 @@ import {
   websocketMessagesDropped
 } from './metricsHandler'
 import getKysely from './postgres/getKysely'
-import getActiveTeamIds from './postgres/queries/getActiveTeamIds'
 import refreshSocketTeams from './refreshSocketTeams'
 import {revalidateNewGraphQLSocket} from './revalidateGraphQLSockets'
 import socketDrainSchedule from './socketDrainSchedule'
 import {createCookieHeaders, getAuthTokenFromCookie} from './utils/authCookie'
 import checkBlacklistJWT from './utils/checkBlacklistJWT'
+import {getActiveTeamIds} from './utils/getActiveTeamIds'
 import {getTeamMemberUserIds} from './utils/getTeamMemberUserIds'
 import {getUserSocketCount} from './utils/getUserSocketCount'
 import getVerifiedAuthToken from './utils/getVerifiedAuthToken'
@@ -40,7 +40,13 @@ import publish from './utils/publish'
 import rejectNonWebSocketUpgrade from './utils/rejectNonWebSocketUpgrade'
 import type SubscriptionIterator from './utils/SubscriptionIterator'
 import {CLIENT_IP_POS} from './utils/uwsGetIP'
-import {extractPersistedOperationId, getPersistedOperation, type ServerContext, yoga} from './yoga'
+import {
+  extractPersistedOperationId,
+  getPersistedOperation,
+  makeUnknownOperationError,
+  type ServerContext,
+  yoga
+} from './yoga'
 
 declare module 'graphql-ws/use/uWebSockets' {
   interface UpgradeData {
@@ -231,6 +237,7 @@ export const wsHandler = makeBehavior<{docId?: string; sessionId?: string}>({
     const {ip, authToken, socketId, sessionId, resubscribe} = extra
     const docId = extractPersistedOperationId(params as any)
     const query = await getPersistedOperation(docId!)
+    if (!query) return [makeUnknownOperationError()]
     const {schema, execute, subscribe, parse, contextFactory} = yoga.getEnveloped({
       ...ctx,
       // armor requires a docId to know this isn't an adhoc query

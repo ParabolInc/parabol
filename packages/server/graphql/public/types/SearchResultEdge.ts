@@ -44,6 +44,14 @@ const SearchResultEdge: ReqResolvers<'SearchResultEdge'> = {
       }
     }
 
+    if (nodeTypeName === 'organization') {
+      const organization = await dataLoader.get('organizations').loadNonNull(nodeId as string)
+      return {
+        ...organization,
+        __typename: 'Organization'
+      }
+    }
+
     throw new GraphQLError(`Invalid nodeTypeName: ${nodeTypeName}`, {
       extensions: {code: 'INTERNAL_SERVER_ERROR'}
     })

@@ -7,6 +7,9 @@ import {getTSV} from '../../../embedder/getSupportedLanguages'
 import type {SearchTypeEnum} from '../../graphql/public/resolverTypes'
 import {cosineSimilarity, RRF, rank, tsHeadline, tsvSimilarity} from '../expressions'
 import getKysely from '../getKysely'
+import {getPageSearchPageInfo} from './pageSearchCursor'
+
+const CANDIDATE_POOL_SIZE = 200
 
 interface Params {
   query: string
@@ -14,21 +17,18 @@ interface Params {
   alpha: number
   k: number
   first: number
-  after: {
-    afterIds: (number | string)[]
-    maxScore: number
-  } | null
+  offset: number
   dateRange: {
     startAt: Date
     endAt: Date
     dateField: 'createdAt' | 'updatedAt'
   } | null
   teamIds: [string, ...string[]]
-  type: Exclude<SearchTypeEnum, 'page'>
+  type: Exclude<SearchTypeEnum, 'page' | 'organization'>
 }
 
 export const getEmbeddingsByRRF = async (params: Params) => {
-  const {query, queryVector, first, after, dateRange, teamIds, alpha, k, type} = params
+  const {query, queryVector, first, offset, dateRange, teamIds, alpha, k, type} = params
   const pg = getKysely()
   const tableName = getEmbeddingsTableName(activeEmbeddingModelId)
   if (!tableName) {
@@ -64,18 +64,15 @@ export const getEmbeddingsByRRF = async (params: Params) => {
         .selectFrom('Model')
         .selectAll('Model')
         .select(({eb}) => cosineSimilarity(eb, 'embedding', queryVector).as('v_similarity'))
-        .$if(!!after, (qb) =>
-          qb.where('embeddingsMetadataId', 'not in', after!.afterIds as number[])
-        )
         .orderBy('v_similarity', 'desc')
-        .limit(first + 100)
+        .orderBy('id', 'desc')
+        .limit(CANDIDATE_POOL_SIZE)
     )
     .with('VectorRank', (qb) =>
       qb
         .selectFrom('VectorSimilarity')
         .selectAll('VectorSimilarity')
-        .select(({eb}) => rank(eb, 'v_similarity').as('v_rank'))
-        .$if(!!after, (qb) => qb.where('v_similarity', '<', after!.maxScore))
+        .select(({eb}) => rank(eb, 'v_similarity', 'id').as('v_rank'))
     )
     .with('KeywordSimilarity', (qb) =>
       qb
@@ -84,24 +81,21 @@ export const getEmbeddingsByRRF = async (params: Params) => {
         .select((eb) => [tsvSimilarity(eb, 'tsv', 'Model.webQuery').as('k_similarity')])
         // Always do a where match, since that can be completed in the GIN index
         .whereRef('tsv', '@@', 'Model.webQuery')
-        .$if(!!after, (qb) =>
-          qb.where('embeddingsMetadataId', 'not in', after!.afterIds as number[])
-        )
         .orderBy('k_similarity', 'desc')
-        .limit(first + 100)
+        .orderBy('id', 'desc')
+        .limit(CANDIDATE_POOL_SIZE)
     )
     .with('KeywordRank', (qb) =>
       qb
         .selectFrom('KeywordSimilarity')
         .selectAll('KeywordSimilarity')
         .select(({eb}) => [
-          rank(eb, 'k_similarity').as('k_rank')
+          rank(eb, 'k_similarity', 'id').as('k_rank')
           // This is different from the Pages embeddings, since embedText is sometimes null here
           // fn
           //   .coalesce('KeywordSimilarity.embedText', 'fullText')
           //   .as('embedText')
         ])
-        .$if(!!after, (qb) => qb.where('k_similarity', '<', after!.maxScore))
     )
     .with('RRF', (qb) =>
       qb
@@ -144,25 +138,15 @@ export const getEmbeddingsByRRF = async (params: Params) => {
     )
     .$narrowType<{embeddingsMetadataId: NotNull; refId: NotNull}>()
     .orderBy('score', 'desc')
+    .orderBy('embeddingsMetadataId', 'desc')
     .where('score', '>', MIN_RRF_SCORE)
-    .limit(first)
+    .offset(offset)
+    .limit(first + 1)
     .execute()
+  const pageResults = results.slice(0, first)
   return {
-    pageInfo: {
-      hasNextPage: results.length > 0,
-      hasPreviousPage: false,
-      endCursor: btoa(
-        JSON.stringify({
-          codes: results
-            .filter((r) => r.k_similarity && r.v_similarity)
-            .map((r) => r.embeddingsMetadataId)
-            .join(','),
-          maxScore: results.at(-1)?.score ?? 1
-        })
-      ),
-      startCursor: null
-    },
-    edges: results.map((pr) => ({
+    pageInfo: getPageSearchPageInfo('fused', offset, pageResults.length, results.length > first),
+    edges: pageResults.map((pr) => ({
       nodeTypeName: type,
       nodeId: pr.refId,
       score: {
