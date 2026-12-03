@@ -102,6 +102,11 @@ type Team implements Node {
   scales: [TemplateScale!]! @scope(name: TEMPLATES_READ)
 
   """
+  The Team Health templates this team has run that it can still run, the most recent first
+  """
+  recentTeamHealthTemplates: [TeamHealthTemplate!]! @scope(name: TEMPLATES_READ)
+
+  """
   list of meetings that are currently in progress including active meetings of activeMeetingSeries
   """
   activeMeetings: [NewMeeting!]! @scope(name: MEETINGS_READ)

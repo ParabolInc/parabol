@@ -12,7 +12,12 @@ interface Props {
 
 const RetroTeamHealthStartCheckRoot = (props: Props) => {
   const {retroMeetingId, teamId} = props
-  const queryRef = useQueryLoaderNow<RetroTeamHealthStartCheckQuery>(retroTeamHealthStartCheckQuery)
+  const queryRef = useQueryLoaderNow<RetroTeamHealthStartCheckQuery>(
+    retroTeamHealthStartCheckQuery,
+    {
+      teamId
+    }
+  )
   return (
     <Suspense fallback={''}>
       {queryRef && (

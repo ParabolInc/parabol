@@ -5,6 +5,7 @@ import TeamHealthResponsePhase from '../../../database/types/TeamHealthResponseP
 import TeamHealthResultPhase from '../../../database/types/TeamHealthResultPhase'
 import generateUID from '../../../generateUID'
 import getKysely from '../../../postgres/getKysely'
+import updateMeetingTemplateLastUsedAt from '../../../postgres/queries/updateMeetingTemplateLastUsedAt'
 import type {TeamHealthMeeting} from '../../../postgres/types/Meeting'
 import type {DataLoaderWorker} from '../../graphql'
 import isValid from '../../isValid'
@@ -86,18 +87,21 @@ const safeCreateTeamHealth = async (
     // meeting already started
     return null
   }
-  await pg
-    .insertInto('Discussion')
-    .values(
-      stageQuestions.map(({questionId, discussionId}) => ({
-        id: discussionId,
-        teamId,
-        meetingId,
-        discussionTopicId: String(questionId),
-        discussionTopicType: 'teamHealthQuestion' as const
-      }))
-    )
-    .execute()
+  await Promise.all([
+    pg
+      .insertInto('Discussion')
+      .values(
+        stageQuestions.map(({questionId, discussionId}) => ({
+          id: discussionId,
+          teamId,
+          meetingId,
+          discussionTopicId: String(questionId),
+          discussionTopicType: 'teamHealthQuestion' as const
+        }))
+      )
+      .execute(),
+    updateMeetingTemplateLastUsedAt(templateId, teamId)
+  ])
   return meeting
 }
 

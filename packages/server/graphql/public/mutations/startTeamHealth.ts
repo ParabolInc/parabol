@@ -6,7 +6,6 @@ import {RRuleSet} from 'rrule-rust'
 import toTeamMemberId from '../../../../client/utils/relay/toTeamMemberId'
 import {meetingsStarted} from '../../../metricsHandler'
 import getKysely from '../../../postgres/getKysely'
-import updateMeetingTemplateLastUsedAt from '../../../postgres/queries/updateMeetingTemplateLastUsedAt'
 import {getUserId, isTeamMember} from '../../../utils/authorization'
 import {isImmediateOccurrence} from '../../../utils/isImmediateOccurrence'
 import logError from '../../../utils/logError'
@@ -162,8 +161,7 @@ const startTeamHealthForTeam = async (
       .set({selectedTemplateId: templateId})
       .where('teamId', '=', teamId)
       .where('meetingType', '=', meetingType)
-      .execute(),
-    updateMeetingTemplateLastUsedAt(templateId, teamId)
+      .execute()
   ])
   dataLoader.get('newMeetings').clear(meetingId)
   dataLoader.get('activeMeetingsByTeamId').clear(teamId)

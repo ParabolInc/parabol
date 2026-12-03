@@ -6,12 +6,12 @@ import {cn} from '../../ui/cn'
 interface Props {
   template: RetroTeamHealthTemplateOption_template$key
   isSelected: boolean
-  isDefault: boolean
+  isLastUsed: boolean
   onSelect: () => void
 }
 
 const RetroTeamHealthTemplateOption = (props: Props) => {
-  const {template: templateRef, isSelected, isDefault, onSelect} = props
+  const {template: templateRef, isSelected, isLastUsed, onSelect} = props
   const template = useFragment(
     graphql`
       fragment RetroTeamHealthTemplateOption_template on MeetingTemplate {
@@ -45,9 +45,9 @@ const RetroTeamHealthTemplateOption = (props: Props) => {
       />
       <span className='flex min-w-0 flex-1 flex-wrap items-center gap-2'>
         <span className='font-semibold text-fg-primary'>{name}</span>
-        {isDefault && (
+        {isLastUsed && (
           <span className='rounded-full border border-hairline-strong px-2 font-semibold text-fg-secondary text-xs'>
-            Default
+            Last used
           </span>
         )}
       </span>
