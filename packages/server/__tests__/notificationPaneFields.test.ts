@@ -126,9 +126,10 @@ test("an archived team's notice counts only that team's ended activities", async
 test("a prompt to join shows the person's own request only while it is live", async () => {
   const {domain, requester} = await setUpDomainJoin()
   const otherRequester = await signUpWithEmail(getTestEmail(domain))
+  const otherDomain = `0.${domain}`
   const promptId = await notificationIdOf(requester.userId, 'PROMPT_TO_JOIN_ORG')
   const auth = {cookie: requester.cookie}
-  await insertDomainJoinRequest(requester.userId, `0.${domain}`, new Date(Date.now() + ms('30d')))
+  await insertDomainJoinRequest(requester.userId, otherDomain, new Date(Date.now() + ms('30d')))
 
   expect((await paneFieldsOf(promptId, auth)).domainJoinRequest).toBeNull()
   await askToJoinDomain(otherRequester)

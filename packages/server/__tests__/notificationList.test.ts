@@ -8,6 +8,7 @@ import {createPersonalAccessToken} from './mcpClient'
 import {
   type Auth,
   impersonationTokenFor,
+  insertDomainJoinRequest,
   insertNotifications,
   LIMITED_TOKEN_ERROR,
   removeMember,
@@ -422,11 +423,11 @@ const setUpScopedRows = async () => {
     .set({activeDomain: domain})
     .where('id', '=', viewer.orgId)
     .execute()
-  const {id: domainJoinRequestId} = await pg
-    .insertInto('DomainJoinRequest')
-    .values({createdBy: other.userId, domain, expiresAt: new Date(Date.now() + ms('30d'))})
-    .returning('id')
-    .executeTakeFirstOrThrow()
+  const {id: domainJoinRequestId} = await insertDomainJoinRequest(
+    other.userId,
+    domain,
+    new Date(Date.now() + ms('30d'))
+  )
   const ago = (milliseconds: number) => new Date(Date.now() - milliseconds)
   const [
     meetingRow,
