@@ -6,6 +6,7 @@ import {CALLOUT_TONE_STYLES} from '../../tiptap/extensions/callout/calloutToneSt
 import {cn} from '../../ui/cn'
 import focusOutlineClassName from '../../ui/focusOutlineClassName'
 import CheckCircle from '../../ui/icons/CheckCircle'
+import pickedRowClassName from '../../ui/pickedRowClassName'
 import NotificationContentPicker from './content/NotificationContentPicker'
 import getNotificationRowMeta from './getNotificationRowMeta'
 import NotificationAvatar from './NotificationAvatar'
@@ -44,9 +45,7 @@ const NotificationListRow = ({notification: notificationRef, isSelected, now, re
             'relative flex w-full items-start gap-3 border-hairline border-b p-3 text-left text-fg-primary hover:text-fg-primary focus:text-fg-primary',
             focusOutlineClassName,
             'focus-visible:-outline-offset-2',
-            isSelected
-              ? 'bg-surface-row-picked shadow-[inset_3px_0_0_var(--color-accent-active)]'
-              : 'hover:bg-surface-hover'
+            isSelected ? pickedRowClassName : 'hover:bg-surface-hover'
           )}
         >
           {isUnread && <span className='sr-only'>Unread</span>}
