@@ -368,7 +368,7 @@ const ReflectionGroup = (props: Props) => {
           <div
             className={cn(
               'relative w-74 max-w-full rounded-card transition-shadow duration-200',
-              isHeadlineMounted && 'bg-surface-card shadow-[var(--shadow-card)]',
+              isHeadlineMounted && 'bg-surface-group shadow-[var(--shadow-card)]',
               isDropTarget && 'shadow-[var(--shadow-card-raised)]'
             )}
             style={votesStyle}

@@ -61,6 +61,8 @@ const ReflectionGroupHeader = forwardRef((props: Props, ref: Ref<HTMLDivElement>
     <div
       className={cn(
         'relative mx-3 flex w-full max-w-74 shrink-0 py-2.5 pr-3 pl-4',
+        // The "Topic" placeholder is under AA on surface-group-open in light
+        'not-dark:[--color-fg-muted:var(--color-fg-secondary)]',
         phaseType === VOTE && 'min-h-11'
       )}
       style={style}

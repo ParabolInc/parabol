@@ -155,9 +155,13 @@
      That puts fg-secondary under AA on it, so text there uses fg-primary in light. */
   --color-surface-column: var(--color-slate-400);
   /* A card in a reflection group, and a single card next to the groups so it doesn't change color
-     when it joins one. Dark sits between grape-700 and grape-600, because grape-700 is within
-     1.2:1 of the group title above it. */
-  --color-surface-group-card: var(--color-slate-100);
+     when it joins one. Light keeps every card white, so the group around it is the gray. Dark sits
+     between grape-700 and grape-600, because grape-700 is within 1.2:1 of the group title above it. */
+  --color-surface-group-card: var(--color-white);
+  /* A reflection group's title strip when closed, and its whole panel when open. Open is a step
+     darker in light, so the cards stand out once they're spread across it. */
+  --color-surface-group: var(--color-slate-200);
+  --color-surface-group-open: var(--color-slate-300);
   /* Anything that floats over the page: dialogs, popovers, menus. surface-modal-nested is
      for a modal opened from another modal, so the second layer reads apart from the first. */
   --color-surface-modal: var(--color-surface-card);
@@ -460,6 +464,8 @@
   --color-surface-raised: var(--color-grape-700);
   --color-surface-column: var(--color-grape-950);
   --color-surface-group-card: #5a388d;
+  --color-surface-group: var(--color-grape-750);
+  --color-surface-group-open: var(--color-grape-750);
   --color-surface-modal: var(--color-surface-card);
   --color-surface-modal-nested: var(--color-surface-raised);
   --color-surface-drawer: var(--color-grape-950);
@@ -544,7 +550,9 @@
   --color-surface-card: var(--color-white);
   --color-surface-raised: var(--color-slate-100);
   --color-surface-column: var(--color-slate-400);
-  --color-surface-group-card: var(--color-slate-100);
+  --color-surface-group-card: var(--color-white);
+  --color-surface-group: var(--color-slate-200);
+  --color-surface-group-open: var(--color-slate-300);
   --color-surface-modal: var(--color-surface-card);
   --color-surface-modal-nested: var(--color-surface-raised);
   --color-surface-document: var(--color-surface-app);

@@ -143,7 +143,7 @@ const ExpandedReflectionStack = (props: Props) => {
               className={cn(
                 'absolute inset-0 origin-top-left',
                 isGroup
-                  ? 'rounded-lg bg-surface-card shadow-dialog dark:shadow-[inset_0_0_0_1px_var(--color-hairline-strong),inset_0_1px_0_rgb(255_255_255/0.05),var(--shadow-dialog)]'
+                  ? 'rounded-lg bg-surface-group-open shadow-dialog dark:shadow-[inset_0_0_0_1px_var(--color-hairline-strong),inset_0_1px_0_rgb(255_255_255/0.05),var(--shadow-dialog)]'
                   : 'rounded bg-slate-700/80'
               )}
             />
@@ -157,7 +157,7 @@ const ExpandedReflectionStack = (props: Props) => {
                 </div>
                 <div
                   data-flip='line'
-                  className='absolute inset-x-0 top-[calc(var(--header-height)-1px)] h-px origin-left bg-hairline'
+                  className='absolute inset-x-0 top-[calc(var(--header-height)-1px)] h-px origin-left bg-hairline-strong dark:bg-hairline'
                 />
               </>
             )}

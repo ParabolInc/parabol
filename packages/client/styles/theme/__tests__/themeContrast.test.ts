@@ -86,7 +86,11 @@ const READING_SURFACES = [
 ]
 const WELL_SURFACES = ['--color-surface-well']
 const COLUMN_SURFACES = ['--color-surface-column']
-const GROUP_CARD_SURFACES = ['--color-surface-group-card']
+const GROUP_SURFACES = [
+  '--color-surface-group-card',
+  '--color-surface-group',
+  '--color-surface-group-open'
+]
 const NAV_SURFACES = ['--color-surface-app', '--color-surface-sidebar']
 const NAV_WELL_SURFACES = ['--color-surface-nav-active']
 
@@ -99,14 +103,14 @@ const ratioBetween = (tokenA: string, tokenB: string, layers: Record<string, str
 describe('light theme contrast', () => {
   const layers = [themeLayer]
 
-  it.each([...READING_SURFACES, ...COLUMN_SURFACES, ...GROUP_CARD_SURFACES])(
+  it.each([...READING_SURFACES, ...COLUMN_SURFACES, ...GROUP_SURFACES])(
     'fg-primary clears AA on %s',
     (surface) => {
       expect(ratioOn('--color-fg-primary', surface, layers)).toBeGreaterThanOrEqual(AA_TEXT)
     }
   )
 
-  it.each([...READING_SURFACES, ...WELL_SURFACES, ...GROUP_CARD_SURFACES])(
+  it.each([...READING_SURFACES, ...WELL_SURFACES, ...GROUP_SURFACES])(
     'fg-secondary clears AA on %s',
     (surface) => {
       expect(ratioOn('--color-fg-secondary', surface, layers)).toBeGreaterThanOrEqual(AA_TEXT)
@@ -172,7 +176,7 @@ describe('dark theme contrast', () => {
     ...READING_SURFACES,
     ...WELL_SURFACES,
     ...COLUMN_SURFACES,
-    ...GROUP_CARD_SURFACES
+    ...GROUP_SURFACES
   ]
 
   it.each(TEXT_SURFACES)('fg-primary clears AA on %s', (surface) => {

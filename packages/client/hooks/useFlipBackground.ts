@@ -17,7 +17,8 @@ const getPart = (frame: HTMLElement, part: Part) =>
 
 // Grows the open view's background out of what was clicked, and back. It moves and scales like the header and
 // cards, so the GPU keeps them together even when the page is busy. The corner and the line under the title are
-// separate, so the scaling doesn't squash them, and the fill's corners are rounded against its scale
+// separate, so the scaling doesn't squash them. The fill's corners are rounded against its scale, and its color blends
+// from the closed title's
 const useFlipBackground = (options: Options) => {
   const {firstRef, hiddenRef, isGroup} = options
   const isAnimatedRef = useRef(false)
@@ -44,6 +45,7 @@ const useFlipBackground = (options: Options) => {
     const radius = parseFloat(look.borderTopLeftRadius)
     fill.style.borderRadius = `${radius / scaleX}px / ${radius / scaleY}px`
     fill.style.boxShadow = look.boxShadow
+    fill.style.backgroundColor = look.backgroundColor
     const corner = getPart(frame, 'corner')
     if (corner) corner.style.borderTopLeftRadius = `${radius}px`
   }
@@ -77,6 +79,7 @@ const useFlipBackground = (options: Options) => {
           el.style.opacity = ''
           el.style.borderRadius = ''
           el.style.boxShadow = ''
+          el.style.backgroundColor = ''
         })
       }
     )
