@@ -1,4 +1,4 @@
-import {useLocation} from '@tanstack/react-router'
+import {useRouterState} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {NotificationsPage_viewer$key} from '../../__generated__/NotificationsPage_viewer.graphql'
@@ -32,7 +32,12 @@ const NotificationsPage = ({viewerRef}: Props) => {
   )
   const {notifications, unreadNotificationCount} = useInboxNotifications(viewer)
   const isWide = useBreakpoint(Breakpoint.SIDEBAR_LEFT)
-  const selectedId = useLocation({select: ({searchStr}) => getSelectedNotificationId(searchStr)})
+  const selectedId = useRouterState({
+    select: ({location, resolvedLocation}) =>
+      getSelectedNotificationId(
+        (location.pathname === '/notifications' ? location : resolvedLocation)?.searchStr ?? ''
+      )
+  })
   useSelectNewestUnreadOnArrival({isWide, notifications})
   useDocumentTitle('Notifications | Parabol', 'Notifications')
   const isCaughtUp = isWide && getNewestUnreadNotificationId(notifications) === null

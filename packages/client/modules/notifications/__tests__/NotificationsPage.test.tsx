@@ -128,12 +128,14 @@ interface RenderOptions {
   isWide: boolean
   notifications?: InboxNotification[]
   initialEntry?: string
+  loaders?: Record<string, () => Promise<unknown>>
 }
 
 const renderPage = async ({
   isWide,
   notifications = mixedNotifications,
-  initialEntry = '/notifications'
+  initialEntry = '/notifications',
+  loaders
 }: RenderOptions) => {
   mockBreakpoint.isWide = isWide
   mockInbox.notifications = notifications
@@ -143,7 +145,8 @@ const renderPage = async ({
       '/meetings': <div />,
       '/team/$teamId': <div />
     },
-    initialEntry
+    initialEntry,
+    loaders
   })
   await act(async () => {
     root.render(<RouterProvider router={router} />)
@@ -372,6 +375,39 @@ test('selects nothing while the router has settled on another page', async () =>
   expect(router.state.resolvedLocation!.href).toBe('/meetings')
   expect(router.state.location.href).toBe('/meetings')
   expect(mockPaneMounts).toEqual([])
+})
+
+test.each([
+  {layout: 'below 1024 px', isWide: false},
+  {layout: 'at 1024 px and wider', isWide: true}
+])('keeps the open pane while a navigation away loads $layout', async ({isWide}) => {
+  let finishLoadingTeam = () => {}
+  const teamLoading = new Promise<void>((resolve) => {
+    finishLoadingTeam = resolve
+  })
+  const {router} = await renderPage({
+    isWide,
+    initialEntry: '/notifications?notification=n1',
+    loaders: {'/team/$teamId': () => teamLoading}
+  })
+  let teamNavigation = Promise.resolve()
+  await act(async () => {
+    teamNavigation = router.navigate({href: '/team/team1'})
+    await sleep(10)
+  })
+  expect(router.state.location.href).toBe('/team/team1')
+  expect(router.state.resolvedLocation!.href).toBe('/notifications?notification=n1')
+  expect(getPane()!.getAttribute('data-pane')).toBe('n1')
+  expect(getPaneColumn().classList.contains('hidden')).toBe(false)
+  expect(getListColumn().classList.contains('hidden')).toBe(true)
+  expect(mockPaneMounts).toEqual(['n1'])
+  await act(async () => {
+    finishLoadingTeam()
+    await teamNavigation
+    await sleep(10)
+  })
+  expect(router.state.resolvedLocation!.href).toBe('/team/team1')
+  expect(getPane()).toBeNull()
 })
 
 test('browser Back from a wide page with unread notifications returns to the page before', async () => {
