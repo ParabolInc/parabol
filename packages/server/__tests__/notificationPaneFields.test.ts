@@ -13,6 +13,7 @@ import {
   insertDomainJoinRequest,
   insertNotifications,
   joinNewTeam,
+  LIMITED_TOKEN_ERROR,
   notificationIdOf,
   send,
   setUpDomainJoin,
@@ -44,6 +45,11 @@ const RECIPIENT_ONLY_FIELDS: [typeName: string, fieldName: string][] = [
   ['NotifyTeamArchived', 'completedMeetingsCount'],
   ['NotifyPromptToJoinOrg', 'domainJoinRequest']
 ]
+const GRANTS_LIMITED_TO_ONE_TEAM = {
+  grantedOrgIds: [],
+  grantedTeamIds: ['paneTeam'],
+  grantedPageIds: null
+}
 
 const paneFieldsOf = async (id: string, auth: Auth) =>
   (await send(PANE_FIELDS, {id}, auth)).viewer.notification
@@ -142,7 +148,7 @@ test("a prompt to join shows the person's own request only while it is live", as
 })
 
 test.each(RECIPIENT_ONLY_FIELDS)(
-  "%s.%s answers only the notification's recipient",
+  "%s.%s answers only the notification's recipient, and not through a token limited to one team",
   async (typeName, fieldName) => {
     const source = {userId: 'paneRecipient'}
 
@@ -158,5 +164,12 @@ test.each(RECIPIENT_ONLY_FIELDS)(
         source
       })
     ).toMatchObject({message: 'Viewer is incorrect user', extensions: {code: 'FORBIDDEN'}})
+    expect(
+      await resolveSupportRule(typeName, fieldName, {
+        authToken: new AuthToken({sub: 'paneRecipient', tms: []}),
+        source,
+        grants: GRANTS_LIMITED_TO_ONE_TEAM
+      })
+    ).toMatchObject(LIMITED_TOKEN_ERROR)
   }
 )
