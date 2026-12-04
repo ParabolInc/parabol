@@ -8,9 +8,11 @@ import {Breakpoint} from '../../types/constEnums'
 import {cn} from '../../ui/cn'
 import getNewestUnreadNotificationId from './getNewestUnreadNotificationId'
 import getSelectedNotificationId from './getSelectedNotificationId'
+import isNotificationsPageLocation from './isNotificationsPageLocation'
 import NotificationsBackLink from './NotificationsBackLink'
 import NotificationsCaughtUp from './NotificationsCaughtUp'
 import NotificationsList from './NotificationsList'
+import NotificationsPickPrompt from './NotificationsPickPrompt'
 import NotificationsTabs, {INBOX_PANEL_ID, INBOX_TAB_ID} from './NotificationsTabs'
 import NotificationDetailPaneRoot from './pane/NotificationDetailPaneRoot'
 import useInboxNotifications from './useInboxNotifications'
@@ -35,12 +37,14 @@ const NotificationsPage = ({viewerRef}: Props) => {
   const selectedId = useRouterState({
     select: ({location, resolvedLocation}) =>
       getSelectedNotificationId(
-        (location.pathname === '/notifications' ? location : resolvedLocation)?.searchStr ?? ''
+        (isNotificationsPageLocation(location) ? location : resolvedLocation)?.searchStr ?? ''
       )
   })
-  useSelectNewestUnreadOnArrival({isWide, notifications})
+  const isArrivalPending = useSelectNewestUnreadOnArrival({isWide, notifications})
   useDocumentTitle('Notifications | Parabol', 'Notifications')
-  const isCaughtUp = isWide && getNewestUnreadNotificationId(notifications) === null
+  const hasUnread = getNewestUnreadNotificationId(notifications) !== null
+  const isCaughtUp = isWide && !hasUnread
+  const isPickPromptShown = isWide && hasUnread && !isArrivalPending
   return (
     <div className='flex h-full min-h-0'>
       <h1 className='sr-only'>Notifications</h1>
@@ -75,8 +79,10 @@ const NotificationsPage = ({viewerRef}: Props) => {
             <NotificationsBackLink />
             <NotificationDetailPaneRoot key={selectedId} notificationId={selectedId} />
           </>
+        ) : isCaughtUp ? (
+          <NotificationsCaughtUp viewerRef={viewer} />
         ) : (
-          isCaughtUp && <NotificationsCaughtUp viewerRef={viewer} />
+          isPickPromptShown && <NotificationsPickPrompt />
         )}
       </div>
     </div>

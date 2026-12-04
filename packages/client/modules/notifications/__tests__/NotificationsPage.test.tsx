@@ -9,6 +9,7 @@ import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/t
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
 import backLinkClassName from '../../../ui/backLinkClassName'
 import focusOutlineClassName from '../../../ui/focusOutlineClassName'
+import openRequestToJoinOrgReview from '../../../utils/openRequestToJoinOrgReview'
 import sleep from '../../../utils/sleep'
 import type {NotificationContent} from '../content/NotificationContent'
 import NotificationsPage from '../NotificationsPage'
@@ -17,12 +18,20 @@ import type {InboxNotification} from '../useInboxNotifications'
 const mockBreakpoint = {isWide: true, listeners: new Set<() => void>()}
 const mockPaneMounts: string[] = []
 const mockInbox = {notifications: [] as InboxNotification[], listeners: new Set<() => void>()}
+const mockPickPrompt = {mounts: 0}
 
 const MockPane = ({notificationId}: {notificationId: string}) => {
   useEffect(() => {
     mockPaneMounts.push(notificationId)
   }, [])
   return <div data-pane={notificationId} />
+}
+
+const MockPickPrompt = () => {
+  useEffect(() => {
+    mockPickPrompt.mounts += 1
+  }, [])
+  return <div data-pick-prompt='' />
 }
 
 const mockContent: NotificationContent = {
@@ -79,6 +88,10 @@ jest.mock('../pane/NotificationDetailPaneRoot', () => ({
   __esModule: true,
   default: (props: {notificationId: string}) => <MockPane {...props} />
 }))
+jest.mock('../NotificationsPickPrompt', () => ({
+  __esModule: true,
+  default: () => <MockPickPrompt />
+}))
 
 const twoHoursAgo = '2026-12-03T10:00:00.000Z'
 const viewerRef = {} as unknown as NotificationsPage_viewer$key
@@ -96,6 +109,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   mockPaneMounts.length = 0
+  mockPickPrompt.mounts = 0
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -143,7 +157,8 @@ const renderPage = async ({
     routes: {
       '/notifications': <NotificationsPage viewerRef={viewerRef} />,
       '/meetings': <div />,
-      '/team/$teamId': <div />
+      '/team/$teamId': <div />,
+      '/organization-join-request/$requestId': <div />
     },
     initialEntry,
     loaders
@@ -189,6 +204,7 @@ const getListColumn = () => container.querySelector('section')!
 const getPaneColumn = () => container.querySelector('section + div')!
 const getRow = (id: string) => container.querySelector<HTMLElement>(`#notification-row-${id}`)!
 const getPane = () => container.querySelector('[data-pane]')
+const getPickPrompt = () => container.querySelector('[data-pick-prompt]')
 const getCaughtUpHeading = () =>
   Array.from(container.querySelectorAll('h2')).find(
     ({textContent}) => textContent === 'You’re all caught up'
@@ -232,6 +248,7 @@ test('shows the caught-up pane when nothing is selected and nothing is unread', 
   expect(getCaughtUpHeading()).toBeDefined()
   expect(getPaneColumn().contains(getCaughtUpHeading()!)).toBe(true)
   expect(getPane()).toBeNull()
+  expect(getPickPrompt()).toBeNull()
   expect(container.querySelectorAll('[id^=notification-row-]')).toHaveLength(2)
 })
 
@@ -451,6 +468,97 @@ test('selects on arrival when a narrow page becomes wide with nothing selected',
   expect(router.state.location.href).toBe('/notifications?notification=n2')
   expect(router.history.length).toBe(1)
   expect(getPane()!.getAttribute('data-pane')).toBe('n2')
+})
+
+test('a notification arriving on a caught-up wide page shows the pick prompt and marks nothing', async () => {
+  const {router} = await renderPage({isWide: true, notifications: readNotifications})
+  expect(getCaughtUpHeading()).toBeDefined()
+  expect(getPickPrompt()).toBeNull()
+  await changeInbox([makeNotification('n9', 'UNREAD'), ...readNotifications])
+  expect(getPaneColumn().contains(getPickPrompt())).toBe(true)
+  expect(getCaughtUpHeading()).toBeUndefined()
+  expect(router.state.location.href).toBe('/notifications')
+  expect(router.history.length).toBe(1)
+  expect(getPane()).toBeNull()
+  expect(mockPaneMounts).toEqual([])
+})
+
+test('shows no pick prompt below 1024 px', async () => {
+  await renderPage({isWide: false})
+  expect(getPickPrompt()).toBeNull()
+})
+
+test.each([
+  {arrival: 'on first load', isWide: true, initialEntry: '/notifications', arrive: async () => {}},
+  {arrival: 'from another page', isWide: true, initialEntry: '/meetings', arrive: goToBarePage},
+  {
+    arrival: 'from a selected notification',
+    isWide: true,
+    initialEntry: '/notifications?notification=n1',
+    arrive: goToBarePage
+  },
+  {
+    arrival: 'when a narrow page becomes wide',
+    isWide: false,
+    initialEntry: '/notifications',
+    arrive: () => resizeTo(true)
+  }
+])(
+  'never draws the pick prompt while arriving $arrival',
+  async ({isWide, initialEntry, arrive}) => {
+    const {router} = await renderPage({isWide, initialEntry})
+    await arrive(router)
+    expect(router.state.location.href).toBe('/notifications?notification=n2')
+    expect(mockPickPrompt.mounts).toBe(0)
+  }
+)
+
+test('selects the newest unread on arrival at /notifications/ with a trailing slash', async () => {
+  const {router} = await renderPage({isWide: true, initialEntry: '/notifications/'})
+  expect(router.state.location.href).toBe('/notifications?notification=n2')
+  expect(router.history.length).toBe(1)
+  expect(getPane()!.getAttribute('data-pane')).toBe('n2')
+})
+
+test('a resize to 1024 px while a navigation away loads selects nothing', async () => {
+  let finishLoadingTeam = () => {}
+  const teamLoading = new Promise<void>((resolve) => {
+    finishLoadingTeam = resolve
+  })
+  const {router} = await renderPage({
+    isWide: false,
+    loaders: {'/team/$teamId': () => teamLoading}
+  })
+  let teamNavigation = Promise.resolve()
+  await act(async () => {
+    teamNavigation = router.navigate({href: '/team/team1'})
+    await sleep(10)
+  })
+  await resizeTo(true)
+  expect(router.state.location.href).toBe('/team/team1')
+  await act(async () => {
+    finishLoadingTeam()
+    await teamNavigation
+    await sleep(10)
+  })
+  expect(router.state.resolvedLocation!.href).toBe('/team/team1')
+  expect(mockPaneMounts).toEqual([])
+})
+
+test('opening the join-request review on a bare wide page with unread notifications is not an arrival', async () => {
+  const {router} = await renderPage({isWide: true, notifications: readNotifications})
+  await changeInbox([makeNotification('n9', 'UNREAD'), ...readNotifications])
+  await act(async () => {
+    openRequestToJoinOrgReview(router.navigate, 'request1')
+    await sleep(10)
+  })
+  const {location} = router.state
+  expect(location.href).toBe('/notifications')
+  expect(location.maskedLocation?.pathname).toBe('/organization-join-request/request1')
+  expect(location.state.orgJoinRequestId).toBe('request1')
+  expect(getPane()).toBeNull()
+  expect(mockPaneMounts).toEqual([])
+  expect(getPaneColumn().contains(getPickPrompt())).toBe(true)
 })
 
 test('wires the Inbox tab and its panel to each other', async () => {

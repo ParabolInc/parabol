@@ -75,6 +75,7 @@ const subscription = graphql`
       AddedNotification {
         addedNotification {
           ...NotificationPicker_notification @relay(mask: false)
+          ...NotificationListRow_notification @relay(mask: false)
         }
         user {
           id

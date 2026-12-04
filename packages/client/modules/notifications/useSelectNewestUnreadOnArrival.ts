@@ -1,7 +1,8 @@
-import {useNavigate, useRouterState} from '@tanstack/react-router'
-import {useEffect, useRef} from 'react'
+import {type ParsedLocation, useNavigate, useRouterState} from '@tanstack/react-router'
+import {useEffect, useRef, useState} from 'react'
 import getNewestUnreadNotificationId from './getNewestUnreadNotificationId'
 import getSelectedNotificationId from './getSelectedNotificationId'
+import isNotificationsPageLocation from './isNotificationsPageLocation'
 import type {InboxNotification} from './useInboxNotifications'
 
 interface Input {
@@ -9,16 +10,28 @@ interface Input {
   notifications: readonly InboxNotification[]
 }
 
+const getBarePageLocationKey = (location: ParsedLocation | undefined) => {
+  if (!isNotificationsPageLocation(location)) return undefined
+  if (getSelectedNotificationId(location.searchStr) !== null) return undefined
+  return location.state.__TSR_key ?? null
+}
+
 const useSelectNewestUnreadOnArrival = ({isWide, notifications}: Input) => {
   const navigate = useNavigate()
-  const resolvedLocation = useRouterState({select: ({resolvedLocation}) => resolvedLocation})
+  const bareLocationKey = useRouterState({
+    select: ({location}) => getBarePageLocationKey(location)
+  })
+  const resolvedBareLocationKey = useRouterState({
+    select: ({location, resolvedLocation}) =>
+      isNotificationsPageLocation(location) ? getBarePageLocationKey(resolvedLocation) : undefined
+  })
   const arrivedLocationKeyRef = useRef<string | null | undefined>(undefined)
+  const [arrivedLocationKey, setArrivedLocationKey] = useState<string | null | undefined>(undefined)
   useEffect(() => {
-    if (!isWide || resolvedLocation?.pathname !== '/notifications') return
-    const locationKey = resolvedLocation.state.__TSR_key ?? null
-    if (getSelectedNotificationId(resolvedLocation.searchStr) !== null) return
-    if (arrivedLocationKeyRef.current === locationKey) return
-    arrivedLocationKeyRef.current = locationKey
+    if (!isWide || resolvedBareLocationKey === undefined) return
+    if (arrivedLocationKeyRef.current === resolvedBareLocationKey) return
+    arrivedLocationKeyRef.current = resolvedBareLocationKey
+    setArrivedLocationKey(resolvedBareLocationKey)
     const newestUnreadId = getNewestUnreadNotificationId(notifications)
     if (!newestUnreadId) return
     navigate({
@@ -26,7 +39,8 @@ const useSelectNewestUnreadOnArrival = ({isWide, notifications}: Input) => {
       search: (prev) => ({...prev, notification: newestUnreadId}),
       replace: true
     })
-  }, [isWide, resolvedLocation, notifications, navigate])
+  }, [isWide, resolvedBareLocationKey, notifications, navigate])
+  return isWide && bareLocationKey !== undefined && bareLocationKey !== arrivedLocationKey
 }
 
 export default useSelectNewestUnreadOnArrival
