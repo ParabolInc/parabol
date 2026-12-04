@@ -9,8 +9,18 @@ import {
 } from './SetNotificationStatusMutation'
 
 const mutation = graphql`
-  mutation useSetNotificationStatusMutation($notificationId: ID!, $status: NotificationStatusEnum!) {
-    setNotificationStatus(notificationId: $notificationId, status: $status) {
+  mutation useSetNotificationStatusMutation(
+    $notificationId: ID
+    $notificationIds: [ID!]
+    $before: DateTime
+    $status: NotificationStatusEnum!
+  ) {
+    setNotificationStatus(
+      notificationId: $notificationId
+      notificationIds: $notificationIds
+      before: $before
+      status: $status
+    ) {
       ...SetNotificationStatusMutation_notification @relay(mask: false)
     }
   }
