@@ -93,12 +93,10 @@ export const archiveTeamTeamUpdater: SharedUpdater<ArchiveTeamMutation_team$data
   payload,
   {store}
 ) => {
-  const viewer = store.getRoot().getLinkedRecord('viewer')!
-  const teamId = payload.getLinkedRecord('team').getValue('id')
+  const viewer = store.getRoot().getLinkedRecord('viewer')
+  const teamId = payload.getLinkedRecord('team')?.getValue('id')
   safeRemoveNodeFromArray(teamId, viewer, 'teams')
-
-  const orgs = viewer.getLinkedRecords('organizations')!
-  orgs.forEach((org) => {
+  viewer?.getLinkedRecords('organizations')?.forEach((org) => {
     safeRemoveNodeFromArray(teamId, org, 'teams')
   })
 
@@ -125,11 +123,12 @@ const ArchiveTeamMutation: StandardMutation<TArchiveTeamMutation, NavigateLocalH
       const payload = store.getRootField('archiveTeam')
       if (!payload) return
       const teamTemplateIds = payload.getValue('teamTemplateIds')
-      const team = payload.getLinkedRecord('team')
-      const teamId = team.getValue('id')
-      teamTemplateIds?.forEach((templateId) => {
-        handleRemovePromptTemplate(templateId, teamId, store)
-      })
+      const teamId = payload.getLinkedRecord('team')?.getValue('id')
+      if (teamId) {
+        teamTemplateIds?.forEach((templateId) => {
+          handleRemovePromptTemplate(templateId, teamId, store)
+        })
+      }
       archiveTeamTeamUpdater(payload, {atmosphere, store})
       const removedSuggestedActionIds = payload.getValue('removedSuggestedActionIds')
       handleRemoveSuggestedActions(removedSuggestedActionIds, store)
