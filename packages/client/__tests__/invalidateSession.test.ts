@@ -1,4 +1,5 @@
 import {commitMutation as commitMutationReal} from 'react-relay'
+import type {RequestParameters} from 'relay-runtime'
 import type {AuthToken} from '../types/AuthToken'
 
 const mockSockets: MockWebSocket[] = []
@@ -13,10 +14,13 @@ class MockWebSocket {
   onmessage: ((event: {data: string}) => void) | null = null
   onerror: ((event: unknown) => void) | null = null
   onclose: ((event: unknown) => void) | null = null
+  sentMessages: {id?: string; type: string}[] = []
   constructor() {
     mockSockets.push(this)
   }
-  send() {}
+  send(message: string) {
+    this.sentMessages.push(JSON.parse(message))
+  }
   close() {}
   acknowledge() {
     this.readyState = MockWebSocket.OPEN
@@ -91,6 +95,63 @@ test('a session the server ends signs out once, though its socket closes and wou
 
   expect(commitMutation).toHaveBeenCalledTimes(1)
   expect(mockSockets).toHaveLength(1)
+})
+
+test('a socket the server closes for an ended session asks to keep a live session', async () => {
+  const {default: Atmosphere} = await import('../Atmosphere')
+  const atmosphere = new Atmosphere()
+  atmosphere.authObj = {sub: 'user1'} as AuthToken
+  atmosphere.getSubscriptionClient()
+  const sessionSocket = mockSockets.at(-1)!
+  sessionSocket.acknowledge()
+  await jest.advanceTimersByTimeAsync(0)
+
+  sessionSocket.closeAsForbidden()
+  await jest.advanceTimersByTimeAsync(0)
+
+  expect(commitMutation).toHaveBeenCalledTimes(1)
+  expect(commitMutation.mock.calls[0]![1]).toMatchObject({variables: {keepLiveSession: true}})
+})
+
+test('a subscription the server ends for an ended session asks to keep a live session', async () => {
+  const {default: Atmosphere} = await import('../Atmosphere')
+  const atmosphere = new Atmosphere()
+  atmosphere.authObj = {sub: 'user1'} as AuthToken
+  const notificationOperation: RequestParameters = {
+    id: 'notificationDocId',
+    name: 'NotificationSubscription',
+    operationKind: 'subscription',
+    text: null,
+    metadata: {}
+  }
+  atmosphere.fetchOrSubscribe(notificationOperation, {}, {}).subscribe({})
+  const sessionSocket = mockSockets.at(-1)!
+  sessionSocket.acknowledge()
+  await jest.advanceTimersByTimeAsync(0)
+  const {id} = sessionSocket.sentMessages.find(({type}) => type === 'subscribe')!
+
+  sessionSocket.onmessage?.({
+    data: JSON.stringify({
+      id,
+      type: 'error',
+      payload: [{message: 'Session invalidated', extensions: {code: 'SESSION_INVALIDATED'}}]
+    })
+  })
+  await jest.advanceTimersByTimeAsync(0)
+
+  expect(commitMutation).toHaveBeenCalledTimes(1)
+  expect(commitMutation.mock.calls[0]![1]).toMatchObject({variables: {keepLiveSession: true}})
+})
+
+test('a sign-out the person asks for signs the browser out', async () => {
+  const {default: Atmosphere} = await import('../Atmosphere')
+  const atmosphere = new Atmosphere()
+  atmosphere.authObj = {sub: 'user1'} as AuthToken
+
+  atmosphere.invalidateSession('You’ve been logged out successfully.')
+
+  expect(commitMutation).toHaveBeenCalledTimes(1)
+  expect(commitMutation.mock.calls[0]![1]).toMatchObject({variables: {keepLiveSession: false}})
 })
 
 test('a sign-out that fails leaves the page where it is, without saying it worked', async () => {

@@ -1895,7 +1895,12 @@ type Mutation {
   """
   Sign out the current user
   """
-  signOut: Boolean! @scope(name: USERS_WRITE)
+  signOut(
+    """
+    If the request's session is live and not an impersonation, leave it and its cookie as they are
+    """
+    keepLiveSession: Boolean
+  ): Boolean! @scope(name: USERS_WRITE)
 
   """
   Refresh the session token

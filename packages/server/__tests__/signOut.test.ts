@@ -1,6 +1,8 @@
 import AuthToken from '../database/types/AuthToken'
+import getKysely from '../postgres/getKysely'
 import encodeAuthToken from '../utils/encodeAuthToken'
-import {sendPublic, signUp} from './common'
+import {toEpochSeconds} from '../utils/epochTime'
+import {sendPublic, signUp, subscribeToNotifications, toAuthCookie} from './common'
 
 const SIGN_OUT_MUTATION = `
   mutation SignOut {
@@ -15,6 +17,49 @@ const VIEWER_QUERY = `
     }
   }
 `
+
+const SIGN_OUT_WITH_KEEP_FLAG = `
+  mutation SignOutWithKeepFlag($keepLiveSession: Boolean) {
+    signOut(keepLiveSession: $keepLiveSession)
+  }
+`
+
+const INVALIDATE_SESSIONS = `
+  mutation SignOutEverywhere {
+    invalidateSessions {
+      user {
+        id
+      }
+    }
+  }
+`
+
+const NOTIFICATION_SUBSCRIPTION =
+  'subscription SignOutNotifications { notificationSubscription { fieldName } }'
+
+const CLEARED_COOKIE = '__Host-Http-authToken=;'
+
+const getViewerId = async (cookie: string) =>
+  (await sendPublic({query: VIEWER_QUERY, cookie})).data?.viewer?.id
+
+const expectSignedOut = async (cookie: string) => {
+  const viewer = await sendPublic({query: VIEWER_QUERY, cookie})
+  expect(viewer.errors?.[0]?.extensions?.code).toBe('UNAUTHENTICATED')
+}
+
+const signInSamePerson = async (userId: string, teamId: string) => ({
+  cookie: toAuthCookie(new AuthToken({sub: userId, tms: [teamId]})),
+  userId
+})
+
+const endTabSessionThenSignInAgain = async (
+  signInAgain: (userId: string, teamId: string) => Promise<{cookie: string; userId: string}>
+) => {
+  const {userId, teamId} = await signUp()
+  const tabSessionToken = encodeAuthToken(new AuthToken({sub: userId, tms: [teamId]}))
+  await sendPublic({query: SIGN_OUT_MUTATION, bearerToken: tabSessionToken})
+  return signInAgain(userId, teamId)
+}
 
 test('Sign out clears cookie', async () => {
   const {cookie} = await signUp()
@@ -58,4 +103,154 @@ test('Sign out only invalidates the signed-out session', async () => {
   // Session 2 should still work
   const after2 = await sendPublic({query: VIEWER_QUERY, bearerToken: session2Token})
   expect(after2.data?.viewer?.id).toBe(userId)
+})
+
+test.each([
+  ['the same person', signInSamePerson],
+  ['someone else', signUp]
+])(
+  'A tab whose session ended elsewhere leaves the live session the cookie holds, after %s signed in',
+  async (_owner, signInAgain) => {
+    const browserSession = await endTabSessionThenSignInAgain(signInAgain)
+
+    const signOut = await sendPublic({
+      query: SIGN_OUT_WITH_KEEP_FLAG,
+      variables: {keepLiveSession: true},
+      cookie: browserSession.cookie
+    })
+
+    expect(signOut).toMatchObject({data: {signOut: true}})
+    expect(signOut.cookie).toBeUndefined()
+    expect(await getViewerId(browserSession.cookie)).toBe(browserSession.userId)
+  }
+)
+
+test.each([
+  ['the same person', signInSamePerson],
+  ['someone else', signUp]
+])(
+  'Sign out ends the live session the cookie holds and clears it, after %s signed in',
+  async (_owner, signInAgain) => {
+    const browserSession = await endTabSessionThenSignInAgain(signInAgain)
+
+    const signOut = await sendPublic({
+      query: SIGN_OUT_WITH_KEEP_FLAG,
+      variables: {keepLiveSession: false},
+      cookie: browserSession.cookie
+    })
+
+    expect(signOut).toMatchObject({data: {signOut: true}})
+    expect(signOut.cookie).toContain(CLEARED_COOKIE)
+    await expectSignedOut(browserSession.cookie)
+  }
+)
+
+test.each([
+  [
+    'ended',
+    async () => {
+      const {userId, teamId} = await signUp()
+      const endedSession = new AuthToken({sub: userId, tms: [teamId]})
+      await sendPublic({query: SIGN_OUT_MUTATION, bearerToken: encodeAuthToken(endedSession)})
+      return toAuthCookie(endedSession)
+    }
+  ],
+  [
+    'expired',
+    async () => {
+      const {userId, teamId} = await signUp()
+      const expiredSession = new AuthToken({sub: userId, tms: [teamId]})
+      const expiredToken = encodeAuthToken({
+        ...expiredSession,
+        exp: toEpochSeconds(new Date()) - 60
+      })
+      return `__Host-Http-authToken=${expiredToken}`
+    }
+  ],
+  ['junk', async () => '__Host-Http-authToken=junk']
+])('A tab whose session ended clears a cookie that is %s', async (_cookieState, getCookie) => {
+  const signOut = await sendPublic({
+    query: SIGN_OUT_WITH_KEEP_FLAG,
+    variables: {keepLiveSession: true},
+    cookie: await getCookie()
+  })
+
+  expect(signOut).toMatchObject({data: {signOut: true}})
+  expect(signOut.cookie).toContain(CLEARED_COOKIE)
+})
+
+test.each([
+  ['its role', (_staffId: string) => ({rol: 'impersonate' as const})],
+  ['its actor', (staffId: string) => ({act: {sub: staffId}})]
+])(
+  'A tab whose session ended still ends and clears an impersonation the cookie holds, marked only by %s',
+  async (_impersonationClaim, getImpersonationClaim) => {
+    const [staff, customer] = await Promise.all([signUp(), signUp()])
+    const impersonationCookie = toAuthCookie(
+      new AuthToken({
+        sub: customer.userId,
+        tms: [customer.teamId],
+        ...getImpersonationClaim(staff.userId)
+      })
+    )
+    expect(await getViewerId(impersonationCookie)).toBe(customer.userId)
+
+    const signOut = await sendPublic({
+      query: SIGN_OUT_WITH_KEEP_FLAG,
+      variables: {keepLiveSession: true},
+      cookie: impersonationCookie
+    })
+
+    expect(signOut.cookie).toContain(CLEARED_COOKIE)
+    await expectSignedOut(impersonationCookie)
+  }
+)
+
+test('A tab whose session ended still ends and clears the session of a removed account the cookie holds', async () => {
+  const {userId, cookie} = await signUp()
+  await getKysely().updateTable('User').set({isRemoved: true}).where('id', '=', userId).execute()
+
+  const signOut = await sendPublic({
+    query: SIGN_OUT_WITH_KEEP_FLAG,
+    variables: {keepLiveSession: true},
+    cookie
+  })
+
+  expect(signOut.cookie).toContain(CLEARED_COOKIE)
+  await expectSignedOut(cookie)
+})
+
+test('Signing out everywhere from an older session signs out the tab of a newer one and clears its cookie', async () => {
+  const {userId, teamId} = await signUp()
+  const olderSession = new AuthToken({sub: userId, tms: [teamId]})
+  const olderSessionToken = encodeAuthToken({
+    ...olderSession,
+    iat: olderSession.iat - 30,
+    auth_time: olderSession.iat - 30
+  })
+  const newerSession = new AuthToken({sub: userId, tms: [teamId]})
+  const newerSessionSocket = await subscribeToNotifications(
+    encodeAuthToken(newerSession),
+    NOTIFICATION_SUBSCRIPTION
+  )
+  const newerSessionSocketClose = new Promise<CloseEvent>((resolve) =>
+    newerSessionSocket.socket.addEventListener('close', resolve)
+  )
+
+  const signOutEverywhere = await sendPublic({
+    query: INVALIDATE_SESSIONS,
+    bearerToken: olderSessionToken
+  })
+  expect(signOutEverywhere.errors).toBeUndefined()
+  expect((await newerSessionSocketClose).code).toBe(4403)
+
+  const newerSessionCookie = toAuthCookie(newerSession)
+  const signOut = await sendPublic({
+    query: SIGN_OUT_WITH_KEEP_FLAG,
+    variables: {keepLiveSession: true},
+    cookie: newerSessionCookie
+  })
+
+  expect(signOut.cookie).toContain(CLEARED_COOKIE)
+  await expectSignedOut(newerSessionCookie)
 })

@@ -189,6 +189,25 @@ describe('NotificationSubscription', () => {
     expect(missingDataByFragment).toEqual(rowFragments.map(({name}) => [name, false]))
   })
 
+  it('asks to keep a live session when the server says this session ended', () => {
+    const atmosphere = Object.assign(
+      createTestAtmosphere({
+        notificationSubscription: {
+          fieldName: 'InvalidateSessionsPayload',
+          InvalidateSessionsPayload: {__typename: 'InvalidateSessionsPayload'}
+        }
+      }),
+      {invalidateSession: jest.fn()}
+    )
+
+    NotificationSubscription(atmosphere, {}, {navigate: jest.fn()})
+
+    expect(atmosphere.invalidateSession).toHaveBeenCalledTimes(1)
+    expect(atmosphere.invalidateSession).toHaveBeenCalledWith(expect.any(String), {
+      keepLiveSession: true
+    })
+  })
+
   it('skips a payload the server could not resolve, so later store updates still apply', () => {
     const atmosphere = createTestAtmosphere({
       notificationSubscription: {

@@ -25,6 +25,9 @@ export const isSuperUser = (authToken: AuthToken | null) => {
   return userId ? authToken?.rol === 'su' : false
 }
 
+export const isImpersonation = (authToken: AuthToken) =>
+  authToken.rol === 'impersonate' || !!authToken.act
+
 export const isTeamMember = (authToken: AuthToken | null, teamId: string) => {
   const tms = authToken?.tms
   return Array.isArray(tms) && tms.includes(teamId)

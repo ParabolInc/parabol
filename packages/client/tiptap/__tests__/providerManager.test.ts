@@ -1,4 +1,5 @@
 import '../extensions/__tests__/installHappyDom'
+import Atmosphere from '../../Atmosphere'
 import {providerManager} from '../providerManager'
 
 jest.mock('@hocuspocus/provider', () => {
@@ -69,6 +70,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  Atmosphere.current = undefined
   Object.values(providerManager.providers).forEach((entry) => {
     entry.count = 0
   })
@@ -111,6 +113,17 @@ test('forgets a stored refusal before signing in again', async () => {
   expect(providerManager.getAuthenticationFailure('page:7')).toBeUndefined()
   await flushPromises()
   expect(provider.sendToken).toHaveBeenCalledTimes(1)
+})
+
+test('a document whose session ended asks to keep a live session', () => {
+  const invalidateSession = jest.fn()
+  Atmosphere.current = {invalidateSession} as unknown as Atmosphere
+  const provider = providerManager.get('page:7') as unknown as FakeProvider
+
+  provider.failAuthentication('Unauthenticated')
+
+  expect(invalidateSession).toHaveBeenCalledTimes(1)
+  expect(invalidateSession).toHaveBeenCalledWith('Unauthenticated', {keepLiveSession: true})
 })
 
 test('meetings keep their behavior on an access change', async () => {

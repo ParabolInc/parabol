@@ -276,7 +276,7 @@ export function createWSClient(atmosphere: Atmosphere): Client {
         }
         // This code is sent from wsHandler.onConnect on the server
         if (code === 4403) {
-          atmosphere.invalidateSession(reason)
+          atmosphere.invalidateSession(reason, {keepLiveSession: true})
         }
         // signing out disposes a socket that may still be connecting, which is no failure
         if (!hasConnected && atmosphere.subscriptionClient === subscriptionClient) {

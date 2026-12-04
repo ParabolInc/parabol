@@ -49,8 +49,8 @@ import {rememberServerErrors} from './utils/staleClientNote'
 ;(RelayFeatureFlags as any).ENABLE_PRECISE_TYPE_REFINEMENT = true
 
 const signOutMutation = graphql`
-  mutation AtmosphereSignOutMutation {
-    signOut
+  mutation AtmosphereSignOutMutation($keepLiveSession: Boolean) {
+    signOut(keepLiveSession: $keepLiveSession)
   }
 `
 
@@ -417,7 +417,7 @@ export default class Atmosphere extends Environment {
             (e) => (e as PayloadError).extensions?.code === 'SESSION_INVALIDATED'
           )
           if (invalidSessionError) {
-            this.invalidateSession(invalidSessionError.message)
+            this.invalidateSession(invalidSessionError.message, {keepLiveSession: true})
           } else {
             reportUnexpectedGraphQLErrors(error, operation.name, traceId)
             rememberServerErrors(error)
@@ -644,13 +644,13 @@ export default class Atmosphere extends Environment {
     this.retainedSubscriptions.delete(Atmosphere.getKey(name, variables))
   }
   // a page signs out once, so a reconnect can't sign out a newer session
-  invalidateSession(reason: string) {
+  invalidateSession(reason: string, {keepLiveSession = false}: {keepLiveSession?: boolean} = {}) {
     if (this.isSigningOut) return
     this.isSigningOut = true
     Promise.resolve(this.subscriptionClient?.dispose()).catch(noop)
     commitMutation<AtmosphereSignOutMutation>(this, {
       mutation: signOutMutation,
-      variables: {},
+      variables: {keepLiveSession},
       onCompleted: (_res, _err) => {
         this.setAuthToken(null)
         this.eventEmitter.emit('addSnackbar', {

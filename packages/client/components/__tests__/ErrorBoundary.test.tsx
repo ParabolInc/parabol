@@ -72,7 +72,9 @@ test('a query that fails because the session ended still signs out, and goes out
   await tick()
   flushClientErrors()
   expect(mockAtmosphere.invalidateSession).toHaveBeenCalledTimes(1)
-  expect(mockAtmosphere.invalidateSession).toHaveBeenCalledWith('Not signed in')
+  expect(mockAtmosphere.invalidateSession).toHaveBeenCalledWith('Not signed in', {
+    keepLiveSession: true
+  })
   expect(await readSentReports()).toEqual([
     expect.objectContaining({level: 'warn', name: 'RelayNetwork', message: error.message})
   ])

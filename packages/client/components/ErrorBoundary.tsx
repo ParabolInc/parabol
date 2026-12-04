@@ -41,7 +41,7 @@ class ErrorBoundary extends Component<Props & {atmosphere: Atmosphere}, State> {
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     const {atmosphere} = this.props
     if (isNotSignedInError(error)) {
-      atmosphere.invalidateSession('Not signed in')
+      atmosphere.invalidateSession('Not signed in', {keepLiveSession: true})
     }
     const ignoredError = isIgnoredError(error)
     const eventId = crypto.randomUUID()

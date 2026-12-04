@@ -66,7 +66,7 @@ class ProviderManager {
           if (!this.providers[documentName]?.isNestedOnly) window.location.href = '/'
         }
         if (reason === 'Unauthenticated') {
-          Atmosphere.current?.invalidateSession(reason)
+          Atmosphere.current?.invalidateSession(reason, {keepLiveSession: true})
         }
       }
     })

@@ -307,7 +307,9 @@ const invalidateSessionsNotificationOnNext: OnNextHandler<
   InvalidateSessionsMutation_notification$data,
   OnNextNavigateContext
 > = (_payload, {atmosphere}) => {
-  atmosphere.invalidateSession('You’ve been logged out from another device')
+  atmosphere.invalidateSession('You’ve been logged out from another device', {
+    keepLiveSession: true
+  })
 }
 
 const addedNotificationUpdater: SharedUpdater<any> = (payload, context) => {
