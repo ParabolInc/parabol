@@ -123,38 +123,44 @@ const renderPane = async (meeting: object = retroMeeting) => {
   })
 }
 
-const timeLimitLine = () => container.querySelector('section b')!.parentElement!
-const paneNote = () => container.querySelector('section ~ p')
+const drawerToggle = () => container.querySelector<HTMLButtonElement>('[aria-controls]')!
+const drawerPanel = () => document.getElementById(drawerToggle().getAttribute('aria-controls')!)!
+const timeLimitLine = () => drawerPanel().querySelector('b')!.parentElement!
+const drawerText = () => drawerPanel().textContent
+const paneNote = () => drawerPanel().querySelector('svg')?.parentElement ?? null
 const headerPlaceLine = () => container.querySelector('h2 + p')!
 
-test('shows the meeting card with the line that time is up', async () => {
+test('tucks the line that time is up in a drawer under the meeting card', async () => {
   await renderPane()
   const meetingSection = container.querySelector('section')!
   expect(meetingSection.querySelector('h3')!.textContent).toBe('Meeting')
   const meetingCard = Array.from(meetingSection.querySelectorAll('div')).find(
     (element) => element.textContent === 'Meeting card' && element.childElementCount === 0
   )!
-  expect(meetingCard.parentElement!.className).toContain('-m-3')
-  const timeUp = meetingSection.querySelector('b')!
-  expect(timeUp.textContent).toBe('Time’s up.')
-  expect(timeLimitLine().textContent).toBe(
-    'Time’s up. Reflect ended at 10:00 AM · 3 reflections · 2 of 3 teammates marked ready'
-  )
-  expect(meetingCard.parentElement!.compareDocumentPosition(timeLimitLine())).toBe(
-    Node.DOCUMENT_POSITION_FOLLOWING
-  )
+  expect(meetingCard.compareDocumentPosition(drawerPanel())).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  expect(drawerToggle().textContent).toBe('Time’s up · 2 of 3 readyHide details')
+  expect(timeLimitLine().textContent).toBe('Time’s up. Reflect ended at 10:00 AM.')
+  expect(drawerText()).toContain('3reflections')
+  expect(drawerText()).toContain('2 of 3teammates marked ready')
 })
 
-test('counts the reflections the retro has now, and none outside a retro', async () => {
+test('counts no reflections outside a retro', async () => {
   await renderPane(checkInMeeting)
-  expect(timeLimitLine().textContent).toBe(
-    'Time’s up. Solo Updates ended at 10:00 AM · 2 of 3 teammates marked ready'
-  )
+  expect(timeLimitLine().textContent).toBe('Time’s up. Solo Updates ended at 10:00 AM.')
+  expect(drawerText()).not.toContain('reflection')
+  expect(drawerText()).toContain('2 of 3teammates marked ready')
 })
 
 test('leaves out the ready count in Sprint Poker', async () => {
   await renderPane(pokerMeeting)
-  expect(timeLimitLine().textContent).toBe('Time’s up. Estimate ended at 10:00 AM')
+  expect(drawerToggle().textContent).toBe('Time’s up · Estimate ended at 10:00 AMHide details')
+  expect(drawerText()).not.toContain('ready')
+})
+
+test('says the meeting ended once it has', async () => {
+  await renderPane({...retroMeeting, endedAt: '2026-12-04T10:30:00'})
+  expect(drawerToggle().textContent).toBe('Time’s up · Meeting endedHide details')
+  expect(paneNote()).toBeNull()
 })
 
 test('suggests moving on while the stage is still open', async () => {
@@ -162,8 +168,6 @@ test('suggests moving on while the stage is still open', async () => {
   expect(paneNote()!.textContent).toBe(
     'Nothing moves on by itself. Move to Group when you’re ready.'
   )
-  expect(paneNote()!.className).toContain('mt-6')
-  expect(paneNote()!.querySelector("svg[aria-hidden='true']")).not.toBeNull()
 })
 
 test('suggests moving on only to the facilitator', async () => {
@@ -175,6 +179,7 @@ test('suggests moving on only to the facilitator', async () => {
 
 test('reads Time’s up alone when no ended stage is found', async () => {
   await renderPane({...retroMeeting, phases: [groupPhase]})
+  expect(drawerToggle().textContent).toBe('Time’s upHide details')
   expect(timeLimitLine().textContent).toBe('Time’s up.')
   expect(paneNote()).toBeNull()
 })

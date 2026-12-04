@@ -3,12 +3,11 @@ import {useFragment} from 'react-relay'
 import type {MeetingStageTimeLimitEndPane_notification$key} from '../../../__generated__/MeetingStageTimeLimitEndPane_notification.graphql'
 import MeetingCard from '../../../components/MeetingCard'
 import useAtmosphere from '../../../hooks/useAtmosphere'
-import Info from '../../../ui/icons/Info'
 import getStageTimeLimitSummary from './getStageTimeLimitSummary'
+import MeetingCardDetailsDrawer from './MeetingCardDetailsDrawer'
 import NotificationGenericPane from './NotificationGenericPane'
-import NotificationPaneNote from './NotificationPaneNote'
 import NotificationPaneSection from './NotificationPaneSection'
-import paneMeetingCardClassName from './paneMeetingCardClassName'
+import StageTimeLimitDetails from './StageTimeLimitDetails'
 
 interface Props {
   notification: MeetingStageTimeLimitEndPane_notification$key
@@ -56,7 +55,7 @@ const MeetingStageTimeLimitEndPane = ({notification: notificationRef}: Props) =>
   const {meetingType, endedAt, facilitatorUserId, meetingMembers, phases, reflectionGroups} =
     meeting
   const isViewerFacilitator = facilitatorUserId === viewerId
-  const {details, nextPhaseLabel} = getStageTimeLimitSummary({
+  const summary = getStageTimeLimitSummary({
     meetingType,
     phases,
     notificationCreatedAt: createdAt,
@@ -65,27 +64,30 @@ const MeetingStageTimeLimitEndPane = ({notification: notificationRef}: Props) =>
     meetingMemberUserIds: meetingMembers.map(({userId}) => userId),
     isMeetingEnded: !!endedAt
   })
+  const {readyCount} = summary
+  const summaryDetail = endedAt
+    ? 'Meeting ended'
+    : readyCount
+      ? `${readyCount.readyTeammateCount} of ${readyCount.teammateCount} ready`
+      : summary.endedStageLine
   return (
     <NotificationGenericPane
       notification={notification}
       place={isViewerFacilitator ? 'You’re the facilitator' : undefined}
     >
       <NotificationPaneSection label='Meeting'>
-        <div className='flex flex-wrap items-start gap-6'>
-          <div className={paneMeetingCardClassName}>
-            <MeetingCard meeting={meeting} />
-          </div>
-          <p className='m-0 min-w-55 flex-1 pt-1 text-fg-secondary text-sm leading-[22px]'>
-            <b className='font-semibold text-fg-primary'>Time’s up.</b>
-            {details && ` ${details}`}
-          </p>
-        </div>
+        <MeetingCardDetailsDrawer
+          card={<MeetingCard meeting={meeting} />}
+          summary={
+            <>
+              <b className='font-semibold'>Time’s up</b>
+              {summaryDetail && <span className='text-fg-secondary'> · {summaryDetail}</span>}
+            </>
+          }
+        >
+          <StageTimeLimitDetails summary={summary} isViewerFacilitator={isViewerFacilitator} />
+        </MeetingCardDetailsDrawer>
       </NotificationPaneSection>
-      {isViewerFacilitator && nextPhaseLabel && (
-        <NotificationPaneNote icon={Info} className='mt-6'>
-          Nothing moves on by itself. Move to {nextPhaseLabel} when you’re ready.
-        </NotificationPaneNote>
-      )}
     </NotificationGenericPane>
   )
 }

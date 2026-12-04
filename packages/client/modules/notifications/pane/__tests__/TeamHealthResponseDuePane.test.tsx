@@ -7,7 +7,6 @@ import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests_
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
 import sleep from '../../../../utils/sleep'
 import type {NotificationContent} from '../../content/NotificationContent'
-import paneMeetingCardClassName from '../paneMeetingCardClassName'
 import TeamHealthResponseDuePane from '../TeamHealthResponseDuePane'
 
 let mockContent: NotificationContent
@@ -119,28 +118,40 @@ const renderPane = async (content: NotificationContent, meeting: object) => {
 }
 
 const activitySection = () => container.querySelector('section')!
-const paneNote = () => container.querySelector('section ~ p')
+const drawerToggle = () => container.querySelector<HTMLButtonElement>('[aria-controls]')!
+const drawerPanel = () => document.getElementById(drawerToggle().getAttribute('aria-controls')!)!
 const seeTeamHealthLinks = () =>
   Array.from(container.querySelectorAll('a')).filter(
     (link) => link.textContent === 'See Team Health'
   )
 
-test("shows the activity card, the team's progress and the anonymity note", async () => {
+test("tucks the team's progress and the anonymity note in a drawer under the activity card", async () => {
   await renderPane(openReminderContent, openTeamHealthMeeting)
   expect(activitySection().querySelector('h3')!.textContent).toBe('Activity')
   const meetingCard = Array.from(activitySection().querySelectorAll('div')).find(
     (element) => element.textContent === 'Meeting card' && element.childElementCount === 0
   )!
-  expect(meetingCard.parentElement!.className).toBe(paneMeetingCardClassName)
-  const progressCard = meetingCard.parentElement!.nextElementSibling!
-  expect(progressCard.textContent).toContain('2 of 3 teammates voted')
-  expect(progressCard.className).toContain('rounded-card')
-  expect(progressCard.className).toContain('bg-surface-card')
-  expect(paneNote()!.textContent).toBe(
+  expect(meetingCard.compareDocumentPosition(drawerPanel())).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  expect(drawerToggle().textContent).toBe('2 of 3 voted · closes soonHide details')
+  expect(drawerToggle().getAttribute('aria-expanded')).toBe('true')
+  expect(drawerPanel().textContent).toContain('2 of 3 teammates voted')
+  const note = drawerPanel().querySelector('p')!
+  expect(note.textContent).toBe(
     'Answers stay anonymous. People are named only once more than 3 have responded.'
   )
-  expect(paneNote()!.className).toContain('mt-6')
-  expect(paneNote()!.querySelector("svg[aria-hidden='true']")).not.toBeNull()
+  expect(note.querySelector("svg[aria-hidden='true']")).not.toBeNull()
+})
+
+test('leads the drawer summary with Responded or Closed once that is true', async () => {
+  await renderPane(respondedReminderContent, {...openTeamHealthMeeting, isViewerComplete: true})
+  expect(drawerToggle().textContent).toMatch(/^Responded · 2 of 3 voted/)
+  await act(async () => root.unmount())
+  root = createRoot(container)
+  await renderPane(closedUnansweredReminderContent, {
+    ...openTeamHealthMeeting,
+    endedAt: '2026-12-05T17:00:00'
+  })
+  expect(drawerToggle().textContent).toMatch(/^Closed · 2 of 3 voted/)
 })
 
 test('shows the streak only while there is one', async () => {

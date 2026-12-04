@@ -4,16 +4,17 @@ import {useFragment} from 'react-relay'
 import type {TeamHealthResponseDuePane_notification$key} from '../../../__generated__/TeamHealthResponseDuePane_notification.graphql'
 import MeetingCard from '../../../components/MeetingCard'
 import CurrentTeamHealthStreak from '../../../components/TeamHealth/CurrentTeamHealthStreak'
+import getTeamHealthClosesAt from '../../../components/TeamHealth/getTeamHealthClosesAt'
 import {getTeamHealthRespondents} from '../../../components/TeamHealth/getTeamHealthRespondents'
 import TeamHealthProgress from '../../../components/TeamHealth/TeamHealthProgress'
 import {MIN_RESPONDENTS_FOR_DETAILS} from '../../../shared/utils/teamHealthAnonymity'
 import {Button} from '../../../ui/Button/Button'
 import focusOutlineClassName from '../../../ui/focusOutlineClassName'
 import Lock from '../../../ui/icons/Lock'
+import MeetingCardDetailsDrawer from './MeetingCardDetailsDrawer'
 import NotificationGenericPane from './NotificationGenericPane'
 import NotificationPaneNote from './NotificationPaneNote'
 import NotificationPaneSection from './NotificationPaneSection'
-import paneMeetingCardClassName from './paneMeetingCardClassName'
 
 interface Props {
   notification: TeamHealthResponseDuePane_notification$key
@@ -26,6 +27,8 @@ const TeamHealthResponseDuePane = ({notification: notificationRef}: Props) => {
         meeting {
           id
           isViewerComplete
+          endedAt
+          scheduledEndTime
           currentStreak
           respondentCount
           respondentUserIds
@@ -55,12 +58,21 @@ const TeamHealthResponseDuePane = ({notification: notificationRef}: Props) => {
   const {
     id: meetingId,
     isViewerComplete,
+    endedAt,
+    scheduledEndTime,
     currentStreak,
     respondentCount,
     respondentUserIds,
     team,
     meetingMembers
   } = meeting
+  const respondents = getTeamHealthRespondents(team.teamMembers, meetingMembers)
+  const votedCount = `${respondentCount} of ${respondents.length} voted`
+  const [summaryLead, summaryDetail] = isViewerComplete
+    ? ['Responded', votedCount]
+    : endedAt
+      ? ['Closed', votedCount]
+      : [votedCount, `closes ${getTeamHealthClosesAt(scheduledEndTime)}`]
   const seeTeamHealthLink = isViewerComplete ? (
     <Button asChild variant='outline' size='md' className={focusOutlineClassName}>
       <Link to='/meet/$meetingId/$' params={{meetingId, _splat: 'result/1'}}>
@@ -75,24 +87,28 @@ const TeamHealthResponseDuePane = ({notification: notificationRef}: Props) => {
       secondaryAction={seeTeamHealthLink}
     >
       <NotificationPaneSection label='Activity'>
-        <div className='flex flex-wrap items-start gap-6'>
-          <div className={paneMeetingCardClassName}>
-            <MeetingCard meeting={meeting} />
-          </div>
-          <div className='flex min-w-60 flex-1 items-center justify-center rounded-card bg-surface-card px-4 py-6 shadow-[var(--shadow-card)]'>
-            <TeamHealthProgress
-              respondentCount={respondentCount}
-              respondentUserIds={respondentUserIds}
-              respondents={getTeamHealthRespondents(team.teamMembers, meetingMembers)}
-            />
-          </div>
-        </div>
-        <CurrentTeamHealthStreak className='mt-4' streak={currentStreak} />
+        <MeetingCardDetailsDrawer
+          card={<MeetingCard meeting={meeting} />}
+          summary={
+            <>
+              <b className='font-semibold'>{summaryLead}</b>
+              <span className='text-fg-secondary'> · {summaryDetail}</span>
+            </>
+          }
+        >
+          <TeamHealthProgress
+            className='py-1'
+            respondentCount={respondentCount}
+            respondentUserIds={respondentUserIds}
+            respondents={respondents}
+          />
+          <CurrentTeamHealthStreak streak={currentStreak} />
+          <NotificationPaneNote icon={Lock}>
+            Answers stay anonymous. People are named only once more than{' '}
+            {MIN_RESPONDENTS_FOR_DETAILS - 1} have responded.
+          </NotificationPaneNote>
+        </MeetingCardDetailsDrawer>
       </NotificationPaneSection>
-      <NotificationPaneNote icon={Lock} className='mt-6'>
-        Answers stay anonymous. People are named only once more than{' '}
-        {MIN_RESPONDENTS_FOR_DETAILS - 1} have responded.
-      </NotificationPaneNote>
     </NotificationGenericPane>
   )
 }
