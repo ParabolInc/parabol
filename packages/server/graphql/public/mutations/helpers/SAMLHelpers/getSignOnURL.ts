@@ -3,7 +3,7 @@ import getURLWithSAMLRequestParam from './getURLWithSAMLRequestParam'
 
 const getSignOnURL = (metadata: string, slugName: string) => {
   if (!metadata) return new Error('No metadata provided')
-  const idp = samlify.IdentityProvider({metadata})
+  const idp = samlify.IdentityProvider({metadata: metadata.trim()})
   const {singleSignOnService} = idp.entityMeta.meta as {singleSignOnService: Record<string, string>}
   const [fallbackKey] = Object.keys(singleSignOnService)
   if (!fallbackKey) {
