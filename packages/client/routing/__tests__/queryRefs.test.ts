@@ -16,7 +16,7 @@ interface MockRequest {
 }
 
 const mockRequests: MockRequest[] = []
-const mockRefreshedVariables: unknown[] = []
+const refreshedVariables: unknown[] = []
 
 jest.mock('react-relay', () => {
   const {Observable: RelayObservable} = jest.requireActual('relay-runtime')
@@ -56,16 +56,11 @@ jest.mock('react-relay', () => {
   }
 })
 
-jest.mock('relay-runtime', () => ({
-  ...jest.requireActual('relay-runtime'),
-  fetchQuery: (_environment: unknown, _query: unknown, variables: unknown) => {
-    mockRefreshedVariables.push(variables)
-    return {subscribe: () => ({unsubscribe: () => {}})}
-  }
-}))
-
 const environment = new Environment({
-  network: Network.create(() => Observable.from({data: {}})),
+  network: Network.create((_params, variables) => {
+    refreshedVariables.push(variables)
+    return Observable.create(() => {})
+  }),
   store: new Store(new RecordSource())
 })
 
@@ -93,7 +88,7 @@ const releasedTeamIds = () =>
 beforeEach(() => {
   jest.useFakeTimers()
   mockRequests.length = 0
-  mockRefreshedVariables.length = 0
+  refreshedVariables.length = 0
 })
 
 afterEach(() => {
@@ -213,5 +208,5 @@ test('a reconnect refreshes the queries open pages show, not idle ones or ones t
   queryRefs.lease(openPageRef!)
   queryRefs.lease(await ownedLoad)
   reconnect()
-  expect(mockRefreshedVariables).toEqual([{teamId: 'open'}])
+  expect(refreshedVariables).toEqual([{teamId: 'open'}])
 })

@@ -5,6 +5,8 @@ import OrgAvatar from '../../../components/OrgAvatar'
 import TierTag from '../../../components/Tag/TierTag'
 import useAddSupportThreadMemberMutation from '../../../mutations/useAddSupportThreadMemberMutation'
 import {Button} from '../../../ui/Button/Button'
+import {cn} from '../../../ui/cn'
+import focusOutlineClassName from '../../../ui/focusOutlineClassName'
 import {Menu} from '../../../ui/Menu/Menu'
 import {MenuContent} from '../../../ui/Menu/MenuContent'
 import AddSupportPersonMenuRoot from './AddSupportPersonMenuRoot'
@@ -75,9 +77,12 @@ const OrgContextPanel = ({thread: threadRef}: Props) => {
         <Menu
           trigger={
             <Button
-              variant='flat'
+              variant='link'
               size='sm'
-              className='-ml-3 h-auto min-h-7 self-start whitespace-normal py-1 text-left text-accent-strong'
+              className={cn(
+                '-ml-1.5 h-auto min-h-7 self-start whitespace-normal px-1.5 py-1 text-left text-accent-strong focus-visible:ring-0',
+                focusOutlineClassName
+              )}
             >
               {`Add someone from ${orgName}`}
             </Button>

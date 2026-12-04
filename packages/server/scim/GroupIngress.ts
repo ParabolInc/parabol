@@ -13,6 +13,7 @@ import getKysely from '../postgres/getKysely'
 import acceptTeamInvitation from '../safeMutations/acceptTeamInvitation'
 import {Logger} from '../utils/Logger'
 import publishAuthTokens from '../utils/publishAuthTokens'
+import publishNewTeamMember from '../utils/publishNewTeamMember'
 import {getVisibleUserIds} from './getVisibleUserIds'
 import {logSCIMRequest} from './logSCIMRequest'
 import {mapGroupToSCIM} from './mapToSCIM'
@@ -129,6 +130,7 @@ const applyMembers = async (
 
   dataLoader.get('teamMembersByTeamId').clear(group.id)
   await publishAuthTokens([...addedUserIds, ...departedUserIds], dataLoader)
+  addedUserIds.forEach((userId) => publishNewTeamMember(group.id, userId, {isAnnounced: false}))
   return group
 }
 

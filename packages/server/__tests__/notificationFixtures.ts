@@ -125,8 +125,9 @@ export const insertNotifications = async (userId: string, rows: NotificationFixt
   return rowIds
 }
 
-export const waitForNotificationPayload = async <T = Record<string, unknown>>(
+export const waitForSubscriptionPayload = async <T = Record<string, unknown>>(
   waitFor: Awaited<ReturnType<typeof subscribeToNotifications>>['waitFor'],
+  subscriptionName: 'notificationSubscription' | 'teamSubscription',
   fieldName: string,
   matches: (payload: T) => boolean = () => true,
   timeoutMs = 5000
@@ -137,7 +138,7 @@ export const waitForNotificationPayload = async <T = Record<string, unknown>>(
   })
   const message = await Promise.race([
     waitFor(({type, payload}) => {
-      const subscriptionPayload = payload?.data?.notificationSubscription
+      const subscriptionPayload = payload?.data?.[subscriptionName]
       return (
         type === 'next' &&
         subscriptionPayload?.fieldName === fieldName &&
@@ -148,8 +149,59 @@ export const waitForNotificationPayload = async <T = Record<string, unknown>>(
     timeout
   ])
   clearTimeout(timer)
-  return message?.payload.data.notificationSubscription[fieldName] ?? null
+  return message?.payload.data[subscriptionName][fieldName] ?? null
 }
+
+export const waitForNotificationPayload = <T = Record<string, unknown>>(
+  waitFor: Awaited<ReturnType<typeof subscribeToNotifications>>['waitFor'],
+  fieldName: string,
+  matches?: (payload: T) => boolean,
+  timeoutMs?: number
+) =>
+  waitForSubscriptionPayload<T>(waitFor, 'notificationSubscription', fieldName, matches, timeoutMs)
+
+// the fields teammates' clients select when someone joins their team
+export const NEW_TEAMMATE_EVENTS = `
+  subscription NewTeammateEvents {
+    teamSubscription {
+      fieldName
+      AcceptTeamInvitationPayload {
+        teamMember {
+          id
+          isLead
+          isNotRemoved
+          teamId
+          userId
+          user {
+            id
+            picture
+            preferredName
+            isConnected
+          }
+        }
+        team {
+          id
+          name
+          sortOrder
+        }
+      }
+    }
+  }
+`
+
+export const newTeamMemberOf = (teamId: string, userId: string) => ({
+  id: TeamMemberId.join(teamId, userId),
+  isLead: false,
+  isNotRemoved: true,
+  teamId,
+  userId,
+  user: {
+    id: userId,
+    picture: expect.any(String),
+    preferredName: expect.any(String),
+    isConnected: expect.any(Boolean)
+  }
+})
 
 export const startTeamPrompt = async (user: TestUser) => {
   const startTeamPromptResult = await send(

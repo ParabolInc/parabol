@@ -11,18 +11,24 @@ export const shouldRefreshMetadata = (doc: {metadata: string | null; updatedAt: 
     return true
   }
 
-  const {validUntil, cacheDuration} = samlify.Extractor.extract(metadata, [
-    {
-      key: 'validUntil',
-      localPath: ['EntityDescriptor'],
-      attributes: ['validUntil']
-    },
-    {
-      key: 'cacheDuration',
-      localPath: ['EntityDescriptor'],
-      attributes: ['cacheDuration']
-    }
-  ]) as {validUntil: string; cacheDuration: number}
+  let expiration
+  try {
+    expiration = samlify.Extractor.extract(metadata.trim(), [
+      {
+        key: 'validUntil',
+        localPath: ['EntityDescriptor'],
+        attributes: ['validUntil']
+      },
+      {
+        key: 'cacheDuration',
+        localPath: ['EntityDescriptor'],
+        attributes: ['cacheDuration']
+      }
+    ]) as {validUntil: string; cacheDuration: number}
+  } catch {
+    return true
+  }
+  const {validUntil, cacheDuration} = expiration
 
   if (validUntil) {
     const nearFuture = dayjs().add(dayjs.duration(ms('30d')))

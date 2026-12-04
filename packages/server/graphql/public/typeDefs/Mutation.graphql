@@ -2384,38 +2384,6 @@ type Mutation {
   ): UpdateIntegrationRepoAccessPayload! @scope(name: TEAMS_WRITE)
 
   """
-  Update a meeting template
-  """
-  updateMeetingTemplate(
-    """
-    The id of the meeting
-    """
-    meetingId: ID!
-
-    """
-    The id of the meeting template
-    """
-    templateId: ID!
-
-    """
-    Also make it the template of the meeting's series, so future meetings use it. Once a
-    retrospective has reflections, only the series changes
-    """
-    applyToSeries: Boolean
-
-    """
-    Standup only. Clear every answer, private drafts included. Without it, the mutation refuses
-    with a CONFLICT error carrying answeredCount when anyone has started answering
-    """
-    clearTeamPromptResponses: Boolean
-  ): UpdateMeetingTemplatePayload!
-    @scope(name: MEETINGS_WRITE)
-    @deprecated(
-      reason: "Use setMeetingSettings with meetingId and templateId"
-      deletionDate: "2027-01-15"
-    )
-
-  """
   Update an with a change in name, avatar
   """
   updateOrg(

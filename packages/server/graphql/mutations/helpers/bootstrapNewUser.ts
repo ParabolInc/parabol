@@ -6,6 +6,7 @@ import getUsersbyDomain from '../../../postgres/queries/getUsersByDomain'
 import type {User} from '../../../postgres/types'
 import acceptTeamInvitation from '../../../safeMutations/acceptTeamInvitation'
 import getSAMLURLFromEmail from '../../../utils/getSAMLURLFromEmail'
+import publishNewTeamMember from '../../../utils/publishNewTeamMember'
 import sendPromptToJoinOrg from '../../../utils/sendPromptToJoinOrg'
 import type {DataLoaderWorker} from '../../graphql'
 import isValid from '../../isValid'
@@ -104,6 +105,9 @@ const bootstrapNewUser = async (
               .execute()
         ])
       })
+    )
+    teamsWithAutoJoin.forEach(({id: teamId}) =>
+      publishNewTeamMember(teamId, userId, {isAnnounced: true})
     )
   } else if (isOrganic) {
     const orgId = generateUID()

@@ -1,4 +1,4 @@
-import {sendPublic, signUp} from './common'
+import {getMeetingSettingsId, sendPublic, signUp} from './common'
 
 const START_RETROSPECTIVE = `
   mutation StartRetrospective($teamId: ID!) {
@@ -23,9 +23,9 @@ const ADD_PROMPT_TEMPLATE = `
   }
 `
 
-const UPDATE_MEETING_TEMPLATE = `
-  mutation UpdateMeetingTemplate($meetingId: ID!, $templateId: ID!) {
-    updateMeetingTemplate(meetingId: $meetingId, templateId: $templateId) {
+const SWITCH_MEETING_TEMPLATE = `
+  mutation SwitchMeetingTemplate($settingsId: ID!, $meetingId: ID!, $templateId: ID!) {
+    setMeetingSettings(settingsId: $settingsId, meetingId: $meetingId, templateId: $templateId) {
       meeting {
         ... on RetrospectiveMeeting {
           templateId
@@ -67,8 +67,18 @@ const addPromptTemplate = async ({teamId, cookie}: Viewer) => {
   return {templateId: id as string, promptIds: (prompts as {id: string}[]).map(({id}) => id)}
 }
 
-const updateMeetingTemplate = (meetingId: string, templateId: string, cookie: string) =>
-  sendPublic({query: UPDATE_MEETING_TEMPLATE, variables: {meetingId, templateId}, cookie})
+const switchMeetingTemplate = async (
+  {teamId, cookie}: Viewer,
+  meetingId: string,
+  templateId: string
+) => {
+  const settingsId = await getMeetingSettingsId({cookie}, teamId, 'retrospective')
+  return sendPublic({
+    query: SWITCH_MEETING_TEMPLATE,
+    variables: {settingsId, meetingId, templateId},
+    cookie
+  })
+}
 
 const unavailableTemplateError = expect.objectContaining({
   message: 'That template is not available to this team',
@@ -88,7 +98,7 @@ test('a meeting cannot switch to another organization’s template', async () =>
   ])
   const templateIdBefore = await getMeetingTemplateId(meetingId, outsider.cookie)
 
-  const res = await updateMeetingTemplate(meetingId, templateId, outsider.cookie)
+  const res = await switchMeetingTemplate(outsider, meetingId, templateId)
 
   expect(res.errors).toEqual([unavailableTemplateError])
   expect(await getMeetingTemplateId(meetingId, outsider.cookie)).toBe(templateIdBefore)
@@ -98,7 +108,7 @@ test('a meeting cannot switch to a template of another meeting type', async () =
   const viewer = await signUp()
   const meetingId = await startRetrospective(viewer)
 
-  const res = await updateMeetingTemplate(meetingId, 'estimatedEffortTemplate', viewer.cookie)
+  const res = await switchMeetingTemplate(viewer, meetingId, 'estimatedEffortTemplate')
 
   expect(res.errors).toEqual([unavailableTemplateError])
 })
@@ -108,19 +118,19 @@ test('a meeting switches to a public template and to the team’s own template',
   const {templateId, promptIds} = await addPromptTemplate(viewer)
   const meetingId = await startRetrospective(viewer)
 
-  const toPublic = await updateMeetingTemplate(
+  const toPublic = await switchMeetingTemplate(
+    viewer,
     meetingId,
-    '360ReviewFeedbackOnDevelopmentTemplate',
-    viewer.cookie
+    '360ReviewFeedbackOnDevelopmentTemplate'
   )
   expect(toPublic.errors).toBeUndefined()
-  expect(toPublic.data.updateMeetingTemplate.meeting.templateId).toBe(
+  expect(toPublic.data.setMeetingSettings.meeting.templateId).toBe(
     '360ReviewFeedbackOnDevelopmentTemplate'
   )
 
-  const toOwn = await updateMeetingTemplate(meetingId, templateId, viewer.cookie)
+  const toOwn = await switchMeetingTemplate(viewer, meetingId, templateId)
   expect(toOwn.errors).toBeUndefined()
-  const {meeting} = toOwn.data.updateMeetingTemplate
+  const {meeting} = toOwn.data.setMeetingSettings
   expect(meeting.templateId).toBe(templateId)
   const reflectPhase = (meeting.phases as {reflectPrompts?: {id: string}[]}[]).find(
     (phase) => phase.reflectPrompts

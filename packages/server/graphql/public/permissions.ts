@@ -532,10 +532,6 @@ const permissionMap: PermissionMap<Resolvers> = {
       'args.meetingId',
       'newMeetings'
     ),
-    updateMeetingTemplate: isTeamMember<'Mutation.updateMeetingTemplate'>(
-      'args.meetingId',
-      'newMeetings'
-    ),
     updateNewCheckInQuestion: isTeamMember<'Mutation.updateNewCheckInQuestion'>(
       'args.meetingId',
       'newMeetings'

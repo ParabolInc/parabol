@@ -111,7 +111,8 @@ const symbolicateFrame = async (frame: StackFrame, buildDir: string) => {
   const origin = sourceMap?.findOrigin(lineNumber, columnNumber)
   if (origin && 'fileName' in origin) {
     const location = `${toSourcePath(origin.fileName)}:${origin.lineNumber}:${origin.columnNumber}`
-    return formatFrame(origin.name || functionName, location)
+    // the browser's name for it is the minifier's, which changes every release and would split one error's fingerprint
+    return formatFrame(origin.name, location)
   }
   return formatFrame(functionName, `${fileName}:${lineNumber}:${columnNumber}`)
 }

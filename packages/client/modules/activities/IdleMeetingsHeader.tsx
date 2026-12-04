@@ -10,8 +10,8 @@ interface Props {
 }
 
 const getIntro = (idleMeetingCount: number) => {
-  if (idleMeetingCount === 0) return 'No open meetings have been idle for 5 days or more.'
-  return `${idleMeetingCount} open ${plural(idleMeetingCount, 'meeting has', 'meetings have')} had no activity for 5 days or more. Ending one saves what was shared in it to its summary, the same as ending it in the meeting.`
+  if (idleMeetingCount === 0) return 'No open meetings have been idle for a month or more.'
+  return `${idleMeetingCount} open ${plural(idleMeetingCount, 'meeting has', 'meetings have')} had no activity for a month or more. Ending one saves what was shared in it to its summary, the same as ending it in the meeting.`
 }
 
 const IdleMeetingsHeader = (props: Props) => {

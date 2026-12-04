@@ -1,8 +1,9 @@
 import {randomUUID} from 'crypto'
 import zlib from 'zlib'
+import getSAMLEntityId from '../../../../../utils/getSAMLEntityId'
 
 const getURLWithSAMLRequestParam = (destination: string, slug: string) => {
-  const issuer = process.env.SAML_ISSUER || `https://${process.env.HOST}/saml-metadata/${slug}`
+  const issuer = getSAMLEntityId(slug)
   const template = `
   <samlp:AuthnRequest
       xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol"

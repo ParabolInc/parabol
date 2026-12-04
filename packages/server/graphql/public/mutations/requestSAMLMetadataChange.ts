@@ -2,6 +2,7 @@ import base64url from 'base64url'
 import {GraphQLError} from 'graphql'
 import {getUserId} from '../../../utils/authorization'
 import {getSSOMetadataFromURL} from '../../../utils/getSSOMetadataFromURL'
+import {Logger} from '../../../utils/Logger'
 import {createSAMLMetadataChangeRequest} from '../../../utils/samlMetadataChangeRequest'
 import type {SSORelayState} from '../queries/SAMLIdP'
 import type {MutationResolvers} from '../resolverTypes'
@@ -15,7 +16,17 @@ const requestSAMLMetadataChange: MutationResolvers['requestSAMLMetadataChange'] 
   const metadata = await getSSOMetadataFromURL(metadataURL)
   if (metadata instanceof Error)
     throw new GraphQLError(metadata.message, {extensions: {code: 'BAD_USER_INPUT'}})
-  const baseUrl = getSignOnURL(metadata, samlId)
+  let baseUrl
+  try {
+    baseUrl = getSignOnURL(metadata, samlId)
+  } catch (e) {
+    Logger.warn('Could not read SAML metadata', {
+      extras: {samlId, reason: String(e).slice(0, 200)}
+    })
+    throw new GraphQLError('Invalid metadata. It could not be read', {
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
+  }
   if (baseUrl instanceof Error)
     throw new GraphQLError(baseUrl.message, {extensions: {code: 'BAD_USER_INPUT'}})
   // The IdP forwards the RelayState to loginSAML, which resolves the id back to this URL
