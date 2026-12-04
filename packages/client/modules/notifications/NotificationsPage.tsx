@@ -1,5 +1,6 @@
 import {useRouterState} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
+import {useMemo} from 'react'
 import {useFragment} from 'react-relay'
 import type {NotificationsPage_viewer$key} from '../../__generated__/NotificationsPage_viewer.graphql'
 import useBreakpoint from '../../hooks/useBreakpoint'
@@ -11,11 +12,14 @@ import getSelectedNotificationId from './getSelectedNotificationId'
 import isNotificationsPageLocation from './isNotificationsPageLocation'
 import NotificationsBackLink from './NotificationsBackLink'
 import NotificationsCaughtUp from './NotificationsCaughtUp'
+import NotificationsHotkeyHint from './NotificationsHotkeyHint'
 import NotificationsList from './NotificationsList'
 import NotificationsPickPrompt from './NotificationsPickPrompt'
 import NotificationsTabs, {INBOX_PANEL_ID, INBOX_TAB_ID} from './NotificationsTabs'
 import NotificationDetailPaneRoot from './pane/NotificationDetailPaneRoot'
+import useFocusOpenedRowOnReturn from './useFocusOpenedRowOnReturn'
 import useInboxNotifications from './useInboxNotifications'
+import useNotificationHotkeys from './useNotificationHotkeys'
 import useSelectNewestUnreadOnArrival from './useSelectNewestUnreadOnArrival'
 
 interface Props {
@@ -41,6 +45,9 @@ const NotificationsPage = ({viewerRef}: Props) => {
       )
   })
   const isArrivalPending = useSelectNewestUnreadOnArrival({isWide, notifications})
+  const notificationIds = useMemo(() => notifications.map(({id}) => id), [notifications])
+  useNotificationHotkeys(notificationIds, selectedId)
+  useFocusOpenedRowOnReturn(selectedId, isWide)
   useDocumentTitle('Notifications | Parabol', 'Notifications')
   const hasUnread = getNewestUnreadNotificationId(notifications) !== null
   const isCaughtUp = isWide && !hasUnread
@@ -77,7 +84,10 @@ const NotificationsPage = ({viewerRef}: Props) => {
         {selectedId ? (
           <>
             <NotificationsBackLink />
-            <NotificationDetailPaneRoot key={selectedId} notificationId={selectedId} />
+            <div className='mx-auto flex w-full max-w-180 flex-1 flex-col px-4 sidebar-left:px-8 pt-6 sidebar-left:pt-8 pb-12 sidebar-left:pb-16'>
+              <NotificationDetailPaneRoot key={selectedId} notificationId={selectedId} />
+              <NotificationsHotkeyHint />
+            </div>
           </>
         ) : isCaughtUp ? (
           <NotificationsCaughtUp viewerRef={viewer} />

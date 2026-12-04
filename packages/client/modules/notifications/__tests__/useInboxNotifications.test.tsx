@@ -64,6 +64,22 @@ test('drops edges with no node and types the page can’t show, keeping order', 
   expect(unreadNotificationCount).toBe(7)
 })
 
+test('keeps the same notifications list across a render with the same data', async () => {
+  const viewer = {
+    unreadNotificationCount: 1,
+    notificationList: {edges: [toEdge({id: 'n1', status: 'UNREAD', type: 'TASK_INVOLVES'})]}
+  }
+  const {notifications: firstNotifications} = await readInbox(viewer)
+  const {notifications: secondNotifications} = await readInbox(viewer)
+  expect(secondNotifications).toBe(firstNotifications)
+  const {notifications: changedNotifications} = await readInbox({
+    ...viewer,
+    notificationList: {edges: [...viewer.notificationList.edges]}
+  })
+  expect(changedNotifications).not.toBe(firstNotifications)
+  expect(changedNotifications).toEqual(firstNotifications)
+})
+
 test('an Inbox with no edges gives no notifications', async () => {
   const {notifications, unreadNotificationCount} = await readInbox({
     unreadNotificationCount: 0,

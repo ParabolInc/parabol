@@ -8,6 +8,7 @@ import focusOutlineClassName from '../../ui/focusOutlineClassName'
 import CheckCircle from '../../ui/icons/CheckCircle'
 import pickedRowClassName from '../../ui/pickedRowClassName'
 import NotificationContentPicker from './content/NotificationContentPicker'
+import getNotificationRowElementId from './getNotificationRowElementId'
 import getNotificationRowMeta from './getNotificationRowMeta'
 import NotificationAvatar from './NotificationAvatar'
 
@@ -36,7 +37,7 @@ const NotificationListRow = ({notification: notificationRef, isSelected, now, re
     <NotificationContentPicker notification={notification}>
       {({avatar, message, place, action, resolvedLabel}) => (
         <Link
-          id={`notification-row-${id}`}
+          id={getNotificationRowElementId(id)}
           to='/notifications'
           search={(prev) => ({...prev, notification: id})}
           replace={replace}
