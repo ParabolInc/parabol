@@ -70,8 +70,8 @@ test('a rule on a subscription field runs before its subscribe', async () => {
   })
   expect(subscribeFeed).not.toHaveBeenCalled()
 
-  const feed = await subscribeToFeed(allow, subscribeFeed)
-  if (!('next' in feed)) throw new Error(JSON.stringify(feed.errors))
-  expect((await feed.next()).value).toEqual({data: {feed: 1}})
-  await feed.return?.()
+  const feedSubscription = await subscribeToFeed(allow, subscribeFeed)
+  if (!('next' in feedSubscription)) throw new Error(JSON.stringify(feedSubscription.errors))
+  expect((await feedSubscription.next()).value).toEqual({data: {feed: 1}})
+  await feedSubscription.return?.()
 })

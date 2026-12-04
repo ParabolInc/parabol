@@ -12,6 +12,16 @@ const putSupportThreadInOpenInbox = (
     filter: 'open',
     search: null
   })
+  const lastRowMessageAt = openThreads
+    ?.getLinkedRecords('edges')
+    ?.at(-1)
+    ?.getLinkedRecord('node')
+    ?.getValue('lastMessageAt') as string | undefined
+  const isOnLaterPage =
+    openThreads?.getLinkedRecord('pageInfo')?.getValue('hasNextPage') === true &&
+    !!lastRowMessageAt &&
+    (thread.getValue('lastMessageAt') as string) < lastRowMessageAt
+  if (isOnLaterPage) return
   safePutNodeInConn(openThreads, thread, store, 'lastMessageAt')
 }
 

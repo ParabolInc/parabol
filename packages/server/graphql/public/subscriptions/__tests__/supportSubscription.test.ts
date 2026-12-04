@@ -61,13 +61,13 @@ test('nobody gets the staff channel while chat is off', async () => {
 })
 
 test('a superuser hears what is published to the staff channel', async () => {
-  const iterator = await subscribeToStaffChannel(staffToken)
-  if (!('next' in iterator)) throw new Error(JSON.stringify(iterator.errors))
+  const staffSubscription = await subscribeToStaffChannel(staffToken)
+  if (!('next' in staffSubscription)) throw new Error(JSON.stringify(staffSubscription.errors))
   await getPubSub().publish('support.staff', {
     rootValue: {supportSubscription: {fieldName: 'AddSupportMessagePayload'}}
   })
-  expect((await iterator.next()).value).toEqual({
+  expect((await staffSubscription.next()).value).toEqual({
     data: {supportSubscription: {fieldName: 'AddSupportMessagePayload'}}
   })
-  await iterator.return?.()
+  await staffSubscription.return?.()
 })

@@ -56,7 +56,20 @@ const makeEvent = (fieldName: SupportEventName, thread: ReturnType<typeof makeTh
   }
 })
 
-const hearEvent = (event: ReturnType<typeof makeEvent>) => {
+type LoadedInbox = {
+  filter?: 'open' | 'resolved'
+  loadedThreads?: ReturnType<typeof makeThread>[]
+  hasNextPage?: boolean
+}
+
+const hearEvent = (
+  event: ReturnType<typeof makeEvent>,
+  {
+    filter = 'open',
+    loadedThreads = [makeThread('t1', 'open', yesterday)],
+    hasNextPage = false
+  }: LoadedInbox = {}
+) => {
   const environment = new Environment({
     network: Network.create(
       () => Observable.create(() => {}),
@@ -73,7 +86,7 @@ const hearEvent = (event: ReturnType<typeof makeEvent>) => {
     unregisterSub: () => {}
   }) as unknown as Atmosphere
   const inboxPage = createOperationDescriptor(supportInboxPageQuery, {
-    filter: 'open',
+    filter,
     search: null,
     first: 25
   })
@@ -82,8 +95,8 @@ const hearEvent = (event: ReturnType<typeof makeEvent>) => {
       id: viewerId,
       supportInbox: {
         threads: {
-          edges: [{cursor: yesterday, node: makeThread('t1', 'open', yesterday)}],
-          pageInfo: {endCursor: yesterday, hasNextPage: false}
+          edges: loadedThreads.map((thread) => ({cursor: thread.lastMessageAt, node: thread})),
+          pageInfo: {endCursor: loadedThreads.at(-1)?.lastMessageAt ?? null, hasNextPage}
         },
         openCount: 1,
         waitingOnUsCount: 0
@@ -156,4 +169,36 @@ test('the tab counts follow the payload', () => {
     threadIds: ['t1'],
     counts: {openCount: 2, waitingOnUsCount: 1}
   })
+})
+
+test('a reply in a loaded thread keeps every row where it was', () => {
+  const atmosphere = hearEvent(
+    makeEvent('AddSupportMessagePayload', makeThread('t0', 'open', now)),
+    {
+      loadedThreads: [
+        makeThread('t1', 'open', '2026-12-04T09:00:00.000Z'),
+        makeThread('t0', 'open', yesterday)
+      ]
+    }
+  )
+  expect(readOpenInbox(atmosphere).threadIds).toEqual(['t1', 't0'])
+})
+
+test('a new thread while the Open list is not loaded changes nothing else', () => {
+  const atmosphere = hearEvent(
+    makeEvent('CreateSupportThreadPayload', makeThread('t2', 'open', now)),
+    {
+      filter: 'resolved'
+    }
+  )
+  expect(readOpenInbox(atmosphere).threadIds).toEqual([])
+  expect(atmosphere.getStore().getSource().get('t2')?.status).toBe('open')
+})
+
+test('an older thread on a page not loaded yet stays off the list', () => {
+  const atmosphere = hearEvent(
+    makeEvent('AddSupportMessagePayload', makeThread('t6', 'open', '2026-12-02T10:00:00.000Z')),
+    {hasNextPage: true}
+  )
+  expect(readOpenInbox(atmosphere).threadIds).toEqual(['t1'])
 })

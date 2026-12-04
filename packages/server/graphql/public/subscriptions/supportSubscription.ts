@@ -6,10 +6,10 @@ import type {SubscriptionResolvers} from '../resolverTypes'
 
 const supportSubscription: SubscriptionResolvers['supportSubscription'] = {
   subscribe: async (_source, _args, context) => {
-    const iterator = await getPubSub().subscribe([
+    const staffEventIterator = await getPubSub().subscribe([
       `${SubscriptionChannel.SUPPORT}.${SUPPORT_STAFF_CHANNEL}`
     ])
-    return broadcastSubscription(iterator, context)
+    return broadcastSubscription(staffEventIterator, context)
   }
 }
 
