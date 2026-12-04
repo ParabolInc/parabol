@@ -14,26 +14,25 @@ interface Props {
 const NotificationsList = ({sections, selectedId, isWide, hasMoreThanCap}: Props) => {
   useRefreshInterval(MIN)
   const now = Date.now()
-  const {unread, read} = sections
-  if (unread.length === 0 && read.length === 0) {
-    return <p className='break-words p-6 text-center text-fg-secondary text-sm'>Nothing here yet</p>
-  }
-  const unreadCount = unread.filter(({status}) => status === 'UNREAD').length
+  const unreadCount = sections.unread.filter(({status}) => status === 'UNREAD').length
   return (
     <>
-      {unread.length > 0 && (
+      {sections.unread.length === 0 && sections.read.length === 0 && (
+        <p className='break-words p-6 text-center text-fg-secondary text-sm'>Nothing here yet</p>
+      )}
+      {sections.unread.length > 0 && (
         <InboxSection
           heading={unreadCount > 0 ? `Unread · ${unreadCount}` : 'Unread'}
-          notifications={unread}
+          notifications={sections.unread}
           selectedId={selectedId}
           isWide={isWide}
           now={now}
         />
       )}
-      {read.length > 0 && (
+      {sections.read.length > 0 && (
         <InboxSection
           heading='Read · last 30 days'
-          notifications={read}
+          notifications={sections.read}
           selectedId={selectedId}
           isWide={isWide}
           now={now}

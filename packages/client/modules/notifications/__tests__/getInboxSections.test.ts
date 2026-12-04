@@ -10,7 +10,7 @@ const makeNotification = (id: string, status: NotificationStatusEnum): InboxNoti
 })
 
 test('puts unread and held notifications first and the rest after, each in list order', () => {
-  const {unread, read} = getInboxSections(
+  const sections = getInboxSections(
     [
       makeNotification('r1', 'READ'),
       makeNotification('u1', 'UNREAD'),
@@ -20,6 +20,6 @@ test('puts unread and held notifications first and the rest after, each in list 
     ],
     new Set(['h1'])
   )
-  expect(unread.map(({id}) => id)).toEqual(['u1', 'h1', 'u2'])
-  expect(read.map(({id}) => id)).toEqual(['r1', 'r2'])
+  expect(sections.unread.map(({id}) => id)).toEqual(['u1', 'h1', 'u2'])
+  expect(sections.read.map(({id}) => id)).toEqual(['r1', 'r2'])
 })

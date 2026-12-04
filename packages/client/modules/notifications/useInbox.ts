@@ -12,7 +12,7 @@ export interface InboxView {
   hasUnread: boolean
   hasMoreThanCap: boolean
   newestLoadedCreatedAt: string | null
-  releaseHeldUnreadIds: () => void
+  releaseHeldUnreadIds: (notificationIds: readonly string[]) => void
 }
 
 const useInbox = (viewerRef: useInboxNotifications_viewer$key): InboxView => {

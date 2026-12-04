@@ -9,18 +9,18 @@ const useHeldUnreadIds = (notifications: readonly InboxNotification[]) => {
   const [seenUnreadIds, setSeenUnreadIds] = useState<ReadonlySet<string>>(
     () => new Set(getUnreadIds(notifications))
   )
-  const [isReleaseRequested, setIsReleaseRequested] = useState(false)
+  const [releasedIds, setReleasedIds] = useState<ReadonlySet<string>>(() => new Set())
   if (notifications !== seenNotifications) {
-    const unreadIds = getUnreadIds(notifications)
     setSeenNotifications(notifications)
-    setSeenUnreadIds(new Set(isReleaseRequested ? unreadIds : [...seenUnreadIds, ...unreadIds]))
-    if (isReleaseRequested) setIsReleaseRequested(false)
+    setSeenUnreadIds(new Set([...seenUnreadIds, ...getUnreadIds(notifications)]))
   }
   const heldUnreadIds = useMemo<ReadonlySet<string>>(
-    () => (isReleaseRequested ? new Set(getUnreadIds(notifications)) : seenUnreadIds),
-    [isReleaseRequested, notifications, seenUnreadIds]
+    () => new Set([...seenUnreadIds].filter((id) => !releasedIds.has(id))),
+    [seenUnreadIds, releasedIds]
   )
-  const releaseHeldUnreadIds = useCallback(() => setIsReleaseRequested(true), [])
+  const releaseHeldUnreadIds = useCallback((notificationIds: readonly string[]) => {
+    setReleasedIds((previousReleasedIds) => new Set([...previousReleasedIds, ...notificationIds]))
+  }, [])
   return {heldUnreadIds, releaseHeldUnreadIds}
 }
 

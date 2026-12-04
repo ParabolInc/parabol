@@ -154,10 +154,10 @@ test('draws Unread with its count, then Read · last 30 days', async () => {
   const rows = await renderList({sections: unreadAndReadSections})
   expect(getHeadingTexts()).toEqual(['Unread · 2', 'Read · last 30 days'])
   const [unreadHeading, readHeading] = getHeadings()
-  const following = Node.DOCUMENT_POSITION_FOLLOWING
-  expect(unreadHeading!.compareDocumentPosition(rows[0]!)).toBe(following)
-  expect(rows[1]!.compareDocumentPosition(readHeading!)).toBe(following)
-  expect(readHeading!.compareDocumentPosition(rows[2]!)).toBe(following)
+  const followingPosition = Node.DOCUMENT_POSITION_FOLLOWING
+  expect(unreadHeading!.compareDocumentPosition(rows[0]!)).toBe(followingPosition)
+  expect(rows[1]!.compareDocumentPosition(readHeading!)).toBe(followingPosition)
+  expect(readHeading!.compareDocumentPosition(rows[2]!)).toBe(followingPosition)
 })
 
 test('counts only unread rows in the Unread heading, and drops the count at none', async () => {
@@ -209,5 +209,14 @@ test('says the Inbox is empty', async () => {
   const rows = await renderList({sections: {unread: [], read: []}})
   expect(rows).toEqual([])
   expect(container.textContent).toBe('Nothing here yet')
+  expect(getHeadings()).toHaveLength(0)
+})
+
+test('still says the list stops at the newest 500 when none of them can be shown', async () => {
+  await renderList({sections: {unread: [], read: []}, hasMoreThanCap: true})
+  expect(Array.from(container.querySelectorAll('p')).map(({textContent}) => textContent)).toEqual([
+    'Nothing here yet',
+    capLine
+  ])
   expect(getHeadings()).toHaveLength(0)
 })

@@ -9,7 +9,7 @@ import type {InboxNotification} from '../useInboxNotifications'
 
 let root: Root
 let container: HTMLElement
-let heldUnread: ReturnType<typeof useHeldUnreadIds>
+let heldUnreadState: ReturnType<typeof useHeldUnreadIds>
 
 afterAll(async () => {
   await happyWindow.happyDOM.close()
@@ -27,7 +27,7 @@ afterEach(async () => {
 })
 
 const HeldUnreadProbe = ({notifications}: {notifications: readonly InboxNotification[]}) => {
-  heldUnread = useHeldUnreadIds(notifications)
+  heldUnreadState = useHeldUnreadIds(notifications)
   return null
 }
 
@@ -44,55 +44,70 @@ const renderRows = async (notifications: readonly InboxNotification[]) => {
   await act(async () => showRows(notifications))
 }
 
-const releaseHeldUnreadIds = async () => {
-  await act(async () => heldUnread.releaseHeldUnreadIds())
+const release = async (notificationIds: readonly string[]) => {
+  await act(async () => heldUnreadState.releaseHeldUnreadIds(notificationIds))
+}
+
+const isHeld = (id: string) => heldUnreadState.heldUnreadIds.has(id)
+
+const renderBothUnreadThenSecondRead = async () => {
+  await renderRows([makeNotification('n1', 'UNREAD'), makeNotification('n2', 'UNREAD')])
+  await renderRows([makeNotification('n1', 'UNREAD'), makeNotification('n2', 'READ')])
+  expect(isHeld('n2')).toBe(true)
 }
 
 test('holds a notification that was unread when the page saw it', async () => {
   await renderRows([makeNotification('n1', 'UNREAD')])
   await renderRows([makeNotification('n1', 'READ')])
-  expect(heldUnread.heldUnreadIds.has('n1')).toBe(true)
+  expect(isHeld('n1')).toBe(true)
 })
 
 test('does not hold one that was already read', async () => {
   await renderRows([makeNotification('n1', 'READ')])
-  expect(heldUnread.heldUnreadIds.has('n1')).toBe(false)
+  expect(isHeld('n1')).toBe(false)
 })
 
-test('releasing lets go of every held notification that is read now', async () => {
-  await renderRows([makeNotification('n1', 'UNREAD'), makeNotification('n2', 'UNREAD')])
-  await renderRows([makeNotification('n1', 'READ'), makeNotification('n2', 'UNREAD')])
-  expect(heldUnread.heldUnreadIds.has('n1')).toBe(true)
-  await releaseHeldUnreadIds()
-  expect(heldUnread.heldUnreadIds.has('n1')).toBe(false)
-  expect(heldUnread.heldUnreadIds.has('n2')).toBe(true)
-})
-
-test('releasing in the same update as the rows turn read lets them go', async () => {
-  await renderRows([makeNotification('n1', 'UNREAD')])
-  await act(async () => {
-    heldUnread.releaseHeldUnreadIds()
-    showRows([makeNotification('n1', 'READ')])
-  })
-  expect(heldUnread.heldUnreadIds.has('n1')).toBe(false)
-})
-
-test('releasing before the rows turn read still lets them go once they do', async () => {
-  await renderRows([makeNotification('n1', 'UNREAD'), makeNotification('n2', 'UNREAD')])
-  await releaseHeldUnreadIds()
-  expect(heldUnread.heldUnreadIds.has('n1')).toBe(true)
-  await renderRows([makeNotification('n1', 'READ'), makeNotification('n2', 'UNREAD')])
-  expect(heldUnread.heldUnreadIds.has('n1')).toBe(false)
-  expect(heldUnread.heldUnreadIds.has('n2')).toBe(true)
-})
-
-test('a notification read after the release is held again', async () => {
-  await renderRows([makeNotification('n1', 'UNREAD'), makeNotification('n2', 'UNREAD')])
-  await act(async () => {
-    heldUnread.releaseHeldUnreadIds()
-    showRows([makeNotification('n1', 'READ'), makeNotification('n2', 'UNREAD')])
-  })
+test('released rows leave Unread once they are read, released before', async () => {
+  await renderBothUnreadThenSecondRead()
+  await release(['n1'])
   await renderRows([makeNotification('n1', 'READ'), makeNotification('n2', 'READ')])
-  expect(heldUnread.heldUnreadIds.has('n1')).toBe(false)
-  expect(heldUnread.heldUnreadIds.has('n2')).toBe(true)
+  expect(isHeld('n1')).toBe(false)
+  expect(isHeld('n2')).toBe(true)
+})
+
+test('released rows leave Unread once they are read, released in the same update', async () => {
+  await renderBothUnreadThenSecondRead()
+  await act(async () => {
+    heldUnreadState.releaseHeldUnreadIds(['n1'])
+    showRows([makeNotification('n1', 'READ'), makeNotification('n2', 'READ')])
+  })
+  expect(isHeld('n1')).toBe(false)
+  expect(isHeld('n2')).toBe(true)
+})
+
+test('released rows leave Unread once they are read, released after', async () => {
+  await renderBothUnreadThenSecondRead()
+  await renderRows([makeNotification('n1', 'READ'), makeNotification('n2', 'READ')])
+  expect(isHeld('n1')).toBe(true)
+  await release(['n1'])
+  expect(isHeld('n1')).toBe(false)
+  expect(isHeld('n2')).toBe(true)
+})
+
+test('a released row is not held again if it renders unread for a moment', async () => {
+  await renderRows([makeNotification('n1', 'UNREAD')])
+  await release(['n1'])
+  await renderRows([makeNotification('n0', 'UNREAD'), makeNotification('n1', 'UNREAD')])
+  await renderRows([makeNotification('n0', 'UNREAD'), makeNotification('n1', 'READ')])
+  expect(isHeld('n1')).toBe(false)
+  expect(isHeld('n0')).toBe(true)
+})
+
+test('a row read after a release keeps its place', async () => {
+  await renderRows([makeNotification('n1', 'UNREAD'), makeNotification('n2', 'UNREAD')])
+  await renderRows([makeNotification('n1', 'READ'), makeNotification('n2', 'UNREAD')])
+  await release(['n1'])
+  await renderRows([makeNotification('n1', 'READ'), makeNotification('n2', 'READ')])
+  expect(isHeld('n1')).toBe(false)
+  expect(isHeld('n2')).toBe(true)
 })

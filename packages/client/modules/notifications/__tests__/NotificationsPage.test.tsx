@@ -679,6 +679,23 @@ test('reading a notification keeps its place, so J moves on to the next unread',
   expect(router.state.location.href).toBe('/notifications?notification=n3')
 })
 
+test('a notification read in place loses its dot and leaves the Unread count', async () => {
+  await renderPage({isWide: true})
+  const getUnreadHeadingText = () => container.querySelector('[role=tabpanel] h2')!.textContent
+  const isDotHidden = (id: string) => getRow(id).lastElementChild!.classList.contains('invisible')
+  expect(getUnreadHeadingText()).toBe('Unread · 2')
+  expect(isDotHidden('n2')).toBe(false)
+  await changeInbox([
+    makeNotification('n1', 'READ'),
+    makeNotification('n2', 'READ'),
+    makeNotification('n3', 'UNREAD')
+  ])
+  expect(getUnreadHeadingText()).toBe('Unread · 1')
+  expect(isDotHidden('n2')).toBe(true)
+  expect(getRow('n2').querySelector('.sr-only')).toBeNull()
+  expect(isDotHidden('n3')).toBe(false)
+})
+
 test.each([
   {isWide: false, initialEntry: '/notifications'},
   {isWide: false, initialEntry: '/notifications?notification=n1'},
