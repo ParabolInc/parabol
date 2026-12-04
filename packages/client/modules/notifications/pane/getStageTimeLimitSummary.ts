@@ -9,6 +9,7 @@ import plural from '../../../utils/plural'
 interface MeetingStage {
   isAsync: boolean | null | undefined
   startAt: string | null | undefined
+  endAt: string | null | undefined
   isComplete: boolean
   readyUserIds: readonly string[]
 }
@@ -31,9 +32,12 @@ export interface StageTimeLimitSummary {
 const getStageTimeLimitSummary = (input: StageTimeLimitSummaryInput): StageTimeLimitSummary => {
   const {meetingType, phases, notificationCreatedAt, reflectionCount, facilitatorUserId} = input
   const {meetingMemberUserIds, isMeetingEnded} = input
-  const startedTimedStages = phases.flatMap(({phaseType, stages}, phaseIndex) =>
-    stages.flatMap(({isAsync, startAt, isComplete, readyUserIds}, stageIndex) =>
-      isAsync && startAt && !dayjs(startAt).isAfter(notificationCreatedAt)
+  const runningTimedStages = phases.flatMap(({phaseType, stages}, phaseIndex) =>
+    stages.flatMap(({isAsync, startAt, endAt, isComplete, readyUserIds}, stageIndex) => {
+      const isStartedTimedStage =
+        !!isAsync && !!startAt && !dayjs(startAt).isAfter(notificationCreatedAt)
+      const isFinishedBeforeNotification = !!endAt && dayjs(endAt).isBefore(notificationCreatedAt)
+      return isStartedTimedStage && !isFinishedBeforeNotification
         ? [
             {
               phaseType,
@@ -45,9 +49,9 @@ const getStageTimeLimitSummary = (input: StageTimeLimitSummaryInput): StageTimeL
             }
           ]
         : []
-    )
+    })
   )
-  const endedStage = startedTimedStages
+  const endedStage = runningTimedStages
     .sort((stageA, stageB) => dayjs(stageA.startAt).diff(stageB.startAt))
     .at(-1)
   if (!endedStage) return {details: '', nextPhaseLabel: null}

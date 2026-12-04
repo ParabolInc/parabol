@@ -53,7 +53,7 @@ const closedUnansweredReminderContent: NotificationContent = {
   action: {
     label: 'See Team Health responses',
     shortLabel: 'See Health responses',
-    href: '/meet/m1'
+    href: '/meet/m1/result/1'
   }
 }
 
@@ -108,7 +108,7 @@ const renderPane = async (content: NotificationContent, meeting: object) => {
   const router = createTestRouter({
     routes: {
       '/notifications': <TeamHealthResponseDuePane notification={notification} />,
-      '/meet/$meetingId': null
+      '/meet/$meetingId/$': null
     },
     initialEntry: '/notifications'
   })
@@ -172,7 +172,7 @@ test('after answering, offers See Team Health beside the responded line', async 
     'You’ve responded. Results show when it closes.'
   )
   const [seeTeamHealthLink] = seeTeamHealthLinks()
-  expect(seeTeamHealthLink!.getAttribute('href')).toBe('/meet/m1')
+  expect(seeTeamHealthLink!.getAttribute('href')).toBe('/meet/m1/result/1')
   expect(seeTeamHealthLink!.className).toContain('border-hairline-strong')
   expect(seeTeamHealthLink!.className).toContain('focus-visible:outline-accent-strong')
   expect(seeTeamHealthLink!.parentElement!.className).toContain('sidebar-left:pl-14')
@@ -184,7 +184,7 @@ test('once the cycle closed unanswered, the main action names the responses in f
   await renderPane(closedUnansweredReminderContent, openTeamHealthMeeting)
   const mainAction = container.querySelector('.bg-surface-cta')!
   expect(mainAction.textContent).toBe('See Team Health responses')
-  expect(mainAction.getAttribute('href')).toBe('/meet/m1')
+  expect(mainAction.getAttribute('href')).toBe('/meet/m1/result/1')
   expect(seeTeamHealthLinks()).toHaveLength(0)
   expect(container.querySelector('[role=status]')).toBeNull()
 })

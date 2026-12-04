@@ -33,7 +33,7 @@ const TeamHealthResponseDueContent = ({notification: notificationRef, children}:
     ? {
         label: 'See Team Health responses',
         shortLabel: 'See Health responses',
-        href: `/meet/${meetingId}`
+        href: `/meet/${meetingId}/result/1`
       }
     : {label: 'Share your responses', href: `/meet/${meetingId}/respond`}
   const respondedSentence = isClosed

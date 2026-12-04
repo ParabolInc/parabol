@@ -31,6 +31,7 @@ const MeetingStageTimeLimitEndPane = ({notification: notificationRef}: Props) =>
             stages {
               isAsync
               startAt
+              endAt
               isComplete
               readyUserIds
             }

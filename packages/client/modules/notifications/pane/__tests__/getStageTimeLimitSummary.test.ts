@@ -2,10 +2,24 @@ import getStageTimeLimitSummary, {
   type StageTimeLimitSummaryInput
 } from '../getStageTimeLimitSummary'
 
-const untimedStage = {isAsync: null, startAt: null, isComplete: false, readyUserIds: []}
+const untimedStage = {
+  isAsync: null,
+  startAt: null,
+  endAt: null,
+  isComplete: false,
+  readyUserIds: []
+}
 const checkinPhase = {
   phaseType: 'checkin' as const,
-  stages: [{isAsync: null, startAt: '2026-12-04T09:45:00', isComplete: true, readyUserIds: []}]
+  stages: [
+    {
+      isAsync: null,
+      startAt: '2026-12-04T09:45:00',
+      endAt: '2026-12-04T09:50:00',
+      isComplete: true,
+      readyUserIds: []
+    }
+  ]
 }
 const openReflectPhase = {
   phaseType: 'reflect' as const,
@@ -13,6 +27,7 @@ const openReflectPhase = {
     {
       isAsync: true,
       startAt: '2026-12-04T09:50:00',
+      endAt: null,
       isComplete: false,
       readyUserIds: ['u2', 'u3', 'u4', 'u5', 'u6']
     }
@@ -33,6 +48,18 @@ const retroInput: StageTimeLimitSummaryInput = {
 
 const retroDetails = 'Reflect ended at 10:00 AM · 28 reflections · 5 of 6 teammates marked ready'
 
+const finishedReflectStage = {
+  ...openReflectPhase.stages[0]!,
+  endAt: '2026-12-04T10:05:00',
+  isComplete: true
+}
+const phasesAfterReflectFinished: StageTimeLimitSummaryInput['phases'] = [
+  checkinPhase,
+  {phaseType: 'reflect', stages: [finishedReflectStage]},
+  {phaseType: 'group', stages: [{...untimedStage, startAt: '2026-12-04T10:05:00'}]},
+  votePhase
+]
+
 test('names the ended stage, its time, the reflections and who is ready', () => {
   expect(getStageTimeLimitSummary(retroInput)).toEqual({
     details: retroDetails,
@@ -49,7 +76,13 @@ test('picks the stage that was running when the notification was sent', () => {
       {
         phaseType: 'group',
         stages: [
-          {isAsync: true, startAt: '2026-12-04T10:20:00', isComplete: false, readyUserIds: []}
+          {
+            isAsync: true,
+            startAt: '2026-12-04T10:20:00',
+            endAt: null,
+            isComplete: false,
+            readyUserIds: []
+          }
         ]
       },
       votePhase
@@ -60,47 +93,18 @@ test('picks the stage that was running when the notification was sent', () => {
   expect(summary.nextPhaseLabel).toBe('Group')
 })
 
-test('names the latest-started stage when several timed stages had started', () => {
-  const summary = getStageTimeLimitSummary({
-    ...retroInput,
-    phases: [
-      checkinPhase,
-      {phaseType: 'reflect', stages: [{...openReflectPhase.stages[0]!, isComplete: true}]},
-      {
-        phaseType: 'group',
-        stages: [
-          {isAsync: true, startAt: '2026-12-04T10:20:00', isComplete: false, readyUserIds: ['u2']}
-        ]
-      },
-      votePhase
-    ],
-    notificationCreatedAt: '2026-12-04T10:30:00'
-  })
-  expect(summary).toEqual({
-    details: 'Group ended at 10:30 AM · 28 reflections · 1 of 6 teammates marked ready',
-    nextPhaseLabel: 'Vote'
-  })
+test('still names the stage after the facilitator moved on', () => {
+  const summary = getStageTimeLimitSummary({...retroInput, phases: phasesAfterReflectFinished})
+  expect(summary).toEqual({details: retroDetails, nextPhaseLabel: null})
 })
 
-test('still names the stage after the facilitator moved on', () => {
+test('names no earlier phase once the facilitator ended an expired time limit', () => {
   const summary = getStageTimeLimitSummary({
     ...retroInput,
-    phases: [
-      checkinPhase,
-      {
-        phaseType: 'reflect',
-        stages: [{...openReflectPhase.stages[0]!, isComplete: true}]
-      },
-      {
-        phaseType: 'group',
-        stages: [
-          {isAsync: null, startAt: '2026-12-04T10:05:00', isComplete: false, readyUserIds: []}
-        ]
-      },
-      votePhase
-    ]
+    phases: phasesAfterReflectFinished,
+    notificationCreatedAt: '2026-12-04T10:30:00'
   })
-  expect(summary).toEqual({details: retroDetails, nextPhaseLabel: null})
+  expect(summary).toEqual({details: '', nextPhaseLabel: null})
 })
 
 test('speaks in the singular', () => {
@@ -144,7 +148,13 @@ test('leaves out reflections outside a retro and the ready count with no teammat
       {
         phaseType: 'vote',
         stages: [
-          {isAsync: true, startAt: '2026-12-04T09:30:00', isComplete: false, readyUserIds: []}
+          {
+            isAsync: true,
+            startAt: '2026-12-04T09:30:00',
+            endAt: null,
+            isComplete: false,
+            readyUserIds: []
+          }
         ]
       }
     ],
@@ -163,7 +173,13 @@ test('leaves out the ready count in Sprint Poker, where no one marks ready', () 
       {
         phaseType: 'ESTIMATE',
         stages: [
-          {isAsync: true, startAt: '2026-12-04T09:50:00', isComplete: false, readyUserIds: []},
+          {
+            isAsync: true,
+            startAt: '2026-12-04T09:50:00',
+            endAt: null,
+            isComplete: false,
+            readyUserIds: []
+          },
           untimedStage
         ]
       }
@@ -182,10 +198,32 @@ const checkInInput: StageTimeLimitSummaryInput = {
 const timedUpdateStage = {
   isAsync: true,
   startAt: '2026-12-04T09:50:00',
+  endAt: null,
   isComplete: false,
   readyUserIds: ['u2']
 }
 const firstCallPhase = {phaseType: 'firstcall' as const, stages: [untimedStage]}
+
+test('names the latest-started stage when several timed stages had started', () => {
+  const summary = getStageTimeLimitSummary({
+    ...checkInInput,
+    phases: [
+      {
+        phaseType: 'updates',
+        stages: [
+          {...timedUpdateStage, startAt: '2026-12-04T10:10:00'},
+          {...timedUpdateStage, readyUserIds: ['u2', 'u3']}
+        ]
+      },
+      firstCallPhase
+    ],
+    notificationCreatedAt: '2026-12-04T10:20:00'
+  })
+  expect(summary).toEqual({
+    details: 'Solo Updates ended at 10:20 AM · 1 of 2 teammates marked ready',
+    nextPhaseLabel: null
+  })
+})
 
 test('suggests no next phase while the phase has stages left', () => {
   const firstUpdateSummary = getStageTimeLimitSummary({
@@ -215,10 +253,7 @@ test('has nothing to add when no timed stage ended', () => {
 test('suggests no next step once the stage is done, the meeting ended, or no phase follows', () => {
   const completedStageSummary = getStageTimeLimitSummary({
     ...retroInput,
-    phases: [
-      {phaseType: 'reflect', stages: [{...openReflectPhase.stages[0]!, isComplete: true}]},
-      groupPhase
-    ]
+    phases: [{phaseType: 'reflect', stages: [finishedReflectStage]}, groupPhase]
   })
   const endedMeetingSummary = getStageTimeLimitSummary({...retroInput, isMeetingEnded: true})
   const lastPhaseSummary = getStageTimeLimitSummary({

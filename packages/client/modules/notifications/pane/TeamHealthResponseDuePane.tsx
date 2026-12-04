@@ -6,6 +6,7 @@ import MeetingCard from '../../../components/MeetingCard'
 import CurrentTeamHealthStreak from '../../../components/TeamHealth/CurrentTeamHealthStreak'
 import {getTeamHealthRespondents} from '../../../components/TeamHealth/getTeamHealthRespondents'
 import TeamHealthProgress from '../../../components/TeamHealth/TeamHealthProgress'
+import {MIN_RESPONDENTS_FOR_DETAILS} from '../../../shared/utils/teamHealthAnonymity'
 import {Button} from '../../../ui/Button/Button'
 import focusOutlineClassName from '../../../ui/focusOutlineClassName'
 import Lock from '../../../ui/icons/Lock'
@@ -62,7 +63,7 @@ const TeamHealthResponseDuePane = ({notification: notificationRef}: Props) => {
   } = meeting
   const seeTeamHealthLink = isViewerComplete ? (
     <Button asChild variant='outline' size='md' className={focusOutlineClassName}>
-      <Link to='/meet/$meetingId' params={{meetingId}}>
+      <Link to='/meet/$meetingId/$' params={{meetingId, _splat: 'result/1'}}>
         See Team Health
       </Link>
     </Button>
@@ -89,7 +90,8 @@ const TeamHealthResponseDuePane = ({notification: notificationRef}: Props) => {
         <CurrentTeamHealthStreak className='mt-4' streak={currentStreak} />
       </NotificationPaneSection>
       <NotificationPaneNote icon={Lock} className='mt-6'>
-        Answers stay anonymous. People are named only once more than 3 have responded.
+        Answers stay anonymous. People are named only once more than{' '}
+        {MIN_RESPONDENTS_FOR_DETAILS - 1} have responded.
       </NotificationPaneNote>
     </NotificationGenericPane>
   )

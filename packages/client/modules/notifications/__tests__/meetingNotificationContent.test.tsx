@@ -201,7 +201,7 @@ test('a closed Team Health the viewer never answered links to its responses', ()
   expect(content.action).toEqual({
     label: 'See Team Health responses',
     shortLabel: 'See Health responses',
-    href: '/meet/m1'
+    href: '/meet/m1/result/1'
   })
   expect(content.resolvedLabel).toBeUndefined()
   expect(content.resolvedSentence).toBeUndefined()
