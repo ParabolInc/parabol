@@ -1,6 +1,6 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
 import {RouterProvider} from '@tanstack/react-router'
-import {act} from 'react'
+import {act, type ComponentProps} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import type {NotificationGenericPane_notification$key} from '../../../../__generated__/NotificationGenericPane_notification.graphql'
 import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
@@ -66,14 +66,19 @@ afterEach(async () => {
   container.remove()
 })
 
-const renderPane = async (content: NotificationContent = openDiscussionContent) => {
+type PaneSlots = Omit<ComponentProps<typeof NotificationGenericPane>, 'notification'>
+
+const renderPane = async (
+  content: NotificationContent = openDiscussionContent,
+  slots: PaneSlots = {}
+) => {
   mockContent = content
   const notification = {
     id: 'notification1',
     createdAt: new Date(Date.now() - 2 * HOUR).toISOString()
   } as unknown as NotificationGenericPane_notification$key
   const router = createTestRouter({
-    routes: {'/notifications': <NotificationGenericPane notification={notification} />},
+    routes: {'/notifications': <NotificationGenericPane notification={notification} {...slots} />},
     initialEntry: '/notifications'
   })
   await act(async () => {
@@ -119,6 +124,53 @@ test('a resolved label replaces the action with the resolved line', async () => 
   expect(mainActions()).toHaveLength(0)
   expect(container.textContent).not.toContain('Open discussion')
   expect(resolvedLine.compareDocumentPosition(container.querySelector('h2')!)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING
+  )
+})
+
+const seeMoreLink = <a href='/x'>See more</a>
+const secondaryActions = () => container.querySelectorAll("a[href='/x']")
+
+test('draws a second action after the main one', async () => {
+  await renderPane(openDiscussionContent, {secondaryAction: seeMoreLink})
+  const mainAction = mainActions()[0]!
+  const secondaryAction = secondaryActions()[0]!
+  expect(mainAction.textContent).toBe('Open discussion')
+  expect(secondaryAction.textContent).toBe('See more')
+  expect(secondaryAction.parentElement).toBe(mainAction.parentElement)
+  expect(mainAction.compareDocumentPosition(secondaryAction)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+})
+
+test('keeps the second action when the notification is resolved, and drops the main one', async () => {
+  await renderPane(
+    {...openDiscussionContent, resolvedLabel: 'Marked done'},
+    {secondaryAction: seeMoreLink}
+  )
+  expect(container.querySelector('[role=status]')!.textContent).toBe('Marked done')
+  expect(secondaryActions()).toHaveLength(1)
+  expect(secondaryActions()[0]!.textContent).toBe('See more')
+  expect(secondaryActions()[0]!.parentElement!.className).toContain('sidebar-left:pl-14')
+  expect(mainActions()).toHaveLength(0)
+  expect(container.textContent).not.toContain('Open discussion')
+})
+
+test("shows the pane's own place under the sentence", async () => {
+  await renderPane(openDiscussionContent, {place: 'You’re the facilitator'})
+  expect(container.querySelector('p')!.textContent).toBe('You’re the facilitator · 2 hours ago')
+})
+
+test('shows the time alone when the pane has no place', async () => {
+  await renderPane(openDiscussionContent, {place: null})
+  expect(container.querySelector('p')!.textContent).toBe('2 hours ago')
+})
+
+test('draws its object and context after the actions', async () => {
+  await renderPane(openDiscussionContent, {
+    children: <section aria-label='Meeting'>Meeting card</section>
+  })
+  const objectSection = container.querySelector('section')!
+  expect(objectSection.textContent).toBe('Meeting card')
+  expect(mainActions()[0]!.parentElement!.compareDocumentPosition(objectSection)).toBe(
     Node.DOCUMENT_POSITION_FOLLOWING
   )
 })
