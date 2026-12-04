@@ -211,6 +211,7 @@ export default class Atmosphere extends Environment {
   subscriptionClient?: Client
   // while the socket is down, queries and mutations go over HTTP instead of waiting for it to reconnect
   isSocketConnected = false
+  private isSigningOut = false
   constructor() {
     // Relay only logs network events for the network it is given here, but the fetch functions exist once super returns
     let atmosphere: Atmosphere | undefined
@@ -642,22 +643,30 @@ export default class Atmosphere extends Environment {
   unregisterSub(name: string, variables: Variables) {
     this.retainedSubscriptions.delete(Atmosphere.getKey(name, variables))
   }
+  // A session ends once per page. A second signOut, like one from a socket reconnecting after the server closed it,
+  // would carry whatever cookie the browser holds by then, which may be the new session of a password reset
   invalidateSession(reason: string) {
+    if (this.isSigningOut) return
+    this.isSigningOut = true
+    // disposed before signOut goes out, so a socket the server closes for the same reason doesn't reconnect
+    Promise.resolve(this.subscriptionClient?.dispose()).catch(noop)
+    const signOutPage = () => {
+      this.setAuthToken(null)
+      this.eventEmitter.emit('addSnackbar', {
+        key: 'logOutJWT',
+        message: reason,
+        autoDismiss: 5
+      })
+      this.close()
+      setTimeout(() => {
+        window.location.href = '/'
+      }, 1000)
+    }
     commitMutation<AtmosphereSignOutMutation>(this, {
       mutation: signOutMutation,
       variables: {},
-      onCompleted: (_res, _err) => {
-        this.setAuthToken(null)
-        this.eventEmitter.emit('addSnackbar', {
-          key: 'logOutJWT',
-          message: reason,
-          autoDismiss: 5
-        })
-        this.close()
-        setTimeout(() => {
-          window.location.href = '/'
-        }, 1000)
-      }
+      onCompleted: signOutPage,
+      onError: signOutPage
     })
   }
   refreshSession(onCompleted?: () => void) {
