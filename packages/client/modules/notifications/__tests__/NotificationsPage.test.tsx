@@ -155,6 +155,7 @@ afterEach(async () => {
 const makeNotification = (id: string, status: NotificationStatusEnum): InboxNotification => ({
   id,
   status,
+  searchText: '',
   notificationRef: {
     id,
     status,

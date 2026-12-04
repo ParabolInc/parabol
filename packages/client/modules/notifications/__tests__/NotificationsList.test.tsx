@@ -63,6 +63,7 @@ const makeNotification = (
 ): InboxNotification => ({
   id,
   status,
+  searchText: '',
   notificationRef: {id} as unknown as NotificationListRow_notification$key
 })
 

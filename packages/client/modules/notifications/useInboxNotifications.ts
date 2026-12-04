@@ -12,6 +12,7 @@ import getNotificationFacets from './getNotificationFacets'
 export interface InboxNotification {
   id: string
   status: NotificationStatusEnum
+  searchText: string
   notificationRef: NotificationListRow_notification$key
 }
 
@@ -51,12 +52,12 @@ const useInboxNotifications = (viewerRef: useInboxNotifications_viewer$key) => {
     const droppedNotificationIds = new Set<string>()
     const visibleNotifications = notificationList.edges.flatMap(({node}): InboxNotification[] => {
       if (!node || !SHOWN_NOTIFICATION_TYPES.has(node.type)) return []
-      const {meetingTeamId} = getNotificationFacets(node)
+      const {meetingTeamId, searchText} = getNotificationFacets(node)
       if (meetingTeamId && !viewerTeamIds.has(meetingTeamId)) {
         droppedNotificationIds.add(node.id)
         return []
       }
-      return [{id: node.id, status: node.status, notificationRef: node}]
+      return [{id: node.id, status: node.status, searchText, notificationRef: node}]
     })
     return {notifications: visibleNotifications, leftTeamNotificationIds: droppedNotificationIds}
   }, [notificationList, viewerTeamIds])

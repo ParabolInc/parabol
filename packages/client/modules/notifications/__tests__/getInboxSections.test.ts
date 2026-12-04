@@ -6,6 +6,7 @@ import type {InboxNotification} from '../useInboxNotifications'
 const makeNotification = (id: string, status: NotificationStatusEnum): InboxNotification => ({
   id,
   status,
+  searchText: '',
   notificationRef: {id} as unknown as NotificationListRow_notification$key
 })
 
