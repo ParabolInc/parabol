@@ -37,7 +37,9 @@ const NotificationGenericPane = (props: Props) => {
         const headerContent = place === undefined ? content : {...content, place}
         return (
           <>
-            {content.resolvedLabel && <NotificationResolvedLine label={content.resolvedLabel} />}
+            {content.resolvedLabel && (
+              <NotificationResolvedLine label={content.resolvedSentence ?? content.resolvedLabel} />
+            )}
             <NotificationPaneHeader
               content={headerContent}
               createdAt={createdAt}

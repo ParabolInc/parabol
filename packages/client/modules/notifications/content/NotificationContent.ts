@@ -7,8 +7,8 @@ export type NotificationAvatarSource =
   | {kind: 'organization'; picture: string | null}
 
 export type NotificationContentAction =
-  | {label: string; href: string}
-  | {label: string; onAct: () => void}
+  | {label: string; shortLabel?: string; href: string}
+  | {label: string; shortLabel?: string; onAct: () => void}
 
 export interface NotificationContent {
   avatar: NotificationAvatarSource
@@ -16,6 +16,7 @@ export interface NotificationContent {
   place: string | null
   action: NotificationContentAction | null
   resolvedLabel?: string
+  resolvedSentence?: string
 }
 
 export type NotificationContentRender = (content: NotificationContent) => ReactNode

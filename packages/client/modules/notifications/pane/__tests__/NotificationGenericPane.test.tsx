@@ -128,6 +128,18 @@ test('a resolved label replaces the action with the resolved line', async () => 
   )
 })
 
+test("the resolved line says the pane's sentence when there is one", async () => {
+  await renderPane({
+    ...openDiscussionContent,
+    resolvedLabel: 'Responded',
+    resolvedSentence: 'You’ve responded. Results show when it closes.'
+  })
+  expect(container.querySelector('[role=status]')!.textContent).toBe(
+    'You’ve responded. Results show when it closes.'
+  )
+  expect(mainActions()).toHaveLength(0)
+})
+
 const seeMoreLink = <a href='/x'>See more</a>
 const secondaryActions = () => container.querySelectorAll("a[href='/x']")
 

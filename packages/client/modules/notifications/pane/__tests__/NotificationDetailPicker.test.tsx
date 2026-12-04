@@ -13,6 +13,10 @@ jest.mock('../MeetingStageTimeLimitEndPane', () => ({
   __esModule: true,
   default: () => 'Time-limit pane'
 }))
+jest.mock('../TeamHealthResponseDuePane', () => ({
+  __esModule: true,
+  default: () => 'Team Health pane'
+}))
 jest.mock('../NotificationGenericPane', () => ({
   __esModule: true,
   default: () => 'Generic pane'
@@ -38,4 +42,19 @@ test('picks the time-limit pane for a time-limit notification, and the generic p
     'Time-limit pane'
   )
   expect(renderPickedPane({MeetingStageTimeLimitEndPane_notification: null})).toBe('Generic pane')
+})
+
+test('picks the Team Health pane for a Team Health reminder', () => {
+  expect(
+    renderPickedPane({
+      MeetingStageTimeLimitEndPane_notification: null,
+      TeamHealthResponseDuePane_notification: {meeting: {id: 'm1'}}
+    })
+  ).toBe('Team Health pane')
+  expect(
+    renderPickedPane({
+      MeetingStageTimeLimitEndPane_notification: null,
+      TeamHealthResponseDuePane_notification: null
+    })
+  ).toBe('Generic pane')
 })

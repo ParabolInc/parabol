@@ -42,6 +42,8 @@ test.each([
         id: 'health1',
         name: 'Team Health · November',
         scheduledEndTime: null,
+        isViewerComplete: false,
+        endedAt: null,
         team: {name: 'C Team'}
       }
     },
@@ -148,4 +150,58 @@ test.each([
     messageText: capturedNotification.messageText,
     boldTexts: capturedNotification.boldTexts
   }).toMatchObject(expectedContent)
+})
+
+const captureTeamHealthContent = (cycleState: {
+  isViewerComplete: boolean
+  endedAt: string | null
+}) => {
+  mockFragmentData = {
+    meeting: {
+      id: 'm1',
+      name: 'Team Health · November',
+      scheduledEndTime: null,
+      team: {name: 'C Team'},
+      ...cycleState
+    }
+  }
+  return captureNotificationContent((render) => (
+    <TeamHealthResponseDueContent notification={{} as never}>{render}</TeamHealthResponseDueContent>
+  )).content
+}
+
+test('an open Team Health the viewer has not finished keeps Share your responses', () => {
+  const content = captureTeamHealthContent({isViewerComplete: false, endedAt: null})
+  expect(content.action).toEqual({label: 'Share your responses', href: '/meet/m1/respond'})
+  expect(content.resolvedLabel).toBeUndefined()
+  expect(content.resolvedSentence).toBeUndefined()
+})
+
+test('reads as responded once the viewer answered every question', () => {
+  const content = captureTeamHealthContent({isViewerComplete: true, endedAt: null})
+  expect(content.resolvedLabel).toBe('Responded')
+  expect(content.resolvedSentence).toBe('You’ve responded. Results show when it closes.')
+})
+
+test('a closed Team Health the viewer answered says only that they responded', () => {
+  const content = captureTeamHealthContent({
+    isViewerComplete: true,
+    endedAt: '2026-12-04T17:00:00.000Z'
+  })
+  expect(content.resolvedLabel).toBe('Responded')
+  expect(content.resolvedSentence).toBe('You’ve responded.')
+})
+
+test('a closed Team Health the viewer never answered links to its responses', () => {
+  const content = captureTeamHealthContent({
+    isViewerComplete: false,
+    endedAt: '2026-12-04T17:00:00.000Z'
+  })
+  expect(content.action).toEqual({
+    label: 'See Team Health responses',
+    shortLabel: 'See Health responses',
+    href: '/meet/m1'
+  })
+  expect(content.resolvedLabel).toBeUndefined()
+  expect(content.resolvedSentence).toBeUndefined()
 })

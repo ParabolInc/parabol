@@ -8,6 +8,7 @@ import getStageTimeLimitSummary from './getStageTimeLimitSummary'
 import NotificationGenericPane from './NotificationGenericPane'
 import NotificationPaneNote from './NotificationPaneNote'
 import NotificationPaneSection from './NotificationPaneSection'
+import paneMeetingCardClassName from './paneMeetingCardClassName'
 
 interface Props {
   notification: MeetingStageTimeLimitEndPane_notification$key
@@ -70,7 +71,7 @@ const MeetingStageTimeLimitEndPane = ({notification: notificationRef}: Props) =>
     >
       <NotificationPaneSection label='Meeting'>
         <div className='flex flex-wrap items-start gap-6'>
-          <div className='-m-3 fuzzy-tablet:w-auto w-[calc(100%+24px)]'>
+          <div className={paneMeetingCardClassName}>
             <MeetingCard meeting={meeting} />
           </div>
           <p className='m-0 min-w-55 flex-1 pt-1 text-fg-secondary text-sm leading-[22px]'>
