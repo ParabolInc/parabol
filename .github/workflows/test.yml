@@ -108,6 +108,10 @@ jobs:
         if: always()
         run: cat "$RUNNER_TEMP/server.log" 2> /dev/null || true
 
+      - name: Print the Postgres and Valkey logs
+        if: failure()
+        run: .github/scripts/printServiceLogs.sh
+
   unit:
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -142,6 +146,10 @@ jobs:
           LAST_COMMON_MIGRATION=$(comm -12 <(git ls-tree --name-only origin/master -- packages/server/postgres/migrations/ | xargs basename -s.ts) <(ls packages/server/postgres/migrations/ | xargs basename -s.ts) | tail -n1)
           pnpm kysely migrate:down $LAST_COMMON_MIGRATION
 
+      - name: Print the Postgres and Valkey logs
+        if: failure()
+        run: .github/scripts/printServiceLogs.sh
+
   typecheck:
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -173,6 +181,10 @@ jobs:
         run: |
           pnpm typecheck
           echo "seconds=$SECONDS" >> "$GITHUB_OUTPUT"
+
+      - name: Print the Postgres and Valkey logs
+        if: failure()
+        run: .github/scripts/printServiceLogs.sh
 
   client:
     runs-on: ubuntu-latest
