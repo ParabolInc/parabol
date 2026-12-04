@@ -1,7 +1,7 @@
 import {isNodeEmpty} from '@tiptap/core'
 import {Node as ProseMirrorNode} from '@tiptap/pm/model'
 import graphql from 'babel-plugin-relay/macro'
-import {type MouseEvent, useEffect, useMemo, useRef, useState} from 'react'
+import {type MouseEvent, useContext, useEffect, useMemo, useRef, useState} from 'react'
 import {commitLocalUpdate, useFragment} from 'react-relay'
 import type {
   NewMeetingPhaseTypeEnum,
@@ -13,6 +13,7 @@ import type {ReflectionCard_reflection$key} from '../../__generated__/Reflection
 import useAtmosphere from '../../hooks/useAtmosphere'
 import useBreakpoint from '../../hooks/useBreakpoint'
 import useEventCallback from '../../hooks/useEventCallback'
+import useHasOverflowed from '../../hooks/useHasOverflowed'
 import useMutationProps from '../../hooks/useMutationProps'
 import {useTipTapReflectionEditor} from '../../hooks/useTipTapReflectionEditor'
 import EditReflectionMutation from '../../mutations/EditReflectionMutation'
@@ -24,6 +25,7 @@ import {Breakpoint} from '../../types/constEnums'
 import {cn} from '../../ui/cn'
 import isPhaseComplete from '../../utils/meetings/isPhaseComplete'
 import isTempId from '../../utils/relay/isTempId'
+import DraggedReflectionIdContext from '../DraggedReflectionIdContext'
 import type {OpenSpotlight} from '../GroupingKanbanColumn'
 import StyledError from '../StyledError'
 import {TipTapEditor} from '../TipTapEditor/TipTapEditor'
@@ -36,8 +38,24 @@ import SpotlightButton from './SpotlightButton'
 import SubmitReflectionButton from './SubmitReflectionButton'
 import UngroupButton from './UngroupButton'
 
+const EMBEDDED_LINE_CLAMP: Record<number, string> = {
+  3: '[[data-embedded]_&_.ProseMirror]:line-clamp-3',
+  4: '[[data-embedded]_&_.ProseMirror]:line-clamp-4',
+  5: '[[data-embedded]_&_.ProseMirror]:line-clamp-5'
+}
+
+// An empty float holds the votes' place on the first line, so the rest of the text wraps under them.
+// An image goes below them instead, since it would shrink to fit beside them
+const VOTES_ROOM_CLASS =
+  "[&_.ProseMirror]:before:float-right [&_.ProseMirror]:before:h-5 [&_.ProseMirror]:before:w-(--votes-room) [&_.ProseMirror]:before:content-[''] [&_.node-imageBlock]:clear-both [&_.node-imageBlock:first-child]:pt-1"
+
 interface Props {
+  hasGroupCardColor?: boolean
   isClipped?: boolean
+  isEmbedded?: boolean
+  /** The group's votes sit in this card's top right corner */
+  hasVotes?: boolean
+  lineBudget?: number
   reflectionRef: ReflectionCard_reflection$key
   meetingRef: ReflectionCard_meeting$key
   openSpotlight?: OpenSpotlight
@@ -72,7 +90,11 @@ const ReflectionCard = (props: Props) => {
   const {
     meetingRef,
     reflectionRef,
+    hasGroupCardColor,
     isClipped,
+    isEmbedded,
+    hasVotes,
+    lineBudget,
     openSpotlight,
     stackCount,
     groupSize,
@@ -188,6 +210,7 @@ const ReflectionCard = (props: Props) => {
     onModEnter: handleModEnter
   })
   const [isHovering, setIsHovering] = useState(false)
+  const draggedReflectionId = useContext(DraggedReflectionIdContext)
   const isDesktop = useBreakpoint(Breakpoint.SIDEBAR_LEFT)
   const handleEditorFocus = () => {
     if (isTempId(reflectionId) || readOnly) return
@@ -329,9 +352,10 @@ const ReflectionCard = (props: Props) => {
 
   const enableSpotlight =
     phaseType === 'group' && !isSpotlightOpen && !isComplete && !isDemoRoute() && !isEditing
-  const showSpotlight = enableSpotlight && (isHovering || !isDesktop)
+  const showActions = !isDesktop || (isHovering && !draggedReflectionId)
+  const showSpotlight = enableSpotlight && showActions
   const enableUngroup = phaseType === 'group' && !isComplete && !isEditing && (groupSize ?? 0) > 1
-  const showUngroupButton = enableUngroup && (isHovering || !isDesktop)
+  const showUngroupButton = enableUngroup && showActions
   const showEditButton = !readOnly && isFirstEdit
 
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -341,27 +365,36 @@ const ReflectionCard = (props: Props) => {
       el.scrollTop = isClipped ? el.scrollHeight : 0
     }
   }, [isClipped])
+  // Text that scrolls would slide under the votes, so it starts below them
+  const isTextBelowVotes = useHasOverflowed(scrollRef, !!hasVotes && !!editor)
   if (!editor) return null
 
   return (
     <ReflectionCardRoot
+      hasGroupCardColor={hasGroupCardColor}
       onMouseEnter={() => setIsHovering(true)}
       onMouseLeave={() => setIsHovering(false)}
       showDragHintAnimation={showDragHintAnimation}
       ref={reflectionDivRef}
-      className={cn('py-2', isClipped && 'bg-surface-raised')}
+      data-embedded={isEmbedded || undefined}
+      className={cn('py-2', isClipped && !hasGroupCardColor && 'bg-surface-raised')}
       onFocus={handleEditorFocus}
       onBlur={handleEditorBlur}
     >
       <ColorBadge phaseType={phaseType as NewMeetingPhaseTypeEnum} reflection={reflection} />
       <div
         ref={scrollRef}
-        className={cn('relative w-full overflow-auto text-fg-primary text-sm leading-5')}
+        className={cn(
+          'relative w-full overflow-auto text-fg-primary text-sm leading-5',
+          isTextBelowVotes && 'mt-6'
+        )}
       >
         <TipTapEditor
           className={cn(
             'issue-chips issue-chips-wrap flex min-h-6 w-full px-4',
             phaseType === 'discuss' ? undefined : isClipped ? 'max-h-6' : 'max-h-41',
+            !isEditing && lineBudget && EMBEDDED_LINE_CLAMP[lineBudget],
+            hasVotes && !isTextBelowVotes && VOTES_ROOM_CLASS,
             readOnly ? (phaseType === 'discuss' ? 'select-text' : 'select-none') : undefined
           )}
           editor={editor}

@@ -35,6 +35,7 @@ graphql`
         ...DraggableReflectionCard_reflection @relay(mask: false)
       }
       title
+      titleIsUserDefined
       voteCount
     }
     oldReflectionGroup {

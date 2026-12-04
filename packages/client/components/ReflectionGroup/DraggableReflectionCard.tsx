@@ -32,6 +32,7 @@ const makeDragState = () => ({
   wasDropping: false,
   targets: [] as TargetBBox[],
   prevTargetId: '',
+  dropTargetGroupId: '',
   isBroadcasting: false,
   dropZoneEl: null as null | HTMLDivElement,
   // dropZoneId: '',
@@ -43,6 +44,9 @@ export type ReflectionDragState = ReturnType<typeof makeDragState>
 
 interface Props {
   isClipped?: boolean
+  isEmbedded?: boolean
+  hasVotes?: boolean
+  lineBudget?: number
   isDraggable?: boolean
   meeting: DraggableReflectionCard_meeting$key
   onHoverReflection?: (reflectionId: string | null) => void
@@ -66,6 +70,9 @@ export interface TargetBBox {
 const DraggableReflectionCard = (props: Props) => {
   const {
     isClipped,
+    isEmbedded,
+    hasVotes,
+    lineBudget,
     reflection: reflectionRef,
     staticIdx = 0,
     staticReflections: staticReflectionsRef,
@@ -160,6 +167,9 @@ const DraggableReflectionCard = (props: Props) => {
   )
   const canHandleDrag = phaseType === 'group' && !isComplete && isDraggable
   const showDragCursor = isDraggable && canHandleDrag && !isEditing && !isDropping
+  // In Reflect and Discuss, a single card never sits beside a group it could join
+  const hasGroupCardColor =
+    phaseType === 'discuss' ? staticReflectionCount > 1 : phaseType !== 'reflect'
   // slow state updates can mean we miss an onMouseDown event
   const handleDrag = canHandleDrag ? onMouseDown : undefined
   return (
@@ -179,7 +189,11 @@ const DraggableReflectionCard = (props: Props) => {
     >
       <ReflectionCard
         reflectionRef={reflection}
+        hasGroupCardColor={hasGroupCardColor}
         isClipped={isClipped}
+        isEmbedded={isEmbedded}
+        hasVotes={hasVotes}
+        lineBudget={lineBudget}
         meetingRef={meeting}
         openSpotlight={openSpotlight}
         groupSize={staticReflectionCount}
