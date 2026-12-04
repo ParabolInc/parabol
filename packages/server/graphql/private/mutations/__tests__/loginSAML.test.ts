@@ -1,5 +1,5 @@
 import base64url from 'base64url'
-import type {GraphQLResolveInfo} from 'graphql'
+import {GraphQLError, type GraphQLResolveInfo} from 'graphql'
 import type {ServiceProviderSettings} from 'samlify/types/src/types'
 import generateUID from '../../../../generateUID'
 import getKysely from '../../../../postgres/getKysely'
@@ -12,6 +12,7 @@ import loginSAML from '../loginSAML'
 const mockParseLoginResponse = jest.fn()
 const mockSet = jest.fn()
 const mockConsumeSAMLMetadataChangeRequest = jest.fn()
+const mockGetUserById = jest.fn()
 
 jest.mock('samlify', () => ({
   ...jest.requireActual('samlify'),
@@ -27,6 +28,9 @@ jest.mock('../../../../utils/samlMetadataChangeRequest', () => ({
 }))
 jest.mock('../../../../postgres/queries/getUsersByEmails', () => ({
   getUserByEmail: async () => ({id: 'ana', rol: null, persistentNameId: 'ana'})
+}))
+jest.mock('../../../../postgres/queries/getUsersByIds', () => ({
+  getUserById: (id: string) => mockGetUserById(id)
 }))
 
 const info = {} as GraphQLResolveInfo
@@ -91,6 +95,7 @@ beforeEach(() => {
   process.env.HOST = 'app.example.com'
   delete process.env.SAML_ISSUER
   mockSet.mockResolvedValue('OK')
+  mockGetUserById.mockResolvedValue({id: 'ana', isRemoved: false})
   mockResponse(entityId)
 })
 
@@ -141,4 +146,34 @@ test('stored metadata that cannot be read can still be replaced', async () => {
     .where('id', '=', samlId)
     .executeTakeFirst()
   expect(saml).toEqual({metadata})
+})
+
+test('a SAML sign-in signs no one in when the account is removed while signing in', async () => {
+  const loaded = {
+    saml: {id: samlId, domains: ['example.com'], metadata, orgId: 'acmeOrg'},
+    teamIdsByUserId: []
+  }
+  const context = {
+    dataLoader: {
+      get: (name: keyof typeof loaded) => ({
+        load: async () => {
+          if (name === 'teamIdsByUserId') {
+            mockGetUserById.mockResolvedValue({id: 'ana', isRemoved: true})
+          }
+          return loaded[name]
+        },
+        clear: () => {}
+      })
+    }
+  } as unknown as GQLContext
+  const error = await Promise.resolve(
+    resolve({}, {samlName: samlId, queryString: ''}, context, info)
+  ).catch((e: unknown) => e)
+  expect(error).toBeInstanceOf(GraphQLError)
+  expect(error).toMatchObject({
+    message: 'This account has been removed',
+    extensions: {code: 'FORBIDDEN'}
+  })
+  expect(mockGetUserById).toHaveBeenCalledWith('ana')
+  expect(context.authToken).toBeUndefined()
 })

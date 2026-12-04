@@ -12,6 +12,7 @@ import {logins} from '../../../metricsHandler'
 import {USER_PREFERRED_NAME_LIMIT} from '../../../postgres/constants'
 import getKysely from '../../../postgres/getKysely'
 import {getUserByEmail} from '../../../postgres/queries/getUsersByEmails'
+import {getUserById} from '../../../postgres/queries/getUsersByIds'
 import encodeAuthToken from '../../../utils/encodeAuthToken'
 import getRedis from '../../../utils/getRedis'
 import getSAMLEntityId from '../../../utils/getSAMLEntityId'
@@ -24,6 +25,7 @@ import logError from '../../../utils/logError'
 import {annotateLogContext} from '../../../utils/requestLogContext'
 import {consumeSAMLMetadataChangeRequest} from '../../../utils/samlMetadataChangeRequest'
 import {samlXMLValidator} from '../../../utils/samlXMLValidator'
+import assertAccountNotRemoved from '../../mutations/helpers/assertAccountNotRemoved'
 import bootstrapNewUser from '../../mutations/helpers/bootstrapNewUser'
 import getSignOnURL from '../../public/mutations/helpers/SAMLHelpers/getSignOnURL'
 import type {SSORelayState} from '../../public/queries/SAMLIdP'
@@ -267,6 +269,7 @@ const loginSAML: MutationResolvers['loginSAML'] = async (
 
   const user = await getUserByEmailOrPersistentNameId(email, persistentNameId, domains)
   if (user instanceof Error) throw new GraphQLError(user.message, {extensions: {code: 'FORBIDDEN'}})
+  if (user) assertAccountNotRemoved(user)
 
   if (newMetadata) {
     // A metadata change is confirmed by the org admin who requested it signing in through the new IdP.
@@ -315,11 +318,13 @@ const loginSAML: MutationResolvers['loginSAML'] = async (
       await pg.updateTable('User').set({persistentNameId}).where('id', '=', user.id).execute()
     }
     const tms = await dataLoader.get('teamIdsByUserId').load(user.id)
-    context.authToken = new AuthToken({sub: user.id, tms, rol: user.rol})
+    const authToken = new AuthToken({sub: user.id, tms, rol: user.rol})
+    assertAccountNotRemoved(await getUserById(user.id))
+    context.authToken = authToken
     logins.inc({method: 'saml'})
     return {
       userId: user.id,
-      authToken: encodeAuthToken(context.authToken),
+      authToken: encodeAuthToken(authToken),
       isNewUser: false
     }
   }

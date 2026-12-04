@@ -9,7 +9,14 @@ import getRedis from '../utils/getRedis'
 import getSAMLEntityId from '../utils/getSAMLEntityId'
 import {createSAMLMetadataChangeRequest} from '../utils/samlMetadataChangeRequest'
 import {samlXMLValidator} from '../utils/samlXMLValidator'
-import {getTestDomain, getTestEmail, HOST, PROTOCOL, sendIntranet} from './common'
+import {
+  createRemovedUser,
+  getTestDomain,
+  getTestEmail,
+  HOST,
+  PROTOCOL,
+  sendIntranet
+} from './common'
 
 // Test-only RSA key pair (self-signed cert valid for 100 years, no real security value)
 const TEST_PRIVATE_KEY = `-----BEGIN PRIVATE KEY-----
@@ -401,5 +408,22 @@ describe('loginSAML', () => {
       message: expect.stringContaining('expired'),
       extensions: {code: 'CONFLICT'}
     })
+  })
+
+  test('refuses an account that was removed', async () => {
+    const email = getTestEmail(DOMAIN)
+    const userId = await createRemovedUser(email)
+    const samlResponse = await buildSignedResponse(idpMetadata, samlName, {email})
+    const saml = await loginSAML(samlName, samlResponse, {})
+    expect(saml).toMatchObject({
+      data: null,
+      errors: [{message: 'This account has been removed', extensions: {code: 'FORBIDDEN'}}]
+    })
+    const {persistentNameId} = await getKysely()
+      .selectFrom('User')
+      .select('persistentNameId')
+      .where('id', '=', userId)
+      .executeTakeFirstOrThrow()
+    expect(persistentNameId).toBeNull()
   })
 })
