@@ -39,12 +39,13 @@ const TeamHealthResponseDueContent = ({notification: notificationRef, children}:
   const respondedSentence = isClosed
     ? 'You’ve responded.'
     : 'You’ve responded. Results show when it closes.'
+  const closingVerb = isClosed ? 'closed' : 'closes'
+  const closingTime = getTeamHealthClosesAt(isClosed ? endedAt : meeting.scheduledEndTime)
   return children({
     avatar: {kind: 'parabol'},
     message: (
       <>
-        <b>{meeting.name}</b> for {meeting.team.name} closes{' '}
-        {getTeamHealthClosesAt(meeting.scheduledEndTime)}
+        <b>{meeting.name}</b> for {meeting.team.name} {closingVerb} {closingTime}
       </>
     ),
     place: meeting.team.name,
