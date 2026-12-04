@@ -1,16 +1,22 @@
-import {useEffect, useState} from 'react'
+import {type RefObject, useEffect, useState} from 'react'
 import useAtmosphere from '../../hooks/useAtmosphere'
 import useFocusRescue from '../../hooks/useFocusRescue'
 import {isImpersonationSession} from '../../mutations/SetNotificationStatusMutation'
+import InboxFilterToggle from './InboxFilterToggle'
 import MarkAllReadButton from './MarkAllReadButton'
 import NotificationsTabs from './NotificationsTabs'
 import type {InboxView} from './useInbox'
 
 interface Props {
   inbox: InboxView
+  isFilterPanelOpen: boolean
+  filterPanelId: string
+  filterToggleRef: RefObject<HTMLButtonElement | null>
+  onToggleFilterPanel: () => void
 }
 
-const NotificationsListHeader = ({inbox}: Props) => {
+const NotificationsListHeader = (props: Props) => {
+  const {inbox, isFilterPanelOpen, filterPanelId, filterToggleRef, onToggleFilterPanel} = props
   const {
     unreadNotificationCount,
     isFiltered,
@@ -33,6 +39,13 @@ const NotificationsListHeader = ({inbox}: Props) => {
     <div className='flex items-center justify-between border-hairline border-b px-1'>
       <NotificationsTabs unreadCount={unreadNotificationCount} inboxTabRef={inboxTabRef} />
       <div className='flex items-center gap-1 pr-1'>
+        <InboxFilterToggle
+          isOpen={isFilterPanelOpen}
+          isFiltered={isFiltered}
+          panelId={filterPanelId}
+          toggleRef={filterToggleRef}
+          onToggle={onToggleFilterPanel}
+        />
         {isMarkAllReadShown && (
           <MarkAllReadButton
             isFiltered={isFiltered}
