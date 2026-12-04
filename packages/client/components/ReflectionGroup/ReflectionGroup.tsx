@@ -46,6 +46,8 @@ interface Props {
   phaseRef: RefObject<HTMLDivElement | null>
   meetingRef: ReflectionGroup_meeting$key
   onHoverReflection?: (reflectionId: string | null) => void
+  /** The pointer is still on this group's padding, so whatever is lit stays lit */
+  onKeepHover?: () => void
   /** Merges every currently-matched group (similarity === 1) into this one. See GroupingKanban. */
   onGroupMatches?: (reflectionGroupId: string) => void
   onArmGroupMatches?: (isArmed: boolean) => void
@@ -64,6 +66,7 @@ const ReflectionGroup = (props: Props) => {
   const {
     meetingRef,
     onHoverReflection,
+    onKeepHover,
     onGroupMatches,
     onArmGroupMatches,
     isGroupMatchArmed,
@@ -348,6 +351,10 @@ const ReflectionGroup = (props: Props) => {
         )}
         {...(disableDrop ? null : {[DragAttribute.DROPPABLE]: reflectionGroupId})}
         ref={groupRef}
+        // Neighboring groups' padding meets, so a pointer between two cards is always on one of
+        // them and whichever group is lit stays lit, however slowly it crosses
+        onMouseEnter={onKeepHover}
+        onMouseLeave={() => onHoverReflection?.(null)}
       >
         <div
           className={cn(
@@ -355,6 +362,10 @@ const ReflectionGroup = (props: Props) => {
             (showRing || isDropTarget) && 'ring-2',
             isDropTarget ? 'ring-accent-strong' : showRing && litRingClass
           )}
+          // Only reaching the title, a card or the badge lights the group
+          onMouseEnter={() => {
+            if (hoverReflectionId) onHoverReflection?.(hoverReflectionId)
+          }}
           style={{
             paddingBottom:
               isSpotlightSrcGroup && !isBehindSpotlight
@@ -461,7 +472,6 @@ const ReflectionGroup = (props: Props) => {
                       lineBudget={showHeader && staticIdx === 0 ? lineBudget : undefined}
                       isDraggable={staticIdx === 0 && !isRemoteSpotlightSrc}
                       meeting={meeting}
-                      onHoverReflection={onHoverReflection}
                       openSpotlight={openSpotlight}
                       reflection={reflection}
                       staticReflections={staticReflections}
@@ -493,13 +503,11 @@ const ReflectionGroup = (props: Props) => {
                 state={badgeState}
                 isGroupMatchArmed={isGroupMatchArmed}
                 onGroup={() => onGroupMatches?.(reflectionGroupId)}
-                // The badge sits above the card, so reaching it fires the card's onMouseLeave.
-                // Re-asserting the hover here cancels that pending clear before the badge shrinks
                 onHoverGroup={() => {
                   if (hoverReflectionId) onHoverReflection?.(hoverReflectionId)
                   onArmGroupMatches?.(true)
                 }}
-                onLeaveGroup={() => onHoverReflection?.(null)}
+                onLeaveGroup={() => onArmGroupMatches?.(false)}
               />
             )}
           </AnimatePresence>
