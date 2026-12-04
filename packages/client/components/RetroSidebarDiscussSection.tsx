@@ -13,6 +13,7 @@ import DragDiscussionTopicMutation from '../mutations/DragDiscussionTopicMutatio
 import {cn} from '../ui/cn'
 import {DISCUSSION_TOPIC, SORT_STEP} from '../utils/constants'
 import dndNoise from '../utils/dndNoise'
+import getReflectionGroupColors from '../utils/getReflectionGroupColors'
 import MeetingSidebarPhaseItemChild from './MeetingSidebarPhaseItemChild'
 import MeetingSubnavItem from './MeetingSubnavItem'
 
@@ -115,14 +116,9 @@ const RetroSidebarDiscussSection = (props: Props) => {
                   const {reflectionGroup} = stage
                   if (!reflectionGroup) return null
                   const {title, voteCount, reflections} = reflectionGroup
-                  const reflectionColors = (reflections ?? []).map(({prompt}) => prompt.groupColor)
-                  const colors = [...new Set(reflectionColors)]
-                    .sort(
-                      (a, b) =>
-                        reflectionColors.filter((v) => v === b).length -
-                        reflectionColors.filter((v) => v === a).length
-                    )
-                    .slice(0, 3)
+                  const colors = getReflectionGroupColors(
+                    (reflections ?? []).map(({prompt}) => prompt.groupColor)
+                  )
                   // the local user is at another stage than the facilitator stage
                   const isUnsyncedFacilitatorStage = !inSync && stage.id === facilitatorStageId
                   const voteMeta = (

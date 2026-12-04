@@ -90,7 +90,9 @@ const PhaseItemChits = (props: Props) => {
 
   return (
     <div className='flex flex-none flex-col'>
-      <TinyLabel className='mb-[1em]'>{getStatus(count, editorCount)}</TinyLabel>
+      <TinyLabel className='mb-[1em] text-fg-primary dark:text-fg-secondary'>
+        {getStatus(count, editorCount)}
+      </TinyLabel>
       <div className='relative h-5 w-full'>{chitList}</div>
     </div>
   )

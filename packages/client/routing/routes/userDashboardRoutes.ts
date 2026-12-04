@@ -14,6 +14,9 @@ import organizationQuery, {
 import organizationsQuery, {
   type OrganizationsQuery
 } from '../../__generated__/OrganizationsQuery.graphql'
+import orgIntegrationsRouteQuery, {
+  type OrgIntegrationsRouteQuery
+} from '../../__generated__/OrgIntegrationsRouteQuery.graphql'
 import orgMembersQuery, {type OrgMembersQuery} from '../../__generated__/OrgMembersQuery.graphql'
 import orgPlansAndBillingQuery, {
   type OrgPlansAndBillingQuery
@@ -21,6 +24,9 @@ import orgPlansAndBillingQuery, {
 import orgTeamMembersQuery, {
   type OrgTeamMembersQuery
 } from '../../__generated__/OrgTeamMembersQuery.graphql'
+import orgTeamsRouteQuery, {
+  type OrgTeamsRouteQuery
+} from '../../__generated__/OrgTeamsRouteQuery.graphql'
 import teamArchiveQuery, {type TeamArchiveQuery} from '../../__generated__/TeamArchiveQuery.graphql'
 import userProfileQuery, {type UserProfileQuery} from '../../__generated__/UserProfileQuery.graphql'
 import {
@@ -141,6 +147,10 @@ export const orgSettingsRoute = createRoute({
 export const orgIntegrationsRoute = createRoute({
   getParentRoute: () => organizationRoute,
   path: ORG_INTEGRATIONS_PAGE,
+  pendingMs: Number.POSITIVE_INFINITY,
+  loader: async ({context: {queryRefs}, params: {orgId}}) => ({
+    queryRef: await queryRefs.load<OrgIntegrationsRouteQuery>(orgIntegrationsRouteQuery, {orgId})
+  }),
   component: lazyRouteComponent(
     () =>
       import(
@@ -164,6 +174,10 @@ export const orgAuthenticationRoute = createRoute({
 export const orgTeamsRoute = createRoute({
   getParentRoute: () => organizationRoute,
   path: TEAMS_PAGE,
+  pendingMs: Number.POSITIVE_INFINITY,
+  loader: async ({context: {queryRefs}, params: {orgId}}) => ({
+    queryRef: await queryRefs.load<OrgTeamsRouteQuery>(orgTeamsRouteQuery, {orgId})
+  }),
   component: lazyRouteComponent(
     () =>
       import(

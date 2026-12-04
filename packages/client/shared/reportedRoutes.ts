@@ -5,6 +5,7 @@ export const REPORTED_ROUTES = [
   '/create-account',
   '/meetings',
   '/meetings/idle',
+  '/notifications',
   '/me',
   '/me/tasks',
   '/me/profile',

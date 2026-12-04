@@ -3,9 +3,9 @@ import type {CalloutTone} from '../../shared/tiptap/calloutTones'
 import {CALLOUT_TONE_STYLES} from '../../tiptap/extensions/callout/calloutToneStyles'
 import {Button} from '../../ui/Button/Button'
 import {cn} from '../../ui/cn'
+import focusOutlineClassName from '../../ui/focusOutlineClassName'
 import Close from '../../ui/icons/Close'
 import type {IconComponent} from '../../ui/icons/IconComponent'
-import focusOutlineClassName from './focusOutlineClassName'
 
 interface Props {
   tone: Extract<CalloutTone, 'tip' | 'warning'>

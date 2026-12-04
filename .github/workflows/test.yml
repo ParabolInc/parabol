@@ -19,6 +19,8 @@ jobs:
   integration:
     runs-on: ubuntu-8cores
     timeout-minutes: 12
+    outputs:
+      seconds: ${{ steps.tests.outputs.seconds }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -69,7 +71,10 @@ jobs:
           timeout 60 bash -c 'until curl --silent --output /dev/null http://localhost:3000/graphql; do sleep 0.1; done'
 
       - name: Run server integration tests
-        run: pnpm test:server packages/server/__tests__/
+        id: tests
+        run: |
+          pnpm test:server packages/server/__tests__/
+          echo "seconds=$SECONDS" >> "$GITHUB_OUTPUT"
       # - name: Set Playwright Version
       #   run: |
       #     PLAYWRIGHT_VERSION=$(pnpm --filter integration-tests list @playwright/test | grep @playwright | sed -n 's/^[^ ]* //p' | tr -d '\n')
@@ -103,9 +108,15 @@ jobs:
         if: always()
         run: cat "$RUNNER_TEMP/server.log" 2> /dev/null || true
 
+      - name: Print the Postgres and Valkey logs
+        if: failure()
+        run: .github/scripts/printServiceLogs.sh
+
   unit:
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    outputs:
+      seconds: ${{ steps.tests.outputs.seconds }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -124,7 +135,10 @@ jobs:
           node scripts/toolbox/createEmbeddingsTables.js
 
       - name: Run server unit tests
-        run: pnpm test:server --testPathIgnorePatterns /node_modules/ packages/server/__tests__/
+        id: tests
+        run: |
+          pnpm test:server --testPathIgnorePatterns /node_modules/ packages/server/__tests__/
+          echo "seconds=$SECONDS" >> "$GITHUB_OUTPUT"
 
       - name: Run new down migrations
         run: |
@@ -132,9 +146,15 @@ jobs:
           LAST_COMMON_MIGRATION=$(comm -12 <(git ls-tree --name-only origin/master -- packages/server/postgres/migrations/ | xargs basename -s.ts) <(ls packages/server/postgres/migrations/ | xargs basename -s.ts) | tail -n1)
           pnpm kysely migrate:down $LAST_COMMON_MIGRATION
 
+      - name: Print the Postgres and Valkey logs
+        if: failure()
+        run: .github/scripts/printServiceLogs.sh
+
   typecheck:
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    outputs:
+      seconds: ${{ steps.tests.outputs.seconds }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -157,11 +177,20 @@ jobs:
         run: git diff --quiet HEAD || (echo "Changes in generated files detected"; git diff; exit 1)
 
       - name: Typecheck
-        run: pnpm typecheck
+        id: tests
+        run: |
+          pnpm typecheck
+          echo "seconds=$SECONDS" >> "$GITHUB_OUTPUT"
+
+      - name: Print the Postgres and Valkey logs
+        if: failure()
+        run: .github/scripts/printServiceLogs.sh
 
   client:
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    outputs:
+      seconds: ${{ steps.tests.outputs.seconds }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -172,4 +201,40 @@ jobs:
         run: pnpm relay:build --skip-types
 
       - name: Run client tests
-        run: pnpm test:client
+        id: tests
+        run: |
+          pnpm test:client
+          echo "seconds=$SECONDS" >> "$GITHUB_OUTPUT"
+
+  # Only the test steps are timed: installs, cache restores and GitHub's own delays vary too much between runs to judge
+  test-time:
+    needs: [integration, unit, typecheck, client]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # master records its test times for branches to restore, like the webpack cache
+      - name: Restore master's test times
+        uses: actions/cache/restore@v4
+        with:
+          path: testTimes.txt
+          key: test-times-${{ github.sha }}
+          restore-keys: test-times-
+
+      - name: Compare the test time with master's
+        run: .github/scripts/checkTestTime.sh testTimes.txt
+        env:
+          INTEGRATION: ${{ needs.integration.outputs.seconds }}
+          UNIT: ${{ needs.unit.outputs.seconds }}
+          TYPECHECK: ${{ needs.typecheck.outputs.seconds }}
+          CLIENT: ${{ needs.client.outputs.seconds }}
+          RECORD: ${{ github.ref_name == 'master' }}
+
+      - name: Save master's test times
+        if: ${{ !cancelled() && github.ref_name == 'master' }}
+        uses: actions/cache/save@v4
+        with:
+          path: testTimes.txt
+          key: test-times-${{ github.sha }}

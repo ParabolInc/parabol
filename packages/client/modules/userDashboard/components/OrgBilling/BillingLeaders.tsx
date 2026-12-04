@@ -1,4 +1,5 @@
 import graphql from 'babel-plugin-relay/macro'
+import {Suspense} from 'react'
 import {useFragment} from 'react-relay'
 import type {BillingLeaders_organization$key} from '../../../../__generated__/BillingLeaders_organization.graphql'
 import IconLabel from '../../../../components/IconLabel'
@@ -10,7 +11,7 @@ import RowInfoHeading from '../../../../components/Row/RowInfoHeading'
 import {Menu} from '../../../../ui/Menu/Menu'
 import plural from '../../../../utils/plural'
 import BillingLeader from './BillingLeader'
-import NewBillingLeaderMenu from './NewBillingLeaderMenu'
+import NewBillingLeaderMenuRoot from './NewBillingLeaderMenuRoot'
 
 type Props = {
   organizationRef: BillingLeaders_organization$key
@@ -22,7 +23,7 @@ const BillingLeaders = (props: Props) => {
     graphql`
       fragment BillingLeaders_organization on Organization {
         ...BillingLeader_organization
-        ...NewBillingLeaderMenu_organization
+        id
         isViewerBillingLeader: isBillingLeader
         billingLeaders {
           id
@@ -32,7 +33,7 @@ const BillingLeaders = (props: Props) => {
     `,
     organizationRef
   )
-  const {billingLeaders, isViewerBillingLeader} = organization
+  const {id: orgId, billingLeaders, isViewerBillingLeader} = organization
   const billingLeaderCount = billingLeaders.length
 
   return (
@@ -74,7 +75,9 @@ const BillingLeaders = (props: Props) => {
               </button>
             }
           >
-            <NewBillingLeaderMenu organizationRef={organization} />
+            <Suspense fallback={null}>
+              <NewBillingLeaderMenuRoot orgId={orgId} />
+            </Suspense>
           </Menu>
         </Row>
       )}

@@ -394,6 +394,29 @@ export const acceptTeamInvitation = async <Invitee extends {cookie: string; emai
   return {...invitee, cookie: `__Host-Http-authToken=${authToken}`}
 }
 
+export const getOrgMembership = async (userId: string, orgId: string) => {
+  const pg = getKysely()
+  const [organizationUser, teamMembers] = await Promise.all([
+    pg
+      .selectFrom('OrganizationUser')
+      .select('id')
+      .where('userId', '=', userId)
+      .where('orgId', '=', orgId)
+      .where('removedAt', 'is', null)
+      .executeTakeFirst(),
+    pg
+      .selectFrom('TeamMember')
+      .innerJoin('Team', 'Team.id', 'TeamMember.teamId')
+      .select('TeamMember.teamId')
+      .where('TeamMember.userId', '=', userId)
+      .where('TeamMember.isNotRemoved', '=', true)
+      .where('Team.orgId', '=', orgId)
+      .orderBy('TeamMember.createdAt')
+      .execute()
+  ])
+  return {isOnOrg: !!organizationUser, teamIds: teamMembers.map(({teamId}) => teamId)}
+}
+
 const authTokenFor = async (userId: string) => {
   const teamMembers = await getKysely()
     .selectFrom('TeamMember')

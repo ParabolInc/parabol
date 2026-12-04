@@ -1,7 +1,8 @@
 import {Threshold} from 'parabol-client/types/constEnums'
 import generateUID from '../../generateUID'
 import getKysely from '../../postgres/getKysely'
-import {blacklistJWT, blacklistJWTSession} from '../blacklistJWT'
+import {blacklistEveryJWT, blacklistJWT, blacklistJWTSession} from '../blacklistJWT'
+import checkBlacklistJWT from '../checkBlacklistJWT'
 import {toEpochSeconds} from '../epochTime'
 import {getBlacklistJWTKey, getBlacklistJWTSessionKey} from '../getBlacklistJWTKey'
 import getPubSub from '../getPubSub'
@@ -29,6 +30,65 @@ test('a signed-out session stays blocked for longer than a copy of its token ren
 test('ending every session of a user stays in force for longer than any token it blocks is accepted', async () => {
   const userId = generateUID()
   await blacklistJWT(userId, toEpochSeconds(new Date()) + 1)
+  expect(await getRedis().ttl(getBlacklistJWTKey(userId))).toBeGreaterThan(
+    TOKEN_LIFESPAN + SECONDS_ACCEPTED_AFTER_EXPIRY
+  )
+})
+
+test('a cutoff that lands after a later one leaves the later one in force', async () => {
+  const userId = generateUID()
+  const now = toEpochSeconds(new Date())
+  const passwordResetCutoff = now + 2
+  await blacklistJWT(userId, passwordResetCutoff)
+  await blacklistJWT(userId, now - 60)
+  expect(await getRedis().get(getBlacklistJWTKey(userId))).toBe(String(passwordResetCutoff))
+  expect(await checkBlacklistJWT({sub: userId, iat: passwordResetCutoff - 1})).toBe(true)
+  expect(await getRedis().ttl(getBlacklistJWTKey(userId))).toBeGreaterThan(
+    TOKEN_LIFESPAN + SECONDS_ACCEPTED_AFTER_EXPIRY
+  )
+})
+
+test('a later cutoff replaces an earlier one', async () => {
+  const userId = generateUID()
+  const now = toEpochSeconds(new Date())
+  await blacklistJWT(userId, now - 60)
+  await blacklistJWT(userId, now + 2)
+  expect(await getRedis().get(getBlacklistJWTKey(userId))).toBe(String(now + 2))
+  expect(await checkBlacklistJWT({sub: userId, iat: now + 1})).toBe(true)
+  expect(await getRedis().ttl(getBlacklistJWTKey(userId))).toBeGreaterThan(
+    TOKEN_LIFESPAN + SECONDS_ACCEPTED_AFTER_EXPIRY
+  )
+})
+
+test('the same cutoff written again leaves the record as it was', async () => {
+  const userId = generateUID()
+  const cutoff = toEpochSeconds(new Date())
+  const markedExpirySeconds = 1000
+  await blacklistJWT(userId, cutoff)
+  await getRedis().expire(getBlacklistJWTKey(userId), markedExpirySeconds)
+  await blacklistJWT(userId, cutoff)
+  expect(await getRedis().get(getBlacklistJWTKey(userId))).toBe(String(cutoff))
+  expect(await getRedis().ttl(getBlacklistJWTKey(userId))).toBeLessThanOrEqual(markedExpirySeconds)
+})
+
+test('a cutoff replaces a stored value that is not a number', async () => {
+  const userId = generateUID()
+  const cutoff = toEpochSeconds(new Date())
+  await getRedis().set(getBlacklistJWTKey(userId), 'not a cutoff')
+  await blacklistJWT(userId, cutoff)
+  expect(await getRedis().get(getBlacklistJWTKey(userId))).toBe(String(cutoff))
+  expect(await checkBlacklistJWT({sub: userId, iat: cutoff - 1})).toBe(true)
+  expect(await getRedis().ttl(getBlacklistJWTKey(userId))).toBeGreaterThan(
+    TOKEN_LIFESPAN + SECONDS_ACCEPTED_AFTER_EXPIRY
+  )
+})
+
+test('ending an account also blocks a token dated ahead of now, like the one a password reset issues', async () => {
+  const userId = generateUID()
+  const passwordResetCutoff = toEpochSeconds(new Date()) + 2
+  await blacklistJWT(userId, passwordResetCutoff)
+  await blacklistEveryJWT(userId)
+  expect(await checkBlacklistJWT({sub: userId, iat: passwordResetCutoff})).toBe(true)
   expect(await getRedis().ttl(getBlacklistJWTKey(userId))).toBeGreaterThan(
     TOKEN_LIFESPAN + SECONDS_ACCEPTED_AFTER_EXPIRY
   )

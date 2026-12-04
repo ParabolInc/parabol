@@ -96,7 +96,12 @@ const useInitialSafeRoute = (
     meetingRef
   )
 
+  // A Suspense boundary that reveals the meeting again re-runs its effects, before the URL has
+  // caught up with the local stage
+  const hasCheckedInitialRouteRef = useRef(false)
   useEffect(() => {
+    if (hasCheckedInitialRouteRef.current) return
+    hasCheckedInitialRouteRef.current = true
     const meetingPath = getMeetingPathParams()
     const {phaseSlug, stageIdxSlug} = meetingPath
     if (!meeting) {

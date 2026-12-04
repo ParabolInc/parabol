@@ -162,6 +162,10 @@ extend type RetroReflectionGroup {
   isExpanded: Boolean
   subColumnIdx: Int
   activeReflectionGroupSimilarity: Float
+  """
+  The id of the viewer's drag that would drop onto this group. It stays set until that card lands
+  """
+  viewerDropTargetDragId: ID
 }
 
 extend type RetroReflection {

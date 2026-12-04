@@ -41,9 +41,12 @@ const acceptRequestToJoinDomain: MutationResolvers['acceptRequestToJoinDomain'] 
   const {createdBy, domain} = request
 
   // Viewer must be a lead of the provided teamIds
-  const viewerTeamMembers = await dataLoader.get('teamMembersByUserId').load(viewerId)
+  const [viewerTeamMembers, activeTeamIds] = await Promise.all([
+    dataLoader.get('teamMembersByUserId').load(viewerId),
+    dataLoader.get('teamIdsByUserId').load(viewerId)
+  ])
   const validTeamMembers = viewerTeamMembers.filter(
-    ({isLead, teamId}) => isLead && teamIds.includes(teamId)
+    ({isLead, teamId}) => isLead && teamIds.includes(teamId) && activeTeamIds.includes(teamId)
   )
 
   if (!validTeamMembers.length) {

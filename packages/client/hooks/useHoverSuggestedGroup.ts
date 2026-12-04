@@ -16,6 +16,10 @@ import useAtmosphere from './useAtmosphere'
  */
 export type HoverIntent = 'group' | 'card'
 
+// The space around a group keeps the outline (see keepHover), so this only covers leaving every
+// group, as on the way to another column, without the matches' badges collapsing and regrowing
+const HOVER_LEAVE_GRACE_MS = 150
+
 /**
  * Outlines what hovering a card would merge, by reading the meeting's stored suggestions.
  *
@@ -30,9 +34,16 @@ const useHoverSuggestedGroup = (
   suggestions: readonly SuggestionGroup[] | null | undefined
 ) => {
   const atmosphere = useAtmosphere()
-  const clearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pendingClearRef = useRef<{
+    timer: ReturnType<typeof setTimeout>
+    intent: HoverIntent
+  } | null>(null)
+  const cancelPendingClear = () => {
+    if (pendingClearRef.current) clearTimeout(pendingClearRef.current.timer)
+    pendingClearRef.current = null
+  }
 
-  return useCallback(
+  const hoverReflection = useCallback(
     (reflectionId: string | null, intent: HoverIntent) => {
       const clearAll = () => {
         commitLocalUpdate(atmosphere, (store) => {
@@ -42,13 +53,11 @@ const useHoverSuggestedGroup = (
         })
       }
 
+      cancelPendingClear()
       if (!reflectionId || !isGroupPhase) {
-        clearTimerRef.current = setTimeout(clearAll, 0)
+        const timer = setTimeout(clearAll, intent === 'group' ? HOVER_LEAVE_GRACE_MS : 0)
+        pendingClearRef.current = {timer, intent}
         return
-      }
-      if (clearTimerRef.current) {
-        clearTimeout(clearTimerRef.current)
-        clearTimerRef.current = null
       }
 
       const sourceGroup = reflectionGroups.find((group) =>
@@ -90,6 +99,14 @@ const useHoverSuggestedGroup = (
     },
     [reflectionGroups, atmosphere, isGroupPhase, suggestions]
   )
+
+  // The pointer is still on a group, just not on a card, so whatever is lit stays lit. Only a hover
+  // leave is held: a drag that ended still clears, even as the dropped card lands under the pointer
+  const keepHover = useCallback(() => {
+    if (pendingClearRef.current?.intent === 'group') cancelPendingClear()
+  }, [])
+
+  return {hoverReflection, keepHover}
 }
 
 export default useHoverSuggestedGroup

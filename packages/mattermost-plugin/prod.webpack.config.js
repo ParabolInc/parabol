@@ -3,6 +3,7 @@ const TerserPlugin = require('terser-webpack-plugin')
 const path = require('path')
 const fs = require('fs')
 const MiniCssExtractPlugin = require('mini-css-extract-plugin')
+const EntrypointSizePlugin = require('../../scripts/webpack/utils/EntrypointSizePlugin')
 const getProjectRoot = require('../../scripts/webpack/utils/getProjectRoot')
 const persistentCache = require('../../scripts/webpack/utils/persistentCache')
 
@@ -170,8 +171,9 @@ module.exports = (config) => {
             }
           })
         }
-      }
-    ],
+      },
+      !minimize && new EntrypointSizePlugin('mattermostPlugin')
+    ].filter(Boolean),
     externals: {
       react: 'React',
       'react-dom': 'ReactDOM',

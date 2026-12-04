@@ -10,6 +10,9 @@ import newMeetingSummaryQuery, {
   type NewMeetingSummaryQuery
 } from '../../__generated__/NewMeetingSummaryQuery.graphql'
 import newTeamQuery, {type NewTeamQuery} from '../../__generated__/NewTeamQuery.graphql'
+import notificationsRouteQuery, {
+  type NotificationsRouteQuery
+} from '../../__generated__/NotificationsRouteQuery.graphql'
 import pageEntryQuery, {type PageEntryQuery} from '../../__generated__/PageEntryQuery.graphql'
 import reportPinQuery, {type ReportPinQuery} from '../../__generated__/ReportPinQuery.graphql'
 import reportsHomeQuery, {type ReportsHomeQuery} from '../../__generated__/ReportsHomeQuery.graphql'
@@ -20,6 +23,8 @@ import shareTopicModalQuery, {
   type ShareTopicModalQuery
 } from '../../__generated__/ShareTopicModalQuery.graphql'
 import getIsActivitiesEnabled from '../../modules/activities/getIsActivitiesEnabled'
+import getIsNotificationsEnabled from '../../modules/notifications/getIsNotificationsEnabled'
+import {getInboxReadAfter, INBOX_FIRST} from '../../modules/notifications/inboxQueryVariables'
 import findReportPin from '../../modules/reports/findReportPin'
 import loadReportPageQuery from '../../modules/reports/loadReportPageQuery'
 import {parseReportPeriodParam} from '../../modules/reports/reportPeriodParam'
@@ -62,6 +67,8 @@ export const meetingsRoute = createRoute({
 export const meetingsIdleRoute = createRoute({
   getParentRoute: () => dashboardLayoutRoute,
   path: 'meetings/idle',
+  // the page always asks for fresh data, so a preload would only fetch it twice
+  preload: false,
   loader: async ({context: {atmosphere, queryRefs}}) => {
     const queryRef = await queryRefs.load<IdleMeetingsRouteQuery>(
       idleMeetingsRouteQuery,
@@ -78,6 +85,35 @@ export const meetingsIdleRoute = createRoute({
     () =>
       import(
         /* webpackChunkName: 'IdleMeetingsRoute' */ '../../modules/activities/IdleMeetingsRoute'
+      )
+  )
+})
+export const notificationsRoute = createRoute({
+  getParentRoute: () => dashboardLayoutRoute,
+  path: 'notifications',
+  loaderDeps: ({search}) => ({...search, notification: undefined}),
+  loader: async ({context: {atmosphere, queryRefs}}) => {
+    const variables = {first: INBOX_FIRST, readAfter: getInboxReadAfter(new Date())}
+    const queryRef = await queryRefs.load<NotificationsRouteQuery>(
+      notificationsRouteQuery,
+      variables,
+      {fetchPolicy: 'network-only'}
+    )
+    const flagRead = await atmosphere.fetchQuery<NotificationsRouteQuery>(
+      notificationsRouteQuery,
+      variables
+    )
+    if (flagRead instanceof Error || !getIsNotificationsEnabled(flagRead.viewer.organizations)) {
+      throw redirect({to: '/meetings', replace: true})
+    }
+    return {queryRef}
+  },
+  staleTime: Number.POSITIVE_INFINITY,
+  pendingMs: Number.POSITIVE_INFINITY,
+  component: lazyRouteComponent(
+    () =>
+      import(
+        /* webpackChunkName: 'NotificationsRoute' */ '../../modules/notifications/NotificationsRoute'
       )
   )
 })
@@ -118,6 +154,8 @@ export const makePageRoute = createRoute({
 export const pageRoute = createRoute({
   getParentRoute: () => dashboardLayoutRoute,
   path: 'pages/$pageSlug',
+  // opening pages is rate limited per user, so only a visit spends one
+  preload: false,
   // A public page loads signed out too
   loader: async ({context: {atmosphere, queryRefs}, params: {pageSlug}}) => {
     // The slug ends in the page's code, after a readable title

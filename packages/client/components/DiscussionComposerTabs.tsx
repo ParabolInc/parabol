@@ -1,5 +1,6 @@
 import type {KeyboardEvent} from 'react'
 import Check from '../ui/icons/Check'
+import underlineTabClassName from './underlineTabClassName'
 
 export type DiscussionComposerTab = 'comment' | 'task'
 
@@ -8,9 +9,6 @@ interface Props {
   isTaskDisabled: boolean
   onChange: (tab: DiscussionComposerTab) => void
 }
-
-const tabClass =
-  '-mb-px inline-flex h-9 flex-1 items-center justify-center gap-1 border-transparent border-b-2 font-semibold text-[13px] text-fg-secondary leading-4 hover:text-fg-primary disabled:pointer-events-none disabled:opacity-50 aria-selected:border-accent-active aria-selected:text-fg-primary'
 
 const DiscussionComposerTabs = (props: Props) => {
   const {activeTab, isTaskDisabled, onChange} = props
@@ -35,7 +33,7 @@ const DiscussionComposerTabs = (props: Props) => {
         aria-selected={activeTab === 'comment'}
         tabIndex={activeTab === 'comment' ? 0 : -1}
         onClick={() => onChange('comment')}
-        className={tabClass}
+        className={underlineTabClassName}
       >
         Comment
       </button>
@@ -47,7 +45,7 @@ const DiscussionComposerTabs = (props: Props) => {
         tabIndex={activeTab === 'task' ? 0 : -1}
         disabled={isTaskDisabled}
         onClick={() => onChange('task')}
-        className={tabClass}
+        className={underlineTabClassName}
       >
         <Check className='h-4 w-4' />
         Task

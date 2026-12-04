@@ -22,6 +22,10 @@ const appRouter = createRouter({
   context: {atmosphere: appAtmosphere, navigate, queryRefs},
   parseSearch,
   stringifySearch,
+  // A link starts loading its page's code and data when the pointer rests on it, or on touch or focus. The wait lets a
+  // pointer passing over the sidebar go by without fetching pages like History or Tasks, which can be large
+  defaultPreload: 'intent',
+  defaultPreloadDelay: 200,
   // The registry caches route queries, so the router keeps no loader data of its own
   defaultGcTime: 0,
   defaultPreloadStaleTime: 0,

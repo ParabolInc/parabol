@@ -12,6 +12,7 @@ import {useOpenSidebarForPagesTrash} from '../hooks/useOpenSidebarForPagesTrash'
 import useSidebar from '../hooks/useSidebar'
 import {SearchProvider} from '../modules/search/SearchContext'
 import {GlobalSearchDialog} from '../modules/search/SearchDialog'
+import RouteErrorBoundary from '../routing/RouteErrorBoundary'
 import usePreloadedQueryOnceLoaded from '../routing/usePreloadedQueryOnceLoaded'
 import DashSidebar from './Dashboard/DashSidebar'
 import MobileDashSidebar from './Dashboard/MobileDashSidebar'
@@ -92,9 +93,11 @@ const Dashboard = (props: Props) => {
             id='main'
             ref={meetingsDashRef}
           >
-            <DashboardOutletContext.Provider value={dashboardOutlet}>
-              <Outlet />
-            </DashboardOutletContext.Provider>
+            <RouteErrorBoundary>
+              <DashboardOutletContext.Provider value={dashboardOutlet}>
+                <Outlet />
+              </DashboardOutletContext.Provider>
+            </RouteErrorBoundary>
           </main>
         </div>
       </div>

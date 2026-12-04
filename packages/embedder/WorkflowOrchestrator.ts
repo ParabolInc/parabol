@@ -14,13 +14,8 @@ import {JobQueueError} from './JobQueueError'
 import {embedMetadata} from './workflows/embedMetadata'
 import {embedPage} from './workflows/embedPage'
 import {embedQuery} from './workflows/embedQuery'
-import {
-  findRelatedDiscussions,
-  getStepAfterEmbeddingTopic
-} from './workflows/findRelatedDiscussions'
-import {getSimilarRetroTopics} from './workflows/getSimilarRetroTopics'
+import {findRelatedDiscussions} from './workflows/findRelatedDiscussions'
 import {relatedDiscussionsStart} from './workflows/relatedDiscussionsStart'
-import {rerankRetroTopics} from './workflows/rerankRetroTopics'
 
 const MAX_MODEL_OUTAGES_PER_JOB = 5
 const MODEL_WAIT_MS = 5_000
@@ -49,18 +44,10 @@ export class WorkflowOrchestrator {
       },
       embed: {
         run: embedMetadata,
-        getNextStep: ({data}: {data: {modelId: ModelId}}) =>
-          getStepAfterEmbeddingTopic(data.modelId)
+        getNextStep: () => 'findRelatedDiscussions'
       },
       findRelatedDiscussions: {
         run: findRelatedDiscussions
-      },
-      getSimilarRetroTopics: {
-        run: getSimilarRetroTopics,
-        getNextStep: () => 'rerank'
-      },
-      rerank: {
-        run: rerankRetroTopics
       }
     }
   }

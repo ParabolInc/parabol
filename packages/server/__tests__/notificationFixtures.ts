@@ -175,9 +175,7 @@ export const joinNewTeam = async (owner: TestUser, invitee: TestUser) => {
 }
 
 export const setUpMentionTeam = async () => {
-  const owner = await signUp()
-  const member = await signUp()
-  const outsider = await signUp()
+  const [owner, member, outsider] = await Promise.all([signUp(), signUp(), signUp()])
   await getKysely()
     .insertInto('TeamMember')
     .values({

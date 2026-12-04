@@ -21,9 +21,11 @@ const ReflectionStackPlaceholder = forwardRef((props: Props, ref: Ref<HTMLDivEle
     // min-[704px] = Breakpoint.SINGLE_REFLECTION_COLUMN; mb-6 there matches Reflection Stack
     <div
       ref={ref}
-      className='mb-3 flex w-74 items-center justify-center rounded border border-hairline-strong border-dashed min-[704px]:mb-6 min-[704px]:min-h-26'
+      className='mb-3 flex w-74 items-center justify-center rounded border border-hairline-column border-dashed min-[704px]:mb-6 min-[704px]:min-h-26'
     >
-      <div className='select-none p-4 text-center text-[13px] text-fg-secondary'>{tip}</div>
+      <div className='select-none p-4 text-center text-[13px] text-fg-primary dark:text-fg-secondary'>
+        {tip}
+      </div>
     </div>
   )
 })
