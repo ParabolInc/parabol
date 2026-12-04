@@ -133,6 +133,46 @@ describe('convertADFToTipTap', () => {
     })
   })
 
+  test.each<[string, AdfNode, string]>([
+    [
+      'layoutSection',
+      {
+        type: 'layoutSection',
+        content: [
+          {type: 'layoutColumn', attrs: {width: 50}, content: [paragraph('left')]},
+          {type: 'layoutColumn', attrs: {width: 50}, content: [paragraph('right')]}
+        ]
+      },
+      'left\n\nright'
+    ],
+    [
+      'decisionList',
+      {
+        type: 'decisionList',
+        attrs: {localId: 'list'},
+        content: [
+          {
+            type: 'decisionItem',
+            attrs: {localId: 'item', state: 'DECIDED'},
+            content: [{type: 'text', text: 'Ship it', marks: [{type: 'strong'}]}]
+          }
+        ]
+      },
+      'Ship it'
+    ],
+    ['status', {type: 'status', attrs: {text: 'DONE', color: 'green'}}, ''],
+    ['extension', {type: 'extension', attrs: {extensionKey: 'macro'}}, '']
+  ])(
+    'keeps the text of an unsupported %s node in a doc the schema accepts',
+    (_label, node, text) => {
+      const tipTapDoc = convertADFToTipTap(doc([paragraph('before'), node]), 'Title')
+      expect(() => getSchema(serverTipTapExtensions).nodeFromJSON(tipTapDoc).check()).not.toThrow()
+      expect(generateText(tipTapDoc, serverTipTapExtensions)).toBe(
+        ['Title', 'before', text].filter(Boolean).join('\n\n')
+      )
+    }
+  )
+
   test.each([
     ['strong', {type: 'strong'}],
     ['em', {type: 'em'}],

@@ -280,8 +280,14 @@ function transformNode(node: AdfNode): TipTapContentNode | TipTapContentNode[] |
       }
     }
 
-    default:
-      throw new Error(`[convertADFToTipTap] Unsupported ADF node type: "${node.type}"`)
+    // Atlassian keeps adding node types, so an unknown one keeps whatever text it holds instead of failing the doc
+    default: {
+      if (node.content?.some((child) => child.type === 'text')) {
+        return transformNode({type: 'paragraph', content: node.content})
+      }
+      const children = transformChildren(node.content)
+      return children.length > 0 ? children : null
+    }
   }
 }
 
