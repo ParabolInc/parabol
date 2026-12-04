@@ -1,0 +1,28 @@
+{
+  "client": {
+    "app": 3770208
+  },
+  "mattermostPlugin": {
+    "main": 4645643,
+    "parabol": 23149
+  },
+  "servers": {
+    "assignSURole": 1127614,
+    "embedder": 16296061,
+    "migrate": 5848815,
+    "preDeploy": 6536416,
+    "pushToCDN": 2638345,
+    "web": 36188133
+  },
+  "toolbox": {
+    "assignSURole": 88249,
+    "createEmbeddingsTables": 186380,
+    "setIsEnterprise": 96233,
+    "updateSchema": 4937971
+  },
+  "webworkers": {
+    "monacoGraphQLWorker": 988351,
+    "monacoJSONWorker": 774221,
+    "monacoWorker": 646886
+  }
+}
