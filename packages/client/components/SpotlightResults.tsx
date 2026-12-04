@@ -65,7 +65,7 @@ const SpotlightResults = (props: Props) => {
   const scrollHeight = useResultsHeight(resultsRef)
 
   return (
-    <div className='h-full w-full overflow-hidden bg-surface-well pt-10 pb-6'>
+    <div className='h-full w-full overflow-hidden bg-surface-column pt-10 pb-6'>
       {!similarReflectionGroups.length || !reflectionGroupMeetingRef ? (
         <SpotlightResultsEmptyState height={scrollHeight} />
       ) : (

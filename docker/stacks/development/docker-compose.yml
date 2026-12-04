@@ -43,27 +43,8 @@ services:
       - "8081:8081"
     networks:
       parabol-network:
-  text-embeddings-inference:
-    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.8
-    environment:
-      - MODEL_ID=Svenni551/Qwen3-Embedding-0.6B-ONNX-INT8
-      - POOLING=mean
-      - MAX_CLIENT_BATCH_SIZE=8
-      - MAX_BATCH_TOKENS=4096
-      - AUTO_TRUNCATE=true
-    platform: linux/x86_64
-    hostname: text-embeddings-inference
-    restart: unless-stopped
-    ports:
-      - "3040:80"
-    volumes:
-      - text-embeddings-inference-data:/data
-    networks:
-      parabol-network:
   tei-harrier:
     image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.9.4
-    profiles:
-      - harrier
     environment:
       - MODEL_ID=Parabol/harrier-oss-v1-270m-ONNX-INT8
       - REVISION=368b2b058533ede4e7eebb7dfc1f3cedf7d10a76
@@ -86,5 +67,4 @@ volumes:
   valkey-data: {}
   postgres-data: {}
   pgadmin-data: {}
-  text-embeddings-inference-data: {}
   tei-harrier-data: {}

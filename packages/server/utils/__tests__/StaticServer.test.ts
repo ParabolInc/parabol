@@ -179,12 +179,38 @@ describe('StaticServer', () => {
 })
 
 describe('selfHostedHandler', () => {
-  it('sends an upload as an attachment', async () => {
+  it('sends an upload as a sandboxed attachment', async () => {
     const res = await get('/self-hosted/User/u1/picture/a.png')
     expect(res.status).toBe(200)
     expect(res.body.toString()).toBe('avatar')
     expect(res.headers['content-disposition']).toBe('attachment')
+    expect(res.headers['content-security-policy']).toBe('sandbox')
     expect(res.headers['content-type']).toBe('image/png')
+  })
+
+  it('sends a page as a generic type, except an SVG, so an <img> still shows it', async () => {
+    const svgPaths = ['Organization/aGhostOrg/template/retro.svg', 'Page/1/assets/drawing.svg']
+    const textPath = 'Page/1/assets/notes.txt'
+    const pagePath = 'Page/1/assets/page.html'
+    ;[...svgPaths, textPath, pagePath].forEach((partialPath) => {
+      const pathname = path.join(tmp, 'self-hosted', partialPath)
+      fs.mkdirSync(path.dirname(pathname), {recursive: true})
+      fs.writeFileSync(pathname, 'file')
+    })
+    const getHeaders = async (partialPath: string) =>
+      (await get(`/self-hosted/${partialPath}`)).headers
+    for (const svgPath of svgPaths) {
+      expect(await getHeaders(svgPath)).toMatchObject({
+        'content-type': 'image/svg+xml',
+        'content-disposition': 'attachment',
+        'content-security-policy': 'sandbox',
+        'x-content-type-options': 'nosniff'
+      })
+    }
+    expect((await getHeaders(textPath))['content-type']).toBe('text/plain; charset=utf-8')
+    for (const urlPath of [pagePath, `Organization/aGhostOrg/template/../../../${pagePath}`]) {
+      expect((await getHeaders(urlPath))['content-type']).toBe('application/octet-stream')
+    }
   })
 
   it('never leaves its folder', async () => {

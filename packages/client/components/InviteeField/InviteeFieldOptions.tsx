@@ -7,6 +7,7 @@ import {
   type InviteeOption,
   type InviteeOptions
 } from '../../utils/inviteeOptions'
+import kbdClassName from '../kbdClassName'
 import InviteeFieldOption from './InviteeFieldOption'
 
 interface Props {
@@ -101,9 +102,7 @@ const InviteeFieldOptions = (props: Props) => {
         <div className='mt-1 flex shrink-0 items-center gap-1.5 border-hairline border-t px-3 py-2 text-fg-secondary text-xs leading-4'>
           {active ? (
             <>
-              <kbd className='inline-flex h-[18px] items-center rounded-sm border border-hairline-strong px-[5px] font-sans font-semibold text-[11px] text-fg-primary'>
-                Enter
-              </kbd>
+              <kbd className={kbdClassName}>Enter</kbd>
               <span>{describeInviteeOption(active)}</span>
             </>
           ) : (

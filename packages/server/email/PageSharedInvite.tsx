@@ -12,6 +12,7 @@ import {ExternalLinks} from 'parabol-client/types/constEnums'
 import {emailCopyStyle, emailLinkStyle, emailTableBase} from '../../client/modules/email/styles'
 import {PALETTE} from '../../client/styles/paletteV3'
 import {EMAIL_CORS_OPTIONS} from '../../client/types/cors'
+import getPageRoleVerb from '../../client/utils/getPageRoleVerb'
 import makeAppURL from '../../client/utils/makeAppURL'
 import appOrigin from '../appOrigin'
 import {PageRoleEnum} from '../graphql/public/resolverTypes'
@@ -34,13 +35,6 @@ const imageStyle = {
   display: 'block',
   margin: '0px'
 }
-
-export const pageRoles = {
-  owner: 'edit',
-  editor: 'edit',
-  commenter: 'comment on',
-  viewer: 'view'
-} as const satisfies Record<PageRoleEnum, string>
 
 const main = {
   backgroundColor: '#ffffff',
@@ -138,7 +132,7 @@ export interface PageSharedInviteProps {
 
 const PageSharedInvite = (props: PageSharedInviteProps) => {
   const {newUser, ownerName, ownerEmail, ownerAvatar, pageLink, pageName, title, role} = props
-  const pageAccess = pageRoles[role] || 'view'
+  const pageAccess = getPageRoleVerb(role)
   const owner = ownerName ? ownerName : ownerEmail
 
   return (

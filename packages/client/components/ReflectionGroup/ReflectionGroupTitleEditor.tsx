@@ -1,23 +1,27 @@
 import graphql from 'babel-plugin-relay/macro'
 import type * as React from 'react'
-import {type RefObject, useRef, useState} from 'react'
+import {useEffect, useRef, useState} from 'react'
 import {commitLocalUpdate, useFragment} from 'react-relay'
 import type {ReflectionGroupTitleEditor_meeting$key} from '../../__generated__/ReflectionGroupTitleEditor_meeting.graphql'
 import type {ReflectionGroupTitleEditor_reflectionGroup$key} from '../../__generated__/ReflectionGroupTitleEditor_reflectionGroup.graphql'
 import useAtmosphere from '../../hooks/useAtmosphere'
 import useMutationProps from '../../hooks/useMutationProps'
+import useTypedText from '../../hooks/useTypedText'
 import UpdateReflectionGroupTitleMutation from '../../mutations/UpdateReflectionGroupTitleMutation'
 import {cn} from '../../ui/cn'
-import {RETRO_TOPIC_LABEL} from '../../utils/constants'
 import StyledError from '../StyledError'
-import MarqueeText from './MarqueeText'
+import ReflectionGroupTitleInput from './ReflectionGroupTitleInput'
+import ReflectionGroupTitleText from './ReflectionGroupTitleText'
+
+const TITLE_LINE_HEIGHT = 20
 
 interface Props {
   isExpanded: boolean
+  isPending?: boolean
   reflectionGroup: ReflectionGroupTitleEditor_reflectionGroup$key
   readOnly: boolean
   meeting: ReflectionGroupTitleEditor_meeting$key
-  titleInputRef: RefObject<HTMLInputElement | null>
+  onLineCountChange?: (lineCount: number) => void
 }
 
 const getValidationError = (
@@ -45,9 +49,10 @@ const ReflectionGroupTitleEditor = (props: Props) => {
   const {
     meeting: meetingRef,
     reflectionGroup: reflectionGroupRef,
-    titleInputRef,
     isExpanded,
-    readOnly
+    isPending = false,
+    readOnly,
+    onLineCountChange
   } = props
   const reflectionGroup = useFragment(
     graphql`
@@ -73,33 +78,55 @@ const ReflectionGroupTitleEditor = (props: Props) => {
   const {id: reflectionGroupId, title} = reflectionGroup
   const dirtyRef = useRef(false)
   const initialTitleRef = useRef(title)
+  const measuredRef = useRef<HTMLDivElement>(null)
   const [isEditing, setIsEditing] = useState(false)
+  const [typedTitle, setTypedTitle] = useTypedText(title ?? '', {
+    initialText: isPending ? '' : (title ?? ''),
+    isHeld: isPending,
+    isInstant: isEditing
+  })
 
-  const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const title = e.target.value
-    commitLocalUpdate(atmosphere, (store) => {
-      const reflectionGroup = store.get(reflectionGroupId)
-      if (!reflectionGroup) return
-      reflectionGroup.setValue(title, 'title')
+  useEffect(() => {
+    const measuredEl = measuredRef.current
+    if (!measuredEl || !onLineCountChange) return
+    const observer = new ResizeObserver(() => {
+      onLineCountChange(Math.max(1, Math.round(measuredEl.clientHeight / TITLE_LINE_HEIGHT)))
     })
+    observer.observe(measuredEl)
+    return () => observer.disconnect()
+  }, [onLineCountChange])
+
+  const setLocalTitle = (nextTitle: string | null) => {
+    commitLocalUpdate(atmosphere, (store) => {
+      store.get(reflectionGroupId)?.setValue(nextTitle, 'title')
+    })
+  }
+
+  const startEditing = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    initialTitleRef.current = title
+    setIsEditing(true)
+  }
+
+  const onChange = (nextTitle: string) => {
+    setLocalTitle(nextTitle)
     if (!dirtyRef.current) return
-    const normalizedTitle = title.trim()
-    const validationError = getValidationError(normalizedTitle, reflectionGroups, reflectionGroupId)
+    const validationError = getValidationError(
+      nextTitle.trim(),
+      reflectionGroups,
+      reflectionGroupId
+    )
     if (!validationError) {
-      if (error) {
-        onCompleted()
-      }
+      if (error) onCompleted()
     } else {
       onError(new Error(validationError))
     }
   }
 
-  const onSubmit = (e: React.FormEvent<HTMLInputElement | HTMLFormElement>) => {
-    e.preventDefault()
+  const submit = () => {
     setIsEditing(false)
     if (submitting || title === initialTitleRef.current || !title) return
     initialTitleRef.current = title
-    // validate
     dirtyRef.current = true
     const normalizedTitle = title.trim()
     const validationError = getValidationError(normalizedTitle, reflectionGroups, reflectionGroupId)
@@ -107,7 +134,6 @@ const ReflectionGroupTitleEditor = (props: Props) => {
       onError(new Error(validationError))
       return
     }
-    titleInputRef.current?.blur()
     submitMutation()
     UpdateReflectionGroupTitleMutation(
       atmosphere,
@@ -116,52 +142,58 @@ const ReflectionGroupTitleEditor = (props: Props) => {
     )
   }
 
-  const onKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key !== 'Enter' || e.shiftKey) return
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    // Enter and Escape belong to the IME while it's composing
+    if (e.nativeEvent.isComposing) return
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      const initialTitle = initialTitleRef.current ?? null
+      setLocalTitle(initialTitle)
+      setTypedTitle(initialTitle ?? '')
+      setIsEditing(false)
+      return
+    }
+    if (e.key !== 'Enter') return
     e.preventDefault()
-    onSubmit(e as any)
+    e.currentTarget.blur()
   }
 
+  const textClass = 'font-sans font-semibold text-[15px] text-fg-primary leading-5'
+  const titleText = (
+    <ReflectionGroupTitleText
+      isExpanded={isExpanded}
+      isPending={isPending}
+      title={title ?? ''}
+      typedTitle={typedTitle}
+    />
+  )
   return (
-    <div className='flex items-center'>
-      <div className='flex max-w-full shrink flex-col'>
-        <form className='flex max-w-full shrink' onSubmit={onSubmit}>
-          <div className='relative w-[172px]'>
-            {!isEditing && (
-              <MarqueeText
-                title={title || ''}
-                isExpanded={isExpanded}
-                readOnly={readOnly}
-                onActivateEdit={() => {
-                  setIsEditing(true)
-                  titleInputRef.current?.select()
-                }}
-              />
+    <div className='flex min-w-0 flex-1 flex-col'>
+      <div ref={measuredRef} className='min-h-5 min-w-0'>
+        {isEditing ? (
+          <ReflectionGroupTitleInput
+            className={textClass}
+            title={title ?? ''}
+            onBlur={submit}
+            onChange={onChange}
+            onKeyDown={onKeyDown}
+          />
+        ) : readOnly || isPending ? (
+          <div className={textClass}>{titleText}</div>
+        ) : (
+          <button
+            type='button'
+            onClick={startEditing}
+            className={cn(
+              textClass,
+              '-mx-1 block w-[calc(100%+8px)] cursor-text rounded-sm border-0 bg-transparent px-1 text-left'
             )}
-            <input
-              className={cn(
-                'm-0 block w-[172px] appearance-none rounded-sm border-0 font-sans outline-0',
-                'px-[.4375rem] py-[.3125rem] text-sm leading-5',
-                'bg-transparent text-left font-semibold shadow-none transition-all duration-200',
-                isExpanded ? 'text-white' : 'text-fg-primary',
-                readOnly ? 'cursor-default' : 'cursor-text'
-              )}
-              onBlur={onSubmit}
-              onChange={onChange}
-              onFocus={() => setIsEditing(true)}
-              onKeyPress={onKeyPress}
-              placeholder={RETRO_TOPIC_LABEL}
-              readOnly={readOnly}
-              ref={titleInputRef}
-              maxLength={200}
-              type='text'
-              value={title || ''}
-              style={!isEditing ? {opacity: 0} : undefined}
-            />
-          </div>
-        </form>
-        {error && <StyledError>{error.message}</StyledError>}
+          >
+            {titleText}
+          </button>
+        )}
       </div>
+      {error && <StyledError>{error.message}</StyledError>}
     </div>
   )
 }

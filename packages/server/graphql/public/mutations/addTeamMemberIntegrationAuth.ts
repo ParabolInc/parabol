@@ -118,29 +118,43 @@ const addTeamMemberIntegrationAuth: MutationResolvers['addTeamMemberIntegrationA
   }
 
   // RESOLUTION
-  const auth = await pg
-    .insertInto('TeamMemberIntegrationAuth')
-    .values({
-      ...tokenMetadata,
-      providerId: providerDbId,
-      service: providerService,
-      teamId,
-      userId: viewerId,
-      ...(providerUserId !== null && {providerUserId}),
-      ...(meta !== null && {meta})
-    })
-    .onConflict((oc) =>
-      oc.columns(['userId', 'teamId', 'service']).doUpdateSet({
+  const auth = await pg.transaction().execute(async (trx) => {
+    // the lock lasts until the login is saved, so a server change either fails this check or deactivates the login
+    const currentProvider = await trx
+      .selectFrom('IntegrationProvider')
+      .select('serverBaseUrl')
+      .where('id', '=', providerDbId)
+      .forShare()
+      .executeTakeFirst()
+    if (currentProvider?.serverBaseUrl !== integrationProvider.serverBaseUrl) {
+      throw new GraphQLError('The server for this integration changed. Please connect again', {
+        extensions: {code: 'CONFLICT'}
+      })
+    }
+    return trx
+      .insertInto('TeamMemberIntegrationAuth')
+      .values({
         ...tokenMetadata,
         providerId: providerDbId,
-        isActive: true,
-        expiredAt: null,
+        service: providerService,
+        teamId,
+        userId: viewerId,
         ...(providerUserId !== null && {providerUserId}),
         ...(meta !== null && {meta})
       })
-    )
-    .returning('id')
-    .executeTakeFirst()
+      .onConflict((oc) =>
+        oc.columns(['userId', 'teamId', 'service']).doUpdateSet({
+          ...tokenMetadata,
+          providerId: providerDbId,
+          isActive: true,
+          expiredAt: null,
+          ...(providerUserId !== null && {providerUserId}),
+          ...(meta !== null && {meta})
+        })
+      )
+      .returning('id')
+      .executeTakeFirst()
+  })
   const authId = auth?.id
   if (!authId) {
     throw new GraphQLError('Failed to insert TeamMemberIntegrationAuth', {

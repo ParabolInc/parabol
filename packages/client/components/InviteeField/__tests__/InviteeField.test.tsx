@@ -117,6 +117,9 @@ test('an empty query highlights nothing until ArrowDown, and the footer describe
   pressKey('ArrowDown')
   expect(getInput().getAttribute('aria-activedescendant')).toBe(getOption('Wen Chen').id)
   expect(getFooter().querySelector('kbd')?.textContent).toBe('Enter')
+  expect(getFooter().querySelector('kbd')?.className).toBe(
+    'inline-flex h-[18px] items-center rounded-sm border border-hairline-strong px-[5px] font-sans font-semibold text-[11px] text-fg-primary'
+  )
   expect(getFooter().lastElementChild?.textContent).toBe('adds Wen Chen')
   pressKey('Enter')
   expect(getDraftEmails()).toEqual(['wchen@kestrel.io'])

@@ -233,15 +233,9 @@ class ClientGraphQLServer extends (EventEmitter as GQLDemoEmitter) {
     reflectionsContent: string[],
     titleIsUserDefined = false
   ) {
-    const loadingTitle = ''
-    reflectionGroup.smartTitle = loadingTitle
-    if (!titleIsUserDefined) {
-      reflectionGroup.title = loadingTitle
-    }
-
     try {
       const aiTitle = await getDemoTitles(reflectionsContent)
-      if (aiTitle && aiTitle !== loadingTitle) {
+      if (aiTitle) {
         reflectionGroup.smartTitle = aiTitle
         if (!titleIsUserDefined) {
           reflectionGroup.title = aiTitle
@@ -916,14 +910,9 @@ class ClientGraphQLServer extends (EventEmitter as GQLDemoEmitter) {
         const titleIsUserDefined = reflectionGroup.smartTitle !== reflectionGroup.title
         if (!titleIsUserDefined) {
           const reflectionsContent = reflectionsInGroup.map((r) => r.content)
-          // Set loading state
-          const loadingTitle = ''
-          reflectionGroup.smartTitle = loadingTitle
-          reflectionGroup.title = loadingTitle
-
           getDemoTitles(reflectionsContent)
             .then((aiTitle) => {
-              if (aiTitle && aiTitle !== loadingTitle) {
+              if (aiTitle) {
                 reflectionGroup.smartTitle = aiTitle
                 reflectionGroup.title = aiTitle
                 this.emit(SubscriptionChannel.MEETING, {
@@ -1230,6 +1219,7 @@ class ClientGraphQLServer extends (EventEmitter as GQLDemoEmitter) {
           __typename: 'RetroReflectionGroup',
           id: newReflectionGroupId,
           reflectionGroupId: newReflectionGroupId,
+          smartTitle: null,
           title: null,
           voteCount: 0,
           viewerVoteCount: 0,

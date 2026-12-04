@@ -26,7 +26,14 @@ const TopBarAvatar = (props: Props) => {
     `,
     viewerRef
   )
-  const userAvatar = viewer?.picture ?? defaultUserAvatar
+  if (!viewer) {
+    return (
+      <div className='ml-2 p-1'>
+        <div className='h-10 w-10 rounded-full bg-search-bg' />
+      </div>
+    )
+  }
+  const userAvatar = viewer.picture ?? defaultUserAvatar
   return (
     <Menu
       trigger={
@@ -39,11 +46,9 @@ const TopBarAvatar = (props: Props) => {
         </button>
       }
     >
-      {viewer && (
-        <Suspense fallback={null}>
-          <StandardHubUserMenu viewerRef={viewer} />
-        </Suspense>
-      )}
+      <Suspense fallback={null}>
+        <StandardHubUserMenu viewerRef={viewer} />
+      </Suspense>
     </Menu>
   )
 }

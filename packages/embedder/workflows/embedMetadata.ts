@@ -10,7 +10,7 @@ import {getTSV} from '../getSupportedLanguages'
 import {createEmbeddingTextFrom, isEmbeddingOutdated} from '../indexing/createEmbeddingTextFrom'
 import numberVectorToString from '../indexing/numberVectorToString'
 import {JobQueueError} from '../JobQueueError'
-import type {getSimilarRetroTopics} from './getSimilarRetroTopics'
+import type {findRelatedDiscussions} from './findRelatedDiscussions'
 
 export const embedMetadata: JobQueueStepRun<
   {
@@ -20,7 +20,7 @@ export const embedMetadata: JobQueueStepRun<
     requestId?: number
     channelName?: `embedderResponse:${string}`
   },
-  ParentJob<typeof getSimilarRetroTopics>
+  ParentJob<typeof findRelatedDiscussions>
 > = async (context) => {
   const {data, dataLoader} = context
   const pg = getKysely()
@@ -43,9 +43,7 @@ export const embedMetadata: JobQueueStepRun<
 
   if (updateFullText) {
     try {
-      const {body: fullText, language} = await createEmbeddingTextFrom(metadata, dataLoader, {
-        discussionText: embeddingModel.discussionText
-      })
+      const {body: fullText, language} = await createEmbeddingTextFrom(metadata, dataLoader)
       metadata.fullText = fullText
       metadata.language = language!
       if (modelId === activeEmbeddingModelId) {

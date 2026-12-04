@@ -6,8 +6,20 @@ Object.assign(globalThis, {__APP_VERSION__: 'test'})
 // SSRF_ALLOWED_HOSTS is read when fetchUntrusted loads, and the loopback fixture needs it
 process.env.SSRF_ALLOWED_HOSTS = '127.0.0.1'
 
-// Loaded here, after the two lines above, and outside any hook: metascraper is slow to load cold
+// Loaded here, after the two lines above, and outside any hook: metascraper is slow to load cold,
+// and the resolver only loads its rules & cheerio on the first scrape, so they load here too
 const {resolveOpenGraph} = require('../openGraphResolver') as typeof import('../openGraphResolver')
+for (const moduleName of [
+  'metascraper',
+  'metascraper-title',
+  'metascraper-description',
+  'metascraper-image',
+  'metascraper-logo',
+  'metascraper-publisher',
+  'cheerio'
+]) {
+  require(moduleName)
+}
 
 const HEAD = `<!doctype html><html><head>
 <title>Fallback Title</title>
@@ -34,9 +46,9 @@ const CAFE_IN_WINDOWS_1252_WITH_META = Buffer.from(
 )
 const CAFE_IN_UTF8 = '<html><head><title>Café</title></head><body></body></html>'
 
-const PARAGRAPH = '<p>filler</p>'
+const FILLER_TEXT = 'filler text '
 // The resolver stops reading at 512KB, so this body runs well past it
-const PARAGRAPHS_PER_CHUNK = 5000
+const FILLER_TEXTS_PER_CHUNK = 5000
 const CHUNKS = 20
 
 describe('resolveOpenGraph', () => {
@@ -48,9 +60,9 @@ describe('resolveOpenGraph', () => {
       switch (req.url) {
         case '/long-page':
           res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'})
-          res.write(HEAD)
-          for (let i = 0; i < CHUNKS; i++) res.write(PARAGRAPH.repeat(PARAGRAPHS_PER_CHUNK))
-          return res.end('</body></html>')
+          res.write(`${HEAD}<p>`)
+          for (let i = 0; i < CHUNKS; i++) res.write(FILLER_TEXT.repeat(FILLER_TEXTS_PER_CHUNK))
+          return res.end('</p></body></html>')
         case '/logo-alt':
           res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'})
           return res.end(LOGO_ALT_PAGE)

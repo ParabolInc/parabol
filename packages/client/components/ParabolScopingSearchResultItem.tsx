@@ -1,5 +1,5 @@
 import graphql from 'babel-plugin-relay/macro'
-import {useRef} from 'react'
+import {useEffect, useRef} from 'react'
 import {useFragment} from 'react-relay'
 import useAtmosphere from '~/hooks/useAtmosphere'
 import useScrollIntoView from '~/hooks/useScrollIntoVIew'
@@ -90,6 +90,10 @@ const ParabolScopingSearchResultItem = (props: Props) => {
     }
     UpdateTaskMutation(atmosphere, {updatedTask}, {})
   }
+
+  useEffect(() => {
+    if (isEditingThisItem) editor?.commands.focus()
+  }, [editor])
 
   const ref = useRef<HTMLDivElement>(null)
   useScrollIntoView(ref, isEditingThisItem)

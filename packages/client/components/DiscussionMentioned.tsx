@@ -5,7 +5,7 @@ import NotificationAction from '~/components/NotificationAction'
 import type {DiscussionMentioned_notification$key} from '../__generated__/DiscussionMentioned_notification.graphql'
 import {useTipTapCommentEditor} from '../hooks/useTipTapCommentEditor'
 import anonymousAvatar from '../styles/theme/images/anonymous-avatar.svg'
-import fromStageIdToUrl from '../utils/meetings/fromStageIdToUrl'
+import getMentionedDiscussionHref from '../utils/meetings/getMentionedDiscussionHref'
 import NotificationTemplate from './NotificationTemplate'
 import {TipTapEditor} from './TipTapEditor/TipTapEditor'
 
@@ -48,15 +48,10 @@ const DiscussionMentioned = (props: Props) => {
   const {stage} = discussion
   const {id: meetingId, name: meetingName} = meeting
 
-  const directUrl = stage ? fromStageIdToUrl(stage.id, meeting) : `/meet/${meetingId}`
+  const href = getMentionedDiscussionHref(meetingId, meeting, stage)
 
   const goThere = () => {
-    navigate({
-      href:
-        stage?.__typename === 'TeamPromptResponseStage'
-          ? `${directUrl}?stageId=${encodeURIComponent(stage.id)}`
-          : directUrl
-    })
+    navigate({href})
   }
 
   const {editor} = useTipTapCommentEditor(comment.content, {

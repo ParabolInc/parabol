@@ -262,7 +262,7 @@ const fetchOnce = async (
  * Read a body with a hard size cap. Always settles the stream so keepAlive sockets are released
  * rather than left half-read in the pool.
  */
-const readBodyCapped = async (
+export const readBodyCapped = async (
   body: ReadableStream<Uint8Array> | null,
   maxSize: number,
   onOverflow: 'throw' | 'truncate' = 'throw'

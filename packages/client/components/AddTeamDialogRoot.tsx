@@ -4,7 +4,6 @@ import addTeamDialogQuery, {
 } from '../__generated__/AddTeamDialogQuery.graphql'
 import useQueryLoaderNow from '../hooks/useQueryLoaderNow'
 import getInviteeMeetingsWindow from '../utils/getInviteeMeetingsWindow'
-import {Loader} from '../utils/relay/renderLoader'
 import AddTeamDialog from './AddTeamDialog'
 
 interface Props {
@@ -24,7 +23,7 @@ const AddTeamDialogRoot = (props: Props) => {
   })
 
   return (
-    <Suspense fallback={<Loader />}>
+    <Suspense fallback={null}>
       {queryRef && (
         <AddTeamDialog
           onTeamAdded={onTeamAdded}

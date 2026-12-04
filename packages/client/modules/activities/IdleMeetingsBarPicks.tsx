@@ -1,7 +1,7 @@
 import type {RefObject} from 'react'
 import {Button} from '../../ui/Button/Button'
 import {cn} from '../../ui/cn'
-import focusOutlineClassName from './focusOutlineClassName'
+import focusOutlineClassName from '../../ui/focusOutlineClassName'
 import type {IdleBarCopy} from './getIdleBarCopy'
 
 interface Props {

@@ -1,9 +1,6 @@
 import {GraphQLError} from 'graphql'
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
-import removeTeamsLimitObjects from '../../../billing/helpers/removeTeamsLimitObjects'
-import type Team from '../../../database/types/Team'
 import publishUnreadCount from '../../../notifications/publishUnreadCount'
-import type {User} from '../../../postgres/types'
 import safeArchiveTeam from '../../../safeMutations/safeArchiveTeam'
 import publish from '../../../utils/publish'
 import isValid from '../../isValid'
@@ -32,32 +29,22 @@ const archiveOrganization: MutationResolvers['archiveOrganization'] = async (
   // RESOLUTION
   const teams = await dataLoader.get('teamsByOrgIds').load(orgId)
   const teamIds = teams.map(({id}) => id)
-  const teamArchiveResults = (await Promise.all(
-    teamIds.map((teamId: string) => safeArchiveTeam(teamId, dataLoader))
-  )) as any
+  const teamArchiveResults = await Promise.all(
+    teamIds.map((teamId) => safeArchiveTeam(teamId, dataLoader))
+  )
   const allRemovedSuggestedActionIds = [] as string[]
   const allUserIds = [] as string[]
 
-  teamArchiveResults.forEach(
-    ({
-      team,
-      users,
-      removedSuggestedActionIds
-    }: {
-      team: Team
-      users: User[]
-      removedSuggestedActionIds: string[]
-    }) => {
-      if (!team) return
-      const userIds = users.map(({id}) => id)
-      allUserIds.push(...userIds)
-      allRemovedSuggestedActionIds.push(...removedSuggestedActionIds)
-    }
-  )
+  teamArchiveResults.forEach(({team, users, removedSuggestedActionIds}) => {
+    if (!team) return
+    const userIds = users.filter(isValid).map(({id}) => id)
+    allUserIds.push(...userIds)
+    allRemovedSuggestedActionIds.push(...removedSuggestedActionIds)
+  })
 
   const uniqueUserIds = Array.from(new Set(allUserIds))
 
-  await Promise.all([removeAllUsersFromOrg(orgId), removeTeamsLimitObjects(orgId, dataLoader)])
+  await removeAllUsersFromOrg(orgId)
 
   const data = {
     orgId,

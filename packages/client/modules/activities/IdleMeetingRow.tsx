@@ -3,6 +3,7 @@ import {useFragment} from 'react-relay'
 import type {IdleMeetingRow_meeting$key} from '../../__generated__/IdleMeetingRow_meeting.graphql'
 import {Checkbox} from '../../ui/Checkbox/Checkbox'
 import {cn} from '../../ui/cn'
+import pickedRowClassName from '../../ui/pickedRowClassName'
 import getStoppedAtLabel from './getStoppedAtLabel'
 import IdleMeetingCell from './IdleMeetingCell'
 import IdleMeetingContents from './IdleMeetingContents'
@@ -66,7 +67,7 @@ const IdleMeetingRow = (props: Props) => {
         idleTableColumns,
         'fuzzy-tablet:min-h-12 fuzzy-tablet:items-center fuzzy-tablet:gap-y-0 gap-y-1 border-hairline border-t fuzzy-tablet:py-1.5 py-3 pr-3',
         isLocked ? 'cursor-default' : 'cursor-pointer',
-        isPicked && 'bg-surface-row-picked shadow-[inset_3px_0_0_var(--color-accent-active)]',
+        isPicked && pickedRowClassName,
         isLocked && !isPicked && 'opacity-50'
       )}
     >

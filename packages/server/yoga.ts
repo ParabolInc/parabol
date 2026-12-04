@@ -37,6 +37,7 @@ import {useErrorLogging} from './utils/useErrorLogging'
 import {useNestedSchemaFallback} from './utils/useNestedSchemaFallback'
 import {useRemoveDuplicateTransferEncoding} from './utils/useRemoveDuplicateTransferEncoding'
 import {useSchemaLink} from './utils/useSchemaLink'
+import {useSocketSubscriptions} from './utils/useSocketSubscriptions'
 import {useVendorWait} from './utils/vendorWait'
 
 type OperationResolvers = QueryResolvers & MutationResolvers
@@ -126,6 +127,7 @@ const MAX_REQUEST_BODY_SIZE = MAX_FILE_SIZE_PAID + 1_000_000
 
 export const yoga = createYoga<ServerContext, UserContext>({
   graphqlEndpoint: '/graphql',
+  cors: false,
   landingPage: false,
   logging: Logger,
   maskedErrors: {maskError: maskErrorWithTraceId},
@@ -136,6 +138,9 @@ export const yoga = createYoga<ServerContext, UserContext>({
     useNestedSchemaFallback(),
     useDisposeDataloader,
     useAPIAccess(),
+    // after useAPIAccess, which tells an access token why it can't subscribe, and before useErrorLogging and useTracing,
+    // so a refused subscription never starts a trace span that only its subscribe would end
+    useSocketSubscriptions,
     useCurrentTeamIds(),
     useArmor(),
     useAuditLogs({

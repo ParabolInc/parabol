@@ -4,12 +4,10 @@ import {positionAfter} from '../../../../client/shared/sortOrder'
 import PokerTemplate from '../../../database/types/PokerTemplate'
 import generateUID from '../../../generateUID'
 import getKysely from '../../../postgres/getKysely'
-import decrementFreeTemplatesRemaining from '../../../postgres/queries/decrementFreeTemplatesRemaining'
 import {getUserId, isTeamMember, isUserInOrg} from '../../../utils/authorization'
-import getUserDetail from '../../../utils/getUserDetail'
 import publish from '../../../utils/publish'
-import {getFeatureTier} from '../../types/helpers/getFeatureTier'
 import type {MutationResolvers} from '../resolverTypes'
+import claimFreeTemplate from './helpers/claimFreeTemplate'
 
 const addPokerTemplate: MutationResolvers['addPokerTemplate'] = async (
   _source,
@@ -30,20 +28,10 @@ const addPokerTemplate: MutationResolvers['addPokerTemplate'] = async (
     throw new GraphQLError('Team not found', {extensions: {code: 'NOT_FOUND'}})
   }
   const org = await dataLoader.get('organizations').loadNonNull(viewerTeam.orgId)
-  const freeTemplatesRemaining = await getUserDetail(
-    viewerId,
-    'freeCustomPokerTemplatesRemaining',
-    dataLoader
-  )
-  if (getFeatureTier(org) === 'starter' && freeTemplatesRemaining === 0) {
-    throw new GraphQLError('You have reached the limit of free custom templates.', {
-      extensions: {code: 'UPGRADE_REQUIRED'}
-    })
-  }
   let data
   if (parentTemplateId) {
     const parentTemplate = await dataLoader.get('meetingTemplates').load(parentTemplateId)
-    if (!parentTemplate) {
+    if (!parentTemplate || !parentTemplate.isActive || parentTemplate.type !== 'poker') {
       throw new GraphQLError('Parent template not found', {extensions: {code: 'NOT_FOUND'}})
     }
     const {name, scope} = parentTemplate
@@ -85,14 +73,12 @@ const addPokerTemplate: MutationResolvers['addPokerTemplate'] = async (
       teamId,
       templateId: newTemplate.id
     }))
-    await Promise.all([
-      getKysely()
-        .with('MeetingTemplateInsert', (qc) => qc.insertInto('MeetingTemplate').values(newTemplate))
-        .insertInto('TemplateDimension')
-        .values(newTemplateDimensions)
-        .execute(),
-      decrementFreeTemplatesRemaining(viewerId, 'freeCustomPokerTemplatesRemaining')
-    ])
+    await claimFreeTemplate(viewerId, 'freeCustomPokerTemplatesRemaining', org)
+    await getKysely()
+      .with('MeetingTemplateInsert', (qc) => qc.insertInto('MeetingTemplate').values(newTemplate))
+      .insertInto('TemplateDimension')
+      .values(newTemplateDimensions)
+      .execute()
     dataLoader.clearAll(['users', 'userDetails', 'meetingTemplates', 'templateDimensions'])
     data = {templateId: newTemplate.id}
   } else {
@@ -108,22 +94,20 @@ const addPokerTemplate: MutationResolvers['addPokerTemplate'] = async (
     })
     const templateId = newTemplate.id
 
-    await Promise.all([
-      getKysely()
-        .with('MeetingTemplateInsert', (qc) => qc.insertInto('MeetingTemplate').values(newTemplate))
-        .insertInto('TemplateDimension')
-        .values({
-          id: generateUID(),
-          scaleId: SprintPokerDefaults.DEFAULT_SCALE_ID,
-          description: '',
-          sortOrder: positionAfter(''),
-          name: '*New Dimension',
-          teamId,
-          templateId
-        })
-        .execute(),
-      decrementFreeTemplatesRemaining(viewerId, 'freeCustomPokerTemplatesRemaining')
-    ])
+    await claimFreeTemplate(viewerId, 'freeCustomPokerTemplatesRemaining', org)
+    await getKysely()
+      .with('MeetingTemplateInsert', (qc) => qc.insertInto('MeetingTemplate').values(newTemplate))
+      .insertInto('TemplateDimension')
+      .values({
+        id: generateUID(),
+        scaleId: SprintPokerDefaults.DEFAULT_SCALE_ID,
+        description: '',
+        sortOrder: positionAfter(''),
+        name: '*New Dimension',
+        teamId,
+        templateId
+      })
+      .execute()
     dataLoader.clearAll(['users', 'userDetails', 'meetingTemplates', 'templateDimensions'])
     data = {templateId}
   }

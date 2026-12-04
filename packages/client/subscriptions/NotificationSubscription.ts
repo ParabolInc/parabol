@@ -75,6 +75,11 @@ const subscription = graphql`
       AddedNotification {
         addedNotification {
           ...NotificationPicker_notification @relay(mask: false)
+          ...NotificationListRow_notification @relay(mask: false)
+        }
+        user {
+          id
+          unreadNotificationCount
         }
         ...popNotificationToast_notification @relay(mask: false)
       }
@@ -84,6 +89,10 @@ const subscription = graphql`
       UpdatedNotification {
         updatedNotification {
           ...NotificationPicker_notification @relay(mask: false)
+        }
+        user {
+          id
+          unreadNotificationCount
         }
         ...updateNotificationToast_notification @relay(mask: false)
       }

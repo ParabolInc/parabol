@@ -16,11 +16,19 @@ const SUBSCRIPTIONS = [
   `subscription TeamEvents { teamSubscription { fieldName } }`
 ]
 
-const REFUSED_STREAM = {
+const ACCESS_TOKEN_REFUSED_STREAM = {
   isComplete: true,
   errors: [{message: 'Access tokens can’t open subscriptions', extensions: {code: 'FORBIDDEN'}}]
 }
-const OPEN_STREAM = {isComplete: false, errors: []}
+const WEBSOCKET_REQUIRED_STREAM = {
+  isComplete: true,
+  errors: [
+    {
+      message: 'Subscriptions are only available over a websocket',
+      extensions: {code: 'BAD_USER_INPUT'}
+    }
+  ]
+}
 
 const STREAM_WINDOW_MS = 1500
 
@@ -72,7 +80,7 @@ test('a token limited to one team cannot open a subscription over HTTP', async (
   const streams = await Promise.all(
     SUBSCRIPTIONS.map((query) => openEventStream(query, subscriptionVariables, limitedToken))
   )
-  expect(streams).toMatchObject(SUBSCRIPTIONS.map(() => REFUSED_STREAM))
+  expect(streams).toMatchObject(SUBSCRIPTIONS.map(() => ACCESS_TOKEN_REFUSED_STREAM))
 })
 
 test('an unrestricted token cannot open a subscription over HTTP either', async () => {
@@ -81,14 +89,14 @@ test('an unrestricted token cannot open a subscription over HTTP either', async 
   const streams = await Promise.all(
     SUBSCRIPTIONS.map((query) => openEventStream(query, subscriptionVariables, unrestrictedToken))
   )
-  expect(streams).toMatchObject(SUBSCRIPTIONS.map(() => REFUSED_STREAM))
+  expect(streams).toMatchObject(SUBSCRIPTIONS.map(() => ACCESS_TOKEN_REFUSED_STREAM))
 })
 
-test('a session still opens every subscription over HTTP', async () => {
+test('a bearer session is refused over HTTP for not using a websocket, not as an access token', async () => {
   const {member, subscriptionVariables} = await setUpMeetingMember()
   const sessionToken = await tokenFor(member.userId)
   const streams = await Promise.all(
     SUBSCRIPTIONS.map((query) => openEventStream(query, subscriptionVariables, sessionToken))
   )
-  expect(streams).toEqual(SUBSCRIPTIONS.map(() => OPEN_STREAM))
+  expect(streams).toMatchObject(SUBSCRIPTIONS.map(() => WEBSOCKET_REQUIRED_STREAM))
 })

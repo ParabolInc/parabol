@@ -1,5 +1,4 @@
 import graphql from 'babel-plugin-relay/macro'
-import dayjs from 'dayjs'
 import {useFragment} from 'react-relay'
 import type {TeamHealthIntroPhase_meeting$key} from '~/__generated__/TeamHealthIntroPhase_meeting.graphql'
 import type {TeamHealthIntroPhase_retroMeeting$key} from '~/__generated__/TeamHealthIntroPhase_retroMeeting.graphql'
@@ -9,6 +8,7 @@ import {Button} from '../../ui/Button/Button'
 import {isNotNull} from '../../utils/predicates'
 import RetroTeamHealthStart from '../RetroTeamHealth/RetroTeamHealthStart'
 import CurrentTeamHealthStreak from './CurrentTeamHealthStreak'
+import getTeamHealthClosesAt from './getTeamHealthClosesAt'
 import {getTeamHealthRespondents} from './getTeamHealthRespondents'
 import TeamHealthProgress from './TeamHealthProgress'
 import TeamHealthReminderPrompt from './TeamHealthReminderPrompt'
@@ -136,7 +136,7 @@ const TeamHealthIntroPhase = (props: Props) => {
         {meetingSeriesId && scheduledEndTime && (
           <div className='mt-4 flex items-center gap-2 rounded-full bg-surface-well px-4 py-2 font-semibold text-fg-secondary text-sm'>
             <Schedule fontSize='small' />
-            Open until {dayjs(scheduledEndTime).format('ddd h:mm A')} · auto-reveals at close
+            Open until {getTeamHealthClosesAt(scheduledEndTime)} · auto-reveals at close
           </div>
         )}
         <TeamHealthReminderPrompt meeting={meeting} />

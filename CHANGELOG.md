@@ -5,6 +5,85 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 This CHANGELOG follows conventions [outlined here](http://keepachangelog.com/).
 
+## [16.15.1](https://github.com/ParabolInc/parabol/compare/v16.15.0...v16.15.1) (2026-12-04)
+
+
+### Fixed
+
+* **client:** open a suggested group's Group button from its title and keep it steady between cards ([#14544](https://github.com/ParabolInc/parabol/issues/14544)) ([7bc95a2](https://github.com/ParabolInc/parabol/commit/7bc95a27f389c0ea2d7f7978fe1d4bb4876da477))
+
+## [16.15.0](https://github.com/ParabolInc/parabol/compare/v16.14.1...v16.15.0) (2026-12-04)
+
+
+### Added
+
+* **client:** show reflection groups as headline cards ([#14533](https://github.com/ParabolInc/parabol/issues/14533)) ([d31052e](https://github.com/ParabolInc/parabol/commit/d31052ee15c4514459039ab3581e9f45dfdcd9b5))
+* **notifications:** Notifications in the nav, with its unread count ([#14541](https://github.com/ParabolInc/parabol/issues/14541)) ([3acff57](https://github.com/ParabolInc/parabol/commit/3acff57b24fa8cf601a5c5a673fee1b9a7924635))
+* **notifications:** read and act on notifications in a detail pane ([#14530](https://github.com/ParabolInc/parabol/issues/14530)) ([db97a6e](https://github.com/ParabolInc/parabol/commit/db97a6ebfe7677443e3fc29437b60643df212699))
+* **notifications:** the Notifications page and its Inbox, behind its flag ([#14522](https://github.com/ParabolInc/parabol/issues/14522)) ([0178b9d](https://github.com/ParabolInc/parabol/commit/0178b9d25f265792c4b041c854b1dcdbff575c31))
+
+
+### Fixed
+
+* **client:** keep the facilitator on Discuss after the first Vote completion ([#14536](https://github.com/ParabolInc/parabol/issues/14536)) ([9472d84](https://github.com/ParabolInc/parabol/commit/9472d84a76ab0e3eb1630e953a211cb5de027aae))
+* **client:** load a link's page when the pointer rests on it ([#14538](https://github.com/ParabolInc/parabol/issues/14538)) ([27bf263](https://github.com/ParabolInc/parabol/commit/27bf263cadbfbd9ec8888993de1f8b293480d1cf))
+* **client:** load the Add Team dialog and billing leader menu only when wanted ([#14540](https://github.com/ParabolInc/parabol/issues/14540)) ([4a5c4a5](https://github.com/ParabolInc/parabol/commit/4a5c4a5c16e5345f996e8ddc3d512969d7cfc4a6))
+* **server:** encode at most two uploaded images at a time and shrink them to 4096 px first ([#14534](https://github.com/ParabolInc/parabol/issues/14534)) ([3174122](https://github.com/ParabolInc/parabol/commit/3174122a9160f98ddc5ed8e952568e6269117f01))
+
+
+### Changed
+
+* **ci:** fail Test when the tests run over 40% longer than on master ([#14539](https://github.com/ParabolInc/parabol/issues/14539)) ([38e004c](https://github.com/ParabolInc/parabol/commit/38e004cf603cc51566174e7ae7e70ed6c90c419d))
+
+## [16.14.1](https://github.com/ParabolInc/parabol/compare/v16.14.0...v16.14.1) (2026-12-03)
+
+
+### Fixed
+
+* check integration server addresses and provider owners ([#14484](https://github.com/ParabolInc/parabol/issues/14484)) ([625d457](https://github.com/ParabolInc/parabol/commit/625d4573cd4bd9fc62022543689544c3224578d6))
+* **client:** give each team tab its own query ([#14523](https://github.com/ParabolInc/parabol/issues/14523)) ([01581ee](https://github.com/ParabolInc/parabol/commit/01581ee9de2f5af3f04ad65f98fac9db20925ab0))
+* **client:** load an organization's teams and integrations only on their tabs ([#14525](https://github.com/ParabolInc/parabol/issues/14525)) ([74fa0fc](https://github.com/ParabolInc/parabol/commit/74fa0fc3b4db60de32bf0a56c9c702aa023d36fc))
+* **client:** load cached pages again after the socket reconnects ([#14529](https://github.com/ParabolInc/parabol/issues/14529)) ([a737975](https://github.com/ParabolInc/parabol/commit/a7379758c0c1e9cd8b42ce447656b5f32e3a7795))
+* **client:** render only the task cards near each column's scroll window ([#14515](https://github.com/ParabolInc/parabol/issues/14515)) ([14c7261](https://github.com/ParabolInc/parabol/commit/14c7261498241ee124266b97cd6ab1f51e586002))
+* **client:** start a meeting's discussion thread as soon as the meeting loads ([#14526](https://github.com/ParabolInc/parabol/issues/14526)) ([d4fe05e](https://github.com/ParabolInc/parabol/commit/d4fe05ee87d0444600273278440111a8a682eb0e))
+* **server:** check the session when a subscription starts ([#14488](https://github.com/ParabolInc/parabol/issues/14488)) ([c3518fd](https://github.com/ParabolInc/parabol/commit/c3518fd3af9346d9dd4cc8cca5132cad947461ed))
+* **server:** claim a free custom template with one conditional write ([#14481](https://github.com/ParabolInc/parabol/issues/14481)) ([34e91e7](https://github.com/ParabolInc/parabol/commit/34e91e741a25440627fdb9146bd7400eea581040))
+* **server:** refuse an access token's subscription before an HTTP one ([#14524](https://github.com/ParabolInc/parabol/issues/14524)) ([c8c8230](https://github.com/ParabolInc/parabol/commit/c8c8230332703ebd412adc048dd58ae920aecb24))
+* **server:** refuse browser requests from other origins ([#14483](https://github.com/ParabolInc/parabol/issues/14483)) ([03ddb1a](https://github.com/ParabolInc/parabol/commit/03ddb1ab03794380cc3d004ad404b3f7ab737410))
+* **server:** store uploads that a browser could run with a generic type ([#14486](https://github.com/ParabolInc/parabol/issues/14486)) ([9801228](https://github.com/ParabolInc/parabol/commit/98012283e00a10a7d2aec4e27bdf76756defe787))
+
+
+### Changed
+
+* **embedder:** retire every embedding model but Harrier and drop their tables ([#14528](https://github.com/ParabolInc/parabol/issues/14528)) ([f032d4c](https://github.com/ParabolInc/parabol/commit/f032d4ceaa31804d10ef988bf36200d19036d6fa))
+* list perf commits under Fixed in the changelog ([#14527](https://github.com/ParabolInc/parabol/issues/14527)) ([2223d3a](https://github.com/ParabolInc/parabol/commit/2223d3a7204550c21cc37d5306933fdfe6028c17))
+* **notifications:** describe meeting notifications for the coming Notifications page ([#14517](https://github.com/ParabolInc/parabol/issues/14517)) ([e1dd9d4](https://github.com/ParabolInc/parabol/commit/e1dd9d49561785bf251643c63ef22914bbebff07))
+* **notifications:** describe team, organization and Page notifications for the coming Notifications page ([#14519](https://github.com/ParabolInc/parabol/issues/14519)) ([2b6a068](https://github.com/ParabolInc/parabol/commit/2b6a0684c09300f4e61901873cb985ebd2165ec0))
+
+## [16.14.0](https://github.com/ParabolInc/parabol/compare/v16.13.0...v16.14.0) (2026-12-03)
+
+
+### Added
+
+* **server:** delete the deprecated autogroup fields ([#14474](https://github.com/ParabolInc/parabol/issues/14474)) ([ad82827](https://github.com/ParabolInc/parabol/commit/ad8282742beeed15215e6e832a45c8a51165e432))
+
+
+### Fixed
+
+* **client:** set the summary print window's title as text ([#14477](https://github.com/ParabolInc/parabol/issues/14477)) ([f0a003a](https://github.com/ParabolInc/parabol/commit/f0a003a6cae5f9bf2d1b15a61dc6b6752b79c4f9))
+* **notifications:** renew expired join requests and show all four card digits ([#14513](https://github.com/ParabolInc/parabol/issues/14513)) ([1f12213](https://github.com/ParabolInc/parabol/commit/1f1221327d6ba09df93199d53d357ade520dab0d))
+* **server:** build the SAML sign-in redirect with URLSearchParams ([#14475](https://github.com/ParabolInc/parabol/issues/14475)) ([e14b08f](https://github.com/ParabolInc/parabol/commit/e14b08f4914b61920e7e1bd443cd2e5e2fcf24f8))
+* **server:** check every segment of /assets and /build paths ([#14476](https://github.com/ParabolInc/parabol/issues/14476)) ([626b6af](https://github.com/ParabolInc/parabol/commit/626b6af8e283be0021f13ff8c8c0b6d286fb3a58))
+* **server:** keep another member's retro votes private ([#14479](https://github.com/ParabolInc/parabol/issues/14479)) ([8eddd51](https://github.com/ParabolInc/parabol/commit/8eddd513e2c51d5e190c59aff0a9623c951da0bb))
+
+
+### Changed
+
+* **client:** draw the dashboard before its data on first loads and sign-in ([#14470](https://github.com/ParabolInc/parabol/issues/14470)) ([0e4cc68](https://github.com/ParabolInc/parabol/commit/0e4cc68eb5594d12eabf2fa6d18f16dec4dc15ab))
+* **client:** link standup mentions by stage ([#14473](https://github.com/ParabolInc/parabol/issues/14473)) ([8ce1f38](https://github.com/ParabolInc/parabol/commit/8ce1f3868d11e8e0b7dda8d7aff92546da61c79a))
+* **client:** read the dashboard's query once, in the dashboard ([#14514](https://github.com/ParabolInc/parabol/issues/14514)) ([3f6bd97](https://github.com/ParabolInc/parabol/commit/3f6bd97b117e8619e39d88a8cfff9ae124edcaf5))
+* **notifications:** remove old mention and teams-limit notifications ([#14516](https://github.com/ParabolInc/parabol/issues/14516)) ([f47e9ce](https://github.com/ParabolInc/parabol/commit/f47e9cee7025d544685bb702146b7f4df3042c8a))
+
 ## [16.13.0](https://github.com/ParabolInc/parabol/compare/v16.12.0...v16.13.0) (2026-12-03)
 
 

@@ -6,10 +6,11 @@ interface Props {
   isActive?: boolean
   label?: ReactNode
   onClick: () => void
+  onPointerEnter?: () => void
 }
 
 const Tab = forwardRef((props: Props, ref: Ref<HTMLButtonElement>) => {
-  const {className, isActive, label, onClick} = props
+  const {className, isActive, label, onClick, onPointerEnter} = props
   return (
     <button
       className={cn(
@@ -18,6 +19,7 @@ const Tab = forwardRef((props: Props, ref: Ref<HTMLButtonElement>) => {
         className
       )}
       onClick={onClick}
+      onPointerEnter={onPointerEnter}
       ref={ref}
     >
       <div className='font-semibold'>{label}</div>

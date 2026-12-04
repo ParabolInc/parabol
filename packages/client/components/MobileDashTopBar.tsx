@@ -3,15 +3,17 @@ import {useFragment} from 'react-relay'
 import {Menu} from '~/ui/icons'
 import type {MobileDashTopBar_query$key} from '../__generated__/MobileDashTopBar_query.graphql'
 import useFeatureLaunch from '../hooks/useFeatureLaunch'
+import useIsNotificationsEnabled from '../hooks/useIsNotificationsEnabled'
 import LaunchMenuGlow from './LaunchMenuGlow'
+import OpenNotifsRedirect from './OpenNotifsRedirect'
 import PlainButton from './PlainButton/PlainButton'
 import TopBarHelp from './TopBarHelp'
-//import TopBarIcon from './TopBarIcon'
+import TopBarIcon from './TopBarIcon'
 import TopBarNotifications from './TopBarNotifications'
 
 interface Props {
   toggle: () => void
-  queryRef: MobileDashTopBar_query$key
+  queryRef: MobileDashTopBar_query$key | null
 }
 
 const MobileDashTopBar = (props: Props) => {
@@ -21,6 +23,7 @@ const MobileDashTopBar = (props: Props) => {
       fragment MobileDashTopBar_query on Query {
         ...TopBarNotifications_query
         viewer {
+          ...useIsNotificationsEnabled_viewer
           pageName
           lastMetAt
         }
@@ -28,9 +31,10 @@ const MobileDashTopBar = (props: Props) => {
     `,
     queryRef
   )
-  const {viewer} = data
+  const viewer = data?.viewer
   const pageName = viewer?.pageName ?? 'Parabol'
   const [reportsLaunch] = useFeatureLaunch('reports', !!viewer?.lastMetAt)
+  const isNotificationsEnabled = useIsNotificationsEnabled(viewer)
   return (
     <div className='flex h-14 max-w-full bg-surface-topbar print:hidden'>
       <div className='flex min-w-0 flex-1 items-center text-fg-topbar'>
@@ -54,7 +58,13 @@ const MobileDashTopBar = (props: Props) => {
         {/* Disable search in mobile for now
             <TopBarIcon icon={'search'} ariaLabel={'Search'} /> */}
         <TopBarHelp />
-        <TopBarNotifications queryRef={data || null} />
+        {!isNotificationsEnabled &&
+          (data ? (
+            <TopBarNotifications queryRef={data} />
+          ) : (
+            <TopBarIcon inert icon='notifications' ariaLabel='Notifications' />
+          ))}
+        {isNotificationsEnabled && viewer && <OpenNotifsRedirect />}
       </div>
     </div>
   )

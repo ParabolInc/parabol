@@ -1,15 +1,17 @@
-import FileStoreManager, {type PartialPath} from '../FileStoreManager'
+import FileStoreManager, {type PartialPath, type PutFileOptions} from '../FileStoreManager'
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 class RateLimitedFileStore extends FileStoreManager {
   baseUrl = 'https://files.test/'
   writes: string[] = []
+  writeOptions: (PutFileOptions | undefined)[] = []
   failNextWrite = false
   private lastWriteAtByPath = new Map<string, number>()
 
-  protected async putFile(_file: ArrayBufferLike, fullPath: string) {
+  protected async putFile(_file: ArrayBufferLike, fullPath: string, options?: PutFileOptions) {
     this.writes.push(fullPath)
+    this.writeOptions.push(options)
     if (this.failNextWrite) {
       this.failNextWrite = false
       throw new Error('GCS Upload Error: 503')
@@ -91,4 +93,16 @@ test('writes to different paths are independent', async () => {
     store.putUserFile(file, 'Team/team456/assets/abc.png' as PartialPath)
   ])
   expect(store.writes).toHaveLength(2)
+})
+
+test('a user file is stored as an attachment, with a type a browser will not run', async () => {
+  const store = new RateLimitedFileStore()
+  await store.putUserFile(file, partialPath)
+  await store.putUserFile(file, 'Page/1/assets/page.html')
+  await store.putTemplateIllustration(file, 'aGhostOrg', '.svg', 'retro')
+  expect(store.writeOptions).toEqual([
+    {contentDisposition: 'attachment', contentType: 'image/png'},
+    {contentDisposition: 'attachment', contentType: 'application/octet-stream'},
+    {contentDisposition: 'attachment', contentType: 'image/svg+xml'}
+  ])
 })

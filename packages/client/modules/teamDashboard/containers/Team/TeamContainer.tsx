@@ -2,7 +2,6 @@ import {Outlet, useMatchRoute, useNavigate} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
 import {Suspense, useEffect, useMemo} from 'react'
 import {type PreloadedQuery, usePreloadedQuery} from 'react-relay'
-import ErrorBoundary from '~/components/ErrorBoundary'
 import type {TeamContainerQuery} from '../../../../__generated__/TeamContainerQuery.graphql'
 import Team from '../../components/Team/Team'
 import {TeamOutletContext} from './useTeamOutlet'
@@ -46,15 +45,13 @@ const TeamContainer = (props: Props) => {
   if (!teamOutlet) return null
   const isSettings = Boolean(matchRoute({to: '/team/$teamId/settings'}))
   return (
-    <ErrorBoundary>
-      <Team isSettings={isSettings} team={teamOutlet.team}>
-        <Suspense fallback={''}>
-          <TeamOutletContext.Provider value={teamOutlet}>
-            <Outlet />
-          </TeamOutletContext.Provider>
-        </Suspense>
-      </Team>
-    </ErrorBoundary>
+    <Team isSettings={isSettings} team={teamOutlet.team}>
+      <Suspense fallback={''}>
+        <TeamOutletContext.Provider value={teamOutlet}>
+          <Outlet />
+        </TeamOutletContext.Provider>
+      </Suspense>
+    </Team>
   )
 }
 
