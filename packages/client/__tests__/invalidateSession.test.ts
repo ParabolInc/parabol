@@ -113,11 +113,11 @@ test('a sign-out that fails leaves the page where it is, without saying it worke
 })
 
 test.each([
-  ['its answer', ['answer', 'close']],
-  ['its socket’s close', ['close', 'answer']]
+  ['its answer arrives before its socket closes', ['answer', 'close'], {completed: 1, failed: 0}],
+  ['its socket closes first, so the request fails', ['close', 'failure'], {completed: 0, failed: 1}]
 ] as const)(
-  'signing out everywhere signs the page out once when %s arrives first',
-  async (_firstArrival, arrivals) => {
+  'signing out everywhere signs the page out once when %s',
+  async (_arrivalOrder, arrivals, callerCallbacks) => {
     const {default: Atmosphere} = await import('../Atmosphere')
     const {default: InvalidateSessionsMutation} = await import(
       '../mutations/InvalidateSessionsMutation'
@@ -129,15 +129,19 @@ test.each([
     sessionSocket.acknowledge()
     await jest.advanceTimersByTimeAsync(0)
     const onCompleted = jest.fn()
-    InvalidateSessionsMutation(atmosphere, {}, {onError: jest.fn(), onCompleted})
+    const onError = jest.fn()
+    InvalidateSessionsMutation(atmosphere, {}, {onError, onCompleted})
     const [, invalidateSessionsConfig] = commitMutation.mock.calls[0]!
-    for (const arrival of arrivals) {
-      if (arrival === 'answer') invalidateSessionsConfig.onCompleted?.({}, null)
-      else sessionSocket.closeAsForbidden()
+    const arrivalActions = {
+      answer: () => invalidateSessionsConfig.onCompleted?.({}, null),
+      failure: () => invalidateSessionsConfig.onError?.(new Error('Session invalidated')),
+      close: () => sessionSocket.closeAsForbidden()
     }
+    arrivals.forEach((arrival) => arrivalActions[arrival]())
     await jest.advanceTimersByTimeAsync(60_000)
     expect(commitMutation).toHaveBeenCalledTimes(2)
-    expect(onCompleted).toHaveBeenCalledTimes(1)
+    expect(onCompleted).toHaveBeenCalledTimes(callerCallbacks.completed)
+    expect(onError).toHaveBeenCalledTimes(callerCallbacks.failed)
     expect(mockSockets).toHaveLength(1)
   }
 )

@@ -187,6 +187,19 @@ export const getMeetingSettingsId = async (
   return res.data.viewer.team.meetingSettings.id as string
 }
 
+export const VIEWER_ID = `
+  query ViewerId {
+    viewer {
+      id
+    }
+  }
+`
+
+export const getViewerErrorCode = async (accessToken: string) => {
+  const viewer = await sendPublic({query: VIEWER_ID, bearerToken: accessToken})
+  return viewer.errors?.[0]?.extensions?.code
+}
+
 export const SIGNUP_WITH_PASSWORD_MUTATION = `
   mutation SignUpWithPasswordMutation(
     $email: ID!

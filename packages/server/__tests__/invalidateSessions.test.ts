@@ -5,13 +5,16 @@ import AuthToken from '../database/types/AuthToken'
 import generateUID from '../generateUID'
 import encodeAuthToken from '../utils/encodeAuthToken'
 import {
+  addTeammate,
   createPage,
   getAuthTokenFromSetCookie,
+  getViewerErrorCode,
   HOST,
   persistQuery,
   sendPublic,
   signUp,
   subscribeToNotifications,
+  VIEWER_ID,
   WS_PROTOCOL
 } from './common'
 import {ADD_TEAM} from './notificationFixtures'
@@ -42,8 +45,6 @@ const UPDATE_TEAM_NAME = `
     }
   }
 `
-
-const VIEWER_ID = 'query EndedSessionViewer { viewer { id } }'
 
 const LOGIN_WITH_PASSWORD = `
   mutation EndedSessionLogin($email: ID!, $password: String!) {
@@ -100,6 +101,13 @@ const watchClose = ({socket}: SessionSocket) =>
 
 const isTeamEvent = ({id, type}: SocketMessage) => id === TEAM_SUBSCRIPTION_ID && type === 'next'
 
+const isTeamOnlySocketEvent = ({id, type}: SocketMessage) => id === '1' && type === 'next'
+
+const openTeammateSocket = async (teamId: string) => {
+  const teammate = await addTeammate(teamId)
+  return subscribeToNotifications(teammate.bearerToken, TEAM_SUBSCRIPTION)
+}
+
 const startSession = (
   userId: string,
   teamId: string,
@@ -122,9 +130,6 @@ const renameTeam = async (teamId: string, bearerToken: string) => {
   })
   expect(renameResult.errors).toBeUndefined()
 }
-
-const getViewerErrorCode = async (credentials: {bearerToken: string} | {cookie: string}) =>
-  (await sendPublic({query: VIEWER_ID, ...credentials})).errors?.[0]?.extensions?.code
 
 const sendWithoutAnswer = async ({socket}: SessionSocket, query: string) => {
   const docId = await persistQuery(query)
@@ -166,6 +171,7 @@ const openPageSocket = (token: string, pageId: string) =>
 
 test('Signing out everywhere ends every session of the user, the caller’s own included, and closes each of their sockets', async () => {
   const {userId, teamId} = await signUp()
+  const teammateSocket = await openTeammateSocket(teamId)
   const oldSessionToken = startSession(userId, teamId, 60)
   const renewedSessionToken = startSession(userId, teamId, 90, 10)
   const callerSessionToken = startSession(userId, teamId, 30)
@@ -181,15 +187,22 @@ test('Signing out everywhere ends every session of the user, the caller’s own 
   const {code} = await failAfterSocketWait(callerSessionSocketClose, 'close of the caller’s socket')
   expect(code).toBe(4403)
   expect(callerSessionSocket.messages.filter(({type}) => type === 'error')).toEqual([])
+  await renameTeam(teamId, encodeAuthToken(new AuthToken({sub: userId, tms: [teamId]})))
+  await failAfterSocketWait(
+    teammateSocket.waitFor(isTeamOnlySocketEvent),
+    'team event on the teammate’s socket'
+  )
   await expectEndedSocket(oldSessionSocket, oldSessionSocketClose, 'old session')
   await expectEndedSocket(renewedSessionSocket, renewedSessionSocketClose, 'renewed session')
   for (const bearerToken of [oldSessionToken, renewedSessionToken, callerSessionToken]) {
-    expect(await getViewerErrorCode({bearerToken})).toBe('UNAUTHENTICATED')
+    expect(await getViewerErrorCode(bearerToken)).toBe('UNAUTHENTICATED')
   }
+  teammateSocket.socket.close()
 })
 
 test('Signing out everywhere over HTTP ends the caller’s session too, and closes every socket of the user, even one that holds only a team subscription', async () => {
   const {userId, teamId} = await signUp()
+  const teammateSocket = await openTeammateSocket(teamId)
   const oldSessionToken = startSession(userId, teamId, 60)
   const callerSessionToken = startSession(userId, teamId, 30)
   const oldTeamOnlySocket = await subscribeToNotifications(oldSessionToken, TEAM_SUBSCRIPTION)
@@ -204,6 +217,11 @@ test('Signing out everywhere over HTTP ends the caller’s session too, and clos
     bearerToken: callerSessionToken
   })
   expect(invalidateSessionsResult.errors).toBeUndefined()
+  await renameTeam(teamId, encodeAuthToken(new AuthToken({sub: userId, tms: [teamId]})))
+  await failAfterSocketWait(
+    teammateSocket.waitFor(isTeamOnlySocketEvent),
+    'team event on the teammate’s socket'
+  )
 
   const oldTeamOnlyClose = await failAfterSocketWait(
     oldTeamOnlySocketClose,
@@ -215,15 +233,15 @@ test('Signing out everywhere over HTTP ends the caller’s session too, and clos
     'close of the caller’s team-only socket'
   )
   expect(callerTeamOnlyClose.code).toBe(4403)
-  await expectEndedSocket(callerSessionSocket, callerSessionSocketClose, 'caller’s')
-  expect(await getViewerErrorCode({bearerToken: callerSessionToken})).toBe('UNAUTHENTICATED')
-  await renameTeam(teamId, encodeAuthToken(new AuthToken({sub: userId, tms: [teamId]})))
   for (const teamOnlySocket of [oldTeamOnlySocket, callerTeamOnlySocket]) {
-    expect(teamOnlySocket.messages.filter(({type}) => type === 'next')).toEqual([])
+    expect(teamOnlySocket.messages.filter(isTeamOnlySocketEvent)).toEqual([])
   }
+  await expectEndedSocket(callerSessionSocket, callerSessionSocketClose, 'caller’s')
+  expect(await getViewerErrorCode(callerSessionToken)).toBe('UNAUTHENTICATED')
+  teammateSocket.socket.close()
 })
 
-test('Signing out everywhere ends a session renewed after the caller signed in, and a sign-in right after it works', async () => {
+test('Signing out everywhere ends a renewed session too, and a sign-in right after it works', async () => {
   const {userId, teamId, orgId, email, password} = await signUp()
   const oldSession = new AuthToken({sub: userId, tms: [teamId]})
   const oldSessionIssuedAt = oldSession.iat - 60
@@ -235,13 +253,13 @@ test('Signing out everywhere ends a session renewed after the caller signed in, 
   )
   const oldSessionSocketClose = watchClose(oldSessionSocket)
 
-  const added = await sendPublic({
+  const addTeamResult = await sendPublic({
     query: ADD_TEAM,
     variables: {newTeam: {name: `Team ${generateUID()}`, orgId, isPublic: false}},
     bearerToken: oldSessionToken
   })
-  expect(added.errors).toBeUndefined()
-  const renewedToken = getAuthTokenFromSetCookie(added.cookie)
+  expect(addTeamResult.errors).toBeUndefined()
+  const renewedToken = getAuthTokenFromSetCookie(addTeamResult.cookie)
   expect(renewedToken?.iat).toBeGreaterThan(oldSessionIssuedAt)
   expect(renewedToken?.auth_time).toBe(oldSessionIssuedAt)
   const {payload} = await failAfterSocketWait(
@@ -254,6 +272,8 @@ test('Signing out everywhere ends a session renewed after the caller signed in, 
     json: true
   })
   expect(socketToken?.auth_time).toBe(oldSessionIssuedAt)
+  const viewerBeforeCall = await sendPublic({query: VIEWER_ID, cookie: addTeamResult.cookie})
+  expect(viewerBeforeCall.data.viewer.id).toBe(userId)
 
   const callerSessionToken = startSession(userId, teamId, 30)
   const invalidateSessionsResult = await sendPublic({
@@ -262,15 +282,17 @@ test('Signing out everywhere ends a session renewed after the caller signed in, 
   })
   expect(invalidateSessionsResult.errors).toBeUndefined()
 
-  expect(await getViewerErrorCode({cookie: added.cookie})).toBe('UNAUTHENTICATED')
+  const viewerAfterCall = await sendPublic({query: VIEWER_ID, cookie: addTeamResult.cookie})
+  expect(viewerAfterCall.errors?.[0]?.extensions?.code).toBe('UNAUTHENTICATED')
   const {code} = await failAfterSocketWait(oldSessionSocketClose, 'close of the old socket')
   expect(code).toBe(4403)
-  const login = await sendPublic({query: LOGIN_WITH_PASSWORD, variables: {email, password}})
-  expect(login.errors).toBeUndefined()
-  expect((await sendPublic({query: VIEWER_ID, cookie: login.cookie})).data.viewer.id).toBe(userId)
+  const loginResult = await sendPublic({query: LOGIN_WITH_PASSWORD, variables: {email, password}})
+  expect(loginResult.errors).toBeUndefined()
+  const viewerAfterLogin = await sendPublic({query: VIEWER_ID, cookie: loginResult.cookie})
+  expect(viewerAfterLogin.data.viewer.id).toBe(userId)
 })
 
-test('Signing out everywhere refuses a page socket of a session that started before it, though its token is newer, and opens one for a session that starts after', async () => {
+test('Signing out everywhere refuses a page socket of an ended session and opens one for a new session', async () => {
   const {userId, teamId, cookie} = await signUp()
   const pageId = await createPage(cookie, teamId)
   const renewedSessionToken = startSession(userId, teamId, 60, -5)

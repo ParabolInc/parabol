@@ -5,7 +5,17 @@ import getKysely from '../postgres/getKysely'
 import encodeAuthToken from '../utils/encodeAuthToken'
 import getVerifiedAuthToken from '../utils/getVerifiedAuthToken'
 import hashRandomToken from '../utils/hashRandomToken'
-import {createPage, HOST, PROTOCOL, sendIntranet, sendPublic, signUp, toAuthCookie} from './common'
+import {
+  createPage,
+  getViewerErrorCode,
+  HOST,
+  PROTOCOL,
+  sendIntranet,
+  sendPublic,
+  signUp,
+  toAuthCookie,
+  VIEWER_ID
+} from './common'
 import {createClient, createCode, createPKCEPair, type ResourceGrants} from './oauthClient'
 
 const TOKEN_URL = `${PROTOCOL}://${HOST}/oauth/token`
@@ -21,14 +31,6 @@ const INVALIDATE_SESSIONS = `
 const PRUNE_PG = `
   mutation PrunePG($before: DateTime!) {
     prunePG(before: $before)
-  }
-`
-
-const VIEWER_ID = `
-  query ViewerId {
-    viewer {
-      id
-    }
   }
 `
 
@@ -127,11 +129,6 @@ const refresh = (app: App, refreshToken: string) =>
 
 const getGrants = (clientId: string) =>
   getKysely().selectFrom('OAuthAPIGrant').select('id').where('clientId', '=', clientId).execute()
-
-const getViewerErrorCode = async (accessToken: string) => {
-  const viewer = await sendPublic({query: VIEWER_ID, bearerToken: accessToken})
-  return viewer.errors?.[0]?.extensions?.code
-}
 
 const ageRotation = (refreshToken: string) =>
   getKysely()
@@ -360,18 +357,21 @@ test('signing out everywhere cancels an app approval not yet exchanged, and a se
   const {codeVerifier, codeChallenge} = createPKCEPair()
   const code = await getCode(app, codeChallenge)
 
-  const invalidated = await sendPublic({query: INVALIDATE_SESSIONS, cookie: app.cookie})
-  expect(invalidated.errors).toBeUndefined()
+  const invalidateSessionsResult = await sendPublic({
+    query: INVALIDATE_SESSIONS,
+    cookie: app.cookie
+  })
+  expect(invalidateSessionsResult.errors).toBeUndefined()
 
-  const exchanged = await postToken({
+  const codeExchangeResponse = await postToken({
     grant_type: 'authorization_code',
     code,
     redirect_uri: app.redirectUri,
     client_id: app.clientId,
     code_verifier: codeVerifier
   })
-  expect(exchanged.status).toBe(400)
-  expect(await exchanged.json()).toMatchObject({error: 'invalid_grant'})
+  expect(codeExchangeResponse.status).toBe(400)
+  expect(await codeExchangeResponse.json()).toMatchObject({error: 'invalid_grant'})
   expect(await getGrants(app.clientId)).toHaveLength(0)
 
   const tokens = await consent({

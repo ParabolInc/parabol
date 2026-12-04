@@ -216,15 +216,16 @@ test('Refreshing the session of a removed teammate replaces their token, keeps w
   const teammate = await addTeammate(lead.teamId)
   const openSocket = await subscribeToNotifications(teammate.bearerToken, NOTIFICATION_SUBSCRIPTION)
   await removeTeamMember(lead.teamId, teammate.userId, lead.cookie)
-  const refreshed = await sendPublic({
+  const refreshSessionResult = await sendPublic({
     query: 'mutation RefreshSession { refreshSession }',
     bearerToken: teammate.bearerToken
   })
-  expect(refreshed.errors).toBeUndefined()
-  expect(getAuthTokenFromSetCookie(refreshed.cookie)?.tms).toEqual([teammate.teamId])
-  expect(getAuthTokenFromSetCookie(refreshed.cookie)?.auth_time).toBe(
-    getVerifiedAuthToken(teammate.bearerToken)?.auth_time
-  )
+  expect(refreshSessionResult.errors).toBeUndefined()
+  const refreshedToken = getAuthTokenFromSetCookie(refreshSessionResult.cookie)
+  const teammateSessionStart = getVerifiedAuthToken(teammate.bearerToken)?.auth_time
+  expect(teammateSessionStart).toEqual(expect.any(Number))
+  expect(refreshedToken?.tms).toEqual([teammate.teamId])
+  expect(refreshedToken?.auth_time).toBe(teammateSessionStart)
 
   const oldSession = await readTeam(teammate.teamId, {bearerToken: teammate.bearerToken})
   expect(oldSession.errors[0].extensions.code).toBe('UNAUTHENTICATED')
