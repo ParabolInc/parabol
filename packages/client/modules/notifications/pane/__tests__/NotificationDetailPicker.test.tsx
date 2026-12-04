@@ -7,6 +7,8 @@ import type {NotificationBurst} from '../../groupNotificationBursts'
 import NotificationDetailPicker from '../NotificationDetailPicker'
 
 let mockArchivedPaneViewer: unknown
+let mockRemovalPaneViewer: unknown
+let mockRemovalPaneBurst: unknown
 let mockGenericPaneBurst: unknown
 const pickerViewer = {organizations: [{id: 'org1', name: 'Acme'}]}
 
@@ -37,6 +39,14 @@ jest.mock('../PromoteToBillingLeaderPane', () => ({
 jest.mock('../PaymentRejectedPane', () => ({
   __esModule: true,
   default: () => 'Payment pane'
+}))
+jest.mock('../KickedOutPane', () => ({
+  __esModule: true,
+  default: ({viewer, burst}: {viewer: unknown; burst: unknown}) => {
+    mockRemovalPaneViewer = viewer
+    mockRemovalPaneBurst = burst
+    return 'Removal pane'
+  }
 }))
 jest.mock('../NotificationGenericPane', () => ({
   __esModule: true,
@@ -140,6 +150,37 @@ test('picks the payment pane for a rejected payment', () => {
       TeamArchivedPane_notification: null,
       PromoteToBillingLeaderPane_notification: null,
       PaymentRejectedPane_notification: null
+    })
+  ).toBe('Generic pane')
+})
+
+test('picks the removal pane for a removal, and hands it the viewer and the burst', () => {
+  mockRemovalPaneViewer = undefined
+  mockRemovalPaneBurst = undefined
+  const designAndOps = {notificationIds: ['k1', 'k2'], unreadIds: [], teamNames: ['Design', 'Ops']}
+  expect(
+    renderPickedPane(
+      {
+        MeetingStageTimeLimitEndPane_notification: null,
+        TeamHealthResponseDuePane_notification: null,
+        TeamArchivedPane_notification: null,
+        PromoteToBillingLeaderPane_notification: null,
+        PaymentRejectedPane_notification: null,
+        KickedOutPane_notification: {team: {name: 'Design'}}
+      },
+      designAndOps
+    )
+  ).toBe('Removal pane')
+  expect(mockRemovalPaneViewer).toBe(pickerViewer)
+  expect(mockRemovalPaneBurst).toBe(designAndOps)
+  expect(
+    renderPickedPane({
+      MeetingStageTimeLimitEndPane_notification: null,
+      TeamHealthResponseDuePane_notification: null,
+      TeamArchivedPane_notification: null,
+      PromoteToBillingLeaderPane_notification: null,
+      PaymentRejectedPane_notification: null,
+      KickedOutPane_notification: null
     })
   ).toBe('Generic pane')
 })

@@ -1,6 +1,7 @@
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {KickedOutContent_notification$key} from '~/__generated__/KickedOutContent_notification.graphql'
+import getBurstTeamNames from '../getBurstTeamNames'
 import type {NotificationBurst} from '../groupNotificationBursts'
 import type {NotificationContentRender} from './NotificationContent'
 
@@ -28,13 +29,12 @@ const KickedOutContent = ({notification: notificationRef, burst, children}: Prop
     `,
     notificationRef
   )
-  const teamCount = burst?.notificationIds.length ?? 1
-  const isBurst = teamCount > 1
+  const burstTeamNames = getBurstTeamNames(burst)
   return children({
     avatar: {kind: 'person', picture: evictor.picture},
-    message: isBurst ? (
+    message: burstTeamNames ? (
       <>
-        <b>{evictor.preferredName}</b> removed you from <b>{teamCount} teams</b> in{' '}
+        <b>{evictor.preferredName}</b> removed you from <b>{burstTeamNames.length} teams</b> in{' '}
         <b>{organization.name}</b>
       </>
     ) : (
@@ -42,7 +42,7 @@ const KickedOutContent = ({notification: notificationRef, burst, children}: Prop
         <b>{evictor.preferredName}</b> removed you from the <b>{team.name}</b> team
       </>
     ),
-    place: isBurst ? organization.name : team.name,
+    place: burstTeamNames ? organization.name : team.name,
     action: null
   })
 }

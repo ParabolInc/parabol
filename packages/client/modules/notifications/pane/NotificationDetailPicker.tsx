@@ -3,6 +3,7 @@ import {useFragment} from 'react-relay'
 import type {NotificationDetailPicker_notification$key} from '../../../__generated__/NotificationDetailPicker_notification.graphql'
 import type {NotificationDetailPicker_viewer$key} from '../../../__generated__/NotificationDetailPicker_viewer.graphql'
 import type {NotificationBurst} from '../groupNotificationBursts'
+import KickedOutPane from './KickedOutPane'
 import MeetingStageTimeLimitEndPane from './MeetingStageTimeLimitEndPane'
 import NotificationGenericPane from './NotificationGenericPane'
 import PaymentRejectedPane from './PaymentRejectedPane'
@@ -26,6 +27,7 @@ const NotificationDetailPicker = (props: Props) => {
         ...TeamArchivedPane_notification @alias
         ...PromoteToBillingLeaderPane_notification @alias
         ...PaymentRejectedPane_notification @alias
+        ...KickedOutPane_notification @alias
         ...NotificationGenericPane_notification
       }
     `,
@@ -35,6 +37,7 @@ const NotificationDetailPicker = (props: Props) => {
     graphql`
       fragment NotificationDetailPicker_viewer on User {
         ...TeamArchivedPane_viewer
+        ...KickedOutPane_viewer
       }
     `,
     viewerRef
@@ -44,7 +47,8 @@ const NotificationDetailPicker = (props: Props) => {
     TeamHealthResponseDuePane_notification: teamHealthResponseDue,
     TeamArchivedPane_notification: teamArchived,
     PromoteToBillingLeaderPane_notification: promoteToBillingLeader,
-    PaymentRejectedPane_notification: paymentRejected
+    PaymentRejectedPane_notification: paymentRejected,
+    KickedOutPane_notification: kickedOut
   } = notification
   if (meetingStageTimeLimitEnd)
     return <MeetingStageTimeLimitEndPane notification={meetingStageTimeLimitEnd} />
@@ -54,6 +58,7 @@ const NotificationDetailPicker = (props: Props) => {
   if (promoteToBillingLeader)
     return <PromoteToBillingLeaderPane notification={promoteToBillingLeader} />
   if (paymentRejected) return <PaymentRejectedPane notification={paymentRejected} />
+  if (kickedOut) return <KickedOutPane notification={kickedOut} viewer={viewer} burst={burst} />
   return <NotificationGenericPane notification={notification} burst={burst} />
 }
 
