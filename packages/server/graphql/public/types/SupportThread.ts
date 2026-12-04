@@ -1,6 +1,7 @@
 import {isNotNull} from 'parabol-client/utils/predicates'
 import getSupportAuthor from '../../../support/getSupportAuthor'
 import getSupportThreadMember from '../../../support/getSupportThreadMember'
+import getSupportTypingAuthors from '../../../support/getSupportTypingAuthors'
 import SupportThreadId from '../../../support/SupportThreadId'
 import {getUserId, isSuperUser} from '../../../utils/authorization'
 import type {SupportThreadResolvers} from '../resolverTypes'
@@ -37,7 +38,9 @@ const SupportThread: SupportThreadResolvers = {
     return messages.filter(
       ({createdBy, createdAt}) => createdBy !== viewerId && (!lastSeenAt || createdAt > lastSeenAt)
     ).length
-  }
+  },
+  typingAuthors: ({id}, _args, {authToken, dataLoader}) =>
+    getSupportTypingAuthors(id, authToken, dataLoader)
 }
 
 export default SupportThread

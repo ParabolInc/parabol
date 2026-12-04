@@ -262,6 +262,17 @@ const subscription = graphql`
           unreadCount
         }
       }
+      SetSupportTypingPayload {
+        thread {
+          id
+          typingAuthors {
+            userId
+            name
+            picture
+            isStaff
+          }
+        }
+      }
     }
   }
 `

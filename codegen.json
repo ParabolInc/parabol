@@ -321,6 +321,7 @@
           "SetSlackNotificationPayload": "./types/SetSlackNotificationPayload#SetSlackNotificationPayloadSource",
           "SetSupportThreadSeenPayload": "./types/SetSupportThreadSeenPayload#SetSupportThreadSeenPayloadSource",
           "SetSupportThreadStatusPayload": "./types/SetSupportThreadStatusPayload#SetSupportThreadStatusPayloadSource",
+          "SetSupportTypingPayload": "./types/SetSupportTypingPayload#SetSupportTypingPayloadSource",
           "SetTeamNotificationSettingPayload": "./types/SetTeamNotificationSettingPayload#SetTeamNotificationSettingPayloadSource",
           "ShareTeamPromptResponsesPayload": "./types/ShareTeamPromptResponsesPayload#ShareTeamPromptResponsesPayloadSource",
           "ShareTopicPayload": "./types/ShareTopicPayload#ShareTopicPayloadSource",

@@ -584,6 +584,12 @@ const permissionMap: PermissionMap<Resolvers> = {
       isUserOnSupportThreadOrg<'Mutation.addSupportThreadMember'>('args.userId', 'args.threadId'),
       rateLimit({perMinute: 10, perHour: 50})
     ),
+    setSupportTyping: and(
+      canWriteSupportThreads,
+      or(isSupportThreadMember<'Mutation.setSupportTyping'>('args.threadId'), isSuperUser),
+      or(not(isTrue<'Mutation.setSupportTyping'>('args.isInternal')), isSuperUser),
+      rateLimit({perMinute: 60, perHour: 1200})
+    ),
     updatePage: and(isAuthenticated, hasPageAccess<'Mutation.updatePage'>('args.pageId', 'viewer')),
     updatePageAccess: and(
       isAuthenticated,
