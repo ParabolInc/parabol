@@ -46,6 +46,8 @@ interface Props {
   phaseRef: RefObject<HTMLDivElement | null>
   meetingRef: ReflectionGroup_meeting$key
   onHoverReflection?: (reflectionId: string | null) => void
+  /** The pointer is still on this group's padding, so whatever is lit stays lit */
+  onKeepHover?: () => void
   /** Merges every currently-matched group (similarity === 1) into this one. See GroupingKanban. */
   onGroupMatches?: (reflectionGroupId: string) => void
   onArmGroupMatches?: (isArmed: boolean) => void
@@ -64,6 +66,7 @@ const ReflectionGroup = (props: Props) => {
   const {
     meetingRef,
     onHoverReflection,
+    onKeepHover,
     onGroupMatches,
     onArmGroupMatches,
     isGroupMatchArmed,
@@ -348,6 +351,10 @@ const ReflectionGroup = (props: Props) => {
         )}
         {...(disableDrop ? null : {[DragAttribute.DROPPABLE]: reflectionGroupId})}
         ref={groupRef}
+        // Neighboring groups' padding meets, so a pointer between two cards is always on one of
+        // them and whichever group is lit stays lit, however slowly it crosses
+        onMouseEnter={onKeepHover}
+        onMouseLeave={() => onHoverReflection?.(null)}
       >
         <div
           className={cn(
@@ -355,12 +362,10 @@ const ReflectionGroup = (props: Props) => {
             (showRing || isDropTarget) && 'ring-2',
             isDropTarget ? 'ring-accent-strong' : showRing && litRingClass
           )}
-          // The title, every card in the stack and the badge share one hover, so moving between
-          // them never reads as leaving the group
+          // Only reaching the title, a card or the badge lights the group
           onMouseEnter={() => {
             if (hoverReflectionId) onHoverReflection?.(hoverReflectionId)
           }}
-          onMouseLeave={() => onHoverReflection?.(null)}
           style={{
             paddingBottom:
               isSpotlightSrcGroup && !isBehindSpotlight

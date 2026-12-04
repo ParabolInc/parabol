@@ -116,7 +116,11 @@ const GroupingKanban = (props: Props) => {
   const atmosphere = useAtmosphere()
   // Driven by what was actually stored rather than this viewer's modal settings, so the outline
   // always matches the live suggestions — including ones a teammate generated
-  const rawOnHoverReflection = useHoverSuggestedGroup(reflectionGroups, isGroupPhase, suggestions)
+  const {hoverReflection: rawOnHoverReflection, keepHover} = useHoverSuggestedGroup(
+    reflectionGroups,
+    isGroupPhase,
+    suggestions
+  )
   const isRevealingSuggestions = useSuggestedGroupsReveal(
     reflectionGroups,
     suggestions,
@@ -294,6 +298,7 @@ const GroupingKanban = (props: Props) => {
                 key={prompt.id}
                 meeting={meeting}
                 onHoverReflection={onHoverReflection}
+                onKeepHover={keepHover}
                 onGroupMatches={onGroupMatches}
                 onArmGroupMatches={setIsGroupMatchArmed}
                 isGroupMatchArmed={isGroupMatchArmed}
