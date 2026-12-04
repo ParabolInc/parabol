@@ -10,6 +10,7 @@ import pickedRowClassName from '../../ui/pickedRowClassName'
 import NotificationContentPicker from './content/NotificationContentPicker'
 import getNotificationRowElementId from './getNotificationRowElementId'
 import getNotificationRowMeta from './getNotificationRowMeta'
+import getUnreadNotificationIds from './getUnreadNotificationIds'
 import type {NotificationBurst} from './groupNotificationBursts'
 import NotificationAvatar from './NotificationAvatar'
 
@@ -34,8 +35,8 @@ const NotificationListRow = (props: Props) => {
     `,
     notificationRef
   )
-  const {id, status, createdAt} = notification
-  const isUnread = burst ? burst.unreadIds.length > 0 : status === 'UNREAD'
+  const {id, createdAt} = notification
+  const isUnread = getUnreadNotificationIds(notification, burst).length > 0
   return (
     <NotificationContentPicker notification={notification} burst={burst}>
       {({avatar, message, place, action, resolvedLabel}) => (

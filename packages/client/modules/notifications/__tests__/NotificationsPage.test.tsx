@@ -1485,3 +1485,26 @@ test('below 1024 px going back from a burst member focuses the burst row', async
   expect(router.state.location.href).toBe('/notifications')
   expect(document.activeElement).toBe(getRow('k1'))
 })
+
+test('a removal that joins the open burst keeps its row, focus and selection', async () => {
+  const {router} = await renderPage({
+    isWide: true,
+    notifications: [makeRemoval('k1', 30, 'Design'), makeRemoval('k2', 28, 'Research')],
+    initialEntry: '/notifications?notification=k1'
+  })
+  const burstRow = getRow('k1')
+  act(() => burstRow.focus())
+  await changeInbox([
+    makeRemoval('k0', 40, 'Ops'),
+    makeRemoval('k1', 30, 'Design'),
+    makeRemoval('k2', 28, 'Research')
+  ])
+  expect(getRowIds()).toEqual(['k0'])
+  expect({
+    isSameRow: getRow('k0') === burstRow,
+    isFocused: document.activeElement === burstRow
+  }).toEqual({isSameRow: true, isFocused: true})
+  expect(getRow('k0').getAttribute('aria-current')).toBe('page')
+  expect(router.state.location.href).toBe('/notifications?notification=k1')
+  expect(mockPaneBurst.latest!.notificationIds).toEqual(['k0', 'k1', 'k2'])
+})

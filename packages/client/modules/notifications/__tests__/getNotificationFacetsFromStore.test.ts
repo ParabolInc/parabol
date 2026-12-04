@@ -153,19 +153,19 @@ const expectFacetsInListOrder = (environment: Environment) => {
   )
 }
 
-const unsentSubscriptionFieldNames = new Set(
-  NotificationSubscription.operation.selections
-    .flatMap((selection) => (selection.kind === 'LinkedField' ? selection.selections : []))
-    .flatMap((selection) =>
-      selection.kind === 'LinkedField' && selection.name !== 'AddedNotification'
-        ? [selection.name]
-        : []
-    )
-)
+const getUnsentSubscriptionFieldNames = (sentFieldName: string) =>
+  new Set(
+    NotificationSubscription.operation.selections
+      .flatMap((selection) => (selection.kind === 'LinkedField' ? selection.selections : []))
+      .flatMap((selection) =>
+        selection.kind === 'LinkedField' && selection.name !== sentFieldName ? [selection.name] : []
+      )
+  )
 const missingFieldWarning =
   /^Warning: RelayResponseNormalizer: Payload did not contain a value for field `(\w+): /
 
-const recordErrorsBesidesUnsentSubscriptionFields = () => {
+const recordErrorsBesidesUnsentSubscriptionFields = (sentFieldName = 'AddedNotification') => {
+  const unsentSubscriptionFieldNames = getUnsentSubscriptionFieldNames(sentFieldName)
   const otherErrors: unknown[][] = []
   jest.spyOn(console, 'error').mockImplementation((...errorArgs: unknown[]) => {
     const [, missingFieldName] = String(errorArgs[0]).match(missingFieldWarning) ?? []
@@ -196,3 +196,48 @@ test('reads the same names, scope and burst candidate from notifications the sub
   expectFacetsInListOrder(environment)
   expect(otherErrors).toEqual([])
 })
+
+const removalFromPayload = {
+  ...kickedOut,
+  team: {...kickedOut.team, activeMeetings: []}
+}
+const removalPayloadsByField = {
+  RemoveTeamMemberPayload: {
+    kickOutNotification: removalFromPayload,
+    updatedTasks: [],
+    team: {id: 'team2'},
+    teamMember: {id: `${viewerId}::team2`, userId: viewerId}
+  },
+  RemoveOrgUsersPayload: {
+    affectedOrganizationId: 'org2',
+    affectedOrganizationName: 'Globex',
+    kickOutNotifications: [removalFromPayload],
+    affectedTeamIds: ['team2'],
+    affectedMeetingIds: [],
+    removedUserIds: [viewerId]
+  }
+}
+
+test.each(Object.keys(removalPayloadsByField) as (keyof typeof removalPayloadsByField)[])(
+  'reads the same names, scope and burst candidate from a removal %s inserts on its own',
+  (fieldName) => {
+    const otherErrors = recordErrorsBesidesUnsentSubscriptionFields(fieldName)
+    const environment = createEnvironment()
+    loadPage(environment, [])
+    environment.commitPayload(createOperationDescriptor(NotificationSubscription, {}), {
+      notificationSubscription: {fieldName, [fieldName]: removalPayloadsByField[fieldName]}
+    })
+    commitLocalUpdate(environment, (store) => {
+      handleAddNotifications(store.get(kickedOut.id)!, store)
+    })
+    const [removalFacets, ...otherFacets] = readFacets(environment)
+    expect(otherFacets).toEqual([])
+    expect(removalFacets).toEqual({
+      meetingTeamId: null,
+      searchText: searchTextsInListOrder[0],
+      scope: scopesInListOrder[0],
+      burstCandidate: burstCandidatesInListOrder[0]
+    })
+    expect(otherErrors).toEqual([])
+  }
+)

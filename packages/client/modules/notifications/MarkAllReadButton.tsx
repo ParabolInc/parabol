@@ -1,6 +1,7 @@
 import useSetNotificationStatusMutation from '../../mutations/useSetNotificationStatusMutation'
 import getInboxRowNotificationIds from './getInboxRowNotificationIds'
 import getMarkAllReadBefore from './getMarkAllReadBefore'
+import getUnreadNotificationIds from './getUnreadNotificationIds'
 import InboxTextButton from './InboxTextButton'
 import {INBOX_FIRST} from './inboxQueryVariables'
 import type {InboxNotification} from './useInboxNotifications'
@@ -13,10 +14,8 @@ interface Props {
   onMarked: (coveredIds: readonly string[]) => void
 }
 
-const getRowUnreadIds = ({id, status, burst}: InboxNotification): readonly string[] => {
-  if (burst) return burst.unreadIds
-  return status === 'UNREAD' ? [id] : []
-}
+const getRowUnreadIds = (notification: InboxNotification) =>
+  getUnreadNotificationIds(notification, notification.burst)
 
 const MarkAllReadButton = (props: Props) => {
   const {isFiltered, displayedNotifications, newestLoadedCreatedAt, onMarkStarted, onMarked} = props

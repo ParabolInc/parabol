@@ -55,6 +55,7 @@ graphql`
       type
       organization {
         id
+        name
       }
       team {
         id

@@ -23,7 +23,7 @@ const InboxSection = ({heading, notifications, selectedId, isWide, now}: Props) 
       </div>
       <ul aria-labelledby={headingId} className='m-0 list-none p-0'>
         {notifications.map(({id, notificationRef, burst}) => (
-          <li key={id}>
+          <li key={burst?.notificationIds.at(-1) ?? id}>
             <NotificationListRow
               notification={notificationRef}
               isSelected={id === selectedId}

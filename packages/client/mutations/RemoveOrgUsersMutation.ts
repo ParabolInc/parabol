@@ -45,6 +45,7 @@ graphql`
       type
       organization {
         id
+        name
       }
       ...KickedOut_notification
     }
