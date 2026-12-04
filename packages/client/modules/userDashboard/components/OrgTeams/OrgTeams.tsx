@@ -1,4 +1,5 @@
 import graphql from 'babel-plugin-relay/macro'
+import {useState} from 'react'
 import {useFragment} from 'react-relay'
 import type {OrgTeams_organization$key} from '../../../../__generated__/OrgTeams_organization.graphql'
 import AddTeamDialogRoot from '../../../../components/AddTeamDialogRoot'
@@ -46,6 +47,9 @@ const OrgTeams = (props: Props) => {
     close: closeAddTeamDialog,
     isOpen: isAddTeamDialogOpened
   } = useDialogState()
+  // the dialog loads its data once someone reaches for its button, then stays mounted so it can close smoothly
+  const [shouldLoadAddTeamDialog, setShouldLoadAddTeamDialog] = useState(false)
+  const loadAddTeamDialog = () => setShouldLoadAddTeamDialog(true)
   const {id: orgId, name, isBillingLeader, structure: levels, teams} = organization
   const hasLevels = levels.length > 0
 
@@ -60,7 +64,16 @@ const OrgTeams = (props: Props) => {
           </p>
         </div>
         <div className='ml-auto'>
-          <Button variant='secondary' className='w-32 py-2 text-base' onClick={openAddTeamDialog}>
+          <Button
+            variant='secondary'
+            className='w-32 py-2 text-base'
+            onPointerEnter={loadAddTeamDialog}
+            onFocus={loadAddTeamDialog}
+            onClick={() => {
+              loadAddTeamDialog()
+              openAddTeamDialog()
+            }}
+          >
             Add team
           </Button>
         </div>
@@ -82,12 +95,14 @@ const OrgTeams = (props: Props) => {
       )}
       <OrgTeamsTable organizationRef={organization} />
 
-      <AddTeamDialogRoot
-        isOpen={isAddTeamDialogOpened}
-        onTeamAdded={closeAddTeamDialog}
-        onClose={closeAddTeamDialog}
-        orgId={orgId}
-      />
+      {shouldLoadAddTeamDialog && (
+        <AddTeamDialogRoot
+          isOpen={isAddTeamDialogOpened}
+          onTeamAdded={closeAddTeamDialog}
+          onClose={closeAddTeamDialog}
+          orgId={orgId}
+        />
+      )}
     </div>
   )
 }
