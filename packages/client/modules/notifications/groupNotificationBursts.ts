@@ -15,7 +15,7 @@ interface BurstMember {
   candidate: NotificationBurstCandidate
 }
 
-interface Burst {
+interface BurstInProgress {
   newest: InboxNotification
   members: BurstMember[]
 }
@@ -25,13 +25,15 @@ const getCreatedTime = ({createdAt}: InboxNotification) => Date.parse(createdAt)
 const isWithinBurstWindow = (newest: InboxNotification, notification: InboxNotification) =>
   getCreatedTime(newest) - getCreatedTime(notification) <= BURST_WINDOW_MS
 
-const toBurstRow = ({newest, members}: Burst): InboxNotification => {
+const toBurstRow = ({newest, members}: BurstInProgress): InboxNotification => {
   const memberNotifications = members.map(({notification}) => notification)
   const unreadIds = memberNotifications.filter(({status}) => status === 'UNREAD').map(({id}) => id)
+  const memberSearchTexts = memberNotifications.map(({searchText}) => searchText)
+  const organizationName = members[0]!.candidate.organizationName
   return {
     ...newest,
     status: unreadIds.length > 0 ? 'UNREAD' : newest.status,
-    searchText: memberNotifications.map(({searchText}) => searchText).join('\n'),
+    searchText: [...memberSearchTexts, organizationName].join('\n'),
     burst: {
       notificationIds: memberNotifications.map(({id}) => id),
       unreadIds,
@@ -51,8 +53,8 @@ const groupNotificationBursts = (
     .sort((first, second) =>
       sortByISO8601Date(second.notification.createdAt, first.notification.createdAt)
     )
-  const latestBurstBySource = new Map<string, Burst>()
-  const burstsByNewestId = new Map<string, Burst>()
+  const latestBurstBySource = new Map<string, BurstInProgress>()
+  const burstsByNewestId = new Map<string, BurstInProgress>()
   for (const member of membersNewestFirst) {
     const {evictorId, organizationId} = member.candidate
     const sourceKey = JSON.stringify([evictorId, organizationId])
@@ -61,15 +63,15 @@ const groupNotificationBursts = (
       latestBurst.members.push(member)
       continue
     }
-    const burst = {newest: member.notification, members: [member]}
-    latestBurstBySource.set(sourceKey, burst)
-    burstsByNewestId.set(member.notification.id, burst)
+    const startedBurst = {newest: member.notification, members: [member]}
+    latestBurstBySource.set(sourceKey, startedBurst)
+    burstsByNewestId.set(member.notification.id, startedBurst)
   }
   return notifications.flatMap((notification) => {
     if (!notification.burstCandidate) return [notification]
-    const burst = burstsByNewestId.get(notification.id)
-    if (!burst) return []
-    return [burst.members.length > 1 ? toBurstRow(burst) : notification]
+    const burstInProgress = burstsByNewestId.get(notification.id)
+    if (!burstInProgress) return []
+    return [burstInProgress.members.length > 1 ? toBurstRow(burstInProgress) : notification]
   })
 }
 

@@ -95,6 +95,7 @@ const getNotificationFacets = (
           }
           organization {
             id
+            name
           }
           team {
             id

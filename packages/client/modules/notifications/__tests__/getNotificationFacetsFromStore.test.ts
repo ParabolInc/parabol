@@ -90,7 +90,7 @@ const scopesInListOrder = [
   {kind: 'organization', option: {id: 'org1', name: 'Acme'}}
 ]
 const burstCandidatesInListOrder = [
-  {evictorId: 'user2', organizationId: 'org2', teamName: 'Platform'},
+  {evictorId: 'user2', organizationId: 'org2', organizationName: 'Globex', teamName: 'Platform'},
   null,
   null,
   null

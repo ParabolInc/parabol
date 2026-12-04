@@ -3,9 +3,11 @@ import {act} from 'react'
 import {createRoot} from 'react-dom/client'
 import type {NotificationDetailPicker_notification$key} from '../../../../__generated__/NotificationDetailPicker_notification.graphql'
 import type {NotificationDetailPicker_viewer$key} from '../../../../__generated__/NotificationDetailPicker_viewer.graphql'
+import type {NotificationBurst} from '../../groupNotificationBursts'
 import NotificationDetailPicker from '../NotificationDetailPicker'
 
 let mockArchivedPaneViewer: unknown
+let mockGenericPaneBurst: unknown
 const pickerViewer = {organizations: [{id: 'org1', name: 'Acme'}]}
 
 jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
@@ -38,10 +40,13 @@ jest.mock('../PaymentRejectedPane', () => ({
 }))
 jest.mock('../NotificationGenericPane', () => ({
   __esModule: true,
-  default: () => 'Generic pane'
+  default: ({burst}: {burst: unknown}) => {
+    mockGenericPaneBurst = burst
+    return 'Generic pane'
+  }
 }))
 
-const renderPickedPane = (pickerData: object) => {
+const renderPickedPane = (pickerData: object, burst: NotificationBurst | null = null) => {
   const container = document.createElement('div')
   const root = createRoot(container)
   act(() =>
@@ -49,6 +54,7 @@ const renderPickedPane = (pickerData: object) => {
       <NotificationDetailPicker
         notification={pickerData as unknown as NotificationDetailPicker_notification$key}
         viewer={pickerViewer as unknown as NotificationDetailPicker_viewer$key}
+        burst={burst}
       />
     )
   )
@@ -136,4 +142,12 @@ test('picks the payment pane for a rejected payment', () => {
       PaymentRejectedPane_notification: null
     })
   ).toBe('Generic pane')
+})
+
+test('hands the burst to the generic pane', () => {
+  const designAndOps = {notificationIds: ['k1', 'k2'], unreadIds: [], teamNames: ['Design', 'Ops']}
+  expect(renderPickedPane({PaymentRejectedPane_notification: null}, designAndOps)).toBe(
+    'Generic pane'
+  )
+  expect(mockGenericPaneBurst).toBe(designAndOps)
 })

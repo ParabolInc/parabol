@@ -37,7 +37,8 @@ const NotificationsPage = ({viewerRef}: Props) => {
   const isWide = useBreakpoint(Breakpoint.SIDEBAR_LEFT)
   const selectedId = getSelectedNotificationId(useNotificationsSearchStr())
   const inbox = useInbox(viewer, selectedId)
-  const {displayedNotifications, hasUnread, leftTeamNotificationIds} = inbox
+  const {displayedNotifications, hasUnread, leftTeamNotificationIds, selectedRowId, selectedBurst} =
+    inbox
   const isArrivalPending = useSelectNewestUnreadOnArrival({
     isWide,
     notifications: displayedNotifications
@@ -47,15 +48,15 @@ const NotificationsPage = ({viewerRef}: Props) => {
     [displayedNotifications]
   )
   const paneRef = useRef<HTMLDivElement>(null)
-  useNotificationHotkeys({notificationIds, selectedId, isWide, paneRef})
-  useFocusOpenedRowOnReturn(selectedId, isWide)
+  useNotificationHotkeys({notificationIds, selectedId: selectedRowId, isWide, paneRef})
+  useFocusOpenedRowOnReturn(selectedRowId, isWide)
   useDocumentTitle('Notifications | Parabol', 'Notifications')
   const isCaughtUp = isWide && !hasUnread
   const isPickPromptShown = isWide && hasUnread && !isArrivalPending
   return (
     <div className='flex h-full min-h-0'>
       <h1 className='sr-only'>Notifications</h1>
-      <NotificationsInboxColumn inbox={inbox} selectedId={selectedId} isWide={isWide} />
+      <NotificationsInboxColumn inbox={inbox} selectedId={selectedRowId} isWide={isWide} />
       <div
         ref={paneRef}
         className={cn(
@@ -70,7 +71,11 @@ const NotificationsPage = ({viewerRef}: Props) => {
               {leftTeamNotificationIds.has(selectedId) ? (
                 <NotificationPaneNotFound />
               ) : (
-                <NotificationDetailPaneRoot key={selectedId} notificationId={selectedId} />
+                <NotificationDetailPaneRoot
+                  key={selectedId}
+                  notificationId={selectedId}
+                  burst={selectedBurst}
+                />
               )}
               <NotificationsHotkeyHint />
             </div>

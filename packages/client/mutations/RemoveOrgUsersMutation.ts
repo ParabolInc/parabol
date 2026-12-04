@@ -43,6 +43,9 @@ graphql`
     kickOutNotifications {
       id
       type
+      organization {
+        id
+      }
       ...KickedOut_notification
     }
     affectedTeamIds

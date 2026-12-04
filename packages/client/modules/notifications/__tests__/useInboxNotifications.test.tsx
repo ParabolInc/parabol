@@ -356,6 +356,7 @@ test('each row carries its time and burst candidate, and no burst yet', async ()
   const designRemoval: NotificationBurstCandidate = {
     evictorId: 'user2',
     organizationId: 'org1',
+    organizationName: 'Acme',
     teamName: 'Design'
   }
   const {notifications} = await readInbox({

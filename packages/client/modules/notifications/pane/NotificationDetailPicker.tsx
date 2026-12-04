@@ -2,6 +2,7 @@ import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {NotificationDetailPicker_notification$key} from '../../../__generated__/NotificationDetailPicker_notification.graphql'
 import type {NotificationDetailPicker_viewer$key} from '../../../__generated__/NotificationDetailPicker_viewer.graphql'
+import type {NotificationBurst} from '../groupNotificationBursts'
 import MeetingStageTimeLimitEndPane from './MeetingStageTimeLimitEndPane'
 import NotificationGenericPane from './NotificationGenericPane'
 import PaymentRejectedPane from './PaymentRejectedPane'
@@ -12,9 +13,11 @@ import TeamHealthResponseDuePane from './TeamHealthResponseDuePane'
 interface Props {
   notification: NotificationDetailPicker_notification$key
   viewer: NotificationDetailPicker_viewer$key
+  burst: NotificationBurst | null
 }
 
-const NotificationDetailPicker = ({notification: notificationRef, viewer: viewerRef}: Props) => {
+const NotificationDetailPicker = (props: Props) => {
+  const {notification: notificationRef, viewer: viewerRef, burst} = props
   const notification = useFragment(
     graphql`
       fragment NotificationDetailPicker_notification on Notification {
@@ -51,7 +54,7 @@ const NotificationDetailPicker = ({notification: notificationRef, viewer: viewer
   if (promoteToBillingLeader)
     return <PromoteToBillingLeaderPane notification={promoteToBillingLeader} />
   if (paymentRejected) return <PaymentRejectedPane notification={paymentRejected} />
-  return <NotificationGenericPane notification={notification} />
+  return <NotificationGenericPane notification={notification} burst={burst} />
 }
 
 export default NotificationDetailPicker

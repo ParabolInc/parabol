@@ -28,7 +28,7 @@ test.each([
 const kickedOutOfPlatform = toNotificationRef({
   __typename: 'NotifyKickedOut',
   evictor: {id: 'user2', preferredName: 'Dana Lee'},
-  organization: {id: 'org2'},
+  organization: {id: 'org2', name: 'Globex'},
   team: {id: 'team2', name: 'Platform'}
 })
 
@@ -51,6 +51,7 @@ test('a removal is a burst candidate with its evictor, organization and team', (
   expect(getNotificationFacets(kickedOutOfPlatform).burstCandidate).toEqual({
     evictorId: 'user2',
     organizationId: 'org2',
+    organizationName: 'Globex',
     teamName: 'Platform'
   })
 })

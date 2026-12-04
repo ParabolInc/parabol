@@ -2,6 +2,7 @@ import '../../../../tiptap/extensions/__tests__/installHappyDom'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import type {NotificationStatusEnum} from '../../../../__generated__/useSetNotificationStatusMutation.graphql'
+import type {NotificationBurst} from '../../groupNotificationBursts'
 import useMarkReadAfterDwell, {READ_DWELL_MS} from '../useMarkReadAfterDwell'
 
 const mockExecute = jest.fn()
@@ -13,10 +14,11 @@ jest.mock('../../../../mutations/useSetNotificationStatusMutation', () => ({
 
 interface Props {
   notification: {id: string; status: NotificationStatusEnum} | null
+  burst?: NotificationBurst | null
 }
 
-const Probe = ({notification}: Props) => {
-  useMarkReadAfterDwell(notification)
+const Probe = ({notification, burst}: Props) => {
+  useMarkReadAfterDwell(notification, burst)
   return null
 }
 
@@ -26,8 +28,8 @@ let root: Root
 let container: HTMLElement
 let pageVisibility: DocumentVisibilityState
 
-const render = (notification: Props['notification']) => {
-  act(() => root.render(<Probe notification={notification} />))
+const render = (notification: Props['notification'], burst?: NotificationBurst | null) => {
+  act(() => root.render(<Probe notification={notification} burst={burst} />))
 }
 
 const advance = (ms: number) => {
@@ -161,4 +163,71 @@ test('a page hidden during the dwell marks nothing until it has been visible a f
   expect(mockExecute).not.toHaveBeenCalled()
   advance(1)
   expect(mockExecute).toHaveBeenCalledTimes(1)
+})
+
+const readLead = {id: 'k1', status: 'READ'} as const
+const makeBurst = (notificationIds: readonly string[], unreadIds: readonly string[]) => ({
+  notificationIds,
+  unreadIds,
+  teamNames: notificationIds.map((id) => `Team ${id}`)
+})
+
+test('marks every unread notification in a burst once it has stayed selected 300 ms', () => {
+  render(readLead, makeBurst(['k1', 'k2', 'k3'], ['k2', 'k3']))
+  advance(READ_DWELL_MS - 1)
+  expect(mockExecute).not.toHaveBeenCalled()
+  advance(1)
+  expect(mockExecute).toHaveBeenCalledTimes(1)
+  expect(mockExecute).toHaveBeenCalledWith({
+    variables: {notificationIds: ['k2', 'k3'], status: 'READ'}
+  })
+})
+
+test('marks nothing when every notification in the burst is read', () => {
+  render(readLead, makeBurst(['k1', 'k2', 'k3'], []))
+  advance(READ_DWELL_MS * 10)
+  expect(mockExecute).not.toHaveBeenCalled()
+})
+
+test('marks a burst once', () => {
+  render(readLead, makeBurst(['k1', 'k2'], ['k2']))
+  advance(READ_DWELL_MS)
+  render(readLead, makeBurst(['k1', 'k2'], ['k2']))
+  advance(READ_DWELL_MS * 10)
+  render(readLead, makeBurst(['k1', 'k2'], []))
+  render(readLead, makeBurst(['k1', 'k2'], ['k2']))
+  advance(READ_DWELL_MS * 10)
+  expect(mockExecute).toHaveBeenCalledTimes(1)
+})
+
+test('keeps its timer when the burst is rebuilt with the same unread notifications', () => {
+  render(readLead, makeBurst(['k1', 'k2'], ['k2']))
+  advance(200)
+  render(readLead, makeBurst(['k1', 'k2'], ['k2']))
+  advance(99)
+  expect(mockExecute).not.toHaveBeenCalled()
+  advance(1)
+  expect(mockExecute).toHaveBeenCalledTimes(1)
+})
+
+test('marks a removal that joins the open burst, once', () => {
+  render(readLead, makeBurst(['k1', 'k2', 'k3'], ['k2', 'k3']))
+  advance(READ_DWELL_MS)
+  render(readLead, makeBurst(['k0', 'k1', 'k2', 'k3'], ['k0', 'k2', 'k3']))
+  advance(READ_DWELL_MS - 1)
+  expect(mockExecute).toHaveBeenCalledTimes(1)
+  advance(1)
+  expect(mockExecute).toHaveBeenCalledTimes(2)
+  expect(mockExecute).toHaveBeenLastCalledWith({
+    variables: {notificationIds: ['k0'], status: 'READ'}
+  })
+  render(readLead, makeBurst(['k0', 'k1', 'k2', 'k3'], ['k0']))
+  advance(READ_DWELL_MS * 10)
+  expect(mockExecute).toHaveBeenCalledTimes(2)
+})
+
+test('marks nothing in a burst when no notification is shown', () => {
+  render(null, makeBurst(['k1', 'k2'], ['k1', 'k2']))
+  advance(READ_DWELL_MS * 10)
+  expect(mockExecute).not.toHaveBeenCalled()
 })

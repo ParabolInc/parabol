@@ -5,6 +5,7 @@ import type {NotificationGenericPane_notification$key} from '../../../__generate
 import useRefreshInterval from '../../../hooks/useRefreshInterval'
 import {MIN} from '../../../utils/date/relativeDate'
 import NotificationContentPicker from '../content/NotificationContentPicker'
+import type {NotificationBurst} from '../groupNotificationBursts'
 import NotificationPaneAction from './NotificationPaneAction'
 import NotificationPaneHeader from './NotificationPaneHeader'
 import NotificationResolvedLine from './NotificationResolvedLine'
@@ -14,10 +15,11 @@ interface Props {
   place?: string | null
   secondaryAction?: ReactNode
   children?: ReactNode
+  burst?: NotificationBurst | null
 }
 
 const NotificationGenericPane = (props: Props) => {
-  const {notification: notificationRef, place, secondaryAction, children} = props
+  const {notification: notificationRef, place, secondaryAction, children, burst} = props
   const notification = useFragment(
     graphql`
       fragment NotificationGenericPane_notification on Notification {
@@ -31,7 +33,7 @@ const NotificationGenericPane = (props: Props) => {
   useRefreshInterval(MIN)
   const {id, createdAt} = notification
   return (
-    <NotificationContentPicker notification={notification}>
+    <NotificationContentPicker notification={notification} burst={burst}>
       {(content) => {
         const mainAction = content.resolvedLabel ? null : content.action
         const headerContent = place === undefined ? content : {...content, place}

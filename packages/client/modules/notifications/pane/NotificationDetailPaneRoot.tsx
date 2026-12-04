@@ -6,11 +6,13 @@ import ErrorBoundary from '../../../components/ErrorBoundary'
 import useQueryLoaderNow from '../../../hooks/useQueryLoaderNow'
 import {Loader} from '../../../utils/relay/renderLoader'
 import NotificationErrorMessage from '../components/NotificationErrorMessage'
+import type {NotificationBurst} from '../groupNotificationBursts'
 import centredPaneMessageClassName from './centredPaneMessageClassName'
 import NotificationDetailPane from './NotificationDetailPane'
 
 interface Props {
   notificationId: string
+  burst: NotificationBurst | null
 }
 
 const centredLoader = (
@@ -19,7 +21,7 @@ const centredLoader = (
   </div>
 )
 
-const NotificationDetailPaneRoot = ({notificationId}: Props) => {
+const NotificationDetailPaneRoot = ({notificationId, burst}: Props) => {
   const queryRef = useQueryLoaderNow<NotificationDetailPaneQuery>(
     notificationDetailPaneQuery,
     {notificationId},
@@ -28,7 +30,7 @@ const NotificationDetailPaneRoot = ({notificationId}: Props) => {
   return (
     <Suspense fallback={centredLoader}>
       <ErrorBoundary fallback={(error) => <NotificationErrorMessage error={error} />}>
-        {queryRef ? <NotificationDetailPane queryRef={queryRef} /> : centredLoader}
+        {queryRef ? <NotificationDetailPane queryRef={queryRef} burst={burst} /> : centredLoader}
       </ErrorBoundary>
     </Suspense>
   )

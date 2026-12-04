@@ -10,6 +10,7 @@ import pickedRowClassName from '../../ui/pickedRowClassName'
 import NotificationContentPicker from './content/NotificationContentPicker'
 import getNotificationRowElementId from './getNotificationRowElementId'
 import getNotificationRowMeta from './getNotificationRowMeta'
+import type {NotificationBurst} from './groupNotificationBursts'
 import NotificationAvatar from './NotificationAvatar'
 
 interface Props {
@@ -17,9 +18,11 @@ interface Props {
   isSelected: boolean
   now: number
   replace: boolean
+  burst: NotificationBurst | null
 }
 
-const NotificationListRow = ({notification: notificationRef, isSelected, now, replace}: Props) => {
+const NotificationListRow = (props: Props) => {
+  const {notification: notificationRef, isSelected, now, replace, burst} = props
   const notification = useFragment(
     graphql`
       fragment NotificationListRow_notification on Notification {
@@ -32,9 +35,9 @@ const NotificationListRow = ({notification: notificationRef, isSelected, now, re
     notificationRef
   )
   const {id, status, createdAt} = notification
-  const isUnread = status === 'UNREAD'
+  const isUnread = burst ? burst.unreadIds.length > 0 : status === 'UNREAD'
   return (
-    <NotificationContentPicker notification={notification}>
+    <NotificationContentPicker notification={notification} burst={burst}>
       {({avatar, message, place, action, resolvedLabel}) => (
         <Link
           id={getNotificationRowElementId(id)}

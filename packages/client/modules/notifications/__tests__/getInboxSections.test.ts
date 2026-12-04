@@ -15,3 +15,16 @@ test('puts unread and held notifications first and the rest after, each in list 
   expect(sections.unread.map(({id}) => id)).toEqual(['u1', 'h1', 'u2'])
   expect(sections.read.map(({id}) => id)).toEqual(['r1', 'r2'])
 })
+
+test('keeps a read burst in Unread while any of its notifications is held', () => {
+  const makeReadBurst = (newestId: string, olderId: string) =>
+    makeInboxNotification(newestId, 'READ', {
+      burst: {notificationIds: [newestId, olderId], unreadIds: [], teamNames: ['Design', 'Ops']}
+    })
+  const sections = getInboxSections(
+    [makeReadBurst('k0', 'k1'), makeReadBurst('k5', 'k6')],
+    new Set(['k1'])
+  )
+  expect(sections.unread.map(({id}) => id)).toEqual(['k0'])
+  expect(sections.read.map(({id}) => id)).toEqual(['k5'])
+})

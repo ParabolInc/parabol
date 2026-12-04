@@ -1,4 +1,5 @@
 import useSetNotificationStatusMutation from '../../mutations/useSetNotificationStatusMutation'
+import getInboxRowNotificationIds from './getInboxRowNotificationIds'
 import getMarkAllReadBefore from './getMarkAllReadBefore'
 import InboxTextButton from './InboxTextButton'
 import {INBOX_FIRST} from './inboxQueryVariables'
@@ -10,6 +11,11 @@ interface Props {
   newestLoadedCreatedAt: string | null
   onMarkStarted: () => void
   onMarked: (coveredIds: readonly string[]) => void
+}
+
+const getRowUnreadIds = ({id, status, burst}: InboxNotification): readonly string[] => {
+  if (burst) return burst.unreadIds
+  return status === 'UNREAD' ? [id] : []
 }
 
 const MarkAllReadButton = (props: Props) => {
@@ -29,21 +35,21 @@ const MarkAllReadButton = (props: Props) => {
           before: getMarkAllReadBefore(newestLoadedCreatedAt, new Date()),
           status: 'READ'
         },
-        onCompleted: reportCoveredIdsOnSuccess(displayedNotifications.map(({id}) => id))
+        onCompleted: reportCoveredIdsOnSuccess(
+          displayedNotifications.flatMap(getInboxRowNotificationIds)
+        )
       })
       return
     }
-    const shownUnreadIds = displayedNotifications
-      .filter(({status}) => status === 'UNREAD')
-      .slice(0, INBOX_FIRST)
-      .map(({id}) => id)
-    const shownAlreadyReadIds = displayedNotifications
-      .filter(({status}) => status !== 'UNREAD')
-      .map(({id}) => id)
+    const shownUnreadIds = displayedNotifications.flatMap(getRowUnreadIds).slice(0, INBOX_FIRST)
+    const sentIds = new Set(shownUnreadIds)
+    const coveredIds = displayedNotifications
+      .filter((notification) => getRowUnreadIds(notification).every((id) => sentIds.has(id)))
+      .flatMap(getInboxRowNotificationIds)
     execute({
       variables: {notificationIds: shownUnreadIds, status: 'READ'},
       optimisticUpdater: () => {},
-      onCompleted: reportCoveredIdsOnSuccess([...shownUnreadIds, ...shownAlreadyReadIds])
+      onCompleted: reportCoveredIdsOnSuccess(coveredIds)
     })
   }
   return (

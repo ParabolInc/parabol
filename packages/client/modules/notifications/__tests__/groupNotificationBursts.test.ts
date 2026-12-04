@@ -15,13 +15,13 @@ const makeRemoval = (
   msBeforeNewest: number,
   teamName: string,
   status: NotificationStatusEnum = 'UNREAD',
-  {evictorId = danaLee, organizationId = acme} = {}
+  {evictorId = danaLee, organizationId = acme, organizationName = 'Acme'} = {}
 ) =>
   makeInboxNotification(id, status, {
     createdAt: toCreatedAt(msBeforeNewest),
     searchText: `Dana Lee\n${teamName}`,
     scope: {kind: 'team', option: {id: `team-${teamName}`, name: teamName}},
-    burstCandidate: {evictorId, organizationId, teamName}
+    burstCandidate: {evictorId, organizationId, organizationName, teamName}
   })
 
 const makeOtherNotification = (id: string, msBeforeNewest: number) =>
@@ -73,7 +73,7 @@ test('does not chain past a minute from the newest', () => {
 })
 
 test('keeps different people or organizations apart', () => {
-  const globex = {organizationId: 'org2'}
+  const globex = {organizationId: 'org2', organizationName: 'Globex'}
   const samKim = {evictorId: 'user3'}
   const rows = groupNotificationBursts([
     makeRemoval('k1', 0, 'Design'),
@@ -123,7 +123,15 @@ test('a burst is unread while any of its removals is', () => {
 
 test('finds a burst by any of its teams', () => {
   const [burstRow] = groupNotificationBursts(designResearchOps())
-  expect(burstRow!.searchText).toBe('Dana Lee\nDesign\nDana Lee\nResearch\nDana Lee\nOps')
+  expect(burstRow!.searchText).toBe('Dana Lee\nDesign\nDana Lee\nResearch\nDana Lee\nOps\nAcme')
+})
+
+test('finds a burst by the organization it names, and a lone removal by its own names only', () => {
+  const loneRemoval = makeRemoval('k9', 3_600_000, 'Sales')
+  const [burstRow, loneRow] = groupNotificationBursts([...designResearchOps(), loneRemoval])
+  expect(burstRow!.searchText.split('\n').at(-1)).toBe('Acme')
+  expect(loneRow).toBe(loneRemoval)
+  expect(loneRow!.searchText).toBe('Dana Lee\nSales')
 })
 
 test('a lone removal is a plain row', () => {

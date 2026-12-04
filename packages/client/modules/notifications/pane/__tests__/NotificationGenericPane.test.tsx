@@ -12,6 +12,7 @@ import type {NotificationContent} from '../../content/NotificationContent'
 import NotificationGenericPane from '../NotificationGenericPane'
 
 let mockContent: NotificationContent
+let mockContentBurst: unknown
 
 jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
 jest.mock('react-relay', () => ({
@@ -20,8 +21,16 @@ jest.mock('react-relay', () => ({
 }))
 jest.mock('../../content/NotificationContentPicker', () => ({
   __esModule: true,
-  default: ({children}: {children: (content: NotificationContent) => unknown}) =>
-    children(mockContent)
+  default: ({
+    burst,
+    children
+  }: {
+    burst: unknown
+    children: (content: NotificationContent) => unknown
+  }) => {
+    mockContentBurst = burst
+    return children(mockContent)
+  }
 }))
 jest.mock('../../../../mutations/useSetNotificationStatusMutation', () => ({
   __esModule: true,
@@ -185,4 +194,10 @@ test('draws its object and context after the actions', async () => {
   expect(mainActions()[0]!.parentElement!.compareDocumentPosition(objectSection)).toBe(
     Node.DOCUMENT_POSITION_FOLLOWING
   )
+})
+
+test('hands its burst to its content', async () => {
+  const designAndOps = {notificationIds: ['k1', 'k2'], unreadIds: [], teamNames: ['Design', 'Ops']}
+  await renderPane(openDiscussionContent, {burst: designAndOps})
+  expect(mockContentBurst).toBe(designAndOps)
 })

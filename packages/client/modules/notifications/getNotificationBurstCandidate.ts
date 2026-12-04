@@ -3,6 +3,7 @@ import type {getNotificationFacets_notification$data} from '../../__generated__/
 export interface NotificationBurstCandidate {
   evictorId: string
   organizationId: string
+  organizationName: string
   teamName: string
 }
 
@@ -11,7 +12,12 @@ const getNotificationBurstCandidate = (
 ): NotificationBurstCandidate | null => {
   if (notification.__typename !== 'NotifyKickedOut') return null
   const {evictor, organization, team} = notification
-  return {evictorId: evictor.id, organizationId: organization.id, teamName: team.name}
+  return {
+    evictorId: evictor.id,
+    organizationId: organization.id,
+    organizationName: organization.name,
+    teamName: team.name
+  }
 }
 
 export default getNotificationBurstCandidate

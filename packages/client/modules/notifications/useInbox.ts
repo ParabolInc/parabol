@@ -5,6 +5,8 @@ import getInboxFilteredByLabel from './getInboxFilteredByLabel'
 import getInboxSections, {type InboxSections} from './getInboxSections'
 import getNewestUnreadNotificationId from './getNewestUnreadNotificationId'
 import getScopeOptionsByKind from './getScopeOptionsByKind'
+import getSelectedBurstRow from './getSelectedBurstRow'
+import groupNotificationBursts, {type NotificationBurst} from './groupNotificationBursts'
 import getPickableScopeFilter from './scope/getPickableScopeFilter'
 import type {ScopeOptionsByKind} from './scope/ScopeFilterValue'
 import useHeldUnreadIds from './useHeldUnreadIds'
@@ -26,6 +28,8 @@ export interface InboxView {
   hasMoreThanCap: boolean
   newestLoadedCreatedAt: string | null
   releaseHeldUnreadIds: (notificationIds: readonly string[]) => void
+  selectedRowId: string | null
+  selectedBurst: NotificationBurst | null
 }
 
 const getPickedScopeName = ({scope}: InboxFilters, scopeOptionsByKind: ScopeOptionsByKind) =>
@@ -45,11 +49,13 @@ const useInbox = (
     hasMoreThanCap,
     newestLoadedCreatedAt
   } = useInboxNotifications(viewerRef)
-  const {heldUnreadIds, releaseHeldUnreadIds} = useHeldUnreadIds(notifications, selectedId)
+  const inboxRows = useMemo(() => groupNotificationBursts(notifications), [notifications])
+  const {selectedRowId, selectedBurst} = getSelectedBurstRow(inboxRows, selectedId)
+  const {heldUnreadIds, releaseHeldUnreadIds} = useHeldUnreadIds(inboxRows, selectedRowId)
   const {rawFilters, refineInbox, clearInboxFilters} = useInboxFilters()
   const scopeOptionsByKind = useMemo(
-    () => getScopeOptionsByKind(notifications, viewerTeamIds),
-    [notifications, viewerTeamIds]
+    () => getScopeOptionsByKind(inboxRows, viewerTeamIds),
+    [inboxRows, viewerTeamIds]
   )
   const effectiveScope = useMemo(
     () => getPickableScopeFilter(rawFilters.scope, scopeOptionsByKind),
@@ -60,8 +66,8 @@ const useInbox = (
     [rawFilters.query, effectiveScope]
   )
   const matchingNotifications = useMemo(
-    () => filterInboxNotifications(notifications, filters),
-    [notifications, filters]
+    () => filterInboxNotifications(inboxRows, filters),
+    [inboxRows, filters]
   )
   const sections = useMemo(
     () => getInboxSections(matchingNotifications, heldUnreadIds),
@@ -81,11 +87,13 @@ const useInbox = (
     clearInboxFilters,
     sections,
     displayedNotifications,
-    hasUnread: getNewestUnreadNotificationId(notifications) !== null,
+    hasUnread: getNewestUnreadNotificationId(inboxRows) !== null,
     leftTeamNotificationIds,
     hasMoreThanCap,
     newestLoadedCreatedAt,
-    releaseHeldUnreadIds
+    releaseHeldUnreadIds,
+    selectedRowId,
+    selectedBurst
   }
 }
 

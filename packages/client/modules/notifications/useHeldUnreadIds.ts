@@ -1,21 +1,26 @@
 import {useCallback, useMemo, useState} from 'react'
+import getInboxRowNotificationIds from './getInboxRowNotificationIds'
 import type {InboxNotification} from './useInboxNotifications'
 
-const getOpenedUnreadId = (
-  notifications: readonly InboxNotification[],
-  selectedId: string | null
-) =>
-  notifications.some(({id, status}) => id === selectedId && status === 'UNREAD') ? selectedId : null
+const getOpenedUnreadIds = (
+  inboxRows: readonly InboxNotification[],
+  selectedRowId: string | null
+) => {
+  const openedRow = inboxRows.find(({id}) => id === selectedRowId)
+  return openedRow?.status === 'UNREAD' ? getInboxRowNotificationIds(openedRow) : []
+}
 
 const useHeldUnreadIds = (
-  notifications: readonly InboxNotification[],
-  selectedId: string | null
+  inboxRows: readonly InboxNotification[],
+  selectedRowId: string | null
 ) => {
-  const openedUnreadId = getOpenedUnreadId(notifications, selectedId)
   const [openedUnreadIds, setOpenedUnreadIds] = useState<ReadonlySet<string>>(() => new Set())
   const [releasedIds, setReleasedIds] = useState<ReadonlySet<string>>(() => new Set())
-  if (openedUnreadId && !openedUnreadIds.has(openedUnreadId)) {
-    setOpenedUnreadIds(new Set([...openedUnreadIds, openedUnreadId]))
+  const newlyOpenedUnreadIds = getOpenedUnreadIds(inboxRows, selectedRowId).filter(
+    (id) => !openedUnreadIds.has(id)
+  )
+  if (newlyOpenedUnreadIds.length > 0) {
+    setOpenedUnreadIds(new Set([...openedUnreadIds, ...newlyOpenedUnreadIds]))
   }
   const heldUnreadIds = useMemo<ReadonlySet<string>>(
     () => new Set([...openedUnreadIds].filter((id) => !releasedIds.has(id))),

@@ -18,6 +18,7 @@ test('names a removal’s evictor, organization and team', () => {
   expect(getNotificationBurstCandidate(removal)).toEqual({
     evictorId: 'user2',
     organizationId: 'org2',
+    organizationName: 'Globex',
     teamName: 'Platform'
   })
 })
