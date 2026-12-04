@@ -124,8 +124,8 @@ test('Signing out everywhere else tells every other session it ended, and keeps 
   const {code} = await failAfterSocketWait(oldSessionSocketClose, 'close of the old socket')
   expect(code).toBe(4403)
   expect(oldSessionSocket.messages.filter(isTeamEvent)).toEqual([])
-  // the socket closes from whichever comes first, the notification or every server re-checking the user's sockets
-  expect([[], [SESSION_INVALIDATED_FRAME]]).toContainEqual(
+  const errorFramesFromNotificationOrRecheck = [[], [SESSION_INVALIDATED_FRAME]]
+  expect(errorFramesFromNotificationOrRecheck).toContainEqual(
     oldSessionSocket.messages.filter(({type}) => type === 'error')
   )
   await expectToldSessionEnded(newerSessionSocket, newerSessionSocketClose, 'newer session')

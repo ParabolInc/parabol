@@ -9,8 +9,7 @@ import {revalidateYjsConnections} from './tiptap/revalidateYjsConnections'
 // getVerifiedAuthToken still accepts a token for a few seconds after it expires, so a record lasts a minute longer than the tokens it blocks
 const RECORD_LIFESPAN_SECONDS = Math.floor(Threshold.JWT_LIFESPAN / 1000) + 60
 
-// The cutoff only moves forward, so a write that lands late can't bring back tokens a later one blocked.
-// A cutoff that stays keeps its expiry, which is later than the one a lower cutoff would get
+// the cutoff only moves forward
 const RAISE_CUTOFF_SCRIPT = `
 local cutoff, now, lifespan, minStepPastStored = tonumber(ARGV[1]), tonumber(ARGV[2]), tonumber(ARGV[3]), tonumber(ARGV[4])
 local storedCutoff = tonumber(redis.call('GET', KEYS[1])) or 0
@@ -50,7 +49,6 @@ const endSessions = async (
 export const blacklistJWT = (userId: string, iat: number, mutatorId?: string) =>
   endSessions(userId, iat, {mutatorId, minStepPastStored: 0})
 
-// an ended account blocks every token, even one dated ahead of now, like the token a password reset still running issues
 export const blacklistEveryJWT = (userId: string) =>
   endSessions(userId, toEpochSeconds(new Date()) + 1, {minStepPastStored: 1})
 

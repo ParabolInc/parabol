@@ -643,15 +643,11 @@ export default class Atmosphere extends Environment {
   unregisterSub(name: string, variables: Variables) {
     this.retainedSubscriptions.delete(Atmosphere.getKey(name, variables))
   }
-  // A session ends once per page. A second signOut, like one from a socket reconnecting after the server closed it,
-  // would carry whatever cookie the browser holds by then, which may be the new session of a password reset
+  // a page signs out once, so a reconnect can't sign out a newer session
   invalidateSession(reason: string) {
     if (this.isSigningOut) return
     this.isSigningOut = true
-    // disposed before signOut goes out, so a socket the server closes for the same reason doesn't reconnect
     Promise.resolve(this.subscriptionClient?.dispose()).catch(noop)
-    // A signOut that fails leaves the page as it is: the cookie may still work, and a page that left
-    // would load into the same failed signOut again
     commitMutation<AtmosphereSignOutMutation>(this, {
       mutation: signOutMutation,
       variables: {},

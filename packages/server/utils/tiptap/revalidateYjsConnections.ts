@@ -6,7 +6,7 @@ export const YJS_REVALIDATE_CHANNEL = 'yjsRevalidateConnections'
 
 export type YjsRevalidation = {pageIds: number[]; userIds: string[]}
 
-// Open Yjs connections and GraphQL sockets keep the access they authenticated with, so tell every server to re-check them
+// Open Yjs connections keep the access they authenticated with, so tell every server to re-check them
 export const revalidateYjsConnections = async ({
   pageTreeIds = [],
   userIds = []

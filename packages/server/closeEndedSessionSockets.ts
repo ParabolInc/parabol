@@ -7,7 +7,6 @@ import checkBlacklistJWT from './utils/checkBlacklistJWT'
 export const makeSessionInvalidatedError = () =>
   new GraphQLError('Session invalidated', {extensions: {code: 'SESSION_INVALIDATED'}})
 
-// the client signs out on the error, so it goes out ahead of the close on the notification subscription that carries it
 export const closeSessionSocket = (extra: Extra, notificationSubscriptionId?: string) => {
   if (!activeClients.has(extra.socketId)) return
   if (notificationSubscriptionId) {
@@ -22,7 +21,6 @@ export const closeSessionSocket = (extra: Extra, notificationSubscriptionId?: st
   extra.socket.end(CloseCode.Forbidden, 'Session invalidated')
 }
 
-// a socket's token is checked only when it connects, so the sockets of a session that ended close on every server
 const closeEndedSessionSockets = async (userIds: string[]) => {
   const affectedUserIds = new Set(userIds)
   const userSockets = Array.from(activeClients.values()).filter(({authToken}) =>
