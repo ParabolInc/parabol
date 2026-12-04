@@ -29,6 +29,21 @@ const UNCORROBORATED_SENTIMENT_LIMIT = 0.75
 
 const MAX_TOPIC_CHARS = 2000
 
+// Strict JSON parsers reject half of a surrogate pair, which cutting user or integration text by length can leave
+class WellFormedOpenAI extends OpenAI {
+  protected override async prepareOptions(options: Parameters<OpenAI['buildRequest']>[0]) {
+    const {body} = options
+    if (typeof body === 'object' && body?.constructor === Object) {
+      options.body = JSON.parse(
+        JSON.stringify(body, (_key, value) =>
+          typeof value === 'string' ? value.toWellFormed() : value
+        )
+      )
+    }
+    return super.prepareOptions(options)
+  }
+}
+
 class OpenAIServerManager {
   openAIApi
   constructor() {
@@ -36,7 +51,7 @@ class OpenAIServerManager {
       this.openAIApi = null
       return
     }
-    this.openAIApi = new OpenAI({
+    this.openAIApi = new WellFormedOpenAI({
       apiKey: process.env.OPEN_AI_API_KEY,
       organization: process.env.OPEN_AI_ORG_ID
     })
