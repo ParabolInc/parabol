@@ -1,7 +1,6 @@
 import {DataLoaderInstance} from '../../../../dataloader/RootDataLoader'
 import getKysely from '../../../../postgres/getKysely'
-import {blacklistJWT} from '../../../../utils/blacklistJWT'
-import {toEpochSeconds} from '../../../../utils/epochTime'
+import {blacklistEveryJWT} from '../../../../utils/blacklistJWT'
 import {broadcastUserMentionUpdate} from '../../../../utils/tiptap/hocusPocusHub'
 import {DataLoaderWorker} from '../../../graphql'
 import softDeleteUser from '../../../mutations/helpers/softDeleteUser'
@@ -72,6 +71,6 @@ export const hardDeleteUser = async (
 
   await broadcastUserMentionUpdate(userIdToDelete, 'Deleted User', dataLoader, pageIds)
 
-  await blacklistJWT(userIdToDelete, toEpochSeconds(new Date()) + 1)
+  await blacklistEveryJWT(userIdToDelete)
   return {}
 }

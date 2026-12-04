@@ -155,7 +155,7 @@ export const wsHandler = makeBehavior<{token?: string; docId?: string; sessionId
     }
     return {version: __APP_VERSION__}
   },
-  async onNext(context, _id, payload, {contextValue}, result) {
+  async onNext(context, id, payload, {contextValue}, result) {
     const isSubscription = (payload as any).docId.startsWith('s')
     if (!isSubscription) {
       // Sync auth token changes from mutations back to the WS connection.
@@ -196,11 +196,24 @@ export const wsHandler = makeBehavior<{token?: string; docId?: string; sessionId
       }, 1000)
     } else if (notificationSub?.fieldName === 'InvalidateSessionsPayload') {
       // keyed on fieldName so a payload that fails to resolve, like a hard-deleted user's, still ends the session
-      throw new GraphQLError('Session invalidated', {
+      const sessionInvalidatedError = new GraphQLError('Session invalidated', {
         extensions: {
           code: 'SESSION_INVALIDATED'
         }
       })
+      // the session's other subscriptions would go on sending, so the socket closes right after the error the client signs out on
+      const {extra} = context
+      if (activeClients.has(extra.socketId)) {
+        extra.socket.send(
+          stringifyMessage({
+            id,
+            type: MessageType.Error,
+            payload: [sessionInvalidatedError.toJSON()]
+          })
+        )
+        extra.socket.end(CloseCode.Forbidden, 'Session invalidated')
+      }
+      throw sessionInvalidatedError
     }
     return subResult
   },

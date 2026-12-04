@@ -6,7 +6,7 @@ import {getUserById} from '../../../postgres/queries/getUsersByIds'
 import updateUser from '../../../postgres/queries/updateUser'
 import {unsetAuthCookie} from '../../../utils/authCookie'
 import {getUserId, isSuperUser} from '../../../utils/authorization'
-import {blacklistJWT} from '../../../utils/blacklistJWT'
+import {blacklistEveryJWT} from '../../../utils/blacklistJWT'
 import {toEpochSeconds} from '../../../utils/epochTime'
 import {broadcastUserMentionUpdate} from '../../../utils/tiptap/hocusPocusHub'
 import softDeleteUser from '../../mutations/helpers/softDeleteUser'
@@ -70,7 +70,7 @@ const deleteUser: MutationResolvers['deleteUser'] = async (
 
   await broadcastUserMentionUpdate(userIdToDelete, 'Deactivated User', dataLoader, pageIds)
 
-  await blacklistJWT(userIdToDelete, toEpochSeconds(new Date()) + 1)
+  await blacklistEveryJWT(userIdToDelete)
 
   if (userId === viewerId) {
     unsetAuthCookie(context)
