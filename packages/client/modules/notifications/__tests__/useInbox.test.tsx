@@ -255,3 +255,34 @@ test('a removal that joins the open burst keeps the burst in Unread', async () =
   expect(getIds(readView.sections.unread)).toEqual(['k0'])
   expect(getIds(readView.sections.read)).toEqual([])
 })
+
+test('a removal that pushes the oldest out of the open burst keeps it held as its own row', async () => {
+  const showRemovals = async (removals: InboxNotification[]) => {
+    mockNotifications = removals
+    await act(async () => rerenderProbe())
+    return inboxViews.at(-1)!
+  }
+  mockNotifications = [makeRemoval('k1', 30, 'Design'), makeRemoval('k2', -25, 'Research')]
+  probeSelectedId = 'k1'
+  const openedView = await readInbox('/notifications?notification=k1')
+  expect(openedView.selectedBurst!.notificationIds).toEqual(['k1', 'k2'])
+  const readPair = [
+    makeRemoval('k1', 30, 'Design', 'READ'),
+    makeRemoval('k2', -25, 'Research', 'READ')
+  ]
+  await showRemovals(readPair)
+  const regroupedView = await showRemovals([makeRemoval('k0', 40, 'Sales'), ...readPair])
+  expect(regroupedView.selectedRowId).toBe('k0')
+  expect(regroupedView.selectedBurst!.notificationIds).toEqual(['k0', 'k1'])
+  expect(getIds(regroupedView.sections.unread)).toEqual(['k0', 'k2'])
+  expect(getIds(regroupedView.sections.read)).toEqual([])
+  const splitOffRow = regroupedView.sections.unread[1]!
+  expect({status: splitOffRow.status, burst: splitOffRow.burst}).toEqual({
+    status: 'READ',
+    burst: null
+  })
+  probeSelectedId = 'k2'
+  const splitOffView = await showRemovals([makeRemoval('k0', 40, 'Sales'), ...readPair])
+  expect(splitOffView.selectedRowId).toBe('k2')
+  expect(splitOffView.selectedBurst).toBeNull()
+})

@@ -1,20 +1,14 @@
 import {useEffect, useRef} from 'react'
-import type {NotificationStatusEnum} from '../../../__generated__/useSetNotificationStatusMutation.graphql'
 import useEventCallback from '../../../hooks/useEventCallback'
 import useIsPageVisible from '../../../hooks/useIsPageVisible'
 import useSetNotificationStatusMutation from '../../../mutations/useSetNotificationStatusMutation'
-import getUnreadNotificationIds from '../getUnreadNotificationIds'
+import getUnreadNotificationIds, {type NotificationWithStatus} from '../getUnreadNotificationIds'
 import type {NotificationBurst} from '../groupNotificationBursts'
 
 export const READ_DWELL_MS = 300
 
-interface ShownNotification {
-  id: string
-  status: NotificationStatusEnum
-}
-
 const useMarkReadAfterDwell = (
-  notification: ShownNotification | null,
+  notification: NotificationWithStatus | null,
   burst?: NotificationBurst | null
 ) => {
   const [execute] = useSetNotificationStatusMutation()

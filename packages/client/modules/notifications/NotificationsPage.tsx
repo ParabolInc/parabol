@@ -14,6 +14,7 @@ import NotificationsInboxColumn from './NotificationsInboxColumn'
 import NotificationsPickPrompt from './NotificationsPickPrompt'
 import NotificationDetailPaneRoot from './pane/NotificationDetailPaneRoot'
 import NotificationPaneNotFound from './pane/NotificationPaneNotFound'
+import useFocusBurstRowOnRegroup from './useFocusBurstRowOnRegroup'
 import useFocusOpenedRowOnReturn from './useFocusOpenedRowOnReturn'
 import useInbox from './useInbox'
 import useNotificationHotkeys from './useNotificationHotkeys'
@@ -50,6 +51,7 @@ const NotificationsPage = ({viewerRef}: Props) => {
   const paneRef = useRef<HTMLDivElement>(null)
   useNotificationHotkeys({notificationIds, selectedId: selectedRowId, isWide, paneRef})
   useFocusOpenedRowOnReturn(selectedRowId, isWide)
+  useFocusBurstRowOnRegroup(selectedRowId, selectedBurst)
   useDocumentTitle('Notifications | Parabol', 'Notifications')
   const isCaughtUp = isWide && !hasUnread
   const isPickPromptShown = isWide && hasUnread && !isArrivalPending

@@ -1,7 +1,7 @@
 import type {NotificationStatusEnum} from '../../__generated__/useInboxNotifications_viewer.graphql'
 import type {NotificationBurst} from './groupNotificationBursts'
 
-interface NotificationWithStatus {
+export interface NotificationWithStatus {
   id: string
   status: NotificationStatusEnum
 }
