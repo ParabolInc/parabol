@@ -40,4 +40,5 @@ type NotificationSubscriptionPayload {
   SetSupportThreadStatusPayload: SetSupportThreadStatusPayload
   SetSupportThreadSeenPayload: SetSupportThreadSeenPayload
   SetSupportTypingPayload: SetSupportTypingPayload
+  UpdateSupportStaffPresencePayload: UpdateSupportStaffPresencePayload
 }

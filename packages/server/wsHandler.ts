@@ -27,6 +27,9 @@ import getKysely from './postgres/getKysely'
 import refreshSocketTeams from './refreshSocketTeams'
 import {revalidateNewGraphQLSocket} from './revalidateGraphQLSockets'
 import socketDrainSchedule from './socketDrainSchedule'
+import isSupportChatEnabled from './support/isSupportChatEnabled'
+import publishSupportStaffPresence from './support/publishSupportStaffPresence'
+import stopSupportTyping from './support/stopSupportTyping'
 import {createCookieHeaders, getAuthTokenFromCookie} from './utils/authCookie'
 import checkBlacklistJWT from './utils/checkBlacklistJWT'
 import {getActiveTeamIds} from './utils/getActiveTeamIds'
@@ -161,6 +164,9 @@ export const wsHandler = makeBehavior<{docId?: string; sessionId?: string}>({
     logOperation({authToken, ip: extra.ip, operation: 'connectSocket', variables: {}})
     if (socketCount === 0) {
       handleFirstConnection(user, teamIds).catch(Logger.log)
+      if (authToken.rol === 'su' && isSupportChatEnabled()) {
+        publishSupportStaffPresence(viewerId, true).catch(Logger.log)
+      }
     }
     return {version: __APP_VERSION__}
   },
@@ -369,6 +375,7 @@ export const wsHandler = makeBehavior<{docId?: string; sessionId?: string}>({
     activeClients.delete(extra)
     extra.socket.closed = true
     extra.socket.subscriptionRestarts?.forEach(({onOldSubCompleted}) => onOldSubCompleted(false))
+    if (isSupportChatEnabled()) stopSupportTyping(viewerId, extra.socketId).catch(Logger.log)
 
     // Wait for the notification subscription to unsubscribe
     // Don't do it in notificationSubscription because
@@ -383,6 +390,9 @@ export const wsHandler = makeBehavior<{docId?: string; sessionId?: string}>({
       userIds.forEach(({userId}) => {
         publish(SubscriptionChannel.NOTIFICATION, userId, 'DisconnectSocketPayload', data)
       })
+      if (authToken.rol === 'su' && isSupportChatEnabled()) {
+        publishSupportStaffPresence(viewerId, false).catch(Logger.log)
+      }
     }
   },
   onClose: (ctx, code) => {

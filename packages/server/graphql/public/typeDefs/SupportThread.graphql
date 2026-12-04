@@ -30,4 +30,6 @@ type SupportThread {
   unreadCount: Int!
   "Others writing in the conversation now. Someone writing an internal note shows only to Parabol staff"
   typingAuthors: [SupportAuthor!]!
+  "true while a Parabol staff member in the conversation has Parabol open"
+  isStaffOnline: Boolean!
 }
