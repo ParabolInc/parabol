@@ -1,5 +1,6 @@
 import getErrorFingerprint, {
   getTopAppFrameFunction,
+  getTopClientAppFrame,
   isLetterOnlyId,
   normalizeErrorMessage
 } from '../getErrorFingerprint'
@@ -126,13 +127,58 @@ test("a browser's top app frame skips webpack's runtime and scripts an extension
     '    at wrapped (chrome-extension://abcdefghijklmnop/content.js:1:2)',
     '    at register (packages/client/client.tsx:16:29)'
   ].join('\n')
-  expect(getTopAppFrameFunction(chunkStack, 'parabol-client')).toBe('loadChunk')
-  expect(getTopAppFrameFunction(extensionStack, 'parabol-client')).toBe('register')
+  expect(getTopClientAppFrame(chunkStack)).toBe(
+    'loadChunk (packages/client/utils/retryChunkLoadErrorOnce.ts)'
+  )
+  expect(getTopClientAppFrame(extensionStack)).toBe('register (packages/client/client.tsx)')
 })
 
 test("a server stack's top app frame is the one it was before browsers skipped more", () => {
   const stack = ['Error: boom', '    at Array.map (<anonymous>)', resolverFrame].join('\n')
-  expect(getTopAppFrameFunction(stack, 'web')).toBe('Array.map')
+  expect(getTopAppFrameFunction(stack)).toBe('Array.map')
+})
+
+test('a browser crash reading the same property in another file has its own fingerprint', () => {
+  const message = "Cannot read properties of undefined (reading 'length')"
+  const reactFrame =
+    '    at Component (node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.production.js:4645:1)'
+  const inRetroDiscussPhase = makeError(message, [
+    '    at length (packages/client/components/RetroDiscussPhase.tsx:80:69)',
+    reactFrame
+  ])
+  const inMeetingsDash = makeError(message, [
+    '    at length (packages/client/components/MeetingsDash.tsx:61:30)',
+    reactFrame
+  ])
+  expect(getErrorFingerprint('parabol-client', inRetroDiscussPhase)).not.toBe(
+    getErrorFingerprint('parabol-client', inMeetingsDash)
+  )
+})
+
+test('a browser throw keeps its fingerprint when its line moves', () => {
+  const in15_21 = makeError('Meeting was null', [
+    '    at packages/client/components/MeetingSelector.tsx:84:11'
+  ])
+  const in16_9 = makeError('Meeting was null', [
+    '    at packages/client/components/MeetingSelector.tsx:72:11'
+  ])
+  expect(getErrorFingerprint('parabol-client', in15_21)).toBe(
+    getErrorFingerprint('parabol-client', in16_9)
+  )
+  expect(getErrorFingerprint('parabol-client', in15_21)).not.toBe(
+    getErrorFingerprint('parabol-client', makeError('Meeting was null', []))
+  )
+})
+
+// issues are keyed by fingerprint, so a server error must keep the one it had
+test('a server error keeps its fingerprint', () => {
+  expect(getErrorFingerprint('web', makeError('boom', [resolverFrame]))).toBe('680a550cf4399f23')
+  const unnamedFirst = makeError('boom', [
+    '    at /app/packages/server/graphql/queries/getTeam.ts:10:3',
+    '    at async updateMeeting (/app/packages/server/graphql/mutations/updateMeeting.ts:42:7)'
+  ])
+  expect(getErrorFingerprint('web', unnamedFirst)).toBe('56ed2403bd250738')
+  expect(getErrorFingerprint('web', makeError('boom', []))).toBe('f5f9b3da5e7440f6')
 })
 
 test('a meeting id with no digit no longer splits an error into one fingerprint per meeting', () => {
