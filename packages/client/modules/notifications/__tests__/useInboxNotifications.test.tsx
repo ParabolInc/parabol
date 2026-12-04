@@ -158,21 +158,34 @@ test('an Inbox with no edges gives no notifications', async () => {
 })
 
 test('drops a meeting notification about a team the viewer has left, and keeps the team’s notices', async () => {
-  const {notifications} = await readInbox({
+  const {notifications, leftTeamNotificationIds} = await readInbox({
     unreadNotificationCount: 2,
     teams: [{id: 'team1'}],
     notificationList: {edges: meetingNotificationNodes.map(toEdge), pageInfo: singlePage}
   })
   expect(notifications.map(({id}) => id)).toEqual(['n2', 'n3'])
+  expect([...leftTeamNotificationIds]).toEqual(['n1'])
 })
 
 test('shows that meeting notification again once the viewer rejoins its team', async () => {
-  const {notifications, viewerTeamIds} = await readInbox({
+  const notificationList = {edges: meetingNotificationNodes.map(toEdge), pageInfo: singlePage}
+  const {notifications: notificationsBeforeRejoining} = await readInbox({
+    unreadNotificationCount: 2,
+    teams: [{id: 'team1'}],
+    notificationList
+  })
+  expect(notificationsBeforeRejoining.map(({id}) => id)).toEqual(['n2', 'n3'])
+  const {
+    notifications: notificationsAfterRejoining,
+    leftTeamNotificationIds,
+    viewerTeamIds
+  } = await readInbox({
     unreadNotificationCount: 2,
     teams: [{id: 'team1'}, {id: 'team2'}],
-    notificationList: {edges: meetingNotificationNodes.map(toEdge), pageInfo: singlePage}
+    notificationList
   })
-  expect(notifications.map(({id}) => id)).toEqual(['n1', 'n2', 'n3'])
+  expect(notificationsAfterRejoining.map(({id}) => id)).toEqual(['n1', 'n2', 'n3'])
+  expect([...leftTeamNotificationIds]).toEqual([])
   expect([...viewerTeamIds]).toEqual(['team1', 'team2'])
 })
 
@@ -184,12 +197,13 @@ test('drops a meeting notification as soon as the viewer leaves its team', async
     notificationList
   })
   expect(notificationsOnBothTeams.map(({id}) => id)).toEqual(['n1', 'n2', 'n3'])
-  const {notifications: notificationsAfterLeaving} = await readInbox({
+  const {notifications: notificationsAfterLeaving, leftTeamNotificationIds} = await readInbox({
     unreadNotificationCount: 2,
     teams: [{id: 'team1'}],
     notificationList
   })
   expect(notificationsAfterLeaving.map(({id}) => id)).toEqual(['n2', 'n3'])
+  expect([...leftTeamNotificationIds]).toEqual(['n1'])
   expect(notificationsAfterLeaving).toEqual(notificationsOnBothTeams.slice(1))
   notificationsAfterLeaving.forEach(({notificationRef}, index) => {
     expect(notificationRef).toBe(notificationsOnBothTeams[index + 1]!.notificationRef)

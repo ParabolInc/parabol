@@ -47,22 +47,26 @@ const useInboxNotifications = (viewerRef: useInboxNotifications_viewer$key) => {
     () => new Set(teams.map(({id}) => id)),
     [teams]
   )
-  const notifications = useMemo(
-    () =>
-      notificationList.edges.flatMap(({node}): InboxNotification[] => {
-        if (!node || !SHOWN_NOTIFICATION_TYPES.has(node.type)) return []
-        const {meetingTeamId} = getNotificationFacets(node)
-        if (meetingTeamId && !viewerTeamIds.has(meetingTeamId)) return []
-        return [{id: node.id, status: node.status, notificationRef: node}]
-      }),
-    [notificationList, viewerTeamIds]
-  )
+  const {notifications, leftTeamNotificationIds} = useMemo(() => {
+    const droppedNotificationIds = new Set<string>()
+    const visibleNotifications = notificationList.edges.flatMap(({node}): InboxNotification[] => {
+      if (!node || !SHOWN_NOTIFICATION_TYPES.has(node.type)) return []
+      const {meetingTeamId} = getNotificationFacets(node)
+      if (meetingTeamId && !viewerTeamIds.has(meetingTeamId)) {
+        droppedNotificationIds.add(node.id)
+        return []
+      }
+      return [{id: node.id, status: node.status, notificationRef: node}]
+    })
+    return {notifications: visibleNotifications, leftTeamNotificationIds: droppedNotificationIds}
+  }, [notificationList, viewerTeamIds])
   const newestLoadedCreatedAt =
     notificationList.edges.find(({node}) => node)?.node?.createdAt ?? null
   return {
     notifications,
     unreadNotificationCount,
     viewerTeamIds,
+    leftTeamNotificationIds,
     hasMoreThanCap: notificationList.pageInfo.hasNextPage,
     newestLoadedCreatedAt
   }

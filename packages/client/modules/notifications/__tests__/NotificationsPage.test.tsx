@@ -19,7 +19,11 @@ import pressLetterKey from './pressLetterKey'
 
 const mockBreakpoint = {isWide: true, listeners: new Set<() => void>()}
 const mockPaneMounts: string[] = []
-const mockInbox = {notifications: [] as InboxNotification[], listeners: new Set<() => void>()}
+const mockInbox = {
+  notifications: [] as InboxNotification[],
+  leftTeamNotificationIds: new Set<string>(),
+  listeners: new Set<() => void>()
+}
 const mockPickPrompt = {mounts: 0}
 const mockExecute = jest.fn()
 const scrollIntoViewMock = jest.fn()
@@ -71,6 +75,7 @@ jest.mock('../useInboxNotifications', () => ({
       notifications,
       unreadNotificationCount: notifications.filter(({status}) => status === 'UNREAD').length,
       viewerTeamIds: new Set(),
+      leftTeamNotificationIds: mockInbox.leftTeamNotificationIds,
       hasMoreThanCap: false,
       newestLoadedCreatedAt: twoHoursAgo
     }
@@ -179,6 +184,7 @@ const renderPage = async ({
 }: RenderOptions) => {
   mockBreakpoint.isWide = isWide
   mockInbox.notifications = notifications
+  mockInbox.leftTeamNotificationIds = new Set()
   const router = createTestRouter({
     routes: {
       '/notifications': <NotificationsPage viewerRef={viewerRef} />,
@@ -324,6 +330,18 @@ test('a deep link to an older notification opens its pane without auto-selecting
   expect(mockPaneMounts).toEqual(['n1'])
   expect(getRow('n1').getAttribute('aria-current')).toBe('page')
   expect(getRow('n2').getAttribute('aria-current')).toBeNull()
+})
+
+test('the open notification reads as not found once the viewer leaves its team', async () => {
+  const {router} = await renderPage({isWide: true})
+  expect(getPane()!.getAttribute('data-pane')).toBe('n2')
+  mockInbox.leftTeamNotificationIds = new Set(['n2'])
+  await changeInbox([makeNotification('n1', 'READ'), makeNotification('n3', 'UNREAD')])
+  expect(router.state.location.href).toBe('/notifications?notification=n2')
+  expect(getPane()).toBeNull()
+  expect(getPaneColumn().textContent).toContain('That notification was not found.')
+  expect(getPaneColumn().querySelector('button')).toBeNull()
+  expect(getHotkeyHint()).toBeDefined()
 })
 
 test('a deep link keeps its selection when the id is in no row', async () => {

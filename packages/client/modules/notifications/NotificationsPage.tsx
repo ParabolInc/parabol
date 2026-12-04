@@ -15,6 +15,7 @@ import NotificationsHotkeyHint from './NotificationsHotkeyHint'
 import NotificationsInboxColumn from './NotificationsInboxColumn'
 import NotificationsPickPrompt from './NotificationsPickPrompt'
 import NotificationDetailPaneRoot from './pane/NotificationDetailPaneRoot'
+import NotificationPaneNotFound from './pane/NotificationPaneNotFound'
 import useFocusOpenedRowOnReturn from './useFocusOpenedRowOnReturn'
 import useInbox from './useInbox'
 import useNotificationHotkeys from './useNotificationHotkeys'
@@ -42,7 +43,7 @@ const NotificationsPage = ({viewerRef}: Props) => {
       )
   })
   const inbox = useInbox(viewer, selectedId)
-  const {displayedNotifications, hasUnread} = inbox
+  const {displayedNotifications, hasUnread, leftTeamNotificationIds} = inbox
   const isArrivalPending = useSelectNewestUnreadOnArrival({
     isWide,
     notifications: displayedNotifications
@@ -72,7 +73,11 @@ const NotificationsPage = ({viewerRef}: Props) => {
           <>
             <NotificationsBackLink />
             <div className='mx-auto flex w-full max-w-180 flex-1 flex-col px-4 sidebar-left:px-8 pt-6 sidebar-left:pt-8 pb-12 sidebar-left:pb-16'>
-              <NotificationDetailPaneRoot key={selectedId} notificationId={selectedId} />
+              {leftTeamNotificationIds.has(selectedId) ? (
+                <NotificationPaneNotFound />
+              ) : (
+                <NotificationDetailPaneRoot key={selectedId} notificationId={selectedId} />
+              )}
               <NotificationsHotkeyHint />
             </div>
           </>

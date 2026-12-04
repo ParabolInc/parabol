@@ -10,6 +10,7 @@ export interface InboxView {
   sections: InboxSections
   displayedNotifications: readonly InboxNotification[]
   hasUnread: boolean
+  leftTeamNotificationIds: ReadonlySet<string>
   hasMoreThanCap: boolean
   newestLoadedCreatedAt: string | null
   releaseHeldUnreadIds: (notificationIds: readonly string[]) => void
@@ -19,8 +20,13 @@ const useInbox = (
   viewerRef: useInboxNotifications_viewer$key,
   selectedId: string | null
 ): InboxView => {
-  const {notifications, unreadNotificationCount, hasMoreThanCap, newestLoadedCreatedAt} =
-    useInboxNotifications(viewerRef)
+  const {
+    notifications,
+    unreadNotificationCount,
+    leftTeamNotificationIds,
+    hasMoreThanCap,
+    newestLoadedCreatedAt
+  } = useInboxNotifications(viewerRef)
   const {heldUnreadIds, releaseHeldUnreadIds} = useHeldUnreadIds(notifications, selectedId)
   const sections = useMemo(
     () => getInboxSections(notifications, heldUnreadIds),
@@ -32,6 +38,7 @@ const useInbox = (
     sections,
     displayedNotifications,
     hasUnread: getNewestUnreadNotificationId(notifications) !== null,
+    leftTeamNotificationIds,
     hasMoreThanCap,
     newestLoadedCreatedAt,
     releaseHeldUnreadIds

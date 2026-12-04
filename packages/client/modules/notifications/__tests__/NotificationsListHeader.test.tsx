@@ -60,6 +60,7 @@ const makeInbox = (
   sections: {unread: displayedNotifications, read: []},
   displayedNotifications,
   hasUnread: unreadNotificationCount > 0,
+  leftTeamNotificationIds: new Set(),
   hasMoreThanCap: false,
   newestLoadedCreatedAt: '2026-12-03T10:00:00.000Z',
   releaseHeldUnreadIds
