@@ -1,12 +1,10 @@
 import getDefaultIdlePicks from './getDefaultIdlePicks'
-import {OLD_IDLE_DAYS} from './getIdleDays'
 import getIdleMeetings from './getIdleMeetings'
 import getNowCards, {type NowCard, type NowCardsInput} from './getNowCards'
 
 export interface IdleNudgeCounts {
   readyCount: number
   needsLookCount: number
-  recentCount: number
 }
 
 export interface ActivitiesNowInput extends Omit<NowCardsInput, 'isIdle'> {
@@ -35,15 +33,10 @@ const getActivitiesNow = (input: ActivitiesNowInput): ActivitiesNow => {
   })
   const idleMeetingCount = idleMeetingIds.size
   const {pickedIds, needsLookIds} = getDefaultIdlePicks(idleMeetings)
-  const hasOldIdleMeetings = pickedIds.size + needsLookIds.size > 0
   const isIdleNudgeHeld = hasLandedWithResult || isIdleEndRunning
   const idleNudgeCounts =
-    hasOldIdleMeetings && !isIdleNudgeHeld
-      ? {
-          readyCount: pickedIds.size,
-          needsLookCount: needsLookIds.size,
-          recentCount: idleMeetings.filter(({idleDays}) => idleDays < OLD_IDLE_DAYS).length
-        }
+    idleMeetingCount > 0 && !isIdleNudgeHeld
+      ? {readyCount: pickedIds.size, needsLookCount: needsLookIds.size}
       : null
   return {
     nowCards,

@@ -1,7 +1,6 @@
 import {DAY} from '~/utils/date/relativeDate'
 
-export const IDLE_DAYS = 5
-export const OLD_IDLE_DAYS = 30
+export const IDLE_DAYS = 30
 
 export interface IdleClockMeeting {
   updatedAt: string | null | undefined

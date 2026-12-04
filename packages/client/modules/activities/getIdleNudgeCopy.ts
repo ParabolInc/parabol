@@ -20,18 +20,10 @@ const getNeedsLookBody = (needsLookCount: number) =>
     'They have had no activity for a month or more, but ending them would archive their teams’ done tasks, so the review leaves them for you to pick.'
   )
 
-const getTail = ({readyCount, needsLookCount, recentCount}: IdleNudgeCounts) => {
-  const tailParts: string[] = []
-  if (readyCount > 0 && needsLookCount > 0) {
-    tailParts.push(
-      `${needsLookCount} more old ${plural(needsLookCount, 'one')} ${plural(needsLookCount, 'needs', 'need')} a look first`
-    )
-  }
-  if (recentCount > 0) {
-    tailParts.push(`${recentCount} ${plural(recentCount, 'has', 'have')} been idle under a month`)
-  }
-  return tailParts.length > 0 ? ` ${tailParts.join('; ')}.` : ''
-}
+const getTail = ({readyCount, needsLookCount}: IdleNudgeCounts) =>
+  readyCount > 0 && needsLookCount > 0
+    ? ` ${needsLookCount} more old ${plural(needsLookCount, 'one')} ${plural(needsLookCount, 'needs', 'need')} a look first.`
+    : ''
 
 const getIdleNudgeCopy = (idleNudgeCounts: IdleNudgeCounts): IdleNudgeCopy => {
   const {readyCount, needsLookCount} = idleNudgeCounts

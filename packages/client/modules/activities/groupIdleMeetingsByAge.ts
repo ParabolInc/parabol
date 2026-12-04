@@ -1,8 +1,6 @@
-import {OLD_IDLE_DAYS} from './getIdleDays'
-
 const THREE_MONTHS_IDLE_DAYS = 90
 
-export type IdleAgeGroupKey = 'threeMonthsOrMore' | 'oneToThreeMonths' | 'underAMonth'
+export type IdleAgeGroupKey = 'threeMonthsOrMore' | 'oneToThreeMonths'
 
 export interface AgeGroupableMeeting {
   name: string
@@ -19,15 +17,11 @@ export interface IdleAgeGroup<T extends AgeGroupableMeeting> {
 
 const AGE_GROUPS: {key: IdleAgeGroupKey; label: string}[] = [
   {key: 'threeMonthsOrMore', label: '3 months or more'},
-  {key: 'oneToThreeMonths', label: '1 to 3 months'},
-  {key: 'underAMonth', label: 'Under a month'}
+  {key: 'oneToThreeMonths', label: '1 to 3 months'}
 ]
 
-const getAgeGroupKey = (idleDays: number): IdleAgeGroupKey => {
-  if (idleDays >= THREE_MONTHS_IDLE_DAYS) return 'threeMonthsOrMore'
-  if (idleDays >= OLD_IDLE_DAYS) return 'oneToThreeMonths'
-  return 'underAMonth'
-}
+const getAgeGroupKey = (idleDays: number): IdleAgeGroupKey =>
+  idleDays >= THREE_MONTHS_IDLE_DAYS ? 'threeMonthsOrMore' : 'oneToThreeMonths'
 
 const getSummary = (names: string[]) => {
   const [firstName = '', secondName = ''] = names

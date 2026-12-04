@@ -33,7 +33,7 @@ const cardKeysOf = (teams: NowTeam[], options: ActivitiesNowOptions = {}) =>
 
 test('drops idle meetings from Now and counts them', () => {
   const teams = [
-    nowTeam([nowMeeting('fresh', 'teamA', '2026-12-01'), idleMeeting('stale', 'teamA', 5)], [])
+    nowTeam([nowMeeting('fresh', 'teamA', '2026-12-01'), idleMeeting('stale', 'teamA', 30)], [])
   ]
   expect(cardKeysOf(teams)).toEqual(['fresh'])
   expect(activitiesNowOf(teams).idleMeetingCount).toBe(1)
@@ -47,14 +47,14 @@ test('counts idle meetings on every team while the team filter narrows Now (D5)'
   expect(cardKeysOf(teams, {teamFilterIds: ['teamA']})).toEqual(['fresh'])
   expect(activitiesNowOf(teams, {teamFilterIds: ['teamA']})).toMatchObject({
     idleMeetingCount: 1,
-    idleNudgeCounts: {readyCount: 1, needsLookCount: 0, recentCount: 0}
+    idleNudgeCounts: {readyCount: 1, needsLookCount: 0}
   })
 })
 
 test('calls Now quiet only when every open meeting is idle and no team filter is set (D2)', () => {
-  const allIdleTeams = [nowTeam([idleMeeting('stale', 'teamA', 6)], [])]
+  const allIdleTeams = [nowTeam([idleMeeting('stale', 'teamA', 30)], [])]
   const someIdleTeams = [
-    nowTeam([nowMeeting('fresh', 'teamA', '2026-12-01'), idleMeeting('stale', 'teamA', 6)], [])
+    nowTeam([nowMeeting('fresh', 'teamA', '2026-12-01'), idleMeeting('stale', 'teamA', 30)], [])
   ]
   expect(activitiesNowOf(allIdleTeams).isNowQuiet).toBe(true)
   expect(activitiesNowOf(allIdleTeams, {teamFilterIds: ['teamA']}).isNowQuiet).toBe(false)
@@ -62,7 +62,7 @@ test('calls Now quiet only when every open meeting is idle and no team filter is
   expect(activitiesNowOf([nowTeam([], [])]).isNowQuiet).toBe(false)
 })
 
-test('counts what the review will pick, the old meetings left for a look, and the recent ones', () => {
+test('counts what the review will pick and the old meetings left for a look', () => {
   const teams = [
     nowTeam(
       [
@@ -75,38 +75,39 @@ test('counts what the review will pick, the old meetings left for a look, and th
     )
   ]
   const {idleNudgeCounts} = activitiesNowOf(teams)
-  expect(idleNudgeCounts).toEqual({readyCount: 2, needsLookCount: 1, recentCount: 1})
+  expect(idleNudgeCounts).toEqual({readyCount: 2, needsLookCount: 1})
   expect(idleNudgeCounts?.readyCount).toBe(
     getDefaultIdlePicks(getIdleMeetings(teams, now)).pickedIds.size
   )
 })
 
-test('counts a meeting idle 30 days as old and one idle 29 days as recent', () => {
+test('counts a meeting idle 30 days as idle and keeps one idle 29 days on Now', () => {
   const teams = [
     nowTeam(
       [idleMeeting('thirtyDays', 'teamA', 30), idleMeeting('twentyNineDays', 'teamA', 29)],
       []
     )
   ]
-  expect(activitiesNowOf(teams).idleNudgeCounts).toEqual({
-    readyCount: 1,
-    needsLookCount: 0,
-    recentCount: 1
+  expect(cardKeysOf(teams)).toEqual(['twentyNineDays'])
+  expect(activitiesNowOf(teams)).toMatchObject({
+    idleMeetingCount: 1,
+    idleNudgeCounts: {readyCount: 1, needsLookCount: 0}
   })
 })
 
-test('keeps the quiet link and has no nudge while no meeting is idle 30 days or more', () => {
-  const teams = [nowTeam([idleMeeting('recentRetro', 'teamA', 29)], [])]
+test('keeps a meeting idle 10 days on Now, with no nudge and no idle link', () => {
+  const teams = [nowTeam([idleMeeting('recentRetro', 'teamA', 10)], [])]
+  expect(cardKeysOf(teams)).toEqual(['recentRetro'])
   expect(activitiesNowOf(teams)).toMatchObject({
     idleNudgeCounts: null,
-    idleMeetingCount: 1,
-    isIdleLinkShown: true
+    idleMeetingCount: 0,
+    isIdleLinkShown: false
   })
 })
 
 test('swaps the quiet link for the nudge while a meeting is idle 30 days or more', () => {
   expect(activitiesNowOf([nowTeam([idleMeeting('oldRetro', 'teamA', 40)], [])])).toMatchObject({
-    idleNudgeCounts: {readyCount: 1, needsLookCount: 0, recentCount: 0},
+    idleNudgeCounts: {readyCount: 1, needsLookCount: 0},
     isIdleLinkShown: false
   })
 })

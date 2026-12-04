@@ -6,7 +6,7 @@ const PAGES_DETAILS_TRIANGLE = '<path d="m10 17 5-5-5-5z"></path>'
 const renderToggle = (isExpanded: boolean) => {
   const markup = renderToStaticMarkup(
     <IdleMeetingsGroup
-      group={{key: 'underAMonth', label: 'Under a month', meetings: [], summary: ''}}
+      group={{key: 'oneToThreeMonths', label: '1 to 3 months', meetings: [], summary: ''}}
       pickedIds={new Set()}
       isLocked={false}
       isExpanded={isExpanded}

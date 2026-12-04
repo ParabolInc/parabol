@@ -34,7 +34,7 @@ test('lists every team’s idle open meetings with their idle days, keeping thei
         {
           id: 'recentPoker',
           name: 'Poker',
-          updatedAt: timeAgo(6 * DAY_MS),
+          updatedAt: timeAgo(29 * DAY_MS),
           scheduledEndTime: null
         }
       ]
@@ -48,13 +48,6 @@ test('lists every team’s idle open meetings with their idle days, keeping thei
       updatedAt: timeAgo(40 * DAY_MS),
       scheduledEndTime: null,
       idleDays: 40
-    },
-    {
-      id: 'recentPoker',
-      name: 'Poker',
-      updatedAt: timeAgo(6 * DAY_MS),
-      scheduledEndTime: null,
-      idleDays: 6
     }
   ])
 })
