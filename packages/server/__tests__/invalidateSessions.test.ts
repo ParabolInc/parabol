@@ -72,10 +72,6 @@ const watchClose = ({socket}: SessionSocket) =>
 
 const isTeamEvent = ({id, type}: SocketMessage) => id === TEAM_SUBSCRIPTION_ID && type === 'next'
 
-const isSessionEndedMessage = ({type, payload}: SocketMessage) =>
-  type === 'error' ||
-  payload?.data?.notificationSubscription?.fieldName === 'InvalidateSessionsPayload'
-
 const setUpSessions = async () => {
   const {userId, teamId} = await signUp()
   const oldSession = new AuthToken({sub: userId, tms: [teamId]})
@@ -97,22 +93,32 @@ const renameTeam = async (teamId: string, bearerToken: string) => {
   expect(renameResult.errors).toBeUndefined()
 }
 
-test('Signing out everywhere else closes an old session’s socket, and leaves the caller’s and newer sessions’ open', async () => {
+const expectToldSessionEnded = async (
+  sessionSocket: SessionSocket,
+  sessionSocketClose: Promise<CloseEvent>,
+  sessionName: string
+) => {
+  const {code} = await failAfterSocketWait(sessionSocketClose, `close of the ${sessionName} socket`)
+  expect(code).toBe(4403)
+  expect(sessionSocket.messages.filter(({type}) => type === 'error')).toEqual([
+    SESSION_INVALIDATED_FRAME
+  ])
+}
+
+test('Signing out everywhere else tells every other session it ended, and keeps the caller’s socket open', async () => {
   const {teamId, oldSessionToken, currentSessionToken, newerSessionToken} = await setUpSessions()
   const oldSessionSocket = await openSessionSocket(oldSessionToken)
   const newerSessionSocket = await openSessionSocket(newerSessionToken)
   const currentSessionSocket = await openSessionSocket(currentSessionToken)
   const oldSessionSocketClose = watchClose(oldSessionSocket)
+  const newerSessionSocketClose = watchClose(newerSessionSocket)
 
   const invalidateSessionsResult = await sendOverSocket(currentSessionSocket, INVALIDATE_SESSIONS)
   expect(invalidateSessionsResult.errors).toBeUndefined()
   await renameTeam(teamId, currentSessionToken)
   await failAfterSocketWait(
-    Promise.all([
-      currentSessionSocket.waitFor(isTeamEvent),
-      newerSessionSocket.waitFor(isTeamEvent)
-    ]),
-    'team event on the sessions that stay'
+    currentSessionSocket.waitFor(isTeamEvent),
+    'team event on the socket that asked'
   )
 
   const {code} = await failAfterSocketWait(oldSessionSocketClose, 'close of the old socket')
@@ -122,18 +128,21 @@ test('Signing out everywhere else closes an old session’s socket, and leaves t
   expect([[], [SESSION_INVALIDATED_FRAME]]).toContainEqual(
     oldSessionSocket.messages.filter(({type}) => type === 'error')
   )
-  expect(newerSessionSocket.messages.filter(isSessionEndedMessage)).toEqual([])
-  expect(newerSessionSocket.socket.readyState).toBe(WebSocket.OPEN)
+  await expectToldSessionEnded(newerSessionSocket, newerSessionSocketClose, 'newer session')
   expect(currentSessionSocket.socket.readyState).toBe(WebSocket.OPEN)
-  newerSessionSocket.socket.close()
   currentSessionSocket.socket.close()
 })
 
-test('An old session’s socket that holds only a team subscription closes when its session ends', async () => {
+test('Signing out everywhere over HTTP tells the caller’s own socket too, and closes an old socket that holds only a team subscription', async () => {
   const {teamId, oldSessionToken, currentSessionToken} = await setUpSessions()
-  const oldSessionSocket = await subscribeToNotifications(oldSessionToken, TEAM_SUBSCRIPTION)
+  const oldTeamOnlySocket = await subscribeToNotifications(oldSessionToken, TEAM_SUBSCRIPTION)
+  const currentTeamOnlySocket = await subscribeToNotifications(
+    currentSessionToken,
+    TEAM_SUBSCRIPTION
+  )
   const currentSessionSocket = await openSessionSocket(currentSessionToken)
-  const oldSessionSocketClose = watchClose(oldSessionSocket)
+  const oldTeamOnlySocketClose = watchClose(oldTeamOnlySocket)
+  const currentSessionSocketClose = watchClose(currentSessionSocket)
 
   const invalidateSessionsResult = await sendPublic({
     query: INVALIDATE_SESSIONS,
@@ -142,14 +151,13 @@ test('An old session’s socket that holds only a team subscription closes when 
   expect(invalidateSessionsResult.errors).toBeUndefined()
   await renameTeam(teamId, currentSessionToken)
   await failAfterSocketWait(
-    currentSessionSocket.waitFor(isTeamEvent),
-    'team event on the session that stays'
+    currentTeamOnlySocket.waitFor(({id, type}) => id === '1' && type === 'next'),
+    'team event on the caller’s team-only socket'
   )
 
-  const {code} = await failAfterSocketWait(oldSessionSocketClose, 'close of the old socket')
+  const {code} = await failAfterSocketWait(oldTeamOnlySocketClose, 'close of the old socket')
   expect(code).toBe(4403)
-  expect(oldSessionSocket.messages.filter(({type}) => type === 'next')).toEqual([])
-  expect(currentSessionSocket.messages.filter(isSessionEndedMessage)).toEqual([])
-  expect(currentSessionSocket.socket.readyState).toBe(WebSocket.OPEN)
-  currentSessionSocket.socket.close()
+  expect(oldTeamOnlySocket.messages.filter(({type}) => type === 'next')).toEqual([])
+  await expectToldSessionEnded(currentSessionSocket, currentSessionSocketClose, 'caller’s')
+  currentTeamOnlySocket.socket.close()
 })

@@ -3,11 +3,7 @@ import type SubscriptionIterator from '../../utils/SubscriptionIterator'
 import getDataLoader from '../getDataLoader'
 import type {InternalContext} from '../graphql'
 
-export const broadcastSubscription = (
-  iter: SubscriptionIterator,
-  context: InternalContext,
-  isHiddenFromViewer?: (rootValue: Record<string, {fieldName: string}>) => Promise<boolean>
-) => {
+export const broadcastSubscription = (iter: SubscriptionIterator, context: InternalContext) => {
   // `done` short-circuits next() once return() or throw() has fired, so no
   // further iter.next() calls are made and the wrapper's closures release the
   // upstream iterator on the next GC pass instead of being pinned by an
@@ -24,9 +20,8 @@ export const broadcastSubscription = (
           done = true
           return sourceIter
         }
-        const {mutatorId, operationId, rootValue} = sourceIter.value
+        const {mutatorId, operationId} = sourceIter.value
         if (mutatorId === context.socketId) continue
-        if (await isHiddenFromViewer?.(rootValue)) continue
         if (operationId) {
           // use the same dataloader that the mutation used to avoid hitting the DB
           context.dataLoader = await getDataLoader(operationId)
@@ -36,7 +31,7 @@ export const broadcastSubscription = (
           context.dataLoader = getNewDataLoader('broadcastSubscription')
           context.dataLoader.dispose()
         }
-        return {done: false, value: rootValue}
+        return {done: false, value: sourceIter.value.rootValue}
       }
       return {done: true as const, value: undefined}
     },

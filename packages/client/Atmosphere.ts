@@ -650,23 +650,23 @@ export default class Atmosphere extends Environment {
     this.isSigningOut = true
     // disposed before signOut goes out, so a socket the server closes for the same reason doesn't reconnect
     Promise.resolve(this.subscriptionClient?.dispose()).catch(noop)
-    const signOutPage = () => {
-      this.setAuthToken(null)
-      this.eventEmitter.emit('addSnackbar', {
-        key: 'logOutJWT',
-        message: reason,
-        autoDismiss: 5
-      })
-      this.close()
-      setTimeout(() => {
-        window.location.href = '/'
-      }, 1000)
-    }
+    // A signOut that fails leaves the page as it is: the cookie may still work, and a page that left
+    // would load into the same failed signOut again
     commitMutation<AtmosphereSignOutMutation>(this, {
       mutation: signOutMutation,
       variables: {},
-      onCompleted: signOutPage,
-      onError: signOutPage
+      onCompleted: (_res, _err) => {
+        this.setAuthToken(null)
+        this.eventEmitter.emit('addSnackbar', {
+          key: 'logOutJWT',
+          message: reason,
+          autoDismiss: 5
+        })
+        this.close()
+        setTimeout(() => {
+          window.location.href = '/'
+        }, 1000)
+      }
     })
   }
   refreshSession(onCompleted?: () => void) {

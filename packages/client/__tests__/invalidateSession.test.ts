@@ -46,6 +46,8 @@ jest.mock('graphql-ws', () => {
 const commitMutation = jest.mocked(commitMutationReal)
 
 beforeEach(() => {
+  commitMutation.mockClear()
+  mockSockets.length = 0
   jest.useFakeTimers()
   Object.assign(globalThis, {__APP_VERSION__: '1.0.0'})
   Object.defineProperty(globalThis, 'window', {
@@ -89,4 +91,23 @@ test('a session the server ends signs out once, though its socket closes and wou
 
   expect(commitMutation).toHaveBeenCalledTimes(1)
   expect(mockSockets).toHaveLength(1)
+})
+
+test('a sign-out that fails leaves the page where it is, without saying it worked', async () => {
+  commitMutation.mockImplementationOnce((_environment, {onError}) => {
+    onError?.(new Error('Failed to fetch'))
+    return {dispose: () => {}}
+  })
+  const {default: Atmosphere} = await import('../Atmosphere')
+  const atmosphere = new Atmosphere()
+  atmosphere.authObj = {sub: 'user1'} as AuthToken
+  const addSnackbar = jest.fn()
+  atmosphere.eventEmitter.on('addSnackbar', addSnackbar)
+
+  atmosphere.invalidateSession('You’ve been logged out successfully.')
+  await jest.advanceTimersByTimeAsync(10_000)
+
+  expect(commitMutation).toHaveBeenCalledTimes(1)
+  expect(addSnackbar).not.toHaveBeenCalled()
+  expect(window.location.href).toBe('')
 })
