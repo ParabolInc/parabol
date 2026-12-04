@@ -163,6 +163,10 @@ extend type RetroReflectionGroup {
   subColumnIdx: Int
   activeReflectionGroupSimilarity: Float
   """
+  While the facilitator hovers Accept all, the number of the group it would merge this one into
+  """
+  acceptAllMergeNumber: Int
+  """
   The id of the viewer's drag that would drop onto this group. It stays set until that card lands
   """
   viewerDropTargetDragId: ID
