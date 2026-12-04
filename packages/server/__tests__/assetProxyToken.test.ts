@@ -69,12 +69,13 @@ const createToken = async (
 const uploadAsset = async (
   auth: {cookie?: string; bearerToken?: string},
   scope: 'User' | 'Organization' | 'Team' | 'Page',
-  scopeKey: string
+  scopeKey: string,
+  contents = 'hello'
 ) => {
   const res = await sendPublic({
     query: UPLOAD_USER_ASSET,
     variables: {file: null, scope, scopeKey},
-    uploadables: {file: new File(['hello'], 'notes.txt', {type: 'text/plain'})},
+    uploadables: {file: new File([contents], 'notes.txt', {type: 'text/plain'})},
     ...auth
   })
   expect(res.errors).toBeUndefined()
@@ -458,17 +459,28 @@ const waitForCopy = async (pageId: string, cookie: string) => {
 }
 
 test('a PAT limited to org A can write an org B asset src into an org A page, but it is never copied in', async () => {
-  const {userId, cookie, pageId, orgBAssetPath, limited, unrestricted} = await setUpOrgAPage()
+  const {userId, cookie, pageId, secondOrgId, orgBAssetPath, limited, unrestricted} =
+    await setUpOrgAPage()
+  const unrestrictedAssetPath = await uploadAsset({cookie}, 'Organization', secondOrgId, 'later')
   const edit = (bearerToken: string) =>
     sendPublic({
       query: EDIT_PAGE_CONTENT,
-      variables: {pageId, content: `# Plan\n\n${imageBlockMarkdown(orgBAssetPath)}`},
+      variables: {pageId, content: `# Plan\n\n${imageBlockMarkdown(orgBAssetPath)}\n\nLater step`},
       bearerToken
     })
   expect((await edit(limited)).errors).toBeUndefined()
-  const afterLimited = await waitForCopy(pageId, cookie)
-  expect(afterLimited).toContain(orgBAssetPath)
-  expect(afterLimited).not.toMatch(COPIED_INTO_PAGE)
+  const addedByUnrestricted = await sendPublic({
+    query: PATCH_PAGE_CONTENT,
+    variables: {
+      pageId,
+      edits: [{oldText: 'Later step', newText: imageBlockMarkdown(unrestrictedAssetPath)}]
+    },
+    bearerToken: unrestricted
+  })
+  expect(addedByUnrestricted.errors).toBeUndefined()
+  const afterUnrestrictedCopy = await waitForCopy(pageId, cookie)
+  expect(afterUnrestrictedCopy).not.toContain(unrestrictedAssetPath)
+  expect(afterUnrestrictedCopy).toContain(orgBAssetPath)
 
   const reset = await sendPublic({
     query: EDIT_PAGE_CONTENT,
@@ -480,28 +492,33 @@ test('a PAT limited to org A can write an org B asset src into an org A page, bu
   expect((await edit(unrestricted)).errors).toBeUndefined()
   expect(await waitForCopy(pageId, cookie)).toMatch(COPIED_INTO_PAGE)
   expect((await getBytesUploaded(userId)) - before).toBe(5)
-}, 20_000)
+})
 
 test('a PAT limited to org A, or without orgs:read, patching an org B asset src into a page gets no copy', async () => {
-  const {cookie, pageId, orgBAssetPath, limited, withoutOrgs, unrestricted} = await setUpOrgAPage()
-  const absoluteSrc = `${PROTOCOL}://${HOST}${orgBAssetPath}`
-  const patch = (bearerToken: string, oldText: string) =>
+  const {cookie, pageId, secondOrgId, orgBAssetPath, limited, withoutOrgs, unrestricted} =
+    await setUpOrgAPage()
+  const [withoutOrgsAssetPath, unrestrictedAssetPath] = await Promise.all([
+    uploadAsset({cookie}, 'Organization', secondOrgId, 'second'),
+    uploadAsset({cookie}, 'Organization', secondOrgId, 'third')
+  ])
+  const patch = (bearerToken: string, oldText: string, assetPath: string) =>
     sendPublic({
       query: PATCH_PAGE_CONTENT,
-      variables: {pageId, edits: [{oldText, newText: imageBlockMarkdown(absoluteSrc)}]},
+      variables: {
+        pageId,
+        edits: [{oldText, newText: imageBlockMarkdown(`${PROTOCOL}://${HOST}${assetPath}`)}]
+      },
       bearerToken
     })
-  expect((await patch(limited, 'First step')).errors).toBeUndefined()
-  const afterLimited = await waitForCopy(pageId, cookie)
-  expect(afterLimited).toContain(orgBAssetPath)
-  expect(afterLimited).not.toMatch(COPIED_INTO_PAGE)
-
-  expect((await patch(withoutOrgs, 'Second step')).errors).toBeUndefined()
-  expect(await waitForCopy(pageId, cookie)).not.toMatch(COPIED_INTO_PAGE)
-
-  expect((await patch(unrestricted, 'Third step')).errors).toBeUndefined()
-  expect(await waitForCopy(pageId, cookie)).toMatch(COPIED_INTO_PAGE)
-}, 30_000)
+  expect((await patch(limited, 'First step', orgBAssetPath)).errors).toBeUndefined()
+  expect((await patch(withoutOrgs, 'Second step', withoutOrgsAssetPath)).errors).toBeUndefined()
+  expect((await patch(unrestricted, 'Third step', unrestrictedAssetPath)).errors).toBeUndefined()
+  const afterUnrestrictedCopy = await waitForCopy(pageId, cookie)
+  expect(afterUnrestrictedCopy).toMatch(COPIED_INTO_PAGE)
+  expect(afterUnrestrictedCopy).not.toContain(unrestrictedAssetPath)
+  expect(afterUnrestrictedCopy).toContain(orgBAssetPath)
+  expect(afterUnrestrictedCopy).toContain(withoutOrgsAssetPath)
+})
 
 test('a lowercase bearer scheme still fetches an asset', async () => {
   const {userId, cookie} = await signUp()

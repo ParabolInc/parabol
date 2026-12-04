@@ -18,6 +18,7 @@ import {cn} from '../ui/cn'
 import reportClientError from '../utils/reportClientError'
 import {getMergeableSuggestedGroupIds} from '../utils/smartGroup/suggestionLookup'
 import PortalProvider from './AtmosphereProvider/PortalProvider'
+import DraggedReflectionIdContext from './DraggedReflectionIdContext'
 import GroupingKanbanColumn from './GroupingKanbanColumn'
 import ReflectWrapperMobile from './RetroReflectPhase/ReflectionWrapperMobile'
 import ReflectWrapperDesktop from './RetroReflectPhase/ReflectWrapperDesktop'
@@ -115,7 +116,11 @@ const GroupingKanban = (props: Props) => {
   const atmosphere = useAtmosphere()
   // Driven by what was actually stored rather than this viewer's modal settings, so the outline
   // always matches the live suggestions — including ones a teammate generated
-  const rawOnHoverReflection = useHoverSuggestedGroup(reflectionGroups, isGroupPhase, suggestions)
+  const {hoverReflection: rawOnHoverReflection, keepHover} = useHoverSuggestedGroup(
+    reflectionGroups,
+    isGroupPhase,
+    suggestions
+  )
   const isRevealingSuggestions = useSuggestedGroupsReveal(
     reflectionGroups,
     suggestions,
@@ -271,53 +276,56 @@ const GroupingKanban = (props: Props) => {
     reflectionCount > 1
 
   return (
-    <PortalProvider>
-      <div
-        className={cn(
-          'm-0 flex h-full w-full flex-1 flex-col items-center justify-center overflow-auto',
-          isDesktop && 'px-4'
-        )}
-      >
-        <ColumnWrapper
-          setActiveIdx={setActiveIdx}
-          activeIdx={activeIdx}
-          disabled={isViewerDragging}
-          ref={isDesktop ? callbackRef : undefined}
+    <DraggedReflectionIdContext.Provider value={draggedReflectionId}>
+      <PortalProvider>
+        <div
+          className={cn(
+            'm-0 flex h-full w-full flex-1 flex-col items-center justify-center overflow-auto',
+            isDesktop && 'px-4'
+          )}
         >
-          {reflectPrompts.map((prompt, index) => (
-            <GroupingKanbanColumn
-              columnsRef={columnsRef}
-              isAnyEditing={isAnyEditing}
-              isDesktop={isDesktop}
-              key={prompt.id}
-              meeting={meeting}
-              onHoverReflection={onHoverReflection}
-              onGroupMatches={onGroupMatches}
-              onArmGroupMatches={setIsGroupMatchArmed}
-              isGroupMatchArmed={isGroupMatchArmed}
-              suggestedGroupIds={suggestedGroupIds}
-              openSpotlight={openSpotlight}
-              phaseRef={phaseRef}
-              prompt={prompt}
-              isRevealingSuggestions={isRevealingSuggestions}
-              reflectionGroups={groupsByPrompt[prompt.id] || []}
-              reflectPromptsCount={reflectPromptsCount}
-              swipeColumn={swipeColumn}
-              showDragHintAnimation={showDragHintAnimation && index === 0}
+          <ColumnWrapper
+            setActiveIdx={setActiveIdx}
+            activeIdx={activeIdx}
+            disabled={isViewerDragging}
+            ref={isDesktop ? callbackRef : undefined}
+          >
+            {reflectPrompts.map((prompt, index) => (
+              <GroupingKanbanColumn
+                columnsRef={columnsRef}
+                isAnyEditing={isAnyEditing}
+                isDesktop={isDesktop}
+                key={prompt.id}
+                meeting={meeting}
+                onHoverReflection={onHoverReflection}
+                onKeepHover={keepHover}
+                onGroupMatches={onGroupMatches}
+                onArmGroupMatches={setIsGroupMatchArmed}
+                isGroupMatchArmed={isGroupMatchArmed}
+                suggestedGroupIds={suggestedGroupIds}
+                openSpotlight={openSpotlight}
+                phaseRef={phaseRef}
+                prompt={prompt}
+                isRevealingSuggestions={isRevealingSuggestions}
+                reflectionGroups={groupsByPrompt[prompt.id] || []}
+                reflectPromptsCount={reflectPromptsCount}
+                swipeColumn={swipeColumn}
+                showDragHintAnimation={showDragHintAnimation && index === 0}
+              />
+            ))}
+          </ColumnWrapper>
+        </div>
+        <AnimatePresence>
+          {isSpotlightOpen && (
+            <SpotlightModal
+              closeSpotlight={closeSpotlight}
+              meetingRef={meeting}
+              sourceRef={sourceRef}
             />
-          ))}
-        </ColumnWrapper>
-      </div>
-      <AnimatePresence>
-        {isSpotlightOpen && (
-          <SpotlightModal
-            closeSpotlight={closeSpotlight}
-            meetingRef={meeting}
-            sourceRef={sourceRef}
-          />
-        )}
-      </AnimatePresence>
-    </PortalProvider>
+          )}
+        </AnimatePresence>
+      </PortalProvider>
+    </DraggedReflectionIdContext.Provider>
   )
 }
 

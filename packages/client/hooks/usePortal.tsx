@@ -118,9 +118,9 @@ const usePortal = (options: UsePortalOptions = {}) => {
       if (hasChildModal) return
       const {activeElement, body} = document
       if (activeElement !== body && activeElement instanceof HTMLElement) {
-        const {contentEditable, tagName} = activeElement
+        const {isContentEditable, tagName} = activeElement
         // if viewer is typing something, don't close the portal on escape
-        if (tagName === 'INPUT' || tagName === 'TEXTAREA' || contentEditable === 'true') {
+        if (tagName === 'INPUT' || tagName === 'TEXTAREA' || isContentEditable) {
           return
         }
       }

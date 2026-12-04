@@ -43,7 +43,7 @@ privateAddresses.addAddress('::1', 'ipv6')
 privateAddresses.addSubnet('fc00::', 7, 'ipv6')
 privateAddresses.addSubnet('fe80::', 10, 'ipv6')
 
-// In-cluster services like the embedding model are addressed as `http://tei-qwen3/` or `valkey.parabol.local`
+// In-cluster services like the embedding model are addressed as `http://tei-harrier/` or `valkey.parabol.local`
 const isParabolHost = (host: string) => {
   const ipVersion = isIP(host)
   if (ipVersion) return privateAddresses.check(host, ipVersion === 6 ? 'ipv6' : 'ipv4')

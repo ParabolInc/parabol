@@ -30,6 +30,12 @@ jest.mock('../getActiveTeamIds', () => ({
   getActiveTeamIds: (userId: string) => mockGetActiveTeamIds(userId)
 }))
 
+const mockCheckBlacklistJWT = jest.fn<Promise<boolean>, []>()
+jest.mock('../checkBlacklistJWT', () => ({
+  __esModule: true,
+  default: () => mockCheckBlacklistJWT()
+}))
+
 // the person has other sockets open, so connecting and closing this one tells nobody
 jest.mock('../getUserSocketCount', () => ({getUserSocketCount: async () => 1}))
 
@@ -144,6 +150,7 @@ beforeEach(() => {
   subscriptionStarts = []
   startsHeldUntil = undefined
   mockGetActiveTeamIds.mockResolvedValue(['keptTeam'])
+  mockCheckBlacklistJWT.mockResolvedValue(false)
   // a query that is still running when each test ends
   mockExecute.mockReturnValue(new Promise(() => {}))
   mockSubscribe.mockImplementation(async ({contextValue}) => {
@@ -328,4 +335,46 @@ test('a subscription started under the id of a query that is still running liste
     ['keptTeam']
   ])
   expect(teamIdsListening()).toEqual([['keptTeam']])
+})
+
+test('a socket whose session ended is told so, and never sent the new token an AuthTokenPayload carries', async () => {
+  const {socket, messages} = await openSocket()
+  const end = jest.spyOn(socket, 'end')
+  mockCheckBlacklistJWT.mockResolvedValue(true)
+  mockSubscribe.mockImplementationOnce(async () => {
+    const tokenEvent = {
+      data: {
+        notificationSubscription: {
+          fieldName: 'AuthTokenPayload',
+          AuthTokenPayload: {id: 'newSessionToken'}
+        }
+      }
+    }
+    let isTokenEventSent = false
+    const eventStream: AsyncIterableIterator<unknown> = {
+      next: async () => {
+        if (isTokenEventSent) return new Promise(() => {})
+        isTokenEventSent = true
+        return {done: false, value: tokenEvent}
+      },
+      return: async () => ({done: true, value: undefined}),
+      throw: async () => ({done: true, value: undefined}),
+      [Symbol.asyncIterator]: () => eventStream
+    }
+    return eventStream
+  })
+  void receive(socket, {
+    type: 'subscribe',
+    id: 'notifications',
+    payload: {query: '', docId: 'sNotificationEvents', extensions: {ackId: 'notifications'}}
+  })
+  await jest.advanceTimersByTimeAsync(10)
+
+  expect(JSON.stringify(messages)).not.toContain('newSessionToken')
+  expect(messages).toContainEqual({
+    id: 'notifications',
+    type: 'error',
+    payload: [{message: 'Session invalidated', extensions: {code: 'SESSION_INVALIDATED'}}]
+  })
+  expect(end).toHaveBeenCalledWith(4403, 'Session invalidated')
 })

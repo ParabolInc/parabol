@@ -2,12 +2,12 @@ import graphql from 'babel-plugin-relay/macro'
 import {useLayoutEffect, useRef} from 'react'
 import {type PreloadedQuery, usePreloadedQuery} from 'react-relay'
 import type {StaffThreadViewQuery} from '../../../__generated__/StaffThreadViewQuery.graphql'
+import DetailPaneMessage from '../../../components/DetailPaneMessage'
 import SupportMessageList from '../../support/SupportMessageList'
 import OrgContextPanel from './OrgContextPanel'
 import StaffBackToInboxLink from './StaffBackToInboxLink'
 import StaffReplyBox from './StaffReplyBox'
 import StaffThreadHeader from './StaffThreadHeader'
-import SupportThreadEmpty from './SupportThreadEmpty'
 
 interface Props {
   queryRef: PreloadedQuery<StaffThreadViewQuery>
@@ -63,7 +63,7 @@ const StaffThreadView = ({queryRef}: Props) => {
           <StaffBackToInboxLink />
         </div>
         <div className='min-h-0 flex-1'>
-          <SupportThreadEmpty message='That conversation was not found.' />
+          <DetailPaneMessage message='That conversation was not found.' />
         </div>
       </div>
     )

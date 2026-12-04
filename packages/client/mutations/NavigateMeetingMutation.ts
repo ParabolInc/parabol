@@ -68,9 +68,11 @@ graphql`
               phaseType
               stages {
                 # the stage list is replaced wholesale and the viewer is navigated here
-                # immediately, so this payload cannot rely on the store already having
-                # the reflection group's data (e.g. reflections)
+                # immediately, so this payload must carry every field the meeting reads on
+                # these stages (e.g. the reflection group's reflections, the stage timer)
                 ...RetroDiscussPhase_stage
+                ...StageTimerControlStage
+                ...StageTimerDisplayStage
                 id
                 isComplete
                 isNavigable

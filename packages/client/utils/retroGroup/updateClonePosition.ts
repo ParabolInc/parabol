@@ -164,25 +164,15 @@ const maybeUpdate = (
 
 const updateClonePosition = (targetEl: HTMLDivElement, reflectionId: string, maxTop: number) => {
   const clone = document.getElementById(`clone-${reflectionId}`) as HTMLDivElement
-  // When dragging from an expanded group, this function gets called first for the expanded, then for the collapsed
-  // We don't know it's expanded until the 2nd call occurs
-  // So, we set an acquired flag after called the first time & save the ID of the target
-  // Then if a second call occurs, we know it's an expanded drag & can handle appropriately
-  if (!clone) return
-  if (clone.getAttribute('acquired')) {
-    const bestTarget = document.getElementById('localDropTarget')
-    if (!bestTarget) return
-    bestTarget.style.opacity = '0'
-    setTimeout(() => {
-      bestTarget.style.opacity = ''
-    }, Times.REFLECTION_DROP_DURATION * 0.9)
-    return
-  }
-  targetEl.id = 'localDropTarget'
-  setTimeout(() => {
-    targetEl.id = ''
-  })
+  // When dragging from an expanded group, this function gets called first for the expanded card, then for the
+  // collapsed one. The clone flies to the first, and each card stays hidden for as long as it's dropping
+  if (!clone || clone.getAttribute('acquired')) return
   clone.setAttribute('acquired', 'true')
+  const cloneBadge = clone.querySelector<HTMLElement>('[data-color-badge]')
+  if (cloneBadge && targetEl.querySelector('[data-embedded]')) {
+    cloneBadge.style.transition = `opacity ${Times.REFLECTION_MARKER_FADE_DURATION}ms ease-out`
+    cloneBadge.style.opacity = '0'
+  }
   maybeUpdate(clone, targetEl, maxTop, Times.REFLECTION_DROP_DURATION)
 }
 

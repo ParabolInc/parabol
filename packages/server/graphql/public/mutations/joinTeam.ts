@@ -21,6 +21,10 @@ const joinTeam: MutationResolvers['joinTeam'] = async (_source, {teamId}, contex
 
   const team = await dataLoader.get('teams').loadNonNull(teamId)
 
+  if (team.isArchived) {
+    throw new GraphQLError('Team not found', {extensions: {code: 'NOT_FOUND'}})
+  }
+
   if (!team.isPublic) {
     throw new GraphQLError('This team is not public', {extensions: {code: 'FORBIDDEN'}})
   }

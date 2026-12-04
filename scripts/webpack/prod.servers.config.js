@@ -12,6 +12,7 @@ const getNestedUsage = require('./utils/getNestedUsage')
 const pruneNestedTypeDefs = require('./utils/pruneNestedTypeDefs')
 const persistentCache = require('./utils/persistentCache')
 const AsciiOnlyPlugin = require('./utils/AsciiOnlyPlugin')
+const EntrypointSizePlugin = require('./utils/EntrypointSizePlugin')
 
 const PROJECT_ROOT = getProjectRoot()
 const CLIENT_ROOT = path.join(PROJECT_ROOT, 'packages', 'client')
@@ -164,7 +165,8 @@ module.exports = (config) => {
           }
         ]
       }),
-      new AsciiOnlyPlugin()
+      new AsciiOnlyPlugin(),
+      !noDeps && new EntrypointSizePlugin('servers')
     ].filter(Boolean),
     module: {
       parser: {

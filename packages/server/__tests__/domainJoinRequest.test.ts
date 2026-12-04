@@ -1,7 +1,16 @@
 import ms from 'ms'
 import DomainJoinRequestId from 'parabol-client/shared/gqlIds/DomainJoinRequestId'
+import TeamMemberId from 'parabol-client/shared/gqlIds/TeamMemberId'
+import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
-import {getTestDomain, getTestEmail, sendPublic, signUp, signUpWithEmail} from './common'
+import {
+  getOrgMembership,
+  getTestDomain,
+  getTestEmail,
+  sendPublic,
+  signUp,
+  signUpWithEmail
+} from './common'
 import {
   askToJoinDomain,
   domainJoinRequestRowOf,
@@ -100,4 +109,75 @@ test('asking again after a request expires renews it and tells the lead once mor
 
   expect(await askToJoinDomain(requester)).toBe(true)
   expect(await leadJoinRequestRows()).toHaveLength(2)
+})
+
+const acceptRequestToJoinDomain = (requestId: string, teamId: string, cookie: string) =>
+  sendPublic({
+    query: `
+      mutation AcceptRequestToJoinDomain($requestId: ID!, $teamIds: [ID!]!) {
+        acceptRequestToJoinDomain(requestId: $requestId, teamIds: $teamIds) {
+          viewer {
+            id
+          }
+        }
+      }
+    `,
+    variables: {requestId, teamIds: [teamId]},
+    cookie
+  })
+
+test('The lead of an active team can approve a request, but the lead of an archived team cannot', async () => {
+  const domain = getTestDomain()
+  const lead = await signUpWithEmail(getTestEmail(domain))
+  const requester = await signUpWithEmail(getTestEmail(domain))
+  const {orgId, teamId} = lead
+  const {userId} = requester
+  const archivedTeamId = generateUID()
+  const pg = getKysely()
+  await pg
+    .insertInto('OrganizationUser')
+    .values({id: generateUID(), orgId, userId, removedAt: new Date()})
+    .execute()
+  await pg
+    .insertInto('Team')
+    .values({id: archivedTeamId, name: 'Archived team', orgId, isArchived: true})
+    .execute()
+  await pg
+    .insertInto('TeamMember')
+    .values({
+      id: TeamMemberId.join(archivedTeamId, userId),
+      teamId: archivedTeamId,
+      userId,
+      isLead: true
+    })
+    .execute()
+  const {id: requestDbId} = await insertDomainJoinRequest(
+    userId,
+    domain,
+    new Date(Date.now() + ms('30d'))
+  )
+  const requestId = DomainJoinRequestId.join(requestDbId)
+
+  const requesterApproval = await acceptRequestToJoinDomain(
+    requestId,
+    archivedTeamId,
+    requester.cookie
+  )
+  expect(requesterApproval).toMatchObject({
+    data: null,
+    errors: [{message: 'Not a team leader', extensions: {code: 'FORBIDDEN'}}]
+  })
+  expect(await getOrgMembership(userId, orgId)).toEqual({
+    isOnOrg: false,
+    teamIds: [archivedTeamId]
+  })
+
+  const leadApproval = await acceptRequestToJoinDomain(requestId, teamId, lead.cookie)
+  expect(leadApproval).toMatchObject({
+    data: {acceptRequestToJoinDomain: {viewer: {id: lead.userId}}}
+  })
+  expect(await getOrgMembership(userId, orgId)).toEqual({
+    isOnOrg: true,
+    teamIds: [archivedTeamId, teamId]
+  })
 })

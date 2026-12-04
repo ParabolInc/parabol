@@ -125,7 +125,7 @@ export default class GCSManager extends FileStoreManager {
     options?: PutFileOptions
   ) {
     const {contentDisposition, cacheControl} = options ?? {}
-    const contentType = mime.lookup(fullPath) || 'application/octet-stream'
+    const contentType = options?.contentType || mime.lookup(fullPath) || 'application/octet-stream'
     const url = new URL(`https://storage.googleapis.com/upload/storage/v1/b/${this.bucket}/o`)
     url.searchParams.append('name', fullPath)
     const accessToken = await this.getAccessToken()

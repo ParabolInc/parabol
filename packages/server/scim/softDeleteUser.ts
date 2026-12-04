@@ -2,8 +2,7 @@ import SCIMMY from 'scimmy'
 import removeFromOrg from '../graphql/mutations/helpers/removeFromOrg'
 import softDeleteUserHelper from '../graphql/mutations/helpers/softDeleteUser'
 import getKysely from '../postgres/getKysely'
-import {blacklistJWT} from '../utils/blacklistJWT'
-import {toEpochSeconds} from '../utils/epochTime'
+import {blacklistEveryJWT} from '../utils/blacklistJWT'
 import publishAuthTokens from '../utils/publishAuthTokens'
 import {SCIMContext} from './SCIMContext'
 import {getUserCategory} from './UserCategory'
@@ -52,7 +51,7 @@ export const softDeleteUser = async ({
         .where('id', '=', userId)
         .returningAll()
         .executeTakeFirst(),
-      blacklistJWT(userId, toEpochSeconds(new Date()) + 1)
+      blacklistEveryJWT(userId)
     ])
 
     return deletedUser

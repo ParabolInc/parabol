@@ -49,6 +49,13 @@ export const removeTeamMembers = async (
     if (!nextTeamLead) {
       await trx
         .with('TaskDelete', (qb) => qb.deleteFrom('Task').where('teamId', '=', teamId))
+        .with('TeamInvitationExpire', (qb) =>
+          qb
+            .updateTable('TeamInvitation')
+            .set({expiresAt: sql`CURRENT_TIMESTAMP`})
+            .where('teamId', '=', teamId)
+            .where('acceptedAt', 'is', null)
+        )
         .updateTable('Team')
         .set({isArchived: true})
         .where('id', '=', teamId)

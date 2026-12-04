@@ -9,6 +9,7 @@ const MiniCssExtractPlugin = require('mini-css-extract-plugin')
 const getAppVersion = require('./utils/getAppVersion')
 const getCommitHash = require('./utils/getCommitHash')
 const getProjectRoot = require('./utils/getProjectRoot')
+const EntrypointSizePlugin = require('./utils/EntrypointSizePlugin')
 const IncrementalMinChunkSizePlugin = require('./utils/IncrementalMinChunkSizePlugin')
 const persistentCache = require('./utils/persistentCache')
 const ServiceWorkerPlugin = require('./utils/ServiceWorkerPlugin')
@@ -168,6 +169,7 @@ module.exports = (config) => {
           'TeamInvitationRoot'
         ]
       }),
+      !minimize && new EntrypointSizePlugin('client'),
       isStats && new BundleAnalyzerPlugin({generateStatsFile: true})
     ].filter(Boolean),
     module: {

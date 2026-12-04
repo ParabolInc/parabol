@@ -1,4 +1,6 @@
 import {Link} from '@tanstack/react-router'
+import backLinkClassName from '../../../ui/backLinkClassName'
+import {cn} from '../../../ui/cn'
 import {ArrowBack} from '../../../ui/icons'
 
 const StaffBackToInboxLink = () => {
@@ -7,7 +9,7 @@ const StaffBackToInboxLink = () => {
       to='/admin/support'
       search={true}
       activeOptions={{exact: true}}
-      className='inline-flex w-fit items-center gap-1 text-accent-strong text-sm md:hidden'
+      className={cn(backLinkClassName, 'md:hidden')}
     >
       <ArrowBack className='size-4' />
       Back to Inbox

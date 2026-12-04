@@ -10,7 +10,7 @@ export default function getContentGroup(pathname: string) {
     contentGroup = 'Demo'
   } else if (pathname.match(/^\/(invitation-link|team-invitation)\//)) {
     contentGroup = 'Invitations'
-  } else if (pathname.match(/^\/(me(\/tasks)?($|\?))/)) {
+  } else if (pathname.match(/^\/((me(\/tasks)?|notifications)($|\?))/)) {
     contentGroup = 'Personal'
   } else if (pathname.match(/^\/(me\/(profile|organizations)|newteam)(\/|$|\?)/)) {
     contentGroup = 'Settings'

@@ -1,5 +1,6 @@
 const path = require('path')
 const TerserPlugin = require('terser-webpack-plugin')
+const EntrypointSizePlugin = require('./utils/EntrypointSizePlugin')
 const getProjectRoot = require('./utils/getProjectRoot')
 const persistentCache = require('./utils/persistentCache')
 const WriteWorkerAssets = require('./utils/WriteWorkerAssets')
@@ -55,5 +56,5 @@ module.exports = {
       }
     }
   },
-  plugins: [new WriteWorkerAssets()]
+  plugins: [new WriteWorkerAssets(), new EntrypointSizePlugin('webworkers')]
 }

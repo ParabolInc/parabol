@@ -1,6 +1,6 @@
 import uws from 'uWebSockets.js'
-import type {ExecutionArgs, ExecutionResult} from 'graphql'
-import {type execute, GraphQLError, getOperationAST, type subscribe} from 'graphql'
+import type {ExecutionArgs, ExecutionResult, execute, subscribe} from 'graphql'
+import {getOperationAST} from 'graphql'
 import {CloseCode, handleProtocols, MessageType, parseMessage, stringifyMessage} from 'graphql-ws'
 import {type Extra, makeBehavior, type UpgradeData} from 'graphql-ws/use/uWebSockets'
 import type http from 'http'
@@ -8,7 +8,7 @@ import {decode} from 'jsonwebtoken'
 import {SubscriptionChannel} from '../client/types/constEnums'
 import sleep from '../client/utils/sleep'
 import {activeClients} from './activeClients'
-import closeGraphQLSocketWhenIdle from './closeGraphQLSocketWhenIdle'
+import {closeSessionSocket, makeSessionInvalidatedError} from './closeEndedSessionSockets'
 import AuthToken from './database/types/AuthToken'
 import {getNewDataLoader} from './dataloader/getNewDataLoader'
 import {getFreshTokenIfNeeded} from './getFreshTokenIfNeeded'
@@ -164,7 +164,7 @@ export const wsHandler = makeBehavior<{docId?: string; sessionId?: string}>({
     }
     return {version: __APP_VERSION__}
   },
-  async onNext(context, _id, payload, {contextValue}, result) {
+  async onNext(context, id, payload, {contextValue}, result) {
     const isSubscription = (payload as any).docId.startsWith('s')
     if (!isSubscription) {
       // Sync auth token changes from mutations back to the WS connection.
@@ -196,21 +196,18 @@ export const wsHandler = makeBehavior<{docId?: string; sessionId?: string}>({
     const jwt = notificationSub?.AuthTokenPayload?.id
     if (jwt) {
       const {extra} = context
-      // the new token gets a jti of its own, so an ended session must not hand one over. Reconnecting checks it again
+      // the new token gets a jti of its own, so an ended session must neither take it nor send it to its client
       if (await checkBlacklistJWT(extra.authToken, true)) {
-        closeGraphQLSocketWhenIdle(extra, 'Session changed').catch(Logger.error)
-        return subResult
+        closeSessionSocket(extra, id)
+        throw makeSessionInvalidatedError()
       }
       const nextAuthToken = new AuthToken(decode(jwt) as any)
       extra.authToken = (contextValue as ServerContext).authToken = nextAuthToken
       refreshSocketTeams(extra).catch(Logger.error)
     } else if (notificationSub?.fieldName === 'InvalidateSessionsPayload') {
       // keyed on fieldName so a payload that fails to resolve, like a hard-deleted user's, still ends the session
-      throw new GraphQLError('Session invalidated', {
-        extensions: {
-          code: 'SESSION_INVALIDATED'
-        }
-      })
+      closeSessionSocket(context.extra, id)
+      throw makeSessionInvalidatedError()
     }
     return subResult
   },

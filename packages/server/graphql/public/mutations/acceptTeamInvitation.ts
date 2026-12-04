@@ -18,7 +18,7 @@ import {getIsUserIdApprovedByOrg} from './helpers/getIsUserIdApprovedByOrg'
 
 const acceptTeamInvitation: MutationResolvers['acceptTeamInvitation'] = async (
   _source,
-  {invitationToken, notificationId},
+  {invitationToken},
   context
 ) => {
   const {authToken, dataLoader, socketId: mutatorId} = context
@@ -27,12 +27,7 @@ const acceptTeamInvitation: MutationResolvers['acceptTeamInvitation'] = async (
   const viewerId = getUserId(authToken)
 
   // VALIDATION
-  const invitationRes = await handleInvitationToken(
-    invitationToken,
-    viewerId,
-    dataLoader,
-    notificationId ?? undefined
-  )
+  const invitationRes = await handleInvitationToken(invitationToken, viewerId, dataLoader)
   if (invitationRes.error) {
     const {error: tokenError, teamId, meetingId} = invitationRes
     if (tokenError === InvitationTokenError.ALREADY_ACCEPTED) {
@@ -53,7 +48,10 @@ const acceptTeamInvitation: MutationResolvers['acceptTeamInvitation'] = async (
   const {invitation} = invitationRes
   const {meetingId, teamId} = invitation
   const team = await dataLoader.get('teams').loadNonNull(teamId)
-  const {orgId} = team
+  const {isArchived, orgId} = team
+  if (isArchived) {
+    throw new GraphQLError('The invitation is not valid', {extensions: {code: 'NOT_FOUND'}})
+  }
 
   // make sure that same invite can't be accepted at the same moment
   const ttl = 3000

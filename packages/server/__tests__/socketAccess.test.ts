@@ -487,7 +487,7 @@ test('signing out closes a socket that has no notification subscription', async 
 
   await signOut(user.cookie)
 
-  expect(await within(client.closeInfo)).toEqual({code: SERVICE_RESTART, reason: 'Session changed'})
+  expect(await within(client.closeInfo)).toEqual({code: FORBIDDEN, reason: 'Session invalidated'})
 })
 
 test('a new auth token after signing out does not sign the socket back in', async () => {
@@ -504,7 +504,7 @@ test('a new auth token after signing out does not sign the socket back in', asyn
 
   const viewerAnswer = await client.request(VIEWER)
   expect(dataOf<{viewer: {id: string} | null}>(viewerAnswer)?.viewer ?? null).toBeNull()
-  expect(await within(client.closeInfo)).toMatchObject({code: SERVICE_RESTART})
+  expect(await within(client.closeInfo)).toEqual({code: FORBIDDEN, reason: 'Session invalidated'})
 })
 
 test('a socket that started connecting before a removal loses the team once it connects', async () => {

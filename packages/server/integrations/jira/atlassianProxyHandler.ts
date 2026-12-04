@@ -32,15 +32,21 @@ export const atlassianProxyHandler = async (
       headers: {Authorization: `Bearer ${auth.accessToken}`},
       deadline: new Date(Date.now() + 20_000)
     })
-    if (!atlassianRes.ok) {
+    const contentType = atlassianRes.headers.get('content-type') ?? ''
+    // a browser uses the last type in a list, so only a single type counts as an image
+    if (!atlassianRes.ok || !/^image\/[^,]+$/i.test(contentType)) {
       await atlassianRes.body?.cancel()
       await servePlaceholderImage(res)
       return
     }
-    const contentType = atlassianRes.headers.get('content-type') || 'application/octet-stream'
     const cacheControl = atlassianRes.headers.get('cache-control')
     const etag = atlassianRes.headers.get('etag')
-    res.writeStatus('200').writeHeader('Content-Type', contentType)
+    res
+      .writeStatus('200')
+      .writeHeader('Content-Type', contentType)
+      .writeHeader('X-Content-Type-Options', 'nosniff')
+      .writeHeader('Content-Disposition', 'attachment')
+      .writeHeader('Content-Security-Policy', 'sandbox')
     if (cacheControl) res.writeHeader('Cache-Control', cacheControl)
     if (etag) res.writeHeader('ETag', etag)
     res.end(await atlassianRes.arrayBuffer())

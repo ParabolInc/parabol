@@ -270,13 +270,13 @@ test("a removed member's list leaves out the old mention, with or without the wi
   await removeMember(owner, member)
 
   const formerMemberAuth = {bearerToken: await tokenFor(member.userId)}
-  expect(typesOf(await send(NOTIFICATION_LIST, {first: 500}, formerMemberAuth))).toEqual([
-    'KICKED_OUT'
-  ])
   const inboxWindow = {first: 500, readAfter: new Date(Date.now() - ms('30d')).toISOString()}
-  expect(typesOf(await send(NOTIFICATION_LIST, inboxWindow, formerMemberAuth))).toEqual([
-    'KICKED_OUT'
+  const [fullListResponse, inboxWindowResponse] = await Promise.all([
+    send(NOTIFICATION_LIST, {first: 500}, formerMemberAuth),
+    send(NOTIFICATION_LIST, inboxWindow, formerMemberAuth)
   ])
+  expect(typesOf(fullListResponse)).toEqual(['KICKED_OUT'])
+  expect(typesOf(inboxWindowResponse)).toEqual(['KICKED_OUT'])
 })
 
 test("hidden rows don't shorten a page", async () => {

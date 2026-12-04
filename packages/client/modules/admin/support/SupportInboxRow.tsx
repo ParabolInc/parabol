@@ -5,6 +5,7 @@ import type {SupportInboxRow_thread$key} from '../../../__generated__/SupportInb
 import OrgAvatar from '../../../components/OrgAvatar'
 import TierTag from '../../../components/Tag/TierTag'
 import {cn} from '../../../ui/cn'
+import pickedRowClassName from '../../../ui/pickedRowClassName'
 import relativeDate from '../../../utils/date/relativeDate'
 import getSupportThreadPerson from './getSupportThreadPerson'
 import getSupportThreadStatusLabel from './getSupportThreadStatusLabel'
@@ -54,9 +55,7 @@ const SupportInboxRow = ({thread: threadRef, isSelected}: Props) => {
       aria-current={isSelected ? 'page' : undefined}
       className={cn(
         'flex gap-3 border-hairline border-b px-4 py-3 text-fg-primary hover:text-fg-primary focus:text-fg-primary',
-        isSelected
-          ? 'bg-surface-row-picked shadow-[inset_3px_0_0_var(--color-accent-active)]'
-          : 'hover:bg-surface-hover'
+        isSelected ? pickedRowClassName : 'hover:bg-surface-hover'
       )}
     >
       <OrgAvatar picture={orgPicture} />

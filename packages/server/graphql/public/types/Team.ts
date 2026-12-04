@@ -205,7 +205,7 @@ const Team: TeamResolvers = {
   },
   viewerTeamMember: async ({id: teamId}, _args, {authToken, dataLoader}) => {
     const viewerId = getUserId(authToken)
-    if (!viewerId) return null
+    if (!isTeamMember(authToken, teamId)) return null
     const teamMemberId = toTeamMemberId(teamId, viewerId)
     const teamMember = await dataLoader.get('teamMembers').load(teamMemberId)
     return teamMember ?? null

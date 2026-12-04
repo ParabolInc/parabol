@@ -1,13 +1,5 @@
-interface Props {
-  message?: string
-}
+import DetailPaneMessage from '../../../components/DetailPaneMessage'
 
-const SupportThreadEmpty = ({message = 'Pick a conversation to read it.'}: Props) => {
-  return (
-    <div className='flex h-full items-center justify-center p-6 text-center text-fg-secondary'>
-      {message}
-    </div>
-  )
-}
+const SupportThreadEmpty = () => <DetailPaneMessage message='Pick a conversation to read it.' />
 
 export default SupportThreadEmpty

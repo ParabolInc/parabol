@@ -8,6 +8,7 @@ import {
 import {unpack} from 'msgpackr'
 import {SubscriptionChannel} from '../../../client/types/constEnums'
 import {activeYjsSockets} from '../../activeClients'
+import closeEndedSessionSockets from '../../closeEndedSessionSockets'
 import {SERVICE_RESTART} from '../../closeGraphQLSocketWhenIdle'
 import {revalidateGraphQLSockets} from '../../revalidateGraphQLSockets'
 import {CipherId} from '../CipherId'
@@ -54,7 +55,11 @@ export class RedisPublisher implements Extension {
       try {
         const channelName = channel.toString()
         if (channelName === YJS_REVALIDATE_CHANNEL) {
-          await this.revalidate(JSON.parse(message.toString()) as YjsRevalidation)
+          const revalidation = JSON.parse(message.toString()) as YjsRevalidation
+          await Promise.all([
+            this.revalidate(revalidation),
+            closeEndedSessionSockets(revalidation.userIds)
+          ])
           return
         }
         const document = this.documentConnections.get(channelName)

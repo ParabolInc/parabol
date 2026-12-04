@@ -29,6 +29,7 @@ interface Props {
   isDesktop: boolean
   meeting: GroupingKanbanColumn_meeting$key
   onHoverReflection: (reflectionId: string | null) => void
+  onKeepHover: () => void
   onGroupMatches: (reflectionGroupId: string) => void
   onArmGroupMatches: (isArmed: boolean) => void
   /** Hovering the Group button lights the source and every match in one shared color */
@@ -53,6 +54,7 @@ const GroupingKanbanColumn = (props: Props) => {
     isDesktop,
     meeting: meetingRef,
     onHoverReflection,
+    onKeepHover,
     onGroupMatches,
     onArmGroupMatches,
     isGroupMatchArmed,
@@ -160,7 +162,7 @@ const GroupingKanbanColumn = (props: Props) => {
   }
   return (
     <div
-      className={`relative mr-2 ml-2 flex h-full min-w-80 single-reflection-column:max-w-min flex-1 flex-col content-start rounded-lg bg-surface-well p-0 transition-all duration-100 ease-out first-of-type:ml-4 last-of-type:mr-4 ${isLengthExpanded ? '' : 'single-reflection-column:h-[calc(100%-68px)]'} max-w-min`}
+      className={`relative mr-2 ml-2 flex h-full min-w-80 single-reflection-column:max-w-min flex-1 flex-col content-start rounded-lg bg-surface-column p-0 transition-all duration-100 ease-out first-of-type:ml-4 last-of-type:mr-4 ${isLengthExpanded ? '' : 'single-reflection-column:h-[calc(100%-68px)]'} max-w-min`}
       ref={columnRef}
     >
       <GroupingKanbanColumnHeader
@@ -194,6 +196,7 @@ const GroupingKanbanColumn = (props: Props) => {
                       key={reflectionGroup.id}
                       meetingRef={meeting}
                       onHoverReflection={onHoverReflection}
+                      onKeepHover={onKeepHover}
                       onGroupMatches={onGroupMatches}
                       onArmGroupMatches={onArmGroupMatches}
                       isGroupMatchArmed={isGroupMatchArmed}

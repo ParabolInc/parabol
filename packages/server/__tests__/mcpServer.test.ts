@@ -356,7 +356,7 @@ test('create_page, set_page_content and edit_page write a team page read_page re
 
 test('search_pages answers with a list of pages', async () => {
   const token = await createPersonalAccessToken(['USERS_READ', 'PAGES_READ'])
-  const found = await callToolForData(token, 'search_pages', {query: 'plan'})
+  const found = await callToolForData(token, 'search_pages', {query: ''})
   expect(found.viewer.search.edges).toEqual(expect.any(Array))
 })
 

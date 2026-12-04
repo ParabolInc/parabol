@@ -50,6 +50,9 @@ test('the way back reads Back to Inbox beside an arrow, and keeps the search it 
   const link = container.querySelector('a')!
   expect(link.textContent).toBe('Back to Inbox')
   expect(link.getAttribute('href')).toBe('/admin/support?filter=resolved&q=acme')
+  expect(link.className).toBe(
+    'inline-flex w-fit items-center gap-1 text-accent-strong text-sm md:hidden'
+  )
   const arrow = link.querySelector('svg')!
   expect(arrow.getAttribute('aria-hidden')).toBe('true')
 })
