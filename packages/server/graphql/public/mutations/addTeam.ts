@@ -6,6 +6,7 @@ import generateUID from '../../../generateUID'
 import removeSuggestedAction from '../../../safeMutations/removeSuggestedAction'
 import {setAuthCookie} from '../../../utils/authCookie'
 import {getUserId, isUserInOrg} from '../../../utils/authorization'
+import getSessionStartedAt from '../../../utils/getSessionStartedAt'
 import publish from '../../../utils/publish'
 import addTeamValidation from '../../mutations/helpers/addTeamValidation'
 import createTeamAndLeader from '../../mutations/helpers/createTeamAndLeader'
@@ -67,7 +68,8 @@ const addTeam: MutationResolvers['addTeam'] = async (_source, args, context) => 
     exp: authToken.exp,
     act: authToken.act,
     aud: authToken.aud,
-    scope: authToken.scope
+    scope: authToken.scope,
+    auth_time: getSessionStartedAt(authToken)
   })
   context.authToken = nextAuthToken
   if (context.request) {

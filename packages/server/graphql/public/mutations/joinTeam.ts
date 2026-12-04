@@ -6,6 +6,7 @@ import publishUnreadCount from '../../../notifications/publishUnreadCount'
 import acceptTeamInvitationSafe from '../../../safeMutations/acceptTeamInvitation'
 import {setAuthCookie} from '../../../utils/authCookie'
 import {getUserId, isTeamMember} from '../../../utils/authorization'
+import getSessionStartedAt from '../../../utils/getSessionStartedAt'
 import publish from '../../../utils/publish'
 import type {MutationResolvers} from '../resolverTypes'
 
@@ -43,7 +44,8 @@ const joinTeam: MutationResolvers['joinTeam'] = async (_source, {teamId}, contex
     exp: authToken.exp,
     act: authToken.act,
     aud: authToken.aud,
-    scope: authToken.scope
+    scope: authToken.scope,
+    auth_time: getSessionStartedAt(authToken)
   })
   context.authToken = nextAuthToken
   if (context.request) {

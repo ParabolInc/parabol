@@ -1,5 +1,6 @@
 import AuthToken from '../../../database/types/AuthToken'
 import {encodeUnsignedAuthToken} from '../../../utils/encodeAuthToken'
+import getSessionStartedAt from '../../../utils/getSessionStartedAt'
 import type {AuthTokenPayloadResolvers} from '../resolverTypes'
 
 export type AuthTokenPayloadSource = {
@@ -13,7 +14,9 @@ const AuthTokenPayload: AuthTokenPayloadResolvers = {
     // cookie's jti. If we carried jti over, both would be the same value and the WS
     // would hold a blacklisted token.
     const {jti: _jti, ...rest} = authToken!
-    return encodeUnsignedAuthToken(new AuthToken({...rest, tms}))
+    return encodeUnsignedAuthToken(
+      new AuthToken({...rest, tms, auth_time: getSessionStartedAt(authToken!)})
+    )
   }
 }
 

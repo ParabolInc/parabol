@@ -14,8 +14,7 @@ const invalidateSessions: MutationResolvers['invalidateSessions'] = async (
   if (!viewerId) {
     throw new GraphQLError('Not authenticated', {extensions: {code: 'UNAUTHENTICATED'}})
   }
-  const {iat} = authToken
-  await blacklistJWT(viewerId, iat, socketId)
+  await blacklistJWT(viewerId, Date.now() / 1000, socketId)
   return {userId: viewerId}
 }
 

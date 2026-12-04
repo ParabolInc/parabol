@@ -12,6 +12,7 @@ export type YjsContext = {
   userId?: string
   ip?: string
   iat?: number
+  auth_time?: number
   exp?: number
   jti?: string
   connectedAt?: number
@@ -57,8 +58,11 @@ export const authenticateYjsConnection = async ({
   if (context.isUnauthenticated) {
     throw rejectConnection('Unauthenticated', 'Unauthenticated')
   }
-  const {userId, iat, exp, jti, connectedAt} = context
-  if (userId && !(await isYjsSessionLive({userId, iat: iat!, exp: exp!, jti, connectedAt}))) {
+  const {userId, iat, auth_time, exp, jti, connectedAt} = context
+  if (
+    userId &&
+    !(await isYjsSessionLive({userId, iat: iat!, auth_time, exp: exp!, jti, connectedAt}))
+  ) {
     throw rejectConnection('Unauthenticated', 'Unauthenticated')
   }
   if (documentName.startsWith('meeting:')) {

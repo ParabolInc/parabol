@@ -15,7 +15,7 @@ local cutoff, now, lifespan, minStepPastStored = tonumber(ARGV[1]), tonumber(ARG
 local storedCutoff = tonumber(redis.call('GET', KEYS[1])) or 0
 cutoff = math.max(cutoff, storedCutoff + minStepPastStored)
 if cutoff <= storedCutoff then return storedCutoff end
-redis.call('SET', KEYS[1], cutoff, 'EX', cutoff - now + lifespan)
+redis.call('SET', KEYS[1], cutoff, 'EX', math.ceil(cutoff - now + lifespan))
 return cutoff`
 
 const endSessions = async (
@@ -46,9 +46,9 @@ const endSessions = async (
   await revalidateYjsConnections({userIds: [userId]})
 }
 
-// blacklist all tokens issued before iat, and disconnect every OAuth app so it can't refresh past it
-export const blacklistJWT = (userId: string, iat: number, mutatorId?: string) =>
-  endSessions(userId, iat, {mutatorId, minStepPastStored: 0})
+// end every session that started before cutoff, and disconnect every OAuth app so it can't refresh past it
+export const blacklistJWT = (userId: string, cutoff: number, mutatorId?: string) =>
+  endSessions(userId, cutoff, {mutatorId, minStepPastStored: 0})
 
 export const blacklistEveryJWT = (userId: string) =>
   endSessions(userId, toEpochSeconds(new Date()) + 1, {minStepPastStored: 1})

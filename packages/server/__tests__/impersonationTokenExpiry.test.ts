@@ -3,14 +3,10 @@ import AuthToken from '../database/types/AuthToken'
 import generateUID from '../generateUID'
 import {getFreshTokenIfNeeded} from '../getFreshTokenIfNeeded'
 import getKysely from '../postgres/getKysely'
-import getVerifiedAuthToken from '../utils/getVerifiedAuthToken'
-import {sendPublic, signUp, toAuthCookie} from './common'
+import {getAuthTokenFromSetCookie, sendPublic, signUp, toAuthCookie} from './common'
 
 const createImposterToken = (sub: string, tms: string[]) =>
   new AuthToken({sub, tms, rol: 'impersonate', lifespan_ms: ms('2h')})
-
-const getAuthTokenFromSetCookie = (setCookie: string) =>
-  getVerifiedAuthToken(setCookie.split('__Host-Http-authToken=')[1]?.split(';')[0])
 
 describe('re-issuing a token', () => {
   beforeEach(() => jest.useFakeTimers().setSystemTime(new Date('2026-10-31T12:00:00.000Z')))
@@ -45,7 +41,7 @@ describe('re-issuing a token', () => {
   })
 })
 
-test('addTeam keeps the expiry of an impersonation cookie', async () => {
+test('addTeam keeps the expiry and the session start of an impersonation cookie', async () => {
   const {userId, teamId, orgId} = await signUp()
   const imposterToken = createImposterToken(userId, [teamId])
   const addTeam = await sendPublic({
@@ -63,9 +59,10 @@ test('addTeam keeps the expiry of an impersonation cookie', async () => {
   })
   expect(addTeam.data.addTeam.team.id).toEqual(expect.any(String))
   expect(getAuthTokenFromSetCookie(addTeam.cookie)?.exp).toBe(imposterToken.exp)
+  expect(getAuthTokenFromSetCookie(addTeam.cookie)?.auth_time).toBe(imposterToken.auth_time)
 })
 
-test('acceptTeamInvitation keeps the expiry of an impersonation cookie', async () => {
+test('acceptTeamInvitation keeps the expiry and the session start of an impersonation cookie', async () => {
   const [inviter, invitee] = await Promise.all([signUp(), signUp()])
   await sendPublic({
     query: `
@@ -102,4 +99,5 @@ test('acceptTeamInvitation keeps the expiry of an impersonation cookie', async (
   })
   expect(accepted.errors).toBeUndefined()
   expect(getAuthTokenFromSetCookie(accepted.cookie)?.exp).toBe(imposterToken.exp)
+  expect(getAuthTokenFromSetCookie(accepted.cookie)?.auth_time).toBe(imposterToken.auth_time)
 })

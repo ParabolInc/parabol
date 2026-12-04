@@ -100,3 +100,46 @@ test('every session can be ended with a token in the seconds after it expires', 
   await blacklistJWT(userId, iat)
   expect(await getRedis().get(getBlacklistJWTKey(userId))).toBe(String(iat))
 })
+
+test('a cutoff to the millisecond is kept exactly and outlasts every token it ends', async () => {
+  const userId = generateUID()
+  const cutoff = Date.now() / 1000
+  await blacklistJWT(userId, cutoff)
+  expect(Number(await getRedis().get(getBlacklistJWTKey(userId)))).toBe(cutoff)
+  expect(await getRedis().ttl(getBlacklistJWTKey(userId))).toBeGreaterThan(
+    TOKEN_LIFESPAN + SECONDS_ACCEPTED_AFTER_EXPIRY
+  )
+})
+
+test('a session ends by when it started, so a renewed token of an earlier session ends and a session that starts a moment after the cutoff does not', async () => {
+  const userId = generateUID()
+  const cutoff = toEpochSeconds(new Date()) + 0.5
+  await blacklistJWT(userId, cutoff)
+  expect(
+    await checkBlacklistJWT({sub: userId, iat: Math.ceil(cutoff), auth_time: cutoff - 60})
+  ).toBe(true)
+  expect(
+    await checkBlacklistJWT({sub: userId, iat: Math.floor(cutoff), auth_time: cutoff + 0.001})
+  ).toBe(false)
+})
+
+test('a token from before sessions had a start is judged by when it was issued', async () => {
+  const userId = generateUID()
+  const cutoff = toEpochSeconds(new Date()) + 0.5
+  await blacklistJWT(userId, cutoff)
+  expect(await checkBlacklistJWT({sub: userId, iat: Math.floor(cutoff)})).toBe(true)
+  expect(await checkBlacklistJWT({sub: userId, iat: Math.ceil(cutoff)})).toBe(false)
+})
+
+test('ending an account after signing out everywhere moves the cutoff a whole second on', async () => {
+  const userId = generateUID()
+  const cutoff = Date.now() / 1000
+  await blacklistJWT(userId, cutoff)
+  await blacklistEveryJWT(userId)
+  expect(Number(await getRedis().get(getBlacklistJWTKey(userId)))).toBeGreaterThanOrEqual(
+    cutoff + 1
+  )
+  expect(await getRedis().ttl(getBlacklistJWTKey(userId))).toBeGreaterThan(
+    TOKEN_LIFESPAN + SECONDS_ACCEPTED_AFTER_EXPIRY
+  )
+})

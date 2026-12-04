@@ -111,3 +111,33 @@ test('a sign-out that fails leaves the page where it is, without saying it worke
   expect(addSnackbar).not.toHaveBeenCalled()
   expect(window.location.href).toBe('')
 })
+
+test.each([
+  ['its answer', ['answer', 'close']],
+  ['its socket’s close', ['close', 'answer']]
+] as const)(
+  'signing out everywhere signs the page out once when %s arrives first',
+  async (_firstArrival, arrivals) => {
+    const {default: Atmosphere} = await import('../Atmosphere')
+    const {default: InvalidateSessionsMutation} = await import(
+      '../mutations/InvalidateSessionsMutation'
+    )
+    const atmosphere = new Atmosphere()
+    atmosphere.authObj = {sub: 'user1'} as AuthToken
+    atmosphere.getSubscriptionClient()
+    const sessionSocket = mockSockets.at(-1)!
+    sessionSocket.acknowledge()
+    await jest.advanceTimersByTimeAsync(0)
+    const onCompleted = jest.fn()
+    InvalidateSessionsMutation(atmosphere, {}, {onError: jest.fn(), onCompleted})
+    const [, invalidateSessionsConfig] = commitMutation.mock.calls[0]!
+    for (const arrival of arrivals) {
+      if (arrival === 'answer') invalidateSessionsConfig.onCompleted?.({}, null)
+      else sessionSocket.closeAsForbidden()
+    }
+    await jest.advanceTimersByTimeAsync(60_000)
+    expect(commitMutation).toHaveBeenCalledTimes(2)
+    expect(onCompleted).toHaveBeenCalledTimes(1)
+    expect(mockSockets).toHaveLength(1)
+  }
+)

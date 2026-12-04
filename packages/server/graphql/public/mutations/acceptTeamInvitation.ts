@@ -10,6 +10,7 @@ import publishUnreadCount from '../../../notifications/publishUnreadCount'
 import acceptTeamInvitationSafe from '../../../safeMutations/acceptTeamInvitation'
 import {setAuthCookie} from '../../../utils/authCookie'
 import {getUserId, isTeamMember} from '../../../utils/authorization'
+import getSessionStartedAt from '../../../utils/getSessionStartedAt'
 import publish from '../../../utils/publish'
 import RedisLock from '../../../utils/RedisLock'
 import activatePrevSlackAuth from '../../mutations/helpers/activatePrevSlackAuth'
@@ -105,7 +106,8 @@ const acceptTeamInvitation: MutationResolvers['acceptTeamInvitation'] = async (
     exp: authToken.exp,
     act: authToken.act,
     aud: authToken.aud,
-    scope: authToken.scope
+    scope: authToken.scope,
+    auth_time: getSessionStartedAt(authToken)
   })
   // This is to triage https://github.com/ParabolInc/parabol/issues/11167. We know it worked if we don't see it again
   context.authToken = nextAuthToken

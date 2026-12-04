@@ -6,6 +6,7 @@ import generateUID from '../../../generateUID'
 import removeSuggestedAction from '../../../safeMutations/removeSuggestedAction'
 import {setAuthCookie} from '../../../utils/authCookie'
 import {getUserId} from '../../../utils/authorization'
+import getSessionStartedAt from '../../../utils/getSessionStartedAt'
 import publish from '../../../utils/publish'
 import addOrgValidation from '../../mutations/helpers/addOrgValidation'
 import createNewOrg from '../../mutations/helpers/createNewOrg'
@@ -57,7 +58,8 @@ const addOrg: MutationResolvers['addOrg'] = async (_source, args, context) => {
     exp: authToken.exp,
     act: authToken.act,
     aud: authToken.aud,
-    scope: authToken.scope
+    scope: authToken.scope,
+    auth_time: getSessionStartedAt(authToken)
   })
   context.authToken = nextAuthToken
   if (context.request) {

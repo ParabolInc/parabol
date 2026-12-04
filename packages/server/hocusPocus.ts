@@ -56,6 +56,7 @@ const deriveContext = (serializedHTTPRequest: SerializedHTTPRequest): YjsContext
     userId: sessionToken?.sub,
     ip: clientIP || socket.remoteAddress,
     iat: sessionToken?.iat,
+    auth_time: sessionToken?.auth_time,
     exp: sessionToken?.exp,
     jti: sessionToken?.jti,
     connectedAt,

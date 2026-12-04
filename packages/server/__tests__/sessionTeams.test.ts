@@ -7,6 +7,7 @@ import encodeAuthToken from '../utils/encodeAuthToken'
 import getVerifiedAuthToken from '../utils/getVerifiedAuthToken'
 import {
   addTeammate,
+  getAuthTokenFromSetCookie,
   HOST,
   PROTOCOL,
   sendOverSocket,
@@ -63,9 +64,6 @@ const addTeam = (orgId: string, cookie: string) =>
     variables: {newTeam: {name: `Team ${generateUID()}`, orgId, isPublic: false}},
     cookie
   })
-
-const getAuthTokenFromSetCookie = (setCookie: string) =>
-  getVerifiedAuthToken(setCookie.split('__Host-Http-authToken=')[1]?.split(';')[0])
 
 const requestAsset = (partialPath: string, cookie: string) =>
   fetch(`${PROTOCOL}://${HOST}/assets/${partialPath}`, {headers: {cookie}, redirect: 'manual'})
@@ -170,7 +168,7 @@ test('An impersonation token reaches only the current teams of the user it imper
   })
 })
 
-test('A session ended by signing out everywhere else stays ended', async () => {
+test('A session ended by signing out everywhere stays ended', async () => {
   const {userId, teamId, cookie} = await signUp()
   const oldSession = new AuthToken({sub: userId, tms: [teamId]})
   const oldSessionToken = encodeAuthToken({...oldSession, iat: oldSession.iat - 60})
@@ -213,7 +211,7 @@ test('A mutation over HTTP returns the team member it just updated', async () =>
   expect(toggled.data.toggleTeamDrawer.teamMember.openDrawer).toBe('agenda')
 })
 
-test('Refreshing the session of a removed teammate replaces their token and ends its open sockets', async () => {
+test('Refreshing the session of a removed teammate replaces their token, keeps when the session started, and ends its open sockets', async () => {
   const lead = await signUp()
   const teammate = await addTeammate(lead.teamId)
   const openSocket = await subscribeToNotifications(teammate.bearerToken, NOTIFICATION_SUBSCRIPTION)
@@ -224,6 +222,9 @@ test('Refreshing the session of a removed teammate replaces their token and ends
   })
   expect(refreshed.errors).toBeUndefined()
   expect(getAuthTokenFromSetCookie(refreshed.cookie)?.tms).toEqual([teammate.teamId])
+  expect(getAuthTokenFromSetCookie(refreshed.cookie)?.auth_time).toBe(
+    getVerifiedAuthToken(teammate.bearerToken)?.auth_time
+  )
 
   const oldSession = await readTeam(teammate.teamId, {bearerToken: teammate.bearerToken})
   expect(oldSession.errors[0].extensions.code).toBe('UNAUTHENTICATED')

@@ -11,9 +11,13 @@ import AuthToken from '../database/types/AuthToken'
 import getKysely from '../postgres/getKysely'
 import type {Integrationproviderserviceenum} from '../postgres/types/pg'
 import encodeAuthToken from '../utils/encodeAuthToken'
+import getVerifiedAuthToken from '../utils/getVerifiedAuthToken'
 
 export const toAuthCookie = (authToken: AuthToken) =>
   `__Host-Http-authToken=${encodeAuthToken(authToken)}`
+
+export const getAuthTokenFromSetCookie = (setCookie: string) =>
+  getVerifiedAuthToken(setCookie.split('__Host-Http-authToken=')[1]?.split(';')[0])
 
 export const HOST =
   process.env.HOST === 'localhost' ? `localhost:${process.env.PORT}` : process.env.HOST!

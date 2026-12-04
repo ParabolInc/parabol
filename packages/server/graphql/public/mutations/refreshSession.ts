@@ -2,6 +2,7 @@ import {GraphQLError} from 'graphql'
 import AuthToken from '../../../database/types/AuthToken'
 import {setAuthCookie} from '../../../utils/authCookie'
 import {blacklistJWTSession} from '../../../utils/blacklistJWT'
+import getSessionStartedAt from '../../../utils/getSessionStartedAt'
 import {MutationResolvers} from '../resolverTypes'
 
 const refreshSession: MutationResolvers['refreshSession'] = async (_source, {}, context) => {
@@ -31,7 +32,12 @@ const refreshSession: MutationResolvers['refreshSession'] = async (_source, {}, 
     await blacklistJWTSession(jti, {refreshedAt: hasLostAccess ? undefined : Date.now()})
   }
 
-  context.authToken = new AuthToken({sub, rol: user.rol, tms})
+  context.authToken = new AuthToken({
+    sub,
+    rol: user.rol,
+    tms,
+    auth_time: getSessionStartedAt(authToken!)
+  })
   setAuthCookie(context, context.authToken!)
   return true
 }

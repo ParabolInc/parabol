@@ -23,6 +23,7 @@ interface Input {
   client_id?: string
   grant_id?: number
   resource?: string
+  auth_time?: number
 }
 
 export default class AuthToken {
@@ -32,6 +33,7 @@ export default class AuthToken {
   bet?: 1
   scope?: string[]
   iat: number
+  auth_time?: number
   iss: string
   exp: number
   aud: string
@@ -54,12 +56,15 @@ export default class AuthToken {
       jti,
       client_id,
       grant_id,
-      resource
+      resource,
+      auth_time
     } = input
     const now = new Date()
     this.sub = sub
     this.tms = tms
     this.iat = toEpochSeconds(now)
+    // to the millisecond, so a session that starts just after a cutoff is told apart from the ones it ends
+    this.auth_time = auth_time ?? now.getTime() / 1000
     this.aud = aud ?? 'action'
     this.iss = makeAppURL(appOrigin, '/')
     const lifespanExp = toEpochSeconds(now.getTime() + (lifespan_ms ?? Threshold.JWT_LIFESPAN))

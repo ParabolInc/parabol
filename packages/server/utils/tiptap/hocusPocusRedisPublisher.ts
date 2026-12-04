@@ -31,8 +31,9 @@ const closeRevokedConnections = (
       .getConnections()
       .filter(isAffected)
       .map(async (connection) => {
-        const {userId, iat, exp, jti, connectedAt} = connection.context
-        const isLive = !userId || (await isYjsSessionLive({userId, iat, exp, jti, connectedAt}))
+        const {userId, iat, auth_time, exp, jti, connectedAt} = connection.context
+        const isLive =
+          !userId || (await isYjsSessionLive({userId, iat, auth_time, exp, jti, connectedAt}))
         if (!isLive || !(await hasAccess(connection))) {
           connection.close({code: 4403, reason: 'AccessChanged'})
         }
