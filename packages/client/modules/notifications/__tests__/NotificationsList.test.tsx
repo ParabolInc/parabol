@@ -85,6 +85,15 @@ test('draws one row per notification, newest first, with one shared clock', asyn
   expect(useRefreshInterval).toHaveBeenCalledWith(MIN)
 })
 
+test('draws the rows as the items of one list', async () => {
+  await renderList([makeNotification('n1'), makeNotification('n2')])
+  const lists = container.querySelectorAll('ul')
+  expect(lists).toHaveLength(1)
+  const items = Array.from(lists[0]!.children)
+  expect(items.map((item) => item.tagName)).toEqual(['LI', 'LI'])
+  expect(items.map((item) => item.querySelectorAll('[data-row]').length)).toEqual([1, 1])
+})
+
 test('marks the selected row', async () => {
   const rows = await renderList(
     [makeNotification('n1'), makeNotification('n2'), makeNotification('n3')],

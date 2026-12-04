@@ -18,6 +18,7 @@ import {
 import type {DashSidebar_viewer$key} from '../../__generated__/DashSidebar_viewer.graphql'
 import useFeatureLaunch from '../../hooks/useFeatureLaunch'
 import useIsActivitiesEnabled from '../../hooks/useIsActivitiesEnabled'
+import getMeetingsNavLabel from '../../modules/activities/getMeetingsNavLabel'
 import {SearchDialog} from '../../modules/search/SearchDialog'
 import {cn} from '../../ui/cn'
 import {
@@ -136,7 +137,7 @@ const DashSidebar = (props: Props) => {
             <LeftDashNavItem
               Icon={ForumIcon}
               href={'/meetings'}
-              label={isActivitiesEnabled ? 'Activities' : 'Meetings'}
+              label={getMeetingsNavLabel(isActivitiesEnabled)}
             />
             <SearchDialog />
             <LeftDashNavItem Icon={TimelineIcon} href={'/me'} label={'History'} exact />
