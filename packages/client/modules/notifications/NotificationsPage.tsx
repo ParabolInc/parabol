@@ -34,8 +34,6 @@ const NotificationsPage = ({viewerRef}: Props) => {
     `,
     viewerRef
   )
-  const inbox = useInbox(viewer)
-  const {displayedNotifications, hasUnread} = inbox
   const isWide = useBreakpoint(Breakpoint.SIDEBAR_LEFT)
   const selectedId = useRouterState({
     select: ({location, resolvedLocation}) =>
@@ -43,6 +41,8 @@ const NotificationsPage = ({viewerRef}: Props) => {
         (isNotificationsPageLocation(location) ? location : resolvedLocation)?.searchStr ?? ''
       )
   })
+  const inbox = useInbox(viewer, selectedId)
+  const {displayedNotifications, hasUnread} = inbox
   const isArrivalPending = useSelectNewestUnreadOnArrival({
     isWide,
     notifications: displayedNotifications

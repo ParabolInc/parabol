@@ -1,22 +1,25 @@
 import {useCallback, useMemo, useState} from 'react'
 import type {InboxNotification} from './useInboxNotifications'
 
-const getUnreadIds = (notifications: readonly InboxNotification[]) =>
-  notifications.flatMap(({id, status}) => (status === 'UNREAD' ? [id] : []))
+const getOpenedUnreadId = (
+  notifications: readonly InboxNotification[],
+  selectedId: string | null
+) =>
+  notifications.some(({id, status}) => id === selectedId && status === 'UNREAD') ? selectedId : null
 
-const useHeldUnreadIds = (notifications: readonly InboxNotification[]) => {
-  const [seenNotifications, setSeenNotifications] = useState(notifications)
-  const [seenUnreadIds, setSeenUnreadIds] = useState<ReadonlySet<string>>(
-    () => new Set(getUnreadIds(notifications))
-  )
+const useHeldUnreadIds = (
+  notifications: readonly InboxNotification[],
+  selectedId: string | null
+) => {
+  const openedUnreadId = getOpenedUnreadId(notifications, selectedId)
+  const [openedUnreadIds, setOpenedUnreadIds] = useState<ReadonlySet<string>>(() => new Set())
   const [releasedIds, setReleasedIds] = useState<ReadonlySet<string>>(() => new Set())
-  if (notifications !== seenNotifications) {
-    setSeenNotifications(notifications)
-    setSeenUnreadIds(new Set([...seenUnreadIds, ...getUnreadIds(notifications)]))
+  if (openedUnreadId && !openedUnreadIds.has(openedUnreadId)) {
+    setOpenedUnreadIds(new Set([...openedUnreadIds, openedUnreadId]))
   }
   const heldUnreadIds = useMemo<ReadonlySet<string>>(
-    () => new Set([...seenUnreadIds].filter((id) => !releasedIds.has(id))),
-    [seenUnreadIds, releasedIds]
+    () => new Set([...openedUnreadIds].filter((id) => !releasedIds.has(id))),
+    [openedUnreadIds, releasedIds]
   )
   const releaseHeldUnreadIds = useCallback((notificationIds: readonly string[]) => {
     setReleasedIds((previousReleasedIds) => new Set([...previousReleasedIds, ...notificationIds]))

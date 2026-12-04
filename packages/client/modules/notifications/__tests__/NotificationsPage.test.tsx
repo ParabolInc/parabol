@@ -849,6 +849,41 @@ const getRowIdsBySection = () =>
     ])
   )
 
+test('a notification read somewhere else moves to Read at once', async () => {
+  await renderPage({isWide: true})
+  await changeInbox([
+    makeNotification('n1', 'READ'),
+    makeNotification('n2', 'READ'),
+    makeNotification('n3', 'READ')
+  ])
+  expect(getRowIdsBySection()).toEqual({Unread: ['n2'], 'Read · last 30 days': ['n1', 'n3']})
+})
+
+test('J from an opened notification moves on to the next unread one, past one read somewhere else', async () => {
+  const {router} = await renderPage({
+    isWide: true,
+    notifications: [
+      makeNotification('n1', 'UNREAD'),
+      makeNotification('n2', 'UNREAD'),
+      makeNotification('n3', 'UNREAD'),
+      makeNotification('n4', 'READ')
+    ]
+  })
+  expect(router.state.location.href).toBe('/notifications?notification=n1')
+  await changeInbox([
+    makeNotification('n1', 'READ'),
+    makeNotification('n2', 'READ'),
+    makeNotification('n3', 'UNREAD'),
+    makeNotification('n4', 'READ')
+  ])
+  expect(getRowIdsBySection()).toEqual({
+    'Unread · 1': ['n1', 'n3'],
+    'Read · last 30 days': ['n2', 'n4']
+  })
+  await pressLetterKey('j')
+  expect(router.state.location.href).toBe('/notifications?notification=n3')
+})
+
 type MarkAllReadCompletion = (response: object, errors: readonly {message: string}[] | null) => void
 
 const allReadNotifications = [
@@ -857,14 +892,16 @@ const allReadNotifications = [
   makeNotification('n3', 'READ')
 ]
 
-const markAllReadAfterArrivalRead = async () => {
-  await renderPage({isWide: true})
+const markAllReadAfterOpeningBoth = async () => {
+  const {router} = await renderPage({isWide: true})
   await changeInbox([
     makeNotification('n1', 'READ'),
     makeNotification('n2', 'READ'),
     makeNotification('n3', 'UNREAD')
   ])
   expect(getRowIdsBySection()).toEqual({'Unread · 1': ['n2', 'n3'], 'Read · last 30 days': ['n1']})
+  await pressLetterKey('j')
+  expect(router.state.location.href).toBe('/notifications?notification=n3')
   await clickAndSettle(getMarkAllReadButton()!)
   expect(mockExecute).toHaveBeenCalledTimes(1)
   const [{variables, onCompleted}] = mockExecute.mock.calls[0]!
@@ -878,7 +915,7 @@ const runCompletion = (
 ) => act(async () => onCompleted({}, errors))
 
 test('Mark all read moves every row to Read once the marks land, before the rows turn read', async () => {
-  const onCompleted = await markAllReadAfterArrivalRead()
+  const onCompleted = await markAllReadAfterOpeningBoth()
   await runCompletion(onCompleted, null)
   expect(getRowIdsBySection()).toEqual({
     'Unread · 1': ['n3'],
@@ -891,7 +928,7 @@ test('Mark all read moves every row to Read once the marks land, before the rows
 })
 
 test('Mark all read moves every row to Read once the marks land, after the rows turn read', async () => {
-  const onCompleted = await markAllReadAfterArrivalRead()
+  const onCompleted = await markAllReadAfterOpeningBoth()
   await changeInbox(allReadNotifications)
   expect(getSectionHeadings()).toEqual(['Unread', 'Read · last 30 days'])
   expect(getRowIdsBySection()).toEqual({
@@ -905,7 +942,7 @@ test('Mark all read moves every row to Read once the marks land, after the rows 
 })
 
 test('a failed Mark all read keeps the rows where they are', async () => {
-  const onCompleted = await markAllReadAfterArrivalRead()
+  const onCompleted = await markAllReadAfterOpeningBoth()
   await runCompletion(onCompleted, [{message: 'nope'}])
   await changeInbox(allReadNotifications)
   expect(getRowIdsBySection()).toEqual({
@@ -926,7 +963,7 @@ test('a wide arrival that reads the last unread notification leaves focus where 
 })
 
 test('Mark all read hands focus to the Inbox tab once it goes away', async () => {
-  const onCompleted = await markAllReadAfterArrivalRead()
+  const onCompleted = await markAllReadAfterOpeningBoth()
   act(() => getMarkAllReadButton()!.focus())
   await runCompletion(onCompleted, null)
   await changeInbox(allReadNotifications)
