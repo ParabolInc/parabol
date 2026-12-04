@@ -1,5 +1,6 @@
 import {PALETTE} from 'parabol-client/styles/paletteV3'
 import {FONT_FAMILY} from 'parabol-client/styles/typographyV2'
+import {useState} from 'react'
 import ShareTopicRoot from '../../../../../components/ShareTopicRoot'
 import {useDialogState} from '../../../../../ui/Dialog/useDialogState'
 import makeAppURL from '../../../../../utils/makeAppURL'
@@ -30,6 +31,9 @@ const style = {
 
 const ShareTopic = (props: Props) => {
   const {isDemo, isEmail, meetingId, stageId, appOrigin} = props
+  const {isOpen, open, close} = useDialogState()
+  // the dialog loads its data once someone reaches for the button, then stays mounted so it can close smoothly
+  const [shouldLoadShareTopic, setShouldLoadShareTopic] = useState(false)
 
   const path = `new-summary/${meetingId}/share/${stageId}`
   const href = makeAppURL(appOrigin, path, {
@@ -48,21 +52,23 @@ const ShareTopic = (props: Props) => {
     )
   }
 
-  // biome-ignore lint/correctness/useHookAtTopLevel: legacy
-  const {isOpen, open, close} = useDialogState()
-
+  const loadShareTopic = () => {
+    if (!isDemo) setShouldLoadShareTopic(true)
+  }
   const onClick = () => {
     if (isDemo) return
+    loadShareTopic()
     open()
   }
 
   return (
     <>
-      <span style={style} onClick={onClick}>
+      <span style={style} onClick={onClick} onPointerEnter={loadShareTopic}>
         {label}
       </span>
-
-      <ShareTopicRoot isOpen={isOpen} onClose={close} stageId={stageId} meetingId={meetingId} />
+      {shouldLoadShareTopic && (
+        <ShareTopicRoot isOpen={isOpen} onClose={close} stageId={stageId} meetingId={meetingId} />
+      )}
     </>
   )
 }

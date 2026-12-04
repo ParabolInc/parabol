@@ -4,7 +4,6 @@ import shareTopicModalQuery, {
   type ShareTopicModalQuery
 } from '../__generated__/ShareTopicModalQuery.graphql'
 import useQueryLoaderNow from '../hooks/useQueryLoaderNow'
-import {Loader} from '../utils/relay/renderLoader'
 
 interface Props {
   isOpen: boolean
@@ -23,7 +22,7 @@ const ShareTopicRoot = (props: Props) => {
   )
 
   return (
-    <Suspense fallback={<Loader />}>
+    <Suspense fallback={null}>
       {queryRef && (
         <ShareTopicModal
           stageId={stageId}
