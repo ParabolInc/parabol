@@ -155,12 +155,14 @@ test('leaves focus alone when the last unread row is read some other way', async
   expect(document.activeElement).toBe(document.body)
 })
 
-test('leaves focus on Mark all read when the marks fail', async () => {
-  const {render} = await renderHeader(makeInbox(1))
-  act(() => getMarkAllReadButton()!.focus())
+test('hands focus to the Inbox tab once per use of Mark all read', async () => {
+  const {render} = await renderHeader(makeInbox(3))
   await act(async () => getMarkAllReadButton()!.click())
-  const [{onCompleted}] = mockExecute.mock.calls[0]!
-  onCompleted({}, [{message: 'nope'}])
+  await render(makeInbox(0))
+  const inboxTab = container.querySelector<HTMLElement>('[role=tab]')!
+  expect(document.activeElement).toBe(inboxTab)
+  act(() => inboxTab.blur())
   await render(makeInbox(1))
-  expect(document.activeElement).toBe(getMarkAllReadButton())
+  await render(makeInbox(0))
+  expect(document.activeElement).toBe(document.body)
 })

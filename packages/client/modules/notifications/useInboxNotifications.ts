@@ -60,8 +60,13 @@ const useInboxNotifications = (viewerRef: useInboxNotifications_viewer$key) => {
     })
     return {notifications: visibleNotifications, leftTeamNotificationIds: droppedNotificationIds}
   }, [notificationList, viewerTeamIds])
-  const newestLoadedCreatedAt =
-    notificationList.edges.find(({node}) => node)?.node?.createdAt ?? null
+  const newestLoadedCreatedAt = notificationList.edges.reduce<string | null>(
+    (newestCreatedAt, {node}) =>
+      node && (newestCreatedAt === null || Date.parse(node.createdAt) > Date.parse(newestCreatedAt))
+        ? node.createdAt
+        : newestCreatedAt,
+    null
+  )
   return {
     notifications,
     unreadNotificationCount,

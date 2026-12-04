@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useEffect, useState} from 'react'
 import useAtmosphere from '../../hooks/useAtmosphere'
 import useFocusRescue from '../../hooks/useFocusRescue'
 import {isImpersonationSession} from '../../mutations/SetNotificationStatusMutation'
@@ -22,6 +22,9 @@ const NotificationsListHeader = ({inbox}: Props) => {
   const [hasUsedMarkAllRead, setHasUsedMarkAllRead] = useState(false)
   const isFocusHolderShown = isMarkAllReadShown || !hasUsedMarkAllRead
   const inboxTabRef = useFocusRescue<HTMLButtonElement>(isFocusHolderShown)
+  useEffect(() => {
+    if (!isMarkAllReadShown) setHasUsedMarkAllRead(false)
+  }, [isMarkAllReadShown])
   const releaseDisplayedRows = () => releaseHeldUnreadIds(displayedNotifications.map(({id}) => id))
   return (
     <div className='flex items-center justify-between border-hairline border-b px-1'>

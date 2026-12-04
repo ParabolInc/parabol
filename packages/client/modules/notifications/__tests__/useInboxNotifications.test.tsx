@@ -237,6 +237,33 @@ test('names the newest loaded notification’s time, counting types the page can
   expect(newestLoadedCreatedAt).toBe('2026-12-03T10:00:00.123Z')
 })
 
+test('names the newest loaded notification’s time when a newer one is not first', async () => {
+  const {newestLoadedCreatedAt} = await readInbox({
+    unreadNotificationCount: 2,
+    teams: noTeams,
+    notificationList: {
+      edges: [
+        {
+          id: 'n1',
+          status: 'UNREAD',
+          type: 'TASK_INVOLVES',
+          createdAt: '2026-12-03T10:00:00.000Z',
+          facets: noMeetingTeam
+        },
+        {
+          id: 'n2',
+          status: 'UNREAD',
+          type: 'TASK_INVOLVES',
+          createdAt: '2026-12-03T10:00:00.500Z',
+          facets: noMeetingTeam
+        }
+      ].map(toEdge),
+      pageInfo: singlePage
+    }
+  })
+  expect(newestLoadedCreatedAt).toBe('2026-12-03T10:00:00.500Z')
+})
+
 test('says when the list stops at the cap', async () => {
   const {hasMoreThanCap} = await readInbox({
     unreadNotificationCount: 0,
