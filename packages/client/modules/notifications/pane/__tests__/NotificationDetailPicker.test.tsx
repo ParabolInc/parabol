@@ -2,7 +2,11 @@ import '../../../../tiptap/extensions/__tests__/installHappyDom'
 import {act} from 'react'
 import {createRoot} from 'react-dom/client'
 import type {NotificationDetailPicker_notification$key} from '../../../../__generated__/NotificationDetailPicker_notification.graphql'
+import type {NotificationDetailPicker_viewer$key} from '../../../../__generated__/NotificationDetailPicker_viewer.graphql'
 import NotificationDetailPicker from '../NotificationDetailPicker'
+
+let mockArchivedPaneViewer: unknown
+const pickerViewer = {organizations: [{id: 'org1', name: 'Acme'}]}
 
 jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
 jest.mock('react-relay', () => ({
@@ -17,6 +21,13 @@ jest.mock('../TeamHealthResponseDuePane', () => ({
   __esModule: true,
   default: () => 'Team Health pane'
 }))
+jest.mock('../TeamArchivedPane', () => ({
+  __esModule: true,
+  default: ({viewer}: {viewer: unknown}) => {
+    mockArchivedPaneViewer = viewer
+    return 'Archived-team pane'
+  }
+}))
 jest.mock('../NotificationGenericPane', () => ({
   __esModule: true,
   default: () => 'Generic pane'
@@ -29,6 +40,7 @@ const renderPickedPane = (pickerData: object) => {
     root.render(
       <NotificationDetailPicker
         notification={pickerData as unknown as NotificationDetailPicker_notification$key}
+        viewer={pickerViewer as unknown as NotificationDetailPicker_viewer$key}
       />
     )
   )
@@ -55,6 +67,25 @@ test('picks the Team Health pane for a Team Health reminder', () => {
     renderPickedPane({
       MeetingStageTimeLimitEndPane_notification: null,
       TeamHealthResponseDuePane_notification: null
+    })
+  ).toBe('Generic pane')
+})
+
+test('picks the archived-team pane for an archived team, and hands it the viewer', () => {
+  mockArchivedPaneViewer = undefined
+  expect(
+    renderPickedPane({
+      MeetingStageTimeLimitEndPane_notification: null,
+      TeamHealthResponseDuePane_notification: null,
+      TeamArchivedPane_notification: {team: {id: 'team1'}}
+    })
+  ).toBe('Archived-team pane')
+  expect(mockArchivedPaneViewer).toBe(pickerViewer)
+  expect(
+    renderPickedPane({
+      MeetingStageTimeLimitEndPane_notification: null,
+      TeamHealthResponseDuePane_notification: null,
+      TeamArchivedPane_notification: null
     })
   ).toBe('Generic pane')
 })

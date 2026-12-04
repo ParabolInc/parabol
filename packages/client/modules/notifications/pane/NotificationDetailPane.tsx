@@ -13,6 +13,7 @@ interface Props {
 const query = graphql`
   query NotificationDetailPaneQuery($notificationId: ID!) {
     viewer {
+      ...NotificationDetailPicker_viewer
       notification(id: $notificationId) {
         id
         status
@@ -30,7 +31,7 @@ const NotificationDetailPane = ({queryRef}: Props) => {
     notification && SHOWN_NOTIFICATION_TYPES.has(notification.type) ? notification : null
   useMarkReadAfterDwell(shownNotification)
   return shownNotification ? (
-    <NotificationDetailPicker notification={shownNotification} />
+    <NotificationDetailPicker notification={shownNotification} viewer={viewer} />
   ) : (
     <NotificationPaneNotFound />
   )
