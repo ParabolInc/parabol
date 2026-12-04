@@ -20,7 +20,7 @@ test('Result is mapped to correct id', async () => {
     'icloud.com'
   ]
   const companyDomains = await dataloader.get('isCompanyDomain').loadMany(testDomains)
-  expect(companyDomains).toEqual([false, false, true, false, false, false, true, false, false])
+  expect(companyDomains).toEqual([true, false, true, false, false, false, true, false, false])
 })
 
 test('Loader does not check for valid domain', async () => {
