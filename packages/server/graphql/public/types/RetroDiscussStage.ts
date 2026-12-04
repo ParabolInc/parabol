@@ -1,5 +1,6 @@
 import ReflectionGroup from '../../../database/types/ReflectionGroup'
 import type {DiscussStage} from '../../../postgres/types/NewMeetingPhase'
+import promptTemplateRules from '../mutations/helpers/promptTemplateRules'
 import type {RetroDiscussStageResolvers} from '../resolverTypes'
 
 export interface DiscussStageSource extends DiscussStage {
@@ -38,12 +39,17 @@ const RetroDiscussStage: RetroDiscussStageResolvers = {
       ? await dataLoader.get('retroReflectionGroups').load(reflectionGroupId)
       : undefined
     if (reflectionGroup) return reflectionGroup
-    // some old meetings have stages whose reflection group no longer exists
-    const prompts = await dataLoader.get('templatePromptsByMeetingId').load(meetingId)
+    // some old meetings have stages whose reflection group no longer exists, or no prompts their template had back then
+    const meetingPrompts = await dataLoader.get('templatePromptsByMeetingId').load(meetingId)
+    const [prompt] = meetingPrompts.length
+      ? meetingPrompts
+      : await dataLoader
+          .get('templatePromptsByTemplateId')
+          .load(promptTemplateRules.retrospective.defaultTemplateId)
     return new ReflectionGroup({
       id: reflectionGroupId || `${meetingId}:dummyGroup`,
       meetingId,
-      promptId: prompts[0]!.id,
+      promptId: prompt!.id,
       title: 'Unknown'
     })
   }
