@@ -121,7 +121,7 @@ test.each([
   }
 )
 
-test('the Inbox edge is a NotificationListEdge', () => {
+test('the Inbox edge is a NotificationListEdge, and both new edges have a null cursor', () => {
   const environment = createEnvironment([bellConnection, inboxConnection])
   addNewNotification(environment)
   expect(readEdges(environment, inboxConnection)![0]).toMatchObject({
@@ -131,6 +131,7 @@ test('the Inbox edge is a NotificationListEdge', () => {
   })
   expect(readEdges(environment, bellConnection)![0]).toMatchObject({
     __typename: 'NotificationEdge',
+    cursor: null,
     node: {__ref: newNotificationId}
   })
 })

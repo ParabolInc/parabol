@@ -4,9 +4,12 @@ import isNotificationsPageLocation from '../isNotificationsPageLocation'
 const makeLocation = (pathname: string, maskedLocation?: ParsedLocation) =>
   ({pathname, maskedLocation}) as ParsedLocation
 
-test.each(['/notifications', '/notifications/'])('%s is the Notifications page', (pathname) => {
-  expect(isNotificationsPageLocation(makeLocation(pathname))).toBe(true)
-})
+test.each(['/notifications', '/notifications/', '/Notifications'])(
+  '%s is the Notifications page',
+  (pathname) => {
+    expect(isNotificationsPageLocation(makeLocation(pathname))).toBe(true)
+  }
+)
 
 test.each(['/meetings', '/notifications/old', '/', '/me/notifications'])(
   '%s is not the Notifications page',

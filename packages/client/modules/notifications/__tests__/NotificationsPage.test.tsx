@@ -542,8 +542,11 @@ test.each([
   }
 )
 
-test('selects the newest unread on arrival at /notifications/ with a trailing slash', async () => {
-  const {router} = await renderPage({isWide: true, initialEntry: '/notifications/'})
+test.each([
+  {spelling: 'with a trailing slash', initialEntry: '/notifications/'},
+  {spelling: 'in another letter case', initialEntry: '/Notifications'}
+])('selects the newest unread on arrival at the page $spelling', async ({initialEntry}) => {
+  const {router} = await renderPage({isWide: true, initialEntry})
   expect(router.state.location.href).toBe('/notifications?notification=n2')
   expect(router.history.length).toBe(1)
   expect(getPane()!.getAttribute('data-pane')).toBe('n2')

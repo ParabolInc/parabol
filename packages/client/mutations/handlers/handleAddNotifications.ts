@@ -12,8 +12,7 @@ const handleAddNotification = (newNode: RecordProxy | null, store: RecordSourceS
     const matchingNodes = filterNodesInConn(connection, (node) => node.getValue('id') === nodeId)
     if (matchingNodes.length > 0) continue
     const newEdge = ConnectionHandler.createEdge(store, connection, newNode, edgeType)
-    const cursor = edgeType === 'NotificationEdge' ? newNode.getValue('startAt') : null
-    newEdge.setValue(cursor, 'cursor')
+    newEdge.setValue(null, 'cursor')
     ConnectionHandler.insertEdgeBefore(connection, newEdge)
   }
 }
