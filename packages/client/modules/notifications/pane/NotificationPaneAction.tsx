@@ -21,7 +21,7 @@ const NotificationPaneAction = ({notificationId, action}: Props) => {
   if ('href' in action) {
     return (
       <Button asChild variant='dialogPrimary' size='md' className={focusOutlineClassName}>
-        <Link {...hrefOptions(action.href)} onClick={markClicked}>
+        <Link {...hrefOptions(action.href)} preload={false} onClick={markClicked}>
           {action.label}
         </Link>
       </Button>

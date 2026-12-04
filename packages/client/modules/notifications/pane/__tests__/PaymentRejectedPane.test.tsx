@@ -27,7 +27,7 @@ jest.mock('../../../../mutations/useSetNotificationStatusMutation', () => ({
 jest.mock('../CardOnFileRoot', () => ({
   __esModule: true,
   default: ({orgId}: {orgId: string}) =>
-    jest.requireActual('react').createElement('div', {'data-org-id': orgId}, 'Card on file')
+    jest.requireActual('react').createElement('div', {'data-org-id': orgId}, 'Card slot')
 }))
 
 const mockRejectedPaymentContent: NotificationContent = {
@@ -89,5 +89,6 @@ test('keeps the organization under the sentence and offers Update payment method
   const cardOnFile = container.querySelector('[data-org-id]')!
   expect(cardOnFile.getAttribute('data-org-id')).toBe('org1')
   expect(cardOnFile.previousElementSibling).toBe(updatePaymentLink.parentElement)
-  expect(container.textContent).not.toMatch(/Message Parabol|What happens next/i)
+  expect(cardOnFile.textContent).toBe('Card slot')
+  expect(container.textContent).not.toMatch(/Message Parabol|What happens next|Card on file/i)
 })

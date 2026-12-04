@@ -41,7 +41,10 @@ afterEach(async () => {
   container.remove()
 })
 
-const renderAction = async (action: NotificationContentAction) => {
+const renderAction = async (
+  action: NotificationContentAction,
+  loaders: Record<string, () => Promise<unknown>> = {}
+) => {
   const router = createTestRouter({
     routes: {'/notifications': null, '/meet/meeting1': null},
     rootComponent: () => (
@@ -50,8 +53,10 @@ const renderAction = async (action: NotificationContentAction) => {
         <Outlet />
       </>
     ),
-    initialEntry: '/notifications'
+    initialEntry: '/notifications',
+    loaders
   })
+  router.update({defaultPreload: 'intent', defaultPreloadDelay: 0})
   await act(async () => {
     root.render(<RouterProvider router={router} />)
     await sleep(10)
@@ -96,6 +101,28 @@ describe('a link action', () => {
     expect(mockExecute).toHaveBeenCalledTimes(2)
     expect(mockExecute).toHaveBeenLastCalledWith(clickedVariables)
     expect(router.state.location.pathname).toBe('/meet/meeting1')
+  })
+})
+
+describe('a link action on a router that preloads on intent', () => {
+  test('loads its page only when clicked, so a link to billing never pulls in Stripe on hover or focus', async () => {
+    const loadMeeting = jest.fn(async () => null)
+    await renderAction(
+      {label: 'Update payment method', href: '/meet/meeting1'},
+      {'/meet/meeting1': loadMeeting}
+    )
+    const link = container.querySelector('a')!
+
+    await act(async () => {
+      link.dispatchEvent(new MouseEvent('mouseover', {bubbles: true}))
+      link.focus()
+      link.dispatchEvent(new Event('touchstart', {bubbles: true}))
+      await sleep(50)
+    })
+    expect(loadMeeting).not.toHaveBeenCalled()
+
+    await click(link)
+    expect(loadMeeting).toHaveBeenCalledTimes(1)
   })
 })
 
