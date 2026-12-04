@@ -107,6 +107,16 @@ test('adds people once, leaves an existing row as it is, and refuses a missing t
   ).rejects.toMatchObject({message: 'Support thread not found', extensions: {code: 'NOT_FOUND'}})
 })
 
+test('it returns only the people it added', async () => {
+  const addedUserIds = await pg.transaction().execute((trx) =>
+    insertSupportThreadMembers(trx, threadId, [
+      {userId: customerId, isStaff: false},
+      {userId: employeeId, isStaff: false}
+    ])
+  )
+  expect(addedUserIds).toEqual([employeeId])
+})
+
 test('a staff author with no row joins as staff and is marked seen up to their message', async () => {
   const {messageId} = await pg.transaction().execute((trx) =>
     insertSupportMessage(trx, {

@@ -12,7 +12,7 @@ export default async function insertSupportThreadMembers(
   trx: Transaction<DB>,
   threadId: number,
   members: NonEmptyArray<NewSupportThreadMember>
-): Promise<void> {
+): Promise<string[]> {
   const lockedThread = await trx
     .selectFrom('SupportThread')
     .select('id')
@@ -25,9 +25,11 @@ export default async function insertSupportThreadMembers(
   const membersInUserIdOrder = members
     .filter(({userId}, index) => members.findIndex((member) => member.userId === userId) === index)
     .sort((a, b) => (a.userId > b.userId ? 1 : -1))
-  await trx
+  const insertedMembers = await trx
     .insertInto('SupportThreadMember')
     .values(membersInUserIdOrder.map(({userId, isStaff}) => ({threadId, userId, isStaff})))
     .onConflict((oc) => oc.columns(['threadId', 'userId']).doNothing())
+    .returning('userId')
     .execute()
+  return insertedMembers.map(({userId}) => userId)
 }

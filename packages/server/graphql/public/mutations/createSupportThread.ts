@@ -11,6 +11,7 @@ import insertSupportThreadMembers, {
   type NewSupportThreadMember
 } from '../../../support/insertSupportThreadMembers'
 import parseSupportMessageContent from '../../../support/parseSupportMessageContent'
+import publishSupportThreadEvent from '../../../support/publishSupportThreadEvent'
 import {getUserId} from '../../../utils/authorization'
 import type {DataLoaderWorker} from '../../graphql'
 import type {MutationResolvers} from '../resolverTypes'
@@ -42,16 +43,17 @@ const getStaffStartMembers = async (
 const createSupportThread: MutationResolvers['createSupportThread'] = async (
   _source,
   {orgId, content, isStaffStarted},
-  {authToken, dataLoader}
+  {authToken, dataLoader, socketId: mutatorId}
 ) => {
   const viewerId = getUserId(authToken)
+  const operationId = dataLoader.share()
   const isStaffStart = !!isStaffStarted
   const message = parseSupportMessageContent(content)
   const newMembers: NonEmptyArray<NewSupportThreadMember> = isStaffStart
     ? await getStaffStartMembers(orgId, viewerId, dataLoader)
     : [{userId: viewerId, isStaff: false}]
   const pg = getKysely()
-  const threadId = await pg.transaction().execute(async (trx) => {
+  const {threadId, isReplay} = await pg.transaction().execute(async (trx) => {
     await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`createSupportThread:${viewerId}`}, 0))`.execute(
       trx
     )
@@ -87,7 +89,7 @@ const createSupportThread: MutationResolvers['createSupportThread'] = async (
         ])
       })
       .executeTakeFirst()
-    if (replayedThread) return replayedThread.id
+    if (replayedThread) return {threadId: replayedThread.id, isReplay: true}
 
     const {id} = await trx
       .insertInto('SupportThread')
@@ -107,10 +109,18 @@ const createSupportThread: MutationResolvers['createSupportThread'] = async (
       isStaffAuthor: isStaffStart,
       isInternal: false
     })
-    return id
+    return {threadId: id, isReplay: false}
   })
   dataLoader.clearAll(['supportThreads', 'supportMessages'])
-  return {threadId}
+  const data = {threadId}
+  if (!isReplay) {
+    await publishSupportThreadEvent('CreateSupportThreadPayload', data, {
+      isStaffOnly: false,
+      dataLoader,
+      subOptions: {mutatorId, operationId}
+    })
+  }
+  return data
 }
 
 export default createSupportThread
