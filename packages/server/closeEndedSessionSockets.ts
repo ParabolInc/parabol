@@ -8,7 +8,7 @@ export const makeSessionInvalidatedError = () =>
   new GraphQLError('Session invalidated', {extensions: {code: 'SESSION_INVALIDATED'}})
 
 export const closeSessionSocket = (extra: Extra, notificationSubscriptionId?: string) => {
-  if (!activeClients.has(extra.socketId)) return
+  if (!activeClients.has(extra)) return
   if (notificationSubscriptionId) {
     extra.socket.send(
       stringifyMessage({

@@ -441,6 +441,7 @@ export class RedisServerAffinity<TCE extends CustomEvents> implements Extension 
     )
     const logContext = getConnectionLogContext(serializedHTTPRequest, context)
     this.originConnections[socketId] = {clientConnection, socket: ws, logContext}
+    return context
   }
 
   async onSocketMessage(serializedHTTPRequest: SerializedHTTPRequest, detachableMsg: ArrayBuffer) {

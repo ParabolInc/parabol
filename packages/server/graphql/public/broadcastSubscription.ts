@@ -9,6 +9,12 @@ export const broadcastSubscription = (iter: SubscriptionIterator, context: Inter
   // upstream iterator on the next GC pass instead of being pinned by an
   // in-flight pull.
   let done = false
+  const {eventIterators} = context
+  eventIterators?.add(iter)
+  const finish = () => {
+    done = true
+    eventIterators?.delete(iter)
+  }
   return {
     async next() {
       if (done) return {done: true as const, value: undefined}
@@ -17,7 +23,7 @@ export const broadcastSubscription = (iter: SubscriptionIterator, context: Inter
       while (!done) {
         const sourceIter = await iter.next()
         if (sourceIter.done) {
-          done = true
+          finish()
           return sourceIter
         }
         const {mutatorId, operationId} = sourceIter.value
@@ -36,11 +42,11 @@ export const broadcastSubscription = (iter: SubscriptionIterator, context: Inter
       return {done: true as const, value: undefined}
     },
     return() {
-      done = true
+      finish()
       return iter.return()
     },
     throw(error: unknown) {
-      done = true
+      finish()
       return iter.throw(error)
     },
     [Symbol.asyncIterator]() {

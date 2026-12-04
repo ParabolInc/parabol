@@ -42,6 +42,7 @@ const endSessions = async (
     {userId},
     {mutatorId}
   )
+  // every socket holding a token from before the cutoff is closed by its token, and the rest hear InvalidateSessionsPayload
   await revalidateYjsConnections({userIds: [userId]})
 }
 
