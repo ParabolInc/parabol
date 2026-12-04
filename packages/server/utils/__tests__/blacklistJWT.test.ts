@@ -60,6 +60,29 @@ test('a later cutoff replaces an earlier one', async () => {
   )
 })
 
+test('the same cutoff written again leaves the record as it was', async () => {
+  const userId = generateUID()
+  const cutoff = toEpochSeconds(new Date())
+  const markedExpirySeconds = 1000
+  await blacklistJWT(userId, cutoff)
+  await getRedis().expire(getBlacklistJWTKey(userId), markedExpirySeconds)
+  await blacklistJWT(userId, cutoff)
+  expect(await getRedis().get(getBlacklistJWTKey(userId))).toBe(String(cutoff))
+  expect(await getRedis().ttl(getBlacklistJWTKey(userId))).toBeLessThanOrEqual(markedExpirySeconds)
+})
+
+test('a cutoff replaces a stored value that is not a number', async () => {
+  const userId = generateUID()
+  const cutoff = toEpochSeconds(new Date())
+  await getRedis().set(getBlacklistJWTKey(userId), 'not a cutoff')
+  await blacklistJWT(userId, cutoff)
+  expect(await getRedis().get(getBlacklistJWTKey(userId))).toBe(String(cutoff))
+  expect(await checkBlacklistJWT({sub: userId, iat: cutoff - 1})).toBe(true)
+  expect(await getRedis().ttl(getBlacklistJWTKey(userId))).toBeGreaterThan(
+    TOKEN_LIFESPAN + SECONDS_ACCEPTED_AFTER_EXPIRY
+  )
+})
+
 test('ending an account also blocks a token dated ahead of now, like the one a password reset issues', async () => {
   const userId = generateUID()
   const passwordResetCutoff = toEpochSeconds(new Date()) + 2
