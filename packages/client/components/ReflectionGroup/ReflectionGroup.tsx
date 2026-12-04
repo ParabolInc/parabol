@@ -355,6 +355,12 @@ const ReflectionGroup = (props: Props) => {
             (showRing || isDropTarget) && 'ring-2',
             isDropTarget ? 'ring-accent-strong' : showRing && litRingClass
           )}
+          // The title, every card in the stack and the badge share one hover, so moving between
+          // them never reads as leaving the group
+          onMouseEnter={() => {
+            if (hoverReflectionId) onHoverReflection?.(hoverReflectionId)
+          }}
+          onMouseLeave={() => onHoverReflection?.(null)}
           style={{
             paddingBottom:
               isSpotlightSrcGroup && !isBehindSpotlight
@@ -461,7 +467,6 @@ const ReflectionGroup = (props: Props) => {
                       lineBudget={showHeader && staticIdx === 0 ? lineBudget : undefined}
                       isDraggable={staticIdx === 0 && !isRemoteSpotlightSrc}
                       meeting={meeting}
-                      onHoverReflection={onHoverReflection}
                       openSpotlight={openSpotlight}
                       reflection={reflection}
                       staticReflections={staticReflections}
@@ -493,13 +498,11 @@ const ReflectionGroup = (props: Props) => {
                 state={badgeState}
                 isGroupMatchArmed={isGroupMatchArmed}
                 onGroup={() => onGroupMatches?.(reflectionGroupId)}
-                // The badge sits above the card, so reaching it fires the card's onMouseLeave.
-                // Re-asserting the hover here cancels that pending clear before the badge shrinks
                 onHoverGroup={() => {
                   if (hoverReflectionId) onHoverReflection?.(hoverReflectionId)
                   onArmGroupMatches?.(true)
                 }}
-                onLeaveGroup={() => onHoverReflection?.(null)}
+                onLeaveGroup={() => onArmGroupMatches?.(false)}
               />
             )}
           </AnimatePresence>

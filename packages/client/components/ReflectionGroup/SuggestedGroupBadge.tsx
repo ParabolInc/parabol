@@ -1,4 +1,5 @@
 import {motion} from 'motion/react'
+import type {MouseEvent} from 'react'
 import {AddToPhotos as AddToPhotosIcon} from '~/ui/icons'
 import {cn} from '../../ui/cn'
 
@@ -11,8 +12,9 @@ interface Props {
   isGroupMatchArmed?: boolean
   /** Merge every matched group into this one. Only reachable from the source state */
   onGroup?: () => void
-  /** Light this group and its matches: pointing at the badge, or tapping the resting hint */
+  /** Light the matches in the Group button's color, or show them when the resting hint is tapped */
   onHoverGroup?: () => void
+  /** Pointer left the Group button, so the matches go back to their plain highlight */
   onLeaveGroup?: () => void
 }
 
@@ -38,15 +40,30 @@ const PILL_RADII = {
  * Advertises that a card belongs to a suggested group before anyone hovers it.
  *
  * At rest it's a quarter disc in the corner, mirroring the prompt's ColorBadge on the other side.
- * Hovering the card promotes it in place — the same element grows into the pill (or the Group
- * button on the hovered card itself) and deepens in color, so the hint and the action read as one
- * affordance rather than two badges swapping.
+ * Hovering anywhere on the group promotes it in place — the same element grows into the pill (or
+ * the Group button on the hovered group itself) and deepens in color, so the hint and the action
+ * read as one affordance rather than two badges swapping.
  */
 const SuggestedGroupBadge = (props: Props) => {
   const {state, isGroupMatchArmed, onGroup, onHoverGroup, onLeaveGroup} = props
   const isIdle = state === 'idle'
   const isSource = state === 'source'
   const radii = isIdle ? IDLE_RADII : PILL_RADII
+  // The button springs out of the hint in the corner, so mid-growth it passes under cursors the
+  // settled button never covers. A layout animation only transforms, so the offset box is where it
+  // settles, and only a pointer inside that box arms the merge
+  const armOverSettledButton = (e: MouseEvent<HTMLButtonElement>) => {
+    const {currentTarget: button, clientX, clientY} = e
+    const parentRect = button.offsetParent?.getBoundingClientRect()
+    const left = (parentRect?.left ?? 0) + button.offsetLeft
+    const top = (parentRect?.top ?? 0) + button.offsetTop
+    const isOverSettledButton =
+      clientX >= left &&
+      clientX < left + button.offsetWidth &&
+      clientY >= top &&
+      clientY < top + button.offsetHeight
+    if (isOverSettledButton && !isGroupMatchArmed) onHoverGroup?.()
+  }
   return (
     <motion.button
       type='button'
@@ -67,7 +84,8 @@ const SuggestedGroupBadge = (props: Props) => {
         opacity: {duration: 0.15}
       }}
       onClick={isSource ? onGroup : onHoverGroup}
-      onMouseEnter={onHoverGroup}
+      onMouseEnter={armOverSettledButton}
+      onMouseMove={armOverSettledButton}
       onMouseLeave={onLeaveGroup}
       className={cn(
         'absolute z-10 flex cursor-pointer overflow-hidden font-semibold text-white transition-colors duration-150',
@@ -80,9 +98,9 @@ const SuggestedGroupBadge = (props: Props) => {
         // Darkening on hover reads as "pressed" on a light board but as fading into the surface on
         // a dark one, where lifting to grape-500 (the Suggest Groups fill) is the legible direction
         isSource && 'hover:bg-grape-700 dark:hover:bg-grape-500',
-        // A mouse promotes the hint by hovering the card, so letting the hint itself take the
-        // pointer would start a flicker: it grows out from under the cursor, unhovers, shrinks
-        // back. Only a coarse pointer, which has no hover to lose, gets to hit it directly
+        // A mouse promotes the hint by hovering the group, and the hint grows out from under the
+        // cursor as it does, so letting it take the pointer would arm the merge and disarm it
+        // again in one motion. Only a coarse pointer, which has no hover, gets to hit it directly
         !isSource && 'pointer-events-none pointer-coarse:pointer-events-auto'
       )}
     >

@@ -49,7 +49,6 @@ interface Props {
   lineBudget?: number
   isDraggable?: boolean
   meeting: DraggableReflectionCard_meeting$key
-  onHoverReflection?: (reflectionId: string | null) => void
   openSpotlight?: OpenSpotlight
   reflection: DraggableReflectionCard_reflection$key
   staticIdx?: number
@@ -77,7 +76,6 @@ const DraggableReflectionCard = (props: Props) => {
     staticIdx = 0,
     staticReflections: staticReflectionsRef,
     meeting: meetingRef,
-    onHoverReflection,
     openSpotlight,
     isDraggable,
     isExpanded,
@@ -184,8 +182,6 @@ const DraggableReflectionCard = (props: Props) => {
       }}
       onMouseDown={handleDrag}
       onTouchStart={handleDrag}
-      onMouseEnter={() => onHoverReflection?.(reflectionId)}
-      onMouseLeave={() => onHoverReflection?.(null)}
     >
       <ReflectionCard
         reflectionRef={reflection}

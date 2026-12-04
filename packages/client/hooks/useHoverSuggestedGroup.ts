@@ -16,6 +16,10 @@ import useAtmosphere from './useAtmosphere'
  */
 export type HoverIntent = 'group' | 'card'
 
+// Crossing the gutter to the next card leaves every card for a moment. Holding the outline that
+// long keeps the matches' badges from collapsing and regrowing on the way there
+const HOVER_LEAVE_GRACE_MS = 150
+
 /**
  * Outlines what hovering a card would merge, by reading the meeting's stored suggestions.
  *
@@ -43,7 +47,8 @@ const useHoverSuggestedGroup = (
       }
 
       if (!reflectionId || !isGroupPhase) {
-        clearTimerRef.current = setTimeout(clearAll, 0)
+        if (clearTimerRef.current) clearTimeout(clearTimerRef.current)
+        clearTimerRef.current = setTimeout(clearAll, intent === 'group' ? HOVER_LEAVE_GRACE_MS : 0)
         return
       }
       if (clearTimerRef.current) {
