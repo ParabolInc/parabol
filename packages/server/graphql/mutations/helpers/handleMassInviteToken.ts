@@ -13,6 +13,8 @@ const handleMassInviteToken = async (
   const validToken = await verifyMassInviteToken(invitationToken, dataLoader)
   if ('error' in validToken) return {error: validToken.error}
   const {teamId, userId: invitedBy, exp: expiresAt, meetingId} = validToken
+  const team = await dataLoader.get('teams').load(teamId)
+  if (!team || team.isArchived) return {error: InvitationTokenError.NOT_FOUND}
   if (tms?.includes(teamId)) {
     return {error: InvitationTokenError.ALREADY_ACCEPTED, teamId, meetingId}
   }

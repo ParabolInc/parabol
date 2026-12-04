@@ -57,8 +57,8 @@ const verifiedInvitationResolver: QueryResolvers['verifiedInvitation'] = async (
   const meetingId = bestMeeting?.id ?? null
   const meetingName = bestMeeting?.name ?? null
 
-  // if the inviter is not in our system anymore, their invites should be expired, too
-  if (!inviter) {
+  // invitations to an archived team, or from an inviter who is not in our system anymore, are expired
+  if (!inviter || team.isArchived) {
     return {
       errorType: InvitationTokenError.EXPIRED,
       teamName: team.name

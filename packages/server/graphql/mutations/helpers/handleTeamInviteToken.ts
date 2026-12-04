@@ -12,13 +12,16 @@ const handleTeamInviteToken = async (
   const pg = getKysely()
   const invitation = await pg
     .selectFrom('TeamInvitation')
-    .selectAll()
-    .where('token', '=', invitationToken)
-    .where('email', '=', email)
+    .innerJoin('Team', 'Team.id', 'TeamInvitation.teamId')
+    .selectAll('TeamInvitation')
+    .select('Team.isArchived')
+    .where('TeamInvitation.token', '=', invitationToken)
+    .where('TeamInvitation.email', '=', email)
     .limit(1)
     .executeTakeFirst()
   if (!invitation) return {error: InvitationTokenError.NOT_FOUND}
-  const {expiresAt} = invitation
+  const {expiresAt, isArchived} = invitation
+  if (isArchived) return {error: InvitationTokenError.EXPIRED}
   if (expiresAt.getTime() < Date.now()) {
     // using the notification has no expiry
     const notification = notificationId

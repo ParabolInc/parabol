@@ -26,6 +26,9 @@ const joinTeam: MutationResolvers['joinTeam'] = async (_source, {teamId}, contex
   if (!team.isPublic) {
     throw new GraphQLError('This team is not public', {extensions: {code: 'FORBIDDEN'}})
   }
+  if (team.isArchived) {
+    throw new GraphQLError('The team has been archived', {extensions: {code: 'CONFLICT'}})
+  }
 
   await acceptTeamInvitationSafe(team, viewerId, dataLoader)
 
