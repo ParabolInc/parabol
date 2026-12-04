@@ -4,7 +4,7 @@ import Schedule from '../../../ui/icons/Schedule'
 import IdleNudge from '../IdleNudge'
 import renderAtRoute, {linkHref} from './renderAtRoute'
 
-const idleNudgeCounts = {readyCount: 10, needsLookCount: 1, recentCount: 7}
+const idleNudgeCounts = {readyCount: 10, needsLookCount: 1}
 
 test('leads with the count and opens the review with the team filter', async () => {
   const {container} = await renderAtRoute('/meetings?teamIds=teamA', {
@@ -12,7 +12,7 @@ test('leads with the count and opens the review with the team filter', async () 
   })
   expect(container.querySelector('h2')!.textContent).toBe('10 meetings are ready to end')
   expect(container.querySelector('p')!.textContent).toBe(
-    'They have had no activity for a month or more, and ending them saves what was shared to their summaries. 1 more old one needs a look first; 7 have been idle under a month.'
+    'They have had no activity for a month or more, and ending them saves what was shared to their summaries. 1 more old one needs a look first.'
   )
   expect(linkHref('Review and end')).toBe('/meetings/idle?teamIds=teamA')
 })

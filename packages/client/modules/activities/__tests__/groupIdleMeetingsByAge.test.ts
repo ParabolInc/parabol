@@ -8,19 +8,16 @@ const idleMeeting = (name: string, idleDays: number, updatedAt = '2026-01-01T00:
 const shapeOf = (groups: ReturnType<typeof groupIdleMeetingsByAge>) =>
   groups.map(({key, label, meetings}) => [key, label, meetings.map(({name}) => name)])
 
-test('groups 90 days or more, 30 to 89 days and under 30 days, oldest group first', () => {
+test('groups 90 days or more and 30 to 89 days, oldest group first', () => {
   const meetings = [
-    idleMeeting('recent', 5),
     idleMeeting('month', 30),
     idleMeeting('quarter', 90),
     idleMeeting('almostQuarter', 89),
-    idleMeeting('almostMonth', 29),
     idleMeeting('ancient', 200)
   ]
   expect(shapeOf(groupIdleMeetingsByAge(meetings))).toEqual([
     ['threeMonthsOrMore', '3 months or more', ['ancient', 'quarter']],
-    ['oneToThreeMonths', '1 to 3 months', ['almostQuarter', 'month']],
-    ['underAMonth', 'Under a month', ['almostMonth', 'recent']]
+    ['oneToThreeMonths', '1 to 3 months', ['almostQuarter', 'month']]
   ])
 })
 
@@ -35,8 +32,8 @@ test('lists a group oldest first, by last update when the days tie', () => {
 })
 
 test('leaves out a group with no meetings', () => {
-  expect(groupIdleMeetingsByAge([idleMeeting('recent', 6)]).map(({key}) => key)).toEqual([
-    'underAMonth'
+  expect(groupIdleMeetingsByAge([idleMeeting('month', 31)]).map(({key}) => key)).toEqual([
+    'oneToThreeMonths'
   ])
   expect(groupIdleMeetingsByAge([])).toEqual([])
 })

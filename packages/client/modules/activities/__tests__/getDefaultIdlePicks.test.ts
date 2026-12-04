@@ -51,12 +51,6 @@ test('picks every meeting idle 30 days or more, Team Health included', () => {
   expect(getDefaultIdlePicks(meetings)).toEqual(picks(['poker', 'standup', 'health', 'retro'], []))
 })
 
-test('leaves a meeting idle under 30 days unpicked, and not for a look', () => {
-  expect(getDefaultIdlePicks([oneStageMeeting('recent', 29, 'poker', 'SCOPE')])).toEqual(
-    picks([], [])
-  )
-})
-
 test('leaves a check-in that would clear its agenda for a look, and picks one still in Solo Updates', () => {
   const checkInOnAgenda = checkIn('onAgenda', 40, 'agenda1', stageIdsBeforeAgenda)
   const checkInOnSoloUpdates = checkIn('onSoloUpdates', 40, 'update1', ['icebreaker'])
