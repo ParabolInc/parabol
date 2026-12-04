@@ -4,6 +4,7 @@ import {createRoot, type Root} from 'react-dom/client'
 import type {PreloadedQuery} from 'react-relay'
 import type {NotificationDetailPaneQuery} from '../../../../__generated__/NotificationDetailPaneQuery.graphql'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
+import centredPaneMessageClassName from '../centredPaneMessageClassName'
 import NotificationDetailPane from '../NotificationDetailPane'
 import {READ_DWELL_MS} from '../useMarkReadAfterDwell'
 
@@ -85,11 +86,14 @@ test.each([
   {shown: 'nothing', notification: null},
   {shown: 'an unshown type', notification: {id: 'n1', status: 'READ', type: 'MENTIONED'}}
 ])(
-  'draws the not-found line alone, to fill the pane frame, when it finds $shown',
+  'draws the not-found line in a wrapper that centres it with the hint, when it finds $shown',
   ({notification}) => {
     renderPane(notification)
     expect(container.childElementCount).toBe(1)
-    expect(container.firstElementChild!.className).toBe(
+    const wrapper = container.firstElementChild!
+    expect(wrapper.className).toBe(centredPaneMessageClassName)
+    expect(wrapper.childElementCount).toBe(1)
+    expect(wrapper.firstElementChild!.className).toBe(
       'flex h-full items-center justify-center p-6 text-center text-fg-secondary'
     )
   }
