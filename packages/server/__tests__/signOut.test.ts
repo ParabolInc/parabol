@@ -1,4 +1,5 @@
 import AuthToken from '../database/types/AuthToken'
+import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
 import encodeAuthToken from '../utils/encodeAuthToken'
 import {toEpochSeconds} from '../utils/epochTime'
@@ -167,6 +168,18 @@ test.each([
       return `__Host-Http-authToken=${expiredToken}`
     }
   ],
+  [
+    'just past its expiry',
+    async () => {
+      const {userId, teamId} = await signUp()
+      const justExpiredSession = new AuthToken({sub: userId, tms: [teamId]})
+      const justExpiredToken = encodeAuthToken({
+        ...justExpiredSession,
+        exp: toEpochSeconds(new Date()) - 5
+      })
+      return `__Host-Http-authToken=${justExpiredToken}`
+    }
+  ],
   ['junk', async () => '__Host-Http-authToken=junk']
 ])('A tab whose session ended clears a cookie that is %s', async (_cookieState, getCookie) => {
   const signOut = await sendPublic({
@@ -206,19 +219,38 @@ test.each([
   }
 )
 
-test('A tab whose session ended still ends and clears the session of a removed account the cookie holds', async () => {
-  const {userId, cookie} = await signUp()
-  await getKysely().updateTable('User').set({isRemoved: true}).where('id', '=', userId).execute()
+test.each([
+  [
+    'a removed account',
+    async () => {
+      const {userId, cookie} = await signUp()
+      await getKysely()
+        .updateTable('User')
+        .set({isRemoved: true})
+        .where('id', '=', userId)
+        .execute()
+      return cookie
+    }
+  ],
+  [
+    'an account that no longer exists',
+    async () => toAuthCookie(new AuthToken({sub: `local|${generateUID()}`, tms: []}))
+  ]
+])(
+  'A tab whose session ended still ends and clears the session of %s the cookie holds',
+  async (_account, getCookie) => {
+    const cookie = await getCookie()
 
-  const signOut = await sendPublic({
-    query: SIGN_OUT_WITH_KEEP_FLAG,
-    variables: {keepLiveSession: true},
-    cookie
-  })
+    const signOut = await sendPublic({
+      query: SIGN_OUT_WITH_KEEP_FLAG,
+      variables: {keepLiveSession: true},
+      cookie
+    })
 
-  expect(signOut.cookie).toContain(CLEARED_COOKIE)
-  await expectSignedOut(cookie)
-})
+    expect(signOut.cookie).toContain(CLEARED_COOKIE)
+    await expectSignedOut(cookie)
+  }
+)
 
 test('Signing out everywhere from an older session signs out the tab of a newer one and clears its cookie', async () => {
   const {userId, teamId} = await signUp()

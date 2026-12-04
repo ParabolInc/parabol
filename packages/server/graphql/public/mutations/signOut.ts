@@ -6,7 +6,12 @@ import {MutationResolvers} from '../resolverTypes'
 
 const signOut: MutationResolvers['signOut'] = async (_source, {keepLiveSession}, context) => {
   const {authToken, dataLoader} = context
-  if (keepLiveSession && authToken && !isImpersonation(authToken)) {
+  if (
+    keepLiveSession &&
+    authToken &&
+    authToken.exp * 1000 > Date.now() &&
+    !isImpersonation(authToken)
+  ) {
     const viewer = await dataLoader.get('users').load(authToken.sub)
     if (viewer && !viewer.isRemoved) return true
   }

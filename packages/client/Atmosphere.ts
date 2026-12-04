@@ -31,7 +31,7 @@ import type {AtmosphereSignOutMutation} from './__generated__/AtmosphereSignOutM
 import type {Snack, SnackbarRemoveFn} from './components/Snackbar'
 import {AuthToken} from './types/AuthToken'
 import type {NavigateFn} from './types/relayMutations'
-import {getAuthCookie, onAuthCookieChange} from './utils/authCookie'
+import {getAuthCookie, getAuthCookieUserId, onAuthCookieChange} from './utils/authCookie'
 import {addBreadcrumb} from './utils/clientBreadcrumbs'
 import {createWSClient} from './utils/createWSClient'
 import deletePageDatabases from './utils/deletePageDatabases'
@@ -207,11 +207,13 @@ export default class Atmosphere extends Environment {
   eventEmitter: StrictEventEmitter<EventEmitter, AtmosphereEvents> = new EventEmitter()
   // it's only null before login, so it's just a little white lie
   viewerId: string = null!
+  // the person in the first token this tab reads; only close() clears it
+  private tabViewerId: string | null = null
   tabCheckChannel?: BroadcastChannel
   subscriptionClient?: Client
   // while the socket is down, queries and mutations go over HTTP instead of waiting for it to reconnect
   isSocketConnected = false
-  private isSigningOut = false
+  private latestSignOut?: {keepLiveSession: boolean}
   constructor() {
     // Relay only logs network events for the network it is given here, but the fetch functions exist once super returns
     let atmosphere: Atmosphere | undefined
@@ -560,6 +562,7 @@ export default class Atmosphere extends Environment {
 
     if (!this.authObj) return
     const {exp, sub: viewerId, rol, iat} = this.authObj
+    this.tabViewerId ??= viewerId
     if (rol === 'impersonate') {
       this.viewerId = viewerId
       return this.validateImpersonation(iat)
@@ -644,14 +647,29 @@ export default class Atmosphere extends Environment {
     this.retainedSubscriptions.delete(Atmosphere.getKey(name, variables))
   }
   // a page signs out once, so a reconnect can't sign out a newer session
+  // the person's own sign-out still goes out while one the page started on its own is pending, and decides where the page lands
   invalidateSession(reason: string, {keepLiveSession = false}: {keepLiveSession?: boolean} = {}) {
-    if (this.isSigningOut) return
-    this.isSigningOut = true
+    const {latestSignOut, tabViewerId} = this
+    if (latestSignOut && (keepLiveSession || !latestSignOut.keepLiveSession)) return
+    const thisSignOut = {keepLiveSession}
+    this.latestSignOut = thisSignOut
     Promise.resolve(this.subscriptionClient?.dispose()).catch(noop)
     commitMutation<AtmosphereSignOutMutation>(this, {
       mutation: signOutMutation,
       variables: {keepLiveSession},
+      onError: () => {
+        if (this.latestSignOut === thisSignOut) this.latestSignOut = undefined
+      },
       onCompleted: (_res, _err) => {
+        const isTabViewerSignedIn = !!tabViewerId && getAuthCookieUserId(window) === tabViewerId
+        if (this.latestSignOut !== thisSignOut) {
+          if (!isTabViewerSignedIn) this.close()
+          return
+        }
+        if (keepLiveSession && isTabViewerSignedIn) {
+          window.location.reload()
+          return
+        }
         this.setAuthToken(null)
         this.eventEmitter.emit('addSnackbar', {
           key: 'logOutJWT',
@@ -682,6 +700,7 @@ export default class Atmosphere extends Environment {
     ;(this.getStore().getSource() as any).clear()
     this.authObj = null
     this.viewerId = null!
+    this.tabViewerId = null
     // disposing a socket that never finished connecting rejects, and it is closing either way
     Promise.resolve(this.subscriptionClient?.dispose()).catch(noop)
     this.subscriptionClient = undefined

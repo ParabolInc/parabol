@@ -1897,7 +1897,7 @@ type Mutation {
   """
   signOut(
     """
-    If the request's session is live and not an impersonation, leave it and its cookie as they are
+    If the request's session is live and has not expired, its account has not been removed and it is not an impersonation, leave it and its cookie as they are
     """
     keepLiveSession: Boolean
   ): Boolean! @scope(name: USERS_WRITE)
