@@ -5,6 +5,29 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 This CHANGELOG follows conventions [outlined here](http://keepachangelog.com/).
 
+## [16.15.0](https://github.com/ParabolInc/parabol/compare/v16.14.1...v16.15.0) (2026-12-04)
+
+
+### Added
+
+* **client:** show reflection groups as headline cards ([#14533](https://github.com/ParabolInc/parabol/issues/14533)) ([d31052e](https://github.com/ParabolInc/parabol/commit/d31052ee15c4514459039ab3581e9f45dfdcd9b5))
+* **notifications:** Notifications in the nav, with its unread count ([#14541](https://github.com/ParabolInc/parabol/issues/14541)) ([3acff57](https://github.com/ParabolInc/parabol/commit/3acff57b24fa8cf601a5c5a673fee1b9a7924635))
+* **notifications:** read and act on notifications in a detail pane ([#14530](https://github.com/ParabolInc/parabol/issues/14530)) ([db97a6e](https://github.com/ParabolInc/parabol/commit/db97a6ebfe7677443e3fc29437b60643df212699))
+* **notifications:** the Notifications page and its Inbox, behind its flag ([#14522](https://github.com/ParabolInc/parabol/issues/14522)) ([0178b9d](https://github.com/ParabolInc/parabol/commit/0178b9d25f265792c4b041c854b1dcdbff575c31))
+
+
+### Fixed
+
+* **client:** keep the facilitator on Discuss after the first Vote completion ([#14536](https://github.com/ParabolInc/parabol/issues/14536)) ([9472d84](https://github.com/ParabolInc/parabol/commit/9472d84a76ab0e3eb1630e953a211cb5de027aae))
+* **client:** load a link's page when the pointer rests on it ([#14538](https://github.com/ParabolInc/parabol/issues/14538)) ([27bf263](https://github.com/ParabolInc/parabol/commit/27bf263cadbfbd9ec8888993de1f8b293480d1cf))
+* **client:** load the Add Team dialog and billing leader menu only when wanted ([#14540](https://github.com/ParabolInc/parabol/issues/14540)) ([4a5c4a5](https://github.com/ParabolInc/parabol/commit/4a5c4a5c16e5345f996e8ddc3d512969d7cfc4a6))
+* **server:** encode at most two uploaded images at a time and shrink them to 4096 px first ([#14534](https://github.com/ParabolInc/parabol/issues/14534)) ([3174122](https://github.com/ParabolInc/parabol/commit/3174122a9160f98ddc5ed8e952568e6269117f01))
+
+
+### Changed
+
+* **ci:** fail Test when the tests run over 40% longer than on master ([#14539](https://github.com/ParabolInc/parabol/issues/14539)) ([38e004c](https://github.com/ParabolInc/parabol/commit/38e004cf603cc51566174e7ae7e70ed6c90c419d))
+
 ## [16.14.1](https://github.com/ParabolInc/parabol/compare/v16.14.0...v16.14.1) (2026-12-03)
 
 
