@@ -17,16 +17,17 @@ interface Props {
   kind: ScopeKind
   options: readonly ScopeOption[]
   pickedId: string | null
+  shouldFocusFirstItem: boolean
   onPick: (id: string | null) => void
 }
 
 const ScopePickerMenu = forwardRef<HTMLDivElement, Props>((props, ref) => {
-  const {kind, options, pickedId, onPick} = props
+  const {kind, options, pickedId, shouldFocusFirstItem, onPick} = props
   const {allLabel, menuLabel, menuHeading, searchPlaceholder, noMatchLabel} = SCOPE_KIND_COPY[kind]
   const {query, filteredItems, onQueryChange} = useSearchFilter(options, (option) => option.name)
   const hasSearch = kind === 'page' || options.length > MENU_SEARCH_THRESHOLD
   const allItemRef = useRef<HTMLDivElement>(null)
-  useFocusAfterMenuAutoFocus(allItemRef, !hasSearch)
+  useFocusAfterMenuAutoFocus(allItemRef, !hasSearch && shouldFocusFirstItem)
   return (
     <MenuContent
       ref={ref}

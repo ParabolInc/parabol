@@ -228,3 +228,38 @@ test('pressing the pressed pill keeps the pick and opens the picker again', asyn
   expect(getMenu()!.getAttribute('aria-label')).toBe('Teams')
   expect(getMenuItem('C Team').getAttribute('aria-checked')).toBe('true')
 })
+
+const dispatchOnTrigger = async (event: Event) => {
+  await act(async () => {
+    getPickerTrigger()!.dispatchEvent(event)
+    await sleep(60)
+  })
+}
+
+test('a pointer open on the trigger focuses the menu, not All teams, as the team picker does', async () => {
+  await renderPanel('/notifications?about=team')
+  await dispatchOnTrigger(
+    new happyWindow.PointerEvent('pointerdown', {
+      bubbles: true,
+      cancelable: true,
+      button: 0
+    }) as unknown as Event
+  )
+  expect(getMenu()!.getAttribute('aria-label')).toBe('Teams')
+  expect(document.activeElement).toBe(getMenu())
+  expect(document.activeElement).not.toBe(getMenuItem('All teams'))
+})
+
+test('a keyboard open on the trigger focuses All teams', async () => {
+  await renderPanel('/notifications?about=team')
+  await act(async () => getPickerTrigger()!.focus())
+  await dispatchOnTrigger(
+    new happyWindow.KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      cancelable: true
+    }) as unknown as Event
+  )
+  expect(getMenu()!.getAttribute('aria-label')).toBe('Teams')
+  expect(document.activeElement).toBe(getMenuItem('All teams'))
+})

@@ -4,7 +4,7 @@ import type {InboxFilters} from './filterInboxNotifications'
 import keepNotificationsArrival from './keepNotificationsArrival'
 import hasScopePicker from './scope/hasScopePicker'
 import ScopeFilter from './scope/ScopeFilter'
-import type {ScopeKind, ScopeOptionsByKind} from './scope/ScopeFilterValue'
+import type {ScopeFilterValue, ScopeKind, ScopeOptionsByKind} from './scope/ScopeFilterValue'
 import ScopePicker from './scope/ScopePicker'
 import type {InboxSearchChanges} from './useInboxFilters'
 
@@ -16,14 +16,23 @@ interface Props {
   refineInbox: (changes: InboxSearchChanges) => void
 }
 
+interface OpenPicker {
+  kind: ScopeKind
+  isFromPill: boolean
+}
+
 const InboxFilterPanel = (props: Props) => {
   const {panelId, searchInputRef, filters, scopeOptionsByKind, refineInbox} = props
   const {scope} = filters
-  const [openPickerKind, setOpenPickerKind] = useState<ScopeKind | null>(null)
+  const [openPicker, setOpenPicker] = useState<OpenPicker | null>(null)
+  const hasPickerFor = (
+    value: ScopeFilterValue
+  ): value is Extract<ScopeFilterValue, {kind: ScopeKind}> =>
+    value.kind !== 'all' && hasScopePicker(value.kind, scopeOptionsByKind[value.kind])
   const pickKind = (kind: ScopeKind | 'all') => {
-    if (kind !== scope.kind) refineInbox({scope: kind === 'all' ? {kind} : {kind, id: null}})
-    const hasPicker = kind !== 'all' && hasScopePicker(kind, scopeOptionsByKind[kind])
-    setOpenPickerKind(hasPicker ? kind : null)
+    const kindScope: ScopeFilterValue = kind === 'all' ? {kind} : {kind, id: null}
+    if (kind !== scope.kind) refineInbox({scope: kindScope})
+    setOpenPicker(hasPickerFor(kindScope) ? {kind: kindScope.kind, isFromPill: true} : null)
   }
   return (
     <div id={panelId} className='border-hairline border-b px-4 py-3'>
@@ -33,13 +42,16 @@ const InboxFilterPanel = (props: Props) => {
         inputRef={searchInputRef}
       />
       <ScopeFilter kind={scope.kind} onPickKind={pickKind} />
-      {scope.kind !== 'all' && hasScopePicker(scope.kind, scopeOptionsByKind[scope.kind]) && (
+      {hasPickerFor(scope) && (
         <ScopePicker
           kind={scope.kind}
           options={scopeOptionsByKind[scope.kind]}
           pickedId={scope.id}
-          isOpen={openPickerKind === scope.kind}
-          onOpenChange={(isOpen) => setOpenPickerKind(isOpen ? scope.kind : null)}
+          isOpen={openPicker?.kind === scope.kind}
+          shouldFocusFirstItem={openPicker?.isFromPill === true}
+          onOpenChange={(isOpen) =>
+            setOpenPicker(isOpen ? {kind: scope.kind, isFromPill: false} : null)
+          }
           onPick={(id) => refineInbox({scope: {kind: scope.kind, id}})}
         />
       )}

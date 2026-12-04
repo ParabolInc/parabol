@@ -113,3 +113,21 @@ test('clearing drops search and scope and keeps the selection', async () => {
   expect(router.history.length).toBe(1)
   expect(inboxFilters.rawFilters).toEqual({query: '', scope: everyScope})
 })
+
+test('only the search and the scope reach the URL, whatever else the changes carry', async () => {
+  const {router} = await renderProbe('/notifications?notification=n1')
+  const changesWithStrayKeys = {
+    q: 'ana',
+    scope: {kind: 'team', id: 't1'} as const,
+    pageId: 'page:9',
+    notification: 'n7'
+  }
+  await settle(() => inboxFilters.refineInbox(changesWithStrayKeys))
+  expect(router.state.location.search).toEqual({
+    notification: 'n1',
+    q: 'ana',
+    about: 'team',
+    teamId: 't1'
+  })
+  expect(router.state.location.searchStr).toBe('?notification=n1&q=ana&about=team&teamId=t1')
+})

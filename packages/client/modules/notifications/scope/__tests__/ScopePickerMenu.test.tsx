@@ -25,6 +25,7 @@ interface MenuProps {
   kind: ScopeKind
   options: readonly ScopeOption[]
   pickedId: string | null
+  shouldFocusFirstItem?: boolean
 }
 
 const onPick = jest.fn()
@@ -33,7 +34,7 @@ const contentRef = createRef<HTMLDivElement>()
 let root: Root | undefined
 let host: HTMLElement
 
-const renderMenu = async ({kind, options, pickedId}: MenuProps) => {
+const renderMenu = async ({kind, options, pickedId, shouldFocusFirstItem = false}: MenuProps) => {
   await act(async () => {
     root!.render(
       <Menu trigger={<button type='button'>Open</button>}>
@@ -42,6 +43,7 @@ const renderMenu = async ({kind, options, pickedId}: MenuProps) => {
           kind={kind}
           options={options}
           pickedId={pickedId}
+          shouldFocusFirstItem={shouldFocusFirstItem}
           onPick={onPick}
         />
       </Menu>
@@ -176,11 +178,17 @@ test('a search with no match says No teams found!', async () => {
   expect(radios().map((radio) => radio.textContent)).toEqual(['All teams'])
 })
 
-const renderOpenMenu = async ({kind, options, pickedId}: MenuProps) => {
+const renderOpenMenu = async ({kind, options, pickedId, shouldFocusFirstItem}: MenuProps) => {
   await act(async () => {
     root!.render(
       <Menu open trigger={<button type='button'>Open</button>}>
-        <ScopePickerMenu kind={kind} options={options} pickedId={pickedId} onPick={onPick} />
+        <ScopePickerMenu
+          kind={kind}
+          options={options}
+          pickedId={pickedId}
+          shouldFocusFirstItem={shouldFocusFirstItem ?? true}
+          onPick={onPick}
+        />
       </Menu>
     )
     await tick(60)
@@ -191,6 +199,16 @@ test('opened with no search, the first item takes focus', async () => {
   await renderOpenMenu({kind: 'team', options: THREE_TEAMS, pickedId: 't2'})
   expect(searchBox()).toBeNull()
   expect(document.activeElement).toBe(radioNamed('All teams'))
+})
+
+test('opened by a pointer with no search, the menu keeps focus and no item is focused', async () => {
+  await renderOpenMenu({
+    kind: 'team',
+    options: THREE_TEAMS,
+    pickedId: 't2',
+    shouldFocusFirstItem: false
+  })
+  expect(document.activeElement).toBe(menu())
 })
 
 test('opened with a search, the search takes focus', async () => {

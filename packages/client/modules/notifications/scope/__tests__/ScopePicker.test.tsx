@@ -16,6 +16,7 @@ const TEAMS = [
 interface PickerProps {
   pickedId: string | null
   isOpen?: boolean
+  shouldFocusFirstItem?: boolean
 }
 
 const onOpenChange = jest.fn()
@@ -45,7 +46,11 @@ afterEach(async () => {
   document.body.replaceChildren()
 })
 
-const renderPicker = async ({pickedId, isOpen = false}: PickerProps) => {
+const renderPicker = async ({
+  pickedId,
+  isOpen = false,
+  shouldFocusFirstItem = false
+}: PickerProps) => {
   await act(async () =>
     root.render(
       <RadixTooltip.Provider>
@@ -54,6 +59,7 @@ const renderPicker = async ({pickedId, isOpen = false}: PickerProps) => {
           options={TEAMS}
           pickedId={pickedId}
           isOpen={isOpen}
+          shouldFocusFirstItem={shouldFocusFirstItem}
           onOpenChange={onOpenChange}
           onPick={onPick}
         />
@@ -92,6 +98,13 @@ test('an X named Show all teams clears the pick, only once something is picked',
   await act(async () => clearButton()!.click())
   expect(onPick).toHaveBeenCalledTimes(1)
   expect(onPick).toHaveBeenCalledWith(null)
+})
+
+test('the X is a square outline icon button with no padding, as ReportRating’s is', async () => {
+  await renderPicker({pickedId: 't3'})
+  const clearButtonClassNames = clearButton()!.className.split(' ')
+  expect(clearButtonClassNames).toEqual(expect.arrayContaining(['p-0', 'h-9', 'aspect-square']))
+  expect(clearButtonClassNames).not.toContain('px-4')
 })
 
 test('the X hands focus to the trigger, so it never lands on the page', async () => {
@@ -149,4 +162,21 @@ test('pressing Enter on the trigger asks to open', async () => {
     await tick(60)
   })
   expect(onOpenChange).toHaveBeenCalledWith(true)
+})
+
+const allTeamsItem = () =>
+  Array.from(document.querySelectorAll('[role="menuitemradio"]')).find(
+    ({textContent}) => textContent === 'All teams'
+  )
+
+test.each([
+  {focusTarget: 'All teams', shouldFocusFirstItem: true, getFocusTarget: allTeamsItem},
+  {focusTarget: 'the menu', shouldFocusFirstItem: false, getFocusTarget: menu}
+])('passes the first-item focus on: focus lands on $focusTarget', async (focusCase) => {
+  const {shouldFocusFirstItem, getFocusTarget} = focusCase
+  await renderPicker({pickedId: null, isOpen: true, shouldFocusFirstItem})
+  await act(async () => {
+    await tick(60)
+  })
+  expect(document.activeElement).toBe(getFocusTarget())
 })

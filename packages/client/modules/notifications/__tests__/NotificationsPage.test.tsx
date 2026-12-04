@@ -1324,6 +1324,41 @@ test('with a team picked, marks only that team’s unread notifications', async 
   expect(markAllReadCalls[0]![0].variables).toEqual({notificationIds: ['n2', 'n5'], status: 'READ'})
 })
 
+test('removed from the picked team, the viewer sees every team, and nothing is selected or marked', async () => {
+  const notificationsKeptAfterRemoval = [
+    makeScopedNotification('n1', 'UNREAD', platformScope),
+    makeScopedNotification('n3', 'UNREAD', roadmapScope),
+    makeScopedNotification('n4', 'READ', cTeamScope)
+  ]
+  const {router} = await renderPage({
+    isWide: true,
+    notifications: [
+      ...notificationsKeptAfterRemoval,
+      makeScopedNotification('n5', 'READ', cTeamScope)
+    ],
+    viewerTeamIds: cTeamAndPlatformIds,
+    initialEntry: '/notifications?about=team&teamId=t1'
+  })
+  expect(getRowIds()).toEqual(['n4', 'n5'])
+  expect(getFilteredByText()).toBe('Filtered by Team: C TeamClear')
+  mockInbox.viewerTeamIds = new Set(['t2'])
+  await changeInbox(notificationsKeptAfterRemoval)
+  expect(getRowIds()).toEqual(['n1', 'n4'])
+  expect(getFilteredByText()).toBe('Filtered by TeamClear')
+  await clickAndSettle(getFilterToggle())
+  expect(getButtonByText('Team').getAttribute('aria-pressed')).toBe('true')
+  const pickerTrigger = container.querySelector('button[aria-haspopup="menu"]')!
+  expect(pickerTrigger.textContent).toBe('Team: All teams')
+  expect(container.querySelector('button[aria-label="Show all teams"]')).toBeNull()
+  await act(async () => {
+    await sleep(400)
+  })
+  expect(router.state.location.search).toEqual({about: 'team', teamId: 't1'})
+  expect(getPane()).toBeNull()
+  expect(container.querySelector('[aria-current=page]')).toBeNull()
+  expect(mockExecute).not.toHaveBeenCalled()
+})
+
 test('Clear search and filters resets search and scope', async () => {
   const {router} = await renderPage({
     isWide: false,

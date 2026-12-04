@@ -1,7 +1,7 @@
 import {cn} from '../../../ui/cn'
 import filterPillClassName from '../../../ui/filterPillClassName'
 import focusOutlineClassName from '../../../ui/focusOutlineClassName'
-import type {ScopeKind} from './ScopeFilterValue'
+import {SCOPE_KINDS, type ScopeKind} from './ScopeFilterValue'
 import SCOPE_KIND_COPY from './scopeKindCopy'
 
 type PillKind = ScopeKind | 'all'
@@ -11,7 +11,6 @@ interface Props {
   onPickKind: (kind: PillKind) => void
 }
 
-const SCOPE_KINDS = ['organization', 'team', 'page'] as const satisfies readonly ScopeKind[]
 const pillClassName = cn(filterPillClassName, focusOutlineClassName)
 
 const ScopeFilter = ({kind, onPickKind}: Props) => (

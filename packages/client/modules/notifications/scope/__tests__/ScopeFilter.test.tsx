@@ -7,7 +7,7 @@ import filterPillClassName from '../../../../ui/filterPillClassName'
 import focusOutlineClassName from '../../../../ui/focusOutlineClassName'
 import {Business, Description, Groups} from '../../../../ui/icons'
 import ScopeFilter from '../ScopeFilter'
-import type {ScopeKind} from '../ScopeFilterValue'
+import {SCOPE_KINDS, type ScopeKind} from '../ScopeFilterValue'
 import SCOPE_KIND_COPY from '../scopeKindCopy'
 
 const onPickKind = jest.fn()
@@ -91,4 +91,13 @@ test('Organization, Team and Page each carry their icon, and All has none', asyn
     expect(icon.getAttribute('aria-hidden')).toBe('true')
     expect(icon.getAttribute('class')!.split(' ')).toContain('size-3.5')
   })
+})
+
+test('draws one pill for each scope kind, after All, in the kinds’ own order', async () => {
+  const pills = await renderFilter('all')
+  expect(SCOPE_KINDS).toEqual(['organization', 'team', 'page'])
+  expect(pills.map((pill) => pill.textContent)).toEqual([
+    'All',
+    ...SCOPE_KINDS.map((scopeKind) => SCOPE_KIND_COPY[scopeKind].label)
+  ])
 })

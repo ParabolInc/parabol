@@ -16,11 +16,13 @@ interface Props {
   options: readonly ScopeOption[]
   pickedId: string | null
   isOpen: boolean
+  shouldFocusFirstItem: boolean
   onOpenChange: (isOpen: boolean) => void
   onPick: (id: string | null) => void
 }
 
-const ScopePicker = ({kind, options, pickedId, isOpen, onOpenChange, onPick}: Props) => {
+const ScopePicker = (props: Props) => {
+  const {kind, options, pickedId, isOpen, shouldFocusFirstItem, onOpenChange, onPick} = props
   const {Icon, allLabel, pickerPrefix, clearLabel} = SCOPE_KIND_COPY[kind]
   const triggerRef = useRef<HTMLButtonElement>(null)
   const pickedName = options.find(({id}) => id === pickedId)?.name ?? allLabel
@@ -48,7 +50,13 @@ const ScopePicker = ({kind, options, pickedId, isOpen, onOpenChange, onPick}: Pr
           </Button>
         }
       >
-        <ScopePickerMenu kind={kind} options={options} pickedId={pickedId} onPick={onPick} />
+        <ScopePickerMenu
+          kind={kind}
+          options={options}
+          pickedId={pickedId}
+          shouldFocusFirstItem={shouldFocusFirstItem}
+          onPick={onPick}
+        />
       </Menu>
       {pickedId !== null && (
         <Tooltip>
@@ -60,7 +68,7 @@ const ScopePicker = ({kind, options, pickedId, isOpen, onOpenChange, onPick}: Pr
               shape='icon'
               aria-label={clearLabel}
               onClick={onClear}
-              className={focusOutlineClassName}
+              className={cn('p-0', focusOutlineClassName)}
             >
               <Close className='size-[18px]' />
             </Button>

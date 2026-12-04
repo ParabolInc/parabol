@@ -1,4 +1,6 @@
-export type ScopeKind = 'organization' | 'team' | 'page'
+export const SCOPE_KINDS = ['organization', 'team', 'page'] as const
+
+export type ScopeKind = (typeof SCOPE_KINDS)[number]
 
 export interface ScopeOption {
   id: string

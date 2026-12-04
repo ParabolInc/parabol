@@ -15,10 +15,14 @@ const useInboxFilters = () => {
   const searchStr = useNotificationsSearchStr()
   const rawFilters = useMemo(() => parseInboxFilters(searchStr), [searchStr])
   const navigate = useNavigate()
-  const refineInbox = ({scope, ...queryChange}: InboxSearchChanges) => {
+  const refineInbox = (changes: InboxSearchChanges) => {
     navigate({
       to: '/notifications',
-      search: (prev) => ({...prev, ...queryChange, ...(scope && getScopeFilterSearch(scope))}),
+      search: (prev) => ({
+        ...prev,
+        ...('q' in changes && {q: changes.q}),
+        ...(changes.scope && getScopeFilterSearch(changes.scope))
+      }),
       replace: true,
       state: keepNotificationsArrival
     })

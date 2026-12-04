@@ -4,10 +4,9 @@ import filterInboxNotifications, {type InboxFilters} from './filterInboxNotifica
 import getInboxFilteredByLabel from './getInboxFilteredByLabel'
 import getInboxSections, {type InboxSections} from './getInboxSections'
 import getNewestUnreadNotificationId from './getNewestUnreadNotificationId'
+import getPickableScopeFilter from './getPickableScopeFilter'
 import getScopeOptionsByKind from './getScopeOptionsByKind'
-import getEffectiveScopeFilter from './scope/getEffectiveScopeFilter'
-import hasScopePicker from './scope/hasScopePicker'
-import type {ScopeFilterValue, ScopeOptionsByKind} from './scope/ScopeFilterValue'
+import type {ScopeOptionsByKind} from './scope/ScopeFilterValue'
 import useHeldUnreadIds from './useHeldUnreadIds'
 import useInboxFilters, {type InboxSearchChanges} from './useInboxFilters'
 import useInboxNotifications, {type InboxNotification} from './useInboxNotifications'
@@ -33,14 +32,6 @@ const getPickedScopeName = ({scope}: InboxFilters, scopeOptionsByKind: ScopeOpti
   scope.kind === 'all'
     ? null
     : (scopeOptionsByKind[scope.kind].find(({id}) => id === scope.id)?.name ?? null)
-
-const getPickableScopeFilter = (
-  scope: ScopeFilterValue,
-  scopeOptionsByKind: ScopeOptionsByKind
-): ScopeFilterValue =>
-  scope.kind === 'all' || hasScopePicker(scope.kind, scopeOptionsByKind[scope.kind])
-    ? getEffectiveScopeFilter(scope, scopeOptionsByKind)
-    : {kind: scope.kind, id: null}
 
 const useInbox = (
   viewerRef: useInboxNotifications_viewer$key,
