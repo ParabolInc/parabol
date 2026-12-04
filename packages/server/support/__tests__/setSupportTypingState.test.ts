@@ -90,3 +90,13 @@ test('an entry whose expiry passed counts as new when it starts again', async ()
     isNoteChanged: false
   })
 })
+
+test('stopping after the entry expired still counts as a change', async () => {
+  await setSupportTypingState(threadId, userId, 'socketA', 'reply')
+  await redis.zadd(replyKey, Date.now() - 1000, member)
+  expect(await setSupportTypingState(threadId, userId, 'socketA', null)).toEqual({
+    isReplyChanged: true,
+    isNoteChanged: false
+  })
+  expect(await redis.smembers(socketKey)).toEqual([])
+})

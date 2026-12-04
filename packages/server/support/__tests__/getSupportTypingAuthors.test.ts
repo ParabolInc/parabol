@@ -39,8 +39,9 @@ let rowlessStaffId: string
 let otherStaffId: string
 
 const socketIds = ['socketS', 'socketT', 'socketT2', 'socketC']
+const getCraftedSocketId = () => `socketC:${otherStaffId}`
 
-const typeIn = (userId: string, socketId: string, kind: SupportTypingKind) =>
+const typeIn = (userId: string, socketId: string, kind: SupportTypingKind | null) =>
   setSupportTypingState(threadId, userId, socketId, kind)
 
 const readTypingAuthors = async (authToken: AuthToken) => {
@@ -82,7 +83,7 @@ afterEach(async () => {
   await redis.del(
     getSupportTypingKey(threadId, 'reply'),
     getSupportTypingKey(threadId, 'note'),
-    ...socketIds.map(getSupportTypingSocketKey)
+    ...[...socketIds, getCraftedSocketId()].map(getSupportTypingSocketKey)
   )
 })
 
@@ -145,4 +146,10 @@ test("an expired entry isn't listed, even while another typist keeps the set ali
 test('a person typing in two tabs is listed once', async () => {
   await typeIn(rowlessStaffId, 'socketT2', 'reply')
   expect(await readTypingUserIds(customerId)).toEqual([rowlessStaffId])
+})
+
+test("a socket id holding a colon and another person's id still names the real typist", async () => {
+  await typeIn(customerId, 'socketC', null)
+  await typeIn(customerId, getCraftedSocketId(), 'reply')
+  expect(await readTypingUserIds(staffId, 'su')).toEqual([customerId, rowlessStaffId].sort())
 })

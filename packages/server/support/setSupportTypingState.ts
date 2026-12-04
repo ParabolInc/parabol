@@ -6,6 +6,8 @@ export type SupportTypingChange = {isReplyChanged: boolean; isNoteChanged: boole
 
 export const SUPPORT_TYPING_TTL = ms('5m')
 
+const SUPPORT_TYPING_KINDS: SupportTypingKind[] = ['reply', 'note']
+
 export const getSupportTypingKey = (threadId: number, kind: SupportTypingKind) =>
   kind === 'reply' ? `supportTyping:${threadId}` : `supportNoteTyping:${threadId}`
 
@@ -14,7 +16,7 @@ export const getSupportTypingSocketKey = (socketId: string) => `supportTypingSoc
 export const getSupportTypingMember = (socketId: string | null, userId: string) =>
   `${socketId ?? 'http'}:${userId}`
 
-export const getSupportTypingUserId = (member: string) => member.slice(member.indexOf(':') + 1)
+export const getSupportTypingUserId = (member: string) => member.slice(member.lastIndexOf(':') + 1)
 
 export default async function setSupportTypingState(
   threadId: number,
@@ -23,25 +25,31 @@ export default async function setSupportTypingState(
   kind: SupportTypingKind | null
 ): Promise<SupportTypingChange> {
   const now = Date.now()
-  const replyKey = getSupportTypingKey(threadId, 'reply')
-  const noteKey = getSupportTypingKey(threadId, 'note')
   const member = getSupportTypingMember(socketId, userId)
-  const transaction = getRedis()
-    .multi()
-    .zremrangebyscore(replyKey, '-inf', now)
-    .zremrangebyscore(noteKey, '-inf', now)
-  const writeEntry = (key: string, isTyping: boolean) =>
-    isTyping
-      ? transaction.zadd(key, now + SUPPORT_TYPING_TTL, member)
-      : transaction.zrem(key, member)
-  writeEntry(replyKey, kind === 'reply')
-  writeEntry(noteKey, kind === 'note')
-  if (kind) transaction.pexpire(getSupportTypingKey(threadId, kind), SUPPORT_TYPING_TTL)
+  const removedKinds = SUPPORT_TYPING_KINDS.filter((typingKind) => typingKind !== kind)
+  const transaction = getRedis().multi()
+  removedKinds.forEach((removedKind) => {
+    transaction.zrem(getSupportTypingKey(threadId, removedKind), member)
+  })
+  SUPPORT_TYPING_KINDS.forEach((typingKind) => {
+    transaction.zremrangebyscore(getSupportTypingKey(threadId, typingKind), '-inf', now)
+  })
+  if (kind) {
+    const typingKey = getSupportTypingKey(threadId, kind)
+    transaction
+      .zadd(typingKey, now + SUPPORT_TYPING_TTL, member)
+      .pexpire(typingKey, SUPPORT_TYPING_TTL)
+  }
   if (socketId) {
     const socketKey = getSupportTypingSocketKey(socketId)
     if (kind) transaction.sadd(socketKey, threadId).pexpire(socketKey, SUPPORT_TYPING_TTL)
     else transaction.srem(socketKey, threadId)
   }
-  const [, , replyWrite, noteWrite] = (await transaction.exec()) ?? []
-  return {isReplyChanged: Number(replyWrite?.[1]) > 0, isNoteChanged: Number(noteWrite?.[1]) > 0}
+  const writeResults = (await transaction.exec()) ?? []
+  const addResultIndex = removedKinds.length + SUPPORT_TYPING_KINDS.length
+  const getIsChanged = (typingKind: SupportTypingKind) => {
+    const resultIndex = typingKind === kind ? addResultIndex : removedKinds.indexOf(typingKind)
+    return Number(writeResults[resultIndex]?.[1]) > 0
+  }
+  return {isReplyChanged: getIsChanged('reply'), isNoteChanged: getIsChanged('note')}
 }
