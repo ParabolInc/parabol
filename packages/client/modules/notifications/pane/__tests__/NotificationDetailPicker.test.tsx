@@ -32,6 +32,10 @@ jest.mock('../PromoteToBillingLeaderPane', () => ({
   __esModule: true,
   default: () => 'Billing-leader pane'
 }))
+jest.mock('../PaymentRejectedPane', () => ({
+  __esModule: true,
+  default: () => 'Payment pane'
+}))
 jest.mock('../NotificationGenericPane', () => ({
   __esModule: true,
   default: () => 'Generic pane'
@@ -109,6 +113,27 @@ test('picks the billing-leader pane for a billing-leader promotion', () => {
       TeamHealthResponseDuePane_notification: null,
       TeamArchivedPane_notification: null,
       PromoteToBillingLeaderPane_notification: null
+    })
+  ).toBe('Generic pane')
+})
+
+test('picks the payment pane for a rejected payment', () => {
+  expect(
+    renderPickedPane({
+      MeetingStageTimeLimitEndPane_notification: null,
+      TeamHealthResponseDuePane_notification: null,
+      TeamArchivedPane_notification: null,
+      PromoteToBillingLeaderPane_notification: null,
+      PaymentRejectedPane_notification: {organization: {id: 'org1'}}
+    })
+  ).toBe('Payment pane')
+  expect(
+    renderPickedPane({
+      MeetingStageTimeLimitEndPane_notification: null,
+      TeamHealthResponseDuePane_notification: null,
+      TeamArchivedPane_notification: null,
+      PromoteToBillingLeaderPane_notification: null,
+      PaymentRejectedPane_notification: null
     })
   ).toBe('Generic pane')
 })

@@ -4,6 +4,7 @@ import type {NotificationDetailPicker_notification$key} from '../../../__generat
 import type {NotificationDetailPicker_viewer$key} from '../../../__generated__/NotificationDetailPicker_viewer.graphql'
 import MeetingStageTimeLimitEndPane from './MeetingStageTimeLimitEndPane'
 import NotificationGenericPane from './NotificationGenericPane'
+import PaymentRejectedPane from './PaymentRejectedPane'
 import PromoteToBillingLeaderPane from './PromoteToBillingLeaderPane'
 import TeamArchivedPane from './TeamArchivedPane'
 import TeamHealthResponseDuePane from './TeamHealthResponseDuePane'
@@ -21,6 +22,7 @@ const NotificationDetailPicker = ({notification: notificationRef, viewer: viewer
         ...TeamHealthResponseDuePane_notification @alias
         ...TeamArchivedPane_notification @alias
         ...PromoteToBillingLeaderPane_notification @alias
+        ...PaymentRejectedPane_notification @alias
         ...NotificationGenericPane_notification
       }
     `,
@@ -38,7 +40,8 @@ const NotificationDetailPicker = ({notification: notificationRef, viewer: viewer
     MeetingStageTimeLimitEndPane_notification: meetingStageTimeLimitEnd,
     TeamHealthResponseDuePane_notification: teamHealthResponseDue,
     TeamArchivedPane_notification: teamArchived,
-    PromoteToBillingLeaderPane_notification: promoteToBillingLeader
+    PromoteToBillingLeaderPane_notification: promoteToBillingLeader,
+    PaymentRejectedPane_notification: paymentRejected
   } = notification
   if (meetingStageTimeLimitEnd)
     return <MeetingStageTimeLimitEndPane notification={meetingStageTimeLimitEnd} />
@@ -47,6 +50,7 @@ const NotificationDetailPicker = ({notification: notificationRef, viewer: viewer
   if (teamArchived) return <TeamArchivedPane notification={teamArchived} viewer={viewer} />
   if (promoteToBillingLeader)
     return <PromoteToBillingLeaderPane notification={promoteToBillingLeader} />
+  if (paymentRejected) return <PaymentRejectedPane notification={paymentRejected} />
   return <NotificationGenericPane notification={notification} />
 }
 

@@ -66,12 +66,12 @@ afterEach(async () => {
   container.remove()
 })
 
-const renderPane = async (viewer: object = viewerOnAcme) => {
+const renderPane = async (viewer: object = viewerOnAcme, archivedTeam = archivedGrowthTeam) => {
   const notification = {
     id: 'notification1',
     createdAt: new Date(Date.now() - 2 * HOUR).toISOString(),
     completedMeetingsCount: 12,
-    team: archivedGrowthTeam
+    team: archivedTeam
   } as unknown as TeamArchivedPane_notification$key
   const router = createTestRouter({
     routes: {
@@ -117,9 +117,10 @@ test('shows the team tile, its name, Archived and the organization with its past
 })
 
 test('wraps a long one-word team name inside the card', async () => {
-  await renderPane()
+  const longOneWordTeamName = 'Interdepartmentalplatformreliabilityengineering'
+  await renderPane(viewerOnAcme, {...archivedGrowthTeam, name: longOneWordTeamName})
   const teamName = archivedTag().previousElementSibling!
-  expect(teamName.textContent).toBe('Growth')
+  expect(teamName.textContent).toBe(longOneWordTeamName)
   expect(teamName.className.split(' ')).toContain('min-w-0')
   const teamText = archivedTag().parentElement!.parentElement!
   expect(teamText.className.split(' ')).toEqual(

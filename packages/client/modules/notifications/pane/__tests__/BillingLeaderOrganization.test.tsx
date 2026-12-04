@@ -3,13 +3,14 @@ import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import type {PreloadedQuery} from 'react-relay'
 import type {BillingLeaderOrganizationQuery} from '../../../../__generated__/BillingLeaderOrganizationQuery.graphql'
+import type {TierEnum} from '../../../../__generated__/OrganizationSubscription.graphql'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
 import BillingLeaderOrganization from '../BillingLeaderOrganization'
 
 interface PaneOrganization {
   name: string
-  tier: string
-  billingTier: string
+  tier: TierEnum
+  billingTier: TierEnum
   periodEnd: string | null
   isBillingLeader: boolean
 }
