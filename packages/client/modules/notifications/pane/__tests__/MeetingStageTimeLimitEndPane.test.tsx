@@ -52,15 +52,31 @@ const groupPhase = {
   stages: [{isAsync: null, startAt: null, isComplete: false, readyUserIds: []}]
 }
 
-const nonRetroMeeting = {
+const meetingFields = {
   endedAt: null,
   facilitatorUserId: 'u1',
-  meetingMembers: [{userId: 'u1'}, {userId: 'u2'}, {userId: 'u3'}, {userId: 'u4'}],
-  phases: [openReflectPhase, groupPhase]
+  meetingMembers: [{userId: 'u1'}, {userId: 'u2'}, {userId: 'u3'}, {userId: 'u4'}]
+}
+
+const checkInMeeting = {
+  ...meetingFields,
+  meetingType: 'action',
+  phases: [
+    {...openReflectPhase, phaseType: 'updates'},
+    {...groupPhase, phaseType: 'firstcall'}
+  ]
+}
+
+const pokerMeeting = {
+  ...meetingFields,
+  meetingType: 'poker',
+  phases: [{...openReflectPhase, phaseType: 'ESTIMATE'}]
 }
 
 const retroMeeting = {
-  ...nonRetroMeeting,
+  ...meetingFields,
+  meetingType: 'retrospective',
+  phases: [openReflectPhase, groupPhase],
   reflectionGroups: [
     {id: 'group1', reflections: [{id: 'reflection1'}, {id: 'reflection2'}]},
     {id: 'group2', reflections: [{id: 'reflection3'}]}
@@ -130,10 +146,15 @@ test('shows the meeting card with the line that time is up', async () => {
 })
 
 test('counts the reflections the retro has now, and none outside a retro', async () => {
-  await renderPane(nonRetroMeeting)
+  await renderPane(checkInMeeting)
   expect(timeLimitLine().textContent).toBe(
-    'Time’s up. Reflect ended at 10:00 AM · 2 of 3 teammates marked ready'
+    'Time’s up. Solo Updates ended at 10:00 AM · 2 of 3 teammates marked ready'
   )
+})
+
+test('leaves out the ready count in Sprint Poker', async () => {
+  await renderPane(pokerMeeting)
+  expect(timeLimitLine().textContent).toBe('Time’s up. Estimate ended at 10:00 AM')
 })
 
 test('suggests moving on while the stage is still open', async () => {

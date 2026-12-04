@@ -1,5 +1,8 @@
 import dayjs from 'dayjs'
-import type {NewMeetingPhaseTypeEnum} from '../../../__generated__/MeetingCard_meeting.graphql'
+import type {
+  MeetingTypeEnum,
+  NewMeetingPhaseTypeEnum
+} from '../../../__generated__/MeetingCard_meeting.graphql'
 import {phaseLabelLookup} from '../../../utils/meetings/lookups'
 import plural from '../../../utils/plural'
 
@@ -11,6 +14,7 @@ interface MeetingStage {
 }
 
 export interface StageTimeLimitSummaryInput {
+  meetingType: MeetingTypeEnum
   phases: readonly {phaseType: NewMeetingPhaseTypeEnum; stages: readonly MeetingStage[]}[]
   notificationCreatedAt: string
   reflectionCount: number | null
@@ -25,12 +29,21 @@ export interface StageTimeLimitSummary {
 }
 
 const getStageTimeLimitSummary = (input: StageTimeLimitSummaryInput): StageTimeLimitSummary => {
-  const {phases, notificationCreatedAt, reflectionCount, facilitatorUserId} = input
+  const {meetingType, phases, notificationCreatedAt, reflectionCount, facilitatorUserId} = input
   const {meetingMemberUserIds, isMeetingEnded} = input
   const startedTimedStages = phases.flatMap(({phaseType, stages}, phaseIndex) =>
-    stages.flatMap(({isAsync, startAt, isComplete, readyUserIds}) =>
+    stages.flatMap(({isAsync, startAt, isComplete, readyUserIds}, stageIndex) =>
       isAsync && startAt && !dayjs(startAt).isAfter(notificationCreatedAt)
-        ? [{phaseType, phaseIndex, startAt, isComplete, readyUserIds}]
+        ? [
+            {
+              phaseType,
+              phaseIndex,
+              isLastStageInPhase: stageIndex === stages.length - 1,
+              startAt,
+              isComplete,
+              readyUserIds
+            }
+          ]
         : []
     )
   )
@@ -42,14 +55,15 @@ const getStageTimeLimitSummary = (input: StageTimeLimitSummaryInput): StageTimeL
   const readyTeammateCount = teammateUserIds.filter((userId) =>
     endedStage.readyUserIds.includes(userId)
   ).length
+  const hasReadyCount = meetingType !== 'poker' && teammateUserIds.length > 0
   const endedAtTime = dayjs(notificationCreatedAt).format('h:mm A')
   const detailParts = [
     `${phaseLabelLookup[endedStage.phaseType]} ended at ${endedAtTime}`,
     reflectionCount !== null && `${reflectionCount} ${plural(reflectionCount, 'reflection')}`,
-    teammateUserIds.length > 0 &&
+    hasReadyCount &&
       `${readyTeammateCount} of ${teammateUserIds.length} ${plural(teammateUserIds.length, 'teammate')} marked ready`
   ]
-  const nextPhase = phases[endedStage.phaseIndex + 1]
+  const nextPhase = endedStage.isLastStageInPhase ? phases[endedStage.phaseIndex + 1] : undefined
   const isStageOpen = !endedStage.isComplete && !isMeetingEnded
   return {
     details: detailParts.filter(Boolean).join(' · '),

@@ -19,6 +19,7 @@ const MeetingStageTimeLimitEndPane = ({notification: notificationRef}: Props) =>
       fragment MeetingStageTimeLimitEndPane_notification on NotificationMeetingStageTimeLimitEnd {
         createdAt
         meeting {
+          meetingType
           endedAt
           facilitatorUserId
           meetingMembers {
@@ -50,9 +51,11 @@ const MeetingStageTimeLimitEndPane = ({notification: notificationRef}: Props) =>
   )
   const {viewerId} = useAtmosphere()
   const {createdAt, meeting} = notification
-  const {endedAt, facilitatorUserId, meetingMembers, phases, reflectionGroups} = meeting
+  const {meetingType, endedAt, facilitatorUserId, meetingMembers, phases, reflectionGroups} =
+    meeting
   const isViewerFacilitator = facilitatorUserId === viewerId
   const {details, nextPhaseLabel} = getStageTimeLimitSummary({
+    meetingType,
     phases,
     notificationCreatedAt: createdAt,
     reflectionCount: reflectionGroups?.flatMap(({reflections}) => reflections).length ?? null,

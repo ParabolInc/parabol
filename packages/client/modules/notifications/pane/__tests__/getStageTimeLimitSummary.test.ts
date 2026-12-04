@@ -22,6 +22,7 @@ const groupPhase = {phaseType: 'group' as const, stages: [untimedStage]}
 const votePhase = {phaseType: 'vote' as const, stages: [untimedStage]}
 
 const retroInput: StageTimeLimitSummaryInput = {
+  meetingType: 'retrospective',
   phases: [checkinPhase, openReflectPhase, groupPhase, votePhase],
   notificationCreatedAt: '2026-12-04T10:00:05',
   reflectionCount: 28,
@@ -57,6 +58,28 @@ test('picks the stage that was running when the notification was sent', () => {
   })
   expect(summary.details).toBe(retroDetails)
   expect(summary.nextPhaseLabel).toBe('Group')
+})
+
+test('names the latest-started stage when several timed stages had started', () => {
+  const summary = getStageTimeLimitSummary({
+    ...retroInput,
+    phases: [
+      checkinPhase,
+      {phaseType: 'reflect', stages: [{...openReflectPhase.stages[0]!, isComplete: true}]},
+      {
+        phaseType: 'group',
+        stages: [
+          {isAsync: true, startAt: '2026-12-04T10:20:00', isComplete: false, readyUserIds: ['u2']}
+        ]
+      },
+      votePhase
+    ],
+    notificationCreatedAt: '2026-12-04T10:30:00'
+  })
+  expect(summary).toEqual({
+    details: 'Group ended at 10:30 AM · 28 reflections · 1 of 6 teammates marked ready',
+    nextPhaseLabel: 'Vote'
+  })
 })
 
 test('still names the stage after the facilitator moved on', () => {
@@ -129,6 +152,58 @@ test('leaves out reflections outside a retro and the ready count with no teammat
     meetingMemberUserIds: ['u1']
   })
   expect(summary.details).toBe('Vote ended at 10:00 AM')
+})
+
+test('leaves out the ready count in Sprint Poker, where no one marks ready', () => {
+  const summary = getStageTimeLimitSummary({
+    ...retroInput,
+    meetingType: 'poker',
+    phases: [
+      {phaseType: 'SCOPE', stages: [{...untimedStage, isComplete: true}]},
+      {
+        phaseType: 'ESTIMATE',
+        stages: [
+          {isAsync: true, startAt: '2026-12-04T09:50:00', isComplete: false, readyUserIds: []},
+          untimedStage
+        ]
+      }
+    ],
+    reflectionCount: null
+  })
+  expect(summary.details).toBe('Estimate ended at 10:00 AM')
+})
+
+const checkInInput: StageTimeLimitSummaryInput = {
+  ...retroInput,
+  meetingType: 'action',
+  reflectionCount: null,
+  meetingMemberUserIds: ['u1', 'u2', 'u3']
+}
+const timedUpdateStage = {
+  isAsync: true,
+  startAt: '2026-12-04T09:50:00',
+  isComplete: false,
+  readyUserIds: ['u2']
+}
+const firstCallPhase = {phaseType: 'firstcall' as const, stages: [untimedStage]}
+
+test('suggests no next phase while the phase has stages left', () => {
+  const firstUpdateSummary = getStageTimeLimitSummary({
+    ...checkInInput,
+    phases: [{phaseType: 'updates', stages: [timedUpdateStage, untimedStage]}, firstCallPhase]
+  })
+  expect(firstUpdateSummary).toEqual({
+    details: 'Solo Updates ended at 10:00 AM · 1 of 2 teammates marked ready',
+    nextPhaseLabel: null
+  })
+  const lastUpdateSummary = getStageTimeLimitSummary({
+    ...checkInInput,
+    phases: [
+      {phaseType: 'updates', stages: [{...untimedStage, isComplete: true}, timedUpdateStage]},
+      firstCallPhase
+    ]
+  })
+  expect(lastUpdateSummary.nextPhaseLabel).toBe('First Call')
 })
 
 test('has nothing to add when no timed stage ended', () => {
