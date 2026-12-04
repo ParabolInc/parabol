@@ -4,20 +4,24 @@ import InboxTextButton from './InboxTextButton'
 
 interface Props {
   newestLoadedCreatedAt: string | null
+  onMarkStarted: () => void
   onMarked: () => void
 }
 
-const MarkAllReadButton = ({newestLoadedCreatedAt, onMarked}: Props) => {
+const MarkAllReadButton = ({newestLoadedCreatedAt, onMarkStarted, onMarked}: Props) => {
   const [execute, submitting] = useSetNotificationStatusMutation()
-  const markAllRead = () =>
+  const markAllRead = () => {
+    if (submitting) return
+    onMarkStarted()
     execute({
       variables: {before: getMarkAllReadBefore(newestLoadedCreatedAt, new Date()), status: 'READ'},
       onCompleted: (_response, errors) => {
         if (!errors?.length) onMarked()
       }
     })
+  }
   return (
-    <InboxTextButton disabled={submitting} onClick={markAllRead}>
+    <InboxTextButton aria-disabled={submitting} onClick={markAllRead}>
       Mark all read
     </InboxTextButton>
   )

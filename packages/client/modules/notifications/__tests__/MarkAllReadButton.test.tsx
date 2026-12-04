@@ -13,6 +13,7 @@ jest.mock('../../../mutations/useSetNotificationStatusMutation', () => ({
 }))
 
 const newestLoadedCreatedAt = '2026-12-03T10:00:00.123Z'
+const onMarkStarted = jest.fn()
 const onMarked = jest.fn()
 
 let root: Root
@@ -24,6 +25,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   mockExecute.mockClear()
+  onMarkStarted.mockClear()
   onMarked.mockClear()
   mockSubmitting = false
   container = document.createElement('div')
@@ -39,7 +41,11 @@ afterEach(async () => {
 const renderButton = async () => {
   await act(async () =>
     root.render(
-      <MarkAllReadButton newestLoadedCreatedAt={newestLoadedCreatedAt} onMarked={onMarked} />
+      <MarkAllReadButton
+        newestLoadedCreatedAt={newestLoadedCreatedAt}
+        onMarkStarted={onMarkStarted}
+        onMarked={onMarked}
+      />
     )
   )
   return container.querySelector('button')!
@@ -76,15 +82,49 @@ test('keeps rows in place when marking fails', async () => {
   expect(onMarked).not.toHaveBeenCalled()
 })
 
-test('is disabled while marking', async () => {
+test('says it is busy while marking, without being disabled', async () => {
   mockSubmitting = true
   const button = await renderButton()
-  expect(button.disabled).toBe(true)
+  expect(button.getAttribute('aria-disabled')).toBe('true')
+  expect(button.disabled).toBe(false)
+  expect(button.className).toContain('aria-disabled:opacity-50')
+  expect(button.className).not.toContain('aria-disabled:pointer-events-none')
 })
 
-test('is enabled while nothing is being marked', async () => {
+test('is not busy while nothing is being marked', async () => {
   const button = await renderButton()
+  expect(button.getAttribute('aria-disabled')).toBe('false')
   expect(button.disabled).toBe(false)
+})
+
+test('keeps keyboard focus while marking', async () => {
+  const button = await renderButton()
+  act(() => button.focus())
+  mockSubmitting = true
+  await renderButton()
+  expect(container.querySelector('button')).toBe(button)
+  expect(button.getAttribute('aria-disabled')).toBe('true')
+  expect(document.activeElement).toBe(button)
+})
+
+test('marks nothing more while a mark is in flight', async () => {
+  const button = await renderButton()
+  await act(async () => button.click())
+  mockSubmitting = true
+  await renderButton()
+  await act(async () => button.click())
+  await act(async () => button.click())
+  expect(mockExecute).toHaveBeenCalledTimes(1)
+  expect(onMarkStarted).toHaveBeenCalledTimes(1)
+})
+
+test('tells its owner when marking starts, before the call goes out', async () => {
+  const calls: string[] = []
+  onMarkStarted.mockImplementationOnce(() => calls.push('started'))
+  mockExecute.mockImplementationOnce(() => calls.push('executed'))
+  const button = await renderButton()
+  await act(async () => button.click())
+  expect(calls).toEqual(['started', 'executed'])
 })
 
 test('reads Mark all read in the accent text look', async () => {

@@ -851,7 +851,7 @@ const getRowIdsBySection = () =>
 
 type MarkAllReadCompletion = (response: object, errors: readonly {message: string}[] | null) => void
 
-const allRead = [
+const allReadNotifications = [
   makeNotification('n1', 'READ'),
   makeNotification('n2', 'READ'),
   makeNotification('n3', 'READ')
@@ -884,7 +884,7 @@ test('Mark all read moves every row to Read once the marks land, before the rows
     'Unread · 1': ['n3'],
     'Read · last 30 days': ['n1', 'n2']
   })
-  await changeInbox(allRead)
+  await changeInbox(allReadNotifications)
   expect(getSectionHeadings()).toEqual(['Read · last 30 days'])
   expect(getRowIdsBySection()).toEqual({'Read · last 30 days': ['n1', 'n2', 'n3']})
   expect(getMarkAllReadButton()).toBeUndefined()
@@ -892,7 +892,7 @@ test('Mark all read moves every row to Read once the marks land, before the rows
 
 test('Mark all read moves every row to Read once the marks land, after the rows turn read', async () => {
   const onCompleted = await markAllReadAfterArrivalRead()
-  await changeInbox(allRead)
+  await changeInbox(allReadNotifications)
   expect(getSectionHeadings()).toEqual(['Unread', 'Read · last 30 days'])
   expect(getRowIdsBySection()).toEqual({
     Unread: ['n2', 'n3'],
@@ -907,18 +907,29 @@ test('Mark all read moves every row to Read once the marks land, after the rows 
 test('a failed Mark all read keeps the rows where they are', async () => {
   const onCompleted = await markAllReadAfterArrivalRead()
   await runCompletion(onCompleted, [{message: 'nope'}])
-  await changeInbox(allRead)
+  await changeInbox(allReadNotifications)
   expect(getRowIdsBySection()).toEqual({
     Unread: ['n2', 'n3'],
     'Read · last 30 days': ['n1']
   })
 })
 
+test('a wide arrival that reads the last unread notification leaves focus where it was', async () => {
+  await renderPage({
+    isWide: true,
+    notifications: [makeNotification('n1', 'READ'), makeNotification('n2', 'UNREAD')]
+  })
+  expect(getMarkAllReadButton()).toBeDefined()
+  await changeInbox([makeNotification('n1', 'READ'), makeNotification('n2', 'READ')])
+  expect(getMarkAllReadButton()).toBeUndefined()
+  expect(document.activeElement).toBe(document.body)
+})
+
 test('Mark all read hands focus to the Inbox tab once it goes away', async () => {
   const onCompleted = await markAllReadAfterArrivalRead()
   act(() => getMarkAllReadButton()!.focus())
   await runCompletion(onCompleted, null)
-  await changeInbox(allRead)
+  await changeInbox(allReadNotifications)
   expect(getMarkAllReadButton()).toBeUndefined()
   expect(document.activeElement).toBe(container.querySelector('[role=tab][aria-selected=true]'))
 })
