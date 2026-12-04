@@ -392,7 +392,6 @@
           "UpdatedNotification": "./types/UpdatedNotification#UpdatedNotificationSource",
           "UpdateIntegrationDimensionFieldPayload": "./types/UpdateIntegrationDimensionFieldPayload#UpdateIntegrationDimensionFieldPayloadSource",
           "UpdateIntegrationProviderPayload": "./types/UpdateIntegrationProviderPayload#UpdateIntegrationProviderPayloadSource",
-          "UpdateMeetingTemplatePayload": "./types/UpdateMeetingTemplatePayload#UpdateMeetingTemplatePayloadSource",
           "UpdateOrgPayload": "./types/UpdateOrgPayload#UpdateOrgPayloadSource",
           "PageExport": "../../postgres/types/index#PageExport as PageExportDB",
           "UpdatePageAccessPayload": "./types/UpdatePageAccessPayload#UpdatePageAccessPayloadSource",
