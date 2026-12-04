@@ -25,7 +25,9 @@ const filterInboxNotifications = (
   if (!query && scope.kind === 'all') return notifications
   const lowerCaseQuery = query.toLowerCase()
   return notifications.filter(
-    (notification) => isInScope(notification, scope) && matchesQuery(notification, lowerCaseQuery)
+    (notification) =>
+      isInScope(notification, scope) &&
+      (!lowerCaseQuery || matchesQuery(notification, lowerCaseQuery))
   )
 }
 

@@ -2,6 +2,7 @@ import type * as React from 'react'
 import {useEffect, useRef} from 'react'
 import {Search} from '~/ui/icons'
 import {cn} from '../cn'
+import useFocusAfterMenuAutoFocus from './useFocusAfterMenuAutoFocus'
 
 interface Props {
   placeholder: string
@@ -27,11 +28,7 @@ const getItemsBelow = (input: HTMLInputElement) => {
 export const MenuSearch = (props: Props) => {
   const {onChange, placeholder, value, className} = props
   const inputRef = useRef<HTMLInputElement>(null)
-  useEffect(() => {
-    // radix focuses the menu content on open, so wait a frame to claim focus back
-    const id = requestAnimationFrame(() => inputRef.current?.focus())
-    return () => cancelAnimationFrame(id)
-  }, [])
+  useFocusAfterMenuAutoFocus(inputRef)
   useEffect(() => {
     const input = inputRef.current
     const content = input?.closest<HTMLElement>(MENU_CONTENT_SELECTOR)

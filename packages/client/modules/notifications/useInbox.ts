@@ -6,7 +6,8 @@ import getInboxSections, {type InboxSections} from './getInboxSections'
 import getNewestUnreadNotificationId from './getNewestUnreadNotificationId'
 import getScopeOptionsByKind from './getScopeOptionsByKind'
 import getEffectiveScopeFilter from './scope/getEffectiveScopeFilter'
-import type {ScopeOptionsByKind} from './scope/ScopeFilterValue'
+import hasScopePicker from './scope/hasScopePicker'
+import type {ScopeFilterValue, ScopeOptionsByKind} from './scope/ScopeFilterValue'
 import useHeldUnreadIds from './useHeldUnreadIds'
 import useInboxFilters, {type InboxSearchChanges} from './useInboxFilters'
 import useInboxNotifications, {type InboxNotification} from './useInboxNotifications'
@@ -33,6 +34,14 @@ const getPickedScopeName = ({scope}: InboxFilters, scopeOptionsByKind: ScopeOpti
     ? null
     : (scopeOptionsByKind[scope.kind].find(({id}) => id === scope.id)?.name ?? null)
 
+const getPickableScopeFilter = (
+  scope: ScopeFilterValue,
+  scopeOptionsByKind: ScopeOptionsByKind
+): ScopeFilterValue =>
+  scope.kind === 'all' || hasScopePicker(scope.kind, scopeOptionsByKind[scope.kind])
+    ? getEffectiveScopeFilter(scope, scopeOptionsByKind)
+    : {kind: scope.kind, id: null}
+
 const useInbox = (
   viewerRef: useInboxNotifications_viewer$key,
   selectedId: string | null
@@ -52,7 +61,7 @@ const useInbox = (
     [notifications, viewerTeamIds]
   )
   const effectiveScope = useMemo(
-    () => getEffectiveScopeFilter(rawFilters.scope, scopeOptionsByKind),
+    () => getPickableScopeFilter(rawFilters.scope, scopeOptionsByKind),
     [rawFilters.scope, scopeOptionsByKind]
   )
   const filters = useMemo(
@@ -68,14 +77,14 @@ const useInbox = (
     [matchingNotifications, heldUnreadIds]
   )
   const displayedNotifications = useMemo(() => [...sections.unread, ...sections.read], [sections])
+  const isFiltered = filters.query !== '' || filters.scope.kind !== 'all'
   return {
     unreadNotificationCount,
     filters,
-    isFiltered: filters.query !== '' || filters.scope.kind !== 'all',
-    filteredByLabel: getInboxFilteredByLabel(
-      filters,
-      getPickedScopeName(filters, scopeOptionsByKind)
-    ),
+    isFiltered,
+    filteredByLabel: isFiltered
+      ? getInboxFilteredByLabel(filters, getPickedScopeName(filters, scopeOptionsByKind))
+      : '',
     scopeOptionsByKind,
     refineInbox,
     clearInboxFilters,

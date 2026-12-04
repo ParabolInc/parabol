@@ -25,7 +25,7 @@ const NotificationsList = (props: Props) => {
   return (
     <>
       <div role='status'>
-        {query && (
+        {isFiltered && (
           <p className='m-0 break-words px-4 pt-3 text-fg-secondary text-xs'>
             {getInboxResultsLabel(shownCount, query)}
           </p>

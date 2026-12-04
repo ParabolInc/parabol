@@ -176,6 +176,28 @@ test('a search with no match says No teams found!', async () => {
   expect(radios().map((radio) => radio.textContent)).toEqual(['All teams'])
 })
 
+const renderOpenMenu = async ({kind, options, pickedId}: MenuProps) => {
+  await act(async () => {
+    root!.render(
+      <Menu open trigger={<button type='button'>Open</button>}>
+        <ScopePickerMenu kind={kind} options={options} pickedId={pickedId} onPick={onPick} />
+      </Menu>
+    )
+    await tick(60)
+  })
+}
+
+test('opened with no search, the first item takes focus', async () => {
+  await renderOpenMenu({kind: 'team', options: THREE_TEAMS, pickedId: 't2'})
+  expect(searchBox()).toBeNull()
+  expect(document.activeElement).toBe(radioNamed('All teams'))
+})
+
+test('opened with a search, the search takes focus', async () => {
+  await renderOpenMenu({kind: 'page', options: [{id: 'page:1', name: 'Roadmap'}], pickedId: null})
+  expect(document.activeElement).toBe(searchBox())
+})
+
 test('keeps the shared picker menu frame and forwards its ref to the menu', async () => {
   await mountMenu({kind: 'team', options: THREE_TEAMS, pickedId: null})
   expect(contentRef.current).toBe(menu())

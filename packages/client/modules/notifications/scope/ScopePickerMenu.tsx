@@ -1,5 +1,5 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
-import {forwardRef} from 'react'
+import {forwardRef, useRef} from 'react'
 import {EmptyDropdownMenuItemLabel} from '../../../components/EmptyDropdownMenuItemLabel'
 import useSearchFilter from '../../../hooks/useSearchFilter'
 import {cn} from '../../../ui/cn'
@@ -9,6 +9,7 @@ import {MenuSearch} from '../../../ui/Menu/MenuSearch'
 import {MENU_SEARCH_THRESHOLD} from '../../../ui/Menu/menuSearchThreshold'
 import menuSectionTitleClass from '../../../ui/Menu/menuSectionTitleClass'
 import pickerMenuContentClassName from '../../../ui/Menu/pickerMenuContentClassName'
+import useFocusAfterMenuAutoFocus from '../../../ui/Menu/useFocusAfterMenuAutoFocus'
 import type {ScopeKind, ScopeOption} from './ScopeFilterValue'
 import SCOPE_KIND_COPY from './scopeKindCopy'
 
@@ -24,6 +25,8 @@ const ScopePickerMenu = forwardRef<HTMLDivElement, Props>((props, ref) => {
   const {allLabel, menuLabel, menuHeading, searchPlaceholder, noMatchLabel} = SCOPE_KIND_COPY[kind]
   const {query, filteredItems, onQueryChange} = useSearchFilter(options, (option) => option.name)
   const hasSearch = kind === 'page' || options.length > MENU_SEARCH_THRESHOLD
+  const allItemRef = useRef<HTMLDivElement>(null)
+  useFocusAfterMenuAutoFocus(allItemRef, !hasSearch)
   return (
     <MenuContent
       ref={ref}
@@ -46,7 +49,9 @@ const ScopePickerMenu = forwardRef<HTMLDivElement, Props>((props, ref) => {
         onValueChange={(value) => onPick(value || null)}
         className='min-h-0 overflow-auto py-1'
       >
-        <MenuRadioItem value=''>{allLabel}</MenuRadioItem>
+        <MenuRadioItem ref={allItemRef} value=''>
+          {allLabel}
+        </MenuRadioItem>
         {filteredItems.length === 0 && (
           <EmptyDropdownMenuItemLabel>{noMatchLabel}</EmptyDropdownMenuItemLabel>
         )}
