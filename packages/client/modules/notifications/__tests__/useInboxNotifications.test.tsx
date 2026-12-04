@@ -176,6 +176,26 @@ test('shows that meeting notification again once the viewer rejoins its team', a
   expect([...viewerTeamIds]).toEqual(['team1', 'team2'])
 })
 
+test('drops a meeting notification as soon as the viewer leaves its team', async () => {
+  const notificationList = {edges: meetingNotificationNodes.map(toEdge), pageInfo: singlePage}
+  const {notifications: notificationsOnBothTeams} = await readInbox({
+    unreadNotificationCount: 2,
+    teams: [{id: 'team1'}, {id: 'team2'}],
+    notificationList
+  })
+  expect(notificationsOnBothTeams.map(({id}) => id)).toEqual(['n1', 'n2', 'n3'])
+  const {notifications: notificationsAfterLeaving} = await readInbox({
+    unreadNotificationCount: 2,
+    teams: [{id: 'team1'}],
+    notificationList
+  })
+  expect(notificationsAfterLeaving.map(({id}) => id)).toEqual(['n2', 'n3'])
+  expect(notificationsAfterLeaving).toEqual(notificationsOnBothTeams.slice(1))
+  notificationsAfterLeaving.forEach(({notificationRef}, index) => {
+    expect(notificationRef).toBe(notificationsOnBothTeams[index + 1]!.notificationRef)
+  })
+})
+
 test('names the newest loaded notification’s time, counting types the page can’t show', async () => {
   const {newestLoadedCreatedAt} = await readInbox({
     unreadNotificationCount: 1,

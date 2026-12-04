@@ -69,7 +69,10 @@ jest.mock('../useInboxNotifications', () => ({
     )
     return {
       notifications,
-      unreadNotificationCount: notifications.filter(({status}) => status === 'UNREAD').length
+      unreadNotificationCount: notifications.filter(({status}) => status === 'UNREAD').length,
+      viewerTeamIds: new Set(),
+      hasMoreThanCap: false,
+      newestLoadedCreatedAt: twoHoursAgo
     }
   }
 }))
@@ -222,6 +225,10 @@ const clickAndSettle = async (element: HTMLElement) => {
 const getListColumn = () => container.querySelector('section')!
 const getPaneColumn = () => container.querySelector('section + div')!
 const getRow = (id: string) => container.querySelector<HTMLElement>(`#notification-row-${id}`)!
+const getRowIds = () =>
+  Array.from(container.querySelectorAll('[id^=notification-row-]')).map(({id}) =>
+    id.replace('notification-row-', '')
+  )
 const getPane = () => container.querySelector('[data-pane]')
 const getPickPrompt = () => container.querySelector('[data-pick-prompt]')
 const getHotkeyHint = () => container.querySelector('kbd')?.parentElement
@@ -647,9 +654,29 @@ test('wires the Inbox tab and its panel to each other', async () => {
 
 test('lists the rows as list items', async () => {
   await renderPage({isWide: false})
+  const lists = Array.from(container.querySelectorAll('ul'))
+  expect(lists.map((list) => list.querySelectorAll(':scope > li').length)).toEqual([2, 1])
   const items = container.querySelectorAll('ul > li')
   expect(items).toHaveLength(3)
   expect(Array.from(items).every((item) => item.querySelectorAll('a').length === 1)).toBe(true)
+})
+
+test('rows show unread first, then read', async () => {
+  await renderPage({isWide: false})
+  expect(getRowIds()).toEqual(['n2', 'n3', 'n1'])
+})
+
+test('reading a notification keeps its place, so J moves on to the next unread', async () => {
+  const {router} = await renderPage({isWide: true})
+  expect(router.state.location.href).toBe('/notifications?notification=n2')
+  await changeInbox([
+    makeNotification('n1', 'READ'),
+    makeNotification('n2', 'READ'),
+    makeNotification('n3', 'UNREAD')
+  ])
+  expect(getRowIds()).toEqual(['n2', 'n3', 'n1'])
+  await pressLetterKey('j')
+  expect(router.state.location.href).toBe('/notifications?notification=n3')
 })
 
 test.each([
@@ -704,36 +731,36 @@ test.each([
   {layout: 'below 1024 px', isWide: false},
   {layout: 'at 1024 px and wider', isWide: true}
 ])('J and K move through the Inbox rows by replace $layout', async ({isWide}) => {
-  const {router} = await renderPage({isWide, initialEntry: '/notifications?notification=n1'})
-  await pressLetterKey('j')
-  expect(router.state.location.href).toBe('/notifications?notification=n2')
+  const {router} = await renderPage({isWide, initialEntry: '/notifications?notification=n2'})
   await pressLetterKey('j')
   expect(router.state.location.href).toBe('/notifications?notification=n3')
+  await pressLetterKey('j')
+  expect(router.state.location.href).toBe('/notifications?notification=n1')
   await pressLetterKey('k')
-  expect(router.state.location.href).toBe('/notifications?notification=n2')
+  expect(router.state.location.href).toBe('/notifications?notification=n3')
   expect(router.history.length).toBe(1)
-  expect(getPane()!.getAttribute('data-pane')).toBe('n2')
+  expect(getPane()!.getAttribute('data-pane')).toBe('n3')
 })
 
 test('below 1024 px J from the list pushes, and browser Back returns to the list with that row focused', async () => {
   const {router} = await renderPage({isWide: false})
   await pressLetterKey('j')
-  expect(router.state.location.href).toBe('/notifications?notification=n1')
+  expect(router.state.location.href).toBe('/notifications?notification=n2')
   expect(router.history.length).toBe(2)
-  expect(getPane()!.getAttribute('data-pane')).toBe('n1')
+  expect(getPane()!.getAttribute('data-pane')).toBe('n2')
   await goBackWithBrowserBack(router)
   expect(router.state.location.href).toBe('/notifications')
   expect(getListColumn().classList.contains('hidden')).toBe(false)
   expect(getPane()).toBeNull()
-  expect(document.activeElement).toBe(getRow('n1'))
+  expect(document.activeElement).toBe(getRow('n2'))
 })
 
 test('at 1024 px and wider J from the pane’s action moves focus to the new row', async () => {
-  await renderPage({isWide: true, initialEntry: '/notifications?notification=n1'})
+  await renderPage({isWide: true, initialEntry: '/notifications?notification=n2'})
   act(() => getPane()!.querySelector('button')!.focus())
   await pressLetterKey('j')
-  expect(getPane()!.getAttribute('data-pane')).toBe('n2')
-  expect(document.activeElement).toBe(getRow('n2'))
+  expect(getPane()!.getAttribute('data-pane')).toBe('n3')
+  expect(document.activeElement).toBe(getRow('n3'))
 })
 
 test('holding J marks only the notification it stops on', async () => {

@@ -1,33 +1,50 @@
 import useRefreshInterval from '../../hooks/useRefreshInterval'
 import {MIN} from '../../utils/date/relativeDate'
-import NotificationListRow from './NotificationListRow'
-import type {InboxNotification} from './useInboxNotifications'
+import type {InboxSections} from './getInboxSections'
+import InboxSection from './InboxSection'
+import {INBOX_FIRST} from './inboxQueryVariables'
 
 interface Props {
-  notifications: readonly InboxNotification[]
+  sections: InboxSections
   selectedId: string | null
   isWide: boolean
+  hasMoreThanCap: boolean
 }
 
-const NotificationsList = ({notifications, selectedId, isWide}: Props) => {
+const NotificationsList = ({sections, selectedId, isWide, hasMoreThanCap}: Props) => {
   useRefreshInterval(MIN)
   const now = Date.now()
-  if (notifications.length === 0) {
+  const {unread, read} = sections
+  if (unread.length === 0 && read.length === 0) {
     return <p className='break-words p-6 text-center text-fg-secondary text-sm'>Nothing here yet</p>
   }
+  const unreadCount = unread.filter(({status}) => status === 'UNREAD').length
   return (
-    <ul className='m-0 list-none p-0'>
-      {notifications.map(({id, notificationRef}) => (
-        <li key={id}>
-          <NotificationListRow
-            notification={notificationRef}
-            isSelected={id === selectedId}
-            now={now}
-            replace={isWide}
-          />
-        </li>
-      ))}
-    </ul>
+    <>
+      {unread.length > 0 && (
+        <InboxSection
+          heading={unreadCount > 0 ? `Unread · ${unreadCount}` : 'Unread'}
+          notifications={unread}
+          selectedId={selectedId}
+          isWide={isWide}
+          now={now}
+        />
+      )}
+      {read.length > 0 && (
+        <InboxSection
+          heading='Read · last 30 days'
+          notifications={read}
+          selectedId={selectedId}
+          isWide={isWide}
+          now={now}
+        />
+      )}
+      {hasMoreThanCap && (
+        <p className='px-4 py-3 text-center text-fg-secondary text-xs'>
+          Showing your newest {INBOX_FIRST} notifications.
+        </p>
+      )}
+    </>
   )
 }
 
