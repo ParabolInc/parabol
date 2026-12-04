@@ -71,6 +71,17 @@ test('a picture that never loads falls back to the same glyph', async () => {
   expect(avatar.textContent).toBe('')
 })
 
+test('the add-someone trigger keeps its accent text off a hover fill and outlines keyboard focus', () => {
+  renderPanel(null)
+  const trigger = Array.from(container.querySelectorAll('button')).find(
+    ({textContent}) => textContent === 'Add someone from Acme'
+  )!
+  expect(trigger.className).toContain('text-accent-strong')
+  expect(trigger.className).not.toContain('bg-surface-hover')
+  expect(trigger.className).toContain('hover:underline')
+  expect(trigger.className).toContain('focus-visible:outline-accent-strong')
+})
+
 test.each([
   ['team', 'Team'],
   ['starter', 'Free Trial']
