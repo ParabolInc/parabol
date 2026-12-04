@@ -160,6 +160,29 @@ export async function sendPublic(req: {
   }
 }
 
+export const getMeetingSettingsId = async (
+  auth: {cookie?: string; bearerToken?: string},
+  teamId: string,
+  meetingType: 'retrospective' | 'teamPrompt'
+) => {
+  const res = await sendPublic({
+    query: `
+      query MeetingSettingsId($teamId: ID!, $meetingType: MeetingTypeEnum!) {
+        viewer {
+          team(teamId: $teamId) {
+            meetingSettings(meetingType: $meetingType) {
+              id
+            }
+          }
+        }
+      }
+    `,
+    variables: {teamId, meetingType},
+    ...auth
+  })
+  return res.data.viewer.team.meetingSettings.id as string
+}
+
 export const SIGNUP_WITH_PASSWORD_MUTATION = `
   mutation SignUpWithPasswordMutation(
     $email: ID!
@@ -394,6 +417,29 @@ export const acceptTeamInvitation = async <Invitee extends {cookie: string; emai
   return {...invitee, cookie: `__Host-Http-authToken=${authToken}`}
 }
 
+export const getOrgMembership = async (userId: string, orgId: string) => {
+  const pg = getKysely()
+  const [organizationUser, teamMembers] = await Promise.all([
+    pg
+      .selectFrom('OrganizationUser')
+      .select('id')
+      .where('userId', '=', userId)
+      .where('orgId', '=', orgId)
+      .where('removedAt', 'is', null)
+      .executeTakeFirst(),
+    pg
+      .selectFrom('TeamMember')
+      .innerJoin('Team', 'Team.id', 'TeamMember.teamId')
+      .select('TeamMember.teamId')
+      .where('TeamMember.userId', '=', userId)
+      .where('TeamMember.isNotRemoved', '=', true)
+      .where('Team.orgId', '=', orgId)
+      .orderBy('TeamMember.createdAt')
+      .execute()
+  ])
+  return {isOnOrg: !!organizationUser, teamIds: teamMembers.map(({teamId}) => teamId)}
+}
+
 const authTokenFor = async (userId: string) => {
   const teamMembers = await getKysely()
     .selectFrom('TeamMember')
@@ -592,9 +638,18 @@ export const truncatePGTables = async (...tables: string[]) => {
   )
 }
 
+// node's WebSocket can send a cookie with the upgrade, like a browser does, but the DOM's types leave that option out
+export const CookieWebSocket = WebSocket as unknown as new (
+  url: string,
+  options: {protocols?: string; headers: Record<string, string>}
+) => WebSocket
+
 export const subscribeToNotifications = async (token: string, query: string) => {
   const docId = await persistQuery(query)
-  const socket = new WebSocket(`${WS_PROTOCOL}://${HOST}/`, 'graphql-transport-ws')
+  const socket = new CookieWebSocket(`${WS_PROTOCOL}://${HOST}/`, {
+    protocols: 'graphql-transport-ws',
+    headers: {cookie: `__Host-Http-authToken=${token}`}
+  })
   const messages: {id?: string; type: string; payload?: any}[] = []
   const listeners: (() => void)[] = []
   socket.addEventListener('message', (event) => {
@@ -611,7 +666,7 @@ export const subscribeToNotifications = async (token: string, query: string) => 
       check()
     })
   await new Promise((resolve) => socket.addEventListener('open', resolve))
-  socket.send(JSON.stringify({type: 'connection_init', payload: {token}}))
+  socket.send(JSON.stringify({type: 'connection_init'}))
   await waitFor(({type}) => type === 'connection_ack')
   socket.send(
     JSON.stringify({

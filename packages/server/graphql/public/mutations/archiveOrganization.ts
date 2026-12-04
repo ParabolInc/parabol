@@ -3,6 +3,7 @@ import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import publishUnreadCount from '../../../notifications/publishUnreadCount'
 import safeArchiveTeam from '../../../safeMutations/safeArchiveTeam'
 import publish from '../../../utils/publish'
+import {revalidateYjsConnections} from '../../../utils/tiptap/revalidateYjsConnections'
 import isValid from '../../isValid'
 import removeAllUsersFromOrg from '../../mutations/helpers/removeAllUsersFromOrg'
 import type {MutationResolvers} from '../resolverTypes'
@@ -44,7 +45,8 @@ const archiveOrganization: MutationResolvers['archiveOrganization'] = async (
 
   const uniqueUserIds = Array.from(new Set(allUserIds))
 
-  await removeAllUsersFromOrg(orgId)
+  const removedUserIds = await removeAllUsersFromOrg(orgId)
+  await revalidateYjsConnections({userIds: [...new Set([...uniqueUserIds, ...removedUserIds])]})
 
   const data = {
     orgId,

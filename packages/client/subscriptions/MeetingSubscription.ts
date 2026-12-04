@@ -192,9 +192,6 @@ const subscription = graphql`
       UpdateRetroMaxVotesPayload {
         ...UpdateRetroMaxVotesMutation_meeting @relay(mask: false)
       }
-      UpdateMeetingTemplatePayload {
-        ...useUpdateMeetingTemplateMutation_meeting @relay(mask: false)
-      }
       SetMeetingSettingsPayload {
         ...useSetMeetingSettingsMutation_payload @relay(mask: false)
       }

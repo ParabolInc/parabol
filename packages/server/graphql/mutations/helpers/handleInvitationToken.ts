@@ -6,8 +6,7 @@ import handleTeamInviteToken from './handleTeamInviteToken'
 const handleInvitationToken = async (
   invitationToken: string,
   viewerId: string,
-  dataLoader: DataLoaderWorker,
-  notificationId?: string
+  dataLoader: DataLoaderWorker
 ) => {
   const [viewer, tms] = await Promise.all([
     dataLoader.get('users').loadNonNull(viewerId),
@@ -16,7 +15,7 @@ const handleInvitationToken = async (
   const {email} = viewer
   const isMassInviteToken = getIsMassInviteToken(invitationToken)
   if (isMassInviteToken) return handleMassInviteToken(invitationToken, email, tms, dataLoader)
-  return handleTeamInviteToken(invitationToken, viewer, tms, notificationId)
+  return handleTeamInviteToken(invitationToken, email, tms)
 }
 
 export default handleInvitationToken

@@ -27,6 +27,7 @@ import getNextThreadSortOrder from './helpers/getNextThreadSortOrder'
 
 const validateTaskMeetingId = async (
   meetingId: string | null | undefined,
+  teamId: string,
   viewerId: string,
   dataLoader: DataLoaderWorker,
   resourceGrants: ResourceGrants | undefined
@@ -35,6 +36,7 @@ const validateTaskMeetingId = async (
   const meetingMemberId = MeetingMemberId.join(meetingId, viewerId)
   const meetingMember = await dataLoader.get('meetingMembers').load(meetingMemberId)
   if (!meetingMember) return 'Viewer is not in meeting'
+  if (meetingMember.teamId !== teamId) return 'Meeting teamId does not match task teamId'
   if (resourceGrants) {
     const meeting = await dataLoader.get('newMeetings').load(meetingId)
     if (!meeting || !(await resourceGrants.hasTeam(meeting.teamId))) {
@@ -171,7 +173,7 @@ const createTask: MutationResolvers['createTask'] = async (
   } = newTask
   const errors = await Promise.all([
     validateTaskDiscussionId(discussionId, teamId, meetingId, dataLoader),
-    validateTaskMeetingId(meetingId, viewerId, dataLoader, resourceGrants),
+    validateTaskMeetingId(meetingId, teamId, viewerId, dataLoader, resourceGrants),
     validateTaskUserIsTeamMember(userId, teamId, dataLoader)
   ])
   const firstError = errors.find(Boolean)

@@ -532,10 +532,6 @@ const permissionMap: PermissionMap<Resolvers> = {
       'args.meetingId',
       'newMeetings'
     ),
-    updateMeetingTemplate: isTeamMember<'Mutation.updateMeetingTemplate'>(
-      'args.meetingId',
-      'newMeetings'
-    ),
     updateNewCheckInQuestion: isTeamMember<'Mutation.updateNewCheckInQuestion'>(
       'args.meetingId',
       'newMeetings'
@@ -720,10 +716,11 @@ const permissionMap: PermissionMap<Resolvers> = {
     smartTitle: isSuperUser,
     voterIds: isSuperUser
   },
-  // Anyone handed a Team gets its identity and their own viewer-relative fields. The rest of the org
-  // also gets the billing basics, and an org leader can administer its members. Everything that
-  // describes how the team works is for the team. scale/scales stay open because the activity
-  // library reads them off MeetingTemplate.team for org- & public-scoped templates.
+  // Anyone handed a Team gets its identity and whether they are on it, lead it or are its org admin.
+  // The rest of the org also gets the billing basics, and an org leader can administer its members.
+  // Everything that describes how the team works is for the team. So is viewerTeamMember, because it
+  // leads to the team's tasks and meetings. scale/scales stay open because the activity library
+  // reads them off MeetingTemplate.team for org- & public-scoped templates.
   Team: {
     '*': redactUnless(or(isSuperUser, isTeamMember<'Team.id'>('source.id'))),
     autoJoin: isOnTeamOrg,
@@ -762,8 +759,7 @@ const permissionMap: PermissionMap<Resolvers> = {
         isViewerOnOrg<'Team.teamMembersCount'>('source.orgId')
       )
     ),
-    tier: isOnTeamOrg,
-    viewerTeamMember: allow
+    tier: isOnTeamOrg
   },
   RetrospectiveMeeting: {
     viewerInspirationIssues:
@@ -778,10 +774,23 @@ const permissionMap: PermissionMap<Resolvers> = {
     )
   },
   TeamMember: {
-    integrations: isUserViewer<'TeamMember.integrations'>('source.userId'),
+    integrations: and(
+      isUserViewer<'TeamMember.integrations'>('source.userId'),
+      isTeamMember<'TeamMember.integrations'>('source.teamId')
+    ),
+    meetingMember: redactUnless(
+      or(isSuperUser, isTeamMemberOfMeeting<'TeamMember.meetingMember'>('args.meetingId'))
+    ),
     prevUsedRepoIntegrations: isTeamMember<'TeamMember.prevUsedRepoIntegrations'>('source.teamId'),
-    repoIntegrations: isUserViewer<'TeamMember.repoIntegrations'>('source.userId'),
-    services: isUserViewer<'TeamMember.services'>('source.userId')
+    repoIntegrations: and(
+      isUserViewer<'TeamMember.repoIntegrations'>('source.userId'),
+      isTeamMember<'TeamMember.repoIntegrations'>('source.teamId')
+    ),
+    services: and(
+      isUserViewer<'TeamMember.services'>('source.userId'),
+      isTeamMember<'TeamMember.services'>('source.teamId')
+    ),
+    tasks: redactUnless(or(isSuperUser, isTeamMember<'TeamMember.tasks'>('source.teamId')))
   },
   // Reports reach a result stage without going through its meeting, so the fields that lead into the
   // meeting stay with the team: org leaders read the results, never the meeting or its discussion

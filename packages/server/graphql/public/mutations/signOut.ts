@@ -7,7 +7,7 @@ const signOut: MutationResolvers['signOut'] = async (_source, {}, context) => {
   const {authToken} = context
   if (authToken?.jti) {
     await blacklistJWTSession(authToken.jti)
-    await revalidateYjsConnections({userIds: [authToken.sub]})
+    await revalidateYjsConnections({userIds: [authToken.sub], hasEndedSession: true})
   }
   unsetAuthCookie(context)
   return true

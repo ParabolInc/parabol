@@ -198,8 +198,8 @@ test('Nobody can join a public team once its last member leaves', async () => {
 
   expect(joinTeamRes.errors).toEqual([
     expect.objectContaining({
-      message: 'The team has been archived',
-      extensions: expect.objectContaining({code: 'CONFLICT'})
+      message: 'Team not found',
+      extensions: expect.objectContaining({code: 'NOT_FOUND'})
     })
   ])
   expect(await getTeam(publicTeamId)).toEqual({isArchived: true, activeMembers: []})

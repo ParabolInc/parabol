@@ -3,11 +3,12 @@ import {useState} from 'react'
 import {useFragment} from 'react-relay'
 import {PersonAdd} from '~/ui/icons'
 import type {AddTeamMemberAvatarButton_teamMembers$key} from '../__generated__/AddTeamMemberAvatarButton_teamMembers.graphql'
+import {TeamHealthDemo} from '../modules/demo/teamHealthDemoIds'
+import {RetroDemo} from '../types/constEnums'
 import {cn} from '../ui/cn'
 import {Tooltip} from '../ui/Tooltip/Tooltip'
 import {TooltipContent} from '../ui/Tooltip/TooltipContent'
 import {TooltipTrigger} from '../ui/Tooltip/TooltipTrigger'
-import isDemoRoute from '../utils/isDemoRoute'
 import lazyPreload from '../utils/lazyPreload'
 
 interface Props {
@@ -35,6 +36,7 @@ const AddTeamMemberAvatarButton = (props: Props) => {
     teamMembersRef
   )
   const isMeeting = !!meetingId
+  const isDemo = meetingId === RetroDemo.MEETING_ID || meetingId === TeamHealthDemo.MEETING_ID
   const [isOpen, setIsOpen] = useState(false)
   return (
     <>
@@ -54,7 +56,7 @@ const AddTeamMemberAvatarButton = (props: Props) => {
         </TooltipTrigger>
         <TooltipContent>Invite to Team</TooltipContent>
       </Tooltip>
-      {isDemoRoute() ? (
+      {isDemo ? (
         <AddTeamMemberModalDemo isOpen={isOpen} onClose={() => setIsOpen(false)} />
       ) : (
         <AddTeamMemberModal
