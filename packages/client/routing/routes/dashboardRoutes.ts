@@ -62,6 +62,8 @@ export const meetingsRoute = createRoute({
 export const meetingsIdleRoute = createRoute({
   getParentRoute: () => dashboardLayoutRoute,
   path: 'meetings/idle',
+  // the page always asks for fresh data, so a preload would only fetch it twice
+  preload: false,
   loader: async ({context: {atmosphere, queryRefs}}) => {
     const queryRef = await queryRefs.load<IdleMeetingsRouteQuery>(
       idleMeetingsRouteQuery,
@@ -118,6 +120,8 @@ export const makePageRoute = createRoute({
 export const pageRoute = createRoute({
   getParentRoute: () => dashboardLayoutRoute,
   path: 'pages/$pageSlug',
+  // opening pages is rate limited per user, so only a visit spends one
+  preload: false,
   // A public page loads signed out too
   loader: async ({context: {atmosphere, queryRefs}, params: {pageSlug}}) => {
     // The slug ends in the page's code, after a readable title

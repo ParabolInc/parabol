@@ -40,7 +40,13 @@ const TimelineEventTeamCreated = (props: Props) => {
         ) : (
           <>
             {'Visit your '}
-            <StyledLink className='font-semibold' to='/team/$teamId/tasks' params={{teamId}}>
+            <StyledLink
+              className='font-semibold'
+              to='/team/$teamId/tasks'
+              params={{teamId}}
+              // a team's tasks can be large, and the pointer often rests here while reading the timeline
+              preload={false}
+            >
               team dashboard
             </StyledLink>
           </>

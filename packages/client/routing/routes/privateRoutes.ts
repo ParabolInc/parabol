@@ -272,6 +272,8 @@ const requireSupportStaff = ({context: {atmosphere}}: {context: {atmosphere: Atm
 export const adminSupportRoute = createRoute({
   getParentRoute: () => privateLayoutRoute,
   path: 'admin/support',
+  // the inbox always asks for fresh data, so a preload would only fetch it twice
+  preload: false,
   beforeLoad: requireSupportStaff,
   loaderDeps: ({search}) => ({search}),
   loader: async ({context: {queryRefs}, location}) => ({
@@ -303,6 +305,7 @@ export const adminSupportIndexRoute = createRoute({
 export const adminSupportThreadRoute = createRoute({
   getParentRoute: () => adminSupportRoute,
   path: '$threadId',
+  preload: false,
   loader: async ({context: {queryRefs}, params: {threadId}}) => ({
     queryRef: await queryRefs.load<StaffThreadViewQuery>(
       staffThreadViewQuery,
