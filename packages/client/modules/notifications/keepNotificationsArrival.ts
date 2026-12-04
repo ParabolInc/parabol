@@ -1,10 +1,8 @@
 import type {HistoryState, ParsedLocation} from '@tanstack/react-router'
+import getNotificationsArrivalKey from './getNotificationsArrivalKey'
 
-const keepNotificationsArrival = ({
-  notificationsArrivalKey,
-  __TSR_key
-}: ParsedLocation['state']): HistoryState => ({
-  notificationsArrivalKey: notificationsArrivalKey ?? __TSR_key
+const keepNotificationsArrival = (state: ParsedLocation['state']): HistoryState => ({
+  notificationsArrivalKey: getNotificationsArrivalKey(state)
 })
 
 export default keepNotificationsArrival

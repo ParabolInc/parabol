@@ -55,11 +55,12 @@ const makeNotification = (id: string, status: NotificationStatusEnum): InboxNoti
 
 const makeInbox = (
   unreadNotificationCount: number,
-  displayedNotifications: readonly InboxNotification[] = []
+  displayedNotifications: readonly InboxNotification[] = [],
+  isFiltered = false
 ): InboxView => ({
   unreadNotificationCount,
-  filters: {query: ''},
-  isFiltered: false,
+  filters: {query: isFiltered ? 'maya' : ''},
+  isFiltered,
   refineInbox: jest.fn(),
   clearInboxFilters: jest.fn(),
   sections: {unread: displayedNotifications, read: []},
@@ -169,5 +170,35 @@ test('hands focus to the Inbox tab once per use of Mark all read', async () => {
   act(() => inboxTab.blur())
   await render(makeInbox(1))
   await render(makeInbox(0))
+  expect(document.activeElement).toBe(document.body)
+})
+
+test('hides Mark all read while filtered and no shown row is unread', async () => {
+  await renderHeader(makeInbox(3, [makeNotification('n1', 'READ')], true))
+  expect(getMarkAllReadButton()).toBeUndefined()
+})
+
+test('shows Mark all read while filtered and one shown row is unread', async () => {
+  await renderHeader(
+    makeInbox(1, [makeNotification('n1', 'READ'), makeNotification('n2', 'UNREAD')], true)
+  )
+  expect(getMarkAllReadButton()).toBeDefined()
+})
+
+test('while filtered, Mark all read marks the shown unread rows and releases the shown rows', async () => {
+  const shownRows = [makeNotification('n2', 'UNREAD'), makeNotification('n1', 'READ')]
+  await renderHeader(makeInbox(5, shownRows, true))
+  await act(async () => getMarkAllReadButton()!.click())
+  const [{variables, onCompleted}] = mockExecute.mock.calls[0]!
+  expect(variables).toEqual({notificationIds: ['n2'], status: 'READ'})
+  onCompleted({}, null)
+  expect(releaseHeldUnreadIds).toHaveBeenCalledWith(['n2', 'n1'])
+})
+
+test('a search that hides every unread row moves no focus', async () => {
+  const {render} = await renderHeader(makeInbox(1, [makeNotification('n1', 'UNREAD')]))
+  expect(getMarkAllReadButton()).toBeDefined()
+  await render(makeInbox(1, [], true))
+  expect(getMarkAllReadButton()).toBeUndefined()
   expect(document.activeElement).toBe(document.body)
 })

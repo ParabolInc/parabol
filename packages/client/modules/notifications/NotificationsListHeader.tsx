@@ -13,12 +13,16 @@ interface Props {
 const NotificationsListHeader = ({inbox}: Props) => {
   const {
     unreadNotificationCount,
+    isFiltered,
     displayedNotifications,
     newestLoadedCreatedAt,
     releaseHeldUnreadIds
   } = inbox
   const atmosphere = useAtmosphere()
-  const isMarkAllReadShown = unreadNotificationCount > 0 && !isImpersonationSession(atmosphere)
+  const hasUnreadToMark = isFiltered
+    ? displayedNotifications.some(({status}) => status === 'UNREAD')
+    : unreadNotificationCount > 0
+  const isMarkAllReadShown = hasUnreadToMark && !isImpersonationSession(atmosphere)
   const [hasUsedMarkAllRead, setHasUsedMarkAllRead] = useState(false)
   const isFocusHolderShown = isMarkAllReadShown || !hasUsedMarkAllRead
   const inboxTabRef = useFocusRescue<HTMLButtonElement>(isFocusHolderShown)
@@ -32,6 +36,8 @@ const NotificationsListHeader = ({inbox}: Props) => {
       <div className='flex items-center gap-1 pr-1'>
         {isMarkAllReadShown && (
           <MarkAllReadButton
+            isFiltered={isFiltered}
+            displayedNotifications={displayedNotifications}
             newestLoadedCreatedAt={newestLoadedCreatedAt}
             onMarkStarted={() => setHasUsedMarkAllRead(true)}
             onMarked={releaseDisplayedRows}
