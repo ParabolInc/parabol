@@ -36,6 +36,7 @@ const verifiedInvitationResolver: QueryResolvers['verifiedInvitation'] = async (
     .selectFrom('TeamInvitation')
     .selectAll()
     .where('token', '=', token)
+    .where('isMassInvite', '=', false)
     .limit(1)
     .executeTakeFirst()
 
@@ -58,10 +59,12 @@ const verifiedInvitationResolver: QueryResolvers['verifiedInvitation'] = async (
   const meetingName = bestMeeting?.name ?? null
 
   // if the inviter is not in our system anymore, their invites should be expired, too
-  if (!inviter) {
+  if (!inviter || team.isArchived) {
     return {
       errorType: InvitationTokenError.EXPIRED,
-      teamName: team.name
+      teamName: team.name,
+      inviterName: inviter?.preferredName,
+      inviterEmail: inviter?.email
     }
   }
 

@@ -1,8 +1,10 @@
 import faker from 'faker'
+import ms from 'ms'
 import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
 import {
   acceptTeamInvitation,
+  getOrgMembership,
   getTestDomain,
   getTestEmail,
   SIGNUP_WITH_PASSWORD_MUTATION,
@@ -28,8 +30,8 @@ const INVITE_TO_TEAM_MUTATION = `
 `
 
 const ACCEPT_TEAM_INVITATION_MUTATION = `
-  mutation AcceptTeamInvitation($invitationToken: ID!) {
-    acceptTeamInvitation(invitationToken: $invitationToken) {
+  mutation AcceptTeamInvitation($invitationToken: ID!, $notificationId: ID) {
+    acceptTeamInvitation(invitationToken: $invitationToken, notificationId: $notificationId) {
       team {
         id
       }
@@ -54,6 +56,71 @@ const getInvitationToken = async (email: string, teamId: string) => {
     .where('teamId', '=', teamId)
     .executeTakeFirstOrThrow()
   return token
+}
+
+const setInvitationExpiry = (invitationToken: string, expiresAt: Date) =>
+  getKysely()
+    .updateTable('TeamInvitation')
+    .set({expiresAt})
+    .where('token', '=', invitationToken)
+    .execute()
+
+const getNotificationId = async (
+  userId: string,
+  teamId: string,
+  type: 'TEAM_INVITATION' | 'KICKED_OUT'
+) => {
+  const {id} = await getKysely()
+    .selectFrom('Notification')
+    .select('id')
+    .where('userId', '=', userId)
+    .where('teamId', '=', teamId)
+    .where('type', '=', type)
+    .executeTakeFirstOrThrow()
+  return id
+}
+
+const removeTeamMember = async (cookie: string, teamId: string, userId: string) => {
+  const removalResponse = await sendPublic({
+    query: `
+      mutation RemoveTeamMember($teamId: ID!, $userId: ID!) {
+        removeTeamMember(teamId: $teamId, userId: $userId) {
+          __typename
+        }
+      }
+    `,
+    variables: {teamId, userId},
+    cookie
+  })
+  expect(removalResponse).toMatchObject({
+    data: {removeTeamMember: {__typename: 'RemoveTeamMemberPayload'}}
+  })
+}
+
+const EXPIRED_ERROR = {
+  message: 'The invitation has expired',
+  extensions: {code: 'CONFLICT'}
+}
+
+const NOT_VALID_ERROR = {
+  message: 'The invitation is not valid',
+  extensions: {code: 'NOT_FOUND'}
+}
+
+const expectAcceptRefused = async (
+  cookie: string,
+  invitationToken: string,
+  notificationIds: string[],
+  error: typeof EXPIRED_ERROR
+) => {
+  for (const notificationId of [undefined, ...notificationIds]) {
+    const acceptResponse = await sendPublic({
+      query: ACCEPT_TEAM_INVITATION_MUTATION,
+      variables: {invitationToken, notificationId},
+      cookie
+    })
+    expect(acceptResponse).toMatchObject({data: null, errors: [error]})
+  }
 }
 
 test('Invite to team, works for ordinary email domain', async () => {
@@ -524,6 +591,23 @@ test('Accepting an invitation again returns the team', async () => {
   expect(acceptedAgain.data).toEqual({acceptTeamInvitation: {team: {id: teamId}}})
 })
 
+test('An accepted invitation still opens the team after its expiry date', async () => {
+  const [user1, user2] = await Promise.all([signUp(), signUp()])
+  const {cookie: user1Cookie, teamId} = user1
+  await inviteToTeam(user1Cookie, teamId, [user2.email])
+  const invitationToken = await getInvitationToken(user2.email, teamId)
+  const {cookie: memberCookie} = await acceptTeamInvitation(teamId, user2)
+  await setInvitationExpiry(invitationToken, new Date(Date.now() - ms('1d')))
+
+  const acceptResponse = await sendPublic({
+    query: ACCEPT_TEAM_INVITATION_MUTATION,
+    variables: {invitationToken},
+    cookie: memberCookie
+  })
+  expect(acceptResponse.errors).toBeUndefined()
+  expect(acceptResponse.data).toEqual({acceptTeamInvitation: {team: {id: teamId}}})
+})
+
 test('Accepting an invitation while signed out fails with UNAUTHENTICATED', async () => {
   const {cookie, teamId} = await signUp()
   const email = getTestEmail()
@@ -538,7 +622,7 @@ test('Accepting an invitation while signed out fails with UNAUTHENTICATED', asyn
 
 test('Accepted invite token cannot be reused after leaving the team', async () => {
   const [user1, user2] = await Promise.all([signUp(), signUp()])
-  const {cookie: user1Cookie, teamId} = user1
+  const {cookie: user1Cookie, teamId, orgId} = user1
   const {cookie: user2Cookie, userId: user2Id, email: user2Email} = user2
 
   // User1 invites user2 to their team
@@ -546,27 +630,11 @@ test('Accepted invite token cannot be reused after leaving the team', async () =
   const token = await getInvitationToken(user2Email, teamId)
 
   // User2 accepts the invite and joins the team
-  const acceptResult = await sendPublic({
-    query: ACCEPT_TEAM_INVITATION_MUTATION,
-    variables: {invitationToken: token},
-    cookie: user2Cookie
-  })
-
-  expect(acceptResult).toMatchObject({data: {acceptTeamInvitation: {team: {id: teamId}}}})
+  const {cookie: memberCookie} = await acceptTeamInvitation(teamId, user2)
 
   // User2 leaves the team
-  const left = await sendPublic({
-    query: `
-      mutation RemoveTeamMember($teamId: ID!, $userId: ID!) {
-        removeTeamMember(teamId: $teamId, userId: $userId) {
-          __typename
-        }
-      }
-    `,
-    variables: {teamId, userId: user2Id},
-    cookie: user2Cookie
-  })
-  expect(left.errors).toBeUndefined()
+  await removeTeamMember(memberCookie, teamId, user2Id)
+  expect(await getOrgMembership(user2Id, orgId)).toEqual({isOnOrg: true, teamIds: []})
 
   // User2 tries to accept the same invite token again — should fail
   const reAcceptResult = await sendPublic({
@@ -579,6 +647,58 @@ test('Accepted invite token cannot be reused after leaving the team', async () =
     data: null,
     errors: [{message: 'The invitation has already been accepted', extensions: {code: 'CONFLICT'}}]
   })
+})
+
+test('Invitations to an archived team cannot be accepted', async () => {
+  const [owner, invitee] = await Promise.all([signUp(), signUp()])
+  const {cookie, teamId, orgId} = owner
+  await inviteToTeam(cookie, teamId, [invitee.email])
+  const invitationToken = await getInvitationToken(invitee.email, teamId)
+  const notificationId = await getNotificationId(invitee.userId, teamId, 'TEAM_INVITATION')
+
+  const archiveResponse = await sendPublic({
+    query: `
+      mutation ArchiveTeam($teamId: ID!) {
+        archiveTeam(teamId: $teamId) {
+          team {
+            id
+            isArchived
+          }
+        }
+      }
+    `,
+    variables: {teamId},
+    cookie
+  })
+  expect(archiveResponse).toMatchObject({
+    data: {archiveTeam: {team: {id: teamId, isArchived: true}}}
+  })
+  await expectAcceptRefused(invitee.cookie, invitationToken, [notificationId], EXPIRED_ERROR)
+
+  await setInvitationExpiry(invitationToken, new Date(Date.now() + ms('1d')))
+  await expectAcceptRefused(invitee.cookie, invitationToken, [notificationId], NOT_VALID_ERROR)
+  expect(await getOrgMembership(invitee.userId, orgId)).toEqual({isOnOrg: false, teamIds: []})
+})
+
+test('Pending invites expire when the last member leaves and stay expired if the team is unarchived', async () => {
+  const [owner, invitee] = await Promise.all([signUp(), signUp()])
+  const {cookie, userId, teamId, orgId} = owner
+  await inviteToTeam(cookie, teamId, [invitee.email])
+  const invitationToken = await getInvitationToken(invitee.email, teamId)
+  const notificationId = await getNotificationId(invitee.userId, teamId, 'TEAM_INVITATION')
+
+  await removeTeamMember(cookie, teamId, userId)
+  const unarchivedTeam = await getKysely()
+    .updateTable('Team')
+    .set({isArchived: false})
+    .where('id', '=', teamId)
+    .where('isArchived', '=', true)
+    .returning('id')
+    .executeTakeFirst()
+  expect(unarchivedTeam).toEqual({id: teamId})
+
+  await expectAcceptRefused(invitee.cookie, invitationToken, [notificationId], EXPIRED_ERROR)
+  expect(await getOrgMembership(invitee.userId, orgId)).toEqual({isOnOrg: false, teamIds: []})
 })
 
 test('Pending invites are invalidated when user is removed from org', async () => {
@@ -626,16 +746,12 @@ test('Pending invites are invalidated when user is removed from org', async () =
   })
 
   // user2 tries to accept the still-pending invite for team2 — should fail because it was expired on removal
-  const reAcceptResult = await sendPublic({
-    query: ACCEPT_TEAM_INVITATION_MUTATION,
-    variables: {invitationToken: pendingToken},
-    cookie: user2Cookie
-  })
-
-  expect(reAcceptResult).toMatchObject({
-    data: null,
-    errors: [{message: 'The invitation has expired', extensions: {code: 'CONFLICT'}}]
-  })
+  const notificationIds = [
+    await getNotificationId(user2Id, team2Id, 'TEAM_INVITATION'),
+    await getNotificationId(user2Id, team1Id, 'KICKED_OUT')
+  ]
+  await expectAcceptRefused(user2Cookie, pendingToken, notificationIds, EXPIRED_ERROR)
+  expect(await getOrgMembership(user2Id, orgId)).toEqual({isOnOrg: false, teamIds: []})
 })
 
 const createInviteLink = async (cookie: string, teamId: string) => {

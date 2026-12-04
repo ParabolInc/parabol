@@ -1,4 +1,6 @@
 import {sql} from 'kysely'
+import ms from 'ms'
+import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
 import {acceptTeamInvitation, sendPublic, signUp} from './common'
 
@@ -125,4 +127,39 @@ test('Removing every member of a team at once archives it', async () => {
     .where('id', '=', teamId)
     .executeTakeFirstOrThrow()
   expect(team.isArchived).toBe(true)
+})
+
+test('Removing someone expires their pending invitations to this org, even when all its teams are archived', async () => {
+  const [owner, otherOrgOwner, member] = await Promise.all([signUp(), signUp(), signUp()])
+  const {cookie, orgId} = owner
+  const {userId, email} = member
+  const pg = getKysely()
+  await pg.insertInto('OrganizationUser').values({id: generateUID(), orgId, userId}).execute()
+  await pg.updateTable('Team').set({isArchived: true}).where('orgId', '=', orgId).execute()
+  await pg
+    .insertInto('TeamInvitation')
+    .values(
+      [owner, otherOrgOwner].map((inviter) => ({
+        id: generateUID(),
+        email,
+        invitedBy: inviter.userId,
+        teamId: inviter.teamId,
+        token: generateUID(),
+        expiresAt: new Date(Date.now() + ms('1d'))
+      }))
+    )
+    .execute()
+
+  await removeOrgUsers(cookie, orgId, [userId])
+
+  const invitations = await pg
+    .selectFrom('TeamInvitation')
+    .select(['teamId', sql<boolean>`"expiresAt" <= CURRENT_TIMESTAMP`.as('isExpired')])
+    .where('email', '=', email)
+    .orderBy('expiresAt')
+    .execute()
+  expect(invitations).toEqual([
+    {teamId: owner.teamId, isExpired: true},
+    {teamId: otherOrgOwner.teamId, isExpired: false}
+  ])
 })
