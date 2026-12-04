@@ -10,6 +10,9 @@ interface Input {
   notifications: readonly InboxNotification[]
 }
 
+const reviewOverBarePage = Symbol('reviewOverBarePage')
+type ArrivedLocationKey = string | null | undefined | typeof reviewOverBarePage
+
 const getBarePageLocationKey = (location: ParsedLocation | undefined) => {
   if (!isNotificationsPageLocation(location)) return undefined
   if (getSelectedNotificationId(location.searchStr) !== null) return undefined
@@ -25,13 +28,26 @@ const useSelectNewestUnreadOnArrival = ({isWide, notifications}: Input) => {
     select: ({location, resolvedLocation}) =>
       isNotificationsPageLocation(location) ? getBarePageLocationKey(resolvedLocation) : undefined
   })
-  const arrivedLocationKeyRef = useRef<string | null | undefined>(undefined)
-  const [arrivedLocationKey, setArrivedLocationKey] = useState<string | null | undefined>(undefined)
+  const isReviewOverBarePage = useRouterState({
+    select: ({resolvedLocation}) =>
+      !!resolvedLocation?.maskedLocation &&
+      getBarePageLocationKey({...resolvedLocation, maskedLocation: undefined}) !== undefined
+  })
+  const arrivedLocationKeyRef = useRef<ArrivedLocationKey>(undefined)
+  const [arrivedLocationKey, setArrivedLocationKey] = useState<ArrivedLocationKey>(undefined)
   useEffect(() => {
-    if (!isWide || resolvedBareLocationKey === undefined) return
+    if (!isWide) return
+    if (isReviewOverBarePage) {
+      arrivedLocationKeyRef.current = reviewOverBarePage
+      setArrivedLocationKey(reviewOverBarePage)
+      return
+    }
+    if (resolvedBareLocationKey === undefined) return
     if (arrivedLocationKeyRef.current === resolvedBareLocationKey) return
+    const isLeavingReview = arrivedLocationKeyRef.current === reviewOverBarePage
     arrivedLocationKeyRef.current = resolvedBareLocationKey
     setArrivedLocationKey(resolvedBareLocationKey)
+    if (isLeavingReview) return
     const newestUnreadId = getNewestUnreadNotificationId(notifications)
     if (!newestUnreadId) return
     navigate({
@@ -39,8 +55,13 @@ const useSelectNewestUnreadOnArrival = ({isWide, notifications}: Input) => {
       search: (prev) => ({...prev, notification: newestUnreadId}),
       replace: true
     })
-  }, [isWide, resolvedBareLocationKey, notifications, navigate])
-  return isWide && bareLocationKey !== undefined && bareLocationKey !== arrivedLocationKey
+  }, [isWide, isReviewOverBarePage, resolvedBareLocationKey, notifications, navigate])
+  return (
+    isWide &&
+    bareLocationKey !== undefined &&
+    arrivedLocationKey !== reviewOverBarePage &&
+    bareLocationKey !== arrivedLocationKey
+  )
 }
 
 export default useSelectNewestUnreadOnArrival

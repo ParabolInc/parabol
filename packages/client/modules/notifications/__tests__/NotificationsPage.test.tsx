@@ -545,13 +545,22 @@ test('a resize to 1024 px while a navigation away loads selects nothing', async 
   expect(mockPaneMounts).toEqual([])
 })
 
-test('opening the join-request review on a bare wide page with unread notifications is not an arrival', async () => {
+const openReviewOverPickPrompt = async () => {
   const {router} = await renderPage({isWide: true, notifications: readNotifications})
   await changeInbox([makeNotification('n9', 'UNREAD'), ...readNotifications])
   await act(async () => {
     openRequestToJoinOrgReview(router.navigate, 'request1')
     await sleep(10)
   })
+  return {router}
+}
+
+const closeReviewWithCancel = (router: ReturnType<typeof createTestRouter>) =>
+  router.navigate({to: '.', params: true, search: true, hash: true, replace: true})
+const closeReviewWithBack = (router: ReturnType<typeof createTestRouter>) => router.history.back()
+
+test('opening the join-request review on a bare wide page with unread notifications is not an arrival', async () => {
+  const {router} = await openReviewOverPickPrompt()
   const {location} = router.state
   expect(location.href).toBe('/notifications')
   expect(location.maskedLocation?.pathname).toBe('/organization-join-request/request1')
@@ -559,6 +568,39 @@ test('opening the join-request review on a bare wide page with unread notificati
   expect(getPane()).toBeNull()
   expect(mockPaneMounts).toEqual([])
   expect(getPaneColumn().contains(getPickPrompt())).toBe(true)
+})
+
+test.each([
+  {closing: 'with its Cancel', closeReview: closeReviewWithCancel},
+  {closing: 'with browser Back', closeReview: closeReviewWithBack}
+])(
+  'closing the join-request review $closing on a bare wide page with unread notifications selects and marks nothing',
+  async ({closeReview}) => {
+    const {router} = await openReviewOverPickPrompt()
+    await act(async () => {
+      await closeReview(router)
+      await sleep(10)
+    })
+    const {location} = router.state
+    expect(location.href).toBe('/notifications')
+    expect(location.maskedLocation).toBeUndefined()
+    expect(getPane()).toBeNull()
+    expect(mockPaneMounts).toEqual([])
+    expect(getPaneColumn().contains(getPickPrompt())).toBe(true)
+    expect(mockPickPrompt.mounts).toBe(1)
+  }
+)
+
+test('a navigation to the bare page after the review closed selects the newest unread again', async () => {
+  const {router} = await openReviewOverPickPrompt()
+  await act(async () => {
+    await closeReviewWithCancel(router)
+    await sleep(10)
+  })
+  await clickAndSettle(getRow('n1'))
+  await goToBarePage(router)
+  expect(router.state.location.href).toBe('/notifications?notification=n9')
+  expect(mockPaneMounts).toEqual(['n1', 'n9'])
 })
 
 test('wires the Inbox tab and its panel to each other', async () => {

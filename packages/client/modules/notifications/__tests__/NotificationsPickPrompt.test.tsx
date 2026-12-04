@@ -28,6 +28,17 @@ test('asks the viewer to pick a notification, with nothing to click', () => {
   expect(container.querySelectorAll('a, button')).toHaveLength(0)
 })
 
+test('renders the caught-up pane’s layout with only the prompt', () => {
+  expect(container.innerHTML).toBe(
+    '<div class="m-auto flex min-h-0 flex-col px-6 py-3 items-center text-center">' +
+      '<div class="mx-auto my-[14px] w-40 text-center min-[380px]:w-[260px]">' +
+      '<img class="h-auto w-4/5 dark:brightness-[.94]" alt="" src="discussions.png"></div>' +
+      '<p class="m-0 max-w-80 text-fg-secondary text-sm leading-5">' +
+      'Pick a notification on the left to see it here.</p>' +
+      '</div>'
+  )
+})
+
 test('uses the caught-up pane’s centred layout and decorative illustration', () => {
   const prompt = container.firstElementChild!
   expect(prompt.className).toBe('m-auto flex min-h-0 flex-col px-6 py-3 items-center text-center')
