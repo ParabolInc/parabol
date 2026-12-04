@@ -1106,24 +1106,10 @@ test('a held row hidden by a search is back in Unread when the search clears', a
   })
 })
 
-test('the open notification reads as not found once the viewer leaves its team, with a search on', async () => {
-  const {router} = await renderPage({
-    isWide: true,
-    notifications: searchableNotifications,
-    initialEntry: '/notifications?q=maya'
-  })
-  expect(getPane()!.getAttribute('data-pane')).toBe('n3')
-  mockInbox.leftTeamNotificationIds = new Set(['n3'])
-  await changeInbox(searchableNotifications.filter(({id}) => id !== 'n3'))
-  expect(router.state.location.search).toEqual({q: 'maya', notification: 'n3'})
-  expect(getPane()).toBeNull()
-  expect(getPaneColumn().textContent).toContain('That notification was not found.')
-  expect(getHotkeyHint()).toBeDefined()
-})
-
 const getFilterToggle = () =>
   container.querySelector<HTMLButtonElement>('button[aria-label="Search and filter Inbox"]')!
 const getSearchBox = () => container.querySelector<HTMLInputElement>('input[type=search]')!
+const getSearchBoxCount = () => container.querySelectorAll('input[type=search]').length
 const getUnreadHeading = () => getSectionHeadings().find((heading) => heading?.startsWith('Unread'))
 const getInboxTabText = () => container.querySelector('[role=tab][aria-selected=true]')!.textContent
 
@@ -1221,17 +1207,25 @@ test('a filtered mark releases only the shown rows, with the panel open', async 
   expect(getRowIdsBySection()).toEqual({Unread: ['n2'], 'Read · last 30 days': ['n1', 'n3']})
 })
 
-test('the open notification reads as not found once the viewer leaves its team, with the panel open', async () => {
-  const {router} = await renderPage({
-    isWide: true,
-    notifications: searchableNotifications,
-    initialEntry: '/notifications?q=maya'
-  })
-  await clickAndSettle(getFilterToggle())
-  expect(getPane()!.getAttribute('data-pane')).toBe('n3')
-  mockInbox.leftTeamNotificationIds = new Set(['n3'])
-  await changeInbox(searchableNotifications.filter(({id}) => id !== 'n3'))
-  expect(router.state.location.search).toEqual({q: 'maya', notification: 'n3'})
-  expect(getPane()).toBeNull()
-  expect(getPaneColumn().textContent).toContain('That notification was not found.')
-})
+test.each([
+  {panelState: 'closed', isPanelOpen: false},
+  {panelState: 'open', isPanelOpen: true}
+])(
+  'the open notification reads as not found once the viewer leaves its team, with a search on and the panel $panelState',
+  async ({isPanelOpen}) => {
+    const {router} = await renderPage({
+      isWide: true,
+      notifications: searchableNotifications,
+      initialEntry: '/notifications?q=maya'
+    })
+    if (isPanelOpen) await clickAndSettle(getFilterToggle())
+    expect(getSearchBoxCount()).toBe(isPanelOpen ? 1 : 0)
+    expect(getPane()!.getAttribute('data-pane')).toBe('n3')
+    mockInbox.leftTeamNotificationIds = new Set(['n3'])
+    await changeInbox(searchableNotifications.filter(({id}) => id !== 'n3'))
+    expect(router.state.location.search).toEqual({q: 'maya', notification: 'n3'})
+    expect(getPane()).toBeNull()
+    expect(getPaneColumn().textContent).toContain('That notification was not found.')
+    expect(getHotkeyHint()).toBeDefined()
+  }
+)

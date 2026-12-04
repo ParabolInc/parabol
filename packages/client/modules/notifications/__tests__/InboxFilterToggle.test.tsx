@@ -93,7 +93,9 @@ test('shows the dot only while closed and filtered', async () => {
   await renderToggle(false, true)
   const dot = getDot()!
   expect(dot.getAttribute('aria-hidden')).toBe('true')
-  expect(dot.className.split(' ')).toContain('bg-accent-active')
+  expect(dot.className.split(' ')).toEqual(
+    expect.arrayContaining(['bg-accent-active', 'ring-2', 'ring-surface-card'])
+  )
   await renderToggle(true, true)
   expect(getDot()).toBeNull()
   await renderToggle(false, false)

@@ -38,7 +38,7 @@ const InboxFilterToggle = ({isOpen, isFiltered, panelId, toggleRef, onToggle}: P
         {isFiltered && !isOpen && (
           <span
             aria-hidden
-            className='pointer-events-none absolute top-1 right-1 size-2 rounded-full bg-accent-active'
+            className='pointer-events-none absolute top-1 right-1 size-2 rounded-full bg-accent-active ring-2 ring-surface-card'
           />
         )}
       </Button>

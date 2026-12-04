@@ -152,7 +152,7 @@ test('closing the panel with a search on shows the dot and the Filtered-by line'
   expect(filteredByLine.compareDocumentPosition(tabPanel)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
 })
 
-test('no Filtered-by line while the panel is open or nothing is filtered', async () => {
+test('no Filtered-by line while nothing is filtered', async () => {
   await renderColumn('')
   expect(getFilteredByLine()).toBeUndefined()
   expect(getDot()).toBeNull()
@@ -160,6 +160,15 @@ test('no Filtered-by line while the panel is open or nothing is filtered', async
   expect(getFilteredByLine()).toBeUndefined()
   await toggleFilterPanel()
   expect(getFilteredByLine()).toBeUndefined()
+})
+
+test('no Filtered-by line or dot while the panel is open with a search on', async () => {
+  await renderColumn('Ana')
+  expect(getFilteredByLine()).not.toBeUndefined()
+  await toggleFilterPanel()
+  expect(getSearchBox()!.value).toBe('Ana')
+  expect(getFilteredByLine()).toBeUndefined()
+  expect(getDot()).toBeNull()
 })
 
 test('Clear in the Filtered-by line clears the filters and hands focus to the toggle', async () => {
