@@ -1,7 +1,20 @@
 import faker from 'faker'
 import createEmailVerification from '../email/createEmailVerification'
 import getKysely from '../postgres/getKysely'
-import {getTestDomain, getTestEmail, getUserTeams, sendIntranet, sendPublic} from './common'
+import {
+  getTestDomain,
+  getTestEmail,
+  getUserTeams,
+  sendIntranet,
+  sendPublic,
+  subscribeToNotifications
+} from './common'
+import {
+  NEW_TEAMMATE_EVENTS,
+  newTeamMemberOf,
+  tokenFor,
+  waitForSubscriptionPayload
+} from './notificationFixtures'
 
 const signUpVerified = async (email: string) => {
   const password = faker.internet.password()
@@ -71,6 +84,54 @@ const signUpVerified = async (email: string) => {
   }
 }
 
+// new users with a verified email at the domain join these teams
+const enableAutoJoin = async (
+  {orgId, teamIds, domain}: {orgId: string; teamIds: string[]; domain: string},
+  cookie: string
+) => {
+  const autoJoin = await sendPublic({
+    query: `
+      mutation AutoJoin($teamIds: [ID!]!) {
+        updateAutoJoin(teamIds: $teamIds, autoJoin: true) {
+          __typename
+        }
+      }
+    `,
+    variables: {
+      teamIds
+    },
+    cookie
+  })
+  expect(autoJoin).toMatchObject({
+    data: {
+      updateAutoJoin: {
+        __typename: 'UpdateAutoJoinPayload'
+      }
+    }
+  })
+
+  const approveDomains = await sendIntranet({
+    query: `
+      mutation ApprovedDomains($orgId: ID!, $emailDomains: [String!]!) {
+        addApprovedOrganizationDomains(orgId: $orgId, emailDomains: $emailDomains) {
+          __typename
+        }
+      }
+    `,
+    variables: {
+      orgId,
+      emailDomains: [domain]
+    }
+  })
+  expect(approveDomains).toMatchObject({
+    data: {
+      addApprovedOrganizationDomains: {
+        __typename: 'AddApprovedOrganizationDomainsPayload'
+      }
+    }
+  })
+}
+
 test('autoJoin on multiple teams does not create duplicate `OrganizationUser`s', async () => {
   const domain = getTestDomain('parabol.fun')
 
@@ -99,48 +160,7 @@ test('autoJoin on multiple teams does not create duplicate `OrganizationUser`s',
   })
 
   const teamIds = (await getUserTeams(userId)).map(({id}) => id)
-  const autoJoin = await sendPublic({
-    query: `
-      mutation AutoJoin($teamIds: [ID!]!) {
-        updateAutoJoin(teamIds: $teamIds, autoJoin: true) {
-          __typename
-        }
-      }
-    `,
-    variables: {
-      teamIds
-    },
-    cookie
-  })
-  expect(autoJoin).toMatchObject({
-    data: {
-      updateAutoJoin: {
-        __typename: 'UpdateAutoJoinPayload'
-      }
-    }
-  })
-
-  // enable email verification so the new user qualifies for autoJoin
-  const approveDomains = await sendIntranet({
-    query: `
-      mutation ApprovedDomains($orgId: ID!, $emailDomains: [String!]!) {
-        addApprovedOrganizationDomains(orgId: $orgId, emailDomains: $emailDomains) {
-          __typename
-        }
-      }
-    `,
-    variables: {
-      orgId,
-      emailDomains: [domain]
-    }
-  })
-  expect(approveDomains).toMatchObject({
-    data: {
-      addApprovedOrganizationDomains: {
-        __typename: 'AddApprovedOrganizationDomainsPayload'
-      }
-    }
-  })
+  await enableAutoJoin({orgId, teamIds, domain}, cookie)
 
   // sign up a new user with same domain and check number of `OrganizationUser`s
   const newEmail = getTestEmail(domain)
@@ -152,4 +172,27 @@ test('autoJoin on multiple teams does not create duplicate `OrganizationUser`s',
       id: orgId
     }
   ])
+})
+
+test('a new user who auto-joins a team is announced to their teammates', async () => {
+  const domain = getTestDomain('parabol.fun')
+  const {cookie, user, userId} = await signUpVerified(getTestEmail(domain))
+  const orgId = user.organizations[0].id
+  const teamId = user.teams[0].id
+  await enableAutoJoin({orgId, teamIds: [teamId], domain}, cookie)
+  const teammateSocket = await subscribeToNotifications(await tokenFor(userId), NEW_TEAMMATE_EVENTS)
+
+  const {userId: newUserId} = await signUpVerified(getTestEmail(domain))
+
+  expect(
+    await waitForSubscriptionPayload(
+      teammateSocket.waitFor,
+      'teamSubscription',
+      'AcceptTeamInvitationPayload'
+    )
+  ).toEqual({
+    teamMember: newTeamMemberOf(teamId, newUserId),
+    team: {id: teamId, name: expect.any(String), sortOrder: expect.any(String)}
+  })
+  teammateSocket.socket.close()
 })
