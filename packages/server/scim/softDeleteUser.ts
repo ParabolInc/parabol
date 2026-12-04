@@ -3,7 +3,7 @@ import removeFromOrg from '../graphql/mutations/helpers/removeFromOrg'
 import softDeleteUserHelper from '../graphql/mutations/helpers/softDeleteUser'
 import getKysely from '../postgres/getKysely'
 import {blacklistEveryJWT} from '../utils/blacklistJWT'
-import publishAuthTokens from './publishAuthTokens'
+import publishAuthTokens from '../utils/publishAuthTokens'
 import {SCIMContext} from './SCIMContext'
 import {getUserCategory} from './UserCategory'
 

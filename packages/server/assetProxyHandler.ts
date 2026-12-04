@@ -13,6 +13,7 @@ import {atlassianProxyHandler} from './integrations/jira/atlassianProxyHandler'
 import getKysely from './postgres/getKysely'
 import {getUserId} from './utils/authorization'
 import {CipherId} from './utils/CipherId'
+import checkBlacklistJWT from './utils/checkBlacklistJWT'
 import decodePlainPathSegments from './utils/decodePlainPathSegments'
 import {getActiveTeamIds} from './utils/getActiveTeamIds'
 import getAPIAuthToken from './utils/getAPIAuthToken'
@@ -150,8 +151,13 @@ export const assetProxyHandler = uWSAsyncHandler(async (res: HttpResponse, req: 
   const rawFilename = segmentMatch[4] ?? ''
 
   const bearerToken = getBearerToken(req.getHeader('authorization'))
-  const sessionAuthToken = getReqAuth(req)
-  if (!sessionAuthToken && bearerToken) {
+  const requestSessionToken = getReqAuth(req)
+  // a refreshed cookie still loads assets, like a socket's token, because checkAccess reads the database, not its teams
+  const sessionAuthToken =
+    requestSessionToken && !(await checkBlacklistJWT(requestSessionToken, true))
+      ? requestSessionToken
+      : null
+  if (!requestSessionToken && bearerToken) {
     const denialStatus = await getBearerDenialStatus(bearerToken, scope, scopeCode, assetType)
     if (denialStatus) {
       res.writeStatus(denialStatus).end()
