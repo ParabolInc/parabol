@@ -4,7 +4,8 @@ import MicrosoftManager from 'parabol-client/utils/MicrosoftManager'
 import makeAppURL from 'parabol-client/utils/makeAppURL'
 import {stringify} from 'querystring'
 import appOrigin from '../appOrigin'
-import logError from './logError'
+import type {OAuth2Error} from '../types/custom'
+import {OAuth2TokenError} from './OAuth2TokenError'
 
 interface OAuth2Response {
   access_token: string
@@ -57,10 +58,11 @@ export default class MicrosoftServerManager extends MicrosoftManager {
       },
       body: stringify(queryParams)
     })
-    const tokenJson = (await tokenRes.json()) as OAuth2Response
+    const tokenJson = (await tokenRes.json()) as OAuth2Response | OAuth2Error
     if ('error' in tokenJson) {
-      const errorMessage = (tokenJson.error as string) || `Received null OAuth2 Error from ${uri}`
-      logError(new Error(errorMessage))
+      const {error, error_description} = tokenJson
+      if (!error) throw new Error(`Received null OAuth2 Error from ${uri}`)
+      throw new OAuth2TokenError(error_description || error, error)
     }
     const {access_token: accessToken, id_token: idToken} = tokenJson
     const id = decode(idToken) as MicrosoftIDToken
