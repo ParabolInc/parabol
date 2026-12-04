@@ -170,6 +170,21 @@ test('a browser throw keeps its fingerprint when its line moves', () => {
   )
 })
 
+test('a browser frame no source map covered is keyed by its name, since its url can hold a meeting id', () => {
+  const inMeeting = (meetingId: string) =>
+    makeError("undefined is not an object (evaluating 'a.b')", [
+      `    at global code (https://action.parabol.co/meet/${meetingId}/reflect:1:2)`
+    ])
+  expect(getErrorFingerprint('parabol-client', inMeeting('VkUySaI1VK'))).toBe(
+    getErrorFingerprint('parabol-client', inMeeting('Vhc9eEPaXC'))
+  )
+  expect(
+    getTopClientAppFrame(
+      '    at h (https://action-files.parabol.co/production/build/app_ffffffff.js:1:5)'
+    )
+  ).toBe('h')
+})
+
 // issues are keyed by fingerprint, so a server error must keep the one it had
 test('a server error keeps its fingerprint', () => {
   expect(getErrorFingerprint('web', makeError('boom', [resolverFrame]))).toBe('680a550cf4399f23')

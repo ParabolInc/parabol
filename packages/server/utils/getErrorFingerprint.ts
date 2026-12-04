@@ -58,6 +58,7 @@ const MAX_RAW_MESSAGE_LENGTH = 1000
 const MAX_NORMALIZED_MESSAGE_LENGTH = 300
 const STACK_FRAME = /^\s*at (?:async )?(?:new )?([^\s(]+)(?: \[as [^\]]+\])? \((.+)\)$/
 const CLIENT_STACK_FRAME = /^\s*at (?:(.+?) \()?(.+?):\d+:\d+\)?$/
+const URL_LOCATION = /^[a-z][\w+.-]*:|:\/\//i
 const NON_APP_FRAME = /node:internal|node_modules|\/utils\/(Logger|logError)\.|^native$/
 // A browser's stack also holds the reporter's own frames, webpack's runtime and scripts an extension injected.
 // Their names change with the browser, the release or the extension, so taking one splits an error into many.
@@ -96,13 +97,17 @@ export const getTopAppFrameFunction = (stack: string | undefined) => {
 }
 
 // symbolicateClientStack names a frame after the token that threw, such as the property it read, or leaves it unnamed,
-// so the frame's file tells crashes in different code apart. Its line and column move from release to release
+// so the frame's file tells crashes in different code apart. Its line and column move from release to release.
+// A frame no source map covered keeps a url, which can hold a meeting id or a release's hash, so it keeps its name alone
 export const getTopClientAppFrame = (stack: string | undefined) => {
   for (const line of stack?.split('\n') ?? []) {
     const [, functionName, fileName] = line.match(CLIENT_STACK_FRAME) ?? []
-    if (fileName && !NON_APP_FRAME.test(fileName) && !NON_APP_CLIENT_FRAME.test(fileName)) {
+    if (!fileName || NON_APP_FRAME.test(fileName) || NON_APP_CLIENT_FRAME.test(fileName)) continue
+    if (!URL_LOCATION.test(fileName)) {
       return functionName ? `${functionName} (${fileName})` : fileName
     }
+    const unmappedFrame = line.match(STACK_FRAME)
+    if (unmappedFrame) return unmappedFrame[1]
   }
   return undefined
 }
