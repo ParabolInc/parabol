@@ -8,7 +8,7 @@ import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
 import getAccessibleText from '../../../utils/__tests__/getAccessibleText'
 import sleep from '../../../utils/sleep'
 
-let mockViewer: object
+let mockViewer: object | null
 let mockIsNotificationsEnabled: boolean
 
 jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
@@ -60,10 +60,13 @@ afterEach(async () => {
 const renderSidebar = async (
   isNotificationsEnabled: boolean,
   handleMenuClick: () => void = jest.fn(),
-  unreadNotificationCount = 0
+  unreadNotificationCount: number | null = 0
 ) => {
   mockIsNotificationsEnabled = isNotificationsEnabled
-  mockViewer = {unreadNotificationCount, lastMetAt: null, organizations: []}
+  mockViewer =
+    unreadNotificationCount === null
+      ? null
+      : {unreadNotificationCount, lastMetAt: null, organizations: []}
   const router = createTestRouter({
     routes: {
       '/meetings': (
@@ -89,7 +92,21 @@ test('flagged people get Notifications after Activities, with the count the serv
     'My Settings',
     'Sign Out',
     'Activities',
-    'Notifications7 unread',
+    'Notifications 7 unread',
+    'History',
+    'Tasks',
+    'Reports',
+    'Add a Team'
+  ])
+})
+
+test('while the viewer loads, flagged people get Notifications without a count', async () => {
+  const links = await renderSidebar(true, jest.fn(), null)
+  expect(links.map((link) => getAccessibleText(link))).toEqual([
+    'My Settings',
+    'Sign Out',
+    'Activities',
+    'Notifications',
     'History',
     'Tasks',
     'Reports',

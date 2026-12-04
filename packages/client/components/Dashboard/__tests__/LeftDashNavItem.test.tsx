@@ -58,18 +58,19 @@ const getBadge = (link: HTMLElement) => link.querySelector('div[aria-hidden="tru
 
 test('draws the count after the label', async () => {
   const link = await renderNavItem({value: 3, label: '3 unread'})
-  expect(getAccessibleText(link)).toBe('Notifications3 unread')
+  expect(getAccessibleText(link)).toBe('Notifications 3 unread')
   const badge = getBadge(link)!
   expect(badge.textContent).toBe('3')
   expect(badge.className).toContain('bg-surface-selected')
   expect(badge.className).not.toContain('bg-tomato-500')
   expect(link.lastElementChild!.contains(badge)).toBe(true)
+  expect(link.lastElementChild!.tagName).toBe('DIV')
 })
 
 test('a count above 99 reads 99+ on screen and the full number to screen readers', async () => {
   const link = await renderNavItem({value: 120, label: '120 unread'})
   expect(getBadge(link)!.textContent).toBe('99+')
-  expect(link.querySelector('.sr-only')!.textContent).toBe('120 unread')
+  expect(link.querySelector('.sr-only')!.textContent).toBe(' 120 unread')
 })
 
 test('a count of zero draws nothing', async () => {

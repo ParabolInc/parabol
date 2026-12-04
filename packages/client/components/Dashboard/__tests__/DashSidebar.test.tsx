@@ -9,7 +9,7 @@ import getAccessibleText from '../../../utils/__tests__/getAccessibleText'
 import sleep from '../../../utils/sleep'
 import DashSidebar from '../DashSidebar'
 
-let mockViewer: object
+let mockViewer: object | null
 let mockIsNotificationsEnabled: boolean
 
 jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
@@ -58,9 +58,15 @@ afterEach(async () => {
   container.remove()
 })
 
-const renderNavItemTexts = async (isNotificationsEnabled: boolean, unreadNotificationCount = 0) => {
+const renderNavItemTexts = async (
+  isNotificationsEnabled: boolean,
+  unreadNotificationCount: number | null = 0
+) => {
   mockIsNotificationsEnabled = isNotificationsEnabled
-  mockViewer = {unreadNotificationCount, lastMetAt: null, organizations: []}
+  mockViewer =
+    unreadNotificationCount === null
+      ? null
+      : {unreadNotificationCount, lastMetAt: null, organizations: []}
   const router = createTestRouter({
     routes: {
       '/meetings': <DashSidebar isOpen viewerRef={{} as unknown as DashSidebar_viewer$key} />
@@ -77,7 +83,7 @@ const renderNavItemTexts = async (isNotificationsEnabled: boolean, unreadNotific
 test('flagged people get Notifications after Activities, with the count the server sends', async () => {
   expect(await renderNavItemTexts(true, 7)).toEqual([
     'Activities',
-    'Notifications7 unread',
+    'Notifications 7 unread',
     'Search',
     'History',
     'Tasks',
@@ -88,6 +94,18 @@ test('flagged people get Notifications after Activities, with the count the serv
 
 test('flagged people with nothing unread get Notifications without a count', async () => {
   expect(await renderNavItemTexts(true, 0)).toEqual([
+    'Activities',
+    'Notifications',
+    'Search',
+    'History',
+    'Tasks',
+    'Reports',
+    'Add a Team'
+  ])
+})
+
+test('while the viewer loads, flagged people get Notifications without a count', async () => {
+  expect(await renderNavItemTexts(true, null)).toEqual([
     'Activities',
     'Notifications',
     'Search',

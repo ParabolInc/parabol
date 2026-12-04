@@ -51,12 +51,12 @@ const LeftDashNavItem = forwardRef((props: Props, ref: Ref<HTMLDivElement>) => {
             <span className='pl-1'>{label}</span>
           </LeftNavItem>
           {count && count.value > 0 && (
-            <span className='ml-auto flex items-center pl-2'>
+            <div className='ml-auto flex items-center pl-2'>
               <Badge aria-hidden className='bg-surface-selected text-fg-selected shadow-none'>
                 {getUnreadCountBadgeText(count.value)}
               </Badge>
-              <span className='sr-only'>{count.label}</span>
-            </span>
+              <span className='sr-only'> {count.label}</span>
+            </div>
           )}
         </LinkWrapper>
       </div>

@@ -101,6 +101,11 @@ test('a flagged person who follows the digest link lands on the Notifications pa
   expect(router.state.location.searchStr).toBe('')
 })
 
+test('while the viewer loads, the digest link stays where it is', async () => {
+  const router = await renderTopBar(true, false, '/me/tasks?openNotifs=1')
+  expect(router.state.location.pathname).toBe('/me/tasks')
+})
+
 test('an unflagged person who follows the digest link stays on the page, where the bell opens', async () => {
   const router = await renderTopBar(false, true, '/me/tasks?openNotifs=1')
   expect(router.state.location.pathname).toBe('/me/tasks')

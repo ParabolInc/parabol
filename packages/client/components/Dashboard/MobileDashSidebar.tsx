@@ -23,6 +23,7 @@ import useFeatureLaunch from '../../hooks/useFeatureLaunch'
 import useIsActivitiesEnabled from '../../hooks/useIsActivitiesEnabled'
 import useIsNotificationsEnabled from '../../hooks/useIsNotificationsEnabled'
 import getMeetingsNavLabel from '../../modules/activities/getMeetingsNavLabel'
+import getUnreadCountLabel from '../../modules/notifications/getUnreadCountLabel'
 import {cn} from '../../ui/cn'
 import {
   AUTHENTICATION_PAGE,
@@ -213,7 +214,7 @@ const MobileDashSidebar = (props: Props) => {
                   viewer
                     ? {
                         value: viewer.unreadNotificationCount,
-                        label: `${viewer.unreadNotificationCount} unread`
+                        label: getUnreadCountLabel(viewer.unreadNotificationCount)
                       }
                     : undefined
                 }
