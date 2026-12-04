@@ -1,10 +1,26 @@
 import graphql from 'babel-plugin-relay/macro'
 import {type UseMutationConfig, useMutation} from 'react-relay'
-import {ConnectionHandler} from 'relay-runtime'
 import type {useCreateSupportThreadMutation as TCreateSupportThreadMutation} from '../__generated__/useCreateSupportThreadMutation.graphql'
 import useAtmosphere from '../hooks/useAtmosphere'
-import safePutNodeInConn from './handlers/safePutNodeInConn'
+import putSupportThreadInOpenInbox from './handlers/putSupportThreadInOpenInbox'
 import {snackOnError} from './handlers/snackOnError'
+
+graphql`
+  fragment useCreateSupportThreadMutation_staffInbox on CreateSupportThreadPayload {
+    thread {
+      id
+      status
+      lastMessageAt
+      ...SupportInboxRow_thread
+    }
+    user {
+      id
+      supportInbox {
+        ...SupportInboxTabs_inbox
+      }
+    }
+  }
+`
 
 const mutation = graphql`
   mutation useCreateSupportThreadMutation(
@@ -13,17 +29,7 @@ const mutation = graphql`
     $isStaffStarted: Boolean
   ) {
     createSupportThread(orgId: $orgId, content: $content, isStaffStarted: $isStaffStarted) {
-      thread {
-        id
-        lastMessageAt
-        ...SupportInboxRow_thread
-      }
-      user {
-        id
-        supportInbox {
-          ...SupportInboxTabs_inbox
-        }
-      }
+      ...useCreateSupportThreadMutation_staffInbox @relay(mask: false)
     }
   }
 `
@@ -43,13 +49,7 @@ const useCreateSupportThreadMutation = () => {
     return commit({
       updater: (store) => {
         const thread = store.getRootField('createSupportThread')?.getLinkedRecord('thread')
-        const inbox = store.getRoot().getLinkedRecord('viewer')?.getLinkedRecord('supportInbox')
-        if (!thread || !inbox) return
-        const openThreads = ConnectionHandler.getConnection(inbox, 'SupportInboxList_threads', {
-          filter: 'open',
-          search: null
-        })
-        safePutNodeInConn(openThreads, thread, store, 'lastMessageAt')
+        putSupportThreadInOpenInbox(thread, store)
       },
       onCompleted: (res, errors) => {
         const error = errors?.[0]
