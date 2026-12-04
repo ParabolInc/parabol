@@ -665,6 +665,9 @@ const permissionMap: PermissionMap<Resolvers> = {
     SAMLIdP: rateLimit({perMinute: 120, perHour: 3600}),
     verifiedInvitation: rateLimit({perMinute: 60, perHour: 1800})
   },
+  Subscription: {
+    supportSubscription: and(isSupportChatEnabled, hasTokenAudience(['action']), isSuperUser)
+  },
   PublicRoot: {
     page: and(
       rateLimit({perMinute: 20, perHour: 100}),

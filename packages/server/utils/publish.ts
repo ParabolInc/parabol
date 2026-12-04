@@ -1,6 +1,7 @@
 import type {MeetingSubscription$data} from 'parabol-client/__generated__/MeetingSubscription.graphql'
 import type {NotificationSubscription$data} from 'parabol-client/__generated__/NotificationSubscription.graphql'
 import type {OrganizationSubscription$data} from 'parabol-client/__generated__/OrganizationSubscription.graphql'
+import type {SupportSubscription$data} from 'parabol-client/__generated__/SupportSubscription.graphql'
 import type {TaskSubscription$data} from 'parabol-client/__generated__/TaskSubscription.graphql'
 import type {TeamSubscription$data} from 'parabol-client/__generated__/TeamSubscription.graphql'
 import type {SubscriptionChannel} from 'parabol-client/types/constEnums'
@@ -93,6 +94,7 @@ interface ClientSubscriptionPayloads {
   [SubscriptionChannel.ORGANIZATION]: OrganizationSubscription$data['organizationSubscription']
   [SubscriptionChannel.TASK]: TaskSubscription$data['taskSubscription']
   [SubscriptionChannel.TEAM]: TeamSubscription$data['teamSubscription']
+  [SubscriptionChannel.SUPPORT]: SupportSubscription$data['supportSubscription']
 }
 
 export type SubscriptionPayloadName<T extends SubscriptionChannel> = Exclude<

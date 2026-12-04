@@ -1,5 +1,5 @@
 import {addResolversToSchema} from '@graphql-tools/schema'
-import {buildSchema, graphql} from 'graphql'
+import {buildSchema, graphql, parse, subscribe} from 'graphql'
 import {allow, deny} from 'graphql-shield'
 import composeResolvers, {type ShieldRule} from '../composeResolvers'
 
@@ -45,4 +45,33 @@ test("the interface's rule still applies under the type's own rule", async () =>
   const res = await queryStage({ResultStage: {'*': allow}, Stage: {meeting: deny}})
   expect(res.data).toEqual({stage: {meeting: null, score: 3}})
   expect(res.errors?.map(({message}) => message)).toEqual(['Not authorized'])
+})
+
+const subscriptionTypeDefs = buildSchema('type Query { ok: Int } type Subscription { feed: Int }')
+
+const subscribeToFeed = (rule: ShieldRule, subscribeFeed: () => AsyncGenerator<{feed: number}>) => {
+  const schema = addResolversToSchema({
+    schema: subscriptionTypeDefs,
+    resolvers: composeResolvers(
+      {Subscription: {feed: {subscribe: subscribeFeed}}},
+      {Subscription: {feed: rule}},
+      subscriptionTypeDefs
+    )
+  })
+  return subscribe({schema, document: parse('subscription { feed }'), contextValue: {}})
+}
+
+test('a rule on a subscription field runs before its subscribe', async () => {
+  const subscribeFeed = jest.fn(async function* () {
+    yield {feed: 1}
+  })
+  expect(await subscribeToFeed(deny, subscribeFeed)).toEqual({
+    errors: [expect.objectContaining({message: 'Not authorized'})]
+  })
+  expect(subscribeFeed).not.toHaveBeenCalled()
+
+  const feed = await subscribeToFeed(allow, subscribeFeed)
+  if (!('next' in feed)) throw new Error(JSON.stringify(feed.errors))
+  expect((await feed.next()).value).toEqual({data: {feed: 1}})
+  await feed.return?.()
 })

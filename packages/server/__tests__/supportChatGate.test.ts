@@ -112,7 +112,8 @@ test('every support field and mutation has its own rule', () => {
     expect.arrayContaining([
       ['User', 'supportThread'],
       ['User', 'supportThreads'],
-      ['User', 'supportInbox']
+      ['User', 'supportInbox'],
+      ['Subscription', 'supportSubscription']
     ])
   )
   supportOperations.forEach(([typeName, fieldName]) =>
