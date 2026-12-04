@@ -149,6 +149,10 @@ test('counts no reflections outside a retro', async () => {
   expect(timeLimitLine().textContent).toBe('Time’s up. Solo Updates ended at 10:00 AM.')
   expect(drawerText()).not.toContain('reflection')
   expect(drawerText()).toContain('2 of 3teammates marked ready')
+  const loneTile = Array.from(drawerPanel().querySelectorAll('div')).find((element) =>
+    element.className.includes('rounded-lg')
+  )!
+  expect(loneTile.parentElement!.className).toContain('grid-cols-2')
 })
 
 test('leaves out the ready count in Sprint Poker', async () => {

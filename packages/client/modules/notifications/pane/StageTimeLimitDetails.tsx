@@ -21,7 +21,7 @@ const StageTimeLimitDetails = ({summary, isViewerFacilitator}: Props) => {
         {endedStageLine && ` ${endedStageLine}.`}
       </p>
       {hasStats && (
-        <div className='grid auto-cols-fr grid-flow-col gap-2'>
+        <div className='grid grid-cols-2 gap-2'>
           {reflectionCount !== null && (
             <div className={statTileClassName}>
               <div className='font-semibold text-fg-primary text-xl leading-6'>
