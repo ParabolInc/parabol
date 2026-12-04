@@ -1,8 +1,8 @@
 import {Link} from '@tanstack/react-router'
 import {Button} from '../../ui/Button/Button'
+import focusOutlineClassName from '../../ui/focusOutlineClassName'
 import Schedule from '../../ui/icons/Schedule'
 import ActivitiesCallout from './ActivitiesCallout'
-import focusOutlineClassName from './focusOutlineClassName'
 import type {IdleNudgeCounts} from './getActivitiesNow'
 import getIdleNudgeCopy from './getIdleNudgeCopy'
 

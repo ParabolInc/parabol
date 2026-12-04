@@ -9,6 +9,7 @@ import {
   newTeamIndexRoute,
   newTeamInOrgRoute,
   newTeamRoute,
+  notificationsRoute,
   pageRoute,
   reportPageRoute,
   reportPinRoute,
@@ -141,6 +142,7 @@ export const routeTree = rootRoute.addChildren([
       dashboardLayoutRoute.addChildren([
         meetingsRoute,
         meetingsIdleRoute,
+        notificationsRoute,
         meRoute.addChildren([
           profileRoute,
           organizationsRoute,

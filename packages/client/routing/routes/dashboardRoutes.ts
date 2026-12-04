@@ -10,6 +10,9 @@ import newMeetingSummaryQuery, {
   type NewMeetingSummaryQuery
 } from '../../__generated__/NewMeetingSummaryQuery.graphql'
 import newTeamQuery, {type NewTeamQuery} from '../../__generated__/NewTeamQuery.graphql'
+import notificationsRouteQuery, {
+  type NotificationsRouteQuery
+} from '../../__generated__/NotificationsRouteQuery.graphql'
 import pageEntryQuery, {type PageEntryQuery} from '../../__generated__/PageEntryQuery.graphql'
 import reportPinQuery, {type ReportPinQuery} from '../../__generated__/ReportPinQuery.graphql'
 import reportsHomeQuery, {type ReportsHomeQuery} from '../../__generated__/ReportsHomeQuery.graphql'
@@ -20,6 +23,8 @@ import shareTopicModalQuery, {
   type ShareTopicModalQuery
 } from '../../__generated__/ShareTopicModalQuery.graphql'
 import getIsActivitiesEnabled from '../../modules/activities/getIsActivitiesEnabled'
+import getIsNotificationsEnabled from '../../modules/notifications/getIsNotificationsEnabled'
+import {getInboxReadAfter, INBOX_FIRST} from '../../modules/notifications/inboxQueryVariables'
 import findReportPin from '../../modules/reports/findReportPin'
 import loadReportPageQuery from '../../modules/reports/loadReportPageQuery'
 import {parseReportPeriodParam} from '../../modules/reports/reportPeriodParam'
@@ -80,6 +85,35 @@ export const meetingsIdleRoute = createRoute({
     () =>
       import(
         /* webpackChunkName: 'IdleMeetingsRoute' */ '../../modules/activities/IdleMeetingsRoute'
+      )
+  )
+})
+export const notificationsRoute = createRoute({
+  getParentRoute: () => dashboardLayoutRoute,
+  path: 'notifications',
+  loaderDeps: ({search}) => ({...search, notification: undefined}),
+  loader: async ({context: {atmosphere, queryRefs}}) => {
+    const variables = {first: INBOX_FIRST, readAfter: getInboxReadAfter(new Date())}
+    const queryRef = await queryRefs.load<NotificationsRouteQuery>(
+      notificationsRouteQuery,
+      variables,
+      {fetchPolicy: 'network-only'}
+    )
+    const flagRead = await atmosphere.fetchQuery<NotificationsRouteQuery>(
+      notificationsRouteQuery,
+      variables
+    )
+    if (flagRead instanceof Error || !getIsNotificationsEnabled(flagRead.viewer.organizations)) {
+      throw redirect({to: '/meetings', replace: true})
+    }
+    return {queryRef}
+  },
+  staleTime: Number.POSITIVE_INFINITY,
+  pendingMs: Number.POSITIVE_INFINITY,
+  component: lazyRouteComponent(
+    () =>
+      import(
+        /* webpackChunkName: 'NotificationsRoute' */ '../../modules/notifications/NotificationsRoute'
       )
   )
 })
