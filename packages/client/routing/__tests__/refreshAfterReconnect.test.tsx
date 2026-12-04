@@ -1,3 +1,4 @@
+import {EventEmitter} from 'events'
 import {Window} from 'happy-dom'
 import type {ReactNode} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
@@ -19,6 +20,9 @@ import dashboardQuery, {type DashboardQuery} from '../../__generated__/Dashboard
 import meetingsDashRouteQuery, {
   type MeetingsDashRouteQuery
 } from '../../__generated__/MeetingsDashRouteQuery.graphql'
+import myDashboardTimelineQuery, {
+  type MyDashboardTimelineQuery
+} from '../../__generated__/MyDashboardTimelineQuery.graphql'
 import teamContainerQuery, {
   type TeamContainerQuery
 } from '../../__generated__/TeamContainerQuery.graphql'
@@ -31,9 +35,11 @@ import teamDashMainQuery, {
 import teamTasksHeaderContainerFragment, {
   type TeamTasksHeaderContainer_team$key
 } from '../../__generated__/TeamTasksHeaderContainer_team.graphql'
+import type Atmosphere from '../../Atmosphere'
 import DashboardAvatars from '../../components/DashboardAvatars/DashboardAvatars'
 import ErrorBoundary from '../../components/ErrorBoundary'
 import MeetingsDash from '../../components/MeetingsDash'
+import TeamSubscription from '../../subscriptions/TeamSubscription'
 import handlerProvider from '../../utils/relay/handlerProvider'
 import {createQueryRefs} from '../queryRefs'
 
@@ -84,17 +90,31 @@ const viewerId = 'user1'
 // Each request waits until the test answers it, so a test decides which of a page's queries lands first
 const createPage = () => {
   const pendingRequests: {name: string; sink: ResponseSink}[] = []
+  const subscriptionSinks: ResponseSink[] = []
+  const snackMessages: string[] = []
+  const eventEmitter = new EventEmitter()
+  eventEmitter.on('addSnackbar', ({message}: {message: string}) => snackMessages.push(message))
   const environment = Object.assign(
     new Environment({
       handlerProvider,
-      network: Network.create((params) =>
-        Observable.create<GraphQLResponse>((sink) => {
-          pendingRequests.push({name: params.name, sink})
-        })
+      network: Network.create(
+        (params) =>
+          Observable.create<GraphQLResponse>((sink) => {
+            pendingRequests.push({name: params.name, sink})
+          }),
+        () =>
+          Observable.create<GraphQLResponse>((sink) => {
+            subscriptionSinks.push(sink)
+          })
       ),
       store: new Store(new RecordSource())
     }),
-    {viewerId}
+    {
+      viewerId,
+      eventEmitter,
+      registerSubscription: () => 'teamSubscription',
+      unregisterSub: () => {}
+    }
   )
   const reconnectHandlers = new Set<() => void>()
   const queryRefs = createQueryRefs(environment, reconnectHandlers)
@@ -109,6 +129,10 @@ const createPage = () => {
   }
   const fail = (name: string) => takeRequest(name).sink.error(new Error('offline'))
   const reconnect = () => reconnectHandlers.forEach((handler) => handler())
+  const receiveTeamEvent = (data: object) => {
+    TeamSubscription(environment as unknown as Atmosphere, {}, {navigate: async () => {}})
+    subscriptionSinks.pop()!.next({data})
+  }
   const show = (page: ReactNode) => {
     root.render(
       <RelayEnvironmentProvider environment={environment}>
@@ -116,7 +140,7 @@ const createPage = () => {
       </RelayEnvironmentProvider>
     )
   }
-  return {queryRefs, answer, fail, reconnect, show}
+  return {queryRefs, answer, fail, reconnect, receiveTeamEvent, show, snackMessages}
 }
 
 const teamId = 'team1'
@@ -198,6 +222,43 @@ const meetingsDashData = (teamIds: string[]) => ({
         }
       ]
     }))
+  }
+})
+
+const timelineVariables = {first: 10}
+
+// History lists the viewer's teams & their members with fewer fields than the team dashboard
+const timelineData = (userIds: string[]) => ({
+  viewer: {
+    id: viewerId,
+    suggestedActions: [],
+    teams: [
+      {
+        id: teamId,
+        name: 'Team',
+        orgId: 'org1',
+        organization: {id: 'org1', name: 'Org'},
+        teamMembers: userIds.map((userId) => ({id: `${userId}::${teamId}`, userId}))
+      }
+    ]
+  }
+})
+
+// what the server publishes to the team when someone joins it, with the team only when it announces them
+const teamMemberAddedPayload = (userId: string, team: {name: string} | null) => ({
+  teamSubscription: {
+    fieldName: 'AcceptTeamInvitationPayload',
+    AcceptTeamInvitationPayload: {
+      teamMember: {
+        id: `${userId}::${teamId}`,
+        isLead: false,
+        isNotRemoved: true,
+        teamId,
+        userId,
+        user: {id: userId, picture: '', preferredName: userId, isConnected: false}
+      },
+      team: team && {id: teamId, sortOrder: 'a0', ...team}
+    }
   }
 })
 
@@ -316,4 +377,56 @@ test('after a reconnect, a team the viewer joined meanwhile shows once the meeti
   answer('MeetingsDashRouteQuery', meetingsDashData(['team1', 'team2']))
   await tick()
   expect(container.textContent).toBe('team2 standup;team1 standup;')
+})
+
+const showTeamDashboard = async ({queryRefs, answer, show}: ReturnType<typeof createPage>) => {
+  const teamLoad = queryRefs.load<TeamContainerQuery>(teamContainerQuery, {teamId})
+  const teamDashLoad = queryRefs.load<TeamDashMainQuery>(teamDashMainQuery, {teamId})
+  answer('TeamContainerQuery', teamContainerData(['user1', 'user2']))
+  answer('TeamDashMainQuery', teamDashMainData(['user1', 'user2']))
+  const teamDashRef = await teamDashLoad
+  queryRefs.lease(await teamLoad)
+  queryRefs.lease(teamDashRef)
+  show(<TeamDashAvatars queryRef={teamDashRef} />)
+  await tick()
+  expect(container.textContent).toBe('@@Manage Team')
+}
+
+const preloadHistory = async (
+  {queryRefs, answer}: ReturnType<typeof createPage>,
+  userIds: string[]
+) => {
+  queryRefs.load<MyDashboardTimelineQuery>(myDashboardTimelineQuery, timelineVariables)
+  answer('MyDashboardTimelineQuery', timelineData(userIds))
+  await tick()
+}
+
+test('a teammate nobody told the team about crashes its dashboard when History lists them', async () => {
+  const page = createPage()
+  await showTeamDashboard(page)
+
+  await preloadHistory(page, ['user1', 'user2', 'user3'])
+  expect(container.textContent).toContain("Cannot destructure property 'isConnected'")
+})
+
+test('a teammate added by SCIM shows on the team dashboard without a snackbar, and History keeps them', async () => {
+  const page = createPage()
+  await showTeamDashboard(page)
+
+  page.receiveTeamEvent(teamMemberAddedPayload('user3', null))
+  await tick()
+  expect(container.textContent).toBe('@@@Manage Team')
+  await preloadHistory(page, ['user1', 'user2', 'user3'])
+  expect(container.textContent).toBe('@@@Manage Team')
+  expect(page.snackMessages).toEqual([])
+})
+
+test('a teammate who auto-joined at sign-up is announced to the team', async () => {
+  const page = createPage()
+  await showTeamDashboard(page)
+
+  page.receiveTeamEvent(teamMemberAddedPayload('user3', {name: 'Team'}))
+  await tick()
+  expect(container.textContent).toBe('@@@Manage Team')
+  expect(page.snackMessages).toEqual(['user3 just joined team Team'])
 })

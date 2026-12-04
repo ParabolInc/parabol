@@ -12,8 +12,15 @@ import {
   PROTOCOL,
   sendIntranet,
   sendPublic,
-  signUpWithEmail
+  signUpWithEmail,
+  subscribeToNotifications
 } from './common'
+import {
+  NEW_TEAMMATE_EVENTS,
+  newTeamMemberOf,
+  tokenFor,
+  waitForSubscriptionPayload
+} from './notificationFixtures'
 
 const SCIM_URL = `${PROTOCOL}://${HOST}/scim`
 
@@ -3213,6 +3220,31 @@ describe('SCIM changes send each person whose teams changed a new session token 
       })
 
       expect(teamIds).toContain(groupId)
+    },
+    TEST_TIMEOUT_MS
+  )
+
+  test(
+    'Adding a member to a group adds them to their teammates’ pages without announcing them',
+    async () => {
+      // the lead is on the org, as a user the IdP provisioned is, so they may see whether the member is online
+      const [leadId, memberId] = await Promise.all([signUpExternalOrgUser(), signUpManagedUser()])
+      const groupId = await createGroup([leadId])
+      const teammateSocket = await subscribeToNotifications(
+        await tokenFor(leadId),
+        NEW_TEAMMATE_EVENTS
+      )
+
+      await addMember(groupId, memberId)
+
+      expect(
+        await waitForSubscriptionPayload(
+          teammateSocket.waitFor,
+          'teamSubscription',
+          'AcceptTeamInvitationPayload'
+        )
+      ).toEqual({teamMember: newTeamMemberOf(groupId, memberId), team: null})
+      teammateSocket.socket.close()
     },
     TEST_TIMEOUT_MS
   )
