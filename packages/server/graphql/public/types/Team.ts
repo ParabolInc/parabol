@@ -60,20 +60,8 @@ const Team: TeamResolvers = {
     return teamMember.isLead && teamMember.isNotRemoved
   },
   isViewerOnTeam: async ({id: teamId}, _args, {authToken}) => isTeamMember(authToken, teamId),
-  lastMetAt: async ({id: teamId}, _args, {dataLoader}) => {
-    const [completedMeetings, activeMeetings] = await Promise.all([
-      dataLoader.get('completedMeetingsByTeamId').load(teamId),
-      dataLoader.get('activeMeetingsByTeamId').load(teamId)
-    ])
-
-    const dates = [
-      ...completedMeetings.map((meeting) => new Date(meeting.endedAt || meeting.createdAt)),
-      ...activeMeetings.map((meeting) => new Date(meeting.createdAt))
-    ]
-
-    if (dates.length === 0) return null
-    return dates.reduce((latest, current) => (current > latest ? current : latest))
-  },
+  lastMetAt: ({id: teamId}, _args, {dataLoader}) =>
+    dataLoader.get('lastMetAtByTeamId').load(teamId),
   massInvitation: async ({id: teamId}, {meetingId}, {authToken, dataLoader}) => {
     const pg = getKysely()
     const viewerId = getUserId(authToken)
