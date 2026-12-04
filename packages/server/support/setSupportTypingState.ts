@@ -1,10 +1,8 @@
-import ms from 'ms'
+import SUPPORT_TYPING_TTL from 'parabol-client/shared/SUPPORT_TYPING_TTL'
 import getRedis from '../utils/getRedis'
 
 export type SupportTypingKind = 'reply' | 'note'
 export type SupportTypingChange = {isReplyChanged: boolean; isNoteChanged: boolean}
-
-export const SUPPORT_TYPING_TTL = ms('5m')
 
 const SUPPORT_TYPING_KINDS: SupportTypingKind[] = ['reply', 'note']
 
@@ -27,9 +25,10 @@ export default async function setSupportTypingState(
   const now = Date.now()
   const member = getSupportTypingMember(socketId, userId)
   const removedKinds = SUPPORT_TYPING_KINDS.filter((typingKind) => typingKind !== kind)
+  const endedMembers = socketId ? [member, getSupportTypingMember(null, userId)] : [member]
   const transaction = getRedis().multi()
   removedKinds.forEach((removedKind) => {
-    transaction.zrem(getSupportTypingKey(threadId, removedKind), member)
+    transaction.zrem(getSupportTypingKey(threadId, removedKind), ...endedMembers)
   })
   SUPPORT_TYPING_KINDS.forEach((typingKind) => {
     transaction.zremrangebyscore(getSupportTypingKey(threadId, typingKind), '-inf', now)

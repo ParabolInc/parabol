@@ -23,8 +23,8 @@ export default async function getSupportTypingAuthors(
     const key = getSupportTypingKey(threadId, kind)
     transaction.zremrangebyscore(key, '-inf', now).zrange(key, 0, -1)
   })
-  const results = (await transaction.exec()) ?? []
-  const typingMembers = results.flatMap(([, rangeResult], index) =>
+  const typingReadResults = (await transaction.exec()) ?? []
+  const typingMembers = typingReadResults.flatMap(([, rangeResult], index) =>
     index % 2 === 1 && Array.isArray(rangeResult) ? rangeResult.map(String) : []
   )
   const typistIds = new Set(typingMembers.map(getSupportTypingUserId))

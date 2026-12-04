@@ -1,5 +1,6 @@
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import {getNewDataLoader} from '../dataloader/getNewDataLoader'
+import getKysely from '../postgres/getKysely'
 import publish from '../utils/publish'
 import getSupportThreadCustomerIds from './getSupportThreadCustomerIds'
 
@@ -11,21 +12,24 @@ export default async function publishSupportStaffPresence(
   try {
     const staffUser = await dataLoader.get('users').load(staffUserId)
     if (staffUser?.rol !== 'su') return
-    const memberThreads = await dataLoader.get('supportThreadsByUserId').load(staffUserId)
-    const openThreads = memberThreads.filter(({status}) => status === 'open')
+    const openStaffThreads = await getKysely()
+      .selectFrom('SupportThreadMember')
+      .innerJoin('SupportThread', 'SupportThread.id', 'SupportThreadMember.threadId')
+      .select('SupportThread.id')
+      .where('SupportThreadMember.userId', '=', staffUserId)
+      .where('SupportThreadMember.isStaff', '=', true)
+      .where('SupportThread.status', '=', 'open')
+      .execute()
     await Promise.all(
-      openThreads.map(async ({id: threadId}) => {
-        const members = await dataLoader.get('supportThreadMembersByThreadId').load(threadId)
-        const isStaffMember = members.some(({userId, isStaff}) => userId === staffUserId && isStaff)
-        if (!isStaffMember) return
+      openStaffThreads.map(async ({id: threadId}) => {
         const customerIds = await getSupportThreadCustomerIds(threadId, dataLoader)
-        const data = isOnline ? {threadId, isStaffOnline: true} : {threadId}
+        const presenceData = isOnline ? {threadId, isStaffOnline: true} : {threadId}
         customerIds.forEach((customerId) => {
           publish(
             SubscriptionChannel.NOTIFICATION,
             customerId,
             'UpdateSupportStaffPresencePayload',
-            data
+            presenceData
           )
         })
       })

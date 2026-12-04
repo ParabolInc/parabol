@@ -1,9 +1,9 @@
+import SUPPORT_TYPING_TTL from 'parabol-client/shared/SUPPORT_TYPING_TTL'
 import getRedis from '../../utils/getRedis'
 import setSupportTypingState, {
   getSupportTypingKey,
   getSupportTypingMember,
-  getSupportTypingSocketKey,
-  SUPPORT_TYPING_TTL
+  getSupportTypingSocketKey
 } from '../setSupportTypingState'
 
 const redis = getRedis()
@@ -99,4 +99,13 @@ test('stopping after the entry expired still counts as a change', async () => {
     isNoteChanged: false
   })
   expect(await redis.smembers(socketKey)).toEqual([])
+})
+
+test('a stop sent over a socket ends typing that started over HTTP', async () => {
+  await setSupportTypingState(threadId, userId, null, 'reply')
+  expect(await setSupportTypingState(threadId, userId, 'socketA', null)).toEqual({
+    isReplyChanged: true,
+    isNoteChanged: false
+  })
+  expect(await redis.zrange(replyKey, 0, -1)).toEqual([])
 })

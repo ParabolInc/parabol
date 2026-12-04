@@ -1,9 +1,7 @@
-import ms from 'ms'
 import {useEffect, useRef} from 'react'
 import useEventCallback from '../../hooks/useEventCallback'
 import useSetSupportTypingMutation from '../../mutations/useSetSupportTypingMutation'
-
-const serverTypingExpiry = ms('5m')
+import SUPPORT_TYPING_TTL from '../../shared/SUPPORT_TYPING_TTL'
 
 interface SupportTypingState {
   isTyping: boolean
@@ -12,8 +10,8 @@ interface SupportTypingState {
 
 const notTyping: SupportTypingState = {isTyping: false, isInternal: false}
 
-const isSameTyping = (first: SupportTypingState, second: SupportTypingState) =>
-  first.isTyping === second.isTyping && first.isInternal === second.isInternal
+const isSameTyping = (typing: SupportTypingState, otherTyping: SupportTypingState) =>
+  typing.isTyping === otherTyping.isTyping && typing.isInternal === otherTyping.isInternal
 
 const useSupportTypingStatus = (threadId: string, isInternal: boolean) => {
   const [execute] = useSetSupportTypingMutation()
@@ -53,7 +51,7 @@ const useSupportTypingStatus = (threadId: string, isInternal: boolean) => {
       renewalTimerRef.current = setInterval(() => {
         isRenewalDueRef.current = true
         sendLatestTyping()
-      }, serverTypingExpiry / 2)
+      }, SUPPORT_TYPING_TTL / 2)
     }
     wantedTypingRef.current = {isTyping, isInternal: isTyping && isInternal}
     sendLatestTyping()

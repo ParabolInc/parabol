@@ -18,13 +18,21 @@ jest.mock('babel-plugin-relay/macro', () => ({
 }))
 jest.mock('../StaffThreadHeader', () => ({__esModule: true, default: () => null}))
 jest.mock('../OrgContextPanel', () => ({__esModule: true, default: () => null}))
-jest.mock('../StaffReplyBox', () => ({__esModule: true, default: () => null}))
+jest.mock('../StaffReplyBox', () => ({
+  __esModule: true,
+  default: ({threadId}: {threadId: string}) => {
+    jest.requireActual('react').useState(() => mockMountedReplyBoxThreadIds.push(threadId))
+    return null
+  }
+}))
 
-const threadTypedInBy = (typingAuthors: {name: string}[]) => ({
+const mockMountedReplyBoxThreadIds: string[] = []
+
+const threadTypedInBy = (threadId: string, typingAuthors: {name: string}[]) => ({
   viewer: {
     id: 'v',
     supportThread: {
-      id: 't',
+      id: threadId,
       status: 'open',
       isStaffStarted: false,
       organization: {id: 'o', name: 'Acme', tier: 'team', billingTier: 'team', picture: null},
@@ -33,7 +41,7 @@ const threadTypedInBy = (typingAuthors: {name: string}[]) => ({
       typingAuthors,
       messages: [
         {
-          id: 'm1',
+          id: `${threadId}:m1`,
           isInternal: false,
           createdAt: new Date(2026, 11, 4, 9, 5).toISOString(),
           content: JSON.stringify(plaintextToTipTap('Can you check our invoice?')),
@@ -48,6 +56,7 @@ let root: Root
 let container: HTMLElement
 
 beforeEach(() => {
+  mockMountedReplyBoxThreadIds.length = 0
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -58,14 +67,8 @@ afterEach(() => {
   container.remove()
 })
 
-const renderThreadView = (typingAuthors: {name: string}[]) => {
-  const environment = new Environment({
-    network: Network.create(() => ({data: threadTypedInBy(typingAuthors)})),
-    store: new Store(new RecordSource())
-  })
-  const queryRef = loadQuery<StaffThreadViewQuery>(environment, staffThreadViewQuery, {
-    threadId: 't'
-  })
+const renderThread = (environment: Environment, threadId: string) => {
+  const queryRef = loadQuery<StaffThreadViewQuery>(environment, staffThreadViewQuery, {threadId})
   act(() => {
     root.render(
       <RelayEnvironmentProvider environment={environment}>
@@ -73,6 +76,16 @@ const renderThreadView = (typingAuthors: {name: string}[]) => {
       </RelayEnvironmentProvider>
     )
   })
+}
+
+const renderThreadView = (typingAuthors: {name: string}[]) => {
+  const environment = new Environment({
+    network: Network.create((_operation, variables) => ({
+      data: threadTypedInBy(String(variables.threadId), typingAuthors)
+    })),
+    store: new Store(new RecordSource())
+  })
+  renderThread(environment, 't')
   return environment
 }
 
@@ -95,4 +108,10 @@ test('the line goes when nobody is typing any more', () => {
   })
   expect(container.textContent).toContain('Can you check our invoice?')
   expect(container.textContent).not.toContain('typing')
+})
+
+test('switching threads mounts a new reply box, so the old thread stops typing', () => {
+  const environment = renderThreadView([])
+  renderThread(environment, 'u')
+  expect(mockMountedReplyBoxThreadIds).toEqual(['t', 'u'])
 })

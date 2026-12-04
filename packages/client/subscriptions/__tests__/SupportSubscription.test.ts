@@ -52,6 +52,7 @@ const makeEvent = (fieldName: SupportEventName, thread: ReturnType<typeof makeTh
     AddSupportMessagePayload: null,
     SetSupportThreadStatusPayload: null,
     AddSupportThreadMemberPayload: null,
+    SetSupportTypingPayload: null,
     [fieldName]: {thread, user: viewerInbox(2, 1)}
   }
 })
