@@ -1,6 +1,6 @@
 import '../../../tiptap/extensions/__tests__/installHappyDom'
 import {RouterProvider, useLocation} from '@tanstack/react-router'
-import {act} from 'react'
+import {act, useRef} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
@@ -12,9 +12,10 @@ import pressLetterKey from './pressLetterKey'
 
 const inboxIds = ['n1', 'n2', 'n3']
 
-const HotkeyHarness = () => {
+const HotkeyHarness = ({isWide}: {isWide: boolean}) => {
   const selectedId = useLocation({select: ({searchStr}) => getSelectedNotificationId(searchStr)})
-  useNotificationHotkeys(inboxIds, selectedId)
+  const paneRef = useRef<HTMLDivElement>(null)
+  useNotificationHotkeys({notificationIds: inboxIds, selectedId, isWide, paneRef})
   return (
     <>
       <input aria-label='Search' />
@@ -27,6 +28,9 @@ const HotkeyHarness = () => {
           </li>
         ))}
       </ul>
+      <div ref={paneRef}>
+        <button type='button'>Open discussion</button>
+      </div>
     </>
   )
 }
@@ -60,9 +64,9 @@ afterEach(async () => {
   document.body.replaceChildren()
 })
 
-const renderHarness = async (initialEntry: string) => {
+const renderHarness = async (initialEntry: string, isWide = true) => {
   const router = createTestRouter({
-    routes: {'/notifications': <HotkeyHarness />},
+    routes: {'/notifications': <HotkeyHarness isWide={isWide} />},
     initialEntry
   })
   await act(async () => {
@@ -73,28 +77,39 @@ const renderHarness = async (initialEntry: string) => {
 }
 
 const getRow = (id: string) => document.getElementById(getNotificationRowElementId(id))!
+const getPaneAction = () => container.querySelector('button')!
 
-test('J moves to the next notification by replace', async () => {
-  const {router} = await renderHarness('/notifications?notification=n1')
+const layouts = [
+  {layout: 'below 1024 px', isWide: false},
+  {layout: 'at 1024 px and wider', isWide: true}
+]
+
+test.each(layouts)('J moves to the next notification by replace $layout', async ({isWide}) => {
+  const {router} = await renderHarness('/notifications?notification=n1', isWide)
   await pressLetterKey('j')
   expect(router.state.location.href).toBe('/notifications?notification=n2')
   expect(router.history.length).toBe(1)
 })
 
-test('K moves to the previous notification by replace', async () => {
-  const {router} = await renderHarness('/notifications?notification=n2')
+test.each(layouts)('K moves to the previous notification by replace $layout', async ({isWide}) => {
+  const {router} = await renderHarness('/notifications?notification=n2', isWide)
   await pressLetterKey('k')
   expect(router.state.location.href).toBe('/notifications?notification=n1')
   expect(router.history.length).toBe(1)
 })
 
-test.each(['j', 'k'] as const)(
-  'with nothing selected, %s selects the first notification',
-  async (key) => {
-    const {router} = await renderHarness('/notifications')
+test.each([
+  {key: 'j', layout: 'pushes below 1024 px', isWide: false, expectedHistoryLength: 2},
+  {key: 'k', layout: 'pushes below 1024 px', isWide: false, expectedHistoryLength: 2},
+  {key: 'j', layout: 'replaces at 1024 px and wider', isWide: true, expectedHistoryLength: 1},
+  {key: 'k', layout: 'replaces at 1024 px and wider', isWide: true, expectedHistoryLength: 1}
+] as const)(
+  'with nothing selected, $key selects the first notification and $layout',
+  async ({key, isWide, expectedHistoryLength}) => {
+    const {router} = await renderHarness('/notifications', isWide)
     await pressLetterKey(key)
     expect(router.state.location.href).toBe('/notifications?notification=n1')
-    expect(router.history.length).toBe(1)
+    expect(router.history.length).toBe(expectedHistoryLength)
   }
 )
 
@@ -150,6 +165,14 @@ test('focus follows the selection from a row that is not the selected one', asyn
   act(() => getRow('n3').focus())
   await pressLetterKey('j')
   expect(document.activeElement).toBe(getRow('n2'))
+})
+
+test('focus moves from inside the pane to the new row', async () => {
+  await renderHarness('/notifications?notification=n1')
+  act(() => getPaneAction().focus())
+  await pressLetterKey('j')
+  expect(document.activeElement).toBe(getRow('n2'))
+  expect(scrollIntoViewMock.mock.contexts[0]).toBe(getRow('n2'))
 })
 
 test('scrolls the new row into view and leaves focus alone when no row had it', async () => {

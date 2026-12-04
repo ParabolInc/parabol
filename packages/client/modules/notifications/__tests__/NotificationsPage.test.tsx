@@ -31,7 +31,11 @@ const MockPane = ({notificationId}: {notificationId: string}) => {
   useEffect(() => {
     mockPaneMounts.push(notificationId)
   }, [])
-  return <div data-pane={notificationId} />
+  return (
+    <div data-pane={notificationId}>
+      <button type='button'>Open discussion</button>
+    </div>
+  )
 }
 
 const MockPickPrompt = () => {
@@ -225,6 +229,15 @@ const getCaughtUpHeading = () =>
   Array.from(container.querySelectorAll('h2')).find(
     ({textContent}) => textContent === 'You’re all caught up'
   )
+const goBackWithTheBackLink = async () => {
+  await clickAndSettle(getPaneColumn().querySelector('a')!)
+}
+const goBackWithBrowserBack = async (router: ReturnType<typeof createTestRouter>) => {
+  await act(async () => {
+    router.history.back()
+    await sleep(10)
+  })
+}
 
 test('selects the newest unread notification on arrival at 1024 px and wider', async () => {
   const {router} = await renderPage({isWide: true})
@@ -699,6 +712,27 @@ test.each([
   expect(getPane()!.getAttribute('data-pane')).toBe('n2')
 })
 
+test('below 1024 px J from the list pushes, and browser Back returns to the list with that row focused', async () => {
+  const {router} = await renderPage({isWide: false})
+  await pressLetterKey('j')
+  expect(router.state.location.href).toBe('/notifications?notification=n1')
+  expect(router.history.length).toBe(2)
+  expect(getPane()!.getAttribute('data-pane')).toBe('n1')
+  await goBackWithBrowserBack(router)
+  expect(router.state.location.href).toBe('/notifications')
+  expect(getListColumn().classList.contains('hidden')).toBe(false)
+  expect(getPane()).toBeNull()
+  expect(document.activeElement).toBe(getRow('n1'))
+})
+
+test('at 1024 px and wider J from the pane’s action moves focus to the new row', async () => {
+  await renderPage({isWide: true, initialEntry: '/notifications?notification=n1'})
+  act(() => getPane()!.querySelector('button')!.focus())
+  await pressLetterKey('j')
+  expect(getPane()!.getAttribute('data-pane')).toBe('n2')
+  expect(document.activeElement).toBe(getRow('n2'))
+})
+
 test('holding J marks only the notification it stops on', async () => {
   const unreadNotifications = ['n1', 'n2', 'n3', 'n4', 'n5'].map((id) =>
     makeNotification(id, 'UNREAD')
@@ -720,16 +754,6 @@ test('holding J marks only the notification it stops on', async () => {
   expect(mockExecute).toHaveBeenCalledTimes(1)
   expect(mockExecute).toHaveBeenCalledWith({variables: {notificationId: 'n5', status: 'READ'}})
 })
-
-const goBackWithTheBackLink = async () => {
-  await clickAndSettle(getPaneColumn().querySelector('a')!)
-}
-const goBackWithBrowserBack = async (router: ReturnType<typeof createTestRouter>) => {
-  await act(async () => {
-    router.history.back()
-    await sleep(10)
-  })
-}
 
 test.each([
   {going: 'with the Back link', goBack: goBackWithTheBackLink},
@@ -755,4 +779,5 @@ test('below 1024 px opening a row moves no focus to the list', async () => {
   await renderPage({isWide: false})
   await clickAndSettle(getRow('n2'))
   expect(scrollIntoViewMock).not.toHaveBeenCalled()
+  expect(getListColumn().contains(document.activeElement)).toBe(false)
 })

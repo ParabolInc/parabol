@@ -1,6 +1,6 @@
 import {useRouterState} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
-import {useMemo} from 'react'
+import {useMemo, useRef} from 'react'
 import {useFragment} from 'react-relay'
 import type {NotificationsPage_viewer$key} from '../../__generated__/NotificationsPage_viewer.graphql'
 import useBreakpoint from '../../hooks/useBreakpoint'
@@ -46,7 +46,8 @@ const NotificationsPage = ({viewerRef}: Props) => {
   })
   const isArrivalPending = useSelectNewestUnreadOnArrival({isWide, notifications})
   const notificationIds = useMemo(() => notifications.map(({id}) => id), [notifications])
-  useNotificationHotkeys(notificationIds, selectedId)
+  const paneRef = useRef<HTMLDivElement>(null)
+  useNotificationHotkeys({notificationIds, selectedId, isWide, paneRef})
   useFocusOpenedRowOnReturn(selectedId, isWide)
   useDocumentTitle('Notifications | Parabol', 'Notifications')
   const hasUnread = getNewestUnreadNotificationId(notifications) !== null
@@ -76,6 +77,7 @@ const NotificationsPage = ({viewerRef}: Props) => {
         </div>
       </section>
       <div
+        ref={paneRef}
         className={cn(
           'sidebar-left:flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-surface-app',
           selectedId ? 'flex' : 'hidden'
