@@ -85,7 +85,13 @@ const IdleMeetingRow = (props: Props) => {
         />
       </div>
       <IdleMeetingCell>
-        <IdleMeetingTitle name={name} meetingType={meetingType} isRecurring={isRecurring} />
+        <IdleMeetingTitle
+          meetingId={meeting.id}
+          name={name}
+          meetingType={meetingType}
+          isRecurring={isRecurring}
+          isLocked={isLocked}
+        />
       </IdleMeetingCell>
       <IdleMeetingCell phoneLabel='Team'>
         <span className='wrap-anywhere min-w-0'>{team?.name}</span>
