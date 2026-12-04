@@ -1,7 +1,7 @@
 import {useEffect, useRef} from 'react'
 
-const useHeadingFocusRescue = (isFocusHolderShown: boolean) => {
-  const headingRef = useRef<HTMLHeadingElement>(null)
+const useFocusRescue = <T extends HTMLElement>(isFocusHolderShown: boolean) => {
+  const focusTargetRef = useRef<T>(null)
   const wasFocusHolderShownRef = useRef(isFocusHolderShown)
   useEffect(() => {
     if (
@@ -9,11 +9,11 @@ const useHeadingFocusRescue = (isFocusHolderShown: boolean) => {
       !isFocusHolderShown &&
       document.activeElement === document.body
     ) {
-      headingRef.current?.focus()
+      focusTargetRef.current?.focus()
     }
     wasFocusHolderShownRef.current = isFocusHolderShown
   }, [isFocusHolderShown])
-  return headingRef
+  return focusTargetRef
 }
 
-export default useHeadingFocusRescue
+export default useFocusRescue

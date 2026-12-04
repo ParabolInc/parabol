@@ -1,0 +1,146 @@
+import '../../../tiptap/extensions/__tests__/installHappyDom'
+import {act} from 'react'
+import {createRoot, type Root} from 'react-dom/client'
+import type {NotificationListRow_notification$key} from '../../../__generated__/NotificationListRow_notification.graphql'
+import type {NotificationStatusEnum} from '../../../__generated__/useInboxNotifications_viewer.graphql'
+import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
+import NotificationsListHeader from '../NotificationsListHeader'
+import type {InboxView} from '../useInbox'
+import type {InboxNotification} from '../useInboxNotifications'
+
+const mockAtmosphere: {authObj: {sub: string; rol: 'impersonate' | null}} = {
+  authObj: {sub: 'user1', rol: null}
+}
+const mockExecute = jest.fn()
+
+jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
+jest.mock('../../../hooks/useAtmosphere', () => ({
+  __esModule: true,
+  default: () => mockAtmosphere
+}))
+jest.mock('../../../mutations/useSetNotificationStatusMutation', () => ({
+  __esModule: true,
+  default: () => [mockExecute, false]
+}))
+
+const releaseHeldUnreadIds = jest.fn()
+
+let root: Root
+let container: HTMLElement
+
+afterAll(async () => {
+  await happyWindow.happyDOM.close()
+})
+
+beforeEach(() => {
+  mockAtmosphere.authObj.rol = null
+  mockExecute.mockClear()
+  releaseHeldUnreadIds.mockClear()
+  container = document.createElement('div')
+  document.body.appendChild(container)
+  root = createRoot(container)
+})
+
+afterEach(async () => {
+  await act(async () => root.unmount())
+  container.remove()
+})
+
+const makeNotification = (id: string, status: NotificationStatusEnum): InboxNotification => ({
+  id,
+  status,
+  notificationRef: {id} as unknown as NotificationListRow_notification$key
+})
+
+const makeInbox = (
+  unreadNotificationCount: number,
+  displayedNotifications: readonly InboxNotification[] = []
+): InboxView => ({
+  unreadNotificationCount,
+  sections: {unread: displayedNotifications, read: []},
+  displayedNotifications,
+  hasUnread: unreadNotificationCount > 0,
+  hasMoreThanCap: false,
+  newestLoadedCreatedAt: '2026-12-03T10:00:00.000Z',
+  releaseHeldUnreadIds
+})
+
+const renderHeader = async (inbox: InboxView) => {
+  const render = (nextInbox: InboxView) =>
+    act(async () => root.render(<NotificationsListHeader inbox={nextInbox} />))
+  await render(inbox)
+  return {render}
+}
+
+const getMarkAllReadButton = () =>
+  Array.from(container.querySelectorAll('button')).find(
+    ({textContent}) => textContent === 'Mark all read'
+  )
+
+test('shows Mark all read while something is unread, after the tabs', async () => {
+  await renderHeader(makeInbox(3))
+  const button = getMarkAllReadButton()!
+  expect(button).toBeDefined()
+  const tablist = container.querySelector('[role=tablist]')!
+  expect(tablist.compareDocumentPosition(button)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  expect(tablist.contains(button)).toBe(false)
+})
+
+test('hides Mark all read when nothing is unread', async () => {
+  await renderHeader(makeInbox(0))
+  expect(getMarkAllReadButton()).toBeUndefined()
+  expect(container.querySelector('[role=tab]')).not.toBeNull()
+})
+
+test('hides Mark all read in an impersonation session', async () => {
+  mockAtmosphere.authObj.rol = 'impersonate'
+  await renderHeader(makeInbox(3))
+  expect(getMarkAllReadButton()).toBeUndefined()
+})
+
+test('puts the tabs and the actions in one bordered row', async () => {
+  await renderHeader(makeInbox(3))
+  const row = container.firstElementChild!
+  expect(row.className).toBe('flex items-center justify-between border-hairline border-b px-1')
+  expect(row.querySelector('[role=tablist]')!.parentElement).toBe(row)
+  expect(getMarkAllReadButton()!.parentElement!.className).toBe('flex items-center gap-1 pr-1')
+})
+
+test('marks everything before just after the newest loaded notification', async () => {
+  await renderHeader(makeInbox(3))
+  await act(async () => getMarkAllReadButton()!.click())
+  expect(mockExecute).toHaveBeenCalledWith({
+    variables: {before: '2026-12-03T10:00:00.001Z', status: 'READ'},
+    onCompleted: expect.any(Function)
+  })
+})
+
+test('releases the rows on screen when Mark all read was clicked, once the marks land', async () => {
+  const rowsOnClick = [makeNotification('n1', 'UNREAD'), makeNotification('n2', 'READ')]
+  const {render} = await renderHeader(makeInbox(1, rowsOnClick))
+  await act(async () => getMarkAllReadButton()!.click())
+  const [{onCompleted}] = mockExecute.mock.calls[0]!
+  await render(makeInbox(1, [...rowsOnClick, makeNotification('n3', 'UNREAD')]))
+  expect(releaseHeldUnreadIds).not.toHaveBeenCalled()
+  onCompleted({}, null)
+  expect(releaseHeldUnreadIds).toHaveBeenCalledTimes(1)
+  expect(releaseHeldUnreadIds).toHaveBeenCalledWith(['n1', 'n2'])
+})
+
+test('releases nothing when the marks fail', async () => {
+  await renderHeader(makeInbox(1, [makeNotification('n1', 'UNREAD')]))
+  await act(async () => getMarkAllReadButton()!.click())
+  const [{onCompleted}] = mockExecute.mock.calls[0]!
+  onCompleted({}, [{message: 'nope'}])
+  expect(releaseHeldUnreadIds).not.toHaveBeenCalled()
+})
+
+test('hands focus to the Inbox tab when Mark all read goes away after use', async () => {
+  const {render} = await renderHeader(makeInbox(3))
+  act(() => getMarkAllReadButton()!.focus())
+  expect(document.activeElement).toBe(getMarkAllReadButton())
+  await render(makeInbox(0))
+  expect(getMarkAllReadButton()).toBeUndefined()
+  expect(document.activeElement).toBe(container.querySelector('[role=tab]'))
+  expect(document.activeElement?.textContent).toBe('Inbox')
+})

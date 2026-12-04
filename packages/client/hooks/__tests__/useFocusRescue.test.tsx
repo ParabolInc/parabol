@@ -1,10 +1,10 @@
-import '../../../tiptap/extensions/__tests__/installHappyDom'
+import '../../tiptap/extensions/__tests__/installHappyDom'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
-import useHeadingFocusRescue from '../useHeadingFocusRescue'
+import useFocusRescue from '../useFocusRescue'
 
 const HeadingProbe = (props: {isFocusHolderShown: boolean}) => {
-  const headingRef = useHeadingFocusRescue(props.isFocusHolderShown)
+  const headingRef = useFocusRescue<HTMLHeadingElement>(props.isFocusHolderShown)
   return (
     <h1 ref={headingRef} tabIndex={-1}>
       End idle meetings

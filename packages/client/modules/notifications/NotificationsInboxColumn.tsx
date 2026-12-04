@@ -1,6 +1,7 @@
 import {cn} from '../../ui/cn'
 import NotificationsList from './NotificationsList'
-import NotificationsTabs, {INBOX_PANEL_ID, INBOX_TAB_ID} from './NotificationsTabs'
+import NotificationsListHeader from './NotificationsListHeader'
+import {INBOX_PANEL_ID, INBOX_TAB_ID} from './NotificationsTabs'
 import type {InboxView} from './useInbox'
 
 interface Props {
@@ -16,7 +17,7 @@ const NotificationsInboxColumn = ({inbox, selectedId, isWide}: Props) => (
       selectedId ? 'hidden' : 'flex'
     )}
   >
-    <NotificationsTabs unreadCount={inbox.unreadNotificationCount} />
+    <NotificationsListHeader inbox={inbox} />
     <div
       role='tabpanel'
       id={INBOX_PANEL_ID}

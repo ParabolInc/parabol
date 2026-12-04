@@ -87,6 +87,10 @@ jest.mock('../../../hooks/useBreakpoint', () => ({
       () => mockBreakpoint.isWide
     )
 }))
+jest.mock('../../../hooks/useAtmosphere', () => ({
+  __esModule: true,
+  default: () => ({authObj: {sub: 'user1', rol: null}})
+}))
 jest.mock('../../../hooks/useDocumentTitle', () => ({__esModule: true, default: jest.fn()}))
 jest.mock('../../../hooks/useRefreshInterval', () => ({__esModule: true, default: jest.fn()}))
 jest.mock('../content/NotificationContentPicker', () => ({
@@ -827,4 +831,94 @@ test('below 1024 px opening a row moves no focus to the list', async () => {
   await clickAndSettle(getRow('n2'))
   expect(scrollIntoViewMock).not.toHaveBeenCalled()
   expect(getListColumn().contains(document.activeElement)).toBe(false)
+})
+
+const getMarkAllReadButton = () =>
+  Array.from(container.querySelectorAll('button')).find(
+    ({textContent}) => textContent === 'Mark all read'
+  )
+const getSectionHeadings = () =>
+  Array.from(container.querySelectorAll('[role=tabpanel] h2')).map(({textContent}) => textContent)
+const getRowIdsBySection = () =>
+  Object.fromEntries(
+    Array.from(container.querySelectorAll('[role=tabpanel] ul')).map((list) => [
+      document.getElementById(list.getAttribute('aria-labelledby')!)!.textContent,
+      Array.from(list.querySelectorAll('[id^=notification-row-]')).map(({id}) =>
+        id.replace('notification-row-', '')
+      )
+    ])
+  )
+
+type MarkAllReadCompletion = (response: object, errors: readonly {message: string}[] | null) => void
+
+const allRead = [
+  makeNotification('n1', 'READ'),
+  makeNotification('n2', 'READ'),
+  makeNotification('n3', 'READ')
+]
+
+const markAllReadAfterArrivalRead = async () => {
+  await renderPage({isWide: true})
+  await changeInbox([
+    makeNotification('n1', 'READ'),
+    makeNotification('n2', 'READ'),
+    makeNotification('n3', 'UNREAD')
+  ])
+  expect(getRowIdsBySection()).toEqual({'Unread · 1': ['n2', 'n3'], 'Read · last 30 days': ['n1']})
+  await clickAndSettle(getMarkAllReadButton()!)
+  expect(mockExecute).toHaveBeenCalledTimes(1)
+  const [{variables, onCompleted}] = mockExecute.mock.calls[0]!
+  expect(variables).toEqual({before: '2026-12-03T10:00:00.001Z', status: 'READ'})
+  return onCompleted as MarkAllReadCompletion
+}
+
+const runCompletion = (
+  onCompleted: MarkAllReadCompletion,
+  errors: readonly {message: string}[] | null
+) => act(async () => onCompleted({}, errors))
+
+test('Mark all read moves every row to Read once the marks land, before the rows turn read', async () => {
+  const onCompleted = await markAllReadAfterArrivalRead()
+  await runCompletion(onCompleted, null)
+  expect(getRowIdsBySection()).toEqual({
+    'Unread · 1': ['n3'],
+    'Read · last 30 days': ['n1', 'n2']
+  })
+  await changeInbox(allRead)
+  expect(getSectionHeadings()).toEqual(['Read · last 30 days'])
+  expect(getRowIdsBySection()).toEqual({'Read · last 30 days': ['n1', 'n2', 'n3']})
+  expect(getMarkAllReadButton()).toBeUndefined()
+})
+
+test('Mark all read moves every row to Read once the marks land, after the rows turn read', async () => {
+  const onCompleted = await markAllReadAfterArrivalRead()
+  await changeInbox(allRead)
+  expect(getSectionHeadings()).toEqual(['Unread', 'Read · last 30 days'])
+  expect(getRowIdsBySection()).toEqual({
+    Unread: ['n2', 'n3'],
+    'Read · last 30 days': ['n1']
+  })
+  await runCompletion(onCompleted, null)
+  expect(getSectionHeadings()).toEqual(['Read · last 30 days'])
+  expect(getRowIdsBySection()).toEqual({'Read · last 30 days': ['n1', 'n2', 'n3']})
+  expect(getMarkAllReadButton()).toBeUndefined()
+})
+
+test('a failed Mark all read keeps the rows where they are', async () => {
+  const onCompleted = await markAllReadAfterArrivalRead()
+  await runCompletion(onCompleted, [{message: 'nope'}])
+  await changeInbox(allRead)
+  expect(getRowIdsBySection()).toEqual({
+    Unread: ['n2', 'n3'],
+    'Read · last 30 days': ['n1']
+  })
+})
+
+test('Mark all read hands focus to the Inbox tab once it goes away', async () => {
+  const onCompleted = await markAllReadAfterArrivalRead()
+  act(() => getMarkAllReadButton()!.focus())
+  await runCompletion(onCompleted, null)
+  await changeInbox(allRead)
+  expect(getMarkAllReadButton()).toBeUndefined()
+  expect(document.activeElement).toBe(container.querySelector('[role=tab][aria-selected=true]'))
 })
