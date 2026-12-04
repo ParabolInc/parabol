@@ -33,7 +33,8 @@ const endSessions = async (
       RECORD_LIFESPAN_SECONDS,
       minStepPastStored
     ),
-    getKysely().deleteFrom('OAuthAPIGrant').where('userId', '=', userId).execute()
+    getKysely().deleteFrom('OAuthAPIGrant').where('userId', '=', userId).execute(),
+    getKysely().deleteFrom('OAuthAPICode').where('userId', '=', userId).execute()
   ])
   publish(
     SubscriptionChannel.NOTIFICATION,
@@ -46,7 +47,7 @@ const endSessions = async (
   await revalidateYjsConnections({userIds: [userId]})
 }
 
-// end every session that started before cutoff, and disconnect every OAuth app so it can't refresh past it
+// end every session that started before cutoff, and disconnect every OAuth app, approvals not yet exchanged included, so none can refresh past it
 export const blacklistJWT = (userId: string, cutoff: number, mutatorId?: string) =>
   endSessions(userId, cutoff, {mutatorId, minStepPastStored: 0})
 

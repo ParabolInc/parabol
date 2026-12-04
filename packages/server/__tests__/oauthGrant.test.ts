@@ -5,7 +5,7 @@ import getKysely from '../postgres/getKysely'
 import encodeAuthToken from '../utils/encodeAuthToken'
 import getVerifiedAuthToken from '../utils/getVerifiedAuthToken'
 import hashRandomToken from '../utils/hashRandomToken'
-import {createPage, HOST, PROTOCOL, sendIntranet, sendPublic, signUp} from './common'
+import {createPage, HOST, PROTOCOL, sendIntranet, sendPublic, signUp, toAuthCookie} from './common'
 import {createClient, createCode, createPKCEPair, type ResourceGrants} from './oauthClient'
 
 const TOKEN_URL = `${PROTOCOL}://${HOST}/oauth/token`
@@ -352,6 +352,33 @@ test('signing out everywhere disconnects every OAuth app', async () => {
   const refreshed = await refresh(app, tokens.refresh_token)
   expect(refreshed.status).toBe(400)
   expect(await refreshed.json()).toMatchObject({error: 'invalid_grant'})
+})
+
+test('signing out everywhere cancels an app approval not yet exchanged, and a session that starts right after connects an app at once', async () => {
+  const user = await signUp()
+  const app = await createApp(user)
+  const {codeVerifier, codeChallenge} = createPKCEPair()
+  const code = await getCode(app, codeChallenge)
+
+  const invalidated = await sendPublic({query: INVALIDATE_SESSIONS, cookie: app.cookie})
+  expect(invalidated.errors).toBeUndefined()
+
+  const exchanged = await postToken({
+    grant_type: 'authorization_code',
+    code,
+    redirect_uri: app.redirectUri,
+    client_id: app.clientId,
+    code_verifier: codeVerifier
+  })
+  expect(exchanged.status).toBe(400)
+  expect(await exchanged.json()).toMatchObject({error: 'invalid_grant'})
+  expect(await getGrants(app.clientId)).toHaveLength(0)
+
+  const tokens = await consent({
+    ...app,
+    cookie: toAuthCookie(new AuthToken({sub: user.userId, tms: [user.teamId]}))
+  })
+  expect(await getViewerErrorCode(tokens.access_token)).toBeUndefined()
 })
 
 test('consenting again with fewer scopes narrows the connection at once', async () => {
