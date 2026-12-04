@@ -5,6 +5,13 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 This CHANGELOG follows conventions [outlined here](http://keepachangelog.com/).
 
+## [16.15.1](https://github.com/ParabolInc/parabol/compare/v16.15.0...v16.15.1) (2026-12-04)
+
+
+### Fixed
+
+* **client:** open a suggested group's Group button from its title and keep it steady between cards ([#14544](https://github.com/ParabolInc/parabol/issues/14544)) ([7bc95a2](https://github.com/ParabolInc/parabol/commit/7bc95a27f389c0ea2d7f7978fe1d4bb4876da477))
+
 ## [16.15.0](https://github.com/ParabolInc/parabol/compare/v16.14.1...v16.15.0) (2026-12-04)
 
 
