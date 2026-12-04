@@ -32,6 +32,7 @@ const kickedOut = {
   status: 'UNREAD',
   createdAt,
   evictor: {id: 'user2', preferredName: 'Dana Lee', picture: ''},
+  organization: {id: 'org2', name: 'Globex'},
   team: {id: 'team2', name: 'Platform'}
 }
 const responseMentioned = {
@@ -88,6 +89,12 @@ const scopesInListOrder = [
   {kind: 'page', option: {id: 'page:1', name: 'Roadmap'}},
   {kind: 'organization', option: {id: 'org1', name: 'Acme'}}
 ]
+const burstCandidatesInListOrder = [
+  {evictorId: 'user2', organizationId: 'org2', teamName: 'Platform'},
+  null,
+  null,
+  null
+]
 
 const createEnvironment = () =>
   new Environment({
@@ -137,10 +144,13 @@ const readFacets = (environment: Environment) => {
   return viewer.notificationList.edges.map(({node}) => getNotificationFacets(node!))
 }
 
-const expectNamesAndScopesInListOrder = (environment: Environment) => {
+const expectFacetsInListOrder = (environment: Environment) => {
   const facetsInListOrder = readFacets(environment)
   expect(facetsInListOrder.map(({searchText}) => searchText)).toEqual(searchTextsInListOrder)
   expect(facetsInListOrder.map(({scope}) => scope)).toEqual(scopesInListOrder)
+  expect(facetsInListOrder.map(({burstCandidate}) => burstCandidate)).toEqual(
+    burstCandidatesInListOrder
+  )
 }
 
 const unsentSubscriptionFieldNames = new Set(
@@ -170,19 +180,19 @@ afterEach(() => {
   jest.restoreAllMocks()
 })
 
-test('reads each type’s names and scope from notifications loaded with the page', () => {
+test('reads each type’s names, scope and burst candidate from notifications loaded with the page', () => {
   const environment = createEnvironment()
   loadPage(environment, notificationsInListOrder)
-  expectNamesAndScopesInListOrder(environment)
+  expectFacetsInListOrder(environment)
 })
 
-test('reads the same names and scope from notifications the subscription inserts', () => {
+test('reads the same names, scope and burst candidate from notifications the subscription inserts', () => {
   const otherErrors = recordErrorsBesidesUnsentSubscriptionFields()
   const environment = createEnvironment()
   loadPage(environment, [])
   for (const notification of [...notificationsInListOrder].reverse()) {
     insertLive(environment, notification)
   }
-  expectNamesAndScopesInListOrder(environment)
+  expectFacetsInListOrder(environment)
   expect(otherErrors).toEqual([])
 })

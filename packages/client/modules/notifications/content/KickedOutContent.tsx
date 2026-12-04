@@ -16,6 +16,9 @@ const KickedOutContent = ({notification: notificationRef, children}: Props) => {
           preferredName
           picture
         }
+        organization {
+          name
+        }
         team {
           name
         }

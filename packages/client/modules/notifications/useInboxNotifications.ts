@@ -7,14 +7,19 @@ import type {
   useInboxNotifications_viewer$key
 } from '../../__generated__/useInboxNotifications_viewer.graphql'
 import SHOWN_NOTIFICATION_TYPES from './content/shownNotificationTypes'
+import type {NotificationBurstCandidate} from './getNotificationBurstCandidate'
 import getNotificationFacets from './getNotificationFacets'
 import type {NotificationScope} from './getNotificationScope'
+import type {NotificationBurst} from './groupNotificationBursts'
 
 export interface InboxNotification {
   id: string
   status: NotificationStatusEnum
+  createdAt: string
   searchText: string
   scope: NotificationScope | null
+  burstCandidate: NotificationBurstCandidate | null
+  burst: NotificationBurst | null
   notificationRef: NotificationListRow_notification$key
 }
 
@@ -54,12 +59,24 @@ const useInboxNotifications = (viewerRef: useInboxNotifications_viewer$key) => {
     const droppedNotificationIds = new Set<string>()
     const visibleNotifications = notificationList.edges.flatMap(({node}): InboxNotification[] => {
       if (!node || !SHOWN_NOTIFICATION_TYPES.has(node.type)) return []
-      const {meetingTeamId, searchText, scope} = getNotificationFacets(node)
+      const {meetingTeamId, searchText, scope, burstCandidate} = getNotificationFacets(node)
+      const {id, status, createdAt} = node
       if (meetingTeamId && !viewerTeamIds.has(meetingTeamId)) {
-        droppedNotificationIds.add(node.id)
+        droppedNotificationIds.add(id)
         return []
       }
-      return [{id: node.id, status: node.status, searchText, scope, notificationRef: node}]
+      return [
+        {
+          id,
+          status,
+          createdAt,
+          searchText,
+          scope,
+          burstCandidate,
+          burst: null,
+          notificationRef: node
+        }
+      ]
     })
     return {notifications: visibleNotifications, leftTeamNotificationIds: droppedNotificationIds}
   }, [notificationList, viewerTeamIds])

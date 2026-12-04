@@ -25,41 +25,42 @@ test.each([
   expect(getNotificationFacets(notificationRef).meetingTeamId).toBe('team1')
 })
 
+const kickedOutOfPlatform = toNotificationRef({
+  __typename: 'NotifyKickedOut',
+  evictor: {id: 'user2', preferredName: 'Dana Lee'},
+  organization: {id: 'org2'},
+  team: {id: 'team2', name: 'Platform'}
+})
+
 test('a team notice has no meeting team', () => {
-  const notificationRef = toNotificationRef({
-    __typename: 'NotifyKickedOut',
-    evictor: {preferredName: 'Dana Lee'},
-    team: {name: 'Platform'}
-  })
-  expect(getNotificationFacets(notificationRef).meetingTeamId).toBeNull()
+  expect(getNotificationFacets(kickedOutOfPlatform).meetingTeamId).toBeNull()
 })
 
 test('carries the names the notification shows as its search text', () => {
-  const notificationRef = toNotificationRef({
-    __typename: 'NotifyKickedOut',
-    evictor: {preferredName: 'Dana Lee'},
-    team: {name: 'Platform'}
-  })
-  expect(getNotificationFacets(notificationRef).searchText).toBe('Dana Lee\nPlatform')
+  expect(getNotificationFacets(kickedOutOfPlatform).searchText).toBe('Dana Lee\nPlatform')
 })
 
 test('carries the scope the notification’s ids name', () => {
-  const notificationRef = toNotificationRef({
-    __typename: 'NotifyKickedOut',
-    evictor: {preferredName: 'Dana Lee'},
-    team: {id: 'team2', name: 'Platform'}
-  })
-  expect(getNotificationFacets(notificationRef).scope).toEqual({
+  expect(getNotificationFacets(kickedOutOfPlatform).scope).toEqual({
     kind: 'team',
     option: {id: 'team2', name: 'Platform'}
   })
 })
 
-test('a type the reader doesn’t know has no meeting team, search text or scope', () => {
+test('a removal is a burst candidate with its evictor, organization and team', () => {
+  expect(getNotificationFacets(kickedOutOfPlatform).burstCandidate).toEqual({
+    evictorId: 'user2',
+    organizationId: 'org2',
+    teamName: 'Platform'
+  })
+})
+
+test('a type the reader doesn’t know has no meeting team, search text, scope or burst candidate', () => {
   const notificationRef = toNotificationRef({__typename: '%other'})
   expect(getNotificationFacets(notificationRef)).toEqual({
     meetingTeamId: null,
     searchText: '',
-    scope: null
+    scope: null,
+    burstCandidate: null
   })
 })
