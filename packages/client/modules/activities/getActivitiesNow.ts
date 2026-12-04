@@ -33,10 +33,9 @@ const getActivitiesNow = (input: ActivitiesNowInput): ActivitiesNow => {
   })
   const idleMeetingCount = idleMeetingIds.size
   const {pickedIds, needsLookIds} = getDefaultIdlePicks(idleMeetings)
-  const hasOldIdleMeetings = pickedIds.size + needsLookIds.size > 0
   const isIdleNudgeHeld = hasLandedWithResult || isIdleEndRunning
   const idleNudgeCounts =
-    hasOldIdleMeetings && !isIdleNudgeHeld
+    idleMeetingCount > 0 && !isIdleNudgeHeld
       ? {readyCount: pickedIds.size, needsLookCount: needsLookIds.size}
       : null
   return {

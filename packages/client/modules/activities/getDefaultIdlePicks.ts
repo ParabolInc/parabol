@@ -5,7 +5,6 @@ import getEndMeetingEffects, {
 
 export interface IdlePickCandidate extends EndingMeeting {
   id: string
-  idleDays: number
 }
 
 export interface DefaultIdlePicks {
