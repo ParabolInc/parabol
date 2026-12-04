@@ -124,6 +124,12 @@ const readInbox = async (initialEntry: string) => {
   return inboxViews.at(-1)!
 }
 
+const showNotifications = async (notifications: InboxNotification[]) => {
+  mockNotifications = notifications
+  await act(async () => rerenderProbe())
+  return inboxViews.at(-1)!
+}
+
 const getIds = (notifications: readonly InboxNotification[]) => notifications.map(({id}) => id)
 
 test('sections and rows come from the matching rows, and unread is over every row', async () => {
@@ -235,11 +241,6 @@ test('searching a burst’s organization finds the burst, but not a lone removal
 })
 
 test('a removal that joins the open burst keeps the burst in Unread', async () => {
-  const showRemovals = async (removals: InboxNotification[]) => {
-    mockNotifications = removals
-    await act(async () => rerenderProbe())
-    return inboxViews.at(-1)!
-  }
   mockNotifications = [makeRemoval('k1', 30, 'Design'), makeRemoval('k2', 28, 'Research')]
   probeSelectedId = 'k1'
   await readInbox('/notifications?notification=k1')
@@ -247,21 +248,16 @@ test('a removal that joins the open burst keeps the burst in Unread', async () =
     makeRemoval('k1', 30, 'Design', 'READ'),
     makeRemoval('k2', 28, 'Research', 'READ')
   ]
-  expect(getIds((await showRemovals(readPair)).sections.unread)).toEqual(['k1'])
-  const joinedView = await showRemovals([makeRemoval('k0', 40, 'Sales'), ...readPair])
+  expect(getIds((await showNotifications(readPair)).sections.unread)).toEqual(['k1'])
+  const joinedView = await showNotifications([makeRemoval('k0', 40, 'Sales'), ...readPair])
   expect(joinedView.selectedRowId).toBe('k0')
   expect(getIds(joinedView.sections.unread)).toEqual(['k0'])
-  const readView = await showRemovals([makeRemoval('k0', 40, 'Sales', 'READ'), ...readPair])
+  const readView = await showNotifications([makeRemoval('k0', 40, 'Sales', 'READ'), ...readPair])
   expect(getIds(readView.sections.unread)).toEqual(['k0'])
   expect(getIds(readView.sections.read)).toEqual([])
 })
 
 test('a removal that pushes the oldest out of the open burst keeps it held as its own row', async () => {
-  const showRemovals = async (removals: InboxNotification[]) => {
-    mockNotifications = removals
-    await act(async () => rerenderProbe())
-    return inboxViews.at(-1)!
-  }
   mockNotifications = [makeRemoval('k1', 30, 'Design'), makeRemoval('k2', -25, 'Research')]
   probeSelectedId = 'k1'
   const openedView = await readInbox('/notifications?notification=k1')
@@ -270,8 +266,8 @@ test('a removal that pushes the oldest out of the open burst keeps it held as it
     makeRemoval('k1', 30, 'Design', 'READ'),
     makeRemoval('k2', -25, 'Research', 'READ')
   ]
-  await showRemovals(readPair)
-  const regroupedView = await showRemovals([makeRemoval('k0', 40, 'Sales'), ...readPair])
+  await showNotifications(readPair)
+  const regroupedView = await showNotifications([makeRemoval('k0', 40, 'Sales'), ...readPair])
   expect(regroupedView.selectedRowId).toBe('k0')
   expect(regroupedView.selectedBurst!.notificationIds).toEqual(['k0', 'k1'])
   expect(getIds(regroupedView.sections.unread)).toEqual(['k0', 'k2'])
@@ -282,7 +278,7 @@ test('a removal that pushes the oldest out of the open burst keeps it held as it
     burst: null
   })
   probeSelectedId = 'k2'
-  const splitOffView = await showRemovals([makeRemoval('k0', 40, 'Sales'), ...readPair])
+  const splitOffView = await showNotifications([makeRemoval('k0', 40, 'Sales'), ...readPair])
   expect(splitOffView.selectedRowId).toBe('k2')
   expect(splitOffView.selectedBurst).toBeNull()
 })

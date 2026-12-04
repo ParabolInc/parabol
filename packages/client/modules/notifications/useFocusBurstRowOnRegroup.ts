@@ -1,6 +1,6 @@
 import {useEffect, useRef} from 'react'
-import getNotificationRowElementId from './getNotificationRowElementId'
 import type {NotificationBurst} from './groupNotificationBursts'
+import isNotificationRowFocused from './isNotificationRowFocused'
 import revealNotificationRow from './revealNotificationRow'
 
 const useFocusBurstRowOnRegroup = (
@@ -15,11 +15,7 @@ const useFocusBurstRowOnRegroup = (
     const {notificationIds} = selectedBurst
     const isSameBurst = previousBurst.notificationIds.some((id) => notificationIds.includes(id))
     const splitOffIds = previousBurst.notificationIds.filter((id) => !notificationIds.includes(id))
-    const focusedElementId = document.activeElement?.id
-    const isSplitOffRowFocused = splitOffIds.some(
-      (id) => getNotificationRowElementId(id) === focusedElementId
-    )
-    if (isSameBurst && isSplitOffRowFocused) {
+    if (isSameBurst && isNotificationRowFocused(splitOffIds)) {
       revealNotificationRow(selectedRowId, {shouldFocus: true})
     }
   }, [selectedRowId, selectedBurst])
