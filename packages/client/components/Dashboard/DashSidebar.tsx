@@ -10,6 +10,7 @@ import {
   Group as GroupIcon,
   Groups as GroupsIcon,
   Key as KeyIcon,
+  Notifications as NotificationsIcon,
   PlaylistAddCheck as PlaylistAddCheckIcon,
   PollOutlined as PollOutlinedIcon,
   Timeline as TimelineIcon,
@@ -18,7 +19,9 @@ import {
 import type {DashSidebar_viewer$key} from '../../__generated__/DashSidebar_viewer.graphql'
 import useFeatureLaunch from '../../hooks/useFeatureLaunch'
 import useIsActivitiesEnabled from '../../hooks/useIsActivitiesEnabled'
+import useIsNotificationsEnabled from '../../hooks/useIsNotificationsEnabled'
 import getMeetingsNavLabel from '../../modules/activities/getMeetingsNavLabel'
+import getUnreadCountLabel from '../../modules/notifications/getUnreadCountLabel'
 import {SearchDialog} from '../../modules/search/SearchDialog'
 import {cn} from '../../ui/cn'
 import {
@@ -57,7 +60,9 @@ const DashSidebar = (props: Props) => {
         ...StandardHub_viewer
         ...DashNavList_viewer
         ...useIsActivitiesEnabled_viewer
+        ...useIsNotificationsEnabled_viewer
         lastMetAt
+        unreadNotificationCount
         organizations {
           id
           name
@@ -67,6 +72,7 @@ const DashSidebar = (props: Props) => {
     viewerRef
   )
   const isActivitiesEnabled = useIsActivitiesEnabled(viewer)
+  const isNotificationsEnabled = useIsNotificationsEnabled(viewer)
   const [reportsLaunch, dismissReportsLaunch] = useFeatureLaunch('reports', !!viewer?.lastMetAt)
 
   if (match) {
@@ -139,6 +145,21 @@ const DashSidebar = (props: Props) => {
               href={'/meetings'}
               label={getMeetingsNavLabel(isActivitiesEnabled)}
             />
+            {isNotificationsEnabled && (
+              <LeftDashNavItem
+                Icon={NotificationsIcon}
+                href={'/notifications'}
+                label={'Notifications'}
+                count={
+                  viewer
+                    ? {
+                        value: viewer.unreadNotificationCount,
+                        label: getUnreadCountLabel(viewer.unreadNotificationCount)
+                      }
+                    : undefined
+                }
+              />
+            )}
             <SearchDialog />
             <LeftDashNavItem Icon={TimelineIcon} href={'/me'} label={'History'} exact />
             <LeftDashNavItem Icon={PlaylistAddCheckIcon} href={'/me/tasks'} label={'Tasks'} />

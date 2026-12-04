@@ -2,6 +2,7 @@ import underlineTabClassName from '../../components/underlineTabClassName'
 import {cn} from '../../ui/cn'
 import focusOutlineClassName from '../../ui/focusOutlineClassName'
 import getUnreadCountBadgeText from './getUnreadCountBadgeText'
+import getUnreadCountLabel from './getUnreadCountLabel'
 
 export const INBOX_TAB_ID = 'notifications-inbox-tab'
 export const INBOX_PANEL_ID = 'notifications-inbox-panel'
@@ -31,7 +32,7 @@ const NotificationsTabs = ({unreadCount}: Props) => (
       {unreadCount > 0 && (
         <>
           <span aria-hidden> · {getUnreadCountBadgeText(unreadCount)}</span>
-          <span className='sr-only'> {unreadCount} unread</span>
+          <span className='sr-only'> {getUnreadCountLabel(unreadCount)}</span>
         </>
       )}
     </button>

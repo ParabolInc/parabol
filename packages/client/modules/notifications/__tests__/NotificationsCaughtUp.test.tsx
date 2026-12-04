@@ -102,6 +102,20 @@ test('centres the illustration, words and link in the pane', async () => {
   expect(caughtUp.className).toBe('m-auto flex min-h-0 flex-col px-6 py-3 items-center text-center')
 })
 
+test('renders the caught-up pane markup unchanged', async () => {
+  await renderCaughtUp()
+  expect(container.innerHTML).toBe(
+    '<div class="m-auto flex min-h-0 flex-col px-6 py-3 items-center text-center">' +
+      '<div class="mx-auto my-[14px] w-40 text-center min-[380px]:w-[260px]">' +
+      '<img class="h-auto w-4/5 dark:brightness-[.94]" alt="" src="discussions.png"></div>' +
+      '<h2 class="m-0 font-semibold text-fg-primary text-lg leading-6">You’re all caught up</h2>' +
+      '<p class="m-0 mt-1 max-w-80 text-fg-secondary text-sm leading-5">' +
+      'Nothing new since you last looked. Pick anything on the left to see it again.</p>' +
+      '<a class="inline-flex shrink-0 cursor-pointer select-none items-center justify-center whitespace-nowrap rounded-md transition-colors focus-visible:ring-1 disabled:pointer-events-none disabled:opacity-50 text-fg-primary border border-hairline-strong hover:bg-surface-hover py-1 bg-transparent font-semibold h-9 px-4 text-sm mt-4 focus-visible:outline-2 focus-visible:outline-accent-strong focus-visible:outline-solid focus-visible:outline-offset-2" href="/meetings">Go to Activities</a>' +
+      '</div>'
+  )
+})
+
 test('the link goes to Activities', async () => {
   const {router} = await renderCaughtUp()
   await act(async () => {

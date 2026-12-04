@@ -2,6 +2,7 @@ import '../../../tiptap/extensions/__tests__/installHappyDom'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
+import getAccessibleText, {collectText} from '../../../utils/__tests__/getAccessibleText'
 import NotificationsTabs from '../NotificationsTabs'
 
 let root: Root
@@ -22,19 +23,8 @@ afterEach(async () => {
   container.remove()
 })
 
-const collectText = (node: Node, isLeftOut: (element: Element) => boolean): string =>
-  Array.from(node.childNodes)
-    .map((child) => {
-      if (!(child instanceof Element)) return child.textContent ?? ''
-      return isLeftOut(child) ? '' : collectText(child, isLeftOut)
-    })
-    .join('')
-
 const getVisibleText = (tab: HTMLElement) =>
   collectText(tab, (element) => element.classList.contains('sr-only'))
-
-const getAccessibleName = (tab: HTMLElement) =>
-  collectText(tab, (element) => element.getAttribute('aria-hidden') === 'true').trim()
 
 const renderTabs = async (unreadCount: number) => {
   await act(async () => root.render(<NotificationsTabs unreadCount={unreadCount} />))
@@ -65,19 +55,19 @@ test('Inbox is selected and is the only tab in the tab order', async () => {
 test('Inbox shows the unread count, and screen readers hear it as unread', async () => {
   const {inboxTab} = await renderTabs(6)
   expect(getVisibleText(inboxTab)).toBe('Inbox · 6')
-  expect(getAccessibleName(inboxTab)).toBe('Inbox 6 unread')
+  expect(getAccessibleText(inboxTab)).toBe('Inbox 6 unread')
 })
 
 test('Inbox shows 99+ above 99, and screen readers hear the full count', async () => {
   const {inboxTab} = await renderTabs(522)
   expect(getVisibleText(inboxTab)).toBe('Inbox · 99+')
-  expect(getAccessibleName(inboxTab)).toBe('Inbox 522 unread')
+  expect(getAccessibleText(inboxTab)).toBe('Inbox 522 unread')
 })
 
 test('with nothing unread the label is just Inbox', async () => {
   const {inboxTab} = await renderTabs(0)
   expect(getVisibleText(inboxTab)).toBe('Inbox')
-  expect(getAccessibleName(inboxTab)).toBe('Inbox')
+  expect(getAccessibleText(inboxTab)).toBe('Inbox')
   expect(inboxTab.querySelector('.sr-only')).toBeNull()
 })
 

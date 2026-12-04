@@ -1,5 +1,6 @@
 import {useRouterState} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
+import {useMemo, useRef} from 'react'
 import {useFragment} from 'react-relay'
 import type {NotificationsPage_viewer$key} from '../../__generated__/NotificationsPage_viewer.graphql'
 import useBreakpoint from '../../hooks/useBreakpoint'
@@ -8,12 +9,17 @@ import {Breakpoint} from '../../types/constEnums'
 import {cn} from '../../ui/cn'
 import getNewestUnreadNotificationId from './getNewestUnreadNotificationId'
 import getSelectedNotificationId from './getSelectedNotificationId'
+import isNotificationsPageLocation from './isNotificationsPageLocation'
 import NotificationsBackLink from './NotificationsBackLink'
 import NotificationsCaughtUp from './NotificationsCaughtUp'
+import NotificationsHotkeyHint from './NotificationsHotkeyHint'
 import NotificationsList from './NotificationsList'
+import NotificationsPickPrompt from './NotificationsPickPrompt'
 import NotificationsTabs, {INBOX_PANEL_ID, INBOX_TAB_ID} from './NotificationsTabs'
 import NotificationDetailPaneRoot from './pane/NotificationDetailPaneRoot'
+import useFocusOpenedRowOnReturn from './useFocusOpenedRowOnReturn'
 import useInboxNotifications from './useInboxNotifications'
+import useNotificationHotkeys from './useNotificationHotkeys'
 import useSelectNewestUnreadOnArrival from './useSelectNewestUnreadOnArrival'
 
 interface Props {
@@ -35,12 +41,18 @@ const NotificationsPage = ({viewerRef}: Props) => {
   const selectedId = useRouterState({
     select: ({location, resolvedLocation}) =>
       getSelectedNotificationId(
-        (location.pathname === '/notifications' ? location : resolvedLocation)?.searchStr ?? ''
+        (isNotificationsPageLocation(location) ? location : resolvedLocation)?.searchStr ?? ''
       )
   })
-  useSelectNewestUnreadOnArrival({isWide, notifications})
+  const isArrivalPending = useSelectNewestUnreadOnArrival({isWide, notifications})
+  const notificationIds = useMemo(() => notifications.map(({id}) => id), [notifications])
+  const paneRef = useRef<HTMLDivElement>(null)
+  useNotificationHotkeys({notificationIds, selectedId, isWide, paneRef})
+  useFocusOpenedRowOnReturn(selectedId, isWide)
   useDocumentTitle('Notifications | Parabol', 'Notifications')
-  const isCaughtUp = isWide && getNewestUnreadNotificationId(notifications) === null
+  const hasUnread = getNewestUnreadNotificationId(notifications) !== null
+  const isCaughtUp = isWide && !hasUnread
+  const isPickPromptShown = isWide && hasUnread && !isArrivalPending
   return (
     <div className='flex h-full min-h-0'>
       <h1 className='sr-only'>Notifications</h1>
@@ -65,6 +77,7 @@ const NotificationsPage = ({viewerRef}: Props) => {
         </div>
       </section>
       <div
+        ref={paneRef}
         className={cn(
           'sidebar-left:flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-surface-app',
           selectedId ? 'flex' : 'hidden'
@@ -73,10 +86,15 @@ const NotificationsPage = ({viewerRef}: Props) => {
         {selectedId ? (
           <>
             <NotificationsBackLink />
-            <NotificationDetailPaneRoot key={selectedId} notificationId={selectedId} />
+            <div className='mx-auto flex w-full max-w-180 flex-1 flex-col px-4 sidebar-left:px-8 pt-6 sidebar-left:pt-8 pb-12 sidebar-left:pb-16'>
+              <NotificationDetailPaneRoot key={selectedId} notificationId={selectedId} />
+              <NotificationsHotkeyHint />
+            </div>
           </>
+        ) : isCaughtUp ? (
+          <NotificationsCaughtUp viewerRef={viewer} />
         ) : (
-          isCaughtUp && <NotificationsCaughtUp viewerRef={viewer} />
+          isPickPromptShown && <NotificationsPickPrompt />
         )}
       </div>
     </div>

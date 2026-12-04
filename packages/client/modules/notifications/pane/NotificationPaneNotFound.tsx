@@ -1,7 +1,10 @@
 import DetailPaneMessage from '../../../components/DetailPaneMessage'
+import centredPaneMessageClassName from './centredPaneMessageClassName'
 
 const NotificationPaneNotFound = () => (
-  <DetailPaneMessage message='That notification was not found.' />
+  <div className={centredPaneMessageClassName}>
+    <DetailPaneMessage message='That notification was not found.' />
+  </div>
 )
 
 export default NotificationPaneNotFound
