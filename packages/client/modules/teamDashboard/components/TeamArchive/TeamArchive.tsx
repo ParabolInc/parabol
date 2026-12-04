@@ -85,15 +85,12 @@ const TeamArchive = (props: Props) => {
         teamMemberFilter {
           id
         }
-        teamMembers(sortBy: "preferredName") {
-          id
-        }
       }
     `,
     teamRef || null
   )
 
-  const {teamMembers, teamMemberFilter} = team || {}
+  const {teamMemberFilter} = team || {}
   const teamMemberFilterId = (teamMemberFilter && teamMemberFilter.id) || null
   const {archivedTasks, dashSearch} = viewer
 
@@ -107,7 +104,7 @@ const TeamArchive = (props: Props) => {
         })
       : archivedTasks.edges
     return {...archivedTasks, edges: edges}
-  }, [archivedTasks?.edges, teamMemberFilterId, teamMembers])
+  }, [archivedTasks?.edges, teamMemberFilterId])
 
   const filteredTasks = useMemo(() => {
     if (!dashSearch) return teamMemberFilteredTasks

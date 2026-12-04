@@ -4,9 +4,10 @@ import {
   commitLocalUpdate,
   createOperationDescriptor,
   type FetchPolicy,
-  fetchQuery,
+  type GraphQLResponse,
   getRequestIdentifier,
   type IEnvironment,
+  Observable,
   type OperationType,
   type VariablesOf
 } from 'relay-runtime'
@@ -17,6 +18,22 @@ const UNSHOWN_IDLE_MS = 30_000
 const SHOWN_IDLE_MS = 5 * 60_000
 const MAX_IDLE_QUERIES = 50
 const SWEEP_INTERVAL_MS = 30_000
+
+const collectPayloads = (response: Observable<GraphQLResponse>) =>
+  new Promise<GraphQLResponse[]>((resolve, reject) => {
+    const payloads: GraphQLResponse[] = []
+    response.subscribe({
+      next: (payload) => payloads.push(payload),
+      error: reject,
+      complete: () => resolve(payloads)
+    })
+  })
+
+const replayPayloads = (payloads: GraphQLResponse[]) =>
+  Observable.create<GraphQLResponse>((sink) => {
+    payloads.forEach((payload) => sink.next(payload))
+    sink.complete()
+  })
 
 // Relay 21's loadQuery returns releaseQuery, but its typings leave it out
 type ReleasableQueryRef = PreloadedQuery<OperationType> & {releaseQuery: () => void}
@@ -160,17 +177,32 @@ export const createQueryRefs = (environment: IEnvironment, reconnectHandlers: Se
 
   // The store missed whatever changed while the socket was down, so after a reconnect everything in it is stale: a page
   // that isn't showing loads again when it next opens, and a shown page refreshes in place, keeping what it has if
-  // the refresh fails. A store-only reference shows what its owner fetched, like a joined meeting, so the owner refreshes it
+  // any of its queries fails to refresh. A store-only reference shows what its owner fetched, like a joined meeting, so
+  // the owner refreshes it. The shown queries' answers land together because they overlap: a layout's list of teammates
+  // landing before its page's would hand the page a teammate who joined meanwhile with only the fields the layout asks for
   const refreshAfterReconnect = () => {
     commitLocalUpdate(environment, (store) => store.invalidateStore())
-    entries.forEach(({leases, query, queryRef, fetchPolicy}) => {
-      if (leases === 0 || fetchPolicy === 'store-only') return
-      fetchQuery(environment, query, queryRef.variables, {fetchPolicy: 'network-only'}).subscribe({
-        error: () => {
-          addBreadcrumb('operation', `${query.params.name} did not refresh after reconnecting`)
-        }
+    const shownEntries = [...entries.values()].filter(
+      ({leases, fetchPolicy}) => leases > 0 && fetchPolicy !== 'store-only'
+    )
+    const refreshes = shownEntries.map(({query, queryRef}) =>
+      collectPayloads(
+        environment.getNetwork().execute(query.params, queryRef.variables, {force: true})
+      ).catch((error: Error) => {
+        addBreadcrumb('operation', `${query.params.name} did not refresh after reconnecting`)
+        throw error
       })
-    })
+    )
+    Promise.all(refreshes).then(
+      (payloadsByEntry) => {
+        shownEntries.forEach(({query, queryRef}, idx) => {
+          const operation = createOperationDescriptor(query, queryRef.variables, {force: true})
+          const source = replayPayloads(payloadsByEntry[idx]!)
+          environment.executeWithSource({operation, source}).subscribe({})
+        })
+      },
+      () => {}
+    )
   }
   reconnectHandlers.add(refreshAfterReconnect)
 
