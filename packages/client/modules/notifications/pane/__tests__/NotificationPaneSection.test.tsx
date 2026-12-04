@@ -38,5 +38,7 @@ test('names its contents with a heading', () => {
   expect(heading.className).toContain('uppercase')
   expect(heading.className).toContain('text-fg-muted')
   expect(heading.className).not.toContain('px-4')
+  expect(heading.className).not.toContain('pt-2')
+  expect(heading.className).not.toContain('pb-1')
   expect(heading.nextElementSibling!.textContent).toBe('Meeting card')
 })

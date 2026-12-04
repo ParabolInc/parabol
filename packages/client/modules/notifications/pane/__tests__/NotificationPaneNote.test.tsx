@@ -40,3 +40,14 @@ test('draws the line beside a hidden icon in the plain callout look', () => {
   expect(icon.getAttribute('class')).toContain(CALLOUT_TONE_STYLES.plain.iconClass)
   expect(icon.nextElementSibling!.textContent).toBe('No one can start activities on Beta now.')
 })
+
+test('wraps a long unbroken name inside the note', () => {
+  act(() =>
+    root.render(
+      <NotificationPaneNote icon={Info}>{'Beta'.repeat(40)} is archived.</NotificationPaneNote>
+    )
+  )
+  const noteText = container.querySelector('p > span')!
+  expect(noteText.className).toContain('min-w-0')
+  expect(noteText.className).toContain('wrap-break-word')
+})

@@ -18,7 +18,7 @@ const NotificationPaneNote = ({icon: Icon, children, className}: Props) => (
     )}
   >
     <Icon className={cn('mt-0.5 shrink-0 text-lg', CALLOUT_TONE_STYLES.plain.iconClass)} />
-    <span>{children}</span>
+    <span className='wrap-break-word min-w-0'>{children}</span>
   </p>
 )
 
