@@ -78,15 +78,20 @@ const setUpGrantedPageTree = async () => {
   }
   const parent = await addPage()
   const granted = await addPage(parent)
-  const sibling = await addPage(parent)
-  const child = await addPage(granted)
-  const grandchild = await addPage(child)
-  const token = await createPersonalAccessToken(PAGE_TOOL_SCOPES, {
-    cookie,
-    grantedOrgIds: [],
-    grantedTeamIds: [],
-    grantedPageIds: [granted]
-  })
+  const addChildAndGrandchild = async () => {
+    const child = await addPage(granted)
+    return {child, grandchild: await addPage(child)}
+  }
+  const [sibling, {child, grandchild}, token] = await Promise.all([
+    addPage(parent),
+    addChildAndGrandchild(),
+    createPersonalAccessToken(PAGE_TOOL_SCOPES, {
+      cookie,
+      grantedOrgIds: [],
+      grantedTeamIds: [],
+      grantedPageIds: [granted]
+    })
+  ])
   return {owner, token, pages: {parent, granted, sibling, child, grandchild}}
 }
 
@@ -103,15 +108,15 @@ test('a page-limited connection creates a sub-page under its page, then reads an
 
 test('a page-limited connection reads the pages nested under its page, but not its parent or a sibling', async () => {
   const {token, pages} = await setUpGrantedPageTree()
-  for (const pageId of [pages.granted, pages.child, pages.grandchild]) {
-    const read = await callToolForData(token, 'read_page', {pageId})
-    expect(read.public.page.id).toBe(pageId)
-  }
-  for (const pageId of [pages.parent, pages.sibling]) {
-    expectToolError(
-      await callTool(token, 'read_page', {pageId}),
-      'PAT does not grant access to this page'
-    )
+  const nestedPageIds = [pages.granted, pages.child, pages.grandchild]
+  const outsidePageIds = [pages.parent, pages.sibling]
+  const [nestedReads, outsideReads] = await Promise.all([
+    Promise.all(nestedPageIds.map((pageId) => callToolForData(token, 'read_page', {pageId}))),
+    Promise.all(outsidePageIds.map((pageId) => callTool(token, 'read_page', {pageId})))
+  ])
+  expect(nestedReads.map((read) => read.public.page.id)).toEqual(nestedPageIds)
+  for (const outsideRead of outsideReads) {
+    expectToolError(outsideRead, 'PAT does not grant access to this page')
   }
 })
 
