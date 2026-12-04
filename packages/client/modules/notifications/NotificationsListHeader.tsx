@@ -29,7 +29,6 @@ const NotificationsListHeader = ({inbox}: Props) => {
   useEffect(() => {
     if (!isMarkAllReadShown) setHasUsedMarkAllRead(false)
   }, [isMarkAllReadShown])
-  const releaseDisplayedRows = () => releaseHeldUnreadIds(displayedNotifications.map(({id}) => id))
   return (
     <div className='flex items-center justify-between border-hairline border-b px-1'>
       <NotificationsTabs unreadCount={unreadNotificationCount} inboxTabRef={inboxTabRef} />
@@ -40,7 +39,7 @@ const NotificationsListHeader = ({inbox}: Props) => {
             displayedNotifications={displayedNotifications}
             newestLoadedCreatedAt={newestLoadedCreatedAt}
             onMarkStarted={() => setHasUsedMarkAllRead(true)}
-            onMarked={releaseDisplayedRows}
+            onMarked={releaseHeldUnreadIds}
           />
         )}
       </div>

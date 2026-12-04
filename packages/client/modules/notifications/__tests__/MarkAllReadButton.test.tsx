@@ -204,6 +204,35 @@ test('caps a filtered mark at 500 ids', async () => {
   )
 })
 
+test('an unfiltered mark releases every shown row once it lands', async () => {
+  const onCompleted = await clickAndGetCompletion({
+    displayedNotifications: [makeNotification('n2', 'UNREAD'), makeNotification('n1', 'READ')]
+  })
+  onCompleted({}, null)
+  expect(onMarked).toHaveBeenCalledWith(['n2', 'n1'])
+})
+
+test('a filtered mark releases the ids it sent and the shown rows already read, none past 500', async () => {
+  const shownUnreadNotifications = Array.from({length: 501}, (_, index) =>
+    makeNotification(`n${index}`, 'UNREAD')
+  )
+  const onCompleted = await clickAndGetCompletion({
+    isFiltered: true,
+    displayedNotifications: [
+      ...shownUnreadNotifications,
+      makeNotification('read1', 'READ'),
+      makeNotification('clicked1', 'CLICKED')
+    ]
+  })
+  onCompleted({}, null)
+  expect(onMarked).toHaveBeenCalledTimes(1)
+  expect(onMarked).toHaveBeenCalledWith([
+    ...shownUnreadNotifications.slice(0, 500).map(({id}) => id),
+    'read1',
+    'clicked1'
+  ])
+})
+
 test('a filtered mark passes an optimistic update that touches nothing', async () => {
   await clickAndGetCompletion({isFiltered: true, displayedNotifications: searchedNotifications})
   const [{optimisticUpdater}] = mockExecute.mock.calls[0]!

@@ -115,8 +115,28 @@ const readSearchTexts = (environment: Environment) => {
   return viewer.notificationList.edges.map(({node}) => getNotificationFacets(node!).searchText)
 }
 
-const silenceWarningsAboutUnsentSubscriptionFields = () =>
-  jest.spyOn(console, 'error').mockImplementation(() => {})
+const unsentSubscriptionFieldNames = new Set(
+  NotificationSubscription.operation.selections
+    .flatMap((selection) => (selection.kind === 'LinkedField' ? selection.selections : []))
+    .flatMap((selection) =>
+      selection.kind === 'LinkedField' && selection.name !== 'AddedNotification'
+        ? [selection.name]
+        : []
+    )
+)
+const missingFieldWarning =
+  /^Warning: RelayResponseNormalizer: Payload did not contain a value for field `(\w+): /
+
+const recordErrorsBesidesUnsentSubscriptionFields = () => {
+  const otherErrors: unknown[][] = []
+  jest.spyOn(console, 'error').mockImplementation((...errorArgs: unknown[]) => {
+    const [, missingFieldName] = String(errorArgs[0]).match(missingFieldWarning) ?? []
+    if (!missingFieldName || !unsentSubscriptionFieldNames.has(missingFieldName)) {
+      otherErrors.push(errorArgs)
+    }
+  })
+  return otherErrors
+}
 
 afterEach(() => {
   jest.restoreAllMocks()
@@ -129,11 +149,12 @@ test('reads each type’s names from notifications loaded with the page', () => 
 })
 
 test('reads the same names from notifications the subscription inserts', () => {
-  silenceWarningsAboutUnsentSubscriptionFields()
+  const otherErrors = recordErrorsBesidesUnsentSubscriptionFields()
   const environment = createEnvironment()
   loadPage(environment, [])
   for (const notification of [...notificationsInListOrder].reverse()) {
     insertLive(environment, notification)
   }
   expect(readSearchTexts(environment)).toEqual(searchTextsInListOrder)
+  expect(otherErrors).toEqual([])
 })

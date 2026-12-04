@@ -1,4 +1,9 @@
-import {type NavigateOptions, useLocation, useNavigate} from '@tanstack/react-router'
+import {
+  type NavigateOptions,
+  useLocation,
+  useNavigate,
+  useRouterState
+} from '@tanstack/react-router'
 import {type RefObject, useEffect, useState} from 'react'
 import {useDebouncedSearch} from '../hooks/useDebouncedSearch'
 import {Input} from '../ui/Input/Input'
@@ -19,6 +24,10 @@ const SearchQueryInput = (props: Props) => {
   const [previousRouteSearch, setPreviousRouteSearch] = useState(routeSearch)
   const {debouncedSearch} = useDebouncedSearch(searchInput)
   const navigate = useNavigate()
+  const isAnotherPathLoading = useRouterState({
+    select: ({location, resolvedLocation}) =>
+      !!resolvedLocation && location.pathname !== resolvedLocation.pathname
+  })
 
   if (routeSearch !== previousRouteSearch) {
     setPreviousRouteSearch(routeSearch)
@@ -28,6 +37,7 @@ const SearchQueryInput = (props: Props) => {
   }
 
   useEffect(() => {
+    if (isAnotherPathLoading) return
     const searchQueryToWrite = getSearchQueryToWrite({searchInput, debouncedSearch, routeSearch})
     if (searchQueryToWrite === null) return
     navigate({
@@ -36,7 +46,7 @@ const SearchQueryInput = (props: Props) => {
       replace: true,
       state: historyState
     })
-  }, [searchInput, debouncedSearch, routeSearch])
+  }, [searchInput, debouncedSearch, routeSearch, isAnotherPathLoading])
 
   return (
     <Input

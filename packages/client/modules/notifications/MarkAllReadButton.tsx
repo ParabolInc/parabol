@@ -9,15 +9,17 @@ interface Props {
   displayedNotifications: readonly InboxNotification[]
   newestLoadedCreatedAt: string | null
   onMarkStarted: () => void
-  onMarked: () => void
+  onMarked: (coveredIds: readonly string[]) => void
 }
 
 const MarkAllReadButton = (props: Props) => {
   const {isFiltered, displayedNotifications, newestLoadedCreatedAt, onMarkStarted, onMarked} = props
   const [execute, submitting] = useSetNotificationStatusMutation()
-  const onCompleted = (_response: unknown, errors: readonly unknown[] | null | undefined) => {
-    if (!errors?.length) onMarked()
-  }
+  const reportCoveredIdsOnSuccess =
+    (coveredIds: readonly string[]) =>
+    (_response: unknown, errors: readonly unknown[] | null | undefined) => {
+      if (!errors?.length) onMarked(coveredIds)
+    }
   const markAllRead = () => {
     if (submitting) return
     onMarkStarted()
@@ -27,7 +29,7 @@ const MarkAllReadButton = (props: Props) => {
           before: getMarkAllReadBefore(newestLoadedCreatedAt, new Date()),
           status: 'READ'
         },
-        onCompleted
+        onCompleted: reportCoveredIdsOnSuccess(displayedNotifications.map(({id}) => id))
       })
       return
     }
@@ -35,10 +37,13 @@ const MarkAllReadButton = (props: Props) => {
       .filter(({status}) => status === 'UNREAD')
       .slice(0, INBOX_FIRST)
       .map(({id}) => id)
+    const shownAlreadyReadIds = displayedNotifications
+      .filter(({status}) => status !== 'UNREAD')
+      .map(({id}) => id)
     execute({
       variables: {notificationIds: shownUnreadIds, status: 'READ'},
       optimisticUpdater: () => {},
-      onCompleted
+      onCompleted: reportCoveredIdsOnSuccess([...shownUnreadIds, ...shownAlreadyReadIds])
     })
   }
   return (

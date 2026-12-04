@@ -195,6 +195,15 @@ test('while filtered, Mark all read marks the shown unread rows and releases the
   expect(releaseHeldUnreadIds).toHaveBeenCalledWith(['n2', 'n1'])
 })
 
+test('while filtered, Mark all read releases no shown row it left unread', async () => {
+  const shownRows = Array.from({length: 501}, (_, index) => makeNotification(`n${index}`, 'UNREAD'))
+  await renderHeader(makeInbox(501, shownRows, true))
+  await act(async () => getMarkAllReadButton()!.click())
+  const [{onCompleted}] = mockExecute.mock.calls[0]!
+  onCompleted({}, null)
+  expect(releaseHeldUnreadIds).toHaveBeenCalledWith(shownRows.slice(0, 500).map(({id}) => id))
+})
+
 test('a search that hides every unread row moves no focus', async () => {
   const {render} = await renderHeader(makeInbox(1, [makeNotification('n1', 'UNREAD')]))
   expect(getMarkAllReadButton()).toBeDefined()

@@ -1,9 +1,10 @@
 import '../../tiptap/extensions/__tests__/installHappyDom'
-import {RouterProvider} from '@tanstack/react-router'
+import {Outlet, RouterProvider} from '@tanstack/react-router'
 import {act, createRef} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {createTestRouter, destroyTestRouters} from '../../routing/__tests__/testRouter'
 import {happyWindow} from '../../tiptap/extensions/__tests__/installHappyDom'
+import typeIntoInput from '../../utils/__tests__/typeIntoInput'
 import sleep from '../../utils/sleep'
 import SearchQueryInput from '../SearchQueryInput'
 
@@ -12,6 +13,10 @@ let container: HTMLElement
 
 beforeAll(() => {
   Object.assign(globalThis, {self: happyWindow})
+})
+
+afterAll(async () => {
+  await happyWindow.happyDOM.close()
 })
 
 beforeEach(() => {
@@ -91,15 +96,83 @@ test('carries the history state it is given when it writes', async () => {
   const searchBox = container.querySelector('input')!
 
   await act(async () => {
-    Object.getOwnPropertyDescriptor(happyWindow.HTMLInputElement.prototype, 'value')!.set!.call(
-      searchBox,
-      'acme '
-    )
-    searchBox.dispatchEvent(new Event('input', {bubbles: true}))
+    typeIntoInput(searchBox, 'acme ')
     await sleep(50)
   })
   expect(router.state.location.search).toEqual({q: 'acme'})
   expect(router.state.location.state.prevCategory).toBe('search-test')
+})
+
+test('a search still waiting to be written stays off the page being opened', async () => {
+  let finishLoadingMeetings = () => {}
+  const meetingsLoading = new Promise<void>((resolve) => {
+    finishLoadingMeetings = resolve
+  })
+  const router = createTestRouter({
+    routes: {'/notifications': <SearchQueryInput label='Search Inbox' />, '/meetings': <div />},
+    initialEntry: '/notifications',
+    loaders: {'/meetings': () => meetingsLoading}
+  })
+  await act(async () => {
+    root.render(<RouterProvider router={router} />)
+    await sleep(10)
+  })
+  await act(async () => {
+    typeIntoInput(container.querySelector('input')!, 'ana')
+    await sleep(10)
+  })
+  let meetingsNavigation = Promise.resolve()
+  await act(async () => {
+    meetingsNavigation = router.navigate({to: '/meetings'})
+    await sleep(600)
+  })
+  expect(container.querySelector('input')).not.toBeNull()
+  expect(router.state.location.href).toBe('/meetings')
+  await act(async () => {
+    finishLoadingMeetings()
+    await meetingsNavigation
+    await sleep(10)
+  })
+  expect(container.querySelector('input')).toBeNull()
+  expect(router.state.location.href).toBe('/meetings')
+})
+
+test('a search typed while a thread opens on the same page is written once it opens', async () => {
+  let finishLoadingThread = () => {}
+  const threadLoading = new Promise<void>((resolve) => {
+    finishLoadingThread = resolve
+  })
+  const router = createTestRouter({
+    routes: {'/admin/support': <div />, '/admin/support/$threadId': <div />},
+    rootComponent: () => (
+      <>
+        <SearchQueryInput label='Search orgs, people, threads' />
+        <Outlet />
+      </>
+    ),
+    initialEntry: '/admin/support',
+    loaders: {'/admin/support/$threadId': () => threadLoading}
+  })
+  await act(async () => {
+    root.render(<RouterProvider router={router} />)
+    await sleep(10)
+  })
+  await act(async () => {
+    typeIntoInput(container.querySelector('input')!, 'acme')
+    await sleep(10)
+  })
+  let threadNavigation = Promise.resolve()
+  await act(async () => {
+    threadNavigation = router.navigate({href: '/admin/support/t1'})
+    await sleep(600)
+  })
+  expect(router.state.location.href).toBe('/admin/support/t1')
+  await act(async () => {
+    finishLoadingThread()
+    await threadNavigation
+    await sleep(10)
+  })
+  expect(router.state.location.href).toBe('/admin/support/t1?q=acme')
 })
 
 test('the input takes the ref it is given', async () => {
