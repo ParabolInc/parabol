@@ -42,7 +42,8 @@ const endSessions = async (
     {userId},
     {mutatorId}
   )
-  await revalidateYjsConnections({userIds: [userId], hasEndedSession: true})
+  // every socket holding a token from before the cutoff is closed by its token, and the rest hear InvalidateSessionsPayload
+  await revalidateYjsConnections({userIds: [userId]})
 }
 
 // blacklist all tokens issued before iat, and disconnect every OAuth app so it can't refresh past it

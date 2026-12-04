@@ -9,7 +9,6 @@ import {SubscriptionChannel} from '../client/types/constEnums'
 import sleep from '../client/utils/sleep'
 import {activeClients} from './activeClients'
 import {closeSessionSocket, makeSessionInvalidatedError} from './closeEndedSessionSockets'
-import closeGraphQLSocketWhenIdle from './closeGraphQLSocketWhenIdle'
 import AuthToken from './database/types/AuthToken'
 import {getNewDataLoader} from './dataloader/getNewDataLoader'
 import {getFreshTokenIfNeeded} from './getFreshTokenIfNeeded'
@@ -197,10 +196,10 @@ export const wsHandler = makeBehavior<{docId?: string; sessionId?: string}>({
     const jwt = notificationSub?.AuthTokenPayload?.id
     if (jwt) {
       const {extra} = context
-      // the new token gets a jti of its own, so an ended session must not hand one over. Reconnecting checks it again
+      // the new token gets a jti of its own, so an ended session must neither take it nor send it to its client
       if (await checkBlacklistJWT(extra.authToken, true)) {
-        closeGraphQLSocketWhenIdle(extra, 'Session changed').catch(Logger.error)
-        return subResult
+        closeSessionSocket(extra, id)
+        throw makeSessionInvalidatedError()
       }
       const nextAuthToken = new AuthToken(decode(jwt) as any)
       extra.authToken = (contextValue as ServerContext).authToken = nextAuthToken
