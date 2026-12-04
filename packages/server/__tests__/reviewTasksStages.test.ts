@@ -223,7 +223,7 @@ test('joining adds a stage without counting as activity on the meeting', async (
   expect(await getUpdatedAt(meetingId)).toBe(updatedAtBeforeJoin)
 })
 
-test('a change after a join still counts as activity on the meeting', async () => {
+test('an ordinary update after a join still counts as activity on the meeting', async () => {
   const {owner, first, teamId} = await setUp()
   const meetingId = await start(START_CHECK_IN, 'startCheckIn', owner.cookie, teamId)
   await join({bearerToken: first.bearerToken}, meetingId)

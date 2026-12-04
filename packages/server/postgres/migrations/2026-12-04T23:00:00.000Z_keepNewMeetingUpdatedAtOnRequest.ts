@@ -13,16 +13,14 @@ export async function up(db: Kysely<any>): Promise<void> {
     END
     $$ LANGUAGE plpgsql;
 
-    DROP TRIGGER IF EXISTS "update_NewMeeting_updatedAt" ON "NewMeeting";
-    CREATE TRIGGER "update_NewMeeting_updatedAt" BEFORE UPDATE ON "NewMeeting"
+    CREATE OR REPLACE TRIGGER "update_NewMeeting_updatedAt" BEFORE UPDATE ON "NewMeeting"
       FOR EACH ROW EXECUTE FUNCTION "set_NewMeeting_updatedAt"();
   `.execute(db)
 }
 
 export async function down(db: Kysely<any>): Promise<void> {
   await sql`
-    DROP TRIGGER IF EXISTS "update_NewMeeting_updatedAt" ON "NewMeeting";
-    CREATE TRIGGER "update_NewMeeting_updatedAt" BEFORE UPDATE ON "NewMeeting"
+    CREATE OR REPLACE TRIGGER "update_NewMeeting_updatedAt" BEFORE UPDATE ON "NewMeeting"
       FOR EACH ROW EXECUTE FUNCTION "set_updatedAt"();
     DROP FUNCTION IF EXISTS "set_NewMeeting_updatedAt"();
   `.execute(db)
