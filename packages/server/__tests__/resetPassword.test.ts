@@ -4,6 +4,7 @@ import faker from 'faker'
 import getKysely from '../postgres/getKysely'
 import {sendPublic, signUp} from './common'
 
+// resetPassword sleeps 2 s before it answers
 test('Reset password', async () => {
   const {email, cookie} = await signUp()
 
@@ -72,7 +73,7 @@ test('Reset password', async () => {
       }
     }
   })
-})
+}, 20_000)
 
 test('An expired reset token fails with CONFLICT', async () => {
   const {email} = await signUp()

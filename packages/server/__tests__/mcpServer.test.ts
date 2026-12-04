@@ -354,11 +354,12 @@ test('create_page, set_page_content and edit_page write a team page read_page re
   expect(read.public.page.content).toContain('Ship it today')
 })
 
+// in CI no embedding model answers, so the search waits out its 3 s embedding budget
 test('search_pages answers with a list of pages', async () => {
   const token = await createPersonalAccessToken(['USERS_READ', 'PAGES_READ'])
   const found = await callToolForData(token, 'search_pages', {query: 'plan'})
   expect(found.viewer.search.edges).toEqual(expect.any(Array))
-})
+}, 20_000)
 
 test('start_check_in starts a meeting on the team that get_meeting shows', async () => {
   const {cookie, teamId} = await signUp()
