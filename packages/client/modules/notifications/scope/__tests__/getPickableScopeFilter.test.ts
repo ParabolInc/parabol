@@ -1,5 +1,5 @@
 import getPickableScopeFilter from '../getPickableScopeFilter'
-import type {ScopeFilterValue, ScopeOptionsByKind} from '../scope/ScopeFilterValue'
+import type {ScopeFilterValue, ScopeOptionsByKind} from '../ScopeFilterValue'
 
 const acmeOption = {id: 'o1', name: 'Acme'}
 const globexOption = {id: 'o2', name: 'Globex'}

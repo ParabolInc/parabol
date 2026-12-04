@@ -25,15 +25,17 @@ const InboxFilterPanel = (props: Props) => {
   const {panelId, searchInputRef, filters, scopeOptionsByKind, refineInbox} = props
   const {scope} = filters
   const [openPicker, setOpenPicker] = useState<OpenPicker | null>(null)
-  const hasPickerFor = (
-    value: ScopeFilterValue
-  ): value is Extract<ScopeFilterValue, {kind: ScopeKind}> =>
+  const getPickerScope = (value: ScopeFilterValue) =>
     value.kind !== 'all' && hasScopePicker(value.kind, scopeOptionsByKind[value.kind])
+      ? value
+      : null
   const pickKind = (kind: ScopeKind | 'all') => {
     const kindScope: ScopeFilterValue = kind === 'all' ? {kind} : {kind, id: null}
     if (kind !== scope.kind) refineInbox({scope: kindScope})
-    setOpenPicker(hasPickerFor(kindScope) ? {kind: kindScope.kind, isFromPill: true} : null)
+    const pillPickerScope = getPickerScope(kindScope)
+    setOpenPicker(pillPickerScope && {kind: pillPickerScope.kind, isFromPill: true})
   }
+  const pickerScope = getPickerScope(scope)
   return (
     <div id={panelId} className='border-hairline border-b px-4 py-3'>
       <SearchQueryInput
@@ -42,17 +44,17 @@ const InboxFilterPanel = (props: Props) => {
         inputRef={searchInputRef}
       />
       <ScopeFilter kind={scope.kind} onPickKind={pickKind} />
-      {hasPickerFor(scope) && (
+      {pickerScope && (
         <ScopePicker
-          kind={scope.kind}
-          options={scopeOptionsByKind[scope.kind]}
-          pickedId={scope.id}
-          isOpen={openPicker?.kind === scope.kind}
+          kind={pickerScope.kind}
+          options={scopeOptionsByKind[pickerScope.kind]}
+          pickedId={pickerScope.id}
+          isOpen={openPicker?.kind === pickerScope.kind}
           shouldFocusFirstItem={openPicker?.isFromPill === true}
           onOpenChange={(isOpen) =>
-            setOpenPicker(isOpen ? {kind: scope.kind, isFromPill: false} : null)
+            setOpenPicker(isOpen ? {kind: pickerScope.kind, isFromPill: false} : null)
           }
-          onPick={(id) => refineInbox({scope: {kind: scope.kind, id}})}
+          onPick={(id) => refineInbox({scope: {kind: pickerScope.kind, id}})}
         />
       )}
     </div>

@@ -1,6 +1,6 @@
-import getEffectiveScopeFilter from './scope/getEffectiveScopeFilter'
-import hasScopePicker from './scope/hasScopePicker'
-import type {ScopeFilterValue, ScopeOptionsByKind} from './scope/ScopeFilterValue'
+import getEffectiveScopeFilter from './getEffectiveScopeFilter'
+import hasScopePicker from './hasScopePicker'
+import type {ScopeFilterValue, ScopeOptionsByKind} from './ScopeFilterValue'
 
 const getPickableScopeFilter = (
   scope: ScopeFilterValue,

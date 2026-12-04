@@ -138,16 +138,20 @@ test('checks the picked team instead of All teams', async () => {
   ])
 })
 
-test('picking a team passes its id, and All teams passes null', async () => {
+test('picking a team passes its id and closes the menu', async () => {
   await mountMenu({kind: 'team', options: THREE_TEAMS, pickedId: null})
   await act(async () => radioNamed('B Team').click())
-  expect(onPick).toHaveBeenLastCalledWith('t2')
+  expect(onPick).toHaveBeenCalledTimes(1)
+  expect(onPick).toHaveBeenCalledWith('t2')
   expect(menu()).toBeNull()
-  await renderMenu({kind: 'team', options: THREE_TEAMS, pickedId: 't2'})
-  await openMenu()
+})
+
+test('picking All teams passes null and closes the menu', async () => {
+  await mountMenu({kind: 'team', options: THREE_TEAMS, pickedId: 't2'})
   await act(async () => radioNamed('All teams').click())
-  expect(onPick).toHaveBeenLastCalledWith(null)
-  expect(onPick).toHaveBeenCalledTimes(2)
+  expect(onPick).toHaveBeenCalledTimes(1)
+  expect(onPick).toHaveBeenCalledWith(null)
+  expect(menu()).toBeNull()
 })
 
 test('searches above 8 teams and not at 8', async () => {
