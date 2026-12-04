@@ -16,7 +16,7 @@ type ArrivedLocationKey = string | null | undefined | typeof reviewOverBarePage
 const getBarePageLocationKey = (location: ParsedLocation | undefined) => {
   if (!isNotificationsPageLocation(location)) return undefined
   if (getSelectedNotificationId(location.searchStr) !== null) return undefined
-  return location.state.__TSR_key ?? null
+  return location.state.notificationsArrivalKey ?? location.state.__TSR_key ?? null
 }
 
 const useSelectNewestUnreadOnArrival = ({isWide, notifications}: Input) => {

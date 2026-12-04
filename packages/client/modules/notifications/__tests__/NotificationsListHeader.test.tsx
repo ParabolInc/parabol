@@ -58,6 +58,10 @@ const makeInbox = (
   displayedNotifications: readonly InboxNotification[] = []
 ): InboxView => ({
   unreadNotificationCount,
+  filters: {query: ''},
+  isFiltered: false,
+  refineInbox: jest.fn(),
+  clearInboxFilters: jest.fn(),
   sections: {unread: displayedNotifications, read: []},
   displayedNotifications,
   hasUnread: unreadNotificationCount > 0,

@@ -12,6 +12,7 @@ import focusOutlineClassName from '../../../ui/focusOutlineClassName'
 import openRequestToJoinOrgReview from '../../../utils/openRequestToJoinOrgReview'
 import sleep from '../../../utils/sleep'
 import type {NotificationContent} from '../content/NotificationContent'
+import keepNotificationsArrival from '../keepNotificationsArrival'
 import NotificationsPage from '../NotificationsPage'
 import useMarkReadAfterDwell, {READ_DWELL_MS} from '../pane/useMarkReadAfterDwell'
 import type {InboxNotification} from '../useInboxNotifications'
@@ -152,10 +153,14 @@ afterEach(async () => {
   container.remove()
 })
 
-const makeNotification = (id: string, status: NotificationStatusEnum): InboxNotification => ({
+const makeNotification = (
+  id: string,
+  status: NotificationStatusEnum,
+  searchText = ''
+): InboxNotification => ({
   id,
   status,
-  searchText: '',
+  searchText,
   notificationRef: {
     id,
     status,
@@ -989,4 +994,118 @@ test('Mark all read hands focus to the Inbox tab once it goes away', async () =>
   await changeInbox(allReadNotifications)
   expect(getMarkAllReadButton()).toBeUndefined()
   expect(document.activeElement).toBe(container.querySelector('[role=tab][aria-selected=true]'))
+})
+
+const searchableNotifications = [
+  makeNotification('n1', 'READ', 'Maya Lopez'),
+  makeNotification('n2', 'UNREAD', 'Ana Ruiz'),
+  makeNotification('n3', 'UNREAD', 'Maya Chen')
+]
+
+const searchInbox = async (router: ReturnType<typeof createTestRouter>, query?: string) => {
+  await act(async () => {
+    await router.navigate({
+      to: '/notifications',
+      search: (prev) => ({...prev, q: query}),
+      replace: true,
+      state: keepNotificationsArrival
+    })
+    await sleep(10)
+  })
+}
+
+const searchOverPickPrompt = async () => {
+  const {router} = await renderPage({isWide: true, notifications: readNotifications})
+  await changeInbox([makeNotification('n9', 'UNREAD', 'Maya Chen'), ...readNotifications])
+  expect(getPaneColumn().contains(getPickPrompt())).toBe(true)
+  await searchInbox(router, 'maya')
+  return {router}
+}
+
+test('a search on a bare wide page selects and marks nothing', async () => {
+  const {router} = await searchOverPickPrompt()
+  expect(router.state.location.search).toEqual({q: 'maya'})
+  expect(router.history.length).toBe(1)
+  expect(getRowIds()).toEqual(['n9'])
+  expect(getPaneColumn().contains(getPickPrompt())).toBe(true)
+  expect(getPane()).toBeNull()
+  await act(async () => {
+    await sleep(400)
+  })
+  expect(mockExecute).not.toHaveBeenCalled()
+  expect(mockPaneMounts).toEqual([])
+})
+
+test('the nav link after a search is a fresh arrival', async () => {
+  const {router} = await searchOverPickPrompt()
+  await goToBarePage(router)
+  expect(router.state.location.href).toBe('/notifications?notification=n9')
+  expect(getPane()!.getAttribute('data-pane')).toBe('n9')
+  expect(mockPaneMounts).toEqual(['n9'])
+})
+
+test('a search typed while a notification is open keeps it open', async () => {
+  const {router} = await renderPage({isWide: true, notifications: searchableNotifications})
+  expect(router.state.location.href).toBe('/notifications?notification=n2')
+  await searchInbox(router, 'maya')
+  expect(router.state.location.search).toEqual({notification: 'n2', q: 'maya'})
+  expect(router.history.length).toBe(1)
+  expect(getRowIds()).toEqual(['n3', 'n1'])
+  expect(getPane()!.getAttribute('data-pane')).toBe('n2')
+  expect(mockPaneMounts).toEqual(['n2'])
+})
+
+test('opening the page on a search link is an arrival among the matches', async () => {
+  const {router} = await renderPage({
+    isWide: true,
+    notifications: searchableNotifications,
+    initialEntry: '/notifications?q=maya'
+  })
+  expect(router.state.location.search).toEqual({q: 'maya', notification: 'n3'})
+  expect(router.history.length).toBe(1)
+  expect(getPane()!.getAttribute('data-pane')).toBe('n3')
+})
+
+test('results keep their sections', async () => {
+  await renderPage({
+    isWide: false,
+    notifications: searchableNotifications,
+    initialEntry: '/notifications?q=maya'
+  })
+  expect(getRowIdsBySection()).toEqual({'Unread · 1': ['n3'], 'Read · last 30 days': ['n1']})
+})
+
+test('a held row hidden by a search is back in Unread when the search clears', async () => {
+  const {router} = await renderPage({
+    isWide: true,
+    notifications: searchableNotifications,
+    initialEntry: '/notifications?notification=n2&q=maya'
+  })
+  expect(getRowIds()).toEqual(['n3', 'n1'])
+  await changeInbox([
+    makeNotification('n1', 'READ', 'Maya Lopez'),
+    makeNotification('n2', 'READ', 'Ana Ruiz'),
+    makeNotification('n3', 'UNREAD', 'Maya Chen')
+  ])
+  await searchInbox(router)
+  expect(router.state.location.search).toEqual({notification: 'n2'})
+  expect(getRowIdsBySection()).toEqual({
+    'Unread · 1': ['n2', 'n3'],
+    'Read · last 30 days': ['n1']
+  })
+})
+
+test('the open notification reads as not found once the viewer leaves its team, with a search on', async () => {
+  const {router} = await renderPage({
+    isWide: true,
+    notifications: searchableNotifications,
+    initialEntry: '/notifications?q=maya'
+  })
+  expect(getPane()!.getAttribute('data-pane')).toBe('n3')
+  mockInbox.leftTeamNotificationIds = new Set(['n3'])
+  await changeInbox(searchableNotifications.filter(({id}) => id !== 'n3'))
+  expect(router.state.location.search).toEqual({q: 'maya', notification: 'n3'})
+  expect(getPane()).toBeNull()
+  expect(getPaneColumn().textContent).toContain('That notification was not found.')
+  expect(getHotkeyHint()).toBeDefined()
 })
