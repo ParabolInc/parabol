@@ -21,6 +21,12 @@ const makeOptions = (optionCount: number): ScopeOption[] =>
     name: `Option ${index + 1}`
   }))
 
+const THREE_PAGES: ScopeOption[] = [
+  {id: 'page:2', name: 'Release checklist'},
+  {id: 'page:3', name: 'Retro notes'},
+  {id: 'page:1', name: 'Roadmap'}
+]
+
 interface MenuProps {
   kind: ScopeKind
   options: readonly ScopeOption[]
@@ -165,17 +171,96 @@ test('always searches Pages, with Find a Page', async () => {
   expect(radios().map((radio) => radio.textContent)).toEqual(['All Pages', 'Roadmap'])
 })
 
-test('typing narrows the list and keeps the All item', async () => {
+test('typing narrows the list and hides the All item, which matches no query', async () => {
   await mountMenu({kind: 'team', options: makeOptions(9), pickedId: null})
   await typeInSearch('option 7')
-  expect(radios().map((radio) => radio.textContent)).toEqual(['All teams', 'Option 7'])
+  expect(radios().map((radio) => radio.textContent)).toEqual(['Option 7'])
+})
+
+test('clearing the search brings the All item back', async () => {
+  await mountMenu({kind: 'page', options: THREE_PAGES, pickedId: null})
+  await typeInSearch('ro')
+  expect(radios().map((radio) => radio.textContent)).toEqual(['Roadmap', 'Retro notes'])
+  await typeInSearch('')
+  expect(radios().map((radio) => radio.textContent)).toEqual([
+    'All Pages',
+    'Release checklist',
+    'Retro notes',
+    'Roadmap'
+  ])
 })
 
 test('a search with no match says No teams found!', async () => {
   await mountMenu({kind: 'team', options: makeOptions(9), pickedId: null})
   await typeInSearch('zzz')
   expect(menu()!.textContent).toContain('No teams found!')
-  expect(radios().map((radio) => radio.textContent)).toEqual(['All teams'])
+  expect(radios()).toEqual([])
+})
+
+const pressKeyOn = async (element: HTMLElement, key: string, isComposing = false) => {
+  await act(async () => {
+    element.dispatchEvent(
+      new happyWindow.KeyboardEvent('keydown', {
+        key,
+        isComposing,
+        bubbles: true,
+        cancelable: true
+      }) as unknown as Event
+    )
+    await tick(60)
+  })
+}
+const pressInSearch = (key: string) => pressKeyOn(searchBox()!, key)
+
+test('Enter in the search picks the first match and closes the menu', async () => {
+  await mountMenu({kind: 'page', options: THREE_PAGES, pickedId: null})
+  await typeInSearch('ro')
+  await pressInSearch('Enter')
+  expect(onPick).toHaveBeenCalledTimes(1)
+  expect(onPick).toHaveBeenCalledWith('page:1')
+  expect(menu()).toBeNull()
+})
+
+test('Enter in the search picks nothing when nothing matches', async () => {
+  await mountMenu({kind: 'page', options: THREE_PAGES, pickedId: null})
+  await typeInSearch('zzz')
+  await pressInSearch('Enter')
+  expect(onPick).not.toHaveBeenCalled()
+  expect(menu()).not.toBeNull()
+  expect(document.activeElement).toBe(searchBox())
+})
+
+test('Enter in an empty search picks nothing', async () => {
+  await mountMenu({kind: 'page', options: THREE_PAGES, pickedId: 'page:3'})
+  await pressInSearch('Enter')
+  expect(onPick).not.toHaveBeenCalled()
+  expect(menu()).not.toBeNull()
+})
+
+test('Enter while an input method is composing picks nothing', async () => {
+  await mountMenu({kind: 'page', options: THREE_PAGES, pickedId: null})
+  await typeInSearch('ro')
+  await pressKeyOn(searchBox()!, 'Enter', true)
+  expect(onPick).not.toHaveBeenCalled()
+  expect(menu()).not.toBeNull()
+})
+
+test('ArrowDown from the search goes to the first match', async () => {
+  await mountMenu({kind: 'page', options: THREE_PAGES, pickedId: null})
+  await typeInSearch('ro')
+  await pressInSearch('ArrowDown')
+  expect(document.activeElement).toBe(radioNamed('Roadmap'))
+})
+
+test('Enter on a focused match picks it once', async () => {
+  await mountMenu({kind: 'page', options: THREE_PAGES, pickedId: null})
+  await typeInSearch('ro')
+  await pressInSearch('ArrowDown')
+  await pressKeyOn(radioNamed('Roadmap'), 'ArrowDown')
+  expect(document.activeElement).toBe(radioNamed('Retro notes'))
+  await pressKeyOn(radioNamed('Retro notes'), 'Enter')
+  expect(onPick).toHaveBeenCalledTimes(1)
+  expect(onPick).toHaveBeenCalledWith('page:3')
 })
 
 const renderOpenMenu = async ({kind, options, pickedId, shouldFocusFirstItem}: MenuProps) => {

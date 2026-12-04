@@ -1,5 +1,5 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
-import {forwardRef, useRef} from 'react'
+import {forwardRef, type KeyboardEvent, useRef} from 'react'
 import {EmptyDropdownMenuItemLabel} from '../../../components/EmptyDropdownMenuItemLabel'
 import useSearchFilter from '../../../hooks/useSearchFilter'
 import {cn} from '../../../ui/cn'
@@ -27,7 +27,14 @@ const ScopePickerMenu = forwardRef<HTMLDivElement, Props>((props, ref) => {
   const {query, filteredItems, onQueryChange} = useSearchFilter(options, (option) => option.name)
   const hasSearch = kind === 'page' || options.length > MENU_SEARCH_THRESHOLD
   const allItemRef = useRef<HTMLDivElement>(null)
+  const firstMatchRef = useRef<HTMLDivElement>(null)
   useFocusAfterMenuAutoFocus(allItemRef, !hasSearch && shouldFocusFirstItem)
+  const pickFirstMatch = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'Enter' || !query || !(e.target instanceof HTMLInputElement)) return
+    if (e.nativeEvent.isComposing) return
+    e.preventDefault()
+    firstMatchRef.current?.click()
+  }
   return (
     <MenuContent
       ref={ref}
@@ -35,6 +42,7 @@ const ScopePickerMenu = forwardRef<HTMLDivElement, Props>((props, ref) => {
       align='start'
       sideOffset={4}
       className={pickerMenuContentClassName}
+      onKeyDown={pickFirstMatch}
     >
       <div className={cn(menuSectionTitleClass, 'shrink-0')}>{menuHeading}</div>
       {hasSearch && (
@@ -50,14 +58,16 @@ const ScopePickerMenu = forwardRef<HTMLDivElement, Props>((props, ref) => {
         onValueChange={(value) => onPick(value || null)}
         className='min-h-0 overflow-auto py-1'
       >
-        <MenuRadioItem ref={allItemRef} value=''>
-          {allLabel}
-        </MenuRadioItem>
+        {!query && (
+          <MenuRadioItem ref={allItemRef} value=''>
+            {allLabel}
+          </MenuRadioItem>
+        )}
         {filteredItems.length === 0 && (
           <EmptyDropdownMenuItemLabel>{noMatchLabel}</EmptyDropdownMenuItemLabel>
         )}
-        {filteredItems.map(({id, name}) => (
-          <MenuRadioItem key={id} value={id}>
+        {filteredItems.map(({id, name}, index) => (
+          <MenuRadioItem key={id} ref={index === 0 ? firstMatchRef : undefined} value={id}>
             <span className='min-w-0 truncate'>{name}</span>
           </MenuRadioItem>
         ))}

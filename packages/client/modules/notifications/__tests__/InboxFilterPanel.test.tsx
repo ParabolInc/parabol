@@ -5,6 +5,7 @@ import {act, createRef} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
+import typeIntoInput from '../../../utils/__tests__/typeIntoInput'
 import sleep from '../../../utils/sleep'
 import InboxFilterPanel from '../InboxFilterPanel'
 import type {ScopeOptionsByKind} from '../scope/ScopeFilterValue'
@@ -20,6 +21,10 @@ const twoOrganizationOptions = [
   {id: 'o2', name: 'Globex'}
 ]
 const pageOptions = [{id: 'page:1', name: 'Roadmap'}]
+const nineTeamOptions = Array.from({length: 9}, (_, index) => ({
+  id: `n8t${index + 1}`,
+  name: `N8 Team ${index + 1}`
+}))
 const optionsWithTwoOrganizations: ScopeOptionsByKind = {
   organization: twoOrganizationOptions,
   team: teamOptions,
@@ -262,4 +267,30 @@ test('a keyboard open on the trigger focuses All teams', async () => {
   )
   expect(getMenu()!.getAttribute('aria-label')).toBe('Teams')
   expect(document.activeElement).toBe(getMenuItem('All teams'))
+})
+
+test('typing a team’s name and Enter filters to it', async () => {
+  scopeOptionsByKind = {...optionsWithTwoOrganizations, team: nineTeamOptions}
+  const {router} = await renderPanel()
+  await settle(() => getPill('Team').click())
+  expect(document.activeElement).toBe(getMenuSearch())
+  await act(async () => {
+    typeIntoInput(getMenuSearch()!, 'N8 Team 3')
+    await sleep(10)
+  })
+  expect(getMenuItems().map(({textContent}) => textContent)).toEqual(['N8 Team 3'])
+  await settle(() =>
+    getMenuSearch()!.dispatchEvent(
+      new happyWindow.KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true,
+        cancelable: true
+      }) as unknown as Event
+    )
+  )
+  expect(inboxWrites.at(-1)).toEqual({scope: {kind: 'team', id: 'n8t3'}})
+  expect(router.state.location.search).toEqual({about: 'team', teamId: 'n8t3'})
+  expect(getMenu()).toBeNull()
+  expect(getPickerLabel()).toBe('N8 Team 3')
+  expect(document.activeElement).toBe(getPickerTrigger())
 })
