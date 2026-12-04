@@ -4,6 +4,7 @@ import type {NotificationDetailPicker_notification$key} from '../../../__generat
 import type {NotificationDetailPicker_viewer$key} from '../../../__generated__/NotificationDetailPicker_viewer.graphql'
 import MeetingStageTimeLimitEndPane from './MeetingStageTimeLimitEndPane'
 import NotificationGenericPane from './NotificationGenericPane'
+import PromoteToBillingLeaderPane from './PromoteToBillingLeaderPane'
 import TeamArchivedPane from './TeamArchivedPane'
 import TeamHealthResponseDuePane from './TeamHealthResponseDuePane'
 
@@ -19,6 +20,7 @@ const NotificationDetailPicker = ({notification: notificationRef, viewer: viewer
         ...MeetingStageTimeLimitEndPane_notification @alias
         ...TeamHealthResponseDuePane_notification @alias
         ...TeamArchivedPane_notification @alias
+        ...PromoteToBillingLeaderPane_notification @alias
         ...NotificationGenericPane_notification
       }
     `,
@@ -35,13 +37,16 @@ const NotificationDetailPicker = ({notification: notificationRef, viewer: viewer
   const {
     MeetingStageTimeLimitEndPane_notification: meetingStageTimeLimitEnd,
     TeamHealthResponseDuePane_notification: teamHealthResponseDue,
-    TeamArchivedPane_notification: teamArchived
+    TeamArchivedPane_notification: teamArchived,
+    PromoteToBillingLeaderPane_notification: promoteToBillingLeader
   } = notification
   if (meetingStageTimeLimitEnd)
     return <MeetingStageTimeLimitEndPane notification={meetingStageTimeLimitEnd} />
   if (teamHealthResponseDue)
     return <TeamHealthResponseDuePane notification={teamHealthResponseDue} />
   if (teamArchived) return <TeamArchivedPane notification={teamArchived} viewer={viewer} />
+  if (promoteToBillingLeader)
+    return <PromoteToBillingLeaderPane notification={promoteToBillingLeader} />
   return <NotificationGenericPane notification={notification} />
 }
 

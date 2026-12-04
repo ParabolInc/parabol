@@ -49,16 +49,16 @@ const TeamArchivedPane = ({notification: notificationRef, viewer: viewerRef}: Pr
     <NotificationGenericPane notification={notification} place={null}>
       <NotificationPaneSection label='Team'>
         <div className={cn('flex items-center gap-4 p-4', paneObjectCardClassName)}>
-          <span aria-hidden>
+          <div aria-hidden>
             <TeamAvatar
               className='mr-0 h-10 w-10 rounded-md text-base'
               teamId={team.id}
               teamName={team.name}
             />
-          </span>
-          <div>
+          </div>
+          <div className='wrap-break-word min-w-0'>
             <div className='flex items-center font-semibold text-base text-fg-primary leading-[22px]'>
-              {team.name}
+              <span className='min-w-0'>{team.name}</span>
               <BaseTag className='bg-surface-well text-fg-primary'>Archived</BaseTag>
             </div>
             <div className='mt-0.5 text-[13px] text-fg-secondary leading-[18px]'>

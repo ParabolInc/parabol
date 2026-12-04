@@ -102,7 +102,7 @@ test('shows the team tile, its name, Archived and the organization with its past
   await renderPane()
   expect(teamSection().querySelector('h3')!.textContent).toBe('Team')
   const tileWrapper = teamSection().querySelector("[aria-hidden='true']")!
-  expect(tileWrapper.tagName).toBe('SPAN')
+  expect(tileWrapper.tagName).toBe('DIV')
   const tile = tileWrapper.firstElementChild!
   expect(tile.textContent).toBe('GR')
   expect(tile.className.split(' ')).toEqual(
@@ -114,6 +114,17 @@ test('shows the team tile, its name, Archived and the organization with its past
   expect(nameRow.firstChild!.textContent).toBe('Growth')
   expect(archivedTag().className).toContain('bg-surface-well')
   expect(pastActivitiesLine().textContent).toBe('Acme · 12 past activities')
+})
+
+test('wraps a long one-word team name inside the card', async () => {
+  await renderPane()
+  const teamName = archivedTag().previousElementSibling!
+  expect(teamName.textContent).toBe('Growth')
+  expect(teamName.className.split(' ')).toContain('min-w-0')
+  const teamText = archivedTag().parentElement!.parentElement!
+  expect(teamText.className.split(' ')).toEqual(
+    expect.arrayContaining(['min-w-0', 'wrap-break-word'])
+  )
 })
 
 test('leaves the organization out when the viewer is no longer on it', async () => {

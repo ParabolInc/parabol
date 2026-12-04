@@ -37,7 +37,7 @@ const PromoteToBillingLeader = (props: Props) => {
   return (
     <NotificationTemplate
       avatar={orgPicture || defaultOrgAvatar}
-      message={`You‘ve been promoted to billing leader for ${orgName}`}
+      message={`You’ve been promoted to billing leader for ${orgName}`}
       action={<NotificationAction label={'See organization'} onClick={goToOrg} />}
       notification={notification}
     />
