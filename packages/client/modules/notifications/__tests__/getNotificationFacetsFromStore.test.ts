@@ -60,11 +60,33 @@ const pageAccessRequested = {
   role: 'editor',
   page: {id: 'page:1', title: 'Roadmap', isSyncedBlock: false}
 }
-const notificationsInListOrder = [kickedOut, responseMentioned, pageAccessRequested]
+const paymentRejected = {
+  __typename: 'NotifyPaymentRejected',
+  id: 'notification4',
+  type: 'PAYMENT_REJECTED',
+  status: 'UNREAD',
+  createdAt,
+  brand: 'Visa',
+  last4: '4242',
+  organization: {id: 'org1', name: 'Acme', creditCard: {last4: '4242', brand: 'Visa'}}
+}
+const notificationsInListOrder = [
+  kickedOut,
+  responseMentioned,
+  pageAccessRequested,
+  paymentRejected
+]
 const searchTextsInListOrder = [
   'Dana Lee\nPlatform',
   'Lee Park\nDaily Standup\nC Team',
-  'Riley Chen\nriley@acme.co\nRoadmap'
+  'Riley Chen\nriley@acme.co\nRoadmap',
+  'Acme'
+]
+const scopesInListOrder = [
+  {kind: 'team', option: {id: 'team2', name: 'Platform'}},
+  {kind: 'team', option: {id: 'team1', name: 'C Team'}},
+  {kind: 'page', option: {id: 'page:1', name: 'Roadmap'}},
+  {kind: 'organization', option: {id: 'org1', name: 'Acme'}}
 ]
 
 const createEnvironment = () =>
@@ -102,7 +124,7 @@ const insertLive = (environment: Environment, notification: {id: string}) => {
   })
 }
 
-const readSearchTexts = (environment: Environment) => {
+const readFacets = (environment: Environment) => {
   const {data} = environment.lookup(
     createReaderSelector(
       inboxNotificationsViewerFragment,
@@ -112,7 +134,13 @@ const readSearchTexts = (environment: Environment) => {
     )
   )
   const viewer = data as useInboxNotifications_viewer$data
-  return viewer.notificationList.edges.map(({node}) => getNotificationFacets(node!).searchText)
+  return viewer.notificationList.edges.map(({node}) => getNotificationFacets(node!))
+}
+
+const expectNamesAndScopesInListOrder = (environment: Environment) => {
+  const facetsInListOrder = readFacets(environment)
+  expect(facetsInListOrder.map(({searchText}) => searchText)).toEqual(searchTextsInListOrder)
+  expect(facetsInListOrder.map(({scope}) => scope)).toEqual(scopesInListOrder)
 }
 
 const unsentSubscriptionFieldNames = new Set(
@@ -142,19 +170,19 @@ afterEach(() => {
   jest.restoreAllMocks()
 })
 
-test('reads each type’s names from notifications loaded with the page', () => {
+test('reads each type’s names and scope from notifications loaded with the page', () => {
   const environment = createEnvironment()
   loadPage(environment, notificationsInListOrder)
-  expect(readSearchTexts(environment)).toEqual(searchTextsInListOrder)
+  expectNamesAndScopesInListOrder(environment)
 })
 
-test('reads the same names from notifications the subscription inserts', () => {
+test('reads the same names and scope from notifications the subscription inserts', () => {
   const otherErrors = recordErrorsBesidesUnsentSubscriptionFields()
   const environment = createEnvironment()
   loadPage(environment, [])
   for (const notification of [...notificationsInListOrder].reverse()) {
     insertLive(environment, notification)
   }
-  expect(readSearchTexts(environment)).toEqual(searchTextsInListOrder)
+  expectNamesAndScopesInListOrder(environment)
   expect(otherErrors).toEqual([])
 })

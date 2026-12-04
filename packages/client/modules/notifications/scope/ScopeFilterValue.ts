@@ -1,0 +1,23 @@
+export type ScopeKind = 'organization' | 'team' | 'page'
+
+export interface ScopeOption {
+  id: string
+  name: string
+}
+
+export type ScopeOptionsByKind = Record<ScopeKind, readonly ScopeOption[]>
+
+export type ScopeFilterValue = {kind: 'all'} | {kind: ScopeKind; id: string | null}
+
+export interface ScopeFilterSearch {
+  about?: ScopeKind
+  orgId?: string
+  teamId?: string
+  pageId?: string
+}
+
+export const SCOPE_ID_PARAMS = {
+  organization: 'orgId',
+  team: 'teamId',
+  page: 'pageId'
+} as const satisfies Record<ScopeKind, keyof ScopeFilterSearch>

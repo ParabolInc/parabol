@@ -2,12 +2,11 @@ import '../../../tiptap/extensions/__tests__/installHappyDom'
 import * as RadixTooltip from '@radix-ui/react-tooltip'
 import {act, createRef} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
-import type {NotificationListRow_notification$key} from '../../../__generated__/NotificationListRow_notification.graphql'
-import type {NotificationStatusEnum} from '../../../__generated__/useInboxNotifications_viewer.graphql'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
 import NotificationsListHeader from '../NotificationsListHeader'
 import type {InboxView} from '../useInbox'
 import type {InboxNotification} from '../useInboxNotifications'
+import makeInboxNotification from './makeInboxNotification'
 
 const mockAtmosphere: {authObj: {sub: string; rol: 'impersonate' | null}} = {
   authObj: {sub: 'user1', rol: null}
@@ -50,21 +49,16 @@ afterEach(async () => {
   container.remove()
 })
 
-const makeNotification = (id: string, status: NotificationStatusEnum): InboxNotification => ({
-  id,
-  status,
-  searchText: '',
-  notificationRef: {id} as unknown as NotificationListRow_notification$key
-})
-
 const makeInbox = (
   unreadNotificationCount: number,
   displayedNotifications: readonly InboxNotification[] = [],
   isFiltered = false
 ): InboxView => ({
   unreadNotificationCount,
-  filters: {query: isFiltered ? 'maya' : ''},
+  filters: {query: isFiltered ? 'maya' : '', scope: {kind: 'all'}},
   isFiltered,
+  filteredByLabel: isFiltered ? 'Filtered by “maya”' : '',
+  scopeOptionsByKind: {organization: [], team: [], page: []},
   refineInbox: jest.fn(),
   clearInboxFilters: jest.fn(),
   sections: {unread: displayedNotifications, read: []},
@@ -142,11 +136,11 @@ test('marks everything before just after the newest loaded notification', async 
 })
 
 test('releases the rows on screen when Mark all read was clicked, once the marks land', async () => {
-  const rowsOnClick = [makeNotification('n1', 'UNREAD'), makeNotification('n2', 'READ')]
+  const rowsOnClick = [makeInboxNotification('n1', 'UNREAD'), makeInboxNotification('n2', 'READ')]
   const {render} = await renderHeader(makeInbox(1, rowsOnClick))
   await act(async () => getMarkAllReadButton()!.click())
   const [{onCompleted}] = mockExecute.mock.calls[0]!
-  await render(makeInbox(1, [...rowsOnClick, makeNotification('n3', 'UNREAD')]))
+  await render(makeInbox(1, [...rowsOnClick, makeInboxNotification('n3', 'UNREAD')]))
   expect(releaseHeldUnreadIds).not.toHaveBeenCalled()
   onCompleted({}, null)
   expect(releaseHeldUnreadIds).toHaveBeenCalledTimes(1)
@@ -154,7 +148,7 @@ test('releases the rows on screen when Mark all read was clicked, once the marks
 })
 
 test('releases nothing when the marks fail', async () => {
-  await renderHeader(makeInbox(1, [makeNotification('n1', 'UNREAD')]))
+  await renderHeader(makeInbox(1, [makeInboxNotification('n1', 'UNREAD')]))
   await act(async () => getMarkAllReadButton()!.click())
   const [{onCompleted}] = mockExecute.mock.calls[0]!
   onCompleted({}, [{message: 'nope'}])
@@ -211,20 +205,20 @@ test('the toggle says whether the panel is open, and asks the column to open it'
 })
 
 test('hides Mark all read while filtered and no shown row is unread', async () => {
-  await renderHeader(makeInbox(3, [makeNotification('n1', 'READ')], true))
+  await renderHeader(makeInbox(3, [makeInboxNotification('n1', 'READ')], true))
   expect(getMarkAllReadButton()).toBeUndefined()
   expect(getFilterToggle()).not.toBeNull()
 })
 
 test('shows Mark all read while filtered and one shown row is unread', async () => {
   await renderHeader(
-    makeInbox(1, [makeNotification('n1', 'READ'), makeNotification('n2', 'UNREAD')], true)
+    makeInbox(1, [makeInboxNotification('n1', 'READ'), makeInboxNotification('n2', 'UNREAD')], true)
   )
   expect(getMarkAllReadButton()).toBeDefined()
 })
 
 test('while filtered, Mark all read marks the shown unread rows and releases the shown rows', async () => {
-  const shownRows = [makeNotification('n2', 'UNREAD'), makeNotification('n1', 'READ')]
+  const shownRows = [makeInboxNotification('n2', 'UNREAD'), makeInboxNotification('n1', 'READ')]
   await renderHeader(makeInbox(5, shownRows, true))
   await act(async () => getMarkAllReadButton()!.click())
   const [{variables, onCompleted}] = mockExecute.mock.calls[0]!
@@ -234,7 +228,9 @@ test('while filtered, Mark all read marks the shown unread rows and releases the
 })
 
 test('while filtered, Mark all read releases no shown row it left unread', async () => {
-  const shownRows = Array.from({length: 501}, (_, index) => makeNotification(`n${index}`, 'UNREAD'))
+  const shownRows = Array.from({length: 501}, (_, index) =>
+    makeInboxNotification(`n${index}`, 'UNREAD')
+  )
   await renderHeader(makeInbox(501, shownRows, true))
   await act(async () => getMarkAllReadButton()!.click())
   const [{onCompleted}] = mockExecute.mock.calls[0]!
@@ -243,7 +239,7 @@ test('while filtered, Mark all read releases no shown row it left unread', async
 })
 
 test('a search that hides every unread row moves no focus', async () => {
-  const {render} = await renderHeader(makeInbox(1, [makeNotification('n1', 'UNREAD')]))
+  const {render} = await renderHeader(makeInbox(1, [makeInboxNotification('n1', 'UNREAD')]))
   expect(getMarkAllReadButton()).toBeDefined()
   await render(makeInbox(1, [], true))
   expect(getMarkAllReadButton()).toBeUndefined()

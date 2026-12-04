@@ -1,37 +1,77 @@
-import type {NotificationListRow_notification$key} from '../../../__generated__/NotificationListRow_notification.graphql'
 import filterInboxNotifications from '../filterInboxNotifications'
+import type {NotificationScope} from '../getNotificationScope'
+import type {ScopeFilterValue} from '../scope/ScopeFilterValue'
 import type {InboxNotification} from '../useInboxNotifications'
+import makeInboxNotification from './makeInboxNotification'
 
-const makeNotification = (id: string, searchText: string): InboxNotification => ({
-  id,
-  status: 'UNREAD',
-  searchText,
-  notificationRef: {id} as unknown as NotificationListRow_notification$key
-})
+const cTeamScope: NotificationScope = {kind: 'team', option: {id: 't1', name: 'C Team'}}
+const platformScope: NotificationScope = {kind: 'team', option: {id: 't2', name: 'Platform'}}
+const roadmapScope: NotificationScope = {kind: 'page', option: {id: 'page:1', name: 'Roadmap'}}
+const acmeScope: NotificationScope = {kind: 'organization', option: {id: 'o1', name: 'Acme'}}
+const joinScope: NotificationScope = {kind: 'organization', option: null}
+const everyScope: ScopeFilterValue = {kind: 'all'}
 
 const notifications = [
-  makeNotification('a', 'Ana Lopez\nC Team'),
-  makeNotification('b', 'Sam Kim\nC Team'),
-  makeNotification('c', 'Riley Chen\nRoadmap\nana@acme.co')
+  makeInboxNotification('a', 'UNREAD', {searchText: 'Ana Lopez\nC Team', scope: cTeamScope}),
+  makeInboxNotification('b', 'UNREAD', {searchText: 'Sam Kim\nC Team', scope: cTeamScope}),
+  makeInboxNotification('c', 'UNREAD', {
+    searchText: 'Riley Chen\nRoadmap\nana@acme.co',
+    scope: roadmapScope
+  }),
+  makeInboxNotification('d', 'UNREAD', {searchText: 'Platform', scope: platformScope}),
+  makeInboxNotification('e', 'UNREAD', {searchText: 'Acme', scope: acmeScope}),
+  makeInboxNotification('f', 'UNREAD', {searchText: 'kai@acme.co', scope: joinScope}),
+  makeInboxNotification('g', 'UNREAD', {searchText: 'Unscoped', scope: null})
 ]
 
 const idsOf = (shownNotifications: readonly InboxNotification[]) =>
   shownNotifications.map(({id}) => id)
 
+const filterBy = (query: string, scope: ScopeFilterValue) =>
+  idsOf(filterInboxNotifications(notifications, {query, scope}))
+
 test('matches any name in any letter case and keeps list order', () => {
-  expect(idsOf(filterInboxNotifications(notifications, {query: 'ana'}))).toEqual(['a', 'c'])
-  expect(idsOf(filterInboxNotifications(notifications, {query: 'ROADMAP'}))).toEqual(['c'])
-  expect(idsOf(filterInboxNotifications(notifications, {query: 'c team'}))).toEqual(['a', 'b'])
+  expect(filterBy('ana', everyScope)).toEqual(['a', 'c'])
+  expect(filterBy('ROADMAP', everyScope)).toEqual(['c'])
+  expect(filterBy('c team', everyScope)).toEqual(['a', 'b'])
 })
 
-test('a blank query keeps every notification', () => {
-  expect(filterInboxNotifications(notifications, {query: ''})).toBe(notifications)
+test('a blank query under All keeps every notification', () => {
+  expect(filterInboxNotifications(notifications, {query: '', scope: everyScope})).toBe(
+    notifications
+  )
 })
 
 test('a query can’t span two names', () => {
-  expect(filterInboxNotifications(notifications, {query: 'lopez c team'})).toEqual([])
+  expect(filterBy('lopez c team', everyScope)).toEqual([])
 })
 
 test('a query that names nothing shown matches nothing', () => {
-  expect(filterInboxNotifications(notifications, {query: 'zebra'})).toEqual([])
+  expect(filterBy('zebra', everyScope)).toEqual([])
+})
+
+test('a kind with nothing picked keeps every row of that kind, join rows included', () => {
+  expect(filterBy('', {kind: 'organization', id: null})).toEqual(['e', 'f'])
+  expect(filterBy('', {kind: 'team', id: null})).toEqual(['a', 'b', 'd'])
+  expect(filterBy('', {kind: 'page', id: null})).toEqual(['c'])
+})
+
+test('a picked option keeps only its rows', () => {
+  expect(filterBy('', {kind: 'team', id: 't1'})).toEqual(['a', 'b'])
+  expect(filterBy('', {kind: 'organization', id: 'o1'})).toEqual(['e'])
+  expect(filterBy('', {kind: 'page', id: 't1'})).toEqual([])
+})
+
+test('rows with no scope show only under All', () => {
+  expect(filterBy('unscoped', everyScope)).toEqual(['g'])
+  expect(filterBy('unscoped', {kind: 'organization', id: null})).toEqual([])
+  expect(filterBy('unscoped', {kind: 'team', id: null})).toEqual([])
+  expect(filterBy('unscoped', {kind: 'page', id: null})).toEqual([])
+})
+
+test('scope and search together', () => {
+  expect(filterBy('ana', {kind: 'team', id: null})).toEqual(['a'])
+  expect(filterBy('acme', {kind: 'organization', id: null})).toEqual(['e', 'f'])
+  expect(filterBy('acme', {kind: 'organization', id: 'o1'})).toEqual(['e'])
+  expect(filterBy('sam', {kind: 'team', id: 't2'})).toEqual([])
 })
