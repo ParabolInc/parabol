@@ -1,5 +1,5 @@
 import {GraphQLError} from 'graphql'
-import type {Insertable} from 'kysely'
+import {type Insertable, sql} from 'kysely'
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import isOpenTask from 'parabol-client/utils/isOpenTask'
 import isSeedTask from 'parabol-client/utils/isSeedTask'
@@ -111,6 +111,7 @@ const joinMeeting: MutationResolvers['joinMeeting'] = async (
         isNavigableByFacilitator: true,
         isComplete: stages.length >= 1 && stages.every((stage) => stage.isComplete)
       })
+      await sql`SELECT set_config('parabol.keep_updated_at', 'on', true)`.execute(trx)
       await trx
         .updateTable('NewMeeting')
         .set({phases: JSON.stringify(phases)})

@@ -202,3 +202,36 @@ test('check-ins keep a stage per person with no tasks', async () => {
     [owner.userId, first.userId].sort()
   )
 })
+
+const getUpdatedAt = async (meetingId: string) => {
+  const {updatedAt} = await getKysely()
+    .selectFrom('NewMeeting')
+    .select('updatedAt')
+    .where('id', '=', meetingId)
+    .executeTakeFirstOrThrow()
+  return updatedAt.toISOString()
+}
+
+test('joining adds a stage without counting as activity on the meeting', async () => {
+  const {owner, first, teamId} = await setUp()
+  const meetingId = await start(START_CHECK_IN, 'startCheckIn', owner.cookie, teamId)
+  const updatedAtBeforeJoin = await getUpdatedAt(meetingId)
+  await join({bearerToken: first.bearerToken}, meetingId)
+  expect(stageOwners(await getUpdatesStages(meetingId))).toEqual(
+    [owner.userId, first.userId].sort()
+  )
+  expect(await getUpdatedAt(meetingId)).toBe(updatedAtBeforeJoin)
+})
+
+test('a change after a join still counts as activity on the meeting', async () => {
+  const {owner, first, teamId} = await setUp()
+  const meetingId = await start(START_CHECK_IN, 'startCheckIn', owner.cookie, teamId)
+  await join({bearerToken: first.bearerToken}, meetingId)
+  const updatedAtAfterJoin = await getUpdatedAt(meetingId)
+  await getKysely()
+    .updateTable('NewMeeting')
+    .set({name: 'Renamed check-in'})
+    .where('id', '=', meetingId)
+    .execute()
+  expect(await getUpdatedAt(meetingId)).not.toBe(updatedAtAfterJoin)
+})
