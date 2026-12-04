@@ -329,6 +329,16 @@ describe('loginSAML', () => {
     expect(JSON.stringify(saml)).not.toContain(otherSAMLName)
   })
 
+  test('a response refused by another connection still signs in at its own', async () => {
+    const otherSAMLName = await createSAMLRecord(idpMetadata, getTestDomain())
+    const samlResponse = await buildSignedResponse(idpMetadata, samlName)
+    const otherSAML = await loginSAML(otherSAMLName, samlResponse, {})
+    const saml = await loginSAML(samlName, samlResponse, {})
+
+    expect(otherSAML.errors).toMatchObject([ADDRESS_ERROR])
+    expect(saml).toEqual({data: {loginSAML: {authToken: expect.anything()}}})
+  })
+
   test('refuses a response for a different app, without repeating its address or creating a user', async () => {
     const email = getTestEmail(DOMAIN)
     const samlResponse = await buildSignedResponse(idpMetadata, samlName, {

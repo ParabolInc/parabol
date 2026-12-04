@@ -17,6 +17,7 @@ import getRedis from '../../../utils/getRedis'
 import getSAMLEntityId from '../../../utils/getSAMLEntityId'
 import {isSingleTenantSSO} from '../../../utils/getSAMLURLFromEmail'
 import {getSSOMetadataFromURL} from '../../../utils/getSSOMetadataFromURL'
+import isSAMLAudience from '../../../utils/isSAMLAudience'
 import isSAMLResponseForConnection from '../../../utils/isSAMLResponseForConnection'
 import {Logger} from '../../../utils/Logger'
 import logError from '../../../utils/logError'
@@ -30,24 +31,45 @@ import type {MutationResolvers} from '../resolverTypes'
 import {generateIdenticon} from './helpers/generateIdenticon'
 import {shouldRefreshMetadata} from './helpers/shouldRefreshMetadata'
 
-const serviceProvider = samlify.ServiceProvider({
-  // every connection shares this provider, so isSAMLResponseForConnection checks the address instead
-  wantAudienceCheck: false,
-  replayCache: {
-    saveIfAbsent: async (key, expiresAt) => {
-      const result = await getRedis()
-        .set(`samlAssertion:${key}`, '1', 'PXAT', expiresAt.getTime(), 'NX')
-        .catch((originalError) => {
-          throw new GraphQLError('Could not check if the SSO response was already used', {
-            originalError,
-            extensions: {code: 'INTERNAL_SERVER_ERROR'}
-          })
-        })
-      return result === 'OK'
+interface SAMLAssertionUse {
+  key: string
+  expiresAt: Date
+}
+
+// samlify checks for a replay before isSAMLResponseForConnection can run, so its cache only collects the
+// assertion, and consumeSAMLAssertion uses it up once the response is known to be for this connection
+const getServiceProvider = (assertionUses: SAMLAssertionUse[]) =>
+  samlify.ServiceProvider({
+    // every connection shares these settings, so isSAMLResponseForConnection checks the address instead
+    wantAudienceCheck: false,
+    replayCache: {
+      saveIfAbsent: (key, expiresAt) => {
+        assertionUses.push({key, expiresAt})
+        return true
+      }
     }
-  }
-})
+  })
 samlify.setSchemaValidator(samlXMLValidator)
+
+const consumeSAMLAssertion = async (assertionUse: SAMLAssertionUse | undefined) => {
+  if (!assertionUse) {
+    throw new GraphQLError('The SSO response was not checked for reuse', {
+      extensions: {code: 'INTERNAL_SERVER_ERROR'}
+    })
+  }
+  const {key, expiresAt} = assertionUse
+  const result = await getRedis()
+    .set(`samlAssertion:${key}`, '1', 'PXAT', expiresAt.getTime(), 'NX')
+    .catch((originalError) => {
+      throw new GraphQLError('Could not check if the SSO response was already used', {
+        originalError,
+        extensions: {code: 'INTERNAL_SERVER_ERROR'}
+      })
+    })
+  if (result !== 'OK') {
+    throw new GraphQLError('ERR_REPLAYED_ASSERTION', {extensions: {code: 'BAD_USER_INPUT'}})
+  }
+}
 
 const CLAIM_SPEC = {
   'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress': 'email',
@@ -175,13 +197,13 @@ const loginSAML: MutationResolvers['loginSAML'] = async (
       extensions: {code: 'BAD_USER_INPUT'}
     })
   }
+  const assertionUses: SAMLAssertionUse[] = []
   let loginResponse
   try {
-    loginResponse = await serviceProvider.parseLoginResponse(idp, 'post', {
+    loginResponse = await getServiceProvider(assertionUses).parseLoginResponse(idp, 'post', {
       body
     })
   } catch (e) {
-    if (e instanceof GraphQLError) throw e
     const message =
       e instanceof Error ? e.message : typeof e === 'string' ? e : 'parseLoginResponse failed'
     throw new GraphQLError(message, {extensions: {code: 'BAD_USER_INPUT'}})
@@ -199,6 +221,7 @@ const loginSAML: MutationResolvers['loginSAML'] = async (
       {extensions: {code: 'FORBIDDEN'}}
     )
   }
+  await consumeSAMLAssertion(assertionUses[0])
   const attributes = extract.attributes ?? {}
   const nameID = extract.nameID!
   const normalizedAttributes = Object.fromEntries(
@@ -277,11 +300,13 @@ const loginSAML: MutationResolvers['loginSAML'] = async (
       .execute()
   }
 
-  const {audience} = extract
-  const entityId = getSAMLEntityId(normalizedName)
-  if (![audience ?? []].flat().includes(entityId)) {
+  if (!isSAMLAudience(extract, normalizedName)) {
     Logger.warn('Accepted a SAML response with a different audience', {
-      extras: {samlId: normalizedName, audience, entityId}
+      extras: {
+        samlId: normalizedName,
+        audience: extract.audience,
+        entityId: getSAMLEntityId(normalizedName)
+      }
     })
   }
 

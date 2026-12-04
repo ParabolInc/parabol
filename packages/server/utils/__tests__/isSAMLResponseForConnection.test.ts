@@ -13,8 +13,8 @@ beforeEach(() => {
   delete process.env.SAML_ISSUER
 })
 
-// each recipient makes one confirmation, and null leaves out its Recipient
-const isForAcme = (recipients: (string | null)[], audiences: string[]) => {
+// each recipient makes one confirmation, and null leaves out its Recipient; each audience list makes one AudienceRestriction
+const isForAcme = (recipients: (string | null)[], ...audienceRestrictions: string[][]) => {
   const confirmations = recipients.map((recipient) => {
     const recipientAttribute = recipient === null ? '' : ` Recipient="${recipient}"`
     return `<SubjectConfirmation Method="urn:oasis:names:tc:SAML:2.0:cm:bearer">
@@ -24,9 +24,12 @@ const isForAcme = (recipients: (string | null)[], audiences: string[]) => {
   const assertion = `<Assertion xmlns="urn:oasis:names:tc:SAML:2.0:assertion">
     <Subject>${confirmations.join('')}</Subject>
     <Conditions>
-      <AudienceRestriction>
-        ${audiences.map((audience) => `<Audience>${audience}</Audience>`).join('')}
-      </AudienceRestriction>
+      ${audienceRestrictions
+        .map(
+          (audiences) =>
+            `<AudienceRestriction>${audiences.map((audience) => `<Audience>${audience}</Audience>`).join('')}</AudienceRestriction>`
+        )
+        .join('')}
     </Conditions>
   </Assertion>`
   const extract = Extractor.extract(assertion, Extractor.loginResponseFields(assertion))
@@ -67,6 +70,13 @@ test('without a Recipient, an Audience must be our exact entity id', () => {
   expect(isForAcme([null], ['https://app.example.com/saml-metadata/globex'])).toBe(false)
   expect(isForAcme([null], [`${ENTITY_ID}/`])).toBe(false)
   expect(isForAcme([null], [])).toBe(false)
+  expect(isForAcme([null])).toBe(false)
+})
+
+test('without a Recipient, every AudienceRestriction must list our entity id', () => {
+  expect(isForAcme([null], [ENTITY_ID], [OTHER_ENTITY_ID, ENTITY_ID])).toBe(true)
+  expect(isForAcme([null], [ENTITY_ID], [OTHER_ENTITY_ID])).toBe(false)
+  expect(isForAcme([null], [OTHER_ENTITY_ID], [ENTITY_ID])).toBe(false)
 })
 
 test('every confirmation must pass on its own', () => {

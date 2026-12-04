@@ -71,19 +71,26 @@ const changeMetadata = (newMetadata: string, storedMetadata?: string) => {
 }
 
 const mockResponse = (audience: string) => {
-  mockParseLoginResponse.mockResolvedValue({
-    extract: {
-      audience,
-      subjectConfirmation: {recipient: `https://app.example.com/saml/${samlId}`},
-      nameID: 'ana',
-      attributes: {email: 'ana@example.com'}
+  mockParseLoginResponse.mockImplementation(
+    async (replayCache: ServiceProviderSettings['replayCache']) => {
+      await replayCache!.saveIfAbsent(generateUID(), new Date(Date.now() + 60_000))
+      return {
+        extract: {
+          audience,
+          audienceRestriction: `<AudienceRestriction><Audience>${audience}</Audience></AudienceRestriction>`,
+          subjectConfirmation: {recipient: `https://app.example.com/saml/${samlId}`},
+          nameID: 'ana',
+          attributes: {email: 'ana@example.com'}
+        }
+      }
     }
-  })
+  )
 }
 
 beforeEach(() => {
   process.env.HOST = 'app.example.com'
   delete process.env.SAML_ISSUER
+  mockSet.mockResolvedValue('OK')
   mockResponse(entityId)
 })
 
@@ -106,9 +113,6 @@ test('logs an Audience that is not our entity id, and still signs in', async () 
 
 test('refuses sign-in when Redis fails, without repeating its error', async () => {
   mockSet.mockRejectedValue(new Error('connect ECONNREFUSED 10.0.0.5:6379'))
-  mockParseLoginResponse.mockImplementation((replayCache: ServiceProviderSettings['replayCache']) =>
-    replayCache!.saveIfAbsent('assertion1', new Date())
-  )
   await expect(signIn()).rejects.toMatchObject({
     message: 'Could not check if the SSO response was already used',
     extensions: {code: 'INTERNAL_SERVER_ERROR'}
