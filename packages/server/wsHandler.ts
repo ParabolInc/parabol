@@ -1,6 +1,5 @@
 import uws from 'uWebSockets.js'
-import type {ExecutionArgs, ExecutionResult} from 'graphql'
-import {type execute, GraphQLError, type subscribe} from 'graphql'
+import type {ExecutionArgs, ExecutionResult, execute, subscribe} from 'graphql'
 import {CloseCode, handleProtocols, MessageType, stringifyMessage} from 'graphql-ws'
 import {makeBehavior, type UpgradeData} from 'graphql-ws/use/uWebSockets'
 import type http from 'http'
@@ -8,6 +7,7 @@ import {decode} from 'jsonwebtoken'
 import {SubscriptionChannel} from '../client/types/constEnums'
 import sleep from '../client/utils/sleep'
 import {activeClients} from './activeClients'
+import {closeSessionSocket, makeSessionInvalidatedError} from './closeEndedSessionSockets'
 import AuthToken from './database/types/AuthToken'
 import {getNewDataLoader} from './dataloader/getNewDataLoader'
 import {getFreshTokenIfNeeded} from './getFreshTokenIfNeeded'
@@ -196,24 +196,8 @@ export const wsHandler = makeBehavior<{token?: string; docId?: string; sessionId
       }, 1000)
     } else if (notificationSub?.fieldName === 'InvalidateSessionsPayload') {
       // keyed on fieldName so a payload that fails to resolve, like a hard-deleted user's, still ends the session
-      const sessionInvalidatedError = new GraphQLError('Session invalidated', {
-        extensions: {
-          code: 'SESSION_INVALIDATED'
-        }
-      })
-      // the session's other subscriptions would go on sending, so the socket closes right after the error the client signs out on
-      const {extra} = context
-      if (activeClients.has(extra.socketId)) {
-        extra.socket.send(
-          stringifyMessage({
-            id,
-            type: MessageType.Error,
-            payload: [sessionInvalidatedError.toJSON()]
-          })
-        )
-        extra.socket.end(CloseCode.Forbidden, 'Session invalidated')
-      }
-      throw sessionInvalidatedError
+      closeSessionSocket(context.extra, id)
+      throw makeSessionInvalidatedError()
     }
     return subResult
   },

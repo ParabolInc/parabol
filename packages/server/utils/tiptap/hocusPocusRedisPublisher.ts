@@ -7,6 +7,7 @@ import {
 } from '@hocuspocus/server'
 import {unpack} from 'msgpackr'
 import {SubscriptionChannel} from '../../../client/types/constEnums'
+import closeEndedSessionSockets from '../../closeEndedSessionSockets'
 import {CipherId} from '../CipherId'
 import {Logger} from '../Logger'
 import publish from '../publish'
@@ -51,7 +52,11 @@ export class RedisPublisher implements Extension {
       try {
         const channelName = channel.toString()
         if (channelName === YJS_REVALIDATE_CHANNEL) {
-          await this.revalidate(JSON.parse(message.toString()) as YjsRevalidation)
+          const revalidation = JSON.parse(message.toString()) as YjsRevalidation
+          await Promise.all([
+            this.revalidate(revalidation),
+            closeEndedSessionSockets(revalidation.userIds)
+          ])
           return
         }
         const document = this.documentConnections.get(channelName)
