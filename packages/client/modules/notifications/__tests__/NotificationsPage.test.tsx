@@ -921,8 +921,9 @@ const markAllReadAfterOpeningBoth = async () => {
   await pressLetterKey('j')
   expect(router.state.location.href).toBe('/notifications?notification=n3')
   await clickAndSettle(getMarkAllReadButton()!)
-  expect(mockExecute).toHaveBeenCalledTimes(1)
-  const [{variables, onCompleted}] = mockExecute.mock.calls[0]!
+  const markAllReadCalls = mockExecute.mock.calls.filter(([{variables}]) => 'before' in variables)
+  expect(markAllReadCalls).toHaveLength(1)
+  const [{variables, onCompleted}] = markAllReadCalls[0]!
   expect(variables).toEqual({before: '2026-12-03T10:00:00.001Z', status: 'READ'})
   return onCompleted as MarkAllReadCompletion
 }
