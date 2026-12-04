@@ -2,6 +2,7 @@ import {
   type afterLoadDocumentPayload,
   type afterUnloadDocumentPayload,
   type Connection,
+  type connectedPayload,
   type Document,
   type Extension
 } from '@hocuspocus/server'
@@ -21,24 +22,42 @@ import {getPageConnectionAccess} from './getPageConnectionAccess'
 import {isYjsSessionLive} from './isYjsSessionLive'
 import {YJS_REVALIDATE_CHANNEL, type YjsRevalidation} from './revalidateYjsConnections'
 
+type AccessCheck = (connection: Connection) => Promise<boolean>
+
+const closeIfRevoked = async (connection: Connection, hasAccess: AccessCheck) => {
+  const {userId, iat, auth_time, exp, jti, connectedAt} = connection.context
+  const isLive =
+    !userId || (await isYjsSessionLive({userId, iat, auth_time, exp, jti, connectedAt}))
+  if (!isLive || !(await hasAccess(connection))) {
+    connection.close({code: 4403, reason: 'AccessChanged'})
+  }
+}
+
 const closeRevokedConnections = (
   document: Document,
   isAffected: (connection: Connection) => boolean,
-  hasAccess: (connection: Connection) => Promise<boolean>
+  hasAccess: AccessCheck
 ) =>
   Promise.all(
     document
       .getConnections()
       .filter(isAffected)
-      .map(async (connection) => {
-        const {userId, iat, auth_time, exp, jti, connectedAt} = connection.context
-        const isLive =
-          !userId || (await isYjsSessionLive({userId, iat, auth_time, exp, jti, connectedAt}))
-        if (!isLive || !(await hasAccess(connection))) {
-          connection.close({code: 4403, reason: 'AccessChanged'})
-        }
-      })
+      .map((connection) => closeIfRevoked(connection, hasAccess))
   )
+
+const hasPageAccess =
+  (pageId: number): AccessCheck =>
+  async (connection) => {
+    const access = await getPageConnectionAccess(pageId, connection.context.userId)
+    return access?.readOnly === connection.readOnly
+  }
+
+const hasMeetingAccess =
+  (meetingId: string): AccessCheck =>
+  (connection) =>
+    getMeetingTeamId(meetingId)
+      .then((teamId) => isActiveTeamMember(teamId, connection.context.userId))
+      .catch(() => false)
 
 export class RedisPublisher implements Extension {
   priority = 1001
@@ -49,6 +68,8 @@ export class RedisPublisher implements Extension {
 
   meetingDocuments = new Map<string, Document>()
 
+  revalidationCount = 0
+
   public constructor() {
     this.sub = new RedisInstance('publicPage_sub')
     this.sub.subscribe(YJS_REVALIDATE_CHANNEL).catch(Logger.error)
@@ -57,6 +78,7 @@ export class RedisPublisher implements Extension {
         const channelName = channel.toString()
         if (channelName === YJS_REVALIDATE_CHANNEL) {
           const revalidation = JSON.parse(message.toString()) as YjsRevalidation
+          this.revalidationCount++
           await Promise.all([
             this.revalidate(revalidation),
             closeEndedSessionSockets(revalidation.userIds)
@@ -95,10 +117,7 @@ export class RedisPublisher implements Extension {
       return closeRevokedConnections(
         document,
         (connection) => isTargetPage || userIds.includes(connection.context.userId),
-        async (connection) => {
-          const access = await getPageConnectionAccess(pageId, connection.context.userId)
-          return access?.readOnly === connection.readOnly
-        }
+        hasPageAccess(pageId)
       )
     })
     await Promise.all([graphQLSocketChecks, ...pageChecks, ...this.revalidateMeetings(userIds)])
@@ -110,12 +129,29 @@ export class RedisPublisher implements Extension {
       closeRevokedConnections(
         document,
         (connection) => userIds.includes(connection.context.userId),
-        (connection) =>
-          getMeetingTeamId(meetingId)
-            .then((teamId) => isActiveTeamMember(teamId, connection.context.userId))
-            .catch(() => false)
+        hasMeetingAccess(meetingId)
       )
     )
+  }
+
+  async onConnect() {
+    return {revalidationCountAtConnect: this.revalidationCount}
+  }
+
+  // revalidate reaches only attached connections, so check one that was still authenticating during a revalidation
+  async connected({
+    documentName,
+    context,
+    connection
+  }: connectedPayload<{revalidationCountAtConnect?: number}>) {
+    if (context.revalidationCountAtConnect === this.revalidationCount) return
+    const hasAccess = documentName.startsWith('meeting:')
+      ? hasMeetingAccess(documentName.slice('meeting:'.length))
+      : hasPageAccess(CipherId.fromClient(documentName)[0])
+    await closeIfRevoked(connection, hasAccess).catch((error) => {
+      Logger.error(error)
+      connection.close({code: 4403, reason: 'AccessChanged'})
+    })
   }
 
   private getChannelName(documentName: string) {

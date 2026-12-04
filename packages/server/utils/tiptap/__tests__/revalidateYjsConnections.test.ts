@@ -1,9 +1,10 @@
-import type {afterLoadDocumentPayload, Document} from '@hocuspocus/server'
+import type {afterLoadDocumentPayload, connectedPayload, Document} from '@hocuspocus/server'
 import TeamMemberId from 'parabol-client/shared/gqlIds/TeamMemberId'
 import generateUID from '../../../generateUID'
 import getKysely from '../../../postgres/getKysely'
 import {updatePageAccessTable} from '../../../postgres/updatePageAccessTable'
 import {blacklistJWT, blacklistJWTSession} from '../../blacklistJWT'
+import {CipherId} from '../../CipherId'
 import {toEpochSeconds} from '../../epochTime'
 import {getBlacklistJWTKey} from '../../getBlacklistJWTKey'
 import getPubSub from '../../getPubSub'
@@ -35,6 +36,20 @@ const openPage = (pageId: number, connections: ReturnType<typeof makeConnection>
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 300))
+
+const nextRevalidation = () =>
+  new Promise((resolve) => publisher.sub.once('messageBuffer', resolve))
+
+const finishOpening = (
+  pageId: number,
+  connection: ReturnType<typeof makeConnection>,
+  revalidationCountAtConnect: number
+) =>
+  publisher.connected({
+    documentName: CipherId.toClient(pageId, 'page'),
+    context: {...connection.context, revalidationCountAtConnect},
+    connection
+  } as unknown as connectedPayload)
 
 const makePage = async (collaboratorRole: 'editor' | 'viewer') => {
   const {id: pageId} = await pg
@@ -198,6 +213,45 @@ test('closes the meeting presence of a user removed from the team', async () => 
     .execute()
   await revalidateYjsConnections({userIds: [ownerId, collaboratorId]})
   await settle()
+
+  expect(collaborator.close).toHaveBeenCalledWith({code: 4403, reason: 'AccessChanged'})
+  expect(owner.close).not.toHaveBeenCalled()
+})
+
+test('closes a connection that was still opening when its page access was removed', async () => {
+  await getRedis().del(getBlacklistJWTKey(collaboratorId))
+  const pageId = await makePage('editor')
+  const {revalidationCountAtConnect} = await publisher.onConnect()
+  const owner = makeConnection(ownerId)
+  const collaborator = makeConnection(collaboratorId)
+
+  await pg
+    .deleteFrom('PageUserAccess')
+    .where('pageId', '=', pageId)
+    .where('userId', '=', collaboratorId)
+    .execute()
+  await updatePageAccessTable(pg, pageId)
+  const revalidation = nextRevalidation()
+  await revalidateYjsConnections({pageTreeIds: [pageId]})
+  await revalidation
+  await finishOpening(pageId, owner, revalidationCountAtConnect)
+  await finishOpening(pageId, collaborator, revalidationCountAtConnect)
+
+  expect(collaborator.close).toHaveBeenCalledWith({code: 4403, reason: 'AccessChanged'})
+  expect(owner.close).not.toHaveBeenCalled()
+})
+
+test('closes a connection that was still opening when its user’s sessions ended', async () => {
+  const pageId = await makePage('editor')
+  const {revalidationCountAtConnect} = await publisher.onConnect()
+  const owner = makeConnection(ownerId)
+  const collaborator = makeConnection(collaboratorId)
+
+  const revalidation = nextRevalidation()
+  await blacklistJWT(collaboratorId, toEpochSeconds(new Date()) + 1)
+  await revalidation
+  await finishOpening(pageId, owner, revalidationCountAtConnect)
+  await finishOpening(pageId, collaborator, revalidationCountAtConnect)
 
   expect(collaborator.close).toHaveBeenCalledWith({code: 4403, reason: 'AccessChanged'})
   expect(owner.close).not.toHaveBeenCalled()
