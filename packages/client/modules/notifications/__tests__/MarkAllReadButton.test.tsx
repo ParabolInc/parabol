@@ -135,3 +135,18 @@ test('reads Mark all read in the accent text look', async () => {
   expect(button.className).toContain('font-semibold')
   expect(button.className).toContain('focus-visible:outline-accent-strong')
 })
+
+test('shows its text in the primary color wherever it shows the hover fill', async () => {
+  const button = await renderButton()
+  const classNames = button.className.split(' ')
+  expect(classNames).toEqual(
+    expect.arrayContaining([
+      'hover:bg-surface-hover',
+      'focus:bg-surface-hover',
+      'active:bg-surface-hover',
+      'hover:text-fg-primary',
+      'focus:text-fg-primary',
+      'active:text-fg-primary'
+    ])
+  )
+})

@@ -10,7 +10,7 @@ const InboxTextButton = (props: Props) => (
     variant='flat'
     size='sm'
     className={cn(
-      'font-semibold text-accent-strong aria-disabled:opacity-50',
+      'font-semibold text-accent-strong hover:text-fg-primary focus:text-fg-primary active:text-fg-primary aria-disabled:opacity-50',
       focusOutlineClassName
     )}
     {...props}
