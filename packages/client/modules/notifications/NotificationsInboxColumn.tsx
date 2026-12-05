@@ -42,7 +42,13 @@ const NotificationsInboxColumn = ({inbox, selectedId, isWide}: Props) => {
         onToggleFilterPanel={() => setIsFilterPanelOpen(!isFilterPanelOpen)}
       />
       {isFilterPanelOpen && (
-        <InboxFilterPanel panelId={filterPanelId} searchInputRef={searchInputRef} />
+        <InboxFilterPanel
+          panelId={filterPanelId}
+          searchInputRef={searchInputRef}
+          filters={filters}
+          scopeOptionsByKind={inbox.scopeOptionsByKind}
+          refineInbox={inbox.refineInbox}
+        />
       )}
       {isFiltered && !isFilterPanelOpen && (
         <InboxFilteredBy label={filteredByLabel} onClear={clearFilters} />

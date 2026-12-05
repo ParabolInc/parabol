@@ -254,8 +254,16 @@ test('says nothing matches, and Clear search and filters clears them', async () 
 
 test('says nothing matches while filtered with no search text', async () => {
   await renderList({sections: {unread: [], read: []}, isFiltered: true})
-  expect(container.textContent).toBe('Nothing in Inbox matchesClear search and filters')
-  expect(getResultsStatus().textContent).toBe('')
+  expect(container.textContent).toBe('0 resultsNothing in Inbox matchesClear search and filters')
+  expect(getResultsStatus().textContent).toBe('0 results')
+})
+
+test('announces the count when only a scope is on', async () => {
+  await renderList({sections: unreadAndReadSections, isFiltered: true})
+  expect(getResultsStatus().textContent).toBe('3 results')
+  expect(getResultsStatus().compareDocumentPosition(getHeadings()[0]!)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING
+  )
 })
 
 test('no no-match state while a search has results', async () => {

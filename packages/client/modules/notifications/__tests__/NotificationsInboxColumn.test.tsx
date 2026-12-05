@@ -27,6 +27,7 @@ jest.mock('../NotificationListRow', () => ({
 }))
 
 const clearInboxFilters = jest.fn()
+const refineInbox = jest.fn()
 
 let root: Root
 let container: HTMLElement
@@ -41,6 +42,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   clearInboxFilters.mockClear()
+  refineInbox.mockClear()
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -52,13 +54,17 @@ afterEach(async () => {
   container.remove()
 })
 
-const makeInbox = (query: string, unread: readonly InboxNotification[]): InboxView => ({
+const makeInbox = (
+  query: string,
+  unread: readonly InboxNotification[],
+  inboxOverrides: Partial<InboxView>
+): InboxView => ({
   unreadNotificationCount: 1,
   filters: {query, scope: {kind: 'all'}},
   isFiltered: query !== '',
-  filteredByLabel: `Filtered by “${query}”`,
+  filteredByLabel: query ? `Filtered by “${query}”` : '',
   scopeOptionsByKind: {organization: [], team: [], page: []},
-  refineInbox: jest.fn(),
+  refineInbox,
   clearInboxFilters,
   sections: {unread, read: []},
   displayedNotifications: unread,
@@ -66,15 +72,20 @@ const makeInbox = (query: string, unread: readonly InboxNotification[]): InboxVi
   leftTeamNotificationIds: new Set(),
   hasMoreThanCap: false,
   newestLoadedCreatedAt: '2026-12-03T10:00:00.000Z',
-  releaseHeldUnreadIds: jest.fn()
+  releaseHeldUnreadIds: jest.fn(),
+  ...inboxOverrides
 })
 
-const renderColumn = async (query: string, unread = [makeInboxNotification('n2', 'UNREAD')]) => {
+const renderColumn = async (
+  query: string,
+  unread = [makeInboxNotification('n2', 'UNREAD')],
+  inboxOverrides: Partial<InboxView> = {}
+) => {
   const router = createTestRouter({
     routes: {
       '/notifications': (
         <NotificationsInboxColumn
-          inbox={makeInbox(query, unread)}
+          inbox={makeInbox(query, unread, inboxOverrides)}
           selectedId={null}
           isWide={false}
         />
@@ -194,4 +205,22 @@ test('Clear search and filters hands focus to the toggle while the panel is clos
 test('tells the list what the search is', async () => {
   await renderColumn('Ana', [makeInboxNotification('n2', 'UNREAD')])
   expect(container.querySelector('[role=status]')!.textContent).toBe('1 result for “Ana”')
+})
+
+test('hands the panel the inbox’s scope, options and writer, and shows its Filtered-by label', async () => {
+  await renderColumn('', [makeInboxNotification('n2', 'UNREAD')], {
+    filters: {query: '', scope: {kind: 'team', id: 't3'}},
+    isFiltered: true,
+    filteredByLabel: 'Filtered by Team: C Team',
+    scopeOptionsByKind: {organization: [], team: [{id: 't3', name: 'C Team'}], page: []}
+  })
+  expect(getFilteredByLine()!.textContent).toBe('Filtered by Team: C TeamClear')
+  await toggleFilterPanel()
+  const teamPill = getButtonByText('Team')
+  expect(teamPill.getAttribute('aria-pressed')).toBe('true')
+  const pickerTrigger = container.querySelector('button[aria-haspopup="menu"]')!
+  expect(pickerTrigger.textContent).toBe('Team: C Team')
+  await act(async () => getButtonByText('All').click())
+  expect(refineInbox).toHaveBeenCalledTimes(1)
+  expect(refineInbox).toHaveBeenCalledWith({scope: {kind: 'all'}})
 })

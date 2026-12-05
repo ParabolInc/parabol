@@ -3,10 +3,13 @@ import {useMemo} from 'react'
 import keepNotificationsArrival from './keepNotificationsArrival'
 import parseInboxFilters from './parseInboxFilters'
 import getScopeFilterSearch from './scope/getScopeFilterSearch'
-import type {ScopeFilterSearch} from './scope/ScopeFilterValue'
+import type {ScopeFilterValue} from './scope/ScopeFilterValue'
 import useNotificationsSearchStr from './useNotificationsSearchStr'
 
-export type InboxSearchChanges = {q?: string} & ScopeFilterSearch
+export interface InboxSearchChanges {
+  q?: string
+  scope?: ScopeFilterValue
+}
 
 const useInboxFilters = () => {
   const searchStr = useNotificationsSearchStr()
@@ -15,7 +18,11 @@ const useInboxFilters = () => {
   const refineInbox = (changes: InboxSearchChanges) => {
     navigate({
       to: '/notifications',
-      search: (prev) => ({...prev, ...changes}),
+      search: (prev) => ({
+        ...prev,
+        ...('q' in changes && {q: changes.q}),
+        ...(changes.scope && getScopeFilterSearch(changes.scope))
+      }),
       replace: true,
       state: keepNotificationsArrival
     })
@@ -23,7 +30,7 @@ const useInboxFilters = () => {
   return {
     rawFilters,
     refineInbox,
-    clearInboxFilters: () => refineInbox({q: undefined, ...getScopeFilterSearch({kind: 'all'})})
+    clearInboxFilters: () => refineInbox({q: undefined, scope: {kind: 'all'}})
   }
 }
 

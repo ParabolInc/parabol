@@ -1,0 +1,1 @@
+export const MENU_SEARCH_THRESHOLD = 8

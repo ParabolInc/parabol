@@ -5,7 +5,7 @@ import getInboxFilteredByLabel from './getInboxFilteredByLabel'
 import getInboxSections, {type InboxSections} from './getInboxSections'
 import getNewestUnreadNotificationId from './getNewestUnreadNotificationId'
 import getScopeOptionsByKind from './getScopeOptionsByKind'
-import getEffectiveScopeFilter from './scope/getEffectiveScopeFilter'
+import getPickableScopeFilter from './scope/getPickableScopeFilter'
 import type {ScopeOptionsByKind} from './scope/ScopeFilterValue'
 import useHeldUnreadIds from './useHeldUnreadIds'
 import useInboxFilters, {type InboxSearchChanges} from './useInboxFilters'
@@ -52,7 +52,7 @@ const useInbox = (
     [notifications, viewerTeamIds]
   )
   const effectiveScope = useMemo(
-    () => getEffectiveScopeFilter(rawFilters.scope, scopeOptionsByKind),
+    () => getPickableScopeFilter(rawFilters.scope, scopeOptionsByKind),
     [rawFilters.scope, scopeOptionsByKind]
   )
   const filters = useMemo(
@@ -68,14 +68,14 @@ const useInbox = (
     [matchingNotifications, heldUnreadIds]
   )
   const displayedNotifications = useMemo(() => [...sections.unread, ...sections.read], [sections])
+  const isFiltered = filters.query !== '' || filters.scope.kind !== 'all'
   return {
     unreadNotificationCount,
     filters,
-    isFiltered: filters.query !== '' || filters.scope.kind !== 'all',
-    filteredByLabel: getInboxFilteredByLabel(
-      filters,
-      getPickedScopeName(filters, scopeOptionsByKind)
-    ),
+    isFiltered,
+    filteredByLabel: isFiltered
+      ? getInboxFilteredByLabel(filters, getPickedScopeName(filters, scopeOptionsByKind))
+      : '',
     scopeOptionsByKind,
     refineInbox,
     clearInboxFilters,

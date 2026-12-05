@@ -10,7 +10,7 @@ import useInbox, {type InboxView} from '../useInbox'
 import type {InboxNotification} from '../useInboxNotifications'
 import makeInboxNotification from './makeInboxNotification'
 
-const mockNotifications = [
+const teamAndPageNotifications = [
   makeInboxNotification('n1', 'READ', {
     searchText: 'Maya Lopez',
     scope: {kind: 'team', option: {id: 't1', name: 'C Team'}}
@@ -24,6 +24,19 @@ const mockNotifications = [
     scope: {kind: 'page', option: {id: 'page:1', name: 'Roadmap'}}
   })
 ]
+const acmeNotification = makeInboxNotification('n4', 'READ', {
+  searchText: 'Acme',
+  scope: {kind: 'organization', option: {id: 'o1', name: 'Acme'}}
+})
+const globexNotification = makeInboxNotification('n5', 'READ', {
+  searchText: 'Globex',
+  scope: {kind: 'organization', option: {id: 'o2', name: 'Globex'}}
+})
+const joinRequestNotification = makeInboxNotification('n6', 'UNREAD', {
+  searchText: 'kai@acme.co',
+  scope: {kind: 'organization', option: null}
+})
+let mockNotifications = teamAndPageNotifications
 const mockViewerTeamIds = new Set(['t1'])
 
 jest.mock('../useInboxNotifications', () => ({
@@ -62,6 +75,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   inboxViews.length = 0
+  mockNotifications = teamAndPageNotifications
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -99,6 +113,7 @@ test('nothing in the URL is not filtered', async () => {
   const inboxView = await readInbox('/notifications')
   expect(inboxView.filters).toEqual({query: '', scope: {kind: 'all'}})
   expect(inboxView.isFiltered).toBe(false)
+  expect(inboxView.filteredByLabel).toBe('')
   expect(getIds(inboxView.displayedNotifications)).toEqual(['n2', 'n3', 'n1'])
 })
 
@@ -136,4 +151,22 @@ test('a render with the same search keeps the same filters, options and rows', a
   expect(secondView.filters).toBe(firstView.filters)
   expect(secondView.scopeOptionsByKind).toBe(firstView.scopeOptionsByKind)
   expect(secondView.displayedNotifications).toBe(firstView.displayedNotifications)
+})
+
+test('a typed orgId with one organization reads as every organization', async () => {
+  mockNotifications = [joinRequestNotification, acmeNotification]
+  const inboxView = await readInbox('/notifications?about=organization&orgId=o1')
+  expect(inboxView.scopeOptionsByKind.organization).toEqual([{id: 'o1', name: 'Acme'}])
+  expect(inboxView.filters).toEqual({query: '', scope: {kind: 'organization', id: null}})
+  expect(inboxView.isFiltered).toBe(true)
+  expect(inboxView.filteredByLabel).toBe('Filtered by Organization')
+  expect(getIds(inboxView.displayedNotifications)).toEqual(['n6', 'n4'])
+})
+
+test('a typed orgId with two organizations picks that organization', async () => {
+  mockNotifications = [joinRequestNotification, acmeNotification, globexNotification]
+  const inboxView = await readInbox('/notifications?about=organization&orgId=o1')
+  expect(inboxView.filters).toEqual({query: '', scope: {kind: 'organization', id: 'o1'}})
+  expect(inboxView.filteredByLabel).toBe('Filtered by Organization: Acme')
+  expect(getIds(inboxView.displayedNotifications)).toEqual(['n4'])
 })

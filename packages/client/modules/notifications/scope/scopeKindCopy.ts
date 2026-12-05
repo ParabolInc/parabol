@@ -1,7 +1,10 @@
+import {Business, Description, Groups} from '../../../ui/icons'
+import type {IconComponent} from '../../../ui/icons/IconComponent'
 import type {ScopeKind} from './ScopeFilterValue'
 
 interface ScopeKindCopy {
   label: string
+  Icon: IconComponent
   allLabel: string
   pickerPrefix: string
   menuLabel: string
@@ -14,6 +17,7 @@ interface ScopeKindCopy {
 const SCOPE_KIND_COPY: Record<ScopeKind, ScopeKindCopy> = {
   organization: {
     label: 'Organization',
+    Icon: Business,
     allLabel: 'All organizations',
     pickerPrefix: 'Organization: ',
     menuLabel: 'Organizations',
@@ -24,6 +28,7 @@ const SCOPE_KIND_COPY: Record<ScopeKind, ScopeKindCopy> = {
   },
   team: {
     label: 'Team',
+    Icon: Groups,
     allLabel: 'All teams',
     pickerPrefix: 'Team: ',
     menuLabel: 'Teams',
@@ -34,6 +39,7 @@ const SCOPE_KIND_COPY: Record<ScopeKind, ScopeKindCopy> = {
   },
   page: {
     label: 'Page',
+    Icon: Description,
     allLabel: 'All Pages',
     pickerPrefix: 'Page: ',
     menuLabel: 'Pages',

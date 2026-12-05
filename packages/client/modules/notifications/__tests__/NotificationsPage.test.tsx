@@ -14,6 +14,7 @@ import typeIntoInput from '../../../utils/__tests__/typeIntoInput'
 import openRequestToJoinOrgReview from '../../../utils/openRequestToJoinOrgReview'
 import sleep from '../../../utils/sleep'
 import type {NotificationContent} from '../content/NotificationContent'
+import type {NotificationScope} from '../getNotificationScope'
 import keepNotificationsArrival from '../keepNotificationsArrival'
 import NotificationsPage from '../NotificationsPage'
 import useMarkReadAfterDwell, {READ_DWELL_MS} from '../pane/useMarkReadAfterDwell'
@@ -25,7 +26,7 @@ const mockBreakpoint = {isWide: true, listeners: new Set<() => void>()}
 const mockPaneMounts: string[] = []
 const mockInbox = {
   notifications: [] as InboxNotification[],
-  viewerTeamIds: new Set<string>(),
+  viewerTeamIds: new Set<string>() as ReadonlySet<string>,
   leftTeamNotificationIds: new Set<string>(),
   listeners: new Set<() => void>()
 }
@@ -177,6 +178,7 @@ const readNotifications = [makeNotification('n1', 'READ'), makeNotification('n2'
 interface RenderOptions {
   isWide: boolean
   notifications?: InboxNotification[]
+  viewerTeamIds?: ReadonlySet<string>
   initialEntry?: string
   loaders?: Record<string, () => Promise<unknown>>
 }
@@ -184,11 +186,13 @@ interface RenderOptions {
 const renderPage = async ({
   isWide,
   notifications = mixedNotifications,
+  viewerTeamIds = new Set(),
   initialEntry = '/notifications',
   loaders
 }: RenderOptions) => {
   mockBreakpoint.isWide = isWide
   mockInbox.notifications = notifications
+  mockInbox.viewerTeamIds = viewerTeamIds
   mockInbox.leftTeamNotificationIds = new Set()
   const router = createTestRouter({
     routes: {
@@ -1226,3 +1230,172 @@ test.each([
     expect(getHotkeyHint()).toBeDefined()
   }
 )
+
+const cTeamScope: NotificationScope = {kind: 'team', option: {id: 't1', name: 'C Team'}}
+const platformScope: NotificationScope = {kind: 'team', option: {id: 't2', name: 'Platform'}}
+const roadmapScope: NotificationScope = {kind: 'page', option: {id: 'page:1', name: 'Roadmap'}}
+const cTeamAndPlatformIds = new Set(['t1', 't2'])
+
+const makeScopedNotification = (
+  id: string,
+  status: NotificationStatusEnum,
+  scope: NotificationScope
+) => ({...makeNotification(id, status), scope})
+
+const scopedNotifications = [
+  makeScopedNotification('n1', 'UNREAD', platformScope),
+  makeScopedNotification('n2', 'UNREAD', cTeamScope),
+  makeScopedNotification('n3', 'UNREAD', roadmapScope),
+  makeScopedNotification('n4', 'READ', cTeamScope),
+  makeScopedNotification('n5', 'UNREAD', cTeamScope)
+]
+
+const getButtonByText = (text: string) =>
+  Array.from(container.querySelectorAll('button')).find(({textContent}) => textContent === text)!
+const getScopeMenu = () => document.querySelector('[role=menu]')
+const getScopeMenuItem = (name: string) =>
+  Array.from(document.querySelectorAll<HTMLElement>('[role=menuitemradio]')).find(
+    ({textContent}) => textContent === name
+  )!
+const getFilteredByText = () =>
+  Array.from(getListColumn().children).find(({textContent}) =>
+    textContent?.startsWith('Filtered by')
+  )?.textContent
+const pickTeamInPanel = async (teamName: string) => {
+  await clickAndSettle(getFilterToggle())
+  await clickAndSettle(getButtonByText('Team'))
+  expect(getScopeMenu()!.getAttribute('aria-label')).toBe('Teams')
+  await clickAndSettle(getScopeMenuItem(teamName))
+}
+
+test('picking a team filters the list to it, keeps sections, and names it in Filtered by once the panel closes', async () => {
+  const {router} = await renderPage({
+    isWide: false,
+    notifications: scopedNotifications,
+    viewerTeamIds: cTeamAndPlatformIds
+  })
+  await pickTeamInPanel('C Team')
+  expect(router.state.location.search).toEqual({about: 'team', teamId: 't1'})
+  expect(getRowIdsBySection()).toEqual({
+    'Unread · 2': ['n2', 'n5'],
+    'Read · last 30 days': ['n4']
+  })
+  expect(container.querySelector('[role=status]')!.textContent).toBe('3 results')
+  expect(getFilteredByText()).toBeUndefined()
+  await clickAndSettle(getFilterToggle())
+  expect(getFilteredByText()).toBe('Filtered by Team: C TeamClear')
+  expect(getFilterToggle().querySelector('span[aria-hidden]')).not.toBeNull()
+})
+
+test('a scope change on a bare wide page is not an arrival', async () => {
+  const {router} = await renderPage({
+    isWide: true,
+    notifications: readNotifications,
+    viewerTeamIds: cTeamAndPlatformIds
+  })
+  await changeInbox([makeScopedNotification('n9', 'UNREAD', cTeamScope), ...readNotifications])
+  expect(getPaneColumn().contains(getPickPrompt())).toBe(true)
+  await pickTeamInPanel('C Team')
+  expect(router.state.location.search).toEqual({about: 'team', teamId: 't1'})
+  expect(router.history.length).toBe(1)
+  expect(getRowIds()).toEqual(['n9'])
+  expect(getPaneColumn().contains(getPickPrompt())).toBe(true)
+  expect(getPane()).toBeNull()
+  await act(async () => {
+    await sleep(400)
+  })
+  expect(mockExecute).not.toHaveBeenCalled()
+  expect(mockPaneMounts).toEqual([])
+})
+
+test('with a team picked, marks only that team’s unread notifications', async () => {
+  await renderPage({
+    isWide: true,
+    notifications: scopedNotifications,
+    viewerTeamIds: cTeamAndPlatformIds,
+    initialEntry: '/notifications?about=team&teamId=t1'
+  })
+  expect(getRowIds()).toEqual(['n2', 'n5', 'n4'])
+  await clickAndSettle(getMarkAllReadButton()!)
+  const markAllReadCalls = mockExecute.mock.calls.filter(
+    ([{variables}]) => 'notificationIds' in variables
+  )
+  expect(markAllReadCalls).toHaveLength(1)
+  expect(markAllReadCalls[0]![0].variables).toEqual({notificationIds: ['n2', 'n5'], status: 'READ'})
+})
+
+test('removed from the picked team, the viewer sees every team, and nothing is selected or marked', async () => {
+  const notificationsKeptAfterRemoval = [
+    makeScopedNotification('n1', 'UNREAD', platformScope),
+    makeScopedNotification('n3', 'UNREAD', roadmapScope),
+    makeScopedNotification('n4', 'READ', cTeamScope)
+  ]
+  const {router} = await renderPage({
+    isWide: true,
+    notifications: [
+      ...notificationsKeptAfterRemoval,
+      makeScopedNotification('n5', 'READ', cTeamScope)
+    ],
+    viewerTeamIds: cTeamAndPlatformIds,
+    initialEntry: '/notifications?about=team&teamId=t1'
+  })
+  expect(getRowIds()).toEqual(['n4', 'n5'])
+  expect(getFilteredByText()).toBe('Filtered by Team: C TeamClear')
+  mockInbox.viewerTeamIds = new Set(['t2'])
+  await changeInbox(notificationsKeptAfterRemoval)
+  expect(getRowIds()).toEqual(['n1', 'n4'])
+  expect(getFilteredByText()).toBe('Filtered by TeamClear')
+  await clickAndSettle(getFilterToggle())
+  expect(getButtonByText('Team').getAttribute('aria-pressed')).toBe('true')
+  const pickerTrigger = container.querySelector('button[aria-haspopup="menu"]')!
+  expect(pickerTrigger.textContent).toBe('Team: All teams')
+  expect(container.querySelector('button[aria-label="Show all teams"]')).toBeNull()
+  await act(async () => {
+    await sleep(400)
+  })
+  expect(router.state.location.search).toEqual({about: 'team', teamId: 't1'})
+  expect(getPane()).toBeNull()
+  expect(container.querySelector('[aria-current=page]')).toBeNull()
+  expect(mockExecute).not.toHaveBeenCalled()
+})
+
+test('Clear search and filters resets search and scope', async () => {
+  const {router} = await renderPage({
+    isWide: false,
+    notifications: scopedNotifications,
+    viewerTeamIds: cTeamAndPlatformIds,
+    initialEntry: '/notifications?q=zz&about=team&teamId=t1'
+  })
+  expect(getRowIds()).toEqual([])
+  await clickAndSettle(getButtonByText('Clear search and filters'))
+  expect(router.state.location.search).toEqual({})
+  expect(router.state.location.searchStr).toBe('')
+  expect(getRowIds()).toEqual(['n1', 'n2', 'n3', 'n5', 'n4'])
+  expect(getFilteredByText()).toBeUndefined()
+})
+
+test('J and K stay inert while the scope picker is open', async () => {
+  const {router} = await renderPage({
+    isWide: true,
+    notifications: scopedNotifications,
+    viewerTeamIds: cTeamAndPlatformIds,
+    initialEntry: '/notifications?notification=n2'
+  })
+  await clickAndSettle(getFilterToggle())
+  await clickAndSettle(getButtonByText('Team'))
+  expect(getScopeMenu()).not.toBeNull()
+  expect(getRowIds()).toEqual(['n1', 'n2', 'n5', 'n4'])
+  await pressLetterKey('j')
+  expect(router.state.location.search).toEqual({notification: 'n2', about: 'team'})
+  await pressLetterKey('k')
+  expect(router.state.location.search).toEqual({notification: 'n2', about: 'team'})
+  await act(async () => {
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})
+    )
+    await sleep(60)
+  })
+  expect(getScopeMenu()).toBeNull()
+  await pressLetterKey('j')
+  expect(router.state.location.search).toEqual({notification: 'n5', about: 'team'})
+})
