@@ -1,0 +1,18 @@
+let mockMarkdownManagerLoadCount = 0
+
+jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
+jest.mock('../../../../shared/tiptap/serverMarkdownManager', () => {
+  mockMarkdownManagerLoadCount += 1
+  return {serverMarkdownManager: {instance: {lexer: () => []}}}
+})
+
+beforeAll(() => {
+  Object.assign(globalThis, {__APP_VERSION__: '0.0.0'})
+})
+
+test('loading the excerpt Root loads no editor code until the excerpt itself loads', async () => {
+  await import('../NotificationPageExcerptRoot')
+  expect(mockMarkdownManagerLoadCount).toBe(0)
+  await import('../NotificationPageExcerpt')
+  expect(mockMarkdownManagerLoadCount).toBe(1)
+})

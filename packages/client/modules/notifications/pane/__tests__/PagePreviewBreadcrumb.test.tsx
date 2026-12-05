@@ -3,7 +3,7 @@ import {act, type ComponentType, type SVGProps} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import type {PagePreviewBreadcrumb_page$key} from '../../../../__generated__/PagePreviewBreadcrumb_page.graphql'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
-import {Description, Storage} from '../../../../ui/icons'
+import {Autorenew, Description, Storage} from '../../../../ui/icons'
 import PagePreviewBreadcrumb from '../PagePreviewBreadcrumb'
 
 const mockCommitLocalUpdate = jest.fn()
@@ -150,18 +150,25 @@ test.each([
 })
 
 test.each([
-  {caseName: 'a Page', isDatabase: false, ReferenceIcon: Description},
-  {caseName: 'a database', isDatabase: true, ReferenceIcon: Storage}
-])("draws $caseName's icon, hidden from screen readers", ({isDatabase, ReferenceIcon}) => {
-  const {breadcrumb} = renderBreadcrumb({...retroNotesPage, isDatabase}, ReferenceIcon)
-  const [breadcrumbIcon, referenceIcon] = Array.from(container.querySelectorAll('svg'))
-  expect(breadcrumb.firstElementChild).toBe(breadcrumbIcon)
-  expect(breadcrumbIcon!.innerHTML).toBe(referenceIcon!.innerHTML)
-  expect(breadcrumbIcon!.getAttribute('aria-hidden')).toBe('true')
-  expect(breadcrumbIcon!.getAttribute('class')!.split(' ')).toEqual(
-    expect.arrayContaining(['size-4', 'shrink-0'])
-  )
-})
+  {caseName: 'a Page', isDatabase: false, isSyncedBlock: false, ReferenceIcon: Description},
+  {caseName: 'a database', isDatabase: true, isSyncedBlock: false, ReferenceIcon: Storage},
+  {caseName: 'a synced block', isDatabase: false, isSyncedBlock: true, ReferenceIcon: Autorenew}
+])(
+  "draws $caseName's icon, hidden from screen readers",
+  ({isDatabase, isSyncedBlock, ReferenceIcon}) => {
+    const {breadcrumb} = renderBreadcrumb(
+      {...retroNotesPage, isDatabase, isSyncedBlock},
+      ReferenceIcon
+    )
+    const [breadcrumbIcon, referenceIcon] = Array.from(container.querySelectorAll('svg'))
+    expect(breadcrumb.firstElementChild).toBe(breadcrumbIcon)
+    expect(breadcrumbIcon!.innerHTML).toBe(referenceIcon!.innerHTML)
+    expect(breadcrumbIcon!.getAttribute('aria-hidden')).toBe('true')
+    expect(breadcrumbIcon!.getAttribute('class')!.split(' ')).toEqual(
+      expect.arrayContaining(['size-4', 'shrink-0'])
+    )
+  }
+)
 
 test("shows the Page's emoji as its icon and leaves it out of the title", () => {
   const {breadcrumb, trail, pageTitle} = renderBreadcrumb({
@@ -177,6 +184,16 @@ test("shows the Page's emoji as its icon and leaves it out of the title", () => 
   expect(container.querySelector('svg')).toBeNull()
   expect(pageTitle.textContent).toBe('Launch plan')
   expect(trail.textContent).toBe('Alpha / Meeting Summaries / Launch plan')
+})
+
+test("keeps a synced block's icon and its whole name when the name starts with an emoji", () => {
+  const {pageTitle} = renderBreadcrumb(
+    {...retroNotesPage, title: '🚀 Launch steps', isSyncedBlock: true},
+    Autorenew
+  )
+  const [breadcrumbIcon, referenceIcon] = Array.from(container.querySelectorAll('svg'))
+  expect(breadcrumbIcon!.innerHTML).toBe(referenceIcon!.innerHTML)
+  expect(pageTitle.textContent).toBe('🚀 Launch steps')
 })
 
 test('writes nothing to the store', () => {

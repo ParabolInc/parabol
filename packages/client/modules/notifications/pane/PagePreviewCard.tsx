@@ -5,9 +5,9 @@ import {useFragment} from 'react-relay'
 import type {PagePreviewCard_page$key} from '../../../__generated__/PagePreviewCard_page.graphql'
 import getPagePath from '../../../tiptap/getPagePath'
 import {getPageSlug} from '../../../tiptap/getPageSlug'
+import accentTextLinkClassName from '../../../ui/accentTextLinkClassName'
 import {cn} from '../../../ui/cn'
 import relativeDate from '../../../utils/date/relativeDate'
-import idleLinkClassName from '../../activities/idleLinkClassName'
 import PagePreviewBreadcrumb from './PagePreviewBreadcrumb'
 import paneObjectCardClassName from './paneObjectCardClassName'
 
@@ -50,7 +50,7 @@ const PagePreviewCard = ({page: pageRef, aside, children}: Props) => {
           to='/pages/$pageSlug'
           params={{pageSlug: getPageSlug(pageCode, title)}}
           preload={false}
-          className={cn(idleLinkClassName, 'text-xs')}
+          className={cn(accentTextLinkClassName, 'text-xs')}
         >
           Open page
         </Link>
