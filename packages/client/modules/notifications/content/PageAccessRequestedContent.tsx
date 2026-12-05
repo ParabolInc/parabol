@@ -68,17 +68,22 @@ const PageAccessRequestedContent = ({notification: notificationRef, children}: P
       : {resolvedLabel: requestState.kind === 'handled' ? 'This request was handled' : undefined}
   return children({
     avatar: {kind: 'person', picture: picture ?? null},
-    message:
-      page.isSyncedBlock && page.title ? (
-        <>
-          <b>{requesterName}</b> wants to view the synced block <b>{pageName}</b>
-        </>
-      ) : (
-        <>
-          <b>{requesterName}</b> requested to <b>{getPageRoleVerb(role)}</b>{' '}
-          {isUnnamedSyncedBlock ? pageName : <b>{pageName}</b>}
-        </>
-      ),
+    message: page.isSyncedBlock ? (
+      <>
+        <b>{requesterName}</b> wants to view{' '}
+        {isUnnamedSyncedBlock ? (
+          pageName
+        ) : (
+          <>
+            the synced block <b>{pageName}</b>
+          </>
+        )}
+      </>
+    ) : (
+      <>
+        <b>{requesterName}</b> requested to <b>{getPageRoleVerb(role)}</b> <b>{pageName}</b>
+      </>
+    ),
     place: page.title || null,
     action:
       requestState.kind === 'pending' ? {label: 'Grant view', onAct: () => answer('viewer')} : null,

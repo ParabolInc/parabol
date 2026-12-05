@@ -64,6 +64,14 @@ test.each([
   }
 )
 
+test('a requester who already holds a role reads as granted, even with a request left pending', () => {
+  const notification = makeRequestNotification({
+    pendingRequests: [rileyRequest],
+    users: [{role: 'editor', user: {email: 'riley@acme.co'}}]
+  })
+  expect(getPageAccessRequestState(notification, now)).toEqual({kind: 'granted', role: 'editor'})
+})
+
 test('reads as handled once the request is gone and no role was given', () => {
   expect(getPageAccessRequestState(makeRequestNotification(), now)).toEqual({kind: 'handled'})
 })
