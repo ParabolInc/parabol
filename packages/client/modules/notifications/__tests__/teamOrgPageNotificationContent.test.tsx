@@ -62,11 +62,11 @@ jest.mock('../useAnswerPageAccessRequest', () => ({
 const frozenNow = new Date('2026-12-04T12:00:00').getTime()
 
 beforeAll(() => {
-  jest.useFakeTimers({now: frozenNow})
+  jest.spyOn(Date, 'now').mockReturnValue(frozenNow)
 })
 
 afterAll(() => {
-  jest.useRealTimers()
+  jest.restoreAllMocks()
 })
 
 beforeEach(() => {
@@ -310,8 +310,8 @@ test.each([
     PageAccessRequestedContent,
     {...rileyAsksForQ4Plan, page: {...rileyAsksForQ4Plan.page, title: '', isSyncedBlock: true}},
     {
-      messageText: 'Riley Chen requested to view a synced block',
-      boldTexts: ['Riley Chen', 'view'],
+      messageText: 'Riley Chen wants to view a synced block',
+      boldTexts: ['Riley Chen'],
       place: null,
       action: {label: 'Grant view'}
     }
@@ -395,6 +395,18 @@ test.each([
     expect(content.resolvedSentence).toBe(grantedSentence)
   }
 )
+
+test('a requester given edit through the parent Page reads Granted edit, with no Grant view', () => {
+  const sharedThroughParentAccess = {
+    ...pendingAccess,
+    users: [{role: 'editor', user: {email: 'riley@acme.co'}}]
+  }
+  const content = captureRequestContent({}, {access: sharedThroughParentAccess})
+  expect(content.action).toBeNull()
+  expect(content.resolvedLabel).toBe('Granted edit')
+  expect(content.resolvedSentence).toBe('Riley Chen can now edit Q4 plan')
+  expect(mockUseAnswerPageAccessRequest).toHaveBeenCalledWith('page:9', null)
+})
 
 test('once denied, it says This request was handled', () => {
   const content = captureRequestContent({}, {access: {...pendingAccess, pendingRequests: []}})
@@ -501,7 +513,7 @@ test.each([
     'an access request',
     'NotifyPageAccessRequested',
     PageAccessRequestedContent,
-    'Riley Chen requested to view a synced block'
+    'Riley Chen wants to view a synced block'
   ]
 ])(
   '%s names an untitled synced block in its sentence, and the Page filter calls it Synced block',

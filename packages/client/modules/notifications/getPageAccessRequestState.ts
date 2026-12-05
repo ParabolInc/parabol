@@ -27,6 +27,8 @@ const getPageAccessRequestState = (
 ): PageAccessRequestState => {
   const {email, createdAt, page} = notification
   const {viewer, pendingRequests, users} = page.access
+  const grantedUser = users.find(({user}) => user.email === email)
+  if (grantedUser) return {kind: 'granted', role: grantedUser.role}
   const canShare = viewer === 'owner' && !page.deletedAt
   const pendingRequest = canShare
     ? pendingRequests.find(({user}) => user.email === email)
@@ -38,8 +40,6 @@ const getPageAccessRequestState = (
       reason: pendingRequest.reason ?? null
     }
   }
-  const grantedUser = users.find(({user}) => user.email === email)
-  if (grantedUser) return {kind: 'granted', role: grantedUser.role}
   const requestAge = now - new Date(createdAt).getTime()
   if (canShare && requestAge <= PAGE_ACCESS_REQUEST_DAYS * ms('1d')) return {kind: 'handled'}
   return {kind: 'unanswerable', canShare}
