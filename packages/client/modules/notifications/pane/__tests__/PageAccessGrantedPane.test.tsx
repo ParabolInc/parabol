@@ -70,14 +70,16 @@ afterEach(async () => {
   container.remove()
 })
 
-const renderPane = async (access: object, sharedRole = 'commenter') => {
+const roadmapPage = {id: 'page:7', title: 'Roadmap', isSyncedBlock: false}
+
+const renderPane = async (access: object, sharedPage: object = roadmapPage) => {
   const notification = {
     id: 'notification1',
     createdAt: new Date(Date.now() - 2 * HOUR).toISOString(),
     ownerName: 'Ana Lopez',
     ownerPicture: null,
-    role: sharedRole,
-    page: {id: 'page:7', title: 'Roadmap', access}
+    role: 'commenter',
+    page: {...sharedPage, access}
   } as unknown as PageAccessGrantedPane_notification$key
   const router = createTestRouter({
     routes: {'/notifications': <PageAccessGrantedPane notification={notification} />},
@@ -110,7 +112,7 @@ test("shows the Page with the viewer's role and its excerpt", async () => {
 })
 
 test('the chip names the role the viewer has now', async () => {
-  await renderPane({viewer: 'editor', public: null}, 'commenter')
+  await renderPane({viewer: 'editor', public: null})
   expect(container.querySelector('h2')!.textContent).toBe(
     'Ana Lopez invited you to comment on the page Roadmap'
   )
@@ -127,6 +129,13 @@ test("shows the title and a lock, and nothing to act on, once the Page can't be 
   expect(pageSection.querySelector("svg[aria-hidden='true']")).not.toBeNull()
   expect(container.querySelector('a, button')).toBeNull()
   expect(container.textContent).not.toContain('View page')
+})
+
+test('a synced block the viewer lost reads Synced block beside the lock', async () => {
+  await renderPane({viewer: null, public: null}, {id: 'page:9', title: null, isSyncedBlock: true})
+  expect(container.querySelector('section')!.textContent).toBe(
+    'The pageSynced block · You no longer have access to this Page'
+  )
 })
 
 test('a Page still open through its public link keeps its card', async () => {

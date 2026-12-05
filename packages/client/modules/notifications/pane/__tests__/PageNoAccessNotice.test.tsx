@@ -22,8 +22,8 @@ afterEach(() => {
   container.remove()
 })
 
-const renderNotice = (title: string | null) => {
-  act(() => root.render(<PageNoAccessNotice title={title} />))
+const renderNotice = (title: string | null, isSyncedBlock = false) => {
+  act(() => root.render(<PageNoAccessNotice title={title} isSyncedBlock={isSyncedBlock} />))
 }
 
 test('names the Page and says access is gone, with a hidden lock', () => {
@@ -39,6 +39,12 @@ test.each(['', null])('an untitled Page reads <Untitled> (title %p)', (title) =>
   renderNotice(title)
   expect(container.querySelector('b')!.textContent).toBe('<Untitled>')
   expect(container.textContent).toBe('<Untitled> · You no longer have access to this Page')
+})
+
+test.each(['', null])('a synced block the viewer lost reads Synced block (title %p)', (title) => {
+  renderNotice(title, true)
+  expect(container.querySelector('b')!.textContent).toBe('Synced block')
+  expect(container.textContent).toBe('Synced block · You no longer have access to this Page')
 })
 
 test('offers no way to ask for access', () => {

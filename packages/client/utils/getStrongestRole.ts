@@ -1,7 +1,10 @@
-import type {usePageViewerAccess_page$data} from '../__generated__/usePageViewerAccess_page.graphql'
+import type {PageRoleEnum} from '../__generated__/useUpdatePageAccessMutation.graphql'
 import {hasMinPageRole} from '../shared/hasMinPageRole'
 
-type PageAccess = NonNullable<usePageViewerAccess_page$data['access']>
+interface PageAccess {
+  viewer: PageRoleEnum | null | undefined
+  public: PageRoleEnum | null | undefined
+}
 
 const getStrongestRole = ({viewer, public: publicRole}: PageAccess) => {
   if (viewer && publicRole) return hasMinPageRole(publicRole, viewer) ? viewer : publicRole

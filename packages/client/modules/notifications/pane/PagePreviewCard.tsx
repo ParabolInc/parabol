@@ -8,6 +8,7 @@ import {getPageSlug} from '../../../tiptap/getPageSlug'
 import accentTextLinkClassName from '../../../ui/accentTextLinkClassName'
 import {cn} from '../../../ui/cn'
 import relativeDate from '../../../utils/date/relativeDate'
+import getPageDisplayTitle from '../../pages/getPageDisplayTitle'
 import PagePreviewBreadcrumb from './PagePreviewBreadcrumb'
 import paneObjectCardClassName from './paneObjectCardClassName'
 
@@ -40,7 +41,7 @@ const PagePreviewCard = ({page: pageRef, aside, children}: Props) => {
       </div>
       <div className='px-5 py-4'>
         <h4 className='m-0 font-semibold text-[22px] text-fg-primary leading-7'>
-          {title || (isSyncedBlock ? 'Synced block' : '<Untitled>')}
+          {getPageDisplayTitle(title, isSyncedBlock)}
         </h4>
         {children}
       </div>

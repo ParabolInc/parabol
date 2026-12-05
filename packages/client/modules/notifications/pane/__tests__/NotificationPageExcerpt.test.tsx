@@ -60,10 +60,12 @@ const renderExcerpt = async (data: ExcerptQueryData) => {
   })
 }
 
-const pageWith = (content: string | null) => ({viewer: {notification: {page: {content}}}})
+const excerptQueryDataWith = (content: string | null) => ({
+  viewer: {notification: {page: {content}}}
+})
 
 test("shows the excerpt of the notification's Page", async () => {
-  await renderExcerpt(pageWith('# Q4 plan\n\nGoals for Q4: ship it.'))
+  await renderExcerpt(excerptQueryDataWith('# Q4 plan\n\nGoals for Q4: ship it.'))
   expect(container.querySelector('[data-markdown]')!.getAttribute('data-markdown')).toBe(
     '# Q4 plan\n\nGoals for Q4: ship it.'
   )
@@ -71,7 +73,7 @@ test("shows the excerpt of the notification's Page", async () => {
 
 test("holds one line of the excerpt's space while it loads", async () => {
   mockExcerpt.isLoading = true
-  await renderExcerpt(pageWith('\n\nShip steps: freeze the branch.'))
+  await renderExcerpt(excerptQueryDataWith('\n\nShip steps: freeze the branch.'))
   expect(container.innerHTML).toBe(excerptSpace)
 })
 
@@ -81,7 +83,7 @@ test.each([
   {caseName: 'no title and no body', content: '\n\n'}
 ])('draws no space and loads no excerpt for a Page with $caseName', async ({content}) => {
   mockExcerpt.isLoading = true
-  await renderExcerpt(pageWith(content))
+  await renderExcerpt(excerptQueryDataWith(content))
   expect(container.innerHTML).toBe('')
   expect(mockRenderExcerpt).not.toHaveBeenCalled()
 })
