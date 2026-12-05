@@ -1,6 +1,7 @@
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {PageAccessRequestedPane_notification$key} from '../../../__generated__/PageAccessRequestedPane_notification.graphql'
+import useFocusRescue from '../../../hooks/useFocusRescue'
 import getPageAccessRequestState from '../getPageAccessRequestState'
 import NotificationGenericPane from './NotificationGenericPane'
 import NotificationPagePreviewSection from './NotificationPagePreviewSection'
@@ -50,6 +51,7 @@ const PageAccessRequestedPane = ({notification: notificationRef}: Props) => {
   )
   const {id, email, page} = notification
   const requestState = getPageAccessRequestState(notification, Date.now())
+  const resolvedLineRef = useFocusRescue<HTMLDivElement>(requestState.kind === 'pending')
   const secondaryAction =
     requestState.kind === 'pending' ? (
       <PageAccessRequestButtons pageId={page.id} requesterId={requestState.requesterId} />
@@ -61,6 +63,7 @@ const PageAccessRequestedPane = ({notification: notificationRef}: Props) => {
       notification={notification}
       place={email}
       secondaryAction={secondaryAction}
+      resolvedLineRef={resolvedLineRef}
     >
       {requestState.kind === 'pending' && requestState.reason && (
         <NotificationPaneSection label='Their note'>
