@@ -4,6 +4,7 @@ import type {PagePreviewBreadcrumb_page$key} from '../../../__generated__/PagePr
 import {Autorenew} from '../../../ui/icons'
 import {stripPageEmoji} from '../../../utils/getPageEmoji'
 import getPageIcon from '../../../utils/getPageIcon'
+import getPageDisplayTitle from '../../pages/getPageDisplayTitle'
 import getVisibleBreadcrumbAncestors from '../../pages/getVisibleBreadcrumbAncestors'
 
 interface Props {
@@ -43,9 +44,10 @@ const PagePreviewBreadcrumb = ({page: pageRef}: Props) => {
     hiddenAncestors.length > 0 && '…',
     parentAncestor && (parentAncestor.title || '<Untitled>')
   ].filter(Boolean)
-  const pageTitle =
-    (emoji ? stripPageEmoji(title ?? '', emoji) : title) ||
-    (isSyncedBlock ? 'Synced block' : '<Untitled>')
+  const pageTitle = getPageDisplayTitle(
+    emoji ? stripPageEmoji(title ?? '', emoji) : title,
+    isSyncedBlock
+  )
   return (
     <div className='flex min-w-0 items-center gap-1.5'>
       {emoji ? (

@@ -21,6 +21,7 @@ const PageAccessGrantedPane = ({notification: notificationRef}: Props) => {
         id
         page {
           title
+          isSyncedBlock
           access {
             viewer
             public
@@ -49,7 +50,7 @@ const PageAccessGrantedPane = ({notification: notificationRef}: Props) => {
             <NotificationPageExcerptRoot notificationId={id} />
           </PagePreviewCard>
         ) : (
-          <PageNoAccessNotice title={page.title} />
+          <PageNoAccessNotice title={page.title} isSyncedBlock={page.isSyncedBlock} />
         )}
       </NotificationPaneSection>
     </NotificationGenericPane>
