@@ -15,8 +15,8 @@ const PageAccessRequestButtons = ({pageId, requesterId}: Props) => {
       <Button
         variant='outline'
         size='md'
-        className={focusOutlineClassName}
-        disabled={submitting}
+        className={cn(focusOutlineClassName, 'aria-disabled:opacity-50')}
+        aria-disabled={submitting}
         onClick={() => answer('editor')}
       >
         Grant edit instead
@@ -24,8 +24,8 @@ const PageAccessRequestButtons = ({pageId, requesterId}: Props) => {
       <Button
         variant='ghost'
         size='md'
-        className={cn('text-fg-primary', focusOutlineClassName)}
-        disabled={submitting}
+        className={cn('text-fg-primary', focusOutlineClassName, 'aria-disabled:opacity-50')}
+        aria-disabled={submitting}
         onClick={() => answer(null)}
       >
         Deny

@@ -50,17 +50,19 @@ test.each([
 })
 
 test.each([
-  ['owner', 'viewer'],
-  ['owner', 'commenter'],
-  ['editor', 'viewer']
+  ['owner', 'viewer', null, true],
+  ['owner', 'commenter', null, true],
+  ['editor', 'viewer', null, false],
+  ['owner', 'viewer', fiveHoursAgo, false]
 ] as const)(
-  'reads as granted once the requester has a role (viewer %s, role %s)',
-  (viewer, role) => {
+  'reads as granted once the requester has a role, shareable only by an owner outside the trash (viewer %s, role %s, trashed %p)',
+  (viewer, role, deletedAt, canShare) => {
     const notification = makeRequestNotification({
       viewer,
+      deletedAt,
       users: [{role, user: {email: 'riley@acme.co'}}]
     })
-    expect(getPageAccessRequestState(notification, now)).toEqual({kind: 'granted', role})
+    expect(getPageAccessRequestState(notification, now)).toEqual({kind: 'granted', role, canShare})
   }
 )
 
@@ -69,11 +71,18 @@ test('a requester who already holds a role reads as granted, even with a request
     pendingRequests: [rileyRequest],
     users: [{role: 'editor', user: {email: 'riley@acme.co'}}]
   })
-  expect(getPageAccessRequestState(notification, now)).toEqual({kind: 'granted', role: 'editor'})
+  expect(getPageAccessRequestState(notification, now)).toEqual({
+    kind: 'granted',
+    role: 'editor',
+    canShare: true
+  })
 })
 
 test('reads as handled once the request is gone and no role was given', () => {
-  expect(getPageAccessRequestState(makeRequestNotification(), now)).toEqual({kind: 'handled'})
+  expect(getPageAccessRequestState(makeRequestNotification(), now)).toEqual({
+    kind: 'handled',
+    canShare: true
+  })
 })
 
 test('a request nobody answered within the window is not called handled', () => {
@@ -83,7 +92,10 @@ test('a request nobody answered within the window is not called handled', () => 
   const expiredNotification = makeRequestNotification({
     createdAt: daysAgo(PAGE_ACCESS_REQUEST_DAYS, ms('1m'))
   })
-  expect(getPageAccessRequestState(lastAnswerableNotification, now)).toEqual({kind: 'handled'})
+  expect(getPageAccessRequestState(lastAnswerableNotification, now)).toEqual({
+    kind: 'handled',
+    canShare: true
+  })
   expect(getPageAccessRequestState(expiredNotification, now)).toEqual({
     kind: 'unanswerable',
     canShare: true
@@ -117,5 +129,5 @@ test("matches only the requester's own email", () => {
     pendingRequests: [samRequest],
     users: [{role: 'editor', user: {email: 'sam@acme.co'}}]
   })
-  expect(getPageAccessRequestState(notification, now)).toEqual({kind: 'handled'})
+  expect(getPageAccessRequestState(notification, now)).toEqual({kind: 'handled', canShare: true})
 })

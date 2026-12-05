@@ -27,7 +27,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   mockExecute.mockClear()
-  mockEmit.mockClear()
+  mockEmit.mockReset()
   mockSubmitting = false
   container = document.createElement('div')
   document.body.appendChild(container)
@@ -79,10 +79,12 @@ test('does nothing while a call is in flight or without a requester', async () =
   expect(mockExecute).not.toHaveBeenCalled()
 })
 
-test("shows the server's refusal", async () => {
+test("shows the server's refusal, then tells the caller", async () => {
   const refusal = 'Restore this page from the trash before changing who can access it'
+  const calls: string[] = []
+  mockEmit.mockImplementation(() => calls.push('snack'))
   await renderProbe('user:riley')
-  answerRequest('viewer')
+  answerRequest('viewer', () => calls.push('refused'))
   const [{onError}] = mockExecute.mock.calls[0]!
   onError(
     new GraphQLServerError([
@@ -94,4 +96,5 @@ test("shows the server's refusal", async () => {
     message: refusal,
     autoDismiss: 5
   })
+  expect(calls).toEqual(['snack', 'refused'])
 })

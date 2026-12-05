@@ -185,6 +185,25 @@ describe('a button action', () => {
     expect(document.activeElement).toBe(button)
   })
 
+  test('unlocks once its action is refused, so it can be tried again', async () => {
+    const refusalCallbacks: Array<() => void> = []
+    const onAct = jest.fn((onRefused: () => void) => {
+      refusalCallbacks.push(onRefused)
+    })
+    await renderAction({label: 'Grant view', onAct})
+    const button = container.querySelector('button')!
+    act(() => button.focus())
+
+    await click(button)
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    await act(async () => refusalCallbacks[0]!())
+
+    expect(button.getAttribute('aria-disabled')).toBe('false')
+    expect(document.activeElement).toBe(button)
+    await click(button)
+    expect(onAct).toHaveBeenCalledTimes(2)
+  })
+
   test('takes the focus outline', async () => {
     await renderAction({label: 'Accept invitation', onAct: jest.fn()})
     expect(container.querySelector('button')!.className).toContain(

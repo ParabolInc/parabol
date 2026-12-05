@@ -8,7 +8,7 @@ export type NotificationAvatarSource =
 
 export type NotificationContentAction =
   | {label: string; shortLabel?: string; href: string}
-  | {label: string; shortLabel?: string; onAct: () => void}
+  | {label: string; shortLabel?: string; onAct: (onRefused: () => void) => void}
 
 export interface NotificationContent {
   avatar: NotificationAvatarSource

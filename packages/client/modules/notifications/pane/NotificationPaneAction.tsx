@@ -37,7 +37,7 @@ const NotificationPaneAction = ({notificationId, action}: Props) => {
         if (hasActed) return
         setHasActed(true)
         markClicked()
-        action.onAct()
+        action.onAct(() => setHasActed(false))
       }}
     >
       {action.label}
