@@ -4,7 +4,7 @@ import {SubscriptionChannel} from '../../../../client/types/constEnums'
 import AuthToken from '../../../database/types/AuthToken'
 import publishUnreadCount from '../../../notifications/publishUnreadCount'
 import acceptTeamInvitationSafe from '../../../safeMutations/acceptTeamInvitation'
-import {setAuthCookie} from '../../../utils/authCookie'
+import {setLinkedAuthCookie} from '../../../utils/authCookie'
 import {getUserId, isTeamMember} from '../../../utils/authorization'
 import publish from '../../../utils/publish'
 import type {MutationResolvers} from '../resolverTypes'
@@ -47,7 +47,7 @@ const joinTeam: MutationResolvers['joinTeam'] = async (_source, {teamId}, contex
   })
   context.authToken = nextAuthToken
   if (context.request) {
-    setAuthCookie(context, nextAuthToken)
+    await setLinkedAuthCookie(context, authToken, nextAuthToken)
   }
   const teamMemberId = TeamMemberId.join(teamId, viewerId)
 

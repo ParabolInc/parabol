@@ -16,11 +16,11 @@ export const onAuthCookieChange = (global: Window, callback: (token: string | nu
   }
 
   const listener = (event: CookieChangeEvent) => {
-    const authCookieChange = event.changed.find((change) => change.name === cookieName)
-    if (authCookieChange) {
-      const newValue = authCookieChange.value ?? null
-      callback(newValue)
-    }
+    const isAuthCookieChange = [...event.changed, ...event.deleted].some(
+      (change) => change.name === cookieName
+    )
+    // the cookie as it is now, since another change may have landed before this event
+    if (isAuthCookieChange) callback(getAuthCookie(global))
   }
   cookieStore.addEventListener('change', listener)
   return () => {

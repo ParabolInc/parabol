@@ -8,7 +8,7 @@ import {
 import AuthToken from '../../../database/types/AuthToken'
 import publishUnreadCount from '../../../notifications/publishUnreadCount'
 import acceptTeamInvitationSafe from '../../../safeMutations/acceptTeamInvitation'
-import {setAuthCookie} from '../../../utils/authCookie'
+import {setLinkedAuthCookie} from '../../../utils/authCookie'
 import {getUserId, isTeamMember} from '../../../utils/authorization'
 import publish from '../../../utils/publish'
 import RedisLock from '../../../utils/RedisLock'
@@ -111,7 +111,7 @@ const acceptTeamInvitation: MutationResolvers['acceptTeamInvitation'] = async (
   context.authToken = nextAuthToken
   // if this gets called without a websocket (context.request), we need to set it: https://github.com/ParabolInc/parabol/issues/12610
   if (context.request) {
-    setAuthCookie(context, nextAuthToken)
+    await setLinkedAuthCookie(context, authToken, nextAuthToken)
   }
   // Send the new team member a welcome & a new token
   publish(SubscriptionChannel.NOTIFICATION, viewerId, 'AuthTokenPayload', {
