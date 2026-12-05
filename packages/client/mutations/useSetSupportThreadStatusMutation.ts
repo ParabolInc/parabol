@@ -4,20 +4,27 @@ import type {useSetSupportThreadStatusMutation as TSetSupportThreadStatusMutatio
 import useAtmosphere from '../hooks/useAtmosphere'
 import {snackOnError} from './handlers/snackOnError'
 
+graphql`
+  fragment useSetSupportThreadStatusMutation_staffInbox on SetSupportThreadStatusPayload {
+    thread {
+      id
+      lastMessageAt
+      ...StaffThreadHeader_thread
+      ...SupportInboxRow_thread
+    }
+    user {
+      id
+      supportInbox {
+        ...SupportInboxTabs_inbox
+      }
+    }
+  }
+`
+
 const mutation = graphql`
   mutation useSetSupportThreadStatusMutation($threadId: ID!, $status: SupportThreadStatusEnum!) {
     setSupportThreadStatus(threadId: $threadId, status: $status) {
-      thread {
-        id
-        ...StaffThreadHeader_thread
-        ...SupportInboxRow_thread
-      }
-      user {
-        id
-        supportInbox {
-          ...SupportInboxTabs_inbox
-        }
-      }
+      ...useSetSupportThreadStatusMutation_staffInbox @relay(mask: false)
     }
   }
 `

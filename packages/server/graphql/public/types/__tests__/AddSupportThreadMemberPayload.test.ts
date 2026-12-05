@@ -1,21 +1,17 @@
-import {readdirSync, readFileSync} from 'node:fs'
-import path from 'node:path'
-import {addResolversToSchema} from '@graphql-tools/schema'
-import {buildSchema, execute, type GraphQLResolveInfo, parse} from 'graphql'
+import {execute, type GraphQLResolveInfo, parse} from 'graphql'
 import AuthToken from '../../../../database/types/AuthToken'
 import {getNewDataLoader} from '../../../../dataloader/getNewDataLoader'
 import {hydrateDataLoader} from '../../../../dataloader/hydrateDataLoader'
 import {serializeDataLoader} from '../../../../dataloader/serializeDataLoader'
 import generateUID from '../../../../generateUID'
 import getKysely from '../../../../postgres/getKysely'
+import buildSupportTestSchema from '../../../../support/__tests__/buildSupportTestSchema'
 import doc from '../../../../support/__tests__/doc'
 import insertSupportMessage from '../../../../support/insertSupportMessage'
 import parseSupportMessageContent from '../../../../support/parseSupportMessageContent'
 import SupportThreadId from '../../../../support/SupportThreadId'
-import composeResolvers from '../../../composeResolvers'
 import type {GQLContext} from '../../../graphql'
 import addSupportThreadMember from '../../mutations/addSupportThreadMember'
-import permissions from '../../permissions'
 import type {MutationAddSupportThreadMemberArgs, ResolverFn} from '../../resolverTypes'
 import AddSupportThreadMemberPayload, {
   type AddSupportThreadMemberPayloadSource
@@ -34,20 +30,10 @@ const addMember = addSupportThreadMember as ResolverFn<
   MutationAddSupportThreadMemberArgs
 >
 
-const typeDefsDir = path.join(__dirname, '../../typeDefs')
-const typeDefsSdl = readdirSync(typeDefsDir)
-  .filter((fileName) => fileName.endsWith('.graphql') && !fileName.startsWith('_x'))
-  .map((fileName) => readFileSync(path.join(typeDefsDir, fileName), 'utf8'))
-  .join('\n')
-// Skips the _x stubs that only nestGraphQLEndpoints fills in; assumeValidSDL accepts the deletionDate that importTypeDefs strips from @deprecated
-const typeDefs = buildSchema(typeDefsSdl, {assumeValidSDL: true})
-const schema = addResolversToSchema({
-  schema: typeDefs,
-  resolvers: composeResolvers(
-    {AddSupportThreadMemberPayload, SupportThread, SupportMessage},
-    permissions,
-    typeDefs
-  )
+const schema = buildSupportTestSchema({
+  AddSupportThreadMemberPayload,
+  SupportThread,
+  SupportMessage
 })
 
 const SUBSCRIPTION_EVENT = parse(`subscription {

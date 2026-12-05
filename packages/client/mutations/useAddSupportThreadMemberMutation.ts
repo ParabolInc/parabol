@@ -4,13 +4,19 @@ import type {useAddSupportThreadMemberMutation as TAddSupportThreadMemberMutatio
 import useAtmosphere from '../hooks/useAtmosphere'
 import {snackOnError} from './handlers/snackOnError'
 
+graphql`
+  fragment useAddSupportThreadMemberMutation_staffInbox on AddSupportThreadMemberPayload {
+    thread {
+      id
+      ...OrgContextPanel_thread
+    }
+  }
+`
+
 const mutation = graphql`
   mutation useAddSupportThreadMemberMutation($threadId: ID!, $userId: ID!) {
     addSupportThreadMember(threadId: $threadId, userId: $userId) {
-      thread {
-        id
-        ...OrgContextPanel_thread
-      }
+      ...useAddSupportThreadMemberMutation_staffInbox @relay(mask: false)
     }
   }
 `

@@ -363,7 +363,8 @@ export enum SubscriptionChannel {
   TEAM = 'team',
   MEETING = 'meeting',
   NOTIFICATION = 'notification',
-  ORGANIZATION = 'organization'
+  ORGANIZATION = 'organization',
+  SUPPORT = 'support'
 }
 
 export enum TaskStatus {

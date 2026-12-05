@@ -3,6 +3,7 @@ import {sql} from 'kysely'
 import getKysely from '../../../postgres/getKysely'
 import insertSupportThreadMembers from '../../../support/insertSupportThreadMembers'
 import isSupportStaffWriter from '../../../support/isSupportStaffWriter'
+import publishSupportThreadEvent from '../../../support/publishSupportThreadEvent'
 import SupportThreadId from '../../../support/SupportThreadId'
 import supportThreadReopenFields from '../../../support/supportThreadReopenFields'
 import {getUserId} from '../../../utils/authorization'
@@ -11,18 +12,19 @@ import type {MutationResolvers} from '../resolverTypes'
 const setSupportThreadStatus: MutationResolvers['setSupportThreadStatus'] = async (
   _source,
   {threadId: threadCode, status},
-  {authToken, dataLoader}
+  {authToken, dataLoader, socketId: mutatorId}
 ) => {
   const viewerId = getUserId(authToken)
+  const operationId = dataLoader.share()
   const threadId = SupportThreadId.split(threadCode)
   if (threadId === null) {
     throw new GraphQLError('Support thread not found', {extensions: {code: 'NOT_FOUND'}})
   }
   const isStaffWriter = await isSupportStaffWriter(threadId, viewerId, authToken, dataLoader)
-  await getKysely()
+  const {numUpdatedRows} = await getKysely()
     .transaction()
     .execute(async (trx) => {
-      await trx
+      const statusUpdate = await trx
         .updateTable('SupportThread')
         .set(
           status === 'resolved'
@@ -31,13 +33,22 @@ const setSupportThreadStatus: MutationResolvers['setSupportThreadStatus'] = asyn
         )
         .where('id', '=', threadId)
         .where('status', '!=', status)
-        .execute()
+        .executeTakeFirst()
       if (isStaffWriter) {
         await insertSupportThreadMembers(trx, threadId, [{userId: viewerId, isStaff: true}])
       }
+      return statusUpdate
     })
   dataLoader.clearAll(['supportThreads', 'supportMessages'])
-  return {threadId}
+  const data = {threadId}
+  if (numUpdatedRows > 0n) {
+    await publishSupportThreadEvent('SetSupportThreadStatusPayload', data, {
+      isStaffOnly: false,
+      dataLoader,
+      subOptions: {mutatorId, operationId}
+    })
+  }
+  return data
 }
 
 export default setSupportThreadStatus

@@ -97,6 +97,13 @@ const wrapResolve = (resolve: Resolver, rule: ShieldRule): Resolver => {
   }
 }
 
+type FieldResolver = Resolver | {subscribe: Resolver}
+
+const wrapFieldResolver = (resolver: FieldResolver, rule: ShieldRule) =>
+  'subscribe' in resolver
+    ? {...resolver, subscribe: wrapResolve(resolver.subscribe, rule)}
+    : wrapResolve(resolver, rule)
+
 type ResolverMap = {
   // This type causes too much recursion, so I set it to any
   // {[FieldName: string]: R<any, any, any, any>} | GraphQLScalarType | SubscriptionResolvers
@@ -174,7 +181,7 @@ const composeResolvers = <T extends ResolverMap>(
             schemaFieldName,
             schema
           )
-          nextResolverFieldMap[schemaFieldName] = wrapResolve(unwrappedResolver, rule)
+          nextResolverFieldMap[schemaFieldName] = wrapFieldResolver(unwrappedResolver, rule)
         })
       } else {
         // use default if a resolver isn't provided, e.g. a field exists in the DB but only available to superusers via GQL
@@ -184,7 +191,7 @@ const composeResolvers = <T extends ResolverMap>(
           fieldName,
           schema
         )
-        nextResolverFieldMap[fieldName] = wrapResolve(unwrappedResolver, rule)
+        nextResolverFieldMap[fieldName] = wrapFieldResolver(unwrappedResolver, rule)
       }
     })
   })
