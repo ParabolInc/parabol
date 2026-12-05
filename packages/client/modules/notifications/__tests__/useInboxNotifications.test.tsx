@@ -3,6 +3,7 @@ import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import type {useInboxNotifications_viewer$key} from '../../../__generated__/useInboxNotifications_viewer.graphql'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
+import type {NotificationBurstCandidate} from '../getNotificationBurstCandidate'
 import type {NotificationFacets} from '../getNotificationFacets'
 import type {NotificationScope} from '../getNotificationScope'
 import useInboxNotifications from '../useInboxNotifications'
@@ -53,7 +54,12 @@ const readInbox = async (viewer: object) => {
 
 const toEdge = (node: object | null) => ({node})
 
-const noMeetingTeam: NotificationFacets = {meetingTeamId: null, searchText: '', scope: null}
+const noMeetingTeam: NotificationFacets = {
+  meetingTeamId: null,
+  searchText: '',
+  scope: null,
+  burstCandidate: null
+}
 const noTeams: {id: string}[] = []
 const singlePage = {hasNextPage: false}
 
@@ -63,7 +69,7 @@ const meetingNotificationNodes = [
     status: 'UNREAD',
     type: 'DISCUSSION_MENTIONED',
     createdAt: '2026-12-03T10:00:00.000Z',
-    facets: {meetingTeamId: 'team2', searchText: '', scope: null}
+    facets: {...noMeetingTeam, meetingTeamId: 'team2'}
   },
   {
     id: 'n2',
@@ -77,7 +83,7 @@ const meetingNotificationNodes = [
     status: 'READ',
     type: 'MEETING_STAGE_TIME_LIMIT_END',
     createdAt: '2026-12-01T10:00:00.000Z',
-    facets: {meetingTeamId: 'team1', searchText: '', scope: null}
+    facets: {...noMeetingTeam, meetingTeamId: 'team1'}
   }
 ]
 
@@ -292,9 +298,9 @@ test('carries each row’s search text', async () => {
           type: 'RESPONSE_MENTIONED',
           createdAt: '2026-12-03T10:00:00.000Z',
           facets: {
+            ...noMeetingTeam,
             meetingTeamId: 'team1',
-            searchText: 'Lee Park\nDaily Standup\nC Team',
-            scope: null
+            searchText: 'Lee Park\nDaily Standup\nC Team'
           }
         },
         {
@@ -302,7 +308,7 @@ test('carries each row’s search text', async () => {
           status: 'READ',
           type: 'PROMPT_TO_JOIN_ORG',
           createdAt: '2026-12-02T10:00:00.000Z',
-          facets: {meetingTeamId: null, searchText: 'acme.co', scope: null}
+          facets: {...noMeetingTeam, searchText: 'acme.co'}
         }
       ].map(toEdge),
       pageInfo: singlePage
@@ -327,14 +333,14 @@ test('carries each row’s scope', async () => {
           status: 'UNREAD',
           type: 'RESPONSE_MENTIONED',
           createdAt: '2026-12-03T10:00:00.000Z',
-          facets: {meetingTeamId: 'team1', searchText: '', scope: cTeamScope}
+          facets: {...noMeetingTeam, meetingTeamId: 'team1', scope: cTeamScope}
         },
         {
           id: 'n2',
           status: 'READ',
           type: 'PROMPT_TO_JOIN_ORG',
           createdAt: '2026-12-02T10:00:00.000Z',
-          facets: {meetingTeamId: null, searchText: '', scope: joinScope}
+          facets: {...noMeetingTeam, scope: joinScope}
         }
       ].map(toEdge),
       pageInfo: singlePage
@@ -343,5 +349,48 @@ test('carries each row’s scope', async () => {
   expect(notifications.map(({id, scope}) => [id, scope])).toEqual([
     ['n1', cTeamScope],
     ['n2', joinScope]
+  ])
+})
+
+test('each row carries its time and burst candidate, and no burst yet', async () => {
+  const designRemoval: NotificationBurstCandidate = {
+    evictorId: 'user2',
+    organizationId: 'org1',
+    organizationName: 'Acme',
+    teamName: 'Design'
+  }
+  const {notifications} = await readInbox({
+    unreadNotificationCount: 1,
+    teams: noTeams,
+    notificationList: {
+      edges: [
+        {
+          id: 'n1',
+          status: 'UNREAD',
+          type: 'KICKED_OUT',
+          createdAt: '2026-12-03T10:00:00.000Z',
+          facets: {...noMeetingTeam, burstCandidate: designRemoval}
+        },
+        {
+          id: 'n2',
+          status: 'READ',
+          type: 'TASK_INVOLVES',
+          createdAt: '2026-12-02T10:00:00.000Z',
+          facets: noMeetingTeam
+        }
+      ].map(toEdge),
+      pageInfo: singlePage
+    }
+  })
+  expect(
+    notifications.map(({id, createdAt, burstCandidate, burst}) => [
+      id,
+      createdAt,
+      burstCandidate,
+      burst
+    ])
+  ).toEqual([
+    ['n1', '2026-12-03T10:00:00.000Z', designRemoval, null],
+    ['n2', '2026-12-02T10:00:00.000Z', null, null]
   ])
 })

@@ -5,7 +5,7 @@ import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyD
 import centredPaneMessageClassName from '../centredPaneMessageClassName'
 import NotificationDetailPaneRoot from '../NotificationDetailPaneRoot'
 
-const mockPane = {state: 'shown' as 'shown' | 'loading' | 'failed'}
+const mockPane = {state: 'shown' as 'shown' | 'loading' | 'failed', burst: undefined as unknown}
 let mockQueryRef: object | null
 
 jest.mock('../../../../hooks/useQueryLoaderNow', () => ({
@@ -22,8 +22,9 @@ jest.mock('../../../../components/ErrorBoundary', () => ({
 }))
 jest.mock('../NotificationDetailPane', () => ({
   __esModule: true,
-  default: () => {
+  default: ({burst}: {burst: unknown}) => {
     if (mockPane.state === 'loading') throw new Promise(() => {})
+    mockPane.burst = burst
     return <h2>The shown pane</h2>
   }
 }))
@@ -52,8 +53,14 @@ afterEach(() => {
   container.remove()
 })
 
-const renderRoot = () => {
-  act(() => root.render(<NotificationDetailPaneRoot notificationId='n1' />))
+const designAndOps = {
+  notificationIds: ['k1', 'k2'],
+  unreadIds: ['k2'],
+  teamNames: ['Design', 'Ops']
+}
+
+const renderRoot = (burst: typeof designAndOps | null = null) => {
+  act(() => root.render(<NotificationDetailPaneRoot notificationId='n1' burst={burst} />))
 }
 
 const expectCentredLoader = () => {
@@ -78,6 +85,11 @@ test('centres the loader with the hint while the pane loads', () => {
 test('draws the shown pane without a wrapper', () => {
   renderRoot()
   expect(container.firstElementChild!.tagName).toBe('H2')
+})
+
+test('hands the selected burst to the pane', () => {
+  renderRoot(designAndOps)
+  expect(mockPane.burst).toBe(designAndOps)
 })
 
 test('draws a failed load’s message with only the frame’s padding', () => {

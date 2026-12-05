@@ -13,17 +13,19 @@ interface RowProps {
   isSelected: boolean
   now: number
   replace: boolean
+  burst: {notificationIds: readonly string[]} | null
 }
 
 jest.mock('../../../hooks/useRefreshInterval', () => ({__esModule: true, default: jest.fn()}))
 jest.mock('../NotificationListRow', () => ({
   __esModule: true,
-  default: ({notification, isSelected, now, replace}: RowProps) => (
+  default: ({notification, isSelected, now, replace, burst}: RowProps) => (
     <div
       data-row={notification.id}
       data-selected={String(isSelected)}
       data-now={String(now)}
       data-replace={String(replace)}
+      data-burst={burst?.notificationIds.join(' ') ?? ''}
     />
   )
 }))
@@ -270,4 +272,19 @@ test('no no-match state while a search has results', async () => {
   await renderList({sections: unreadAndReadSections, query: 'Ana'})
   expect(container.textContent).not.toContain('Nothing in Inbox matches')
   expect(container.querySelector('button')).toBeNull()
+})
+
+test('hands each row its burst', async () => {
+  const designAndOps = {
+    notificationIds: ['k1', 'k2'],
+    unreadIds: ['k2'],
+    teamNames: ['Design', 'Ops']
+  }
+  const rows = await renderList({
+    sections: {
+      unread: [makeInboxNotification('k1', 'UNREAD', {burst: designAndOps})],
+      read: [makeInboxNotification('n3', 'READ')]
+    }
+  })
+  expect(rows.map((row) => row.dataset.burst)).toEqual(['k1 k2', ''])
 })

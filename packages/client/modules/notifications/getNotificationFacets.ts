@@ -1,6 +1,9 @@
 import graphql from 'babel-plugin-relay/macro'
 import {readInlineData} from 'relay-runtime'
 import type {getNotificationFacets_notification$key} from '../../__generated__/getNotificationFacets_notification.graphql'
+import getNotificationBurstCandidate, {
+  type NotificationBurstCandidate
+} from './getNotificationBurstCandidate'
 import getNotificationScope, {type NotificationScope} from './getNotificationScope'
 import getNotificationSearchText from './getNotificationSearchText'
 
@@ -8,6 +11,7 @@ export interface NotificationFacets {
   meetingTeamId: string | null
   searchText: string
   scope: NotificationScope | null
+  burstCandidate: NotificationBurstCandidate | null
 }
 
 const getNotificationFacets = (
@@ -86,7 +90,12 @@ const getNotificationFacets = (
         }
         ... on NotifyKickedOut {
           evictor {
+            id
             preferredName
+          }
+          organization {
+            id
+            name
           }
           team {
             id
@@ -153,15 +162,16 @@ const getNotificationFacets = (
   )
   const searchText = getNotificationSearchText(notification)
   const scope = getNotificationScope(notification)
+  const burstCandidate = getNotificationBurstCandidate(notification)
   switch (notification.__typename) {
     case 'NotificationMeetingStageTimeLimitEnd':
     case 'NotifyTeamHealthResponseDue':
     case 'NotifyDiscussionMentioned':
     case 'NotifyResponseMentioned':
     case 'NotifyResponseReplied':
-      return {meetingTeamId: notification.meeting.team.id, searchText, scope}
+      return {meetingTeamId: notification.meeting.team.id, searchText, scope, burstCandidate}
     default:
-      return {meetingTeamId: null, searchText, scope}
+      return {meetingTeamId: null, searchText, scope, burstCandidate}
   }
 }
 

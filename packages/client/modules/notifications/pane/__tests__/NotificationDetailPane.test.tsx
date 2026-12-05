@@ -4,6 +4,7 @@ import {createRoot, type Root} from 'react-dom/client'
 import type {PreloadedQuery} from 'react-relay'
 import type {NotificationDetailPaneQuery} from '../../../../__generated__/NotificationDetailPaneQuery.graphql'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
+import type {NotificationBurst} from '../../groupNotificationBursts'
 import centredPaneMessageClassName from '../centredPaneMessageClassName'
 import NotificationDetailPane from '../NotificationDetailPane'
 import {READ_DWELL_MS} from '../useMarkReadAfterDwell'
@@ -19,6 +20,7 @@ let mockData: {
   viewer: {organizations: {id: string; name: string}[]; notification: PaneNotification | null}
 }
 let mockPickerViewer: unknown
+let mockPickerBurst: unknown
 
 jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
 jest.mock('react-relay', () => ({
@@ -31,8 +33,9 @@ jest.mock('../../../../mutations/useSetNotificationStatusMutation', () => ({
 }))
 jest.mock('../NotificationDetailPicker', () => ({
   __esModule: true,
-  default: ({viewer}: {viewer: unknown}) => {
+  default: ({viewer, burst}: {viewer: unknown; burst: unknown}) => {
     mockPickerViewer = viewer
+    mockPickerBurst = burst
     return <h2>The picked pane</h2>
   }
 }))
@@ -64,9 +67,12 @@ afterEach(() => {
   jest.useRealTimers()
 })
 
-const renderPane = (notification: PaneNotification | null) => {
+const renderPane = (
+  notification: PaneNotification | null,
+  burst: NotificationBurst | null = null
+) => {
   mockData = {viewer: {organizations: [{id: 'org1', name: 'Acme'}], notification}}
-  act(() => root.render(<NotificationDetailPane queryRef={queryRef} />))
+  act(() => root.render(<NotificationDetailPane queryRef={queryRef} burst={burst} />))
 }
 
 test("shows the not-found line when the notification can't be read", () => {
@@ -124,4 +130,21 @@ test('marks the shown notification read after the dwell', () => {
     jest.advanceTimersByTime(1)
   })
   expect(mockExecute).toHaveBeenCalledWith({variables: {notificationId: 'n1', status: 'READ'}})
+})
+
+test('marks a burst’s unread notifications after the dwell, and hands the burst to the picked pane', () => {
+  const designResearchOps = {
+    notificationIds: ['k1', 'k2', 'k3'],
+    unreadIds: ['k1', 'k3'],
+    teamNames: ['Design', 'Research', 'Ops']
+  }
+  renderPane({id: 'k2', status: 'READ', type: 'KICKED_OUT'}, designResearchOps)
+  expect(mockPickerBurst).toBe(designResearchOps)
+  act(() => {
+    jest.advanceTimersByTime(READ_DWELL_MS)
+  })
+  expect(mockExecute).toHaveBeenCalledTimes(1)
+  expect(mockExecute).toHaveBeenCalledWith({
+    variables: {notificationIds: ['k1', 'k3'], status: 'READ'}
+  })
 })

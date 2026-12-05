@@ -15,6 +15,7 @@ import openRequestToJoinOrgReview from '../../../utils/openRequestToJoinOrgRevie
 import sleep from '../../../utils/sleep'
 import type {NotificationContent} from '../content/NotificationContent'
 import type {NotificationScope} from '../getNotificationScope'
+import type {NotificationBurst} from '../groupNotificationBursts'
 import keepNotificationsArrival from '../keepNotificationsArrival'
 import NotificationsPage from '../NotificationsPage'
 import useMarkReadAfterDwell, {READ_DWELL_MS} from '../pane/useMarkReadAfterDwell'
@@ -24,6 +25,7 @@ import pressLetterKey from './pressLetterKey'
 
 const mockBreakpoint = {isWide: true, listeners: new Set<() => void>()}
 const mockPaneMounts: string[] = []
+const mockPaneBurst = {latest: undefined as NotificationBurst | null | undefined}
 const mockInbox = {
   notifications: [] as InboxNotification[],
   viewerTeamIds: new Set<string>() as ReadonlySet<string>,
@@ -35,9 +37,16 @@ const mockExecute = jest.fn()
 const scrollIntoViewMock = jest.fn()
 const originalScrollIntoView = HTMLElement.prototype.scrollIntoView
 
-const MockPane = ({notificationId}: {notificationId: string}) => {
+const MockPane = ({
+  notificationId,
+  burst
+}: {
+  notificationId: string
+  burst: NotificationBurst | null
+}) => {
   const shownNotification = mockInbox.notifications.find(({id}) => id === notificationId) ?? null
-  useMarkReadAfterDwell(shownNotification)
+  mockPaneBurst.latest = burst
+  useMarkReadAfterDwell(shownNotification, burst)
   useEffect(() => {
     mockPaneMounts.push(notificationId)
   }, [])
@@ -115,7 +124,9 @@ jest.mock('../../../ui/Avatar/AvatarImage', () => ({
 }))
 jest.mock('../pane/NotificationDetailPaneRoot', () => ({
   __esModule: true,
-  default: (props: {notificationId: string}) => <MockPane {...props} />
+  default: (props: {notificationId: string; burst: NotificationBurst | null}) => (
+    <MockPane {...props} />
+  )
 }))
 jest.mock('../../../mutations/useSetNotificationStatusMutation', () => ({
   __esModule: true,
@@ -144,6 +155,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   mockPaneMounts.length = 0
+  mockPaneBurst.latest = undefined
   mockPickPrompt.mounts = 0
   mockExecute.mockClear()
   scrollIntoViewMock.mockClear()
@@ -1398,4 +1410,167 @@ test('J and K stay inert while the scope picker is open', async () => {
   expect(getScopeMenu()).toBeNull()
   await pressLetterKey('j')
   expect(router.state.location.search).toEqual({notification: 'n5', about: 'team'})
+})
+
+const removalAt = (second: number) => new Date(Date.UTC(2026, 11, 3, 10, 0, second)).toISOString()
+const makeRemoval = (id: string, second: number, teamName: string) =>
+  makeInboxNotification(id, 'UNREAD', {
+    createdAt: removalAt(second),
+    searchText: `Dana Lee\n${teamName}`,
+    scope: {kind: 'team', option: {id: `team-${teamName}`, name: teamName}},
+    burstCandidate: {
+      evictorId: 'user2',
+      organizationId: 'org2',
+      organizationName: 'Globex',
+      teamName
+    },
+    notificationRef: {
+      id,
+      status: 'UNREAD',
+      createdAt: removalAt(second)
+    } as unknown as NotificationListRow_notification$key
+  })
+const designResearchOpsRemovals = () => [
+  makeRemoval('k1', 30, 'Design'),
+  makeRemoval('k2', 28, 'Research'),
+  makeRemoval('k3', 26, 'Ops')
+]
+
+test('counts a burst once in the Unread heading, while the tab counts every notification', async () => {
+  await renderPage({isWide: false, notifications: designResearchOpsRemovals()})
+  expect(getRowIds()).toEqual(['k1'])
+  expect(getSectionHeadings()).toEqual(['Unread · 1'])
+  const inboxTab = container.querySelector('[role=tab][aria-selected=true]')!
+  expect(inboxTab.querySelector('[aria-hidden]')!.textContent).toBe(' · 3')
+})
+
+test('a link to a burst member highlights the burst row and J moves past the burst', async () => {
+  const {router} = await renderPage({
+    isWide: true,
+    notifications: [...designResearchOpsRemovals(), makeNotification('n4', 'UNREAD')],
+    initialEntry: '/notifications?notification=k2'
+  })
+  expect(getRowIds()).toEqual(['k1', 'n4'])
+  expect(getRow('k1').getAttribute('aria-current')).toBe('page')
+  expect(getPane()!.getAttribute('data-pane')).toBe('k2')
+  await pressLetterKey('j')
+  expect(router.state.location.href).toBe('/notifications?notification=n4')
+  await pressLetterKey('k')
+  expect(router.state.location.href).toBe('/notifications?notification=k1')
+})
+
+test('the pane gets the selected burst, which reads as one after the dwell', async () => {
+  await renderPage({
+    isWide: true,
+    notifications: designResearchOpsRemovals(),
+    initialEntry: '/notifications?notification=k3'
+  })
+  expect(mockPaneBurst.latest!.notificationIds).toEqual(['k1', 'k2', 'k3'])
+  await act(async () => {
+    await sleep(READ_DWELL_MS + 50)
+  })
+  expect(mockExecute).toHaveBeenCalledTimes(1)
+  expect(mockExecute).toHaveBeenCalledWith({
+    variables: {notificationIds: ['k1', 'k2', 'k3'], status: 'READ'}
+  })
+})
+
+test('below 1024 px going back from a burst member focuses the burst row', async () => {
+  const {router} = await renderPage({
+    isWide: false,
+    notifications: designResearchOpsRemovals(),
+    initialEntry: '/notifications?notification=k2'
+  })
+  await goBackWithTheBackLink()
+  expect(router.state.location.href).toBe('/notifications')
+  expect(document.activeElement).toBe(getRow('k1'))
+})
+
+test('a removal that joins the open burst keeps its row, focus and selection', async () => {
+  const {router} = await renderPage({
+    isWide: true,
+    notifications: [makeRemoval('k1', 30, 'Design'), makeRemoval('k2', 28, 'Research')],
+    initialEntry: '/notifications?notification=k1'
+  })
+  const burstRow = getRow('k1')
+  act(() => burstRow.focus())
+  await changeInbox([
+    makeRemoval('k0', 40, 'Ops'),
+    makeRemoval('k1', 30, 'Design'),
+    makeRemoval('k2', 28, 'Research')
+  ])
+  expect(getRowIds()).toEqual(['k0'])
+  expect({
+    isSameRow: getRow('k0') === burstRow,
+    isFocused: document.activeElement === burstRow
+  }).toEqual({isSameRow: true, isFocused: true})
+  expect(getRow('k0').getAttribute('aria-current')).toBe('page')
+  expect(router.state.location.href).toBe('/notifications?notification=k1')
+  expect(mockPaneBurst.latest!.notificationIds).toEqual(['k0', 'k1', 'k2'])
+})
+
+const openBurstWithOldestAboutToLeave = () =>
+  renderPage({
+    isWide: true,
+    notifications: [
+      makeRemoval('k1', 30, 'Design'),
+      makeRemoval('k2', -25, 'Research'),
+      makeNotification('n4', 'UNREAD')
+    ],
+    initialEntry: '/notifications?notification=k1'
+  })
+const pushOldestOutOfBurst = () =>
+  changeInbox([
+    makeRemoval('k0', 40, 'Ops'),
+    makeRemoval('k1', 30, 'Design'),
+    makeRemoval('k2', -25, 'Research'),
+    makeNotification('n4', 'UNREAD')
+  ])
+
+test('a removal that pushes the oldest out of the open burst moves focus with the selection', async () => {
+  const {router} = await openBurstWithOldestAboutToLeave()
+  act(() => getRow('k1').focus())
+  await pushOldestOutOfBurst()
+  expect(getRowIds()).toEqual(['k0', 'k2', 'n4'])
+  const selectedRow = container.querySelector('[aria-current=page]')!
+  expect(selectedRow.id).toBe('notification-row-k0')
+  expect(document.activeElement!.id).toBe(selectedRow.id)
+  expect(router.state.location.href).toBe('/notifications?notification=k1')
+  expect(mockPaneBurst.latest!.notificationIds).toEqual(['k0', 'k1'])
+})
+
+test.each([
+  {place: 'another row', getFocusTarget: () => getRow('n4')},
+  {place: 'the pane', getFocusTarget: () => getPane()!.querySelector('button')!}
+])(
+  'a removal that pushes the oldest out of the open burst leaves focus on $place',
+  async ({getFocusTarget}) => {
+    await openBurstWithOldestAboutToLeave()
+    const focusTarget = getFocusTarget()
+    act(() => focusTarget.focus())
+    await pushOldestOutOfBurst()
+    expect(getRow('k0').getAttribute('aria-current')).toBe('page')
+    expect(document.activeElement === focusTarget).toBe(true)
+  }
+)
+
+test('browser Back from one burst to another leaves focus on the row it was on', async () => {
+  const {router} = await renderPage({
+    isWide: true,
+    notifications: [
+      makeRemoval('k1', 30, 'Design'),
+      makeRemoval('k2', 28, 'Research'),
+      makeRemoval('m1', -100, 'Sales'),
+      makeRemoval('m2', -102, 'Support')
+    ],
+    initialEntry: '/notifications?notification=m1'
+  })
+  await act(async () => {
+    await router.navigate({href: '/notifications?notification=k1'})
+    await sleep(10)
+  })
+  act(() => getRow('k1').focus())
+  await goBackWithBrowserBack(router)
+  expect(getRow('m1').getAttribute('aria-current')).toBe('page')
+  expect(document.activeElement === getRow('k1')).toBe(true)
 })

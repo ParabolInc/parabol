@@ -63,6 +63,7 @@ test.each([
     KickedOutContent,
     {
       evictor: {preferredName: 'Dana Lee', picture: 'dana.png'},
+      organization: {name: 'Globex'},
       team: {name: 'Platform'}
     },
     {
@@ -321,3 +322,35 @@ test.each([
     expect(boldTexts.at(-1)).toBe(scope?.option?.name)
   }
 )
+
+const removalFromPlatform = {
+  evictor: {preferredName: 'Dana Lee', picture: 'dana.png'},
+  organization: {name: 'Globex'},
+  team: {name: 'Platform'}
+}
+
+const captureRemovalContent = (notificationIds: readonly string[]) => {
+  mockFragmentData = removalFromPlatform
+  const burst = {notificationIds, unreadIds: [], teamNames: notificationIds.map((id) => id)}
+  return captureNotificationContent((render) => (
+    <KickedOutContent notification={{} as never} burst={burst}>
+      {render}
+    </KickedOutContent>
+  ))
+}
+
+test('a burst names how many teams and the organization', () => {
+  const {content, messageText, boldTexts} = captureRemovalContent(['k1', 'k2', 'k3'])
+  expect(messageText).toBe('Dana Lee removed you from 3 teams in Globex')
+  expect(boldTexts).toEqual(['Dana Lee', '3 teams', 'Globex'])
+  expect(content.place).toBe('Globex')
+  expect(content.avatar).toEqual({kind: 'person', picture: 'dana.png'})
+  expect(content.action).toBeNull()
+})
+
+test('a burst of one keeps the single sentence', () => {
+  const {content, messageText, boldTexts} = captureRemovalContent(['k1'])
+  expect(messageText).toBe('Dana Lee removed you from the Platform team')
+  expect(boldTexts).toEqual(['Dana Lee', 'Platform'])
+  expect(content.place).toBe('Platform')
+})

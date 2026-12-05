@@ -80,6 +80,31 @@ test('an opened notification keeps its place after the page moves on and it is r
   expect(isHeld('n1')).toBe(true)
 })
 
+const makeBurstRow = (
+  notificationIds: readonly string[],
+  status: 'UNREAD' | 'READ',
+  unreadIds: readonly string[]
+) =>
+  makeInboxNotification(notificationIds[0]!, status, {
+    burst: {notificationIds, unreadIds, teamNames: notificationIds.map((id) => `Team ${id}`)}
+  })
+
+test('holds every notification in a burst that was unread when the page opened it', async () => {
+  await renderRows([makeBurstRow(['k1', 'k2', 'k3'], 'UNREAD', ['k2'])], 'k1')
+  expect(['k1', 'k2', 'k3'].map(isHeld)).toEqual([true, true, true])
+})
+
+test('holds a removal that joins the open burst while it is unread', async () => {
+  await renderRows([makeBurstRow(['k1', 'k2'], 'UNREAD', ['k1', 'k2'])], 'k1')
+  await renderRows([makeBurstRow(['k0', 'k1', 'k2'], 'UNREAD', ['k0'])], 'k0')
+  expect(['k0', 'k1', 'k2'].map(isHeld)).toEqual([true, true, true])
+})
+
+test('does not hold a burst that was already read when the page opened it', async () => {
+  await renderRows([makeBurstRow(['k1', 'k2'], 'READ', [])], 'k1')
+  expect(['k1', 'k2'].map(isHeld)).toEqual([false, false])
+})
+
 test('does not hold one that was already read when the page opened it', async () => {
   await renderRows([makeInboxNotification('n1', 'READ')], 'n1')
   expect(isHeld('n1')).toBe(false)

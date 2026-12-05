@@ -8,9 +8,11 @@ import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
 import {CALLOUT_TONE_STYLES} from '../../../tiptap/extensions/callout/calloutToneStyles'
 import sleep from '../../../utils/sleep'
 import type {NotificationContent} from '../content/NotificationContent'
+import type {NotificationBurst} from '../groupNotificationBursts'
 import NotificationListRow from '../NotificationListRow'
 
 let mockContent: NotificationContent
+let mockContentBurst: unknown
 
 jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
 jest.mock('react-relay', () => ({
@@ -19,8 +21,16 @@ jest.mock('react-relay', () => ({
 }))
 jest.mock('../content/NotificationContentPicker', () => ({
   __esModule: true,
-  default: ({children}: {children: (content: NotificationContent) => unknown}) =>
-    children(mockContent)
+  default: ({
+    burst,
+    children
+  }: {
+    burst: unknown
+    children: (content: NotificationContent) => unknown
+  }) => {
+    mockContentBurst = burst
+    return children(mockContent)
+  }
 }))
 jest.mock('../../../ui/Avatar/AvatarImage', () => ({
   AvatarImage: ({src, alt}: {src?: string; alt?: string}) =>
@@ -69,13 +79,15 @@ interface RenderOptions {
   isSelected?: boolean
   replace?: boolean
   content?: NotificationContent
+  burst?: NotificationBurst | null
 }
 
 const renderRow = async ({
   status = 'UNREAD',
   isSelected = false,
   replace = false,
-  content = openDiscussionContent
+  content = openDiscussionContent,
+  burst = null
 }: RenderOptions = {}) => {
   mockContent = content
   const notification = {
@@ -91,6 +103,7 @@ const renderRow = async ({
           isSelected={isSelected}
           now={now}
           replace={replace}
+          burst={burst}
         />
       )
     },
@@ -237,4 +250,31 @@ test('clicking the action label selects the row and never runs the action', asyn
   })
   expect(onAct).not.toHaveBeenCalled()
   expect(router.state.location.search).toEqual({notification: 'notification1'})
+})
+
+const designResearchOps = {
+  notificationIds: ['notification1', 'k2', 'k3'],
+  unreadIds: ['k3'],
+  teamNames: ['Design', 'Research', 'Ops']
+}
+
+test('a burst row reads unread while any member is', async () => {
+  const {row, sentence, unreadDot} = await renderRow({status: 'READ', burst: designResearchOps})
+  expect(sentence.className).toContain('font-medium')
+  expect(unreadDot.className).not.toContain('invisible')
+  expect(row.textContent!.startsWith('Unread')).toBe(true)
+})
+
+test('a burst row reads read once every member is', async () => {
+  const {row, unreadDot} = await renderRow({
+    status: 'READ',
+    burst: {...designResearchOps, unreadIds: []}
+  })
+  expect(unreadDot.className).toContain('invisible')
+  expect(row.textContent).not.toContain('Unread')
+})
+
+test('hands its burst to its content', async () => {
+  await renderRow({burst: designResearchOps})
+  expect(mockContentBurst).toBe(designResearchOps)
 })

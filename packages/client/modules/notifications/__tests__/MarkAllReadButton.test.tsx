@@ -247,3 +247,68 @@ test('a filtered mark keeps failures from releasing rows', async () => {
   onCompleted({}, [{message: 'nope'}])
   expect(onMarked).not.toHaveBeenCalled()
 })
+
+const makeBurstRow = (
+  notificationIds: readonly string[],
+  status: 'UNREAD' | 'READ',
+  unreadIds: readonly string[]
+) =>
+  makeInboxNotification(notificationIds[0]!, status, {
+    burst: {notificationIds, unreadIds, teamNames: notificationIds.map((id) => `Team ${id}`)}
+  })
+
+test('while searching, marks every unread notification in a shown burst', async () => {
+  await clickAndGetCompletion({
+    isFiltered: true,
+    displayedNotifications: [
+      makeBurstRow(['k1', 'k2', 'k3'], 'UNREAD', ['k1', 'k3']),
+      makeInboxNotification('n2', 'UNREAD'),
+      makeInboxNotification('n1', 'READ')
+    ]
+  })
+  const [{variables}] = mockExecute.mock.calls[0]!
+  expect(variables).toEqual({notificationIds: ['k1', 'k3', 'n2'], status: 'READ'})
+})
+
+test('while searching, releases a held burst whose newest removal was already read', async () => {
+  const onCompleted = await clickAndGetCompletion({
+    isFiltered: true,
+    displayedNotifications: [
+      makeBurstRow(['k1', 'k2'], 'UNREAD', ['k2']),
+      makeInboxNotification('n1', 'READ')
+    ]
+  })
+  expect(mockExecute.mock.calls[0]![0].variables).toEqual({
+    notificationIds: ['k2'],
+    status: 'READ'
+  })
+  onCompleted({}, null)
+  expect(onMarked).toHaveBeenCalledWith(['k1', 'k2', 'n1'])
+})
+
+test('while searching, keeps a burst it could not mark whole under the cap', async () => {
+  const shownUnreadNotifications = Array.from({length: 499}, (_, index) =>
+    makeInboxNotification(`n${index}`, 'UNREAD')
+  )
+  const onCompleted = await clickAndGetCompletion({
+    isFiltered: true,
+    displayedNotifications: [
+      ...shownUnreadNotifications,
+      makeBurstRow(['k1', 'k2'], 'UNREAD', ['k1', 'k2'])
+    ]
+  })
+  expect(mockExecute.mock.calls[0]![0].variables.notificationIds.at(-1)).toBe('k1')
+  onCompleted({}, null)
+  expect(onMarked).toHaveBeenCalledWith(shownUnreadNotifications.map(({id}) => id))
+})
+
+test('an unfiltered mark releases every notification in a shown burst', async () => {
+  const onCompleted = await clickAndGetCompletion({
+    displayedNotifications: [
+      makeBurstRow(['k1', 'k2'], 'UNREAD', ['k2']),
+      makeInboxNotification('n1', 'READ')
+    ]
+  })
+  onCompleted({}, null)
+  expect(onMarked).toHaveBeenCalledWith(['k1', 'k2', 'n1'])
+})

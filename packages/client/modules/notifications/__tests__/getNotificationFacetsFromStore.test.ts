@@ -32,6 +32,7 @@ const kickedOut = {
   status: 'UNREAD',
   createdAt,
   evictor: {id: 'user2', preferredName: 'Dana Lee', picture: ''},
+  organization: {id: 'org2', name: 'Globex'},
   team: {id: 'team2', name: 'Platform'}
 }
 const responseMentioned = {
@@ -88,6 +89,12 @@ const scopesInListOrder = [
   {kind: 'page', option: {id: 'page:1', name: 'Roadmap'}},
   {kind: 'organization', option: {id: 'org1', name: 'Acme'}}
 ]
+const burstCandidatesInListOrder = [
+  {evictorId: 'user2', organizationId: 'org2', organizationName: 'Globex', teamName: 'Platform'},
+  null,
+  null,
+  null
+]
 
 const createEnvironment = () =>
   new Environment({
@@ -137,25 +144,28 @@ const readFacets = (environment: Environment) => {
   return viewer.notificationList.edges.map(({node}) => getNotificationFacets(node!))
 }
 
-const expectNamesAndScopesInListOrder = (environment: Environment) => {
+const expectFacetsInListOrder = (environment: Environment) => {
   const facetsInListOrder = readFacets(environment)
   expect(facetsInListOrder.map(({searchText}) => searchText)).toEqual(searchTextsInListOrder)
   expect(facetsInListOrder.map(({scope}) => scope)).toEqual(scopesInListOrder)
+  expect(facetsInListOrder.map(({burstCandidate}) => burstCandidate)).toEqual(
+    burstCandidatesInListOrder
+  )
 }
 
-const unsentSubscriptionFieldNames = new Set(
-  NotificationSubscription.operation.selections
-    .flatMap((selection) => (selection.kind === 'LinkedField' ? selection.selections : []))
-    .flatMap((selection) =>
-      selection.kind === 'LinkedField' && selection.name !== 'AddedNotification'
-        ? [selection.name]
-        : []
-    )
-)
+const getUnsentSubscriptionFieldNames = (sentFieldName: string) =>
+  new Set(
+    NotificationSubscription.operation.selections
+      .flatMap((selection) => (selection.kind === 'LinkedField' ? selection.selections : []))
+      .flatMap((selection) =>
+        selection.kind === 'LinkedField' && selection.name !== sentFieldName ? [selection.name] : []
+      )
+  )
 const missingFieldWarning =
   /^Warning: RelayResponseNormalizer: Payload did not contain a value for field `(\w+): /
 
-const recordErrorsBesidesUnsentSubscriptionFields = () => {
+const recordErrorsBesidesUnsentSubscriptionFields = (sentFieldName = 'AddedNotification') => {
+  const unsentSubscriptionFieldNames = getUnsentSubscriptionFieldNames(sentFieldName)
   const otherErrors: unknown[][] = []
   jest.spyOn(console, 'error').mockImplementation((...errorArgs: unknown[]) => {
     const [, missingFieldName] = String(errorArgs[0]).match(missingFieldWarning) ?? []
@@ -170,19 +180,64 @@ afterEach(() => {
   jest.restoreAllMocks()
 })
 
-test('reads each type’s names and scope from notifications loaded with the page', () => {
+test('reads each type’s names, scope and burst candidate from notifications loaded with the page', () => {
   const environment = createEnvironment()
   loadPage(environment, notificationsInListOrder)
-  expectNamesAndScopesInListOrder(environment)
+  expectFacetsInListOrder(environment)
 })
 
-test('reads the same names and scope from notifications the subscription inserts', () => {
+test('reads the same names, scope and burst candidate from notifications the subscription inserts', () => {
   const otherErrors = recordErrorsBesidesUnsentSubscriptionFields()
   const environment = createEnvironment()
   loadPage(environment, [])
   for (const notification of [...notificationsInListOrder].reverse()) {
     insertLive(environment, notification)
   }
-  expectNamesAndScopesInListOrder(environment)
+  expectFacetsInListOrder(environment)
   expect(otherErrors).toEqual([])
 })
+
+const removalFromPayload = {
+  ...kickedOut,
+  team: {...kickedOut.team, activeMeetings: []}
+}
+const removalPayloadsByField = {
+  RemoveTeamMemberPayload: {
+    kickOutNotification: removalFromPayload,
+    updatedTasks: [],
+    team: {id: 'team2'},
+    teamMember: {id: `${viewerId}::team2`, userId: viewerId}
+  },
+  RemoveOrgUsersPayload: {
+    affectedOrganizationId: 'org2',
+    affectedOrganizationName: 'Globex',
+    kickOutNotifications: [removalFromPayload],
+    affectedTeamIds: ['team2'],
+    affectedMeetingIds: [],
+    removedUserIds: [viewerId]
+  }
+}
+
+test.each(Object.keys(removalPayloadsByField) as (keyof typeof removalPayloadsByField)[])(
+  'reads the same names, scope and burst candidate from a removal %s inserts on its own',
+  (fieldName) => {
+    const otherErrors = recordErrorsBesidesUnsentSubscriptionFields(fieldName)
+    const environment = createEnvironment()
+    loadPage(environment, [])
+    environment.commitPayload(createOperationDescriptor(NotificationSubscription, {}), {
+      notificationSubscription: {fieldName, [fieldName]: removalPayloadsByField[fieldName]}
+    })
+    commitLocalUpdate(environment, (store) => {
+      handleAddNotifications(store.get(kickedOut.id)!, store)
+    })
+    const [removalFacets, ...otherFacets] = readFacets(environment)
+    expect(otherFacets).toEqual([])
+    expect(removalFacets).toEqual({
+      meetingTeamId: null,
+      searchText: searchTextsInListOrder[0],
+      scope: scopesInListOrder[0],
+      burstCandidate: burstCandidatesInListOrder[0]
+    })
+    expect(otherErrors).toEqual([])
+  }
+)

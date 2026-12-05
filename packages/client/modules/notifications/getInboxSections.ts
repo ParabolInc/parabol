@@ -1,3 +1,4 @@
+import getInboxRowNotificationIds from './getInboxRowNotificationIds'
 import type {InboxNotification} from './useInboxNotifications'
 
 export interface InboxSections {
@@ -9,8 +10,9 @@ const getInboxSections = (
   notifications: readonly InboxNotification[],
   heldUnreadIds: ReadonlySet<string>
 ): InboxSections => {
-  const isInUnreadSection = ({id, status}: InboxNotification) =>
-    status === 'UNREAD' || heldUnreadIds.has(id)
+  const isInUnreadSection = (notification: InboxNotification) =>
+    notification.status === 'UNREAD' ||
+    getInboxRowNotificationIds(notification).some((id) => heldUnreadIds.has(id))
   return {
     unread: notifications.filter(isInUnreadSection),
     read: notifications.filter((notification) => !isInUnreadSection(notification))

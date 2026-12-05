@@ -73,6 +73,8 @@ const makeInbox = (
   hasMoreThanCap: false,
   newestLoadedCreatedAt: '2026-12-03T10:00:00.000Z',
   releaseHeldUnreadIds: jest.fn(),
+  selectedRowId: null,
+  selectedBurst: null,
   ...inboxOverrides
 })
 

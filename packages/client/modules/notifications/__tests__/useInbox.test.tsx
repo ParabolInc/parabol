@@ -2,7 +2,10 @@ import '../../../tiptap/extensions/__tests__/installHappyDom'
 import {RouterProvider} from '@tanstack/react-router'
 import {act, useReducer} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
-import type {useInboxNotifications_viewer$key} from '../../../__generated__/useInboxNotifications_viewer.graphql'
+import type {
+  NotificationStatusEnum,
+  useInboxNotifications_viewer$key
+} from '../../../__generated__/useInboxNotifications_viewer.graphql'
 import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
 import sleep from '../../../utils/sleep'
@@ -36,6 +39,29 @@ const joinRequestNotification = makeInboxNotification('n6', 'UNREAD', {
   searchText: 'kai@acme.co',
   scope: {kind: 'organization', option: null}
 })
+const removalAt = (second: number) => new Date(Date.UTC(2026, 11, 4, 10, 0, second)).toISOString()
+const makeRemoval = (
+  id: string,
+  second: number,
+  teamName: string,
+  status: NotificationStatusEnum = 'UNREAD'
+) =>
+  makeInboxNotification(id, status, {
+    createdAt: removalAt(second),
+    searchText: `Dana Lee\n${teamName}`,
+    scope: {kind: 'team', option: {id: `team-${teamName}`, name: teamName}},
+    burstCandidate: {
+      evictorId: 'user2',
+      organizationId: 'org2',
+      organizationName: 'Globex',
+      teamName
+    }
+  })
+const designResearchOpsRemovals = [
+  makeRemoval('k1', 30, 'Design'),
+  makeRemoval('k2', 28, 'Research'),
+  makeRemoval('k3', 26, 'Ops', 'READ')
+]
 let mockNotifications = teamAndPageNotifications
 const mockViewerTeamIds = new Set(['t1'])
 
@@ -54,11 +80,12 @@ jest.mock('../useInboxNotifications', () => ({
 const viewerRef = {} as useInboxNotifications_viewer$key
 const inboxViews: InboxView[] = []
 let rerenderProbe = () => {}
+let probeSelectedId: string | null = null
 
 const InboxProbe = () => {
   const [, rerender] = useReducer((renderCount: number) => renderCount + 1, 0)
   rerenderProbe = rerender
-  inboxViews.push(useInbox(viewerRef, null))
+  inboxViews.push(useInbox(viewerRef, probeSelectedId))
   return null
 }
 
@@ -76,6 +103,7 @@ afterAll(async () => {
 beforeEach(() => {
   inboxViews.length = 0
   mockNotifications = teamAndPageNotifications
+  probeSelectedId = null
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -93,6 +121,12 @@ const readInbox = async (initialEntry: string) => {
     root.render(<RouterProvider router={router} />)
     await sleep(10)
   })
+  return inboxViews.at(-1)!
+}
+
+const showNotifications = async (notifications: InboxNotification[]) => {
+  mockNotifications = notifications
+  await act(async () => rerenderProbe())
   return inboxViews.at(-1)!
 }
 
@@ -169,4 +203,82 @@ test('a typed orgId with two organizations picks that organization', async () =>
   expect(inboxView.filters).toEqual({query: '', scope: {kind: 'organization', id: 'o1'}})
   expect(inboxView.filteredByLabel).toBe('Filtered by Organization: Acme')
   expect(getIds(inboxView.displayedNotifications)).toEqual(['n4'])
+})
+
+test('a burst is one row in the list and in J/K order', async () => {
+  mockNotifications = [...designResearchOpsRemovals, ...teamAndPageNotifications]
+  const inboxView = await readInbox('/notifications')
+  expect(getIds(inboxView.displayedNotifications)).toEqual(['k1', 'n2', 'n3', 'n1'])
+  expect(inboxView.displayedNotifications[0]!.burst!.notificationIds).toEqual(['k1', 'k2', 'k3'])
+})
+
+test('a link to a burst member stands for its burst row', async () => {
+  mockNotifications = [...designResearchOpsRemovals, ...teamAndPageNotifications]
+  probeSelectedId = 'k2'
+  const inboxView = await readInbox('/notifications?notification=k2')
+  expect(inboxView.selectedRowId).toBe('k1')
+  expect(inboxView.selectedBurst!.notificationIds).toEqual(['k1', 'k2', 'k3'])
+})
+
+test('a link to a plain row stands for itself, with no burst', async () => {
+  mockNotifications = [...designResearchOpsRemovals, ...teamAndPageNotifications]
+  probeSelectedId = 'n2'
+  const inboxView = await readInbox('/notifications?notification=n2')
+  expect(inboxView.selectedRowId).toBe('n2')
+  expect(inboxView.selectedBurst).toBeNull()
+})
+
+test('searching a burst’s team finds the burst', async () => {
+  mockNotifications = [...designResearchOpsRemovals, ...teamAndPageNotifications]
+  const inboxView = await readInbox('/notifications?q=research')
+  expect(getIds(inboxView.displayedNotifications)).toEqual(['k1'])
+})
+
+test('searching a burst’s organization finds the burst, but not a lone removal', async () => {
+  mockNotifications = [...designResearchOpsRemovals, makeRemoval('k9', -3600, 'Sales')]
+  const inboxView = await readInbox('/notifications?q=globex')
+  expect(getIds(inboxView.displayedNotifications)).toEqual(['k1'])
+})
+
+test('a removal that joins the open burst keeps the burst in Unread', async () => {
+  mockNotifications = [makeRemoval('k1', 30, 'Design'), makeRemoval('k2', 28, 'Research')]
+  probeSelectedId = 'k1'
+  await readInbox('/notifications?notification=k1')
+  const readPair = [
+    makeRemoval('k1', 30, 'Design', 'READ'),
+    makeRemoval('k2', 28, 'Research', 'READ')
+  ]
+  expect(getIds((await showNotifications(readPair)).sections.unread)).toEqual(['k1'])
+  const joinedView = await showNotifications([makeRemoval('k0', 40, 'Sales'), ...readPair])
+  expect(joinedView.selectedRowId).toBe('k0')
+  expect(getIds(joinedView.sections.unread)).toEqual(['k0'])
+  const readView = await showNotifications([makeRemoval('k0', 40, 'Sales', 'READ'), ...readPair])
+  expect(getIds(readView.sections.unread)).toEqual(['k0'])
+  expect(getIds(readView.sections.read)).toEqual([])
+})
+
+test('a removal that pushes the oldest out of the open burst keeps it held as its own row', async () => {
+  mockNotifications = [makeRemoval('k1', 30, 'Design'), makeRemoval('k2', -25, 'Research')]
+  probeSelectedId = 'k1'
+  const openedView = await readInbox('/notifications?notification=k1')
+  expect(openedView.selectedBurst!.notificationIds).toEqual(['k1', 'k2'])
+  const readPair = [
+    makeRemoval('k1', 30, 'Design', 'READ'),
+    makeRemoval('k2', -25, 'Research', 'READ')
+  ]
+  await showNotifications(readPair)
+  const regroupedView = await showNotifications([makeRemoval('k0', 40, 'Sales'), ...readPair])
+  expect(regroupedView.selectedRowId).toBe('k0')
+  expect(regroupedView.selectedBurst!.notificationIds).toEqual(['k0', 'k1'])
+  expect(getIds(regroupedView.sections.unread)).toEqual(['k0', 'k2'])
+  expect(getIds(regroupedView.sections.read)).toEqual([])
+  const splitOffRow = regroupedView.sections.unread[1]!
+  expect({status: splitOffRow.status, burst: splitOffRow.burst}).toEqual({
+    status: 'READ',
+    burst: null
+  })
+  probeSelectedId = 'k2'
+  const splitOffView = await showNotifications([makeRemoval('k0', 40, 'Sales'), ...readPair])
+  expect(splitOffView.selectedRowId).toBe('k2')
+  expect(splitOffView.selectedBurst).toBeNull()
 })
