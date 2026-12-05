@@ -98,6 +98,15 @@ SCIMMY.Resources.declare(SCIMMY.Resources.User).ingress(
           }
         }
 
+        if (user.isRemoved && active) {
+          await pg
+            .updateTable('PasswordResetRequest')
+            .set({isValid: false})
+            .where('email', '=', user.email)
+            .where('isValid', '=', true)
+            .execute()
+        }
+
         const updatedUser = await pg
           .updateTable('User')
           .set({

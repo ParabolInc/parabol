@@ -10,8 +10,10 @@ import AuthToken from '../../../database/types/AuthToken'
 import FailedAuthRequest from '../../../database/types/FailedAuthRequest'
 import getKysely from '../../../postgres/getKysely'
 import {getUserByEmail} from '../../../postgres/queries/getUsersByEmails'
+import {getUserById} from '../../../postgres/queries/getUsersByIds'
 import normalizeEmail from '../../../utils/normalizeEmail'
 import type {DataLoaderWorker} from '../../graphql'
+import assertAccountNotRemoved from './assertAccountNotRemoved'
 
 const logFailedLogin = async (ip: string, email: string) => {
   const pg = getKysely()
@@ -95,11 +97,9 @@ const attemptLogin = async (
   const isCorrectPassword = await bcrypt.compare(password, hashedPassword)
   if (isCorrectPassword) {
     const tms = await dataLoader.get('teamIdsByUserId').load(viewerId)
-    return {
-      userId: viewerId,
-      // create a brand new auth token using the tms from the DB
-      authToken: new AuthToken({sub: viewerId, rol, tms})
-    }
+    const authToken = new AuthToken({sub: viewerId, rol, tms})
+    assertAccountNotRemoved(await getUserById(viewerId))
+    return {userId: viewerId, authToken}
   }
   await logFailedLogin(ip, email)
   return {error: AuthenticationError.INVALID_PASSWORD}

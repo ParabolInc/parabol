@@ -7,11 +7,13 @@ import generateUID from '../../../generateUID'
 import {logins} from '../../../metricsHandler'
 import {USER_PREFERRED_NAME_LIMIT} from '../../../postgres/constants'
 import {getUserByEmail} from '../../../postgres/queries/getUsersByEmails'
+import {getUserById} from '../../../postgres/queries/getUsersByIds'
 import updateUser from '../../../postgres/queries/updateUser'
 import {setAuthCookie} from '../../../utils/authCookie'
 import getSAMLURLFromEmail from '../../../utils/getSAMLURLFromEmail'
 import MicrosoftServerManager from '../../../utils/MicrosoftServerManager'
 import {isDeadGrant} from '../../../utils/OAuth2TokenError'
+import assertAccountNotRemoved from '../../mutations/helpers/assertAccountNotRemoved'
 import bootstrapNewUser from '../../mutations/helpers/bootstrapNewUser'
 import {generateIdenticon} from '../../private/mutations/helpers/generateIdenticon'
 import type {MutationResolvers} from '../resolverTypes'
@@ -53,6 +55,7 @@ const loginWithMicrosoft: MutationResolvers['loginWithMicrosoft'] = async (
     )
   }
   if (existingUser) {
+    assertAccountNotRemoved(existingUser)
     const {id: viewerId, identities, rol} = existingUser
     let microsoftIdentity = identities.find(
       (identity): identity is AuthIdentityMicrosoft =>
@@ -89,8 +92,10 @@ const loginWithMicrosoft: MutationResolvers['loginWithMicrosoft'] = async (
     }
     // MUTATIVE
     const tms = await dataLoader.get('teamIdsByUserId').load(viewerId)
-    context.authToken = new AuthToken({sub: viewerId, rol, tms})
-    setAuthCookie(context, context.authToken)
+    const authToken = new AuthToken({sub: viewerId, rol, tms})
+    assertAccountNotRemoved(await getUserById(viewerId))
+    context.authToken = authToken
+    setAuthCookie(context, authToken)
     logins.inc({method: 'microsoft'})
     return {
       userId: viewerId,

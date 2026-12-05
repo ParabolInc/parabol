@@ -3,6 +3,7 @@ import fs from 'fs'
 import {InvoiceItemType, SubscriptionChannel} from '../../client/types/constEnums'
 import adjustUserCount from '../billing/helpers/adjustUserCount'
 import {getNewDataLoader} from '../dataloader/getNewDataLoader'
+import getKysely from '../postgres/getKysely'
 import getPubSub from '../utils/getPubSub'
 import {
   createOrgAdmin,
@@ -1256,6 +1257,32 @@ describe('Org membership is reflected in SCIM', () => {
     bearerToken = await enableSCIM(samlId, admin.cookie)
   })
 
+  const patchActive = (userId: string, active: boolean) =>
+    fetch(`${SCIM_URL}/Users/${userId}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/scim+json',
+        Authorization: `Bearer ${bearerToken}`
+      },
+      body: JSON.stringify({
+        schemas: ['urn:ietf:params:scim:api:messages:2.0:PatchOp'],
+        Operations: [{op: 'replace', path: 'active', value: active}]
+      })
+    })
+
+  const addPasswordResetRequest = (email: string) =>
+    getKysely()
+      .insertInto('PasswordResetRequest')
+      .values({ip: '203.0.113.31', email, tokenHash: faker.datatype.uuid()})
+      .execute()
+
+  const getPasswordResetValidity = (email: string) =>
+    getKysely()
+      .selectFrom('PasswordResetRequest')
+      .select('isValid')
+      .where('email', '=', email)
+      .execute()
+
   test('Managed User in org shows up', async () => {
     const res = await fetch(`${SCIM_URL}/Users?filter=userName eq "admin@${domain}"`, {
       method: 'GET',
@@ -1400,6 +1427,28 @@ describe('Org membership is reflected in SCIM', () => {
       id: userId,
       isRemoved: true
     })
+  })
+
+  test('PATCH active=true on a removed managed user cancels its password reset links', async () => {
+    const email = getTestEmail(domain)
+    const {userId} = await signUpWithEmail(email)
+    const dataLoader = getNewDataLoader('test-loader')
+    await adjustUserCount(userId, orgId, InvoiceItemType.ADD_USER, dataLoader)
+    await addPasswordResetRequest(email)
+    expect((await patchActive(userId, false)).status).toBe(200)
+    await addPasswordResetRequest(email)
+    expect((await patchActive(userId, true)).status).toBe(200)
+    expect(await getPasswordResetValidity(email)).toEqual([{isValid: false}, {isValid: false}])
+    dataLoader.get('users').clear(userId)
+    expect(await dataLoader.get('users').load(userId)).toMatchObject({isRemoved: false})
+  })
+
+  test('PATCH active=true on an active managed user keeps its password reset link', async () => {
+    const email = getTestEmail(domain)
+    const {userId} = await signUpWithEmail(email)
+    await addPasswordResetRequest(email)
+    expect((await patchActive(userId, true)).status).toBe(200)
+    expect(await getPasswordResetValidity(email)).toEqual([{isValid: true}])
   })
 
   test('PATCH active=false invalidates the managed user JWT', async () => {

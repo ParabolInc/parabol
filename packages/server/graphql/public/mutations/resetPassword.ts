@@ -8,11 +8,13 @@ import type AuthIdentityLocal from '../../../database/types/AuthIdentityLocal'
 import AuthToken from '../../../database/types/AuthToken'
 import getKysely from '../../../postgres/getKysely'
 import {getUserByEmail} from '../../../postgres/queries/getUsersByEmails'
+import {getUserById} from '../../../postgres/queries/getUsersByIds'
 import updateUser from '../../../postgres/queries/updateUser'
 import {setAuthCookie} from '../../../utils/authCookie'
 import {blacklistJWT} from '../../../utils/blacklistJWT'
 import {toEpochSeconds} from '../../../utils/epochTime'
 import loadPasswordStrength from '../../../utils/loadPasswordStrength'
+import assertAccountNotRemoved from '../../mutations/helpers/assertAccountNotRemoved'
 import type {MutationResolvers} from '../resolverTypes'
 
 const resetPassword: MutationResolvers['resetPassword'] = async (
@@ -50,6 +52,7 @@ const resetPassword: MutationResolvers['resetPassword'] = async (
       extensions: {code: 'NOT_FOUND'}
     })
   }
+  assertAccountNotRemoved(user)
   const passwordStrength = await loadPasswordStrength()
   const weakError = passwordStrength(newPassword, email)
   if (weakError) {
@@ -83,8 +86,10 @@ const resetPassword: MutationResolvers['resetPassword'] = async (
   // wait to ensure all previous tokens are blacklisted
   await sleep(2000)
   const tms = await context.dataLoader.get('teamIdsByUserId').load(userId)
-  context.authToken = new AuthToken({sub: userId, tms, rol})
-  setAuthCookie(context, context.authToken)
+  const authToken = new AuthToken({sub: userId, tms, rol})
+  assertAccountNotRemoved(await getUserById(userId))
+  context.authToken = authToken
+  setAuthCookie(context, authToken)
   return {userId}
 }
 
