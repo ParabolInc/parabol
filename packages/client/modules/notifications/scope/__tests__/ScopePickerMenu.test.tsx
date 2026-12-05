@@ -201,6 +201,13 @@ test('a search with no match says No teams found!', async () => {
   expect(radios()).toEqual([])
 })
 
+test('a Page search with no match says No Page notifications found.', async () => {
+  await mountMenu({kind: 'page', options: THREE_PAGES, pickedId: null})
+  await typeInSearch('zzz')
+  expect(menu()!.textContent).toContain('No Page notifications found.')
+  expect(radios()).toEqual([])
+})
+
 const pressKeyOn = async (element: HTMLElement, key: string, isComposing = false) => {
   await act(async () => {
     element.dispatchEvent(
