@@ -1,13 +1,13 @@
 import {useLocation} from '@tanstack/react-router'
 import {type MouseEvent, useMemo} from 'react'
 import type {IdleMeetings_viewer$data} from '../../__generated__/IdleMeetings_viewer.graphql'
+import useFocusRescue from '../../hooks/useFocusRescue'
 import getIdleBarCopy from './getIdleBarCopy'
 import getIdleConfirmCopy, {getIdleEndingLabel} from './getIdleConfirmCopy'
 import IdleMeetingsBar from './IdleMeetingsBar'
 import IdleMeetingsHeader from './IdleMeetingsHeader'
 import IdleMeetingsTable from './IdleMeetingsTable'
 import useEndIdleMeetings from './useEndIdleMeetings'
-import useHeadingFocusRescue from './useHeadingFocusRescue'
 import useIdleMeetings from './useIdleMeetings'
 import useIdlePicks from './useIdlePicks'
 
@@ -42,7 +42,7 @@ const IdleMeetingsReview = (props: Props) => {
   const {step, endingRun, isRereading, lockedPickIds, ask, cancel, confirm} =
     useEndIdleMeetings(pickedMeetings)
   const isBarShown = idleMeetings.length > 0 || step !== 'reviewing'
-  const headingRef = useHeadingFocusRescue(isBarShown)
+  const headingRef = useFocusRescue<HTMLHeadingElement>(isBarShown)
 
   return (
     <div

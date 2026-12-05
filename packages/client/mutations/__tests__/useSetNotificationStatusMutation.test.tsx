@@ -121,9 +121,47 @@ test('the optimistic update does nothing for a notification the store does not h
   ).not.toThrow()
 })
 
-test('the mutation selects the notifications it changed and the new unread count', () => {
-  const selections = JSON.stringify(useSetNotificationStatusMutationArtifact.operation)
+test('sets each named notification status optimistically', () => {
+  execute!({variables: {notificationIds: ['n1', 'n2'], status: 'READ'}})
+  const firstNotificationProxy = {setValue: jest.fn()}
+  const secondNotificationProxy = {setValue: jest.fn()}
+  const store = {
+    get: jest.fn((id: string) =>
+      id === 'n1' ? firstNotificationProxy : id === 'n2' ? secondNotificationProxy : null
+    ),
+    getRoot: jest.fn(),
+    getRootField: jest.fn(),
+    create: jest.fn(),
+    delete: jest.fn()
+  }
 
-  expect(selections).toContain('unreadNotificationCount')
-  expect(selections).toContain('notifications')
+  mockCommit.mock.calls[0]![0].optimisticUpdater(store as unknown as RecordSourceSelectorProxy)
+
+  expect(store.get.mock.calls).toEqual([['n1'], ['n2']])
+  expect(firstNotificationProxy.setValue).toHaveBeenCalledTimes(1)
+  expect(firstNotificationProxy.setValue).toHaveBeenCalledWith('READ', 'status')
+  expect(secondNotificationProxy.setValue).toHaveBeenCalledTimes(1)
+  expect(secondNotificationProxy.setValue).toHaveBeenCalledWith('READ', 'status')
+  expect(store.getRoot).not.toHaveBeenCalled()
+  expect(store.getRootField).not.toHaveBeenCalled()
+  expect(store.create).not.toHaveBeenCalled()
+  expect(store.delete).not.toHaveBeenCalled()
+})
+
+test('marking everything before a time changes nothing optimistically', () => {
+  execute!({variables: {before: '2026-12-03T10:00:00.124Z', status: 'READ'}})
+  const store = {get: jest.fn(() => null)}
+
+  mockCommit.mock.calls[0]![0].optimisticUpdater(store as unknown as RecordSourceSelectorProxy)
+
+  expect(store.get).not.toHaveBeenCalled()
+})
+
+test('sends the ids or the time it is given, and selects the changed rows and the new count', () => {
+  const operationText = JSON.stringify(useSetNotificationStatusMutationArtifact.operation)
+
+  expect(operationText).toContain('notificationIds')
+  expect(operationText).toContain('before')
+  expect(operationText).toContain('notifications')
+  expect(operationText).toContain('unreadNotificationCount')
 })

@@ -1,5 +1,5 @@
 import '../../../tiptap/extensions/__tests__/installHappyDom'
-import {act} from 'react'
+import {act, type RefObject} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
 import getAccessibleText, {collectText} from '../../../utils/__tests__/getAccessibleText'
@@ -26,8 +26,13 @@ afterEach(async () => {
 const getVisibleText = (tab: HTMLElement) =>
   collectText(tab, (element) => element.classList.contains('sr-only'))
 
-const renderTabs = async (unreadCount: number) => {
-  await act(async () => root.render(<NotificationsTabs unreadCount={unreadCount} />))
+const renderTabs = async (
+  unreadCount: number,
+  inboxTabRef?: RefObject<HTMLButtonElement | null>
+) => {
+  await act(async () =>
+    root.render(<NotificationsTabs unreadCount={unreadCount} inboxTabRef={inboxTabRef} />)
+  )
   const tabs = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="tab"]'))
   const getTabLabelled = (label: string) => {
     const tab = tabs.find(({textContent}) => textContent?.startsWith(label))
@@ -85,4 +90,16 @@ test('both tabs show a focus outline inside the tab, so the page edge does not c
     expect(tab.className).toContain('focus-visible:-outline-offset-2')
     expect(tab.className).not.toContain('focus-visible:outline-offset-2')
   }
+})
+
+test('the Inbox tab takes the ref it is given', async () => {
+  const inboxTabRef: RefObject<HTMLButtonElement | null> = {current: null}
+  const {inboxTab} = await renderTabs(6, inboxTabRef)
+  expect(inboxTabRef.current).toBe(inboxTab)
+})
+
+test('the tablist leaves the row border and padding to the header around it', async () => {
+  const {tablist} = await renderTabs(6)
+  expect(tablist?.className).toBe('flex')
+  expect(tablist?.className).not.toContain('border-b')
 })

@@ -1,3 +1,4 @@
+import type {RefObject} from 'react'
 import underlineTabClassName from '../../components/underlineTabClassName'
 import {cn} from '../../ui/cn'
 import focusOutlineClassName from '../../ui/focusOutlineClassName'
@@ -9,6 +10,7 @@ export const INBOX_PANEL_ID = 'notifications-inbox-panel'
 
 interface Props {
   unreadCount: number
+  inboxTabRef?: RefObject<HTMLButtonElement | null>
 }
 
 const tabClassName = cn(
@@ -17,9 +19,10 @@ const tabClassName = cn(
   'focus-visible:-outline-offset-2 h-11 flex-none px-3 text-sm'
 )
 
-const NotificationsTabs = ({unreadCount}: Props) => (
-  <div role='tablist' aria-label='Notifications' className='flex border-hairline border-b px-1'>
+const NotificationsTabs = ({unreadCount, inboxTabRef}: Props) => (
+  <div role='tablist' aria-label='Notifications' className='flex'>
     <button
+      ref={inboxTabRef}
       type='button'
       role='tab'
       id={INBOX_TAB_ID}

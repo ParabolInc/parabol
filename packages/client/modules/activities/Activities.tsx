@@ -8,6 +8,7 @@ import StartMeetingFAB from '../../components/StartMeetingFAB'
 import useAtmosphere from '../../hooks/useAtmosphere'
 import useBreakpoint from '../../hooks/useBreakpoint'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
+import useFocusRescue from '../../hooks/useFocusRescue'
 import {Breakpoint} from '../../types/constEnums'
 import {cn} from '../../ui/cn'
 import {useQueryParameterParser} from '../../utils/useQueryParameterParser'
@@ -18,7 +19,6 @@ import IdleNudge from './IdleNudge'
 import {useIdleEndRun} from './idleEndRun'
 import NowCardList from './NowCardList'
 import NowHeader from './NowHeader'
-import useHeadingFocusRescue from './useHeadingFocusRescue'
 import useIdleEndResult from './useIdleEndResult'
 
 interface Props {
@@ -43,7 +43,7 @@ const Activities = (props: Props) => {
   const {viewerId} = useAtmosphere()
   const {teamIds} = useQueryParameterParser(viewerId)
   const {idleEndResult, hasLandedWithResult, dismissIdleEndResult} = useIdleEndResult()
-  const nowHeadingRef = useHeadingFocusRescue(!!idleEndResult)
+  const nowHeadingRef = useFocusRescue<HTMLHeadingElement>(!!idleEndResult)
   const isIdleEndRunning = !!useIdleEndRun()
   const {nowCards, idleMeetingCount, isNowQuiet, idleNudgeCounts, isIdleLinkShown} = useMemo(
     () =>
