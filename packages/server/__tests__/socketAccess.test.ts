@@ -577,7 +577,7 @@ test('after a session refresh, open sockets keep working until a sign-out closes
     within(tab.closeInfo),
     within(otherDevice.closeInfo)
   ])
-  expect(tabClose).toMatchObject({code: SERVICE_RESTART})
+  expect(tabClose).toMatchObject({code: FORBIDDEN})
   expect(otherDeviceClose).toMatchObject({code: SERVICE_RESTART})
   const tabReconnect = await openGraphQLSocket(tokenOf(refreshedCookie))
   expect(await tabReconnect.connect()).toBe(false)

@@ -4,7 +4,7 @@ import toTeamMemberId from 'parabol-client/utils/relay/toTeamMemberId'
 import AuthToken from '../../../database/types/AuthToken'
 import generateUID from '../../../generateUID'
 import removeSuggestedAction from '../../../safeMutations/removeSuggestedAction'
-import {setAuthCookie} from '../../../utils/authCookie'
+import {setLinkedAuthCookie} from '../../../utils/authCookie'
 import {getUserId, isUserInOrg} from '../../../utils/authorization'
 import publish from '../../../utils/publish'
 import addTeamValidation from '../../mutations/helpers/addTeamValidation'
@@ -71,7 +71,7 @@ const addTeam: MutationResolvers['addTeam'] = async (_source, args, context) => 
   })
   context.authToken = nextAuthToken
   if (context.request) {
-    setAuthCookie(context, nextAuthToken)
+    await setLinkedAuthCookie(context, authToken, nextAuthToken)
   }
   publish(SubscriptionChannel.NOTIFICATION, viewerId, 'AuthTokenPayload', {
     tms

@@ -2,7 +2,7 @@ import {GraphQLError} from 'graphql'
 import ms from 'ms'
 import AuthToken from '../../../database/types/AuthToken'
 import {getUserByEmail} from '../../../postgres/queries/getUsersByEmails'
-import {setAuthCookie} from '../../../utils/authCookie'
+import {setLinkedAuthCookie} from '../../../utils/authCookie'
 import {getUserId} from '../../../utils/authorization'
 import type {MutationResolvers} from '../resolverTypes'
 
@@ -29,8 +29,9 @@ const createImposterToken: MutationResolvers['createImposterToken'] = async (
   // For just graphql it would be sufficient to just give enough time to initalize the websocket connection
   // For pages though, each page opens a new websocket connection, so the token needs to be valid for longer
   const tms = await dataLoader.get('teamIdsByUserId').load(user.id)
-  setAuthCookie(
+  await setLinkedAuthCookie(
     context,
+    authToken,
     new AuthToken({
       sub: user.id,
       tms,
