@@ -197,6 +197,15 @@ test.each([
   }
 )
 
+test('keeps the full Open label in the pane, wrapping it rather than running off', async () => {
+  await renderPane(ownedOpenTask)
+  expect(links()[0]!.textContent).toBe('Open Beta’s tasks')
+  expect(links()[0]!.className).toContain('whitespace-normal')
+  await act(async () => showTask({...ownedOpenTask, status: 'done'}))
+  expect(links()[0]!.textContent).toBe('Open Beta’s tasks')
+  expect(links()[0]!.className).toContain('whitespace-normal')
+})
+
 test('lists Open before Mark done', async () => {
   await renderPane(ownedOpenTask)
   const [openLink] = links()

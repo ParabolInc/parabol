@@ -68,7 +68,12 @@ test.each([
       messageText: 'Sam Kim assigned you a task on C Team',
       boldTexts: ['Sam Kim', 'C Team'],
       place: 'C Team',
-      action: {label: 'Open C Team’s tasks', href: '/team/team1/tasks'},
+      action: {
+        label: 'Open C Team’s tasks',
+        shortLabel: 'Open tasks',
+        wrapLabel: true,
+        href: '/team/team1/tasks'
+      },
       resolvedLabel: undefined,
       avatar: {kind: 'person', picture: 'sam.png'}
     }
@@ -85,7 +90,12 @@ test.each([
     {
       messageText: 'Sam Kim mentioned you in a task on C Team',
       place: 'C Team',
-      action: {label: 'Open C Team’s tasks', href: '/team/team1/archive'}
+      action: {
+        label: 'Open C Team’s tasks',
+        shortLabel: 'Open tasks',
+        wrapLabel: true,
+        href: '/team/team1/archive'
+      }
     }
   ],
   [
@@ -164,7 +174,12 @@ test('reads as marked done whoever marked it', () => {
     <TaskInvolvesContent notification={{} as never}>{render}</TaskInvolvesContent>
   ))
   expect(content.resolvedLabel).toBe('Marked done')
-  expect(content.action).toEqual({label: 'Open C Team’s tasks', href: '/team/team1/tasks'})
+  expect(content.action).toEqual({
+    label: 'Open C Team’s tasks',
+    shortLabel: 'Open tasks',
+    wrapLabel: true,
+    href: '/team/team1/tasks'
+  })
 })
 
 test.each([
@@ -184,7 +199,12 @@ test.each([
       <TaskInvolvesContent notification={{} as never}>{render}</TaskInvolvesContent>
     ))
     expect(content.resolvedLabel).toBe(expectedResolvedLabel)
-    expect(content.action).toEqual({label: 'Open C Team’s tasks', href: expectedHref})
+    expect(content.action).toEqual({
+      label: 'Open C Team’s tasks',
+      shortLabel: 'Open tasks',
+      wrapLabel: true,
+      href: expectedHref
+    })
   }
 )
 

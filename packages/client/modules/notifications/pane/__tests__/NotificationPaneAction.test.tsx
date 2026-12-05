@@ -104,6 +104,29 @@ describe('a link action', () => {
   })
 })
 
+describe('a label that may run long', () => {
+  const wrappingClassNames = ['whitespace-normal', 'h-auto', 'min-h-9', 'max-w-full', 'py-2']
+
+  test('wraps its link label when the action asks', async () => {
+    await renderAction({
+      label: 'Open The Extremely Long Platform Reliability Guild Team’s tasks',
+      wrapLabel: true,
+      href: '/meet/meeting1'
+    })
+    const linkClassNames = container.querySelector('a')!.className.split(' ')
+    expect(linkClassNames).toEqual(expect.arrayContaining(wrappingClassNames))
+    expect(linkClassNames).not.toContain('whitespace-nowrap')
+    expect(linkClassNames).not.toContain('h-9')
+  })
+
+  test('keeps every other action on one line, as before', async () => {
+    await renderAction({label: 'Open discussion', href: '/meet/meeting1'})
+    const linkClassNames = container.querySelector('a')!.className.split(' ')
+    expect(linkClassNames).toEqual(expect.arrayContaining(['whitespace-nowrap', 'h-9']))
+    expect(linkClassNames).not.toEqual(expect.arrayContaining(['whitespace-normal']))
+  })
+})
+
 describe('a link action on a router that preloads on intent', () => {
   test('loads its page only when clicked, so a link to billing never pulls in Stripe on hover or focus', async () => {
     const loadMeeting = jest.fn(async () => null)

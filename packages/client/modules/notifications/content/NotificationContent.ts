@@ -7,8 +7,13 @@ export type NotificationAvatarSource =
   | {kind: 'organization'; picture: string | null}
 
 export type NotificationContentAction =
-  | {label: string; shortLabel?: string; href: string}
-  | {label: string; shortLabel?: string; onAct: (onRefused: () => void) => void}
+  | {label: string; shortLabel?: string; wrapLabel?: boolean; href: string}
+  | {
+      label: string
+      shortLabel?: string
+      wrapLabel?: boolean
+      onAct: (onRefused: () => void) => void
+    }
 
 export interface NotificationContent {
   avatar: NotificationAvatarSource
