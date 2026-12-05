@@ -512,12 +512,20 @@ export default class Atmosphere extends Environment {
     }
   }
   registerCookieListener = (global: Window) => {
-    const authToken = getAuthCookie(global)
-    this.setAuthToken(authToken)
-
-    return onAuthCookieChange(global, (newToken) => {
-      this.setAuthToken(newToken)
-    })
+    const followAuthCookie = (authToken: string | null) => {
+      if (!authToken && this.authObj) {
+        const isExpired = this.authObj.exp <= Date.now() / 1000
+        this.invalidateSession(
+          isExpired
+            ? 'Your session has expired. Please log in again.'
+            : 'You’ve been logged out successfully.'
+        )
+        return
+      }
+      this.setAuthToken(authToken)
+    }
+    followAuthCookie(getAuthCookie(global))
+    return onAuthCookieChange(global, followAuthCookie)
   }
 
   private validateImpersonation = async (iat: number) => {
@@ -648,20 +656,29 @@ export default class Atmosphere extends Environment {
     if (this.isSigningOut) return
     this.isSigningOut = true
     Promise.resolve(this.subscriptionClient?.dispose()).catch(noop)
+    const leaveApp = () => {
+      this.setAuthToken(null)
+      this.eventEmitter.emit('addSnackbar', {
+        key: 'logOutJWT',
+        message: reason,
+        autoDismiss: 5
+      })
+      this.close()
+      setTimeout(() => {
+        window.location.href = '/'
+      }, 1000)
+    }
     commitMutation<AtmosphereSignOutMutation>(this, {
       mutation: signOutMutation,
       variables: {},
-      onCompleted: (_res, _err) => {
-        this.setAuthToken(null)
-        this.eventEmitter.emit('addSnackbar', {
-          key: 'logOutJWT',
-          message: reason,
-          autoDismiss: 5
-        })
-        this.close()
-        setTimeout(() => {
-          window.location.href = '/'
-        }, 1000)
+      onCompleted: leaveApp,
+      onError: () => {
+        const isBrowserSignedOut = !getAuthCookie(window)
+        if (isBrowserSignedOut) {
+          leaveApp()
+        } else {
+          this.isSigningOut = false
+        }
       }
     })
   }
