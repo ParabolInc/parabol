@@ -23,6 +23,8 @@ interface Props {
   task: NullableTask_task$key
   isViewerMeetingSection?: boolean
   meetingId?: string
+  showStatusLabel?: boolean
+  onDelete?: () => void
 }
 
 const NullableTask = (props: Props) => {
@@ -33,7 +35,9 @@ const NullableTask = (props: Props) => {
     isDraggingOver,
     task: taskRef,
     isViewerMeetingSection,
-    meetingId
+    meetingId,
+    showStatusLabel,
+    onDelete
   } = props
   const task = useFragment(
     graphql`
@@ -69,6 +73,7 @@ const NullableTask = (props: Props) => {
     if (!editor || readOnly) return
     const isFocused = isTaskFocused()
     if (editor.isEmpty && !isFocused) {
+      onDelete?.()
       DeleteTaskMutation(atmosphere, {taskId})
       return
     }
@@ -120,6 +125,7 @@ const NullableTask = (props: Props) => {
       isViewerMeetingSection={isViewerMeetingSection}
       meetingId={meetingId}
       handleCardUpdate={handleCardUpdate}
+      showStatusLabel={showStatusLabel}
     />
   ) : (
     <NullCard className={className} preferredName={preferredName} />
