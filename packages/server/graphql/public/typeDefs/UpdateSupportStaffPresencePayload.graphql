@@ -1,0 +1,6 @@
+"""
+A Parabol staff member in a support conversation opened or closed Parabol
+"""
+type UpdateSupportStaffPresencePayload {
+  thread: SupportThread!
+}

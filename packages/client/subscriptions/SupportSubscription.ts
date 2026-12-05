@@ -20,6 +20,14 @@ const subscription = graphql`
       AddSupportThreadMemberPayload {
         ...useAddSupportThreadMemberMutation_staffInbox @relay(mask: false)
       }
+      SetSupportTypingPayload {
+        thread {
+          id
+          typingAuthors {
+            name
+          }
+        }
+      }
     }
   }
 `

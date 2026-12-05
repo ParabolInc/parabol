@@ -220,6 +220,7 @@ const subscription = graphql`
           id
           lastMessageAt
           unreadCount
+          isStaffOnline
           members {
             userId
             name
@@ -235,6 +236,7 @@ const subscription = graphql`
           subject
           lastMessageAt
           unreadCount
+          isStaffOnline
         }
       }
       AddSupportMessagePayload {
@@ -243,6 +245,7 @@ const subscription = graphql`
           status
           lastMessageAt
           unreadCount
+          isStaffOnline
           messages {
             ...SupportMessageList_messages
           }
@@ -254,12 +257,30 @@ const subscription = graphql`
           status
           resolvedAt
           lastMessageAt
+          isStaffOnline
         }
       }
       SetSupportThreadSeenPayload {
         thread {
           id
           unreadCount
+        }
+      }
+      SetSupportTypingPayload {
+        thread {
+          id
+          typingAuthors {
+            userId
+            name
+            picture
+            isStaff
+          }
+        }
+      }
+      UpdateSupportStaffPresencePayload {
+        thread {
+          id
+          isStaffOnline
         }
       }
     }

@@ -22,9 +22,10 @@ jest.mock('babel-plugin-relay/macro', () => ({
     return jest.requireActual(`../../../../__generated__/${name}.graphql`).default
   }
 }))
+const mockEmit = jest.fn()
 jest.mock('../../../../hooks/useAtmosphere', () => ({
   __esModule: true,
-  default: () => ({eventEmitter: {emit: jest.fn()}})
+  default: () => ({eventEmitter: {emit: mockEmit}})
 }))
 
 const createdAt = '2026-11-30T14:40:00.000Z'
@@ -53,10 +54,35 @@ const addedReply = {
   }
 }
 
+const typingReply = {threadId: 't', isTyping: true, isInternal: false}
+const typingNote = {threadId: 't', isTyping: true, isInternal: true}
+const typingStopped = {threadId: 't', isTyping: false, isInternal: false}
+const acceptTyping = async () => ({data: {setSupportTyping: {thread: {id: 't'}}}})
+const neverAnswer = () => new Promise<GraphQLResponse>(() => {})
+const answerSentCalls = () => act(() => new Promise<void>((resolve) => setTimeout(resolve)))
+const fakeIntervalsOnly: Parameters<typeof jest.useFakeTimers>[0] = {
+  doNotFake: [
+    'Date',
+    'setTimeout',
+    'clearTimeout',
+    'setImmediate',
+    'clearImmediate',
+    'nextTick',
+    'queueMicrotask',
+    'requestAnimationFrame',
+    'cancelAnimationFrame',
+    'requestIdleCallback',
+    'cancelIdleCallback',
+    'hrtime',
+    'performance'
+  ]
+}
+
 let root: Root
 let container: HTMLElement
 
 beforeEach(() => {
+  mockEmit.mockClear()
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -65,15 +91,32 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount())
   container.remove()
+  jest.useRealTimers()
 })
+
+const clickButton = (label: string) => {
+  const button = Array.from(container.querySelectorAll('button')).find(
+    ({textContent}) => textContent === label
+  )!
+  act(() => button.click())
+}
 
 const renderReplyBox = (
   sendToServer: (variables: Variables) => Promise<GraphQLResponse>,
-  onSent = () => {}
+  onSent = () => {},
+  sendTypingToServer: (variables: Variables) => Promise<GraphQLResponse> = acceptTyping
 ) => {
-  const fetchFn = jest.fn((_request: RequestParameters, variables: Variables) =>
-    sendToServer(variables)
+  const fetchFn = jest.fn((request: RequestParameters, variables: Variables) =>
+    request.name === 'useSetSupportTypingMutation'
+      ? sendTypingToServer(variables)
+      : sendToServer(variables)
   )
+  const variablesSentBy = (operationName: string) =>
+    fetchFn.mock.calls
+      .filter(([request]) => request.name === operationName)
+      .map(([, variables]) => variables)
+  const sentMessages = () => variablesSentBy('useAddSupportMessageMutation')
+  const typingCalls = () => variablesSentBy('useSetSupportTypingMutation')
   const environment = new Environment({
     network: Network.create(fetchFn),
     store: new Store(new RecordSource())
@@ -93,15 +136,12 @@ const renderReplyBox = (
   const pressEnter = () => {
     editorElement.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}))
   }
-  return {fetchFn, editor, type, pressEnter}
+  return {editor, type, pressEnter, sentMessages, typingCalls}
 }
 
-test('after switching to Internal note, Enter sends a note', () => {
-  const {fetchFn, type, pressEnter} = renderReplyBox(() => new Promise(() => {}))
-  const noteButton = Array.from(container.querySelectorAll('button')).find(
-    (button) => button.textContent === 'Internal note'
-  )!
-  act(() => noteButton.click())
+test('after switching to Internal note, Enter sends a note', async () => {
+  const {sentMessages, type, pressEnter} = renderReplyBox(neverAnswer)
+  clickButton('Internal note')
   const composerPanel = container.querySelector('[role="tabpanel"]')!
   expect(composerPanel.getAttribute('aria-label')).toBe('Internal note')
   expect(composerPanel.querySelector('.ProseMirror')).not.toBeNull()
@@ -109,19 +149,19 @@ test('after switching to Internal note, Enter sends a note', () => {
     'Write an internal note'
   )
   type('Psst')
-  act(() => pressEnter())
-  expect(fetchFn.mock.calls[0]![1]).toEqual({
+  await act(async () => pressEnter())
+  expect(sentMessages()[0]).toEqual({
     threadId: 't',
     content: expect.stringContaining('Psst'),
     isInternal: true
   })
 })
 
-test('a reply is not sent as a note', () => {
-  const {fetchFn, type, pressEnter} = renderReplyBox(() => new Promise(() => {}))
+test('a reply is not sent as a note', async () => {
+  const {sentMessages, type, pressEnter} = renderReplyBox(neverAnswer)
   type('Hello')
-  act(() => pressEnter())
-  expect(fetchFn.mock.calls[0]![1]).toEqual({
+  await act(async () => pressEnter())
+  expect(sentMessages()[0]).toEqual({
     threadId: 't',
     content: expect.stringContaining('Hello'),
     isInternal: false
@@ -129,12 +169,12 @@ test('a reply is not sent as a note', () => {
 })
 
 test('a send the server refuses keeps the text', async () => {
-  const {fetchFn, editor, type, pressEnter} = renderReplyBox(async () => {
+  const {sentMessages, editor, type, pressEnter} = renderReplyBox(async () => {
     throw new Error('This message is too long')
   })
   type('Hello')
   await act(async () => pressEnter())
-  expect(fetchFn).toHaveBeenCalledTimes(1)
+  expect(sentMessages()).toHaveLength(1)
   expect(editor.getText()).toBe('Hello')
 })
 
@@ -166,4 +206,77 @@ test('text typed while a send is in flight survives the send', async () => {
   await act(async () => finishSend({data: addedReply}))
   expect(editor.getText()).toBe('Hello again')
   expect(clearedOnSubmit).not.toHaveBeenCalled()
+})
+
+test('typing a reply tells the server once', async () => {
+  const {type, typingCalls} = renderReplyBox(neverAnswer)
+  type('Hel')
+  await answerSentCalls()
+  type('lo')
+  await answerSentCalls()
+  expect(typingCalls()).toEqual([typingReply])
+})
+
+test('switching to Internal note while typing moves the typing to the note', async () => {
+  const {type, typingCalls} = renderReplyBox(neverAnswer)
+  type('Hello')
+  clickButton('Internal note')
+  await answerSentCalls()
+  expect(typingCalls()).toEqual([typingReply, typingNote])
+})
+
+test('sending ends the typing', async () => {
+  const {type, pressEnter, typingCalls} = renderReplyBox(async () => ({data: addedReply}))
+  type('Hello')
+  await act(async () => pressEnter())
+  await answerSentCalls()
+  expect(typingCalls()).toEqual([typingReply, typingStopped])
+})
+
+test('leaving the thread while typing ends the typing, even before the start is answered', async () => {
+  const {type, typingCalls} = renderReplyBox(neverAnswer)
+  type('Hello')
+  act(() => root.unmount())
+  await answerSentCalls()
+  expect(typingCalls()).toEqual([typingReply, typingStopped])
+})
+
+test('a refused typing call shows nothing', async () => {
+  const {type, typingCalls} = renderReplyBox(neverAnswer, undefined, async () => {
+    throw new Error('Too many requests')
+  })
+  type('Hello')
+  await answerSentCalls()
+  expect(typingCalls()).toEqual([typingReply])
+  expect(mockEmit).not.toHaveBeenCalledWith('addSnackbar', expect.anything())
+})
+
+test('a typing change made while the last one is on its way waits, then sends only the latest', async () => {
+  let answerTyping = () => {}
+  const {type, typingCalls} = renderReplyBox(
+    neverAnswer,
+    undefined,
+    () =>
+      new Promise((resolve) => {
+        answerTyping = () => resolve({data: {setSupportTyping: {thread: {id: 't'}}}})
+      })
+  )
+  type('Hello')
+  clickButton('Internal note')
+  clickButton('Reply')
+  clickButton('Internal note')
+  expect(typingCalls()).toEqual([typingReply])
+  await act(async () => answerTyping())
+  expect(typingCalls()).toEqual([typingReply, typingNote])
+})
+
+test('typing for minutes on end renews the typing before the server lets it lapse', async () => {
+  jest.useFakeTimers(fakeIntervalsOnly)
+  const {type, pressEnter, typingCalls} = renderReplyBox(async () => ({data: addedReply}))
+  type('Hello')
+  await act(async () => jest.advanceTimersByTime(4 * 60_000))
+  expect(typingCalls()).toEqual([typingReply, typingReply])
+  await act(async () => pressEnter())
+  await act(async () => jest.advanceTimersByTime(10 * 60_000))
+  expect(typingCalls()).toEqual([typingReply, typingReply, typingStopped])
 })

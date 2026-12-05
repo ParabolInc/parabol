@@ -113,7 +113,8 @@ test('every support field and mutation has its own rule', () => {
       ['User', 'supportThread'],
       ['User', 'supportThreads'],
       ['User', 'supportInbox'],
-      ['Subscription', 'supportSubscription']
+      ['Subscription', 'supportSubscription'],
+      ['Mutation', 'setSupportTyping']
     ])
   )
   supportOperations.forEach(([typeName, fieldName]) =>

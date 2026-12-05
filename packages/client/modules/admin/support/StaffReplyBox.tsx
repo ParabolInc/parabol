@@ -2,6 +2,7 @@ import {useState} from 'react'
 import useAddSupportMessageMutation from '../../../mutations/useAddSupportMessageMutation'
 import {cn} from '../../../ui/cn'
 import SupportComposer from '../../support/SupportComposer'
+import useSupportTypingStatus from '../../support/useSupportTypingStatus'
 import StaffReplyModeToggle, {type StaffReplyMode} from './StaffReplyModeToggle'
 
 interface Props {
@@ -13,6 +14,7 @@ const StaffReplyBox = ({threadId, onSent}: Props) => {
   const [mode, setMode] = useState<StaffReplyMode>('reply')
   const [execute, submitting] = useAddSupportMessageMutation()
   const isNote = mode === 'note'
+  const onTypingChange = useSupportTypingStatus(threadId, isNote)
   const send = (content: string, clearEditor: () => void) => {
     execute(
       {variables: {threadId, content, isInternal: isNote}},
@@ -36,6 +38,7 @@ const StaffReplyBox = ({threadId, onSent}: Props) => {
           placeholder={isNote ? 'Write an internal note' : 'Write a reply'}
           isSubmitting={submitting}
           onSend={send}
+          onTypingChange={onTypingChange}
         />
         {isNote && (
           <p className='m-0 text-fg-secondary text-xs'>Only Parabol staff see internal notes.</p>

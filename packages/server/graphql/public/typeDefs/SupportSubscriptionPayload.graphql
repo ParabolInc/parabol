@@ -7,4 +7,5 @@ type SupportSubscriptionPayload {
   AddSupportMessagePayload: AddSupportMessagePayload
   SetSupportThreadStatusPayload: SetSupportThreadStatusPayload
   AddSupportThreadMemberPayload: AddSupportThreadMemberPayload
+  SetSupportTypingPayload: SetSupportTypingPayload
 }

@@ -27,6 +27,7 @@ import getKysely from './postgres/getKysely'
 import refreshSocketTeams from './refreshSocketTeams'
 import {revalidateNewGraphQLSocket} from './revalidateGraphQLSockets'
 import socketDrainSchedule from './socketDrainSchedule'
+import handleSupportSocketEvent from './support/handleSupportSocketEvent'
 import {createCookieHeaders, getAuthTokenFromCookie} from './utils/authCookie'
 import checkBlacklistJWT from './utils/checkBlacklistJWT'
 import {getActiveTeamIds} from './utils/getActiveTeamIds'
@@ -161,6 +162,7 @@ export const wsHandler = makeBehavior<{docId?: string; sessionId?: string}>({
     logOperation({authToken, ip: extra.ip, operation: 'connectSocket', variables: {}})
     if (socketCount === 0) {
       handleFirstConnection(user, teamIds).catch(Logger.log)
+      handleSupportSocketEvent('firstConnect', authToken, extra.socketId).catch(Logger.log)
     }
     return {version: __APP_VERSION__}
   },
@@ -369,6 +371,7 @@ export const wsHandler = makeBehavior<{docId?: string; sessionId?: string}>({
     activeClients.delete(extra)
     extra.socket.closed = true
     extra.socket.subscriptionRestarts?.forEach(({onOldSubCompleted}) => onOldSubCompleted(false))
+    handleSupportSocketEvent('close', authToken, extra.socketId).catch(Logger.log)
 
     // Wait for the notification subscription to unsubscribe
     // Don't do it in notificationSubscription because
@@ -383,6 +386,7 @@ export const wsHandler = makeBehavior<{docId?: string; sessionId?: string}>({
       userIds.forEach(({userId}) => {
         publish(SubscriptionChannel.NOTIFICATION, userId, 'DisconnectSocketPayload', data)
       })
+      handleSupportSocketEvent('lastClose', authToken, extra.socketId).catch(Logger.log)
     }
   },
   onClose: (ctx, code) => {

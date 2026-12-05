@@ -2,6 +2,7 @@ import graphql from 'babel-plugin-relay/macro'
 import {useLayoutEffect, useRef} from 'react'
 import {type PreloadedQuery, usePreloadedQuery} from 'react-relay'
 import type {StaffThreadViewQuery} from '../../../__generated__/StaffThreadViewQuery.graphql'
+import CommentingStatusText from '../../../components/CommentingStatusText'
 import DetailPaneMessage from '../../../components/DetailPaneMessage'
 import SupportMessageList from '../../support/SupportMessageList'
 import OrgContextPanel from './OrgContextPanel'
@@ -20,6 +21,9 @@ const query = graphql`
         id
         ...StaffThreadHeader_thread
         ...OrgContextPanel_thread
+        typingAuthors {
+          name
+        }
         messages {
           ...SupportMessageList_messages
         }
@@ -55,7 +59,7 @@ const StaffThreadView = ({queryRef}: Props) => {
   }, [threadId])
   useLayoutEffect(() => {
     if (isAtNewestRef.current) scrollToNewest()
-  }, [messages])
+  }, [messages, supportThread?.typingAuthors])
   if (!supportThread) {
     return (
       <div className='flex min-h-0 flex-1 flex-col'>
@@ -81,6 +85,9 @@ const StaffThreadView = ({queryRef}: Props) => {
           className='min-h-0 flex-1 overflow-y-auto py-4'
         >
           <SupportMessageList messages={supportThread.messages} />
+          <CommentingStatusText
+            commentorNames={supportThread.typingAuthors.map(({name}) => name)}
+          />
         </div>
         <StaffReplyBox key={supportThread.id} threadId={supportThread.id} onSent={scrollToNewest} />
       </div>
