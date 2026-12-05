@@ -8,7 +8,7 @@ const TaskUnavailableCard = () => (
     className={cn(
       'flex min-h-[120px]',
       taskCardWidthClassName,
-      'items-center justify-center rounded bg-surface-well p-4 text-center text-fg-secondary text-sm leading-5 shadow-[inset_0_0_0_1px_var(--color-hairline)]'
+      'items-center justify-center rounded bg-surface-well p-4 text-center text-fg-secondary text-sm leading-5 shadow-[inset_0_0_0_1px_var(--color-hairline-strong)]'
     )}
   >
     {TASK_UNAVAILABLE_MESSAGE}
