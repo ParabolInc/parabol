@@ -33,6 +33,10 @@ jest.mock('../../../utils/meetings/fromStageIdToUrl', () => ({
   __esModule: true,
   default: () => '/meet/meeting1/discuss/1'
 }))
+jest.mock('../useAnswerPageAccessRequest', () => ({
+  __esModule: true,
+  default: () => [jest.fn(), false]
+}))
 
 const meeting = {id: 'meeting1', name: 'Sprint 42 Retro', team: {name: 'C Team'}}
 const person = {preferredName: 'Sam Kim', picture: null}
@@ -60,17 +64,29 @@ const contentFixtureByType: Record<string, {aliasName: string; content: object}>
       ownerName: 'Ana Lopez',
       ownerPicture: null,
       role: 'viewer',
-      page: {id: 'page:7', title: 'Roadmap', access: {viewer: 'viewer', public: null}}
+      page: {
+        id: 'page:7',
+        title: 'Roadmap',
+        isSyncedBlock: false,
+        access: {viewer: 'viewer', public: null}
+      }
     }
   },
   PAGE_ACCESS_REQUESTED: {
     aliasName: 'PageAccessRequestedContent_notification',
     content: {
+      createdAt: '2026-12-04T07:00:00',
       name: 'Riley Chen',
       email: 'riley@acme.co',
       picture: null,
       role: 'viewer',
-      page: {id: 'page:9', title: 'Q4 plan', isSyncedBlock: false}
+      page: {
+        id: 'page:9',
+        title: 'Q4 plan',
+        isSyncedBlock: false,
+        deletedAt: null,
+        access: {viewer: 'owner', pendingRequests: [], users: []}
+      }
     }
   },
   PAYMENT_REJECTED: {

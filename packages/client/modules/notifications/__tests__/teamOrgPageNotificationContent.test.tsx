@@ -1,6 +1,8 @@
+import ms from 'ms'
 import type {getNotificationFacets_notification$data} from '../../../__generated__/getNotificationFacets_notification.graphql'
 import AcceptTeamInvitationMutation from '../../../mutations/AcceptTeamInvitationMutation'
 import RequestToJoinDomainMutation from '../../../mutations/RequestToJoinDomainMutation'
+import PAGE_ACCESS_REQUEST_DAYS from '../../../shared/pageAccessRequestDays'
 import openRequestToJoinOrgReview from '../../../utils/openRequestToJoinOrgReview'
 import KickedOutContent from '../content/KickedOutContent'
 import type {NotificationContent} from '../content/NotificationContent'
@@ -18,6 +20,8 @@ import {captureNotificationContent} from './captureNotificationContent'
 let mockFragmentData: object
 const mockNavigate = jest.fn()
 const mockAtmosphere = {}
+const mockAnswerPageAccessRequest = jest.fn()
+const mockUseAnswerPageAccessRequest = jest.fn()
 
 jest.mock('babel-plugin-relay/macro', () => ({
   __esModule: true,
@@ -47,13 +51,55 @@ jest.mock('../../../utils/openRequestToJoinOrgReview', () => ({
   __esModule: true,
   default: jest.fn()
 }))
+jest.mock('../useAnswerPageAccessRequest', () => ({
+  __esModule: true,
+  default: (...hookArgs: unknown[]) => {
+    mockUseAnswerPageAccessRequest(...hookArgs)
+    return [mockAnswerPageAccessRequest, false]
+  }
+}))
+
+const frozenNow = new Date('2026-06-04T12:00:00').getTime()
+
+beforeAll(() => {
+  jest.spyOn(Date, 'now').mockReturnValue(frozenNow)
+})
+
+afterAll(() => {
+  jest.restoreAllMocks()
+})
 
 beforeEach(() => {
   jest.clearAllMocks()
 })
 
 const commenterAccess = {viewer: 'commenter', public: null}
-const commenterRoadmap = {id: 'page:7', title: 'Roadmap', access: commenterAccess}
+const commenterRoadmap = {
+  id: 'page:7',
+  title: 'Roadmap',
+  isSyncedBlock: false,
+  access: commenterAccess
+}
+
+const rileyRequest = {
+  reason: 'I’m drafting the Q4 budget',
+  user: {id: 'user:riley', email: 'riley@acme.co'}
+}
+const pendingAccess = {viewer: 'owner', pendingRequests: [rileyRequest], users: []}
+const rileyAsksForQ4Plan = {
+  createdAt: '2026-06-04T07:00:00',
+  name: 'Riley Chen',
+  email: 'riley@acme.co',
+  picture: 'riley.png',
+  role: 'viewer',
+  page: {
+    id: 'page:9',
+    title: 'Q4 plan',
+    isSyncedBlock: false,
+    deletedAt: null,
+    access: pendingAccess
+  }
+}
 
 const getOnAct = ({action}: NotificationContent) => {
   if (!action || !('onAct' in action)) throw new Error('The content has no onAct action')
@@ -213,50 +259,61 @@ test.each([
     }
   ],
   [
+    'access granted to a synced block without a title',
+    PageAccessGrantedContent,
+    {
+      ownerName: 'Ana Lopez',
+      ownerPicture: null,
+      role: 'viewer',
+      page: {...commenterRoadmap, title: '', isSyncedBlock: true}
+    },
+    {
+      messageText: 'Ana Lopez invited you to view a synced block',
+      boldTexts: ['Ana Lopez', 'view'],
+      place: null
+    }
+  ],
+  [
     'a request for access to a page',
     PageAccessRequestedContent,
-    {
-      name: 'Riley Chen',
-      email: 'riley@acme.co',
-      picture: 'riley.png',
-      role: 'viewer',
-      page: {id: 'page:9', title: 'Q4 plan', isSyncedBlock: false}
-    },
+    rileyAsksForQ4Plan,
     {
       messageText: 'Riley Chen requested to view Q4 plan',
       boldTexts: ['Riley Chen', 'view', 'Q4 plan'],
       place: 'Q4 plan',
-      action: {label: 'Review permissions', href: '/pages/q4-plan-9?share'},
+      action: {label: 'Grant view'},
       avatar: {kind: 'person', picture: 'riley.png'}
     }
   ],
   [
     'a request for access from someone without a name',
     PageAccessRequestedContent,
-    {
-      name: null,
-      email: 'riley@acme.co',
-      picture: null,
-      role: 'editor',
-      page: {id: 'page:9', title: 'Q4 plan', isSyncedBlock: false}
-    },
+    {...rileyAsksForQ4Plan, name: null, picture: null, role: 'editor'},
     {messageText: 'riley@acme.co requested to edit Q4 plan'}
+  ],
+  [
+    'a request for access to a synced block with a title',
+    PageAccessRequestedContent,
+    {
+      ...rileyAsksForQ4Plan,
+      page: {...rileyAsksForQ4Plan.page, title: 'Escalation', isSyncedBlock: true}
+    },
+    {
+      messageText: 'Riley Chen wants to view the synced block Escalation',
+      boldTexts: ['Riley Chen', 'Escalation'],
+      place: 'Escalation',
+      action: {label: 'Grant view'}
+    }
   ],
   [
     'a request for access to a synced block without a title',
     PageAccessRequestedContent,
+    {...rileyAsksForQ4Plan, page: {...rileyAsksForQ4Plan.page, title: '', isSyncedBlock: true}},
     {
-      name: 'Riley Chen',
-      email: 'riley@acme.co',
-      picture: null,
-      role: 'viewer',
-      page: {id: 'page:9', title: '', isSyncedBlock: true}
-    },
-    {
-      messageText: 'Riley Chen wants to view the synced block <Untitled>',
-      boldTexts: ['Riley Chen', '<Untitled>'],
+      messageText: 'Riley Chen wants to view a synced block',
+      boldTexts: ['Riley Chen'],
       place: null,
-      action: {label: 'Review permissions', href: '/pages/9?share'}
+      action: {label: 'Grant view'}
     }
   ]
 ])('describes %s', (_caseName, ContentComponent, fixture, expectedContent) => {
@@ -295,6 +352,97 @@ test('a Page still open through its public link keeps View page', () => {
   expect(content.action).toEqual({label: 'View page', href: '/pages/roadmap-7'})
 })
 
+const captureRequestContent = (requestChanges: object, pageChanges: object) => {
+  mockFragmentData = {
+    ...rileyAsksForQ4Plan,
+    ...requestChanges,
+    page: {...rileyAsksForQ4Plan.page, ...pageChanges}
+  }
+  return captureNotificationContent((render) => (
+    <PageAccessRequestedContent notification={{} as never}>{render}</PageAccessRequestedContent>
+  )).content
+}
+
+test('a pending request offers Grant view, in the row and the pane', () => {
+  const content = captureRequestContent({}, {})
+  expect(content.action).toEqual({label: 'Grant view', onAct: expect.any(Function)})
+  expect(content.resolvedLabel).toBeUndefined()
+  expect(mockUseAnswerPageAccessRequest).toHaveBeenCalledWith('page:9', 'user:riley')
+  const onRefused = jest.fn()
+  getOnAct(content)(onRefused)
+  expect(mockAnswerPageAccessRequest).toHaveBeenCalledWith('viewer', onRefused)
+})
+
+test.each([
+  ['Granted view', 'viewer', {}, 'Riley Chen can now view Q4 plan'],
+  ['Granted edit', 'editor', {}, 'Riley Chen can now edit Q4 plan'],
+  [
+    'Granted view',
+    'viewer',
+    {title: '', isSyncedBlock: true},
+    'Riley Chen can now view a synced block'
+  ]
+])(
+  'once granted, the row says %s and the pane names who can now view what',
+  (grantedLabel, role, pageChanges, grantedSentence) => {
+    const grantedAccess = {
+      viewer: 'owner',
+      pendingRequests: [],
+      users: [{role, user: {email: 'riley@acme.co'}}]
+    }
+    const content = captureRequestContent({}, {...pageChanges, access: grantedAccess})
+    expect(content.action).toBeNull()
+    expect(content.resolvedLabel).toBe(grantedLabel)
+    expect(content.resolvedSentence).toBe(grantedSentence)
+  }
+)
+
+test('a requester given edit through the parent Page reads Granted edit, with no Grant view', () => {
+  const sharedThroughParentAccess = {
+    ...pendingAccess,
+    users: [{role: 'editor', user: {email: 'riley@acme.co'}}]
+  }
+  const content = captureRequestContent({}, {access: sharedThroughParentAccess})
+  expect(content.action).toBeNull()
+  expect(content.resolvedLabel).toBe('Granted edit')
+  expect(content.resolvedSentence).toBe('Riley Chen can now edit Q4 plan')
+  expect(mockUseAnswerPageAccessRequest).toHaveBeenCalledWith('page:9', null)
+})
+
+test('once denied, it says This request was handled', () => {
+  const content = captureRequestContent({}, {access: {...pendingAccess, pendingRequests: []}})
+  expect(content.action).toBeNull()
+  expect(content.resolvedLabel).toBe('This request was handled')
+  expect(content.resolvedSentence).toBeUndefined()
+})
+
+const expiredCreatedAt = new Date(
+  frozenNow - (PAGE_ACCESS_REQUEST_DAYS + 1) * ms('1d')
+).toISOString()
+
+test.each([
+  [
+    'nobody answered in time',
+    {createdAt: expiredCreatedAt},
+    {access: {...pendingAccess, pendingRequests: []}}
+  ],
+  [
+    'the viewer is no longer an owner',
+    {},
+    {access: {viewer: 'editor', pendingRequests: [], users: []}}
+  ],
+  ['the Page is in the trash', {}, {deletedAt: '2026-06-04T09:00:00'}]
+])(
+  "a request it can't answer offers nothing and claims nothing (%s)",
+  (_caseName, requestChanges, pageChanges) => {
+    const content = captureRequestContent(requestChanges, pageChanges)
+    expect(content.action).toBeNull()
+    expect(content.resolvedLabel).toBeUndefined()
+    expect(content.resolvedSentence).toBeUndefined()
+    expect(mockUseAnswerPageAccessRequest).toHaveBeenCalledWith('page:9', null)
+  }
+)
+
 test('accepting an invitation runs the mutation the bell runs', () => {
   mockFragmentData = {
     id: 'notification1',
@@ -304,7 +452,7 @@ test('accepting an invitation runs the mutation the bell runs', () => {
   const {content} = captureNotificationContent((render) => (
     <TeamInvitationContent notification={{} as never}>{render}</TeamInvitationContent>
   ))
-  getOnAct(content)()
+  getOnAct(content)(jest.fn())
   expect(AcceptTeamInvitationMutation).toHaveBeenCalledWith(
     mockAtmosphere,
     {notificationId: 'notification1', invitationToken: 'token1'},
@@ -317,7 +465,7 @@ test('requesting to join runs the mutation the bell runs', () => {
   const {content} = captureNotificationContent((render) => (
     <PromptToJoinOrgContent notification={{} as never}>{render}</PromptToJoinOrgContent>
   ))
-  getOnAct(content)()
+  getOnAct(content)(jest.fn())
   expect(RequestToJoinDomainMutation).toHaveBeenCalledWith(mockAtmosphere, {})
 })
 
@@ -331,7 +479,7 @@ test('reviewing a join request opens the masked review', () => {
   const {content} = captureNotificationContent((render) => (
     <RequestToJoinOrgContent notification={{} as never}>{render}</RequestToJoinOrgContent>
   ))
-  getOnAct(content)()
+  getOnAct(content)(jest.fn())
   expect(openRequestToJoinOrgReview).toHaveBeenCalledWith(mockNavigate, 'request1')
 })
 
@@ -343,8 +491,8 @@ test.each([
 ])(
   '%s names an untitled Page as the Page filter does (title %p)',
   (_caseName, typename, ContentComponent, title) => {
-    const page = {id: 'page:9', title, isSyncedBlock: false, access: commenterAccess}
-    mockFragmentData = {ownerName: 'Ana Lopez', name: 'Riley Chen', role: 'viewer', page}
+    const page = {...rileyAsksForQ4Plan.page, title, access: {...commenterAccess, ...pendingAccess}}
+    mockFragmentData = {...rileyAsksForQ4Plan, ownerName: 'Ana Lopez', page}
     const {boldTexts} = captureNotificationContent((render) => (
       <ContentComponent notification={{} as never}>{render}</ContentComponent>
     ))
@@ -352,6 +500,39 @@ test.each([
     const scope = getNotificationScope(notificationData as getNotificationFacets_notification$data)
     expect(scope?.option?.name).toBe('<Untitled>')
     expect(boldTexts.at(-1)).toBe(scope?.option?.name)
+  }
+)
+
+test.each([
+  [
+    'access granted',
+    'NotifyPageAccessGranted',
+    PageAccessGrantedContent,
+    'Ana Lopez invited you to view a synced block'
+  ],
+  [
+    'an access request',
+    'NotifyPageAccessRequested',
+    PageAccessRequestedContent,
+    'Riley Chen wants to view a synced block'
+  ]
+])(
+  '%s names an untitled synced block in its sentence, and the Page filter calls it Synced block',
+  (_caseName, typename, ContentComponent, expectedMessage) => {
+    const page = {
+      ...rileyAsksForQ4Plan.page,
+      title: '',
+      isSyncedBlock: true,
+      access: {...commenterAccess, ...pendingAccess}
+    }
+    mockFragmentData = {...rileyAsksForQ4Plan, ownerName: 'Ana Lopez', page}
+    const {messageText} = captureNotificationContent((render) => (
+      <ContentComponent notification={{} as never}>{render}</ContentComponent>
+    ))
+    const notificationData: object = {__typename: typename, page}
+    const scope = getNotificationScope(notificationData as getNotificationFacets_notification$data)
+    expect(messageText).toBe(expectedMessage)
+    expect(scope?.option?.name).toBe('Synced block')
   }
 )
 

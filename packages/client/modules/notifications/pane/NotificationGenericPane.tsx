@@ -1,5 +1,5 @@
 import graphql from 'babel-plugin-relay/macro'
-import type {ReactNode} from 'react'
+import type {ReactNode, RefObject} from 'react'
 import {useFragment} from 'react-relay'
 import type {NotificationGenericPane_notification$key} from '../../../__generated__/NotificationGenericPane_notification.graphql'
 import useRefreshInterval from '../../../hooks/useRefreshInterval'
@@ -16,10 +16,18 @@ interface Props {
   secondaryAction?: ReactNode
   children?: ReactNode
   burst?: NotificationBurst | null
+  resolvedLineRef?: RefObject<HTMLDivElement | null>
 }
 
 const NotificationGenericPane = (props: Props) => {
-  const {notification: notificationRef, place, secondaryAction, children, burst} = props
+  const {
+    notification: notificationRef,
+    place,
+    secondaryAction,
+    children,
+    burst,
+    resolvedLineRef
+  } = props
   const notification = useFragment(
     graphql`
       fragment NotificationGenericPane_notification on Notification {
@@ -40,7 +48,10 @@ const NotificationGenericPane = (props: Props) => {
         return (
           <>
             {content.resolvedLabel && (
-              <NotificationResolvedLine label={content.resolvedSentence ?? content.resolvedLabel} />
+              <NotificationResolvedLine
+                label={content.resolvedSentence ?? content.resolvedLabel}
+                lineRef={resolvedLineRef}
+              />
             )}
             <NotificationPaneHeader
               content={headerContent}
