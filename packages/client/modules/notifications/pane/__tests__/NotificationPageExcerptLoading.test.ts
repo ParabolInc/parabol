@@ -10,7 +10,9 @@ beforeAll(() => {
   Object.assign(globalThis, {__APP_VERSION__: '0.0.0'})
 })
 
-test('loading the excerpt Root and its query loads no editor code until the excerpt itself loads', async () => {
+test('loading either Page pane, the excerpt Root and its query loads no editor code until the excerpt itself loads', async () => {
+  await import('../PageAccessGrantedPane')
+  await import('../PageAccessRequestedPane')
   await import('../NotificationPageExcerptRoot')
   await import('../NotificationPageExcerpt')
   expect(mockMarkdownManagerLoadCount).toBe(0)

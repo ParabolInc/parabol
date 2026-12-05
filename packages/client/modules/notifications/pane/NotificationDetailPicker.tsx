@@ -7,6 +7,7 @@ import KickedOutPane from './KickedOutPane'
 import MeetingStageTimeLimitEndPane from './MeetingStageTimeLimitEndPane'
 import NotificationGenericPane from './NotificationGenericPane'
 import PageAccessGrantedPane from './PageAccessGrantedPane'
+import PageAccessRequestedPane from './PageAccessRequestedPane'
 import PaymentRejectedPane from './PaymentRejectedPane'
 import PromoteToBillingLeaderPane from './PromoteToBillingLeaderPane'
 import TeamArchivedPane from './TeamArchivedPane'
@@ -30,6 +31,7 @@ const NotificationDetailPicker = (props: Props) => {
         ...PaymentRejectedPane_notification @alias
         ...KickedOutPane_notification @alias
         ...PageAccessGrantedPane_notification @alias
+        ...PageAccessRequestedPane_notification @alias
         ...NotificationGenericPane_notification
       }
     `,
@@ -51,7 +53,8 @@ const NotificationDetailPicker = (props: Props) => {
     PromoteToBillingLeaderPane_notification: promoteToBillingLeader,
     PaymentRejectedPane_notification: paymentRejected,
     KickedOutPane_notification: kickedOut,
-    PageAccessGrantedPane_notification: pageAccessGranted
+    PageAccessGrantedPane_notification: pageAccessGranted,
+    PageAccessRequestedPane_notification: pageAccessRequested
   } = notification
   if (meetingStageTimeLimitEnd)
     return <MeetingStageTimeLimitEndPane notification={meetingStageTimeLimitEnd} />
@@ -63,6 +66,7 @@ const NotificationDetailPicker = (props: Props) => {
   if (paymentRejected) return <PaymentRejectedPane notification={paymentRejected} />
   if (kickedOut) return <KickedOutPane notification={kickedOut} viewer={viewer} burst={burst} />
   if (pageAccessGranted) return <PageAccessGrantedPane notification={pageAccessGranted} />
+  if (pageAccessRequested) return <PageAccessRequestedPane notification={pageAccessRequested} />
   return <NotificationGenericPane notification={notification} burst={burst} />
 }
 
