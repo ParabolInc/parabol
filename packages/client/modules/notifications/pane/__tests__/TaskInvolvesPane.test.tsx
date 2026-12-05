@@ -1,6 +1,6 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
 import {RouterProvider} from '@tanstack/react-router'
-import {act, type ReactNode, useState} from 'react'
+import {act, type ReactNode, type RefObject, useState} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {Environment, Network, Observable, RecordSource, Store} from 'relay-runtime'
 import type {TaskInvolvesPane_notification$key} from '../../../../__generated__/TaskInvolvesPane_notification.graphql'
@@ -64,12 +64,20 @@ jest.mock('../TaskCreatedInNote', () => ({
 }))
 jest.mock('../TaskMarkDoneButton', () => ({
   __esModule: true,
-  default: ({taskId, notificationId}: {taskId: string; notificationId: string}) =>
+  default: ({
+    taskId,
+    notificationId,
+    buttonRef
+  }: {
+    taskId: string
+    notificationId: string
+    buttonRef?: RefObject<HTMLButtonElement | null>
+  }) =>
     jest
       .requireActual('react')
       .createElement(
         'button',
-        {type: 'button', 'data-mark-done': `${taskId} ${notificationId}`},
+        {type: 'button', ref: buttonRef, 'data-mark-done': `${taskId} ${notificationId}`},
         'Mark done'
       )
 }))
@@ -234,7 +242,7 @@ test('moves focus to the resolved line after Mark done, with Open next', async (
   ).toBeTruthy()
 })
 
-test('after a refused Mark done, Mark done comes back and focus falls to the page', async () => {
+test('after a refused Mark done, Mark done comes back with focus on it', async () => {
   await renderPane(ownedOpenTask)
   act(() => (markDoneButtons()[0] as HTMLButtonElement).focus())
   await act(async () => showTask({...ownedOpenTask, status: 'done'}))
@@ -242,7 +250,7 @@ test('after a refused Mark done, Mark done comes back and focus falls to the pag
   await act(async () => showTask(ownedOpenTask))
   expect(resolvedLine()).toBeNull()
   expect(markDoneButtons()).toHaveLength(1)
-  expect(document.activeElement).toBe(document.body)
+  expect(document.activeElement).toBe(markDoneButtons()[0])
 })
 
 test('a private or moved task shows only the muted card', async () => {

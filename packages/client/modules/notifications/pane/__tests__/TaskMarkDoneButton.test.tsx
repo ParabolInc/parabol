@@ -1,5 +1,5 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
-import {act} from 'react'
+import {act, createRef} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {RelayEnvironmentProvider} from 'react-relay'
 import {
@@ -120,6 +120,22 @@ test('marks the task done, then the notification clicked once the update succeed
   expect(updaterStore.getRootField('updateTask')?.getDataID()).toBe(updatedPayload.getDataID())
   expect(updaterAtmosphere.eventEmitter.emit).toBe(mockEmit)
   expect(mockEmit).not.toHaveBeenCalled()
+})
+
+test('hands its button to the ref it is given', async () => {
+  const markDoneButtonRef = createRef<HTMLButtonElement>()
+  await act(async () =>
+    root.render(
+      <RelayEnvironmentProvider environment={environment}>
+        <TaskMarkDoneButton
+          taskId='task1'
+          notificationId='notification1'
+          buttonRef={markDoneButtonRef}
+        />
+      </RelayEnvironmentProvider>
+    )
+  )
+  expect(markDoneButtonRef.current).toBe(markDoneButton())
 })
 
 test('waits while marking', async () => {

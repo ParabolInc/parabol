@@ -51,6 +51,7 @@ const TaskInvolvesPane = ({notification: notificationRef}: Props) => {
   const isMarkDoneOffered =
     !!task && !isTaskDone && !isTaskArchived(task.tags) && task.userId === atmosphere.viewerId
   const resolvedLineRef = useFocusRescue<HTMLDivElement>(isMarkDoneOffered)
+  const markDoneButtonRef = useFocusRescue<HTMLButtonElement>(isTaskDone)
   const forgetDeletedTask = () => {
     commitLocalUpdate(atmosphere, (store) => {
       store.get(id)?.setValue(null, 'task')
@@ -59,7 +60,7 @@ const TaskInvolvesPane = ({notification: notificationRef}: Props) => {
   const secondaryAction = !task ? null : isTaskDone ? (
     <NotificationPaneAction notificationId={id} action={getOpenTeamTasksAction(team, task.tags)} />
   ) : isMarkDoneOffered ? (
-    <TaskMarkDoneButton taskId={task.id} notificationId={id} />
+    <TaskMarkDoneButton taskId={task.id} notificationId={id} buttonRef={markDoneButtonRef} />
   ) : null
   return (
     <NotificationGenericPane

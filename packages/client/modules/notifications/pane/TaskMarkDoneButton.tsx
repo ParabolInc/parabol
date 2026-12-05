@@ -1,3 +1,4 @@
+import type {RefObject} from 'react'
 import useAtmosphere from '../../../hooks/useAtmosphere'
 import {snackOnError} from '../../../mutations/handlers/snackOnError'
 import useSetNotificationStatusMutation from '../../../mutations/useSetNotificationStatusMutation'
@@ -11,9 +12,10 @@ import {TASK_UNAVAILABLE_MESSAGE} from './TaskUnavailableCard'
 interface Props {
   taskId: string
   notificationId: string
+  buttonRef?: RefObject<HTMLButtonElement | null>
 }
 
-const TaskMarkDoneButton = ({taskId, notificationId}: Props) => {
+const TaskMarkDoneButton = ({taskId, notificationId, buttonRef}: Props) => {
   const atmosphere = useAtmosphere()
   const [updateTask, submitting] = useUpdateTaskMutation()
   const [setNotificationStatus] = useSetNotificationStatusMutation()
@@ -36,6 +38,7 @@ const TaskMarkDoneButton = ({taskId, notificationId}: Props) => {
   }
   return (
     <Button
+      ref={buttonRef}
       variant='outline'
       size='md'
       className={cn(focusOutlineClassName, 'aria-disabled:opacity-50')}
