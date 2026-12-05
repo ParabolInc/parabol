@@ -10,8 +10,12 @@ const MAX_EXCERPT_LEN = 400
 const MAX_EXCERPT_COMMENTS = 2
 const MAX_EXCERPT_COMMENT_LEN = 200
 
+const graphemeSegmenter = new Intl.Segmenter('en', {granularity: 'grapheme'})
+
 const truncate = (text: string, max: number) =>
-  text.length > max ? `${text.slice(0, max)}…` : text
+  text.length > max
+    ? `${text.slice(0, graphemeSegmenter.segment(text).containing(max)!.index)}…`
+    : text
 
 const formatDate = (date: Date | null) =>
   date && !Number.isNaN(date.getTime()) ? date.toISOString().slice(0, 10) : null
