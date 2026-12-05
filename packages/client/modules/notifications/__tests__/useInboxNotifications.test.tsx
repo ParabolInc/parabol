@@ -52,7 +52,7 @@ const readInbox = async (viewer: object) => {
 
 const toEdge = (node: object | null) => ({node})
 
-const noMeetingTeam: NotificationFacets = {meetingTeamId: null}
+const noMeetingTeam: NotificationFacets = {meetingTeamId: null, searchText: ''}
 const noTeams: {id: string}[] = []
 const singlePage = {hasNextPage: false}
 
@@ -62,7 +62,7 @@ const meetingNotificationNodes = [
     status: 'UNREAD',
     type: 'DISCUSSION_MENTIONED',
     createdAt: '2026-12-03T10:00:00.000Z',
-    facets: {meetingTeamId: 'team2'}
+    facets: {meetingTeamId: 'team2', searchText: ''}
   },
   {
     id: 'n2',
@@ -76,7 +76,7 @@ const meetingNotificationNodes = [
     status: 'READ',
     type: 'MEETING_STAGE_TIME_LIMIT_END',
     createdAt: '2026-12-01T10:00:00.000Z',
-    facets: {meetingTeamId: 'team1'}
+    facets: {meetingTeamId: 'team1', searchText: ''}
   }
 ]
 
@@ -277,4 +277,34 @@ test('says when the list stops at the cap', async () => {
     notificationList: {edges: [], pageInfo: singlePage}
   })
   expect(hasMoreThanCapWhenComplete).toBe(false)
+})
+
+test('carries each row’s search text', async () => {
+  const {notifications} = await readInbox({
+    unreadNotificationCount: 2,
+    teams: [{id: 'team1'}],
+    notificationList: {
+      edges: [
+        {
+          id: 'n1',
+          status: 'UNREAD',
+          type: 'RESPONSE_MENTIONED',
+          createdAt: '2026-12-03T10:00:00.000Z',
+          facets: {meetingTeamId: 'team1', searchText: 'Lee Park\nDaily Standup\nC Team'}
+        },
+        {
+          id: 'n2',
+          status: 'READ',
+          type: 'PROMPT_TO_JOIN_ORG',
+          createdAt: '2026-12-02T10:00:00.000Z',
+          facets: {meetingTeamId: null, searchText: 'acme.co'}
+        }
+      ].map(toEdge),
+      pageInfo: singlePage
+    }
+  })
+  expect(notifications.map(({id, searchText}) => [id, searchText])).toEqual([
+    ['n1', 'Lee Park\nDaily Standup\nC Team'],
+    ['n2', 'acme.co']
+  ])
 })

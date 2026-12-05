@@ -91,7 +91,7 @@ export const meetingsIdleRoute = createRoute({
 export const notificationsRoute = createRoute({
   getParentRoute: () => dashboardLayoutRoute,
   path: 'notifications',
-  loaderDeps: ({search}) => ({...search, notification: undefined}),
+  loaderDeps: () => ({}),
   loader: async ({context: {atmosphere, queryRefs}}) => {
     const variables = {first: INBOX_FIRST, readAfter: getInboxReadAfter(new Date())}
     const queryRef = await queryRefs.load<NotificationsRouteQuery>(

@@ -1,6 +1,7 @@
 import {type ParsedLocation, useNavigate, useRouterState} from '@tanstack/react-router'
 import {useEffect, useRef, useState} from 'react'
 import getNewestUnreadNotificationId from './getNewestUnreadNotificationId'
+import getNotificationsArrivalKey from './getNotificationsArrivalKey'
 import getSelectedNotificationId from './getSelectedNotificationId'
 import isNotificationsPageLocation from './isNotificationsPageLocation'
 import type {InboxNotification} from './useInboxNotifications'
@@ -16,7 +17,7 @@ type ArrivedLocationKey = string | null | undefined | typeof reviewOverBarePage
 const getBarePageLocationKey = (location: ParsedLocation | undefined) => {
   if (!isNotificationsPageLocation(location)) return undefined
   if (getSelectedNotificationId(location.searchStr) !== null) return undefined
-  return location.state.__TSR_key ?? null
+  return getNotificationsArrivalKey(location.state) ?? null
 }
 
 const useSelectNewestUnreadOnArrival = ({isWide, notifications}: Input) => {

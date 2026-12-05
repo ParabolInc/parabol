@@ -11,22 +11,39 @@ const toNotificationRef = (notification: object) =>
   notification as getNotificationFacets_notification$key
 
 test.each([
-  'NotificationMeetingStageTimeLimitEnd',
-  'NotifyTeamHealthResponseDue',
-  'NotifyDiscussionMentioned',
-  'NotifyResponseMentioned',
-  'NotifyResponseReplied'
-])('%s names the team its meeting belongs to', (typename) => {
-  const notificationRef = toNotificationRef({__typename: typename, meeting: {team: {id: 'team1'}}})
-  expect(getNotificationFacets(notificationRef)).toEqual({meetingTeamId: 'team1'})
+  ['NotificationMeetingStageTimeLimitEnd', {}],
+  ['NotifyTeamHealthResponseDue', {}],
+  ['NotifyDiscussionMentioned', {author: null}],
+  ['NotifyResponseMentioned', {response: {user: {preferredName: 'Lee Park'}}}],
+  ['NotifyResponseReplied', {author: null}]
+])('%s names the team its meeting belongs to', (typename, ownFields) => {
+  const notificationRef = toNotificationRef({
+    __typename: typename,
+    ...ownFields,
+    meeting: {name: 'Sprint 42 Retro', team: {id: 'team1', name: 'C Team'}}
+  })
+  expect(getNotificationFacets(notificationRef).meetingTeamId).toBe('team1')
 })
 
 test('a team notice has no meeting team', () => {
-  const notificationRef = toNotificationRef({__typename: 'NotifyKickedOut'})
-  expect(getNotificationFacets(notificationRef)).toEqual({meetingTeamId: null})
+  const notificationRef = toNotificationRef({
+    __typename: 'NotifyKickedOut',
+    evictor: {preferredName: 'Dana Lee'},
+    team: {name: 'Platform'}
+  })
+  expect(getNotificationFacets(notificationRef).meetingTeamId).toBeNull()
 })
 
-test('a type the reader doesn’t know has no meeting team', () => {
+test('carries the names the notification shows as its search text', () => {
+  const notificationRef = toNotificationRef({
+    __typename: 'NotifyKickedOut',
+    evictor: {preferredName: 'Dana Lee'},
+    team: {name: 'Platform'}
+  })
+  expect(getNotificationFacets(notificationRef).searchText).toBe('Dana Lee\nPlatform')
+})
+
+test('a type the reader doesn’t know has no meeting team and no search text', () => {
   const notificationRef = toNotificationRef({__typename: '%other'})
-  expect(getNotificationFacets(notificationRef)).toEqual({meetingTeamId: null})
+  expect(getNotificationFacets(notificationRef)).toEqual({meetingTeamId: null, searchText: ''})
 })

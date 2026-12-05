@@ -1,4 +1,3 @@
-import {useRouterState} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
 import {useMemo, useRef} from 'react'
 import {useFragment} from 'react-relay'
@@ -8,7 +7,6 @@ import useDocumentTitle from '../../hooks/useDocumentTitle'
 import {Breakpoint} from '../../types/constEnums'
 import {cn} from '../../ui/cn'
 import getSelectedNotificationId from './getSelectedNotificationId'
-import isNotificationsPageLocation from './isNotificationsPageLocation'
 import NotificationsBackLink from './NotificationsBackLink'
 import NotificationsCaughtUp from './NotificationsCaughtUp'
 import NotificationsHotkeyHint from './NotificationsHotkeyHint'
@@ -19,6 +17,7 @@ import NotificationPaneNotFound from './pane/NotificationPaneNotFound'
 import useFocusOpenedRowOnReturn from './useFocusOpenedRowOnReturn'
 import useInbox from './useInbox'
 import useNotificationHotkeys from './useNotificationHotkeys'
+import useNotificationsSearchStr from './useNotificationsSearchStr'
 import useSelectNewestUnreadOnArrival from './useSelectNewestUnreadOnArrival'
 
 interface Props {
@@ -36,12 +35,7 @@ const NotificationsPage = ({viewerRef}: Props) => {
     viewerRef
   )
   const isWide = useBreakpoint(Breakpoint.SIDEBAR_LEFT)
-  const selectedId = useRouterState({
-    select: ({location, resolvedLocation}) =>
-      getSelectedNotificationId(
-        (isNotificationsPageLocation(location) ? location : resolvedLocation)?.searchStr ?? ''
-      )
-  })
+  const selectedId = getSelectedNotificationId(useNotificationsSearchStr())
   const inbox = useInbox(viewer, selectedId)
   const {displayedNotifications, hasUnread, leftTeamNotificationIds} = inbox
   const isArrivalPending = useSelectNewestUnreadOnArrival({
