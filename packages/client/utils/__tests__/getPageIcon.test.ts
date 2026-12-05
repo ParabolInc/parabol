@@ -1,5 +1,5 @@
 import {Description, FileOpen, Storage} from '../../ui/icons'
-import {getPageIcon} from '../getPageIcon'
+import getPageIcon from '../getPageIcon'
 
 test('an emoji title shows its emoji', () => {
   expect(getPageIcon('🚀 Launch', {isDatabase: false, isCanonical: true})).toEqual({

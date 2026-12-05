@@ -1,4 +1,4 @@
-export const getVisibleBreadcrumbAncestors = <Ancestor>(
+const getVisibleBreadcrumbAncestors = <Ancestor>(
   ancestors: readonly Ancestor[]
 ): {visibleAncestors: readonly Ancestor[]; hiddenAncestors: readonly Ancestor[]} => {
   if (ancestors.length <= 2) return {visibleAncestors: ancestors, hiddenAncestors: []}
@@ -7,3 +7,5 @@ export const getVisibleBreadcrumbAncestors = <Ancestor>(
     hiddenAncestors: ancestors.slice(1, -1)
   }
 }
+
+export default getVisibleBreadcrumbAncestors

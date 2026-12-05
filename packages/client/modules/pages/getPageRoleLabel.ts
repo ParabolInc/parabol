@@ -1,5 +1,7 @@
 import type {PageRoleEnum} from '../../__generated__/useUpdatePageAccessMutation.graphql'
-import {pageRoleOptions} from './pageRoleOptions'
+import pageRoleOptions from './pageRoleOptions'
 
-export const getPageRoleLabel = (role: PageRoleEnum) =>
+const getPageRoleLabel = (role: PageRoleEnum) =>
   pageRoleOptions.find(({value}) => value === role)!.label
+
+export default getPageRoleLabel

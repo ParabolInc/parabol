@@ -1,15 +1,15 @@
 import '../../../tiptap/extensions/__tests__/installHappyDom'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
+import type {PageRoleEnum} from '../../../__generated__/useUpdatePageAccessMutation.graphql'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
+import sleep from '../../../utils/sleep'
 import {PageAccessComboboxControl} from '../PageAccessComboboxControl'
-
-const tick = (ms = 30) => new Promise((resolve) => setTimeout(resolve, ms))
 
 let root: Root | undefined
 
 const openControl = async (props: {
-  defaultRole: 'owner' | 'editor' | 'commenter' | 'viewer'
+  defaultRole: PageRoleEnum
   canRemove?: boolean
   noOwner?: boolean
 }) => {
@@ -27,7 +27,7 @@ const openControl = async (props: {
         cancelable: true
       }) as unknown as Event
     )
-    await tick(60)
+    await sleep(60)
   })
   return trigger
 }
@@ -36,7 +36,7 @@ afterEach(async () => {
   await act(async () => {
     root?.unmount()
     root = undefined
-    await tick()
+    await sleep(30)
   })
   document.body.replaceChildren()
 })

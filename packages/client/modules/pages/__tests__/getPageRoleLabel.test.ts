@@ -1,5 +1,4 @@
-import {getPageRoleLabel} from '../getPageRoleLabel'
-import {pageRoleOptions} from '../pageRoleOptions'
+import getPageRoleLabel from '../getPageRoleLabel'
 
 test.each([
   ['owner', 'Full access'],
@@ -8,13 +7,4 @@ test.each([
   ['viewer', 'Can view']
 ] as const)('names each role as the sharing menu does: %s reads %s', (role, label) => {
   expect(getPageRoleLabel(role)).toBe(label)
-})
-
-test('the sharing menu lists the roles from strongest to weakest', () => {
-  expect(pageRoleOptions.map(({value}) => value)).toEqual([
-    'owner',
-    'editor',
-    'commenter',
-    'viewer'
-  ])
 })

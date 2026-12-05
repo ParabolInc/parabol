@@ -1,6 +1,6 @@
 import type {PageRoleEnum} from '../../__generated__/useUpdatePageAccessMutation.graphql'
 
-export const pageRoleOptions: ReadonlyArray<{
+const pageRoleOptions: ReadonlyArray<{
   value: PageRoleEnum
   label: string
   description?: string
@@ -24,3 +24,5 @@ export const pageRoleOptions: ReadonlyArray<{
     label: 'Can view'
   }
 ]
+
+export default pageRoleOptions
