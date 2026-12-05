@@ -1,4 +1,5 @@
 import '../../../tiptap/extensions/__tests__/installHappyDom'
+import * as RadixTooltip from '@radix-ui/react-tooltip'
 import {Outlet, RouterProvider} from '@tanstack/react-router'
 import {act, useEffect} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
@@ -9,6 +10,7 @@ import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/t
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
 import backLinkClassName from '../../../ui/backLinkClassName'
 import focusOutlineClassName from '../../../ui/focusOutlineClassName'
+import typeIntoInput from '../../../utils/__tests__/typeIntoInput'
 import openRequestToJoinOrgReview from '../../../utils/openRequestToJoinOrgReview'
 import sleep from '../../../utils/sleep'
 import type {NotificationContent} from '../content/NotificationContent'
@@ -202,7 +204,11 @@ const renderPage = async ({
     loaders
   })
   await act(async () => {
-    root.render(<RouterProvider router={router} />)
+    root.render(
+      <RadixTooltip.Provider>
+        <RouterProvider router={router} />
+      </RadixTooltip.Provider>
+    )
     await sleep(10)
   })
   return {router}
@@ -450,9 +456,14 @@ test('selects nothing while the router has settled on another page', async () =>
     initialEntry: '/meetings'
   })
   await act(async () => {
-    root.render(<RouterProvider router={router} />)
+    root.render(
+      <RadixTooltip.Provider>
+        <RouterProvider router={router} />
+      </RadixTooltip.Provider>
+    )
     await sleep(10)
   })
+  expect(container.querySelector('section')).not.toBeNull()
   expect(router.state.resolvedLocation!.href).toBe('/meetings')
   expect(router.state.location.href).toBe('/meetings')
   expect(mockPaneMounts).toEqual([])
@@ -1095,17 +1106,126 @@ test('a held row hidden by a search is back in Unread when the search clears', a
   })
 })
 
-test('the open notification reads as not found once the viewer leaves its team, with a search on', async () => {
-  const {router} = await renderPage({
-    isWide: true,
+const getFilterToggle = () =>
+  container.querySelector<HTMLButtonElement>('button[aria-label="Search and filter Inbox"]')!
+const getSearchBox = () => container.querySelector<HTMLInputElement>('input[type=search]')!
+const getSearchBoxCount = () => container.querySelectorAll('input[type=search]').length
+const getUnreadHeading = () => getSectionHeadings().find((heading) => heading?.startsWith('Unread'))
+const getInboxTabText = () => container.querySelector('[role=tab][aria-selected=true]')!.textContent
+
+test('a search typed in the panel on a bare wide page selects and marks nothing', async () => {
+  const {router} = await renderPage({isWide: true, notifications: readNotifications})
+  await changeInbox([makeNotification('n9', 'UNREAD', 'Maya Chen'), ...readNotifications])
+  expect(getPaneColumn().contains(getPickPrompt())).toBe(true)
+  await clickAndSettle(getFilterToggle())
+  expect(document.activeElement).toBe(getSearchBox())
+  await act(async () => {
+    typeIntoInput(getSearchBox(), 'maya ')
+    await sleep(50)
+  })
+  expect(router.state.location.search).toEqual({q: 'maya'})
+  expect(router.history.length).toBe(1)
+  expect(getRowIds()).toEqual(['n9'])
+  expect(getPaneColumn().contains(getPickPrompt())).toBe(true)
+  expect(getPane()).toBeNull()
+  expect(mockExecute).not.toHaveBeenCalled()
+})
+
+test('a live notification that doesn’t match the search stays hidden', async () => {
+  await renderPage({
+    isWide: false,
     notifications: searchableNotifications,
     initialEntry: '/notifications?q=maya'
   })
-  expect(getPane()!.getAttribute('data-pane')).toBe('n3')
-  mockInbox.leftTeamNotificationIds = new Set(['n3'])
-  await changeInbox(searchableNotifications.filter(({id}) => id !== 'n3'))
-  expect(router.state.location.search).toEqual({q: 'maya', notification: 'n3'})
-  expect(getPane()).toBeNull()
-  expect(getPaneColumn().textContent).toContain('That notification was not found.')
-  expect(getHotkeyHint()).toBeDefined()
+  expect(getRowIds()).toEqual(['n3', 'n1'])
+  expect(getUnreadHeading()).toBe('Unread · 1')
+  expect(getInboxTabText()).toBe('Inbox · 2 2 unread')
+  await changeInbox([makeNotification('n4', 'UNREAD', 'Ana Ruiz'), ...searchableNotifications])
+  expect(getRowIds()).toEqual(['n3', 'n1'])
+  expect(getUnreadHeading()).toBe('Unread · 1')
+  expect(getInboxTabText()).toBe('Inbox · 3 3 unread')
 })
+
+test('clearing the search on a bare wide page selects and marks nothing', async () => {
+  const {router} = await renderPage({
+    isWide: true,
+    notifications: searchableNotifications,
+    initialEntry: '/notifications?q=lopez'
+  })
+  expect(router.state.location.search).toEqual({q: 'lopez'})
+  expect(getRowIds()).toEqual(['n1'])
+  expect(getPaneColumn().contains(getPickPrompt())).toBe(true)
+  const clearButton = Array.from(container.querySelectorAll('button')).find(
+    ({textContent}) => textContent === 'Clear'
+  )!
+  await clickAndSettle(clearButton)
+  expect(router.state.location.search).toEqual({})
+  expect(router.history.length).toBe(1)
+  expect(getRowIds()).toEqual(['n2', 'n3', 'n1'])
+  expect(getPaneColumn().contains(getPickPrompt())).toBe(true)
+  expect(getPane()).toBeNull()
+  await act(async () => {
+    await sleep(400)
+  })
+  expect(mockExecute).not.toHaveBeenCalled()
+  expect(mockPaneMounts).toEqual([])
+  expect(document.activeElement).toBe(getFilterToggle())
+})
+
+test('a filtered mark releases only the shown rows, with the panel open', async () => {
+  const {router} = await renderPage({
+    isWide: true,
+    notifications: searchableNotifications,
+    initialEntry: '/notifications?notification=n2&q=maya'
+  })
+  await clickAndSettle(getFilterToggle())
+  expect(getSearchBox().value).toBe('maya')
+  await changeInbox([
+    makeNotification('n1', 'READ', 'Maya Lopez'),
+    makeNotification('n2', 'READ', 'Ana Ruiz'),
+    makeNotification('n3', 'UNREAD', 'Maya Chen')
+  ])
+  await clickAndSettle(getMarkAllReadButton()!)
+  const markAllReadCalls = mockExecute.mock.calls.filter(
+    ([{variables}]) => 'notificationIds' in variables
+  )
+  expect(markAllReadCalls).toHaveLength(1)
+  const [{variables, onCompleted}] = markAllReadCalls[0]!
+  expect(variables).toEqual({notificationIds: ['n3'], status: 'READ'})
+  await runCompletion(onCompleted, null)
+  await changeInbox([
+    makeNotification('n1', 'READ', 'Maya Lopez'),
+    makeNotification('n2', 'READ', 'Ana Ruiz'),
+    makeNotification('n3', 'READ', 'Maya Chen')
+  ])
+  expect(getRowIdsBySection()).toEqual({'Read · last 30 days': ['n1', 'n3']})
+  await act(async () => {
+    typeIntoInput(getSearchBox(), '')
+    await sleep(50)
+  })
+  expect(router.state.location.search).toEqual({notification: 'n2'})
+  expect(getRowIdsBySection()).toEqual({Unread: ['n2'], 'Read · last 30 days': ['n1', 'n3']})
+})
+
+test.each([
+  {panelState: 'closed', isPanelOpen: false},
+  {panelState: 'open', isPanelOpen: true}
+])(
+  'the open notification reads as not found once the viewer leaves its team, with a search on and the panel $panelState',
+  async ({isPanelOpen}) => {
+    const {router} = await renderPage({
+      isWide: true,
+      notifications: searchableNotifications,
+      initialEntry: '/notifications?q=maya'
+    })
+    if (isPanelOpen) await clickAndSettle(getFilterToggle())
+    expect(getSearchBoxCount()).toBe(isPanelOpen ? 1 : 0)
+    expect(getPane()!.getAttribute('data-pane')).toBe('n3')
+    mockInbox.leftTeamNotificationIds = new Set(['n3'])
+    await changeInbox(searchableNotifications.filter(({id}) => id !== 'n3'))
+    expect(router.state.location.search).toEqual({q: 'maya', notification: 'n3'})
+    expect(getPane()).toBeNull()
+    expect(getPaneColumn().textContent).toContain('That notification was not found.')
+    expect(getHotkeyHint()).toBeDefined()
+  }
+)

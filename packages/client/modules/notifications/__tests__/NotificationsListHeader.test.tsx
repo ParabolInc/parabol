@@ -1,5 +1,6 @@
 import '../../../tiptap/extensions/__tests__/installHappyDom'
-import {act} from 'react'
+import * as RadixTooltip from '@radix-ui/react-tooltip'
+import {act, createRef} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import type {NotificationListRow_notification$key} from '../../../__generated__/NotificationListRow_notification.graphql'
 import type {NotificationStatusEnum} from '../../../__generated__/useInboxNotifications_viewer.graphql'
@@ -24,6 +25,8 @@ jest.mock('../../../mutations/useSetNotificationStatusMutation', () => ({
 }))
 
 const releaseHeldUnreadIds = jest.fn()
+const onToggleFilterPanel = jest.fn()
+const filterToggleRef = createRef<HTMLButtonElement>()
 
 let root: Root
 let container: HTMLElement
@@ -36,6 +39,7 @@ beforeEach(() => {
   mockAtmosphere.authObj.rol = null
   mockExecute.mockClear()
   releaseHeldUnreadIds.mockClear()
+  onToggleFilterPanel.mockClear()
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -72,12 +76,27 @@ const makeInbox = (
   releaseHeldUnreadIds
 })
 
-const renderHeader = async (inbox: InboxView) => {
+const renderHeader = async (inbox: InboxView, isFilterPanelOpen = false) => {
   const render = (nextInbox: InboxView) =>
-    act(async () => root.render(<NotificationsListHeader inbox={nextInbox} />))
+    act(async () =>
+      root.render(
+        <RadixTooltip.Provider>
+          <NotificationsListHeader
+            inbox={nextInbox}
+            isFilterPanelOpen={isFilterPanelOpen}
+            filterPanelId='inbox-filter-panel'
+            filterToggleRef={filterToggleRef}
+            onToggleFilterPanel={onToggleFilterPanel}
+          />
+        </RadixTooltip.Provider>
+      )
+    )
   await render(inbox)
   return {render}
 }
+
+const getFilterToggle = () =>
+  container.querySelector<HTMLButtonElement>('button[aria-label="Search and filter Inbox"]')
 
 const getMarkAllReadButton = () =>
   Array.from(container.querySelectorAll('button')).find(
@@ -173,9 +192,28 @@ test('hands focus to the Inbox tab once per use of Mark all read', async () => {
   expect(document.activeElement).toBe(document.body)
 })
 
+test('puts the search and filter toggle before Mark all read', async () => {
+  await renderHeader(makeInbox(3))
+  const filterToggle = getFilterToggle()!
+  const markAllReadButton = getMarkAllReadButton()!
+  expect(filterToggle.parentElement).toBe(markAllReadButton.parentElement)
+  expect(filterToggle.nextElementSibling).toBe(markAllReadButton)
+  expect(filterToggleRef.current).toBe(filterToggle)
+})
+
+test('the toggle says whether the panel is open, and asks the column to open it', async () => {
+  await renderHeader(makeInbox(0), true)
+  const filterToggle = getFilterToggle()!
+  expect(filterToggle.getAttribute('aria-expanded')).toBe('true')
+  expect(filterToggle.getAttribute('aria-controls')).toBe('inbox-filter-panel')
+  await act(async () => filterToggle.click())
+  expect(onToggleFilterPanel).toHaveBeenCalledTimes(1)
+})
+
 test('hides Mark all read while filtered and no shown row is unread', async () => {
   await renderHeader(makeInbox(3, [makeNotification('n1', 'READ')], true))
   expect(getMarkAllReadButton()).toBeUndefined()
+  expect(getFilterToggle()).not.toBeNull()
 })
 
 test('shows Mark all read while filtered and one shown row is unread', async () => {

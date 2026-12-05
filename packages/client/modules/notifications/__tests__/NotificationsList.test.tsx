@@ -47,6 +47,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   jest.mocked(useRefreshInterval).mockClear()
+  onClearFilters.mockClear()
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -72,13 +73,19 @@ interface RenderOptions {
   selectedId?: string | null
   isWide?: boolean
   hasMoreThanCap?: boolean
+  query?: string
+  isFiltered?: boolean
 }
+
+const onClearFilters = jest.fn()
 
 const renderList = async ({
   sections,
   selectedId = null,
   isWide = false,
-  hasMoreThanCap = false
+  hasMoreThanCap = false,
+  query = '',
+  isFiltered = query !== ''
 }: RenderOptions) => {
   await act(async () =>
     root.render(
@@ -87,6 +94,9 @@ const renderList = async ({
         selectedId={selectedId}
         isWide={isWide}
         hasMoreThanCap={hasMoreThanCap}
+        query={query}
+        isFiltered={isFiltered}
+        onClearFilters={onClearFilters}
       />
     )
   )
@@ -220,4 +230,48 @@ test('still says the list stops at the newest 500 when none of them can be shown
     capLine
   ])
   expect(getHeadings()).toHaveLength(0)
+})
+
+const getResultsStatus = () => container.querySelector('[role=status]')!
+
+test('announces how many results a search found', async () => {
+  await renderList({
+    sections: {unread: [makeNotification('n2')], read: [makeNotification('n3', 'READ')]},
+    query: 'Ana'
+  })
+  const resultsStatus = getResultsStatus()
+  expect(resultsStatus.textContent).toBe('2 results for “Ana”')
+  expect(resultsStatus.compareDocumentPosition(getHeadings()[0]!)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING
+  )
+  await renderList({sections: unreadAndReadSections})
+  expect(getResultsStatus()).toBe(resultsStatus)
+  expect(resultsStatus.textContent).toBe('')
+})
+
+test('says nothing matches, and Clear search and filters clears them', async () => {
+  const rows = await renderList({sections: {unread: [], read: []}, query: 'zz'})
+  expect(rows).toEqual([])
+  expect(getHeadings()).toHaveLength(0)
+  expect(container.textContent).not.toContain('Nothing here yet')
+  expect(container.textContent).toContain('Nothing in Inbox matches')
+  expect(getResultsStatus().textContent).toBe('0 results for “zz”')
+  const clearButton = Array.from(container.querySelectorAll('button')).find(
+    ({textContent}) => textContent === 'Clear search and filters'
+  )!
+  expect(clearButton.type).toBe('button')
+  await act(async () => clearButton.click())
+  expect(onClearFilters).toHaveBeenCalledTimes(1)
+})
+
+test('says nothing matches while filtered with no search text', async () => {
+  await renderList({sections: {unread: [], read: []}, isFiltered: true})
+  expect(container.textContent).toBe('Nothing in Inbox matchesClear search and filters')
+  expect(getResultsStatus().textContent).toBe('')
+})
+
+test('no no-match state while a search has results', async () => {
+  await renderList({sections: unreadAndReadSections, query: 'Ana'})
+  expect(container.textContent).not.toContain('Nothing in Inbox matches')
+  expect(container.querySelector('button')).toBeNull()
 })
