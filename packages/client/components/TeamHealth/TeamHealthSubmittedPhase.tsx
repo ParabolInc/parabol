@@ -90,13 +90,7 @@ const TeamHealthSubmittedPhase = (props: Props) => {
   ).map(({userId, user}) => ({userId, preferredName: user.preferredName}))
   const canReveal = revealers.some(({userId}) => userId === viewerId)
   const isSpectating = !!viewerMeetingMember?.isSpectating
-  const respondents = getTeamHealthRespondents(team.teamMembers, meetingMembers).map(
-    (teamMember) => ({
-      userId: teamMember.userId,
-      preferredName: teamMember.user.preferredName,
-      picture: teamMember.user.picture
-    })
-  )
+  const respondents = getTeamHealthRespondents(team.teamMembers, meetingMembers)
   const responseStages =
     phases.find((phase) => phase.phaseType === 'TEAM_HEALTH_RESPONSE')?.stages.filter(isNotNull) ??
     []

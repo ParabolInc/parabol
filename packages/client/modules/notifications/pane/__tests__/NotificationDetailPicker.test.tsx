@@ -1,0 +1,60 @@
+import '../../../../tiptap/extensions/__tests__/installHappyDom'
+import {act} from 'react'
+import {createRoot} from 'react-dom/client'
+import type {NotificationDetailPicker_notification$key} from '../../../../__generated__/NotificationDetailPicker_notification.graphql'
+import NotificationDetailPicker from '../NotificationDetailPicker'
+
+jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
+jest.mock('react-relay', () => ({
+  ...jest.requireActual('react-relay'),
+  useFragment: (_fragment: unknown, fragmentRef: unknown) => fragmentRef
+}))
+jest.mock('../MeetingStageTimeLimitEndPane', () => ({
+  __esModule: true,
+  default: () => 'Time-limit pane'
+}))
+jest.mock('../TeamHealthResponseDuePane', () => ({
+  __esModule: true,
+  default: () => 'Team Health pane'
+}))
+jest.mock('../NotificationGenericPane', () => ({
+  __esModule: true,
+  default: () => 'Generic pane'
+}))
+
+const renderPickedPane = (pickerData: object) => {
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  act(() =>
+    root.render(
+      <NotificationDetailPicker
+        notification={pickerData as unknown as NotificationDetailPicker_notification$key}
+      />
+    )
+  )
+  const pickedPaneText = container.textContent
+  act(() => root.unmount())
+  return pickedPaneText
+}
+
+test('picks the time-limit pane for a time-limit notification, and the generic pane otherwise', () => {
+  expect(renderPickedPane({MeetingStageTimeLimitEndPane_notification: {createdAt: 'now'}})).toBe(
+    'Time-limit pane'
+  )
+  expect(renderPickedPane({MeetingStageTimeLimitEndPane_notification: null})).toBe('Generic pane')
+})
+
+test('picks the Team Health pane for a Team Health reminder', () => {
+  expect(
+    renderPickedPane({
+      MeetingStageTimeLimitEndPane_notification: null,
+      TeamHealthResponseDuePane_notification: {meeting: {id: 'm1'}}
+    })
+  ).toBe('Team Health pane')
+  expect(
+    renderPickedPane({
+      MeetingStageTimeLimitEndPane_notification: null,
+      TeamHealthResponseDuePane_notification: null
+    })
+  ).toBe('Generic pane')
+})

@@ -99,13 +99,7 @@ const TeamHealthIntroPhase = (props: Props) => {
   const resultStageId = phases
     .find((phase) => phase.phaseType === 'TEAM_HEALTH_RESULT')
     ?.stages.filter(isNotNull)[0]?.id
-  const respondents = getTeamHealthRespondents(team.teamMembers, meetingMembers).map(
-    (teamMember) => ({
-      userId: teamMember.userId,
-      preferredName: teamMember.user.preferredName,
-      picture: teamMember.user.picture
-    })
-  )
+  const respondents = getTeamHealthRespondents(team.teamMembers, meetingMembers)
   // the team lead collects the team's data, so they are the one who can sit the questions out
   const isLead = !!viewerMeetingMember?.teamMember.isLead
   const isSpectating = !!viewerMeetingMember?.isSpectating

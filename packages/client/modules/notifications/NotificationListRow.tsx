@@ -61,7 +61,11 @@ const NotificationListRow = ({notification: notificationRef, isSelected, now, re
                   {resolvedLabel}
                 </span>
               ) : (
-                action && <span className='font-semibold text-accent-strong'>{action.label}</span>
+                action && (
+                  <span className='font-semibold text-accent-strong'>
+                    {action.shortLabel ?? action.label}
+                  </span>
+                )
               )}
             </div>
           </div>

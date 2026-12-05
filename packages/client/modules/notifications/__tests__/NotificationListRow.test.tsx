@@ -153,6 +153,21 @@ test('the meta line names time and place, then the action', async () => {
   expect(action.textContent).toBe('Open discussion')
 })
 
+test("draws an action's short label when it has one", async () => {
+  const {metaLine} = await renderRow({
+    content: {
+      ...openDiscussionContent,
+      action: {
+        label: 'See Team Health responses',
+        shortLabel: 'See Health responses',
+        href: '/meet/m1'
+      }
+    }
+  })
+  expect(metaLine.querySelector('.text-accent-strong')!.textContent).toBe('See Health responses')
+  expect(metaLine.textContent).not.toContain('See Team Health responses')
+})
+
 test('the meta line names the time alone when the notification has no place', async () => {
   const {metaLine} = await renderRow({content: {...openDiscussionContent, place: null}})
   expect(metaLine.firstElementChild!.textContent).toBe('2 hours ago')
