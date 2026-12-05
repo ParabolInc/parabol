@@ -32,4 +32,6 @@ test('says the task was deleted or is private and offers nothing', () => {
   expect(mutedCardClassName).toContain(taskCardWidthClassName)
   expect(mutedCardClassName).toContain('bg-surface-well')
   expect(mutedCardClassName).toContain('text-fg-secondary')
+  expect(mutedCardClassName).toContain('min-h-[120px]')
+  expect(mutedCardClassName).toContain('shadow-[inset_0_0_0_1px_var(--color-hairline)]')
 })

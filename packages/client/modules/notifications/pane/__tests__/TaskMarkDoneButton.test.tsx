@@ -112,10 +112,12 @@ test('marks the task done and the notification clicked', async () => {
   await act(async () => answerUpdate({data: doneTaskPayload}))
   expect(storedTaskStatus()).toBe('done')
   expect(updateTaskTaskUpdater).toHaveBeenCalledTimes(1)
-  expect(updateTaskTaskUpdater).toHaveBeenCalledWith(expect.anything(), {
-    atmosphere: expect.anything(),
-    store: expect.anything()
-  })
+  const [updatedPayload, {atmosphere: updaterAtmosphere, store: updaterStore}] =
+    jest.mocked(updateTaskTaskUpdater).mock.calls[0]!
+  expect(updatedPayload.getType()).toBe('UpdateTaskPayload')
+  expect(updatedPayload.getLinkedRecord('task')?.getDataID()).toBe('task1')
+  expect(updaterStore.getRootField('updateTask')?.getDataID()).toBe(updatedPayload.getDataID())
+  expect(updaterAtmosphere.eventEmitter.emit).toBe(mockEmit)
   expect(mockEmit).not.toHaveBeenCalled()
 })
 
