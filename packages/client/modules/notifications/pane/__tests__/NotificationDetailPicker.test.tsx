@@ -52,6 +52,10 @@ jest.mock('../PageAccessGrantedPane', () => ({
   __esModule: true,
   default: () => 'Page-shared pane'
 }))
+jest.mock('../PageAccessRequestedPane', () => ({
+  __esModule: true,
+  default: () => 'Access-request pane'
+}))
 jest.mock('../NotificationGenericPane', () => ({
   __esModule: true,
   default: ({burst}: {burst: unknown}) => {
@@ -206,6 +210,27 @@ test('picks the page-shared pane for a page-shared notification, and the generic
   ).toBe('Page-shared pane')
   expect(
     renderPickedPane({...unmatchedEarlierPanes, PageAccessGrantedPane_notification: null})
+  ).toBe('Generic pane')
+})
+
+test('picks the access-request pane for a Page access request, and the generic pane otherwise', () => {
+  const unmatchedEarlierPanes = {
+    MeetingStageTimeLimitEndPane_notification: null,
+    TeamHealthResponseDuePane_notification: null,
+    TeamArchivedPane_notification: null,
+    PromoteToBillingLeaderPane_notification: null,
+    PaymentRejectedPane_notification: null,
+    KickedOutPane_notification: null,
+    PageAccessGrantedPane_notification: null
+  }
+  expect(
+    renderPickedPane({
+      ...unmatchedEarlierPanes,
+      PageAccessRequestedPane_notification: {page: {id: 'page:9'}}
+    })
+  ).toBe('Access-request pane')
+  expect(
+    renderPickedPane({...unmatchedEarlierPanes, PageAccessRequestedPane_notification: null})
   ).toBe('Generic pane')
 })
 

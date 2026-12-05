@@ -59,7 +59,7 @@ jest.mock('../useAnswerPageAccessRequest', () => ({
   }
 }))
 
-const frozenNow = new Date('2026-12-04T12:00:00').getTime()
+const frozenNow = new Date('2026-06-04T12:00:00').getTime()
 
 beforeAll(() => {
   jest.spyOn(Date, 'now').mockReturnValue(frozenNow)
@@ -87,7 +87,7 @@ const rileyRequest = {
 }
 const pendingAccess = {viewer: 'owner', pendingRequests: [rileyRequest], users: []}
 const rileyAsksForQ4Plan = {
-  createdAt: '2026-12-04T07:00:00',
+  createdAt: '2026-06-04T07:00:00',
   name: 'Riley Chen',
   email: 'riley@acme.co',
   picture: 'riley.png',
@@ -430,7 +430,7 @@ test.each([
     {},
     {access: {viewer: 'editor', pendingRequests: [], users: []}}
   ],
-  ['the Page is in the trash', {}, {deletedAt: '2026-12-04T09:00:00'}]
+  ['the Page is in the trash', {}, {deletedAt: '2026-06-04T09:00:00'}]
 ])(
   "a request it can't answer offers nothing and claims nothing (%s)",
   (_caseName, requestChanges, pageChanges) => {
