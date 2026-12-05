@@ -11,6 +11,10 @@ interface CapturedTaskCardProps {
 
 const mockAtmosphere = {viewerId: 'user1'}
 const mockDeleteTask = jest.fn()
+const mockUpdateTask = jest.fn()
+const mockGetEditorJSON = jest.fn()
+let mockIsEditorEmpty = true
+let mockIsTaskFocused = false
 let mockTaskCardProps: CapturedTaskCardProps
 
 jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
@@ -22,7 +26,7 @@ jest.mock('../../../hooks/useAtmosphere', () => ({__esModule: true, default: () 
 jest.mock('../../../hooks/useTaskChildFocus', () => ({
   __esModule: true,
   default: () => ({
-    isTaskFocused: () => false,
+    isTaskFocused: () => mockIsTaskFocused,
     useTaskChild: jest.fn(),
     addTaskChild: jest.fn(),
     removeTaskChild: jest.fn()
@@ -30,12 +34,16 @@ jest.mock('../../../hooks/useTaskChildFocus', () => ({
 }))
 jest.mock('../../../hooks/useTipTapTaskEditor', () => ({
   useTipTapTaskEditor: () => ({
-    editor: {isEmpty: true, on: jest.fn(), off: jest.fn(), getJSON: jest.fn()}
+    editor: {isEmpty: mockIsEditorEmpty, on: jest.fn(), off: jest.fn(), getJSON: mockGetEditorJSON}
   })
 }))
 jest.mock('../../../mutations/DeleteTaskMutation', () => ({
   __esModule: true,
   default: (...args: unknown[]) => mockDeleteTask(...args)
+}))
+jest.mock('../../../mutations/UpdateTaskMutation', () => ({
+  __esModule: true,
+  default: (...args: unknown[]) => mockUpdateTask(...args)
 }))
 jest.mock('../../../modules/taskCard/components/TaskCard/TaskCard', () => ({
   __esModule: true,
@@ -63,6 +71,10 @@ let container: HTMLElement
 
 beforeEach(() => {
   mockDeleteTask.mockReset()
+  mockUpdateTask.mockReset()
+  mockGetEditorJSON.mockReset()
+  mockIsEditorEmpty = true
+  mockIsTaskFocused = false
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -110,4 +122,25 @@ test('deletes an emptied card as before when nobody asks', async () => {
   await blurEmptiedCard()
   expect(mockDeleteTask).toHaveBeenCalledTimes(1)
   expect(mockDeleteTask).toHaveBeenCalledWith(mockAtmosphere, {taskId: 'task1'})
+})
+
+test('does not tell its owner while the card still has text', async () => {
+  const onDelete = jest.fn()
+  mockIsEditorEmpty = false
+  mockGetEditorJSON.mockReturnValue({type: 'doc', content: [{type: 'paragraph'}]})
+  await renderTask({onDelete})
+  await blurEmptiedCard()
+  expect(onDelete).not.toHaveBeenCalled()
+  expect(mockDeleteTask).not.toHaveBeenCalled()
+  expect(mockUpdateTask).toHaveBeenCalledTimes(1)
+})
+
+test('does not tell its owner while the emptied card still has focus', async () => {
+  const onDelete = jest.fn()
+  mockIsTaskFocused = true
+  mockGetEditorJSON.mockReturnValue({})
+  await renderTask({onDelete})
+  await blurEmptiedCard()
+  expect(onDelete).not.toHaveBeenCalled()
+  expect(mockDeleteTask).not.toHaveBeenCalled()
 })

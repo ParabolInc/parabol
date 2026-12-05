@@ -1,7 +1,8 @@
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {TaskInvolvesContent_notification$key} from '~/__generated__/TaskInvolvesContent_notification.graphql'
-import getTeamTasksPath from '../../../utils/getTeamTasksPath'
+import {TaskStatus} from '../../../types/constEnums'
+import getOpenTeamTasksAction from './getOpenTeamTasksAction'
 import type {NotificationContentRender} from './NotificationContent'
 
 interface Props {
@@ -27,6 +28,7 @@ const TaskInvolvesContent = ({notification: notificationRef, children}: Props) =
         task {
           id
           tags
+          status
         }
       }
     `,
@@ -42,9 +44,8 @@ const TaskInvolvesContent = ({notification: notificationRef, children}: Props) =
       </>
     ),
     place: team.name,
-    action: task
-      ? {label: `Open ${team.name}’s tasks`, href: getTeamTasksPath(team.id, task.tags)}
-      : null
+    action: task ? getOpenTeamTasksAction(team, task.tags) : null,
+    resolvedLabel: task?.status === TaskStatus.DONE ? 'Marked done' : undefined
   })
 }
 
