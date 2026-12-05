@@ -6,8 +6,8 @@ import type {PagePreviewCard_page$key} from '../../../__generated__/PagePreviewC
 import getPagePath from '../../../tiptap/getPagePath'
 import {getPageSlug} from '../../../tiptap/getPageSlug'
 import {cn} from '../../../ui/cn'
-import focusOutlineClassName from '../../../ui/focusOutlineClassName'
 import relativeDate from '../../../utils/date/relativeDate'
+import idleLinkClassName from '../../activities/idleLinkClassName'
 import PagePreviewBreadcrumb from './PagePreviewBreadcrumb'
 import paneObjectCardClassName from './paneObjectCardClassName'
 
@@ -24,22 +24,23 @@ const PagePreviewCard = ({page: pageRef, aside, children}: Props) => {
         id
         title
         updatedAt
+        isSyncedBlock
         ...PagePreviewBreadcrumb_page
       }
     `,
     pageRef
   )
-  const {id, title, updatedAt} = page
+  const {id, title, updatedAt, isSyncedBlock} = page
   const {pageCode} = getPagePath(id, title)
   return (
     <div className={cn('overflow-hidden', paneObjectCardClassName)}>
       <div className='flex items-center justify-between gap-3 border-hairline border-b px-5 py-2.5 text-fg-secondary text-xs'>
         <PagePreviewBreadcrumb page={page} />
-        <div className='flex shrink-0 items-center gap-1.5'>{aside}</div>
+        <div className='flex shrink-0 items-center gap-1.5 empty:hidden'>{aside}</div>
       </div>
       <div className='px-5 py-4'>
         <h4 className='m-0 font-semibold text-[22px] text-fg-primary leading-7'>
-          {title || '<Untitled>'}
+          {title || (isSyncedBlock ? 'Synced block' : '<Untitled>')}
         </h4>
         {children}
       </div>
@@ -49,7 +50,7 @@ const PagePreviewCard = ({page: pageRef, aside, children}: Props) => {
           to='/pages/$pageSlug'
           params={{pageSlug: getPageSlug(pageCode, title)}}
           preload={false}
-          className={cn('font-semibold text-accent-strong', focusOutlineClassName)}
+          className={cn(idleLinkClassName, 'text-xs')}
         >
           Open page
         </Link>

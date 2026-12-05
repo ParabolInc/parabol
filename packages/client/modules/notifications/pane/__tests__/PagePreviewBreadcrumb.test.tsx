@@ -24,6 +24,7 @@ interface PreviewAncestor {
 interface PreviewPage {
   title: string | null
   isDatabase: boolean | null
+  isSyncedBlock: boolean
   team: {name: string} | null
   ancestors: PreviewAncestor[]
 }
@@ -37,6 +38,7 @@ const makeAncestor = (code: number, title: string, teamName?: string): PreviewAn
 const retroNotesPage: PreviewPage = {
   title: 'Retro notes',
   isDatabase: false,
+  isSyncedBlock: false,
   team: null,
   ancestors: [makeAncestor(1, 'Meeting Summaries', 'Alpha')]
 }
@@ -95,6 +97,7 @@ test('hides the middle ancestors behind an ellipsis', () => {
   const {trail} = renderBreadcrumb({
     title: 'Page',
     isDatabase: false,
+    isSyncedBlock: false,
     team: null,
     ancestors: [
       makeAncestor(1, 'Root', 'Acme'),
@@ -109,18 +112,37 @@ test('hides the middle ancestors behind an ellipsis', () => {
 test.each([
   {
     caseName: 'a Page at the top of a team takes the team from itself',
-    page: {title: 'Roadmap', isDatabase: false, team: {name: 'Alpha'}, ancestors: []},
+    page: {...retroNotesPage, title: 'Roadmap', team: {name: 'Alpha'}, ancestors: []},
     expectedTrail: 'Alpha / Roadmap'
   },
   {
     caseName: 'a private Page has no team',
-    page: {title: 'Roadmap', isDatabase: false, team: null, ancestors: []},
+    page: {...retroNotesPage, title: 'Roadmap', ancestors: []},
     expectedTrail: 'Roadmap'
   },
   {
+    caseName: 'two ancestors show both with no ellipsis',
+    page: {
+      ...retroNotesPage,
+      title: 'Page',
+      ancestors: [makeAncestor(1, 'Root', 'Acme'), makeAncestor(2, 'Parent')]
+    },
+    expectedTrail: 'Acme / Root / Parent / Page'
+  },
+  {
     caseName: 'empty titles read <Untitled>',
-    page: {title: '', isDatabase: false, team: null, ancestors: [makeAncestor(1, '', 'Alpha')]},
+    page: {...retroNotesPage, title: '', ancestors: [makeAncestor(1, '', 'Alpha')]},
     expectedTrail: 'Alpha / <Untitled> / <Untitled>'
+  },
+  {
+    caseName: 'an unnamed synced block reads Synced block',
+    page: {
+      ...retroNotesPage,
+      title: '',
+      isSyncedBlock: true,
+      ancestors: [makeAncestor(1, 'Runbook', 'Alpha')]
+    },
+    expectedTrail: 'Alpha / Runbook / Synced block'
   }
 ])('$caseName', ({page, expectedTrail}) => {
   const {trail} = renderBreadcrumb(page)
