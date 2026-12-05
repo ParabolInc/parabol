@@ -19,9 +19,11 @@ const TaskMarkDoneButton = ({taskId, notificationId}: Props) => {
   const [setNotificationStatus] = useSetNotificationStatusMutation()
   const markDone = () => {
     if (submitting) return
-    setNotificationStatus({variables: {notificationId, status: 'CLICKED'}})
     updateTask({
       variables: {updatedTask: {id: taskId, status: 'done'}, area: 'userDash'},
+      onCompleted: () => {
+        setNotificationStatus({variables: {notificationId, status: 'CLICKED'}})
+      },
       onError: (error) => {
         const {code} = getMutationError(error)
         const isTaskUnavailable = code === 'NOT_FOUND' || code === 'FORBIDDEN'

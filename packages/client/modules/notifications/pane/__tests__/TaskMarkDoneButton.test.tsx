@@ -100,16 +100,17 @@ const storedTaskStatus = () => environment.getStore().getSource().get('task1')?.
 const serverRefusal = (code: GraphQLErrorCode, message: string) =>
   new GraphQLServerError([{name: 'GraphQLError', message, extensions: {code}}])
 
-test('marks the task done and the notification clicked', async () => {
+test('marks the task done, then the notification clicked once the update succeeds', async () => {
   expect(markDoneButton().textContent).toBe('Mark done')
   await clickMarkDone()
   expect(sentVariables).toEqual([{updatedTask: {id: 'task1', status: 'done'}, area: 'userDash'}])
+  expect(mockSetNotificationStatus).not.toHaveBeenCalled()
+  expect(storedTaskStatus()).toBe('done')
+  await act(async () => answerUpdate({data: doneTaskPayload}))
   expect(mockSetNotificationStatus).toHaveBeenCalledTimes(1)
   expect(mockSetNotificationStatus).toHaveBeenCalledWith({
     variables: {notificationId: 'notification1', status: 'CLICKED'}
   })
-  expect(storedTaskStatus()).toBe('done')
-  await act(async () => answerUpdate({data: doneTaskPayload}))
   expect(storedTaskStatus()).toBe('done')
   expect(updateTaskTaskUpdater).toHaveBeenCalledTimes(1)
   const [updatedPayload, {atmosphere: updaterAtmosphere, store: updaterStore}] =
@@ -129,8 +130,8 @@ test('waits while marking', async () => {
   expect(markDoneButton().className).toContain('aria-disabled:opacity-50')
   await clickMarkDone()
   expect(sentVariables).toHaveLength(1)
-  expect(mockSetNotificationStatus).toHaveBeenCalledTimes(1)
   await act(async () => answerUpdate({data: doneTaskPayload}))
+  expect(mockSetNotificationStatus).toHaveBeenCalledTimes(1)
   expect(markDoneButton().getAttribute('aria-disabled')).toBe('false')
 })
 
@@ -149,6 +150,7 @@ test.each<[GraphQLErrorCode, string]>([
       message: 'This task was deleted or is private',
       autoDismiss: 5
     })
+    expect(mockSetNotificationStatus).not.toHaveBeenCalled()
     expect(storedTaskStatus()).toBe('active')
     expect(updateTaskTaskUpdater).not.toHaveBeenCalled()
     expect(markDoneButton().getAttribute('aria-disabled')).toBe('false')
@@ -165,10 +167,12 @@ test.each([
 ])('passes on any other refusal as the server words it (%s)', async (_caseName, refusal) => {
   await clickMarkDone()
   await act(async () => refuseUpdate(refusal))
+  expect(mockEmit).toHaveBeenCalledTimes(1)
   expect(mockEmit).toHaveBeenCalledWith('addSnackbar', {
     key: 'updateTaskError',
     message: refusal.message,
     autoDismiss: 5
   })
+  expect(mockSetNotificationStatus).not.toHaveBeenCalled()
   expect(markDoneButton().getAttribute('aria-disabled')).toBe('false')
 })
