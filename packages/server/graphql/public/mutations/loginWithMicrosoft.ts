@@ -11,6 +11,7 @@ import updateUser from '../../../postgres/queries/updateUser'
 import {setAuthCookie} from '../../../utils/authCookie'
 import getSAMLURLFromEmail from '../../../utils/getSAMLURLFromEmail'
 import MicrosoftServerManager from '../../../utils/MicrosoftServerManager'
+import {isDeadGrant} from '../../../utils/OAuth2TokenError'
 import bootstrapNewUser from '../../mutations/helpers/bootstrapNewUser'
 import {generateIdenticon} from '../../private/mutations/helpers/generateIdenticon'
 import type {MutationResolvers} from '../resolverTypes'
@@ -21,7 +22,12 @@ const loginWithMicrosoft: MutationResolvers['loginWithMicrosoft'] = async (
   context
 ) => {
   const {dataLoader} = context
-  const manager = await MicrosoftServerManager.init(code)
+  const manager = await MicrosoftServerManager.init(code).catch((error: unknown) => {
+    if (!isDeadGrant(error)) throw error
+    throw new GraphQLError('Microsoft did not accept this sign-in. Please sign in again', {
+      extensions: {code: 'UNAUTHENTICATED'}
+    })
+  })
   const {id} = manager
   if (!id) {
     throw new GraphQLError('Invalid login code', {extensions: {code: 'BAD_USER_INPUT'}})
