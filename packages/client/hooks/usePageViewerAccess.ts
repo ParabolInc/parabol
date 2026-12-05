@@ -8,7 +8,7 @@ import {
 } from 'relay-runtime'
 import pageEntryQuery from '../__generated__/PageEntryQuery.graphql'
 import type {usePageViewerAccess_page$data} from '../__generated__/usePageViewerAccess_page.graphql'
-import {hasMinPageRole} from '../shared/hasMinPageRole'
+import getStrongestRole from '../utils/getStrongestRole'
 import useAtmosphere from './useAtmosphere'
 
 const pageFragment = getFragment(graphql`
@@ -24,13 +24,6 @@ const pageFragment = getFragment(graphql`
 const owner = createOperationDescriptor(pageEntryQuery, {pageId: ''}).request
 const getPageSelector = (pageCode: number) =>
   createReaderSelector(pageFragment, `page:${pageCode}`, {}, owner)
-
-type PageAccess = NonNullable<usePageViewerAccess_page$data['access']>
-export const getStrongestRole = ({viewer, public: publicRole}: PageAccess) => {
-  if (viewer && publicRole) return hasMinPageRole(publicRole, viewer) ? viewer : publicRole
-  if (viewer || publicRole) return viewer || publicRole
-  return viewer === null && publicRole === null ? null : undefined
-}
 
 const lookupPage = (environment: IEnvironment, pageCode: number) =>
   environment.lookup(getPageSelector(pageCode)).data as

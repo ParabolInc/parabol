@@ -34,7 +34,6 @@ jest.mock('../../../hooks/useAtmosphere', () => ({
   __esModule: true,
   default: () => ({})
 }))
-jest.mock('../../../hooks/usePageViewerAccess', () => ({getStrongestRole: () => 'owner'}))
 jest.mock('../PageDropTarget', () => ({
   PageDropTarget: ({children}: {children: unknown}) =>
     jest.requireActual('react').createElement('span', null, children)

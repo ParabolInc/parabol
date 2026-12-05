@@ -60,7 +60,7 @@ const contentFixtureByType: Record<string, {aliasName: string; content: object}>
       ownerName: 'Ana Lopez',
       ownerPicture: null,
       role: 'viewer',
-      page: {id: 'page:7', title: 'Roadmap'}
+      page: {id: 'page:7', title: 'Roadmap', access: {viewer: 'viewer', public: null}}
     }
   },
   PAGE_ACCESS_REQUESTED: {

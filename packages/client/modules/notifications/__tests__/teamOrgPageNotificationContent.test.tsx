@@ -52,6 +52,9 @@ beforeEach(() => {
   jest.clearAllMocks()
 })
 
+const commenterAccess = {viewer: 'commenter', public: null}
+const commenterRoadmap = {id: 'page:7', title: 'Roadmap', access: commenterAccess}
+
 const getOnAct = ({action}: NotificationContent) => {
   if (!action || !('onAct' in action)) throw new Error('The content has no onAct action')
   return action.onAct
@@ -183,7 +186,7 @@ test.each([
       ownerName: 'Ana Lopez',
       ownerPicture: 'ana.png',
       role: 'commenter',
-      page: {id: 'page:7', title: 'Roadmap'}
+      page: commenterRoadmap
     },
     {
       messageText: 'Ana Lopez invited you to comment on the page Roadmap',
@@ -196,7 +199,12 @@ test.each([
   [
     'access granted to an untitled page',
     PageAccessGrantedContent,
-    {ownerName: 'Ana Lopez', ownerPicture: null, role: 'viewer', page: {id: 'page:7', title: null}},
+    {
+      ownerName: 'Ana Lopez',
+      ownerPicture: null,
+      role: 'viewer',
+      page: {...commenterRoadmap, title: null}
+    },
     {
       messageText: 'Ana Lopez invited you to view the page <Untitled>',
       boldTexts: ['Ana Lopez', 'view', '<Untitled>'],
@@ -263,6 +271,30 @@ test.each([
   }).toMatchObject(expectedContent)
 })
 
+const capturePageSharedContent = (access: object) => {
+  mockFragmentData = {
+    ownerName: 'Ana Lopez',
+    ownerPicture: 'ana.png',
+    role: 'commenter',
+    page: {...commenterRoadmap, access}
+  }
+  return captureNotificationContent((render) => (
+    <PageAccessGrantedContent notification={{} as never}>{render}</PageAccessGrantedContent>
+  ))
+}
+
+test('offers View page only while the viewer can open the Page', () => {
+  const {content, messageText} = capturePageSharedContent({viewer: null, public: null})
+  expect(content.action).toBeNull()
+  expect(messageText).toBe('Ana Lopez invited you to comment on the page Roadmap')
+  expect(content.place).toBe('Roadmap')
+})
+
+test('a Page still open through its public link keeps View page', () => {
+  const {content} = capturePageSharedContent({viewer: null, public: 'viewer'})
+  expect(content.action).toEqual({label: 'View page', href: '/pages/roadmap-7'})
+})
+
 test('accepting an invitation runs the mutation the bell runs', () => {
   mockFragmentData = {
     id: 'notification1',
@@ -311,7 +343,7 @@ test.each([
 ])(
   '%s names an untitled Page as the Page filter does (title %p)',
   (_caseName, typename, ContentComponent, title) => {
-    const page = {id: 'page:9', title, isSyncedBlock: false}
+    const page = {id: 'page:9', title, isSyncedBlock: false, access: commenterAccess}
     mockFragmentData = {ownerName: 'Ana Lopez', name: 'Riley Chen', role: 'viewer', page}
     const {boldTexts} = captureNotificationContent((render) => (
       <ContentComponent notification={{} as never}>{render}</ContentComponent>
