@@ -1,7 +1,7 @@
 import type {Doc, XmlElement, YXmlEvent} from 'yjs'
 import {createPageLinkElement} from '../../client/shared/tiptap/createPageLinkElement'
 import getKysely from '../postgres/getKysely'
-import {sendPublic, sendTipTap, signUp} from './common'
+import {createPage, sendPublic, sendTipTap, signUp} from './common'
 
 afterAll(async () => {
   await getKysely().destroy()
@@ -68,6 +68,7 @@ test('An outsider sees only the preview fields of an ancestor page', async () =>
             ancestors {
               id
               title
+              isSyncedBlock
               teamId
               userId
               isPrivate
@@ -106,6 +107,7 @@ test('An outsider sees only the preview fields of an ancestor page', async () =>
     {
       id: parentPageId,
       title: '',
+      isSyncedBlock: false,
       teamId: owner.teamId,
       userId: null,
       isPrivate: null,
@@ -121,6 +123,67 @@ test('An outsider sees only the preview fields of an ancestor page', async () =>
       }
     }
   ])
+})
+
+test('Someone who lost access to a page still reads the access request they got for it', async () => {
+  const [owner, formerOwner, requester] = await Promise.all([signUp(), signUp(), signUp()])
+  const pageId = await createPage(owner.cookie)
+  const setRole = async (role: 'owner' | null) => {
+    const res = await sendPublic({
+      query: `
+        mutation UpdatePageAccess($pageId: ID!, $subjectId: ID!, $role: PageRoleEnum) {
+          updatePageAccess(pageId: $pageId, subjectType: user, subjectId: $subjectId, role: $role) {
+            pageSection
+          }
+        }
+      `,
+      variables: {pageId, subjectId: formerOwner.userId, role},
+      cookie: owner.cookie
+    })
+    expect(res.errors).toBeUndefined()
+  }
+  await setRole('owner')
+  const requested = await sendPublic({
+    query: `
+      mutation RequestPageAccess($pageId: ID!) {
+        requestPageAccess(pageId: $pageId, reason: "", role: viewer)
+      }
+    `,
+    variables: {pageId},
+    cookie: requester.cookie
+  })
+  expect(requested.errors).toBeUndefined()
+  await setRole(null)
+  const res = await sendPublic({
+    query: `
+      query Notifications {
+        viewer {
+          notifications(first: 5) {
+            edges {
+              node {
+                __typename
+                ... on NotifyPageAccessRequested {
+                  page {
+                    id
+                    title
+                    isSyncedBlock
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    `,
+    cookie: formerOwner.cookie
+  })
+  expect(res.errors).toBeUndefined()
+  expect(res.data.viewer.notifications.edges).toContainEqual({
+    node: {
+      __typename: 'NotifyPageAccessRequested',
+      page: {id: pageId, title: '', isSyncedBlock: false}
+    }
+  })
 })
 
 const ACCESS_LIST_USERS = `

@@ -799,6 +799,7 @@ const LINKED_PAGE_TITLES = `
         linkedPages {
           id
           title
+          isSyncedBlock
         }
       }
     }
@@ -812,7 +813,11 @@ const linkedPageTitles = async (bearerToken: string, pageId: number) => {
     bearerToken
   })
   expect(res.errors).toBeUndefined()
-  const linked = res.data.public.page.linkedPages as {id: string; title: string | null}[]
+  const linked = res.data.public.page.linkedPages as {
+    id: string
+    title: string | null
+    isSyncedBlock: boolean
+  }[]
   return (id: number) => linked.find((page) => page.id === CipherId.toClient(id, 'page'))!
 }
 
@@ -851,9 +856,15 @@ describe('linked page titles', () => {
     const {host, block} = await seedHostWithBlock(ownerId)
     await setTitle(block, 'Escalation')
     await shareWith(host, readerId, 'viewer')
-    expect((await linkedPageTitles(readerToken, host))(block).title).toBeNull()
+    expect((await linkedPageTitles(readerToken, host))(block)).toMatchObject({
+      title: null,
+      isSyncedBlock: true
+    })
     await shareWith(block, readerId, 'viewer')
-    expect((await linkedPageTitles(readerToken, host))(block).title).toBe('Escalation')
+    expect((await linkedPageTitles(readerToken, host))(block)).toMatchObject({
+      title: 'Escalation',
+      isSyncedBlock: true
+    })
   })
 
   test('keeps ordinary page titles visible in linkedPages', async () => {

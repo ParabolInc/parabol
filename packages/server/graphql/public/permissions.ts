@@ -941,6 +941,7 @@ const permissionMap: PermissionMap<Resolvers> = {
       rateLimit({perMinute: 100, perHour: 1000, cache: 'strict'})
     ),
     id: allow,
+    isSyncedBlock: allow,
     team: allow,
     teamId: allow,
     title: redactUnless(
