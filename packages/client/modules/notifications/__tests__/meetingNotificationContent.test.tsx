@@ -68,7 +68,7 @@ test.each([
       messageText: 'Sam Kim assigned you a task on C Team',
       boldTexts: ['Sam Kim', 'C Team'],
       place: 'C Team',
-      action: {label: 'Open C Team’s tasks', href: '/team/team1'},
+      action: {label: 'Open C Team’s tasks', href: '/team/team1/tasks'},
       avatar: {kind: 'person', picture: 'sam.png'}
     }
   ],
