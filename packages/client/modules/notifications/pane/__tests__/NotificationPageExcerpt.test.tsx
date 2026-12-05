@@ -4,6 +4,7 @@ import {createRoot, type Root} from 'react-dom/client'
 import type {PreloadedQuery} from 'react-relay'
 import type {NotificationPageExcerptQuery} from '../../../../__generated__/NotificationPageExcerptQuery.graphql'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
+import sleep from '../../../../utils/sleep'
 import NotificationPageExcerpt from '../NotificationPageExcerpt'
 
 interface ExcerptQueryData {
@@ -11,14 +12,25 @@ interface ExcerptQueryData {
 }
 
 let mockData: ExcerptQueryData
+const mockExcerpt = {isLoading: false}
+const mockRenderExcerpt = jest.fn()
 
 jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
 jest.mock('react-relay', () => ({
   ...jest.requireActual('react-relay'),
   usePreloadedQuery: () => mockData
 }))
+jest.mock('../PagePreviewExcerpt', () => ({
+  __esModule: true,
+  default: ({markdown}: {markdown: string}) => {
+    mockRenderExcerpt(markdown)
+    if (mockExcerpt.isLoading) throw new Promise(() => {})
+    return jest.requireActual('react').createElement('div', {'data-markdown': markdown})
+  }
+}))
 
 const queryRef = {} as PreloadedQuery<NotificationPageExcerptQuery>
+const excerptSpace = '<div class="mt-2 h-[22px]"></div>'
 
 let root: Root
 let container: HTMLElement
@@ -28,6 +40,8 @@ afterAll(async () => {
 })
 
 beforeEach(() => {
+  mockExcerpt.isLoading = false
+  mockRenderExcerpt.mockClear()
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -38,23 +52,44 @@ afterEach(() => {
   container.remove()
 })
 
-const renderExcerpt = (data: ExcerptQueryData) => {
+const renderExcerpt = async (data: ExcerptQueryData) => {
   mockData = data
-  act(() => root.render(<NotificationPageExcerpt queryRef={queryRef} />))
+  await act(async () => {
+    root.render(<NotificationPageExcerpt queryRef={queryRef} />)
+    await sleep(10)
+  })
 }
 
-test("shows the excerpt of the notification's Page", () => {
-  renderExcerpt({
-    viewer: {notification: {page: {content: '# Q4 plan\n\nGoals for Q4: ship it.'}}}
-  })
-  expect(container.querySelector('p')!.textContent).toBe('Goals for Q4: ship it.')
-  expect(container.textContent).not.toContain('Q4 plan')
+const pageWith = (content: string | null) => ({viewer: {notification: {page: {content}}}})
+
+test("shows the excerpt of the notification's Page", async () => {
+  await renderExcerpt(pageWith('# Q4 plan\n\nGoals for Q4: ship it.'))
+  expect(container.querySelector('[data-markdown]')!.getAttribute('data-markdown')).toBe(
+    '# Q4 plan\n\nGoals for Q4: ship it.'
+  )
+})
+
+test("holds one line of the excerpt's space while it loads", async () => {
+  mockExcerpt.isLoading = true
+  await renderExcerpt(pageWith('\n\nShip steps: freeze the branch.'))
+  expect(container.innerHTML).toBe(excerptSpace)
+})
+
+test.each([
+  {caseName: 'only a title', content: '# Q4 plan'},
+  {caseName: 'a title and an empty line', content: '# Q4 plan\n\n'},
+  {caseName: 'no title and no body', content: '\n\n'}
+])('draws no space and loads no excerpt for a Page with $caseName', async ({content}) => {
+  mockExcerpt.isLoading = true
+  await renderExcerpt(pageWith(content))
+  expect(container.innerHTML).toBe('')
+  expect(mockRenderExcerpt).not.toHaveBeenCalled()
 })
 
 test.each([
   {caseName: 'the content is null', notification: {page: {content: null}}},
   {caseName: 'the notification is gone', notification: null}
-])('draws nothing when $caseName', ({notification}) => {
-  renderExcerpt({viewer: {notification}})
+])('draws nothing when $caseName', async ({notification}) => {
+  await renderExcerpt({viewer: {notification}})
   expect(container.innerHTML).toBe('')
 })

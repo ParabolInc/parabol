@@ -8,12 +8,12 @@ import pageDropTargetQuery, {
   type PageDropTargetQuery
 } from '../../__generated__/PageDropTargetQuery.graphql'
 import useAtmosphere from '../../hooks/useAtmosphere'
-import {getStrongestRole} from '../../hooks/usePageViewerAccess'
 import {hasMinPageRole} from '../../shared/hasMinPageRole'
 import {getBlockDropRefusal} from '../../tiptap/blockMove/getBlockDropRefusal'
 import {getPageSlug} from '../../tiptap/getPageSlug'
 import {Menu} from '../../ui/Menu/Menu'
 import {MenuItem} from '../../ui/Menu/MenuItem'
+import getStrongestRole from '../../utils/getStrongestRole'
 import getVisibleBreadcrumbAncestors from './getVisibleBreadcrumbAncestors'
 import {PageDropTarget} from './PageDropTarget'
 import {PageNoAccessLock} from './PageNoAccessLock'

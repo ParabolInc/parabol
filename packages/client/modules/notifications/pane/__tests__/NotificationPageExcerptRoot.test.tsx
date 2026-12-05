@@ -25,8 +25,6 @@ jest.mock('../NotificationPageExcerpt', () => ({
   }
 }))
 
-const excerptSpace = '<div class="mt-2 h-[22px]"></div>'
-
 let root: Root
 let container: HTMLElement
 
@@ -55,7 +53,7 @@ const renderRoot = async () => {
   })
 }
 
-test("holds one line of the excerpt's space until the query starts", async () => {
+test('draws nothing until the query starts', async () => {
   mockLoadExcerptQuery.mockReturnValue(null)
   await renderRoot()
   expect(mockLoadExcerptQuery).toHaveBeenCalledWith(
@@ -63,13 +61,13 @@ test("holds one line of the excerpt's space until the query starts", async () =>
     {notificationId: 'VTsGNk6IAE'},
     'store-and-network'
   )
-  expect(container.innerHTML).toBe(excerptSpace)
+  expect(container.innerHTML).toBe('')
 })
 
-test('holds the space while the excerpt loads, then shows it', async () => {
+test("draws nothing while the Page's content loads, then shows the excerpt", async () => {
   mockExcerpt.state = 'loading'
   await renderRoot()
-  expect(container.innerHTML).toBe(excerptSpace)
+  expect(container.innerHTML).toBe('')
   mockExcerpt.state = 'shown'
   act(() => root.unmount())
   root = createRoot(container)
