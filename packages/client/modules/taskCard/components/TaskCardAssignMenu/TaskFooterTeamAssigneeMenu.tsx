@@ -4,7 +4,7 @@ import {type PreloadedQuery, useFragment, usePreloadedQuery} from 'react-relay'
 import type {TaskFooterTeamAssigneeMenu_viewerIntegrationsQuery} from '~/__generated__/TaskFooterTeamAssigneeMenu_viewerIntegrationsQuery.graphql'
 import type {TaskFooterTeamAssigneeMenu_task$key} from '../../../../__generated__/TaskFooterTeamAssigneeMenu_task.graphql'
 import type {TaskFooterTeamAssigneeMenuQuery} from '../../../../__generated__/TaskFooterTeamAssigneeMenuQuery.graphql'
-import TeamPickerMenuContent from '../../../../components/TeamPicker/TeamPickerMenuContent'
+import TeamPickerMenuList from '../../../../components/TeamPicker/TeamPickerMenuList'
 import useAtmosphere from '../../../../hooks/useAtmosphere'
 import useMutationProps from '../../../../hooks/useMutationProps'
 import ChangeTaskTeamMutation from '../../../../mutations/ChangeTaskTeamMutation'
@@ -48,7 +48,7 @@ const gqlQuery = graphql`
     viewer {
       id
       teams {
-        ...TeamPickerMenuContent_teams
+        ...TeamPickerMenuList_teams
         id
         name
         teamMembers(sortBy: "preferredName") {
@@ -118,7 +118,7 @@ const TaskFooterTeamAssigneeMenu = (props: Props) => {
   }
 
   return (
-    <TeamPickerMenuContent
+    <TeamPickerMenuList
       header='Move to'
       teamsRef={assignableTeams}
       selectedTeamIds={[teamId]}
