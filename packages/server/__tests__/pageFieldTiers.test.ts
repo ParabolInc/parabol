@@ -125,7 +125,7 @@ test('An outsider sees only the preview fields of an ancestor page', async () =>
   ])
 })
 
-test('Someone who lost access to a page still reads the access request they got for it', async () => {
+const requestAccessThenRemoveCoOwner = async () => {
   const [owner, formerOwner, requester] = await Promise.all([signUp(), signUp(), signUp()])
   const pageId = await createPage(owner.cookie)
   const setRole = async (role: 'owner' | null) => {
@@ -143,7 +143,7 @@ test('Someone who lost access to a page still reads the access request they got 
     expect(res.errors).toBeUndefined()
   }
   await setRole('owner')
-  const requested = await sendPublic({
+  const requestAccessRes = await sendPublic({
     query: `
       mutation RequestPageAccess($pageId: ID!) {
         requestPageAccess(pageId: $pageId, reason: "", role: viewer)
@@ -152,24 +152,40 @@ test('Someone who lost access to a page still reads the access request they got 
     variables: {pageId},
     cookie: requester.cookie
   })
-  expect(requested.errors).toBeUndefined()
+  expect(requestAccessRes.errors).toBeUndefined()
   await setRole(null)
+  return {formerOwner, pageId}
+}
+
+const ACCESS_REQUEST_NODE = `
+  node {
+    __typename
+    ... on NotifyPageAccessRequested {
+      page {
+        id
+        title
+        isSyncedBlock
+      }
+    }
+  }
+`
+
+const accessRequestEdge = (pageId: string) => ({
+  node: {
+    __typename: 'NotifyPageAccessRequested',
+    page: {id: pageId, title: '', isSyncedBlock: false}
+  }
+})
+
+test('Someone who lost access to a page still reads the access request they got for it', async () => {
+  const {formerOwner, pageId} = await requestAccessThenRemoveCoOwner()
   const res = await sendPublic({
     query: `
       query Notifications {
         viewer {
           notifications(first: 5) {
             edges {
-              node {
-                __typename
-                ... on NotifyPageAccessRequested {
-                  page {
-                    id
-                    title
-                    isSyncedBlock
-                  }
-                }
-              }
+              ${ACCESS_REQUEST_NODE}
             }
           }
         }
@@ -178,12 +194,27 @@ test('Someone who lost access to a page still reads the access request they got 
     cookie: formerOwner.cookie
   })
   expect(res.errors).toBeUndefined()
-  expect(res.data.viewer.notifications.edges).toContainEqual({
-    node: {
-      __typename: 'NotifyPageAccessRequested',
-      page: {id: pageId, title: '', isSyncedBlock: false}
-    }
+  expect(res.data.viewer.notifications.edges).toContainEqual(accessRequestEdge(pageId))
+})
+
+test('The Inbox lists the access request for a page the viewer lost access to', async () => {
+  const {formerOwner, pageId} = await requestAccessThenRemoveCoOwner()
+  const res = await sendPublic({
+    query: `
+      query NotificationList {
+        viewer {
+          notificationList(first: 5) {
+            edges {
+              ${ACCESS_REQUEST_NODE}
+            }
+          }
+        }
+      }
+    `,
+    cookie: formerOwner.cookie
   })
+  expect(res.errors).toBeUndefined()
+  expect(res.data.viewer.notificationList.edges).toContainEqual(accessRequestEdge(pageId))
 })
 
 const ACCESS_LIST_USERS = `
