@@ -34,7 +34,7 @@ const EmailPromoteToBillingLeader = (props: Props) => {
 
   return (
     <EmailNotificationTemplate
-      message={`You‘ve been promoted to billing leader for ${orgName}`}
+      message={`You’ve been promoted to billing leader for ${orgName}`}
       notificationRef={notification}
       linkLabel='See organization'
       linkUrl={linkUrl}

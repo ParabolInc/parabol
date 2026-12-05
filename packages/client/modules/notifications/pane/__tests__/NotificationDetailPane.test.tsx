@@ -15,7 +15,10 @@ interface PaneNotification {
   type: string
 }
 
-let mockData: {viewer: {notification: PaneNotification | null}}
+let mockData: {
+  viewer: {organizations: {id: string; name: string}[]; notification: PaneNotification | null}
+}
+let mockPickerViewer: unknown
 
 jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
 jest.mock('react-relay', () => ({
@@ -28,7 +31,10 @@ jest.mock('../../../../mutations/useSetNotificationStatusMutation', () => ({
 }))
 jest.mock('../NotificationDetailPicker', () => ({
   __esModule: true,
-  default: () => <h2>The picked pane</h2>
+  default: ({viewer}: {viewer: unknown}) => {
+    mockPickerViewer = viewer
+    return <h2>The picked pane</h2>
+  }
 }))
 
 const queryRef = {} as PreloadedQuery<NotificationDetailPaneQuery>
@@ -59,7 +65,7 @@ afterEach(() => {
 })
 
 const renderPane = (notification: PaneNotification | null) => {
-  mockData = {viewer: {notification}}
+  mockData = {viewer: {organizations: [{id: 'org1', name: 'Acme'}], notification}}
   act(() => root.render(<NotificationDetailPane queryRef={queryRef} />))
 }
 
@@ -99,8 +105,10 @@ test.each([
   }
 )
 
-test('shows the picked pane for the notification', () => {
+test('shows the picked pane for the notification, with the viewer', () => {
+  mockPickerViewer = undefined
   renderPane({id: 'n1', status: 'READ', type: 'DISCUSSION_MENTIONED'})
+  expect(mockPickerViewer).toBe(mockData.viewer)
   expect(container.firstElementChild!.tagName).toBe('H2')
   expect(container.querySelector('h2')!.textContent).toBe('The picked pane')
   expect(container.textContent).not.toContain('not found')
