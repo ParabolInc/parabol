@@ -1,4 +1,4 @@
-import {getVisibleBreadcrumbAncestors} from '../getVisibleBreadcrumbAncestors'
+import getVisibleBreadcrumbAncestors from '../getVisibleBreadcrumbAncestors'
 
 test('shows up to two ancestors', () => {
   expect(getVisibleBreadcrumbAncestors(['a'])).toEqual({

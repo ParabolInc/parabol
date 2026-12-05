@@ -27,7 +27,7 @@ import {TooltipContent} from '../../../ui/Tooltip/TooltipContent'
 import {TooltipTrigger} from '../../../ui/Tooltip/TooltipTrigger'
 import {GQLID} from '../../../utils/GQLID'
 import {stripPageEmoji} from '../../../utils/getPageEmoji'
-import {getPageIcon} from '../../../utils/getPageIcon'
+import getPageIcon from '../../../utils/getPageIcon'
 import {getBlockDropRefusal} from '../../blockMove/getBlockDropRefusal'
 import {getPageSlug} from '../../getPageSlug'
 

@@ -7,7 +7,7 @@ interface PageIconFlags {
   isCanonical: boolean
 }
 
-export const getPageIcon = (
+const getPageIcon = (
   title: string | null,
   {isDatabase, isCanonical}: PageIconFlags
 ): {emoji: string | null; Icon: IconComponent | null} => {
@@ -16,3 +16,5 @@ export const getPageIcon = (
   if (!isCanonical) return {emoji: null, Icon: FileOpen}
   return {emoji: null, Icon: isDatabase ? Storage : Description}
 }
+
+export default getPageIcon

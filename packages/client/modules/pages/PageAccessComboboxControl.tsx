@@ -3,8 +3,8 @@ import {MenuContent} from '~/ui/Menu/MenuContent'
 import {MenuItem} from '~/ui/Menu/MenuItem'
 import {MenuLabelTrigger} from '~/ui/Menu/MenuLabelTrigger'
 import type {PageRoleEnum} from '../../__generated__/useUpdatePageAccessMutation.graphql'
-import {getPageRoleLabel} from './getPageRoleLabel'
-import {pageRoleOptions} from './pageRoleOptions'
+import getPageRoleLabel from './getPageRoleLabel'
+import pageRoleOptions from './pageRoleOptions'
 
 interface Props {
   canRemove?: boolean

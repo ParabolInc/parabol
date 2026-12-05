@@ -14,7 +14,7 @@ import {getBlockDropRefusal} from '../../tiptap/blockMove/getBlockDropRefusal'
 import {getPageSlug} from '../../tiptap/getPageSlug'
 import {Menu} from '../../ui/Menu/Menu'
 import {MenuItem} from '../../ui/Menu/MenuItem'
-import {getVisibleBreadcrumbAncestors} from './getVisibleBreadcrumbAncestors'
+import getVisibleBreadcrumbAncestors from './getVisibleBreadcrumbAncestors'
 import {PageDropTarget} from './PageDropTarget'
 import {PageNoAccessLock} from './PageNoAccessLock'
 

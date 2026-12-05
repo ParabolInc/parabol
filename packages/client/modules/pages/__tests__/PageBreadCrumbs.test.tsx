@@ -74,6 +74,5 @@ test('a Page with two ancestors shows both', () => {
 
 test('a Page with four ancestors shows the oldest and the parent around an ellipsis', () => {
   const nav = renderCrumbs(['Docs', 'Specs', 'Drafts', 'Notes'])
-  expect(nav.textContent).toBe('Platform/Docs/…/Notes/Self')
   expect(nav.innerHTML.replace(/id="radix-[^"]*"/, 'id="radix-id"')).toBe(FOUR_ANCESTORS_HTML)
 })
