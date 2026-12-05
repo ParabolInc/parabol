@@ -4,11 +4,8 @@ import {type NodeViewProps, NodeViewWrapper} from '@tiptap/react'
 import {useClientQuery} from 'react-relay'
 import {
   Delete as DeleteIcon,
-  Description as DescriptionIcon,
-  FileOpen as FileOpenIcon,
   MoreVert as MoreVertIcon,
-  NorthEast as NorthEastIcon,
-  Storage as StorageIcon
+  NorthEast as NorthEastIcon
 } from '~/ui/icons'
 import pageDropTargetQuery, {
   type PageDropTargetQuery
@@ -29,7 +26,8 @@ import {Tooltip} from '../../../ui/Tooltip/Tooltip'
 import {TooltipContent} from '../../../ui/Tooltip/TooltipContent'
 import {TooltipTrigger} from '../../../ui/Tooltip/TooltipTrigger'
 import {GQLID} from '../../../utils/GQLID'
-import {getPageEmoji, stripPageEmoji} from '../../../utils/getPageEmoji'
+import {stripPageEmoji} from '../../../utils/getPageEmoji'
+import {getPageIcon} from '../../../utils/getPageIcon'
 import {getBlockDropRefusal} from '../../blockMove/getBlockDropRefusal'
 import {getPageSlug} from '../../getPageSlug'
 
@@ -38,14 +36,7 @@ export const PageLinkBlockView = (props: NodeViewProps) => {
   const attrs = node.attrs as PageLinkBlockAttrs
   const {pageCode, title, canonical, database} = attrs
   const pageSlug = getPageSlug(pageCode, title)
-  const emoji = getPageEmoji(title ?? '')
-  const Icon = !emoji
-    ? canonical
-      ? database
-        ? StorageIcon
-        : DescriptionIcon
-      : FileOpenIcon
-    : null
+  const {emoji, Icon} = getPageIcon(title, {isDatabase: !!database, isCanonical: !!canonical})
   const [executeArchive] = useArchivePageMutation()
   const atmosphere = useAtmosphere()
   const data = useClientQuery<PageDropTargetQuery>(pageDropTargetQuery, {})

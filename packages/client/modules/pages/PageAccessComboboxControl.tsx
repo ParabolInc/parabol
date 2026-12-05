@@ -3,6 +3,8 @@ import {MenuContent} from '~/ui/Menu/MenuContent'
 import {MenuItem} from '~/ui/Menu/MenuItem'
 import {MenuLabelTrigger} from '~/ui/Menu/MenuLabelTrigger'
 import type {PageRoleEnum} from '../../__generated__/useUpdatePageAccessMutation.graphql'
+import {getPageRoleLabel} from './getPageRoleLabel'
+import {pageRoleOptions} from './pageRoleOptions'
 
 interface Props {
   canRemove?: boolean
@@ -11,30 +13,9 @@ interface Props {
   noOwner?: boolean
 }
 
-const pageRoles = [
-  {
-    value: 'owner',
-    label: 'Full access',
-    description: 'Share, edit, and comment'
-  },
-  {
-    value: 'editor',
-    label: 'Can edit',
-    description: 'Edit and comment'
-  },
-  {
-    value: 'commenter',
-    label: 'Can comment'
-  },
-  {
-    value: 'viewer',
-    label: 'Can view'
-  }
-] as {value: PageRoleEnum; label: string; description?: string}[]
-
 export const PageAccessComboboxControl = (props: Props) => {
   const {onClick, defaultRole, canRemove, noOwner} = props
-  const roleLabel = pageRoles.find((role) => role.value === defaultRole)!.label
+  const roleLabel = getPageRoleLabel(defaultRole)
   return (
     <Menu
       trigger={
@@ -48,7 +29,7 @@ export const PageAccessComboboxControl = (props: Props) => {
       className='group'
     >
       <MenuContent align='end' sideOffset={4} className='max-h-80'>
-        {pageRoles.map(({value, label, description}) => {
+        {pageRoleOptions.map(({value, label, description}) => {
           if (noOwner && value === 'owner') return null
           return (
             <MenuItem
