@@ -1,14 +1,11 @@
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {PageAccessRequestedPane_notification$key} from '../../../__generated__/PageAccessRequestedPane_notification.graphql'
-import getStrongestRole from '../../../utils/getStrongestRole'
 import getPageAccessRequestState from '../getPageAccessRequestState'
 import NotificationGenericPane from './NotificationGenericPane'
-import NotificationPageExcerptRoot from './NotificationPageExcerptRoot'
+import NotificationPagePreviewSection from './NotificationPagePreviewSection'
 import NotificationPaneSection from './NotificationPaneSection'
 import PageAccessRequestButtons from './PageAccessRequestButtons'
-import PageNoAccessNotice from './PageNoAccessNotice'
-import PagePreviewCard from './PagePreviewCard'
 import PageSharedWith from './PageSharedWith'
 import PageSharingSettingsLink from './PageSharingSettingsLink'
 
@@ -26,11 +23,9 @@ const PageAccessRequestedPane = ({notification: notificationRef}: Props) => {
         page {
           id
           title
-          isSyncedBlock
           deletedAt
           access {
             viewer
-            public
             pendingRequests {
               reason
               user {
@@ -45,7 +40,7 @@ const PageAccessRequestedPane = ({notification: notificationRef}: Props) => {
               }
             }
           }
-          ...PagePreviewCard_page
+          ...NotificationPagePreviewSection_page
           ...PageSharedWith_page
         }
         ...NotificationGenericPane_notification
@@ -58,7 +53,7 @@ const PageAccessRequestedPane = ({notification: notificationRef}: Props) => {
   const secondaryAction =
     requestState.kind === 'pending' ? (
       <PageAccessRequestButtons pageId={page.id} requesterId={requestState.requesterId} />
-    ) : requestState.kind !== 'unanswerable' || requestState.canShare ? (
+    ) : requestState.canShare ? (
       <PageSharingSettingsLink pageId={page.id} title={page.title} />
     ) : null
   return (
@@ -69,20 +64,16 @@ const PageAccessRequestedPane = ({notification: notificationRef}: Props) => {
     >
       {requestState.kind === 'pending' && requestState.reason && (
         <NotificationPaneSection label='Their note'>
-          <p className='m-0 pl-0.5 text-fg-primary text-sm italic leading-[22px]'>
+          <p className='wrap-break-word m-0 pl-0.5 text-fg-primary text-sm italic leading-[22px]'>
             “{requestState.reason}”
           </p>
         </NotificationPaneSection>
       )}
-      <NotificationPaneSection label='The page'>
-        {getStrongestRole(page.access) != null ? (
-          <PagePreviewCard page={page} aside={<PageSharedWith page={page} />}>
-            <NotificationPageExcerptRoot notificationId={id} />
-          </PagePreviewCard>
-        ) : (
-          <PageNoAccessNotice title={page.title} isSyncedBlock={page.isSyncedBlock} />
-        )}
-      </NotificationPaneSection>
+      <NotificationPagePreviewSection
+        page={page}
+        notificationId={id}
+        renderAside={() => <PageSharedWith page={page} />}
+      />
     </NotificationGenericPane>
   )
 }

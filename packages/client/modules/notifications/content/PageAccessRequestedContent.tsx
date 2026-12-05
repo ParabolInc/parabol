@@ -86,7 +86,9 @@ const PageAccessRequestedContent = ({notification: notificationRef, children}: P
     ),
     place: page.title || null,
     action:
-      requestState.kind === 'pending' ? {label: 'Grant view', onAct: () => answer('viewer')} : null,
+      requestState.kind === 'pending'
+        ? {label: 'Grant view', onAct: (onRefused) => answer('viewer', onRefused)}
+        : null,
     ...resolution
   })
 }

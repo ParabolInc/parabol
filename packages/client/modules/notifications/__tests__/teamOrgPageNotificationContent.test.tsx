@@ -368,8 +368,9 @@ test('a pending request offers Grant view, in the row and the pane', () => {
   expect(content.action).toEqual({label: 'Grant view', onAct: expect.any(Function)})
   expect(content.resolvedLabel).toBeUndefined()
   expect(mockUseAnswerPageAccessRequest).toHaveBeenCalledWith('page:9', 'user:riley')
-  getOnAct(content)()
-  expect(mockAnswerPageAccessRequest).toHaveBeenCalledWith('viewer')
+  const onRefused = jest.fn()
+  getOnAct(content)(onRefused)
+  expect(mockAnswerPageAccessRequest).toHaveBeenCalledWith('viewer', onRefused)
 })
 
 test.each([
@@ -451,7 +452,7 @@ test('accepting an invitation runs the mutation the bell runs', () => {
   const {content} = captureNotificationContent((render) => (
     <TeamInvitationContent notification={{} as never}>{render}</TeamInvitationContent>
   ))
-  getOnAct(content)()
+  getOnAct(content)(jest.fn())
   expect(AcceptTeamInvitationMutation).toHaveBeenCalledWith(
     mockAtmosphere,
     {notificationId: 'notification1', invitationToken: 'token1'},
@@ -464,7 +465,7 @@ test('requesting to join runs the mutation the bell runs', () => {
   const {content} = captureNotificationContent((render) => (
     <PromptToJoinOrgContent notification={{} as never}>{render}</PromptToJoinOrgContent>
   ))
-  getOnAct(content)()
+  getOnAct(content)(jest.fn())
   expect(RequestToJoinDomainMutation).toHaveBeenCalledWith(mockAtmosphere, {})
 })
 
@@ -478,7 +479,7 @@ test('reviewing a join request opens the masked review', () => {
   const {content} = captureNotificationContent((render) => (
     <RequestToJoinOrgContent notification={{} as never}>{render}</RequestToJoinOrgContent>
   ))
-  getOnAct(content)()
+  getOnAct(content)(jest.fn())
   expect(openRequestToJoinOrgReview).toHaveBeenCalledWith(mockNavigate, 'request1')
 })
 

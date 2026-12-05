@@ -11,6 +11,8 @@ import sleep from '../../../../utils/sleep'
 import type {NotificationContentRender} from '../../content/NotificationContent'
 import PageAccessRequestedPane from '../PageAccessRequestedPane'
 
+const mockAnswerPageAccessRequest = jest.fn()
+
 jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
 jest.mock('react-relay', () => ({
   ...jest.requireActual('react-relay'),
@@ -28,7 +30,7 @@ jest.mock('../../content/NotificationContentPicker', () => ({
 }))
 jest.mock('../../useAnswerPageAccessRequest', () => ({
   __esModule: true,
-  default: () => [jest.fn(), false]
+  default: () => [mockAnswerPageAccessRequest, false]
 }))
 jest.mock('../../../../mutations/useSetNotificationStatusMutation', () => ({
   __esModule: true,
@@ -80,6 +82,7 @@ afterAll(async () => {
 })
 
 beforeEach(() => {
+  mockAnswerPageAccessRequest.mockReset()
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -183,6 +186,47 @@ test.each([
     expect(sectionLabels()).toEqual(['The page'])
   }
 )
+
+test.each([
+  ['a former owner', {viewer: 'editor'}, {}, false],
+  ['an owner of a Page in the trash', {}, {deletedAt: '2026-06-04T09:00:00'}, false],
+  ['a current owner', {}, {}, true]
+])(
+  'a granted request offers Sharing settings only to an owner of a Page outside the trash (%s)',
+  async (_viewerCase, accessChanges, pageChanges, offersSharingSettings) => {
+    const grantedAccess = {
+      ...answeredAccess,
+      users: [{role: 'viewer', user: {email: 'riley@acme.co'}}],
+      ...accessChanges
+    }
+    await renderPane({...pageChanges, access: grantedAccess})
+    expect(resolvedLine()!.textContent).toBe('Riley Chen can now view Q4 plan')
+    expect(sharingSettingsLink() !== undefined).toBe(offersSharingSettings)
+  }
+)
+
+test('a refused Grant view can be pressed again', async () => {
+  await renderPane({})
+  const grantViewButton = container.querySelector('button')!
+  await act(async () => grantViewButton.click())
+  expect(grantViewButton.getAttribute('aria-disabled')).toBe('true')
+  const [[role, onRefused]] = mockAnswerPageAccessRequest.mock.calls
+  expect(role).toBe('viewer')
+  await act(async () => onRefused())
+  expect(grantViewButton.getAttribute('aria-disabled')).toBe('false')
+  await act(async () => grantViewButton.click())
+  expect(mockAnswerPageAccessRequest).toHaveBeenCalledTimes(2)
+})
+
+test('a long link in the note wraps inside the pane', async () => {
+  const longLinkReason = `See docs.acme.co/${'q4-budget-'.repeat(20)}draft`
+  await renderPane({
+    access: {...pendingAccess, pendingRequests: [{...rileyRequest, reason: longLinkReason}]}
+  })
+  const note = container.querySelector('section p')!
+  expect(note.textContent).toBe(`“${longLinkReason}”`)
+  expect(note.className.split(' ')).toContain('wrap-break-word')
+})
 
 test("shows the lock and no buttons when the Page can't be opened", async () => {
   await renderPane({access: {viewer: null, public: null, pendingRequests: [], users: []}})

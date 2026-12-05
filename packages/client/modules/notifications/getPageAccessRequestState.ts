@@ -4,8 +4,8 @@ import PAGE_ACCESS_REQUEST_DAYS from '../../shared/pageAccessRequestDays'
 
 export type PageAccessRequestState =
   | {kind: 'pending'; requesterId: string; reason: string | null}
-  | {kind: 'granted'; role: PageRoleEnum}
-  | {kind: 'handled'}
+  | {kind: 'granted'; role: PageRoleEnum; canShare: boolean}
+  | {kind: 'handled'; canShare: true}
   | {kind: 'unanswerable'; canShare: boolean}
 
 interface PageAccessRequestNotification {
@@ -27,9 +27,9 @@ const getPageAccessRequestState = (
 ): PageAccessRequestState => {
   const {email, createdAt, page} = notification
   const {viewer, pendingRequests, users} = page.access
-  const grantedUser = users.find(({user}) => user.email === email)
-  if (grantedUser) return {kind: 'granted', role: grantedUser.role}
   const canShare = viewer === 'owner' && !page.deletedAt
+  const grantedUser = users.find(({user}) => user.email === email)
+  if (grantedUser) return {kind: 'granted', role: grantedUser.role, canShare}
   const pendingRequest = canShare
     ? pendingRequests.find(({user}) => user.email === email)
     : undefined
@@ -41,7 +41,9 @@ const getPageAccessRequestState = (
     }
   }
   const requestAge = now - new Date(createdAt).getTime()
-  if (canShare && requestAge <= PAGE_ACCESS_REQUEST_DAYS * ms('1d')) return {kind: 'handled'}
+  if (canShare && requestAge <= PAGE_ACCESS_REQUEST_DAYS * ms('1d')) {
+    return {kind: 'handled', canShare}
+  }
   return {kind: 'unanswerable', canShare}
 }
 
