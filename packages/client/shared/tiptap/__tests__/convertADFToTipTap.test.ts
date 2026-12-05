@@ -133,7 +133,7 @@ describe('convertADFToTipTap', () => {
     })
   })
 
-  test.each<[string, AdfNode, string]>([
+  test.each<[string, AdfNode, string, string[]]>([
     [
       'layoutSection',
       {
@@ -143,7 +143,8 @@ describe('convertADFToTipTap', () => {
           {type: 'layoutColumn', attrs: {width: 50}, content: [paragraph('right')]}
         ]
       },
-      'left\n\nright'
+      'left\n\nright',
+      ['layoutSection', 'layoutColumn']
     ],
     [
       'decisionList',
@@ -158,20 +159,44 @@ describe('convertADFToTipTap', () => {
           }
         ]
       },
-      'Ship it'
+      'Ship it',
+      ['decisionList', 'decisionItem']
     ],
-    ['status', {type: 'status', attrs: {text: 'DONE', color: 'green'}}, ''],
-    ['extension', {type: 'extension', attrs: {extensionKey: 'macro'}}, '']
+    ['status', {type: 'status', attrs: {text: 'DONE', color: 'green'}}, '', ['status']],
+    ['extension', {type: 'extension', attrs: {extensionKey: 'macro'}}, '', ['extension']]
   ])(
-    'keeps the text of an unsupported %s node in a doc the schema accepts',
-    (_label, node, text) => {
-      const tipTapDoc = convertADFToTipTap(doc([paragraph('before'), node]), 'Title')
+    'keeps the text of an unsupported %s node and reports its type once',
+    (_label, node, text, unsupportedTypes) => {
+      const onUnsupportedNodeType = jest.fn()
+      const tipTapDoc = convertADFToTipTap(
+        doc([paragraph('before'), node, node]),
+        'Title',
+        onUnsupportedNodeType
+      )
+      expect(onUnsupportedNodeType.mock.calls).toEqual(unsupportedTypes.map((type) => [type]))
       expect(() => getSchema(serverTipTapExtensions).nodeFromJSON(tipTapDoc).check()).not.toThrow()
       expect(generateText(tipTapDoc, serverTipTapExtensions)).toBe(
-        ['Title', 'before', text].filter(Boolean).join('\n\n')
+        ['Title', 'before', text, text].filter(Boolean).join('\n\n')
       )
     }
   )
+
+  test('reports nothing for node types it converts or drops on purpose', () => {
+    const onUnsupportedNodeType = jest.fn()
+    const media = {type: 'media', attrs: {id: 'made-up-id', type: 'file', collection: ''}}
+    convertADFToTipTap(
+      doc([
+        paragraph('before'),
+        {type: 'mediaSingle', content: [media]},
+        {type: 'blockCard', attrs: {url: 'https://example.com'}},
+        panel('info', [paragraph('inside')]),
+        {type: 'rule'}
+      ]),
+      'Title',
+      onUnsupportedNodeType
+    )
+    expect(onUnsupportedNodeType).not.toHaveBeenCalled()
+  })
 
   test.each([
     ['strong', {type: 'strong'}],
