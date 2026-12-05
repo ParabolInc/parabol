@@ -1,6 +1,7 @@
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {PagePreviewBreadcrumb_page$key} from '../../../__generated__/PagePreviewBreadcrumb_page.graphql'
+import {Autorenew} from '../../../ui/icons'
 import {stripPageEmoji} from '../../../utils/getPageEmoji'
 import getPageIcon from '../../../utils/getPageIcon'
 import getVisibleBreadcrumbAncestors from '../../pages/getVisibleBreadcrumbAncestors'
@@ -31,7 +32,9 @@ const PagePreviewBreadcrumb = ({page: pageRef}: Props) => {
     pageRef
   )
   const {title, isDatabase, isSyncedBlock, ancestors} = page
-  const {emoji, Icon} = getPageIcon(title, {isDatabase: !!isDatabase, isCanonical: true})
+  const {emoji, Icon} = isSyncedBlock
+    ? {emoji: null, Icon: Autorenew}
+    : getPageIcon(title, {isDatabase: !!isDatabase, isCanonical: true})
   const {visibleAncestors, hiddenAncestors} = getVisibleBreadcrumbAncestors(ancestors)
   const [oldestAncestor, parentAncestor] = visibleAncestors
   const leadingCrumbs = [

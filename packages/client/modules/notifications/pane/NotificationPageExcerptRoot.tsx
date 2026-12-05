@@ -1,14 +1,19 @@
-import {Suspense} from 'react'
+import {lazy, Suspense} from 'react'
 import notificationPageExcerptQuery, {
   type NotificationPageExcerptQuery
 } from '../../../__generated__/NotificationPageExcerptQuery.graphql'
 import ErrorBoundary from '../../../components/ErrorBoundary'
 import useQueryLoaderNow from '../../../hooks/useQueryLoaderNow'
-import NotificationPageExcerpt from './NotificationPageExcerpt'
+
+const NotificationPageExcerpt = lazy(
+  () => import(/* webpackChunkName: 'NotificationPageExcerpt' */ './NotificationPageExcerpt')
+)
 
 interface Props {
   notificationId: string
 }
+
+const excerptSpace = <div className='mt-2 h-[22px]' />
 
 const NotificationPageExcerptRoot = ({notificationId}: Props) => {
   const queryRef = useQueryLoaderNow<NotificationPageExcerptQuery>(
@@ -17,9 +22,9 @@ const NotificationPageExcerptRoot = ({notificationId}: Props) => {
     'store-and-network'
   )
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={excerptSpace}>
       <ErrorBoundary fallback={() => null}>
-        {queryRef && <NotificationPageExcerpt queryRef={queryRef} />}
+        {queryRef ? <NotificationPageExcerpt queryRef={queryRef} /> : excerptSpace}
       </ErrorBoundary>
     </Suspense>
   )

@@ -5,9 +5,9 @@ import {createRoot, type Root} from 'react-dom/client'
 import type {PagePreviewCard_page$key} from '../../../../__generated__/PagePreviewCard_page.graphql'
 import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
+import accentTextLinkClassName from '../../../../ui/accentTextLinkClassName'
 import {cn} from '../../../../ui/cn'
 import sleep from '../../../../utils/sleep'
-import idleLinkClassName from '../../../activities/idleLinkClassName'
 import PagePreviewCard from '../PagePreviewCard'
 import paneObjectCardClassName from '../paneObjectCardClassName'
 
@@ -140,7 +140,7 @@ test('says when it was last edited and links to the Page without preloading', as
       'text-xs'
     ])
   )
-  expect(link.className).toContain(cn(idleLinkClassName, 'text-xs'))
+  expect(link.className).toContain(cn(accentTextLinkClassName, 'text-xs'))
 
   await act(async () => {
     link.dispatchEvent(new MouseEvent('mouseover', {bubbles: true}))
