@@ -5,7 +5,7 @@ import getKysely from '../../../../postgres/getKysely'
 import {updatePageAccessTable} from '../../../../postgres/updatePageAccessTable'
 import {CipherId} from '../../../../utils/CipherId'
 import type {GQLContext} from '../../../graphql'
-import type {PageRoleEnum} from '../../resolverTypes'
+import type {PageRoleEnum, PageSubjectEnum} from '../../resolverTypes'
 import updatePageAccess from '../updatePageAccess'
 
 const mockSendEmail = jest.fn(async () => true)
@@ -23,6 +23,8 @@ jest.mock('../../../../utils/publishPageNotification', () => ({
 const pg = getKysely()
 const ownerId = `updatePageAccess|${generateUID()}`
 const requesterId = `updatePageAccessRequester|${generateUID()}`
+const orgId = `updatePageAccessOrg${generateUID()}`
+const teamId = `updatePageAccessTeam${generateUID()}`
 const info = {} as GraphQLResolveInfo
 
 const resolve = updatePageAccess
@@ -56,15 +58,20 @@ const makeLinkedChildPage = async (parentPageId: number) => {
   return id
 }
 
-const setRequesterRole = async (pageId: number, role: PageRoleEnum | null) => {
+const setSubjectRole = async (
+  pageId: number,
+  subjectType: PageSubjectEnum,
+  subjectId: string,
+  role: PageRoleEnum | null
+) => {
   const dataLoader = getNewDataLoader('updatePageAccess.test')
   const context = {authToken: {sub: ownerId}, dataLoader, socketId: 'socket1'} as GQLContext
   await resolve(
     {},
     {
       pageId: CipherId.toClient(pageId, 'page'),
-      subjectType: 'user',
-      subjectId: requesterId,
+      subjectType,
+      subjectId,
       role,
       unlinkApproved: false
     },
@@ -73,6 +80,9 @@ const setRequesterRole = async (pageId: number, role: PageRoleEnum | null) => {
   )
   dataLoader.dispose()
 }
+
+const setRequesterRole = (pageId: number, role: PageRoleEnum | null) =>
+  setSubjectRole(pageId, 'user', requesterId, role)
 
 const requestAccess = (pageId: number, role: PageRoleEnum) =>
   pg.insertInto('PageAccessRequest').values({pageId, userId: requesterId, role}).execute()
@@ -131,10 +141,14 @@ beforeAll(async () => {
       }))
     )
     .execute()
+  await pg.insertInto('Organization').values({id: orgId, name: 'Update Page Access Org'}).execute()
+  await pg.insertInto('Team').values({id: teamId, name: 'Update Page Access Team', orgId}).execute()
 })
 
 afterAll(async () => {
   await pg.deleteFrom('Page').where('userId', '=', ownerId).execute()
+  await pg.deleteFrom('Team').where('id', '=', teamId).execute()
+  await pg.deleteFrom('Organization').where('id', '=', orgId).execute()
   await pg.deleteFrom('User').where('id', 'in', [ownerId, requesterId]).execute()
   await pg.destroy()
 })
@@ -198,4 +212,22 @@ test('denying someone the Page already lists still removes them from it and its 
     effectiveRoles: [],
     pendingRequests: []
   })
+})
+
+test('removing a team the Page does not list still clears it from linked child Pages, as before', async () => {
+  const parentPageId = await makePage()
+  const childPageId = await makeLinkedChildPage(parentPageId)
+  await pg
+    .insertInto('PageTeamAccess')
+    .values({pageId: childPageId, teamId, role: 'viewer'})
+    .execute()
+
+  await setSubjectRole(parentPageId, 'team', teamId, null)
+
+  const teamAccess = await pg
+    .selectFrom('PageTeamAccess')
+    .select('pageId')
+    .where('teamId', '=', teamId)
+    .execute()
+  expect(teamAccess).toEqual([])
 })

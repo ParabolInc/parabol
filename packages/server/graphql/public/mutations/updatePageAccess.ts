@@ -230,13 +230,15 @@ const updatePageAccess: MutationResolvers['updatePageAccess'] = async (
 
   await pg.transaction().execute(async (trx) => {
     if (!role) {
-      const subjectAccessOnPage = await trx
-        .selectFrom(trx.dynamic.table(table).as('t'))
-        .select('role')
-        .where('pageId', '=', dbPageId)
-        .where(trx.dynamic.ref(typeId), '=', nextSubjectId)
-        .executeTakeFirst()
-      if (subjectAccessOnPage) {
+      const isUserUnlistedOnPage =
+        nextSubjectType === 'user' &&
+        !(await trx
+          .selectFrom('PageUserAccess')
+          .select('role')
+          .where('pageId', '=', dbPageId)
+          .where('userId', '=', nextSubjectId)
+          .executeTakeFirst())
+      if (!isUserUnlistedOnPage) {
         await selectDescendantPages(trx, dbPageId)
           .deleteFrom(trx.dynamic.table(table).as('t'))
           .where('pageId', 'in', (qb) => qb.selectFrom('descendants').select('id'))
