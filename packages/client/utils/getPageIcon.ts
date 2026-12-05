@@ -8,7 +8,7 @@ interface PageIconFlags {
 }
 
 const getPageIcon = (
-  title: string | null,
+  title: string | null | undefined,
   {isDatabase, isCanonical}: PageIconFlags
 ): {emoji: string | null; Icon: IconComponent | null} => {
   const emoji = getPageEmoji(title ?? '')
