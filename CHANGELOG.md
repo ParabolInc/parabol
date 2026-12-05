@@ -5,6 +5,52 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 This CHANGELOG follows conventions [outlined here](http://keepachangelog.com/).
 
+## [16.16.0](https://github.com/ParabolInc/parabol/compare/v16.15.1...v16.16.0) (2026-12-05)
+
+
+### Added
+
+* **notifications:** detail panes for archived teams and billing ([#14574](https://github.com/ParabolInc/parabol/issues/14574)) ([ddf15ea](https://github.com/ParabolInc/parabol/commit/ddf15ea7d6072f5376d772eb727adbc951a3cbb0))
+* **notifications:** filter the Inbox by organization, team or Page ([#14553](https://github.com/ParabolInc/parabol/issues/14553)) ([4f51b0e](https://github.com/ParabolInc/parabol/commit/4f51b0ea008632eeaa5e6d0f082759d9b6b1b62a))
+* **notifications:** filter the Inbox by organization, team or Page through the URL ([#14554](https://github.com/ParabolInc/parabol/issues/14554)) ([63767d8](https://github.com/ParabolInc/parabol/commit/63767d8ec3dcf632d766a6ba80ae3d0aba1fddbc))
+* **notifications:** hold an Inbox search in the URL ([#14549](https://github.com/ParabolInc/parabol/issues/14549)) ([3f9c7fe](https://github.com/ParabolInc/parabol/commit/3f9c7feec1d07ec3349cbf5b96a153cde73f9bbd))
+* **notifications:** Inbox sections and Mark all read ([#14548](https://github.com/ParabolInc/parabol/issues/14548)) ([31e645c](https://github.com/ParabolInc/parabol/commit/31e645c7ee3b9d3bb6316cad3079137b1d4fc342))
+* **notifications:** meeting and Team Health detail panes ([#14569](https://github.com/ParabolInc/parabol/issues/14569)) ([1cd8221](https://github.com/ParabolInc/parabol/commit/1cd8221685485ec6811745537140fd24f1dc59a2))
+* **notifications:** removal panes, with removals from several teams grouped ([#14580](https://github.com/ParabolInc/parabol/issues/14580)) ([ba79b7d](https://github.com/ParabolInc/parabol/commit/ba79b7da332acf5ce1afd4df4701752f16aa2be4))
+* **notifications:** search the Inbox ([#14550](https://github.com/ParabolInc/parabol/issues/14550)) ([324ae0d](https://github.com/ParabolInc/parabol/commit/324ae0d2bf7e2972e8d92107fc711a269a36f5c6))
+* **server:** delete the last two deprecated API fields ([#14521](https://github.com/ParabolInc/parabol/issues/14521)) ([7fbb00a](https://github.com/ParabolInc/parabol/commit/7fbb00a2fc906b2928ec48e8272fac041ad48951))
+* **support:** show support conversation changes live in the staff inbox ([#14555](https://github.com/ParabolInc/parabol/issues/14555)) ([52d5506](https://github.com/ParabolInc/parabol/commit/52d550622373afb5cc0c39fe0b274a0190fa4b06))
+* **support:** show typing and staff presence in support conversations ([#14559](https://github.com/ParabolInc/parabol/issues/14559)) ([382f152](https://github.com/ParabolInc/parabol/commit/382f152fcd0b901221362ba8c48b35cdf7a883f6))
+
+
+### Fixed
+
+* **activities:** list only month-old idle meetings and let you open one ([#14577](https://github.com/ParabolInc/parabol/issues/14577)) ([67c7ade](https://github.com/ParabolInc/parabol/commit/67c7ade0fe81b2afaa8984e7c0b81c3dd5533342))
+* **auth:** keep a revoked session revoked ([#14547](https://github.com/ParabolInc/parabol/issues/14547)) ([4f16657](https://github.com/ParabolInc/parabol/commit/4f166577aab65571891e1c3e0bc2697e78612446))
+* **auth:** keep removed accounts signed out ([#14557](https://github.com/ParabolInc/parabol/issues/14557)) ([7cfadd5](https://github.com/ParabolInc/parabol/commit/7cfadd56ca0ec3d7832327f02b92503c372ce7ea))
+* **client:** archive a team from a store that never fetched the viewer's organizations ([#14567](https://github.com/ParabolInc/parabol/issues/14567)) ([957b1e9](https://github.com/ParabolInc/parabol/commit/957b1e9f9e3e4297baacdd3286d142113545549a))
+* **client:** keep the support panel's Add someone text readable on hover in dark ([#14552](https://github.com/ParabolInc/parabol/issues/14552)) ([23c2aaf](https://github.com/ParabolInc/parabol/commit/23c2aaf8770c7045aaf537e62a9b35aba3a42192))
+* **client:** keep the top bar and sidebar up when a dashboard page fails ([#14546](https://github.com/ParabolInc/parabol/issues/14546)) ([bb06bee](https://github.com/ParabolInc/parabol/commit/bb06bee8ca677580ce404ac63fe9e4bfe0a79bf5))
+* **client:** land a shown page's refresh after a reconnect all at once ([#14568](https://github.com/ParabolInc/parabol/issues/14568)) ([16d7888](https://github.com/ParabolInc/parabol/commit/16d78880275ecdcd344647e91c0829dc6b137e48))
+* **demo:** pick the demo invite dialog by meeting id, not by URL ([#14565](https://github.com/ParabolInc/parabol/issues/14565)) ([a15f935](https://github.com/ParabolInc/parabol/commit/a15f9355de15f1305bf92240179ac7937d23a623))
+* **server:** ask to sign in again when Microsoft refuses a sign-in code, without logging it ([#14561](https://github.com/ParabolInc/parabol/issues/14561)) ([837ba50](https://github.com/ParabolInc/parabol/commit/837ba50c3b706dc40a9a41fac736557ee1f30fbf))
+* **server:** check the team behind tasks, meetings and team members ([#14482](https://github.com/ParabolInc/parabol/issues/14482)) ([4cdc4be](https://github.com/ParabolInc/parabol/commit/4cdc4be29f7c78c881087095e3d09e579cb83be9))
+* **server:** end an invite link when its creator can no longer invite ([#14478](https://github.com/ParabolInc/parabol/issues/14478)) ([fbea5fe](https://github.com/ParabolInc/parabol/commit/fbea5feefc980f47ab8a0d8fe0b700ad7f03ad1e))
+* **server:** find when a team last met with one aggregate query ([#14570](https://github.com/ParabolInc/parabol/issues/14570)) ([138cb28](https://github.com/ParabolInc/parabol/commit/138cb28f09b5ffea4cf7a953ba19714f212be091))
+* **server:** keep emoji whole when cutting issue excerpts for AI drafts ([#14563](https://github.com/ParabolInc/parabol/issues/14563)) ([74a93c6](https://github.com/ParabolInc/parabol/commit/74a93c6b40561c425618ef2cac991607d670f9d6))
+* **server:** load a retro's discussion stage when its meeting has no prompts from its time ([#14562](https://github.com/ParabolInc/parabol/issues/14562)) ([1141b72](https://github.com/ParabolInc/parabol/commit/1141b72dec2e2dfb9d94341178c17376427d28d0))
+* **server:** run the autogroup column drop after the embeddings migration ([#14571](https://github.com/ParabolInc/parabol/issues/14571)) ([6870324](https://github.com/ParabolInc/parabol/commit/68703242e895e8440a1deb4ff11f5c5ec37d4e60))
+* **server:** stop expired and archived-team invitations from being used ([#14485](https://github.com/ParabolInc/parabol/issues/14485)) ([4065556](https://github.com/ParabolInc/parabol/commit/40655565793b1524e579390433b1fe246245e2dc))
+* **server:** tell client errors apart by the file that threw ([#14572](https://github.com/ParabolInc/parabol/issues/14572)) ([a54f941](https://github.com/ParabolInc/parabol/commit/a54f941bd36224a0f78ba381028f6fa93eeef4ab))
+* **server:** tell the team about members auto-join and SCIM add ([#14573](https://github.com/ParabolInc/parabol/issues/14573)) ([310b07c](https://github.com/ParabolInc/parabol/commit/310b07c4080d200a81097082b6cfaddce70abc05))
+* **server:** update open sockets when someone loses access or signs out ([#14490](https://github.com/ParabolInc/parabol/issues/14490)) ([9b80a69](https://github.com/ParabolInc/parabol/commit/9b80a69c1916e9bf23a86e8f3f644fbb282692bd))
+* **server:** upgrade samlify and check each SAML response's recipient ([#14487](https://github.com/ParabolInc/parabol/issues/14487)) ([c9969fb](https://github.com/ParabolInc/parabol/commit/c9969fbcd7ac4450dec41857e5b1c848a1c0aa06))
+
+
+### Changed
+
+* **server:** drop NewMeeting.autogroupReflectionGroups ([#14520](https://github.com/ParabolInc/parabol/issues/14520)) ([705a2bd](https://github.com/ParabolInc/parabol/commit/705a2bd97d26d1512c5f2e7ec300bc637c9a6705))
+
 ## [16.15.1](https://github.com/ParabolInc/parabol/compare/v16.15.0...v16.15.1) (2026-12-04)
 
 
