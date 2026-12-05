@@ -18,12 +18,14 @@ import keepNotificationsArrival from '../keepNotificationsArrival'
 import NotificationsPage from '../NotificationsPage'
 import useMarkReadAfterDwell, {READ_DWELL_MS} from '../pane/useMarkReadAfterDwell'
 import type {InboxNotification} from '../useInboxNotifications'
+import makeInboxNotification from './makeInboxNotification'
 import pressLetterKey from './pressLetterKey'
 
 const mockBreakpoint = {isWide: true, listeners: new Set<() => void>()}
 const mockPaneMounts: string[] = []
 const mockInbox = {
   notifications: [] as InboxNotification[],
+  viewerTeamIds: new Set<string>(),
   leftTeamNotificationIds: new Set<string>(),
   listeners: new Set<() => void>()
 }
@@ -77,7 +79,7 @@ jest.mock('../useInboxNotifications', () => ({
     return {
       notifications,
       unreadNotificationCount: notifications.filter(({status}) => status === 'UNREAD').length,
-      viewerTeamIds: new Set(),
+      viewerTeamIds: mockInbox.viewerTeamIds,
       leftTeamNotificationIds: mockInbox.leftTeamNotificationIds,
       hasMoreThanCap: false,
       newestLoadedCreatedAt: twoHoursAgo
@@ -155,20 +157,15 @@ afterEach(async () => {
   container.remove()
 })
 
-const makeNotification = (
-  id: string,
-  status: NotificationStatusEnum,
-  searchText = ''
-): InboxNotification => ({
-  id,
-  status,
-  searchText,
-  notificationRef: {
-    id,
-    status,
-    createdAt: twoHoursAgo
-  } as unknown as NotificationListRow_notification$key
-})
+const makeNotification = (id: string, status: NotificationStatusEnum, searchText = '') =>
+  makeInboxNotification(id, status, {
+    searchText,
+    notificationRef: {
+      id,
+      status,
+      createdAt: twoHoursAgo
+    } as unknown as NotificationListRow_notification$key
+  })
 
 const mixedNotifications = [
   makeNotification('n1', 'READ'),

@@ -12,11 +12,9 @@ import {
   Store,
   type Variables
 } from 'relay-runtime'
-import type {NotificationListRow_notification$key} from '../../../__generated__/NotificationListRow_notification.graphql'
-import type {NotificationStatusEnum} from '../../../__generated__/useInboxNotifications_viewer.graphql'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
 import MarkAllReadButton from '../MarkAllReadButton'
-import type {InboxNotification} from '../useInboxNotifications'
+import makeInboxNotification from './makeInboxNotification'
 
 jest.mock('babel-plugin-relay/macro', () => ({
   __esModule: true,
@@ -51,13 +49,6 @@ afterEach(async () => {
   container.remove()
 })
 
-const makeNotification = (id: string, status: NotificationStatusEnum): InboxNotification => ({
-  id,
-  status,
-  searchText: '',
-  notificationRef: {id} as unknown as NotificationListRow_notification$key
-})
-
 const createEnvironmentAwaitingServer = () => {
   let answerServer: (response: GraphQLResponse) => void = () => {}
   const fetchFn = jest.fn(
@@ -84,7 +75,7 @@ test('a filtered mark changes nothing until the server answers', async () => {
       <RelayEnvironmentProvider environment={environment}>
         <MarkAllReadButton
           isFiltered
-          displayedNotifications={[makeNotification('n2', 'UNREAD')]}
+          displayedNotifications={[makeInboxNotification('n2', 'UNREAD')]}
           newestLoadedCreatedAt='2026-12-03T10:00:00.000Z'
           onMarkStarted={onMarkStarted}
           onMarked={onMarked}

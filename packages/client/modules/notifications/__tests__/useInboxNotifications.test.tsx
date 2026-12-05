@@ -4,6 +4,7 @@ import {createRoot, type Root} from 'react-dom/client'
 import type {useInboxNotifications_viewer$key} from '../../../__generated__/useInboxNotifications_viewer.graphql'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
 import type {NotificationFacets} from '../getNotificationFacets'
+import type {NotificationScope} from '../getNotificationScope'
 import useInboxNotifications from '../useInboxNotifications'
 
 let mockViewer: object
@@ -52,7 +53,7 @@ const readInbox = async (viewer: object) => {
 
 const toEdge = (node: object | null) => ({node})
 
-const noMeetingTeam: NotificationFacets = {meetingTeamId: null, searchText: ''}
+const noMeetingTeam: NotificationFacets = {meetingTeamId: null, searchText: '', scope: null}
 const noTeams: {id: string}[] = []
 const singlePage = {hasNextPage: false}
 
@@ -62,7 +63,7 @@ const meetingNotificationNodes = [
     status: 'UNREAD',
     type: 'DISCUSSION_MENTIONED',
     createdAt: '2026-12-03T10:00:00.000Z',
-    facets: {meetingTeamId: 'team2', searchText: ''}
+    facets: {meetingTeamId: 'team2', searchText: '', scope: null}
   },
   {
     id: 'n2',
@@ -76,7 +77,7 @@ const meetingNotificationNodes = [
     status: 'READ',
     type: 'MEETING_STAGE_TIME_LIMIT_END',
     createdAt: '2026-12-01T10:00:00.000Z',
-    facets: {meetingTeamId: 'team1', searchText: ''}
+    facets: {meetingTeamId: 'team1', searchText: '', scope: null}
   }
 ]
 
@@ -290,14 +291,18 @@ test('carries each row’s search text', async () => {
           status: 'UNREAD',
           type: 'RESPONSE_MENTIONED',
           createdAt: '2026-12-03T10:00:00.000Z',
-          facets: {meetingTeamId: 'team1', searchText: 'Lee Park\nDaily Standup\nC Team'}
+          facets: {
+            meetingTeamId: 'team1',
+            searchText: 'Lee Park\nDaily Standup\nC Team',
+            scope: null
+          }
         },
         {
           id: 'n2',
           status: 'READ',
           type: 'PROMPT_TO_JOIN_ORG',
           createdAt: '2026-12-02T10:00:00.000Z',
-          facets: {meetingTeamId: null, searchText: 'acme.co'}
+          facets: {meetingTeamId: null, searchText: 'acme.co', scope: null}
         }
       ].map(toEdge),
       pageInfo: singlePage
@@ -306,5 +311,37 @@ test('carries each row’s search text', async () => {
   expect(notifications.map(({id, searchText}) => [id, searchText])).toEqual([
     ['n1', 'Lee Park\nDaily Standup\nC Team'],
     ['n2', 'acme.co']
+  ])
+})
+
+test('carries each row’s scope', async () => {
+  const cTeamScope: NotificationScope = {kind: 'team', option: {id: 'team1', name: 'C Team'}}
+  const joinScope: NotificationScope = {kind: 'organization', option: null}
+  const {notifications} = await readInbox({
+    unreadNotificationCount: 2,
+    teams: [{id: 'team1'}],
+    notificationList: {
+      edges: [
+        {
+          id: 'n1',
+          status: 'UNREAD',
+          type: 'RESPONSE_MENTIONED',
+          createdAt: '2026-12-03T10:00:00.000Z',
+          facets: {meetingTeamId: 'team1', searchText: '', scope: cTeamScope}
+        },
+        {
+          id: 'n2',
+          status: 'READ',
+          type: 'PROMPT_TO_JOIN_ORG',
+          createdAt: '2026-12-02T10:00:00.000Z',
+          facets: {meetingTeamId: null, searchText: '', scope: joinScope}
+        }
+      ].map(toEdge),
+      pageInfo: singlePage
+    }
+  })
+  expect(notifications.map(({id, scope}) => [id, scope])).toEqual([
+    ['n1', cTeamScope],
+    ['n2', joinScope]
   ])
 })

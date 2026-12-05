@@ -3,14 +3,13 @@ import * as RadixTooltip from '@radix-ui/react-tooltip'
 import {RouterProvider} from '@tanstack/react-router'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
-import type {NotificationListRow_notification$key} from '../../../__generated__/NotificationListRow_notification.graphql'
-import type {NotificationStatusEnum} from '../../../__generated__/useInboxNotifications_viewer.graphql'
 import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
 import sleep from '../../../utils/sleep'
 import NotificationsInboxColumn from '../NotificationsInboxColumn'
 import type {InboxView} from '../useInbox'
 import type {InboxNotification} from '../useInboxNotifications'
+import makeInboxNotification from './makeInboxNotification'
 
 jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
 jest.mock('../../../hooks/useAtmosphere', () => ({
@@ -53,17 +52,12 @@ afterEach(async () => {
   container.remove()
 })
 
-const makeNotification = (id: string, status: NotificationStatusEnum): InboxNotification => ({
-  id,
-  status,
-  searchText: '',
-  notificationRef: {id} as unknown as NotificationListRow_notification$key
-})
-
 const makeInbox = (query: string, unread: readonly InboxNotification[]): InboxView => ({
   unreadNotificationCount: 1,
-  filters: {query},
+  filters: {query, scope: {kind: 'all'}},
   isFiltered: query !== '',
+  filteredByLabel: `Filtered by “${query}”`,
+  scopeOptionsByKind: {organization: [], team: [], page: []},
   refineInbox: jest.fn(),
   clearInboxFilters,
   sections: {unread, read: []},
@@ -75,7 +69,7 @@ const makeInbox = (query: string, unread: readonly InboxNotification[]): InboxVi
   releaseHeldUnreadIds: jest.fn()
 })
 
-const renderColumn = async (query: string, unread = [makeNotification('n2', 'UNREAD')]) => {
+const renderColumn = async (query: string, unread = [makeInboxNotification('n2', 'UNREAD')]) => {
   const router = createTestRouter({
     routes: {
       '/notifications': (
@@ -198,6 +192,6 @@ test('Clear search and filters hands focus to the toggle while the panel is clos
 })
 
 test('tells the list what the search is', async () => {
-  await renderColumn('Ana', [makeNotification('n2', 'UNREAD')])
+  await renderColumn('Ana', [makeInboxNotification('n2', 'UNREAD')])
   expect(container.querySelector('[role=status]')!.textContent).toBe('1 result for “Ana”')
 })

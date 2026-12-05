@@ -1,11 +1,13 @@
 import graphql from 'babel-plugin-relay/macro'
 import {readInlineData} from 'relay-runtime'
 import type {getNotificationFacets_notification$key} from '../../__generated__/getNotificationFacets_notification.graphql'
+import getNotificationScope, {type NotificationScope} from './getNotificationScope'
 import getNotificationSearchText from './getNotificationSearchText'
 
 export interface NotificationFacets {
   meetingTeamId: string | null
   searchText: string
+  scope: NotificationScope | null
 }
 
 const getNotificationFacets = (
@@ -78,6 +80,7 @@ const getNotificationFacets = (
             }
           }
           team {
+            id
             name
           }
         }
@@ -86,6 +89,7 @@ const getNotificationFacets = (
             preferredName
           }
           team {
+            id
             name
           }
         }
@@ -94,6 +98,7 @@ const getNotificationFacets = (
             preferredName
           }
           team {
+            id
             name
           }
         }
@@ -104,16 +109,19 @@ const getNotificationFacets = (
             }
           }
           team {
+            id
             name
           }
         }
         ... on NotifyPromoteToOrgLeader {
           organization {
+            id
             name
           }
         }
         ... on NotifyPaymentRejected {
           organization {
+            id
             name
           }
         }
@@ -127,6 +135,7 @@ const getNotificationFacets = (
         ... on NotifyPageAccessGranted {
           ownerName
           page {
+            id
             title
           }
         }
@@ -134,6 +143,7 @@ const getNotificationFacets = (
           name
           email
           page {
+            id
             title
           }
         }
@@ -142,15 +152,16 @@ const getNotificationFacets = (
     notificationRef
   )
   const searchText = getNotificationSearchText(notification)
+  const scope = getNotificationScope(notification)
   switch (notification.__typename) {
     case 'NotificationMeetingStageTimeLimitEnd':
     case 'NotifyTeamHealthResponseDue':
     case 'NotifyDiscussionMentioned':
     case 'NotifyResponseMentioned':
     case 'NotifyResponseReplied':
-      return {meetingTeamId: notification.meeting.team.id, searchText}
+      return {meetingTeamId: notification.meeting.team.id, searchText, scope}
     default:
-      return {meetingTeamId: null, searchText}
+      return {meetingTeamId: null, searchText, scope}
   }
 }
 

@@ -43,7 +43,23 @@ test('carries the names the notification shows as its search text', () => {
   expect(getNotificationFacets(notificationRef).searchText).toBe('Dana Lee\nPlatform')
 })
 
-test('a type the reader doesn’t know has no meeting team and no search text', () => {
+test('carries the scope the notification’s ids name', () => {
+  const notificationRef = toNotificationRef({
+    __typename: 'NotifyKickedOut',
+    evictor: {preferredName: 'Dana Lee'},
+    team: {id: 'team2', name: 'Platform'}
+  })
+  expect(getNotificationFacets(notificationRef).scope).toEqual({
+    kind: 'team',
+    option: {id: 'team2', name: 'Platform'}
+  })
+})
+
+test('a type the reader doesn’t know has no meeting team, search text or scope', () => {
   const notificationRef = toNotificationRef({__typename: '%other'})
-  expect(getNotificationFacets(notificationRef)).toEqual({meetingTeamId: null, searchText: ''})
+  expect(getNotificationFacets(notificationRef)).toEqual({
+    meetingTeamId: null,
+    searchText: '',
+    scope: null
+  })
 })

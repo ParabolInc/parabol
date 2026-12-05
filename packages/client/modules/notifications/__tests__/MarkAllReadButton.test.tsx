@@ -1,11 +1,10 @@
 import '../../../tiptap/extensions/__tests__/installHappyDom'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
-import type {NotificationListRow_notification$key} from '../../../__generated__/NotificationListRow_notification.graphql'
-import type {NotificationStatusEnum} from '../../../__generated__/useInboxNotifications_viewer.graphql'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
 import MarkAllReadButton from '../MarkAllReadButton'
 import type {InboxNotification} from '../useInboxNotifications'
+import makeInboxNotification from './makeInboxNotification'
 
 const mockExecute = jest.fn()
 let mockSubmitting = false
@@ -39,13 +38,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount())
   container.remove()
-})
-
-const makeNotification = (id: string, status: NotificationStatusEnum): InboxNotification => ({
-  id,
-  status,
-  searchText: '',
-  notificationRef: {id} as unknown as NotificationListRow_notification$key
 })
 
 interface RenderOptions {
@@ -171,10 +163,10 @@ test('shows its text in the primary color wherever it shows the hover fill', asy
 })
 
 const searchedNotifications = [
-  makeNotification('n2', 'UNREAD'),
-  makeNotification('n4', 'READ'),
-  makeNotification('n3', 'UNREAD'),
-  makeNotification('n1', 'READ')
+  makeInboxNotification('n2', 'UNREAD'),
+  makeInboxNotification('n4', 'READ'),
+  makeInboxNotification('n3', 'UNREAD'),
+  makeInboxNotification('n1', 'READ')
 ]
 
 test('while searching, marks only the shown unread notifications', async () => {
@@ -194,7 +186,7 @@ test('while searching, marks only the shown unread notifications', async () => {
 
 test('caps a filtered mark at 500 ids', async () => {
   const shownUnreadNotifications = Array.from({length: 501}, (_, index) =>
-    makeNotification(`n${index}`, 'UNREAD')
+    makeInboxNotification(`n${index}`, 'UNREAD')
   )
   await clickAndGetCompletion({isFiltered: true, displayedNotifications: shownUnreadNotifications})
   const [{variables}] = mockExecute.mock.calls[0]!
@@ -206,7 +198,10 @@ test('caps a filtered mark at 500 ids', async () => {
 
 test('an unfiltered mark releases every shown row once it lands', async () => {
   const onCompleted = await clickAndGetCompletion({
-    displayedNotifications: [makeNotification('n2', 'UNREAD'), makeNotification('n1', 'READ')]
+    displayedNotifications: [
+      makeInboxNotification('n2', 'UNREAD'),
+      makeInboxNotification('n1', 'READ')
+    ]
   })
   onCompleted({}, null)
   expect(onMarked).toHaveBeenCalledWith(['n2', 'n1'])
@@ -214,14 +209,14 @@ test('an unfiltered mark releases every shown row once it lands', async () => {
 
 test('a filtered mark releases the ids it sent and the shown rows already read, none past 500', async () => {
   const shownUnreadNotifications = Array.from({length: 501}, (_, index) =>
-    makeNotification(`n${index}`, 'UNREAD')
+    makeInboxNotification(`n${index}`, 'UNREAD')
   )
   const onCompleted = await clickAndGetCompletion({
     isFiltered: true,
     displayedNotifications: [
       ...shownUnreadNotifications,
-      makeNotification('read1', 'READ'),
-      makeNotification('clicked1', 'CLICKED')
+      makeInboxNotification('read1', 'READ'),
+      makeInboxNotification('clicked1', 'CLICKED')
     ]
   })
   onCompleted({}, null)

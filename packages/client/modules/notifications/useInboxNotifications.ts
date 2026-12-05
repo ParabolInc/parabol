@@ -8,11 +8,13 @@ import type {
 } from '../../__generated__/useInboxNotifications_viewer.graphql'
 import SHOWN_NOTIFICATION_TYPES from './content/shownNotificationTypes'
 import getNotificationFacets from './getNotificationFacets'
+import type {NotificationScope} from './getNotificationScope'
 
 export interface InboxNotification {
   id: string
   status: NotificationStatusEnum
   searchText: string
+  scope: NotificationScope | null
   notificationRef: NotificationListRow_notification$key
 }
 
@@ -52,12 +54,12 @@ const useInboxNotifications = (viewerRef: useInboxNotifications_viewer$key) => {
     const droppedNotificationIds = new Set<string>()
     const visibleNotifications = notificationList.edges.flatMap(({node}): InboxNotification[] => {
       if (!node || !SHOWN_NOTIFICATION_TYPES.has(node.type)) return []
-      const {meetingTeamId, searchText} = getNotificationFacets(node)
+      const {meetingTeamId, searchText, scope} = getNotificationFacets(node)
       if (meetingTeamId && !viewerTeamIds.has(meetingTeamId)) {
         droppedNotificationIds.add(node.id)
         return []
       }
-      return [{id: node.id, status: node.status, searchText, notificationRef: node}]
+      return [{id: node.id, status: node.status, searchText, scope, notificationRef: node}]
     })
     return {notifications: visibleNotifications, leftTeamNotificationIds: droppedNotificationIds}
   }, [notificationList, viewerTeamIds])

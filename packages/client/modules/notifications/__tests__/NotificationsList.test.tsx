@@ -1,14 +1,12 @@
 import '../../../tiptap/extensions/__tests__/installHappyDom'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
-import type {NotificationListRow_notification$key} from '../../../__generated__/NotificationListRow_notification.graphql'
-import type {NotificationStatusEnum} from '../../../__generated__/useInboxNotifications_viewer.graphql'
 import useRefreshInterval from '../../../hooks/useRefreshInterval'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
 import {MIN} from '../../../utils/date/relativeDate'
 import type {InboxSections} from '../getInboxSections'
 import NotificationsList from '../NotificationsList'
-import type {InboxNotification} from '../useInboxNotifications'
+import makeInboxNotification from './makeInboxNotification'
 
 interface RowProps {
   notification: {id: string}
@@ -58,16 +56,6 @@ afterEach(async () => {
   container.remove()
 })
 
-const makeNotification = (
-  id: string,
-  status: NotificationStatusEnum = 'UNREAD'
-): InboxNotification => ({
-  id,
-  status,
-  searchText: '',
-  notificationRef: {id} as unknown as NotificationListRow_notification$key
-})
-
 interface RenderOptions {
   sections: InboxSections
   selectedId?: string | null
@@ -108,8 +96,8 @@ const getHeadingTexts = () => getHeadings().map(({textContent}) => textContent)
 const getLists = () => Array.from(container.querySelectorAll('ul'))
 
 const unreadAndReadSections: InboxSections = {
-  unread: [makeNotification('n1'), makeNotification('n2')],
-  read: [makeNotification('n3', 'READ')]
+  unread: [makeInboxNotification('n1'), makeInboxNotification('n2')],
+  read: [makeInboxNotification('n3', 'READ')]
 }
 
 test('draws one row per notification, newest first, with one shared clock', async () => {
@@ -137,8 +125,8 @@ test('draws each section’s rows as the items of its own list', async () => {
 test('marks the selected row', async () => {
   const rows = await renderList({
     sections: {
-      unread: [makeNotification('n1')],
-      read: [makeNotification('n2', 'READ'), makeNotification('n3', 'READ')]
+      unread: [makeInboxNotification('n1')],
+      read: [makeInboxNotification('n2', 'READ'), makeInboxNotification('n3', 'READ')]
     },
     selectedId: 'n2'
   })
@@ -147,7 +135,7 @@ test('marks the selected row', async () => {
 
 test('marks no row when nothing is selected', async () => {
   const rows = await renderList({
-    sections: {unread: [makeNotification('n1')], read: [makeNotification('n2', 'READ')]},
+    sections: {unread: [makeInboxNotification('n1')], read: [makeInboxNotification('n2', 'READ')]},
     selectedId: null
   })
   expect(rows.map((row) => row.dataset.selected)).toEqual(['false', 'false'])
@@ -155,7 +143,7 @@ test('marks no row when nothing is selected', async () => {
 
 test.each([true, false])('passes isWide=%s to every row as replace', async (isWide) => {
   const rows = await renderList({
-    sections: {unread: [makeNotification('n1')], read: [makeNotification('n2', 'READ')]},
+    sections: {unread: [makeInboxNotification('n1')], read: [makeInboxNotification('n2', 'READ')]},
     isWide
   })
   expect(rows.map((row) => row.dataset.replace)).toEqual([String(isWide), String(isWide)])
@@ -173,22 +161,22 @@ test('draws Unread with its count, then Read · last 30 days', async () => {
 
 test('counts only unread rows in the Unread heading, and drops the count at none', async () => {
   await renderList({
-    sections: {unread: [makeNotification('u1'), makeNotification('h1', 'READ')], read: []}
+    sections: {unread: [makeInboxNotification('u1'), makeInboxNotification('h1', 'READ')], read: []}
   })
   expect(getHeadingTexts()).toEqual(['Unread · 1'])
-  await renderList({sections: {unread: [makeNotification('h1', 'READ')], read: []}})
+  await renderList({sections: {unread: [makeInboxNotification('h1', 'READ')], read: []}})
   expect(getHeadingTexts()).toEqual(['Unread'])
 })
 
 test('leaves out a section with no rows', async () => {
   const readOnlyRows = await renderList({
-    sections: {unread: [], read: [makeNotification('r1', 'READ')]}
+    sections: {unread: [], read: [makeInboxNotification('r1', 'READ')]}
   })
   expect(getHeadingTexts()).toEqual(['Read · last 30 days'])
   expect(getLists()).toHaveLength(1)
   expect(readOnlyRows.map((row) => row.dataset.row)).toEqual(['r1'])
   const unreadOnlyRows = await renderList({
-    sections: {unread: [makeNotification('u1')], read: []}
+    sections: {unread: [makeInboxNotification('u1')], read: []}
   })
   expect(getHeadingTexts()).toEqual(['Unread · 1'])
   expect(getLists()).toHaveLength(1)
@@ -236,7 +224,7 @@ const getResultsStatus = () => container.querySelector('[role=status]')!
 
 test('announces how many results a search found', async () => {
   await renderList({
-    sections: {unread: [makeNotification('n2')], read: [makeNotification('n3', 'READ')]},
+    sections: {unread: [makeInboxNotification('n2')], read: [makeInboxNotification('n3', 'READ')]},
     query: 'Ana'
   })
   const resultsStatus = getResultsStatus()

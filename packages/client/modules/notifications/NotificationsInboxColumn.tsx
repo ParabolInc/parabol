@@ -1,6 +1,5 @@
 import {useEffect, useId, useRef, useState} from 'react'
 import {cn} from '../../ui/cn'
-import getInboxFilteredByLabel from './getInboxFilteredByLabel'
 import InboxFilteredBy from './InboxFilteredBy'
 import InboxFilterPanel from './InboxFilterPanel'
 import NotificationsList from './NotificationsList'
@@ -15,7 +14,7 @@ interface Props {
 }
 
 const NotificationsInboxColumn = ({inbox, selectedId, isWide}: Props) => {
-  const {filters, isFiltered, clearInboxFilters} = inbox
+  const {filters, isFiltered, filteredByLabel, clearInboxFilters} = inbox
   const [isFilterPanelOpen, setIsFilterPanelOpen] = useState(false)
   const filterPanelId = useId()
   const filterToggleRef = useRef<HTMLButtonElement>(null)
@@ -46,7 +45,7 @@ const NotificationsInboxColumn = ({inbox, selectedId, isWide}: Props) => {
         <InboxFilterPanel panelId={filterPanelId} searchInputRef={searchInputRef} />
       )}
       {isFiltered && !isFilterPanelOpen && (
-        <InboxFilteredBy label={getInboxFilteredByLabel(filters)} onClear={clearFilters} />
+        <InboxFilteredBy label={filteredByLabel} onClear={clearFilters} />
       )}
       <div
         role='tabpanel'
