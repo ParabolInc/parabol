@@ -167,6 +167,27 @@ test('reads as marked done whoever marked it', () => {
   expect(content.action).toEqual({label: 'Open C Team’s tasks', href: '/team/team1/tasks'})
 })
 
+test.each([
+  ['stuck', [], undefined, '/team/team1/tasks'],
+  ['future', [], undefined, '/team/team1/tasks'],
+  ['done', ['archived'], 'Marked done', '/team/team1/archive']
+])(
+  'reads as marked done only once the task is done (%s, tags %j)',
+  (status, tags, expectedResolvedLabel, expectedHref) => {
+    mockFragmentData = {
+      involvement: 'ASSIGNEE',
+      changeAuthor: {user: {preferredName: 'Sam Kim', picture: null}},
+      team: {id: 'team1', name: 'C Team'},
+      task: {id: 'task1', tags, status}
+    }
+    const {content} = captureNotificationContent((render) => (
+      <TaskInvolvesContent notification={{} as never}>{render}</TaskInvolvesContent>
+    ))
+    expect(content.resolvedLabel).toBe(expectedResolvedLabel)
+    expect(content.action).toEqual({label: 'Open C Team’s tasks', href: expectedHref})
+  }
+)
+
 const teamHealthReminderMeeting = {
   id: 'm1',
   name: 'Team Health · November',
