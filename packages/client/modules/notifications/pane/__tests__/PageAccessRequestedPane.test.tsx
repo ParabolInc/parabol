@@ -1,7 +1,7 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
 import {RouterProvider} from '@tanstack/react-router'
 import ms from 'ms'
-import {act, type ReactNode} from 'react'
+import {act, type ReactNode, useState} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import type {PageAccessRequestedPane_notification$key} from '../../../../__generated__/PageAccessRequestedPane_notification.graphql'
 import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
@@ -60,10 +60,14 @@ jest.mock('../NotificationPageExcerptRoot', () => ({
 }))
 jest.mock('../PageAccessRequestButtons', () => ({
   __esModule: true,
-  default: ({pageId, requesterId}: {pageId: string; requesterId: string}) =>
-    jest
-      .requireActual('react')
-      .createElement('div', {'data-answer-buttons': `${pageId} ${requesterId}`})
+  default: ({pageId, requesterId}: {pageId: string; requesterId: string}) => {
+    const {createElement} = jest.requireActual('react')
+    return createElement(
+      'div',
+      {'data-answer-buttons': `${pageId} ${requesterId}`},
+      createElement('button', {type: 'button'}, 'Deny')
+    )
+  }
 }))
 
 const frozenNow = new Date('2026-06-04T12:00:00').getTime()
@@ -101,8 +105,8 @@ const rileyRequest = {
 const pendingAccess = {viewer: 'owner', public: null, pendingRequests: [rileyRequest], users: []}
 const answeredAccess = {...pendingAccess, pendingRequests: []}
 
-const renderPane = async (pageChanges: object, requestChanges: object = {}) => {
-  const notification = {
+const makeNotification = (pageChanges: object, requestChanges: object = {}) =>
+  ({
     id: 'notification1',
     createdAt: '2026-06-04T07:00:00',
     name: 'Riley Chen',
@@ -118,9 +122,19 @@ const renderPane = async (pageChanges: object, requestChanges: object = {}) => {
       access: pendingAccess,
       ...pageChanges
     }
-  } as unknown as PageAccessRequestedPane_notification$key
+  }) as unknown as PageAccessRequestedPane_notification$key
+
+let answerShownRequest: (answeredAccess: object) => void = () => {}
+
+const RequestPaneAnsweredLive = () => {
+  const [access, setAccess] = useState<object>(pendingAccess)
+  answerShownRequest = setAccess
+  return <PageAccessRequestedPane notification={makeNotification({access})} />
+}
+
+const renderInRouter = async (element: ReactNode) => {
   const router = createTestRouter({
-    routes: {'/notifications': <PageAccessRequestedPane notification={notification} />},
+    routes: {'/notifications': element},
     initialEntry: '/notifications'
   })
   await act(async () => {
@@ -128,6 +142,11 @@ const renderPane = async (pageChanges: object, requestChanges: object = {}) => {
     await sleep(10)
   })
 }
+
+const renderPane = (pageChanges: object, requestChanges: object = {}) =>
+  renderInRouter(
+    <PageAccessRequestedPane notification={makeNotification(pageChanges, requestChanges)} />
+  )
 
 const sectionLabels = () =>
   Array.from(container.querySelectorAll('section h3'), (h3) => h3.textContent)
@@ -202,6 +221,25 @@ test.each([
     await renderPane({...pageChanges, access: grantedAccess})
     expect(resolvedLine()!.textContent).toBe('Riley Chen can now view Q4 plan')
     expect(sharingSettingsLink() !== undefined).toBe(offersSharingSettings)
+  }
+)
+
+test.each([
+  ['Grant view', {...answeredAccess, users: [{role: 'viewer', user: {email: 'riley@acme.co'}}]}],
+  ['Deny', answeredAccess]
+])(
+  'once an answer goes through, focus moves from the pressed button to the resolved line (%s)',
+  async (label, access) => {
+    await renderInRouter(<RequestPaneAnsweredLive />)
+    const pressedButton = Array.from(container.querySelectorAll('button')).find(
+      ({textContent}) => textContent === label
+    )!
+    act(() => pressedButton.focus())
+    expect(document.activeElement?.textContent).toBe(label)
+    await act(async () => answerShownRequest(access))
+    expect(pressedButton.isConnected).toBe(false)
+    expect(document.activeElement?.getAttribute('role')).toBe('status')
+    expect(document.activeElement === resolvedLine()).toBe(true)
   }
 )
 
