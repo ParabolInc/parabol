@@ -1,11 +1,13 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
 import {Outlet, RouterProvider} from '@tanstack/react-router'
-import {act} from 'react'
+import {act, type ReactNode} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import type {PagePreviewCard_page$key} from '../../../../__generated__/PagePreviewCard_page.graphql'
 import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
+import {cn} from '../../../../ui/cn'
 import sleep from '../../../../utils/sleep'
+import idleLinkClassName from '../../../activities/idleLinkClassName'
 import PagePreviewCard from '../PagePreviewCard'
 import paneObjectCardClassName from '../paneObjectCardClassName'
 
@@ -28,6 +30,7 @@ const q4PlanPage = {
   title: 'Q4 plan',
   updatedAt: '2026-12-02T12:00:00' as string | null,
   isDatabase: false,
+  isSyncedBlock: false,
   team: {name: 'Alpha'},
   ancestors: []
 }
@@ -62,15 +65,16 @@ afterEach(async () => {
   container.remove()
 })
 
-const renderCard = async (page = q4PlanPage, loadPage = jest.fn(async () => null)) => {
+const renderCard = async (
+  page = q4PlanPage,
+  loadPage = jest.fn(async () => null),
+  aside: ReactNode = <span>Can edit</span>
+) => {
   const router = createTestRouter({
     routes: {'/notifications': null, '/pages/$pageSlug': null},
     rootComponent: () => (
       <>
-        <PagePreviewCard
-          page={page as unknown as PagePreviewCard_page$key}
-          aside={<span>Can edit</span>}
-        >
+        <PagePreviewCard page={page as unknown as PagePreviewCard_page$key} aside={aside}>
           <p>Excerpt slot</p>
         </PagePreviewCard>
         <Outlet />
@@ -131,9 +135,12 @@ test('says when it was last edited and links to the Page without preloading', as
     expect.arrayContaining([
       'font-semibold',
       'text-accent-strong',
-      'focus-visible:outline-accent-strong'
+      'focus-visible:outline-accent-strong',
+      'hover:underline',
+      'text-xs'
     ])
   )
+  expect(link.className).toContain(cn(idleLinkClassName, 'text-xs'))
 
   await act(async () => {
     link.dispatchEvent(new MouseEvent('mouseover', {bubbles: true}))
@@ -169,4 +176,19 @@ test('the Open page link marks nothing', async () => {
   await click(openPageLink())
   expect(router.state.location.pathname).toBe('/pages/q4-plan-9')
   expect(mockSetNotificationStatus).not.toHaveBeenCalled()
+})
+
+test('names an unnamed synced block Synced block', async () => {
+  const {crumbRow, body} = await renderCard({...q4PlanPage, title: '', isSyncedBlock: true})
+  expect(body.querySelector('h4')!.textContent).toBe('Synced block')
+  expect(crumbRow.firstElementChild!.textContent).toBe('Alpha / Synced block')
+})
+
+test("hides the aside's box when the aside draws nothing", async () => {
+  const DrawsNothing = () => null
+  const {crumbRow} = await renderCard(q4PlanPage, undefined, <DrawsNothing />)
+  const asideBox = crumbRow.lastElementChild!
+  expect(crumbRow.children).toHaveLength(2)
+  expect(asideBox.childNodes).toHaveLength(0)
+  expect(asideBox.className.split(' ')).toContain('empty:hidden')
 })

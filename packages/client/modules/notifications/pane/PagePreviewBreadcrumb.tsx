@@ -15,6 +15,7 @@ const PagePreviewBreadcrumb = ({page: pageRef}: Props) => {
       fragment PagePreviewBreadcrumb_page on Page {
         title
         isDatabase
+        isSyncedBlock
         team {
           name
         }
@@ -29,7 +30,7 @@ const PagePreviewBreadcrumb = ({page: pageRef}: Props) => {
     `,
     pageRef
   )
-  const {title, isDatabase, ancestors} = page
+  const {title, isDatabase, isSyncedBlock, ancestors} = page
   const {emoji, Icon} = getPageIcon(title, {isDatabase: !!isDatabase, isCanonical: true})
   const {visibleAncestors, hiddenAncestors} = getVisibleBreadcrumbAncestors(ancestors)
   const [oldestAncestor, parentAncestor] = visibleAncestors
@@ -39,7 +40,9 @@ const PagePreviewBreadcrumb = ({page: pageRef}: Props) => {
     hiddenAncestors.length > 0 && '…',
     parentAncestor && (parentAncestor.title || '<Untitled>')
   ].filter(Boolean)
-  const pageTitle = (emoji ? stripPageEmoji(title ?? '', emoji) : title) || '<Untitled>'
+  const pageTitle =
+    (emoji ? stripPageEmoji(title ?? '', emoji) : title) ||
+    (isSyncedBlock ? 'Synced block' : '<Untitled>')
   return (
     <div className='flex min-w-0 items-center gap-1.5'>
       {emoji ? (
