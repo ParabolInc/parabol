@@ -18,7 +18,7 @@ const DomainJoinRequest: DomainJoinRequestResolvers = {
     const user = await dataLoader.get('users').loadNonNull(createdBy)
     return user.email
   },
-  teams: async ({id}, _args, {authToken, dataLoader}: GQLContext) => {
+  teams: async ({id}, _args, {authToken, dataLoader, resourceGrants}: GQLContext) => {
     const viewerId = getUserId(authToken)
     const teamIds = await dataLoader.get('teamIdsByUserId').load(viewerId)
 
@@ -40,7 +40,11 @@ const DomainJoinRequest: DomainJoinRequestResolvers = {
     const validOrgIds = teamOrgs.filter((org) => org.activeDomain === domain).map(({id}) => id)
 
     const validTeams = leadTeams.filter((team) => validOrgIds.includes(team.orgId))
-    return validTeams
+    if (!resourceGrants) return validTeams
+    const grantChecks = await Promise.all(
+      validTeams.map(({id: teamId}) => resourceGrants.hasTeam(teamId))
+    )
+    return validTeams.filter((_, idx) => grantChecks[idx])
   }
 }
 

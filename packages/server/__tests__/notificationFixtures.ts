@@ -362,7 +362,7 @@ export const domainJoinRequestRowOf = (createdBy: string, domain: string) =>
     .where('domain', '=', domain)
     .executeTakeFirstOrThrow()
 
-export const queryDomainJoinRequest = (requestId: string, cookie: string) =>
+export const queryDomainJoinRequest = (requestId: string, auth: Auth) =>
   sendPublic({
     query: `
       query DomainJoinRequest($requestId: ID!) {
@@ -375,7 +375,7 @@ export const queryDomainJoinRequest = (requestId: string, cookie: string) =>
       }
     `,
     variables: {requestId},
-    cookie
+    ...auth
   })
 
 export const expireDomainJoinRequest = (createdBy: string, domain: string) =>

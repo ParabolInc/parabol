@@ -38,6 +38,7 @@ const PANE_FIELDS = `
         ... on NotifyKickedOut { organization { id name } }
         ... on NotifyTeamArchived { completedMeetingsCount team { id isArchived } }
         ... on NotifyPromptToJoinOrg { activeDomain domainJoinRequest { id domain } }
+        ... on NotifyRequestToJoinOrg { domainJoinRequest { id } }
       }
     }
   }
@@ -264,6 +265,26 @@ test("a prompt to join shows the person's own request only while it is live", as
 
 test("a join request shows its lead the request and only their own teams while it is live, whatever the lead's email domain", async () => {
   const {domain, lead, requester} = await setUpDomainJoin()
+  const otherLead = await signUp()
+  const otherLeadTeamId = generateUID()
+  const pg = getKysely()
+  await pg
+    .insertInto('OrganizationUser')
+    .values({id: generateUID(), orgId: lead.orgId, userId: otherLead.userId})
+    .execute()
+  await pg
+    .insertInto('Team')
+    .values({id: otherLeadTeamId, name: `Team ${generateUID()}`, orgId: lead.orgId})
+    .execute()
+  await pg
+    .insertInto('TeamMember')
+    .values({
+      id: TeamMemberId.join(otherLeadTeamId, otherLead.userId),
+      teamId: otherLeadTeamId,
+      userId: otherLead.userId,
+      isLead: true
+    })
+    .execute()
   await askToJoinDomain(requester)
   const requestNotificationId = await notificationIdOf(lead.userId, 'REQUEST_TO_JOIN_ORG')
   const {id: requestDbId} = await domainJoinRequestRowOf(requester.userId, domain)
@@ -304,11 +325,28 @@ test("a join request shows its lead the request and only their own teams while i
     .set({email: getTestEmail()})
     .where('id', '=', lead.userId)
     .execute()
-  const viewerRequestAfterMove = await queryDomainJoinRequest(requestId, lead.cookie)
+  const viewerRequestAfterMove = await queryDomainJoinRequest(requestId, leadAuth)
   expect(viewerRequestAfterMove).toEqual({data: {viewer: {domainJoinRequest: null}}})
   expect(await requestPaneFieldsOf()).toEqual(liveRequestPaneFields)
   await expireDomainJoinRequest(requester.userId, domain)
   expect((await requestPaneFieldsOf()).domainJoinRequest).toBeNull()
+})
+
+test('a join request notification without a request id reads no request', async () => {
+  const viewer = await signUp()
+  const [requestNotificationId] = await insertNotifications(viewer.userId, [
+    {
+      type: 'REQUEST_TO_JOIN_ORG',
+      email: viewer.email,
+      requestCreatedBy: viewer.userId,
+      domainJoinRequestId: null
+    }
+  ])
+
+  expect(await paneFieldsOf(requestNotificationId!, {cookie: viewer.cookie})).toEqual({
+    id: requestNotificationId,
+    domainJoinRequest: null
+  })
 })
 
 test.each(RECIPIENT_ONLY_FIELDS)(
