@@ -25,13 +25,20 @@ const createEnvironment = (domainJoinRequest: {__ref: string} | null) => {
   })
 }
 
-const record = (notificationId: string) =>
+const recordSentJoinRequestInStore = (notificationId: string) =>
   commitLocalUpdate(environment, (store) => recordSentJoinRequest(store, notificationId))
 
 test('links a sent request to the prompt', () => {
   createEnvironment(null)
-  record('notification1')
-  expect(recordSource.get('notification1')?.domainJoinRequest).toEqual({__ref: sentJoinRequestId})
+  recordSentJoinRequestInStore('notification1')
+  expect(recordSource.get('notification1')).toEqual({
+    __id: 'notification1',
+    __typename: 'NotifyPromptToJoinOrg',
+    id: 'notification1',
+    status: 'UNREAD',
+    activeDomain: 'acme.co',
+    domainJoinRequest: {__ref: sentJoinRequestId}
+  })
   expect(recordSource.get(sentJoinRequestId)).toEqual({
     __id: sentJoinRequestId,
     __typename: 'DomainJoinRequest',
@@ -41,12 +48,12 @@ test('links a sent request to the prompt', () => {
 
 test('reuses its own request when the prompt lost the link', () => {
   createEnvironment(null)
-  record('notification1')
+  recordSentJoinRequestInStore('notification1')
   commitLocalUpdate(environment, (store) =>
     store.get('notification1')?.setValue(null, 'domainJoinRequest')
   )
   expect(recordSource.get('notification1')?.domainJoinRequest).toBeNull()
-  record('notification1')
+  recordSentJoinRequestInStore('notification1')
   expect(recordSource.get('notification1')?.domainJoinRequest).toEqual({__ref: sentJoinRequestId})
 })
 
@@ -58,7 +65,7 @@ test('leaves a request the server already sent alone', () => {
     id: 'domainJoinRequest1'
   })
   const recordIdsBefore = recordSource.getRecordIDs()
-  record('notification1')
+  recordSentJoinRequestInStore('notification1')
   expect(recordSource.get('notification1')?.domainJoinRequest).toEqual({
     __ref: 'domainJoinRequest1'
   })
@@ -68,7 +75,7 @@ test('leaves a request the server already sent alone', () => {
 test("does nothing for a notification that isn't loaded", () => {
   createEnvironment(null)
   const recordIdsBefore = recordSource.getRecordIDs()
-  record('notification2')
+  recordSentJoinRequestInStore('notification2')
   expect(recordSource.getRecordIDs()).toEqual(recordIdsBefore)
   expect(recordSource.get('notification1')?.domainJoinRequest).toBeNull()
 })
