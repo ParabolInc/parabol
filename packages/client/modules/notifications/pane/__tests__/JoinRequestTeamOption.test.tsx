@@ -93,6 +93,7 @@ test('a team the requester is already on is checked, disabled and says so', () =
   expect(teamName().className.split(' ')).toContain('opacity-50')
   expect(optionDetail().textContent).toBe('Kai is already on Growth')
   expect(optionDetail().className).toContain('text-fg-secondary')
+  expect(optionDetail().className.split(' ')).toContain('wrap-break-word')
   expect(optionDetail().closest('.opacity-50')).toBeNull()
   expect(container.textContent).not.toContain('member')
   expect(optionLabel().className).toContain('cursor-default')

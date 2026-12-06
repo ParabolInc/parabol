@@ -40,7 +40,16 @@ jest.mock('../NotificationNotNowButton', () => ({
 }))
 
 const frozenNow = new Date('2026-12-05T10:00:00').getTime()
-const {container, renderPaneInRouter} = setUpPaneInRouter(frozenNow)
+const {
+  container,
+  renderPaneInRouter,
+  resolvedLine,
+  sectionLabels,
+  headerMeta,
+  paneNote,
+  objectCardTitle,
+  objectCardLine
+} = setUpPaneInRouter(frozenNow)
 
 beforeEach(() => {
   mockRequestToJoinDomain.mockReset()
@@ -75,15 +84,6 @@ const PromptPaneLive = ({initial}: {initial: PromptFacts}) => {
 const renderPane = (initial: PromptFacts) =>
   renderPaneInRouter(<PromptPaneLive initial={initial} />)
 
-const headerMeta = () => container.querySelector('h2 + p')!.textContent
-const sectionLabels = () =>
-  Array.from(container.querySelectorAll('section h3'), (h3) => h3.textContent)
-const companyCardText = () =>
-  container.querySelector('section [aria-hidden="true"]')!.nextElementSibling!
-const companyCardTitle = () => companyCardText().firstElementChild!.textContent
-const companyCardLine = () => companyCardText().lastElementChild!.textContent
-const paneNote = () => container.querySelector('section ~ p')!
-const resolvedLine = () => container.querySelector('[role="status"]')
 const buttonLabels = () =>
   Array.from(container.querySelectorAll('button'), ({textContent}) => textContent)
 const requestToJoinButton = () =>
@@ -104,8 +104,8 @@ test('offers Request to join and Not now, and names the domain only', async () =
   expect(container.querySelectorAll('a')).toHaveLength(0)
   expect(resolvedLine()).toBeNull()
   expect(sectionLabels()).toEqual(['Your company'])
-  expect(companyCardTitle()).toBe('acme.co')
-  expect(companyCardLine()).toBe('Team leads there review join requests')
+  expect(objectCardTitle()).toBe('acme.co')
+  expect(objectCardLine()).toBe('Team leads there review join requests')
   expect(paneNote().textContent).toBe(joinNote)
   expect(container.textContent).toBe(
     [
@@ -131,7 +131,7 @@ test('resolves once the request exists', async () => {
   await act(async () => showPrompt(sentAcmePrompt))
   expect(resolvedLine()!.textContent).toBe('Request sent. A team lead at acme.co will review it.')
   expect(container.querySelectorAll('button')).toHaveLength(0)
-  expect(companyCardTitle()).toBe('acme.co')
+  expect(objectCardTitle()).toBe('acme.co')
   expect(paneNote().textContent).toBe(joinNote)
 })
 

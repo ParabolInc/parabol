@@ -165,7 +165,7 @@ test('adds the picked teams and marks the notification clicked', async () => {
   expect(mockEmit).not.toHaveBeenCalled()
 })
 
-test("keeps when the requester joined each team from Add's answer, for a lead on another domain", async () => {
+test("records the new member from Add's answer, for a lead on another domain", async () => {
   await renderAddButton(['team1'])
   await clickAdd()
   await act(async () => answerAccept({data: kaiAddedToPlatformAnswer}))

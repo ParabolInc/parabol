@@ -72,6 +72,10 @@ jest.mock('../PromptToJoinOrgPane', () => ({
   __esModule: true,
   default: () => 'Join-prompt pane'
 }))
+jest.mock('../RequestToJoinOrgPane', () => ({
+  __esModule: true,
+  default: () => 'Join-request pane'
+}))
 jest.mock('../NotificationGenericPane', () => ({
   __esModule: true,
   default: ({burst}: {burst: unknown}) => {
@@ -273,6 +277,13 @@ test('picks the prompt pane for a join prompt, and the generic pane otherwise', 
     'Join-prompt pane'
   )
   expect(renderPickedPane({PromptToJoinOrgPane_notification: null})).toBe('Generic pane')
+})
+
+test('picks the request pane for a join request, and the generic pane otherwise', () => {
+  expect(renderPickedPane({RequestToJoinOrgPane_notification: {email: 'kai@acme.co'}})).toBe(
+    'Join-request pane'
+  )
+  expect(renderPickedPane({RequestToJoinOrgPane_notification: null})).toBe('Generic pane')
 })
 
 test('hands the burst to the generic pane', () => {

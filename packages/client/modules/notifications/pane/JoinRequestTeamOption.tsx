@@ -45,7 +45,7 @@ const JoinRequestTeamOption = ({team, requesterName, isPicked, onToggle}: Props)
         </span>
         <span
           className={cn(
-            'min-w-0 text-right text-[13px] leading-[18px]',
+            'wrap-break-word min-w-0 text-right text-[13px] leading-[18px]',
             isRequesterOn ? 'text-fg-secondary' : 'text-fg-muted'
           )}
         >
