@@ -251,7 +251,8 @@ export const setUpMentionTeam = async () => {
 export const addMentionComment = async (
   author: TestUser,
   discussionId: string,
-  mentionedUsers: {userId: string}[]
+  mentionedUsers: {userId: string}[],
+  isAnonymous = false
 ) => {
   await send(
     ADD_COMMENT,
@@ -259,7 +260,8 @@ export const addMentionComment = async (
       comment: {
         content: paragraphWithMentions(SECRET_TEXT, mentionsOf(mentionedUsers)),
         discussionId,
-        threadSortOrder: 0
+        threadSortOrder: 0,
+        isAnonymous
       }
     },
     {cookie: author.cookie}
