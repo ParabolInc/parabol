@@ -13,6 +13,7 @@ import PromoteToBillingLeaderPane from './PromoteToBillingLeaderPane'
 import TaskInvolvesPane from './TaskInvolvesPane'
 import TeamArchivedPane from './TeamArchivedPane'
 import TeamHealthResponseDuePane from './TeamHealthResponseDuePane'
+import TeamInvitationPane from './TeamInvitationPane'
 
 interface Props {
   notification: NotificationDetailPicker_notification$key
@@ -34,6 +35,7 @@ const NotificationDetailPicker = (props: Props) => {
         ...PageAccessGrantedPane_notification @alias
         ...PageAccessRequestedPane_notification @alias
         ...TaskInvolvesPane_notification @alias
+        ...TeamInvitationPane_notification @alias
         ...NotificationGenericPane_notification
       }
     `,
@@ -44,6 +46,7 @@ const NotificationDetailPicker = (props: Props) => {
       fragment NotificationDetailPicker_viewer on User {
         ...TeamArchivedPane_viewer
         ...KickedOutPane_viewer
+        ...TeamInvitationPane_viewer
       }
     `,
     viewerRef
@@ -57,7 +60,8 @@ const NotificationDetailPicker = (props: Props) => {
     KickedOutPane_notification: kickedOut,
     PageAccessGrantedPane_notification: pageAccessGranted,
     PageAccessRequestedPane_notification: pageAccessRequested,
-    TaskInvolvesPane_notification: taskInvolves
+    TaskInvolvesPane_notification: taskInvolves,
+    TeamInvitationPane_notification: teamInvitation
   } = notification
   if (meetingStageTimeLimitEnd)
     return <MeetingStageTimeLimitEndPane notification={meetingStageTimeLimitEnd} />
@@ -71,6 +75,7 @@ const NotificationDetailPicker = (props: Props) => {
   if (pageAccessGranted) return <PageAccessGrantedPane notification={pageAccessGranted} />
   if (pageAccessRequested) return <PageAccessRequestedPane notification={pageAccessRequested} />
   if (taskInvolves) return <TaskInvolvesPane notification={taskInvolves} />
+  if (teamInvitation) return <TeamInvitationPane notification={teamInvitation} viewer={viewer} />
   return <NotificationGenericPane notification={notification} burst={burst} />
 }
 

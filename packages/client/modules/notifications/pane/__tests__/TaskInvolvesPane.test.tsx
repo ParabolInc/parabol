@@ -1,14 +1,9 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
-import {RouterProvider} from '@tanstack/react-router'
-import {act, type ReactNode, type RefObject, useState} from 'react'
-import {createRoot, type Root} from 'react-dom/client'
+import {act, type RefObject, useState} from 'react'
 import {Environment, Network, Observable, RecordSource, Store} from 'relay-runtime'
 import type {TaskInvolvesPane_notification$key} from '../../../../__generated__/TaskInvolvesPane_notification.graphql'
-import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
-import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
-import sleep from '../../../../utils/sleep'
-import type {NotificationContentRender} from '../../content/NotificationContent'
 import TaskInvolvesPane from '../TaskInvolvesPane'
+import {setUpPaneInRouter} from './renderPaneInRouter'
 
 let mockAtmosphere: Environment & {viewerId: string}
 let mockDeleteTaskHere: () => void = () => {}
@@ -22,16 +17,11 @@ jest.mock('../../../../hooks/useAtmosphere', () => ({
   __esModule: true,
   default: () => mockAtmosphere
 }))
-jest.mock('../../content/NotificationContentPicker', () => ({
-  __esModule: true,
-  default: ({notification, children}: {notification: never; children: NotificationContentRender}) =>
-    jest
-      .requireActual('react')
-      .createElement(jest.requireActual('../../content/TaskInvolvesContent').default, {
-        notification,
-        children
-      })
-}))
+jest.mock('../../content/NotificationContentPicker', () =>
+  jest
+    .requireActual('./renderPaneInRouter')
+    .contentPickerRendering('../../content/TaskInvolvesContent')
+)
 jest.mock('../../../../mutations/useSetNotificationStatusMutation', () => ({
   __esModule: true,
   default: () => [jest.fn(), false]
@@ -83,19 +73,7 @@ jest.mock('../TaskMarkDoneButton', () => ({
 }))
 
 const frozenNow = new Date('2026-12-05T10:00:00').getTime()
-
-let root: Root
-let container: HTMLElement
-
-beforeAll(() => {
-  Object.assign(globalThis, {self: happyWindow})
-  jest.spyOn(Date, 'now').mockReturnValue(frozenNow)
-})
-
-afterAll(async () => {
-  jest.restoreAllMocks()
-  await happyWindow.happyDOM.close()
-})
+const {container, renderPaneInRouter} = setUpPaneInRouter(frozenNow)
 
 beforeEach(() => {
   mockDeleteTaskHere = () => {}
@@ -116,15 +94,6 @@ beforeEach(() => {
     }),
     {viewerId: 'user1'}
   )
-  container = document.createElement('div')
-  document.body.appendChild(container)
-  root = createRoot(container)
-})
-
-afterEach(async () => {
-  await act(async () => root.unmount())
-  destroyTestRouters()
-  container.remove()
 })
 
 const ownedOpenTask = {id: 'task1', status: 'active', tags: [], userId: 'user1'}
@@ -147,18 +116,7 @@ const TaskPaneLive = ({initialTask}: {initialTask: object | null}) => {
   return <TaskInvolvesPane notification={makeNotification(task)} />
 }
 
-const renderInRouter = async (element: ReactNode) => {
-  const router = createTestRouter({
-    routes: {'/notifications': element},
-    initialEntry: '/notifications'
-  })
-  await act(async () => {
-    root.render(<RouterProvider router={router} />)
-    await sleep(10)
-  })
-}
-
-const renderPane = (task: object | null) => renderInRouter(<TaskPaneLive initialTask={task} />)
+const renderPane = (task: object | null) => renderPaneInRouter(<TaskPaneLive initialTask={task} />)
 
 const taskCard = () => container.querySelector('[data-task-card]')
 const createdInNote = () => container.querySelector('[data-created-in]')

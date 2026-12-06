@@ -9,6 +9,7 @@ import NotificationDetailPicker from '../NotificationDetailPicker'
 let mockArchivedPaneViewer: unknown
 let mockRemovalPaneViewer: unknown
 let mockRemovalPaneBurst: unknown
+let mockInvitationPaneViewer: unknown
 let mockGenericPaneBurst: unknown
 const pickerViewer = {organizations: [{id: 'org1', name: 'Acme'}]}
 
@@ -59,6 +60,13 @@ jest.mock('../PageAccessRequestedPane', () => ({
 jest.mock('../TaskInvolvesPane', () => ({
   __esModule: true,
   default: () => 'Task pane'
+}))
+jest.mock('../TeamInvitationPane', () => ({
+  __esModule: true,
+  default: ({viewer}: {viewer: unknown}) => {
+    mockInvitationPaneViewer = viewer
+    return 'Invitation pane'
+  }
 }))
 jest.mock('../NotificationGenericPane', () => ({
   __esModule: true,
@@ -241,6 +249,19 @@ test('picks the access-request pane for a Page access request, and the generic p
 test('picks the task pane for a task notification, and the generic pane otherwise', () => {
   expect(renderPickedPane({TaskInvolvesPane_notification: {task: {id: 'task1'}}})).toBe('Task pane')
   expect(renderPickedPane({TaskInvolvesPane_notification: null})).toBe('Generic pane')
+})
+
+test('picks the invitation pane for a team invitation, and the generic pane otherwise', () => {
+  expect(renderPickedPane({TeamInvitationPane_notification: {team: {id: 'team1'}}})).toBe(
+    'Invitation pane'
+  )
+  expect(renderPickedPane({TeamInvitationPane_notification: null})).toBe('Generic pane')
+})
+
+test('hands the invitation pane the viewer', () => {
+  mockInvitationPaneViewer = undefined
+  renderPickedPane({TeamInvitationPane_notification: {team: {id: 'team1'}}})
+  expect(mockInvitationPaneViewer).toBe(pickerViewer)
 })
 
 test('hands the burst to the generic pane', () => {

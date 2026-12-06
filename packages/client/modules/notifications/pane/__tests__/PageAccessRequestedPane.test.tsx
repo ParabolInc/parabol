@@ -1,15 +1,10 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
-import {RouterProvider} from '@tanstack/react-router'
 import ms from 'ms'
 import {act, type ReactNode, useState} from 'react'
-import {createRoot, type Root} from 'react-dom/client'
 import type {PageAccessRequestedPane_notification$key} from '../../../../__generated__/PageAccessRequestedPane_notification.graphql'
-import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
 import PAGE_ACCESS_REQUEST_DAYS from '../../../../shared/pageAccessRequestDays'
-import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
-import sleep from '../../../../utils/sleep'
-import type {NotificationContentRender} from '../../content/NotificationContent'
 import PageAccessRequestedPane from '../PageAccessRequestedPane'
+import {setUpPaneInRouter} from './renderPaneInRouter'
 
 const mockAnswerPageAccessRequest = jest.fn()
 
@@ -18,16 +13,11 @@ jest.mock('react-relay', () => ({
   ...jest.requireActual('react-relay'),
   useFragment: (_fragment: unknown, fragmentRef: unknown) => fragmentRef
 }))
-jest.mock('../../content/NotificationContentPicker', () => ({
-  __esModule: true,
-  default: ({notification, children}: {notification: never; children: NotificationContentRender}) =>
-    jest
-      .requireActual('react')
-      .createElement(jest.requireActual('../../content/PageAccessRequestedContent').default, {
-        notification,
-        children
-      })
-}))
+jest.mock('../../content/NotificationContentPicker', () =>
+  jest
+    .requireActual('./renderPaneInRouter')
+    .contentPickerRendering('../../content/PageAccessRequestedContent')
+)
 jest.mock('../../useAnswerPageAccessRequest', () => ({
   __esModule: true,
   default: () => [mockAnswerPageAccessRequest, false]
@@ -71,31 +61,10 @@ jest.mock('../PageAccessRequestButtons', () => ({
 }))
 
 const frozenNow = new Date('2026-06-04T12:00:00').getTime()
-
-let root: Root
-let container: HTMLElement
-
-beforeAll(() => {
-  Object.assign(globalThis, {self: happyWindow})
-  jest.spyOn(Date, 'now').mockReturnValue(frozenNow)
-})
-
-afterAll(async () => {
-  jest.restoreAllMocks()
-  await happyWindow.happyDOM.close()
-})
+const {container, renderPaneInRouter} = setUpPaneInRouter(frozenNow)
 
 beforeEach(() => {
   mockAnswerPageAccessRequest.mockReset()
-  container = document.createElement('div')
-  document.body.appendChild(container)
-  root = createRoot(container)
-})
-
-afterEach(async () => {
-  await act(async () => root.unmount())
-  destroyTestRouters()
-  container.remove()
 })
 
 const rileyRequest = {
@@ -132,19 +101,8 @@ const RequestPaneAnsweredLive = () => {
   return <PageAccessRequestedPane notification={makeNotification({access})} />
 }
 
-const renderInRouter = async (element: ReactNode) => {
-  const router = createTestRouter({
-    routes: {'/notifications': element},
-    initialEntry: '/notifications'
-  })
-  await act(async () => {
-    root.render(<RouterProvider router={router} />)
-    await sleep(10)
-  })
-}
-
 const renderPane = (pageChanges: object, requestChanges: object = {}) =>
-  renderInRouter(
+  renderPaneInRouter(
     <PageAccessRequestedPane notification={makeNotification(pageChanges, requestChanges)} />
   )
 
@@ -230,7 +188,7 @@ test.each([
 ])(
   'once an answer goes through, focus moves from the pressed button to the resolved line (%s)',
   async (label, access) => {
-    await renderInRouter(<RequestPaneAnsweredLive />)
+    await renderPaneInRouter(<RequestPaneAnsweredLive />)
     const pressedButton = Array.from(container.querySelectorAll('button')).find(
       ({textContent}) => textContent === label
     )!
