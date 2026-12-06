@@ -101,10 +101,10 @@ const DiscussionMentionedPane = ({notification: notificationRef, viewer: viewerR
             )}
           </NotificationCommentThread>
         </NotificationPaneSection>
+        <NotificationPaneSection label='Meeting'>
+          <MeetingCard meeting={meeting} />
+        </NotificationPaneSection>
       </Suspense>
-      <NotificationPaneSection label='Meeting'>
-        <MeetingCard meeting={meeting} />
-      </NotificationPaneSection>
     </NotificationGenericPane>
   )
 }
