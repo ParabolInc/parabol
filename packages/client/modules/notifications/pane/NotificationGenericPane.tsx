@@ -45,10 +45,12 @@ const NotificationGenericPane = (props: Props) => {
   return (
     <NotificationContentPicker notification={notification} burst={burst}>
       {(content) => {
-        const contentAction = content.resolvedLabel ? null : content.action
-        const paneMainAction =
-          mainAction === undefined
-            ? contentAction && <NotificationPaneAction notificationId={id} action={contentAction} />
+        const paneMainAction = content.resolvedLabel
+          ? null
+          : mainAction === undefined
+            ? content.action && (
+                <NotificationPaneAction notificationId={id} action={content.action} />
+              )
             : mainAction
         const headerContent = place === undefined ? content : {...content, place}
         return (

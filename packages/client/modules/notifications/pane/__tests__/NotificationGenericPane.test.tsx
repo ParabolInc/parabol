@@ -192,6 +192,19 @@ test("draws the pane's own main action in place of the content's", async () => {
   expect(container.textContent).not.toContain('Open discussion')
 })
 
+test("drops the pane's own main action once resolved", async () => {
+  await renderPane(
+    {...openDiscussionContent, resolvedLabel: 'Kai Tanaka joined C Team'},
+    {mainAction: <button type='button'>Add to 2 teams</button>, secondaryAction: seeMoreLink}
+  )
+  expect(container.querySelector('[role=status]')!.textContent).toBe('Kai Tanaka joined C Team')
+  expect(container.querySelectorAll('button')).toHaveLength(0)
+  expect(container.textContent).not.toContain('Add to 2 teams')
+  expect(mainActions()).toHaveLength(0)
+  expect(secondaryActions()).toHaveLength(1)
+  expect(secondaryActions()[0]!.parentElement!.className).toContain('sidebar-left:pl-14')
+})
+
 test('draws no main action when the pane passes null', async () => {
   await renderPane(openDiscussionContent, {mainAction: null})
   expect(container.querySelector('h2')).not.toBeNull()
