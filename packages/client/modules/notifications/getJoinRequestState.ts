@@ -57,11 +57,13 @@ const getJoinRequestState = (notification: JoinRequestNotification): JoinRequest
   if (!domainJoinRequest) return {kind: 'missing'}
   if (domainJoinRequest.teams.length === 0) return {kind: 'noTeams'}
   const requestTime = new Date(createdAt).getTime()
-  const teamsWithRequester = [...domainJoinRequest.teams].sort(compareNames).map((team) => ({
-    team,
-    requesterMember: team.teamMembers.find(({userId}) => userId === requestCreatedBy)
-  }))
-  const joinedTeams = teamsWithRequester.flatMap(({team, requesterMember}) =>
+  const allTeamsWithRequesterMember = [...domainJoinRequest.teams]
+    .sort(compareNames)
+    .map((team) => ({
+      team,
+      requesterMember: team.teamMembers.find(({userId}) => userId === requestCreatedBy)
+    }))
+  const joinedTeams = allTeamsWithRequesterMember.flatMap(({team, requesterMember}) =>
     requesterMember && new Date(requesterMember.createdAt).getTime() >= requestTime
       ? [{id: team.id, name: team.name, joinedAt: requesterMember.createdAt}]
       : []
@@ -69,7 +71,7 @@ const getJoinRequestState = (notification: JoinRequestNotification): JoinRequest
   if (joinedTeams.length > 0) return {kind: 'joined', joinedTeams}
   return {
     kind: 'open',
-    teams: teamsWithRequester.map(({team, requesterMember}) => ({
+    teams: allTeamsWithRequesterMember.map(({team, requesterMember}) => ({
       id: team.id,
       name: team.name,
       memberCount: team.teamMembers.length,

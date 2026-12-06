@@ -175,6 +175,31 @@ test('keeps the second action when the notification is resolved, and drops the m
   expect(container.textContent).not.toContain('Open discussion')
 })
 
+test("draws the pane's own main action in place of the content's", async () => {
+  await renderPane(openDiscussionContent, {
+    mainAction: <button type='button'>Add to 2 teams</button>,
+    secondaryAction: seeMoreLink
+  })
+  const buttons = container.querySelectorAll('button')
+  expect(buttons).toHaveLength(1)
+  const paneMainAction = buttons[0]!
+  expect(paneMainAction.textContent).toBe('Add to 2 teams')
+  expect(paneMainAction.parentElement!.className).toContain('sidebar-left:pl-14')
+  expect(paneMainAction.compareDocumentPosition(secondaryActions()[0]!)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING
+  )
+  expect(mainActions()).toHaveLength(0)
+  expect(container.textContent).not.toContain('Open discussion')
+})
+
+test('draws no main action when the pane passes null', async () => {
+  await renderPane(openDiscussionContent, {mainAction: null})
+  expect(container.querySelector('h2')).not.toBeNull()
+  expect(mainActions()).toHaveLength(0)
+  expect(container.querySelector('a, button')).toBeNull()
+  expect(container.querySelector('.sidebar-left\\:pl-14')).toBeNull()
+})
+
 test("shows the pane's own place under the sentence", async () => {
   await renderPane(openDiscussionContent, {place: 'You’re the facilitator'})
   expect(container.querySelector('p')!.textContent).toBe('You’re the facilitator · 2 hours ago')

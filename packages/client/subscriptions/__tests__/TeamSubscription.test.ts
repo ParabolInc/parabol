@@ -249,7 +249,7 @@ describe('TeamSubscription', () => {
               isNotRemoved: true,
               teamId,
               userId: requesterId,
-              createdAt: '2026-06-04T09:30:00.000Z',
+              createdAt: '2026-06-04T09:30:00',
               user: {
                 id: requesterId,
                 picture: null,
@@ -270,6 +270,6 @@ describe('TeamSubscription', () => {
     expect(getUnexpectedErrors()).toEqual([])
     const source = atmosphere.getStore().getSource()
     expect(source.get(teamId)?.[sortedMembersKey]).toEqual({__refs: [requesterTeamMemberId]})
-    expect(source.get(requesterTeamMemberId)?.createdAt).toBe('2026-06-04T09:30:00.000Z')
+    expect(source.get(requesterTeamMemberId)?.createdAt).toBe('2026-06-04T09:30:00')
   })
 })

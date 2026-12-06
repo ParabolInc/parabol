@@ -4,9 +4,8 @@ import {snackOnError} from '../../../mutations/handlers/snackOnError'
 import useSetNotificationStatusMutation from '../../../mutations/useSetNotificationStatusMutation'
 import useUpdateTaskMutation from '../../../mutations/useUpdateTaskMutation'
 import {Button} from '../../../ui/Button/Button'
-import {cn} from '../../../ui/cn'
-import focusOutlineClassName from '../../../ui/focusOutlineClassName'
 import getMutationError from '../../../utils/relay/getMutationError'
+import paneActionButtonClassName from './paneActionButtonClassName'
 import {TASK_UNAVAILABLE_MESSAGE} from './TaskUnavailableCard'
 
 interface Props {
@@ -41,7 +40,7 @@ const TaskMarkDoneButton = ({taskId, notificationId, buttonRef}: Props) => {
       ref={buttonRef}
       variant='outline'
       size='md'
-      className={cn(focusOutlineClassName, 'aria-disabled:opacity-50')}
+      className={paneActionButtonClassName}
       aria-disabled={submitting}
       onClick={markDone}
     >
