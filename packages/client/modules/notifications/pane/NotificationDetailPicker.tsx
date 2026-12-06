@@ -3,6 +3,7 @@ import {useFragment} from 'react-relay'
 import type {NotificationDetailPicker_notification$key} from '../../../__generated__/NotificationDetailPicker_notification.graphql'
 import type {NotificationDetailPicker_viewer$key} from '../../../__generated__/NotificationDetailPicker_viewer.graphql'
 import type {NotificationBurst} from '../groupNotificationBursts'
+import DiscussionMentionedPane from './DiscussionMentionedPane'
 import KickedOutPane from './KickedOutPane'
 import MeetingStageTimeLimitEndPane from './MeetingStageTimeLimitEndPane'
 import NotificationGenericPane from './NotificationGenericPane'
@@ -40,6 +41,7 @@ const NotificationDetailPicker = (props: Props) => {
         ...TeamInvitationPane_notification @alias
         ...PromptToJoinOrgPane_notification @alias
         ...RequestToJoinOrgPane_notification @alias
+        ...DiscussionMentionedPane_notification @alias
         ...NotificationGenericPane_notification
       }
     `,
@@ -51,6 +53,7 @@ const NotificationDetailPicker = (props: Props) => {
         ...TeamArchivedPane_viewer
         ...KickedOutPane_viewer
         ...TeamInvitationPane_viewer
+        ...DiscussionMentionedPane_viewer
       }
     `,
     viewerRef
@@ -67,7 +70,8 @@ const NotificationDetailPicker = (props: Props) => {
     TaskInvolvesPane_notification: taskInvolves,
     TeamInvitationPane_notification: teamInvitation,
     PromptToJoinOrgPane_notification: promptToJoinOrg,
-    RequestToJoinOrgPane_notification: requestToJoinOrg
+    RequestToJoinOrgPane_notification: requestToJoinOrg,
+    DiscussionMentionedPane_notification: discussionMentioned
   } = notification
   if (meetingStageTimeLimitEnd)
     return <MeetingStageTimeLimitEndPane notification={meetingStageTimeLimitEnd} />
@@ -84,6 +88,8 @@ const NotificationDetailPicker = (props: Props) => {
   if (teamInvitation) return <TeamInvitationPane notification={teamInvitation} viewer={viewer} />
   if (promptToJoinOrg) return <PromptToJoinOrgPane notification={promptToJoinOrg} />
   if (requestToJoinOrg) return <RequestToJoinOrgPane notification={requestToJoinOrg} />
+  if (discussionMentioned)
+    return <DiscussionMentionedPane notification={discussionMentioned} viewer={viewer} />
   return <NotificationGenericPane notification={notification} burst={burst} />
 }
 

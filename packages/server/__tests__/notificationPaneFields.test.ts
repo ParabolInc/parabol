@@ -21,8 +21,10 @@ import {
   LIMITED_TOKEN_ERROR,
   notificationIdOf,
   queryDomainJoinRequest,
+  SECRET_TEXT,
   send,
   setUpDomainJoin,
+  setUpMention,
   startTeamPrompt,
   tokenFor
 } from './notificationFixtures'
@@ -83,6 +85,83 @@ const REQUEST_PANE_FIELDS = `
               id
               name
               teamMembers(sortBy: "preferredName") { id userId createdAt }
+            }
+          }
+        }
+      }
+    }
+  }
+`
+const MENTION_PANE_FIELDS = `
+  query MentionPaneFields($id: ID!) {
+    viewer {
+      notification(id: $id) {
+        id
+        createdAt
+        type
+        ... on NotifyDiscussionMentioned {
+          author { preferredName picture }
+          comment {
+            id
+            threadParentId
+            isActive
+            content
+            isViewerComment
+            updatedAt
+            createdByUser { id preferredName picture }
+            reactjis { id count isViewerReactji users { id preferredName } }
+          }
+          meeting {
+            id
+            name
+            meetingType
+            locked
+            createdAt
+            endedAt
+            scheduledEndTime
+            facilitatorStageId
+            viewerMeetingMember { id }
+            phases { phaseType stages { id isComplete isNavigable } }
+            team { id name orgId teamMembersCount }
+            meetingMembers {
+              id
+              isConnectedAt
+              user { id picture preferredName }
+              ... on TeamHealthMeetingMember { isSpectating }
+            }
+            meetingSeries {
+              id
+              title
+              recurrenceRule
+              cancelledAt
+              nextMeetingDate
+              groupId
+              groupSeries { id }
+              owner { id preferredName picture }
+            }
+            ... on TeamPromptMeeting { responseCount responses { id userId sharedAt } }
+            ... on TeamHealthMeeting { isViewerComplete respondentCount }
+          }
+          discussion {
+            stage { __typename id ... on RetroDiscussStage { reflectionGroup { title } } }
+            thread(first: 1000) {
+              edges {
+                node {
+                  id
+                  threadSortOrder
+                  threadParentId
+                  __typename
+                  ... on Comment {
+                    content
+                    isActive
+                    isViewerComment
+                    updatedAt
+                    createdByUser { id preferredName picture }
+                    reactjis { id isViewerReactji }
+                  }
+                  replies { id threadSortOrder }
+                }
+              }
             }
           }
         }
@@ -236,6 +315,36 @@ test('an invitee outside the org reads every field the invitation pane shows', a
     .where('userId', '=', invitee.userId)
     .executeTakeFirst()
   expect(inviteeMembership).toBeUndefined()
+})
+
+test('a mentioned teammate who never joined the meeting reads every field the mention pane shows', async () => {
+  const {owner, member, meetingId} = await setUpMention()
+  const mentionId = await notificationIdOf(member.userId, 'DISCUSSION_MENTIONED')
+
+  const mentionPaneResult = await sendPublic({
+    query: MENTION_PANE_FIELDS,
+    variables: {id: mentionId},
+    bearerToken: await tokenFor(member.userId)
+  })
+
+  expect(mentionPaneResult.errors).toBeUndefined()
+  const {notification} = mentionPaneResult.data.viewer
+  expect(notification).toMatchObject({
+    id: mentionId,
+    type: 'DISCUSSION_MENTIONED',
+    comment: {isActive: true, createdByUser: {id: owner.userId}},
+    meeting: {id: meetingId, meetingType: 'teamPrompt', viewerMeetingMember: null}
+  })
+  const threadNodes = notification.discussion.thread.edges.map(
+    ({node}: {node: {id: string; content: string; createdByUser: {id: string}}}) => node
+  )
+  expect(threadNodes).toContainEqual(
+    expect.objectContaining({
+      id: notification.comment.id,
+      content: expect.stringContaining(SECRET_TEXT),
+      createdByUser: expect.objectContaining({id: owner.userId})
+    })
+  )
 })
 
 test("a prompt to join shows the person's own request only while it is live", async () => {

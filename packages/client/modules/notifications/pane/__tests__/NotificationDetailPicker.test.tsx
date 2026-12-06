@@ -10,6 +10,7 @@ let mockArchivedPaneViewer: unknown
 let mockRemovalPaneViewer: unknown
 let mockRemovalPaneBurst: unknown
 let mockInvitationPaneViewer: unknown
+let mockMentionPaneViewer: unknown
 let mockGenericPaneBurst: unknown
 const pickerViewer = {organizations: [{id: 'org1', name: 'Acme'}]}
 
@@ -75,6 +76,13 @@ jest.mock('../PromptToJoinOrgPane', () => ({
 jest.mock('../RequestToJoinOrgPane', () => ({
   __esModule: true,
   default: () => 'Join-request pane'
+}))
+jest.mock('../DiscussionMentionedPane', () => ({
+  __esModule: true,
+  default: ({viewer}: {viewer: unknown}) => {
+    mockMentionPaneViewer = viewer
+    return 'Discussion mention pane'
+  }
 }))
 jest.mock('../NotificationGenericPane', () => ({
   __esModule: true,
@@ -284,6 +292,19 @@ test('picks the request pane for a join request, and the generic pane otherwise'
     'Join-request pane'
   )
   expect(renderPickedPane({RequestToJoinOrgPane_notification: null})).toBe('Generic pane')
+})
+
+test('picks the discussion mention pane for a mention, and the generic pane otherwise', () => {
+  expect(
+    renderPickedPane({DiscussionMentionedPane_notification: {comment: {id: 'comment2'}}})
+  ).toBe('Discussion mention pane')
+  expect(renderPickedPane({DiscussionMentionedPane_notification: null})).toBe('Generic pane')
+})
+
+test('hands the discussion mention pane the viewer', () => {
+  mockMentionPaneViewer = undefined
+  renderPickedPane({DiscussionMentionedPane_notification: {comment: {id: 'comment2'}}})
+  expect(mockMentionPaneViewer).toBe(pickerViewer)
 })
 
 test('hands the burst to the generic pane', () => {
