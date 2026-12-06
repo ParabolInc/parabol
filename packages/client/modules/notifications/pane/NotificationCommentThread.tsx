@@ -1,12 +1,13 @@
 import graphql from 'babel-plugin-relay/macro'
-import type {ReactNode} from 'react'
-import {useFragment} from 'react-relay'
+import {type ReactNode, useEffect} from 'react'
+import {commitLocalUpdate, useFragment} from 'react-relay'
 import type {NotificationCommentThread_discussion$key} from '../../../__generated__/NotificationCommentThread_discussion.graphql'
 import type {NotificationCommentThread_viewer$key} from '../../../__generated__/NotificationCommentThread_viewer.graphql'
 import type {ThreadedCommentBase_comment$key} from '../../../__generated__/ThreadedCommentBase_comment.graphql'
 import type {DiscussionThreadables} from '../../../components/DiscussionThreadList'
 import ThreadedCommentBase from '../../../components/ThreadedCommentBase'
 import ThreadedItem from '../../../components/ThreadedItem'
+import useAtmosphere from '../../../hooks/useAtmosphere'
 import useRefreshInterval from '../../../hooks/useRefreshInterval'
 import {MIN} from '../../../utils/date/relativeDate'
 import getCommentThreadExcerpt, {type ThreadComment} from './getCommentThreadExcerpt'
@@ -33,6 +34,7 @@ const NotificationCommentThread = (props: Props) => {
   const discussion = useFragment(
     graphql`
       fragment NotificationCommentThread_discussion on Discussion {
+        id
         ...ThreadedItem_discussion
         ...ThreadedCommentBase_discussion
         thread(first: 1000) @connection(key: "DiscussionThread_thread") {
@@ -55,6 +57,16 @@ const NotificationCommentThread = (props: Props) => {
       }
     `,
     viewerRef
+  )
+  const atmosphere = useAtmosphere()
+  const {id: discussionId} = discussion
+  useEffect(
+    () => () => {
+      commitLocalUpdate(atmosphere, (store) => {
+        store.get(discussionId)?.setValue(null, 'replyingTo')
+      })
+    },
+    [atmosphere, discussionId]
   )
   const allowedThreadables: DiscussionThreadables[] = canReply ? ['comment'] : []
   const threadables = discussion.thread.edges.map(({node}) => node)

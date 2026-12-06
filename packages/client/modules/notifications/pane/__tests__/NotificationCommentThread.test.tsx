@@ -1,8 +1,12 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
-import {act, type ComponentProps, type ReactNode} from 'react'
+import {act, type ComponentProps, type ReactNode, useReducer} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
+import {commitLocalUpdate, RelayEnvironmentProvider, useRelayEnvironment} from 'react-relay'
+import type {Environment} from 'relay-runtime'
 import type {NotificationCommentThread_discussion$key} from '../../../../__generated__/NotificationCommentThread_discussion.graphql'
 import type {NotificationCommentThread_viewer$key} from '../../../../__generated__/NotificationCommentThread_viewer.graphql'
+import createDiscussionEnvironment from '../../../../components/__tests__/createDiscussionEnvironment'
+import renderInEnvironment from '../../../../mutations/__tests__/renderInEnvironment'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
 import getReplyAvailability from '../getReplyAvailability'
 import NotificationCommentThread from '../NotificationCommentThread'
@@ -37,7 +41,7 @@ jest.mock('../../../../components/ThreadedItem', () => ({
   __esModule: true,
   default: (props: RowMarkerProps) => {
     mockRowRenders.push(props)
-    return <article data-part={`row ${props.threadable.id}`} />
+    return <MockReplyableRow {...props} />
   }
 }))
 jest.mock('../../../../components/ThreadedCommentBase', () => ({
@@ -55,6 +59,7 @@ const threadNodes = [
   {id: 'comment3'}
 ]
 const discussion = {
+  id: 'disc1',
   thread: {edges: threadNodes.map((node) => ({node}))}
 } as unknown as NotificationCommentThread_discussion$key
 const viewer = {} as unknown as NotificationCommentThread_viewer$key
@@ -63,8 +68,42 @@ const replyMention = {id: 'reply1', threadParentId: 'comment2', isActive: true} 
 
 let root: Root
 let container: HTMLElement
+let environment: Environment
 let consoleError: jest.SpyInstance
 let replyBoxRenderCount: number
+
+const storedReplyingToId = (storeEnvironment: Environment) => {
+  const replyingTo = storeEnvironment.getStore().getSource().get('disc1')?.replyingTo
+  return typeof replyingTo === 'object' && replyingTo !== null && '__ref' in replyingTo
+    ? replyingTo.__ref
+    : null
+}
+
+const MockReplyableRow = ({threadable}: RowMarkerProps) => {
+  const rowEnvironment = useRelayEnvironment()
+  const [, redraw] = useReducer((drawCount: number) => drawCount + 1, 0)
+  const replyToRow = () => {
+    commitLocalUpdate(rowEnvironment, (store) => {
+      const comment = store.get(threadable.id)
+      if (comment) store.get('disc1')?.setLinkedRecord(comment, 'replyingTo')
+    })
+    redraw()
+  }
+  return (
+    <>
+      <article data-part={`row ${threadable.id}`}>
+        <button type='button' onClick={replyToRow}>
+          Reply
+        </button>
+      </article>
+      {storedReplyingToId(rowEnvironment) === threadable.id && (
+        <form data-part='row reply box'>
+          <div data-editor tabIndex={0} ref={(editorElement) => editorElement?.focus()} />
+        </form>
+      )}
+    </>
+  )
+}
 
 const ReplyBox = () => {
   replyBoxRenderCount += 1
@@ -79,6 +118,13 @@ beforeEach(() => {
   mockRowRenders = []
   mockTombstoneRenders = []
   replyBoxRenderCount = 0
+  environment = createDiscussionEnvironment(
+    {
+      disc1: {__id: 'disc1', __typename: 'Discussion', id: 'disc1', replyingTo: null},
+      ...Object.fromEntries(threadNodes.map(({id}) => [id, {__id: id, __typename: 'Comment', id}]))
+    },
+    true
+  )
   consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
   container = document.createElement('div')
   document.body.appendChild(container)
@@ -95,25 +141,30 @@ afterEach(() => {
   }
 })
 
-const renderThread = (
+const threadElement = (
   comment: ThreadMention,
   {
     hasItemBefore = true,
     canReply = true,
     box = <ReplyBox />
   }: {hasItemBefore?: boolean; canReply?: boolean; box?: ReactNode} = {}
-) =>
+) => (
+  <NotificationCommentThread
+    discussion={discussion}
+    viewer={viewer}
+    comment={comment}
+    hasItemBefore={hasItemBefore}
+    canReply={canReply}
+  >
+    {box}
+  </NotificationCommentThread>
+)
+const renderThread = (comment: ThreadMention, options: Parameters<typeof threadElement>[1] = {}) =>
   act(() =>
     root.render(
-      <NotificationCommentThread
-        discussion={discussion}
-        viewer={viewer}
-        comment={comment}
-        hasItemBefore={hasItemBefore}
-        canReply={canReply}
-      >
-        {box}
-      </NotificationCommentThread>
+      <RelayEnvironmentProvider environment={environment}>
+        {threadElement(comment, options)}
+      </RelayEnvironmentProvider>
     )
   )
 const drawnParts = () => Array.from(container.children, (part) => part.getAttribute('data-part'))
@@ -212,3 +263,37 @@ test.each([
     expect(mockTombstoneRenders[0]!.comment).toBe(deletedMention)
   }
 )
+
+const rowReplyBox = () => document.querySelector('[data-part="row reply box"]')
+const openRowReply = (rowId: string) =>
+  act(async () => document.querySelector<HTMLElement>(`[data-part="row ${rowId}"] button`)!.click())
+
+test("shows every row's reply box closed when the thread is shown again after a Reply was opened", async () => {
+  const unmountThread = await renderInEnvironment(environment, threadElement(topLevelMention))
+  await openRowReply('comment2')
+  expect(rowReplyBox()).not.toBeNull()
+  expect(document.activeElement?.hasAttribute('data-editor')).toBe(true)
+  await unmountThread()
+  const unmountShownAgain = await renderInEnvironment(environment, threadElement(topLevelMention))
+  try {
+    expect(rowReplyBox()).toBeNull()
+    expect(document.activeElement?.hasAttribute('data-editor')).toBe(false)
+    expect(storedReplyingToId(environment)).toBeNull()
+  } finally {
+    await unmountShownAgain()
+  }
+})
+
+test("keeps a row's reply box open while the thread stays on screen through its minute refreshes", async () => {
+  const minuteTickSpy = spyOnMinuteTicks()
+  const unmountThread = await renderInEnvironment(environment, threadElement(topLevelMention))
+  try {
+    await openRowReply('comment2')
+    await act(async () => minuteTickSpy.runMinuteTicks())
+    expect(rowReplyBox()).not.toBeNull()
+    expect(storedReplyingToId(environment)).toBe('comment2')
+  } finally {
+    await unmountThread()
+    minuteTickSpy.mockRestore()
+  }
+})
