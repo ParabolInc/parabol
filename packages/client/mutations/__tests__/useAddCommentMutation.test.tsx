@@ -2,13 +2,15 @@ import '../../tiptap/extensions/__tests__/installHappyDom'
 import {act} from 'react'
 import {
   ConnectionHandler,
+  commitLocalUpdate,
   type Environment,
   type GraphQLResponse,
   type Variables
 } from 'relay-runtime'
+import type Atmosphere from '../../Atmosphere'
 import {happyWindow} from '../../tiptap/extensions/__tests__/installHappyDom'
 import GraphQLServerError from '../../utils/relay/GraphQLServerError'
-import useAddCommentMutation from '../useAddCommentMutation'
+import useAddCommentMutation, {addCommentMeetingUpdater} from '../useAddCommentMutation'
 import addedCommentPayload from './addedCommentPayload'
 import createHandAnsweredEnvironment from './createHandAnsweredEnvironment'
 import getConnectionNodeIds from './getConnectionNodeIds'
@@ -111,6 +113,20 @@ afterEach(async () => {
 
 const storedRecord = (recordId: string) => environment.getStore().getSource().get(recordId)
 const threadNodeIds = () => getConnectionNodeIds(environment, threadConnectionId)
+
+const fileTeammateComment = () =>
+  commitLocalUpdate(environment, (store) => {
+    const teammateComment = store.create('comment2', 'Comment')
+    teammateComment.setValue('comment2', 'id')
+    teammateComment.setValue('disc1', 'discussionId')
+    teammateComment.setValue(null, 'threadParentId')
+    teammateComment.setValue(2, 'threadSortOrder')
+    teammateComment.setValue('user2', 'createdBy')
+    const subscriptionPayload = store.create('client:addCommentPayload', 'AddCommentPayload')
+    subscriptionPayload.setValue('meeting1', 'meetingId')
+    subscriptionPayload.setLinkedRecord(teammateComment, 'comment')
+    addCommentMeetingUpdater(subscriptionPayload, {atmosphere: {} as Atmosphere, store})
+  })
 
 test('sends the composer’s comment', async () => {
   await act(async () => {
@@ -223,4 +239,20 @@ test('lets the caller replace the handlers', async () => {
   await act(async () => answerAddComment(addedCommentWithReactjisError))
   expect(callerOnCompleted).toHaveBeenCalledTimes(1)
   expect(mockEmit).not.toHaveBeenCalled()
+})
+
+test('files a teammate’s comment from the meeting subscription', () => {
+  fileTeammateComment()
+  expect(threadNodeIds()).toEqual(['comment2'])
+  expect(storedRecord('disc1')?.commentCount).toBe(1)
+  expect(storedRecord('meeting1')?.isCommentUnread).toBe(true)
+})
+
+test('leaves the unread mark alone once the drawer state is known', () => {
+  commitLocalUpdate(environment, (store) => {
+    store.get('meeting1')!.setValue('comments', 'rightDrawerOpen')
+  })
+  fileTeammateComment()
+  expect(threadNodeIds()).toEqual(['comment2'])
+  expect(storedRecord('meeting1')?.isCommentUnread).toBeUndefined()
 })
