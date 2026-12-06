@@ -42,7 +42,7 @@ const acceptTeamInvitationPayload = {
       {
         id: 'notification1',
         status: 'CLICKED',
-        invitation: {id: 'invitation1', acceptedAt: '2026-12-05T10:00:00.000Z'}
+        invitation: {id: 'invitation1', acceptedAt: '2026-12-05T10:00:00.000'}
       }
     ]
   }

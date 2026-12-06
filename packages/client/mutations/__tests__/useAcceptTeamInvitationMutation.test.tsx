@@ -131,10 +131,13 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
-  await act(async () => root.unmount())
-  container.remove()
-  expect(consoleError.mock.calls).toEqual([])
-  consoleError.mockRestore()
+  try {
+    await act(async () => root.unmount())
+    container.remove()
+    expect(consoleError.mock.calls).toEqual([])
+  } finally {
+    consoleError.mockRestore()
+  }
 })
 
 const storedRecord = (recordId: string) => environment.getStore().getSource().get(recordId)
@@ -162,7 +165,7 @@ test('joins the team and marks the invitation used, without leaving the page', a
   })
   await act(async () => answerAccept({data: acceptTeamInvitationPayload}))
   expect(storedRecord('team1')?.isViewerOnTeam).toBe(true)
-  expect(storedRecord('invitation1')?.acceptedAt).toBe('2026-12-05T10:00:00.000Z')
+  expect(storedRecord('invitation1')?.acceptedAt).toBe('2026-12-05T10:00:00.000')
   expect(storedRecord('notification1')?.status).toBe('CLICKED')
   expect(storedRecord('client:root:viewer')?.teams).toEqual({__refs: ['team1']})
   expect(mockEmit).not.toHaveBeenCalledWith('addSnackbar', expect.anything())
@@ -183,7 +186,7 @@ test('snacks a locked organization with Contact Sales', async () => {
   expect(storedRecord('team1')?.isViewerOnTeam).toBe(false)
 })
 
-test('snacks an expired invitation in the server’s words', async () => {
+test("snacks an expired invitation in the server's words", async () => {
   await act(async () => {
     executeAccept({variables: acceptVariables})
   })
