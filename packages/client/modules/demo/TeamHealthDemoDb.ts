@@ -1,6 +1,5 @@
 import {generateText} from '@tiptap/core'
 import type {OperationType} from 'relay-runtime'
-import type {AddCommentMutation} from '~/__generated__/AddCommentMutation.graphql'
 import type {AddReactjiToReactableMutation} from '~/__generated__/AddReactjiToReactableMutation.graphql'
 import type {CreateTaskMutation} from '~/__generated__/CreateTaskMutation.graphql'
 import type {DeleteCommentMutation} from '~/__generated__/DeleteCommentMutation.graphql'
@@ -14,6 +13,7 @@ import type {tiptapMentionConfigQuery} from '~/__generated__/tiptapMentionConfig
 import type {UpdateCommentContentMutation} from '~/__generated__/UpdateCommentContentMutation.graphql'
 import type {UpdateTaskDueDateMutation} from '~/__generated__/UpdateTaskDueDateMutation.graphql'
 import type {UpdateTaskMutation} from '~/__generated__/UpdateTaskMutation.graphql'
+import type {useAddCommentMutation} from '~/__generated__/useAddCommentMutation.graphql'
 import type {useDragTeamHealthResultStageMutation} from '~/__generated__/useDragTeamHealthResultStageMutation.graphql'
 import ReactjiId from '../../shared/gqlIds/ReactjiId'
 import {getTagsFromTipTapTask} from '../../shared/tiptap/getTagsFromTipTapTask'
@@ -105,7 +105,7 @@ export default class TeamHealthDemoDb {
     return this.findComment(commentId)
   }
 
-  addComment: Resolver<AddCommentMutation> = ({comment: input}) => {
+  addComment: Resolver<useAddCommentMutation> = ({comment: input}) => {
     const {content, discussionId, isAnonymous, threadParentId, threadSortOrder} = input
     const discussion = this.getThread(discussionId).viewer.discussion
     if (!discussion) throw new Error('Discussion not found')

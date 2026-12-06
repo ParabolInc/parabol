@@ -1,7 +1,5 @@
 import '../../tiptap/extensions/__tests__/installHappyDom'
 import {act} from 'react'
-import {createRoot, type Root} from 'react-dom/client'
-import {RelayEnvironmentProvider} from 'react-relay'
 import type {Environment, GraphQLResponse, Variables} from 'relay-runtime'
 import {happyWindow} from '../../tiptap/extensions/__tests__/installHappyDom'
 import {LOCKED_MESSAGE} from '../../types/constEnums'
@@ -9,6 +7,7 @@ import GraphQLServerError from '../../utils/relay/GraphQLServerError'
 import useAcceptTeamInvitationMutation from '../useAcceptTeamInvitationMutation'
 import acceptTeamInvitationPayload from './acceptTeamInvitationPayload'
 import createHandAnsweredEnvironment from './createHandAnsweredEnvironment'
+import renderInEnvironment from './renderInEnvironment'
 
 const mockEmit = jest.fn()
 
@@ -40,9 +39,8 @@ const lockedOrganization = () =>
     }
   ])
 
-let root: Root
-let container: HTMLElement
 let environment: Environment
+let unmountProbe: () => Promise<void>
 let consoleError: jest.SpyInstance
 let sentVariables: Variables[]
 let answerAccept: (response: GraphQLResponse) => void
@@ -62,9 +60,6 @@ afterAll(async () => {
 beforeEach(async () => {
   mockEmit.mockClear()
   consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
-  container = document.createElement('div')
-  document.body.appendChild(container)
-  root = createRoot(container)
   ;({
     environment,
     sentVariables,
@@ -104,19 +99,12 @@ beforeEach(async () => {
       acceptedAt: null
     }
   }))
-  await act(async () =>
-    root.render(
-      <RelayEnvironmentProvider environment={environment}>
-        <AcceptTeamInvitationProbe />
-      </RelayEnvironmentProvider>
-    )
-  )
+  unmountProbe = await renderInEnvironment(environment, <AcceptTeamInvitationProbe />)
 })
 
 afterEach(async () => {
   try {
-    await act(async () => root.unmount())
-    container.remove()
+    await unmountProbe()
     expect(consoleError.mock.calls).toEqual([])
   } finally {
     consoleError.mockRestore()

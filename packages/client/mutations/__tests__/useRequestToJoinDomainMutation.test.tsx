@@ -1,7 +1,5 @@
 import '../../tiptap/extensions/__tests__/installHappyDom'
 import {act} from 'react'
-import {createRoot, type Root} from 'react-dom/client'
-import {RelayEnvironmentProvider} from 'react-relay'
 import type {
   Environment,
   GraphQLResponse,
@@ -12,6 +10,7 @@ import {happyWindow} from '../../tiptap/extensions/__tests__/installHappyDom'
 import GraphQLServerError from '../../utils/relay/GraphQLServerError'
 import useRequestToJoinDomainMutation from '../useRequestToJoinDomainMutation'
 import createHandAnsweredEnvironment from './createHandAnsweredEnvironment'
+import renderInEnvironment from './renderInEnvironment'
 
 const mockEmit = jest.fn()
 
@@ -35,9 +34,8 @@ const noRelevantOrganizations = () =>
     }
   ])
 
-let root: Root
-let container: HTMLElement
 let environment: Environment
+let unmountProbe: () => Promise<void>
 let consoleError: jest.SpyInstance
 let sentVariables: Variables[]
 let answerRequest: (response: GraphQLResponse) => void
@@ -57,9 +55,6 @@ afterAll(async () => {
 beforeEach(async () => {
   mockEmit.mockClear()
   consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
-  container = document.createElement('div')
-  document.body.appendChild(container)
-  root = createRoot(container)
   ;({
     environment,
     sentVariables,
@@ -68,19 +63,12 @@ beforeEach(async () => {
   } = createHandAnsweredEnvironment({
     'client:root': {__id: 'client:root', __typename: '__Root'}
   }))
-  await act(async () =>
-    root.render(
-      <RelayEnvironmentProvider environment={environment}>
-        <RequestToJoinDomainProbe />
-      </RelayEnvironmentProvider>
-    )
-  )
+  unmountProbe = await renderInEnvironment(environment, <RequestToJoinDomainProbe />)
 })
 
 afterEach(async () => {
   try {
-    await act(async () => root.unmount())
-    container.remove()
+    await unmountProbe()
     expect(consoleError.mock.calls).toEqual([])
   } finally {
     consoleError.mockRestore()

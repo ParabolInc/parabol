@@ -11,6 +11,7 @@ import {
   Store
 } from 'relay-runtime'
 import {useUnsyncSyncedBlockMutation} from '../useUnsyncSyncedBlockMutation'
+import getConnectionNodeIds from './getConnectionNodeIds'
 
 jest.mock('babel-plugin-relay/macro', () => ({
   __esModule: true,
@@ -49,12 +50,6 @@ const createEnvironment = (response: GraphQLResponse) =>
       })
     )
   })
-
-const trashedIds = (environment: Environment) => {
-  const source = environment.getStore().getSource()
-  const edgeRefs = (source.get(archivedConnId)?.edges as {__refs: string[]}).__refs
-  return edgeRefs.map((edgeId) => (source.get(edgeId)?.node as {__ref: string}).__ref)
-}
 
 const unsyncedPage = {
   id: pageId,
@@ -105,7 +100,7 @@ const runUnsync = async (environment: Environment) => {
 test('Unsync all puts the block in the Trash list for the person who ran it', async () => {
   const environment = createEnvironment({data: {unsyncSyncedBlock: {page: unsyncedPage}}})
   await runUnsync(environment)
-  expect(trashedIds(environment)).toEqual([pageId])
+  expect(getConnectionNodeIds(environment, archivedConnId)).toEqual([pageId])
 })
 
 test('a refused Unsync all leaves the Trash list alone', async () => {
@@ -114,5 +109,5 @@ test('a refused Unsync all leaves the Trash list alone', async () => {
     errors: [{name: 'GraphQLError', message: 'This synced block is already in Trash'}]
   })
   await runUnsync(environment)
-  expect(trashedIds(environment)).toEqual([])
+  expect(getConnectionNodeIds(environment, archivedConnId)).toEqual([])
 })

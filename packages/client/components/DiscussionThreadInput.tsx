@@ -4,8 +4,7 @@ import {commitLocalUpdate, useFragment} from 'react-relay'
 import type {DiscussionThreadInput_discussion$key} from '~/__generated__/DiscussionThreadInput_discussion.graphql'
 import type {DiscussionThreadInput_viewer$key} from '~/__generated__/DiscussionThreadInput_viewer.graphql'
 import useAtmosphere from '~/hooks/useAtmosphere'
-import useMutationProps from '~/hooks/useMutationProps'
-import AddCommentMutation from '~/mutations/AddCommentMutation'
+import useAddCommentMutation from '~/mutations/useAddCommentMutation'
 import {SORT_STEP} from '~/utils/constants'
 import dndNoise from '~/utils/dndNoise'
 import useClickAway from '../hooks/useClickAway'
@@ -157,7 +156,7 @@ const DiscussionThreadInput = (props: Props) => {
   })
 
   useTipTapTypingStatus(editor, discussionId, isAnonymousComment)
-  const {submitting, onError, onCompleted, submitMutation} = useMutationProps()
+  const [commitAddComment, submitting] = useAddCommentMutation()
 
   useInitialLocalState(discussionId, 'isAnonymousComment', false)
 
@@ -176,7 +175,6 @@ const DiscussionThreadInput = (props: Props) => {
   const commentSubmitState = editor?.isEmpty ? 'idle' : 'typing'
 
   const addComment = (rawContent: string) => {
-    submitMutation()
     const threadParentId = replyingTo?.threadParentId ?? replyingTo?.id
     const comment = {
       content: rawContent,
@@ -185,7 +183,7 @@ const DiscussionThreadInput = (props: Props) => {
       threadParentId,
       threadSortOrder: getMaxSortOrder() + SORT_STEP
     }
-    AddCommentMutation(atmosphere, {comment}, {onError, onCompleted})
+    commitAddComment({variables: {comment}})
     editor?.commands.clearOnSubmit()
     clearReplyingTo()
   }

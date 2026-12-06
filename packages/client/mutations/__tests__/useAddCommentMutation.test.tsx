@@ -1,7 +1,5 @@
 import '../../tiptap/extensions/__tests__/installHappyDom'
 import {act} from 'react'
-import {createRoot, type Root} from 'react-dom/client'
-import {RelayEnvironmentProvider} from 'react-relay'
 import {
   ConnectionHandler,
   type Environment,
@@ -13,6 +11,8 @@ import GraphQLServerError from '../../utils/relay/GraphQLServerError'
 import useAddCommentMutation from '../useAddCommentMutation'
 import addedCommentPayload from './addedCommentPayload'
 import createHandAnsweredEnvironment from './createHandAnsweredEnvironment'
+import getConnectionNodeIds from './getConnectionNodeIds'
+import renderInEnvironment from './renderInEnvironment'
 
 const mockEmit = jest.fn()
 
@@ -42,9 +42,13 @@ const invalidDiscussionThread = () =>
     }
   ])
 
-let root: Root
-let container: HTMLElement
+const addedCommentWithReactjisError = {
+  data: addedCommentPayload,
+  errors: [{name: 'GraphQLError', message: 'Reactjis could not load'}]
+}
+
 let environment: Environment
+let unmountProbe: () => Promise<void>
 let consoleError: jest.SpyInstance
 let sentVariables: Variables[]
 let answerAddComment: (response: GraphQLResponse) => void
@@ -64,9 +68,6 @@ afterAll(async () => {
 beforeEach(async () => {
   mockEmit.mockClear()
   consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
-  container = document.createElement('div')
-  document.body.appendChild(container)
-  root = createRoot(container)
   ;({
     environment,
     sentVariables,
@@ -96,19 +97,12 @@ beforeEach(async () => {
       replies: {__refs: []}
     }
   }))
-  await act(async () =>
-    root.render(
-      <RelayEnvironmentProvider environment={environment}>
-        <AddCommentProbe />
-      </RelayEnvironmentProvider>
-    )
-  )
+  unmountProbe = await renderInEnvironment(environment, <AddCommentProbe />)
 })
 
 afterEach(async () => {
   try {
-    await act(async () => root.unmount())
-    container.remove()
+    await unmountProbe()
     expect(consoleError.mock.calls).toEqual([])
   } finally {
     consoleError.mockRestore()
@@ -116,10 +110,7 @@ afterEach(async () => {
 })
 
 const storedRecord = (recordId: string) => environment.getStore().getSource().get(recordId)
-const threadNodeIds = () => {
-  const edgeIds = (storedRecord(threadConnectionId)?.edges as {__refs: string[]}).__refs
-  return edgeIds.map((edgeId) => (storedRecord(edgeId)?.node as {__ref: string}).__ref)
-}
+const threadNodeIds = () => getConnectionNodeIds(environment, threadConnectionId)
 
 test('sends the composer’s comment', async () => {
   await act(async () => {
@@ -208,12 +199,7 @@ test('snacks an error that comes with the server’s answer', async () => {
   await act(async () => {
     executeAddComment({variables: {comment: commentInput}})
   })
-  await act(async () =>
-    answerAddComment({
-      data: addedCommentPayload,
-      errors: [{name: 'GraphQLError', message: 'Reactjis could not load'}]
-    })
-  )
+  await act(async () => answerAddComment(addedCommentWithReactjisError))
   expect(mockEmit).toHaveBeenCalledTimes(1)
   expect(mockEmit).toHaveBeenCalledWith('addSnackbar', {
     key: 'mutationError:Reactjis could not load',
@@ -224,11 +210,17 @@ test('snacks an error that comes with the server’s answer', async () => {
 
 test('lets the caller replace the handlers', async () => {
   const callerOnError = jest.fn()
+  const callerOnCompleted = jest.fn()
   await act(async () => {
     executeAddComment({variables: {comment: commentInput}, onError: callerOnError})
   })
   const refusal = invalidDiscussionThread()
   await act(async () => refuseAddComment(refusal))
   expect(callerOnError).toHaveBeenCalledWith(refusal)
+  await act(async () => {
+    executeAddComment({variables: {comment: commentInput}, onCompleted: callerOnCompleted})
+  })
+  await act(async () => answerAddComment(addedCommentWithReactjisError))
+  expect(callerOnCompleted).toHaveBeenCalledTimes(1)
   expect(mockEmit).not.toHaveBeenCalled()
 })
