@@ -11,9 +11,9 @@ import type {DueDateToggle_task$key} from '../__generated__/DueDateToggle_task.g
 import type {UseTaskChild} from '../hooks/useTaskChildFocus'
 import {cn} from '../ui/cn'
 import {NestedModalContext} from '../ui/Modal/NestedModalContext'
+import formatMonthDay from '../utils/date/formatMonthDay'
 import isPastDue from '../utils/isPastDue'
 import lazyPreload from '../utils/lazyPreload'
-import {shortMonths} from '../utils/makeDateString'
 import CardButton from './CardButton'
 
 interface Props {
@@ -21,14 +21,6 @@ interface Props {
   task: DueDateToggle_task$key
   useTaskChild: UseTaskChild
   isArchived?: boolean
-}
-
-const formatDueDate = (dueDate: string) => {
-  const date = new Date(dueDate)
-  const month = date.getMonth()
-  const day = date.getDate()
-  const monthStr = shortMonths[month]
-  return `${monthStr} ${day}`
 }
 
 const action = 'tap to change'
@@ -39,7 +31,7 @@ const getDateInfo = (dueDate: string | null | undefined) => {
   const diffDays = Math.ceil(timeDiff / ms('1d'))
   if (isPastDue(dueDate)) return {title: `Past due, ${action}`, isPastDue: true}
   if (diffDays < 3) return {title: `Due soon, ${action}`, isDueSoon: true}
-  const dateString = formatDueDate(dueDate)
+  const dateString = formatMonthDay(dueDate)
   return {title: `Due ${dateString}, ${action}`}
 }
 
@@ -96,7 +88,7 @@ const DueDateToggle = (props: Props) => {
             </TooltipTrigger>
             <TooltipContent side='bottom'>{title}</TooltipContent>
           </Tooltip>
-          {dueDate && <span className='ml-0.5'>{formatDueDate(dueDate)}</span>}
+          {dueDate && <span className='ml-0.5'>{formatMonthDay(dueDate)}</span>}
         </CardButton>
       </RadixPopover.Trigger>
       <RadixPopover.Portal>

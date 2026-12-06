@@ -6,6 +6,7 @@ import {Button} from '../../../ui/Button/Button'
 import {cn} from '../../../ui/cn'
 import focusOutlineClassName from '../../../ui/focusOutlineClassName'
 import type {NotificationContentAction} from '../content/NotificationContent'
+import paneButtonLabelWrapClassName from './paneButtonLabelWrapClassName'
 
 interface Props {
   notificationId: string
@@ -18,7 +19,7 @@ const NotificationPaneAction = ({notificationId, action}: Props) => {
   const markClicked = () => {
     execute({variables: {notificationId, status: 'CLICKED'}})
   }
-  const labelWrapClassName = action.wrapLabel && 'h-auto min-h-9 max-w-full whitespace-normal py-2'
+  const labelWrapClassName = action.wrapLabel && paneButtonLabelWrapClassName
   if ('href' in action) {
     return (
       <Button

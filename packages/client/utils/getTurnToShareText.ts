@@ -1,17 +1,12 @@
 import {DONE} from './constants'
+import formatMonthDay from './date/formatMonthDay'
 import isNewSince from './isNewSince'
 import isPastDue from './isPastDue'
-import {shortMonths} from './makeDateString'
 
 interface ReviewTask {
   readonly status: string
   readonly createdAt: string
   readonly dueDate?: string | null
-}
-
-const formatShortDate = (date: string) => {
-  const parsed = new Date(date)
-  return `${shortMonths[parsed.getMonth()]} ${parsed.getDate()}`
 }
 
 const getTurnToShareText = (
@@ -24,7 +19,7 @@ const getTurnToShareText = (
   const pastDueCount = openTasks.filter((task) => isPastDue(task.dueDate, now)).length
   const worthRaising = [
     newCount > 0 && lastRetroEndedAt
-      ? `${newCount} new since ${formatShortDate(lastRetroEndedAt)}`
+      ? `${newCount} new since ${formatMonthDay(lastRetroEndedAt)}`
       : '',
     pastDueCount > 0 ? `${pastDueCount} past due` : ''
   ].filter(Boolean)
