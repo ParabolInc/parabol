@@ -143,6 +143,21 @@ test('waits for a pick', async () => {
   expect(mockEmit).not.toHaveBeenCalled()
 })
 
+test('a locked Add stays faded, but shows its whole focus ring when reached by keyboard', async () => {
+  await renderAddButton([])
+  expect(addButton().getAttribute('aria-disabled')).toBe('true')
+  act(() => addButton().focus())
+  expect(document.activeElement).toBe(addButton())
+  const addClasses = addButton().className.split(' ')
+  expect(addClasses).toEqual(
+    expect.arrayContaining([
+      'aria-disabled:opacity-50',
+      'aria-disabled:focus-visible:opacity-100',
+      'focus-visible:outline-accent-strong'
+    ])
+  )
+})
+
 test.each([
   {teamIds: ['team1'], addLabel: 'Add to 1 team'},
   {teamIds: ['team1', 'team2'], addLabel: 'Add to 2 teams'}
