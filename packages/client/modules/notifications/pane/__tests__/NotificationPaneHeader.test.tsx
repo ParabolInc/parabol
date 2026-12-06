@@ -67,3 +67,34 @@ test('at 1024 px and wider the heading leaves focus where it is', () => {
   expect(heading.tabIndex).toBe(-1)
   expect(document.activeElement).toBe(document.body)
 })
+
+test('wraps a long unbroken email in the heading and the meta', () => {
+  const longEmail = 'n12-longemailrequesterwithanunbrokenaddressthatkeepsonrunning@example.org'
+  const joinRequestContent: NotificationContent = {
+    avatar: {kind: 'person', picture: null},
+    message: (
+      <>
+        <b>{longEmail}</b> wants to join your organization
+      </>
+    ),
+    place: longEmail,
+    action: null
+  }
+  const now = Date.now()
+  act(() =>
+    root.render(
+      <NotificationPaneHeader
+        content={joinRequestContent}
+        createdAt={new Date(now - 4 * HOUR).toISOString()}
+        now={now}
+      />
+    )
+  )
+  const heading = container.querySelector('h2')!
+  const meta = container.querySelector('p')!
+  expect(heading.textContent).toBe(`${longEmail} wants to join your organization`)
+  expect(meta.textContent).toBe(`${longEmail} · 4 hours ago`)
+  expect(heading.className.split(' ')).toContain('wrap-break-word')
+  expect(meta.className.split(' ')).toContain('wrap-break-word')
+  expect(heading.parentElement!.className.split(' ')).toContain('min-w-0')
+})

@@ -26,11 +26,11 @@ const NotificationPaneHeader = ({content, createdAt, now}: Props) => {
         <h2
           ref={headingRef}
           tabIndex={-1}
-          className='m-0 font-normal text-fg-primary text-lg leading-6 outline-none'
+          className='wrap-break-word m-0 font-normal text-fg-primary text-lg leading-6 outline-none'
         >
           {message}
         </h2>
-        <p className='mt-0.5 mb-0 text-fg-secondary text-sm'>
+        <p className='wrap-break-word mt-0.5 mb-0 text-fg-secondary text-sm'>
           {place ? `${place} · ${time}` : time}
         </p>
       </div>
