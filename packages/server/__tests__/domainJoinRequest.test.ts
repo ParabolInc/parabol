@@ -16,28 +16,13 @@ import {
   domainJoinRequestRowOf,
   expireDomainJoinRequest,
   insertDomainJoinRequest,
+  queryDomainJoinRequest,
   setUpDomainJoin
 } from './notificationFixtures'
 
 afterAll(async () => {
   await getKysely().destroy()
 })
-
-const queryDomainJoinRequest = (requestId: string, cookie: string) =>
-  sendPublic({
-    query: `
-      query DomainJoinRequest($requestId: ID!) {
-        viewer {
-          domainJoinRequest(requestId: $requestId) {
-            id
-            domain
-          }
-        }
-      }
-    `,
-    variables: {requestId},
-    cookie
-  })
 
 test('A request id with no request resolves to null', async () => {
   const {cookie} = await signUp()
@@ -179,5 +164,43 @@ test('The lead of an active team can approve a request, but the lead of an archi
   expect(await getOrgMembership(userId, orgId)).toEqual({
     isOnOrg: true,
     teamIds: [archivedTeamId, teamId]
+  })
+})
+
+test('accepting a request answers with the request, the requester now on the chosen team', async () => {
+  const {domain, lead, requester} = await setUpDomainJoin()
+  await askToJoinDomain(requester)
+  const {id: requestDbId} = await domainJoinRequestRowOf(requester.userId, domain)
+  const requestId = DomainJoinRequestId.join(requestDbId)
+
+  const acceptResponse = await sendPublic({
+    query: `
+      mutation AcceptRequestToJoinDomainAnswer($requestId: ID!, $teamIds: [ID!]!) {
+        acceptRequestToJoinDomain(requestId: $requestId, teamIds: $teamIds) {
+          domainJoinRequest {
+            id
+            teams {
+              id
+              teamMembers {
+                userId
+              }
+            }
+          }
+        }
+      }
+    `,
+    variables: {requestId, teamIds: [lead.teamId]},
+    cookie: lead.cookie
+  })
+
+  expect(acceptResponse.errors).toBeUndefined()
+  expect(acceptResponse.data.acceptRequestToJoinDomain.domainJoinRequest).toEqual({
+    id: requestId,
+    teams: [
+      {
+        id: lead.teamId,
+        teamMembers: expect.arrayContaining([{userId: lead.userId}, {userId: requester.userId}])
+      }
+    ]
   })
 })

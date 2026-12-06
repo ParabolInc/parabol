@@ -152,7 +152,7 @@ const acceptRequestToJoinDomain: MutationResolvers['acceptRequestToJoinDomain'] 
     )
   })
 
-  return {viewerId}
+  return {viewerId, domainJoinRequestId: request.id}
 }
 
 export default acceptRequestToJoinDomain

@@ -362,6 +362,22 @@ export const domainJoinRequestRowOf = (createdBy: string, domain: string) =>
     .where('domain', '=', domain)
     .executeTakeFirstOrThrow()
 
+export const queryDomainJoinRequest = (requestId: string, cookie: string) =>
+  sendPublic({
+    query: `
+      query DomainJoinRequest($requestId: ID!) {
+        viewer {
+          domainJoinRequest(requestId: $requestId) {
+            id
+            domain
+          }
+        }
+      }
+    `,
+    variables: {requestId},
+    cookie
+  })
+
 export const expireDomainJoinRequest = (createdBy: string, domain: string) =>
   getKysely()
     .updateTable('DomainJoinRequest')

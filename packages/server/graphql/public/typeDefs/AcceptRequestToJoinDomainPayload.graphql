@@ -6,4 +6,9 @@ type AcceptRequestToJoinDomainPayload {
   The current authenticated user, now a member of the organization that accepted their domain-join request
   """
   viewer: User!
+
+  """
+  The request just answered, with the teams the viewer leads and their members
+  """
+  domainJoinRequest: DomainJoinRequest!
 }
