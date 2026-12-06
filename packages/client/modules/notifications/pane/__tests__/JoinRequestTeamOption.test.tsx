@@ -85,6 +85,42 @@ test.each([
   expect(teamName().className.split(' ')).not.toContain('opacity-50')
 })
 
+const longTeamName = 'N12 Partner Integrations and Developer Experiences'
+
+test('the member count never breaks, and a long name wraps in the space beside it', () => {
+  renderOption({...platformTeam, name: longTeamName, memberCount: 2})
+  expect(optionDetail().textContent).toBe('2 members')
+  expect(optionDetail().className.split(' ')).toContain('shrink-0')
+  expect(teamName().textContent).toBe(longTeamName)
+  expect(teamName().className.split(' ')).toEqual(
+    expect.arrayContaining(['wrap-break-word', 'min-w-0'])
+  )
+})
+
+test('beside the already-on words, a name keeps its longest word whole unless it is wider than half the row', () => {
+  const kaiLongEmail = 'kai-longemailrequesterwithanunbrokenaddressthatkeepsonrunning@acme.co'
+  act(() =>
+    root.render(
+      <ul>
+        <JoinRequestTeamOption
+          team={{...growthTeamKaiIsOn, name: 'N12 Ventures'}}
+          requesterName={kaiLongEmail}
+          isPicked={false}
+          onToggle={mockToggle}
+        />
+      </ul>
+    )
+  )
+  expect(optionDetail().textContent).toBe(`${kaiLongEmail} is already on N12 Ventures`)
+  expect(optionDetail().className.split(' ')).toEqual(
+    expect.arrayContaining(['wrap-break-word', 'min-w-0'])
+  )
+  expect(optionDetail().className.split(' ')).not.toContain('shrink-0')
+  const nameClasses = teamName().className.split(' ')
+  expect(nameClasses).toEqual(expect.arrayContaining(['wrap-break-word', 'max-w-1/2']))
+  expect(nameClasses).not.toContain('min-w-0')
+})
+
 test('a team the requester is already on is checked, disabled and says so', () => {
   renderOption(growthTeamKaiIsOn)
   expect(checkbox().getAttribute('aria-checked')).toBe('true')

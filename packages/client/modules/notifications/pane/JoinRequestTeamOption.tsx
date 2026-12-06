@@ -37,8 +37,8 @@ const JoinRequestTeamOption = ({team, requesterName, isPicked, onToggle}: Props)
       >
         <span
           className={cn(
-            'wrap-break-word min-w-0 font-medium text-fg-primary',
-            isRequesterOn && 'opacity-50'
+            'wrap-break-word font-medium text-fg-primary',
+            isRequesterOn ? 'max-w-1/2 opacity-50' : 'min-w-0'
           )}
         >
           {name}
@@ -46,7 +46,7 @@ const JoinRequestTeamOption = ({team, requesterName, isPicked, onToggle}: Props)
         <span
           className={cn(
             'wrap-break-word min-w-0 text-right text-[13px] leading-[18px]',
-            isRequesterOn ? 'text-fg-secondary' : 'text-fg-muted'
+            isRequesterOn ? 'text-fg-secondary' : 'shrink-0 text-fg-muted'
           )}
         >
           {isRequesterOn
