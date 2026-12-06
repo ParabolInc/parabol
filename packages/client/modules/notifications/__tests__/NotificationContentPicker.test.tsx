@@ -103,7 +103,24 @@ const contentFixtureByType: Record<string, {aliasName: string; content: object}>
   },
   REQUEST_TO_JOIN_ORG: {
     aliasName: 'RequestToJoinOrgContent_notification',
-    content: {name: null, email: 'kai@acme.co', picture: null, domainJoinRequestId: 'request1'}
+    content: {
+      createdAt: '2026-12-05T06:00:00',
+      name: null,
+      email: 'kai@acme.co',
+      picture: null,
+      requestCreatedBy: 'user1',
+      domainJoinRequestId: 'request1',
+      domainJoinRequest: {
+        id: 'request1',
+        teams: [
+          {
+            id: 'team1',
+            name: 'Platform',
+            teamMembers: [{id: 'user2::team1', userId: 'user2', createdAt: '2026-01-05T09:00:00'}]
+          }
+        ]
+      }
+    }
   },
   RESPONSE_MENTIONED: {
     aliasName: 'ResponseMentionedContent_notification',

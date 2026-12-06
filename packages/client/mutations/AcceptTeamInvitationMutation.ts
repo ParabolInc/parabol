@@ -21,6 +21,7 @@ graphql`
   fragment AcceptTeamInvitationMutation_team on AcceptTeamInvitationPayload {
     teamMember {
       id
+      createdAt
       isLead
       isNotRemoved
       teamId

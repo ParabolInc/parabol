@@ -233,4 +233,43 @@ describe('TeamSubscription', () => {
       __refs: [startedMeetingId]
     })
   })
+
+  it("keeps when a teammate joined, so a lead's other tab can tell a join request was answered", () => {
+    const requesterId = 'user2'
+    const requesterTeamMemberId = `${requesterId}::${teamId}`
+    const sortedMembersKey = 'teamMembers(sortBy:"preferredName")'
+    const atmosphere = createTestAtmosphere(
+      {
+        teamSubscription: {
+          fieldName: 'AcceptTeamInvitationPayload',
+          AcceptTeamInvitationPayload: {
+            teamMember: {
+              id: requesterTeamMemberId,
+              isLead: false,
+              isNotRemoved: true,
+              teamId,
+              userId: requesterId,
+              createdAt: '2026-06-04T09:30:00.000Z',
+              user: {
+                id: requesterId,
+                picture: null,
+                preferredName: 'Kai Tanaka',
+                isConnected: false
+              }
+            },
+            team: {id: teamId, name: 'Platform', sortOrder: 0}
+          }
+        }
+      },
+      {
+        [teamId]: {__id: teamId, __typename: 'Team', id: teamId, [sortedMembersKey]: {__refs: []}}
+      }
+    )
+    Object.assign(atmosphere, {eventEmitter: {emit: jest.fn()}, viewerId: 'user1'})
+    TeamSubscription(atmosphere, {}, {navigate: jest.fn()})
+    expect(getUnexpectedErrors()).toEqual([])
+    const source = atmosphere.getStore().getSource()
+    expect(source.get(teamId)?.[sortedMembersKey]).toEqual({__refs: [requesterTeamMemberId]})
+    expect(source.get(requesterTeamMemberId)?.createdAt).toBe('2026-06-04T09:30:00.000Z')
+  })
 })
