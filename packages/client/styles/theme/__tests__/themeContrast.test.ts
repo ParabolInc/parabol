@@ -133,7 +133,7 @@ describe('light theme contrast', () => {
     expect(ratioOn('--color-fg-nav-muted', surface, layers)).toBeGreaterThanOrEqual(UI_FLOOR)
   })
 
-  it.each([...READING_SURFACES, ...WELL_SURFACES])(
+  it.each([...READING_SURFACES, ...WELL_SURFACES, ...GROUP_SURFACES])(
     'hairline-control clears the UI floor on %s',
     (surface) => {
       expect(ratioOn('--color-hairline-control', surface, layers)).toBeGreaterThanOrEqual(UI_FLOOR)
