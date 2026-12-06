@@ -5,7 +5,7 @@ import type {TeamInvitationPane_viewer$key} from '../../../../__generated__/Team
 import {MIN} from '../../../../utils/date/relativeDate'
 import GraphQLServerError from '../../../../utils/relay/GraphQLServerError'
 import TeamInvitationPane from '../TeamInvitationPane'
-import {setUpPaneInRouter} from './renderPaneInRouter'
+import setUpPaneInRouter from './setUpPaneInRouter'
 
 const mockAcceptTeamInvitation = jest.fn()
 const mockSetNotificationStatus = jest.fn()
@@ -19,7 +19,7 @@ jest.mock('react-relay', () => ({
 }))
 jest.mock('../../content/NotificationContentPicker', () =>
   jest
-    .requireActual('./renderPaneInRouter')
+    .requireActual('./setUpPaneInRouter')
     .contentPickerRendering('../../content/TeamInvitationContent')
 )
 jest.mock('../../../../hooks/useAtmosphere', () => ({

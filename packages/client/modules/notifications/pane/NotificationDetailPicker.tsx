@@ -10,6 +10,7 @@ import PageAccessGrantedPane from './PageAccessGrantedPane'
 import PageAccessRequestedPane from './PageAccessRequestedPane'
 import PaymentRejectedPane from './PaymentRejectedPane'
 import PromoteToBillingLeaderPane from './PromoteToBillingLeaderPane'
+import PromptToJoinOrgPane from './PromptToJoinOrgPane'
 import TaskInvolvesPane from './TaskInvolvesPane'
 import TeamArchivedPane from './TeamArchivedPane'
 import TeamHealthResponseDuePane from './TeamHealthResponseDuePane'
@@ -36,6 +37,7 @@ const NotificationDetailPicker = (props: Props) => {
         ...PageAccessRequestedPane_notification @alias
         ...TaskInvolvesPane_notification @alias
         ...TeamInvitationPane_notification @alias
+        ...PromptToJoinOrgPane_notification @alias
         ...NotificationGenericPane_notification
       }
     `,
@@ -61,7 +63,8 @@ const NotificationDetailPicker = (props: Props) => {
     PageAccessGrantedPane_notification: pageAccessGranted,
     PageAccessRequestedPane_notification: pageAccessRequested,
     TaskInvolvesPane_notification: taskInvolves,
-    TeamInvitationPane_notification: teamInvitation
+    TeamInvitationPane_notification: teamInvitation,
+    PromptToJoinOrgPane_notification: promptToJoinOrg
   } = notification
   if (meetingStageTimeLimitEnd)
     return <MeetingStageTimeLimitEndPane notification={meetingStageTimeLimitEnd} />
@@ -76,6 +79,7 @@ const NotificationDetailPicker = (props: Props) => {
   if (pageAccessRequested) return <PageAccessRequestedPane notification={pageAccessRequested} />
   if (taskInvolves) return <TaskInvolvesPane notification={taskInvolves} />
   if (teamInvitation) return <TeamInvitationPane notification={teamInvitation} viewer={viewer} />
+  if (promptToJoinOrg) return <PromptToJoinOrgPane notification={promptToJoinOrg} />
   return <NotificationGenericPane notification={notification} burst={burst} />
 }
 

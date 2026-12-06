@@ -199,7 +199,13 @@ test('an invitee outside the org reads every field the invitation pane shows', a
     invitation: {acceptedAt: null, inviter: {email: owner.email}},
     team: {id: addTeam.team.id, name: teamName, orgId: owner.orgId, isViewerOnTeam: false}
   })
-  expect(invitee.orgId).not.toBe(owner.orgId)
+  const inviteeMembership = await getKysely()
+    .selectFrom('OrganizationUser')
+    .select('id')
+    .where('orgId', '=', owner.orgId)
+    .where('userId', '=', invitee.userId)
+    .executeTakeFirst()
+  expect(inviteeMembership).toBeUndefined()
 })
 
 test("a prompt to join shows the person's own request only while it is live", async () => {

@@ -4,7 +4,7 @@ import {act, type ReactNode, useState} from 'react'
 import type {PageAccessRequestedPane_notification$key} from '../../../../__generated__/PageAccessRequestedPane_notification.graphql'
 import PAGE_ACCESS_REQUEST_DAYS from '../../../../shared/pageAccessRequestDays'
 import PageAccessRequestedPane from '../PageAccessRequestedPane'
-import {setUpPaneInRouter} from './renderPaneInRouter'
+import setUpPaneInRouter from './setUpPaneInRouter'
 
 const mockAnswerPageAccessRequest = jest.fn()
 
@@ -15,7 +15,7 @@ jest.mock('react-relay', () => ({
 }))
 jest.mock('../../content/NotificationContentPicker', () =>
   jest
-    .requireActual('./renderPaneInRouter')
+    .requireActual('./setUpPaneInRouter')
     .contentPickerRendering('../../content/PageAccessRequestedContent')
 )
 jest.mock('../../useAnswerPageAccessRequest', () => ({

@@ -3,7 +3,7 @@ import {act, type RefObject, useState} from 'react'
 import {Environment, Network, Observable, RecordSource, Store} from 'relay-runtime'
 import type {TaskInvolvesPane_notification$key} from '../../../../__generated__/TaskInvolvesPane_notification.graphql'
 import TaskInvolvesPane from '../TaskInvolvesPane'
-import {setUpPaneInRouter} from './renderPaneInRouter'
+import setUpPaneInRouter from './setUpPaneInRouter'
 
 let mockAtmosphere: Environment & {viewerId: string}
 let mockDeleteTaskHere: () => void = () => {}
@@ -19,7 +19,7 @@ jest.mock('../../../../hooks/useAtmosphere', () => ({
 }))
 jest.mock('../../content/NotificationContentPicker', () =>
   jest
-    .requireActual('./renderPaneInRouter')
+    .requireActual('./setUpPaneInRouter')
     .contentPickerRendering('../../content/TaskInvolvesContent')
 )
 jest.mock('../../../../mutations/useSetNotificationStatusMutation', () => ({

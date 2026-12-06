@@ -68,6 +68,10 @@ jest.mock('../TeamInvitationPane', () => ({
     return 'Invitation pane'
   }
 }))
+jest.mock('../PromptToJoinOrgPane', () => ({
+  __esModule: true,
+  default: () => 'Join-prompt pane'
+}))
 jest.mock('../NotificationGenericPane', () => ({
   __esModule: true,
   default: ({burst}: {burst: unknown}) => {
@@ -262,6 +266,13 @@ test('hands the invitation pane the viewer', () => {
   mockInvitationPaneViewer = undefined
   renderPickedPane({TeamInvitationPane_notification: {team: {id: 'team1'}}})
   expect(mockInvitationPaneViewer).toBe(pickerViewer)
+})
+
+test('picks the prompt pane for a join prompt, and the generic pane otherwise', () => {
+  expect(renderPickedPane({PromptToJoinOrgPane_notification: {activeDomain: 'acme.co'}})).toBe(
+    'Join-prompt pane'
+  )
+  expect(renderPickedPane({PromptToJoinOrgPane_notification: null})).toBe('Generic pane')
 })
 
 test('hands the burst to the generic pane', () => {

@@ -18,7 +18,7 @@ export const contentPickerRendering = (contentPath: string) => ({
     createElement(jest.requireActual(contentPath).default, {notification, children})
 })
 
-export const setUpPaneInRouter = (frozenNow: number) => {
+const setUpPaneInRouter = (frozenNow: number) => {
   const container = document.createElement('div')
   let root: Root
   beforeAll(() => {
@@ -50,3 +50,5 @@ export const setUpPaneInRouter = (frozenNow: number) => {
   }
   return {container, renderPaneInRouter}
 }
+
+export default setUpPaneInRouter
