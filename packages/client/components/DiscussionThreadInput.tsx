@@ -200,6 +200,7 @@ const DiscussionThreadInput = (props: Props) => {
     commitAddComment({variables: {comment}})
     editor?.commands.clearOnSubmit()
     clearReplyingTo()
+    editor?.commands.focus('end')
   }
   const addTask = (content?: string, userId = viewerId) => {
     const threadParentId = activeReplyTarget?.threadParentId ?? activeReplyTarget?.id

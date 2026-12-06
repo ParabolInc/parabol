@@ -169,6 +169,35 @@ test('sends the comment the viewer typed', async () => {
   expect(mockClearOnSubmit).toHaveBeenCalledTimes(1)
 })
 
+test('puts focus back in the editor after a send', async () => {
+  const editorCommands: string[] = []
+  mockClearOnSubmit.mockImplementation(() => editorCommands.push('clearOnSubmit'))
+  mockEditor.commands.focus.mockImplementation((position: string) =>
+    editorCommands.push(`focus ${position}`)
+  )
+  await renderComposer()
+  await pressEnter()
+  expect(editorCommands).toEqual(['clearOnSubmit', 'focus end'])
+})
+
+test('puts focus back in the editor after a send from the Send button', async () => {
+  await renderComposer()
+  await act(async () => sendButton().click())
+  expect(mockCommitAddComment).toHaveBeenCalledTimes(1)
+  expect(mockEditor.commands.focus).toHaveBeenCalledWith('end')
+})
+
+test.each([
+  ['a comment is on its way', {isSubmitting: true, isEmpty: false}],
+  ['the comment is empty', {isSubmitting: false, isEmpty: true}]
+])('leaves focus alone when nothing is sent because %s', async (_why, {isSubmitting, isEmpty}) => {
+  mockSubmitting = isSubmitting
+  mockEditor.isEmpty = isEmpty
+  await renderComposer()
+  await pressEnter()
+  expect(mockEditor.commands.focus).not.toHaveBeenCalled()
+})
+
 test('replies under the comment being answered', async () => {
   await renderComposer(commentBeingAnswered)
   await pressEnter()

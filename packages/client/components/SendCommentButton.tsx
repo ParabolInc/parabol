@@ -18,6 +18,7 @@ const SendCommentButton = (props: Props) => {
     <Tooltip>
       <TooltipTrigger asChild>
         <button
+          aria-label='Send comment'
           className='m-2 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md bg-accent transition-colors hover:bg-sky-600 focus:bg-sky-600 active:bg-sky-600 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-accent'
           onClick={onSubmit}
           disabled={isDisabled}
