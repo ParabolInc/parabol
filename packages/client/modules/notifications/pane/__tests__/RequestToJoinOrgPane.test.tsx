@@ -15,6 +15,7 @@ import {MIN} from '../../../../utils/date/relativeDate'
 import GraphQLServerError from '../../../../utils/relay/GraphQLServerError'
 import RequestToJoinOrgPane from '../RequestToJoinOrgPane'
 import setUpPaneInRouter from './setUpPaneInRouter'
+import spyOnMinuteTicks from './spyOnMinuteTicks'
 
 const mockSetNotificationStatus = jest.fn()
 const mockEmit = jest.fn()
@@ -284,19 +285,14 @@ test('resolves once the requester joins a team after the request', async () => {
 })
 
 test('the joined times move on with the minute tick', async () => {
-  const setIntervalSpy = jest.spyOn(window, 'setInterval')
+  const minuteTickSpy = spyOnMinuteTicks()
   try {
     await renderPane(joinedRequest)
-    const minuteTicks = setIntervalSpy.mock.calls
-      .filter(([, delay]) => delay === MIN)
-      .map(([tick]) => tick)
     jest.mocked(Date.now).mockReturnValue(frozenNow + 2 * MIN)
-    await act(async () => {
-      for (const tick of minuteTicks) if (typeof tick === 'function') tick()
-    })
+    await act(async () => minuteTickSpy.runMinuteTicks())
     expect(teamOptions()).toEqual(['C TeamJoined 2 minutes ago', 'PlatformJoined 2 minutes ago'])
   } finally {
-    setIntervalSpy.mockRestore()
+    minuteTickSpy.mockRestore()
     jest.mocked(Date.now).mockReturnValue(frozenNow)
   }
 })

@@ -58,9 +58,20 @@ const NotificationCommentThread = (props: Props) => {
   )
   const allowedThreadables: DiscussionThreadables[] = canReply ? ['comment'] : []
   const threadables = discussion.thread.edges.map(({node}) => node)
+  const isTombstoneOutsideThread =
+    !comment.isActive && !threadables.some(({id}) => id === comment.id)
   return (
     <>
-      {comment.isActive ? (
+      {isTombstoneOutsideThread ? (
+        <ThreadedCommentBase
+          allowedThreadables={allowedThreadables}
+          comment={comment}
+          discussion={discussion}
+          viewer={viewer}
+          repliesList={[]}
+          getMaxSortOrder={() => 0}
+        />
+      ) : (
         getCommentThreadExcerpt(threadables, comment, hasItemBefore).map((threadable) => (
           <ThreadedItem
             key={threadable.id}
@@ -70,15 +81,6 @@ const NotificationCommentThread = (props: Props) => {
             viewer={viewer}
           />
         ))
-      ) : (
-        <ThreadedCommentBase
-          allowedThreadables={allowedThreadables}
-          comment={comment}
-          discussion={discussion}
-          viewer={viewer}
-          repliesList={[]}
-          getMaxSortOrder={() => 0}
-        />
       )}
       {children}
     </>

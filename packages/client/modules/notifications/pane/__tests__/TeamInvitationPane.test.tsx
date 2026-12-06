@@ -6,6 +6,7 @@ import {MIN} from '../../../../utils/date/relativeDate'
 import GraphQLServerError from '../../../../utils/relay/GraphQLServerError'
 import TeamInvitationPane from '../TeamInvitationPane'
 import setUpPaneInRouter from './setUpPaneInRouter'
+import spyOnMinuteTicks from './spyOnMinuteTicks'
 
 const mockAcceptTeamInvitation = jest.fn()
 const mockSetNotificationStatus = jest.fn()
@@ -218,24 +219,19 @@ test('an invitation you used before leaving offers nothing', async () => {
 })
 
 test('reads as expired on the next minute tick', async () => {
-  const setIntervalSpy = jest.spyOn(window, 'setInterval')
+  const minuteTickSpy = spyOnMinuteTicks()
   try {
     await renderPane({...openInvitation, expiresAt: '2026-12-05T10:00:30'})
     expect(objectCardLine()).toBe('Invited by Ana Lopez · the invitation expires Dec 5')
-    const minuteTicks = setIntervalSpy.mock.calls
-      .filter(([, delay]) => delay === MIN)
-      .map(([tick]) => tick)
     jest.mocked(Date.now).mockReturnValue(frozenNow + MIN)
-    await act(async () => {
-      for (const tick of minuteTicks) if (typeof tick === 'function') tick()
-    })
+    await act(async () => minuteTickSpy.runMinuteTicks())
     expect(acceptButtons()).toHaveLength(0)
     expect(objectCardLine()).toBe('Invited by Ana Lopez · the invitation expired Dec 5')
     expect(paneNote().textContent).toBe(
       'The invitation to Platform has expired. Reach out to Ana Lopez at ana@acme.co to request a new one.'
     )
   } finally {
-    setIntervalSpy.mockRestore()
+    minuteTickSpy.mockRestore()
     jest.mocked(Date.now).mockReturnValue(frozenNow)
   }
 })

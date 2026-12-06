@@ -1,11 +1,13 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
-import {act, type ComponentProps} from 'react'
+import {act, type ComponentProps, type ReactNode} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import type {NotificationCommentThread_discussion$key} from '../../../../__generated__/NotificationCommentThread_discussion.graphql'
 import type {NotificationCommentThread_viewer$key} from '../../../../__generated__/NotificationCommentThread_viewer.graphql'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
-import {MIN} from '../../../../utils/date/relativeDate'
+import getReplyAvailability from '../getReplyAvailability'
 import NotificationCommentThread from '../NotificationCommentThread'
+import NotificationReplyClosedNote from '../NotificationReplyClosedNote'
+import spyOnMinuteTicks from './spyOnMinuteTicks'
 
 type ThreadMention = ComponentProps<typeof NotificationCommentThread>['comment']
 interface RowMarkerProps {
@@ -46,8 +48,14 @@ jest.mock('../../../../components/ThreadedCommentBase', () => ({
   }
 }))
 
+const threadNodes = [
+  {id: 'comment1'},
+  {id: 'task1'},
+  {id: 'comment2', replies: [{id: 'reply1'}]},
+  {id: 'comment3'}
+]
 const discussion = {
-  thread: {edges: ['comment1', 'task1', 'comment2', 'comment3'].map((id) => ({node: {id}}))}
+  thread: {edges: threadNodes.map((node) => ({node}))}
 } as unknown as NotificationCommentThread_discussion$key
 const viewer = {} as unknown as NotificationCommentThread_viewer$key
 const topLevelMention = {id: 'comment2', threadParentId: null, isActive: true} as ThreadMention
@@ -87,7 +95,14 @@ afterEach(() => {
   }
 })
 
-const renderThread = (comment: ThreadMention, {hasItemBefore = true, canReply = true} = {}) =>
+const renderThread = (
+  comment: ThreadMention,
+  {
+    hasItemBefore = true,
+    canReply = true,
+    box = <ReplyBox />
+  }: {hasItemBefore?: boolean; canReply?: boolean; box?: ReactNode} = {}
+) =>
   act(() =>
     root.render(
       <NotificationCommentThread
@@ -97,7 +112,7 @@ const renderThread = (comment: ThreadMention, {hasItemBefore = true, canReply = 
         hasItemBefore={hasItemBefore}
         canReply={canReply}
       >
-        <ReplyBox />
+        {box}
       </NotificationCommentThread>
     )
   )
@@ -138,33 +153,62 @@ test.each([
 )
 
 test("ticks the rows' times every minute", () => {
-  const setIntervalSpy = jest.spyOn(window, 'setInterval')
+  const minuteTickSpy = spyOnMinuteTicks()
   try {
     renderThread(replyMention)
-    const minuteTicks = setIntervalSpy.mock.calls
-      .filter(([, delay]) => delay === MIN)
-      .map(([tick]) => tick)
-    expect(minuteTicks).toHaveLength(1)
-    act(() => {
-      for (const tick of minuteTicks) if (typeof tick === 'function') tick()
-    })
+    expect(minuteTickSpy.minuteTicks()).toHaveLength(1)
+    act(() => minuteTickSpy.runMinuteTicks())
     expect(drawnRowIds()).toEqual(['comment2', 'comment2'])
     expect(replyBoxRenderCount).toBe(1)
   } finally {
-    setIntervalSpy.mockRestore()
+    minuteTickSpy.mockRestore()
   }
 })
 
-test.each([
-  ['still in the thread', {id: 'comment2', threadParentId: null, isActive: false}],
-  ['gone from the thread', {id: 'reply9', threadParentId: 'comment2', isActive: false}]
-])("draws only the comment's tombstone once it's deleted (%s)", (_caseName, deletedComment) => {
-  const deletedMention = deletedComment as ThreadMention
-  renderThread(deletedMention, {canReply: false})
-  expect(mockRowRenders).toEqual([])
-  expect(drawnParts()).toEqual(['tombstone', 'reply box'])
-  expect(mockTombstoneRenders).toEqual([
-    {comment: deletedMention, isTopLevelRow: true, allowedThreadables: []}
+const renderDeletedMention = (deletedMention: ThreadMention) => {
+  const availability = getReplyAvailability({
+    meetingType: 'retrospective',
+    endedAt: null,
+    isViewerInMeeting: true,
+    isCommentActive: deletedMention.isActive,
+    isAnswerShared: true
+  })
+  renderThread(deletedMention, {
+    canReply: availability === 'open',
+    box:
+      availability === 'open' ? (
+        <ReplyBox />
+      ) : (
+        <NotificationReplyClosedNote availability={availability} meetingName='Sprint 42 Retro' />
+      )
+  })
+}
+
+test("draws a deleted mention that still has replies as the thread's own row, with no reply box", () => {
+  renderDeletedMention({id: 'comment2', threadParentId: null, isActive: false} as ThreadMention)
+  expect(drawnParts()).toEqual(['row task1', 'row comment2'])
+  expect(
+    mockRowRenders.map(({threadable, allowedThreadables}) => ({threadable, allowedThreadables}))
+  ).toEqual([
+    {threadable: {id: 'task1'}, allowedThreadables: []},
+    {threadable: {id: 'comment2', replies: [{id: 'reply1'}]}, allowedThreadables: []}
   ])
-  expect(mockTombstoneRenders[0]!.comment).toBe(deletedMention)
+  expect(mockTombstoneRenders).toEqual([])
 })
+
+test.each([
+  ['a top-level comment', {id: 'comment9', threadParentId: null, isActive: false}],
+  ['a reply', {id: 'reply9', threadParentId: 'comment2', isActive: false}]
+])(
+  "draws the deleted mention's own tombstone, with no reply box, when the thread lacks it (%s)",
+  (_caseName, deletedComment) => {
+    const deletedMention = deletedComment as ThreadMention
+    renderDeletedMention(deletedMention)
+    expect(mockRowRenders).toEqual([])
+    expect(drawnParts()).toEqual(['tombstone'])
+    expect(mockTombstoneRenders).toEqual([
+      {comment: deletedMention, isTopLevelRow: true, allowedThreadables: []}
+    ])
+    expect(mockTombstoneRenders[0]!.comment).toBe(deletedMention)
+  }
+)
