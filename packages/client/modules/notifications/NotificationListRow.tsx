@@ -56,9 +56,13 @@ const NotificationListRow = (props: Props) => {
           {isUnread && <span className='sr-only'>Unread</span>}
           <NotificationAvatar source={avatar} className='size-9' />
           <div className='min-w-0 flex-1'>
-            <div className={cn('text-sm leading-5', isUnread && 'font-medium')}>{message}</div>
+            <div className={cn('wrap-break-word text-sm leading-5', isUnread && 'font-medium')}>
+              {message}
+            </div>
             <div className='mt-0.5 flex flex-wrap items-center gap-x-2 text-[13px] text-fg-secondary leading-[18px]'>
-              <span>{getNotificationRowMeta(createdAt, place, now)}</span>
+              <span className='wrap-break-word min-w-0'>
+                {getNotificationRowMeta(createdAt, place, now)}
+              </span>
               {resolvedLabel ? (
                 <span className='flex items-center gap-1 text-fg-primary'>
                   <CheckCircle className={cn('text-base', CALLOUT_TONE_STYLES.tip.iconClass)} />
