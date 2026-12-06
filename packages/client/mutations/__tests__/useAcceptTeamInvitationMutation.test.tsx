@@ -2,20 +2,13 @@ import '../../tiptap/extensions/__tests__/installHappyDom'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {RelayEnvironmentProvider} from 'react-relay'
-import {
-  Environment,
-  type GraphQLResponse,
-  Network,
-  Observable,
-  RecordSource,
-  Store,
-  type Variables
-} from 'relay-runtime'
+import type {Environment, GraphQLResponse, Variables} from 'relay-runtime'
 import {happyWindow} from '../../tiptap/extensions/__tests__/installHappyDom'
 import {LOCKED_MESSAGE} from '../../types/constEnums'
 import GraphQLServerError from '../../utils/relay/GraphQLServerError'
 import useAcceptTeamInvitationMutation from '../useAcceptTeamInvitationMutation'
 import acceptTeamInvitationPayload from './acceptTeamInvitationPayload'
+import createHandAnsweredEnvironment from './createHandAnsweredEnvironment'
 
 const mockEmit = jest.fn()
 
@@ -69,58 +62,48 @@ afterAll(async () => {
 beforeEach(async () => {
   mockEmit.mockClear()
   consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
-  sentVariables = []
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
-  environment = new Environment({
-    network: Network.create((_request, variables) =>
-      Observable.create<GraphQLResponse>((sink) => {
-        sentVariables.push(variables)
-        answerAccept = (response) => {
-          sink.next(response)
-          sink.complete()
-        }
-        refuseAccept = (error) => sink.error(error)
-      })
-    ),
-    store: new Store(
-      new RecordSource({
-        'client:root': {
-          __id: 'client:root',
-          __typename: '__Root',
-          viewer: {__ref: 'client:root:viewer'}
-        },
-        'client:root:viewer': {
-          __id: 'client:root:viewer',
-          __typename: 'User',
-          id: 'user1',
-          teams: {__refs: []},
-          organizations: {__refs: []}
-        },
-        team1: {
-          __id: 'team1',
-          __typename: 'Team',
-          id: 'team1',
-          name: 'Gamma',
-          isViewerOnTeam: false
-        },
-        notification1: {
-          __id: 'notification1',
-          __typename: 'NotificationTeamInvitation',
-          id: 'notification1',
-          status: 'UNREAD',
-          invitation: {__ref: 'invitation1'}
-        },
-        invitation1: {
-          __id: 'invitation1',
-          __typename: 'TeamInvitation',
-          id: 'invitation1',
-          acceptedAt: null
-        }
-      })
-    )
-  })
+  ;({
+    environment,
+    sentVariables,
+    answer: answerAccept,
+    refuse: refuseAccept
+  } = createHandAnsweredEnvironment({
+    'client:root': {
+      __id: 'client:root',
+      __typename: '__Root',
+      viewer: {__ref: 'client:root:viewer'}
+    },
+    'client:root:viewer': {
+      __id: 'client:root:viewer',
+      __typename: 'User',
+      id: 'user1',
+      teams: {__refs: []},
+      organizations: {__refs: []}
+    },
+    team1: {
+      __id: 'team1',
+      __typename: 'Team',
+      id: 'team1',
+      name: 'Gamma',
+      isViewerOnTeam: false
+    },
+    notification1: {
+      __id: 'notification1',
+      __typename: 'NotificationTeamInvitation',
+      id: 'notification1',
+      status: 'UNREAD',
+      invitation: {__ref: 'invitation1'}
+    },
+    invitation1: {
+      __id: 'invitation1',
+      __typename: 'TeamInvitation',
+      id: 'invitation1',
+      acceptedAt: null
+    }
+  }))
   await act(async () =>
     root.render(
       <RelayEnvironmentProvider environment={environment}>
