@@ -143,3 +143,72 @@ test('a lone removal is a plain row', () => {
   expect(rows[0]).toBe(removal)
   expect(rows.map(({burst}) => burst)).toEqual([null, null])
 })
+
+interface NotificationRow extends InboxNotification {
+  kind: 'notification'
+}
+
+interface MeetingRow {
+  kind: 'meeting'
+  id: string
+  createdAt: string
+  burstCandidate: null
+}
+
+const makeNotificationRow = (id: string, createdAt: string, teamName: string): NotificationRow => ({
+  ...makeRemoval(id, 0, teamName),
+  createdAt,
+  kind: 'notification'
+})
+
+const makeMeetingRow = (id: string, createdAt: string): MeetingRow => ({
+  kind: 'meeting',
+  id,
+  createdAt,
+  burstCandidate: null
+})
+
+test('keeps a meeting row in place between two removals of one burst', () => {
+  const newerRemoval = makeNotificationRow('removal-a', '2026-12-04T10:00:30.000Z', 'Design')
+  const standupMeeting = makeMeetingRow('meeting-1', '2026-12-04T10:00:20.000Z')
+  const olderRemoval = makeNotificationRow('removal-b', '2026-12-04T10:00:10.000Z', 'Research')
+  const rows = groupNotificationBursts<NotificationRow, MeetingRow>([
+    newerRemoval,
+    standupMeeting,
+    olderRemoval
+  ])
+  expect(rows).toEqual([
+    {
+      ...newerRemoval,
+      searchText: expect.any(String),
+      burst: {
+        notificationIds: ['removal-a', 'removal-b'],
+        unreadIds: ['removal-a', 'removal-b'],
+        teamNames: ['Design', 'Research']
+      }
+    },
+    standupMeeting
+  ])
+  expect(rows[1]).toBe(standupMeeting)
+})
+
+test('never groups a meeting row', () => {
+  const firstMeeting = makeMeetingRow('meeting-1', '2026-12-04T10:00:30.000Z')
+  const secondMeeting = makeMeetingRow('meeting-2', '2026-12-04T10:00:20.000Z')
+  const rows = groupNotificationBursts<NotificationRow, MeetingRow>([firstMeeting, secondMeeting])
+  expect(rows).toHaveLength(2)
+  expect(rows[0]).toBe(firstMeeting)
+  expect(rows[1]).toBe(secondMeeting)
+})
+
+test('a burst row keeps the extra fields of its newest member', () => {
+  const [burstRow] = groupNotificationBursts<NotificationRow, MeetingRow>([
+    makeNotificationRow('removal-a', '2026-12-04T10:00:30.000Z', 'Design'),
+    makeNotificationRow('removal-b', '2026-12-04T10:00:10.000Z', 'Research')
+  ])
+  expect(burstRow).toMatchObject({
+    kind: 'notification',
+    id: 'removal-a',
+    burst: {notificationIds: ['removal-a', 'removal-b']}
+  })
+})
