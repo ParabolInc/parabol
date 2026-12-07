@@ -346,11 +346,11 @@ test('deleteComment turns a comment with replies into a [deleted] tombstone', as
 test('deleteComment drops a comment with no replies from the thread, and a deleted reply from its parent', async () => {
   const owner = await signUp()
   const {meetingId, discussionId} = await startStandup(owner)
-  const addComment = async (text: string, threadParentId?: string) => {
+  const addComment = async (text: string, threadSortOrder: number, threadParentId?: string) => {
     const added = await sendPublic({
       query: ADD_COMMENT,
       variables: {
-        comment: {content: paragraph(text), discussionId, threadSortOrder: 0, threadParentId}
+        comment: {content: paragraph(text), discussionId, threadSortOrder, threadParentId}
       },
       cookie: owner.cookie
     })
@@ -371,9 +371,9 @@ test('deleteComment drops a comment with no replies from the thread, and a delet
       })
     )
   }
-  const lonelyId = await addComment('Lonely')
-  const parentId = await addComment('Parent')
-  const replyId = await addComment('Reply', parentId)
+  const lonelyId = await addComment('Lonely', 1)
+  const parentId = await addComment('Parent', 2)
+  const replyId = await addComment('Reply', 1, parentId)
   expect(await threadNodes()).toEqual([
     {id: lonelyId, replies: []},
     {id: parentId, replies: [replyId]}
