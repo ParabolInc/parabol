@@ -3,6 +3,7 @@ import type {NotificationBurst} from '../groupNotificationBursts'
 import NotificationDetailPaneRoot from '../pane/NotificationDetailPaneRoot'
 import NotificationPaneNotFound from '../pane/NotificationPaneNotFound'
 import type {SelectedHistoryItem} from './getSelectedHistoryItem'
+import HistoryMeetingNotFound from './HistoryMeetingNotFound'
 import HistoryMeetingPane from './HistoryMeetingPane'
 
 interface Props {
@@ -21,7 +22,7 @@ const HistoryDetailPane = ({
   const {kind, id} = selection
   if (kind === 'meeting') {
     const timelineEventRef = timelineEventRefsById.get(id)
-    if (!timelineEventRef) return <NotificationPaneNotFound message='That meeting was not found.' />
+    if (!timelineEventRef) return <HistoryMeetingNotFound key={id} />
     return <HistoryMeetingPane key={id} timelineEvent={timelineEventRef} />
   }
   if (leftTeamNotificationIds.has(id)) return <NotificationPaneNotFound />

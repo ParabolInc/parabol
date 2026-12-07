@@ -44,10 +44,10 @@ afterEach(async () => {
   container.remove()
 })
 
-const renderNotNow = async (isWide: boolean) => {
+const renderNotNow = async (isWide: boolean, pagePath = '/notifications') => {
   mockBreakpoint.isWide = isWide
   const router = createTestRouter({
-    routes: {'/notifications': null},
+    routes: {'/notifications': null, '/notifications/history': null},
     rootComponent: () => (
       <>
         <a
@@ -60,7 +60,7 @@ const renderNotNow = async (isWide: boolean) => {
         <Outlet />
       </>
     ),
-    initialEntry: '/notifications?q=acme&notification=notification1'
+    initialEntry: `${pagePath}?q=acme&notification=notification1`
   })
   await act(async () => {
     root.render(<RouterProvider router={router} />)
@@ -123,4 +123,13 @@ test('tells nobody', async () => {
   expect(mockSetNotificationStatus.mock.calls[0]).toEqual([
     {variables: {notificationId: 'notification1', status: 'CLICKED'}}
   ])
+})
+
+test('on History it closes the pane and stays on History', async () => {
+  const router = await renderNotNow(true, '/notifications/history')
+
+  await pressNotNow()
+
+  expect(router.state.location.href).toBe('/notifications/history?q=acme')
+  expect(router.history.length).toBe(1)
 })

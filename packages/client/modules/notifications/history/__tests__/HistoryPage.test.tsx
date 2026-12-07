@@ -23,13 +23,13 @@ interface MockLoadedHistory {
 }
 
 const mockBreakpoint = {isWide: true}
-const mockHistory = {
+const mockHistory: {loaded: MockLoadedHistory; listeners: Set<() => void>} = {
   loaded: {
     rows: [],
     timelineEventRefsById: new Map(),
     leftTeamNotificationIds: new Set()
-  } as MockLoadedHistory,
-  listeners: new Set<() => void>()
+  },
+  listeners: new Set()
 }
 const mockMeetingPaneMounts: string[] = []
 const scrollIntoViewMock = jest.fn()
@@ -348,6 +348,39 @@ test('a meeting param for no loaded event says the meeting was not found', async
   await renderAt('/notifications/history?meeting=unknown')
   expect(getPaneFrame().textContent).toBe('That meeting was not found.')
   expect(getMeetingPane()).toBeNull()
+})
+
+test('below the wide layout the meeting-not-found message takes focus, once per meeting param', async () => {
+  mockBreakpoint.isWide = false
+  mockHistory.loaded = historyWithEverything()
+  const {router} = await renderAt('/notifications/history?meeting=unknown')
+  const message = getPaneFrame().firstElementChild!
+  expect(document.activeElement).toBe(message)
+  expect(message.textContent).toBe('That meeting was not found.')
+  expect(message.getAttribute('tabindex')).toBe('-1')
+  act(() => getPaneColumn().querySelector('a')!.focus())
+  await act(async () => {
+    await router.navigate({to: '/notifications/history', search: {meeting: 'alsoUnknown'}})
+    await sleep(10)
+  })
+  expect(document.activeElement).toBe(getPaneFrame().firstElementChild)
+})
+
+test('at the wide layout the meeting-not-found message leaves focus alone', async () => {
+  mockHistory.loaded = historyWithEverything()
+  await renderAt('/notifications/history?meeting=unknown')
+  expect(getPaneFrame().textContent).toBe('That meeting was not found.')
+  expect(document.activeElement).toBe(document.body)
+})
+
+test('the notification-not-found message stays out of the tab order', async () => {
+  mockBreakpoint.isWide = false
+  mockHistory.loaded = historyWithEverything()
+  await renderAt('/notifications/history?notification=n9')
+  const message = getPaneFrame().firstElementChild!
+  expect(message.hasAttribute('tabindex')).toBe(false)
+  expect(message.className).toBe('my-auto empty:my-0 md:mb-0')
+  expect(document.activeElement).toBe(document.body)
 })
 
 test('a mention from a team the viewer left says the notification was not found', async () => {

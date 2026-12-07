@@ -4,6 +4,12 @@ import {createRoot, type Root} from 'react-dom/client'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
 import HistoryMeetingPane from '../HistoryMeetingPane'
 
+const mockBreakpoint = {isWide: true}
+
+jest.mock('../../../../hooks/useBreakpoint', () => ({
+  __esModule: true,
+  default: () => mockBreakpoint.isWide
+}))
 jest.mock('../../../../components/TimelineEvent', () => ({
   __esModule: true,
   default: ({timelineEvent}: {timelineEvent: {id: string}}) => (
@@ -22,6 +28,7 @@ afterAll(async () => {
 })
 
 beforeEach(() => {
+  mockBreakpoint.isWide = true
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -32,9 +39,13 @@ afterEach(() => {
   container.remove()
 })
 
-test('shows the event’s /me card and nothing else', () => {
+const getRegion = () => container.querySelector('section')!
+
+test('shows the event’s /me card in a Meeting region and nothing else', () => {
   act(() => root.render(<HistoryMeetingPane timelineEvent={makeTimelineEventRef('event1')} />))
-  expect(container.innerHTML).toBe('<article data-timeline-event="event1"></article>')
+  expect(container.innerHTML).toBe(
+    '<section aria-label="Meeting" tabindex="-1" class="outline-none"><article data-timeline-event="event1"></article></section>'
+  )
 })
 
 test('another event swaps in its own card', () => {
@@ -44,4 +55,20 @@ test('another event swaps in its own card', () => {
     card.getAttribute('data-timeline-event')
   )
   expect(cardEventIds).toEqual(['event2'])
+})
+
+test('below the wide layout the Meeting region takes focus when it opens', () => {
+  mockBreakpoint.isWide = false
+  act(() => root.render(<HistoryMeetingPane timelineEvent={makeTimelineEventRef('event1')} />))
+  expect(document.activeElement).toBe(getRegion())
+})
+
+test('at the wide layout the Meeting region leaves focus where it was', () => {
+  const row = document.createElement('a')
+  row.href = '#event1'
+  document.body.appendChild(row)
+  act(() => row.focus())
+  act(() => root.render(<HistoryMeetingPane timelineEvent={makeTimelineEventRef('event1')} />))
+  expect(document.activeElement).toBe(row)
+  row.remove()
 })
