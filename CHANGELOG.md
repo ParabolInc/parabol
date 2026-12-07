@@ -5,6 +5,17 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 This CHANGELOG follows conventions [outlined here](http://keepachangelog.com/).
 
+## [16.16.1](https://github.com/ParabolInc/parabol/compare/v16.16.0...v16.16.1) (2026-12-07)
+
+
+### Fixed
+
+* **auth:** Sign out in one tab signs out every tab of the browser ([#14587](https://github.com/ParabolInc/parabol/issues/14587)) ([858881e](https://github.com/ParabolInc/parabol/commit/858881e8f72b17feb5ce83ff73213592fb9e437e))
+* **notifications:** keep anonymous comment authors hidden in notifications ([#14594](https://github.com/ParabolInc/parabol/issues/14594)) ([5c50dcb](https://github.com/ParabolInc/parabol/commit/5c50dcbe9c6d40194d36be4b4fa2a42c0ff0fb8c))
+* **notifications:** say No Page notifications found when the Page filter finds nothing ([#14582](https://github.com/ParabolInc/parabol/issues/14582)) ([bcadbbf](https://github.com/ParabolInc/parabol/commit/bcadbbf0a8174359d0bfdab6868083bea93d6fc8))
+* **tasks:** open the team's Tasks tab from task notifications ([#14588](https://github.com/ParabolInc/parabol/issues/14588)) ([6f31c85](https://github.com/ParabolInc/parabol/commit/6f31c85dd7eb2f34e657b8283b33e376c25d02e7))
+* **ui:** darken unchecked checkbox, radio and menu checkbox borders ([#14590](https://github.com/ParabolInc/parabol/issues/14590)) ([5266475](https://github.com/ParabolInc/parabol/commit/5266475dbb6bb22a6a09000a5ae006bafbc460e5))
+
 ## [16.16.0](https://github.com/ParabolInc/parabol/compare/v16.15.1...v16.16.0) (2026-12-05)
 
 
