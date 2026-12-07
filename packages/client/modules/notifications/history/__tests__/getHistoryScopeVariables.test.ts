@@ -1,3 +1,6 @@
+import {parseSearch, stringifySearch} from '../../../../routing/searchParams'
+import parseScopeFilter from '../../scope/parseScopeFilter'
+import getShownHistoryScope from '../getShownHistoryScope'
 import {getHistoryScopeVariables} from '../historyQueryVariables'
 
 test('a picked id is the one scope History is loaded with', () => {
@@ -27,4 +30,21 @@ test('no kind, a kind with no id, an empty id or an unknown kind loads everythin
   expect(getHistoryScopeVariables({about: 'meeting', meetingId: 'm1'})).toEqual({scope: null})
   expect(getHistoryScopeVariables({about: 'toString'})).toEqual({scope: null})
   expect(getHistoryScopeVariables({about: 'team', teamId: 7})).toEqual({scope: null})
+})
+
+test.each([
+  ['?about=team&teamId=a&teamId=b', {kind: 'team', id: '["a","b"]'}, {teamIds: ['["a","b"]']}],
+  [
+    '?about=organization&orgId=o1&orgId=o2',
+    {kind: 'organization', id: '["o1","o2"]'},
+    {orgIds: ['["o1","o2"]']}
+  ],
+  ['?about=team&teamId=&teamId=b', {kind: 'team', id: '["","b"]'}, {teamIds: ['["","b"]']}],
+  ['?about=team&about=page&teamId=a&pageId=p1', {kind: 'all'}, null]
+])('a repeated param in %s loads what the URL names', (searchStr, expectedUrlScope, scope) => {
+  const search = parseSearch(searchStr)
+  const urlScope = parseScopeFilter(stringifySearch(search))
+  expect(urlScope).toEqual(expectedUrlScope)
+  expect(getHistoryScopeVariables(search)).toEqual({scope})
+  expect(getShownHistoryScope(urlScope, scope).isScopeLoaded).toBe(true)
 })

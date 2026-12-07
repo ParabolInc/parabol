@@ -12,12 +12,15 @@ const SCOPE_INPUTS: Record<ScopeKind, (id: string) => NotificationScopeInput> = 
   page: (id) => ({pageIds: [id]})
 }
 
+const getNormalizedSearchValue = (value: unknown) =>
+  Array.isArray(value) ? JSON.stringify(value) : value
+
 export const getHistoryScopeVariables = (
   search: Record<string, unknown>
 ): {scope: NotificationScopeInput | null} => {
-  const {about} = search
+  const about = getNormalizedSearchValue(search.about)
   if (!isScopeKind(about)) return {scope: null}
-  const id = search[SCOPE_ID_PARAMS[about]]
+  const id = getNormalizedSearchValue(search[SCOPE_ID_PARAMS[about]])
   if (typeof id !== 'string' || !id) return {scope: null}
   return {scope: SCOPE_INPUTS[about](id)}
 }
