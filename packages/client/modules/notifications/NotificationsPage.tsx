@@ -1,3 +1,4 @@
+import {useNavigate} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
 import {useMemo, useRef} from 'react'
 import {useFragment} from 'react-relay'
@@ -49,7 +50,20 @@ const NotificationsPage = ({viewerRef}: Props) => {
     [displayedNotifications]
   )
   const paneRef = useRef<HTMLDivElement>(null)
-  useNotificationHotkeys({notificationIds, selectedId: selectedRowId, isWide, paneRef})
+  const navigate = useNavigate()
+  const selectNotification = (notificationId: string, replace: boolean) =>
+    navigate({
+      to: '/notifications',
+      search: (prev) => ({...prev, notification: notificationId}),
+      replace
+    })
+  useNotificationHotkeys({
+    rowIds: notificationIds,
+    selectedId: selectedRowId,
+    isWide,
+    paneRef,
+    selectRow: selectNotification
+  })
   useFocusOpenedRowOnReturn(selectedRowId, isWide)
   useFocusBurstRowOnRegroup(selectedRowId, selectedBurst)
   useDocumentTitle('Notifications | Parabol', 'Notifications')

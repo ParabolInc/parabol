@@ -5,7 +5,7 @@ interface Props {
   paneRef: RefObject<HTMLDivElement | null>
   isOpen: boolean
   backLink: ReactNode
-  hint: ReactNode | null
+  hint: ReactNode
   children: ReactNode
   emptyState: ReactNode
 }
@@ -30,7 +30,7 @@ const NotificationsDetailColumn = ({
         {backLink}
         <div className='mx-auto flex w-full max-w-180 flex-1 flex-col px-4 sidebar-left:px-8 pt-6 sidebar-left:pt-8 pb-12 sidebar-left:pb-16'>
           {children}
-          {hint ?? <div className='md:mb-auto' />}
+          {hint}
         </div>
       </>
     ) : (

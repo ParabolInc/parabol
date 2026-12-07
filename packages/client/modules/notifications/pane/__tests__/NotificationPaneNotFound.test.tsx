@@ -6,20 +6,27 @@ import NotificationPaneNotFound from '../NotificationPaneNotFound'
 
 let root: Root
 let container: HTMLElement
+let consoleError: jest.SpyInstance
 
 afterAll(async () => {
   await happyWindow.happyDOM.close()
 })
 
 beforeEach(() => {
+  consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
 })
 
 afterEach(() => {
-  act(() => root.unmount())
-  container.remove()
+  try {
+    act(() => root.unmount())
+    container.remove()
+    expect(consoleError.mock.calls).toEqual([])
+  } finally {
+    consoleError.mockRestore()
+  }
 })
 
 test('without a focus ref the message stays out of the tab order', () => {
