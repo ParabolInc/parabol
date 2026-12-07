@@ -8,8 +8,10 @@ import useEndTeamHealthMutation from '../../mutations/useEndTeamHealthMutation'
 import {Button} from '../../ui/Button/Button'
 import {isNotNull} from '../../utils/predicates'
 import {getTeamHealthRespondents} from './getTeamHealthRespondents'
+import {getTeamHealthRevealers} from './getTeamHealthRevealers'
 import TeamHealthProgress from './TeamHealthProgress'
 import TeamHealthRevealDialog from './TeamHealthRevealDialog'
+import TeamHealthRevealers from './TeamHealthRevealers'
 
 interface Props {
   meeting: TeamHealthSubmittedPhase_meeting$key
@@ -31,6 +33,8 @@ const TeamHealthSubmittedPhase = (props: Props) => {
         team {
           teamMembers {
             userId
+            isLead
+            isOrgAdmin
             user {
               preferredName
               picture
@@ -45,9 +49,6 @@ const TeamHealthSubmittedPhase = (props: Props) => {
           }
         }
         viewerMeetingMember {
-          teamMember {
-            isOrgAdmin
-          }
           ... on TeamHealthMeetingMember {
             isSpectating
           }
@@ -82,20 +83,14 @@ const TeamHealthSubmittedPhase = (props: Props) => {
   const [endTeamHealth, revealing] = useEndTeamHealthMutation()
   const [isConfirmingReveal, setIsConfirmingReveal] = useState(false)
   const {viewerId} = atmosphere
-  // the facilitator started the check-in and is never reassigned; an org admin or the owner who
-  // scheduled the series may also call the reveal, so nobody is stuck waiting on one person
-  const isFacilitator = facilitatorUserId === viewerId
-  const isOrgAdmin = !!viewerMeetingMember?.teamMember.isOrgAdmin
-  const isSeriesOwner = !!meetingSeries?.ownerUserId && meetingSeries.ownerUserId === viewerId
-  const canReveal = isFacilitator || isOrgAdmin || isSeriesOwner
+  const revealers = getTeamHealthRevealers(
+    team.teamMembers,
+    facilitatorUserId,
+    meetingSeries?.ownerUserId
+  ).map(({userId, user}) => ({userId, preferredName: user.preferredName}))
+  const canReveal = revealers.some(({userId}) => userId === viewerId)
   const isSpectating = !!viewerMeetingMember?.isSpectating
-  const respondents = getTeamHealthRespondents(team.teamMembers, meetingMembers).map(
-    (teamMember) => ({
-      userId: teamMember.userId,
-      preferredName: teamMember.user.preferredName,
-      picture: teamMember.user.picture
-    })
-  )
+  const respondents = getTeamHealthRespondents(team.teamMembers, meetingMembers)
   const responseStages =
     phases.find((phase) => phase.phaseType === 'TEAM_HEALTH_RESPONSE')?.stages.filter(isNotNull) ??
     []
@@ -122,6 +117,7 @@ const TeamHealthSubmittedPhase = (props: Props) => {
             : 'some'
 
   const pendingCount = Math.max(0, respondents.length - respondentCount)
+  const hasEveryoneVoted = respondents.length > 0 && pendingCount === 0
 
   // revealing the results is the act of ending the meeting, everyone stays in it to view them
   const onReveal = () => {
@@ -141,7 +137,9 @@ const TeamHealthSubmittedPhase = (props: Props) => {
     spectating: {
       Icon: Schedule,
       title: 'You’re sitting this one out',
-      body: 'As the team lead, you’re not answering this check-in. We’re waiting on the rest of the team before the results reveal.'
+      body: hasEveryoneVoted
+        ? 'As the team lead, you’re not answering this check-in. Everyone else has voted, so the results are ready to reveal.'
+        : 'As the team lead, you’re not answering this check-in. We’re waiting on the rest of the team before the results reveal.'
     },
     none: {
       Icon: Schedule,
@@ -168,13 +166,15 @@ const TeamHealthSubmittedPhase = (props: Props) => {
     },
     all: {
       Icon: CheckCircle,
-      title: 'Your answers are in',
-      body: 'Now we wait for the rest of the team before the results reveal.'
+      title: hasEveryoneVoted ? 'Everyone has voted' : 'Your answers are in',
+      body: hasEveryoneVoted
+        ? 'The results are ready to reveal.'
+        : 'Now we wait for the rest of the team before the results reveal.'
     }
   }[answerState]
 
   return (
-    <div className='mx-auto flex h-full max-w-2xl flex-col items-center justify-center px-6'>
+    <div className='mx-auto flex h-full w-full max-w-2xl flex-col items-center justify-center px-6'>
       <div className='flex w-full max-w-2xl flex-col items-center rounded-2xl bg-surface-card p-8 text-center shadow-card'>
         <div className='flex h-14 w-14 items-center justify-center rounded-2xl bg-jade-100 dark:bg-jade-900'>
           <Icon className='text-jade-500 dark:text-jade-300' />
@@ -187,6 +187,7 @@ const TeamHealthSubmittedPhase = (props: Props) => {
           respondentUserIds={respondentUserIds}
           respondents={respondents}
         />
+        <TeamHealthRevealers revealers={revealers} />
         <div className='mt-8 flex flex-col items-center gap-3'>
           {isMissingAnswers && firstUnansweredStageId && (
             <Button

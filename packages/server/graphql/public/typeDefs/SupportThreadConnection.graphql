@@ -1,0 +1,7 @@
+"""
+A page of support conversations
+"""
+type SupportThreadConnection {
+  edges: [SupportThreadEdge!]!
+  pageInfo: PageInfo!
+}

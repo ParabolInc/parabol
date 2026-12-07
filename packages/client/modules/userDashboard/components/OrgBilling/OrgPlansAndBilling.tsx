@@ -12,6 +12,7 @@ import type {OrgPlansAndBilling_query$key} from '../../../../__generated__/OrgPl
 import type {OrgPlansAndBillingQuery} from '../../../../__generated__/OrgPlansAndBillingQuery.graphql'
 import type {OrgPlansAndBillingRefetchQuery} from '../../../../__generated__/OrgPlansAndBillingRefetchQuery.graphql'
 import BillingLeaders from './BillingLeaders'
+import isCreditCardEditable from './isCreditCardEditable'
 import OrgBillingCreditCardInfo from './OrgBillingCreditCardInfo'
 import OrgBillingInvoices from './OrgBillingInvoices'
 import OrgPlanDrawer from './OrgPlanDrawer'
@@ -113,7 +114,7 @@ const OrgPlansAndBilling = (props: Props) => {
         {isBillingLeader && (billingTier === 'enterprise' || billingTier === 'team') && (
           <OrgBillingInvoices queryRef={queryData} isWide />
         )}
-        {isBillingLeader && billingTier === 'team' && (
+        {isCreditCardEditable(organization) && (
           <OrgBillingCreditCardInfo organizationRef={organization} />
         )}
         <BillingLeaders organizationRef={organization} />

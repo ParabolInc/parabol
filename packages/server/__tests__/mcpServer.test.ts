@@ -356,7 +356,7 @@ test('create_page, set_page_content and edit_page write a team page read_page re
 
 test('search_pages answers with a list of pages', async () => {
   const token = await createPersonalAccessToken(['USERS_READ', 'PAGES_READ'])
-  const found = await callToolForData(token, 'search_pages', {query: 'plan'})
+  const found = await callToolForData(token, 'search_pages', {query: ''})
   expect(found.viewer.search.edges).toEqual(expect.any(Array))
 })
 
@@ -735,6 +735,17 @@ test('tools/list lists exactly these tools, each once', async () => {
   const names: string[] = tools.map(({name}: {name: string}) => name)
   expect(new Set(names).size).toBe(names.length)
   expect(names.toSorted()).toEqual(TOOL_NAMES)
+})
+
+test('the GraphQL tools name the API they run against and link its docs', async () => {
+  const tools: {name: string; description: string}[] = await listTools(
+    await createPersonalAccessToken()
+  )
+  for (const name of ['graphql_query', 'graphql_mutate']) {
+    expect(tools.find((tool) => tool.name === name)!.description).toContain(
+      "Parabol's GraphQL API, documented at https://www.parabol.co/developers/"
+    )
+  }
 })
 
 test("every tool's annotations carry its human-readable title", async () => {

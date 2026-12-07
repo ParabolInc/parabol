@@ -2,6 +2,7 @@ import SCIMMY from 'scimmy'
 import removeFromOrg from '../graphql/mutations/helpers/removeFromOrg'
 import {hardDeleteUser as hardDeleteUserHelper} from '../graphql/private/mutations/helpers/hardDeleteUser'
 import {Logger} from '../utils/Logger'
+import publishAuthTokens from './publishAuthTokens'
 import {SCIMContext} from './SCIMContext'
 import {getUserCategory} from './UserCategory'
 
@@ -34,7 +35,11 @@ export const hardDeleteUser = async ({
 
     // all other users can only be removed from the managed org
     if (orgId) {
-      await removeFromOrg([userId], orgId, undefined, dataLoader)
+      const {removedUsers} = await removeFromOrg([userId], orgId, undefined, dataLoader)
+      await publishAuthTokens(
+        removedUsers.map((removedUser) => removedUser.userId),
+        dataLoader
+      )
     }
   } catch (error) {
     Logger.error('Failed to hard delete user', {error, userId, scimId})

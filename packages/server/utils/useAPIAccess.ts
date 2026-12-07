@@ -1,3 +1,4 @@
+import {GraphQLError} from 'graphql'
 import type {Plugin} from 'graphql-yoga'
 import type {DataLoaderWorker} from '../graphql/graphql'
 import type {ServerContext} from '../yoga'
@@ -27,6 +28,16 @@ export const useAPIAccess = (): Plugin<ServerContext & {dataLoader: DataLoaderWo
         resourceGrants: grant.resourceGrants,
         authToken,
         personalAccessTokenId: grant.personalAccessTokenId
+      })
+    },
+    onSubscribe({context, setResultAndStopExecution}) {
+      if (!context.resourceGrants) return
+      setResultAndStopExecution({
+        errors: [
+          new GraphQLError('Access tokens can’t open subscriptions', {
+            extensions: {code: 'FORBIDDEN'}
+          })
+        ]
       })
     }
   }

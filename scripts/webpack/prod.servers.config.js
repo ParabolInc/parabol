@@ -2,6 +2,7 @@ require('./utils/dotenv')
 const path = require('path')
 const nodeExternals = require('webpack-node-externals')
 const transformRules = require('./utils/transformRules')
+const getAppVersion = require('./utils/getAppVersion')
 const getProjectRoot = require('./utils/getProjectRoot')
 const webpack = require('webpack')
 const CopyWebpackPlugin = require('copy-webpack-plugin')
@@ -11,6 +12,7 @@ const getNestedUsage = require('./utils/getNestedUsage')
 const pruneNestedTypeDefs = require('./utils/pruneNestedTypeDefs')
 const persistentCache = require('./utils/persistentCache')
 const AsciiOnlyPlugin = require('./utils/AsciiOnlyPlugin')
+const EntrypointSizePlugin = require('./utils/EntrypointSizePlugin')
 
 const PROJECT_ROOT = getProjectRoot()
 const CLIENT_ROOT = path.join(PROJECT_ROOT, 'packages', 'client')
@@ -113,7 +115,7 @@ module.exports = (config) => {
       new CleanWebpackPlugin(),
       new webpack.DefinePlugin({
         __PRODUCTION__: true,
-        __APP_VERSION__: JSON.stringify(process.env.npm_package_version),
+        __APP_VERSION__: JSON.stringify(getAppVersion()),
         __COMMIT_HASH__: JSON.stringify(COMMIT_HASH),
         __NESTED_USAGE__: JSON.stringify(nestedUsage),
         __NESTED_TYPE_DEFS__: JSON.stringify(nestedUsage && pruneNestedTypeDefs(nestedUsage)),
@@ -163,7 +165,8 @@ module.exports = (config) => {
           }
         ]
       }),
-      new AsciiOnlyPlugin()
+      new AsciiOnlyPlugin(),
+      !noDeps && new EntrypointSizePlugin('servers')
     ].filter(Boolean),
     module: {
       parser: {

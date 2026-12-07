@@ -1,0 +1,194 @@
+import '../../../../tiptap/extensions/__tests__/installHappyDom'
+import {act} from 'react'
+import {createRoot} from 'react-dom/client'
+import type {NotificationDetailPicker_notification$key} from '../../../../__generated__/NotificationDetailPicker_notification.graphql'
+import type {NotificationDetailPicker_viewer$key} from '../../../../__generated__/NotificationDetailPicker_viewer.graphql'
+import type {NotificationBurst} from '../../groupNotificationBursts'
+import NotificationDetailPicker from '../NotificationDetailPicker'
+
+let mockArchivedPaneViewer: unknown
+let mockRemovalPaneViewer: unknown
+let mockRemovalPaneBurst: unknown
+let mockGenericPaneBurst: unknown
+const pickerViewer = {organizations: [{id: 'org1', name: 'Acme'}]}
+
+jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
+jest.mock('react-relay', () => ({
+  ...jest.requireActual('react-relay'),
+  useFragment: (_fragment: unknown, fragmentRef: unknown) => fragmentRef
+}))
+jest.mock('../MeetingStageTimeLimitEndPane', () => ({
+  __esModule: true,
+  default: () => 'Time-limit pane'
+}))
+jest.mock('../TeamHealthResponseDuePane', () => ({
+  __esModule: true,
+  default: () => 'Team Health pane'
+}))
+jest.mock('../TeamArchivedPane', () => ({
+  __esModule: true,
+  default: ({viewer}: {viewer: unknown}) => {
+    mockArchivedPaneViewer = viewer
+    return 'Archived-team pane'
+  }
+}))
+jest.mock('../PromoteToBillingLeaderPane', () => ({
+  __esModule: true,
+  default: () => 'Billing-leader pane'
+}))
+jest.mock('../PaymentRejectedPane', () => ({
+  __esModule: true,
+  default: () => 'Payment pane'
+}))
+jest.mock('../KickedOutPane', () => ({
+  __esModule: true,
+  default: ({viewer, burst}: {viewer: unknown; burst: unknown}) => {
+    mockRemovalPaneViewer = viewer
+    mockRemovalPaneBurst = burst
+    return 'Removal pane'
+  }
+}))
+jest.mock('../NotificationGenericPane', () => ({
+  __esModule: true,
+  default: ({burst}: {burst: unknown}) => {
+    mockGenericPaneBurst = burst
+    return 'Generic pane'
+  }
+}))
+
+const renderPickedPane = (pickerData: object, burst: NotificationBurst | null = null) => {
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  act(() =>
+    root.render(
+      <NotificationDetailPicker
+        notification={pickerData as unknown as NotificationDetailPicker_notification$key}
+        viewer={pickerViewer as unknown as NotificationDetailPicker_viewer$key}
+        burst={burst}
+      />
+    )
+  )
+  const pickedPaneText = container.textContent
+  act(() => root.unmount())
+  return pickedPaneText
+}
+
+test('picks the time-limit pane for a time-limit notification, and the generic pane otherwise', () => {
+  expect(renderPickedPane({MeetingStageTimeLimitEndPane_notification: {createdAt: 'now'}})).toBe(
+    'Time-limit pane'
+  )
+  expect(renderPickedPane({MeetingStageTimeLimitEndPane_notification: null})).toBe('Generic pane')
+})
+
+test('picks the Team Health pane for a Team Health reminder', () => {
+  expect(
+    renderPickedPane({
+      MeetingStageTimeLimitEndPane_notification: null,
+      TeamHealthResponseDuePane_notification: {meeting: {id: 'm1'}}
+    })
+  ).toBe('Team Health pane')
+  expect(
+    renderPickedPane({
+      MeetingStageTimeLimitEndPane_notification: null,
+      TeamHealthResponseDuePane_notification: null
+    })
+  ).toBe('Generic pane')
+})
+
+test('picks the archived-team pane for an archived team, and hands it the viewer', () => {
+  mockArchivedPaneViewer = undefined
+  expect(
+    renderPickedPane({
+      MeetingStageTimeLimitEndPane_notification: null,
+      TeamHealthResponseDuePane_notification: null,
+      TeamArchivedPane_notification: {team: {id: 'team1'}}
+    })
+  ).toBe('Archived-team pane')
+  expect(mockArchivedPaneViewer).toBe(pickerViewer)
+  expect(
+    renderPickedPane({
+      MeetingStageTimeLimitEndPane_notification: null,
+      TeamHealthResponseDuePane_notification: null,
+      TeamArchivedPane_notification: null
+    })
+  ).toBe('Generic pane')
+})
+
+test('picks the billing-leader pane for a billing-leader promotion', () => {
+  expect(
+    renderPickedPane({
+      MeetingStageTimeLimitEndPane_notification: null,
+      TeamHealthResponseDuePane_notification: null,
+      TeamArchivedPane_notification: null,
+      PromoteToBillingLeaderPane_notification: {organization: {id: 'org1'}}
+    })
+  ).toBe('Billing-leader pane')
+  expect(
+    renderPickedPane({
+      MeetingStageTimeLimitEndPane_notification: null,
+      TeamHealthResponseDuePane_notification: null,
+      TeamArchivedPane_notification: null,
+      PromoteToBillingLeaderPane_notification: null
+    })
+  ).toBe('Generic pane')
+})
+
+test('picks the payment pane for a rejected payment', () => {
+  expect(
+    renderPickedPane({
+      MeetingStageTimeLimitEndPane_notification: null,
+      TeamHealthResponseDuePane_notification: null,
+      TeamArchivedPane_notification: null,
+      PromoteToBillingLeaderPane_notification: null,
+      PaymentRejectedPane_notification: {organization: {id: 'org1'}}
+    })
+  ).toBe('Payment pane')
+  expect(
+    renderPickedPane({
+      MeetingStageTimeLimitEndPane_notification: null,
+      TeamHealthResponseDuePane_notification: null,
+      TeamArchivedPane_notification: null,
+      PromoteToBillingLeaderPane_notification: null,
+      PaymentRejectedPane_notification: null
+    })
+  ).toBe('Generic pane')
+})
+
+test('picks the removal pane for a removal, and hands it the viewer and the burst', () => {
+  mockRemovalPaneViewer = undefined
+  mockRemovalPaneBurst = undefined
+  const designAndOps = {notificationIds: ['k1', 'k2'], unreadIds: [], teamNames: ['Design', 'Ops']}
+  expect(
+    renderPickedPane(
+      {
+        MeetingStageTimeLimitEndPane_notification: null,
+        TeamHealthResponseDuePane_notification: null,
+        TeamArchivedPane_notification: null,
+        PromoteToBillingLeaderPane_notification: null,
+        PaymentRejectedPane_notification: null,
+        KickedOutPane_notification: {team: {name: 'Design'}}
+      },
+      designAndOps
+    )
+  ).toBe('Removal pane')
+  expect(mockRemovalPaneViewer).toBe(pickerViewer)
+  expect(mockRemovalPaneBurst).toBe(designAndOps)
+  expect(
+    renderPickedPane({
+      MeetingStageTimeLimitEndPane_notification: null,
+      TeamHealthResponseDuePane_notification: null,
+      TeamArchivedPane_notification: null,
+      PromoteToBillingLeaderPane_notification: null,
+      PaymentRejectedPane_notification: null,
+      KickedOutPane_notification: null
+    })
+  ).toBe('Generic pane')
+})
+
+test('hands the burst to the generic pane', () => {
+  const designAndOps = {notificationIds: ['k1', 'k2'], unreadIds: [], teamNames: ['Design', 'Ops']}
+  expect(renderPickedPane({PaymentRejectedPane_notification: null}, designAndOps)).toBe(
+    'Generic pane'
+  )
+  expect(mockGenericPaneBurst).toBe(designAndOps)
+})

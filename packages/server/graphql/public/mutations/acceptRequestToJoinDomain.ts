@@ -4,6 +4,7 @@ import {InvoiceItemType, SubscriptionChannel} from 'parabol-client/types/constEn
 import toTeamMemberId from 'parabol-client/utils/relay/toTeamMemberId'
 import TeamMemberId from '../../../../client/shared/gqlIds/TeamMemberId'
 import adjustUserCount from '../../../billing/helpers/adjustUserCount'
+import publishUnreadCount from '../../../notifications/publishUnreadCount'
 import getKysely from '../../../postgres/getKysely'
 import {getUserById} from '../../../postgres/queries/getUsersByIds'
 import {getUserId} from '../../../utils/authorization'
@@ -40,9 +41,12 @@ const acceptRequestToJoinDomain: MutationResolvers['acceptRequestToJoinDomain'] 
   const {createdBy, domain} = request
 
   // Viewer must be a lead of the provided teamIds
-  const viewerTeamMembers = await dataLoader.get('teamMembersByUserId').load(viewerId)
+  const [viewerTeamMembers, activeTeamIds] = await Promise.all([
+    dataLoader.get('teamMembersByUserId').load(viewerId),
+    dataLoader.get('teamIdsByUserId').load(viewerId)
+  ])
   const validTeamMembers = viewerTeamMembers.filter(
-    ({isLead, teamId}) => isLead && teamIds.includes(teamId)
+    ({isLead, teamId}) => isLead && teamIds.includes(teamId) && activeTeamIds.includes(teamId)
   )
 
   if (!validTeamMembers.length) {
@@ -125,6 +129,7 @@ const acceptRequestToJoinDomain: MutationResolvers['acceptRequestToJoinDomain'] 
   // Send the new team member a welcome & a new token
   const tms = await dataLoader.get('teamIdsByUserId').load(userId)
   publish(SubscriptionChannel.NOTIFICATION, userId, 'AuthTokenPayload', {tms})
+  publishUnreadCount([userId])
 
   validTeams.forEach((team) => {
     const {id: teamId} = team

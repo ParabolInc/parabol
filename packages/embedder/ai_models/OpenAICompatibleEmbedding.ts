@@ -32,8 +32,8 @@ export default class OpenAICompatibleEmbedding extends AbstractEmbeddingsModel {
 
   constructor(modelId: ModelId, url: string, maxTokens: number, apiModel: string = modelId) {
     super(modelId, url, maxTokens)
-    if (!Number.isInteger(maxTokens) || maxTokens < 1 || maxTokens > 8192) {
-      throw new Error('OpenAI embeddings maxTokens must be an integer between 1 and 8192')
+    if (maxTokens !== 8192) {
+      throw new Error('Set maxTokens to 8192 for text-embedding-3-small')
     }
     const apiKey = process.env.OPEN_AI_API_KEY || process.env.OPENAI_API_KEY
     if (!apiKey) throw new Error('OpenAI embeddings require OPEN_AI_API_KEY or OPENAI_API_KEY')
@@ -84,6 +84,7 @@ export default class OpenAICompatibleEmbedding extends AbstractEmbeddingsModel {
           signal: AbortSignal.any(init?.signal ? [signal, init.signal] : [signal])
         })
     })
+    let failure = 'connection failed'
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
       try {
         const {data, usage} = await client.embeddings.create(
@@ -112,6 +113,11 @@ export default class OpenAICompatibleEmbedding extends AbstractEmbeddingsModel {
         embeddingUsage.tokens += tokens
         return {embedding, tokens}
       } catch (error) {
+        if (error instanceof OpenAI.APIError && error.status !== undefined) {
+          failure = `HTTP ${error.status}`
+        } else {
+          failure = 'connection failed'
+        }
         if (signal.aborted || attempt === MAX_ATTEMPTS - 1) break
         const retryable =
           error instanceof OpenAI.APIConnectionError ||
@@ -130,7 +136,7 @@ export default class OpenAICompatibleEmbedding extends AbstractEmbeddingsModel {
         }
       }
     }
-    return new Error('OpenAI embeddings request failed')
+    return new Error(`OpenAI embeddings request failed: ${signal.aborted ? 'timed out' : failure}`)
   }
 
   protected constructModelParams(modelId: ModelId): EmbeddingModelParams {

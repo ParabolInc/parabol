@@ -46,7 +46,7 @@ const TimelineEventTeamHealthComplete = (props: Props) => {
 
   return (
     <TimelineEventCard
-      iconName={locked ? 'lock' : 'health_and_safety'}
+      iconName={locked ? 'lock' : 'monitor_heart'}
       timelineEvent={timelineEvent}
       title={<TimelineEventTitle>{`${meetingName} with ${teamName}`}</TimelineEventTitle>}
     >

@@ -3,7 +3,7 @@
   "description": "An open-source app for building smarter, more agile teams.",
   "author": "Parabol Inc. <love@parabol.co> (http://github.com/ParabolInc)",
   "license": "BUSL-1.1",
-  "version": "16.9.1",
+  "version": "16.16.0",
   "repository": {
     "type": "git",
     "url": "https://github.com/ParabolInc/parabol"
@@ -109,7 +109,7 @@
     "parabol-client": "workspace:*",
     "react-dom": "^19.3.1",
     "rrule-rust": "^2.0.2",
-    "samlify": "^2.13.0",
+    "samlify": "^2.15.1",
     "scimmy": "^1.3.5",
     "sharp": "0.35.5",
     "stripe": "^9.13.0",

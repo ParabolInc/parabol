@@ -1,9 +1,15 @@
+import {getRouteApi} from '@tanstack/react-router'
+import useQueryRefLease from '../../../../routing/useQueryRefLease'
 import TeamDashTasksTab from '../TeamDashTasksTab/TeamDashTasksTab'
-import useTeamDashMainOutlet from './useTeamDashMainOutlet'
+
+const routeApi = getRouteApi(
+  '/tipTapLayout/privateLayout/dashboardLayout/team/$teamId/teamDashMainLayout/tasks'
+)
 
 const TeamDashTasksRoute = () => {
-  const {viewer} = useTeamDashMainOutlet()
-  return <TeamDashTasksTab viewerRef={viewer} />
+  const {queryRef} = routeApi.useLoaderData()
+  useQueryRefLease(queryRef)
+  return <TeamDashTasksTab queryRef={queryRef} />
 }
 
 export default TeamDashTasksRoute

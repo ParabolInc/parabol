@@ -2,6 +2,7 @@ import {FIRST_FILL_PRIORITY} from '../../../embedder/getEmbedderJobPriority'
 import generateUID from '../../generateUID'
 import type {DataLoaderWorker} from '../../graphql/graphql'
 import getKysely from '../../postgres/getKysely'
+import {STAND_IN_MODEL_ID} from './standInEmbeddingModel'
 
 jest.mock('../../../embedder/getEmbedderJobPriority', () => {
   const actual = jest.requireActual('../../../embedder/getEmbedderJobPriority')
@@ -9,7 +10,6 @@ jest.mock('../../../embedder/getEmbedderJobPriority', () => {
 })
 
 const HARRIER = 'Parabol/harrier-oss-v1-270m-ONNX-INT8'
-const QWEN3 = 'Svenni551/Qwen3-Embedding-0.6B-ONNX-INT8'
 const pg = getKysely()
 const meetingId = `relatedStartMeeting${generateUID()}`
 const discussionId = `relatedStartDiscussion${generateUID()}`
@@ -18,7 +18,7 @@ const teamId = `relatedStartTeam${generateUID()}`
 const loadRelatedDiscussionsStart = () => {
   jest.resetModules()
   process.env.AI_EMBEDDING_MODELS = JSON.stringify(
-    [HARRIER, QWEN3].map((modelId, idx) => ({
+    [HARRIER, STAND_IN_MODEL_ID].map((modelId, idx) => ({
       model: `text-embeddings-inference:${modelId}`,
       url: `http://localhost:${3041 - idx}/`,
       maxTokens: 1024
@@ -60,7 +60,7 @@ it('finds related discussions with the active model and embeds the topic for the
     .execute()
   expect(jobs).toEqual([
     {
-      modelId: QWEN3,
+      modelId: STAND_IN_MODEL_ID,
       jobType: 'embed:start',
       jobData: {forceBuildText: true},
       priority: FIRST_FILL_PRIORITY + 1

@@ -104,14 +104,13 @@ it('shares no query text between heavy query files', () => {
 })
 
 it('puts each dev longDoc answer in the second half of its doc', () => {
-  const plaintextByKey = new Map(
-    pages.map(({key, content}) => [key, toFixture(key, content).plaintextContent])
-  )
+  const pagesByKey = new Map(pages.map((page) => [page.key, page]))
   const shallow = readQueries('heavyQueries.json')
     .filter(({category}) => category === 'longDoc')
     .filter(({query, relevant}) => {
       const [docKey] = Object.entries(relevant).find(([, grade]) => grade === 3) ?? []
-      const text = plaintextByKey.get(docKey ?? '') ?? ''
+      const page = pagesByKey.get(docKey ?? '')
+      const text = page ? toFixture(page.key, page.content).plaintextContent : ''
       const answer = LONG_DOC_ANSWERS[query]
       return !answer || !(text.indexOf(answer) > text.length / 2)
     })

@@ -4,11 +4,6 @@ A discriminated union of all possible meeting subscription event payloads
 type MeetingSubscriptionPayload {
   fieldName: String!
   AddTranscriptionBotPayload: AddTranscriptionBotPayload
-  AutogroupPayload: AutogroupPayload
-    @deprecated(
-      reason: "Superseded by SuggestedGroupsPayload. Still selected by current clients so they re-render the board when a client loaded before the SuggestedGroups release calls the deprecated autogroup mutation. Delete with that mutation."
-      deletionDate: "2026-12-02"
-    )
   AddCommentPayload: AddCommentPayload
   CreatePollPayload: CreatePollPayload
   AddReactjiToReactablePayload: AddReactjiToReactablePayload
@@ -24,17 +19,13 @@ type MeetingSubscriptionPayload {
   EndTeamHealthPayload: EndTeamHealthPayload
   EndTeamPromptPayload: EndTeamPromptPayload
   FlagReadyToAdvancePayload: FlagReadyToAdvancePayload
-  GenerateGroupsPayload: GenerateGroupsPayload
-    @deprecated(
-      reason: "Superseded by SuggestedGroupsPayload. Nothing publishes this any more: it announced the reflect-phase pre-warm, which was removed so AI grouping is only computed when a user asks for it. Safe to delete along with the GenerateGroupsPayload type once clients loaded before the SuggestedGroups release have drained."
-      deletionDate: "2026-12-02"
-    )
   UpdateFacilitatorRotationPayload: UpdateFacilitatorRotationPayload
   RemoveReflectionPayload: RemoveReflectionPayload
   ResetReflectionGroupsPayload: ResetReflectionGroupsPayload
   AcceptSuggestedGroupsPayload: AcceptSuggestedGroupsPayload
   ResetRetroMeetingToGroupStagePayload: ResetRetroMeetingToGroupStagePayload
   UngroupReflectionPayload: UngroupReflectionPayload
+  RetroTeamHealthCheckPayload: RetroTeamHealthCheckPayload
   RevealTeamHealthVotesPayload: RevealTeamHealthVotesPayload
   SetMeetingMusicPayload: SetMeetingMusicPayload
   SetPhaseFocusPayload: SetPhaseFocusPayload
@@ -63,7 +54,6 @@ type MeetingSubscriptionPayload {
   SetTaskEstimatePayload: SetTaskEstimatePayload
   UpsertTeamPromptResponsePayload: UpsertTeamPromptResponsePayload
   ShareTeamPromptResponsesPayload: ShareTeamPromptResponsesPayload
-  UpdateMeetingTemplatePayload: UpdateMeetingTemplatePayload
   SetMeetingSettingsPayload: SetMeetingSettingsPayload
   SuggestedGroupsPayload: SuggestedGroupsPayload
 }

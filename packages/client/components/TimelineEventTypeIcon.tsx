@@ -5,6 +5,7 @@ import {
   GroupWork,
   History,
   Lock,
+  MonitorHeart,
   Style,
   Timeline
 } from '~/ui/icons'
@@ -26,6 +27,7 @@ const TimelineEventTypeIcon = (props: Props) => {
           group_add: <GroupAdd />,
           group_work: <GroupWork />,
           lock: <Lock className='text-grape-500' />,
+          monitor_heart: <MonitorHeart />,
           style: <Style />,
           timeline: <Timeline />
         }[iconName]

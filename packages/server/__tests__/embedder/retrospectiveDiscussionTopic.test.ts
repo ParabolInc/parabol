@@ -10,20 +10,12 @@ const fixtures: Record<string, Record<string, unknown>> = {
       summary: null
     }
   },
-  newMeetings: {
-    m1: {meetingType: 'retrospective', name: 'Retro 12', templateId: 't1', disableAnonymity: false}
-  },
   retroReflectionGroups: {g1: {title: 'Flaky deploys'}},
   retroReflectionsByGroupId: {
     g1: [
       {promptId: 'p1', creatorId: 'u1', plaintextContent: 'the deploy pipeline fails twice a week'},
       {promptId: 'p2', creatorId: 'u2', plaintextContent: 'rollback saved us on Tuesday again'}
     ]
-  },
-  meetingTemplates: {t1: {name: 'Start Stop Continue'}},
-  templatePrompts: {
-    p1: {id: 'p1', question: 'Stop', description: 'What should we stop doing?'},
-    p2: {id: 'p2', question: 'Continue', description: 'What should we keep doing?'}
   },
   commentsByDiscussionId: {
     d1: [
@@ -52,8 +44,7 @@ const fixtures: Record<string, Record<string, unknown>> = {
         plaintextContent: 'agreed, that one is on me'
       }
     ]
-  },
-  users: {u1: {preferredName: 'Priya'}, u2: {preferredName: 'Sam'}}
+  }
 }
 
 const dataLoader = {
@@ -69,7 +60,7 @@ const metadata = {refId: 'd1', objectType: 'retrospectiveDiscussionTopic'} as Pa
 
 describe('a retro topic', () => {
   it('reads as just its title, notes and comments in plain text', async () => {
-    const {body} = await createEmbeddingTextFrom(metadata, dataLoader, {discussionText: 'plain'})
+    const {body} = await createEmbeddingTextFrom(metadata, dataLoader)
     expect(body).toBe(
       [
         'Flaky deploys',
@@ -83,7 +74,7 @@ describe('a retro topic', () => {
 
   it('uses the summary in place of comments when there is one', async () => {
     fixtures.discussions!.d1 = {...(fixtures.discussions!.d1 as object), summary: 'Add a retry.'}
-    const {body} = await createEmbeddingTextFrom(metadata, dataLoader, {discussionText: 'plain'})
+    const {body} = await createEmbeddingTextFrom(metadata, dataLoader)
     fixtures.discussions!.d1 = {...(fixtures.discussions!.d1 as object), summary: null}
     expect(body).toBe(
       [
@@ -93,19 +84,5 @@ describe('a retro topic', () => {
         'Add a retry.'
       ].join('\n')
     )
-  })
-
-  it('keeps the narrated text for models that use it', async () => {
-    const {body} = await createEmbeddingTextFrom(metadata, dataLoader, {
-      discussionText: 'narrated'
-    })
-    expect(body).toContain('A topic "Flaky deploys" was discussed during the meeting "Retro 12"')
-    expect(body).toContain('Participants were prompted with, "Stop: What should we stop doing?"')
-  })
-
-  it('keeps only the notes and comments for reranking', async () => {
-    const {body} = await createEmbeddingTextFrom(metadata, dataLoader, {isRerank: true})
-    expect(body).not.toContain('A topic')
-    expect(body).toContain('wrote, "the deploy pipeline fails twice a week"')
   })
 })

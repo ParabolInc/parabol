@@ -2,11 +2,14 @@ import './utils/dotenv.js'
 import {type Configuration, rspack} from '@rspack/core'
 import type {Configuration as DevServerConfiguration} from '@rspack/dev-server'
 import ReactRefreshRspackPlugin from '@rspack/plugin-react-refresh'
+import fs from 'fs'
 import HtmlWebpackPlugin from 'html-webpack-plugin'
 import type {IncomingMessage, ServerResponse} from 'http'
 import {createRequire} from 'module'
+import os from 'os'
 import path from 'path'
 import clientTransformRules from './utils/clientTransformRules.js'
+import getAppVersion from './utils/getAppVersion.js'
 import getCommitHash from './utils/getCommitHash.js'
 import getProjectRoot from './utils/getProjectRoot.js'
 import ServiceWorkerPlugin from './utils/ServiceWorkerPlugin.js'
@@ -27,14 +30,22 @@ const {
 const PROJECT_ROOT = getProjectRoot()
 const CLIENT_ROOT = path.join(PROJECT_ROOT, 'packages', 'client')
 const STATIC_ROOT = path.join(PROJECT_ROOT, 'static')
-const {PORT, SOCKET_PORT, HOST} = process.env
+const {PORT, SOCKET_PORT, HOST, DEV_TLS_KEY_FILE, DEV_TLS_CERT_FILE} = process.env
 
 // When using ngrok, we want localhost to run with http
 const isProxiedDev = HOST !== 'localhost'
+const DEV_CERT_ROOT = path.join(os.homedir(), '.parabol-dev-cert')
+const tlsKeyFile = DEV_TLS_KEY_FILE || path.join(DEV_CERT_ROOT, 'key.pem')
+const tlsCertFile = DEV_TLS_CERT_FILE || path.join(DEV_CERT_ROOT, 'cert.pem')
+const hasTrustedCert = fs.existsSync(tlsKeyFile) && fs.existsSync(tlsCertFile)
+const httpsServer: DevServerConfiguration['server'] = hasTrustedCert
+  ? {type: 'https', options: {key: tlsKeyFile, cert: tlsCertFile}}
+  : 'https'
+
 // Environment variables go in the __ACTION__ object below, not here
 // This build may be deployed to many different environments
 const defines = {
-  __APP_VERSION__: JSON.stringify(process.env.npm_package_version),
+  __APP_VERSION__: JSON.stringify(getAppVersion()),
   __COMMIT_HASH__: JSON.stringify(getCommitHash())
 }
 
@@ -42,7 +53,7 @@ export const devServer: DevServerConfiguration = {
   allowedHosts: process.env.DEV_WEBHOOK_URL
     ? 'all'
     : ['localhost', 'host.docker.internal', ...(HOST ? [HOST] : [])],
-  server: isProxiedDev ? 'http' : 'https',
+  server: isProxiedDev ? 'http' : httpsServer,
   client: {
     logging: 'warn'
   },
@@ -200,7 +211,10 @@ const devClientConfig: Configuration = {
             : process.env.GIF_SECRET
               ? 'klipy'
               : '',
-        IS_SINGLE_ORG: process.env.IS_SINGLE_ORG === 'true' && process.env.IS_ENTERPRISE === 'true'
+        IS_SINGLE_ORG: process.env.IS_SINGLE_ORG === 'true' && process.env.IS_ENTERPRISE === 'true',
+        SUPPORT_CHAT_ENABLED: process.env.SUPPORT_CHAT_ENABLED === 'true',
+        SUPPORT_EMAIL_ENABLED: process.env.SUPPORT_EMAIL_ENABLED !== 'false',
+        SUPPORT_EMAIL_ADDRESS: process.env.SUPPORT_EMAIL_ADDRESS || 'support@parabol.co'
       })
     }),
     new ReactRefreshRspackPlugin(),

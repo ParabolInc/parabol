@@ -24,6 +24,8 @@ import {
   selectSlackAuths,
   selectSlackNotifications,
   selectSuggestedAction,
+  selectSupportMessages,
+  selectSupportThreads,
   selectTasks,
   selectTeamDetails,
   selectTeamHealthCategories,
@@ -188,6 +190,14 @@ export const newFeatures = primaryKeyLoaderMaker((ids: readonly number[]) => {
   return selectNewFeatures().where('id', 'in', ids).execute()
 })
 
+export const whatsNewDeliveries = primaryKeyLoaderMaker((ids: readonly string[]) => {
+  return getKysely()
+    .selectFrom('WhatsNewEntry')
+    .select(['id', 'deliveredAt'])
+    .where('id', 'in', ids)
+    .execute()
+})
+
 export const teamInvitations = primaryKeyLoaderMaker((ids: readonly string[]) => {
   return selectTeamInvitations().where('id', 'in', ids).execute()
 })
@@ -234,6 +244,14 @@ export const integrationSearchQueries = primaryKeyLoaderMaker((ids: readonly num
 
 export const oauthAPIGrants = primaryKeyLoaderMaker((ids: readonly number[]) => {
   return selectOAuthAPIGrant().where('id', 'in', ids).execute()
+})
+
+export const supportThreads = primaryKeyLoaderMaker((ids: readonly number[]) => {
+  return selectSupportThreads().where('id', 'in', ids).execute()
+})
+
+export const supportMessages = primaryKeyLoaderMaker((ids: readonly number[]) => {
+  return selectSupportMessages().where('id', 'in', ids).execute()
 })
 
 export const userDetails = primaryKeyLoaderMaker((ids: readonly string[]) => {

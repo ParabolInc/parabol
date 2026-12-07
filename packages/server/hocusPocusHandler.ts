@@ -7,12 +7,14 @@ import {redisHocusPocus} from './hocusPocus'
 import {websocketMessagesDropped} from './metricsHandler'
 import {Logger} from './utils/Logger'
 import parseSessionId from './utils/parseSessionId'
+import rejectCrossOriginRequest from './utils/rejectCrossOriginRequest'
 import rejectNonWebSocketUpgrade from './utils/rejectNonWebSocketUpgrade'
 import {runWithLogContext} from './utils/requestLogContext'
 import type {SerializedHTTPRequest} from './utils/tiptap/RedisServerAffinity'
 
 export type HocusPocusSocketData = {
   ip: string
+  userId?: string
   sessionId?: string
   serializedHTTPRequest: SerializedHTTPRequest
   socket: HocusPocusWebSocket
@@ -30,6 +32,7 @@ export const hocusPocusHandler: WebSocketBehavior<HocusPocusSocketData> = {
   compression: uws.SHARED_COMPRESSOR | uws.SHARED_DECOMPRESSOR,
   upgrade(res, req, context) {
     if (rejectNonWebSocketUpgrade(res, req)) return
+    if (rejectCrossOriginRequest(res, req)) return
     // a server handing its documents to the others must not take them back
     if (getIsRefusingSockets()) {
       res.end()
@@ -71,7 +74,11 @@ export const hocusPocusHandler: WebSocketBehavior<HocusPocusSocketData> = {
     userData.socket = new HocusPocusWebSocket(ws)
     runWithLogContext(getSocketLogContext(userData), () => {
       try {
-        redisHocusPocus.onSocketOpen(userData.socket, userData.serializedHTTPRequest)
+        const {userId} = redisHocusPocus.onSocketOpen(
+          userData.socket,
+          userData.serializedHTTPRequest
+        )
+        userData.userId = userId
       } catch (e) {
         Logger.error('hocusPocusHandler: failed to open socket', e, {ip: userData.ip})
         userData.socket.close(1011)

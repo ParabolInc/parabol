@@ -40,7 +40,12 @@ const TeamHealthScoreScale = (props: Props) => {
             <button
               key={value}
               type='button'
-              onClick={() => onSelectScore(value)}
+              onClick={(e) => {
+                // a clicked button keeps the focus, which turns the arrow keys off. A keyboard click
+                // has no detail, and its focus stays put
+                if (e.detail > 0) e.currentTarget.blur()
+                onSelectScore(value)
+              }}
               className={className}
             >
               {value}

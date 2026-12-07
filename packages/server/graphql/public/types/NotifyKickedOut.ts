@@ -8,6 +8,11 @@ const NotifyKickedOut: NotifyKickedOutResolvers = {
 
   team: ({teamId}, _args, {dataLoader}) => {
     return dataLoader.get('teams').loadNonNull(teamId)
+  },
+
+  organization: async ({teamId}, _args, {dataLoader}) => {
+    const {orgId} = await dataLoader.get('teams').loadNonNull(teamId)
+    return dataLoader.get('organizations').loadNonNull(orgId)
   }
 }
 

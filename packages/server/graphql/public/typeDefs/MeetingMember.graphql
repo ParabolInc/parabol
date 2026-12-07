@@ -8,15 +8,6 @@ interface MeetingMember {
   id: ID!
 
   """
-  true if present, false if absent, else null
-  """
-  isCheckedIn: Boolean
-    @deprecated(
-      reason: "Members are checked in when they enter the meeting now & not created beforehand"
-      deletionDate: "2026-12-02"
-    )
-
-  """
   The meeting this member participated in
   """
   meetingId: ID!
@@ -47,7 +38,8 @@ interface MeetingMember {
   userId: ID!
 
   """
-  The last time a meeting was updated (stage completed, finished, etc)
+  The last time a meeting was updated (stage completed, finished, etc). In a retro, null unless the
+  viewer is this member
   """
-  updatedAt: DateTime!
+  updatedAt: DateTime
 }

@@ -86,7 +86,7 @@ const TaskFooter = (props: Props) => {
   return (
     <Fragment>
       <div className='flex max-w-full justify-between py-2 pr-2 pl-4'>
-        <div className='h-6 min-w-0 flex-1'>
+        <div className='h-6 w-0 flex-1'>
           {showTeam ? (
             <TaskFooterTeamAssignee
               canAssign={canAssignTeam}

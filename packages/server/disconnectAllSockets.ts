@@ -1,37 +1,18 @@
 import type {WebSocket} from 'uWebSockets.js'
-import type {Extra} from 'graphql-ws/use/uWebSockets'
 import sleep from '../client/utils/sleep'
 import {activeClients, activeYjsSockets} from './activeClients'
+import closeGraphQLSocketWhenIdle, {SERVICE_RESTART} from './closeGraphQLSocketWhenIdle'
 import {hocuspocus} from './hocusPocus'
 import type {HocusPocusSocketData} from './hocusPocusHandler'
 import socketDrainSchedule from './socketDrainSchedule'
 
-const {closeSpread, maxWaitForIdle, maxWaitForYjsUnload, reconnectGrace} = socketDrainSchedule
-
-// Service Restart: the client reconnects at once, and the load balancer sends it to another server
-const SERVICE_RESTART = 1012
+const {closeSpread, maxWaitForYjsUnload, reconnectGrace} = socketDrainSchedule
 
 const waitUntil = async (isDone: () => boolean, maxWait: number) => {
   const giveUpAt = Date.now() + maxWait
   while (!isDone() && Date.now() < giveUpAt) {
     await sleep(50)
   }
-}
-
-// A query or mutation holds a dataloader until it completes. Closing under one would leave the client to send it
-// again on its next socket, and a mutation the server already ran would then run twice
-const isIdle = (extra: Extra) => Object.keys(extra.dataLoaders).length === 0
-
-const closeGraphQLSocketWhenIdle = async (extra: Extra) => {
-  const giveUpAt = Date.now() + maxWaitForIdle
-  while (!isIdle(extra) && Date.now() < giveUpAt) {
-    await new Promise<void>((resolve) => {
-      extra.onIdle = resolve
-      setTimeout(resolve, giveUpAt - Date.now())
-    })
-  }
-  extra.onIdle = undefined
-  if (activeClients.has(extra.socketId)) extra.socket.end(SERVICE_RESTART, 'Server restarting')
 }
 
 const closeYjsSocket = (socket: WebSocket<HocusPocusSocketData>) => {
@@ -41,9 +22,9 @@ const closeYjsSocket = (socket: WebSocket<HocusPocusSocketData>) => {
 export const disconnectAllSockets = async () => {
   // a tab's GraphQL and Yjs sockets close together, so its user sees one reconnect instead of two
   const socketsToClose = [
-    ...Array.from(activeClients.values(), (extra) => ({
+    ...Array.from(activeClients, (extra) => ({
       sessionId: extra.sessionId ?? '',
-      close: () => closeGraphQLSocketWhenIdle(extra)
+      close: () => closeGraphQLSocketWhenIdle(extra, 'Server restarting')
     })),
     ...Array.from(activeYjsSockets, (socket) => ({
       sessionId: socket.getUserData().sessionId ?? '',

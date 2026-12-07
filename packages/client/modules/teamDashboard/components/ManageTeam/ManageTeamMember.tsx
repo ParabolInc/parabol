@@ -7,6 +7,7 @@ import Avatar from '../../../../components/Avatar/Avatar'
 import Row from '../../../../components/Row/Row'
 import useAtmosphere from '../../../../hooks/useAtmosphere'
 import useScrollIntoView from '../../../../hooks/useScrollIntoVIew'
+import {OrgUserRoleLabel} from '../../../../types/constEnums'
 import {Button} from '../../../../ui/Button/Button'
 import {cn} from '../../../../ui/cn'
 import {Menu} from '../../../../ui/Menu/Menu'
@@ -89,7 +90,7 @@ const ManageTeamMember = (props: Props) => {
         >
           {isLead && 'Team Lead'}
           {isLead && isOrgAdmin && ', '}
-          {isOrgAdmin && 'Org Admin'}
+          {isOrgAdmin && OrgUserRoleLabel.ORG_ADMIN}
         </div>
       </div>
       <Menu

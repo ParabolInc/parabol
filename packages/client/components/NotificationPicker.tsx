@@ -16,18 +16,6 @@ const typePicker = {
   PROMOTE_TO_BILLING_LEADER: lazyPreload(
     () => import(/* webpackChunkName: 'PromoteToBillingLeader' */ './PromoteToBillingLeader')
   ),
-  TEAMS_LIMIT_REMINDER: lazyPreload(
-    () =>
-      import(
-        /* webpackChunkName: 'TeamsLimitReminderNotification' */ './TeamsLimitReminderNotification'
-      )
-  ),
-  TEAMS_LIMIT_EXCEEDED: lazyPreload(
-    () =>
-      import(
-        /* webpackChunkName: 'TeamsLimitExceededNotification' */ './TeamsLimitExceededNotification'
-      )
-  ),
   PROMPT_TO_JOIN_ORG: lazyPreload(
     () =>
       import(/* webpackChunkName: 'PromptToJoinOrgNotification' */ './PromptToJoinOrgNotification')
@@ -48,7 +36,6 @@ const typePicker = {
   RESPONSE_MENTIONED: lazyPreload(
     () => import(/* webpackChunkName: 'ResponseMentioned' */ './ResponseMentioned')
   ),
-  MENTIONED: lazyPreload(() => import(/* webpackChunkName: 'Mentioned' */ './Mentioned')),
   RESPONSE_REPLIED: lazyPreload(
     () => import(/* webpackChunkName: 'ResponseReplied' */ './ResponseReplied')
   ),
@@ -83,10 +70,7 @@ const NotificationPicker = (props: Props) => {
         ...TeamInvitationNotification_notification @alias
         ...MeetingStageTimeLimitEnd_notification @alias
         ...ResponseMentioned_notification @alias
-        ...Mentioned_notification @alias
         ...ResponseReplied_notification @alias
-        ...TeamsLimitReminderNotification_notification @alias
-        ...TeamsLimitExceededNotification_notification @alias
         ...PromptToJoinOrgNotification_notification @alias
         ...RequestToJoinOrgNotification_notification @alias
         ...PageAccessGranted_notification @alias
@@ -107,10 +91,7 @@ const NotificationPicker = (props: Props) => {
       TeamInvitationNotification_notification: teamInvitation,
       MeetingStageTimeLimitEnd_notification: meetingStageTimeLimitEnd,
       ResponseMentioned_notification: responseMentioned,
-      Mentioned_notification: mentioned,
       ResponseReplied_notification: responseReplied,
-      TeamsLimitReminderNotification_notification: teamsLimitReminder,
-      TeamsLimitExceededNotification_notification: teamsLimitExceeded,
       PromptToJoinOrgNotification_notification: promptToJoinOrg,
       RequestToJoinOrgNotification_notification: requestToJoinOrg,
       PageAccessGranted_notification: pageAccessGranted,
@@ -129,12 +110,7 @@ const NotificationPicker = (props: Props) => {
     if (meetingStageTimeLimitEnd)
       return <typePicker.MEETING_STAGE_TIME_LIMIT_END notification={meetingStageTimeLimitEnd} />
     if (responseMentioned) return <typePicker.RESPONSE_MENTIONED notification={responseMentioned} />
-    if (mentioned) return <typePicker.MENTIONED notification={mentioned} />
     if (responseReplied) return <typePicker.RESPONSE_REPLIED notification={responseReplied} />
-    if (teamsLimitReminder)
-      return <typePicker.TEAMS_LIMIT_REMINDER notification={teamsLimitReminder} />
-    if (teamsLimitExceeded)
-      return <typePicker.TEAMS_LIMIT_EXCEEDED notification={teamsLimitExceeded} />
     if (promptToJoinOrg) return <typePicker.PROMPT_TO_JOIN_ORG notification={promptToJoinOrg} />
     if (requestToJoinOrg) return <typePicker.REQUEST_TO_JOIN_ORG notification={requestToJoinOrg} />
     if (pageAccessGranted)

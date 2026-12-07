@@ -1,0 +1,89 @@
+import {Link} from '@tanstack/react-router'
+import graphql from 'babel-plugin-relay/macro'
+import {useFragment} from 'react-relay'
+import type {SupportInboxRow_thread$key} from '../../../__generated__/SupportInboxRow_thread.graphql'
+import OrgAvatar from '../../../components/OrgAvatar'
+import TierTag from '../../../components/Tag/TierTag'
+import {cn} from '../../../ui/cn'
+import pickedRowClassName from '../../../ui/pickedRowClassName'
+import relativeDate from '../../../utils/date/relativeDate'
+import getSupportThreadPerson from './getSupportThreadPerson'
+import getSupportThreadStatusLabel from './getSupportThreadStatusLabel'
+
+interface Props {
+  thread: SupportInboxRow_thread$key
+  isSelected: boolean
+}
+
+const SupportInboxRow = ({thread: threadRef, isSelected}: Props) => {
+  const thread = useFragment(
+    graphql`
+      fragment SupportInboxRow_thread on SupportThread {
+        id
+        subject
+        status
+        isStaffStarted
+        lastMessageAt
+        organization {
+          id
+          name
+          picture
+          tier
+          billingTier
+        }
+        startedBy {
+          name
+        }
+        lastMessage {
+          author {
+            isStaff
+          }
+        }
+      }
+    `,
+    threadRef
+  )
+  const {id, subject, isStaffStarted, lastMessageAt, organization} = thread
+  const {name: orgName, picture: orgPicture, tier, billingTier} = organization
+  const person = getSupportThreadPerson(thread)
+  const statusLabel = getSupportThreadStatusLabel(thread)
+  return (
+    <Link
+      to='/admin/support/$threadId'
+      params={{threadId: id}}
+      search={true}
+      aria-current={isSelected ? 'page' : undefined}
+      className={cn(
+        'flex gap-3 border-hairline border-b px-4 py-3 text-fg-primary hover:text-fg-primary focus:text-fg-primary',
+        isSelected ? pickedRowClassName : 'hover:bg-surface-hover'
+      )}
+    >
+      <OrgAvatar picture={orgPicture} />
+      <div className='flex min-w-0 flex-1 flex-col gap-0.5 text-sm'>
+        <div className='flex items-baseline gap-2'>
+          <span className='flex-1 truncate font-semibold text-fg-primary'>{orgName}</span>
+          <span className='shrink-0 text-fg-secondary text-xs'>{relativeDate(lastMessageAt)}</span>
+        </div>
+        <div className='flex min-w-0 items-center text-fg-secondary'>
+          <span className='min-w-0 truncate'>{person.name}</span>
+          <TierTag tier={tier} billingTier={billingTier} className='shrink-0' />
+        </div>
+        <span className='truncate text-fg-primary'>{subject}</span>
+        <span className='flex gap-2 text-xs'>
+          <span
+            className={
+              statusLabel === 'Waiting on us'
+                ? 'font-semibold text-fg-primary'
+                : 'text-fg-secondary'
+            }
+          >
+            {statusLabel}
+          </span>
+          {isStaffStarted && <span className='text-fg-secondary'>Started by us</span>}
+        </span>
+      </div>
+    </Link>
+  )
+}
+
+export default SupportInboxRow

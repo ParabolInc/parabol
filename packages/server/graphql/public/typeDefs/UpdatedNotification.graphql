@@ -6,4 +6,9 @@ type UpdatedNotification {
   The updated notification
   """
   updatedNotification: Notification!
+
+  """
+  The person the notification is for, with their new unread count
+  """
+  user: User!
 }

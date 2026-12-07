@@ -6,8 +6,10 @@ const BundleAnalyzerPlugin = require('webpack-bundle-analyzer').BundleAnalyzerPl
 const TerserPlugin = require('terser-webpack-plugin')
 const CopyPlugin = require('copy-webpack-plugin')
 const MiniCssExtractPlugin = require('mini-css-extract-plugin')
+const getAppVersion = require('./utils/getAppVersion')
 const getCommitHash = require('./utils/getCommitHash')
 const getProjectRoot = require('./utils/getProjectRoot')
+const EntrypointSizePlugin = require('./utils/EntrypointSizePlugin')
 const IncrementalMinChunkSizePlugin = require('./utils/IncrementalMinChunkSizePlugin')
 const persistentCache = require('./utils/persistentCache')
 const ServiceWorkerPlugin = require('./utils/ServiceWorkerPlugin')
@@ -28,7 +30,7 @@ module.exports = (config) => {
   // Environment variables go in applyEnvVarsToClientAssets.ts, not here
   // This build may be deployed to many different environments
   const defines = {
-    __APP_VERSION__: JSON.stringify(process.env.npm_package_version),
+    __APP_VERSION__: JSON.stringify(getAppVersion()),
     __COMMIT_HASH__: JSON.stringify(getCommitHash())
   }
   return {
@@ -167,6 +169,7 @@ module.exports = (config) => {
           'TeamInvitationRoot'
         ]
       }),
+      !minimize && new EntrypointSizePlugin('client'),
       isStats && new BundleAnalyzerPlugin({generateStatsFile: true})
     ].filter(Boolean),
     module: {

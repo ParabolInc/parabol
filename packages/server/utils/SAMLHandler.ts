@@ -29,8 +29,12 @@ type TData = {
     }
   }
 }
+
+const makeRedirectLocation = (params: Record<string, string>) =>
+  `/saml-redirect?${new URLSearchParams(params)}`
+
 const redirectOnError = (res: HttpResponse, error: string) => {
-  res.writeStatus('302').writeHeader('location', `/saml-redirect?error=${error}`).end()
+  res.writeStatus('302').writeHeader('location', makeRedirectLocation({error})).end()
 }
 
 const GENERIC_ERROR = 'Error signing in|Please try again'
@@ -71,7 +75,11 @@ const SAMLHandler = uWSAsyncHandler(async (res: HttpResponse, req: HttpRequest) 
   res
     .writeHeader(
       'location',
-      `/saml-redirect?userId=${userId}&isNewUser=${isNewUser}&isPatient0=${user.isPatient0}`
+      makeRedirectLocation({
+        userId,
+        isNewUser: String(isNewUser),
+        isPatient0: String(user.isPatient0)
+      })
     )
     .end()
 })

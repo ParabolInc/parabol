@@ -2,6 +2,7 @@ import {GraphQLError} from 'graphql'
 import TeamMemberId from '../../../../client/shared/gqlIds/TeamMemberId'
 import {SubscriptionChannel} from '../../../../client/types/constEnums'
 import AuthToken from '../../../database/types/AuthToken'
+import publishUnreadCount from '../../../notifications/publishUnreadCount'
 import acceptTeamInvitationSafe from '../../../safeMutations/acceptTeamInvitation'
 import {setAuthCookie} from '../../../utils/authCookie'
 import {getUserId, isTeamMember} from '../../../utils/authorization'
@@ -21,6 +22,10 @@ const joinTeam: MutationResolvers['joinTeam'] = async (_source, {teamId}, contex
   }
 
   const team = await dataLoader.get('teams').loadNonNull(teamId)
+
+  if (team.isArchived) {
+    throw new GraphQLError('Team not found', {extensions: {code: 'NOT_FOUND'}})
+  }
 
   if (!team.isPublic) {
     throw new GraphQLError('This team is not public', {extensions: {code: 'FORBIDDEN'}})
@@ -55,6 +60,7 @@ const joinTeam: MutationResolvers['joinTeam'] = async (_source, {teamId}, contex
   publish(SubscriptionChannel.NOTIFICATION, viewerId, 'AuthTokenPayload', {
     tms
   })
+  publishUnreadCount([viewerId])
 
   // Tell the rest of the team about the new team member
   publish(SubscriptionChannel.TEAM, teamId, 'JoinTeamPayload', data, subOptions)

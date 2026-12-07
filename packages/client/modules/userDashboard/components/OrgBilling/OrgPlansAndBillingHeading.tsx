@@ -4,7 +4,7 @@ import {Article} from '~/ui/icons'
 import type {OrgPlansAndBillingHeading_organization$key} from '../../../../__generated__/OrgPlansAndBillingHeading_organization.graphql'
 import PlainButton from '../../../../components/PlainButton/PlainButton'
 import useAtmosphere from '../../../../hooks/useAtmosphere'
-import {upperFirst} from '../../../../utils/upperFirst'
+import OrgPlanSentence from './OrgPlanSentence'
 
 type Props = {
   organizationRef: OrgPlansAndBillingHeading_organization$key
@@ -26,7 +26,6 @@ const OrgPlansAndBillingHeading = (props: Props) => {
   )
   const atmosphere = useAtmosphere()
   const {id: orgId, name, billingTier, tier} = organization
-  const tierName = upperFirst(tier)
 
   const handleClick = () => {
     commitLocalUpdate(atmosphere, (store) => {
@@ -43,11 +42,7 @@ const OrgPlansAndBillingHeading = (props: Props) => {
         {'Plans & Billing'}
       </h1>
       <p className='m-0 py-2'>
-        <span className='font-semibold'>{name}</span>
-        <span className='font-normal'>{` is currently on ${
-          tier !== billingTier ? 'a Free Trial for ' : ''
-        }the `}</span>
-        <span className='font-semibold'>{`${tierName} Plan.`}</span>
+        <OrgPlanSentence name={name} tier={tier} billingTier={billingTier} />
       </p>
       <PlainButton className='flex flex-col items-center' onClick={handleClick}>
         <div className='h-5 w-5 content-center p-0 text-accent'>

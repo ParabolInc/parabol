@@ -334,7 +334,6 @@ export const selectNewMeetings = () => {
       fn('to_json', ['phases']).as('phases'),
       fn('to_json', ['usedReactjis']).as('usedReactjis'),
       fn('to_json', ['transcription']).as('transcription'),
-      fn('to_json', ['autogroupReflectionGroups']).as('autogroupReflectionGroups'),
       fn('to_json', ['resetReflectionGroups']).as('resetReflectionGroups')
     ])
   return query as AssertedQuery<typeof query, AnyMeeting>
@@ -511,6 +510,18 @@ export const selectOAuthAPIGrant = () => {
       'userId'
     ])
     .select(({fn}) => [fn<string[]>('to_json', ['scopes']).as('scopes')])
+}
+
+export const selectSupportThreads = () => {
+  return getKysely().selectFrom('SupportThread').selectAll()
+}
+
+export const selectSupportThreadMembers = () => {
+  return getKysely().selectFrom('SupportThreadMember').selectAll()
+}
+
+export const selectSupportMessages = () => {
+  return getKysely().selectFrom('SupportMessage').selectAll()
 }
 
 export const selectOAuthAPICode = () => {

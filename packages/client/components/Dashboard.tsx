@@ -1,7 +1,7 @@
 import {Outlet} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
 import {useMemo, useRef} from 'react'
-import {type PreloadedQuery, usePreloadedQuery} from 'react-relay'
+import type {PreloadedQuery} from 'react-relay'
 import useBreakpoint from '~/hooks/useBreakpoint'
 import useNewFeatureSnackbar from '~/hooks/useNewFeatureSnackbar'
 import useSnackNag from '~/hooks/useSnackNag'
@@ -12,6 +12,8 @@ import {useOpenSidebarForPagesTrash} from '../hooks/useOpenSidebarForPagesTrash'
 import useSidebar from '../hooks/useSidebar'
 import {SearchProvider} from '../modules/search/SearchContext'
 import {GlobalSearchDialog} from '../modules/search/SearchDialog'
+import RouteErrorBoundary from '../routing/RouteErrorBoundary'
+import usePreloadedQueryOnceLoaded from '../routing/usePreloadedQueryOnceLoaded'
 import DashSidebar from './Dashboard/DashSidebar'
 import MobileDashSidebar from './Dashboard/MobileDashSidebar'
 import DashTopBar from './DashTopBar'
@@ -32,17 +34,15 @@ const skipLinkClassName =
 
 const Dashboard = (props: Props) => {
   const {queryRef} = props
-  const data = usePreloadedQuery<DashboardQuery>(
+  const data = usePreloadedQueryOnceLoaded<DashboardQuery>(
     graphql`
       query DashboardQuery($first: Int!, $after: DateTime, $nullId: ID) {
         ...DashTopBar_query
         ...MobileDashTopBar_query
         viewer {
-          ...MeetingsDash_viewer
           ...MobileDashSidebar_viewer
           ...DashSidebar_viewer
           ...useNewFeatureSnackbar_viewer
-          ...Page_viewer
           overLimitCopy
           theme
           teams {
@@ -55,22 +55,21 @@ const Dashboard = (props: Props) => {
     `,
     queryRef
   )
-  const {viewer} = data
-  const {teams} = viewer
-  const activeMeetings = teams.flatMap((team) => team.activeMeetings).filter(Boolean)
+  const viewer = data?.viewer ?? null
+  const activeMeetings = viewer?.teams.flatMap((team) => team.activeMeetings).filter(Boolean) ?? []
   const {isOpen, toggle, handleMenuClick} = useSidebar()
   useOpenSidebarForPagesTrash(isOpen, toggle)
   const isDesktop = useBreakpoint(Breakpoint.SIDEBAR_LEFT)
   const overLimitCopy = viewer?.overLimitCopy
   const meetingsDashRef = useRef<HTMLDivElement>(null)
-  const dashboardOutlet = useMemo(() => ({viewer, mainRef: meetingsDashRef}), [viewer])
+  const dashboardOutlet = useMemo(() => ({mainRef: meetingsDashRef}), [])
   useSnackNag(overLimitCopy)
   useSnacksForNewMeetings(activeMeetings)
   useNewFeatureSnackbar(viewer)
 
   return (
     <SearchProvider>
-      <ThemeSync theme={viewer.theme} />
+      {viewer && <ThemeSync theme={viewer.theme} />}
       <GlobalSearchDialog />
       <div className={dashLayoutClassName}>
         <a className={skipLinkClassName} href='#main'>
@@ -94,9 +93,11 @@ const Dashboard = (props: Props) => {
             id='main'
             ref={meetingsDashRef}
           >
-            <DashboardOutletContext.Provider value={dashboardOutlet}>
-              <Outlet />
-            </DashboardOutletContext.Provider>
+            <RouteErrorBoundary>
+              <DashboardOutletContext.Provider value={dashboardOutlet}>
+                <Outlet />
+              </DashboardOutletContext.Provider>
+            </RouteErrorBoundary>
           </main>
         </div>
       </div>

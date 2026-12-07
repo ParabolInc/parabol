@@ -3,8 +3,8 @@ import type {mapDiscussionMentionedToToast_notification$data} from '../../__gene
 import type {Snack} from '../../components/Snackbar'
 import type {OnNextNavigateContext} from '../../types/relayMutations'
 import findStageById from '../../utils/meetings/findStageById'
-import fromStageIdToUrl from '../../utils/meetings/fromStageIdToUrl'
 import getMeetingPathParams from '../../utils/meetings/getMeetingPathParams'
+import getMentionedDiscussionHref from '../../utils/meetings/getMentionedDiscussionHref'
 import makeNotificationToastKey from './makeNotificationToastKey'
 import type {UnmaskedNotification} from './mapNotificationToToast'
 
@@ -31,11 +31,6 @@ graphql`
       stage {
         __typename
         id
-        ... on TeamPromptResponseStage {
-          response {
-            id
-          }
-        }
       }
     }
   }
@@ -49,7 +44,7 @@ const mapDiscussionMentionedToToast = (
   const authorName = author ? author.preferredName : 'Anonymous'
   const {id: meetingId, name: meetingName} = meeting
   const {stage} = discussion
-  const {id: stageId, response} = stage ?? {}
+  const stageId = stage?.id
 
   const meetingPath = getMeetingPathParams()
   const notifStageRes = findStageById(meeting.phases, stageId)
@@ -63,7 +58,7 @@ const mapDiscussionMentionedToToast = (
     return null
   }
 
-  const directUrl = stageId ? fromStageIdToUrl(stageId, meeting) : `/meet/${meetingId}`
+  const href = getMentionedDiscussionHref(meetingId, meeting, stage)
 
   return {
     key: makeNotificationToastKey(notificationId),
@@ -72,9 +67,7 @@ const mapDiscussionMentionedToToast = (
     action: {
       label: 'See the discussion',
       callback: () => {
-        navigate({
-          href: response ? `${directUrl}?responseId=${encodeURIComponent(response.id)}` : directUrl
-        })
+        navigate({href})
       }
     }
   }

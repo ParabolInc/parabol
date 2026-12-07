@@ -27,6 +27,7 @@ type ParabolGraphQLErrorCodes =
   | 'SIGN_IN_WITH_SSO'
   | 'EMAIL_VERIFICATION_REQUIRED'
   | 'ORGANIZATION_LOCKED'
+  | 'PERSISTED_QUERY_NOT_IN_LIST'
 
 declare module 'graphql' {
   interface GraphQLErrorExtensions {

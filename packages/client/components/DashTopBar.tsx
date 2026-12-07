@@ -3,20 +3,23 @@ import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {DashTopBar_query$key} from '~/__generated__/DashTopBar_query.graphql'
 import useFeatureLaunch from '~/hooks/useFeatureLaunch'
+import useIsNotificationsEnabled from '~/hooks/useIsNotificationsEnabled'
 import {Menu} from '~/ui/icons'
 import parabolLogo from '../styles/theme/images/brand/lockup_color_mark_white_type.svg'
 import LaunchMenuGlow from './LaunchMenuGlow'
+import OpenNotifsRedirect from './OpenNotifsRedirect'
 import PinnedSnackbarNotifications from './PinnedSnackbarNotifications'
 import PlainButton from './PlainButton/PlainButton'
 import TopBarAvatar from './TopBarAvatar'
 import TopBarHelp from './TopBarHelp'
+import TopBarIcon from './TopBarIcon'
 import TopBarNotifications from './TopBarNotifications'
 import TopBarSearch from './TopBarSearch'
 
 interface Props {
   toggle: () => void
   isSidebarOpen: boolean
-  queryRef: DashTopBar_query$key
+  queryRef: DashTopBar_query$key | null
 }
 
 const DashTopBar = (props: Props) => {
@@ -29,6 +32,7 @@ const DashTopBar = (props: Props) => {
         viewer {
           ...TopBarAvatar_viewer
           ...TopBarSearch_viewer
+          ...useIsNotificationsEnabled_viewer
           picture
           lastMetAt
         }
@@ -36,7 +40,8 @@ const DashTopBar = (props: Props) => {
     `,
     queryRef
   )
-  const [reportsLaunch] = useFeatureLaunch('reports', !!data.viewer?.lastMetAt)
+  const [reportsLaunch] = useFeatureLaunch('reports', !!data?.viewer?.lastMetAt)
+  const isNotificationsEnabled = useIsNotificationsEnabled(data?.viewer)
   const menuLaunch = isSidebarOpen ? 'off' : reportsLaunch
   const navigate = useNavigate()
   const gotoHome = () => {
@@ -64,12 +69,18 @@ const DashTopBar = (props: Props) => {
         </button>
       </div>
       <div className='dashboard-widest:mx-auto flex h-14 w-full dashboard-widest:max-w-[1360px] flex-1 items-center justify-between'>
-        <TopBarSearch viewer={data.viewer} />
+        <TopBarSearch viewer={data?.viewer ?? null} />
         <div className='flex max-w-[560px] items-center justify-end pr-4 text-fg-topbar'>
           <TopBarHelp />
-          <TopBarNotifications queryRef={data} />
-          <PinnedSnackbarNotifications queryRef={data} />
-          <TopBarAvatar viewer={data.viewer || null} />
+          {!isNotificationsEnabled &&
+            (data ? (
+              <TopBarNotifications queryRef={data} />
+            ) : (
+              <TopBarIcon inert icon='notifications' ariaLabel='Notifications' />
+            ))}
+          {isNotificationsEnabled && data?.viewer && <OpenNotifsRedirect />}
+          {data && <PinnedSnackbarNotifications queryRef={data} />}
+          <TopBarAvatar viewer={data?.viewer ?? null} />
         </div>
       </div>
     </div>

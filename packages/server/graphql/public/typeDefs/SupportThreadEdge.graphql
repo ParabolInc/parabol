@@ -1,0 +1,8 @@
+"""
+A support conversation in a page of them
+"""
+type SupportThreadEdge {
+  "Pass it as after to get the conversations that follow"
+  cursor: String!
+  node: SupportThread!
+}

@@ -10,6 +10,7 @@ import {
   selectSlackAuths,
   selectSlackNotifications,
   selectSuggestedAction,
+  selectSupportMessages,
   selectTasks,
   selectTeamHealthCategorySummaries,
   selectTeamHealthQuestionPacks,
@@ -178,6 +179,31 @@ export const teamHealthQuestionsByPackId = foreignKeyLoaderMaker(
   }
 )
 
+export const supportMessagesByThreadId = foreignKeyLoaderMaker(
+  'supportMessages',
+  'threadId',
+  async (threadIds) => {
+    return selectSupportMessages()
+      .where('threadId', 'in', threadIds)
+      .orderBy('createdAt')
+      .orderBy('id')
+      .execute()
+  }
+)
+
+export const publicSupportMessagesByThreadId = foreignKeyLoaderMaker(
+  'supportMessages',
+  'threadId',
+  async (threadIds) => {
+    return selectSupportMessages()
+      .where('threadId', 'in', threadIds)
+      .where('isInternal', '=', false)
+      .orderBy('createdAt')
+      .orderBy('id')
+      .execute()
+  }
+)
+
 export const teamHealthQuestionPacksByUserId = foreignKeyLoaderMaker(
   'teamHealthQuestionPacks',
   'userId',
@@ -319,6 +345,18 @@ export const completedMeetingsByTeamId = foreignKeyLoaderMaker(
       .execute()
   }
 )
+
+export const domainJoinRequestsByCreatedBy = foreignKeyLoaderMaker(
+  'domainJoinRequests',
+  'createdBy',
+  (userIds) =>
+    getKysely()
+      .selectFrom('DomainJoinRequest')
+      .selectAll()
+      .where('createdBy', 'in', userIds)
+      .execute()
+)
+
 export const activeMeetingSeriesByTeamId = foreignKeyLoaderMaker(
   'meetingSeries',
   'teamId',

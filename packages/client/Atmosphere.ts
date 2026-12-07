@@ -39,6 +39,7 @@ import getTabSessionId from './utils/getTabSessionId'
 import makeTraceparent from './utils/makeTraceparent'
 import {logRelayEvent} from './utils/navigationTimings'
 import GraphQLServerError from './utils/relay/GraphQLServerError'
+import getSubscriptionKey from './utils/relay/getSubscriptionKey'
 import handlerProvider from './utils/relay/handlerProvider'
 import {reportClientWarning, reportUnexpectedGraphQLErrors} from './utils/reportClientError'
 import sleep from './utils/sleep'
@@ -183,9 +184,7 @@ export default class Atmosphere extends Environment {
   // If the session imported the provider manager instead, yjs would be part of the entry bundle
   static current?: Atmosphere
   static closeHandlers = new Set<() => Promise<unknown>>()
-  static getKey = (name: string, variables: Variables | undefined) => {
-    return JSON.stringify({name, variables})
-  }
+  static getKey = getSubscriptionKey
   _authObj: AuthToken | null = null
   get authObj() {
     return this._authObj
@@ -212,6 +211,7 @@ export default class Atmosphere extends Environment {
   subscriptionClient?: Client
   // while the socket is down, queries and mutations go over HTTP instead of waiting for it to reconnect
   isSocketConnected = false
+  private isSigningOut = false
   constructor() {
     // Relay only logs network events for the network it is given here, but the fetch functions exist once super returns
     let atmosphere: Atmosphere | undefined
@@ -643,7 +643,11 @@ export default class Atmosphere extends Environment {
   unregisterSub(name: string, variables: Variables) {
     this.retainedSubscriptions.delete(Atmosphere.getKey(name, variables))
   }
+  // a page signs out once, so a reconnect can't sign out a newer session
   invalidateSession(reason: string) {
+    if (this.isSigningOut) return
+    this.isSigningOut = true
+    Promise.resolve(this.subscriptionClient?.dispose()).catch(noop)
     commitMutation<AtmosphereSignOutMutation>(this, {
       mutation: signOutMutation,
       variables: {},

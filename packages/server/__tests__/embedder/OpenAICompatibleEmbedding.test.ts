@@ -106,12 +106,9 @@ it.each(['Сборка медленная', 'Short note', '<|endoftext|>', '你�
     expect(await model.chunkText(text)).toEqual([text])
   }
 )
-it('refuses blank or over-budget input before making a request', async () => {
-  const model = makeModel(3)
-  expect(await model.getEmbedding('  \n')).toBeInstanceOf(Error)
-  expect(await model.getEmbedding(' a'.repeat(4))).toBeInstanceOf(Error)
+it('refuses blank input without making a request', async () => {
+  expect(await makeModel().getEmbedding('  \n')).toBeInstanceOf(Error)
   expect(requests).toHaveLength(0)
-  expect(await model.getEmbedding(' a'.repeat(3))).toEqual(vector)
 })
 it('accepts the documented 8192-token boundary', async () => {
   const model = makeModel()
@@ -120,24 +117,20 @@ it('accepts the documented 8192-token boundary', async () => {
   expect(await model.getEmbedding(' a'.repeat(8193))).toBeInstanceOf(Error)
   expect(requests).toHaveLength(1)
 })
-it.each([1, 2])('chunks over-budget text with a small token budget: %s', async (maxTokens) => {
-  const model = makeModel(maxTokens)
-  const chunks = await model.chunkText('one two three four')
-  expect(chunks).not.toBeInstanceOf(Error)
-  if (chunks instanceof Error) throw chunks
-  expect(chunks.join(' ')).toBe('one two three four')
-  for (const chunk of chunks) {
-    expect((await model.getTokens(chunk)).length).toBeLessThanOrEqual(maxTokens)
-  }
-})
-it('returns a controlled error when an indivisible word exceeds the token budget', async () => {
-  expect(await makeModel(1).chunkText('uncharacteristically')).toEqual(
+it('returns an error when a long undivided input cannot be chunked', async () => {
+  const model = makeModel()
+  jest.spyOn(model, 'getTokens').mockResolvedValue(Array(8193).fill(1))
+  expect(await model.chunkText('x'.repeat(650_000))).toEqual(
     new Error('Text could not be chunked. The tokenizer cannot support this content.')
   )
+  expect(requests).toHaveLength(0)
 })
-it.each([0, -1, 0.5, 8193, Infinity, NaN])('rejects an invalid token budget: %s', (maxTokens) => {
-  expect(() => makeModel(maxTokens)).toThrow('maxTokens')
-})
+it.each([0, 1, 32, 8191, 8193, Infinity, NaN])(
+  'rejects an invalid token budget: %s',
+  (maxTokens) => {
+    expect(() => makeModel(maxTokens)).toThrow('maxTokens')
+  }
+)
 it.each([
   'file:///tmp/model',
   'https://user:password@example.com/v1',
@@ -171,7 +164,7 @@ it('stops after three temporary failures without exposing response content', asy
   )
   const result = await makeModel().getEmbedding('A short note')
   expect(result).toBeInstanceOf(Error)
-  expect((result as Error).message).not.toContain('synthetic private input')
+  expect(result).toEqual(new Error('OpenAI embeddings request failed: HTTP 503'))
   expect(requests).toHaveLength(3)
 })
 it('does not retry a permanent failure', async () => {
@@ -197,7 +190,7 @@ it('uses one deadline for requests and retry waits', async () => {
   const pending = makeModel().getEmbedding('A short note')
   await once(server, 'request')
   setTimeout(() => controller.abort(), 10)
-  expect(await pending).toBeInstanceOf(Error)
+  expect(await pending).toEqual(new Error('OpenAI embeddings request failed: timed out'))
   expect(requests).toHaveLength(1)
   expect(timeout).toHaveBeenCalledWith(25000)
   timeout.mockRestore()
@@ -209,7 +202,7 @@ it('applies the operation deadline while reading the response body', async () =>
   const pending = makeModel().getEmbedding('A short note')
   await once(server, 'request')
   setTimeout(() => controller.abort(), 10)
-  expect(await pending).toBeInstanceOf(Error)
+  expect(await pending).toEqual(new Error('OpenAI embeddings request failed: timed out'))
   expect(requests).toHaveLength(1)
   timeout.mockRestore()
 })

@@ -20,6 +20,7 @@ const useMeetingMemberAvatars = (
           isConnectedAt
           user {
             ...AvatarList_users
+            ...AvatarListUser_user
             id
           }
         }

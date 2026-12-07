@@ -120,15 +120,130 @@ type Mutation {
   ): ChangeTaskTeamPayload! @scope(name: TASKS_WRITE)
 
   """
-  set the interaction status of a notifcation
+  Set the status of some of the viewer's notifications: one by id, several by id, or every unread one created before a time. Setting READ never changes a clicked notification
   """
   setNotificationStatus(
     """
-    The id of the notification
+    The id of one notification
     """
-    notificationId: ID!
+    notificationId: ID
+    """
+    The ids of up to 500 notifications. Ids that are not the viewer's are ignored
+    """
+    notificationIds: [ID!]
+    """
+    Mark read every unread notification created before this time
+    """
+    before: DateTime
     status: NotificationStatusEnum!
   ): SetNotificationStatusPayload! @scope(name: USERS_WRITE)
+
+  """
+  Mark a What's new entry read for the viewer. Opening an entry is the only thing that reads it
+  """
+  markWhatsNewRead("The entry's id, WhatsNew:<slug>" entryId: ID!): MarkWhatsNewReadPayload!
+    @scope(name: USERS_WRITE)
+
+  """
+  Start a support conversation about an organization: a customer with Parabol Support, or Parabol staff with the organization's billing leaders
+  """
+  createSupportThread(
+    """
+    The organization the conversation is about
+    """
+    orgId: ID!
+
+    """
+    The first message, as stringified TipTap JSON
+    """
+    content: String!
+
+    """
+    true to start it as Parabol staff with every billing leader of the organization. Parabol staff only
+    """
+    isStaffStarted: Boolean
+  ): CreateSupportThreadPayload! @scope(name: USERS_WRITE)
+
+  """
+  Reply in a support conversation. A reply from a customer reopens a resolved conversation
+  """
+  addSupportMessage(
+    """
+    supportThread:<code>
+    """
+    threadId: ID!
+
+    """
+    The message, as stringified TipTap JSON
+    """
+    content: String!
+
+    """
+    true for a note only Parabol staff see. Parabol staff only
+    """
+    isInternal: Boolean
+  ): AddSupportMessagePayload! @scope(name: USERS_WRITE)
+
+  """
+  Mark a support conversation resolved, or open it again
+  """
+  setSupportThreadStatus(
+    """
+    supportThread:<code>
+    """
+    threadId: ID!
+    status: SupportThreadStatusEnum!
+  ): SetSupportThreadStatusPayload! @scope(name: USERS_WRITE)
+
+  """
+  Record that the viewer has seen a support conversation up to a message
+  """
+  setSupportThreadSeen(
+    """
+    supportThread:<code>
+    """
+    threadId: ID!
+
+    """
+    supportMessage:<code>, the newest message the viewer has seen
+    """
+    messageId: ID!
+  ): SetSupportThreadSeenPayload! @scope(name: USERS_WRITE)
+
+  """
+  Add someone from the conversation's organization to a support conversation
+  """
+  addSupportThreadMember(
+    """
+    supportThread:<code>
+    """
+    threadId: ID!
+
+    """
+    The person to add, who must be in the conversation's organization
+    """
+    userId: ID!
+  ): AddSupportThreadMemberPayload! @scope(name: USERS_WRITE)
+
+  """
+  Say whether the viewer is writing in a support conversation, so the others see them typing
+  """
+  setSupportTyping(
+    """
+    supportThread:<code>
+    """
+    threadId: ID!
+
+    """
+    true while the viewer is writing
+    """
+    isTyping: Boolean!
+
+    """
+    true while the viewer writes an internal note. Parabol staff only
+    """
+    isInternal: Boolean
+  ): SetSupportTypingPayload! @scope(name: USERS_WRITE)
 
   """
   Create an empty page: a personal page, a team page, or a page inside another page. A top-level personal page needs an access token that isn't limited to specific organizations, teams or pages. Any token can create a page inside a page it can edit, including a token given specific pages, which then reaches the new page too.
@@ -1712,16 +1827,6 @@ type Mutation {
     @scope(name: MEETINGS_WRITE)
 
   """
-  Applies the meeting's pre-warmed default AI grouping to the board
-  """
-  autogroup(meetingId: ID!): AutogroupPayload!
-    @scope(name: MEETINGS_WRITE)
-    @deprecated(
-      reason: "Use generateSuggestedGroups, which suggests groups without rearranging the board and also supports similarity mode, a custom instruction, and a same-column constraint. Kept so clients loaded before the SuggestedGroups release keep working."
-      deletionDate: "2026-12-02"
-    )
-
-  """
   Batch archive tasks
   """
   batchArchiveTasks(
@@ -1940,7 +2045,8 @@ type Mutation {
     checkinEnabled: Boolean
 
     """
-    true to turn team health phase on, false to turn it off
+    true to turn the Team Health phase on, false to turn it off. In a retrospective, the team answers
+    its Team Health check there
     """
     teamHealthEnabled: Boolean
 
@@ -2175,6 +2281,14 @@ type Mutation {
     standing up cards of their own. The viewer must be able to administer that series.
     """
     joinMeetingSeriesId: ID
+
+    """
+    A retrospective of the team that starts the check from its Team Health phase, which then shows
+    it for good. Only the retro's facilitator may pass it, while the retro has no check. The check
+    is a one-off that stays open until its results are revealed. If the team already has a check
+    open, the retro shows that one instead of starting a second
+    """
+    retroMeetingId: ID
   ): StartTeamHealthPayload! @scope(name: MEETINGS_WRITE)
 
   """
@@ -2288,38 +2402,6 @@ type Mutation {
     """
     integrationRepoIds: [ID!]!
   ): UpdateIntegrationRepoAccessPayload! @scope(name: TEAMS_WRITE)
-
-  """
-  Update a meeting template
-  """
-  updateMeetingTemplate(
-    """
-    The id of the meeting
-    """
-    meetingId: ID!
-
-    """
-    The id of the meeting template
-    """
-    templateId: ID!
-
-    """
-    Also make it the template of the meeting's series, so future meetings use it. Once a
-    retrospective has reflections, only the series changes
-    """
-    applyToSeries: Boolean
-
-    """
-    Standup only. Clear every answer, private drafts included. Without it, the mutation refuses
-    with a CONFLICT error carrying answeredCount when anyone has started answering
-    """
-    clearTeamPromptResponses: Boolean
-  ): UpdateMeetingTemplatePayload!
-    @scope(name: MEETINGS_WRITE)
-    @deprecated(
-      reason: "Use setMeetingSettings with meetingId and templateId"
-      deletionDate: "2026-12-18"
-    )
 
   """
   Update an with a change in name, avatar

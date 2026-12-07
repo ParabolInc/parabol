@@ -5,6 +5,7 @@ import adjustUserCount from '../billing/helpers/adjustUserCount'
 import type {DataLoaderInstance} from '../dataloader/RootDataLoader'
 import generateUID from '../generateUID'
 import type {DataLoaderWorker} from '../graphql/graphql'
+import updateNotification from '../graphql/public/mutations/helpers/updateNotification'
 import getKysely from '../postgres/getKysely'
 import type {Team} from '../postgres/types'
 
@@ -113,6 +114,9 @@ const acceptTeamInvitation = async (
     .execute()
   dataLoader.clearAll(['teamMembers', 'users', 'notifications'])
   const invitationNotificationIds = invitationNotifications.map(({id}) => id)
+  invitationNotificationIds.forEach((id) => {
+    updateNotification({id, userId}, {})
+  })
   // if accepted to team, don't count it towards the global denial count
   await pg
     .deleteFrom('PushInvitation')

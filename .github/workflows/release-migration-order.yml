@@ -1,0 +1,43 @@
+name: Release Migration Order
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  release-migration-order:
+    if: startsWith(github.head_ref, 'release-please--')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check that the release runs its new migrations after the last release's
+        run: |
+          export LC_ALL=C
+          DIR=packages/server/postgres/migrations
+          LAST_RELEASE=$(git describe --tags --abbrev=0 --match 'v*' HEAD)
+          list() { git ls-tree --name-only "$1" "$DIR/" | xargs -n1 basename | sort; }
+          RELEASED=$(list "$LAST_RELEASE")
+          NEWEST_RELEASED=$(echo "$RELEASED" | tail -n 1)
+          FAILED=0
+          for name in $(comm -13 <(echo "$RELEASED") <(list HEAD)); do
+            if [[ "$name" < "$NEWEST_RELEASED" ]]; then
+              echo "::error::$name sorts before $NEWEST_RELEASED, which $LAST_RELEASE already ran. Rename it past that"
+              FAILED=1
+            fi
+          done
+          for name in $(comm -23 <(echo "$RELEASED") <(list HEAD)); do
+            echo "::error::$name shipped in $LAST_RELEASE but this release no longer has it"
+            FAILED=1
+          done
+          if [[ $FAILED == 0 ]]; then
+            echo "Every migration added since $LAST_RELEASE sorts after $NEWEST_RELEASED"
+          fi
+          exit $FAILED

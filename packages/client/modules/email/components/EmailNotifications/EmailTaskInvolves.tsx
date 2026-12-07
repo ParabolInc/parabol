@@ -2,6 +2,7 @@ import graphql from 'babel-plugin-relay/macro'
 import type {EmailTaskInvolves_notification$key} from 'parabol-client/__generated__/EmailTaskInvolves_notification.graphql'
 import {ASSIGNEE, MENTIONEE} from 'parabol-client/utils/constants'
 import {useFragment} from 'react-relay'
+import getTeamTasksPath from '../../../../utils/getTeamTasksPath'
 import makeAppURL from '../../../../utils/makeAppURL'
 import {notificationSummaryUrlParams} from '../NotificationSummaryEmail'
 import EmailTaskCard from '../SummaryEmail/MeetingSummaryEmail/EmailTaskCard'
@@ -54,10 +55,9 @@ const EmailTaskInvolves = (props: Props) => {
   const {name: teamName, id: teamId} = team
   const action = involvementWord[involvement]
 
-  const archiveSuffix = tags.includes('archived') ? '/archive' : ''
   const preposition = involvement === MENTIONEE ? ' in' : ''
 
-  const linkUrl = makeAppURL(appOrigin, `/team/${teamId}${archiveSuffix}`, {
+  const linkUrl = makeAppURL(appOrigin, getTeamTasksPath(teamId, tags), {
     searchParams: notificationSummaryUrlParams
   })
 

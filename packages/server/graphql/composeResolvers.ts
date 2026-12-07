@@ -30,7 +30,7 @@ export type ShieldRule = Extract<IRules, {resolve: any}>
 
 type Resolver = ResolverFn<any, any, any, any>
 
-const options = {
+export const shieldOptions = {
   allowExternalErrors: false,
   // debug: true makes graphql-shield re-throw exceptions from rule callbacks
   // instead of silently coercing them to `false` (which surfaces to clients
@@ -74,7 +74,7 @@ const wrapResolve = (resolve: Resolver, rule: ShieldRule): Resolver => {
     ensurePermissionCache(context)
     let res: unknown
     try {
-      res = await rule.resolve(source, args, context, info, options)
+      res = await rule.resolve(source, args, context, info, shieldOptions)
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err))
       Logger.error(`Permission rule threw on ${info.parentType.name}.${info.fieldName}`, error)
@@ -96,6 +96,13 @@ const wrapResolve = (resolve: Resolver, rule: ShieldRule): Resolver => {
     return res
   }
 }
+
+type FieldResolver = Resolver | {subscribe: Resolver}
+
+const wrapFieldResolver = (resolver: FieldResolver, rule: ShieldRule) =>
+  'subscribe' in resolver
+    ? {...resolver, subscribe: wrapResolve(resolver.subscribe, rule)}
+    : wrapResolve(resolver, rule)
 
 type ResolverMap = {
   // This type causes too much recursion, so I set it to any
@@ -174,7 +181,7 @@ const composeResolvers = <T extends ResolverMap>(
             schemaFieldName,
             schema
           )
-          nextResolverFieldMap[schemaFieldName] = wrapResolve(unwrappedResolver, rule)
+          nextResolverFieldMap[schemaFieldName] = wrapFieldResolver(unwrappedResolver, rule)
         })
       } else {
         // use default if a resolver isn't provided, e.g. a field exists in the DB but only available to superusers via GQL
@@ -184,7 +191,7 @@ const composeResolvers = <T extends ResolverMap>(
           fieldName,
           schema
         )
-        nextResolverFieldMap[fieldName] = wrapResolve(unwrappedResolver, rule)
+        nextResolverFieldMap[fieldName] = wrapFieldResolver(unwrappedResolver, rule)
       }
     })
   })

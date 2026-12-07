@@ -1,10 +1,7 @@
 import graphql from 'babel-plugin-relay/macro'
 import {useMemo} from 'react'
-import {useFragment} from 'react-relay'
-import type {
-  NewBillingLeaderMenu_organization$data,
-  NewBillingLeaderMenu_organization$key
-} from '~/__generated__/NewBillingLeaderMenu_organization.graphql'
+import {type PreloadedQuery, usePreloadedQuery} from 'react-relay'
+import type {NewBillingLeaderMenuQuery} from '~/__generated__/NewBillingLeaderMenuQuery.graphql'
 import Avatar from '../../../../components/Avatar/Avatar'
 import {EmptyDropdownMenuItemLabel} from '../../../../components/EmptyDropdownMenuItemLabel'
 import HighlightedText from '../../../../components/HighlightedText'
@@ -17,42 +14,49 @@ import {MenuItem} from '../../../../ui/Menu/MenuItem'
 import {MenuSearch} from '../../../../ui/Menu/MenuSearch'
 
 interface Props {
-  organizationRef: NewBillingLeaderMenu_organization$key
+  orgId: string
+  queryRef: PreloadedQuery<NewBillingLeaderMenuQuery>
 }
 
-const getOrgUserPreferredName = (
-  orgUser: NewBillingLeaderMenu_organization$data['organizationUsers']['edges'][0]
-) => orgUser.node.user.preferredName
+type Organization = NonNullable<NewBillingLeaderMenuQuery['response']['viewer']['organization']>
+
+const getOrgUserPreferredName = (orgUser: Organization['organizationUsers']['edges'][0]) =>
+  orgUser.node.user.preferredName
 
 const NewBillingLeaderMenu = (props: Props) => {
-  const {organizationRef} = props
+  const {orgId, queryRef} = props
   const atmosphere = useAtmosphere()
   const {onError, onCompleted} = useMutationProps()
-  const organization = useFragment(
+  const {viewer} = usePreloadedQuery<NewBillingLeaderMenuQuery>(
     graphql`
-      fragment NewBillingLeaderMenu_organization on Organization {
-        id
-        billingLeaders {
-          userId
-        }
-        organizationUsers {
-          edges {
-            node {
-              id
-              user {
-                id
-                preferredName
-                picture
+      query NewBillingLeaderMenuQuery($orgId: ID!) {
+        viewer {
+          organization(orgId: $orgId) {
+            billingLeaders {
+              userId
+            }
+            organizationUsers {
+              edges {
+                node {
+                  id
+                  user {
+                    id
+                    preferredName
+                    picture
+                  }
+                }
               }
             }
           }
         }
       }
     `,
-    organizationRef
+    queryRef
   )
-  const {id: orgId, organizationUsers, billingLeaders} = organization
+  const {organization} = viewer
   const nonLeaderOrgUsers = useMemo(() => {
+    if (!organization) return []
+    const {organizationUsers, billingLeaders} = organization
     return organizationUsers.edges.filter((organizationUser) => {
       const {node} = organizationUser
       const {user} = node
@@ -62,7 +66,7 @@ const NewBillingLeaderMenu = (props: Props) => {
         return billingLeaderId === userId
       })
     })
-  }, [billingLeaders, organizationUsers])
+  }, [organization])
 
   const {
     query,

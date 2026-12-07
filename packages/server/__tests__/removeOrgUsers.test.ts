@@ -1,34 +1,8 @@
 import {sql} from 'kysely'
+import ms from 'ms'
+import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
-import {sendPublic, signUp} from './common'
-
-const acceptInvitation = async <Invitee extends {cookie: string; email: string}>(
-  teamId: string,
-  invitee: Invitee
-) => {
-  const {token} = await getKysely()
-    .selectFrom('TeamInvitation')
-    .select('token')
-    .where('email', '=', invitee.email)
-    .where('teamId', '=', teamId)
-    .executeTakeFirstOrThrow()
-  const accepted = await sendPublic({
-    query: `
-      mutation AcceptTeamInvitation($invitationToken: ID!) {
-        acceptTeamInvitation(invitationToken: $invitationToken) {
-          team {
-            id
-          }
-        }
-      }
-    `,
-    variables: {invitationToken: token},
-    cookie: invitee.cookie
-  })
-  expect(accepted.errors).toBeUndefined()
-  const authToken = accepted.cookie.split('__Host-Http-authToken=')[1].split(';')[0]
-  return {...invitee, cookie: `__Host-Http-authToken=${authToken}`}
-}
+import {acceptTeamInvitation, sendPublic, signUp} from './common'
 
 const createTeamOfInvitees = async (memberCount: number) => {
   const [owner, ...invitees] = await Promise.all(
@@ -54,7 +28,7 @@ const createTeamOfInvitees = async (memberCount: number) => {
   const teamId: string = created.data.addTeam.team.id
   const members = []
   for (const invitee of invitees) {
-    members.push(await acceptInvitation(teamId, invitee))
+    members.push(await acceptTeamInvitation(teamId, invitee))
   }
   const ownerLeft = await sendPublic({
     query: `
@@ -153,4 +127,39 @@ test('Removing every member of a team at once archives it', async () => {
     .where('id', '=', teamId)
     .executeTakeFirstOrThrow()
   expect(team.isArchived).toBe(true)
+})
+
+test('Removing someone expires their pending invitations to this org, even when all its teams are archived', async () => {
+  const [owner, otherOrgOwner, member] = await Promise.all([signUp(), signUp(), signUp()])
+  const {cookie, orgId} = owner
+  const {userId, email} = member
+  const pg = getKysely()
+  await pg.insertInto('OrganizationUser').values({id: generateUID(), orgId, userId}).execute()
+  await pg.updateTable('Team').set({isArchived: true}).where('orgId', '=', orgId).execute()
+  await pg
+    .insertInto('TeamInvitation')
+    .values(
+      [owner, otherOrgOwner].map((inviter) => ({
+        id: generateUID(),
+        email,
+        invitedBy: inviter.userId,
+        teamId: inviter.teamId,
+        token: generateUID(),
+        expiresAt: new Date(Date.now() + ms('1d'))
+      }))
+    )
+    .execute()
+
+  await removeOrgUsers(cookie, orgId, [userId])
+
+  const invitations = await pg
+    .selectFrom('TeamInvitation')
+    .select(['teamId', sql<boolean>`"expiresAt" <= CURRENT_TIMESTAMP`.as('isExpired')])
+    .where('email', '=', email)
+    .orderBy('expiresAt')
+    .execute()
+  expect(invitations).toEqual([
+    {teamId: owner.teamId, isExpired: true},
+    {teamId: otherOrgOwner.teamId, isExpired: false}
+  ])
 })

@@ -1,17 +1,15 @@
 import type {GraphQLResolveInfo} from 'graphql'
-import {sql} from 'kysely'
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import TimelineEventTeamPromptComplete from '../../../database/types/TimelineEventTeamPromptComplete'
 import {sendSummaryEmail} from '../../../email/sendSummaryEmail'
 import {meetingsEnded} from '../../../metricsHandler'
 import getKysely from '../../../postgres/getKysely'
 import type {TeamPromptMeeting} from '../../../postgres/types/Meeting'
-import {getUserId} from '../../../utils/authorization'
 import {Logger} from '../../../utils/Logger'
 import logError from '../../../utils/logError'
 import publish from '../../../utils/publish'
-import standardError from '../../../utils/standardError'
 import type {InternalContext} from '../../graphql'
+import claimMeetingEnd from './claimMeetingEnd'
 import gatherInsights from './gatherInsights'
 import generateStandupMeetingSummary from './generateStandupMeetingSummary'
 import {IntegrationNotifier} from './notifications/IntegrationNotifier'
@@ -35,25 +33,22 @@ const summarizeTeamPrompt = async (meeting: TeamPromptMeeting, context: Internal
 const safeEndTeamPrompt = async ({
   meeting,
   context,
-  info
+  info,
+  isSeriesEnd
 }: {
   meeting: TeamPromptMeeting
   context: InternalContext
   info: GraphQLResolveInfo
+  isSeriesEnd: boolean
 }) => {
   const pg = getKysely()
-  const {authToken, socketId: mutatorId, dataLoader} = context
+  const {socketId: mutatorId, dataLoader} = context
   const operationId = dataLoader.share()
   const subOptions = {mutatorId, operationId}
-  const viewerId = getUserId(authToken)
-  const {endedAt, id: meetingId, teamId} = meeting
-
-  if (endedAt)
-    return standardError(new Error('Meeting already ended'), {
-      userId: viewerId
-    })
+  const {id: meetingId, teamId} = meeting
 
   // RESOLUTION
+  await claimMeetingEnd(meetingId)
   const [insights, team, teamMembers] = await Promise.all([
     gatherInsights(meeting, dataLoader),
     dataLoader.get('teams').loadNonNull(teamId),
@@ -62,7 +57,6 @@ const safeEndTeamPrompt = async ({
   await pg
     .updateTable('NewMeeting')
     .set({
-      endedAt: sql`CURRENT_TIMESTAMP`,
       usedReactjis: JSON.stringify(insights.usedReactjis),
       engagement: insights.engagement,
       summary: '<loading>' // set as "<loading>" while the AI summary is being generated
@@ -82,7 +76,10 @@ const safeEndTeamPrompt = async ({
   )
   meetingsEnded.inc({meeting_type: meeting.meetingType})
   const [page] = await Promise.all([
-    publishSummaryPage(meetingId, context, info).catch((e) => {
+    publishSummaryPage(meetingId, context, info, {
+      lastActivityAt: meeting.updatedAt,
+      isSeriesEnd
+    }).catch((e) => {
       logError(e instanceof Error ? e : new Error(`publishSummaryPage failed: ${e}`), {
         tags: {meetingId, op: 'publishSummaryPage'}
       })

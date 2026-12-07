@@ -11,7 +11,14 @@ import {createNewPage} from '../../../../utils/tiptap/createNewPage'
 import type {InternalContext} from '../../../graphql'
 import {ensureMeetingTOCPage} from './ensureMeetingTOCPage'
 import {getTitleBlock} from './getTitleBlock'
+import isTranscriptLookupSkipped from './isTranscriptLookupSkipped'
 import {streamSummaryBlocksToPage} from './streamSummaryBlocksToPage'
+
+interface PublishSummaryPageOptions {
+  lastActivityAt: Date
+  isSeriesEnd: boolean
+  contentReady?: Promise<unknown>
+}
 
 // The page is created right away, but its blocks only stream once contentReady settles, so callers can
 // create the page while the writes that the blocks read (e.g. archiving tasks) are still running
@@ -19,8 +26,9 @@ export const publishSummaryPage = async (
   meetingId: string,
   contextWithoutDataLoader: Omit<InternalContext, 'dataLoader'>,
   info: GraphQLResolveInfo,
-  contentReady?: Promise<unknown>
+  options: PublishSummaryPageOptions
 ) => {
+  const {lastActivityAt, isSeriesEnd, contentReady} = options
   const {authToken, socketId: mutatorId} = contextWithoutDataLoader
   const dataLoader = getNewDataLoader('publishSummaryPage')
   const context = {...contextWithoutDataLoader, dataLoader}
@@ -68,8 +76,16 @@ export const publishSummaryPage = async (
       .where('id', '=', meetingId)
       .execute()
     meeting.summaryPageId = pageId
-    scheduleMeetTranscriptJob(meetingId, teamId).catch(Logger.log)
-    attachHeldZoomEvents(teamId).catch(Logger.log)
+    if (
+      !isTranscriptLookupSkipped({
+        lastActivityAt,
+        endedAt: meeting.endedAt ?? new Date(),
+        isSeriesEnd
+      })
+    ) {
+      scheduleMeetTranscriptJob(meetingId, teamId).catch(Logger.log)
+      attachHeldZoomEvents(teamId).catch(Logger.log)
+    }
     // don't wait for the stream to finish
     streamStarted = true
     Promise.allSettled([contentReady])

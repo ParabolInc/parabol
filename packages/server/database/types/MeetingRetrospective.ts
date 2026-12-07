@@ -14,7 +14,6 @@ interface Input {
   maxVotesPerGroup: number
   disableAnonymity: boolean
   transcription?: TranscriptBlock[] | null
-  autogroupReflectionGroups?: AutogroupReflectionGroupType[] | null
   resetReflectionGroups?: AutogroupReflectionGroupType[] | null
   recallBotId?: string
   videoMeetingURL?: string | null
@@ -38,7 +37,6 @@ export default class MeetingRetrospective extends Meeting {
   transcription?: TranscriptBlock[] | null
   recallBotId?: string | null
   videoMeetingURL?: string | null
-  autogroupReflectionGroups?: AutogroupReflectionGroupType[] | null
   resetReflectionGroups?: AutogroupReflectionGroupType[] | null
 
   constructor(input: Input) {
@@ -54,7 +52,6 @@ export default class MeetingRetrospective extends Meeting {
       maxVotesPerGroup,
       disableAnonymity,
       transcription,
-      autogroupReflectionGroups,
       resetReflectionGroups,
       recallBotId,
       videoMeetingURL,
@@ -77,7 +74,6 @@ export default class MeetingRetrospective extends Meeting {
     this.templateId = templateId
     this.disableAnonymity = disableAnonymity
     this.transcription = transcription
-    this.autogroupReflectionGroups = autogroupReflectionGroups
     this.resetReflectionGroups = resetReflectionGroups
     this.recallBotId = recallBotId
     this.videoMeetingURL = videoMeetingURL

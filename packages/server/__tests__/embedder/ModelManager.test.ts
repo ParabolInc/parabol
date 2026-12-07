@@ -1,14 +1,18 @@
 import {ModelManager} from '../../../embedder/ai_models/ModelManager'
 import OpenAICompatibleEmbedding from '../../../embedder/ai_models/OpenAICompatibleEmbedding'
 import {Logger} from '../../utils/Logger'
+import {STAND_IN_MODEL_ID} from './standInEmbeddingModel'
 
-const ACTIVE = 'Svenni551/Qwen3-Embedding-0.6B-ONNX-INT8'
-const FILLING = 'Parabol/harrier-oss-v1-270m-ONNX-INT8'
+jest.mock('../../../embedder/ai_models/modelIdDefinitions', () =>
+  jest.requireActual('./standInEmbeddingModel').mockModelIdDefinitionsWithStandIn()
+)
+
+const HARRIER = 'Parabol/harrier-oss-v1-270m-ONNX-INT8'
 const savedModels = process.env.AI_EMBEDDING_MODELS
 
 const makeManager = () => {
   process.env.AI_EMBEDDING_MODELS = JSON.stringify(
-    [ACTIVE, FILLING].map((modelId) => ({
+    [HARRIER, STAND_IN_MODEL_ID].map((modelId) => ({
       model: `text-embeddings-inference:${modelId}`,
       url: 'http://localhost:1/',
       maxTokens: 512
@@ -17,8 +21,8 @@ const makeManager = () => {
   const manager = new ModelManager()
   return {
     manager,
-    active: manager.getEmbedder(ACTIVE),
-    filling: manager.getEmbedder(FILLING)
+    active: manager.getEmbedder(HARRIER),
+    filling: manager.getEmbedder(STAND_IN_MODEL_ID)
   }
 }
 
@@ -66,8 +70,8 @@ it('takes a model under the id it went by before, and keys it by its id now', ()
     }
   ])
   const manager = new ModelManager()
-  expect([...manager.embeddingModels.keys()]).toEqual([FILLING])
-  expect(manager.getEmbedder().modelId).toBe(FILLING)
+  expect([...manager.embeddingModels.keys()]).toEqual([HARRIER])
+  expect(manager.getEmbedder().modelId).toBe(HARRIER)
 })
 
 it('selects an OpenAI-compatible embedder and keeps its storage identity', () => {

@@ -6,6 +6,7 @@ import {
   SubscriptionChannel
 } from '../../../../client/types/constEnums'
 import AuthToken from '../../../database/types/AuthToken'
+import publishUnreadCount from '../../../notifications/publishUnreadCount'
 import acceptTeamInvitationSafe from '../../../safeMutations/acceptTeamInvitation'
 import {setAuthCookie} from '../../../utils/authCookie'
 import {getUserId, isTeamMember} from '../../../utils/authorization'
@@ -19,7 +20,7 @@ import {getIsUserIdApprovedByOrg} from './helpers/getIsUserIdApprovedByOrg'
 
 const acceptTeamInvitation: MutationResolvers['acceptTeamInvitation'] = async (
   _source,
-  {invitationToken, notificationId},
+  {invitationToken},
   context
 ) => {
   const {authToken, dataLoader, socketId: mutatorId} = context
@@ -28,12 +29,7 @@ const acceptTeamInvitation: MutationResolvers['acceptTeamInvitation'] = async (
   const viewerId = getUserId(authToken)
 
   // VALIDATION
-  const invitationRes = await handleInvitationToken(
-    invitationToken,
-    viewerId,
-    dataLoader,
-    notificationId ?? undefined
-  )
+  const invitationRes = await handleInvitationToken(invitationToken, viewerId, dataLoader)
   if (invitationRes.error) {
     const {error: tokenError, teamId, meetingId} = invitationRes
     if (tokenError === InvitationTokenError.ALREADY_ACCEPTED) {
@@ -54,7 +50,10 @@ const acceptTeamInvitation: MutationResolvers['acceptTeamInvitation'] = async (
   const {invitation} = invitationRes
   const {meetingId, teamId} = invitation
   const team = await dataLoader.get('teams').loadNonNull(teamId)
-  const {orgId} = team
+  const {isArchived, orgId} = team
+  if (isArchived) {
+    throw new GraphQLError('The invitation is not valid', {extensions: {code: 'NOT_FOUND'}})
+  }
 
   // make sure that same invite can't be accepted at the same moment
   const ttl = 3000
@@ -118,6 +117,7 @@ const acceptTeamInvitation: MutationResolvers['acceptTeamInvitation'] = async (
   publish(SubscriptionChannel.NOTIFICATION, viewerId, 'AuthTokenPayload', {
     tms
   })
+  publishUnreadCount([viewerId])
   // https://github.com/ParabolInc/parabol/issues/11167 We need to sleep a bit to let the new authToken propagate
   // To all of the viewer's subscribers (they may have 2 tabs open)
 

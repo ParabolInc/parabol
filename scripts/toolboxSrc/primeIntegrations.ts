@@ -1,5 +1,6 @@
 import deactivateGlobalIntegrationProvider from '../../packages/server/postgres/queries/deactivateGlobalIntegrationProvider'
 import upsertIntegrationProvider from '../../packages/server/postgres/queries/upsertIntegrationProvider'
+import isHttpUrl from '../../packages/server/utils/isHttpUrl'
 import {Logger} from '../../packages/server/utils/Logger'
 
 const upsertGlobalIntegrationProvidersFromEnv = async () => {
@@ -89,8 +90,10 @@ const upsertGlobalIntegrationProvidersFromEnv = async () => {
 
   const validProviders = providers.filter(
     ({authStrategy, clientId, clientSecret, serverBaseUrl, sharedSecret}) =>
-      (authStrategy === 'oauth2' && clientId && clientSecret && serverBaseUrl) ||
-      (authStrategy === 'sharedSecret' && sharedSecret && serverBaseUrl)
+      serverBaseUrl &&
+      isHttpUrl(serverBaseUrl) &&
+      ((authStrategy === 'oauth2' && clientId && clientSecret) ||
+        (authStrategy === 'sharedSecret' && sharedSecret))
   )
 
   const missingProviders = providers.filter((provider) => !validProviders.includes(provider))
@@ -98,7 +101,7 @@ const upsertGlobalIntegrationProvidersFromEnv = async () => {
   await Promise.all([
     ...validProviders.map((provider) => upsertIntegrationProvider(provider)),
     ...missingProviders.map(({service, authStrategy}) => {
-      Logger.log(`⛓️ ${service} env vars missing, deactivating its global provider`)
+      Logger.log(`⛓️ ${service} env vars missing or not http(s), deactivating its global provider`)
       return deactivateGlobalIntegrationProvider({service, authStrategy})
     })
   ])

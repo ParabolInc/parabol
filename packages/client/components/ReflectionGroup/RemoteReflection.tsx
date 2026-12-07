@@ -242,6 +242,7 @@ const RemoteReflection = (props: Props) => {
     <>
       <div
         ref={ref}
+        data-remote-clone={reflectionId}
         className={cn(
           'pointer-events-none absolute top-0 left-0 transition-all ease-[cubic-bezier(0,0,.2,1)]',
           isDropping
@@ -251,7 +252,7 @@ const RemoteReflection = (props: Props) => {
         )}
         style={{transform, animation, ...nextStyle}}
       >
-        <ReflectionCardRoot>
+        <ReflectionCardRoot hasGroupCardColor>
           {!headerTransform && <UserDraggingHeader userId={dragUserId} name={dragUserName} />}
           <HTMLReflection html={html} disableAnonymity={disableAnonymity} />
           {disableAnonymity && (

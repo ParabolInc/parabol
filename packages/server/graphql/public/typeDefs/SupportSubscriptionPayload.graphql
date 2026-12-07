@@ -1,0 +1,11 @@
+"""
+A change to any support conversation, for Parabol staff
+"""
+type SupportSubscriptionPayload {
+  fieldName: String!
+  CreateSupportThreadPayload: CreateSupportThreadPayload
+  AddSupportMessagePayload: AddSupportMessagePayload
+  SetSupportThreadStatusPayload: SetSupportThreadStatusPayload
+  AddSupportThreadMemberPayload: AddSupportThreadMemberPayload
+  SetSupportTypingPayload: SetSupportTypingPayload
+}

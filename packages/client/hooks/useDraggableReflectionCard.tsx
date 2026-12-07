@@ -1,9 +1,11 @@
 import type * as React from 'react'
 import {useContext, useEffect, useRef, useState} from 'react'
+import {flushSync} from 'react-dom'
 import {commitLocalUpdate} from 'relay-runtime'
 import type {DraggableReflectionCard_meeting$data} from '~/__generated__/DraggableReflectionCard_meeting.graphql'
 import type {DragReflectionDropTargetTypeEnum} from '~/__generated__/EndDraggingReflectionMutation_meeting.graphql'
 import type {DraggableReflectionCard_reflection$data} from '../__generated__/DraggableReflectionCard_reflection.graphql'
+import type Atmosphere from '../Atmosphere'
 import {PortalContext, type SetPortal} from '../components/AtmosphereProvider/PortalProvider'
 import type {SwipeColumn} from '../components/GroupingKanban'
 import type {ReflectionDragState} from '../components/ReflectionGroup/DraggableReflectionCard'
@@ -31,6 +33,29 @@ import useSpotlightResults from './useSpotlightResults'
 const windowDims = {
   clientHeight: window.innerHeight,
   clientWidth: window.innerWidth
+}
+
+const clearDropTarget = (atmosphere: Atmosphere, targetGroupId: string, dragId: string) => {
+  commitLocalUpdate(atmosphere, (store) => {
+    const targetGroup = store.get(targetGroupId)
+    if (targetGroup?.getValue('viewerDropTargetDragId') !== dragId) return
+    targetGroup.setValue(null, 'viewerDropTargetDragId')
+  })
+}
+
+const setDropTarget = (
+  atmosphere: Atmosphere,
+  drag: ReflectionDragState,
+  nextTargetGroupId: string
+) => {
+  const {dropTargetGroupId, id: dragId} = drag
+  if (dropTargetGroupId === nextTargetGroupId) return
+  drag.dropTargetGroupId = nextTargetGroupId
+  if (dropTargetGroupId) clearDropTarget(atmosphere, dropTargetGroupId, dragId)
+  if (!nextTargetGroupId) return
+  commitLocalUpdate(atmosphere, (store) => {
+    store.get(nextTargetGroupId)?.setValue(dragId, 'viewerDropTargetDragId')
+  })
 }
 
 // Adds the remotely dragged card substitute, does not hide the local card or collapse anything
@@ -146,6 +171,9 @@ const useLocalDrag = (
 ) => {
   const {remoteDrag, isDropping, id: reflectionId, isViewerDragging} = reflection
   const atmosphere = useAtmosphere()
+  useEffect(() => {
+    return () => setDropTarget(atmosphere, drag, '')
+  }, [])
   // handle drag end
   useEffect(() => {
     if (drag.ref && isDropping && staticIdx !== -1 && !remoteDrag) {
@@ -166,6 +194,7 @@ const useLocalDrag = (
       document.removeEventListener('mousemove', onMouseMove)
       document.removeEventListener('mouseup', onMouseUp)
       drag.isDrag = false
+      setDropTarget(atmosphere, drag, '')
       // there is some edge case where this can be null
       if (remoteDrag) {
         atmosphere.eventEmitter.emit('addSnackbar', {
@@ -204,19 +233,27 @@ const useDroppingDrag = (
       if (isDropping) {
         drag.timeout = window.setTimeout(
           () => {
-            if (drag.clone) {
-              // local
-              if (document.body.contains(drag.clone)) {
-                document.body.removeChild(drag.clone!)
+            const {clone} = drag
+            drag.clone = null
+            // React would show the card in a later task, so a frame could paint with neither the card nor its clone
+            try {
+              flushSync(() => {
+                commitLocalUpdate(atmosphere, (store) => {
+                  store
+                    .get(reflectionId)!
+                    .setValue(false, 'isDropping')
+                    .setValue(null, 'remoteDrag')
+                })
+              })
+            } finally {
+              if (clone) {
+                // local
+                clone.remove()
+              } else {
+                //remote
+                removeClone(reflectionId, setPortal)
               }
-              drag.clone = null
-            } else {
-              //remote
-              removeClone(reflectionId, setPortal)
             }
-            commitLocalUpdate(atmosphere, (store) => {
-              store.get(reflectionId)!.setValue(false, 'isDropping').setValue(null, 'remoteDrag')
-            })
           },
           remoteDrag ? Times.REFLECTION_REMOTE_DROP_DURATION : Times.REFLECTION_DROP_DURATION
         )
@@ -263,6 +300,17 @@ const useDragAndDrop = (
         : !targetGroupId && reflectionCount > 0 && !isReflectionInSpotlightResults
           ? 'REFLECTION_GRID'
           : null
+    if (targetType === 'REFLECTION_GROUP' && targetGroupId) {
+      setDropTarget(atmosphere, drag, targetGroupId)
+      drag.dropTargetGroupId = ''
+      const {id: dragId} = drag
+      window.setTimeout(
+        () => clearDropTarget(atmosphere, targetGroupId, dragId),
+        Times.REFLECTION_DROP_DURATION
+      )
+    } else {
+      setDropTarget(atmosphere, drag, '')
+    }
     handleDrop(atmosphere, reflectionId, drag, targetType, targetGroupId)
   })
 
@@ -345,6 +393,12 @@ const useDragAndDrop = (
         maybeStartReflectionScroll(drag)
       }
     }
+    const hoveredGroupId = getTargetGroupId(e)
+    setDropTarget(
+      atmosphere,
+      drag,
+      hoveredGroupId && hoveredGroupId !== reflectionGroupId ? hoveredGroupId : ''
+    )
     if (isTouchMove && swipeColumn) {
       const {clientX} = (e as TouchEvent).touches[0]!
       const minThresh = windowDims.clientWidth * 0.1

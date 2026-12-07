@@ -1,0 +1,19 @@
+"""
+Every support conversation, shared by all Parabol staff
+"""
+type SupportInbox {
+  "Open conversations"
+  openCount: Int!
+  "Open conversations whose latest message, other than an internal note, is not from Parabol staff"
+  waitingOnUsCount: Int!
+  "Conversations for a filter and a search, newest message first"
+  threads(
+    filter: SupportInboxFilterEnum!
+    "Matches the subject, the organization's name or id, or the name or email of anyone in the conversation"
+    search: String
+    "From 1 to 50"
+    first: Int!
+    "The endCursor of the page before"
+    after: String
+  ): SupportThreadConnection!
+}

@@ -4,11 +4,16 @@ import bcrypt from 'bcryptjs'
 import crypto from 'crypto'
 import faker from 'faker'
 import {sql} from 'kysely'
+import TeamMemberId from 'parabol-client/shared/gqlIds/TeamMemberId'
 import {Threshold} from 'parabol-client/types/constEnums'
 import {Doc} from 'yjs'
 import AuthToken from '../database/types/AuthToken'
 import getKysely from '../postgres/getKysely'
+import type {Integrationproviderserviceenum} from '../postgres/types/pg'
 import encodeAuthToken from '../utils/encodeAuthToken'
+
+export const toAuthCookie = (authToken: AuthToken) =>
+  `__Host-Http-authToken=${encodeAuthToken(authToken)}`
 
 export const HOST =
   process.env.HOST === 'localhost' ? `localhost:${process.env.PORT}` : process.env.HOST!
@@ -153,6 +158,29 @@ export async function sendPublic(req: {
     ...body,
     ...(authCookie ? {cookie: authCookie} : {})
   }
+}
+
+export const getMeetingSettingsId = async (
+  auth: {cookie?: string; bearerToken?: string},
+  teamId: string,
+  meetingType: 'retrospective' | 'teamPrompt'
+) => {
+  const res = await sendPublic({
+    query: `
+      query MeetingSettingsId($teamId: ID!, $meetingType: MeetingTypeEnum!) {
+        viewer {
+          team(teamId: $teamId) {
+            meetingSettings(meetingType: $meetingType) {
+              id
+            }
+          }
+        }
+      }
+    `,
+    variables: {teamId, meetingType},
+    ...auth
+  })
+  return res.data.viewer.team.meetingSettings.id as string
 }
 
 export const SIGNUP_WITH_PASSWORD_MUTATION = `
@@ -314,6 +342,199 @@ export const signUp = async () => {
   return signUpWithEmail(getTestEmail())
 }
 
+export const createRemovedUser = async (email: string, password?: string) => {
+  const userId = `local|${uniqueToken()}`
+  const identities = password
+    ? [
+        {
+          id: `${userId}:LOCAL`,
+          type: 'LOCAL',
+          hashedPassword: await bcrypt.hash(password, TEST_SALT_ROUNDS),
+          isEmailVerified: true
+        }
+      ]
+    : []
+  await getKysely()
+    .insertInto('User')
+    .values({
+      id: userId,
+      email,
+      picture: 'https://example.com/pic.png',
+      preferredName: 'Removed User',
+      identities: identities.map((identity) => JSON.stringify(identity)),
+      isRemoved: true,
+      reasonRemoved: 'Deleted via SCIM'
+    })
+    .execute()
+  return userId
+}
+
+const CREATE_PERSONAL_ACCESS_TOKEN = `
+  mutation CreatePersonalAccessToken(
+    $name: String!
+    $scopes: [OAuthScopeEnum!]!
+    $expiresAt: DateTime!
+    $grantedOrgIds: [ID!]
+    $grantedTeamIds: [ID!]
+    $grantedPageIds: [ID!]
+  ) {
+    createPersonalAccessToken(
+      name: $name
+      scopes: $scopes
+      expiresAt: $expiresAt
+      grantedOrgIds: $grantedOrgIds
+      grantedTeamIds: $grantedTeamIds
+      grantedPageIds: $grantedPageIds
+    ) {
+      token
+    }
+  }
+`
+
+export type PersonalAccessTokenGrants = {
+  grantedOrgIds: string[] | null
+  grantedTeamIds: string[] | null
+  grantedPageIds: string[] | null
+}
+
+export const createPatBearerToken = async (
+  cookie: string,
+  scopes: string[],
+  grants: PersonalAccessTokenGrants
+) => {
+  const res = await sendPublic({
+    query: CREATE_PERSONAL_ACCESS_TOKEN,
+    variables: {
+      name: 'test token',
+      scopes,
+      expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+      ...grants
+    },
+    cookie
+  })
+  expect(res.errors).toBeUndefined()
+  return res.data.createPersonalAccessToken.token as string
+}
+
+export const acceptTeamInvitation = async <Invitee extends {cookie: string; email: string}>(
+  teamId: string,
+  invitee: Invitee
+) => {
+  const {token} = await getKysely()
+    .selectFrom('TeamInvitation')
+    .select('token')
+    .where('email', '=', invitee.email)
+    .where('teamId', '=', teamId)
+    .executeTakeFirstOrThrow()
+  const accepted = await sendPublic({
+    query: `
+      mutation AcceptTeamInvitation($invitationToken: ID!) {
+        acceptTeamInvitation(invitationToken: $invitationToken) {
+          team {
+            id
+          }
+        }
+      }
+    `,
+    variables: {invitationToken: token},
+    cookie: invitee.cookie
+  })
+  expect(accepted.errors).toBeUndefined()
+  const authToken = accepted.cookie.split('__Host-Http-authToken=')[1].split(';')[0]
+  return {...invitee, cookie: `__Host-Http-authToken=${authToken}`}
+}
+
+export const getOrgMembership = async (userId: string, orgId: string) => {
+  const pg = getKysely()
+  const [organizationUser, teamMembers] = await Promise.all([
+    pg
+      .selectFrom('OrganizationUser')
+      .select('id')
+      .where('userId', '=', userId)
+      .where('orgId', '=', orgId)
+      .where('removedAt', 'is', null)
+      .executeTakeFirst(),
+    pg
+      .selectFrom('TeamMember')
+      .innerJoin('Team', 'Team.id', 'TeamMember.teamId')
+      .select('TeamMember.teamId')
+      .where('TeamMember.userId', '=', userId)
+      .where('TeamMember.isNotRemoved', '=', true)
+      .where('Team.orgId', '=', orgId)
+      .orderBy('TeamMember.createdAt')
+      .execute()
+  ])
+  return {isOnOrg: !!organizationUser, teamIds: teamMembers.map(({teamId}) => teamId)}
+}
+
+const authTokenFor = async (userId: string) => {
+  const teamMembers = await getKysely()
+    .selectFrom('TeamMember')
+    .select('teamId')
+    .where('userId', '=', userId)
+    .where('isNotRemoved', '=', true)
+    .execute()
+  return encodeAuthToken(new AuthToken({sub: userId, tms: teamMembers.map(({teamId}) => teamId)}))
+}
+
+export const addTeammate = async (teamId: string) => {
+  const teammate = await signUp()
+  await getKysely()
+    .insertInto('TeamMember')
+    .values({
+      id: TeamMemberId.join(teamId, teammate.userId),
+      teamId,
+      userId: teammate.userId,
+      isLead: false
+    })
+    .execute()
+  return {...teammate, bearerToken: await authTokenFor(teammate.userId)}
+}
+
+export const connectIntegration = async (
+  userId: string,
+  teamId: string,
+  provider: {service: Integrationproviderserviceenum; serverBaseUrl: string}
+) => {
+  const {service, serverBaseUrl} = provider
+  const pg = getKysely()
+  const existingProvider = await pg
+    .selectFrom('IntegrationProvider')
+    .select('id')
+    .where('service', '=', service)
+    .where('isActive', '=', true)
+    .executeTakeFirst()
+  const providerId =
+    existingProvider?.id ??
+    (
+      await pg
+        .insertInto('IntegrationProvider')
+        .values({
+          service,
+          authStrategy: 'oauth2',
+          scope: 'global',
+          clientId: 'test-client',
+          clientSecret: 'test-secret',
+          serverBaseUrl
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow()
+    ).id
+  await pg
+    .insertInto('TeamMemberIntegrationAuth')
+    .values({
+      userId,
+      teamId,
+      providerId,
+      service,
+      isActive: true,
+      accessToken: 'test-token',
+      providerUserId: `${service}-${userId}`
+    })
+    .execute()
+  return providerId
+}
+
 export const createOrgAdmin = async (email: string) => {
   const {userId, cookie, orgId} = await signUpWithEmail(email)
   const promoteToOrgAdmin = await sendIntranet({
@@ -444,17 +665,26 @@ export const truncatePGTables = async (...tables: string[]) => {
   )
 }
 
+// node's WebSocket can send a cookie with the upgrade, like a browser does, but the DOM's types leave that option out
+export const CookieWebSocket = WebSocket as unknown as new (
+  url: string,
+  options: {protocols?: string; headers: Record<string, string>}
+) => WebSocket
+
 export const subscribeToNotifications = async (token: string, query: string) => {
   const docId = await persistQuery(query)
-  const socket = new WebSocket(`${WS_PROTOCOL}://${HOST}/`, 'graphql-transport-ws')
-  const messages: {type: string; payload?: any}[] = []
+  const socket = new CookieWebSocket(`${WS_PROTOCOL}://${HOST}/`, {
+    protocols: 'graphql-transport-ws',
+    headers: {cookie: `__Host-Http-authToken=${token}`}
+  })
+  const messages: {id?: string; type: string; payload?: any}[] = []
   const listeners: (() => void)[] = []
   socket.addEventListener('message', (event) => {
     messages.push(JSON.parse(String(event.data)))
     listeners.forEach((listener) => listener())
   })
-  const waitFor = (predicate: (message: {type: string; payload?: any}) => boolean) =>
-    new Promise<{type: string; payload?: any}>((resolve) => {
+  const waitFor = (predicate: (message: {id?: string; type: string; payload?: any}) => boolean) =>
+    new Promise<{id?: string; type: string; payload?: any}>((resolve) => {
       const check = () => {
         const message = messages.find(predicate)
         if (message) resolve(message)
@@ -463,7 +693,7 @@ export const subscribeToNotifications = async (token: string, query: string) => 
       check()
     })
   await new Promise((resolve) => socket.addEventListener('open', resolve))
-  socket.send(JSON.stringify({type: 'connection_init', payload: {token}}))
+  socket.send(JSON.stringify({type: 'connection_init'}))
   await waitFor(({type}) => type === 'connection_ack')
   socket.send(
     JSON.stringify({
@@ -473,5 +703,19 @@ export const subscribeToNotifications = async (token: string, query: string) => 
     })
   )
   await waitFor(({type, payload}) => type === 'ping' && payload?.ackId === 'listening')
-  return {socket, waitFor}
+  return {socket, waitFor, messages}
+}
+
+export const sendOverSocket = async (
+  {socket, waitFor}: Awaited<ReturnType<typeof subscribeToNotifications>>,
+  query: string,
+  variables?: Record<string, any>
+) => {
+  const docId = await persistQuery(query)
+  const operationId = crypto.randomUUID()
+  socket.send(
+    JSON.stringify({id: operationId, type: 'subscribe', payload: {query: '', docId, variables}})
+  )
+  const {payload} = await waitFor(({id, type}) => id === operationId && type === 'next')
+  return payload
 }

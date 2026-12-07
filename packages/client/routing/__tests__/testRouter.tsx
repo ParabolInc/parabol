@@ -18,6 +18,7 @@ interface TestRouterOptions {
   rootComponent?: RouteComponent
   // without one the router follows the window's URL
   initialEntry?: string
+  loaders?: Record<string, () => Promise<unknown>>
 }
 
 const routers: AnyRouter[] = []
@@ -25,14 +26,20 @@ const routers: AnyRouter[] = []
 export const createTestRouter = ({
   routes,
   rootComponent = Outlet,
-  initialEntry
+  initialEntry,
+  loaders = {}
 }: TestRouterOptions) => {
   // router-core calls a bare scrollTo after each navigation, which only a browser defines
   if (typeof scrollTo === 'undefined') Object.assign(globalThis, {scrollTo: () => {}})
   const rootRoute = createRootRoute({component: rootComponent})
   const routeTree = rootRoute.addChildren(
     Object.entries(routes).map(([path, element]) =>
-      createRoute({getParentRoute: () => rootRoute, path, component: () => element})
+      createRoute({
+        getParentRoute: () => rootRoute,
+        path,
+        component: () => element,
+        loader: loaders[path]
+      })
     )
   )
   const history = initialEntry

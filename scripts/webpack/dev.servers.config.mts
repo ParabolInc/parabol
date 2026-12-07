@@ -3,6 +3,7 @@ import {type Configuration, rspack} from '@rspack/core'
 import {createRequire} from 'module'
 import path from 'path'
 import externalizeNodeModules from './utils/externalizeNodeModules.mts'
+import getAppVersion from './utils/getAppVersion.js'
 import getCommitHash from './utils/getCommitHash.js'
 import getProjectRoot from './utils/getProjectRoot.js'
 import transformRules from './utils/transformRules.js'
@@ -27,6 +28,7 @@ const devServersConfig: Configuration = {
       DOTENV,
       INIT_PUBLIC_PATH,
       path.join(PROJECT_ROOT, 'scripts/toolboxSrc/primeIntegrations.ts'),
+      path.join(PROJECT_ROOT, 'scripts/toolboxSrc/primeWhatsNew.ts'),
       path.join(SERVER_ROOT, 'server.ts')
     ],
     embedder: [
@@ -59,7 +61,7 @@ const devServersConfig: Configuration = {
       __PRODUCTION__: false,
       __NESTED_USAGE__: 'null',
       __NESTED_TYPE_DEFS__: 'null',
-      __APP_VERSION__: JSON.stringify(process.env.npm_package_version),
+      __APP_VERSION__: JSON.stringify(getAppVersion()),
       __COMMIT_HASH__: JSON.stringify(getCommitHash())
     })
   ],

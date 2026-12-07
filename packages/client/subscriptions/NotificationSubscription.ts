@@ -75,6 +75,11 @@ const subscription = graphql`
       AddedNotification {
         addedNotification {
           ...NotificationPicker_notification @relay(mask: false)
+          ...NotificationListRow_notification @relay(mask: false)
+        }
+        user {
+          id
+          unreadNotificationCount
         }
         ...popNotificationToast_notification @relay(mask: false)
       }
@@ -84,6 +89,10 @@ const subscription = graphql`
       UpdatedNotification {
         updatedNotification {
           ...NotificationPicker_notification @relay(mask: false)
+        }
+        user {
+          id
+          unreadNotificationCount
         }
         ...updateNotificationToast_notification @relay(mask: false)
       }
@@ -188,6 +197,12 @@ const subscription = graphql`
           theme
         }
       }
+      MarkWhatsNewReadPayload {
+        whatsNewEntry {
+          id
+          readAt
+        }
+      }
       CreatePagePayload {
         ...useCreatePageMutation_notification @relay(mask: false)
       }
@@ -199,6 +214,74 @@ const subscription = graphql`
       }
       ExportPagesToConfluencePayload {
         ...useExportPagesToConfluenceMutation_notification @relay(mask: false)
+      }
+      AddSupportThreadMemberPayload {
+        thread {
+          id
+          lastMessageAt
+          unreadCount
+          isStaffOnline
+          members {
+            userId
+            name
+            picture
+            isStaff
+          }
+        }
+      }
+      CreateSupportThreadPayload {
+        thread {
+          id
+          status
+          subject
+          lastMessageAt
+          unreadCount
+          isStaffOnline
+        }
+      }
+      AddSupportMessagePayload {
+        thread {
+          id
+          status
+          lastMessageAt
+          unreadCount
+          isStaffOnline
+          messages {
+            ...SupportMessageList_messages
+          }
+        }
+      }
+      SetSupportThreadStatusPayload {
+        thread {
+          id
+          status
+          resolvedAt
+          lastMessageAt
+          isStaffOnline
+        }
+      }
+      SetSupportThreadSeenPayload {
+        thread {
+          id
+          unreadCount
+        }
+      }
+      SetSupportTypingPayload {
+        thread {
+          id
+          typingAuthors {
+            userId
+            name
+            picture
+            isStaff
+          }
+        }
+      }
+      UpdateSupportStaffPresencePayload {
+        thread {
+          id
+          isStaffOnline
+        }
       }
     }
   }

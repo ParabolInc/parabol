@@ -1,3 +1,4 @@
+import {sql} from 'kysely'
 import {
   activeEmbeddingDefinition,
   activeEmbeddingModelId
@@ -10,6 +11,7 @@ import {embedMetadata} from '../../../embedder/workflows/embedMetadata'
 import {getNewDataLoader} from '../../dataloader/getNewDataLoader'
 import generateUID from '../../generateUID'
 import getKysely from '../../postgres/getKysely'
+import {STAND_IN_MODEL_ID} from './standInEmbeddingModel'
 
 jest.mock('../../../embedder/ai_models/ModelManager', () => ({
   __esModule: true,
@@ -27,7 +29,6 @@ const unitVector = Array.from(
 const mockEmbedder = {
   tableName: getEmbeddingsTableName(activeEmbeddingModelId),
   languages: ['en'],
-  discussionText: 'plain',
   reflectionPrompt: PROMPT,
   chunkText: jest.fn(async (text: string) => [text]),
   getEmbedding: jest.fn(async (): Promise<number[] | Error> => unitVector)
@@ -79,11 +80,23 @@ it('embeds everything else as it reads', async () => {
   expect(mockEmbedder.getEmbedding).toHaveBeenCalledWith('Start Stop Continue')
 })
 
-describe('when the text is rebuilt', () => {
-  const OTHER_MODEL: ModelId = 'Parabol/harrier-oss-v1-270m-ONNX-INT8'
-  const QWEN3: ModelId = 'Svenni551/Qwen3-Embedding-0.6B-ONNX-INT8'
-  const notActive = activeEmbeddingModelId === OTHER_MODEL ? QWEN3 : OTHER_MODEL
+it.each([
+  ['fewer', ['old start', 'old middle', 'old end'], ['new text']],
+  ['more', ['old text'], ['new start', 'new end']]
+])('keeps only the new chunks when there are %s of them', async (_, oldChunks, newChunks) => {
+  mockEmbedder.chunkText.mockResolvedValueOnce(oldChunks).mockResolvedValueOnce(newChunks)
+  const id = await insertMetadata('meetingTemplate', 'any text')
+  await run(id)
+  await run(id)
+  const storedChunks = await pg
+    .selectFrom(mockEmbedder.tableName)
+    .select(sql<boolean>`tsv @@ plainto_tsquery('english', 'old')`.as('matchesOldText'))
+    .where('embeddingsMetadataId', '=', id)
+    .execute()
+  expect(storedChunks).toEqual(newChunks.map(() => ({matchesOldText: false})))
+})
 
+describe('when the text is rebuilt', () => {
   const storedText = async (id: number) => {
     const {fullText} = await pg
       .selectFrom('EmbeddingsMetadata')
@@ -109,9 +122,23 @@ describe('when the text is rebuilt', () => {
     expect(await storedText(id)).toBe('rebuilt text')
   })
 
+  it('matches the new words in a keyword search, not the old ones', async () => {
+    const id = await insertMetadata('meetingTemplate', 'old text')
+    await run(id)
+    await rebuild(id, activeEmbeddingModelId!)
+    const keywordMatches = (word: string) =>
+      pg
+        .selectFrom(mockEmbedder.tableName)
+        .select(sql<boolean>`tsv @@ plainto_tsquery('english', ${word})`.as('isMatch'))
+        .where('embeddingsMetadataId', '=', id)
+        .executeTakeFirstOrThrow()
+    expect(await keywordMatches('rebuilt')).toEqual({isMatch: true})
+    expect(await keywordMatches('old')).toEqual({isMatch: false})
+  })
+
   it("embeds it for another model and leaves the active model's text alone", async () => {
     const id = await insertMetadata('meetingTemplate', 'old text')
-    await rebuild(id, notActive)
+    await rebuild(id, STAND_IN_MODEL_ID)
     expect(mockEmbedder.getEmbedding).toHaveBeenCalledWith('rebuilt text')
     expect(await storedText(id)).toBe('old text')
   })

@@ -5,6 +5,7 @@ import {useFragment} from 'react-relay'
 import type {TaskColumn_teams$key} from '~/__generated__/TaskColumn_teams.graphql'
 import type {AreaEnum, TaskStatusEnum} from '~/__generated__/UpdateTaskMutation.graphql'
 import type {TaskColumn_tasks$key} from '../../../../__generated__/TaskColumn_tasks.graphql'
+import NullableTask from '../../../../components/NullableTask/NullableTask'
 import {DroppableType} from '../../../../types/constEnums'
 import {cn} from '../../../../ui/cn'
 import {DONE, MEETING, TEAM_DASH, USER_DASH} from '../../../../utils/constants'
@@ -42,6 +43,7 @@ const TaskColumn = (props: Props) => {
       @argumentDefinitions(meetingId: {type: "ID"}) {
         ...TaskColumnAddTask_tasks
         ...TaskColumnInner_tasks @arguments(meetingId: $meetingId)
+        ...NullableTask_task @arguments(meetingId: $meetingId)
         id
       }
     `,
@@ -59,7 +61,32 @@ const TaskColumn = (props: Props) => {
   const userCanAdd = area === TEAM_DASH || area === USER_DASH || isViewerMeetingSection
   const [isArchiveOpen, setIsArchiveOpen] = useState(false)
   return (
-    <Droppable droppableId={status} type={DroppableType.TASK}>
+    <Droppable
+      droppableId={status}
+      type={DroppableType.TASK}
+      mode='virtual'
+      renderClone={(dragProvided, dragSnapshot, rubric) => {
+        const task = tasks.find(({id}) => id === rubric.draggableId)
+        return (
+          <div
+            className='px-3 py-1.5 outline-none'
+            ref={dragProvided.innerRef}
+            {...dragProvided.draggableProps}
+            {...dragProvided.dragHandleProps}
+          >
+            {task && (
+              <NullableTask
+                area={area}
+                task={task}
+                isDraggingOver={dragSnapshot.draggingOver as TaskStatusEnum}
+                isViewerMeetingSection={isViewerMeetingSection}
+                meetingId={meetingId}
+              />
+            )}
+          </div>
+        )
+      }}
+    >
       {(dropProvided: DroppableProvided, dropSnapshot: DroppableStateSnapshot) => (
         <div
           className={cn(
@@ -108,8 +135,8 @@ const TaskColumn = (props: Props) => {
               tasks={tasks}
               isViewerMeetingSection={isViewerMeetingSection}
               meetingId={meetingId}
+              hasDropSpace={dropSnapshot.isUsingPlaceholder}
             />
-            {dropProvided.placeholder}
             {area === MEETING && status === DONE && tasks.length > 0 && (
               <div className='px-3 pt-2 text-center text-fg-secondary text-xs'>
                 Archived when this meeting ends

@@ -50,8 +50,8 @@ environment variables, here given with example configuration:
 
 ## Embedding models
 
-`ai_models/modelIdDefinitions` holds each model's settings: its tables, its page
-chunker, its prompts, and its cut-offs for page search, template search, Related
+`ai_models/modelIdDefinitions` holds each model's settings: its tables, its
+prompts, and its cut-offs for page search, template search, Related
 Discussions and Similar Wording. A cut-off only means something for the model it
 was tuned on, so a new model brings its own.
 
@@ -65,19 +65,16 @@ The first entry in `AI_EMBEDDING_MODELS` is the active model. Searches read its
 vectors. New content is queued for every listed model, the later ones behind live work,
 so each keeps up while it fills and after a swap.
 
-Every model's tables have the same columns, so the generated types only need one
-model's. `pnpm pg:generate` and `pnpm dev` leave the others out with
-`--exclude-pattern`, which moves to the old model when CI's env moves to the new one.
-
-To try Harrier locally, start its service with
-`COMPOSE_PROFILES=harrier pnpm db:start` and use the commented line in
-`.env.example`. Stop it with `COMPOSE_PROFILES=harrier pnpm db:stop`.
+The vector tables share a schema. Type generation uses Harrier's tables when
+Harrier is configured and OpenAI's when it is the only model. Use the default
+Harrier configuration to reproduce CI's generated types.
 
 ### OpenAI-compatible endpoints
 
 The `openai` embedding provider supports `text-embedding-3-small` with 1536 float32
-dimensions and the local `cl100k_base` tokenizer. `maxTokens` must be an integer
-between 1 and 8192. It needs no `/tokenize` or readiness endpoint.
+dimensions and the local `cl100k_base` tokenizer. Set `maxTokens` to 8192. The
+gateway must support the model’s full input window because page indexing sizes
+sections independently of this setting. It needs no `/tokenize` or readiness endpoint.
 
 For the native OpenAI API, configure:
 
@@ -108,9 +105,14 @@ Requests make at most three attempts for connection failures, 408, 409, 429 and
 5xx responses, within one 25-second deadline that also covers reading the response
 body and waiting for `Retry-After`. Invalid inputs and vectors fail without retrying.
 
-The new model's search and grouping cut-offs are initial values requiring quality
-review for each use case; transport tests do not establish retrieval quality. Adding
-this provider does not restrict which content is embedded: the normal fill described
+Harrier remains the default. The OpenAI profile and its retrieval thresholds are
+experimental. In two synthetic boards, Similar Wording at 0.81 missed all seven
+expected same-column links and grouped one pair with opposite meanings. Lowering
+the threshold to 0.42 recovered the seven links but added six false links. These
+boards do not establish a general default. Related Discussions has not been
+validated on the current candidate-selection and ranking path.
+
+Adding this provider does not restrict which content is embedded: the normal fill described
 below still applies. Check which content may be sent to the configured provider
 before enabling it, including when it is not the active model.
 

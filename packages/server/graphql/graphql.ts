@@ -3,6 +3,7 @@ import type AuthToken from '../database/types/AuthToken'
 import type {CacheWorker} from '../dataloader/DataLoaderCache'
 import type RootDataLoader from '../dataloader/RootDataLoader'
 import type {InMemoryRateLimiter} from '../utils/rateLimiters/InMemoryRateLimiter'
+import type SubscriptionIterator from '../utils/SubscriptionIterator'
 import type {ResourceGrants} from './public/ResourceGrants'
 
 // Avoid needless parsing & validating for the 300 hottest operations
@@ -16,6 +17,7 @@ export interface GQLContext {
   dataLoader: DataLoaderWorker
   request: Request
   resourceGrants?: ResourceGrants
+  tokenTeamIds?: string[]
 }
 
 // Rules run before isAuthenticated has passed (and() runs its rules in parallel), so they see a signed-out caller's null token
@@ -28,6 +30,8 @@ export interface InternalContext {
   ip: string
   // not present if called ad-hoc
   socketId?: string
+  // every subscription the socket is listening with, only present for a websocket
+  eventIterators?: Set<SubscriptionIterator>
 }
 
 export type GQLMutation = GraphQLFieldConfig<undefined, GQLContext> & {

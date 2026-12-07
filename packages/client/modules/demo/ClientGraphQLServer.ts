@@ -74,7 +74,6 @@ export type DemoReflectionGroup = {
   summary: string | null
   title: string | null
   discussionPromptQuestion: string | null
-  commentors: any
   createdAt: string | Date
   meeting: any
   prompt: any
@@ -234,15 +233,9 @@ class ClientGraphQLServer extends (EventEmitter as GQLDemoEmitter) {
     reflectionsContent: string[],
     titleIsUserDefined = false
   ) {
-    const loadingTitle = ''
-    reflectionGroup.smartTitle = loadingTitle
-    if (!titleIsUserDefined) {
-      reflectionGroup.title = loadingTitle
-    }
-
     try {
       const aiTitle = await getDemoTitles(reflectionsContent)
-      if (aiTitle && aiTitle !== loadingTitle) {
+      if (aiTitle) {
         reflectionGroup.smartTitle = aiTitle
         if (!titleIsUserDefined) {
           reflectionGroup.title = aiTitle
@@ -279,7 +272,6 @@ class ClientGraphQLServer extends (EventEmitter as GQLDemoEmitter) {
       reflectionGroupId,
       smartTitle: null,
       title: null,
-      commentors: null,
       voteCount: 0,
       viewerVoteCount: 0,
       createdAt: now,
@@ -400,7 +392,7 @@ class ClientGraphQLServer extends (EventEmitter as GQLDemoEmitter) {
       return {
         viewer: {
           ...user,
-          team: null,
+          team: this.db.team,
           viewerTeamMember: this.db.teamMembers[0]
         }
       }
@@ -409,7 +401,7 @@ class ClientGraphQLServer extends (EventEmitter as GQLDemoEmitter) {
       return {
         viewer: {
           ...this.db.users[0],
-          team: null,
+          team: this.db.team,
           teamMember: this.db.teamMembers[0]
         }
       }
@@ -756,7 +748,6 @@ class ClientGraphQLServer extends (EventEmitter as GQLDemoEmitter) {
         reflectionGroupId,
         smartTitle,
         title: smartTitle,
-        commentors: null,
         voteCount: 0,
         viewerVoteCount: 0,
         createdAt: now,
@@ -919,14 +910,9 @@ class ClientGraphQLServer extends (EventEmitter as GQLDemoEmitter) {
         const titleIsUserDefined = reflectionGroup.smartTitle !== reflectionGroup.title
         if (!titleIsUserDefined) {
           const reflectionsContent = reflectionsInGroup.map((r) => r.content)
-          // Set loading state
-          const loadingTitle = ''
-          reflectionGroup.smartTitle = loadingTitle
-          reflectionGroup.title = loadingTitle
-
           getDemoTitles(reflectionsContent)
             .then((aiTitle) => {
-              if (aiTitle && aiTitle !== loadingTitle) {
+              if (aiTitle) {
                 reflectionGroup.smartTitle = aiTitle
                 reflectionGroup.title = aiTitle
                 this.emit(SubscriptionChannel.MEETING, {
@@ -1233,6 +1219,7 @@ class ClientGraphQLServer extends (EventEmitter as GQLDemoEmitter) {
           __typename: 'RetroReflectionGroup',
           id: newReflectionGroupId,
           reflectionGroupId: newReflectionGroupId,
+          smartTitle: null,
           title: null,
           voteCount: 0,
           viewerVoteCount: 0,
@@ -1496,7 +1483,9 @@ class ClientGraphQLServer extends (EventEmitter as GQLDemoEmitter) {
         JSON.stringify(generateJSON('<p></p>', serverTipTapExtensions))
       const doc = JSON.parse(content)
       const tags = getTagsFromTipTapTask(doc)
-      const user = this.db.users.find((user) => user.id === userId)
+      const createdByUser = this.db.users.find((user) => user.id === userId)
+      const ownerId = newTask.userId ?? userId
+      const owner = this.db.users.find((user) => user.id === ownerId)
       const plaintextContent = generateText(doc, serverTipTapExtensions)
       const task = {
         __typename: 'Task',
@@ -1507,7 +1496,7 @@ class ClientGraphQLServer extends (EventEmitter as GQLDemoEmitter) {
         content,
         createdAt: now,
         createdBy: userId,
-        createdByUser: user,
+        createdByUser,
         doneMeetingId: null,
         dueDate: null,
         editors: [],
@@ -1528,8 +1517,8 @@ class ClientGraphQLServer extends (EventEmitter as GQLDemoEmitter) {
         tags,
         teamId: demoTeamId,
         updatedAt: now,
-        userId,
-        user
+        userId: ownerId,
+        user: owner
       }
       this.db.tasks.push(task as any)
       this.db.newMeeting.tasks!.push(task as any)
@@ -1546,8 +1535,8 @@ class ClientGraphQLServer extends (EventEmitter as GQLDemoEmitter) {
         edges.push(new DemoThreadableEdge(task as any))
       }
 
-      const meetingMember = this.db.meetingMembers.find((member) => member.userId === userId)!
-      meetingMember.tasks.push(task as any)
+      const meetingMember = this.db.meetingMembers.find((member) => member.userId === ownerId)
+      meetingMember?.tasks.push(task)
       const data = {
         __typename: 'CreateTaskPayload',
         error: null,
@@ -1629,11 +1618,11 @@ class ClientGraphQLServer extends (EventEmitter as GQLDemoEmitter) {
         updatedTask
       }: {
         updatedTask: {
-          content: string
-          status: string
-          sortOrder: number
+          content?: string
+          status?: string
+          sortOrder?: number
           id: string
-          userId: string
+          userId?: string
         }
       },
       userId: string
@@ -1670,7 +1659,8 @@ class ClientGraphQLServer extends (EventEmitter as GQLDemoEmitter) {
         tags: taskUpdates.tags || task.tags,
         teamId: taskUpdates.teamId || task.teamId,
         sortOrder: taskUpdates.sortOrder || task.sortOrder,
-        userId: taskUpdates.userId || task.userId
+        userId: taskUpdates.userId || task.userId,
+        user: this.db.users.find(({id}) => id === taskUpdates.userId)
       })
 
       const data = {

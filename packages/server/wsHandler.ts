@@ -1,13 +1,14 @@
 import uws from 'uWebSockets.js'
-import type {ExecutionArgs, ExecutionResult} from 'graphql'
-import {type execute, GraphQLError, type subscribe} from 'graphql'
-import {CloseCode, handleProtocols, MessageType, stringifyMessage} from 'graphql-ws'
-import {makeBehavior, type UpgradeData} from 'graphql-ws/use/uWebSockets'
+import type {ExecutionArgs, ExecutionResult, execute, subscribe} from 'graphql'
+import {getOperationAST} from 'graphql'
+import {CloseCode, handleProtocols, MessageType, parseMessage, stringifyMessage} from 'graphql-ws'
+import {type Extra, makeBehavior, type UpgradeData} from 'graphql-ws/use/uWebSockets'
 import type http from 'http'
 import {decode} from 'jsonwebtoken'
 import {SubscriptionChannel} from '../client/types/constEnums'
 import sleep from '../client/utils/sleep'
 import {activeClients} from './activeClients'
+import {closeSessionSocket, makeSessionInvalidatedError} from './closeEndedSessionSockets'
 import AuthToken from './database/types/AuthToken'
 import {getNewDataLoader} from './dataloader/getNewDataLoader'
 import {getFreshTokenIfNeeded} from './getFreshTokenIfNeeded'
@@ -23,9 +24,13 @@ import {
   websocketMessagesDropped
 } from './metricsHandler'
 import getKysely from './postgres/getKysely'
+import refreshSocketTeams from './refreshSocketTeams'
+import {revalidateNewGraphQLSocket} from './revalidateGraphQLSockets'
 import socketDrainSchedule from './socketDrainSchedule'
+import handleSupportSocketEvent from './support/handleSupportSocketEvent'
 import {createCookieHeaders, getAuthTokenFromCookie} from './utils/authCookie'
 import checkBlacklistJWT from './utils/checkBlacklistJWT'
+import {getActiveTeamIds} from './utils/getActiveTeamIds'
 import {getTeamMemberUserIds} from './utils/getTeamMemberUserIds'
 import {getUserSocketCount} from './utils/getUserSocketCount'
 import getVerifiedAuthToken from './utils/getVerifiedAuthToken'
@@ -33,15 +38,32 @@ import isWorthCompressingSocketMessage from './utils/isWorthCompressingSocketMes
 import {Logger} from './utils/Logger'
 import parseSessionId from './utils/parseSessionId'
 import publish from './utils/publish'
+import rejectCrossOriginRequest from './utils/rejectCrossOriginRequest'
 import rejectNonWebSocketUpgrade from './utils/rejectNonWebSocketUpgrade'
+import type SubscriptionIterator from './utils/SubscriptionIterator'
 import {CLIENT_IP_POS} from './utils/uwsGetIP'
-import {extractPersistedOperationId, getPersistedOperation, type ServerContext, yoga} from './yoga'
+import {
+  extractPersistedOperationId,
+  getPersistedOperation,
+  makeUnknownOperationError,
+  type ServerContext,
+  yoga
+} from './yoga'
+
+type SubscriptionRestart = {
+  isCompletedByClient: boolean
+  onOldSubCompleted: (canRestart: boolean) => void
+}
 
 declare module 'graphql-ws/use/uWebSockets' {
   interface UpgradeData {
     ip: string
     upgradeStartedAt: number
     closed?: true
+    // A restart ends a subscription, waits for graphql-ws to complete it, then starts its id again. graphql-ws ignores a
+    // complete for an id it isn't running, so one the client sends meanwhile is kept here, where the message handler,
+    // which only gets the socket, can find it
+    subscriptionRestarts?: Map<string, SubscriptionRestart>
     authToken?: AuthToken
     user?: {
       id: string
@@ -53,9 +75,14 @@ declare module 'graphql-ws/use/uWebSockets' {
   interface Extra {
     ip: string
     authToken: AuthToken
+    // who the socket connected as. Its token can change, but never to another user's
+    viewerId: string
     socketId: string
     sessionId?: string
-    resubscribe: Record<string, () => void>
+    resubscribe: Record<string, () => Promise<void>>
+    // every subscription that is listening, including any that graphql-ws lost track of
+    eventIterators: Set<SubscriptionIterator>
+    latestTeamRead?: symbol
     // not present for subscription IDs
     dataLoaders: Record<string, ReturnType<typeof getNewDataLoader>>
     // set while a draining server waits for this socket's running queries and mutations to finish
@@ -93,21 +120,11 @@ const dehydrateResult = (result: ExecutionResult) => {
 const secondsSinceUpgrade = ({upgradeStartedAt}: Pick<UpgradeData, 'upgradeStartedAt'>) =>
   (performance.now() - upgradeStartedAt) / 1000
 
-export const wsHandler = makeBehavior<{token?: string; docId?: string; sessionId?: string}>({
+export const wsHandler = makeBehavior<{docId?: string; sessionId?: string}>({
   onConnect: async (ctx) => {
     const {connectionParams, extra} = ctx
 
-    let authToken = extra.socket.authToken
-    if (!authToken) {
-      const token = connectionParams?.token
-      if (typeof token === 'string') {
-        const verifiedToken = getVerifiedAuthToken(token)
-        if (!verifiedToken?.sub) return false
-        const isBlacklistedJWT = await checkBlacklistJWT(verifiedToken)
-        if (isBlacklistedJWT) return false
-        authToken = verifiedToken
-      }
-    }
+    const {authToken} = extra.socket
     if (!authToken) return false
     const {sub: viewerId, tms: teamIds} = authToken
     if (!viewerId) return false
@@ -133,18 +150,23 @@ export const wsHandler = makeBehavior<{token?: string; docId?: string; sessionId
     extra.ip = clientIP || extra.socket.ip
     extra.socketId = extra.persistedRequest.headers['sec-websocket-key']!
     extra.sessionId = parseSessionId(connectionParams?.sessionId)
+    extra.viewerId = viewerId
     extra.resubscribe = {}
+    extra.eventIterators = new Set()
     extra.dataLoaders = {}
-    activeClients.set(extra.socketId, extra)
+    activeClients.add(extra)
+    // not awaited, because graphql-ws never calls onDisconnect for a socket that closes before it's acknowledged
+    revalidateNewGraphQLSocket(extra).catch(Logger.error)
     websocketConnects.inc()
     websocketConnectDuration.observe({outcome: 'connected'}, secondsSinceUpgrade(extra.socket))
     logOperation({authToken, ip: extra.ip, operation: 'connectSocket', variables: {}})
     if (socketCount === 0) {
       handleFirstConnection(user, teamIds).catch(Logger.log)
+      handleSupportSocketEvent('firstConnect', authToken, extra.socketId).catch(Logger.log)
     }
     return {version: __APP_VERSION__}
   },
-  async onNext(context, _id, payload, {contextValue}, result) {
+  async onNext(context, id, payload, {contextValue}, result) {
     const isSubscription = (payload as any).docId.startsWith('s')
     if (!isSubscription) {
       // Sync auth token changes from mutations back to the WS connection.
@@ -158,9 +180,11 @@ export const wsHandler = makeBehavior<{token?: string; docId?: string; sessionId
       if (
         mutationToken &&
         mutationToken !== initialToken &&
-        mutationToken !== context.extra.authToken
+        mutationToken !== context.extra.authToken &&
+        mutationToken.sub === context.extra.viewerId
       ) {
         context.extra.authToken = mutationToken
+        refreshSocketTeams(context.extra).catch(Logger.error)
       }
       return result
     }
@@ -174,37 +198,41 @@ export const wsHandler = makeBehavior<{token?: string; docId?: string; sessionId
     const jwt = notificationSub?.AuthTokenPayload?.id
     if (jwt) {
       const {extra} = context
-      const {resubscribe} = extra
+      // the new token gets a jti of its own, so an ended session must neither take it nor send it to its client
+      if (await checkBlacklistJWT(extra.authToken, true)) {
+        closeSessionSocket(extra, id)
+        throw makeSessionInvalidatedError()
+      }
       const nextAuthToken = new AuthToken(decode(jwt) as any)
       extra.authToken = (contextValue as ServerContext).authToken = nextAuthToken
-      // wait for other payloads to get flushed to the client before resubscribing
-      setTimeout(() => {
-        Object.keys(resubscribe).forEach((key) => {
-          resubscribe[key]!()
-        })
-      }, 1000)
+      refreshSocketTeams(extra).catch(Logger.error)
     } else if (notificationSub?.fieldName === 'InvalidateSessionsPayload') {
       // keyed on fieldName so a payload that fails to resolve, like a hard-deleted user's, still ends the session
-      throw new GraphQLError('Session invalidated', {
-        extensions: {
-          code: 'SESSION_INVALIDATED'
-        }
-      })
+      closeSessionSocket(context.extra, id)
+      throw makeSessionInvalidatedError()
     }
     return subResult
   },
-  onOperation: (ctx, id, payload, _args, result) => {
+  onOperation: (ctx, id, payload, {contextValue, document, operationName}, result) => {
+    if (!(id in ctx.subscriptions) || !(Symbol.asyncIterator in result)) return
+    const {extra} = ctx
+    const isSubscription = getOperationAST(document, operationName)?.operation === 'subscription'
+    const {_wsAuthTokenAtStart} = contextValue as {_wsAuthTokenAtStart: AuthToken}
+    if (isSubscription && _wsAuthTokenAtStart !== extra.authToken) {
+      // A restart skips a subscription that is still starting, so one that read a token the socket has since replaced
+      // restarts once graphql-ws has stored it, and only the restarted one is acknowledged.
+      // A reused id can leave graphql-ws holding a later start, so this one is also ended
+      setImmediate(() => {
+        extra.resubscribe[id]?.().catch(Logger.error)
+        if ('return' in result) result.return(undefined).catch(Logger.error)
+      })
+      return
+    }
     // graphql-ws has no message that acknowledges a subscribe, so like its author suggests (enisdenjo/graphql-ws#364),
     // a ping carries the client's ackId once the subscription is listening, ahead of its first next message
     const ackId = payload.extensions?.ackId
-    if (
-      typeof ackId !== 'string' ||
-      !(id in ctx.subscriptions) ||
-      !(Symbol.asyncIterator in result)
-    ) {
-      return
-    }
-    ctx.extra.socket.send(stringifyMessage({type: MessageType.Ping, payload: {ackId}}))
+    if (typeof ackId !== 'string') return
+    extra.socket.send(stringifyMessage({type: MessageType.Ping, payload: {ackId}}))
   },
   execute: (args) => {
     return (args as EnvelopedExecutionArgs).rootValue.execute(args)
@@ -215,6 +243,7 @@ export const wsHandler = makeBehavior<{token?: string; docId?: string; sessionId
     const {ip, authToken, socketId, sessionId, resubscribe} = extra
     const docId = extractPersistedOperationId(params as any)
     const query = await getPersistedOperation(docId!)
+    if (!query) return [makeUnknownOperationError()]
     const {schema, execute, subscribe, parse, contextFactory} = yoga.getEnveloped({
       ...ctx,
       // armor requires a docId to know this isn't an adhoc query
@@ -233,17 +262,32 @@ export const wsHandler = makeBehavior<{token?: string; docId?: string; sessionId
     if (isSubscription) {
       resubscribe[id] = async () => {
         const oldSub = ctx.subscriptions[id]
-        delete ctx.subscriptions[id]
+        // one that is still starting restarts in onOperation if the token changed. Removing it would end it without telling the client
         if (!oldSub || !('return' in oldSub)) return
-        await oldSub.return(undefined)
+        // Ending it doesn't stop an event it already pulled. Once that is sent, graphql-ws completes the id and frees
+        // it after onComplete, so a restart sent sooner would be completed and dropped along with it
+        const {promise: oldSubCompleted, resolve: onOldSubCompleted} =
+          Promise.withResolvers<boolean>()
+        const restart: SubscriptionRestart = {isCompletedByClient: false, onOldSubCompleted}
+        const subscriptionRestarts = (extra.socket.subscriptionRestarts ??= new Map())
+        subscriptionRestarts.set(id, restart)
+        delete ctx.subscriptions[id]
+        try {
+          await oldSub.return(undefined)
+          const canRestart = await oldSubCompleted
+          if (!canRestart) return
+          await new Promise((resolve) => setImmediate(resolve))
+        } finally {
+          subscriptionRestarts.delete(id)
+        }
+        if (ctx.extra.socket.closed || restart.isCompletedByClient) return
         const encoder = new TextEncoder()
         const arrayBuffer = encoder.encode(JSON.stringify({type: 'subscribe', id, payload: params}))
           .buffer as ArrayBuffer
-        // wait a tick for the old subscriptions to get removed before starting them again
-        await sleep(1)
-        if (!ctx.extra.socket.closed) {
-          wsHandler?.message?.(ctx.extra.socket, arrayBuffer, false)
-        }
+        // graphql-ws refuses it once the socket has closed
+        Promise.resolve(wsHandler.message?.(ctx.extra.socket, arrayBuffer, false)).catch(
+          Logger.error
+        )
       }
     } else {
       // subscribe functions don't need a dataloader since they just kickstart an async iterator
@@ -267,6 +311,7 @@ export const wsHandler = makeBehavior<{token?: string; docId?: string; sessionId
         authToken,
         socketId,
         sessionId,
+        eventIterators: extra.eventIterators,
         traceparent:
           typeof params.extensions?.traceparent === 'string'
             ? params.extensions.traceparent
@@ -286,8 +331,15 @@ export const wsHandler = makeBehavior<{token?: string; docId?: string; sessionId
     dataLoaders[id]?.dispose()
     delete dataLoaders[id]
     delete resubscribe[id]
+    extra.socket.subscriptionRestarts?.get(id)?.onOldSubCompleted(true)
     // graphql-ws sends the complete message after this returns, so the socket can close on the next tick
     if (extra.onIdle && Object.keys(dataLoaders).length === 0) setImmediate(extra.onIdle)
+  },
+  onError: (ctx, id) => {
+    const {resubscribe, socket} = ctx.extra
+    // the client treats an error as the end of the operation, so nothing may start it again
+    delete resubscribe[id]
+    socket.subscriptionRestarts?.get(id)?.onOldSubCompleted(false)
   },
   onDisconnect: async (ctx) => {
     const {extra} = ctx
@@ -312,11 +364,14 @@ export const wsHandler = makeBehavior<{token?: string; docId?: string; sessionId
         }
       })
     )
+    extra.eventIterators.forEach((iterator) => iterator.return())
     Object.values(extra.dataLoaders).forEach((dl) => dl.dispose())
     extra.dataLoaders = {}
     extra.resubscribe = {}
-    activeClients.delete(extra.socketId)
+    activeClients.delete(extra)
     extra.socket.closed = true
+    extra.socket.subscriptionRestarts?.forEach(({onOldSubCompleted}) => onOldSubCompleted(false))
+    handleSupportSocketEvent('close', authToken, extra.socketId).catch(Logger.log)
 
     // Wait for the notification subscription to unsubscribe
     // Don't do it in notificationSubscription because
@@ -331,6 +386,7 @@ export const wsHandler = makeBehavior<{token?: string; docId?: string; sessionId
       userIds.forEach(({userId}) => {
         publish(SubscriptionChannel.NOTIFICATION, userId, 'DisconnectSocketPayload', data)
       })
+      handleSupportSocketEvent('lastClose', authToken, extra.socketId).catch(Logger.log)
     }
   },
   onClose: (ctx, code) => {
@@ -367,9 +423,32 @@ wsHandler.open = (socket) => {
   openGraphQLSocket(socket)
 }
 
+const getCompletedOperationId = (message: ArrayBuffer) => {
+  try {
+    const clientMessage = parseMessage(Buffer.from(message).toString())
+    return clientMessage.type === MessageType.Complete ? clientMessage.id : undefined
+  } catch {
+    // graphql-ws closes the socket for a message it can't read
+    return undefined
+  }
+}
+
+const handleGraphQLMessage = wsHandler.message!
+wsHandler.message = (socket, message, isBinary) => {
+  const {subscriptionRestarts} = socket as Extra['socket']
+  // only a socket with a restart under way reads its messages twice
+  if (subscriptionRestarts?.size) {
+    const completedId = getCompletedOperationId(message)
+    const restart = completedId ? subscriptionRestarts.get(completedId) : undefined
+    if (restart) restart.isCompletedByClient = true
+  }
+  return handleGraphQLMessage(socket, message, isBinary)
+}
+
 // Hack because graphql-ws doesn't support a way to extract the IP address, so we override the upgrade method
 wsHandler.upgrade = async (res, req, context) => {
   if (rejectNonWebSocketUpgrade(res, req)) return
+  if (rejectCrossOriginRequest(res, req)) return
   // check isRefusingSockets here instead of the onConnect handler because onConnect can only send a 4403 FORBIDDEN
   // which is what we send when we want to invalidate a session (ie log them out)
   // Here, we want them to keep trying, and hopefully they get proxied to a different server that is not shutting down
@@ -411,17 +490,11 @@ wsHandler.upgrade = async (res, req, context) => {
   })
 
   const token = getAuthTokenFromCookie(headers['cookie'])
-  // previous clients send the token via the connectionParams in onConnect
-  // thus we should not reject them here atm. if the cookie is not present
-  //if (!(typeof token === 'string')) {
-  //  res.writeStatus('401 Unauthorized').end()
-  //  return
-  //}
   let freshToken: AuthToken | null = null
   if (typeof token === 'string') {
     const authToken = getVerifiedAuthToken(token)
     const viewerId = authToken?.sub
-    const [isBlacklistedJWT, user, tmsRows] =
+    const [isBlacklistedJWT, user, teamIds] =
       authToken && viewerId
         ? await Promise.all([
             checkBlacklistJWT(authToken),
@@ -431,14 +504,7 @@ wsHandler.upgrade = async (res, req, context) => {
               .where('id', '=', viewerId)
               .where('isRemoved', '=', false)
               .executeTakeFirst(),
-            getKysely()
-              .selectFrom('TeamMember')
-              .innerJoin('Team', 'Team.id', 'TeamMember.teamId')
-              .select('TeamMember.teamId')
-              .where('TeamMember.userId', '=', viewerId)
-              .where('TeamMember.isNotRemoved', '=', true)
-              .where('Team.isArchived', '=', false)
-              .execute()
+            getActiveTeamIds(viewerId)
           ])
         : ([true, null, []] as const)
 
@@ -446,17 +512,11 @@ wsHandler.upgrade = async (res, req, context) => {
       websocketConnectDuration.observe({outcome: 'abandoned'}, secondsSinceUpgrade(upgradeData))
       return
     }
-    if (!authToken || isBlacklistedJWT || !user) {
-      // We cannot reject here with a 401 because it will be swallowed by the browser and the client cannot distinguish it from other connection errors
-      // Let us reject after we've established the connection
-      // Setting an empty token here to not allow passing an additional token via the connectionParams in onConnect
-      upgradeData.authToken = {} as AuthToken
-    } else {
+    // We cannot reject here with a 401 because it will be swallowed by the browser and the client cannot distinguish it from other connection errors
+    // Without a token, onConnect rejects it once the connection is established
+    if (authToken && !isBlacklistedJWT && user) {
       upgradeData.user = user
-      freshToken = getFreshTokenIfNeeded(
-        authToken,
-        tmsRows.map((r) => r.teamId)
-      )
+      freshToken = getFreshTokenIfNeeded(authToken, teamIds)
       upgradeData.authToken = freshToken || authToken
     }
   }

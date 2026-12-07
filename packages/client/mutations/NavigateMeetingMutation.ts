@@ -13,7 +13,7 @@ import isInterruptingChickenPhase from '../utils/isInterruptingChickenPhase'
 import getBaseRecord from '../utils/relay/getBaseRecord'
 import safeProxy from '../utils/relay/safeProxy'
 import {setLocalStageAndPhase} from '../utils/relay/updateLocalStage'
-import {isViewerTyping} from '../utils/viewerTypingUtils'
+import {isViewerInTextField, isViewerTyping} from '../utils/viewerTypingUtils'
 import handleRemoveReflectionGroups from './handlers/handleRemoveReflectionGroups'
 import {snackOnError} from './handlers/snackOnError'
 
@@ -68,9 +68,11 @@ graphql`
               phaseType
               stages {
                 # the stage list is replaced wholesale and the viewer is navigated here
-                # immediately, so this payload cannot rely on the store already having
-                # the reflection group's data (e.g. reflections)
+                # immediately, so this payload must carry every field the meeting reads on
+                # these stages (e.g. the reflection group's reflections, the stage timer)
                 ...RetroDiscussPhase_stage
+                ...StageTimerControlStage
+                ...StageTimerDisplayStage
                 id
                 isComplete
                 isNavigable
@@ -125,12 +127,20 @@ export const navigateMeetingTeamUpdater: SharedUpdater<NavigateMeetingMutation_t
   const facilitatorStageId = safeProxy(meeting).getValue('facilitatorStageId')
   const oldMeeting = getBaseRecord(store, meetingId)
   if (!oldMeeting) return
-  if (viewerStageId === oldMeeting.facilitatorStageId) {
+  // everyone moves through a Team Health check on their own, on its page and in a retro that shows it
+  const isSelfPaced = meeting.getType() === 'TeamHealthMeeting'
+  if (!isSelfPaced && viewerStageId === oldMeeting.facilitatorStageId) {
     const viewerPhaseType = meeting
       .getLinkedRecord('localPhase')!
       .getValue('phaseType') as NewMeetingPhaseTypeEnum
+    // a teammate answering the retro's Team Health check stays put while in a text box, even before
+    // they type in it
+    const isInterruptingViewer =
+      viewerPhaseType === 'TEAM_HEALTH'
+        ? isViewerTyping() || isViewerInTextField()
+        : isInterruptingChickenPhase(viewerPhaseType) && isViewerTyping()
     if (
-      (!isInterruptingChickenPhase(viewerPhaseType) || !isViewerTyping()) &&
+      !isInterruptingViewer &&
       // if i have spotlight open, i don't want the facilitator to move me around
       !meeting.getValue('spotlightReflectionId')
     ) {

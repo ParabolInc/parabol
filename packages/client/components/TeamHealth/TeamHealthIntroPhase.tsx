@@ -1,23 +1,28 @@
 import graphql from 'babel-plugin-relay/macro'
-import dayjs from 'dayjs'
 import {useFragment} from 'react-relay'
 import type {TeamHealthIntroPhase_meeting$key} from '~/__generated__/TeamHealthIntroPhase_meeting.graphql'
+import type {TeamHealthIntroPhase_retroMeeting$key} from '~/__generated__/TeamHealthIntroPhase_retroMeeting.graphql'
 import {ArrowForward, MonitorHeart, Schedule} from '~/ui/icons'
 import useSetTeamHealthSpectateMutation from '../../mutations/useSetTeamHealthSpectateMutation'
 import {Button} from '../../ui/Button/Button'
 import {isNotNull} from '../../utils/predicates'
+import RetroTeamHealthStart from '../RetroTeamHealth/RetroTeamHealthStart'
 import CurrentTeamHealthStreak from './CurrentTeamHealthStreak'
+import getTeamHealthClosesAt from './getTeamHealthClosesAt'
 import {getTeamHealthRespondents} from './getTeamHealthRespondents'
 import TeamHealthProgress from './TeamHealthProgress'
 import TeamHealthReminderPrompt from './TeamHealthReminderPrompt'
 
 interface Props {
-  meeting: TeamHealthIntroPhase_meeting$key
+  // null in a retro while the team has no check to show
+  meeting: TeamHealthIntroPhase_meeting$key | null
   gotoStageId: (stageId: string) => void
+  // the retro the check shows in, if any
+  retroMeeting?: TeamHealthIntroPhase_retroMeeting$key
 }
 
 const TeamHealthIntroPhase = (props: Props) => {
-  const {meeting: meetingRef, gotoStageId} = props
+  const {meeting: meetingRef, gotoStageId, retroMeeting: retroMeetingRef} = props
   const meeting = useFragment(
     graphql`
       fragment TeamHealthIntroPhase_meeting on TeamHealthMeeting {
@@ -64,6 +69,18 @@ const TeamHealthIntroPhase = (props: Props) => {
     `,
     meetingRef
   )
+  const retroMeeting = useFragment(
+    graphql`
+      fragment TeamHealthIntroPhase_retroMeeting on RetrospectiveMeeting {
+        ...RetroTeamHealthStart_meeting
+      }
+    `,
+    retroMeetingRef ?? null
+  )
+  const [setSpectate] = useSetTeamHealthSpectateMutation()
+  if (!meeting) {
+    return retroMeeting ? <RetroTeamHealthStart meeting={retroMeeting} /> : null
+  }
   const {
     id: meetingId,
     respondentCount,
@@ -76,20 +93,13 @@ const TeamHealthIntroPhase = (props: Props) => {
     meetingMembers,
     phases
   } = meeting
-  const [setSpectate] = useSetTeamHealthSpectateMutation()
   const responsePhase = phases.find((phase) => phase.phaseType === 'TEAM_HEALTH_RESPONSE')
   const responseStages = responsePhase?.stages.filter(isNotNull) ?? []
   const firstResponseStageId = responseStages[0]?.id
   const resultStageId = phases
     .find((phase) => phase.phaseType === 'TEAM_HEALTH_RESULT')
     ?.stages.filter(isNotNull)[0]?.id
-  const respondents = getTeamHealthRespondents(team.teamMembers, meetingMembers).map(
-    (teamMember) => ({
-      userId: teamMember.userId,
-      preferredName: teamMember.user.preferredName,
-      picture: teamMember.user.picture
-    })
-  )
+  const respondents = getTeamHealthRespondents(team.teamMembers, meetingMembers)
   // the team lead collects the team's data, so they are the one who can sit the questions out
   const isLead = !!viewerMeetingMember?.teamMember.isLead
   const isSpectating = !!viewerMeetingMember?.isSpectating
@@ -120,7 +130,7 @@ const TeamHealthIntroPhase = (props: Props) => {
         {meetingSeriesId && scheduledEndTime && (
           <div className='mt-4 flex items-center gap-2 rounded-full bg-surface-well px-4 py-2 font-semibold text-fg-secondary text-sm'>
             <Schedule fontSize='small' />
-            Open until {dayjs(scheduledEndTime).format('ddd h:mm A')} · auto-reveals at close
+            Open until {getTeamHealthClosesAt(scheduledEndTime)} · auto-reveals at close
           </div>
         )}
         <TeamHealthReminderPrompt meeting={meeting} />

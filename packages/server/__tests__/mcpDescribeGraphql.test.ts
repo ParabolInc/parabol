@@ -51,7 +51,6 @@ test('describe_graphql lists the fields of a type too long for one answer and de
   expect(mutation.startsWith('type Mutation {\n')).toBe(true)
   expect(mutation).toContain('\n  createPage(teamId, parentPageId): CreatePagePayload!\n')
   expect(mutation).toContain('\n  createTask(newTask, area): CreateTaskPayload!\n')
-  expect(mutation).toMatch(/\n {2}autogroup\(meetingId\): AutogroupPayload! @deprecated\n/)
   expect(mutation).not.toContain('"""')
   expect(mutation).toMatch(
     /fields, too many to show in full\. Describe one as Mutation\.\w+ for its/

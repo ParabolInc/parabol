@@ -65,3 +65,63 @@ test('Single Retro can be named', async () => {
     }
   })
 })
+
+test('A retro with Team Health is among the team’s active meetings it returns', async () => {
+  const {userId, cookie} = await signUp()
+  const {id: teamId} = (await getUserTeams(userId))[0]
+  const settings = await sendPublic({
+    query: `
+      query TeamRetroSettings($teamId: ID!) {
+        viewer {
+          team(teamId: $teamId) {
+            meetingSettings(meetingType: retrospective) {
+              id
+            }
+          }
+        }
+      }
+    `,
+    variables: {teamId},
+    cookie
+  })
+  const settingsId = settings.data.viewer.team.meetingSettings.id
+  await sendPublic({
+    query: `
+      mutation EnableTeamHealth($settingsId: ID!) {
+        setMeetingSettings(settingsId: $settingsId, teamHealthEnabled: true) {
+          settings {
+            phaseTypes
+          }
+        }
+      }
+    `,
+    variables: {settingsId},
+    cookie
+  })
+  const newRetro = await sendPublic({
+    query: `
+      mutation StartRetrospectiveMutation($teamId: ID!) {
+        startRetrospective(teamId: $teamId) {
+          meeting {
+            id
+            phases {
+              phaseType
+            }
+          }
+          team {
+            activeMeetings {
+              id
+            }
+          }
+        }
+      }
+    `,
+    variables: {teamId},
+    cookie
+  })
+  const {meeting, team} = newRetro.data.startRetrospective
+  expect(meeting.phases.map(({phaseType}: {phaseType: string}) => phaseType)).toContain(
+    'TEAM_HEALTH'
+  )
+  expect(team.activeMeetings).toContainEqual({id: meeting.id})
+})

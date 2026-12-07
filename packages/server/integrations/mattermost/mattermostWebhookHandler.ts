@@ -6,6 +6,7 @@ import {getNewDataLoader} from '../../dataloader/getNewDataLoader'
 import uWSAsyncHandler from '../../graphql/uWSAsyncHandler'
 import parseBody from '../../parseBody'
 import getKysely from '../../postgres/getKysely'
+import {getUserById} from '../../postgres/queries/getUsersByIds'
 import encodeAuthToken from '../../utils/encodeAuthToken'
 
 const checkDigestError = (body: string, digest?: string | null) => {
@@ -118,11 +119,16 @@ const mattermostWebhookHandler = uWSAsyncHandler(async (res, req) => {
     }
     const {id: userId} = user
     const tms = await dataLoader.get('teamIdsByUserId').load(userId)
-    const authToken = encodeAuthToken(new AuthToken({sub: userId, tms}))
+    const authToken = new AuthToken({sub: userId, tms})
+    const reloadedUser = await getUserById(userId)
+    if (!reloadedUser || reloadedUser.isRemoved) {
+      res.writeStatus('401').end('Unknown user')
+      return
+    }
     res
       .writeStatus('200')
       .writeHeader('Content-Type', 'application/json')
-      .end(JSON.stringify({authToken}))
+      .end(JSON.stringify({authToken: encodeAuthToken(authToken)}))
   } finally {
     dataLoader.dispose()
   }

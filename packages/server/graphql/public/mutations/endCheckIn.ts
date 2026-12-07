@@ -1,9 +1,10 @@
 import {GraphQLError} from 'graphql'
 import {sql} from 'kysely'
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
-import {AGENDA_ITEMS, LAST_CALL} from 'parabol-client/utils/constants'
-import getMeetingPhase from 'parabol-client/utils/getMeetingPhase'
 import findStageById from 'parabol-client/utils/meetings/findStageById'
+import getEndMeetingEffects, {
+  type EndMeetingEffects
+} from 'parabol-client/utils/meetings/getEndMeetingEffects'
 import {positionAfter} from '../../../../client/shared/sortOrder'
 // TODO: TimelineEventCheckinComplete is from the deprecated /database directory
 import TimelineEventCheckinComplete from '../../../database/types/TimelineEventCheckinComplete'
@@ -19,9 +20,11 @@ import archiveTasksForDB from '../../../safeMutations/archiveTasksForDB'
 import removeSuggestedAction from '../../../safeMutations/removeSuggestedAction'
 import getPhase from '../../../utils/getPhase'
 import {Logger} from '../../../utils/Logger'
+import logError from '../../../utils/logError'
 import publish from '../../../utils/publish'
 import type {DataLoaderWorker} from '../../graphql'
 import isValid from '../../isValid'
+import claimMeetingEnd from '../../mutations/helpers/claimMeetingEnd'
 import gatherInsights from '../../mutations/helpers/gatherInsights'
 import {IntegrationNotifier} from '../../mutations/helpers/notifications/IntegrationNotifier'
 import removeEmptyTasks from '../../mutations/helpers/removeEmptyTasks'
@@ -110,7 +113,7 @@ const loadCheckInSummary = async (meeting: CheckInMeeting, dataLoader: DataLoade
 const resetTeamAfterCheckIn = async (
   meeting: CheckInMeeting,
   summary: Awaited<ReturnType<typeof loadCheckInSummary>>,
-  isKill: boolean,
+  {archivesDoneTasks, clearsAgenda}: EndMeetingEffects,
   dataLoader: DataLoaderWorker
 ) => {
   const {id: meetingId, teamId} = meeting
@@ -118,12 +121,12 @@ const resetTeamAfterCheckIn = async (
   const userIds = meetingMembers.map(({userId}) => userId)
   const pinnedAgendaItems = await getPinnedAgendaItems(teamId, dataLoader)
   await Promise.all([
-    isKill ? undefined : archiveTasksForDB(doneTasks, meetingId),
-    isKill
-      ? undefined
-      : clearAgendaItems(teamId, dataLoader).then(() =>
+    archivesDoneTasks ? archiveTasksForDB(doneTasks, meetingId) : undefined,
+    clearsAgenda
+      ? clearAgendaItems(teamId, dataLoader).then(() =>
           clonePinnedAgendaItems(pinnedAgendaItems, dataLoader)
-        ),
+        )
+      : undefined,
     updateTaskSortOrders(userIds, tasks)
   ])
 }
@@ -147,13 +150,14 @@ const endCheckIn: MutationResolvers['endCheckIn'] = async (_source, {meetingId},
   if (endedAt) throw new GraphQLError('Meeting already ended', {extensions: {code: 'CONFLICT'}})
 
   // RESOLUTION
+  await claimMeetingEnd(meetingId)
   const currentStageRes = findStageById(phases, facilitatorStageId)
   if (currentStageRes) {
     const {stage} = currentStageRes
     stage.isComplete = true
     stage.endAt = now
   }
-  const phase = getMeetingPhase(phases)
+  const endMeetingEffects = getEndMeetingEffects(meeting)
   const [insights, team, teamMembers, removedTaskIds] = await Promise.all([
     gatherInsights(meeting, dataLoader),
     dataLoader.get('teams').loadNonNull(teamId),
@@ -166,7 +170,6 @@ const endCheckIn: MutationResolvers['endCheckIn'] = async (_source, {meetingId},
   await pg
     .updateTable('NewMeeting')
     .set({
-      endedAt: now,
       phases: JSON.stringify(phases),
       usedReactjis: JSON.stringify(insights.usedReactjis),
       engagement: insights.engagement,
@@ -178,8 +181,7 @@ const endCheckIn: MutationResolvers['endCheckIn'] = async (_source, {meetingId},
     .execute()
   dataLoader.clearAll('newMeetings')
 
-  const isKill = !!(phase && ![AGENDA_ITEMS, LAST_CALL].includes(phase.phaseType))
-  const teamReset = resetTeamAfterCheckIn(meeting, summary, isKill, dataLoader)
+  const teamReset = resetTeamAfterCheckIn(meeting, summary, endMeetingEffects, dataLoader)
   const updatedTaskIds = [...tasks, ...doneTasks].map(({id}) => id)
 
   const events = teamMembers.map(
@@ -209,21 +211,30 @@ const endCheckIn: MutationResolvers['endCheckIn'] = async (_source, {meetingId},
   }
 
   const [page] = await Promise.all([
-    publishSummaryPage(meetingId, context, info, teamReset),
+    publishSummaryPage(meetingId, context, info, {
+      lastActivityAt: meeting.updatedAt,
+      isSeriesEnd: false,
+      contentReady: teamReset
+    }).catch((e) => {
+      logError(e instanceof Error ? e : new Error(`publishSummaryPage failed: ${e}`), {
+        tags: {meetingId, op: 'publishSummaryPage'}
+      })
+      return null
+    }),
     teamReset,
     pg.insertInto('TimelineEvent').values(events).execute(),
     removeTryCheckInSuggestedAction()
   ])
-  meeting.summaryPageId = page.id
+  if (page) meeting.summaryPageId = page.id
   const data = {
     meetingId,
     teamId,
-    isKill,
+    isKill: endMeetingEffects.isKill,
     updatedTaskIds,
     removedTaskIds
   }
   publish(SubscriptionChannel.TEAM, teamId, 'EndCheckInPayload', data, subOptions)
-  sendSummaryEmail(meetingId, page.id, context, info).catch(Logger.log)
+  if (page) sendSummaryEmail(meetingId, page.id, context, info).catch(Logger.log)
   IntegrationNotifier.endMeeting(dataLoader, meetingId, teamId).catch(Logger.log)
   meetingsEnded.inc({meeting_type: meeting.meetingType})
   return data

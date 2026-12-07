@@ -6,6 +6,7 @@ import {selectTeams} from '../postgres/select'
 import type {Team} from '../postgres/types'
 import type {TeamMeetingTemplate} from '../postgres/types/pg'
 import NullableDataLoader from './NullableDataLoader'
+import normalizeResults from './normalizeResults'
 import type RootDataLoader from './RootDataLoader'
 import type {RegisterDependsOn} from './RootDataLoader'
 
@@ -77,6 +78,26 @@ export const teamStatsByOrgId = (parent: RootDataLoader, dependsOn: RegisterDepe
         })
       )
       return teamStatsByOrgId
+    },
+    {
+      ...parent.dataLoaderOptions
+    }
+  )
+}
+
+// When each team last met: the end of its latest meeting, or the start of one still running.
+// One aggregate per batch, because loading every meeting a team ever held to find that date took seconds for large orgs
+export const lastMetAtByTeamId = (parent: RootDataLoader, dependsOn: RegisterDependsOn) => {
+  dependsOn('newMeetings')
+  return new DataLoader<string, Date | null, string>(
+    async (teamIds) => {
+      const lastMetAts = await getKysely()
+        .selectFrom('NewMeeting')
+        .select(({fn}) => ['teamId', fn.max(fn.coalesce('endedAt', 'createdAt')).as('lastMetAt')])
+        .where('teamId', 'in', teamIds)
+        .groupBy('teamId')
+        .execute()
+      return normalizeResults(teamIds, lastMetAts, 'teamId').map((team) => team?.lastMetAt ?? null)
     },
     {
       ...parent.dataLoaderOptions

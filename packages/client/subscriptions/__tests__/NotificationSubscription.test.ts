@@ -1,13 +1,19 @@
 import {
+  ConnectionHandler,
   commitLocalUpdate,
   createOperationDescriptor,
+  createReaderSelector,
   Environment,
   Network,
   Observable,
   RecordSource,
   Store
 } from 'relay-runtime'
+import NotificationContentPickerFragment from '../../__generated__/NotificationContentPicker_notification.graphql'
+import NotificationListRowFragment from '../../__generated__/NotificationListRow_notification.graphql'
+import NotificationSubscriptionArtifact from '../../__generated__/NotificationSubscription.graphql'
 import OrganizationsQuery from '../../__generated__/OrganizationsQuery.graphql'
+import PaymentRejectedContentFragment from '../../__generated__/PaymentRejectedContent_notification.graphql'
 import type Atmosphere from '../../Atmosphere'
 import NotificationSubscription from '../NotificationSubscription'
 
@@ -103,6 +109,84 @@ describe('NotificationSubscription', () => {
     const {organizations} = (snapshot.data as {viewer: {organizations: {id: string}[]}}).viewer
     expect(organizations.map(({id}) => id)).toEqual([ownOrg.id, joinedOrg.id])
     expect(snapshot.isMissingData).toBe(false)
+  })
+
+  it.each([
+    ['AddedNotification', 'addedNotification'],
+    ['UpdatedNotification', 'updatedNotification']
+  ])('keeps the unread count the server sends with %s', (fieldName, notificationField) => {
+    const atmosphere = createTestAtmosphere({
+      notificationSubscription: {
+        fieldName,
+        [fieldName]: {
+          [notificationField]: null,
+          user: {id: viewerId, unreadNotificationCount: 4}
+        }
+      }
+    })
+
+    NotificationSubscription(atmosphere, {}, {navigate: jest.fn()})
+
+    expect(atmosphere.getStore().getSource().get(viewerId)?.unreadNotificationCount).toBe(4)
+  })
+
+  it('puts an added notification first in the Inbox with everything its row reads', () => {
+    const paymentRejectedNotificationId = 'notification2'
+    const atmosphere = createTestAtmosphere({
+      notificationSubscription: {
+        fieldName: 'AddedNotification',
+        AddedNotification: {
+          addedNotification: {
+            __typename: 'NotifyPaymentRejected',
+            id: paymentRejectedNotificationId,
+            type: 'PAYMENT_REJECTED',
+            status: 'UNREAD',
+            createdAt: '2026-12-03T10:00:00.000Z',
+            brand: 'Visa',
+            last4: '4242',
+            organization: {
+              id: ownOrg.id,
+              name: ownOrg.name,
+              creditCard: {brand: 'Visa', last4: '4242'}
+            }
+          },
+          user: {id: viewerId, unreadNotificationCount: 1}
+        }
+      }
+    })
+    const inboxConnId = ConnectionHandler.getConnectionID(
+      viewerId,
+      'useInboxNotifications_notificationList'
+    )
+    commitLocalUpdate(atmosphere, (store) => {
+      const viewer = store.create(viewerId, 'User')
+      store.getRoot().setLinkedRecord(viewer, 'viewer')
+      const inboxConnection = store.create(inboxConnId, 'NotificationListConnection')
+      inboxConnection.setLinkedRecords([], 'edges')
+      viewer.setLinkedRecord(inboxConnection, inboxConnId.slice(`client:${viewerId}:`.length))
+    })
+
+    NotificationSubscription(atmosphere, {}, {navigate: jest.fn()})
+
+    const source = atmosphere.getStore().getSource()
+    const [firstEdgeId] = (source.get(inboxConnId)?.edges as {__refs: string[]}).__refs
+    expect(source.get(firstEdgeId!)?.node).toEqual({__ref: paymentRejectedNotificationId})
+    const subscriptionOwner = createOperationDescriptor(
+      NotificationSubscriptionArtifact,
+      {}
+    ).request
+    const rowFragments = [
+      NotificationListRowFragment,
+      NotificationContentPickerFragment,
+      PaymentRejectedContentFragment
+    ]
+    const missingDataByFragment = rowFragments.map((fragment) => [
+      fragment.name,
+      atmosphere.lookup(
+        createReaderSelector(fragment, paymentRejectedNotificationId, {}, subscriptionOwner)
+      ).isMissingData
+    ])
+    expect(missingDataByFragment).toEqual(rowFragments.map(({name}) => [name, false]))
   })
 
   it('skips a payload the server could not resolve, so later store updates still apply', () => {

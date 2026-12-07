@@ -12,13 +12,20 @@ import {logins} from '../../../metricsHandler'
 import {USER_PREFERRED_NAME_LIMIT} from '../../../postgres/constants'
 import getKysely from '../../../postgres/getKysely'
 import {getUserByEmail} from '../../../postgres/queries/getUsersByEmails'
+import {getUserById} from '../../../postgres/queries/getUsersByIds'
 import encodeAuthToken from '../../../utils/encodeAuthToken'
+import getRedis from '../../../utils/getRedis'
+import getSAMLEntityId from '../../../utils/getSAMLEntityId'
 import {isSingleTenantSSO} from '../../../utils/getSAMLURLFromEmail'
 import {getSSOMetadataFromURL} from '../../../utils/getSSOMetadataFromURL'
+import isSAMLAudience from '../../../utils/isSAMLAudience'
+import isSAMLResponseForConnection from '../../../utils/isSAMLResponseForConnection'
+import {Logger} from '../../../utils/Logger'
 import logError from '../../../utils/logError'
 import {annotateLogContext} from '../../../utils/requestLogContext'
 import {consumeSAMLMetadataChangeRequest} from '../../../utils/samlMetadataChangeRequest'
 import {samlXMLValidator} from '../../../utils/samlXMLValidator'
+import assertAccountNotRemoved from '../../mutations/helpers/assertAccountNotRemoved'
 import bootstrapNewUser from '../../mutations/helpers/bootstrapNewUser'
 import getSignOnURL from '../../public/mutations/helpers/SAMLHelpers/getSignOnURL'
 import type {SSORelayState} from '../../public/queries/SAMLIdP'
@@ -26,8 +33,45 @@ import type {MutationResolvers} from '../resolverTypes'
 import {generateIdenticon} from './helpers/generateIdenticon'
 import {shouldRefreshMetadata} from './helpers/shouldRefreshMetadata'
 
-const serviceProvider = samlify.ServiceProvider({})
+interface SAMLAssertionUse {
+  key: string
+  expiresAt: Date
+}
+
+// samlify checks for a replay before isSAMLResponseForConnection can run, so its cache only collects the
+// assertion, and consumeSAMLAssertion uses it up once the response is known to be for this connection
+const getServiceProvider = (assertionUses: SAMLAssertionUse[]) =>
+  samlify.ServiceProvider({
+    // every connection shares these settings, so isSAMLResponseForConnection checks the address instead
+    wantAudienceCheck: false,
+    replayCache: {
+      saveIfAbsent: (key, expiresAt) => {
+        assertionUses.push({key, expiresAt})
+        return true
+      }
+    }
+  })
 samlify.setSchemaValidator(samlXMLValidator)
+
+const consumeSAMLAssertion = async (assertionUse: SAMLAssertionUse | undefined) => {
+  if (!assertionUse) {
+    throw new GraphQLError('The SSO response was not checked for reuse', {
+      extensions: {code: 'INTERNAL_SERVER_ERROR'}
+    })
+  }
+  const {key, expiresAt} = assertionUse
+  const result = await getRedis()
+    .set(`samlAssertion:${key}`, '1', 'PXAT', expiresAt.getTime(), 'NX')
+    .catch((originalError) => {
+      throw new GraphQLError('Could not check if the SSO response was already used', {
+        originalError,
+        extensions: {code: 'INTERNAL_SERVER_ERROR'}
+      })
+    })
+  if (result !== 'OK') {
+    throw new GraphQLError('ERR_REPLAYED_ASSERTION', {extensions: {code: 'BAD_USER_INPUT'}})
+  }
+}
 
 const CLAIM_SPEC = {
   'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress': 'email',
@@ -125,7 +169,7 @@ const loginSAML: MutationResolvers['loginSAML'] = async (
     annotateLogContext({orgId})
   }
 
-  const shouldRefresh = shouldRefreshMetadata(doc)
+  const shouldRefresh = !newMetadataURL && shouldRefreshMetadata(doc)
   const fetchMetadataUrl = newMetadataURL || (shouldRefresh ? existingMetadataURL : null)
   if (fetchMetadataUrl) {
     console.log('Fetching new SAML metadata', {
@@ -144,10 +188,21 @@ const loginSAML: MutationResolvers['loginSAML'] = async (
       extensions: {code: 'NOT_FOUND'}
     })
   }
-  const idp = samlify.IdentityProvider({metadata})
+  let idp
+  try {
+    idp = samlify.IdentityProvider({metadata: metadata.trim()})
+  } catch (e) {
+    Logger.warn('Could not read SAML metadata', {
+      extras: {samlId: normalizedName, reason: String(e).slice(0, 200)}
+    })
+    throw new GraphQLError('Invalid metadata. It could not be read', {
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
+  }
+  const assertionUses: SAMLAssertionUse[] = []
   let loginResponse
   try {
-    loginResponse = await serviceProvider.parseLoginResponse(idp, 'post', {
+    loginResponse = await getServiceProvider(assertionUses).parseLoginResponse(idp, 'post', {
       body
     })
   } catch (e) {
@@ -162,6 +217,13 @@ const loginSAML: MutationResolvers['loginSAML'] = async (
   }
 
   const {extract} = loginResponse
+  if (!isSAMLResponseForConnection(extract, normalizedName)) {
+    throw new GraphQLError(
+      "This SSO response is for a different app or connection. Please check the ACS URL and Entity ID in your IdP's settings.",
+      {extensions: {code: 'FORBIDDEN'}}
+    )
+  }
+  await consumeSAMLAssertion(assertionUses[0])
   const attributes = extract.attributes ?? {}
   const nameID = extract.nameID!
   const normalizedAttributes = Object.fromEntries(
@@ -207,6 +269,7 @@ const loginSAML: MutationResolvers['loginSAML'] = async (
 
   const user = await getUserByEmailOrPersistentNameId(email, persistentNameId, domains)
   if (user instanceof Error) throw new GraphQLError(user.message, {extensions: {code: 'FORBIDDEN'}})
+  if (user) assertAccountNotRemoved(user)
 
   if (newMetadata) {
     // A metadata change is confirmed by the org admin who requested it signing in through the new IdP.
@@ -240,16 +303,28 @@ const loginSAML: MutationResolvers['loginSAML'] = async (
       .execute()
   }
 
+  if (!isSAMLAudience(extract, normalizedName)) {
+    Logger.warn('Accepted a SAML response with a different audience', {
+      extras: {
+        samlId: normalizedName,
+        audience: extract.audience,
+        entityId: getSAMLEntityId(normalizedName)
+      }
+    })
+  }
+
   if (user) {
     if (persistentNameId && !user.persistentNameId) {
       await pg.updateTable('User').set({persistentNameId}).where('id', '=', user.id).execute()
     }
     const tms = await dataLoader.get('teamIdsByUserId').load(user.id)
-    context.authToken = new AuthToken({sub: user.id, tms, rol: user.rol})
+    const authToken = new AuthToken({sub: user.id, tms, rol: user.rol})
+    assertAccountNotRemoved(await getUserById(user.id))
+    context.authToken = authToken
     logins.inc({method: 'saml'})
     return {
       userId: user.id,
-      authToken: encodeAuthToken(context.authToken),
+      authToken: encodeAuthToken(authToken),
       isNewUser: false
     }
   }

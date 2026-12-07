@@ -44,9 +44,7 @@ const AcceptTeamInvitationPayload: AcceptTeamInvitationPayloadResolvers = {
 
   teamLead: async ({teamLeadId}, _args, {dataLoader}) => {
     return teamLeadId ? dataLoader.get('users').loadNonNull(teamLeadId) : null
-  },
-
-  userErrors: () => []
+  }
 }
 
 export default AcceptTeamInvitationPayload

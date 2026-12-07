@@ -1,4 +1,5 @@
 import path from 'node:path'
+import getErrorFingerprint, {CLIENT_LOG_SERVICE} from '../getErrorFingerprint'
 import symbolicateClientStack from '../symbolicateClientStack'
 
 // fixtures/clientBuild holds terser's map for this minified bundle, built from packages/client/components/TeamList.tsx:
@@ -65,6 +66,52 @@ test('leaves frames it has no map for as they are', async () => {
     '    at load (https://action-files.parabol.co/production/build/..%2F..%2Fsecrets.js:1:1)',
     '    at missing (https://action-files.parabol.co/production/build/app_ffffffff.js:1:5)'
   ])
+})
+
+// app_1111aaaa.js and app_2222bbbb.js are two releases built from the sources in their maps. The second added formatTitle
+// above selectMeeting, so the throw moved down 4 lines and the minifier renamed selectMeeting from n to e
+const RELEASE_1_URL = 'https://action-files.parabol.co/production/build/app_1111aaaa.js'
+const RELEASE_2_URL = 'https://action-files.parabol.co/production/build/app_2222bbbb.js'
+const release1Throw = [
+  'Error: Meeting was null',
+  `    at n (${RELEASE_1_URL}:1:122)`,
+  `    at MeetingSelector (${RELEASE_1_URL}:1:203)`
+].join('\n')
+const release2Throw = [
+  'Error: Meeting was null',
+  `    at e (${RELEASE_2_URL}:1:55)`,
+  `    at MeetingSelector (${RELEASE_2_URL}:1:139)`
+].join('\n')
+
+const fingerprintClientError = async (name: string, message: string, stack: string) => {
+  const error = new Error(message)
+  error.name = name
+  error.stack = await symbolicateClientStack(name, message, stack, BUILD_DIR)
+  return getErrorFingerprint(CLIENT_LOG_SERVICE, error)
+}
+
+test("names a frame only from the source map, since the browser's name is the minifier's", async () => {
+  const stack = await symbolicateClientStack('Error', 'Meeting was null', release1Throw, BUILD_DIR)
+  expect(stack.split('\n')).toEqual([
+    'Error: Meeting was null',
+    '    at packages/client/components/MeetingSelector.tsx:2:23',
+    '    at selectMeeting (packages/client/components/MeetingSelector.tsx:7:10)'
+  ])
+})
+
+test('a throw keeps its fingerprint in the next release', async () => {
+  expect(await fingerprintClientError('Error', 'Meeting was null', release1Throw)).toBe(
+    await fingerprintClientError('Error', 'Meeting was null', release2Throw)
+  )
+})
+
+test('crashes reading the same property in different files have their own fingerprints', async () => {
+  const message = "Cannot read properties of undefined (reading 'length')"
+  const inTeamCount = [`TypeError: ${message}`, `    at countTeams (${RELEASE_1_URL}:1:40)`]
+  const inMeetingCount = [`TypeError: ${message}`, `    at countMeetings (${RELEASE_1_URL}:1:89)`]
+  expect(await fingerprintClientError('TypeError', message, inTeamCount.join('\n'))).not.toBe(
+    await fingerprintClientError('TypeError', message, inMeetingCount.join('\n'))
+  )
 })
 
 test('keeps a stack it cannot parse', async () => {

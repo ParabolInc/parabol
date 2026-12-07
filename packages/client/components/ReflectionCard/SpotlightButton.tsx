@@ -12,9 +12,10 @@ const SpotlightButton = (props: Props) => {
   return (
     <ReflectionCardButton
       className={cn(
-        'invisible absolute right-1 bottom-1 bg-surface-card hover:bg-surface-hover',
-        showSpotlight && 'visible'
+        'absolute right-1 bottom-1 bg-surface-group-card hover:bg-surface-hover',
+        !showSpotlight && 'invisible'
       )}
+      data-card-action
       aria-label='Find similar reflections'
       title='Find similar'
       {...rest}

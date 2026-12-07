@@ -1,6 +1,5 @@
 import graphql from 'babel-plugin-relay/macro'
 import {type PreloadedQuery, usePreloadedQuery} from 'react-relay'
-import type {Page_viewer$key} from '../../__generated__/Page_viewer.graphql'
 import type {PageEntryQuery} from '../../__generated__/PageEntryQuery.graphql'
 import Page from './Page'
 import {PageNoAccess} from './PageNoAccess'
@@ -16,17 +15,19 @@ graphql`
 `
 
 interface Props {
-  viewerRef: Page_viewer$key | null
   queryRef: PreloadedQuery<PageEntryQuery>
   isPublic?: boolean
   pageId: string
 }
 
 export const PageEntry = (props: Props) => {
-  const {viewerRef, queryRef, isPublic, pageId} = props
+  const {queryRef, isPublic, pageId} = props
   const query = usePreloadedQuery<PageEntryQuery>(
     graphql`
-      query PageEntryQuery($pageId: ID!) {
+      query PageEntryQuery($pageId: ID!, $isSignedIn: Boolean!) {
+        viewer @include(if: $isSignedIn) {
+          ...Page_viewer
+        }
         public {
           page(pageId: $pageId) {
             ...Page_page
@@ -38,8 +39,9 @@ export const PageEntry = (props: Props) => {
     queryRef
   )
 
-  const {page} = query.public
+  const {viewer, public: publicQuery} = query
+  const {page} = publicQuery
   const canAccess = page?.access.viewer || page?.access.public
   if (!canAccess) return <PageNoAccess pageId={pageId} />
-  return <Page pageRef={page} viewerRef={viewerRef} isPublic={isPublic} />
+  return <Page pageRef={page} viewerRef={viewer ?? null} isPublic={isPublic} />
 }

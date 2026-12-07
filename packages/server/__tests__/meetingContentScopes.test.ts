@@ -167,6 +167,23 @@ const MEETING_TASKS = `
   }
 `
 
+const taskLinkQuery = (field: string) => `
+  query TaskLink($meetingId: ID!) {
+    viewer {
+      meeting(meetingId: $meetingId) {
+        ... on TeamPromptMeeting {
+          tasks {
+            id
+            ${field} {
+              id
+            }
+          }
+        }
+      }
+    }
+  }
+`
+
 const REPLY_NOTIFICATIONS = `
   query ReplyNotifications {
     viewer {
@@ -382,4 +399,21 @@ test('a token without tasks:read gets FORBIDDEN on tasks reached through a meeti
   })
   const data = await send(MEETING_TASKS, {meetingId}, {bearerToken: withTasks})
   expect(data.viewer.meeting.tasks).toEqual([{id: expect.any(String), plaintextContent: TASK_TEXT}])
+})
+
+test('a token without tasks:read gets FORBIDDEN on the meeting, discussion and agenda item of a task', async () => {
+  const {owner, meetingId} = await setUpThread()
+  const withoutTasks = await createPersonalAccessToken(['USERS_READ', 'MEETINGS_READ'], {
+    cookie: owner.cookie
+  })
+
+  for (const field of ['meeting', 'discussion', 'agendaItem']) {
+    const res = await sendPublic({
+      query: taskLinkQuery(field),
+      variables: {meetingId},
+      bearerToken: withoutTasks
+    })
+    expectMissingScope(res, 'tasks:read', [])
+    expect(res.data.viewer.meeting.tasks).toEqual([{id: expect.any(String), [field]: null}])
+  }
 })

@@ -36,9 +36,6 @@ const subscription = graphql`
       AddTranscriptionBotPayload {
         ...AddTranscriptionBotMutation_meeting
       }
-      AutogroupPayload {
-        ...AutogroupMutation_meeting @relay(mask: false)
-      }
       ResetReflectionGroupsPayload {
         ...ResetReflectionGroupsMutation_meeting @relay(mask: false)
       }
@@ -123,6 +120,21 @@ const subscription = graphql`
       RevealTeamHealthVotesPayload {
         ...RevealTeamHealthVotesMutation_meeting @relay(mask: false)
       }
+      RetroTeamHealthCheckPayload {
+        meeting {
+          id
+          # the retro may now show a check, so everything it reads of one comes with it
+          ...RetroTeamHealthPhase_meeting
+          ...RetroMeetingSidebar_meeting
+          teamHealthMeeting {
+            viewerMeetingMember {
+              id
+            }
+            ...getTeamHealthDiscussionId_meeting
+            ...useTeamHealthCheckInRetro_meeting
+          }
+        }
+      }
       SetPhaseFocusPayload {
         ...SetPhaseFocusMutation_meeting @relay(mask: false)
       }
@@ -179,9 +191,6 @@ const subscription = graphql`
       }
       UpdateRetroMaxVotesPayload {
         ...UpdateRetroMaxVotesMutation_meeting @relay(mask: false)
-      }
-      UpdateMeetingTemplatePayload {
-        ...useUpdateMeetingTemplateMutation_meeting @relay(mask: false)
       }
       SetMeetingSettingsPayload {
         ...useSetMeetingSettingsMutation_payload @relay(mask: false)

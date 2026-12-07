@@ -27,7 +27,7 @@ const TaskWatermark = (props: Props) => {
   const {Icon, iconClassName} = getClientIntegration(service)
 
   return (
-    <div className='pointer-events-none absolute inset-0 z-10 overflow-hidden text-center align-middle opacity-20'>
+    <div className='pointer-events-none absolute inset-0 z-1 overflow-hidden text-center align-middle opacity-20'>
       <WatermarkSVG Icon={Icon} className={iconClassName} />
     </div>
   )

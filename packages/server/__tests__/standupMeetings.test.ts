@@ -3,10 +3,15 @@ import dayjs from 'dayjs'
 import MeetingSeriesId from 'parabol-client/shared/gqlIds/MeetingSeriesId'
 import TeamMemberId from 'parabol-client/shared/gqlIds/TeamMemberId'
 import {toDateTime} from 'parabol-client/shared/rruleUtil'
-import AuthToken from '../database/types/AuthToken'
 import getKysely from '../postgres/getKysely'
-import encodeAuthToken from '../utils/encodeAuthToken'
-import {sendPublic, signUp} from './common'
+import {
+  addTeammate,
+  getMeetingSettingsId,
+  sendPublic,
+  signUp,
+  subscribeToNotifications
+} from './common'
+import {waitForNotificationPayload} from './notificationFixtures'
 
 const ENTERPRISE_TEMPLATE_ID = 'enterpriseDailyStandupTemplate'
 const RRULE = `DTSTART;TZID=America/Toronto:20260520T070000
@@ -53,7 +58,6 @@ const START_TEAM_PROMPT = `
     startTeamPrompt(teamId: $teamId, rrule: $rrule) {
       meeting {
         id
-        meetingPrompt
         template {
           id
         }
@@ -213,30 +217,6 @@ const SELECT_TEMPLATE = `
   }
 `
 
-const authTokenFor = async (userId: string) => {
-  const teamMembers = await getKysely()
-    .selectFrom('TeamMember')
-    .select('teamId')
-    .where('userId', '=', userId)
-    .where('isNotRemoved', '=', true)
-    .execute()
-  return encodeAuthToken(new AuthToken({sub: userId, tms: teamMembers.map(({teamId}) => teamId)}))
-}
-
-const addTeammate = async (teamId: string) => {
-  const teammate = await signUp()
-  await getKysely()
-    .insertInto('TeamMember')
-    .values({
-      id: TeamMemberId.join(teamId, teammate.userId),
-      teamId,
-      userId: teammate.userId,
-      isLead: false
-    })
-    .execute()
-  return {...teammate, bearerToken: await authTokenFor(teammate.userId)}
-}
-
 const startStandup = async (
   auth: {cookie?: string; bearerToken?: string},
   teamId: string,
@@ -299,7 +279,6 @@ test('startTeamPrompt uses the team default template and freezes its prompts', a
     "What are you stuck on, what's holding you back?",
     'What are you planning to work on next?'
   ])
-  expect(meeting.meetingPrompt).toBe('What are you working on? What has been completed recently?')
 })
 
 test('startTeamPrompt uses the template selected for the team', async () => {
@@ -731,6 +710,40 @@ test('mentions notify when an answer becomes visible, never from a draft', async
   expect(afterEdit).toHaveLength(2)
 })
 
+test('an answer that mentions someone outside the team notifies only the teammate', async () => {
+  const {owner, meeting} = await startTemplatedStandup()
+  const [workingOn] = meeting.prompts
+  const teammate = await addTeammate(owner.teamId)
+  await joinMeeting({bearerToken: teammate.bearerToken}, meeting.id)
+  const outsider = await signUp()
+
+  await sendPublic({
+    query: UPSERT,
+    variables: {
+      meetingId: meeting.id,
+      promptId: workingOn.id,
+      content: paragraphWithMentions('Shipped the parser with ', [
+        {userId: teammate.userId, label: 'Teammate'},
+        {userId: outsider.userId, label: 'Outsider'}
+      ])
+    },
+    cookie: owner.cookie
+  })
+  const shared = await sendPublic({
+    query: SHARE,
+    variables: {meetingId: meeting.id},
+    cookie: owner.cookie
+  })
+
+  expect(shared.errors).toBeUndefined()
+  const meetingNotifications = await getKysely()
+    .selectFrom('Notification')
+    .select(['type', 'userId'])
+    .where('meetingId', '=', meeting.id)
+    .execute()
+  expect(meetingNotifications).toEqual([{type: 'RESPONSE_MENTIONED', userId: teammate.userId}])
+})
+
 test('a draft never leaves the meeting: the count and the summary page only see shared answers', async () => {
   const {owner, meeting} = await startTemplatedStandup()
   const [workingOn, stuckOn] = meeting.prompts
@@ -821,17 +834,17 @@ test('a draft cannot be reacted to until it is shared', async () => {
   expect(onShared.errors).toBeUndefined()
 })
 
-const UPDATE_MEETING_TEMPLATE = `
-  mutation UpdateMeetingTemplate(
+const SWITCH_MEETING_TEMPLATE = `
+  mutation SwitchMeetingTemplate(
+    $settingsId: ID!
     $meetingId: ID!
     $templateId: ID!
-    $applyToSeries: Boolean
     $clearTeamPromptResponses: Boolean
   ) {
-    updateMeetingTemplate(
+    setMeetingSettings(
+      settingsId: $settingsId
       meetingId: $meetingId
       templateId: $templateId
-      applyToSeries: $applyToSeries
       clearTeamPromptResponses: $clearTeamPromptResponses
     ) {
       meeting {
@@ -859,15 +872,18 @@ const cloneStandupTemplate = async (auth: {cookie: string}, teamId: string) => {
   return created.data.addPromptTemplate.template as {id: string; prompts: {id: string}[]}
 }
 
-const switchTemplate = (
-  auth: {cookie?: string; bearerToken?: string},
+const switchTemplate = async (
+  owner: {cookie: string; teamId: string},
   variables: {
     meetingId: string
     templateId: string
-    applyToSeries?: boolean
     clearTeamPromptResponses?: boolean
   }
-) => sendPublic({query: UPDATE_MEETING_TEMPLATE, variables, ...auth})
+) => {
+  const {cookie, teamId} = owner
+  const settingsId = await getMeetingSettingsId({cookie}, teamId, 'teamPrompt')
+  return sendPublic({query: SWITCH_MEETING_TEMPLATE, variables: {settingsId, ...variables}, cookie})
+}
 
 const discussionIdFor = async (meetingId: string, userId: string) => {
   const {phases} = await getKysely()
@@ -882,12 +898,9 @@ const discussionIdFor = async (meetingId: string, userId: string) => {
 test('a stand-up switches to a template made after it started and shows its questions', async () => {
   const {owner, meeting} = await startTemplatedStandup()
   const template = await cloneStandupTemplate({cookie: owner.cookie}, owner.teamId)
-  const res = await switchTemplate(
-    {cookie: owner.cookie},
-    {meetingId: meeting.id, templateId: template.id}
-  )
+  const res = await switchTemplate(owner, {meetingId: meeting.id, templateId: template.id})
   expect(res.errors).toBeUndefined()
-  const switched = res.data.updateMeetingTemplate.meeting
+  const switched = res.data.setMeetingSettings.meeting
   expect(switched.template.id).toBe(template.id)
   expect(switched.prompts.map(({id}: {id: string}) => id)).toEqual(
     template.prompts.map(({id}) => id)
@@ -925,17 +938,15 @@ test('switching refuses while anyone has an answer, then clears drafts on confir
     .execute()
   const template = await cloneStandupTemplate({cookie: owner.cookie}, owner.teamId)
 
-  const refused = await switchTemplate(
-    {cookie: owner.cookie},
-    {meetingId: meeting.id, templateId: template.id}
-  )
+  const refused = await switchTemplate(owner, {meetingId: meeting.id, templateId: template.id})
   expect(refused.errors?.[0]?.extensions?.code).toBe('CONFLICT')
   expect(refused.errors?.[0]?.extensions?.answeredCount).toBe(2)
 
-  const cleared = await switchTemplate(
-    {cookie: owner.cookie},
-    {meetingId: meeting.id, templateId: template.id, clearTeamPromptResponses: true}
-  )
+  const cleared = await switchTemplate(owner, {
+    meetingId: meeting.id,
+    templateId: template.id,
+    clearTeamPromptResponses: true
+  })
   expect(cleared.errors).toBeUndefined()
   const pg = getKysely()
   const remaining = await pg
@@ -963,7 +974,79 @@ test('switching refuses while anyone has an answer, then clears drafts on confir
   expect(teammateThread).toHaveLength(0)
 })
 
-test('applyToSeries changes the series template only when asked', async () => {
+const NOTIFICATION_COUNT_PAYLOADS = `
+  subscription NotificationCountPayloads {
+    notificationSubscription {
+      fieldName
+      SetNotificationStatusPayload { notifications { id } user { id unreadNotificationCount } }
+    }
+  }
+`
+
+test('clearing the answers sends the new count to the people they mentioned, and nobody else', async () => {
+  const {owner, meeting} = await startTemplatedStandup()
+  const [workingOn] = meeting.prompts
+  const teammate = await addTeammate(owner.teamId)
+  await joinMeeting({bearerToken: teammate.bearerToken}, meeting.id)
+  const bystander = await addTeammate(owner.teamId)
+  await joinMeeting({bearerToken: bystander.bearerToken}, meeting.id)
+  await sendPublic({
+    query: UPSERT,
+    variables: {
+      meetingId: meeting.id,
+      promptId: workingOn.id,
+      content: paragraphWithMention('Shipped the parser with ', teammate.userId, 'Teammate')
+    },
+    cookie: owner.cookie
+  })
+  await sendPublic({query: SHARE, variables: {meetingId: meeting.id}, cookie: owner.cookie})
+  const mentionRowsFor = (userId: string) =>
+    getKysely()
+      .selectFrom('Notification')
+      .select('status')
+      .where('userId', '=', userId)
+      .where('type', '=', 'RESPONSE_MENTIONED')
+      .execute()
+  expect(await mentionRowsFor(teammate.userId)).toEqual([{status: 'UNREAD'}])
+  const teammateSocket = await subscribeToNotifications(
+    teammate.bearerToken,
+    NOTIFICATION_COUNT_PAYLOADS
+  )
+  const bystanderSocket = await subscribeToNotifications(
+    bystander.bearerToken,
+    NOTIFICATION_COUNT_PAYLOADS
+  )
+  const template = await cloneStandupTemplate({cookie: owner.cookie}, owner.teamId)
+
+  const cleared = await switchTemplate(owner, {
+    meetingId: meeting.id,
+    templateId: template.id,
+    clearTeamPromptResponses: true
+  })
+
+  expect(cleared.errors).toBeUndefined()
+  const teammateCountPayload = await waitForNotificationPayload(
+    teammateSocket.waitFor,
+    'SetNotificationStatusPayload'
+  )
+  expect(teammateCountPayload).toEqual({
+    notifications: [],
+    user: {id: teammate.userId, unreadNotificationCount: 0}
+  })
+  expect(
+    await waitForNotificationPayload(
+      bystanderSocket.waitFor,
+      'SetNotificationStatusPayload',
+      () => true,
+      1000
+    )
+  ).toBeNull()
+  expect(await mentionRowsFor(teammate.userId)).toEqual([])
+  teammateSocket.socket.close()
+  bystanderSocket.socket.close()
+})
+
+test('switching a recurring stand-up’s template changes its series template too', async () => {
   const owner = await signUp()
   const {meeting, meetingSeries} = await startStandup(
     {cookie: owner.cookie},
@@ -978,26 +1061,19 @@ test('applyToSeries changes the series template only when asked', async () => {
         .where('id', '=', MeetingSeriesId.split(meetingSeries.id))
         .executeTakeFirstOrThrow()
     ).templateId
-  const first = await cloneStandupTemplate({cookie: owner.cookie}, owner.teamId)
-  const second = await cloneStandupTemplate({cookie: owner.cookie}, owner.teamId)
-
-  await switchTemplate({cookie: owner.cookie}, {meetingId: meeting.id, templateId: first.id})
+  const template = await cloneStandupTemplate({cookie: owner.cookie}, owner.teamId)
   expect(await seriesTemplateId()).toBe(ENTERPRISE_TEMPLATE_ID)
-  await switchTemplate(
-    {cookie: owner.cookie},
-    {meetingId: meeting.id, templateId: second.id, applyToSeries: true}
-  )
-  expect(await seriesTemplateId()).toBe(second.id)
+
+  const res = await switchTemplate(owner, {meetingId: meeting.id, templateId: template.id})
+  expect(res.errors).toBeUndefined()
+  expect(await seriesTemplateId()).toBe(template.id)
 })
 
 test('switching rejects a template from another org and an ended meeting', async () => {
   const {owner, meeting} = await startTemplatedStandup()
   const outsider = await signUp()
   const foreign = await cloneStandupTemplate({cookie: outsider.cookie}, outsider.teamId)
-  const foreignRes = await switchTemplate(
-    {cookie: owner.cookie},
-    {meetingId: meeting.id, templateId: foreign.id}
-  )
+  const foreignRes = await switchTemplate(owner, {meetingId: meeting.id, templateId: foreign.id})
   expect(foreignRes.errors?.[0]?.extensions?.code).toBe('NOT_FOUND')
 
   await sendPublic({
@@ -1006,10 +1082,7 @@ test('switching rejects a template from another org and an ended meeting', async
     cookie: owner.cookie
   })
   const own = await cloneStandupTemplate({cookie: owner.cookie}, owner.teamId)
-  const endedRes = await switchTemplate(
-    {cookie: owner.cookie},
-    {meetingId: meeting.id, templateId: own.id}
-  )
+  const endedRes = await switchTemplate(owner, {meetingId: meeting.id, templateId: own.id})
   expect(endedRes.errors?.[0]?.extensions?.code).toBe('CONFLICT')
 })
 
@@ -1185,3 +1258,90 @@ test('a template downscoped to another team cannot be selected or started', asyn
   const {meeting} = await startStandup({cookie: outsider.cookie}, outsider.teamId)
   expect(meeting.template.id).toBe(ENTERPRISE_TEMPLATE_ID)
 })
+
+const TEAM_STANDUP_COUNTS = `
+  subscription TeamStandupCounts {
+    teamSubscription {
+      fieldName
+      ShareTeamPromptResponsesPayload {
+        meeting { id responseCount }
+        responses { id userId sharedAt }
+      }
+      UpsertTeamPromptResponsePayload {
+        meeting { id responseCount }
+        teamPromptResponse { id userId sharedAt }
+      }
+    }
+  }
+`
+const teamFieldNameOf = (message: {payload?: any}) =>
+  message.payload?.data?.teamSubscription?.fieldName
+
+test('the team hears a shared standup answer and an emptied one, never a draft or an edit', async () => {
+  const {owner, meeting} = await startTemplatedStandup()
+  const teammate = await addTeammate(owner.teamId)
+  const {socket, waitFor} = await subscribeToNotifications(
+    teammate.bearerToken,
+    TEAM_STANDUP_COUNTS
+  )
+  const [workingOn] = meeting.prompts
+  const answer = (content: string) =>
+    sendPublic({
+      query: UPSERT,
+      variables: {meetingId: meeting.id, promptId: workingOn.id, content},
+      cookie: owner.cookie
+    })
+
+  await answer(paragraph('Closed 3 tickets'))
+  await sendPublic({query: SHARE, variables: {meetingId: meeting.id}, cookie: owner.cookie})
+  const firstCountEvent = await waitFor((message) =>
+    ['ShareTeamPromptResponsesPayload', 'UpsertTeamPromptResponsePayload'].includes(
+      teamFieldNameOf(message)
+    )
+  )
+  expect(teamFieldNameOf(firstCountEvent)).toBe('ShareTeamPromptResponsesPayload')
+  expect(firstCountEvent.payload.data.teamSubscription.ShareTeamPromptResponsesPayload).toEqual({
+    meeting: {id: meeting.id, responseCount: 1},
+    responses: [{id: expect.any(String), userId: owner.userId, sharedAt: expect.any(String)}]
+  })
+
+  await answer(paragraph('Closed 4 tickets'))
+  await answer(EMPTY_DOC)
+  const firstUpsertEvent = await waitFor(
+    (message) => teamFieldNameOf(message) === 'UpsertTeamPromptResponsePayload'
+  )
+  socket.close()
+  expect(firstUpsertEvent.payload.data.teamSubscription.UpsertTeamPromptResponsePayload).toEqual({
+    meeting: {id: meeting.id, responseCount: 0},
+    teamPromptResponse: {id: expect.any(String), userId: owner.userId, sharedAt: null}
+  })
+})
+
+test('sharing again with nothing new to share tells the team nothing', async () => {
+  const {owner, meeting} = await startTemplatedStandup()
+  const teammate = await addTeammate(owner.teamId)
+  const {socket, waitFor, messages} = await subscribeToNotifications(
+    teammate.bearerToken,
+    TEAM_STANDUP_COUNTS
+  )
+  const [workingOn] = meeting.prompts
+  const answer = (content: string) =>
+    sendPublic({
+      query: UPSERT,
+      variables: {meetingId: meeting.id, promptId: workingOn.id, content},
+      cookie: owner.cookie
+    })
+  const share = () =>
+    sendPublic({query: SHARE, variables: {meetingId: meeting.id}, cookie: owner.cookie})
+
+  await answer(paragraph('Closed 3 tickets'))
+  await share()
+  const secondShare = await share()
+  expect(secondShare.errors).toBeUndefined()
+  await answer(EMPTY_DOC)
+  await waitFor((message) => teamFieldNameOf(message) === 'UpsertTeamPromptResponsePayload')
+  socket.close()
+  expect(
+    messages.filter((message) => teamFieldNameOf(message) === 'ShareTeamPromptResponsesPayload')
+  ).toHaveLength(1)
+}, 60000)
