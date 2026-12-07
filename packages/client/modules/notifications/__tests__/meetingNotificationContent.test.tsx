@@ -62,13 +62,19 @@ test.each([
       involvement: 'ASSIGNEE',
       changeAuthor: {user: {preferredName: 'Sam Kim', picture: 'sam.png'}},
       team: {id: 'team1', name: 'C Team'},
-      task: {id: 'task1', tags: []}
+      task: {id: 'task1', tags: [], status: 'active'}
     },
     {
       messageText: 'Sam Kim assigned you a task on C Team',
       boldTexts: ['Sam Kim', 'C Team'],
       place: 'C Team',
-      action: {label: 'Open C Team’s tasks', href: '/team/team1/tasks'},
+      action: {
+        label: 'Open C Team’s tasks',
+        shortLabel: 'Open tasks',
+        wrapLabel: true,
+        href: '/team/team1/tasks'
+      },
+      resolvedLabel: undefined,
       avatar: {kind: 'person', picture: 'sam.png'}
     }
   ],
@@ -79,12 +85,17 @@ test.each([
       involvement: 'MENTIONEE',
       changeAuthor: {user: {preferredName: 'Sam Kim', picture: null}},
       team: {id: 'team1', name: 'C Team'},
-      task: {id: 'task1', tags: ['archived']}
+      task: {id: 'task1', tags: ['archived'], status: 'active'}
     },
     {
       messageText: 'Sam Kim mentioned you in a task on C Team',
       place: 'C Team',
-      action: {label: 'Open C Team’s tasks', href: '/team/team1/archive'}
+      action: {
+        label: 'Open C Team’s tasks',
+        shortLabel: 'Open tasks',
+        wrapLabel: true,
+        href: '/team/team1/archive'
+      }
     }
   ],
   [
@@ -96,7 +107,7 @@ test.each([
       team: {id: 'team1', name: 'C Team'},
       task: null
     },
-    {action: null}
+    {action: null, resolvedLabel: undefined}
   ],
   [
     'an anonymous discussion mention',
@@ -151,6 +162,51 @@ test.each([
     boldTexts: capturedNotification.boldTexts
   }).toMatchObject(expectedContent)
 })
+
+test('reads as marked done whoever marked it', () => {
+  mockFragmentData = {
+    involvement: 'ASSIGNEE',
+    changeAuthor: {user: {preferredName: 'Sam Kim', picture: null}},
+    team: {id: 'team1', name: 'C Team'},
+    task: {id: 'task1', tags: [], status: 'done'}
+  }
+  const {content} = captureNotificationContent((render) => (
+    <TaskInvolvesContent notification={{} as never}>{render}</TaskInvolvesContent>
+  ))
+  expect(content.resolvedLabel).toBe('Marked done')
+  expect(content.action).toEqual({
+    label: 'Open C Team’s tasks',
+    shortLabel: 'Open tasks',
+    wrapLabel: true,
+    href: '/team/team1/tasks'
+  })
+})
+
+test.each([
+  ['stuck', [], undefined, '/team/team1/tasks'],
+  ['future', [], undefined, '/team/team1/tasks'],
+  ['done', ['archived'], 'Marked done', '/team/team1/archive']
+])(
+  'reads as marked done only once the task is done (%s, tags %j)',
+  (status, tags, expectedResolvedLabel, expectedHref) => {
+    mockFragmentData = {
+      involvement: 'ASSIGNEE',
+      changeAuthor: {user: {preferredName: 'Sam Kim', picture: null}},
+      team: {id: 'team1', name: 'C Team'},
+      task: {id: 'task1', tags, status}
+    }
+    const {content} = captureNotificationContent((render) => (
+      <TaskInvolvesContent notification={{} as never}>{render}</TaskInvolvesContent>
+    ))
+    expect(content.resolvedLabel).toBe(expectedResolvedLabel)
+    expect(content.action).toEqual({
+      label: 'Open C Team’s tasks',
+      shortLabel: 'Open tasks',
+      wrapLabel: true,
+      href: expectedHref
+    })
+  }
+)
 
 const teamHealthReminderMeeting = {
   id: 'm1',

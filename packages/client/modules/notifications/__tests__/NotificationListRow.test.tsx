@@ -7,6 +7,7 @@ import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/t
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
 import {CALLOUT_TONE_STYLES} from '../../../tiptap/extensions/callout/calloutToneStyles'
 import sleep from '../../../utils/sleep'
+import getOpenTeamTasksAction from '../content/getOpenTeamTasksAction'
 import type {NotificationContent} from '../content/NotificationContent'
 import type {NotificationBurst} from '../groupNotificationBursts'
 import NotificationListRow from '../NotificationListRow'
@@ -179,6 +180,19 @@ test("draws an action's short label when it has one", async () => {
   })
   expect(metaLine.querySelector('.text-accent-strong')!.textContent).toBe('See Health responses')
   expect(metaLine.textContent).not.toContain('See Team Health responses')
+})
+
+test("a task notification's row says Open tasks, however long its team's name", async () => {
+  const longTeamName = 'The Extremely Long Platform Reliability Guild Team'
+  const {row, metaLine} = await renderRow({
+    content: {
+      ...openDiscussionContent,
+      place: longTeamName,
+      action: getOpenTeamTasksAction({id: 'team1', name: longTeamName}, [])
+    }
+  })
+  expect(metaLine.querySelector('.text-accent-strong')!.textContent).toBe('Open tasks')
+  expect(row.textContent).toContain(longTeamName)
 })
 
 test('the meta line names the time alone when the notification has no place', async () => {

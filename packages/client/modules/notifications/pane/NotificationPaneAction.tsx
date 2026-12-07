@@ -18,9 +18,15 @@ const NotificationPaneAction = ({notificationId, action}: Props) => {
   const markClicked = () => {
     execute({variables: {notificationId, status: 'CLICKED'}})
   }
+  const labelWrapClassName = action.wrapLabel && 'h-auto min-h-9 max-w-full whitespace-normal py-2'
   if ('href' in action) {
     return (
-      <Button asChild variant='dialogPrimary' size='md' className={focusOutlineClassName}>
+      <Button
+        asChild
+        variant='dialogPrimary'
+        size='md'
+        className={cn(focusOutlineClassName, labelWrapClassName)}
+      >
         <Link {...hrefOptions(action.href)} preload={false} onClick={markClicked}>
           {action.label}
         </Link>
@@ -32,7 +38,7 @@ const NotificationPaneAction = ({notificationId, action}: Props) => {
       variant='dialogPrimary'
       size='md'
       aria-disabled={hasActed}
-      className={cn(focusOutlineClassName, 'aria-disabled:opacity-50')}
+      className={cn(focusOutlineClassName, labelWrapClassName, 'aria-disabled:opacity-50')}
       onClick={() => {
         if (hasActed) return
         setHasActed(true)
