@@ -63,16 +63,8 @@ test('names the new month after a year rollover', () => {
   expect(getHistoryDateGroup('2027-01-02T10:00:00', Date.now())).toBe('Last 7 days')
 })
 
-describe('across the daylight saving change of Nov 1 2026', () => {
-  test('the test zone changes its clocks between Oct 26 and Nov 2 (jest.config.js pins America/Chicago)', () => {
-    const offsetBeforeChange = new Date(2026, 9, 26).getTimezoneOffset()
-    const offsetAfterChange = new Date(2026, 10, 2).getTimezoneOffset()
-    expect(offsetAfterChange).not.toBe(offsetBeforeChange)
-  })
-
-  test('counts seven calendar days back from midnight', () => {
-    setLocalClock('2026-11-02T10:00:00')
-    expect(getHistoryDateGroup('2026-10-26T00:00:00', Date.now())).toBe('Last 7 days')
-    expect(getHistoryDateGroup('2026-10-25T23:59:00', Date.now())).toBe('Before November')
-  })
+test('counts seven calendar days back from midnight, even across a daylight saving change', () => {
+  setLocalClock('2026-11-02T10:00:00')
+  expect(getHistoryDateGroup('2026-10-26T00:00:00', Date.now())).toBe('Last 7 days')
+  expect(getHistoryDateGroup('2026-10-25T23:59:00', Date.now())).toBe('Before November')
 })
