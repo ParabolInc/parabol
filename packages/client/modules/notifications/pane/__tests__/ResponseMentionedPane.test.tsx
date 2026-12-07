@@ -1,6 +1,7 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
 import type {ResponseMentionedPane_notification$key} from '../../../../__generated__/ResponseMentionedPane_notification.graphql'
 import type {ResponseMentionedPane_viewer$key} from '../../../../__generated__/ResponseMentionedPane_viewer.graphql'
+import {TEAM_UPDATES_COLUMN} from '../../../../components/TeamPrompt/structured/teamUpdatesLayout'
 import ResponseMentionedPane from '../ResponseMentionedPane'
 import setUpPaneInRouter from './setUpPaneInRouter'
 
@@ -145,6 +146,7 @@ test('shows their shared answers and a box that comments on their answer', async
     '/meet/meeting1/responses?responseId=response1'
   )
   expect(replyBox()).not.toBeNull()
+  expect(replyBox()!.parentElement!.className).toBe(TEAM_UPDATES_COLUMN)
   expect(mockComposerProps!.replyTarget).toBeNull()
   expect(mockComposerProps!.discussion).toBe(leeStage.discussion)
   expect(mockComposerProps!.viewer).toBe(viewer)
@@ -187,6 +189,7 @@ test('offers no reply box to someone not in the stand-up yet', async () => {
   expect(replyBox()).toBeNull()
   expect(mockComposerProps).toBeNull()
   expect(noteLine()!.textContent).toBe('Reply once you’ve joined Daily Standup.')
+  expect(noteLine()!.closest('p')!.parentElement!.className).toBe(TEAM_UPDATES_COLUMN)
 })
 
 test('keeps the reply box after the stand-up ends', async () => {

@@ -4,6 +4,7 @@ import {lazy, Suspense, useRef} from 'react'
 import {useFragment} from 'react-relay'
 import type {ResponseMentionedPane_notification$key} from '../../../__generated__/ResponseMentionedPane_notification.graphql'
 import type {ResponseMentionedPane_viewer$key} from '../../../__generated__/ResponseMentionedPane_viewer.graphql'
+import {TEAM_UPDATES_COLUMN} from '../../../components/TeamPrompt/structured/teamUpdatesLayout'
 import getStandupResponseHref from '../../../utils/meetings/getStandupResponseHref'
 import getReplyAvailability from './getReplyAvailability'
 import getResponseStage from './getResponseStage'
@@ -101,17 +102,20 @@ const ResponseMentionedPane = ({notification: notificationRef, viewer: viewerRef
           editorRef={editorRef}
           discussionHref={getStandupResponseHref(meeting.id, response.id)}
         />
-        {stage &&
-          (availability === 'open' ? (
-            <NotificationReplyComposer
-              discussion={stage.discussion}
-              viewer={viewer}
-              replyTarget={null}
-              editorRef={editorRef}
-            />
-          ) : (
-            <NotificationReplyClosedNote availability={availability} meetingName={meeting.name} />
-          ))}
+        {stage && (
+          <div className={TEAM_UPDATES_COLUMN}>
+            {availability === 'open' ? (
+              <NotificationReplyComposer
+                discussion={stage.discussion}
+                viewer={viewer}
+                replyTarget={null}
+                editorRef={editorRef}
+              />
+            ) : (
+              <NotificationReplyClosedNote availability={availability} meetingName={meeting.name} />
+            )}
+          </div>
+        )}
       </Suspense>
     </NotificationGenericPane>
   )
