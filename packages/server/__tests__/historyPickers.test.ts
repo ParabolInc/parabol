@@ -2,7 +2,7 @@ import ms from 'ms'
 import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
 import {CipherId} from '../utils/CipherId'
-import {createPage, sendPublic, signUp} from './common'
+import {acceptTeamInvitation, createPage, sendPublic, signUp} from './common'
 import {createPersonalAccessToken} from './mcpClient'
 import {
   ADD_TEAM,
@@ -11,6 +11,7 @@ import {
   joinNewTeam,
   removeMember,
   send,
+  startTeamPrompt,
   type TestUser
 } from './notificationFixtures'
 
@@ -36,11 +37,11 @@ type HistoryTeam = {id: string; name: string; isArchived: boolean; isViewerOnTea
 const historyTeamsOf = async (user: TestUser): Promise<HistoryTeam[]> =>
   (await send(HISTORY_TEAMS, {}, {cookie: user.cookie})).viewer.historyTeams
 
-const addTeam = async (owner: TestUser, name: string, invitees: string[] = []) =>
+const addTeam = async (owner: TestUser, name: string, invitees: string[] = [], isPublic = false) =>
   (
     await send(
       ADD_TEAM,
-      {newTeam: {name, orgId: owner.orgId, isPublic: false}, invitees},
+      {newTeam: {name, orgId: owner.orgId, isPublic}, invitees},
       {cookie: owner.cookie}
     )
   ).addTeam.team.id as string
@@ -62,6 +63,96 @@ test('lists current, then archived, then left teams', async () => {
     isViewerOnTeam: false
   })
   expect(historyTeams.find(({id}) => id === archivedTeamId)).toMatchObject({isArchived: true})
+})
+
+const HISTORY_TEAM_DETAILS = `
+  query HistoryTeamDetails {
+    viewer {
+      historyTeams {
+        id
+        name
+        lastMetAt
+        scales {
+          id
+        }
+      }
+    }
+  }
+`
+
+const historyTeamFieldQuery = (fieldName: string) => `
+  query HistoryTeamField {
+    viewer {
+      historyTeams {
+        id
+        ${fieldName}
+      }
+    }
+  }
+`
+
+type HistoryTeamDetails = {
+  id: string
+  name: string
+  lastMetAt: string | null
+  scales: {id: string}[]
+}
+
+const teamDetailsOf = async (user: TestUser, teamId: string): Promise<HistoryTeamDetails> =>
+  (await send(HISTORY_TEAM_DETAILS, {}, {cookie: user.cookie})).viewer.historyTeams.find(
+    ({id}: HistoryTeamDetails) => id === teamId
+  )
+
+const teamFieldOf = async (user: TestUser, teamId: string, fieldName: string) => {
+  const res = await sendPublic({query: historyTeamFieldQuery(fieldName), cookie: user.cookie})
+  const teams: Record<string, unknown>[] = res.data?.viewer?.historyTeams ?? []
+  return {value: teams.find(({id}) => id === teamId)?.[fieldName], errors: res.errors ?? []}
+}
+
+test('a private team you left shows its name, while its members read how it works', async () => {
+  const viewer = await signUp()
+  const owner = await signUp()
+  const {teamId, teammate} = await joinNewTeam(owner, viewer)
+  await getKysely().updateTable('Team').set({isPublic: false}).where('id', '=', teamId).execute()
+  await startTeamPrompt({...owner, teamId})
+  await removeMember({...owner, teamId}, teammate)
+
+  const memberDetails = await teamDetailsOf(owner, teamId)
+  const formerMemberDetails = await teamDetailsOf(viewer, teamId)
+
+  expect(memberDetails.lastMetAt).toEqual(expect.any(String))
+  expect(memberDetails.scales.length).toBeGreaterThan(0)
+  expect(formerMemberDetails).toEqual({
+    id: teamId,
+    name: memberDetails.name,
+    lastMetAt: null,
+    scales: []
+  })
+  for (const fieldName of ['autoJoin', 'createdAt', 'isPublic']) {
+    const memberField = await teamFieldOf(owner, teamId, fieldName)
+    const formerMemberField = await teamFieldOf(viewer, teamId, fieldName)
+    expect(memberField).toEqual({value: expect.anything(), errors: []})
+    expect(formerMemberField.errors[0]).toMatchObject({
+      extensions: {code: 'FORBIDDEN'},
+      path: ['viewer', 'historyTeams', expect.any(Number), fieldName]
+    })
+  }
+})
+
+test('a public team you left reads as it does for the rest of its organization', async () => {
+  const viewer = await signUp()
+  const owner = await signUp()
+  const teamId = await addTeam(owner, `Team ${generateUID()}`, [viewer.email], true)
+  const teammate = await acceptTeamInvitation(teamId, viewer)
+  await removeMember({...owner, teamId}, teammate)
+
+  expect((await teamDetailsOf(viewer, teamId)).scales.length).toBeGreaterThan(0)
+  for (const fieldName of ['autoJoin', 'createdAt', 'isPublic']) {
+    expect(await teamFieldOf(viewer, teamId, fieldName)).toEqual({
+      value: expect.anything(),
+      errors: []
+    })
+  }
 })
 
 test('teams of one kind are ordered by name, ignoring case', async () => {

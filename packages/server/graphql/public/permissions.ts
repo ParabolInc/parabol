@@ -13,6 +13,7 @@ import isAuthenticated from './rules/isAuthenticated'
 import isEnvVarTrue from './rules/isEnvVarTrue'
 import {isMeetingFacilitator} from './rules/isMeetingFacilitator'
 import {isMeetingMember} from './rules/isMeetingMember'
+import {isNotFormerTeamMember} from './rules/isNotFormerTeamMember'
 import {isNotImpersonating} from './rules/isNotImpersonating'
 import {isNotificationOwner} from './rules/isNotificationOwner'
 import {isNull} from './rules/isNull'
@@ -61,6 +62,20 @@ const isOnUserOrg = redactUnless(
 )
 const isOnTeamOrg = redactUnless(
   or(isSuperUser, isTeamMember<'Team.id'>('source.id'), isViewerOnOrg<'Team.orgId'>('source.orgId'))
+)
+const hasNotLeftPrivateTeam = or(
+  isTrue<'Team.isPublic'>('source.isPublic'),
+  isNotFormerTeamMember<'Team.id'>('source.id')
+)
+const isOnTeamOrgUnlessLeft = redactUnless(
+  or(
+    isSuperUser,
+    isTeamMember<'Team.id'>('source.id'),
+    and(isViewerOnOrg<'Team.orgId'>('source.orgId'), hasNotLeftPrivateTeam)
+  )
+)
+const canReadTeamScales = redactUnless(
+  or(isSuperUser, isTeamMember<'Team.id'>('source.id'), hasNotLeftPrivateTeam)
 )
 const canAdministerTeam = or(
   isSuperUser,
@@ -729,19 +744,20 @@ const permissionMap: PermissionMap<Resolvers> = {
   // The rest of the org also gets the billing basics, and an org leader can administer its members.
   // Everything that describes how the team works is for the team. So is viewerTeamMember, because it
   // leads to the team's tasks and meetings. scale/scales stay open because the activity library
-  // reads them off MeetingTemplate.team for org- & public-scoped templates.
+  // reads them off MeetingTemplate.team for org- & public-scoped templates. Someone who left a private
+  // team keeps only its identity and, while on its org, the billing basics.
   Team: {
     '*': redactUnless(or(isSuperUser, isTeamMember<'Team.id'>('source.id'))),
-    autoJoin: isOnTeamOrg,
+    autoJoin: isOnTeamOrgUnlessLeft,
     billingTier: isOnTeamOrg,
-    createdAt: isOnTeamOrg,
+    createdAt: isOnTeamOrgUnlessLeft,
     id: allow,
     isArchived: allow,
     isOrgAdmin: allow,
-    isPublic: isOnTeamOrg,
+    isPublic: isOnTeamOrgUnlessLeft,
     isViewerLead: allow,
     isViewerOnTeam: allow,
-    lastMetAt: isOnTeamOrg,
+    lastMetAt: isOnTeamOrgUnlessLeft,
     massInvitation: or(
       // TODO or rules run in parallel, make it go in serial since org_admin check is rare
       isTeamMember<'Team.massInvitation'>('source.id'),
@@ -750,8 +766,8 @@ const permissionMap: PermissionMap<Resolvers> = {
     name: allow,
     orgId: allow,
     organization: isViewerOnOrg<'Team.organization'>('source.orgId'),
-    scale: allow,
-    scales: allow,
+    scale: canReadTeamScales,
+    scales: canReadTeamScales,
     tasks: canAdministerTeam,
     teamLead: or(
       isTeamMember<'Team.teamLead'>('source.id'),
