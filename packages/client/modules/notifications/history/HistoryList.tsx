@@ -30,8 +30,8 @@ const HistoryList = ({historyRows, selectedId, isWide}: Props) => {
       {rows.length === 0 && (
         <p className='break-words p-6 text-center text-fg-secondary text-sm'>Nothing here yet</p>
       )}
-      {sections.map(({label, rows: sectionRows}) => (
-        <NotificationsListSection key={getNotificationRowKey(sectionRows[0]!)} heading={label}>
+      {sections.map(({key, label, rows: sectionRows}) => (
+        <NotificationsListSection key={key} heading={label}>
           {sectionRows.map((row) => (
             <li key={getNotificationRowKey(row)}>
               {row.kind === 'meeting' ? (

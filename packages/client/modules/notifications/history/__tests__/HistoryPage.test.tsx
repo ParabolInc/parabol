@@ -102,6 +102,20 @@ test('from the Inbox, clicking the History tab lands with focus on the History t
   expect(document.activeElement).toBe(historyTab)
 })
 
+test('clicking the selected History tab stays put, with nothing picked', async () => {
+  const {router} = await renderAt('/notifications/history')
+  const {href, state} = router.state.location
+  const historyLength = router.history.length
+  await act(async () => {
+    getTab('History').click()
+    await sleep(10)
+  })
+  expect(router.state.location.href).toBe(href)
+  expect(router.state.location.state).toEqual(state)
+  expect(router.history.length).toBe(historyLength)
+  expect(container.textContent).toContain('Pick anything on the left to see it here.')
+})
+
 test('arriving at History some other way leaves focus alone', async () => {
   await renderAt('/notifications/history')
   expect(getTab('History').getAttribute('aria-selected')).toBe('true')

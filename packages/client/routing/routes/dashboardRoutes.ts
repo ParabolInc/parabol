@@ -121,7 +121,6 @@ export const notificationsRoute = createRoute({
       )
   )
 })
-// Outside the team route, whose query sends people without access to the team elsewhere
 export const notificationsHistoryRoute = createRoute({
   getParentRoute: () => dashboardLayoutRoute,
   path: 'notifications/history',
@@ -146,6 +145,7 @@ export const notificationsHistoryRoute = createRoute({
       )
   )
 })
+// Outside the team route, whose query sends people without access to the team elsewhere
 export const requestToJoinTeamRoute = createRoute({
   getParentRoute: () => dashboardLayoutRoute,
   path: 'team/$teamId/requestToJoin',

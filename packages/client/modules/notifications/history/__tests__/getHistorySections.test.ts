@@ -33,9 +33,9 @@ test('cuts rows into sections in the order the groups come', () => {
     now
   )
   expect(sections).toEqual([
-    {label: 'Today', rows: [mentionThisMorning, retroThisMorning]},
-    {label: 'Last 7 days', rows: [standupYesterday, removalLastWeek]},
-    {label: 'Before November', rows: [retroInOctober]}
+    {key: 'Today-0', label: 'Today', rows: [mentionThisMorning, retroThisMorning]},
+    {key: 'Last 7 days-0', label: 'Last 7 days', rows: [standupYesterday, removalLastWeek]},
+    {key: 'Before November-0', label: 'Before November', rows: [retroInOctober]}
   ])
 })
 
@@ -52,8 +52,20 @@ test('starts a new section when a label comes back after another', () => {
   const mentionLaterToday = makeNotificationRow('n3', '2026-11-26T07:00:00')
   const sections = getHistorySections([retroThisMorning, standupYesterday, mentionLaterToday], now)
   expect(sections).toEqual([
-    {label: 'Today', rows: [retroThisMorning]},
-    {label: 'Last 7 days', rows: [standupYesterday]},
-    {label: 'Today', rows: [mentionLaterToday]}
+    {key: 'Today-0', label: 'Today', rows: [retroThisMorning]},
+    {key: 'Last 7 days-0', label: 'Last 7 days', rows: [standupYesterday]},
+    {key: 'Today-1', label: 'Today', rows: [mentionLaterToday]}
   ])
+})
+
+test('a row added at the top of a section keeps its key', () => {
+  const mentionJustNow = makeNotificationRow('n4', '2026-11-26T14:00:00')
+  const keysBefore = getHistorySections([retroThisMorning, standupYesterday], now).map(
+    ({key}) => key
+  )
+  const keysAfter = getHistorySections(
+    [mentionJustNow, retroThisMorning, standupYesterday],
+    now
+  ).map(({key}) => key)
+  expect(keysAfter).toEqual(keysBefore)
 })

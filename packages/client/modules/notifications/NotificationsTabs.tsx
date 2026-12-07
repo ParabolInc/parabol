@@ -48,7 +48,7 @@ const NotificationsTabs = ({selectedTab, unreadCount, selectedTabRef}: Props) =>
         ref={isInboxSelected ? tabRef : undefined}
         to='/notifications'
         search={isInboxSelected ? true : {}}
-        state={{notificationsTabFocus: true}}
+        state={isInboxSelected ? true : {notificationsTabFocus: true}}
         activeProps={{}}
         role='tab'
         id={INBOX_TAB_ID}
@@ -69,7 +69,7 @@ const NotificationsTabs = ({selectedTab, unreadCount, selectedTabRef}: Props) =>
         ref={isInboxSelected ? undefined : tabRef}
         to='/notifications/history'
         search={isInboxSelected ? {} : true}
-        state={{notificationsTabFocus: true}}
+        state={isInboxSelected ? {notificationsTabFocus: true} : true}
         activeProps={{}}
         role='tab'
         id={HISTORY_TAB_ID}

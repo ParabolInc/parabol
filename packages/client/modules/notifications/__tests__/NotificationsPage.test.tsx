@@ -443,6 +443,24 @@ test.each(['/meetings', '/team/team1'])(
   }
 )
 
+test('clicking the selected Inbox tab on a wide page with nothing picked does nothing', async () => {
+  const {router} = await renderPage({isWide: true, notifications: readNotifications})
+  await changeInbox(mixedNotifications)
+  expect(router.state.location.href).toBe('/notifications')
+  const historyLength = router.history.length
+  const locationState = router.state.location.state
+  const inboxTab = container.querySelector<HTMLElement>('#notifications-inbox-tab')!
+  await clickAndSettle(inboxTab)
+  await act(async () => {
+    await sleep(READ_DWELL_MS + 50)
+  })
+  expect(router.state.location.href).toBe('/notifications')
+  expect(router.history.length).toBe(historyLength)
+  expect(router.state.location.state).toEqual(locationState)
+  expect(mockPaneMounts).toEqual([])
+  expect(mockExecute).not.toHaveBeenCalled()
+})
+
 test('leaving the bare page while wide and unread lands on the next page and selects nothing', async () => {
   const {router} = await renderPage({isWide: true, notifications: readNotifications})
   await changeInbox(mixedNotifications)

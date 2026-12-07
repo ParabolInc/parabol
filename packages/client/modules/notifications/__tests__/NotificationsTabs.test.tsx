@@ -117,11 +117,44 @@ test('with History selected, only History is selected, in the tab order and cont
   expect(inboxTab.hasAttribute('aria-controls')).toBe(false)
 })
 
-test('a tab says it is selected, never that it is the current page', async () => {
-  const {inboxTab, historyTab} = await renderTabs({selectedTab: 'inbox'})
-  expect(inboxTab.hasAttribute('aria-current')).toBe(false)
-  expect(historyTab.hasAttribute('aria-current')).toBe(false)
-  expect(inboxTab.classList.contains('active')).toBe(false)
+test.each(['inbox', 'history'] as const)(
+  'with %s selected, a tab says it is selected, never that it is the current page',
+  async (selectedTab) => {
+    const {inboxTab, historyTab} = await renderTabs({selectedTab})
+    for (const tab of [inboxTab, historyTab]) {
+      expect(tab.hasAttribute('aria-current')).toBe(false)
+      expect(tab.classList.contains('active')).toBe(false)
+    }
+  }
+)
+
+test.each([
+  {selectedTab: 'inbox', initialSearch: '?q=maya&about=team&teamId=t1'},
+  {selectedTab: 'history', initialSearch: ''}
+] as const)(
+  'clicking the selected $selectedTab tab stays put, adding no history entry',
+  async ({selectedTab, initialSearch}) => {
+    const {router, inboxTab, historyTab} = await renderTabs({selectedTab, initialSearch})
+    const selectedTabLink = selectedTab === 'inbox' ? inboxTab : historyTab
+    const {href, state} = router.state.location
+    const historyLength = router.history.length
+    await act(async () => {
+      selectedTabLink.click()
+      await sleep(10)
+    })
+    expect(router.state.location.href).toBe(href)
+    expect(router.state.location.state).toEqual(state)
+    expect(router.history.length).toBe(historyLength)
+  }
+)
+
+test('the tab that switches pages asks the next page to focus its tab', async () => {
+  const {router, historyTab} = await renderTabs({selectedTab: 'inbox'})
+  await act(async () => {
+    historyTab.click()
+    await sleep(10)
+  })
+  expect(router.state.location.state.notificationsTabFocus).toBe(true)
 })
 
 test('Inbox shows the unread count, and screen readers hear it as unread', async () => {

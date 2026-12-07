@@ -18,6 +18,7 @@ export interface HistoryMeetingRowData {
 export type HistoryRow = HistoryNotificationRow | HistoryMeetingRowData
 
 export interface HistorySection {
+  key: string
   label: string
   rows: readonly HistoryRow[]
 }
