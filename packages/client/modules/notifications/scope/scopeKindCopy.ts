@@ -46,7 +46,7 @@ const SCOPE_KIND_COPY: Record<ScopeKind, ScopeKindCopy> = {
     menuHeading: 'Pages with something for you',
     clearLabel: 'Show all Pages',
     searchPlaceholder: 'Find a Page',
-    noMatchLabel: 'No Pages found!'
+    noMatchLabel: 'No Page notifications found.'
   }
 }
 
