@@ -1,6 +1,7 @@
 import {commitLocalUpdate, Environment, Network, RecordSource, Store} from 'relay-runtime'
 import {handleArchivePage} from '../useArchivePageMutation'
 import createPageConnection from './createPageConnection'
+import getConnectionNodeIds from './getConnectionNodeIds'
 
 jest.mock('babel-plugin-relay/macro', () => ({
   __esModule: true,
@@ -50,12 +51,6 @@ const createEnvironment = (pageFields: Record<string, unknown> = {}) => {
     )
   })
   return {environment, sharedConnId: sharedConn.connId, archivedConnId: archivedConn.connId}
-}
-
-const getConnectionNodeIds = (environment: Environment, connId: string) => {
-  const source = environment.getStore().getSource()
-  const edgeRefs = (source.get(connId)?.edges as {__refs: string[]}).__refs
-  return edgeRefs.map((edgeId) => (source.get(edgeId)?.node as {__ref: string}).__ref)
 }
 
 describe('handleArchivePage', () => {

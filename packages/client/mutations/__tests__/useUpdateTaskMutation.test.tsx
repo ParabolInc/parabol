@@ -1,20 +1,12 @@
 import '../../tiptap/extensions/__tests__/installHappyDom'
 import {act} from 'react'
-import {createRoot, type Root} from 'react-dom/client'
-import {RelayEnvironmentProvider} from 'react-relay'
-import {
-  Environment,
-  type GraphQLResponse,
-  Network,
-  Observable,
-  RecordSource,
-  Store,
-  type Variables
-} from 'relay-runtime'
+import type {Environment, GraphQLResponse, Variables} from 'relay-runtime'
 import {happyWindow} from '../../tiptap/extensions/__tests__/installHappyDom'
 import GraphQLServerError from '../../utils/relay/GraphQLServerError'
 import useUpdateTaskMutation from '../useUpdateTaskMutation'
+import createHandAnsweredEnvironment from './createHandAnsweredEnvironment'
 import doneTaskPayload from './doneTaskPayload'
+import renderInEnvironment from './renderInEnvironment'
 
 const mockEmit = jest.fn()
 
@@ -36,9 +28,8 @@ const viewerNotOnTeam = () =>
     {name: 'GraphQLError', message: 'Viewer is not on team', extensions: {code: 'FORBIDDEN'}}
   ])
 
-let root: Root
-let container: HTMLElement
 let environment: Environment
+let unmountProbe: () => Promise<void>
 let sentVariables: Variables[]
 let answerUpdate: (response: GraphQLResponse) => void
 let refuseUpdate: (error: Error) => void
@@ -55,39 +46,19 @@ afterAll(async () => {
 
 beforeEach(async () => {
   mockEmit.mockClear()
-  sentVariables = []
-  container = document.createElement('div')
-  document.body.appendChild(container)
-  root = createRoot(container)
-  environment = new Environment({
-    network: Network.create((_request, variables) =>
-      Observable.create<GraphQLResponse>((sink) => {
-        sentVariables.push(variables)
-        answerUpdate = (response) => {
-          sink.next(response)
-          sink.complete()
-        }
-        refuseUpdate = (error) => sink.error(error)
-      })
-    ),
-    store: new Store(
-      new RecordSource({
-        task1: {__id: 'task1', __typename: 'Task', id: 'task1', status: 'active'}
-      })
-    )
-  })
-  await act(async () =>
-    root.render(
-      <RelayEnvironmentProvider environment={environment}>
-        <UpdateTaskProbe />
-      </RelayEnvironmentProvider>
-    )
-  )
+  ;({
+    environment,
+    sentVariables,
+    answer: answerUpdate,
+    refuse: refuseUpdate
+  } = createHandAnsweredEnvironment({
+    task1: {__id: 'task1', __typename: 'Task', id: 'task1', status: 'active'}
+  }))
+  unmountProbe = await renderInEnvironment(environment, <UpdateTaskProbe />)
 })
 
 afterEach(async () => {
-  await act(async () => root.unmount())
-  container.remove()
+  await unmountProbe()
 })
 
 const storedTaskStatus = () => environment.getStore().getSource().get('task1')?.status

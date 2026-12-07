@@ -6,6 +6,7 @@ import type {Variables} from 'relay-runtime'
 import type StrictEventEmitter from 'strict-event-emitter-types'
 import type {ReactableEnum} from '~/__generated__/AddReactjiToReactableMutation.graphql'
 import type {DragReflectionDropTargetTypeEnum} from '~/__generated__/EndDraggingReflectionMutation.graphql'
+import type {useAddCommentMutation$variables} from '~/__generated__/useAddCommentMutation.graphql'
 import {PALETTE} from '~/styles/paletteV3'
 import {getTagsFromTipTapTask} from '../../shared/tiptap/getTagsFromTipTapTask'
 import {serverTipTapExtensions} from '../../shared/tiptap/serverTipTapExtensions'
@@ -515,6 +516,8 @@ class ClientGraphQLServer extends (EventEmitter as GQLDemoEmitter) {
       }
       return {addComment: data}
     },
+    useAddCommentMutation: (variables: useAddCommentMutation$variables, userId: string) =>
+      this.ops.AddCommentMutation(variables, userId),
     AddReactjiToReactableMutation: (
       {
         reactableId,

@@ -9,6 +9,7 @@ import {
 import useArchivePageMutation from '../../__generated__/useArchivePageMutation.graphql'
 import type Atmosphere from '../../Atmosphere'
 import createPageConnection from '../../mutations/__tests__/createPageConnection'
+import getConnectionNodeIds from '../../mutations/__tests__/getConnectionNodeIds'
 import archivePageNotificationUpdater from '../archivePageNotificationUpdater'
 
 jest.mock('babel-plugin-relay/macro', () => ({
@@ -69,12 +70,6 @@ const createEnvironment = (location: PageLocation) => {
     )
   })
   return {environment, sharedConnId: sharedConn.connId, archivedConnId: archivedConn.connId}
-}
-
-const getConnectionNodeIds = (environment: Environment, connId: string) => {
-  const source = environment.getStore().getSource()
-  const edgeRefs = (source.get(connId)?.edges as {__refs: string[]}).__refs
-  return edgeRefs.map((edgeId) => (source.get(edgeId)?.node as {__ref: string}).__ref)
 }
 
 const receive = (

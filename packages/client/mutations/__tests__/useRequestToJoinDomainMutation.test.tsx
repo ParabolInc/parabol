@@ -1,20 +1,16 @@
 import '../../tiptap/extensions/__tests__/installHappyDom'
 import {act} from 'react'
-import {createRoot, type Root} from 'react-dom/client'
-import {RelayEnvironmentProvider} from 'react-relay'
-import {
+import type {
   Environment,
-  type GraphQLResponse,
-  Network,
-  Observable,
-  RecordSource,
-  type RecordSourceSelectorProxy,
-  Store,
-  type Variables
+  GraphQLResponse,
+  RecordSourceSelectorProxy,
+  Variables
 } from 'relay-runtime'
 import {happyWindow} from '../../tiptap/extensions/__tests__/installHappyDom'
 import GraphQLServerError from '../../utils/relay/GraphQLServerError'
 import useRequestToJoinDomainMutation from '../useRequestToJoinDomainMutation'
+import createHandAnsweredEnvironment from './createHandAnsweredEnvironment'
+import renderInEnvironment from './renderInEnvironment'
 
 const mockEmit = jest.fn()
 
@@ -38,9 +34,8 @@ const noRelevantOrganizations = () =>
     }
   ])
 
-let root: Root
-let container: HTMLElement
 let environment: Environment
+let unmountProbe: () => Promise<void>
 let consoleError: jest.SpyInstance
 let sentVariables: Variables[]
 let answerRequest: (response: GraphQLResponse) => void
@@ -60,40 +55,20 @@ afterAll(async () => {
 beforeEach(async () => {
   mockEmit.mockClear()
   consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
-  sentVariables = []
-  container = document.createElement('div')
-  document.body.appendChild(container)
-  root = createRoot(container)
-  environment = new Environment({
-    network: Network.create((_request, variables) =>
-      Observable.create<GraphQLResponse>((sink) => {
-        sentVariables.push(variables)
-        answerRequest = (response) => {
-          sink.next(response)
-          sink.complete()
-        }
-        refuseRequest = (error) => sink.error(error)
-      })
-    ),
-    store: new Store(
-      new RecordSource({
-        'client:root': {__id: 'client:root', __typename: '__Root'}
-      })
-    )
-  })
-  await act(async () =>
-    root.render(
-      <RelayEnvironmentProvider environment={environment}>
-        <RequestToJoinDomainProbe />
-      </RelayEnvironmentProvider>
-    )
-  )
+  ;({
+    environment,
+    sentVariables,
+    answer: answerRequest,
+    refuse: refuseRequest
+  } = createHandAnsweredEnvironment({
+    'client:root': {__id: 'client:root', __typename: '__Root'}
+  }))
+  unmountProbe = await renderInEnvironment(environment, <RequestToJoinDomainProbe />)
 })
 
 afterEach(async () => {
   try {
-    await act(async () => root.unmount())
-    container.remove()
+    await unmountProbe()
     expect(consoleError.mock.calls).toEqual([])
   } finally {
     consoleError.mockRestore()
