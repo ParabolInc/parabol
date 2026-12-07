@@ -19,10 +19,20 @@ interface Props {
   shouldFocusFirstItem: boolean
   onOpenChange: (isOpen: boolean) => void
   onPick: (id: string | null) => void
+  onQueryChange?: (query: string) => void
 }
 
 const ScopePicker = (props: Props) => {
-  const {kind, options, pickedId, isOpen, shouldFocusFirstItem, onOpenChange, onPick} = props
+  const {
+    kind,
+    options,
+    pickedId,
+    isOpen,
+    shouldFocusFirstItem,
+    onOpenChange,
+    onPick,
+    onQueryChange
+  } = props
   const {Icon, allLabel, pickerPrefix, clearLabel} = SCOPE_KIND_COPY[kind]
   const triggerRef = useRef<HTMLButtonElement>(null)
   const pickedName = options.find(({id}) => id === pickedId)?.name ?? allLabel
@@ -56,6 +66,7 @@ const ScopePicker = (props: Props) => {
           pickedId={pickedId}
           shouldFocusFirstItem={shouldFocusFirstItem}
           onPick={onPick}
+          onQueryChange={onQueryChange}
         />
       </Menu>
       {pickedId !== null && (

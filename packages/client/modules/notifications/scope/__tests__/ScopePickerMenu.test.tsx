@@ -27,6 +27,18 @@ const THREE_PAGES: ScopeOption[] = [
   {id: 'page:1', name: 'Roadmap'}
 ]
 
+const GROUPED_TEAMS: ScopeOption[] = [
+  {id: 't1', name: 'Draft team', group: 'Your teams'},
+  {id: 't2', name: 'Beta', group: 'Your teams'},
+  {id: 't3', name: 'Charlie', group: 'Your teams'},
+  {id: 't4', name: 'Delta', group: 'Your teams'},
+  {id: 't5', name: 'Echo', group: 'Archived teams'},
+  {id: 't6', name: 'Foxtrot', group: 'Archived teams'},
+  {id: 't7', name: 'Golf', group: 'Archived teams'},
+  {id: 't8', name: 'Hotel', group: 'Teams you left'},
+  {id: 't9', name: 'Raft crew', group: 'Teams you left'}
+]
+
 interface MenuProps {
   kind: ScopeKind
   options: readonly ScopeOption[]
@@ -35,6 +47,7 @@ interface MenuProps {
 }
 
 const onPick = jest.fn()
+const onQueryChange = jest.fn()
 const contentRef = createRef<HTMLDivElement>()
 
 let root: Root | undefined
@@ -51,6 +64,7 @@ const renderMenu = async ({kind, options, pickedId, shouldFocusFirstItem = false
           pickedId={pickedId}
           shouldFocusFirstItem={shouldFocusFirstItem}
           onPick={onPick}
+          onQueryChange={onQueryChange}
         />
       </Menu>
     )
@@ -78,6 +92,7 @@ const mountMenu = async (props: MenuProps) => {
 
 beforeEach(async () => {
   onPick.mockClear()
+  onQueryChange.mockClear()
   host = document.body.appendChild(document.createElement('div'))
   await act(async () => {
     root = createRoot(host)
@@ -126,6 +141,32 @@ test('a Your teams heading and an All teams item first, checked while nothing is
     'false',
     'false'
   ])
+})
+
+test('an Inbox Team menu keeps one Your teams heading and no group titles, second lines or lock', async () => {
+  await mountMenu({kind: 'team', options: THREE_TEAMS, pickedId: null})
+  const sectionTitles = Array.from(menu()!.querySelectorAll('div')).filter((element) =>
+    element.classList.contains('uppercase')
+  )
+  expect(sectionTitles.map((title) => title.textContent)).toEqual(['Your teams'])
+  expect(menu()!.firstElementChild).toBe(sectionTitles[0])
+  expect(radios().map((radio) => radio.textContent)).toEqual([
+    'All teams',
+    'A Team',
+    'B Team',
+    'C Team'
+  ])
+  expect(menu()!.textContent).toBe('Your teamsAll teamsA TeamB TeamC Team')
+  radios()
+    .slice(1)
+    .forEach((teamRadio) => {
+      expect(teamRadio.querySelector('span.truncate')!.children).toHaveLength(0)
+    })
+  expect(menu()!.querySelector('.sr-only')).toBeNull()
+  const svgsOutsideCheckedItem = Array.from(menu()!.querySelectorAll('svg')).filter(
+    (svg) => !svg.closest('[role="menuitemradio"][aria-checked="true"]')
+  )
+  expect(svgsOutsideCheckedItem).toHaveLength(0)
 })
 
 test('checks the picked team instead of All teams', async () => {
@@ -318,4 +359,98 @@ test('keeps the shared picker menu frame and forwards its ref to the menu', asyn
   expect(menu()!.className.split(' ')).toEqual(
     expect.arrayContaining(pickerMenuContentClassName.split(' '))
   )
+})
+
+const sectionTitles = () =>
+  Array.from(menu()!.querySelectorAll('div'))
+    .filter((element) => element.classList.contains('uppercase'))
+    .map((title) => title.textContent)
+
+const itemsAndTitlesInOrder = () =>
+  Array.from(menu()!.querySelectorAll<HTMLElement>('[role="menuitemradio"], div.uppercase')).map(
+    (element) => element.textContent
+  )
+
+test('grouped options get a title before each group in order, instead of the single heading', async () => {
+  await mountMenu({kind: 'team', options: GROUPED_TEAMS, pickedId: null})
+  expect(sectionTitles()).toEqual(['Your teams', 'Archived teams', 'Teams you left'])
+  expect(itemsAndTitlesInOrder()).toEqual([
+    'All teams',
+    'Your teams',
+    'Draft team',
+    'Beta',
+    'Charlie',
+    'Delta',
+    'Archived teams',
+    'Echo',
+    'Foxtrot',
+    'Golf',
+    'Teams you left',
+    'Hotel',
+    'Raft crew'
+  ])
+})
+
+test('a search keeps the groups in order, titles only the groups that match, and Enter picks the first one shown', async () => {
+  await mountMenu({kind: 'team', options: GROUPED_TEAMS, pickedId: null})
+  await typeInSearch('ra')
+  expect(itemsAndTitlesInOrder()).toEqual([
+    'Your teams',
+    'Draft team',
+    'Teams you left',
+    'Raft crew'
+  ])
+  await pressInSearch('Enter')
+  expect(onPick).toHaveBeenCalledTimes(1)
+  expect(onPick).toHaveBeenCalledWith('t1')
+  expect(menu()).toBeNull()
+})
+
+test('a locked option reads No access to screen readers and stays pickable', async () => {
+  await mountMenu({
+    kind: 'page',
+    options: [
+      {id: 'page:1', name: 'Roadmap'},
+      {id: 'page:2', name: 'Payroll', isLocked: true}
+    ],
+    pickedId: null
+  })
+  const [, roadmap, payroll] = radios()
+  expect(roadmap!.querySelector('.sr-only')).toBeNull()
+  expect(roadmap!.querySelector('svg')).toBeNull()
+  expect(payroll!.querySelector('.sr-only')!.textContent).toBe('No access')
+  expect(payroll!.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true')
+  expect(payroll!.getAttribute('aria-disabled')).toBeNull()
+  await act(async () => payroll!.click())
+  expect(onPick).toHaveBeenCalledWith('page:2')
+})
+
+test('a detail renders as a second line under the name, and a null detail adds none', async () => {
+  await mountMenu({
+    kind: 'page',
+    options: [
+      {id: 'page:1', name: 'Roadmap', detail: 'Platform'},
+      {id: 'page:2', name: 'Notes', detail: null}
+    ],
+    pickedId: null
+  })
+  const [, roadmap, notes] = radios()
+  const lines = Array.from(roadmap!.querySelector('.flex-col')!.children).map(
+    (line) => line.textContent
+  )
+  expect(lines).toEqual(['Roadmap', 'Platform'])
+  expect(notes!.textContent).toBe('Notes')
+  expect(notes!.querySelector('.flex-col')).toBeNull()
+})
+
+test('onQueryChange receives the typed text after the menu filters', async () => {
+  await mountMenu({kind: 'page', options: THREE_PAGES, pickedId: null})
+  expect(onQueryChange).not.toHaveBeenCalled()
+  await typeInSearch('ro')
+  expect(onQueryChange).toHaveBeenCalledTimes(1)
+  expect(onQueryChange).toHaveBeenLastCalledWith('ro')
+  expect(radios().map((radio) => radio.textContent)).toEqual(['Roadmap', 'Retro notes'])
+  await typeInSearch('')
+  expect(onQueryChange).toHaveBeenLastCalledWith('')
+  expect(radios().map((radio) => radio.textContent)).toContain('All Pages')
 })

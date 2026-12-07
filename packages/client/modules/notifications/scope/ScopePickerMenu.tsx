@@ -1,5 +1,5 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
-import {forwardRef, type KeyboardEvent, useRef} from 'react'
+import {type ChangeEvent, Fragment, forwardRef, type KeyboardEvent, useRef} from 'react'
 import {EmptyDropdownMenuItemLabel} from '../../../components/EmptyDropdownMenuItemLabel'
 import useSearchFilter from '../../../hooks/useSearchFilter'
 import {cn} from '../../../ui/cn'
@@ -10,7 +10,10 @@ import {MENU_SEARCH_THRESHOLD} from '../../../ui/Menu/menuSearchThreshold'
 import menuSectionTitleClass from '../../../ui/Menu/menuSectionTitleClass'
 import pickerMenuContentClassName from '../../../ui/Menu/pickerMenuContentClassName'
 import useFocusAfterMenuAutoFocus from '../../../ui/Menu/useFocusAfterMenuAutoFocus'
+import orderScopeOptionsByGroup from './orderScopeOptionsByGroup'
 import type {ScopeKind, ScopeOption} from './ScopeFilterValue'
+import ScopePickerGroupTitle from './ScopePickerGroupTitle'
+import ScopePickerOption from './ScopePickerOption'
 import SCOPE_KIND_COPY from './scopeKindCopy'
 
 interface Props {
@@ -19,16 +22,27 @@ interface Props {
   pickedId: string | null
   shouldFocusFirstItem: boolean
   onPick: (id: string | null) => void
+  onQueryChange?: (query: string) => void
 }
 
 const ScopePickerMenu = forwardRef<HTMLDivElement, Props>((props, ref) => {
-  const {kind, options, pickedId, shouldFocusFirstItem, onPick} = props
+  const {kind, options, pickedId, shouldFocusFirstItem, onPick, onQueryChange} = props
   const {allLabel, menuLabel, menuHeading, searchPlaceholder, noMatchLabel} = SCOPE_KIND_COPY[kind]
-  const {query, filteredItems, onQueryChange} = useSearchFilter(options, (option) => option.name)
+  const {
+    query,
+    filteredItems,
+    onQueryChange: filterByQuery
+  } = useSearchFilter(options, (option) => option.name)
+  const hasGroups = options.some(({group}) => group)
+  const shownItems = hasGroups ? orderScopeOptionsByGroup(filteredItems, options) : filteredItems
   const hasSearch = kind === 'page' || options.length > MENU_SEARCH_THRESHOLD
   const allItemRef = useRef<HTMLDivElement>(null)
   const firstMatchRef = useRef<HTMLDivElement>(null)
   useFocusAfterMenuAutoFocus(allItemRef, !hasSearch && shouldFocusFirstItem)
+  const onSearchChange = (e: ChangeEvent<HTMLInputElement>) => {
+    filterByQuery(e)
+    onQueryChange?.(e.target.value)
+  }
   const pickFirstMatch = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'Enter' || !query || !(e.target instanceof HTMLInputElement)) return
     if (e.nativeEvent.isComposing) return
@@ -44,12 +58,12 @@ const ScopePickerMenu = forwardRef<HTMLDivElement, Props>((props, ref) => {
       className={pickerMenuContentClassName}
       onKeyDown={pickFirstMatch}
     >
-      <div className={cn(menuSectionTitleClass, 'shrink-0')}>{menuHeading}</div>
+      {!hasGroups && <div className={cn(menuSectionTitleClass, 'shrink-0')}>{menuHeading}</div>}
       {hasSearch && (
         <MenuSearch
           className='my-1 shrink-0'
           placeholder={searchPlaceholder}
-          onChange={onQueryChange}
+          onChange={onSearchChange}
           value={query}
         />
       )}
@@ -63,13 +77,16 @@ const ScopePickerMenu = forwardRef<HTMLDivElement, Props>((props, ref) => {
             {allLabel}
           </MenuRadioItem>
         )}
-        {filteredItems.length === 0 && (
+        {shownItems.length === 0 && (
           <EmptyDropdownMenuItemLabel>{noMatchLabel}</EmptyDropdownMenuItemLabel>
         )}
-        {filteredItems.map(({id, name}, index) => (
-          <MenuRadioItem key={id} ref={index === 0 ? firstMatchRef : undefined} value={id}>
-            <span className='min-w-0 truncate'>{name}</span>
-          </MenuRadioItem>
+        {shownItems.map((option, index) => (
+          <Fragment key={option.id}>
+            {option.group && option.group !== shownItems[index - 1]?.group && (
+              <ScopePickerGroupTitle>{option.group}</ScopePickerGroupTitle>
+            )}
+            <ScopePickerOption ref={index === 0 ? firstMatchRef : undefined} option={option} />
+          </Fragment>
         ))}
       </DropdownMenu.RadioGroup>
     </MenuContent>

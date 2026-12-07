@@ -5,6 +5,9 @@ export type ScopeKind = (typeof SCOPE_KINDS)[number]
 export interface ScopeOption {
   id: string
   name: string
+  group?: string
+  detail?: string | null
+  isLocked?: boolean
 }
 
 export type ScopeOptionsByKind = Record<ScopeKind, readonly ScopeOption[]>

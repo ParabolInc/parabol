@@ -3,10 +3,10 @@ import {MIN} from '../../utils/date/relativeDate'
 import getInboxResultsLabel from './getInboxResultsLabel'
 import type {InboxSections} from './getInboxSections'
 import getNotificationRowKey from './getNotificationRowKey'
-import InboxNoMatch from './InboxNoMatch'
 import {INBOX_FIRST} from './inboxQueryVariables'
 import NotificationListRow from './NotificationListRow'
 import NotificationsListSection from './NotificationsListSection'
+import NotificationsNoMatch from './NotificationsNoMatch'
 import OlderItemsInHistoryLink from './OlderItemsInHistoryLink'
 import type {InboxNotification} from './useInboxNotifications'
 
@@ -49,7 +49,11 @@ const NotificationsList = (props: Props) => {
       </div>
       {shownCount === 0 &&
         (isFiltered ? (
-          <InboxNoMatch onClear={onClearFilters} />
+          <NotificationsNoMatch
+            message='Nothing in Inbox matches'
+            clearLabel='Clear search and filters'
+            onClear={onClearFilters}
+          />
         ) : (
           <p className='break-words p-6 text-center text-fg-secondary text-sm'>Nothing here yet</p>
         ))}
