@@ -21,13 +21,13 @@ jest.mock('../../../hooks/useAtmosphere', () => ({
   __esModule: true,
   default: () => ({})
 }))
-jest.mock('../../../mutations/AcceptTeamInvitationMutation', () => ({
+jest.mock('../../../mutations/useAcceptTeamInvitationMutation', () => ({
   __esModule: true,
-  default: jest.fn()
+  default: () => [jest.fn(), false]
 }))
-jest.mock('../../../mutations/RequestToJoinDomainMutation', () => ({
+jest.mock('../../../mutations/useRequestToJoinDomainMutation', () => ({
   __esModule: true,
-  default: jest.fn()
+  default: () => [jest.fn(), false]
 }))
 jest.mock('../../../utils/meetings/fromStageIdToUrl', () => ({
   __esModule: true,
@@ -99,7 +99,7 @@ const contentFixtureByType: Record<string, {aliasName: string; content: object}>
   },
   PROMPT_TO_JOIN_ORG: {
     aliasName: 'PromptToJoinOrgContent_notification',
-    content: {activeDomain: 'acme.co'}
+    content: {id: 'notification2', activeDomain: 'acme.co', domainJoinRequest: null}
   },
   REQUEST_TO_JOIN_ORG: {
     aliasName: 'RequestToJoinOrgContent_notification',
@@ -134,8 +134,14 @@ const contentFixtureByType: Record<string, {aliasName: string; content: object}>
     aliasName: 'TeamInvitationContent_notification',
     content: {
       id: 'notification1',
-      invitation: {token: 'token1', inviter: person},
-      team: {name: 'Platform'}
+      invitation: {
+        id: 'invitation1',
+        token: 'token1',
+        expiresAt: '2026-12-21T12:00:00',
+        acceptedAt: null,
+        inviter: person
+      },
+      team: {id: 'team1', name: 'Platform', isViewerOnTeam: false}
     }
   }
 }

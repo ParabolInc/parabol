@@ -1,9 +1,11 @@
+import '../../../tiptap/extensions/__tests__/installHappyDom'
 import ms from 'ms'
+import {act} from 'react'
+import {createRoot} from 'react-dom/client'
 import type {getNotificationFacets_notification$data} from '../../../__generated__/getNotificationFacets_notification.graphql'
-import AcceptTeamInvitationMutation from '../../../mutations/AcceptTeamInvitationMutation'
-import RequestToJoinDomainMutation from '../../../mutations/RequestToJoinDomainMutation'
 import PAGE_ACCESS_REQUEST_DAYS from '../../../shared/pageAccessRequestDays'
 import openRequestToJoinOrgReview from '../../../utils/openRequestToJoinOrgReview'
+import GraphQLServerError, {type GraphQLErrorCode} from '../../../utils/relay/GraphQLServerError'
 import KickedOutContent from '../content/KickedOutContent'
 import type {NotificationContent} from '../content/NotificationContent'
 import PageAccessGrantedContent from '../content/PageAccessGrantedContent'
@@ -15,11 +17,17 @@ import RequestToJoinOrgContent from '../content/RequestToJoinOrgContent'
 import TeamArchivedContent from '../content/TeamArchivedContent'
 import TeamInvitationContent from '../content/TeamInvitationContent'
 import getNotificationScope from '../getNotificationScope'
+import recordSentJoinRequest from '../recordSentJoinRequest'
 import {captureNotificationContent} from './captureNotificationContent'
 
 let mockFragmentData: object
 const mockNavigate = jest.fn()
-const mockAtmosphere = {}
+const mockEmit = jest.fn()
+const mockAtmosphere = {eventEmitter: {emit: mockEmit}}
+const mockAcceptTeamInvitation = jest.fn()
+const mockRequestToJoinDomain = jest.fn()
+let mockIsAcceptingTeamInvitation = false
+let mockIsRequestingToJoinDomain = false
 const mockAnswerPageAccessRequest = jest.fn()
 const mockUseAnswerPageAccessRequest = jest.fn()
 
@@ -39,11 +47,15 @@ jest.mock('../../../hooks/useAtmosphere', () => ({
   __esModule: true,
   default: () => mockAtmosphere
 }))
-jest.mock('../../../mutations/AcceptTeamInvitationMutation', () => ({
+jest.mock('../../../mutations/useAcceptTeamInvitationMutation', () => ({
   __esModule: true,
-  default: jest.fn()
+  default: () => [mockAcceptTeamInvitation, mockIsAcceptingTeamInvitation]
 }))
-jest.mock('../../../mutations/RequestToJoinDomainMutation', () => ({
+jest.mock('../../../mutations/useRequestToJoinDomainMutation', () => ({
+  __esModule: true,
+  default: () => [mockRequestToJoinDomain, mockIsRequestingToJoinDomain]
+}))
+jest.mock('../recordSentJoinRequest', () => ({
   __esModule: true,
   default: jest.fn()
 }))
@@ -71,6 +83,8 @@ afterAll(() => {
 
 beforeEach(() => {
   jest.clearAllMocks()
+  mockIsAcceptingTeamInvitation = false
+  mockIsRequestingToJoinDomain = false
 })
 
 const commenterAccess = {viewer: 'commenter', public: null}
@@ -100,6 +114,19 @@ const rileyAsksForQ4Plan = {
     access: pendingAccess
   }
 }
+
+const platformInvitation = {
+  id: 'notification1',
+  invitation: {
+    id: 'invitation1',
+    token: 'token1',
+    expiresAt: '2026-06-21T12:00:00',
+    acceptedAt: null,
+    inviter: {preferredName: 'Ana Lopez', picture: 'ana.png'}
+  },
+  team: {id: 'team1', name: 'Platform', isViewerOnTeam: false}
+}
+const acmePrompt = {id: 'notification2', activeDomain: 'acme.co', domainJoinRequest: null}
 
 const getOnAct = ({action}: NotificationContent) => {
   if (!action || !('onAct' in action)) throw new Error('The content has no onAct action')
@@ -153,17 +180,60 @@ test.each([
   [
     'a team invitation',
     TeamInvitationContent,
-    {
-      id: 'notification1',
-      invitation: {token: 'token1', inviter: {preferredName: 'Ana Lopez', picture: 'ana.png'}},
-      team: {name: 'Platform'}
-    },
+    platformInvitation,
     {
       messageText: 'Ana Lopez invited you to the Platform team',
       boldTexts: ['Ana Lopez', 'Platform'],
       place: 'Platform',
       action: {label: 'Accept invitation'},
-      avatar: {kind: 'person', picture: 'ana.png'}
+      avatar: {kind: 'person', picture: 'ana.png'},
+      resolvedLabel: undefined,
+      resolvedSentence: undefined
+    }
+  ],
+  [
+    'a team invitation you joined',
+    TeamInvitationContent,
+    {
+      ...platformInvitation,
+      invitation: {...platformInvitation.invitation, acceptedAt: '2026-06-04T10:00:00'},
+      team: {...platformInvitation.team, isViewerOnTeam: true}
+    },
+    {
+      messageText: 'Ana Lopez invited you to the Platform team',
+      place: 'Platform',
+      resolvedLabel: 'Joined',
+      resolvedSentence: 'You joined Platform'
+    }
+  ],
+  [
+    'an expired team invitation',
+    TeamInvitationContent,
+    {
+      ...platformInvitation,
+      invitation: {...platformInvitation.invitation, expiresAt: '2026-06-01T12:00:00'}
+    },
+    {
+      messageText: 'Ana Lopez invited you to the Platform team',
+      place: 'Platform',
+      action: null,
+      resolvedLabel: undefined,
+      resolvedSentence: undefined
+    }
+  ],
+  [
+    'a team invitation you used',
+    TeamInvitationContent,
+    {
+      ...platformInvitation,
+      invitation: {...platformInvitation.invitation, acceptedAt: '2026-05-20T09:00:00'}
+    },
+    {
+      messageText: 'Ana Lopez invited you to the Platform team',
+      place: 'Platform',
+      action: null,
+      resolvedLabel: undefined,
+      resolvedSentence: undefined
     }
   ],
   [
@@ -193,13 +263,26 @@ test.each([
   [
     'a prompt to join an organization',
     PromptToJoinOrgContent,
-    {activeDomain: 'acme.co'},
+    acmePrompt,
     {
       messageText: 'Your teammates at acme.co use Parabol',
       boldTexts: ['acme.co'],
       place: null,
       action: {label: 'Request to join'},
-      avatar: {kind: 'parabol'}
+      avatar: {kind: 'parabol'},
+      resolvedLabel: undefined,
+      resolvedSentence: undefined
+    }
+  ],
+  [
+    'a prompt you answered',
+    PromptToJoinOrgContent,
+    {...acmePrompt, domainJoinRequest: {id: 'request1'}},
+    {
+      messageText: 'Your teammates at acme.co use Parabol',
+      place: null,
+      resolvedLabel: 'Request sent',
+      resolvedSentence: 'Request sent. A team lead at acme.co will review it.'
     }
   ],
   [
@@ -443,30 +526,122 @@ test.each([
   }
 )
 
-test('accepting an invitation runs the mutation the bell runs', () => {
-  mockFragmentData = {
-    id: 'notification1',
-    invitation: {token: 'token1', inviter: {preferredName: 'Ana Lopez', picture: null}},
-    team: {name: 'Platform'}
-  }
-  const {content} = captureNotificationContent((render) => (
+const captureInvitationContent = (invitationFixture: object) => {
+  mockFragmentData = invitationFixture
+  return captureNotificationContent((render) => (
     <TeamInvitationContent notification={{} as never}>{render}</TeamInvitationContent>
-  ))
+  )).content
+}
+
+const capturePromptContent = (promptFixture: object) => {
+  mockFragmentData = promptFixture
+  return captureNotificationContent((render) => (
+    <PromptToJoinOrgContent notification={{} as never}>{render}</PromptToJoinOrgContent>
+  )).content
+}
+
+const createServerRefusal = (message: string, code: GraphQLErrorCode) =>
+  new GraphQLServerError([{name: 'GraphQLError', message, extensions: {code}}])
+
+test('accepting an invitation joins in place', () => {
+  const content = captureInvitationContent(platformInvitation)
   getOnAct(content)(jest.fn())
-  expect(AcceptTeamInvitationMutation).toHaveBeenCalledWith(
-    mockAtmosphere,
-    {notificationId: 'notification1', invitationToken: 'token1'},
-    {navigate: mockNavigate}
-  )
+  expect(mockAcceptTeamInvitation).toHaveBeenCalledTimes(1)
+  expect(mockAcceptTeamInvitation).toHaveBeenCalledWith({
+    variables: {notificationId: 'notification1', invitationToken: 'token1'},
+    onError: expect.any(Function)
+  })
+  expect(mockNavigate).not.toHaveBeenCalled()
+  expect(mockEmit).not.toHaveBeenCalled()
 })
 
-test('requesting to join runs the mutation the bell runs', () => {
-  mockFragmentData = {activeDomain: 'acme.co'}
-  const {content} = captureNotificationContent((render) => (
-    <PromptToJoinOrgContent notification={{} as never}>{render}</PromptToJoinOrgContent>
-  ))
+test('accepts once while an accept is in flight', () => {
+  mockIsAcceptingTeamInvitation = true
+  const content = captureInvitationContent(platformInvitation)
   getOnAct(content)(jest.fn())
-  expect(RequestToJoinDomainMutation).toHaveBeenCalledWith(mockAtmosphere, {})
+  expect(mockAcceptTeamInvitation).not.toHaveBeenCalled()
+})
+
+test('unlocks Accept when the server refuses', () => {
+  const content = captureInvitationContent(platformInvitation)
+  const onRefused = jest.fn()
+  getOnAct(content)(onRefused)
+  const [{onError}] = mockAcceptTeamInvitation.mock.calls[0]
+  onError(createServerRefusal('The invitation has expired', 'CONFLICT'))
+  expect(onRefused).toHaveBeenCalledTimes(1)
+  expect(mockEmit).toHaveBeenCalledTimes(1)
+  expect(mockEmit).toHaveBeenCalledWith('addSnackbar', {
+    autoDismiss: 0,
+    key: 'acceptTeamInvitation:The invitation has expired',
+    message: 'The invitation has expired',
+    action: undefined
+  })
+})
+
+test('asking to join records the sent request', () => {
+  const content = capturePromptContent(acmePrompt)
+  getOnAct(content)(jest.fn())
+  expect(mockRequestToJoinDomain).toHaveBeenCalledTimes(1)
+  expect(mockRequestToJoinDomain).toHaveBeenCalledWith({
+    variables: {},
+    updater: expect.any(Function),
+    onError: expect.any(Function)
+  })
+  const [{updater}] = mockRequestToJoinDomain.mock.calls[0]
+  const storeProxy = {}
+  updater(storeProxy)
+  expect(recordSentJoinRequest).toHaveBeenCalledTimes(1)
+  expect(recordSentJoinRequest).toHaveBeenCalledWith(storeProxy, 'notification2')
+  expect(mockEmit).not.toHaveBeenCalled()
+})
+
+test('asks once while a request is in flight', () => {
+  mockIsRequestingToJoinDomain = true
+  const content = capturePromptContent(acmePrompt)
+  getOnAct(content)(jest.fn())
+  expect(mockRequestToJoinDomain).not.toHaveBeenCalled()
+})
+
+test('unlocks Request to join when the server refuses', () => {
+  const content = capturePromptContent(acmePrompt)
+  const onRefused = jest.fn()
+  getOnAct(content)(onRefused)
+  const [{onError}] = mockRequestToJoinDomain.mock.calls[0]
+  onError(createServerRefusal('No relevant organizations in the domain were found', 'NOT_FOUND'))
+  expect(onRefused).toHaveBeenCalledTimes(1)
+  expect(mockEmit).toHaveBeenCalledTimes(1)
+  expect(mockEmit).toHaveBeenCalledWith('addSnackbar', {
+    key: 'requestToJoinDomainError',
+    message: 'No relevant organizations in the domain were found',
+    autoDismiss: 5
+  })
+  expect(recordSentJoinRequest).not.toHaveBeenCalled()
+})
+
+test('reads as expired once the clock passes expiresAt', () => {
+  mockFragmentData = platformInvitation
+  const renderedContents: NotificationContent[] = []
+  const renderInvitation = () => (
+    <TeamInvitationContent notification={{} as never}>
+      {(content) => {
+        renderedContents.push(content)
+        return null
+      }}
+    </TeamInvitationContent>
+  )
+  const root = createRoot(document.createElement('div'))
+  const dateNowSpy = jest.spyOn(Date, 'now')
+  try {
+    act(() => root.render(renderInvitation()))
+    expect(renderedContents.at(-1)?.action).toMatchObject({label: 'Accept invitation'})
+    dateNowSpy.mockReturnValue(new Date('2026-06-21T12:01:00').getTime())
+    act(() => root.render(renderInvitation()))
+    expect(renderedContents.at(-1)?.action).toBeNull()
+    expect(renderedContents.at(-1)?.resolvedLabel).toBeUndefined()
+  } finally {
+    act(() => root.unmount())
+    dateNowSpy.mockReturnValue(frozenNow)
+  }
 })
 
 test('reviewing a join request opens the masked review', () => {

@@ -1,11 +1,13 @@
 import ms from 'ms'
 import DomainJoinRequestId from 'parabol-client/shared/gqlIds/DomainJoinRequestId'
 import AuthToken from '../database/types/AuthToken'
+import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
 import resolveSupportRule from '../support/__tests__/resolveSupportRule'
 import {getTestEmail, sendPublic, signUp, signUpWithEmail} from './common'
 import {createPersonalAccessToken} from './mcpClient'
 import {
+  ADD_TEAM,
   ARCHIVE_TEAM,
   type Auth,
   askToJoinDomain,
@@ -34,6 +36,27 @@ const PANE_FIELDS = `
         ... on NotifyKickedOut { organization { id name } }
         ... on NotifyTeamArchived { completedMeetingsCount team { id isArchived } }
         ... on NotifyPromptToJoinOrg { activeDomain domainJoinRequest { id domain } }
+      }
+    }
+  }
+`
+const INVITATION_PANE_FIELDS = `
+  query InvitationPaneFields($id: ID!) {
+    viewer {
+      notification(id: $id) {
+        id
+        createdAt
+        type
+        ... on NotificationTeamInvitation {
+          invitation {
+            id
+            token
+            expiresAt
+            acceptedAt
+            inviter { preferredName picture email }
+          }
+          team { id name orgId isViewerOnTeam }
+        }
       }
     }
   }
@@ -154,6 +177,35 @@ test("an archived team's notice counts only that team's ended activities", async
     team: {id: teamId, isArchived: true}
   })
   expect(afterEndPaneFields.completedMeetingsCount).toBe(1)
+})
+
+test('an invitee outside the org reads every field the invitation pane shows', async () => {
+  const [owner, invitee] = await Promise.all([signUp(), signUp()])
+  const teamName = `Team ${generateUID()}`
+  const {addTeam} = await send(
+    ADD_TEAM,
+    {newTeam: {name: teamName, orgId: owner.orgId, isPublic: false}, invitees: [invitee.email]},
+    {cookie: owner.cookie}
+  )
+  const invitationId = await notificationIdOf(invitee.userId, 'TEAM_INVITATION')
+
+  const {notification} = (
+    await send(INVITATION_PANE_FIELDS, {id: invitationId}, {cookie: invitee.cookie})
+  ).viewer
+
+  expect(notification).toMatchObject({
+    id: invitationId,
+    type: 'TEAM_INVITATION',
+    invitation: {acceptedAt: null, inviter: {email: owner.email}},
+    team: {id: addTeam.team.id, name: teamName, orgId: owner.orgId, isViewerOnTeam: false}
+  })
+  const inviteeMembership = await getKysely()
+    .selectFrom('OrganizationUser')
+    .select('id')
+    .where('orgId', '=', owner.orgId)
+    .where('userId', '=', invitee.userId)
+    .executeTakeFirst()
+  expect(inviteeMembership).toBeUndefined()
 })
 
 test("a prompt to join shows the person's own request only while it is live", async () => {
