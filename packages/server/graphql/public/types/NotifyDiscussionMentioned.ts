@@ -6,6 +6,10 @@ const NotifyDiscussionMentioned: NotifyDiscussionMentionedResolvers = {
     const meeting = await dataLoader.get('newMeetings').loadNonNull(meetingId)
     return meeting
   },
+  authorId: async ({authorId, commentId}, _args: unknown, {dataLoader}) => {
+    const comment = await dataLoader.get('comments').loadNonNull(commentId)
+    return comment.isAnonymous ? null : authorId
+  },
   author: async ({authorId, commentId}, _args: unknown, {dataLoader}) => {
     const comment = await dataLoader.get('comments').loadNonNull(commentId)
     if (comment.isAnonymous) return null
