@@ -1,7 +1,7 @@
 """
 A notification sent to a user to inform them of an event that requires their attention
 """
-interface Notification {
+interface Notification implements HistoryItem {
   """
   The unique notification ID
   """

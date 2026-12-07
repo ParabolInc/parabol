@@ -1,7 +1,7 @@
 """
 A past event surfaced in the viewer's activity timeline
 """
-interface TimelineEvent {
+interface TimelineEvent implements HistoryItem {
   "Unique identifier"
   id: ID!
 
