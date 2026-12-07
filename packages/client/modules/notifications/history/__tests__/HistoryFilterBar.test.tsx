@@ -8,7 +8,7 @@ import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyD
 import typeIntoInput from '../../../../utils/__tests__/typeIntoInput'
 import sleep from '../../../../utils/sleep'
 import makeInboxNotification from '../../__tests__/makeInboxNotification'
-import type {ScopeOptionsByKind} from '../../scope/ScopeFilterValue'
+import type {ScopeOption, ScopeOptionsByKind} from '../../scope/ScopeFilterValue'
 import HistoryFilterBar from '../HistoryFilterBar'
 import type {HistoryRow} from '../HistoryRow'
 import useHistoryFilters from '../useHistoryFilters'
@@ -42,6 +42,7 @@ const onSearchPages = jest.fn()
 let scopeOptionsByKind = optionsWithTwoOrganizations
 let loadedRows: readonly HistoryRow[] = []
 let viewerTeamIds: ReadonlySet<string> = new Set()
+let newestPageOptions: readonly ScopeOption[] = []
 let isScopeLoaded = true
 const optionListeners = new Set<() => void>()
 
@@ -59,6 +60,7 @@ const BarWithUrlFilters = () => {
       scopeOptionsByKind={shownOptionsByKind}
       rows={loadedRows}
       viewerTeamIds={viewerTeamIds}
+      newestPageOptions={newestPageOptions}
       isScopeLoaded={isScopeLoaded}
       allPillRef={allPillRef}
       onRefineScope={refineHistory}
@@ -82,6 +84,7 @@ beforeEach(() => {
   scopeOptionsByKind = optionsWithTwoOrganizations
   loadedRows = []
   viewerTeamIds = new Set()
+  newestPageOptions = []
   isScopeLoaded = true
   onSearchPages.mockClear()
   container = document.createElement('div')
@@ -293,4 +296,14 @@ test('typing in the Team picker searches nothing on the server and has no cap', 
   expect(getSearchBox()!.hasAttribute('maxlength')).toBe(false)
   await settle(() => typeIntoInput(getSearchBox()!, 'Team 1'))
   expect(onSearchPages).not.toHaveBeenCalled()
+})
+
+test('a Page from the URL that a search leaves out keeps its name and is not healed', async () => {
+  scopeOptionsByKind = {...optionsWithTwoOrganizations, page: []}
+  newestPageOptions = [{id: 'p1', name: 'Roadmap', detail: 'Platform', isLocked: false}]
+  const initialEntry = '/notifications/history?about=page&pageId=p1'
+  const {router, navigations} = await renderBar(initialEntry)
+  expect(navigations).toEqual([initialEntry])
+  expect(router.state.location.search).toEqual({about: 'page', pageId: 'p1'})
+  expect(getPickerLabel()).toBe('Roadmap')
 })

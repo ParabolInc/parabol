@@ -15,6 +15,7 @@ export interface HistoryPickedOption {
 
 interface PickSources {
   lastPickedOption: HistoryPickedOption | null
+  newestPageOptions: readonly ScopeOption[]
   rows: readonly HistoryRow[]
   viewerTeamIds: ReadonlySet<string>
 }
@@ -22,15 +23,19 @@ interface PickSources {
 const getHistoryPickerOptions = (
   scope: ScopeFilterValue,
   scopeOptionsByKind: ScopeOptionsByKind,
-  {lastPickedOption, rows, viewerTeamIds}: PickSources
+  {lastPickedOption, newestPageOptions, rows, viewerTeamIds}: PickSources
 ): ScopeOptionsByKind => {
   if (scope.kind === 'all' || scope.id === null) return scopeOptionsByKind
   const {kind, id} = scope
   const options = scopeOptionsByKind[kind]
   if (options.some((option) => option.id === id)) return scopeOptionsByKind
-  if (lastPickedOption?.kind === kind && lastPickedOption.option.id === id) {
-    return {...scopeOptionsByKind, [kind]: [...options, lastPickedOption.option]}
-  }
+  const pickedOption =
+    lastPickedOption?.kind === kind && lastPickedOption.option.id === id
+      ? lastPickedOption.option
+      : kind === 'page'
+        ? newestPageOptions.find((option) => option.id === id)
+        : undefined
+  if (pickedOption) return {...scopeOptionsByKind, [kind]: [...options, pickedOption]}
   const rowName = getHistoryPickedScopeName(scope, scopeOptionsByKind, rows)
   if (rowName === null) return scopeOptionsByKind
   const group =

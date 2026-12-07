@@ -3,7 +3,7 @@ import Redirect from '../../../routing/Redirect'
 import getEffectiveScopeFilter from '../scope/getEffectiveScopeFilter'
 import getScopeFilterSearch from '../scope/getScopeFilterSearch'
 import ScopeFilterControls from '../scope/ScopeFilterControls'
-import type {ScopeFilterValue, ScopeOptionsByKind} from '../scope/ScopeFilterValue'
+import type {ScopeFilterValue, ScopeOption, ScopeOptionsByKind} from '../scope/ScopeFilterValue'
 import getHistoryPickerOptions, {type HistoryPickedOption} from './getHistoryPickerOptions'
 import type {HistoryRow} from './HistoryRow'
 import {HISTORY_PAGE_SEARCH_MAX_LENGTH} from './historyQueryVariables'
@@ -13,6 +13,7 @@ interface Props {
   scopeOptionsByKind: ScopeOptionsByKind
   rows: readonly HistoryRow[]
   viewerTeamIds: ReadonlySet<string>
+  newestPageOptions: readonly ScopeOption[]
   isScopeLoaded: boolean
   allPillRef: Ref<HTMLButtonElement>
   onRefineScope: (scope: ScopeFilterValue) => void
@@ -21,10 +22,11 @@ interface Props {
 
 const HistoryFilterBar = (props: Props) => {
   const {scope, scopeOptionsByKind, rows, viewerTeamIds, isScopeLoaded, allPillRef} = props
-  const {onRefineScope, onSearchPages} = props
+  const {newestPageOptions, onRefineScope, onSearchPages} = props
   const [lastPickedOption, setLastPickedOption] = useState<HistoryPickedOption | null>(null)
   const shownOptionsByKind = getHistoryPickerOptions(scope, scopeOptionsByKind, {
     lastPickedOption,
+    newestPageOptions,
     rows,
     viewerTeamIds
   })

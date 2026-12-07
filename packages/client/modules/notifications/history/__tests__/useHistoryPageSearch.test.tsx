@@ -11,9 +11,10 @@ import {
   Store,
   type Variables
 } from 'relay-runtime'
-import HistoryPageSearchQuery, {
-  type HistoryPageSearchQuery as HistoryPageSearchQueryTypes
-} from '../../../../__generated__/HistoryPageSearchQuery.graphql'
+import HistoryRouteQuery, {
+  type HistoryRouteQuery as HistoryRouteQueryTypes,
+  type NotificationScopeInput
+} from '../../../../__generated__/HistoryRouteQuery.graphql'
 import type {useHistoryPageSearch_query$key} from '../../../../__generated__/useHistoryPageSearch_query.graphql'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
 import useHistoryPageSearch from '../useHistoryPageSearch'
@@ -38,19 +39,33 @@ const makeSearchResult = (pages: ReturnType<typeof makePage>[]) => ({
   viewer: {id: 'user1', historyPages: pages}
 })
 
+const makeRouteResult = (pages: ReturnType<typeof makePage>[]) => ({
+  viewer: {
+    id: 'user1',
+    teams: [],
+    history: {edges: [], pageInfo: {endCursor: null, hasNextPage: false}},
+    historyPages: pages,
+    organizations: [],
+    unreadNotificationCount: 0,
+    historyTeams: []
+  }
+})
+
 const newestPages = [makePage('p1', 'Roadmap'), makePage('p2', 'Payroll')]
 const roadTrip = makePage('p9', 'Road trip')
 
 const searchesSent: Variables[] = []
 let answerSearch: (pages: ReturnType<typeof makePage>[]) => void = () => {}
+let failSearch: () => void = () => {}
 
 const createEnvironment = () =>
   new Environment({
     network: Network.create(
       (_params, variables) =>
-        new Promise((resolve) => {
+        new Promise((resolve, reject) => {
           searchesSent.push(variables)
           answerSearch = (pages) => resolve({data: makeSearchResult(pages)})
+          failSearch = () => reject(new Error('The socket closed'))
         })
     ),
     store: new Store(new RecordSource())
@@ -59,37 +74,58 @@ const createEnvironment = () =>
 let root: Root
 let container: HTMLElement
 let searchPages: (query: string) => void
+let newestPageNames: string[] = []
 let consoleErrors: unknown[][]
 
 const PageOptionsProbe = ({queryRef}: {queryRef: useHistoryPageSearch_query$key}) => {
   const pageSearch = useHistoryPageSearch(queryRef)
   searchPages = pageSearch.searchPages
+  newestPageNames = pageSearch.newestPageOptions.map(({name}) => name)
   return <>{pageSearch.pageOptions.map(({name}) => name).join(', ')}</>
 }
 
-const renderPageSearch = async () => {
-  const environment = createEnvironment()
+let environment: Environment
+
+const loadRoute = async (scope: NotificationScopeInput | null) => {
+  const variables = {first: 50, after: null, scope, pageSearch: null}
   environment.commitPayload(
-    createOperationDescriptor(HistoryPageSearchQuery, {pageSearch: null}),
-    makeSearchResult(newestPages)
+    createOperationDescriptor(HistoryRouteQuery, variables),
+    makeRouteResult(newestPages)
   )
-  const queryData = await fetchQuery<HistoryPageSearchQueryTypes>(
+  const routeData = await fetchQuery<HistoryRouteQueryTypes>(
     environment,
-    HistoryPageSearchQuery,
-    {pageSearch: null},
+    HistoryRouteQuery,
+    variables,
     {fetchPolicy: 'store-or-network'}
   ).toPromise()
-  if (!queryData) throw new Error('The newest Pages are not in the store')
-  jest.useFakeTimers()
+  if (!routeData) throw new Error('The route’s query is not in the store')
+  return routeData
+}
+
+const renderRoute = async (queryRef: useHistoryPageSearch_query$key) => {
   await act(async () =>
     root.render(
       <RelayEnvironmentProvider environment={environment}>
         <Suspense fallback='Searching'>
-          <PageOptionsProbe queryRef={queryData} />
+          <PageOptionsProbe queryRef={queryRef} />
         </Suspense>
       </RelayEnvironmentProvider>
     )
   )
+}
+
+const renderPageSearch = async (scope: NotificationScopeInput | null = null) => {
+  environment = createEnvironment()
+  const routeData = await loadRoute(scope)
+  jest.useFakeTimers()
+  await renderRoute(routeData)
+}
+
+const reloadRoute = async (scope: NotificationScopeInput | null) => {
+  jest.useRealTimers()
+  const routeData = await loadRoute(scope)
+  jest.useFakeTimers()
+  await renderRoute(routeData)
 }
 
 const typeQuery = async (...keystrokes: string[]) => {
@@ -179,4 +215,48 @@ test('the search sends the query trimmed', async () => {
   await waitFor(250)
   expect(searchesSent.at(-1)).toEqual({pageSearch: 'road ma'})
   expect(searchesSent.every(({pageSearch}) => pageSearch === pageSearch.trim())).toBe(true)
+})
+
+test('a route load that lands after a search was sent searches again, so the results stay the search’s', async () => {
+  await renderPageSearch({teamIds: ['t1']})
+  await typeQuery('road')
+  await waitFor(250)
+  expect(searchesSent).toEqual([{pageSearch: 'road'}])
+  await reloadRoute(null)
+  await waitFor(0)
+  expect(searchesSent.at(-1)).toEqual({pageSearch: 'road'})
+  await answerWith([roadTrip])
+  expect(container.textContent).toBe('Road trip')
+})
+
+test('a route load with no search in progress keeps the newest Pages and sends nothing', async () => {
+  await renderPageSearch({teamIds: ['t1']})
+  await reloadRoute(null)
+  await waitFor(250)
+  expect(searchesSent).toEqual([])
+  expect(container.textContent).toBe('Roadmap, Payroll')
+})
+
+test('a search that fails keeps the page and the previous Pages', async () => {
+  await renderPageSearch()
+  await typeQuery('road')
+  await waitFor(250)
+  await act(async () => {
+    failSearch()
+    await jest.advanceTimersByTimeAsync(0)
+  })
+  expect(container.textContent).toBe('Roadmap, Payroll')
+  await typeQuery('roads')
+  await waitFor(250)
+  await answerWith([roadTrip])
+  expect(container.textContent).toBe('Road trip')
+})
+
+test('the newest Pages stay the unsearched list while a search shows', async () => {
+  await renderPageSearch()
+  await typeQuery('road')
+  await waitFor(250)
+  await answerWith([roadTrip])
+  expect(container.textContent).toBe('Road trip')
+  expect(newestPageNames).toEqual(['Roadmap', 'Payroll'])
 })

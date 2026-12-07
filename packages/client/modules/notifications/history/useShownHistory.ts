@@ -15,7 +15,7 @@ const useShownHistory = (
   loadedScope: NotificationScopeInput | null
 ) => {
   const loadedHistory = useHistoryRows(queryRef)
-  const {pageOptions, searchPages} = useHistoryPageSearch(queryRef)
+  const {pageOptions, newestPageOptions, searchPages} = useHistoryPageSearch(queryRef)
   const urlFilters = useHistoryFilters()
   const {scope: shownScope, isScopeLoaded} = useMemo(
     () => getShownHistoryScope(urlFilters.scope, loadedScope),
@@ -34,7 +34,7 @@ const useShownHistory = (
   )
   return {
     historyRows: {...loadedHistory, rows},
-    historyFilters: {...urlFilters, shownScope, isScopeLoaded, searchPages},
+    historyFilters: {...urlFilters, shownScope, isScopeLoaded, newestPageOptions, searchPages},
     scopeOptionsByKind
   }
 }

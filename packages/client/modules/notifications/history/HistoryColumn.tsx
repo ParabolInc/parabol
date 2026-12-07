@@ -20,8 +20,8 @@ interface Props {
 const HistoryColumn = (props: Props) => {
   const {historyRows, historyFilters, scopeOptionsByKind, unreadCount, selectedRowId, isWide} =
     props
-  const {scope, shownScope, isScopeLoaded, refineHistory, clearHistoryFilters, searchPages} =
-    historyFilters
+  const {scope, shownScope, isScopeLoaded, newestPageOptions} = historyFilters
+  const {refineHistory, clearHistoryFilters, searchPages} = historyFilters
   const allPillRef = useRef<HTMLButtonElement>(null)
   const clearFilters = () => {
     allPillRef.current?.focus()
@@ -37,6 +37,7 @@ const HistoryColumn = (props: Props) => {
         scopeOptionsByKind={scopeOptionsByKind}
         rows={historyRows.rows}
         viewerTeamIds={historyRows.viewerTeamIds}
+        newestPageOptions={newestPageOptions}
         isScopeLoaded={isScopeLoaded}
         allPillRef={allPillRef}
         onRefineScope={refineHistory}

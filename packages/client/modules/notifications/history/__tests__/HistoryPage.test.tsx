@@ -90,7 +90,7 @@ jest.mock('../useHistoryPageSearch', () => ({
       },
       () => mockHistory.pageOptions
     )
-    return {pageOptions, searchPages: mockSearchPages}
+    return {pageOptions, newestPageOptions: [], searchPages: mockSearchPages}
   }
 }))
 jest.mock('../HistoryList', () => ({
