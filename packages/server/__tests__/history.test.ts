@@ -358,7 +358,8 @@ test.each<[string, (viewer: TestUser) => Promise<string>]>([
 
 test.each([
   ['history', 'history(first: 5) { edges { cursor } }'],
-  ['historyTeams', 'historyTeams { id }']
+  ['historyTeams', 'historyTeams { id }'],
+  ['notificationPages', 'notificationPages(first: 5) { id }']
 ])("another person's %s is refused", async (fieldName, selection) => {
   const {owner, member, meetingId} = await setUpMentionTeam()
   const [memberRowId] = await insertTimelineEvents(member.userId, meetingId, [

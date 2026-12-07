@@ -57,6 +57,7 @@ import {history} from '../fields/history'
 import {historyTeams} from '../fields/historyTeams'
 import {invoices} from '../fields/invoices'
 import {notificationList} from '../fields/notificationList'
+import {notificationPages} from '../fields/notificationPages'
 import {pageInsights} from '../fields/pageInsights'
 import {pages} from '../fields/pages'
 import {search} from '../fields/search'
@@ -207,6 +208,7 @@ const User: ReqResolvers<'User'> = {
   notificationList,
   history,
   historyTeams,
+  notificationPages,
   unreadNotificationCount: (_source, _args, {authToken}) =>
     getUnreadNotificationCount(getUserId(authToken), authToken.tms),
   notification: (_source, {id}, {authToken}) =>

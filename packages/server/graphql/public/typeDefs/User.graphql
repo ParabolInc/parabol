@@ -303,6 +303,16 @@ type User {
   historyTeams: [Team!]!
 
   """
+  The Pages the viewer has notifications about, most recently notified first, for filtering History. A Page the viewer can no longer open is still listed, with its title only. For the web app only
+  """
+  notificationPages(
+    "Only Pages whose title contains this text"
+    search: String
+    "How many to return, from 1 to 50"
+    first: Int!
+  ): [Page!]!
+
+  """
   all the notifications for a single user
   """
   notifications(first: Int!, after: DateTime, types: [NotificationEnum!]): NotificationConnection!
