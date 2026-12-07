@@ -48,7 +48,7 @@ const contentFixtureByType: Record<string, {aliasName: string; content: object}>
   },
   KICKED_OUT: {
     aliasName: 'KickedOutContent_notification',
-    content: {evictor: person, team: {name: 'Platform'}}
+    content: {evictor: person, organization: {name: 'Globex'}, team: {name: 'Platform'}}
   },
   MEETING_STAGE_TIME_LIMIT_END: {
     aliasName: 'MeetingStageTimeLimitEndContent_notification',
@@ -181,4 +181,24 @@ test('every picker branch has a fixture', () => {
 
 test('the picker describes nothing for a type the page does not show', () => {
   expect(countRenderedContents({type: 'MENTIONED'})).toBe(0)
+})
+
+test('the picker hands a burst to the removal content', () => {
+  const renderContent = jest.fn((_content: {place: string | null}) => null)
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  const pickerData = {
+    type: 'KICKED_OUT',
+    KickedOutContent_notification: contentFixtureByType.KICKED_OUT!.content
+  }
+  const burst = {notificationIds: ['k1', 'k2'], unreadIds: [], teamNames: ['Platform', 'Ops']}
+  act(() =>
+    root.render(
+      <NotificationContentPicker notification={pickerData as never} burst={burst}>
+        {renderContent}
+      </NotificationContentPicker>
+    )
+  )
+  act(() => root.unmount())
+  expect(renderContent.mock.calls.map(([{place}]) => place)).toEqual(['Globex'])
 })

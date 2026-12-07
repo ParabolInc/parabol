@@ -342,6 +342,33 @@ export const signUp = async () => {
   return signUpWithEmail(getTestEmail())
 }
 
+export const createRemovedUser = async (email: string, password?: string) => {
+  const userId = `local|${uniqueToken()}`
+  const identities = password
+    ? [
+        {
+          id: `${userId}:LOCAL`,
+          type: 'LOCAL',
+          hashedPassword: await bcrypt.hash(password, TEST_SALT_ROUNDS),
+          isEmailVerified: true
+        }
+      ]
+    : []
+  await getKysely()
+    .insertInto('User')
+    .values({
+      id: userId,
+      email,
+      picture: 'https://example.com/pic.png',
+      preferredName: 'Removed User',
+      identities: identities.map((identity) => JSON.stringify(identity)),
+      isRemoved: true,
+      reasonRemoved: 'Deleted via SCIM'
+    })
+    .execute()
+  return userId
+}
+
 const CREATE_PERSONAL_ACCESS_TOKEN = `
   mutation CreatePersonalAccessToken(
     $name: String!

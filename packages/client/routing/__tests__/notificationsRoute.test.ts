@@ -79,13 +79,21 @@ test('a flag read that fails sends people to /meetings', async () => {
   })
 })
 
-test("moving the selection doesn't reload the list", () => {
-  const {loaderDeps, staleTime} = notificationsRoute.options
+const loaderDepsOf = (search: Record<string, unknown>) => {
+  const {loaderDeps} = notificationsRoute.options
   if (typeof loaderDeps !== 'function') throw new Error('notificationsRoute has no loaderDeps')
-  const loaderDepsOf = (search: Record<string, unknown>) =>
-    loaderDeps({search} as unknown as Parameters<NotificationsRouteLoaderDeps>[0])
+  return loaderDeps({search} as unknown as Parameters<NotificationsRouteLoaderDeps>[0])
+}
+
+test("moving the selection doesn't reload the list", () => {
   expect(loaderDepsOf({notification: 'n1'})).toEqual(loaderDepsOf({}))
-  expect(staleTime).toBe(Number.POSITIVE_INFINITY)
+  expect(notificationsRoute.options.staleTime).toBe(Number.POSITIVE_INFINITY)
+})
+
+test("searching or filtering doesn't reload the list", () => {
+  expect(loaderDepsOf({q: 'ana', about: 'team', teamId: 't1', notification: 'n1'})).toEqual(
+    loaderDepsOf({})
+  )
 })
 
 test('navigation to the page is reported under its own route', () => {

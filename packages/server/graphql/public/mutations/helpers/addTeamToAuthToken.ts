@@ -1,5 +1,5 @@
 import AuthToken from '../../../../database/types/AuthToken'
-import {setAuthCookie} from '../../../../utils/authCookie'
+import {setLinkedAuthCookie} from '../../../../utils/authCookie'
 import publishAuthTokens from '../../../../utils/publishAuthTokens'
 import type {GQLContext} from '../../../graphql'
 
@@ -28,7 +28,7 @@ const addTeamToAuthToken = async (context: GQLContext, teamId: string) => {
   })
   context.authToken = nextAuthToken
   if (context.request) {
-    setAuthCookie(context, nextAuthToken)
+    await setLinkedAuthCookie(context, authToken, nextAuthToken)
   }
 }
 

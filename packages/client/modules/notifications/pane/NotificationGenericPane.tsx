@@ -1,18 +1,25 @@
 import graphql from 'babel-plugin-relay/macro'
+import type {ReactNode} from 'react'
 import {useFragment} from 'react-relay'
 import type {NotificationGenericPane_notification$key} from '../../../__generated__/NotificationGenericPane_notification.graphql'
 import useRefreshInterval from '../../../hooks/useRefreshInterval'
 import {MIN} from '../../../utils/date/relativeDate'
 import NotificationContentPicker from '../content/NotificationContentPicker'
+import type {NotificationBurst} from '../groupNotificationBursts'
 import NotificationPaneAction from './NotificationPaneAction'
 import NotificationPaneHeader from './NotificationPaneHeader'
 import NotificationResolvedLine from './NotificationResolvedLine'
 
 interface Props {
   notification: NotificationGenericPane_notification$key
+  place?: string | null
+  secondaryAction?: ReactNode
+  children?: ReactNode
+  burst?: NotificationBurst | null
 }
 
-const NotificationGenericPane = ({notification: notificationRef}: Props) => {
+const NotificationGenericPane = (props: Props) => {
+  const {notification: notificationRef, place, secondaryAction, children, burst} = props
   const notification = useFragment(
     graphql`
       fragment NotificationGenericPane_notification on Notification {
@@ -26,18 +33,30 @@ const NotificationGenericPane = ({notification: notificationRef}: Props) => {
   useRefreshInterval(MIN)
   const {id, createdAt} = notification
   return (
-    <NotificationContentPicker notification={notification}>
-      {(content) => (
-        <>
-          {content.resolvedLabel && <NotificationResolvedLine label={content.resolvedLabel} />}
-          <NotificationPaneHeader content={content} createdAt={createdAt} now={Date.now()} />
-          {content.action && !content.resolvedLabel && (
-            <div className='mt-4 flex flex-wrap gap-2 sidebar-left:pl-14'>
-              <NotificationPaneAction notificationId={id} action={content.action} />
-            </div>
-          )}
-        </>
-      )}
+    <NotificationContentPicker notification={notification} burst={burst}>
+      {(content) => {
+        const mainAction = content.resolvedLabel ? null : content.action
+        const headerContent = place === undefined ? content : {...content, place}
+        return (
+          <>
+            {content.resolvedLabel && (
+              <NotificationResolvedLine label={content.resolvedSentence ?? content.resolvedLabel} />
+            )}
+            <NotificationPaneHeader
+              content={headerContent}
+              createdAt={createdAt}
+              now={Date.now()}
+            />
+            {(mainAction || secondaryAction) && (
+              <div className='mt-4 flex flex-wrap gap-2 sidebar-left:pl-14'>
+                {mainAction && <NotificationPaneAction notificationId={id} action={mainAction} />}
+                {secondaryAction}
+              </div>
+            )}
+            {children}
+          </>
+        )
+      }}
     </NotificationContentPicker>
   )
 }

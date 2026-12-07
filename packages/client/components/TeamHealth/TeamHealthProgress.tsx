@@ -2,7 +2,7 @@ import {cn} from '../../ui/cn'
 import formatNameList from '../../utils/formatNameList'
 import Avatar from '../Avatar/Avatar'
 
-interface Respondent {
+export interface TeamHealthRespondent {
   userId: string
   preferredName: string
   picture: string
@@ -15,7 +15,7 @@ interface Props {
   // naming them can't attribute a response to anyone
   respondentUserIds: ReadonlyArray<string>
   // everyone expected to respond (spectators excluded)
-  respondents: ReadonlyArray<Respondent>
+  respondents: ReadonlyArray<TeamHealthRespondent>
   className?: string
 }
 

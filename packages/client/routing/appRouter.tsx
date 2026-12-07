@@ -69,6 +69,7 @@ declare module '@tanstack/react-router' {
     idleRetryMeetingIds?: readonly string[]
     inviteResults?: readonly TeamInviteeResult[]
     isSignInRequired?: boolean
+    notificationsArrivalKey?: string
     orgJoinRequestId?: string
     prevCategory?: string
   }

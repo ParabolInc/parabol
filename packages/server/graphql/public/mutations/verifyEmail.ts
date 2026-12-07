@@ -5,9 +5,11 @@ import AuthToken from '../../../database/types/AuthToken'
 import {logins} from '../../../metricsHandler'
 import getKysely from '../../../postgres/getKysely'
 import {getUserByEmail} from '../../../postgres/queries/getUsersByEmails'
+import {getUserById} from '../../../postgres/queries/getUsersByIds'
 import updateUser from '../../../postgres/queries/updateUser'
 import {setAuthCookie} from '../../../utils/authCookie'
 import createNewLocalUser from '../../../utils/createNewLocalUser'
+import assertAccountNotRemoved from '../../mutations/helpers/assertAccountNotRemoved'
 import bootstrapNewUser from '../../mutations/helpers/bootstrapNewUser'
 import type {MutationResolvers} from '../resolverTypes'
 
@@ -37,16 +39,16 @@ const verifyEmail: MutationResolvers['verifyEmail'] = async (
   const user = await getUserByEmail(email)
 
   if (user) {
-    const {id: userId, identities, rol, isRemoved} = user
-    if (isRemoved) {
-      throw new GraphQLError('This account has been removed', {extensions: {code: 'FORBIDDEN'}})
-    }
+    assertAccountNotRemoved(user)
+    const {id: userId, identities, rol} = user
     const localIdentity = identities.find(
       (identity) => identity.type === AuthIdentityTypeEnum.LOCAL
     ) as AuthIdentityLocal | undefined
     const tms = await dataLoader.get('teamIdsByUserId').load(userId)
-    context.authToken = new AuthToken({sub: userId, tms, rol})
-    setAuthCookie(context, context.authToken)
+    const authToken = new AuthToken({sub: userId, tms, rol})
+    assertAccountNotRemoved(await getUserById(userId))
+    context.authToken = authToken
+    setAuthCookie(context, authToken)
     if (localIdentity && !localIdentity.isEmailVerified) {
       // mutative
       localIdentity.isEmailVerified = true

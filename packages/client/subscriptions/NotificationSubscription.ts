@@ -219,6 +219,68 @@ const subscription = graphql`
         thread {
           id
           lastMessageAt
+          unreadCount
+          isStaffOnline
+          members {
+            userId
+            name
+            picture
+            isStaff
+          }
+        }
+      }
+      CreateSupportThreadPayload {
+        thread {
+          id
+          status
+          subject
+          lastMessageAt
+          unreadCount
+          isStaffOnline
+        }
+      }
+      AddSupportMessagePayload {
+        thread {
+          id
+          status
+          lastMessageAt
+          unreadCount
+          isStaffOnline
+          messages {
+            ...SupportMessageList_messages
+          }
+        }
+      }
+      SetSupportThreadStatusPayload {
+        thread {
+          id
+          status
+          resolvedAt
+          lastMessageAt
+          isStaffOnline
+        }
+      }
+      SetSupportThreadSeenPayload {
+        thread {
+          id
+          unreadCount
+        }
+      }
+      SetSupportTypingPayload {
+        thread {
+          id
+          typingAuthors {
+            userId
+            name
+            picture
+            isStaff
+          }
+        }
+      }
+      UpdateSupportStaffPresencePayload {
+        thread {
+          id
+          isStaffOnline
         }
       }
     }

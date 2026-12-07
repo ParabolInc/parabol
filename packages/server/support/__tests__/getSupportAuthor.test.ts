@@ -12,6 +12,7 @@ let orgId: string
 let threadId: number
 let customerId: string
 let staffId: string
+let rowlessSuperUserId: string
 
 const customerToken = () => new AuthToken({sub: 'someoneElse', tms: []})
 const superUserToken = () => new AuthToken({sub: 'someoneElse', tms: [], rol: 'su'})
@@ -41,6 +42,8 @@ beforeAll(async () => {
   await pg.insertInto('Organization').values({id: orgId, name: 'Support Author Org'}).execute()
   customerId = await insertUser('Customer')
   staffId = await insertUser('Staff')
+  rowlessSuperUserId = await insertUser('RowlessSuperUser')
+  await pg.updateTable('User').set({rol: 'su'}).where('id', '=', rowlessSuperUserId).execute()
   const thread = await pg
     .insertInto('SupportThread')
     .values({orgId, subject: 'Trial', startedBy: customerId})
@@ -65,7 +68,7 @@ afterEach(() => {
 
 afterAll(async () => {
   await pg.deleteFrom('Organization').where('id', '=', orgId).execute()
-  await pg.deleteFrom('User').where('id', 'in', [customerId, staffId]).execute()
+  await pg.deleteFrom('User').where('id', 'in', [customerId, staffId, rowlessSuperUserId]).execute()
   await pg.destroy()
 })
 
@@ -109,4 +112,9 @@ test('no author for a missing id, a missing user or a missing thread', async () 
   expect(await getSupportAuthor(threadId, null, getLoader(), customerToken())).toBeNull()
   expect(await getSupportAuthor(threadId, 'nobody', getLoader(), customerToken())).toBeNull()
   expect(await getSupportAuthor(-1, customerId, getLoader(), customerToken())).toBeNull()
+})
+
+test('a superuser with no member row reads as staff', async () => {
+  const author = await getSupportAuthor(threadId, rowlessSuperUserId, getLoader(), customerToken())
+  expect(author).toMatchObject({userId: rowlessSuperUserId, picture: parabolMark, isStaff: true})
 })

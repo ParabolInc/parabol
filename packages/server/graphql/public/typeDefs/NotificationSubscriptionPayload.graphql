@@ -35,4 +35,10 @@ type NotificationSubscriptionPayload {
   MarkWhatsNewReadPayload: MarkWhatsNewReadPayload
   ExportPagesToConfluencePayload: ExportPagesToConfluencePayload
   AddSupportThreadMemberPayload: AddSupportThreadMemberPayload
+  CreateSupportThreadPayload: CreateSupportThreadPayload
+  AddSupportMessagePayload: AddSupportMessagePayload
+  SetSupportThreadStatusPayload: SetSupportThreadStatusPayload
+  SetSupportThreadSeenPayload: SetSupportThreadSeenPayload
+  SetSupportTypingPayload: SetSupportTypingPayload
+  UpdateSupportStaffPresencePayload: UpdateSupportStaffPresencePayload
 }

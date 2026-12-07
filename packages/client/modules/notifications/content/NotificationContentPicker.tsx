@@ -1,6 +1,7 @@
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {NotificationContentPicker_notification$key} from '~/__generated__/NotificationContentPicker_notification.graphql'
+import type {NotificationBurst} from '../groupNotificationBursts'
 import DiscussionMentionedContent from './DiscussionMentionedContent'
 import KickedOutContent from './KickedOutContent'
 import MeetingStageTimeLimitEndContent from './MeetingStageTimeLimitEndContent'
@@ -20,10 +21,11 @@ import TeamInvitationContent from './TeamInvitationContent'
 
 interface Props {
   notification: NotificationContentPicker_notification$key
+  burst?: NotificationBurst | null
   children: NotificationContentRender
 }
 
-const NotificationContentPicker = ({notification: notificationRef, children}: Props) => {
+const NotificationContentPicker = ({notification: notificationRef, burst, children}: Props) => {
   const notification = useFragment(
     graphql`
       fragment NotificationContentPicker_notification on Notification {
@@ -70,7 +72,12 @@ const NotificationContentPicker = ({notification: notificationRef, children}: Pr
         {children}
       </DiscussionMentionedContent>
     )
-  if (kickedOut) return <KickedOutContent notification={kickedOut}>{children}</KickedOutContent>
+  if (kickedOut)
+    return (
+      <KickedOutContent notification={kickedOut} burst={burst}>
+        {children}
+      </KickedOutContent>
+    )
   if (meetingStageTimeLimitEnd)
     return (
       <MeetingStageTimeLimitEndContent notification={meetingStageTimeLimitEnd}>

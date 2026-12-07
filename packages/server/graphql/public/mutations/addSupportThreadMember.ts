@@ -1,13 +1,12 @@
-import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import type {NonEmptyArray} from 'parabol-client/types/generics'
 import getKysely from '../../../postgres/getKysely'
 import insertSupportThreadMembers, {
   type NewSupportThreadMember
 } from '../../../support/insertSupportThreadMembers'
 import isSupportStaffWriter from '../../../support/isSupportStaffWriter'
+import publishSupportThreadEvent from '../../../support/publishSupportThreadEvent'
 import SupportThreadId from '../../../support/SupportThreadId'
 import {getUserId} from '../../../utils/authorization'
-import publish from '../../../utils/publish'
 import type {MutationResolvers} from '../resolverTypes'
 
 const addSupportThreadMember: MutationResolvers['addSupportThreadMember'] = async (
@@ -23,15 +22,18 @@ const addSupportThreadMember: MutationResolvers['addSupportThreadMember'] = asyn
   const newMembers: NonEmptyArray<NewSupportThreadMember> = isStaffWriter
     ? [{userId: viewerId, isStaff: true}, addedMember]
     : [addedMember]
-  await getKysely()
+  const addedUserIds = await getKysely()
     .transaction()
     .execute((trx) => insertSupportThreadMembers(trx, threadId, newMembers))
   dataLoader.clearAll(['supportThreads', 'supportMessages'])
   const data = {threadId}
-  publish(SubscriptionChannel.NOTIFICATION, userId, 'AddSupportThreadMemberPayload', data, {
-    mutatorId,
-    operationId
-  })
+  if (addedUserIds.includes(userId)) {
+    await publishSupportThreadEvent('AddSupportThreadMemberPayload', data, {
+      isStaffOnly: false,
+      dataLoader,
+      subOptions: {mutatorId, operationId}
+    })
+  }
   return data
 }
 

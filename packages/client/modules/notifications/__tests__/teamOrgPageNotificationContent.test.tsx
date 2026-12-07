@@ -1,3 +1,4 @@
+import type {getNotificationFacets_notification$data} from '../../../__generated__/getNotificationFacets_notification.graphql'
 import AcceptTeamInvitationMutation from '../../../mutations/AcceptTeamInvitationMutation'
 import RequestToJoinDomainMutation from '../../../mutations/RequestToJoinDomainMutation'
 import openRequestToJoinOrgReview from '../../../utils/openRequestToJoinOrgReview'
@@ -11,6 +12,7 @@ import PromptToJoinOrgContent from '../content/PromptToJoinOrgContent'
 import RequestToJoinOrgContent from '../content/RequestToJoinOrgContent'
 import TeamArchivedContent from '../content/TeamArchivedContent'
 import TeamInvitationContent from '../content/TeamInvitationContent'
+import getNotificationScope from '../getNotificationScope'
 import {captureNotificationContent} from './captureNotificationContent'
 
 let mockFragmentData: object
@@ -61,6 +63,7 @@ test.each([
     KickedOutContent,
     {
       evictor: {preferredName: 'Dana Lee', picture: 'dana.png'},
+      organization: {name: 'Globex'},
       team: {name: 'Platform'}
     },
     {
@@ -298,4 +301,56 @@ test('reviewing a join request opens the masked review', () => {
   ))
   getOnAct(content)()
   expect(openRequestToJoinOrgReview).toHaveBeenCalledWith(mockNavigate, 'request1')
+})
+
+test.each([
+  ['access granted', 'NotifyPageAccessGranted', PageAccessGrantedContent, ''],
+  ['access granted', 'NotifyPageAccessGranted', PageAccessGrantedContent, null],
+  ['an access request', 'NotifyPageAccessRequested', PageAccessRequestedContent, ''],
+  ['an access request', 'NotifyPageAccessRequested', PageAccessRequestedContent, null]
+])(
+  '%s names an untitled Page as the Page filter does (title %p)',
+  (_caseName, typename, ContentComponent, title) => {
+    const page = {id: 'page:9', title, isSyncedBlock: false}
+    mockFragmentData = {ownerName: 'Ana Lopez', name: 'Riley Chen', role: 'viewer', page}
+    const {boldTexts} = captureNotificationContent((render) => (
+      <ContentComponent notification={{} as never}>{render}</ContentComponent>
+    ))
+    const notificationData: object = {__typename: typename, page}
+    const scope = getNotificationScope(notificationData as getNotificationFacets_notification$data)
+    expect(scope?.option?.name).toBe('<Untitled>')
+    expect(boldTexts.at(-1)).toBe(scope?.option?.name)
+  }
+)
+
+const removalFromPlatform = {
+  evictor: {preferredName: 'Dana Lee', picture: 'dana.png'},
+  organization: {name: 'Globex'},
+  team: {name: 'Platform'}
+}
+
+const captureRemovalContent = (notificationIds: readonly string[]) => {
+  mockFragmentData = removalFromPlatform
+  const burst = {notificationIds, unreadIds: [], teamNames: notificationIds.map((id) => id)}
+  return captureNotificationContent((render) => (
+    <KickedOutContent notification={{} as never} burst={burst}>
+      {render}
+    </KickedOutContent>
+  ))
+}
+
+test('a burst names how many teams and the organization', () => {
+  const {content, messageText, boldTexts} = captureRemovalContent(['k1', 'k2', 'k3'])
+  expect(messageText).toBe('Dana Lee removed you from 3 teams in Globex')
+  expect(boldTexts).toEqual(['Dana Lee', '3 teams', 'Globex'])
+  expect(content.place).toBe('Globex')
+  expect(content.avatar).toEqual({kind: 'person', picture: 'dana.png'})
+  expect(content.action).toBeNull()
+})
+
+test('a burst of one keeps the single sentence', () => {
+  const {content, messageText, boldTexts} = captureRemovalContent(['k1'])
+  expect(messageText).toBe('Dana Lee removed you from the Platform team')
+  expect(boldTexts).toEqual(['Dana Lee', 'Platform'])
+  expect(content.place).toBe('Platform')
 })

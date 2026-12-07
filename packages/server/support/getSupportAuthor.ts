@@ -24,7 +24,8 @@ export default async function getSupportAuthor(
     dataLoader.get('supportThreadMembersByThreadId').load(threadId)
   ])
   if (!thread || !user) return null
-  const isStaff = members.some((member) => member.userId === userId && member.isStaff)
+  const member = members.find((threadMember) => threadMember.userId === userId)
+  const isStaff = member ? member.isStaff : user.rol === 'su'
   const picture = isStaff && !isSuperUser(authToken) ? parabolMark : user.picture
   return {userId, orgId: thread.orgId, name: user.preferredName, picture, isStaff}
 }

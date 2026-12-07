@@ -2,6 +2,7 @@ import matchPath from '~/utils/matchPath'
 import type {TaskInvolves_notification$data} from '../../__generated__/TaskInvolves_notification.graphql'
 import type {OnNextHandler, OnNextNavigateContext} from '../../types/relayMutations'
 import {MENTIONEE} from '../../utils/constants'
+import getTeamTasksPath from '../../utils/getTeamTasksPath'
 
 const popInvolvementToast: OnNextHandler<TaskInvolves_notification$data, OnNextNavigateContext> = (
   notification,
@@ -17,7 +18,7 @@ const popInvolvementToast: OnNextHandler<TaskInvolves_notification$data, OnNextN
     team
   } = notification
   if (!task) return
-  const {id: taskId} = task
+  const {id: taskId, tags} = task
   const {id: teamId} = team
   const {pathname} = window.location
   const inMeeting = !!matchPath({path: '/meet', end: false}, pathname)
@@ -32,7 +33,7 @@ const popInvolvementToast: OnNextHandler<TaskInvolves_notification$data, OnNextN
     action: {
       label: 'Check it out!',
       callback: () => {
-        navigate?.({to: '/team/$teamId', params: {teamId}})
+        navigate?.({href: getTeamTasksPath(teamId, tags)})
       }
     }
   })

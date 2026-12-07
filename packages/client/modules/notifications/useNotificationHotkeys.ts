@@ -3,7 +3,7 @@ import type {RefObject} from 'react'
 import useHotkey from '../../hooks/useHotkey'
 import hasOpenOverlay from '../../utils/hasOpenOverlay'
 import getAdjacentNotificationId from './getAdjacentNotificationId'
-import getNotificationRowElementId from './getNotificationRowElementId'
+import isNotificationRowFocused from './isNotificationRowFocused'
 import revealNotificationRow from './revealNotificationRow'
 
 interface Input {
@@ -19,11 +19,8 @@ const useNotificationHotkeys = ({notificationIds, selectedId, isWide, paneRef}: 
     if (hasOpenOverlay(document)) return
     const adjacentId = getAdjacentNotificationId(notificationIds, selectedId, step)
     if (!adjacentId || adjacentId === selectedId) return
-    const focusedElement = document.activeElement
-    const isRowFocused = notificationIds.some(
-      (id) => getNotificationRowElementId(id) === focusedElement?.id
-    )
-    const isPaneFocused = !!paneRef.current?.contains(focusedElement)
+    const isRowFocused = isNotificationRowFocused(notificationIds)
+    const isPaneFocused = !!paneRef.current?.contains(document.activeElement)
     navigate({
       to: '/notifications',
       search: (prev) => ({...prev, notification: adjacentId}),

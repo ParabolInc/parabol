@@ -1,4 +1,5 @@
 import '../../../tiptap/extensions/__tests__/installHappyDom'
+import * as RadixTooltip from '@radix-ui/react-tooltip'
 import {Outlet, RouterProvider} from '@tanstack/react-router'
 import {act, useEffect} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
@@ -9,25 +10,43 @@ import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/t
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
 import backLinkClassName from '../../../ui/backLinkClassName'
 import focusOutlineClassName from '../../../ui/focusOutlineClassName'
+import typeIntoInput from '../../../utils/__tests__/typeIntoInput'
 import openRequestToJoinOrgReview from '../../../utils/openRequestToJoinOrgReview'
 import sleep from '../../../utils/sleep'
 import type {NotificationContent} from '../content/NotificationContent'
+import type {NotificationScope} from '../getNotificationScope'
+import type {NotificationBurst} from '../groupNotificationBursts'
+import keepNotificationsArrival from '../keepNotificationsArrival'
 import NotificationsPage from '../NotificationsPage'
 import useMarkReadAfterDwell, {READ_DWELL_MS} from '../pane/useMarkReadAfterDwell'
 import type {InboxNotification} from '../useInboxNotifications'
+import makeInboxNotification from './makeInboxNotification'
 import pressLetterKey from './pressLetterKey'
 
 const mockBreakpoint = {isWide: true, listeners: new Set<() => void>()}
 const mockPaneMounts: string[] = []
-const mockInbox = {notifications: [] as InboxNotification[], listeners: new Set<() => void>()}
+const mockPaneBurst = {latest: undefined as NotificationBurst | null | undefined}
+const mockInbox = {
+  notifications: [] as InboxNotification[],
+  viewerTeamIds: new Set<string>() as ReadonlySet<string>,
+  leftTeamNotificationIds: new Set<string>(),
+  listeners: new Set<() => void>()
+}
 const mockPickPrompt = {mounts: 0}
 const mockExecute = jest.fn()
 const scrollIntoViewMock = jest.fn()
 const originalScrollIntoView = HTMLElement.prototype.scrollIntoView
 
-const MockPane = ({notificationId}: {notificationId: string}) => {
+const MockPane = ({
+  notificationId,
+  burst
+}: {
+  notificationId: string
+  burst: NotificationBurst | null
+}) => {
   const shownNotification = mockInbox.notifications.find(({id}) => id === notificationId) ?? null
-  useMarkReadAfterDwell(shownNotification)
+  mockPaneBurst.latest = burst
+  useMarkReadAfterDwell(shownNotification, burst)
   useEffect(() => {
     mockPaneMounts.push(notificationId)
   }, [])
@@ -69,7 +88,11 @@ jest.mock('../useInboxNotifications', () => ({
     )
     return {
       notifications,
-      unreadNotificationCount: notifications.filter(({status}) => status === 'UNREAD').length
+      unreadNotificationCount: notifications.filter(({status}) => status === 'UNREAD').length,
+      viewerTeamIds: mockInbox.viewerTeamIds,
+      leftTeamNotificationIds: mockInbox.leftTeamNotificationIds,
+      hasMoreThanCap: false,
+      newestLoadedCreatedAt: twoHoursAgo
     }
   }
 }))
@@ -84,6 +107,10 @@ jest.mock('../../../hooks/useBreakpoint', () => ({
       () => mockBreakpoint.isWide
     )
 }))
+jest.mock('../../../hooks/useAtmosphere', () => ({
+  __esModule: true,
+  default: () => ({authObj: {sub: 'user1', rol: null}})
+}))
 jest.mock('../../../hooks/useDocumentTitle', () => ({__esModule: true, default: jest.fn()}))
 jest.mock('../../../hooks/useRefreshInterval', () => ({__esModule: true, default: jest.fn()}))
 jest.mock('../content/NotificationContentPicker', () => ({
@@ -97,7 +124,9 @@ jest.mock('../../../ui/Avatar/AvatarImage', () => ({
 }))
 jest.mock('../pane/NotificationDetailPaneRoot', () => ({
   __esModule: true,
-  default: (props: {notificationId: string}) => <MockPane {...props} />
+  default: (props: {notificationId: string; burst: NotificationBurst | null}) => (
+    <MockPane {...props} />
+  )
 }))
 jest.mock('../../../mutations/useSetNotificationStatusMutation', () => ({
   __esModule: true,
@@ -126,6 +155,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   mockPaneMounts.length = 0
+  mockPaneBurst.latest = undefined
   mockPickPrompt.mounts = 0
   mockExecute.mockClear()
   scrollIntoViewMock.mockClear()
@@ -140,15 +170,15 @@ afterEach(async () => {
   container.remove()
 })
 
-const makeNotification = (id: string, status: NotificationStatusEnum): InboxNotification => ({
-  id,
-  status,
-  notificationRef: {
-    id,
-    status,
-    createdAt: twoHoursAgo
-  } as unknown as NotificationListRow_notification$key
-})
+const makeNotification = (id: string, status: NotificationStatusEnum, searchText = '') =>
+  makeInboxNotification(id, status, {
+    searchText,
+    notificationRef: {
+      id,
+      status,
+      createdAt: twoHoursAgo
+    } as unknown as NotificationListRow_notification$key
+  })
 
 const mixedNotifications = [
   makeNotification('n1', 'READ'),
@@ -160,6 +190,7 @@ const readNotifications = [makeNotification('n1', 'READ'), makeNotification('n2'
 interface RenderOptions {
   isWide: boolean
   notifications?: InboxNotification[]
+  viewerTeamIds?: ReadonlySet<string>
   initialEntry?: string
   loaders?: Record<string, () => Promise<unknown>>
 }
@@ -167,11 +198,14 @@ interface RenderOptions {
 const renderPage = async ({
   isWide,
   notifications = mixedNotifications,
+  viewerTeamIds = new Set(),
   initialEntry = '/notifications',
   loaders
 }: RenderOptions) => {
   mockBreakpoint.isWide = isWide
   mockInbox.notifications = notifications
+  mockInbox.viewerTeamIds = viewerTeamIds
+  mockInbox.leftTeamNotificationIds = new Set()
   const router = createTestRouter({
     routes: {
       '/notifications': <NotificationsPage viewerRef={viewerRef} />,
@@ -183,7 +217,11 @@ const renderPage = async ({
     loaders
   })
   await act(async () => {
-    root.render(<RouterProvider router={router} />)
+    root.render(
+      <RadixTooltip.Provider>
+        <RouterProvider router={router} />
+      </RadixTooltip.Provider>
+    )
     await sleep(10)
   })
   return {router}
@@ -222,6 +260,10 @@ const clickAndSettle = async (element: HTMLElement) => {
 const getListColumn = () => container.querySelector('section')!
 const getPaneColumn = () => container.querySelector('section + div')!
 const getRow = (id: string) => container.querySelector<HTMLElement>(`#notification-row-${id}`)!
+const getRowIds = () =>
+  Array.from(container.querySelectorAll('[id^=notification-row-]')).map(({id}) =>
+    id.replace('notification-row-', '')
+  )
 const getPane = () => container.querySelector('[data-pane]')
 const getPickPrompt = () => container.querySelector('[data-pick-prompt]')
 const getHotkeyHint = () => container.querySelector('kbd')?.parentElement
@@ -313,6 +355,18 @@ test('a deep link to an older notification opens its pane without auto-selecting
   expect(mockPaneMounts).toEqual(['n1'])
   expect(getRow('n1').getAttribute('aria-current')).toBe('page')
   expect(getRow('n2').getAttribute('aria-current')).toBeNull()
+})
+
+test('the open notification reads as not found once the viewer leaves its team', async () => {
+  const {router} = await renderPage({isWide: true})
+  expect(getPane()!.getAttribute('data-pane')).toBe('n2')
+  mockInbox.leftTeamNotificationIds = new Set(['n2'])
+  await changeInbox([makeNotification('n1', 'READ'), makeNotification('n3', 'UNREAD')])
+  expect(router.state.location.href).toBe('/notifications?notification=n2')
+  expect(getPane()).toBeNull()
+  expect(getPaneColumn().textContent).toContain('That notification was not found.')
+  expect(getPaneColumn().querySelector('button')).toBeNull()
+  expect(getHotkeyHint()).toBeDefined()
 })
 
 test('a deep link keeps its selection when the id is in no row', async () => {
@@ -415,9 +469,14 @@ test('selects nothing while the router has settled on another page', async () =>
     initialEntry: '/meetings'
   })
   await act(async () => {
-    root.render(<RouterProvider router={router} />)
+    root.render(
+      <RadixTooltip.Provider>
+        <RouterProvider router={router} />
+      </RadixTooltip.Provider>
+    )
     await sleep(10)
   })
+  expect(container.querySelector('section')).not.toBeNull()
   expect(router.state.resolvedLocation!.href).toBe('/meetings')
   expect(router.state.location.href).toBe('/meetings')
   expect(mockPaneMounts).toEqual([])
@@ -647,9 +706,46 @@ test('wires the Inbox tab and its panel to each other', async () => {
 
 test('lists the rows as list items', async () => {
   await renderPage({isWide: false})
+  const lists = Array.from(container.querySelectorAll('ul'))
+  expect(lists.map((list) => list.querySelectorAll(':scope > li').length)).toEqual([2, 1])
   const items = container.querySelectorAll('ul > li')
   expect(items).toHaveLength(3)
   expect(Array.from(items).every((item) => item.querySelectorAll('a').length === 1)).toBe(true)
+})
+
+test('rows show unread first, then read', async () => {
+  await renderPage({isWide: false})
+  expect(getRowIds()).toEqual(['n2', 'n3', 'n1'])
+})
+
+test('reading a notification keeps its place, so J moves on to the next unread', async () => {
+  const {router} = await renderPage({isWide: true})
+  expect(router.state.location.href).toBe('/notifications?notification=n2')
+  await changeInbox([
+    makeNotification('n1', 'READ'),
+    makeNotification('n2', 'READ'),
+    makeNotification('n3', 'UNREAD')
+  ])
+  expect(getRowIds()).toEqual(['n2', 'n3', 'n1'])
+  await pressLetterKey('j')
+  expect(router.state.location.href).toBe('/notifications?notification=n3')
+})
+
+test('a notification read in place loses its dot and leaves the Unread count', async () => {
+  await renderPage({isWide: true})
+  const getUnreadHeadingText = () => container.querySelector('[role=tabpanel] h2')!.textContent
+  const isDotHidden = (id: string) => getRow(id).lastElementChild!.classList.contains('invisible')
+  expect(getUnreadHeadingText()).toBe('Unread · 2')
+  expect(isDotHidden('n2')).toBe(false)
+  await changeInbox([
+    makeNotification('n1', 'READ'),
+    makeNotification('n2', 'READ'),
+    makeNotification('n3', 'UNREAD')
+  ])
+  expect(getUnreadHeadingText()).toBe('Unread · 1')
+  expect(isDotHidden('n2')).toBe(true)
+  expect(getRow('n2').querySelector('.sr-only')).toBeNull()
+  expect(isDotHidden('n3')).toBe(false)
 })
 
 test.each([
@@ -704,36 +800,36 @@ test.each([
   {layout: 'below 1024 px', isWide: false},
   {layout: 'at 1024 px and wider', isWide: true}
 ])('J and K move through the Inbox rows by replace $layout', async ({isWide}) => {
-  const {router} = await renderPage({isWide, initialEntry: '/notifications?notification=n1'})
-  await pressLetterKey('j')
-  expect(router.state.location.href).toBe('/notifications?notification=n2')
+  const {router} = await renderPage({isWide, initialEntry: '/notifications?notification=n2'})
   await pressLetterKey('j')
   expect(router.state.location.href).toBe('/notifications?notification=n3')
+  await pressLetterKey('j')
+  expect(router.state.location.href).toBe('/notifications?notification=n1')
   await pressLetterKey('k')
-  expect(router.state.location.href).toBe('/notifications?notification=n2')
+  expect(router.state.location.href).toBe('/notifications?notification=n3')
   expect(router.history.length).toBe(1)
-  expect(getPane()!.getAttribute('data-pane')).toBe('n2')
+  expect(getPane()!.getAttribute('data-pane')).toBe('n3')
 })
 
 test('below 1024 px J from the list pushes, and browser Back returns to the list with that row focused', async () => {
   const {router} = await renderPage({isWide: false})
   await pressLetterKey('j')
-  expect(router.state.location.href).toBe('/notifications?notification=n1')
+  expect(router.state.location.href).toBe('/notifications?notification=n2')
   expect(router.history.length).toBe(2)
-  expect(getPane()!.getAttribute('data-pane')).toBe('n1')
+  expect(getPane()!.getAttribute('data-pane')).toBe('n2')
   await goBackWithBrowserBack(router)
   expect(router.state.location.href).toBe('/notifications')
   expect(getListColumn().classList.contains('hidden')).toBe(false)
   expect(getPane()).toBeNull()
-  expect(document.activeElement).toBe(getRow('n1'))
+  expect(document.activeElement).toBe(getRow('n2'))
 })
 
 test('at 1024 px and wider J from the pane’s action moves focus to the new row', async () => {
-  await renderPage({isWide: true, initialEntry: '/notifications?notification=n1'})
+  await renderPage({isWide: true, initialEntry: '/notifications?notification=n2'})
   act(() => getPane()!.querySelector('button')!.focus())
   await pressLetterKey('j')
-  expect(getPane()!.getAttribute('data-pane')).toBe('n2')
-  expect(document.activeElement).toBe(getRow('n2'))
+  expect(getPane()!.getAttribute('data-pane')).toBe('n3')
+  expect(document.activeElement).toBe(getRow('n3'))
 })
 
 test('holding J marks only the notification it stops on', async () => {
@@ -783,4 +879,698 @@ test('below 1024 px opening a row moves no focus to the list', async () => {
   await clickAndSettle(getRow('n2'))
   expect(scrollIntoViewMock).not.toHaveBeenCalled()
   expect(getListColumn().contains(document.activeElement)).toBe(false)
+})
+
+const getMarkAllReadButton = () =>
+  Array.from(container.querySelectorAll('button')).find(
+    ({textContent}) => textContent === 'Mark all read'
+  )
+const getSectionHeadings = () =>
+  Array.from(container.querySelectorAll('[role=tabpanel] h2')).map(({textContent}) => textContent)
+const getRowIdsBySection = () =>
+  Object.fromEntries(
+    Array.from(container.querySelectorAll('[role=tabpanel] ul')).map((list) => [
+      document.getElementById(list.getAttribute('aria-labelledby')!)!.textContent,
+      Array.from(list.querySelectorAll('[id^=notification-row-]')).map(({id}) =>
+        id.replace('notification-row-', '')
+      )
+    ])
+  )
+
+test('a notification read somewhere else moves to Read at once', async () => {
+  await renderPage({isWide: true})
+  await changeInbox([
+    makeNotification('n1', 'READ'),
+    makeNotification('n2', 'READ'),
+    makeNotification('n3', 'READ')
+  ])
+  expect(getRowIdsBySection()).toEqual({Unread: ['n2'], 'Read · last 30 days': ['n1', 'n3']})
+})
+
+test('J from an opened notification moves on to the next unread one, past one read somewhere else', async () => {
+  const {router} = await renderPage({
+    isWide: true,
+    notifications: [
+      makeNotification('n1', 'UNREAD'),
+      makeNotification('n2', 'UNREAD'),
+      makeNotification('n3', 'UNREAD'),
+      makeNotification('n4', 'READ')
+    ]
+  })
+  expect(router.state.location.href).toBe('/notifications?notification=n1')
+  await changeInbox([
+    makeNotification('n1', 'READ'),
+    makeNotification('n2', 'READ'),
+    makeNotification('n3', 'UNREAD'),
+    makeNotification('n4', 'READ')
+  ])
+  expect(getRowIdsBySection()).toEqual({
+    'Unread · 1': ['n1', 'n3'],
+    'Read · last 30 days': ['n2', 'n4']
+  })
+  await pressLetterKey('j')
+  expect(router.state.location.href).toBe('/notifications?notification=n3')
+})
+
+type MarkAllReadCompletion = (response: object, errors: readonly {message: string}[] | null) => void
+
+const allReadNotifications = [
+  makeNotification('n1', 'READ'),
+  makeNotification('n2', 'READ'),
+  makeNotification('n3', 'READ')
+]
+
+const markAllReadAfterOpeningBoth = async () => {
+  const {router} = await renderPage({isWide: true})
+  await changeInbox([
+    makeNotification('n1', 'READ'),
+    makeNotification('n2', 'READ'),
+    makeNotification('n3', 'UNREAD')
+  ])
+  expect(getRowIdsBySection()).toEqual({'Unread · 1': ['n2', 'n3'], 'Read · last 30 days': ['n1']})
+  await pressLetterKey('j')
+  expect(router.state.location.href).toBe('/notifications?notification=n3')
+  await clickAndSettle(getMarkAllReadButton()!)
+  const markAllReadCalls = mockExecute.mock.calls.filter(([{variables}]) => 'before' in variables)
+  expect(markAllReadCalls).toHaveLength(1)
+  const [{variables, onCompleted}] = markAllReadCalls[0]!
+  expect(variables).toEqual({before: '2026-12-03T10:00:00.001Z', status: 'READ'})
+  return onCompleted as MarkAllReadCompletion
+}
+
+const runCompletion = (
+  onCompleted: MarkAllReadCompletion,
+  errors: readonly {message: string}[] | null
+) => act(async () => onCompleted({}, errors))
+
+test('Mark all read moves every row to Read once the marks land, before the rows turn read', async () => {
+  const onCompleted = await markAllReadAfterOpeningBoth()
+  await runCompletion(onCompleted, null)
+  expect(getRowIdsBySection()).toEqual({
+    'Unread · 1': ['n3'],
+    'Read · last 30 days': ['n1', 'n2']
+  })
+  await changeInbox(allReadNotifications)
+  expect(getSectionHeadings()).toEqual(['Read · last 30 days'])
+  expect(getRowIdsBySection()).toEqual({'Read · last 30 days': ['n1', 'n2', 'n3']})
+  expect(getMarkAllReadButton()).toBeUndefined()
+})
+
+test('Mark all read moves every row to Read once the marks land, after the rows turn read', async () => {
+  const onCompleted = await markAllReadAfterOpeningBoth()
+  await changeInbox(allReadNotifications)
+  expect(getSectionHeadings()).toEqual(['Unread', 'Read · last 30 days'])
+  expect(getRowIdsBySection()).toEqual({
+    Unread: ['n2', 'n3'],
+    'Read · last 30 days': ['n1']
+  })
+  await runCompletion(onCompleted, null)
+  expect(getSectionHeadings()).toEqual(['Read · last 30 days'])
+  expect(getRowIdsBySection()).toEqual({'Read · last 30 days': ['n1', 'n2', 'n3']})
+  expect(getMarkAllReadButton()).toBeUndefined()
+})
+
+test('a failed Mark all read keeps the rows where they are', async () => {
+  const onCompleted = await markAllReadAfterOpeningBoth()
+  await runCompletion(onCompleted, [{message: 'nope'}])
+  await changeInbox(allReadNotifications)
+  expect(getRowIdsBySection()).toEqual({
+    Unread: ['n2', 'n3'],
+    'Read · last 30 days': ['n1']
+  })
+})
+
+test('a wide arrival that reads the last unread notification leaves focus where it was', async () => {
+  await renderPage({
+    isWide: true,
+    notifications: [makeNotification('n1', 'READ'), makeNotification('n2', 'UNREAD')]
+  })
+  expect(getMarkAllReadButton()).toBeDefined()
+  await changeInbox([makeNotification('n1', 'READ'), makeNotification('n2', 'READ')])
+  expect(getMarkAllReadButton()).toBeUndefined()
+  expect(document.activeElement).toBe(document.body)
+})
+
+test('Mark all read hands focus to the Inbox tab once it goes away', async () => {
+  const onCompleted = await markAllReadAfterOpeningBoth()
+  act(() => getMarkAllReadButton()!.focus())
+  await runCompletion(onCompleted, null)
+  await changeInbox(allReadNotifications)
+  expect(getMarkAllReadButton()).toBeUndefined()
+  expect(document.activeElement).toBe(container.querySelector('[role=tab][aria-selected=true]'))
+})
+
+const searchableNotifications = [
+  makeNotification('n1', 'READ', 'Maya Lopez'),
+  makeNotification('n2', 'UNREAD', 'Ana Ruiz'),
+  makeNotification('n3', 'UNREAD', 'Maya Chen')
+]
+
+const searchInbox = async (router: ReturnType<typeof createTestRouter>, query?: string) => {
+  await act(async () => {
+    await router.navigate({
+      to: '/notifications',
+      search: (prev) => ({...prev, q: query}),
+      replace: true,
+      state: keepNotificationsArrival
+    })
+    await sleep(10)
+  })
+}
+
+const searchOverPickPrompt = async () => {
+  const {router} = await renderPage({isWide: true, notifications: readNotifications})
+  await changeInbox([makeNotification('n9', 'UNREAD', 'Maya Chen'), ...readNotifications])
+  expect(getPaneColumn().contains(getPickPrompt())).toBe(true)
+  await searchInbox(router, 'maya')
+  return {router}
+}
+
+test('a search on a bare wide page selects and marks nothing', async () => {
+  const {router} = await searchOverPickPrompt()
+  expect(router.state.location.search).toEqual({q: 'maya'})
+  expect(router.history.length).toBe(1)
+  expect(getRowIds()).toEqual(['n9'])
+  expect(getPaneColumn().contains(getPickPrompt())).toBe(true)
+  expect(getPane()).toBeNull()
+  await act(async () => {
+    await sleep(400)
+  })
+  expect(mockExecute).not.toHaveBeenCalled()
+  expect(mockPaneMounts).toEqual([])
+})
+
+test('the nav link after a search is a fresh arrival', async () => {
+  const {router} = await searchOverPickPrompt()
+  await goToBarePage(router)
+  expect(router.state.location.href).toBe('/notifications?notification=n9')
+  expect(getPane()!.getAttribute('data-pane')).toBe('n9')
+  expect(mockPaneMounts).toEqual(['n9'])
+})
+
+test('a search typed while a notification is open keeps it open', async () => {
+  const {router} = await renderPage({isWide: true, notifications: searchableNotifications})
+  expect(router.state.location.href).toBe('/notifications?notification=n2')
+  await searchInbox(router, 'maya')
+  expect(router.state.location.search).toEqual({notification: 'n2', q: 'maya'})
+  expect(router.history.length).toBe(1)
+  expect(getRowIds()).toEqual(['n3', 'n1'])
+  expect(getPane()!.getAttribute('data-pane')).toBe('n2')
+  expect(mockPaneMounts).toEqual(['n2'])
+})
+
+test('opening the page on a search link is an arrival among the matches', async () => {
+  const {router} = await renderPage({
+    isWide: true,
+    notifications: searchableNotifications,
+    initialEntry: '/notifications?q=maya'
+  })
+  expect(router.state.location.search).toEqual({q: 'maya', notification: 'n3'})
+  expect(router.history.length).toBe(1)
+  expect(getPane()!.getAttribute('data-pane')).toBe('n3')
+})
+
+test('results keep their sections', async () => {
+  await renderPage({
+    isWide: false,
+    notifications: searchableNotifications,
+    initialEntry: '/notifications?q=maya'
+  })
+  expect(getRowIdsBySection()).toEqual({'Unread · 1': ['n3'], 'Read · last 30 days': ['n1']})
+})
+
+test('a held row hidden by a search is back in Unread when the search clears', async () => {
+  const {router} = await renderPage({
+    isWide: true,
+    notifications: searchableNotifications,
+    initialEntry: '/notifications?notification=n2&q=maya'
+  })
+  expect(getRowIds()).toEqual(['n3', 'n1'])
+  await changeInbox([
+    makeNotification('n1', 'READ', 'Maya Lopez'),
+    makeNotification('n2', 'READ', 'Ana Ruiz'),
+    makeNotification('n3', 'UNREAD', 'Maya Chen')
+  ])
+  await searchInbox(router)
+  expect(router.state.location.search).toEqual({notification: 'n2'})
+  expect(getRowIdsBySection()).toEqual({
+    'Unread · 1': ['n2', 'n3'],
+    'Read · last 30 days': ['n1']
+  })
+})
+
+const getFilterToggle = () =>
+  container.querySelector<HTMLButtonElement>('button[aria-label="Search and filter Inbox"]')!
+const getSearchBox = () => container.querySelector<HTMLInputElement>('input[type=search]')!
+const getSearchBoxCount = () => container.querySelectorAll('input[type=search]').length
+const getUnreadHeading = () => getSectionHeadings().find((heading) => heading?.startsWith('Unread'))
+const getInboxTabText = () => container.querySelector('[role=tab][aria-selected=true]')!.textContent
+
+test('a search typed in the panel on a bare wide page selects and marks nothing', async () => {
+  const {router} = await renderPage({isWide: true, notifications: readNotifications})
+  await changeInbox([makeNotification('n9', 'UNREAD', 'Maya Chen'), ...readNotifications])
+  expect(getPaneColumn().contains(getPickPrompt())).toBe(true)
+  await clickAndSettle(getFilterToggle())
+  expect(document.activeElement).toBe(getSearchBox())
+  await act(async () => {
+    typeIntoInput(getSearchBox(), 'maya ')
+    await sleep(50)
+  })
+  expect(router.state.location.search).toEqual({q: 'maya'})
+  expect(router.history.length).toBe(1)
+  expect(getRowIds()).toEqual(['n9'])
+  expect(getPaneColumn().contains(getPickPrompt())).toBe(true)
+  expect(getPane()).toBeNull()
+  expect(mockExecute).not.toHaveBeenCalled()
+})
+
+test('a live notification that doesn’t match the search stays hidden', async () => {
+  await renderPage({
+    isWide: false,
+    notifications: searchableNotifications,
+    initialEntry: '/notifications?q=maya'
+  })
+  expect(getRowIds()).toEqual(['n3', 'n1'])
+  expect(getUnreadHeading()).toBe('Unread · 1')
+  expect(getInboxTabText()).toBe('Inbox · 2 2 unread')
+  await changeInbox([makeNotification('n4', 'UNREAD', 'Ana Ruiz'), ...searchableNotifications])
+  expect(getRowIds()).toEqual(['n3', 'n1'])
+  expect(getUnreadHeading()).toBe('Unread · 1')
+  expect(getInboxTabText()).toBe('Inbox · 3 3 unread')
+})
+
+test('clearing the search on a bare wide page selects and marks nothing', async () => {
+  const {router} = await renderPage({
+    isWide: true,
+    notifications: searchableNotifications,
+    initialEntry: '/notifications?q=lopez'
+  })
+  expect(router.state.location.search).toEqual({q: 'lopez'})
+  expect(getRowIds()).toEqual(['n1'])
+  expect(getPaneColumn().contains(getPickPrompt())).toBe(true)
+  const clearButton = Array.from(container.querySelectorAll('button')).find(
+    ({textContent}) => textContent === 'Clear'
+  )!
+  await clickAndSettle(clearButton)
+  expect(router.state.location.search).toEqual({})
+  expect(router.history.length).toBe(1)
+  expect(getRowIds()).toEqual(['n2', 'n3', 'n1'])
+  expect(getPaneColumn().contains(getPickPrompt())).toBe(true)
+  expect(getPane()).toBeNull()
+  await act(async () => {
+    await sleep(400)
+  })
+  expect(mockExecute).not.toHaveBeenCalled()
+  expect(mockPaneMounts).toEqual([])
+  expect(document.activeElement).toBe(getFilterToggle())
+})
+
+test('a filtered mark releases only the shown rows, with the panel open', async () => {
+  const {router} = await renderPage({
+    isWide: true,
+    notifications: searchableNotifications,
+    initialEntry: '/notifications?notification=n2&q=maya'
+  })
+  await clickAndSettle(getFilterToggle())
+  expect(getSearchBox().value).toBe('maya')
+  await changeInbox([
+    makeNotification('n1', 'READ', 'Maya Lopez'),
+    makeNotification('n2', 'READ', 'Ana Ruiz'),
+    makeNotification('n3', 'UNREAD', 'Maya Chen')
+  ])
+  await clickAndSettle(getMarkAllReadButton()!)
+  const markAllReadCalls = mockExecute.mock.calls.filter(
+    ([{variables}]) => 'notificationIds' in variables
+  )
+  expect(markAllReadCalls).toHaveLength(1)
+  const [{variables, onCompleted}] = markAllReadCalls[0]!
+  expect(variables).toEqual({notificationIds: ['n3'], status: 'READ'})
+  await runCompletion(onCompleted, null)
+  await changeInbox([
+    makeNotification('n1', 'READ', 'Maya Lopez'),
+    makeNotification('n2', 'READ', 'Ana Ruiz'),
+    makeNotification('n3', 'READ', 'Maya Chen')
+  ])
+  expect(getRowIdsBySection()).toEqual({'Read · last 30 days': ['n1', 'n3']})
+  await act(async () => {
+    typeIntoInput(getSearchBox(), '')
+    await sleep(50)
+  })
+  expect(router.state.location.search).toEqual({notification: 'n2'})
+  expect(getRowIdsBySection()).toEqual({Unread: ['n2'], 'Read · last 30 days': ['n1', 'n3']})
+})
+
+test.each([
+  {panelState: 'closed', isPanelOpen: false},
+  {panelState: 'open', isPanelOpen: true}
+])(
+  'the open notification reads as not found once the viewer leaves its team, with a search on and the panel $panelState',
+  async ({isPanelOpen}) => {
+    const {router} = await renderPage({
+      isWide: true,
+      notifications: searchableNotifications,
+      initialEntry: '/notifications?q=maya'
+    })
+    if (isPanelOpen) await clickAndSettle(getFilterToggle())
+    expect(getSearchBoxCount()).toBe(isPanelOpen ? 1 : 0)
+    expect(getPane()!.getAttribute('data-pane')).toBe('n3')
+    mockInbox.leftTeamNotificationIds = new Set(['n3'])
+    await changeInbox(searchableNotifications.filter(({id}) => id !== 'n3'))
+    expect(router.state.location.search).toEqual({q: 'maya', notification: 'n3'})
+    expect(getPane()).toBeNull()
+    expect(getPaneColumn().textContent).toContain('That notification was not found.')
+    expect(getHotkeyHint()).toBeDefined()
+  }
+)
+
+const cTeamScope: NotificationScope = {kind: 'team', option: {id: 't1', name: 'C Team'}}
+const platformScope: NotificationScope = {kind: 'team', option: {id: 't2', name: 'Platform'}}
+const roadmapScope: NotificationScope = {kind: 'page', option: {id: 'page:1', name: 'Roadmap'}}
+const cTeamAndPlatformIds = new Set(['t1', 't2'])
+
+const makeScopedNotification = (
+  id: string,
+  status: NotificationStatusEnum,
+  scope: NotificationScope
+) => ({...makeNotification(id, status), scope})
+
+const scopedNotifications = [
+  makeScopedNotification('n1', 'UNREAD', platformScope),
+  makeScopedNotification('n2', 'UNREAD', cTeamScope),
+  makeScopedNotification('n3', 'UNREAD', roadmapScope),
+  makeScopedNotification('n4', 'READ', cTeamScope),
+  makeScopedNotification('n5', 'UNREAD', cTeamScope)
+]
+
+const getButtonByText = (text: string) =>
+  Array.from(container.querySelectorAll('button')).find(({textContent}) => textContent === text)!
+const getScopeMenu = () => document.querySelector('[role=menu]')
+const getScopeMenuItem = (name: string) =>
+  Array.from(document.querySelectorAll<HTMLElement>('[role=menuitemradio]')).find(
+    ({textContent}) => textContent === name
+  )!
+const getFilteredByText = () =>
+  Array.from(getListColumn().children).find(({textContent}) =>
+    textContent?.startsWith('Filtered by')
+  )?.textContent
+const pickTeamInPanel = async (teamName: string) => {
+  await clickAndSettle(getFilterToggle())
+  await clickAndSettle(getButtonByText('Team'))
+  expect(getScopeMenu()!.getAttribute('aria-label')).toBe('Teams')
+  await clickAndSettle(getScopeMenuItem(teamName))
+}
+
+test('picking a team filters the list to it, keeps sections, and names it in Filtered by once the panel closes', async () => {
+  const {router} = await renderPage({
+    isWide: false,
+    notifications: scopedNotifications,
+    viewerTeamIds: cTeamAndPlatformIds
+  })
+  await pickTeamInPanel('C Team')
+  expect(router.state.location.search).toEqual({about: 'team', teamId: 't1'})
+  expect(getRowIdsBySection()).toEqual({
+    'Unread · 2': ['n2', 'n5'],
+    'Read · last 30 days': ['n4']
+  })
+  expect(container.querySelector('[role=status]')!.textContent).toBe('3 results')
+  expect(getFilteredByText()).toBeUndefined()
+  await clickAndSettle(getFilterToggle())
+  expect(getFilteredByText()).toBe('Filtered by Team: C TeamClear')
+  expect(getFilterToggle().querySelector('span[aria-hidden]')).not.toBeNull()
+})
+
+test('a scope change on a bare wide page is not an arrival', async () => {
+  const {router} = await renderPage({
+    isWide: true,
+    notifications: readNotifications,
+    viewerTeamIds: cTeamAndPlatformIds
+  })
+  await changeInbox([makeScopedNotification('n9', 'UNREAD', cTeamScope), ...readNotifications])
+  expect(getPaneColumn().contains(getPickPrompt())).toBe(true)
+  await pickTeamInPanel('C Team')
+  expect(router.state.location.search).toEqual({about: 'team', teamId: 't1'})
+  expect(router.history.length).toBe(1)
+  expect(getRowIds()).toEqual(['n9'])
+  expect(getPaneColumn().contains(getPickPrompt())).toBe(true)
+  expect(getPane()).toBeNull()
+  await act(async () => {
+    await sleep(400)
+  })
+  expect(mockExecute).not.toHaveBeenCalled()
+  expect(mockPaneMounts).toEqual([])
+})
+
+test('with a team picked, marks only that team’s unread notifications', async () => {
+  await renderPage({
+    isWide: true,
+    notifications: scopedNotifications,
+    viewerTeamIds: cTeamAndPlatformIds,
+    initialEntry: '/notifications?about=team&teamId=t1'
+  })
+  expect(getRowIds()).toEqual(['n2', 'n5', 'n4'])
+  await clickAndSettle(getMarkAllReadButton()!)
+  const markAllReadCalls = mockExecute.mock.calls.filter(
+    ([{variables}]) => 'notificationIds' in variables
+  )
+  expect(markAllReadCalls).toHaveLength(1)
+  expect(markAllReadCalls[0]![0].variables).toEqual({notificationIds: ['n2', 'n5'], status: 'READ'})
+})
+
+test('removed from the picked team, the viewer sees every team, and nothing is selected or marked', async () => {
+  const notificationsKeptAfterRemoval = [
+    makeScopedNotification('n1', 'UNREAD', platformScope),
+    makeScopedNotification('n3', 'UNREAD', roadmapScope),
+    makeScopedNotification('n4', 'READ', cTeamScope)
+  ]
+  const {router} = await renderPage({
+    isWide: true,
+    notifications: [
+      ...notificationsKeptAfterRemoval,
+      makeScopedNotification('n5', 'READ', cTeamScope)
+    ],
+    viewerTeamIds: cTeamAndPlatformIds,
+    initialEntry: '/notifications?about=team&teamId=t1'
+  })
+  expect(getRowIds()).toEqual(['n4', 'n5'])
+  expect(getFilteredByText()).toBe('Filtered by Team: C TeamClear')
+  mockInbox.viewerTeamIds = new Set(['t2'])
+  await changeInbox(notificationsKeptAfterRemoval)
+  expect(getRowIds()).toEqual(['n1', 'n4'])
+  expect(getFilteredByText()).toBe('Filtered by TeamClear')
+  await clickAndSettle(getFilterToggle())
+  expect(getButtonByText('Team').getAttribute('aria-pressed')).toBe('true')
+  const pickerTrigger = container.querySelector('button[aria-haspopup="menu"]')!
+  expect(pickerTrigger.textContent).toBe('Team: All teams')
+  expect(container.querySelector('button[aria-label="Show all teams"]')).toBeNull()
+  await act(async () => {
+    await sleep(400)
+  })
+  expect(router.state.location.search).toEqual({about: 'team', teamId: 't1'})
+  expect(getPane()).toBeNull()
+  expect(container.querySelector('[aria-current=page]')).toBeNull()
+  expect(mockExecute).not.toHaveBeenCalled()
+})
+
+test('Clear search and filters resets search and scope', async () => {
+  const {router} = await renderPage({
+    isWide: false,
+    notifications: scopedNotifications,
+    viewerTeamIds: cTeamAndPlatformIds,
+    initialEntry: '/notifications?q=zz&about=team&teamId=t1'
+  })
+  expect(getRowIds()).toEqual([])
+  await clickAndSettle(getButtonByText('Clear search and filters'))
+  expect(router.state.location.search).toEqual({})
+  expect(router.state.location.searchStr).toBe('')
+  expect(getRowIds()).toEqual(['n1', 'n2', 'n3', 'n5', 'n4'])
+  expect(getFilteredByText()).toBeUndefined()
+})
+
+test('J and K stay inert while the scope picker is open', async () => {
+  const {router} = await renderPage({
+    isWide: true,
+    notifications: scopedNotifications,
+    viewerTeamIds: cTeamAndPlatformIds,
+    initialEntry: '/notifications?notification=n2'
+  })
+  await clickAndSettle(getFilterToggle())
+  await clickAndSettle(getButtonByText('Team'))
+  expect(getScopeMenu()).not.toBeNull()
+  expect(getRowIds()).toEqual(['n1', 'n2', 'n5', 'n4'])
+  await pressLetterKey('j')
+  expect(router.state.location.search).toEqual({notification: 'n2', about: 'team'})
+  await pressLetterKey('k')
+  expect(router.state.location.search).toEqual({notification: 'n2', about: 'team'})
+  await act(async () => {
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})
+    )
+    await sleep(60)
+  })
+  expect(getScopeMenu()).toBeNull()
+  await pressLetterKey('j')
+  expect(router.state.location.search).toEqual({notification: 'n5', about: 'team'})
+})
+
+const removalAt = (second: number) => new Date(Date.UTC(2026, 11, 3, 10, 0, second)).toISOString()
+const makeRemoval = (id: string, second: number, teamName: string) =>
+  makeInboxNotification(id, 'UNREAD', {
+    createdAt: removalAt(second),
+    searchText: `Dana Lee\n${teamName}`,
+    scope: {kind: 'team', option: {id: `team-${teamName}`, name: teamName}},
+    burstCandidate: {
+      evictorId: 'user2',
+      organizationId: 'org2',
+      organizationName: 'Globex',
+      teamName
+    },
+    notificationRef: {
+      id,
+      status: 'UNREAD',
+      createdAt: removalAt(second)
+    } as unknown as NotificationListRow_notification$key
+  })
+const designResearchOpsRemovals = () => [
+  makeRemoval('k1', 30, 'Design'),
+  makeRemoval('k2', 28, 'Research'),
+  makeRemoval('k3', 26, 'Ops')
+]
+
+test('counts a burst once in the Unread heading, while the tab counts every notification', async () => {
+  await renderPage({isWide: false, notifications: designResearchOpsRemovals()})
+  expect(getRowIds()).toEqual(['k1'])
+  expect(getSectionHeadings()).toEqual(['Unread · 1'])
+  const inboxTab = container.querySelector('[role=tab][aria-selected=true]')!
+  expect(inboxTab.querySelector('[aria-hidden]')!.textContent).toBe(' · 3')
+})
+
+test('a link to a burst member highlights the burst row and J moves past the burst', async () => {
+  const {router} = await renderPage({
+    isWide: true,
+    notifications: [...designResearchOpsRemovals(), makeNotification('n4', 'UNREAD')],
+    initialEntry: '/notifications?notification=k2'
+  })
+  expect(getRowIds()).toEqual(['k1', 'n4'])
+  expect(getRow('k1').getAttribute('aria-current')).toBe('page')
+  expect(getPane()!.getAttribute('data-pane')).toBe('k2')
+  await pressLetterKey('j')
+  expect(router.state.location.href).toBe('/notifications?notification=n4')
+  await pressLetterKey('k')
+  expect(router.state.location.href).toBe('/notifications?notification=k1')
+})
+
+test('the pane gets the selected burst, which reads as one after the dwell', async () => {
+  await renderPage({
+    isWide: true,
+    notifications: designResearchOpsRemovals(),
+    initialEntry: '/notifications?notification=k3'
+  })
+  expect(mockPaneBurst.latest!.notificationIds).toEqual(['k1', 'k2', 'k3'])
+  await act(async () => {
+    await sleep(READ_DWELL_MS + 50)
+  })
+  expect(mockExecute).toHaveBeenCalledTimes(1)
+  expect(mockExecute).toHaveBeenCalledWith({
+    variables: {notificationIds: ['k1', 'k2', 'k3'], status: 'READ'}
+  })
+})
+
+test('below 1024 px going back from a burst member focuses the burst row', async () => {
+  const {router} = await renderPage({
+    isWide: false,
+    notifications: designResearchOpsRemovals(),
+    initialEntry: '/notifications?notification=k2'
+  })
+  await goBackWithTheBackLink()
+  expect(router.state.location.href).toBe('/notifications')
+  expect(document.activeElement).toBe(getRow('k1'))
+})
+
+test('a removal that joins the open burst keeps its row, focus and selection', async () => {
+  const {router} = await renderPage({
+    isWide: true,
+    notifications: [makeRemoval('k1', 30, 'Design'), makeRemoval('k2', 28, 'Research')],
+    initialEntry: '/notifications?notification=k1'
+  })
+  const burstRow = getRow('k1')
+  act(() => burstRow.focus())
+  await changeInbox([
+    makeRemoval('k0', 40, 'Ops'),
+    makeRemoval('k1', 30, 'Design'),
+    makeRemoval('k2', 28, 'Research')
+  ])
+  expect(getRowIds()).toEqual(['k0'])
+  expect({
+    isSameRow: getRow('k0') === burstRow,
+    isFocused: document.activeElement === burstRow
+  }).toEqual({isSameRow: true, isFocused: true})
+  expect(getRow('k0').getAttribute('aria-current')).toBe('page')
+  expect(router.state.location.href).toBe('/notifications?notification=k1')
+  expect(mockPaneBurst.latest!.notificationIds).toEqual(['k0', 'k1', 'k2'])
+})
+
+const openBurstWithOldestAboutToLeave = () =>
+  renderPage({
+    isWide: true,
+    notifications: [
+      makeRemoval('k1', 30, 'Design'),
+      makeRemoval('k2', -25, 'Research'),
+      makeNotification('n4', 'UNREAD')
+    ],
+    initialEntry: '/notifications?notification=k1'
+  })
+const pushOldestOutOfBurst = () =>
+  changeInbox([
+    makeRemoval('k0', 40, 'Ops'),
+    makeRemoval('k1', 30, 'Design'),
+    makeRemoval('k2', -25, 'Research'),
+    makeNotification('n4', 'UNREAD')
+  ])
+
+test('a removal that pushes the oldest out of the open burst moves focus with the selection', async () => {
+  const {router} = await openBurstWithOldestAboutToLeave()
+  act(() => getRow('k1').focus())
+  await pushOldestOutOfBurst()
+  expect(getRowIds()).toEqual(['k0', 'k2', 'n4'])
+  const selectedRow = container.querySelector('[aria-current=page]')!
+  expect(selectedRow.id).toBe('notification-row-k0')
+  expect(document.activeElement!.id).toBe(selectedRow.id)
+  expect(router.state.location.href).toBe('/notifications?notification=k1')
+  expect(mockPaneBurst.latest!.notificationIds).toEqual(['k0', 'k1'])
+})
+
+test.each([
+  {place: 'another row', getFocusTarget: () => getRow('n4')},
+  {place: 'the pane', getFocusTarget: () => getPane()!.querySelector('button')!}
+])(
+  'a removal that pushes the oldest out of the open burst leaves focus on $place',
+  async ({getFocusTarget}) => {
+    await openBurstWithOldestAboutToLeave()
+    const focusTarget = getFocusTarget()
+    act(() => focusTarget.focus())
+    await pushOldestOutOfBurst()
+    expect(getRow('k0').getAttribute('aria-current')).toBe('page')
+    expect(document.activeElement === focusTarget).toBe(true)
+  }
+)
+
+test('browser Back from one burst to another leaves focus on the row it was on', async () => {
+  const {router} = await renderPage({
+    isWide: true,
+    notifications: [
+      makeRemoval('k1', 30, 'Design'),
+      makeRemoval('k2', 28, 'Research'),
+      makeRemoval('m1', -100, 'Sales'),
+      makeRemoval('m2', -102, 'Support')
+    ],
+    initialEntry: '/notifications?notification=m1'
+  })
+  await act(async () => {
+    await router.navigate({href: '/notifications?notification=k1'})
+    await sleep(10)
+  })
+  act(() => getRow('k1').focus())
+  await goBackWithBrowserBack(router)
+  expect(getRow('m1').getAttribute('aria-current')).toBe('page')
+  expect(document.activeElement === getRow('k1')).toBe(true)
 })

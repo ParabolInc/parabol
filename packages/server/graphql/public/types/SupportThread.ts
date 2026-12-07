@@ -1,9 +1,14 @@
 import {isNotNull} from 'parabol-client/utils/predicates'
+import type {SupportThread as SupportThreadDB} from '../../../postgres/types'
+import getIsSupportStaffOnline from '../../../support/getIsSupportStaffOnline'
 import getSupportAuthor from '../../../support/getSupportAuthor'
 import getSupportThreadMember from '../../../support/getSupportThreadMember'
+import getSupportTypingAuthors from '../../../support/getSupportTypingAuthors'
 import SupportThreadId from '../../../support/SupportThreadId'
 import {getUserId, isSuperUser} from '../../../utils/authorization'
 import type {SupportThreadResolvers} from '../resolverTypes'
+
+export type SupportThreadSource = SupportThreadDB & {isStaffOnline?: boolean}
 
 const SupportThread: SupportThreadResolvers = {
   id: ({id}) => SupportThreadId.join(id),
@@ -37,7 +42,11 @@ const SupportThread: SupportThreadResolvers = {
     return messages.filter(
       ({createdBy, createdAt}) => createdBy !== viewerId && (!lastSeenAt || createdAt > lastSeenAt)
     ).length
-  }
+  },
+  typingAuthors: ({id}, _args, {authToken, dataLoader}) =>
+    getSupportTypingAuthors(id, authToken, dataLoader),
+  isStaffOnline: ({id, isStaffOnline}, _args, {dataLoader}) =>
+    isStaffOnline ?? getIsSupportStaffOnline(id, dataLoader)
 }
 
 export default SupportThread

@@ -1,6 +1,7 @@
 import {CookieListItem, getCookieString, parse} from '@whatwg-node/cookie-store'
 import AuthToken from '../database/types/AuthToken'
 import {GQLContext} from '../graphql/graphql'
+import {linkJWTSessions} from './blacklistJWT'
 import encodeAuthToken, {encodeUnsignedAuthToken} from './encodeAuthToken'
 // for the cookieStore declaration
 import '@whatwg-node/server-plugin-cookies'
@@ -39,13 +40,16 @@ const createCookies = (token: AuthToken | null) => {
   ] as CookieListItem[]
 }
 
+// A request made with a PAT or an OAuth access token must never be answered with a session
+const isAnsweredWithSession = (context: GQLContext, authToken: AuthToken) =>
+  !context.resourceGrants && authToken.aud === 'action'
+
 export const setAuthCookie = (context: GQLContext, authToken: AuthToken) => {
   if (!context.request) {
     Logger.warn('No request object on context, cannot set auth cookie')
     return
   }
-  // A request made with a PAT or an OAuth access token must never be answered with a session
-  if (context.resourceGrants || authToken.aud !== 'action') return
+  if (!isAnsweredWithSession(context, authToken)) return
   const cookies = createCookies(authToken)
   cookies.forEach((cookie) => {
     context.request.cookieStore?.set(cookie)
@@ -72,4 +76,16 @@ export const getAuthTokenFromCookie = (cookieHeader: string | null | undefined):
   const cookies = parse(cookieHeader || '')
   const cookieToken = cookies.get(serverCookie)?.value ?? null
   return cookieToken
+}
+
+export const setLinkedAuthCookie = async (
+  context: GQLContext,
+  {jti}: AuthToken,
+  nextAuthToken: AuthToken
+) => {
+  if (context.request && jti && isAnsweredWithSession(context, nextAuthToken)) {
+    const isSessionLive = await linkJWTSessions(jti, nextAuthToken.jti)
+    if (!isSessionLive) return
+  }
+  setAuthCookie(context, nextAuthToken)
 }

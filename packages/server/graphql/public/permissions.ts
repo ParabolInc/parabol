@@ -584,6 +584,12 @@ const permissionMap: PermissionMap<Resolvers> = {
       isUserOnSupportThreadOrg<'Mutation.addSupportThreadMember'>('args.userId', 'args.threadId'),
       rateLimit({perMinute: 10, perHour: 50})
     ),
+    setSupportTyping: and(
+      canWriteSupportThreads,
+      or(isSupportThreadMember<'Mutation.setSupportTyping'>('args.threadId'), isSuperUser),
+      or(not(isTrue<'Mutation.setSupportTyping'>('args.isInternal')), isSuperUser),
+      rateLimit({perMinute: 60, perHour: 1200})
+    ),
     updatePage: and(isAuthenticated, hasPageAccess<'Mutation.updatePage'>('args.pageId', 'viewer')),
     updatePageAccess: and(
       isAuthenticated,
@@ -664,6 +670,9 @@ const permissionMap: PermissionMap<Resolvers> = {
     resolveEmbedUrl: and(isAuthenticated, rateLimit({perMinute: 30, perHour: 300})),
     SAMLIdP: rateLimit({perMinute: 120, perHour: 3600}),
     verifiedInvitation: rateLimit({perMinute: 60, perHour: 1800})
+  },
+  Subscription: {
+    supportSubscription: and(isSupportChatEnabled, hasTokenAudience(['action']), isSuperUser)
   },
   PublicRoot: {
     page: and(

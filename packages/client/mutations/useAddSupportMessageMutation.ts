@@ -4,23 +4,30 @@ import type {useAddSupportMessageMutation as TAddSupportMessageMutation} from '.
 import useAtmosphere from '../hooks/useAtmosphere'
 import {snackOnError} from './handlers/snackOnError'
 
+graphql`
+  fragment useAddSupportMessageMutation_staffInbox on AddSupportMessagePayload {
+    thread {
+      id
+      status
+      lastMessageAt
+      ...SupportInboxRow_thread
+      messages {
+        ...SupportMessageList_messages
+      }
+    }
+    user {
+      id
+      supportInbox {
+        ...SupportInboxTabs_inbox
+      }
+    }
+  }
+`
+
 const mutation = graphql`
   mutation useAddSupportMessageMutation($threadId: ID!, $content: String!, $isInternal: Boolean) {
     addSupportMessage(threadId: $threadId, content: $content, isInternal: $isInternal) {
-      thread {
-        id
-        lastMessageAt
-        ...SupportInboxRow_thread
-        messages {
-          ...SupportMessageList_messages
-        }
-      }
-      user {
-        id
-        supportInbox {
-          ...SupportInboxTabs_inbox
-        }
-      }
+      ...useAddSupportMessageMutation_staffInbox @relay(mask: false)
     }
   }
 `

@@ -6,11 +6,12 @@ import type {TeamPickerMenuContent_teams$key} from '../../__generated__/TeamPick
 import useSearchFilter from '../../hooks/useSearchFilter'
 import {MenuContent} from '../../ui/Menu/MenuContent'
 import {MenuSearch} from '../../ui/Menu/MenuSearch'
+import {MENU_SEARCH_THRESHOLD} from '../../ui/Menu/menuSearchThreshold'
+import pickerMenuContentClassName from '../../ui/Menu/pickerMenuContentClassName'
 import DropdownMenuLabel from '../DropdownMenuLabel'
 import {EmptyDropdownMenuItemLabel} from '../EmptyDropdownMenuItemLabel'
 import TeamPickerMenuItem from './TeamPickerMenuItem'
 
-export const TEAM_PICKER_SEARCH_THRESHOLD = 8
 const ONE_ORG_ONLY_REASON = 'A meeting series can only include teams from the same organization'
 
 interface Props {
@@ -57,15 +58,10 @@ const TeamPickerMenuContent = forwardRef<HTMLDivElement, Props>((props, ref) => 
     : undefined
 
   return (
-    <MenuContent
-      ref={ref}
-      align={align}
-      sideOffset={4}
-      className='z-50 flex max-h-80 w-88 flex-col overflow-hidden py-0'
-    >
+    <MenuContent ref={ref} align={align} sideOffset={4} className={pickerMenuContentClassName}>
       {header && <DropdownMenuLabel className='mb-0 shrink-0'>{header}</DropdownMenuLabel>}
       {children && <div className='shrink-0'>{children}</div>}
-      {teams.length > TEAM_PICKER_SEARCH_THRESHOLD && (
+      {teams.length > MENU_SEARCH_THRESHOLD && (
         <MenuSearch
           className='my-1 shrink-0'
           placeholder='Search teams'

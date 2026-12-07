@@ -53,6 +53,10 @@ graphql`
     kickOutNotification {
       id
       type
+      organization {
+        id
+        name
+      }
       team {
         id
         name

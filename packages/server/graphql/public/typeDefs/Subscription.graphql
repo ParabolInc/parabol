@@ -12,4 +12,6 @@ type Subscription {
   taskSubscription: TaskSubscriptionPayload!
   "Subscribe to team-level changes for teams the current user belongs to"
   teamSubscription: TeamSubscriptionPayload!
+  "Every support conversation's changes, for Parabol staff on the support inbox"
+  supportSubscription: SupportSubscriptionPayload!
 }
