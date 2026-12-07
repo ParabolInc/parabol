@@ -106,6 +106,16 @@ const responseMentionedInLeftTeam = makeResponseMentioned(
   '2026-12-03T07:00:00.000Z',
   'team-left'
 )
+const eventWithoutTeam = {
+  __typename: 'TimelineEventJoinedParabol',
+  __isTimelineEvent: 'TimelineEventJoinedParabol',
+  id: 'event3',
+  createdAt: '2026-12-01T10:00:00.000Z',
+  type: 'joinedParabol',
+  isActive: true,
+  teamId: null,
+  eventTeam: null
+}
 const kickedOutByStranger = makeKickedOut('kicked3', '2026-11-30T09:00:00.000Z', 'user9', 'Ops')
 
 const firstPageNodes = [
@@ -147,16 +157,16 @@ const createEnvironment = () =>
     store: new Store(new RecordSource())
   })
 
-const seedFirstPage = (environment: Environment) =>
-  environment.commitPayload(firstPageOperation, makeHistoryPage(firstPageNodes, 1, true))
+const seedFirstPage = (environment: Environment, nodes: (object | null)[] = firstPageNodes) =>
+  environment.commitPayload(firstPageOperation, makeHistoryPage(nodes, 1, true))
 
 let root: Root
 let container: HTMLElement
-let history: ReturnType<typeof useHistoryRows>
+let historyRowsResult: ReturnType<typeof useHistoryRows>
 let consoleErrors: unknown[][]
 
 const HistoryProbe = ({queryRef}: {queryRef: useHistoryRows_query$key}) => {
-  history = useHistoryRows(queryRef)
+  historyRowsResult = useHistoryRows(queryRef)
   return null
 }
 
@@ -205,8 +215,10 @@ afterAll(async () => {
 })
 
 const readRowsByKind = () => ({
-  meetingRows: history.rows.flatMap((row) => (row.kind === 'meeting' ? [row] : [])),
-  notificationRows: history.rows.flatMap((row) => (row.kind === 'notification' ? [row] : []))
+  meetingRows: historyRowsResult.rows.flatMap((row) => (row.kind === 'meeting' ? [row] : [])),
+  notificationRows: historyRowsResult.rows.flatMap((row) =>
+    row.kind === 'notification' ? [row] : []
+  )
 })
 
 test('reads a page as a meeting row then a burst, dropping what History does not list', async () => {
@@ -214,7 +226,7 @@ test('reads a page as a meeting row then a burst, dropping what History does not
   seedFirstPage(environment)
   await renderHistory(environment)
   const {meetingRows, notificationRows} = readRowsByKind()
-  expect(history.rows.map(({kind, id}) => [kind, id])).toEqual([
+  expect(historyRowsResult.rows.map(({kind, id}) => [kind, id])).toEqual([
     ['meeting', 'event1'],
     ['notification', 'kicked1']
   ])
@@ -243,9 +255,9 @@ test('reads a page as a meeting row then a burst, dropping what History does not
       }
     }
   ])
-  expect(history.leftTeamNotificationIds).toEqual(new Set(['mentioned2']))
-  expect(history.hasNext).toBe(true)
-  expect(history.isLoadingNext).toBe(false)
+  expect(historyRowsResult.leftTeamNotificationIds).toEqual(new Set(['mentioned2']))
+  expect(historyRowsResult.hasNext).toBe(true)
+  expect(historyRowsResult.isLoadingNext).toBe(false)
   expect(consoleErrors).toEqual([])
 })
 
@@ -254,7 +266,7 @@ test('keeps every loaded meeting for its pane, an archived one included', async 
   seedFirstPage(environment)
   await renderHistory(environment)
   const {meetingRows} = readRowsByKind()
-  const {timelineEventRefsById} = history
+  const {timelineEventRefsById} = historyRowsResult
   expect([...timelineEventRefsById.keys()]).toEqual(['event1', 'event2'])
   expect(meetingRows.map(({id}) => id)).toEqual(['event1'])
   expect(
@@ -268,12 +280,23 @@ test('asks for the next page after the last cursor and keeps the list’s order'
   const environment = createEnvironment()
   seedFirstPage(environment)
   await renderHistory(environment)
-  await act(async () => history.loadNext(50))
+  await act(async () => historyRowsResult.loadNext(50))
   expect(requestsSent).toEqual([
     {name: 'HistoryListPaginationQuery', variables: {first: 50, after: lastCursorOnFirstPage}}
   ])
-  expect(history.rows.map(({id}) => id)).toEqual(['event1', 'kicked1', 'kicked3'])
-  expect(history.hasNext).toBe(false)
-  expect(history.isLoadingNext).toBe(false)
+  expect(historyRowsResult.rows.map(({id}) => id)).toEqual(['event1', 'kicked1', 'kicked3'])
+  expect(historyRowsResult.hasNext).toBe(false)
+  expect(historyRowsResult.isLoadingNext).toBe(false)
+  expect(consoleErrors).toEqual([])
+})
+
+test('keeps a meeting whose team did not resolve, with no scope option', async () => {
+  const environment = createEnvironment()
+  seedFirstPage(environment, [eventWithoutTeam])
+  await renderHistory(environment)
+  const {meetingRows} = readRowsByKind()
+  expect(meetingRows.map(({id, scope}) => ({id, scope}))).toEqual([
+    {id: 'event3', scope: {kind: 'team', option: null}}
+  ])
   expect(consoleErrors).toEqual([])
 })

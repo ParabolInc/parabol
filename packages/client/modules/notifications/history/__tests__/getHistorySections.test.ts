@@ -45,3 +45,16 @@ test('leaves out a group with no rows', () => {
 test('has no sections for no rows', () => {
   expect(getHistorySections([], now)).toEqual([])
 })
+
+test('starts a new section when a label comes back after another', () => {
+  const mentionedLaterToday = makeNotificationRow('n3', '2026-11-26T07:00:00')
+  const sections = getHistorySections(
+    [retroThisMorning, standupYesterday, mentionedLaterToday],
+    now
+  )
+  expect(sections).toEqual([
+    {label: 'Today', rows: [retroThisMorning]},
+    {label: 'Last 7 days', rows: [standupYesterday]},
+    {label: 'Today', rows: [mentionedLaterToday]}
+  ])
+})

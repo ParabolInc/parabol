@@ -72,7 +72,7 @@ const useHistoryRows = (queryRef: useHistoryRows_query$key) => {
     `,
     queryRef
   )
-  const {teams, history} = data.viewer
+  const {teams, history: historyConnection} = data.viewer
   const viewerTeamIds: ReadonlySet<string> = useMemo(
     () => new Set(teams.map(({id}) => id)),
     [teams]
@@ -81,7 +81,7 @@ const useHistoryRows = (queryRef: useHistoryRows_query$key) => {
     const unburstedRows: HistoryRow[] = []
     const eventRefsById = new Map<string, TimelineEvent_timelineEvent$key>()
     const leftNotificationIds = new Set<string>()
-    for (const {node} of history.edges) {
+    for (const {node} of historyConnection.edges) {
       if (!node) continue
       if (isTimelineEventNode(node)) {
         eventRefsById.set(node.id, node)
@@ -108,7 +108,7 @@ const useHistoryRows = (queryRef: useHistoryRows_query$key) => {
       timelineEventRefsById: eventRefsById,
       leftTeamNotificationIds: leftNotificationIds
     }
-  }, [history.edges, viewerTeamIds])
+  }, [historyConnection.edges, viewerTeamIds])
   return {rows, timelineEventRefsById, leftTeamNotificationIds, hasNext, isLoadingNext, loadNext}
 }
 
