@@ -242,11 +242,14 @@ test.each([
   expect(res.data ?? null).toBeNull()
 })
 
-test.each(['teamIds', 'orgIds'])('a NUL in scope.%s is refused as bad input', async (listName) => {
-  const viewer = await signUp()
+test.each(['teamIds', 'orgIds', 'pageIds'])(
+  'a NUL in scope.%s is refused as bad input',
+  async (listName) => {
+    const viewer = await signUp()
 
-  expect(await errorOf(viewer, {first: 5, scope: {[listName]: ['no\u0000Such']}})).toMatchObject({
-    message: `An id in scope.${listName} contains an invalid character`,
-    extensions: {code: 'BAD_USER_INPUT'}
-  })
-})
+    expect(await errorOf(viewer, {first: 5, scope: {[listName]: ['no\u0000Such']}})).toMatchObject({
+      message: `An id in scope.${listName} contains an invalid character`,
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
+  }
+)

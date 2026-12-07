@@ -526,7 +526,7 @@ test.each(['teamIds', 'orgIds', 'pageIds'])(
   }
 )
 
-test.each(['teamIds', 'orgIds'])(
+test.each(['teamIds', 'orgIds', 'pageIds'])(
   'an id in %s with a NUL character is refused as bad input, not a server error',
   async (listName) => {
     const viewer = await signUp()

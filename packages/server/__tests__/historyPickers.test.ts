@@ -199,9 +199,12 @@ test('a public team you left reads as it does for the rest of its organization',
   const owner = await signUp()
   const teamId = await addTeam(owner, `Team ${generateUID()}`, [viewer.email], true)
   const teammate = await acceptTeamInvitation(teamId, viewer)
+  await startTeamPrompt({...owner, teamId})
   await removeMember({...owner, teamId}, teammate)
 
-  expect((await teamDetailsOf(viewer, teamId)).scales.length).toBeGreaterThan(0)
+  const formerMemberDetails = await teamDetailsOf(viewer, teamId)
+  expect(formerMemberDetails.lastMetAt).toEqual(expect.any(String))
+  expect(formerMemberDetails.scales.length).toBeGreaterThan(0)
   for (const fieldName of ['autoJoin', 'createdAt', 'isPublic']) {
     expect(await teamFieldOf(viewer, teamId, fieldName)).toEqual({
       value: expect.anything(),
