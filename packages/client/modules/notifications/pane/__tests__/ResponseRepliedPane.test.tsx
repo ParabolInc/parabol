@@ -55,6 +55,7 @@ jest.mock('../NotificationResponseCard', () => ({
   __esModule: true,
   default: (props: CardMarkerProps) => {
     mockCardProps = props
+    if (!props.stage || !props.isShared) return <p data-part='unshared' />
     return (
       <section>
         <h3>{props.label}</h3>
@@ -222,7 +223,7 @@ test('says your answer is no longer shared and keeps their reply without a reply
   await renderPane({meeting: withStages([anaStage, unsharedStage])})
   expect(cardProps().stage).toBe(unsharedStage)
   expect(cardProps().isShared).toBe(false)
-  expect(sectionLabels()).toEqual(['Your response', 'Reply'])
+  expect(sectionLabels()).toEqual(['Reply'])
   expect(thread()).not.toBeNull()
   expect(threadProps().comment.id).toBe('comment9')
   expect(threadProps().discussion).toBe(unsharedStage.discussion)

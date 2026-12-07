@@ -447,13 +447,14 @@ test('a mentioned teammate who never joined the meeting reads every field the me
 })
 
 test("a mentioned teammate who hasn't joined the stand-up reads every field the response pane shows", async () => {
-  const {owner, member, meetingId} = await setUpMentionTeam()
+  const {owner, member, meetingId, discussionId} = await setUpMentionTeam()
   const responseId = await shareTeamPromptAnswer(
     owner,
     meetingId,
     paragraphWithMentions('Shipped the parser with ', mentionsOf([member]))
   )
   const mentionId = await notificationIdOf(member.userId, 'RESPONSE_MENTIONED')
+  await addMentionComment(owner, discussionId, [])
 
   const responsePaneResult = await sendPublic({
     query: RESPONSE_MENTION_PANE_FIELDS,
@@ -475,7 +476,15 @@ test("a mentioned teammate who hasn't joined the stand-up reads every field the 
   expect(ownerStage.responses).toEqual([
     expect.objectContaining({id: responseId, sharedAt: expect.any(String)})
   ])
-  expect(ownerStage.discussion.thread.edges).toEqual([])
+  expect(ownerStage.discussion.thread.edges).toEqual([
+    {
+      node: expect.objectContaining({
+        id: expect.any(String),
+        createdByUser: expect.objectContaining({id: owner.userId}),
+        replies: []
+      })
+    }
+  ])
 })
 
 test('the author of an answer reads every field the reply pane shows', async () => {

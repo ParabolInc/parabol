@@ -102,7 +102,6 @@ const ResponseMentionedPane = ({notification: notificationRef, viewer: viewerRef
           discussionHref={getStandupResponseHref(meeting.id, response.id)}
         />
         {stage &&
-          isShared &&
           (availability === 'open' ? (
             <NotificationReplyComposer
               discussion={stage.discussion}
