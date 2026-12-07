@@ -1,0 +1,47 @@
+import makeInboxNotification from '../../__tests__/makeInboxNotification'
+import getHistorySections from '../getHistorySections'
+import type {HistoryMeetingRowData, HistoryNotificationRow} from '../HistoryRow'
+
+const now = new Date('2026-11-26T15:00:00').getTime()
+
+const makeNotificationRow = (id: string, createdAt: string): HistoryNotificationRow => ({
+  ...makeInboxNotification(id, 'READ', {createdAt}),
+  kind: 'notification'
+})
+
+const makeMeetingRow = (id: string, createdAt: string): HistoryMeetingRowData => ({
+  kind: 'meeting',
+  id,
+  createdAt,
+  burstCandidate: null,
+  burst: null,
+  scope: {kind: 'team', option: {id: 'team1', name: 'C Team'}},
+  timelineEventRef: {' $fragmentSpreads': {TimelineEvent_timelineEvent: true}}
+})
+
+const mentionedThisMorning = makeNotificationRow('n1', '2026-11-26T09:00:00')
+const retroThisMorning = makeMeetingRow('e1', '2026-11-26T08:00:00')
+const standupYesterday = makeMeetingRow('e2', '2026-11-25T10:00:00')
+const kickedOutLastWeek = makeNotificationRow('n2', '2026-11-20T10:00:00')
+const retroInOctober = makeMeetingRow('e3', '2026-10-15T10:00:00')
+
+test('cuts rows into sections in the order the groups come', () => {
+  const sections = getHistorySections(
+    [mentionedThisMorning, retroThisMorning, standupYesterday, kickedOutLastWeek, retroInOctober],
+    now
+  )
+  expect(sections).toEqual([
+    {label: 'Today', rows: [mentionedThisMorning, retroThisMorning]},
+    {label: 'Last 7 days', rows: [standupYesterday, kickedOutLastWeek]},
+    {label: 'Before November', rows: [retroInOctober]}
+  ])
+})
+
+test('leaves out a group with no rows', () => {
+  const sections = getHistorySections([retroThisMorning, retroInOctober], now)
+  expect(sections.map(({label}) => label)).toEqual(['Today', 'Before November'])
+})
+
+test('has no sections for no rows', () => {
+  expect(getHistorySections([], now)).toEqual([])
+})
