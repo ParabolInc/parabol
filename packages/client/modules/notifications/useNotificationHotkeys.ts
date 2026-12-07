@@ -1,4 +1,3 @@
-import {useNavigate} from '@tanstack/react-router'
 import type {RefObject} from 'react'
 import useHotkey from '../../hooks/useHotkey'
 import hasOpenOverlay from '../../utils/hasOpenOverlay'
@@ -7,25 +6,21 @@ import isNotificationRowFocused from './isNotificationRowFocused'
 import revealNotificationRow from './revealNotificationRow'
 
 interface Input {
-  notificationIds: readonly string[]
+  rowIds: readonly string[]
   selectedId: string | null
   isWide: boolean
   paneRef: RefObject<HTMLElement | null>
+  selectRow: (rowId: string, replace: boolean) => void
 }
 
-const useNotificationHotkeys = ({notificationIds, selectedId, isWide, paneRef}: Input) => {
-  const navigate = useNavigate()
+const useNotificationHotkeys = ({rowIds, selectedId, isWide, paneRef, selectRow}: Input) => {
   const moveSelection = (step: 1 | -1) => {
     if (hasOpenOverlay(document)) return
-    const adjacentId = getAdjacentNotificationId(notificationIds, selectedId, step)
+    const adjacentId = getAdjacentNotificationId(rowIds, selectedId, step)
     if (!adjacentId || adjacentId === selectedId) return
-    const isRowFocused = isNotificationRowFocused(notificationIds)
+    const isRowFocused = isNotificationRowFocused(rowIds)
     const isPaneFocused = !!paneRef.current?.contains(document.activeElement)
-    navigate({
-      to: '/notifications',
-      search: (prev) => ({...prev, notification: adjacentId}),
-      replace: isWide || selectedId !== null
-    })
+    selectRow(adjacentId, isWide || selectedId !== null)
     revealNotificationRow(adjacentId, {shouldFocus: isRowFocused || isPaneFocused})
   }
   useHotkey('j', () => moveSelection(1))

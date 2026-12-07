@@ -1,9 +1,12 @@
 import '../../../tiptap/extensions/__tests__/installHappyDom'
-import {act} from 'react'
+import {Outlet, RouterProvider} from '@tanstack/react-router'
+import {act, type ComponentProps, useSyncExternalStore} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import useRefreshInterval from '../../../hooks/useRefreshInterval'
+import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
 import {MIN} from '../../../utils/date/relativeDate'
+import sleep from '../../../utils/sleep'
 import type {InboxSections} from '../getInboxSections'
 import NotificationsList from '../NotificationsList'
 import makeInboxNotification from './makeInboxNotification'
@@ -31,13 +34,39 @@ jest.mock('../NotificationListRow', () => ({
 }))
 
 const clockTime = Date.parse('2026-12-03T12:00:00.000Z')
-const capLine = 'Showing your newest 500 notifications.'
+const capLine = 'Showing your newest 500 notifications. Older ones are in History.'
+
+type ListProps = ComponentProps<typeof NotificationsList>
+
+let listProps: ListProps
+const listPropsSubscribers = new Set<() => void>()
+
+const subscribeToListProps = (onChange: () => void) => {
+  listPropsSubscribers.add(onChange)
+  return () => {
+    listPropsSubscribers.delete(onChange)
+  }
+}
+
+const getListProps = () => listProps
+
+const ListUnderTest = () => {
+  const props = useSyncExternalStore(subscribeToListProps, getListProps)
+  return (
+    <>
+      <NotificationsList {...props} />
+      <Outlet />
+    </>
+  )
+}
 
 let root: Root
 let container: HTMLElement
+let router: ReturnType<typeof createTestRouter> | undefined
 
 beforeAll(() => {
-  jest.useFakeTimers({now: clockTime})
+  Object.assign(globalThis, {self: happyWindow})
+  jest.useFakeTimers({now: clockTime, doNotFake: ['setTimeout', 'clearTimeout']})
 })
 
 afterAll(async () => {
@@ -55,6 +84,8 @@ beforeEach(() => {
 
 afterEach(async () => {
   await act(async () => root.unmount())
+  destroyTestRouters()
+  router = undefined
   container.remove()
 })
 
@@ -65,6 +96,7 @@ interface RenderOptions {
   hasMoreThanCap?: boolean
   query?: string
   isFiltered?: boolean
+  initialEntry?: string
 }
 
 const onClearFilters = jest.fn()
@@ -75,21 +107,34 @@ const renderList = async ({
   isWide = false,
   hasMoreThanCap = false,
   query = '',
-  isFiltered = query !== ''
+  isFiltered = query !== '',
+  initialEntry = '/notifications'
 }: RenderOptions) => {
-  await act(async () =>
-    root.render(
-      <NotificationsList
-        sections={sections}
-        selectedId={selectedId}
-        isWide={isWide}
-        hasMoreThanCap={hasMoreThanCap}
-        query={query}
-        isFiltered={isFiltered}
-        onClearFilters={onClearFilters}
-      />
-    )
-  )
+  listProps = {
+    sections,
+    selectedId,
+    isWide,
+    hasMoreThanCap,
+    query,
+    isFiltered,
+    onClearFilters
+  }
+  if (router) {
+    await act(async () => {
+      for (const notifyListProps of listPropsSubscribers) notifyListProps()
+    })
+  } else {
+    const listRouter = createTestRouter({
+      routes: {'/notifications': null, '/notifications/history': null},
+      rootComponent: ListUnderTest,
+      initialEntry
+    })
+    router = listRouter
+    await act(async () => {
+      root.render(<RouterProvider router={listRouter} />)
+      await sleep(10)
+    })
+  }
   return Array.from(container.querySelectorAll<HTMLElement>('[data-row]'))
 }
 
@@ -193,7 +238,45 @@ test('each section’s rows are a list named by its heading', async () => {
   expect(getLists().map((list) => list.getAttribute('aria-labelledby'))).toEqual(headingIds)
 })
 
-test('says the list stops at the newest 500', async () => {
+const getOlderItemsLink = () =>
+  Array.from(container.querySelectorAll('a')).find(
+    ({textContent}) => textContent === 'Older items in History'
+  )
+
+test('offers Older items in History in the Read heading, to History with no params', async () => {
+  await renderList({sections: unreadAndReadSections})
+  const olderItemsLink = getOlderItemsLink()!
+  expect(olderItemsLink.getAttribute('href')).toBe('/notifications/history')
+  const [unreadHeading, readHeading] = getHeadings()
+  expect(readHeading!.parentElement!.contains(olderItemsLink)).toBe(true)
+  expect(unreadHeading!.parentElement!.contains(olderItemsLink)).toBe(false)
+  expect(olderItemsLink.className.split(' ')).toEqual(
+    expect.arrayContaining(['text-accent-strong', 'focus-visible:outline-accent-strong'])
+  )
+})
+
+test('Older items in History opens History without the Inbox’s search', async () => {
+  await renderList({
+    sections: unreadAndReadSections,
+    initialEntry: '/notifications?about=team&teamId=t1'
+  })
+  expect(router!.state.location.search).toEqual({about: 'team', teamId: 't1'})
+  await act(async () => {
+    getOlderItemsLink()!.click()
+    await sleep(10)
+  })
+  expect(router!.state.location.pathname).toBe('/notifications/history')
+  expect(router!.state.location.search).toEqual({})
+})
+
+test('offers Older items in History only with a Read section', async () => {
+  await renderList({sections: {unread: [makeInboxNotification('u1')], read: []}})
+  expect(getOlderItemsLink()).toBeUndefined()
+  await renderList({sections: {unread: [], read: [makeInboxNotification('r1', 'READ')]}})
+  expect(getOlderItemsLink()).toBeDefined()
+})
+
+test('says the list stops at the newest 500, with History as a link', async () => {
   await renderList({sections: unreadAndReadSections, hasMoreThanCap: true})
   const capParagraph = Array.from(container.querySelectorAll('p')).find(
     ({textContent}) => textContent === capLine
@@ -202,6 +285,9 @@ test('says the list stops at the newest 500', async () => {
   expect(getLists()[1]!.compareDocumentPosition(capParagraph!)).toBe(
     Node.DOCUMENT_POSITION_FOLLOWING
   )
+  const historyLink = capParagraph!.querySelector('a')!
+  expect(historyLink.textContent).toBe('History')
+  expect(historyLink.getAttribute('href')).toBe('/notifications/history')
   await renderList({sections: unreadAndReadSections, hasMoreThanCap: false})
   expect(container.textContent).not.toContain(capLine)
 })

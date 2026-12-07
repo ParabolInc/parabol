@@ -10,6 +10,7 @@ import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests_
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
 import sleep from '../../../../utils/sleep'
 import makeInboxNotification from '../../__tests__/makeInboxNotification'
+import pressLetterKey from '../../__tests__/pressLetterKey'
 import getNotificationRowElementId from '../../getNotificationRowElementId'
 import type {NotificationBurst} from '../../groupNotificationBursts'
 import NotificationsTabs, {HISTORY_TAB_ID} from '../../NotificationsTabs'
@@ -176,6 +177,7 @@ afterAll(async () => {
 })
 
 beforeEach(() => {
+  scrollIntoViewMock.mockClear()
   consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
   mockBreakpoint.isWide = true
   mockHistory.shownHistory = loadedHistory([])
@@ -353,7 +355,7 @@ test('an event archived from its card leaves the list while its card stays', asy
 test('a meeting param for no loaded event says the meeting was not found', async () => {
   mockHistory.shownHistory = historyWithEverything()
   await renderAt('/notifications/history?meeting=unknown')
-  expect(getPaneFrame().textContent).toBe('That meeting was not found.')
+  expect(getPaneFrame().firstElementChild!.textContent).toBe('That meeting was not found.')
   expect(getMeetingPane()).toBeNull()
 })
 
@@ -376,7 +378,7 @@ test('below the wide layout the meeting-not-found message takes focus, once per 
 test('at the wide layout the meeting-not-found message leaves focus alone', async () => {
   mockHistory.shownHistory = historyWithEverything()
   await renderAt('/notifications/history?meeting=unknown')
-  expect(getPaneFrame().textContent).toBe('That meeting was not found.')
+  expect(getPaneFrame().firstElementChild!.textContent).toBe('That meeting was not found.')
   expect(document.activeElement).toBe(document.body)
 })
 
@@ -401,30 +403,171 @@ test('below the wide layout the notification-not-found message takes focus, once
 test('at the wide layout the notification-not-found message leaves focus alone', async () => {
   mockHistory.shownHistory = historyWithEverything()
   await renderAt('/notifications/history?notification=n9')
-  expect(getPaneFrame().textContent).toBe('That notification was not found.')
+  expect(getPaneFrame().firstElementChild!.textContent).toBe('That notification was not found.')
   expect(document.activeElement).toBe(document.body)
 })
 
 test('a mention from a team the viewer left says the notification was not found', async () => {
   mockHistory.shownHistory = historyWithEverything()
   await renderAt('/notifications/history?notification=n9')
-  expect(getPaneFrame().textContent).toBe('That notification was not found.')
+  expect(getPaneFrame().firstElementChild!.textContent).toBe('That notification was not found.')
   expect(getPane()).toBeNull()
 })
 
-test('with no hint after it, a not-found message keeps an empty spacer so it stays centred', async () => {
+const hintLine = 'Press J and K to move through History.'
+
+test.each([
+  {item: 'a notification', entry: '/notifications/history?notification=n1'},
+  {item: 'a meeting', entry: '/notifications/history?meeting=event1'}
+])('with $item open the pane’s foot reads the History J and K hint', async ({entry}) => {
   mockHistory.shownHistory = historyWithEverything()
-  await renderAt('/notifications/history?meeting=unknown')
-  const [message, spacer] = Array.from(getPaneFrame().children)
-  expect(message!.textContent).toBe('That meeting was not found.')
-  expect(spacer!.outerHTML).toBe('<div class="md:mb-auto"></div>')
+  await renderAt(entry)
+  const hint = getPaneFrame().lastElementChild!
+  expect(hint.textContent).toBe(hintLine)
+  expect(hint.className).toBe('mt-6 hidden text-fg-muted text-xs md:mb-auto md:block')
+  expect(Array.from(hint.querySelectorAll('kbd'), ({textContent}) => textContent)).toEqual([
+    'J',
+    'K'
+  ])
 })
 
-test('History draws no J and K hint with an item open', async () => {
+test('a not-found message is followed by the hint, which keeps it centred', async () => {
   mockHistory.shownHistory = historyWithEverything()
-  await renderAt('/notifications/history?notification=n1')
+  await renderAt('/notifications/history?meeting=unknown')
+  const [message, hint] = Array.from(getPaneFrame().children)
+  expect(message!.textContent).toBe('That meeting was not found.')
+  expect(hint!.textContent).toBe(hintLine)
+})
+
+test('with nothing picked there is no hint', async () => {
+  mockHistory.shownHistory = historyWithEverything()
+  await renderAt('/notifications/history')
   expect(container.querySelector('kbd')).toBeNull()
   expect(container.textContent).not.toContain('Press J and K')
+})
+
+test('J from nothing selects the first row, a meeting, by replace at the wide layout', async () => {
+  mockHistory.shownHistory = historyWithEverything()
+  const {router} = await renderAt('/notifications/history')
+  await pressLetterKey('j')
+  expect(router.state.location.href).toBe('/notifications/history?meeting=event1')
+  expect(router.history.length).toBe(1)
+  expect(getSelectedRowIds()).toEqual(['event1'])
+  expect(getMeetingPane()!.getAttribute('data-meeting-pane')).toBe('event1')
+})
+
+test('K from nothing also selects the first row', async () => {
+  mockHistory.shownHistory = historyWithEverything()
+  const {router} = await renderAt('/notifications/history')
+  await pressLetterKey('k')
+  expect(router.state.location.href).toBe('/notifications/history?meeting=event1')
+})
+
+test('J and K across a meeting row and notification rows write the right param and clear the other', async () => {
+  mockHistory.shownHistory = historyWithEverything()
+  const {router} = await renderAt('/notifications/history?meeting=event1')
+  const hrefs: string[] = []
+  for (const key of ['j', 'j', 'k', 'k']) {
+    await pressLetterKey(key)
+    hrefs.push(router.state.location.href)
+  }
+  expect(hrefs).toEqual([
+    '/notifications/history?notification=k1',
+    '/notifications/history?notification=n1',
+    '/notifications/history?notification=k1',
+    '/notifications/history?meeting=event1'
+  ])
+  expect(router.history.length).toBe(1)
+  expect(getSelectedRowIds()).toEqual(['event1'])
+})
+
+test('J from an older burst member’s id moves past the whole burst row', async () => {
+  mockHistory.shownHistory = historyWithEverything()
+  const {router} = await renderAt('/notifications/history?notification=k3')
+  await pressLetterKey('j')
+  expect(router.state.location.href).toBe('/notifications/history?notification=n1')
+  await pressLetterKey('k')
+  expect(router.state.location.href).toBe('/notifications/history?notification=k1')
+  expect(getSelectedRowIds()).toEqual(['k1'])
+})
+
+test.each([
+  {end: 'J at the last loaded row', key: 'j', entry: '?notification=n1'},
+  {end: 'K at the first row', key: 'k', entry: '?meeting=event1'}
+])('$end stays put', async ({key, entry}) => {
+  mockHistory.shownHistory = historyWithEverything()
+  const {router} = await renderAt(`/notifications/history${entry}`)
+  const locationKey = router.state.location.state.__TSR_key
+  await pressLetterKey(key)
+  expect(router.state.location.href).toBe(`/notifications/history${entry}`)
+  expect(router.state.location.state.__TSR_key).toBe(locationKey)
+  expect(scrollIntoViewMock).not.toHaveBeenCalled()
+})
+
+test('J and K do nothing in an empty History', async () => {
+  const {router} = await renderAt('/notifications/history')
+  await pressLetterKey('j')
+  await pressLetterKey('k')
+  expect(router.state.location.href).toBe('/notifications/history')
+})
+
+test('below the wide layout J pushes from nothing, then replaces once an item is open', async () => {
+  mockBreakpoint.isWide = false
+  mockHistory.shownHistory = historyWithEverything()
+  const {router} = await renderAt('/notifications/history')
+  await pressLetterKey('j')
+  expect(router.state.location.href).toBe('/notifications/history?meeting=event1')
+  expect(router.history.length).toBe(2)
+  await pressLetterKey('j')
+  expect(router.state.location.href).toBe('/notifications/history?notification=k1')
+  expect(router.history.length).toBe(2)
+})
+
+test.each(['menu', 'dialog', 'alertdialog'])(
+  'skips J and K while a menu or dialog is open (%s)',
+  async (role) => {
+    mockHistory.shownHistory = historyWithEverything()
+    const {router} = await renderAt('/notifications/history?meeting=event1')
+    const overlay = document.createElement('div')
+    overlay.setAttribute('role', role)
+    document.body.appendChild(overlay)
+    await pressLetterKey('j')
+    await pressLetterKey('k')
+    expect(router.state.location.href).toBe('/notifications/history?meeting=event1')
+    overlay.remove()
+    await pressLetterKey('j')
+    expect(router.state.location.href).toBe('/notifications/history?notification=k1')
+  }
+)
+
+test('focus follows the selection when a row had it', async () => {
+  mockHistory.shownHistory = historyWithEverything()
+  await renderAt('/notifications/history?meeting=event1')
+  act(() => getRow('event1')!.focus())
+  await pressLetterKey('j')
+  expect(document.activeElement).toBe(getRow('k1'))
+  expect(scrollIntoViewMock).toHaveBeenCalledWith({block: 'nearest'})
+  expect(scrollIntoViewMock.mock.contexts.at(-1)).toBe(getRow('k1'))
+})
+
+test('focus moves from inside the pane to the new row', async () => {
+  mockHistory.shownHistory = historyWithEverything()
+  await renderAt('/notifications/history?notification=k1')
+  const pane = container.querySelector<HTMLElement>('[data-pane]')!
+  pane.setAttribute('tabindex', '-1')
+  act(() => pane.focus())
+  expect(document.activeElement).toBe(pane)
+  await pressLetterKey('j')
+  expect(document.activeElement).toBe(getRow('n1'))
+})
+
+test('the scroll follows and focus is left alone when no row or pane had it', async () => {
+  mockHistory.shownHistory = historyWithEverything()
+  await renderAt('/notifications/history?meeting=event1')
+  await pressLetterKey('j')
+  expect(document.activeElement).toBe(document.body)
+  expect(scrollIntoViewMock).toHaveBeenCalledWith({block: 'nearest'})
+  expect(scrollIntoViewMock.mock.contexts.at(-1)).toBe(getRow('k1'))
 })
 
 test.each([

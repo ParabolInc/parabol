@@ -11,6 +11,7 @@ import NotificationSubscription from '../../../__generated__/NotificationSubscri
 import NotificationsRouteQuery from '../../../__generated__/NotificationsRouteQuery.graphql'
 import type {useInboxNotifications_viewer$data} from '../../../__generated__/useInboxNotifications_viewer.graphql'
 import inboxNotificationsViewerFragment from '../../../__generated__/useInboxNotifications_viewer.graphql'
+import recordErrorsBesidesUnsentSubscriptionFields from '../../../mutations/__tests__/recordErrorsBesidesUnsentSubscriptionFields'
 import handleAddNotifications from '../../../mutations/handlers/handleAddNotifications'
 import getNotificationFacets from '../getNotificationFacets'
 
@@ -161,29 +162,6 @@ const expectFacetsInListOrder = (environment: Environment) => {
   expect(facetsInListOrder.map(({burstCandidate}) => burstCandidate)).toEqual(
     burstCandidatesInListOrder
   )
-}
-
-const getUnsentSubscriptionFieldNames = (sentFieldName: string) =>
-  new Set(
-    NotificationSubscription.operation.selections
-      .flatMap((selection) => (selection.kind === 'LinkedField' ? selection.selections : []))
-      .flatMap((selection) =>
-        selection.kind === 'LinkedField' && selection.name !== sentFieldName ? [selection.name] : []
-      )
-  )
-const missingFieldWarning =
-  /^Warning: RelayResponseNormalizer: Payload did not contain a value for field `(\w+): /
-
-const recordErrorsBesidesUnsentSubscriptionFields = (sentFieldName = 'AddedNotification') => {
-  const unsentSubscriptionFieldNames = getUnsentSubscriptionFieldNames(sentFieldName)
-  const otherErrors: unknown[][] = []
-  jest.spyOn(console, 'error').mockImplementation((...errorArgs: unknown[]) => {
-    const [, missingFieldName] = String(errorArgs[0]).match(missingFieldWarning) ?? []
-    if (!missingFieldName || !unsentSubscriptionFieldNames.has(missingFieldName)) {
-      otherErrors.push(errorArgs)
-    }
-  })
-  return otherErrors
 }
 
 afterEach(() => {

@@ -41,7 +41,9 @@ graphql`
       }
     }
     timelineEvent {
+      teamId
       ...TimelineEventCompletedActionMeeting_timelineEvent @relay(mask: false) @alias
+      ...HistoryMeetingRow_timelineEvent @relay(mask: false)
     }
     updatedTasks {
       id

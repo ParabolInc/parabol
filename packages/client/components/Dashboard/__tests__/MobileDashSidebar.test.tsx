@@ -75,7 +75,8 @@ const renderSidebar = async (
           viewerRef={{} as unknown as MobileDashSidebar_viewer$key}
         />
       ),
-      '/notifications': null
+      '/notifications': null,
+      '/me': null
     },
     initialEntry: '/meetings'
   })
@@ -93,7 +94,6 @@ test('flagged people get Notifications after Activities, with the count the serv
     'Sign Out',
     'Activities',
     'Notifications 7 unread',
-    'History',
     'Tasks',
     'Reports',
     'Add a Team'
@@ -107,7 +107,6 @@ test('while the viewer loads, flagged people get Notifications without a count',
     'Sign Out',
     'Activities',
     'Notifications',
-    'History',
     'Tasks',
     'Reports',
     'Add a Team'
@@ -135,4 +134,21 @@ test('unflagged people see today’s nav', async () => {
     'Reports',
     'Add a Team'
   ])
+})
+
+test('unflagged people’s History opens their profile and closes the drawer', async () => {
+  const handleMenuClick = jest.fn()
+  const links = await renderSidebar(false, handleMenuClick)
+  const historyLink = links.find((link) => getAccessibleText(link) === 'History')!
+  expect(historyLink.getAttribute('href')).toBe('/me')
+  await act(async () => {
+    historyLink.click()
+  })
+  expect(handleMenuClick).toHaveBeenCalledTimes(1)
+})
+
+test('flagged people have no History item', async () => {
+  const links = await renderSidebar(true)
+  expect(links.map((link) => getAccessibleText(link))).not.toContain('History')
+  expect(links.map((link) => link.getAttribute('href'))).not.toContain('/me')
 })

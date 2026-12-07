@@ -80,7 +80,7 @@ const TimelineEventTeamPromptComplete = (props: Props) => {
         <br />
         {'You all wrote '}
         <span className='font-semibold'>
-          {commentCount} {plural(commentCount, 'comment', 'comments')}
+          {commentCount} {plural(commentCount, 'reply', 'replies')}
         </span>
         {' and assigned '}
         <span className='font-semibold'>

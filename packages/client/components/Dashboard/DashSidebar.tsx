@@ -161,7 +161,9 @@ const DashSidebar = (props: Props) => {
               />
             )}
             <SearchDialog />
-            <LeftDashNavItem Icon={TimelineIcon} href={'/me'} label={'History'} exact />
+            {!isNotificationsEnabled && (
+              <LeftDashNavItem Icon={TimelineIcon} href={'/me'} label={'History'} exact />
+            )}
             <LeftDashNavItem Icon={PlaylistAddCheckIcon} href={'/me/tasks'} label={'Tasks'} />
             <LeftDashNavItem
               onClick={dismissReportsLaunch}

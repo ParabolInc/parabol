@@ -7,6 +7,7 @@ import InboxNoMatch from './InboxNoMatch'
 import {INBOX_FIRST} from './inboxQueryVariables'
 import NotificationListRow from './NotificationListRow'
 import NotificationsListSection from './NotificationsListSection'
+import OlderItemsInHistoryLink from './OlderItemsInHistoryLink'
 import type {InboxNotification} from './useInboxNotifications'
 
 interface Props {
@@ -58,13 +59,21 @@ const NotificationsList = (props: Props) => {
         </NotificationsListSection>
       )}
       {sections.read.length > 0 && (
-        <NotificationsListSection heading='Read · last 30 days'>
+        <NotificationsListSection
+          heading='Read · last 30 days'
+          headingAction={
+            <span className='pr-4'>
+              <OlderItemsInHistoryLink />
+            </span>
+          }
+        >
           {renderRows(sections.read)}
         </NotificationsListSection>
       )}
       {hasMoreThanCap && (
         <p className='px-4 py-3 text-center text-fg-secondary text-xs'>
-          Showing your newest {INBOX_FIRST} notifications.
+          Showing your newest {INBOX_FIRST} notifications. Older ones are in{' '}
+          <OlderItemsInHistoryLink>History</OlderItemsInHistoryLink>.
         </p>
       )}
     </>

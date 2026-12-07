@@ -58,7 +58,7 @@ afterEach(async () => {
   container.remove()
 })
 
-const renderNavItemTexts = async (
+const renderNavLinks = async (
   isNotificationsEnabled: boolean,
   unreadNotificationCount: number | null = 0
 ) => {
@@ -77,15 +77,22 @@ const renderNavItemTexts = async (
     root.render(<RouterProvider router={router} />)
     await sleep(10)
   })
-  return Array.from(container.querySelectorAll('nav a')).map((link) => getAccessibleText(link))
+  return Array.from(container.querySelectorAll('nav a'))
 }
+
+const renderNavItemTexts = async (
+  isNotificationsEnabled: boolean,
+  unreadNotificationCount: number | null = 0
+) =>
+  (await renderNavLinks(isNotificationsEnabled, unreadNotificationCount)).map((link) =>
+    getAccessibleText(link)
+  )
 
 test('flagged people get Notifications after Activities, with the count the server sends', async () => {
   expect(await renderNavItemTexts(true, 7)).toEqual([
     'Activities',
     'Notifications 7 unread',
     'Search',
-    'History',
     'Tasks',
     'Reports',
     'Add a Team'
@@ -97,7 +104,6 @@ test('flagged people with nothing unread get Notifications without a count', asy
     'Activities',
     'Notifications',
     'Search',
-    'History',
     'Tasks',
     'Reports',
     'Add a Team'
@@ -109,7 +115,6 @@ test('while the viewer loads, flagged people get Notifications without a count',
     'Activities',
     'Notifications',
     'Search',
-    'History',
     'Tasks',
     'Reports',
     'Add a Team'
@@ -125,4 +130,16 @@ test('unflagged people see today’s nav', async () => {
     'Reports',
     'Add a Team'
   ])
+})
+
+test('unflagged people’s History opens their profile', async () => {
+  const links = await renderNavLinks(false)
+  const historyLink = links.find((link) => getAccessibleText(link) === 'History')!
+  expect(historyLink.getAttribute('href')).toBe('/me')
+})
+
+test('flagged people have no History item', async () => {
+  const links = await renderNavLinks(true)
+  expect(links.map((link) => getAccessibleText(link))).not.toContain('History')
+  expect(links.map((link) => link.getAttribute('href'))).not.toContain('/me')
 })
