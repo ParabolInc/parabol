@@ -212,7 +212,7 @@
   --color-hairline-column: var(--color-slate-500);
   /* Border of an unfilled control (checkbox, radio). Needs 3:1 against whatever
      surface it lands on, so dark carries more alpha than hairline-strong. */
-  --color-hairline-control: #c3c0d8;
+  --color-hairline-control: var(--color-fg-muted);
   --color-accent: #329ae5;
   --color-accent-strong: var(--color-sky-600);
   --color-accent-active: #493272;
@@ -588,7 +588,7 @@
   --color-hairline-strong: #c3c0d8;
   --color-hairline-field: #c3c0d8;
   --color-hairline-column: var(--color-slate-500);
-  --color-hairline-control: #c3c0d8;
+  --color-hairline-control: var(--color-fg-muted);
   --color-accent: #329ae5;
   --color-accent-strong: var(--color-sky-600);
   --color-accent-active: #493272;

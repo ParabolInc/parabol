@@ -19,7 +19,7 @@ export const RadioGroupItem = forwardRadix<typeof RadioGroupPrimitive.Item>(
     <RadioGroupPrimitive.Item
       ref={ref}
       className={cn(
-        'group flex size-4 cursor-pointer appearance-none items-center justify-center rounded-full border-2 border-hairline-strong bg-surface-input outline-none data-[disabled]:cursor-not-allowed data-[state=checked]:border-accent data-[disabled]:opacity-50',
+        'group flex size-4 cursor-pointer appearance-none items-center justify-center rounded-full border-2 border-hairline-control bg-surface-input outline-none data-[disabled]:cursor-not-allowed data-[state=checked]:border-accent data-[disabled]:opacity-50',
         className
       )}
       {...props}

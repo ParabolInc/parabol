@@ -26,7 +26,7 @@ export const MenuItemCheckbox = forwardRadix<typeof DropdownMenu.CheckboxItem>(
           >
             <div
               className={cn(
-                'flex size-4 cursor-pointer appearance-none items-center justify-center rounded-xs border-hairline-strong in-data-[state=unchecked]:border-2 bg-surface-input outline-none',
+                'flex size-4 cursor-pointer appearance-none items-center justify-center rounded-xs border-hairline-control in-data-[state=unchecked]:border-2 bg-surface-input outline-none',
                 disabled && 'cursor-default'
               )}
             >

@@ -133,6 +133,13 @@ describe('light theme contrast', () => {
     expect(ratioOn('--color-fg-nav-muted', surface, layers)).toBeGreaterThanOrEqual(UI_FLOOR)
   })
 
+  it.each([...READING_SURFACES, ...WELL_SURFACES, ...GROUP_SURFACES])(
+    'hairline-control clears the UI floor on %s',
+    (surface) => {
+      expect(ratioOn('--color-hairline-control', surface, layers)).toBeGreaterThanOrEqual(UI_FLOOR)
+    }
+  )
+
   it('keeps primary darker than secondary darker than muted', () => {
     const onCard = (fg: string) => ratioOn(fg, '--color-surface-card', layers)
     expect(onCard('--color-fg-primary')).toBeGreaterThan(onCard('--color-fg-secondary'))
