@@ -166,6 +166,7 @@
           "GitHubIntegration": "../../postgres/types/index#GitHubAuth as GitHubAuthDB",
           "GitLabIntegration": "./types/GitLabIntegration#GitLabIntegrationSource",
           "GroupPhaseCompletePayload": "./types/GroupPhaseCompletePayload#GroupPhaseCompletePayloadSource",
+          "HistoryItem": "./types/HistoryItem#HistoryItemSource",
           "AzureDevOpsIntegrationService": "./types/IntegrationService#IntegrationServiceSource",
           "ClickUpIntegrationService": "./types/IntegrationService#IntegrationServiceSource",
           "GcalIntegrationService": "./types/IntegrationService#IntegrationServiceSource",

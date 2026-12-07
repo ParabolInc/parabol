@@ -232,19 +232,9 @@ type User {
     after: String
 
     """
-    Only notifications about these teams: their meetings, tasks, invitations, removals and archiving. Give at most one of teamIds, orgIds and pageIds
+    Only notifications about these teams, organizations or Pages. Leave it out for every notification
     """
-    teamIds: [ID!]
-
-    """
-    Only notifications about these organizations: billing, requests to join and prompts to join
-    """
-    orgIds: [ID!]
-
-    """
-    Only notifications about these Pages
-    """
-    pageIds: [ID!]
+    scope: NotificationScopeInput
 
     """
     The Inbox window: every unread notification, plus read and clicked ones created after this time. Leave it out for every notification
@@ -266,6 +256,41 @@ type User {
     """
     id: ID!
   ): Notification
+
+  """
+  The viewer's History, newest first: past meetings of the teams they are on, archived teams included, and their notifications, read or not. For the web app only
+  """
+  history(
+    """
+    How many to return, from 1 to 100
+    """
+    first: Int!
+
+    """
+    The endCursor of the page before
+    """
+    after: String
+
+    """
+    Only notifications about these teams, organizations or Pages. Scoped to teams, History also keeps those teams' past meetings. Leave it out for everything
+    """
+    scope: NotificationScopeInput
+  ): HistoryConnection!
+
+  """
+  Teams for filtering History: those the viewer is on, then archived ones, then those they left. For the web app only
+  """
+  historyTeams: [Team!]!
+
+  """
+  The Pages the viewer has notifications about, most recently notified first, for filtering History. A Page the viewer can no longer open is still listed, locked, with its title unless it is a synced block. For the web app only
+  """
+  historyPages(
+    "Only Pages whose title contains this text. Synced blocks are left out of a search"
+    search: String
+    "How many to return, from 1 to 50"
+    first: Int!
+  ): [Page!]!
 
   """
   all the notifications for a single user

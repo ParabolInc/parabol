@@ -1,0 +1,10 @@
+"""
+Something in the viewer's History: a past meeting or a notification
+"""
+interface HistoryItem {
+  "Unique identifier"
+  id: ID!
+
+  "When it happened"
+  createdAt: DateTime!
+}

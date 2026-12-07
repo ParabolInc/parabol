@@ -1,7 +1,7 @@
 """
 A timeline event for a completed retrospective meeting
 """
-type TimelineEventCompletedRetroMeeting implements TimelineEvent {
+type TimelineEventCompletedRetroMeeting implements TimelineEvent & HistoryItem {
   "Unique identifier"
   id: ID!
 

@@ -1,0 +1,19 @@
+"""
+Which notifications to keep: those about these teams, these organizations or these Pages. Give exactly one
+"""
+input NotificationScopeInput @oneOf {
+  """
+  Notifications about these teams: their meetings, tasks, invitations, removals and archiving. At most 100
+  """
+  teamIds: [ID!]
+
+  """
+  Notifications about these organizations: billing, requests to join and prompts to join. At most 100
+  """
+  orgIds: [ID!]
+
+  """
+  Notifications about these Pages. At most 100
+  """
+  pageIds: [ID!]
+}

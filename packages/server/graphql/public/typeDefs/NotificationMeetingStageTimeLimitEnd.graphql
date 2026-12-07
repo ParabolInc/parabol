@@ -1,7 +1,7 @@
 """
 A notification sent to a facilitator that the stage time limit has ended
 """
-type NotificationMeetingStageTimeLimitEnd implements Notification & TeamNotification {
+type NotificationMeetingStageTimeLimitEnd implements Notification & TeamNotification & HistoryItem {
   """
   A shortid for the notification
   """

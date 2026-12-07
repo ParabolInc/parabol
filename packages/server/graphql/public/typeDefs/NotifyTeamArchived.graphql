@@ -1,7 +1,7 @@
 """
 A notification alerting the user that a team they were on is now archived
 """
-type NotifyTeamArchived implements Notification {
+type NotifyTeamArchived implements Notification & HistoryItem {
   """
   the user that archived the team, can be null if the team was archived via SCIM
   """

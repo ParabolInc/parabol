@@ -1,7 +1,36 @@
+import {GraphQLError} from 'graphql'
 import type {Expression, ExpressionBuilder, SqlBool} from 'kysely'
+import type {NotificationScopeInput} from '../graphql/public/resolverTypes'
+import {CipherId} from '../utils/CipherId'
 import type {DB} from './types/pg'
 
 export type NotificationScope = {teamIds: string[]} | {orgIds: string[]} | {pageIds: number[]}
+
+const MAX_SCOPE_IDS = 100
+
+const checkScopeIds = (fieldName: string, ids: string[]) => {
+  if (ids.length > MAX_SCOPE_IDS) {
+    throw new GraphQLError(`scope.${fieldName} takes at most ${MAX_SCOPE_IDS} ids`, {
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
+  }
+  if (ids.some((id) => id.includes('\u0000'))) {
+    throw new GraphQLError(`An id in scope.${fieldName} contains an invalid character`, {
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
+  }
+  return ids
+}
+
+export const toNotificationScope = (
+  scopeInput: NotificationScopeInput | null | undefined
+): NotificationScope | null => {
+  if (!scopeInput) return null
+  if (scopeInput.teamIds) return {teamIds: checkScopeIds('teamIds', scopeInput.teamIds)}
+  if (scopeInput.orgIds) return {orgIds: checkScopeIds('orgIds', scopeInput.orgIds)}
+  const pageIds = checkScopeIds('pageIds', scopeInput.pageIds)
+  return {pageIds: pageIds.map((pageId) => CipherId.fromClient(pageId)[0])}
+}
 
 export default function isNotificationInScope(scope: NotificationScope) {
   return (eb: ExpressionBuilder<DB, 'Notification'>): Expression<SqlBool> => {

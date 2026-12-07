@@ -53,6 +53,9 @@ import {getUserQueryJobData, publishToEmbedder} from '../../mutations/helpers/pu
 import connectionFromTasks from '../../queries/helpers/connectionFromTasks'
 import connectionFromTemplateArray from '../../queries/helpers/connectionFromTemplateArray'
 import {aiPrompts} from '../fields/aiPrompts'
+import {history} from '../fields/history'
+import {historyPages} from '../fields/historyPages'
+import {historyTeams} from '../fields/historyTeams'
 import {invoices} from '../fields/invoices'
 import {notificationList} from '../fields/notificationList'
 import {pageInsights} from '../fields/pageInsights'
@@ -203,6 +206,9 @@ const User: ReqResolvers<'User'> = {
     }
   },
   notificationList,
+  history,
+  historyPages,
+  historyTeams,
   unreadNotificationCount: (_source, _args, {authToken}) =>
     getUnreadNotificationCount(getUserId(authToken), authToken.tms),
   notification: (_source, {id}, {authToken}) =>
