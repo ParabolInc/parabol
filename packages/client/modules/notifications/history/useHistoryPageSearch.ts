@@ -38,7 +38,10 @@ const useHistoryPageSearch = (queryRef: useHistoryPageSearch_query$key) => {
   const [pageQuery, setPageQuery] = useState('')
   const {debouncedSearch} = useDebouncedSearch(pageQuery, PAGE_SEARCH_DEBOUNCE_MS)
   const pageSearch = debouncedSearch.trim() || null
-  const lastSearchRef = useRef({refetch, pageSearch: null as string | null})
+  const lastSearchRef = useRef<{refetch: typeof refetch; pageSearch: string | null}>({
+    refetch,
+    pageSearch: null
+  })
   useEffect(() => {
     const lastSearch = lastSearchRef.current
     const isReset = lastSearch.refetch !== refetch

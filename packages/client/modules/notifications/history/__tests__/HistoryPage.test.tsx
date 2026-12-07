@@ -872,3 +872,47 @@ test('a picked Page its rows don’t know yet is not healed while the previous P
   expect(router.state.location.search).toEqual({about: 'page', pageId: 'pNew'})
   expect(getFilterBarText()).toContain('Fresh')
 })
+
+test('picking a team with a meeting open closes it, so its rows landing never say it was not found', async () => {
+  mockHistory.shownHistory = historyAboutEveryKind()
+  const {router} = await renderAt('/notifications/history?about=team&meeting=event1')
+  expect(getMeetingPane()!.getAttribute('data-meeting-pane')).toBe('event1')
+  await clickAndSettle(getPill('Team'))
+  await clickAndSettle(getMenuItem('C Team'))
+  expect(router.state.location.search).toEqual({about: 'team', teamId: 'team1'})
+  expect(getMeetingPane()).toBeNull()
+  await changeHistory(loadedHistory([makeNotificationRow('n1')]), {teamIds: ['team1']})
+  expect(container.textContent).not.toContain('That meeting was not found.')
+  expect(getMeetingPane()).toBeNull()
+})
+
+test('picking a team with a notification open keeps its pane', async () => {
+  mockHistory.shownHistory = historyAboutEveryKind()
+  const {router} = await renderAt('/notifications/history?about=team&notification=teamNote')
+  await clickAndSettle(getPill('Team'))
+  await clickAndSettle(getMenuItem('Ops'))
+  expect(router.state.location.search).toEqual({
+    about: 'team',
+    teamId: 'team2',
+    notification: 'teamNote'
+  })
+  expect(getPane()!.getAttribute('data-pane')).toBe('teamNote')
+})
+
+test('J and K do nothing while a scoped load is pending, then move through the new rows', async () => {
+  mockHistory.shownHistory = loadedHistory([makeMeetingRow('event1'), makeNotificationRow('n1')])
+  const {router} = await renderAt('/notifications/history?about=team&teamId=team1')
+  await moveUrlTo(router, {about: 'team', teamId: 'team2'})
+  expect(isListBusy()).toBe(true)
+  await pressLetterKey('j')
+  await pressLetterKey('k')
+  expect(router.state.location.search).toEqual({about: 'team', teamId: 'team2'})
+  await changeHistory(loadedHistory([makeNotificationRow('n2')]), {teamIds: ['team2']})
+  expect(isListBusy()).toBe(false)
+  await pressLetterKey('j')
+  expect(router.state.location.search).toEqual({
+    about: 'team',
+    teamId: 'team2',
+    notification: 'n2'
+  })
+})

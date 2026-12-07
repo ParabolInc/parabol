@@ -79,6 +79,23 @@ const renderMenu = async ({
   })
 }
 
+const menu = () => document.querySelector<HTMLElement>('[role="menu"]')
+const radios = () => Array.from(document.querySelectorAll<HTMLElement>('[role="menuitemradio"]'))
+const radioNamed = (name: string) => radios().find((radio) => radio.textContent === name)!
+const searchBox = () => document.querySelector<HTMLInputElement>('input[name="search"]')
+
+const sectionTitles = () =>
+  Array.from(menu()!.querySelectorAll('div'))
+    .filter((element) => element.classList.contains('uppercase'))
+    .map((title) => title.textContent)
+
+const waitForMenu = async () => {
+  for (let attempt = 0; attempt < 100 && !menu(); attempt++) {
+    await act(async () => tick(10))
+  }
+  expect(menu()).not.toBeNull()
+}
+
 const openMenu = async () => {
   await act(async () => host.querySelector('button')!.focus())
   await act(async () => {
@@ -89,8 +106,8 @@ const openMenu = async () => {
         cancelable: true
       }) as unknown as Event
     )
-    await tick(60)
   })
+  await waitForMenu()
 }
 
 const mountMenu = async (props: MenuProps) => {
@@ -120,11 +137,6 @@ afterAll(async () => {
   await happyWindow.happyDOM.close()
 })
 
-const menu = () => document.querySelector<HTMLElement>('[role="menu"]')
-const radios = () => Array.from(document.querySelectorAll<HTMLElement>('[role="menuitemradio"]'))
-const radioNamed = (name: string) => radios().find((radio) => radio.textContent === name)!
-const searchBox = () => document.querySelector<HTMLInputElement>('input[name="search"]')
-
 const typeInSearch = async (text: string) => {
   const setValue = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(searchBox()), 'value')?.set
   await act(async () => {
@@ -153,11 +165,8 @@ test('a Your teams heading and an All teams item first, checked while nothing is
 
 test('an Inbox Team menu keeps one Your teams heading and no group titles, second lines or lock', async () => {
   await mountMenu({kind: 'team', options: THREE_TEAMS, pickedId: null})
-  const sectionTitles = Array.from(menu()!.querySelectorAll('div')).filter((element) =>
-    element.classList.contains('uppercase')
-  )
-  expect(sectionTitles.map((title) => title.textContent)).toEqual(['Your teams'])
-  expect(menu()!.firstElementChild).toBe(sectionTitles[0])
+  expect(sectionTitles()).toEqual(['Your teams'])
+  expect(menu()!.firstElementChild!.matches('div.uppercase')).toBe(true)
   expect(radios().map((radio) => radio.textContent)).toEqual([
     'All teams',
     'A Team',
@@ -369,11 +378,6 @@ test('keeps the shared picker menu frame and forwards its ref to the menu', asyn
   )
 })
 
-const sectionTitles = () =>
-  Array.from(menu()!.querySelectorAll('div'))
-    .filter((element) => element.classList.contains('uppercase'))
-    .map((title) => title.textContent)
-
 const itemsAndTitlesInOrder = () =>
   Array.from(menu()!.querySelectorAll<HTMLElement>('[role="menuitemradio"], div.uppercase')).map(
     (element) => element.textContent
@@ -540,10 +544,12 @@ test('closing the menu with nothing typed reports no query', async () => {
   expect(onQueryChange).not.toHaveBeenCalled()
 })
 
-test('a search max length caps the search box, and without one the box has no cap', async () => {
+test('a search max length caps the search box', async () => {
   await mountMenu({kind: 'page', options: THREE_PAGES, pickedId: null, searchMaxLength: 200})
   expect(searchBox()!.getAttribute('maxlength')).toBe('200')
-  await pressInSearch('Escape')
+})
+
+test('without a search max length the search box has no cap', async () => {
   await mountMenu({kind: 'page', options: THREE_PAGES, pickedId: null})
   expect(searchBox()!.hasAttribute('maxlength')).toBe(false)
 })

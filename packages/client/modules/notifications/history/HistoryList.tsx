@@ -8,6 +8,7 @@ import getHistorySections from './getHistorySections'
 import HistoryLookFurtherBack from './HistoryLookFurtherBack'
 import HistoryMeetingRow from './HistoryMeetingRow'
 import useCappedHistoryLoad from './useCappedHistoryLoad'
+import useFocusFirstNewHistoryRow from './useFocusFirstNewHistoryRow'
 import type useHistoryRows from './useHistoryRows'
 
 interface Props {
@@ -15,12 +16,14 @@ interface Props {
   selectedId: string | null
   isWide: boolean
   isFiltered: boolean
+  isScopeLoaded: boolean
   onClearFilters: () => void
 }
 
 const quietLineClassName = 'break-words p-6 text-center text-fg-secondary text-sm'
 
-const HistoryList = ({historyRows, selectedId, isWide, isFiltered, onClearFilters}: Props) => {
+const HistoryList = (props: Props) => {
+  const {historyRows, selectedId, isWide, isFiltered, isScopeLoaded, onClearFilters} = props
   const {rows, hasNext} = historyRows
   useRefreshInterval(MIN)
   const now = Date.now()
@@ -29,6 +32,7 @@ const HistoryList = ({historyRows, selectedId, isWide, isFiltered, onClearFilter
     historyRows,
     rows.length
   )
+  const focusFirstNewRowOnLoad = useFocusFirstNewHistoryRow(rows)
   const isEmpty = rows.length === 0
   const isDoneLooking = isExhausted || isCapped
   return (
@@ -36,14 +40,16 @@ const HistoryList = ({historyRows, selectedId, isWide, isFiltered, onClearFilter
       {isEmpty && !isFiltered && isExhausted && (
         <p className={quietLineClassName}>Nothing here yet</p>
       )}
-      {isEmpty && isFiltered && !isDoneLooking && <p className={quietLineClassName}>Loading…</p>}
-      {isEmpty && isFiltered && isDoneLooking && (
-        <NotificationsNoMatch
-          message='Nothing in History matches'
-          clearLabel='Clear filters'
-          onClear={onClearFilters}
-        />
-      )}
+      <div role='status'>
+        {isEmpty && isFiltered && !isDoneLooking && <p className={quietLineClassName}>Loading…</p>}
+        {isEmpty && isFiltered && isDoneLooking && (
+          <NotificationsNoMatch
+            message='Nothing in History matches'
+            clearLabel='Clear filters'
+            onClear={onClearFilters}
+          />
+        )}
+      </div>
       {sections.map(({key, label, rows: sectionRows}) => (
         <NotificationsListSection key={key} heading={label}>
           {sectionRows.map((row) => (
@@ -69,8 +75,15 @@ const HistoryList = ({historyRows, selectedId, isWide, isFiltered, onClearFilter
           ))}
         </NotificationsListSection>
       ))}
-      {isCapped && hasNext && <HistoryLookFurtherBack onLookFurtherBack={lookFurtherBack} />}
-      {sentinel}
+      {isCapped && hasNext && (
+        <HistoryLookFurtherBack
+          onLookFurtherBack={() => {
+            focusFirstNewRowOnLoad()
+            lookFurtherBack()
+          }}
+        />
+      )}
+      {isScopeLoaded && sentinel}
     </>
   )
 }

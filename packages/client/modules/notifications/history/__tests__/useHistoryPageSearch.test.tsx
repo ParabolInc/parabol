@@ -7,6 +7,7 @@ import {
   Environment,
   fetchQuery,
   Network,
+  Observable,
   RecordSource,
   Store,
   type Variables
@@ -55,18 +56,29 @@ const newestPages = [makePage('p1', 'Roadmap'), makePage('p2', 'Payroll')]
 const roadTrip = makePage('p9', 'Road trip')
 
 const searchesSent: Variables[] = []
+const cancelledSearches: Variables[] = []
 let answerSearch: (pages: ReturnType<typeof makePage>[]) => void = () => {}
 let failSearch: () => void = () => {}
 
 const createEnvironment = () =>
   new Environment({
-    network: Network.create(
-      (_params, variables) =>
-        new Promise((resolve, reject) => {
-          searchesSent.push(variables)
-          answerSearch = (pages) => resolve({data: makeSearchResult(pages)})
-          failSearch = () => reject(new Error('The socket closed'))
-        })
+    network: Network.create((_params, variables) =>
+      Observable.create((sink) => {
+        let isFinished = false
+        searchesSent.push(variables)
+        answerSearch = (pages) => {
+          isFinished = true
+          sink.next({data: makeSearchResult(pages)})
+          sink.complete()
+        }
+        failSearch = () => {
+          isFinished = true
+          sink.error(new Error('The socket closed'))
+        }
+        return () => {
+          if (!isFinished) cancelledSearches.push(variables)
+        }
+      })
     ),
     store: new Store(new RecordSource())
   })
@@ -149,6 +161,7 @@ const answerWith = async (pages: ReturnType<typeof makePage>[]) => {
 
 beforeEach(() => {
   searchesSent.length = 0
+  cancelledSearches.length = 0
   consoleErrors = []
   jest.spyOn(console, 'error').mockImplementation((...errorArgs: unknown[]) => {
     consoleErrors.push(errorArgs)
@@ -259,4 +272,38 @@ test('the newest Pages stay the unsearched list while a search shows', async () 
   await answerWith([roadTrip])
   expect(container.textContent).toBe('Road trip')
   expect(newestPageNames).toEqual(['Roadmap', 'Payroll'])
+})
+
+test('a newer search cancels the one still in flight, and only that one shows', async () => {
+  await renderPageSearch()
+  await typeQuery('road')
+  await waitFor(250)
+  expect(searchesSent).toEqual([{pageSearch: 'road'}])
+  expect(cancelledSearches).toEqual([])
+  await typeQuery('roads')
+  await waitFor(250)
+  expect(searchesSent).toEqual([{pageSearch: 'road'}, {pageSearch: 'roads'}])
+  expect(cancelledSearches).toEqual([{pageSearch: 'road'}])
+  await answerWith([roadTrip])
+  expect(container.textContent).toBe('Road trip')
+})
+
+test('a search that already landed is not cancelled by the next one', async () => {
+  await renderPageSearch()
+  await typeQuery('road')
+  await waitFor(250)
+  await answerWith([roadTrip])
+  await typeQuery('roads')
+  await waitFor(250)
+  expect(searchesSent).toEqual([{pageSearch: 'road'}, {pageSearch: 'roads'}])
+  expect(cancelledSearches).toEqual([])
+})
+
+test('leaving the page cancels the search still in flight', async () => {
+  await renderPageSearch()
+  await typeQuery('road')
+  await waitFor(250)
+  expect(cancelledSearches).toEqual([])
+  await act(async () => root.unmount())
+  expect(cancelledSearches).toEqual([{pageSearch: 'road'}])
 })

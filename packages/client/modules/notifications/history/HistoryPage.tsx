@@ -48,7 +48,11 @@ const HistoryPage = ({queryRef, viewerRef, loadedScope}: Props) => {
   )
   const {rows, timelineEventRefsById, leftTeamNotificationIds} = historyRows
   const isWide = useBreakpoint(Breakpoint.SIDEBAR_LEFT)
-  const {selectedItem, selectedRowId, selectedBurst, paneRef} = useHistorySelection(rows, isWide)
+  const {selectedItem, selectedRowId, selectedBurst, paneRef} = useHistorySelection(
+    rows,
+    isWide,
+    historyFilters.isScopeLoaded
+  )
   useDocumentTitle('History | Parabol', 'History')
   return (
     <div className='flex h-full min-h-0'>

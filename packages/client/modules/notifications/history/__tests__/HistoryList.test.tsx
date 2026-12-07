@@ -10,26 +10,37 @@ import type useHistoryRows from '../useHistoryRows'
 jest.mock('../HistoryMeetingRow', () => ({
   __esModule: true,
   default: ({timelineEvent, isSelected}: {timelineEvent: {id: string}; isSelected: boolean}) =>
-    jest
-      .requireActual('react')
-      .createElement('a', {'data-row': timelineEvent.id, 'data-selected': isSelected})
+    jest.requireActual('react').createElement('a', {
+      'data-row': timelineEvent.id,
+      'data-selected': isSelected,
+      id: `notification-row-${timelineEvent.id}`,
+      tabIndex: -1
+    })
 }))
 jest.mock('../../NotificationListRow', () => ({
   __esModule: true,
   default: ({notification, list}: {notification: {id: string}; list: string}) =>
-    jest.requireActual('react').createElement('a', {'data-row': notification.id, 'data-list': list})
+    jest.requireActual('react').createElement('a', {
+      'data-row': notification.id,
+      'data-list': list,
+      id: `notification-row-${notification.id}`,
+      tabIndex: -1
+    })
 }))
 
 interface ObservedSentinel {
   reportVisible: () => void
 }
 const observedSentinels: ObservedSentinel[] = []
+const observedElements: Element[] = []
 
 class FakeIntersectionObserver {
   constructor(callback: (entries: {intersectionRatio: number}[]) => void) {
     observedSentinels.push({reportVisible: () => callback([{intersectionRatio: 1}])})
   }
-  observe() {}
+  observe(element: Element) {
+    observedElements.push(element)
+  }
   unobserve() {}
   disconnect() {}
 }
@@ -101,6 +112,7 @@ beforeEach(() => {
   consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
   jest.useFakeTimers({now})
   observedSentinels.length = 0
+  observedElements.length = 0
   loadNext.mockClear()
   onClearFilters.mockClear()
   container = document.createElement('div')
@@ -124,11 +136,18 @@ interface RenderOptions {
   hasNext?: boolean
   isLoadingNext?: boolean
   isFiltered?: boolean
+  isScopeLoaded?: boolean
 }
 
 const renderList = async (
   rows: readonly HistoryRow[],
-  {selectedId = null, hasNext = true, isLoadingNext = false, isFiltered = false}: RenderOptions = {}
+  {
+    selectedId = null,
+    hasNext = true,
+    isLoadingNext = false,
+    isFiltered = false,
+    isScopeLoaded = true
+  }: RenderOptions = {}
 ) => {
   await act(async () =>
     root.render(
@@ -137,6 +156,7 @@ const renderList = async (
         selectedId={selectedId}
         isWide
         isFiltered={isFiltered}
+        isScopeLoaded={isScopeLoaded}
         onClearFilters={onClearFilters}
       />
     )
@@ -241,6 +261,70 @@ test('rows that match stay above Look further back once loading stops', async ()
   expect(container.querySelector('[data-row="e1"]')).not.toBeNull()
   expect(container.textContent).not.toContain('Nothing in History matches')
   expect(buttonNamed('Look further back')).toBeDefined()
+})
+
+const getStatus = () => container.querySelector('[role=status]')!
+
+test('the Loading… line and the no-match message are announced from a status region that is always there', async () => {
+  await renderList([], {hasNext: true, isFiltered: true})
+  const status = getStatus()
+  expect(status.textContent).toBe('Loading…')
+  await renderList([], {hasNext: false, isFiltered: true})
+  expect(getStatus()).toBe(status)
+  expect(status.textContent).toBe('Nothing in History matchesClear filters')
+  await renderList(rowsAcrossDividers, {isFiltered: true})
+  expect(getStatus()).toBe(status)
+  expect(status.textContent).toBe('')
+})
+
+test('Nothing here yet and the date dividers sit outside the status region', async () => {
+  await renderList([], {hasNext: false})
+  expect(getStatus().textContent).toBe('')
+  expect(container.textContent).toBe('Nothing here yet')
+  await renderList(rowsAcrossDividers)
+  expect(getStatus().querySelector('h2, li')).toBeNull()
+})
+
+test('while the scope is still loading it renders no sentinel, so the old list does not page', async () => {
+  await renderList(rowsAcrossDividers, {isScopeLoaded: false})
+  expect(observedElements).toHaveLength(0)
+  await renderList(rowsAcrossDividers, {isScopeLoaded: true})
+  expect(observedElements).toHaveLength(1)
+})
+
+test('Look further back hands focus to the first row its page adds', async () => {
+  const matchingRows = [makeMeetingRow('e1', '2026-11-22T10:00:00')]
+  await renderList(matchingRows, {isFiltered: true})
+  await loadPageWithNoMatch(matchingRows)
+  await loadPageWithNoMatch(matchingRows)
+  await loadPageWithNoMatch(matchingRows)
+  const lookFurtherBackButton = buttonNamed('Look further back')!
+  act(() => lookFurtherBackButton.focus())
+  expect(document.activeElement).toBe(lookFurtherBackButton)
+  await act(async () => lookFurtherBackButton.click())
+  expect(document.activeElement).toBe(document.body)
+  const olderRows = [
+    makeMeetingRow('e2', '2026-11-05T10:00:00'),
+    makeMeetingRow('e3', '2026-10-14T10:00:00')
+  ]
+  await renderList([...matchingRows, ...olderRows], {isLoadingNext: false, isFiltered: true})
+  expect(document.activeElement).toBe(container.querySelector('[data-row="e2"]'))
+})
+
+test('Look further back leaves focus alone when the viewer has moved on before the page lands', async () => {
+  const matchingRows = [makeMeetingRow('e1', '2026-11-22T10:00:00')]
+  await renderList(matchingRows, {isFiltered: true})
+  await loadPageWithNoMatch(matchingRows)
+  await loadPageWithNoMatch(matchingRows)
+  await loadPageWithNoMatch(matchingRows)
+  await act(async () => buttonNamed('Look further back')!.click())
+  const otherControl = document.body.appendChild(document.createElement('button'))
+  act(() => otherControl.focus())
+  await renderList([...matchingRows, makeMeetingRow('e2', '2026-11-05T10:00:00')], {
+    isFiltered: true
+  })
+  expect(document.activeElement).toBe(otherControl)
+  otherControl.remove()
 })
 
 test('unfiltered and empty with no more pages still says Nothing here yet', async () => {

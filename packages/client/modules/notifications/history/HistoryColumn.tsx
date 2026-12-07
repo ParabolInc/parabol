@@ -59,6 +59,7 @@ const HistoryColumn = (props: Props) => {
           selectedId={selectedRowId}
           isWide={isWide}
           isFiltered={shownScope.kind !== 'all'}
+          isScopeLoaded={isScopeLoaded}
           onClearFilters={clearFilters}
         />
       </div>

@@ -1,9 +1,9 @@
 import {useNavigate} from '@tanstack/react-router'
 import {useMemo} from 'react'
-import getScopeFilterSearch from '../scope/getScopeFilterSearch'
 import parseScopeFilter from '../scope/parseScopeFilter'
 import type {ScopeFilterValue} from '../scope/ScopeFilterValue'
 import useNotificationsSearchStr from '../useNotificationsSearchStr'
+import getRefinedHistorySearch from './getRefinedHistorySearch'
 
 const useHistoryFilters = () => {
   const searchStr = useNotificationsSearchStr('/notifications/history')
@@ -12,7 +12,7 @@ const useHistoryFilters = () => {
   const refineHistory = (nextScope: ScopeFilterValue) => {
     navigate({
       to: '/notifications/history',
-      search: (prev) => ({...prev, ...getScopeFilterSearch(nextScope)}),
+      search: (prev) => getRefinedHistorySearch(prev, nextScope),
       replace: true
     })
   }

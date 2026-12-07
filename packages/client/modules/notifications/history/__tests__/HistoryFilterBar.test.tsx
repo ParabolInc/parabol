@@ -4,6 +4,7 @@ import {RouterProvider} from '@tanstack/react-router'
 import {act, createRef, useSyncExternalStore} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
+import Redirect from '../../../../routing/Redirect'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
 import typeIntoInput from '../../../../utils/__tests__/typeIntoInput'
 import sleep from '../../../../utils/sleep'
@@ -12,6 +13,13 @@ import type {ScopeOption, ScopeOptionsByKind} from '../../scope/ScopeFilterValue
 import HistoryFilterBar from '../HistoryFilterBar'
 import type {HistoryRow} from '../HistoryRow'
 import useHistoryFilters from '../useHistoryFilters'
+
+jest.mock('../../../../routing/Redirect', () => ({
+  __esModule: true,
+  default: jest.fn(jest.requireActual('../../../../routing/Redirect').default)
+}))
+
+const redirectMock = jest.mocked(Redirect)
 
 const teamOptions = [
   {id: 't1', name: 'Alpha', group: 'Your teams'},
@@ -87,6 +95,7 @@ beforeEach(() => {
   newestPageOptions = []
   isScopeLoaded = true
   onSearchPages.mockClear()
+  redirectMock.mockClear()
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -213,6 +222,26 @@ test('an id in neither the options nor the rows heals once to its kind, replacin
   expect(router.state.location.search).toEqual({notification: 'n1', about: 'page'})
   expect(router.history.length).toBe(1)
   expect(getPickerLabel()).toBe('All Pages')
+})
+
+test('the heal hands Redirect a plain search object, keeping the notification and dropping the meeting', async () => {
+  const initialEntry = '/notifications/history?notification=n1&meeting=e1&about=page&pageId=p404'
+  const {router, navigations} = await renderBar(initialEntry)
+  const redirectSearches = redirectMock.mock.calls.map(([{search}]) => search)
+  expect(redirectSearches.length).toBeGreaterThan(0)
+  redirectSearches.forEach((search) => {
+    expect(typeof search).toBe('object')
+    expect(search).toEqual({notification: 'n1', about: 'page'})
+  })
+  expect(navigations).toEqual([initialEntry, '/notifications/history?notification=n1&about=page'])
+  expect(router.state.location.search).toEqual({notification: 'n1', about: 'page'})
+})
+
+test('picking a team closes an open meeting but not an open notification', async () => {
+  const {router} = await renderBar('/notifications/history?about=team&meeting=e1&notification=n1')
+  await settle(() => getPill('Team').click())
+  await settle(() => getMenuItem('Zeta').click())
+  expect(router.state.location.search).toEqual({about: 'team', teamId: 't2', notification: 'n1'})
 })
 
 test('an id the rows don’t know is not healed while those rows belong to another filter', async () => {

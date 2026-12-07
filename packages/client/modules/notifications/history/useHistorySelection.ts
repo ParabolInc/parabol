@@ -7,11 +7,15 @@ import getSelectedHistoryItem from './getSelectedHistoryItem'
 import type {HistoryRow} from './HistoryRow'
 import useHistoryHotkeys from './useHistoryHotkeys'
 
-const useHistorySelection = (rows: readonly HistoryRow[], isWide: boolean) => {
+const useHistorySelection = (
+  rows: readonly HistoryRow[],
+  isWide: boolean,
+  isScopeLoaded: boolean
+) => {
   const selectedItem = getSelectedHistoryItem(useNotificationsSearchStr('/notifications/history'))
   const {selectedRowId, selectedBurst} = getSelectedBurstRow(rows, selectedItem?.id ?? null)
   const paneRef = useRef<HTMLDivElement>(null)
-  useHistoryHotkeys({rows, selectedRowId, isWide, paneRef})
+  useHistoryHotkeys({rows, selectedRowId, isWide, isScopeLoaded, paneRef})
   useFocusOpenedRowOnReturn(selectedRowId, isWide)
   useFocusBurstRowOnRegroup(selectedRowId, selectedBurst)
   return {selectedItem, selectedRowId, selectedBurst, paneRef}

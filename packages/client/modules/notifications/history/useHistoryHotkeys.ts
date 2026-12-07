@@ -7,11 +7,12 @@ interface Input {
   rows: readonly HistoryRow[]
   selectedRowId: string | null
   isWide: boolean
+  isScopeLoaded: boolean
   paneRef: RefObject<HTMLElement | null>
 }
 
-const useHistoryHotkeys = ({rows, selectedRowId, isWide, paneRef}: Input) => {
-  const rowIds = useMemo(() => rows.map(({id}) => id), [rows])
+const useHistoryHotkeys = ({rows, selectedRowId, isWide, isScopeLoaded, paneRef}: Input) => {
+  const rowIds = useMemo(() => (isScopeLoaded ? rows.map(({id}) => id) : []), [rows, isScopeLoaded])
   const navigate = useNavigate()
   const selectRow = (rowId: string, replace: boolean) => {
     const isMeetingRow = rows.some(({id, kind}) => id === rowId && kind === 'meeting')

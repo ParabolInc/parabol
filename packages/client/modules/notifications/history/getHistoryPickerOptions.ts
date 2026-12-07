@@ -36,7 +36,7 @@ const getHistoryPickerOptions = (
         ? newestPageOptions.find((option) => option.id === id)
         : undefined
   if (pickedOption) return {...scopeOptionsByKind, [kind]: [...options, pickedOption]}
-  const rowName = getHistoryPickedScopeName(scope, scopeOptionsByKind, rows)
+  const rowName = getHistoryPickedScopeName(scope, rows)
   if (rowName === null) return scopeOptionsByKind
   const group =
     kind === 'team'

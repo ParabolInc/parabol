@@ -64,14 +64,11 @@ test('with nothing in the URL the scope is everything', async () => {
   expect(historyFilters.scope).toEqual({kind: 'all'})
 })
 
-test('refining replaces the entry, keeps the selection and drops every other kind’s id', async () => {
-  const {router} = await renderProbe(
-    '/notifications/history?meeting=e1&notification=n1&about=page&pageId=p1'
-  )
+test('refining replaces the entry, keeps the notification and drops every other kind’s id', async () => {
+  const {router} = await renderProbe('/notifications/history?notification=n1&about=page&pageId=p1')
   await settle(() => historyFilters.refineHistory({kind: 'team', id: 't1'}))
   expect(router.state.location.pathname).toBe('/notifications/history')
   expect(router.state.location.search).toEqual({
-    meeting: 'e1',
     notification: 'n1',
     about: 'team',
     teamId: 't1'
@@ -79,17 +76,54 @@ test('refining replaces the entry, keeps the selection and drops every other kin
   expect(router.history.length).toBe(1)
   expect(historyFilters.scope).toEqual({kind: 'team', id: 't1'})
   await settle(() => historyFilters.refineHistory({kind: 'organization', id: null}))
-  expect(router.state.location.search).toEqual({
-    meeting: 'e1',
-    notification: 'n1',
-    about: 'organization'
-  })
+  expect(router.state.location.search).toEqual({notification: 'n1', about: 'organization'})
 })
 
-test('clearing the filters returns to everything and keeps the selection', async () => {
+test('clearing the filters returns to everything and keeps the notification', async () => {
   const {router} = await renderProbe('/notifications/history?notification=n1&about=team&teamId=t1')
   await settle(() => historyFilters.clearHistoryFilters())
   expect(router.state.location.search).toEqual({notification: 'n1'})
   expect(router.history.length).toBe(1)
   expect(historyFilters.scope).toEqual({kind: 'all'})
+})
+
+test.each([
+  {change: 'picking a team from its kind', entry: 'about=team', next: {kind: 'team', id: 't1'}},
+  {change: 'picking another team', entry: 'about=team&teamId=t1', next: {kind: 'team', id: 't2'}},
+  {
+    change: 'picking an organization over a team',
+    entry: 'about=team&teamId=t1',
+    next: {kind: 'organization', id: 'o1'}
+  },
+  {change: 'the X on a picked team', entry: 'about=team&teamId=t1', next: {kind: 'team', id: null}},
+  {change: 'All from a picked team', entry: 'about=team&teamId=t1', next: {kind: 'all'}},
+  {change: 'a picked Page', entry: 'about=page&pageId=p1', next: {kind: 'page', id: 'p2'}}
+] as const)(
+  '$change reloads History, so it closes an open meeting and keeps the notification',
+  async ({entry, next}) => {
+    const {router} = await renderProbe(`/notifications/history?${entry}&meeting=e1&notification=n1`)
+    await settle(() => historyFilters.refineHistory(next))
+    expect(router.state.location.search).not.toHaveProperty('meeting')
+    expect(router.state.location.search).toMatchObject({notification: 'n1'})
+  }
+)
+
+test('clearing the filters from a picked team closes an open meeting', async () => {
+  const {router} = await renderProbe('/notifications/history?about=team&teamId=t1&meeting=e1')
+  await settle(() => historyFilters.clearHistoryFilters())
+  expect(router.state.location.search).toEqual({})
+})
+
+test.each([
+  {change: 'picking a kind with no id', entry: 'meeting=e1', next: {kind: 'team', id: null}},
+  {
+    change: 'moving from one kind to another with no id',
+    entry: 'about=team&meeting=e1',
+    next: {kind: 'page', id: null}
+  },
+  {change: 'clearing nothing', entry: 'meeting=e1', next: {kind: 'all'}}
+] as const)('$change loads nothing new, so an open meeting stays', async ({entry, next}) => {
+  const {router} = await renderProbe(`/notifications/history?${entry}`)
+  await settle(() => historyFilters.refineHistory(next))
+  expect(router.state.location.search).toMatchObject({meeting: 'e1'})
 })
