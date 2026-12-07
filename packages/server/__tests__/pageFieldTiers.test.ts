@@ -1,6 +1,9 @@
+import ms from 'ms'
 import type {Doc, XmlElement, YXmlEvent} from 'yjs'
+import PAGE_ACCESS_REQUEST_DAYS from '../../client/shared/pageAccessRequestDays'
 import {createPageLinkElement} from '../../client/shared/tiptap/createPageLinkElement'
 import getKysely from '../postgres/getKysely'
+import {CipherId} from '../utils/CipherId'
 import {createPage, sendPublic, sendTipTap, signUp} from './common'
 
 afterAll(async () => {
@@ -488,4 +491,44 @@ test('The owner reads every field of the same page', async () => {
     access: {viewer: 'owner', users: [{role: 'owner'}]},
     team: {teamMembers: [expect.anything()], tier: expect.toBeString()}
   })
+})
+
+test('The owner sees only requests from the last PAGE_ACCESS_REQUEST_DAYS days', async () => {
+  const [owner, staleRequester, freshRequester] = await Promise.all([signUp(), signUp(), signUp()])
+  const pageId = await createPage(owner.cookie)
+  const [dbPageId] = CipherId.fromClient(pageId)
+  await getKysely()
+    .insertInto('PageAccessRequest')
+    .values([
+      {
+        pageId: dbPageId,
+        userId: staleRequester.userId,
+        role: 'viewer',
+        reason: null,
+        createdAt: new Date(Date.now() - (PAGE_ACCESS_REQUEST_DAYS + 1) * ms('1d'))
+      },
+      {pageId: dbPageId, userId: freshRequester.userId, role: 'viewer', reason: null}
+    ])
+    .execute()
+  const res = await sendPublic({
+    query: `
+      query PendingRequests($pageId: ID!) {
+        public {
+          page(pageId: $pageId) {
+            access {
+              pendingRequests {
+                user {
+                  id
+                }
+              }
+            }
+          }
+        }
+      }
+    `,
+    variables: {pageId},
+    cookie: owner.cookie
+  })
+  expect(res.errors).toBeUndefined()
+  expect(res.data.public.page.access.pendingRequests).toEqual([{user: {id: freshRequester.userId}}])
 })

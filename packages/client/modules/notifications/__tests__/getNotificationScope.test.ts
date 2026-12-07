@@ -101,7 +101,7 @@ const scopeCases: {type: string; notification: object; scope: NotificationScope}
     notification: {
       __typename: 'NotifyPageAccessGranted',
       ownerName: 'Ana Lopez',
-      page: {id: 'page:7', title: 'Roadmap'}
+      page: {id: 'page:7', title: 'Roadmap', isSyncedBlock: false}
     },
     scope: {kind: 'page', option: {id: 'page:7', name: 'Roadmap'}}
   },
@@ -111,7 +111,7 @@ const scopeCases: {type: string; notification: object; scope: NotificationScope}
       __typename: 'NotifyPageAccessRequested',
       name: 'Riley Chen',
       email: 'riley@acme.co',
-      page: {id: 'page:9', title: ''}
+      page: {id: 'page:9', title: '', isSyncedBlock: false}
     },
     scope: {kind: 'page', option: {id: 'page:9', name: '<Untitled>'}}
   }
@@ -125,6 +125,20 @@ test('has one row for every type the Inbox shows', () => {
   expect(new Set(scopeCases.map(({type}) => type))).toEqual(SHOWN_NOTIFICATION_TYPES)
   expect(scopeCases).toHaveLength(SHOWN_NOTIFICATION_TYPES.size)
 })
+
+test.each(['NotifyPageAccessGranted', 'NotifyPageAccessRequested'])(
+  '%s names an untitled synced block Synced block',
+  (typename) => {
+    const notification = {
+      __typename: typename,
+      page: {id: 'page:9', title: '', isSyncedBlock: true}
+    }
+    expect(getNotificationScope(toNotificationData(notification))).toEqual({
+      kind: 'page',
+      option: {id: 'page:9', name: 'Synced block'}
+    })
+  }
+)
 
 test('a type the page doesn’t show has no scope', () => {
   expect(getNotificationScope(toNotificationData({__typename: '%other'}))).toBeNull()

@@ -59,7 +59,17 @@ const pageAccessRequested = {
   email: 'riley@acme.co',
   picture: null,
   role: 'editor',
-  page: {id: 'page:1', title: 'Roadmap', isSyncedBlock: false}
+  page: {
+    id: 'page:1',
+    title: 'Roadmap',
+    isSyncedBlock: false,
+    deletedAt: null,
+    access: {
+      viewer: 'owner',
+      pendingRequests: [{reason: null, user: {id: 'user4', email: 'riley@acme.co'}}],
+      users: [{role: 'owner', user: {id: viewerId, email: 'jordan@acme.co'}}]
+    }
+  }
 }
 const paymentRejected = {
   __typename: 'NotifyPaymentRejected',
