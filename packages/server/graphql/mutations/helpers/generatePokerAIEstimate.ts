@@ -1,7 +1,7 @@
 import {generateText, type JSONContent} from '@tiptap/core'
 import JiraProjectId from 'parabol-client/integrations/jira/shared/JiraProjectId'
 import JiraProjectKeyId from 'parabol-client/integrations/jira/shared/JiraProjectKeyId'
-import type {AdfNode} from 'parabol-client/shared/tiptap/convertADFToTipTap'
+import convertADFToTipTap, {type AdfNode} from 'parabol-client/shared/tiptap/convertADFToTipTap'
 import {markdownToTipTap} from 'parabol-client/shared/tiptap/markdownToTipTap'
 import {replaceCalloutsWithBlockquotes} from 'parabol-client/shared/tiptap/replaceCalloutsWithBlockquotes'
 import {SprintPokerDefaults, SubscriptionChannel} from 'parabol-client/types/constEnums'
@@ -9,7 +9,7 @@ import {PARABOL_AI_USER_ID} from 'parabol-client/utils/constants'
 import {serverTipTapExtensions} from '../../../../client/shared/tiptap/serverTipTapExtensions'
 import {getNewDataLoader} from '../../../dataloader/getNewDataLoader'
 import AtlassianServerManager from '../../../integrations/jira/AtlassianServerManager'
-import convertJiraADFToTipTap from '../../../integrations/jira/convertJiraADFToTipTap'
+import logUnsupportedADFNodeType from '../../../integrations/jira/logUnsupportedADFNodeType'
 import getKysely from '../../../postgres/getKysely'
 import type {EstimateStage} from '../../../postgres/types/NewMeetingPhase'
 import OpenAIServerManager from '../../../utils/OpenAIServerManager'
@@ -23,14 +23,14 @@ const MAX_REFERENCE_ISSUES = 10
 // Flatten a Jira ADF description into plaintext for the AI prompt
 const adfToPlaintext = (description: AdfNode | null | undefined) => {
   if (!description) return ''
-  const tiptap = convertJiraADFToTipTap(description)
+  const tiptap = convertADFToTipTap(description, undefined, logUnsupportedADFNodeType)
   return generateText(tiptap, serverTipTapExtensions).trim()
 }
 
 // Build a stringified TipTap doc (issue title as the first node + description) for the hover popover
 const buildPopoverContent = (description: AdfNode | null | undefined, title: string) => {
   const adf = description ?? {type: 'doc', content: []}
-  return JSON.stringify(convertJiraADFToTipTap(adf, title))
+  return JSON.stringify(convertADFToTipTap(adf, title, logUnsupportedADFNodeType))
 }
 
 const escapeRegExp = (str: string) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')

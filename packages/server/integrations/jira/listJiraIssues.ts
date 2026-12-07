@@ -1,6 +1,6 @@
 import {generateText} from '@tiptap/core'
 import ms from 'ms'
-import type {AdfNode} from 'parabol-client/shared/tiptap/convertADFToTipTap'
+import convertADFToTipTap, {type AdfNode} from 'parabol-client/shared/tiptap/convertADFToTipTap'
 import {serverTipTapExtensions} from '../../../client/shared/tiptap/serverTipTapExtensions'
 import {Logger} from '../../utils/Logger'
 import {
@@ -10,7 +10,7 @@ import {
 } from '../platform/InspirationIssue'
 import type {GqlIntegrationCtx} from '../platform/ServerIntegrationDefinition'
 import AtlassianServerManager from './AtlassianServerManager'
-import convertJiraADFToTipTap from './convertJiraADFToTipTap'
+import logUnsupportedADFNodeType from './logUnsupportedADFNodeType'
 
 const ORDER_BY = /\s*\border\s+by\b\s*/i
 
@@ -29,7 +29,7 @@ const narrowToBefore = (jql: string, before: Date | null) => {
 // a string, but the search API returns it as an ADF document, so guard on the runtime shape.
 const adfToPlaintext = (description: unknown) => {
   if (!description || typeof description !== 'object') return ''
-  const tiptap = convertJiraADFToTipTap(description as AdfNode)
+  const tiptap = convertADFToTipTap(description as AdfNode, undefined, logUnsupportedADFNodeType)
   return generateText(tiptap, serverTipTapExtensions).trim()
 }
 
