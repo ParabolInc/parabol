@@ -5,6 +5,7 @@ import {isImpersonationSession} from '../../mutations/SetNotificationStatusMutat
 import InboxFilterToggle from './InboxFilterToggle'
 import MarkAllReadButton from './MarkAllReadButton'
 import NotificationsTabs from './NotificationsTabs'
+import notificationsListHeaderClassName from './notificationsListHeaderClassName'
 import type {InboxView} from './useInbox'
 
 interface Props {
@@ -31,13 +32,17 @@ const NotificationsListHeader = (props: Props) => {
   const isMarkAllReadShown = hasUnreadToMark && !isImpersonationSession(atmosphere)
   const [hasUsedMarkAllRead, setHasUsedMarkAllRead] = useState(false)
   const isFocusHolderShown = isMarkAllReadShown || !hasUsedMarkAllRead
-  const inboxTabRef = useFocusRescue<HTMLButtonElement>(isFocusHolderShown)
+  const inboxTabRef = useFocusRescue<HTMLAnchorElement>(isFocusHolderShown)
   useEffect(() => {
     if (!isMarkAllReadShown) setHasUsedMarkAllRead(false)
   }, [isMarkAllReadShown])
   return (
-    <div className='flex items-center justify-between border-hairline border-b px-1'>
-      <NotificationsTabs unreadCount={unreadNotificationCount} inboxTabRef={inboxTabRef} />
+    <div className={notificationsListHeaderClassName}>
+      <NotificationsTabs
+        selectedTab='inbox'
+        unreadCount={unreadNotificationCount}
+        selectedTabRef={inboxTabRef}
+      />
       <div className='flex items-center gap-1 pr-1'>
         <InboxFilterToggle
           isOpen={isFilterPanelOpen}

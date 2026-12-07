@@ -48,6 +48,7 @@ const makeRetroEvent = (
   meeting: {
     id: `meeting-${id}`,
     name: 'Sprint 42 Retro',
+    meetingType: 'retrospective',
     commentCount: 2,
     reflectionCount: 12,
     taskCount: 3,

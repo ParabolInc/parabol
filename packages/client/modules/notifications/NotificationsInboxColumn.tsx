@@ -1,10 +1,10 @@
 import {useEffect, useId, useRef, useState} from 'react'
-import {cn} from '../../ui/cn'
 import InboxFilteredBy from './InboxFilteredBy'
 import InboxFilterPanel from './InboxFilterPanel'
 import NotificationsList from './NotificationsList'
 import NotificationsListHeader from './NotificationsListHeader'
 import {INBOX_PANEL_ID, INBOX_TAB_ID} from './NotificationsTabs'
+import notificationsListColumnClassName from './notificationsListColumnClassName'
 import type {InboxView} from './useInbox'
 
 interface Props {
@@ -28,12 +28,7 @@ const NotificationsInboxColumn = ({inbox, selectedId, isWide}: Props) => {
     clearInboxFilters()
   }
   return (
-    <section
-      className={cn(
-        'sidebar-left:flex min-h-0 sidebar-left:w-100 w-full sidebar-left:shrink-0 flex-col border-hairline sidebar-left:border-r bg-surface-card',
-        selectedId ? 'hidden' : 'flex'
-      )}
-    >
+    <section className={notificationsListColumnClassName(!!selectedId)}>
       <NotificationsListHeader
         inbox={inbox}
         isFilterPanelOpen={isFilterPanelOpen}

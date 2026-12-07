@@ -1,5 +1,8 @@
 import {createRoute, lazyRouteComponent, redirect} from '@tanstack/react-router'
 import dashboardQuery, {type DashboardQuery} from '../../__generated__/DashboardQuery.graphql'
+import historyRouteQuery, {
+  type HistoryRouteQuery
+} from '../../__generated__/HistoryRouteQuery.graphql'
 import idleMeetingsRouteQuery, {
   type IdleMeetingsRouteQuery
 } from '../../__generated__/IdleMeetingsRouteQuery.graphql'
@@ -24,6 +27,7 @@ import shareTopicModalQuery, {
 } from '../../__generated__/ShareTopicModalQuery.graphql'
 import getIsActivitiesEnabled from '../../modules/activities/getIsActivitiesEnabled'
 import getIsNotificationsEnabled from '../../modules/notifications/getIsNotificationsEnabled'
+import {HISTORY_FIRST} from '../../modules/notifications/history/historyQueryVariables'
 import {getInboxReadAfter, INBOX_FIRST} from '../../modules/notifications/inboxQueryVariables'
 import findReportPin from '../../modules/reports/findReportPin'
 import loadReportPageQuery from '../../modules/reports/loadReportPageQuery'
@@ -118,6 +122,30 @@ export const notificationsRoute = createRoute({
   )
 })
 // Outside the team route, whose query sends people without access to the team elsewhere
+export const notificationsHistoryRoute = createRoute({
+  getParentRoute: () => dashboardLayoutRoute,
+  path: 'notifications/history',
+  loaderDeps: () => ({}),
+  loader: async ({context: {atmosphere, queryRefs}}) => {
+    const variables = {first: HISTORY_FIRST}
+    const queryRef = await queryRefs.load<HistoryRouteQuery>(historyRouteQuery, variables, {
+      fetchPolicy: 'store-and-network'
+    })
+    const flagRead = await atmosphere.fetchQuery<HistoryRouteQuery>(historyRouteQuery, variables)
+    if (flagRead instanceof Error || !getIsNotificationsEnabled(flagRead.viewer.organizations)) {
+      throw redirect({to: '/meetings', replace: true})
+    }
+    return {queryRef}
+  },
+  staleTime: Number.POSITIVE_INFINITY,
+  pendingMs: Number.POSITIVE_INFINITY,
+  component: lazyRouteComponent(
+    () =>
+      import(
+        /* webpackChunkName: 'HistoryRoute' */ '../../modules/notifications/history/HistoryRoute'
+      )
+  )
+})
 export const requestToJoinTeamRoute = createRoute({
   getParentRoute: () => dashboardLayoutRoute,
   path: 'team/$teamId/requestToJoin',

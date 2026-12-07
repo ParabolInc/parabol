@@ -70,6 +70,7 @@ declare module '@tanstack/react-router' {
     inviteResults?: readonly TeamInviteeResult[]
     isSignInRequired?: boolean
     notificationsArrivalKey?: string
+    notificationsTabFocus?: boolean
     orgJoinRequestId?: string
     prevCategory?: string
   }

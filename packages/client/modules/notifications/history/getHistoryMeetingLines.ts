@@ -44,12 +44,13 @@ const countPartsByMeetingType: Record<MeetingTypeEnum, readonly CountPart[]> = {
 }
 
 const getHistoryMeetingLines = (
-  meeting: HistoryMeetingCounts & {teamName: string; createdAt: string},
+  meeting: HistoryMeetingCounts & {teamName: string | null; createdAt: string},
   now: number
 ) => {
   const {meetingType, teamName, createdAt} = meeting
   const dateText = getHistoryRowTime(createdAt, now, {isAlwaysAbsolute: true})
-  const placeLine = `${teamName} · ${MeetingTypeToReadable[meetingType]} · ${dateText}`
+  const placeParts = [teamName, MeetingTypeToReadable[meetingType], dateText]
+  const placeLine = placeParts.filter(Boolean).join(' · ')
   const countTexts = countPartsByMeetingType[meetingType].flatMap((part) => {
     const count = meeting[part.field]
     if (count === null || count === undefined) return []

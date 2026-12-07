@@ -1,0 +1,28 @@
+import {getRouteApi} from '@tanstack/react-router'
+import graphql from 'babel-plugin-relay/macro'
+import {usePreloadedQuery} from 'react-relay'
+import type {HistoryRouteQuery} from '../../../__generated__/HistoryRouteQuery.graphql'
+import useQueryRefLease from '../../../routing/useQueryRefLease'
+import HistoryPage from './HistoryPage'
+
+const routeApi = getRouteApi('/tipTapLayout/privateLayout/dashboardLayout/notifications/history')
+
+const HistoryRoute = () => {
+  const {queryRef} = routeApi.useLoaderData()
+  useQueryRefLease(queryRef)
+  const query = usePreloadedQuery<HistoryRouteQuery>(
+    graphql`
+      query HistoryRouteQuery($first: Int!, $after: String) {
+        ...useHistoryRows_query
+        viewer {
+          ...useIsNotificationsEnabled_viewer @relay(mask: false)
+          ...HistoryPage_viewer
+        }
+      }
+    `,
+    queryRef
+  )
+  return <HistoryPage queryRef={query} viewerRef={query.viewer} />
+}
+
+export default HistoryRoute

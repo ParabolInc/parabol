@@ -16,7 +16,9 @@ const makeMeetingRow = (id: string, createdAt: string): HistoryMeetingRowData =>
   burstCandidate: null,
   burst: null,
   scope: {kind: 'team', option: {id: 'team1', name: 'C Team'}},
-  timelineEventRef: {' $fragmentSpreads': {TimelineEvent_timelineEvent: true}}
+  timelineEventRef: {
+    ' $fragmentSpreads': {TimelineEvent_timelineEvent: true, HistoryMeetingRow_timelineEvent: true}
+  }
 })
 
 const mentionThisMorning = makeNotificationRow('n1', '2026-11-26T09:00:00')
