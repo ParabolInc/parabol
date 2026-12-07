@@ -1,7 +1,7 @@
 """
 A notification sent to a user that was invited to a new team
 """
-type NotificationTeamInvitation implements Notification & TeamNotification {
+type NotificationTeamInvitation implements Notification & TeamNotification & HistoryItem {
   """
   The ID of the team the user was invited to
   """

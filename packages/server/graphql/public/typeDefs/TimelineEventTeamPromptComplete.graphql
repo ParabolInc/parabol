@@ -1,7 +1,7 @@
 """
 A timeline event for a completed standup (team prompt) meeting
 """
-type TimelineEventTeamPromptComplete implements TimelineEvent {
+type TimelineEventTeamPromptComplete implements TimelineEvent & HistoryItem {
   "Unique identifier"
   id: ID!
 

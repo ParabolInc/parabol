@@ -1,4 +1,4 @@
-type NotifyResponseMentioned implements Notification {
+type NotifyResponseMentioned implements Notification & HistoryItem {
   """
   A shortid for the notification
   """
