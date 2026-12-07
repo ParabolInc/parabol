@@ -1,4 +1,5 @@
 import {useRef} from 'react'
+import {cn} from '../../../ui/cn'
 import NotificationsTabs, {HISTORY_PANEL_ID, HISTORY_TAB_ID} from '../NotificationsTabs'
 import notificationsListColumnClassName from '../notificationsListColumnClassName'
 import notificationsListHeaderClassName from '../notificationsListHeaderClassName'
@@ -19,7 +20,8 @@ interface Props {
 const HistoryColumn = (props: Props) => {
   const {historyRows, historyFilters, scopeOptionsByKind, unreadCount, selectedRowId, isWide} =
     props
-  const {scope, isScopeLoaded, refineHistory, clearHistoryFilters} = historyFilters
+  const {scope, shownScope, isScopeLoaded, refineHistory, clearHistoryFilters, searchPages} =
+    historyFilters
   const allPillRef = useRef<HTMLButtonElement>(null)
   const clearFilters = () => {
     allPillRef.current?.focus()
@@ -34,22 +36,28 @@ const HistoryColumn = (props: Props) => {
         scope={scope}
         scopeOptionsByKind={scopeOptionsByKind}
         rows={historyRows.rows}
+        viewerTeamIds={historyRows.viewerTeamIds}
         isScopeLoaded={isScopeLoaded}
         allPillRef={allPillRef}
         onRefineScope={refineHistory}
+        onSearchPages={searchPages}
       />
       <div
         role='tabpanel'
         id={HISTORY_PANEL_ID}
         aria-labelledby={HISTORY_TAB_ID}
-        className='min-h-0 flex-1 overflow-y-auto'
+        aria-busy={!isScopeLoaded || undefined}
+        className={cn(
+          'min-h-0 flex-1 overflow-y-auto transition-opacity',
+          !isScopeLoaded && 'opacity-50 delay-200'
+        )}
       >
         <HistoryList
-          key={scope.kind === 'all' ? 'all' : `${scope.kind}:${scope.id ?? ''}`}
+          key={shownScope.kind === 'all' ? 'all' : `${shownScope.kind}:${shownScope.id ?? ''}`}
           historyRows={historyRows}
           selectedId={selectedRowId}
           isWide={isWide}
-          isFiltered={scope.kind !== 'all'}
+          isFiltered={shownScope.kind !== 'all'}
           onClearFilters={clearFilters}
         />
       </div>

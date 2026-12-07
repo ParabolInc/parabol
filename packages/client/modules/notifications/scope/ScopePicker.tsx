@@ -20,6 +20,7 @@ interface Props {
   onOpenChange: (isOpen: boolean) => void
   onPick: (id: string | null) => void
   onQueryChange?: (query: string) => void
+  searchMaxLength?: number
 }
 
 const ScopePicker = (props: Props) => {
@@ -31,7 +32,8 @@ const ScopePicker = (props: Props) => {
     shouldFocusFirstItem,
     onOpenChange,
     onPick,
-    onQueryChange
+    onQueryChange,
+    searchMaxLength
   } = props
   const {Icon, allLabel, pickerPrefix, clearLabel} = SCOPE_KIND_COPY[kind]
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -67,6 +69,7 @@ const ScopePicker = (props: Props) => {
           shouldFocusFirstItem={shouldFocusFirstItem}
           onPick={onPick}
           onQueryChange={onQueryChange}
+          searchMaxLength={searchMaxLength}
         />
       </Menu>
       {pickedId !== null && (

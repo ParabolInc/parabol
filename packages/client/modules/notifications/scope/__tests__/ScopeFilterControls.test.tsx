@@ -5,7 +5,7 @@ import {createRoot, type Root} from 'react-dom/client'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
 import typeIntoInput from '../../../../utils/__tests__/typeIntoInput'
 import ScopeFilterControls from '../ScopeFilterControls'
-import type {ScopeFilterValue, ScopeOptionsByKind} from '../ScopeFilterValue'
+import type {ScopeFilterValue, ScopeKind, ScopeOptionsByKind} from '../ScopeFilterValue'
 
 const tick = (ms = 30) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -45,7 +45,11 @@ afterEach(async () => {
   document.body.replaceChildren()
 })
 
-const renderControls = async (scope: ScopeFilterValue, withQueryChange = true) => {
+const renderControls = async (
+  scope: ScopeFilterValue,
+  withQueryChange = true,
+  pickerSearchMaxLengthByKind?: Partial<Record<ScopeKind, number>>
+) => {
   await act(async () =>
     root.render(
       <RadixTooltip.Provider>
@@ -54,6 +58,7 @@ const renderControls = async (scope: ScopeFilterValue, withQueryChange = true) =
           scopeOptionsByKind={scopeOptionsByKind}
           onRefineScope={onRefineScope}
           onPickerQueryChange={withQueryChange ? onPickerQueryChange : undefined}
+          pickerSearchMaxLengthByKind={pickerSearchMaxLengthByKind}
         />
       </RadixTooltip.Provider>
     )
@@ -103,4 +108,16 @@ test('typing in the picker needs no onPickerQueryChange', async () => {
   await act(async () => typeIntoInput(searchBox()!, 'road'))
   expect(radios().map((radio) => radio.textContent)).toEqual(['RoadmapPlatform'])
   expect(onPickerQueryChange).not.toHaveBeenCalled()
+})
+
+test('a kind’s search max length caps that picker’s search box', async () => {
+  await renderControls({kind: 'page', id: null}, true, {page: 200})
+  await openPagePicker()
+  expect(searchBox()!.getAttribute('maxlength')).toBe('200')
+})
+
+test('with no search max lengths the picker’s search box has no cap', async () => {
+  await renderControls({kind: 'page', id: null})
+  await openPagePicker()
+  expect(searchBox()!.hasAttribute('maxlength')).toBe(false)
 })

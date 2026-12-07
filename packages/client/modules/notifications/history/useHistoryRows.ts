@@ -108,7 +108,15 @@ const useHistoryRows = (queryRef: useHistoryRows_query$key) => {
       leftTeamNotificationIds
     }
   }, [historyConnection.edges, viewerTeamIds])
-  return {rows, timelineEventRefsById, leftTeamNotificationIds, hasNext, isLoadingNext, loadNext}
+  return {
+    rows,
+    timelineEventRefsById,
+    leftTeamNotificationIds,
+    viewerTeamIds,
+    hasNext,
+    isLoadingNext,
+    loadNext
+  }
 }
 
 export default useHistoryRows

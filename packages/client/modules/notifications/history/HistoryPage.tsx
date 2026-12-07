@@ -2,6 +2,7 @@ import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {HistoryPage_viewer$key} from '../../../__generated__/HistoryPage_viewer.graphql'
 import type {NotificationScopeInput} from '../../../__generated__/HistoryRouteQuery.graphql'
+import type {useHistoryPageSearch_query$key} from '../../../__generated__/useHistoryPageSearch_query.graphql'
 import type {useHistoryRows_query$key} from '../../../__generated__/useHistoryRows_query.graphql'
 import useBreakpoint from '../../../hooks/useBreakpoint'
 import useDocumentTitle from '../../../hooks/useDocumentTitle'
@@ -16,7 +17,7 @@ import useHistorySelection from './useHistorySelection'
 import useShownHistory from './useShownHistory'
 
 interface Props {
-  queryRef: useHistoryRows_query$key
+  queryRef: useHistoryRows_query$key & useHistoryPageSearch_query$key
   viewerRef: HistoryPage_viewer$key
   loadedScope: NotificationScopeInput | null
 }
@@ -35,17 +36,6 @@ const HistoryPage = ({queryRef, viewerRef, loadedScope}: Props) => {
           name
           isArchived
           isViewerOnTeam
-        }
-        historyPages(first: 50) {
-          id
-          title
-          isSyncedBlock
-          access {
-            viewer
-          }
-          team {
-            name
-          }
         }
       }
     `,

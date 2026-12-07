@@ -6,10 +6,12 @@ import {createRoot, type Root} from 'react-dom/client'
 import type {HistoryPage_viewer$key} from '../../../../__generated__/HistoryPage_viewer.graphql'
 import type {NotificationScopeInput} from '../../../../__generated__/HistoryRouteQuery.graphql'
 import type {TimelineEvent_timelineEvent$key} from '../../../../__generated__/TimelineEvent_timelineEvent.graphql'
+import type {useHistoryPageSearch_query$key} from '../../../../__generated__/useHistoryPageSearch_query.graphql'
 import type {useHistoryRows_query$key} from '../../../../__generated__/useHistoryRows_query.graphql'
 import useDocumentTitle from '../../../../hooks/useDocumentTitle'
 import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
+import typeIntoInput from '../../../../utils/__tests__/typeIntoInput'
 import sleep from '../../../../utils/sleep'
 import makeInboxNotification from '../../__tests__/makeInboxNotification'
 import pressLetterKey from '../../__tests__/pressLetterKey'
@@ -17,6 +19,7 @@ import getNotificationRowElementId from '../../getNotificationRowElementId'
 import type {NotificationScope} from '../../getNotificationScope'
 import type {NotificationBurst} from '../../groupNotificationBursts'
 import NotificationsTabs, {HISTORY_TAB_ID} from '../../NotificationsTabs'
+import type {ScopeOption} from '../../scope/ScopeFilterValue'
 import HistoryPage from '../HistoryPage'
 import type {HistoryMeetingRowData, HistoryRow} from '../HistoryRow'
 import {getHistoryScopeVariables} from '../historyQueryVariables'
@@ -31,6 +34,7 @@ const mockBreakpoint = {isWide: true}
 const mockHistory: {
   shownHistory: MockLoadedHistory
   loadedScope: NotificationScopeInput | null
+  pageOptions: readonly ScopeOption[]
   listeners: Set<() => void>
 } = {
   shownHistory: {
@@ -39,8 +43,10 @@ const mockHistory: {
     leftTeamNotificationIds: new Set()
   },
   loadedScope: null,
+  pageOptions: [],
   listeners: new Set()
 }
+const mockSearchPages = jest.fn()
 const mockMeetingPaneMounts: string[] = []
 const scrollIntoViewMock = jest.fn()
 const originalScrollIntoView = HTMLElement.prototype.scrollIntoView
@@ -65,7 +71,26 @@ jest.mock('../useHistoryRows', () => ({
       },
       () => mockHistory.shownHistory
     )
-    return {...shownHistory, hasNext: false, isLoadingNext: false, loadNext: () => {}}
+    return {
+      ...shownHistory,
+      viewerTeamIds: new Set(['team1', 'team2']),
+      hasNext: false,
+      isLoadingNext: false,
+      loadNext: () => {}
+    }
+  }
+}))
+jest.mock('../useHistoryPageSearch', () => ({
+  __esModule: true,
+  default: () => {
+    const pageOptions: readonly ScopeOption[] = jest.requireActual('react').useSyncExternalStore(
+      (onChange: () => void) => {
+        mockHistory.listeners.add(onChange)
+        return () => mockHistory.listeners.delete(onChange)
+      },
+      () => mockHistory.pageOptions
+    )
+    return {pageOptions, searchPages: mockSearchPages}
   }
 }))
 jest.mock('../HistoryList', () => ({
@@ -124,10 +149,9 @@ const viewerRef = {
   historyTeams: [
     {id: 'team1', name: 'C Team', isArchived: false, isViewerOnTeam: true},
     {id: 'team2', name: 'Ops', isArchived: false, isViewerOnTeam: true}
-  ],
-  historyPages: []
+  ]
 } as unknown as HistoryPage_viewer$key
-const queryRef = {} as unknown as useHistoryRows_query$key
+const queryRef = {} as unknown as useHistoryRows_query$key & useHistoryPageSearch_query$key
 
 const subscribeToMockHistory = (onChange: () => void) => {
   mockHistory.listeners.add(onChange)
@@ -220,6 +244,8 @@ beforeEach(() => {
   consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
   mockBreakpoint.isWide = true
   mockHistory.shownHistory = loadedHistory([])
+  mockHistory.pageOptions = []
+  mockSearchPages.mockClear()
   mockMeetingPaneMounts.length = 0
   container = document.createElement('div')
   document.body.appendChild(container)
@@ -733,46 +759,102 @@ const moveUrlTo = (router: Awaited<ReturnType<typeof renderAt>>['router'], searc
     await sleep(10)
   })
 
-test('a team picked while the kind’s rows still show keeps the kind and its rows until the team’s rows land', async () => {
+const getPickerLabel = () =>
+  container.querySelector('button[aria-haspopup="menu"] span.truncate')!.textContent
+const getListPanel = () => container.querySelector('[role=tabpanel]')!
+const isListBusy = () => getListPanel().getAttribute('aria-busy') === 'true'
+const getButtonNamed = (name: string) =>
+  Array.from(container.querySelectorAll('button')).find(({textContent}) => textContent === name)
+const getPill = (name: string) =>
+  Array.from(
+    container.querySelectorAll<HTMLButtonElement>('[aria-label="Show items about"] button')
+  ).find(({textContent}) => textContent === name)!
+const getMenu = () => document.querySelector<HTMLElement>('[role=menu]')
+const getMenuItem = (name: string) =>
+  Array.from(document.querySelectorAll<HTMLElement>('[role=menuitemradio]')).find(
+    ({textContent}) => textContent === name
+  )!
+const clickAndSettle = (element: HTMLElement) =>
+  act(async () => {
+    element.click()
+    await sleep(60)
+  })
+
+test('a team picked while the kind’s rows still show is named at once, over the kind’s rows, busy until the team’s rows land', async () => {
   mockHistory.shownHistory = historyAboutEveryKind()
   const {router} = await renderAt('/notifications/history?about=team')
-  await moveUrlTo(router, {about: 'team', teamId: 'team1'})
+  await clickAndSettle(getPill('Team'))
+  await clickAndSettle(getMenuItem('C Team'))
+  expect(router.state.location.search).toEqual({about: 'team', teamId: 'team1'})
+  expect(getPickerLabel()).toBe('C Team')
   expect(getShownRowIds()).toEqual(['event1', 'teamNote'])
-  expect(getFilterBarText()).toContain('All teams')
-  expect(getFilterBarText()).not.toContain('C Team')
+  expect(isListBusy()).toBe(true)
+  expect(getListPanel().classList.contains('opacity-50')).toBe(true)
   await changeHistory(loadedHistory([makeMeetingRow('event1')]), {teamIds: ['team1']})
   expect(getShownRowIds()).toEqual(['event1'])
-  expect(getFilterBarText()).toContain('C Team')
+  expect(getPickerLabel()).toBe('C Team')
+  expect(isListBusy()).toBe(false)
+  expect(getListPanel().classList.contains('opacity-50')).toBe(false)
 })
 
-test('a second team picked keeps the first team’s name over its rows until the second team’s rows land', async () => {
+test('a second team picked is named at once while the first team’s rows stay, busy, until the second team’s rows land', async () => {
   mockHistory.shownHistory = loadedHistory([makeMeetingRow('event1')])
   const {router} = await renderAt('/notifications/history?about=team&teamId=team1')
+  expect(isListBusy()).toBe(false)
   await moveUrlTo(router, {about: 'team', teamId: 'team2'})
+  expect(getPickerLabel()).toBe('Ops')
   expect(getShownRowIds()).toEqual(['event1'])
-  expect(getFilterBarText()).toContain('C Team')
-  expect(getFilterBarText()).not.toContain('Ops')
+  expect(isListBusy()).toBe(true)
   await changeHistory(loadedHistory([makeNotificationRow('n1')]), {teamIds: ['team2']})
   expect(getShownRowIds()).toEqual(['n1'])
-  expect(getFilterBarText()).toContain('Ops')
+  expect(isListBusy()).toBe(false)
 })
 
-test('Clear filters on an empty team keeps it filtered until everything lands', async () => {
+test('Clear filters on an empty team presses All at once while the list keeps its Clear filters, until everything lands', async () => {
   const {router} = await renderAt('/notifications/history?about=team&teamId=team1')
-  const getClearButton = () =>
-    Array.from(container.querySelectorAll('button')).find(
-      ({textContent}) => textContent === 'Clear filters'
-    )
-  await act(async () => {
-    getClearButton()!.click()
-    await sleep(10)
-  })
+  await clickAndSettle(getButtonNamed('Clear filters')!)
   expect(router.state.location.search).toEqual({})
-  expect(getClearButton()).toBeDefined()
-  expect(getPressedPill()).toBe('Team')
-  await changeHistory(historyWithEverything(), null)
-  expect(getClearButton()).toBeUndefined()
   expect(getPressedPill()).toBe('All')
+  expect(getButtonNamed('Clear filters')).toBeDefined()
+  expect(container.textContent).not.toContain('Nothing here yet')
+  expect(isListBusy()).toBe(true)
+  await changeHistory(historyWithEverything(), null)
+  expect(getButtonNamed('Clear filters')).toBeUndefined()
+  expect(getPressedPill()).toBe('All')
+  expect(isListBusy()).toBe(false)
+})
+
+test('Team right after Clear filters opens the Team picker, which stays open when the rows land', async () => {
+  const {router} = await renderAt('/notifications/history?about=team&teamId=team1')
+  await clickAndSettle(getButtonNamed('Clear filters')!)
+  await clickAndSettle(getPill('Team'))
+  expect(router.state.location.search).toEqual({about: 'team'})
+  expect(getPressedPill()).toBe('Team')
+  expect(getMenu()!.getAttribute('aria-label')).toBe('Teams')
+  await changeHistory(historyWithEverything(), null)
+  expect(getMenu()!.getAttribute('aria-label')).toBe('Teams')
+  expect(router.state.location.search).toEqual({about: 'team'})
+})
+
+test('a Page found only by search stays picked, by name, after its rows land', async () => {
+  mockHistory.pageOptions = [{id: 'p7', name: 'Launch notes', detail: null, isLocked: false}]
+  const {router} = await renderAt('/notifications/history?about=page')
+  await clickAndSettle(getPill('Page'))
+  await clickAndSettle(getMenuItem('Launch notes'))
+  expect(router.state.location.search).toEqual({about: 'page', pageId: 'p7'})
+  expect(getPickerLabel()).toBe('Launch notes')
+  mockHistory.pageOptions = []
+  await changeHistory(loadedHistory([]), {pageIds: ['p7']})
+  expect(router.state.location.search).toEqual({about: 'page', pageId: 'p7'})
+  expect(router.history.length).toBe(1)
+  expect(getPickerLabel()).toBe('Launch notes')
+})
+
+test('typing in the Page picker searches Pages', async () => {
+  await renderAt('/notifications/history?about=page')
+  await clickAndSettle(getPill('Page'))
+  await act(async () => typeIntoInput(document.querySelector('input[name="search"]')!, 'road'))
+  expect(mockSearchPages).toHaveBeenLastCalledWith('road')
 })
 
 test('a picked Page its rows don’t know yet is not healed while the previous Page’s rows show', async () => {

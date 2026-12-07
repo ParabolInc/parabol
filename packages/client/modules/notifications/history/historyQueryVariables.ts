@@ -4,6 +4,8 @@ import {SCOPE_ID_PARAMS, type ScopeKind} from '../scope/ScopeFilterValue'
 
 export const HISTORY_FIRST = 50
 
+export const HISTORY_PAGE_SEARCH_MAX_LENGTH = 200
+
 const SCOPE_INPUTS: Record<ScopeKind, (id: string) => NotificationScopeInput> = {
   organization: (id) => ({orgIds: [id]}),
   team: (id) => ({teamIds: [id]}),

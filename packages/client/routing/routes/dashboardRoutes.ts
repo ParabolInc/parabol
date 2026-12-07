@@ -129,7 +129,7 @@ export const notificationsHistoryRoute = createRoute({
   path: 'notifications/history',
   loaderDeps: ({search}) => getHistoryScopeVariables(search),
   loader: async ({context: {atmosphere, queryRefs}, deps}) => {
-    const variables = {first: HISTORY_FIRST, scope: deps.scope}
+    const variables = {first: HISTORY_FIRST, scope: deps.scope, pageSearch: null}
     const queryRef = await queryRefs.load<HistoryRouteQuery>(historyRouteQuery, variables, {
       fetchPolicy: 'network-only'
     })

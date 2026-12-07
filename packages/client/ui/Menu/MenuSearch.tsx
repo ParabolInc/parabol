@@ -9,6 +9,7 @@ interface Props {
   onChange: (e: React.ChangeEvent<HTMLInputElement>) => void
   value: string
   className?: string
+  maxLength?: number
 }
 
 // keys the menu or its caller may handle: let them bubble
@@ -26,7 +27,7 @@ const getItemsBelow = (input: HTMLInputElement) => {
 }
 
 export const MenuSearch = (props: Props) => {
-  const {onChange, placeholder, value, className} = props
+  const {onChange, placeholder, value, className, maxLength} = props
   const inputRef = useRef<HTMLInputElement>(null)
   useFocusAfterMenuAutoFocus(inputRef)
   useEffect(() => {
@@ -48,7 +49,11 @@ export const MenuSearch = (props: Props) => {
         ref={inputRef}
         autoComplete='off'
         name='search'
-        onChange={onChange}
+        maxLength={maxLength}
+        onChange={(e) => {
+          if (maxLength !== undefined) e.target.value = e.target.value.slice(0, maxLength)
+          onChange(e)
+        }}
         onKeyDown={(e) => {
           if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !e.nativeEvent.isComposing) {
             const itemsBelow = getItemsBelow(e.currentTarget)

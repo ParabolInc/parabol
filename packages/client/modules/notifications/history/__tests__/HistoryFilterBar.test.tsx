@@ -1,10 +1,11 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
 import * as RadixTooltip from '@radix-ui/react-tooltip'
 import {RouterProvider} from '@tanstack/react-router'
-import {act, createRef} from 'react'
+import {act, createRef, useSyncExternalStore} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
+import typeIntoInput from '../../../../utils/__tests__/typeIntoInput'
 import sleep from '../../../../utils/sleep'
 import makeInboxNotification from '../../__tests__/makeInboxNotification'
 import type {ScopeOptionsByKind} from '../../scope/ScopeFilterValue'
@@ -37,20 +38,31 @@ const rowAboutOldPage: HistoryRow = {
 }
 
 const allPillRef = createRef<HTMLButtonElement>()
+const onSearchPages = jest.fn()
 let scopeOptionsByKind = optionsWithTwoOrganizations
 let loadedRows: readonly HistoryRow[] = []
+let viewerTeamIds: ReadonlySet<string> = new Set()
 let isScopeLoaded = true
+const optionListeners = new Set<() => void>()
+
+const subscribeToOptions = (onChange: () => void) => {
+  optionListeners.add(onChange)
+  return () => optionListeners.delete(onChange)
+}
 
 const BarWithUrlFilters = () => {
   const {scope, refineHistory} = useHistoryFilters()
+  const shownOptionsByKind = useSyncExternalStore(subscribeToOptions, () => scopeOptionsByKind)
   return (
     <HistoryFilterBar
       scope={scope}
-      scopeOptionsByKind={scopeOptionsByKind}
+      scopeOptionsByKind={shownOptionsByKind}
       rows={loadedRows}
+      viewerTeamIds={viewerTeamIds}
       isScopeLoaded={isScopeLoaded}
       allPillRef={allPillRef}
       onRefineScope={refineHistory}
+      onSearchPages={onSearchPages}
     />
   )
 }
@@ -69,7 +81,9 @@ afterAll(async () => {
 beforeEach(() => {
   scopeOptionsByKind = optionsWithTwoOrganizations
   loadedRows = []
+  viewerTeamIds = new Set()
   isScopeLoaded = true
+  onSearchPages.mockClear()
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -204,4 +218,79 @@ test('an id the rows don’t know is not healed while those rows belong to anoth
   const {router, navigations} = await renderBar(initialEntry)
   expect(navigations).toEqual([initialEntry])
   expect(router.state.location.search).toEqual({about: 'page', pageId: 'p404'})
+})
+
+const changeOptions = async (nextOptionsByKind: ScopeOptionsByKind) => {
+  await settle(() => {
+    scopeOptionsByKind = nextOptionsByKind
+    optionListeners.forEach((notify) => notify())
+  })
+}
+const getSearchBox = () => document.querySelector<HTMLInputElement>('input[name="search"]')
+const getGroupItemNames = (title: string) => {
+  const group = Array.from(document.querySelectorAll('[role=group][aria-labelledby]')).find(
+    (element) =>
+      document.getElementById(element.getAttribute('aria-labelledby')!)?.textContent === title
+  )
+  return Array.from(group?.querySelectorAll('[role=menuitemradio]') ?? [], ({textContent}) =>
+    textContent?.replace('No access', '')
+  )
+}
+const launchNotes = {id: 'p7', name: 'Launch notes', detail: 'Platform', isLocked: true}
+
+test('a Page picked from a search keeps its name once the search resets, and never heals', async () => {
+  scopeOptionsByKind = {...optionsWithTwoOrganizations, page: [launchNotes]}
+  const {router, navigations} = await renderBar()
+  await settle(() => getPill('Page').click())
+  await settle(() => getMenuItem('Launch notesPlatformNo access').click())
+  expect(router.state.location.search).toEqual({about: 'page', pageId: 'p7'})
+  expect(getPickerLabel()).toBe('Launch notes')
+  await changeOptions(optionsWithTwoOrganizations)
+  expect(getPickerLabel()).toBe('Launch notes')
+  expect(router.state.location.search).toEqual({about: 'page', pageId: 'p7'})
+  expect(navigations).toHaveLength(3)
+  await settle(() => getPill('Page').click())
+  expect(getMenuItem('Launch notesPlatformNo access').getAttribute('aria-checked')).toBe('true')
+})
+
+test.each([
+  {viewer: 'is on', teamIds: ['t9'], group: 'Your teams'},
+  {viewer: 'is not on', teamIds: [], group: 'Teams you left'}
+])(
+  'a team named from a row the viewer $viewer is listed under $group',
+  async ({teamIds, group}) => {
+    viewerTeamIds = new Set(teamIds)
+    loadedRows = [
+      {
+        ...makeInboxNotification('n2', 'READ', {
+          scope: {kind: 'team', option: {id: 't9', name: 'Delta'}}
+        }),
+        kind: 'notification'
+      }
+    ]
+    await renderBar('/notifications/history?about=team&teamId=t9')
+    expect(getPickerLabel()).toBe('Delta')
+    await settle(() => getPill('Team').click())
+    expect(getGroupItemNames(group)).toContain('Delta')
+  }
+)
+
+test('typing in the Page picker searches Pages, capped at 200 characters', async () => {
+  await renderBar()
+  await settle(() => getPill('Page').click())
+  expect(getSearchBox()!.getAttribute('maxlength')).toBe('200')
+  await settle(() => typeIntoInput(getSearchBox()!, 'road'))
+  expect(onSearchPages).toHaveBeenLastCalledWith('road')
+})
+
+test('typing in the Team picker searches nothing on the server and has no cap', async () => {
+  scopeOptionsByKind = {
+    ...optionsWithTwoOrganizations,
+    team: Array.from({length: 9}, (_, index) => ({id: `t${index}`, name: `Team ${index}`}))
+  }
+  await renderBar()
+  await settle(() => getPill('Team').click())
+  expect(getSearchBox()!.hasAttribute('maxlength')).toBe(false)
+  await settle(() => typeIntoInput(getSearchBox()!, 'Team 1'))
+  expect(onSearchPages).not.toHaveBeenCalled()
 })

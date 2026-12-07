@@ -79,6 +79,7 @@ const makeHistoryRows = (
   rows,
   timelineEventRefsById: new Map(),
   leftTeamNotificationIds: new Set(),
+  viewerTeamIds: new Set(),
   hasNext,
   isLoadingNext,
   loadNext

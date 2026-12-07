@@ -44,6 +44,7 @@ interface MenuProps {
   options: readonly ScopeOption[]
   pickedId: string | null
   shouldFocusFirstItem?: boolean
+  searchMaxLength?: number
 }
 
 const onPick = jest.fn()
@@ -53,7 +54,13 @@ const contentRef = createRef<HTMLDivElement>()
 let root: Root | undefined
 let host: HTMLElement
 
-const renderMenu = async ({kind, options, pickedId, shouldFocusFirstItem = false}: MenuProps) => {
+const renderMenu = async ({
+  kind,
+  options,
+  pickedId,
+  shouldFocusFirstItem = false,
+  searchMaxLength
+}: MenuProps) => {
   await act(async () => {
     root!.render(
       <Menu trigger={<button type='button'>Open</button>}>
@@ -65,6 +72,7 @@ const renderMenu = async ({kind, options, pickedId, shouldFocusFirstItem = false
           shouldFocusFirstItem={shouldFocusFirstItem}
           onPick={onPick}
           onQueryChange={onQueryChange}
+          searchMaxLength={searchMaxLength}
         />
       </Menu>
     )
@@ -507,4 +515,35 @@ test('onQueryChange receives the typed text after the menu filters', async () =>
   await typeInSearch('')
   expect(onQueryChange).toHaveBeenLastCalledWith('')
   expect(radios().map((radio) => radio.textContent)).toContain('All Pages')
+})
+
+test('closing the menu after a search tells onQueryChange the query is empty again', async () => {
+  await mountMenu({kind: 'page', options: THREE_PAGES, pickedId: null})
+  await typeInSearch('ro')
+  await pressInSearch('Escape')
+  expect(menu()).toBeNull()
+  expect(onQueryChange.mock.calls).toEqual([['ro'], ['']])
+})
+
+test('picking from a search also resets the query', async () => {
+  await mountMenu({kind: 'page', options: THREE_PAGES, pickedId: null})
+  await typeInSearch('ro')
+  await pressInSearch('Enter')
+  expect(onPick).toHaveBeenCalledWith('page:1')
+  expect(onQueryChange.mock.calls).toEqual([['ro'], ['']])
+})
+
+test('closing the menu with nothing typed reports no query', async () => {
+  await mountMenu({kind: 'page', options: THREE_PAGES, pickedId: null})
+  await pressInSearch('Escape')
+  expect(menu()).toBeNull()
+  expect(onQueryChange).not.toHaveBeenCalled()
+})
+
+test('a search max length caps the search box, and without one the box has no cap', async () => {
+  await mountMenu({kind: 'page', options: THREE_PAGES, pickedId: null, searchMaxLength: 200})
+  expect(searchBox()!.getAttribute('maxlength')).toBe('200')
+  await pressInSearch('Escape')
+  await mountMenu({kind: 'page', options: THREE_PAGES, pickedId: null})
+  expect(searchBox()!.hasAttribute('maxlength')).toBe(false)
 })

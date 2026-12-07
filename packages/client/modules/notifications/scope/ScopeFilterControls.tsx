@@ -9,6 +9,7 @@ interface Props {
   scopeOptionsByKind: ScopeOptionsByKind
   onRefineScope: (scope: ScopeFilterValue) => void
   onPickerQueryChange?: (kind: ScopeKind, query: string) => void
+  pickerSearchMaxLengthByKind?: Partial<Record<ScopeKind, number>>
   scopeFilterClassName?: string
   allPillRef?: Ref<HTMLButtonElement>
 }
@@ -20,7 +21,7 @@ interface OpenPicker {
 
 const ScopeFilterControls = (props: Props) => {
   const {scope, scopeOptionsByKind, onRefineScope, onPickerQueryChange} = props
-  const {scopeFilterClassName, allPillRef} = props
+  const {pickerSearchMaxLengthByKind, scopeFilterClassName, allPillRef} = props
   const [openPicker, setOpenPicker] = useState<OpenPicker | null>(null)
   const getPickerScope = (value: ScopeFilterValue) =>
     value.kind !== 'all' && hasScopePicker(value.kind, scopeOptionsByKind[value.kind])
@@ -55,6 +56,7 @@ const ScopeFilterControls = (props: Props) => {
           onQueryChange={
             onPickerQueryChange && ((query) => onPickerQueryChange(pickerScope.kind, query))
           }
+          searchMaxLength={pickerSearchMaxLengthByKind?.[pickerScope.kind]}
         />
       )}
     </>

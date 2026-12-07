@@ -45,10 +45,14 @@ test('starts its query in its route loader', async () => {
   expect(load).toHaveBeenCalledTimes(1)
   expect(load).toHaveBeenCalledWith(
     historyRouteQuery,
-    {first: 50, scope: null},
+    {first: 50, scope: null, pageSearch: null},
     {fetchPolicy: 'network-only'}
   )
-  expect(fetchQuery).toHaveBeenCalledWith(historyRouteQuery, {first: 50, scope: null})
+  expect(fetchQuery).toHaveBeenCalledWith(historyRouteQuery, {
+    first: 50,
+    scope: null,
+    pageSearch: null
+  })
 })
 
 test('one flagged organization is enough', async () => {
@@ -102,7 +106,7 @@ test('a picked team reloads with that team only', () => {
   const {load} = runLoader(flagsOf(true), loaderDepsOf({about: 'team', teamId: 't1'}))
   expect(load).toHaveBeenCalledWith(
     historyRouteQuery,
-    {first: 50, scope: {teamIds: ['t1']}},
+    {first: 50, scope: {teamIds: ['t1']}, pageSearch: null},
     {fetchPolicy: 'network-only'}
   )
 })

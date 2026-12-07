@@ -1,7 +1,6 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
-import {type ChangeEvent, forwardRef, type KeyboardEvent, useRef} from 'react'
+import {forwardRef, type KeyboardEvent, useRef} from 'react'
 import {EmptyDropdownMenuItemLabel} from '../../../components/EmptyDropdownMenuItemLabel'
-import useSearchFilter from '../../../hooks/useSearchFilter'
 import {cn} from '../../../ui/cn'
 import {MenuContent} from '../../../ui/Menu/MenuContent'
 import {MenuRadioItem} from '../../../ui/Menu/MenuRadioItem'
@@ -14,6 +13,7 @@ import orderScopeOptionsByGroup from './orderScopeOptionsByGroup'
 import type {ScopeKind, ScopeOption} from './ScopeFilterValue'
 import ScopePickerOptions from './ScopePickerOptions'
 import SCOPE_KIND_COPY from './scopeKindCopy'
+import useScopePickerSearch from './useScopePickerSearch'
 
 interface Props {
   kind: ScopeKind
@@ -22,26 +22,20 @@ interface Props {
   shouldFocusFirstItem: boolean
   onPick: (id: string | null) => void
   onQueryChange?: (query: string) => void
+  searchMaxLength?: number
 }
 
 const ScopePickerMenu = forwardRef<HTMLDivElement, Props>((props, ref) => {
-  const {kind, options, pickedId, shouldFocusFirstItem, onPick, onQueryChange} = props
+  const {kind, options, pickedId, shouldFocusFirstItem, onPick, onQueryChange, searchMaxLength} =
+    props
   const {allLabel, menuLabel, menuHeading, searchPlaceholder, noMatchLabel} = SCOPE_KIND_COPY[kind]
-  const {
-    query,
-    filteredItems,
-    onQueryChange: filterByQuery
-  } = useSearchFilter(options, (option) => option.name)
+  const {query, filteredItems, onSearchChange} = useScopePickerSearch(options, onQueryChange)
   const hasGroups = options.some(({group}) => group)
   const shownItems = hasGroups ? orderScopeOptionsByGroup(filteredItems, options) : filteredItems
   const hasSearch = kind === 'page' || options.length > MENU_SEARCH_THRESHOLD
   const allItemRef = useRef<HTMLDivElement>(null)
   const firstMatchRef = useRef<HTMLDivElement>(null)
   useFocusAfterMenuAutoFocus(allItemRef, !hasSearch && shouldFocusFirstItem)
-  const onSearchChange = (e: ChangeEvent<HTMLInputElement>) => {
-    filterByQuery(e)
-    onQueryChange?.(e.target.value)
-  }
   const pickFirstMatch = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'Enter' || !query || !(e.target instanceof HTMLInputElement)) return
     if (e.nativeEvent.isComposing) return
@@ -62,6 +56,7 @@ const ScopePickerMenu = forwardRef<HTMLDivElement, Props>((props, ref) => {
         <MenuSearch
           className='my-1 shrink-0'
           placeholder={searchPlaceholder}
+          maxLength={searchMaxLength}
           onChange={onSearchChange}
           value={query}
         />
