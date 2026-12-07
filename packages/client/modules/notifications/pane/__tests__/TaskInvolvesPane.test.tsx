@@ -73,7 +73,7 @@ jest.mock('../TaskMarkDoneButton', () => ({
 }))
 
 const frozenNow = new Date('2026-12-05T10:00:00').getTime()
-const {container, renderPaneInRouter} = setUpPaneInRouter(frozenNow)
+const {container, renderPaneInRouter, resolvedLine} = setUpPaneInRouter(frozenNow)
 
 beforeEach(() => {
   mockDeleteTaskHere = () => {}
@@ -122,7 +122,6 @@ const taskCard = () => container.querySelector('[data-task-card]')
 const createdInNote = () => container.querySelector('[data-created-in]')
 const markDoneButtons = () => container.querySelectorAll('[data-mark-done]')
 const links = () => Array.from(container.querySelectorAll('a'))
-const resolvedLine = () => container.querySelector('[role="status"]')
 const mutedCardText = 'This task was deleted or is private'
 
 test('shows the task card with its status word under Task', async () => {

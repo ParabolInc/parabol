@@ -1,7 +1,7 @@
 import {Button} from '../../../ui/Button/Button'
 import {cn} from '../../../ui/cn'
-import focusOutlineClassName from '../../../ui/focusOutlineClassName'
 import useAnswerPageAccessRequest from '../useAnswerPageAccessRequest'
+import paneActionButtonClassName from './paneActionButtonClassName'
 
 interface Props {
   pageId: string
@@ -15,7 +15,7 @@ const PageAccessRequestButtons = ({pageId, requesterId}: Props) => {
       <Button
         variant='outline'
         size='md'
-        className={cn(focusOutlineClassName, 'aria-disabled:opacity-50')}
+        className={paneActionButtonClassName}
         aria-disabled={submitting}
         onClick={() => answer('editor')}
       >
@@ -24,7 +24,7 @@ const PageAccessRequestButtons = ({pageId, requesterId}: Props) => {
       <Button
         variant='ghost'
         size='md'
-        className={cn('text-fg-primary', focusOutlineClassName, 'aria-disabled:opacity-50')}
+        className={cn('text-fg-primary', paneActionButtonClassName)}
         aria-disabled={submitting}
         onClick={() => answer(null)}
       >

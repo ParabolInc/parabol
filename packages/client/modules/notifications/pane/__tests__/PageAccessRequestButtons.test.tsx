@@ -95,6 +95,10 @@ test('both wait while a call is in flight', async () => {
   ])
   expect(button('Deny').className).toContain('aria-disabled:opacity-50')
   expect(button('Grant edit instead').className).toContain('aria-disabled:opacity-50')
+  expect(button('Deny').className).toContain('aria-disabled:focus-visible:opacity-100')
+  expect(button('Grant edit instead').className).toContain(
+    'aria-disabled:focus-visible:opacity-100'
+  )
   await click('Grant edit instead')
   expect(sentVariables).toHaveLength(1)
 })

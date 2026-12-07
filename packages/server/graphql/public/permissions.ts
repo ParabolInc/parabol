@@ -852,6 +852,9 @@ const permissionMap: PermissionMap<Resolvers> = {
   NotifyPromptToJoinOrg: {
     domainJoinRequest: isRecipientWithUnrestrictedGrant
   },
+  NotifyRequestToJoinOrg: {
+    domainJoinRequest: isRecipientWithUnrestrictedGrant
+  },
   NotifyTeamArchived: {
     completedMeetingsCount: isRecipientWithUnrestrictedGrant
   },

@@ -174,6 +174,7 @@ describe('a button action', () => {
     await click(button)
     expect(button.getAttribute('aria-disabled')).toBe('true')
     expect(button.className).toContain('aria-disabled:opacity-50')
+    expect(button.className).toContain('aria-disabled:focus-visible:opacity-100')
     await click(button)
     await click(button)
 

@@ -48,7 +48,25 @@ const setUpPaneInRouter = (frozenNow: number) => {
       await sleep(10)
     })
   }
-  return {container, renderPaneInRouter}
+  const resolvedLine = () => container.querySelector('[role="status"]')
+  const sectionLabels = () =>
+    Array.from(container.querySelectorAll('section h3'), (h3) => h3.textContent)
+  const headerMeta = () => container.querySelector('h2 + p')!.textContent
+  const paneNote = () => container.querySelector('section ~ p')!
+  const objectCardText = () =>
+    container.querySelector('section [aria-hidden="true"]')!.nextElementSibling!
+  const objectCardTitle = () => objectCardText().firstElementChild!.textContent
+  const objectCardLine = () => objectCardText().lastElementChild!.textContent
+  return {
+    container,
+    renderPaneInRouter,
+    resolvedLine,
+    sectionLabels,
+    headerMeta,
+    paneNote,
+    objectCardTitle,
+    objectCardLine
+  }
 }
 
 export default setUpPaneInRouter

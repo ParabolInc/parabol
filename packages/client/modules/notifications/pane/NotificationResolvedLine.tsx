@@ -19,7 +19,7 @@ const NotificationResolvedLine = ({label, lineRef}: Props) => (
     )}
   >
     <CheckCircle className={cn('text-xl', CALLOUT_TONE_STYLES.tip.iconClass)} />
-    {label}
+    <span className='wrap-break-word min-w-0'>{label}</span>
   </div>
 )
 

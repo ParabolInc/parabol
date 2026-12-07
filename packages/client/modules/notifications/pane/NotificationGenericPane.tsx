@@ -13,6 +13,7 @@ import NotificationResolvedLine from './NotificationResolvedLine'
 interface Props {
   notification: NotificationGenericPane_notification$key
   place?: string | null
+  mainAction?: ReactNode
   secondaryAction?: ReactNode
   children?: ReactNode
   burst?: NotificationBurst | null
@@ -23,6 +24,7 @@ const NotificationGenericPane = (props: Props) => {
   const {
     notification: notificationRef,
     place,
+    mainAction,
     secondaryAction,
     children,
     burst,
@@ -43,7 +45,13 @@ const NotificationGenericPane = (props: Props) => {
   return (
     <NotificationContentPicker notification={notification} burst={burst}>
       {(content) => {
-        const mainAction = content.resolvedLabel ? null : content.action
+        const paneMainAction = content.resolvedLabel
+          ? null
+          : mainAction === undefined
+            ? content.action && (
+                <NotificationPaneAction notificationId={id} action={content.action} />
+              )
+            : mainAction
         const headerContent = place === undefined ? content : {...content, place}
         return (
           <>
@@ -58,9 +66,9 @@ const NotificationGenericPane = (props: Props) => {
               createdAt={createdAt}
               now={Date.now()}
             />
-            {(mainAction || secondaryAction) && (
+            {(paneMainAction || secondaryAction) && (
               <div className='mt-4 flex flex-wrap gap-2 sidebar-left:pl-14'>
-                {mainAction && <NotificationPaneAction notificationId={id} action={mainAction} />}
+                {paneMainAction}
                 {secondaryAction}
               </div>
             )}

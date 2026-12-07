@@ -6,6 +6,7 @@ import {Button} from '../../../ui/Button/Button'
 import {cn} from '../../../ui/cn'
 import focusOutlineClassName from '../../../ui/focusOutlineClassName'
 import type {NotificationContentAction} from '../content/NotificationContent'
+import paneActionButtonClassName from './paneActionButtonClassName'
 import paneButtonLabelWrapClassName from './paneButtonLabelWrapClassName'
 
 interface Props {
@@ -39,7 +40,7 @@ const NotificationPaneAction = ({notificationId, action}: Props) => {
       variant='dialogPrimary'
       size='md'
       aria-disabled={hasActed}
-      className={cn(focusOutlineClassName, labelWrapClassName, 'aria-disabled:opacity-50')}
+      className={cn(paneActionButtonClassName, labelWrapClassName)}
       onClick={() => {
         if (hasActed) return
         setHasActed(true)

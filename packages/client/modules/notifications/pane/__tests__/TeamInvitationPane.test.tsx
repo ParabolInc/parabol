@@ -40,7 +40,16 @@ jest.mock('../../../../hooks/useIsActivitiesEnabled', () => ({
 }))
 
 const frozenNow = new Date('2026-12-05T10:00:00').getTime()
-const {container, renderPaneInRouter} = setUpPaneInRouter(frozenNow)
+const {
+  container,
+  renderPaneInRouter,
+  resolvedLine,
+  sectionLabels,
+  headerMeta,
+  paneNote,
+  objectCardTitle,
+  objectCardLine
+} = setUpPaneInRouter(frozenNow)
 
 beforeEach(() => {
   mockAcceptTeamInvitation.mockReset()
@@ -100,15 +109,6 @@ const InvitationPaneLive = ({initial, viewer}: {initial: InvitationFacts; viewer
 const renderPane = (initial: InvitationFacts, viewer: object = viewerOnAcme) =>
   renderPaneInRouter(<InvitationPaneLive initial={initial} viewer={viewer} />)
 
-const sectionLabels = () =>
-  Array.from(container.querySelectorAll('section h3'), (h3) => h3.textContent)
-const teamCardText = () =>
-  container.querySelector('section [aria-hidden="true"]')!.nextElementSibling!
-const teamCardTitle = () => teamCardText().firstElementChild!.textContent
-const teamCardLine = () => teamCardText().lastElementChild!.textContent
-const headerMeta = () => container.querySelector('h2 + p')!.textContent
-const paneNote = () => container.querySelector('section ~ p')!
-const resolvedLine = () => container.querySelector('[role="status"]')
 const acceptButtons = () =>
   Array.from(container.querySelectorAll('button')).filter(
     ({textContent}) => textContent === 'Accept invitation'
@@ -122,8 +122,8 @@ test('shows the team, who invited you and when the invitation expires', async ()
   )
   expect(headerMeta()).toBe('Acme · 2 days ago')
   expect(sectionLabels()).toEqual(['Team'])
-  expect(teamCardTitle()).toBe('Platform')
-  expect(teamCardLine()).toBe('Invited by Ana Lopez · the invitation expires Dec 21')
+  expect(objectCardTitle()).toBe('Platform')
+  expect(objectCardLine()).toBe('Invited by Ana Lopez · the invitation expires Dec 21')
   expect(acceptButtons()).toHaveLength(1)
   expect(container.querySelectorAll('button')).toHaveLength(1)
   expect(links()).toHaveLength(0)
@@ -150,7 +150,7 @@ test('resolves once you are on the team', async () => {
   expect(acceptButtons()).toHaveLength(0)
   expect(links().map(({textContent}) => textContent)).toEqual(['Go to Platform'])
   expect(links()[0]!.getAttribute('href')).toBe('/team/team1')
-  expect(teamCardLine()).toBe('Invited by Ana Lopez · you joined just now')
+  expect(objectCardLine()).toBe('Invited by Ana Lopez · you joined just now')
   expect(paneNote().textContent).toBe(joinedNote)
 })
 
@@ -202,7 +202,7 @@ test('an expired invitation offers nothing and says who can send a new one', asy
   await renderPane(expiredInvitation)
   expect(container.querySelector('button')).toBeNull()
   expect(resolvedLine()).toBeNull()
-  expect(teamCardLine()).toBe('Invited by Ana Lopez · the invitation expired Dec 1')
+  expect(objectCardLine()).toBe('Invited by Ana Lopez · the invitation expired Dec 1')
   expect(paneNote().textContent).toBe(
     'The invitation to Platform has expired. Reach out to Ana Lopez at ana@acme.co to request a new one.'
   )
@@ -213,7 +213,7 @@ test('an invitation you used before leaving offers nothing', async () => {
   await renderPane(usedInvitation)
   expect(container.querySelector('a, button')).toBeNull()
   expect(resolvedLine()).toBeNull()
-  expect(teamCardLine()).toBe('Invited by Ana Lopez')
+  expect(objectCardLine()).toBe('Invited by Ana Lopez')
   expect(paneNote().textContent).toBe('The invitation to Platform has already been redeemed.')
 })
 
@@ -221,7 +221,7 @@ test('reads as expired on the next minute tick', async () => {
   const setIntervalSpy = jest.spyOn(window, 'setInterval')
   try {
     await renderPane({...openInvitation, expiresAt: '2026-12-05T10:00:30'})
-    expect(teamCardLine()).toBe('Invited by Ana Lopez · the invitation expires Dec 5')
+    expect(objectCardLine()).toBe('Invited by Ana Lopez · the invitation expires Dec 5')
     const minuteTicks = setIntervalSpy.mock.calls
       .filter(([, delay]) => delay === MIN)
       .map(([tick]) => tick)
@@ -230,7 +230,7 @@ test('reads as expired on the next minute tick', async () => {
       for (const tick of minuteTicks) if (typeof tick === 'function') tick()
     })
     expect(acceptButtons()).toHaveLength(0)
-    expect(teamCardLine()).toBe('Invited by Ana Lopez · the invitation expired Dec 5')
+    expect(objectCardLine()).toBe('Invited by Ana Lopez · the invitation expired Dec 5')
     expect(paneNote().textContent).toBe(
       'The invitation to Platform has expired. Reach out to Ana Lopez at ana@acme.co to request a new one.'
     )

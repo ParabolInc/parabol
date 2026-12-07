@@ -144,6 +144,7 @@ test('waits while marking', async () => {
   expect(markDoneButton().getAttribute('aria-disabled')).toBe('true')
   expect(markDoneButton().disabled).toBe(false)
   expect(markDoneButton().className).toContain('aria-disabled:opacity-50')
+  expect(markDoneButton().className).toContain('aria-disabled:focus-visible:opacity-100')
   await clickMarkDone()
   expect(sentVariables).toHaveLength(1)
   await act(async () => answerUpdate({data: doneTaskPayload}))

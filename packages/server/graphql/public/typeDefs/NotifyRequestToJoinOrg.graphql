@@ -44,4 +44,9 @@ type NotifyRequestToJoinOrg implements Notification & HistoryItem {
   Attached join request id
   """
   domainJoinRequestId: ID!
+
+  """
+  The join request this notification is about. null once it has expired or been deleted
+  """
+  domainJoinRequest: DomainJoinRequest @scope(name: ORGS_READ)
 }

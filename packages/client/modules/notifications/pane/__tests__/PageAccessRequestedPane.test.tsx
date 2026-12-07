@@ -61,7 +61,7 @@ jest.mock('../PageAccessRequestButtons', () => ({
 }))
 
 const frozenNow = new Date('2026-06-04T12:00:00').getTime()
-const {container, renderPaneInRouter} = setUpPaneInRouter(frozenNow)
+const {container, renderPaneInRouter, resolvedLine, sectionLabels} = setUpPaneInRouter(frozenNow)
 
 beforeEach(() => {
   mockAnswerPageAccessRequest.mockReset()
@@ -106,12 +106,9 @@ const renderPane = (pageChanges: object, requestChanges: object = {}) =>
     <PageAccessRequestedPane notification={makeNotification(pageChanges, requestChanges)} />
   )
 
-const sectionLabels = () =>
-  Array.from(container.querySelectorAll('section h3'), (h3) => h3.textContent)
 const answerButtons = () => container.querySelector('[data-answer-buttons]')
 const previewCard = () => container.querySelector('[data-preview-card]')
 const excerpt = () => container.querySelector('[data-excerpt-for]')
-const resolvedLine = () => container.querySelector('[role="status"]')
 const sharingSettingsLink = () =>
   Array.from(container.querySelectorAll('a')).find(
     ({textContent}) => textContent === 'Sharing settings'

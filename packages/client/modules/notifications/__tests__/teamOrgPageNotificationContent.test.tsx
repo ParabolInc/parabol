@@ -128,6 +128,53 @@ const platformInvitation = {
 }
 const acmePrompt = {id: 'notification2', activeDomain: 'acme.co', domainJoinRequest: null}
 
+const leadMember = {id: 'user:lead::team', userId: 'user:lead', createdAt: '2025-01-10T09:00:00'}
+const makeRequesterMember = (createdAt: string) => ({
+  id: 'user:kai::team',
+  userId: 'user:kai',
+  createdAt
+})
+const requesterJoinedAt = '2026-06-04T09:30:00'
+const kaiJoinRequest = {
+  createdAt: '2026-06-04T07:00:00',
+  name: 'Kai Tanaka',
+  email: 'kai@acme.co',
+  picture: 'kai.png',
+  requestCreatedBy: 'user:kai',
+  domainJoinRequestId: 'request1',
+  domainJoinRequest: {
+    id: 'request1',
+    teams: [
+      {id: 'team:platform', name: 'Platform', teamMembers: [leadMember]},
+      {id: 'team:c', name: 'C Team', teamMembers: [leadMember]}
+    ]
+  }
+}
+const platformTeamTheRequesterJoined = {
+  id: 'team:platform',
+  name: 'Platform',
+  teamMembers: [leadMember, makeRequesterMember(requesterJoinedAt)]
+}
+const kaiAnsweredJoinRequest = {
+  ...kaiJoinRequest,
+  domainJoinRequest: {
+    id: 'request1',
+    teams: [
+      platformTeamTheRequesterJoined,
+      {
+        id: 'team:growth',
+        name: 'Growth',
+        teamMembers: [leadMember, makeRequesterMember('2026-05-01T09:00:00')]
+      },
+      {
+        id: 'team:c',
+        name: 'C Team',
+        teamMembers: [leadMember, makeRequesterMember(requesterJoinedAt)]
+      }
+    ]
+  }
+}
+
 const getOnAct = ({action}: NotificationContent) => {
   if (!action || !('onAct' in action)) throw new Error('The content has no onAct action')
   return action.onAct
@@ -288,7 +335,7 @@ test.each([
   [
     'a join request without a name',
     RequestToJoinOrgContent,
-    {name: null, email: 'kai@acme.co', picture: null, domainJoinRequestId: 'request1'},
+    {...kaiJoinRequest, name: null, picture: null},
     {
       messageText: 'kai@acme.co wants to join your organization',
       boldTexts: ['kai@acme.co'],
@@ -300,13 +347,61 @@ test.each([
   [
     'a join request with a name',
     RequestToJoinOrgContent,
-    {name: 'Kai Tanaka', email: 'kai@acme.co', picture: 'kai.png', domainJoinRequestId: 'request1'},
+    kaiJoinRequest,
     {
       messageText: 'Kai Tanaka wants to join your organization',
       boldTexts: ['Kai Tanaka'],
       action: {label: 'Review kai@acme.co'},
       avatar: {kind: 'person', picture: 'kai.png'}
     }
+  ],
+  [
+    'a join request',
+    RequestToJoinOrgContent,
+    kaiJoinRequest,
+    {
+      action: {label: 'Review kai@acme.co', shortLabel: 'Review'},
+      resolvedLabel: undefined,
+      resolvedSentence: undefined
+    }
+  ],
+  [
+    'a join request that is gone',
+    RequestToJoinOrgContent,
+    {...kaiJoinRequest, domainJoinRequest: null},
+    {
+      messageText: 'Kai Tanaka wants to join your organization',
+      action: null,
+      resolvedLabel: undefined,
+      resolvedSentence: undefined
+    }
+  ],
+  [
+    'a join request with no team you lead',
+    RequestToJoinOrgContent,
+    {...kaiJoinRequest, domainJoinRequest: {id: 'request1', teams: []}},
+    {action: null, resolvedLabel: undefined, resolvedSentence: undefined}
+  ],
+  [
+    'a join request you answered',
+    RequestToJoinOrgContent,
+    kaiAnsweredJoinRequest,
+    {
+      messageText: 'Kai Tanaka wants to join your organization',
+      action: null,
+      resolvedLabel: 'Added to 2 teams',
+      resolvedSentence: 'Kai Tanaka joined C Team and Platform'
+    }
+  ],
+  [
+    'a join request you answered with one team, from someone without a name',
+    RequestToJoinOrgContent,
+    {
+      ...kaiAnsweredJoinRequest,
+      name: null,
+      domainJoinRequest: {id: 'request1', teams: [platformTeamTheRequesterJoined]}
+    },
+    {resolvedLabel: 'Added to 1 team', resolvedSentence: 'kai@acme.co joined Platform'}
   ],
   [
     'access granted to a page',
@@ -645,12 +740,7 @@ test('reads as expired once the clock passes expiresAt', () => {
 })
 
 test('reviewing a join request opens the masked review', () => {
-  mockFragmentData = {
-    name: null,
-    email: 'kai@acme.co',
-    picture: null,
-    domainJoinRequestId: 'request1'
-  }
+  mockFragmentData = {...kaiJoinRequest, name: null, picture: null}
   const {content} = captureNotificationContent((render) => (
     <RequestToJoinOrgContent notification={{} as never}>{render}</RequestToJoinOrgContent>
   ))

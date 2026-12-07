@@ -1,5 +1,6 @@
 import ms from 'ms'
 import DomainJoinRequestId from 'parabol-client/shared/gqlIds/DomainJoinRequestId'
+import TeamMemberId from 'parabol-client/shared/gqlIds/TeamMemberId'
 import AuthToken from '../database/types/AuthToken'
 import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
@@ -19,6 +20,7 @@ import {
   joinNewTeam,
   LIMITED_TOKEN_ERROR,
   notificationIdOf,
+  queryDomainJoinRequest,
   send,
   setUpDomainJoin,
   startTeamPrompt,
@@ -36,6 +38,7 @@ const PANE_FIELDS = `
         ... on NotifyKickedOut { organization { id name } }
         ... on NotifyTeamArchived { completedMeetingsCount team { id isArchived } }
         ... on NotifyPromptToJoinOrg { activeDomain domainJoinRequest { id domain } }
+        ... on NotifyRequestToJoinOrg { domainJoinRequest { id } }
       }
     }
   }
@@ -61,6 +64,32 @@ const INVITATION_PANE_FIELDS = `
     }
   }
 `
+const REQUEST_PANE_FIELDS = `
+  query RequestPaneFields($id: ID!) {
+    viewer {
+      notification(id: $id) {
+        id
+        createdAt
+        type
+        ... on NotifyRequestToJoinOrg {
+          name
+          email
+          picture
+          requestCreatedBy
+          domainJoinRequestId
+          domainJoinRequest {
+            id
+            teams {
+              id
+              name
+              teamMembers(sortBy: "preferredName") { id userId createdAt }
+            }
+          }
+        }
+      }
+    }
+  }
+`
 const PAYMENT_BRAND = `
   query PaymentBrand($id: ID!) {
     viewer {
@@ -77,7 +106,8 @@ const RECIPIENT_ONLY_FIELDS: [typeName: string, fieldName: string][] = [
   ['NotifyPaymentRejected', 'last4'],
   ['NotifyKickedOut', 'organization'],
   ['NotifyTeamArchived', 'completedMeetingsCount'],
-  ['NotifyPromptToJoinOrg', 'domainJoinRequest']
+  ['NotifyPromptToJoinOrg', 'domainJoinRequest'],
+  ['NotifyRequestToJoinOrg', 'domainJoinRequest']
 ]
 const GRANTS_LIMITED_TO_ONE_TEAM = {
   grantedOrgIds: [],
@@ -231,6 +261,92 @@ test("a prompt to join shows the person's own request only while it is live", as
   expect((await paneFieldsOf(promptId, requesterAuth)).domainJoinRequest).toBeNull()
   await askToJoinDomain(requester)
   expect((await paneFieldsOf(promptId, requesterAuth)).domainJoinRequest).toEqual(liveRequest)
+})
+
+test("a join request shows its lead the request and only their own teams while it is live, whatever the lead's email domain", async () => {
+  const {domain, lead, requester} = await setUpDomainJoin()
+  const otherLead = await signUp()
+  const otherLeadTeamId = generateUID()
+  const pg = getKysely()
+  await pg
+    .insertInto('OrganizationUser')
+    .values({id: generateUID(), orgId: lead.orgId, userId: otherLead.userId})
+    .execute()
+  await pg
+    .insertInto('Team')
+    .values({id: otherLeadTeamId, name: `Team ${generateUID()}`, orgId: lead.orgId})
+    .execute()
+  await pg
+    .insertInto('TeamMember')
+    .values({
+      id: TeamMemberId.join(otherLeadTeamId, otherLead.userId),
+      teamId: otherLeadTeamId,
+      userId: otherLead.userId,
+      isLead: true
+    })
+    .execute()
+  await askToJoinDomain(requester)
+  const requestNotificationId = await notificationIdOf(lead.userId, 'REQUEST_TO_JOIN_ORG')
+  const {id: requestDbId} = await domainJoinRequestRowOf(requester.userId, domain)
+  const requestId = DomainJoinRequestId.join(requestDbId)
+  const leadAuth = {cookie: lead.cookie}
+  const requestPaneFieldsOf = async () =>
+    (await send(REQUEST_PANE_FIELDS, {id: requestNotificationId}, leadAuth)).viewer.notification
+  const liveRequestPaneFields = {
+    id: requestNotificationId,
+    createdAt: expect.any(String),
+    type: 'REQUEST_TO_JOIN_ORG',
+    name: expect.any(String),
+    email: requester.email,
+    picture: expect.any(String),
+    requestCreatedBy: requester.userId,
+    domainJoinRequestId: requestId,
+    domainJoinRequest: {
+      id: requestId,
+      teams: [
+        {
+          id: lead.teamId,
+          name: expect.any(String),
+          teamMembers: [
+            {
+              id: TeamMemberId.join(lead.teamId, lead.userId),
+              userId: lead.userId,
+              createdAt: expect.any(String)
+            }
+          ]
+        }
+      ]
+    }
+  }
+
+  expect(await requestPaneFieldsOf()).toEqual(liveRequestPaneFields)
+  await getKysely()
+    .updateTable('User')
+    .set({email: getTestEmail()})
+    .where('id', '=', lead.userId)
+    .execute()
+  const viewerRequestAfterMove = await queryDomainJoinRequest(requestId, leadAuth)
+  expect(viewerRequestAfterMove).toEqual({data: {viewer: {domainJoinRequest: null}}})
+  expect(await requestPaneFieldsOf()).toEqual(liveRequestPaneFields)
+  await expireDomainJoinRequest(requester.userId, domain)
+  expect((await requestPaneFieldsOf()).domainJoinRequest).toBeNull()
+})
+
+test('a join request notification without a request id reads no request', async () => {
+  const viewer = await signUp()
+  const [requestNotificationId] = await insertNotifications(viewer.userId, [
+    {
+      type: 'REQUEST_TO_JOIN_ORG',
+      email: viewer.email,
+      requestCreatedBy: viewer.userId,
+      domainJoinRequestId: null
+    }
+  ])
+
+  expect(await paneFieldsOf(requestNotificationId!, {cookie: viewer.cookie})).toEqual({
+    id: requestNotificationId,
+    domainJoinRequest: null
+  })
 })
 
 test.each(RECIPIENT_ONLY_FIELDS)(

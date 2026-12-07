@@ -195,6 +195,30 @@ test("a task notification's row says Open tasks, however long its team's name", 
   expect(row.textContent).toContain(longTeamName)
 })
 
+test('wraps a long unbroken email in the sentence, and a long one-word place in the meta line', async () => {
+  const longEmail = 'n12-longemailrequesterwithanunbrokenaddressthatkeepsonrunning@example.org'
+  const longOneWordTeamName = 'Interdepartmentalplatformreliabilityengineeringcommittee'
+  const {sentence, metaLine} = await renderRow({
+    content: {
+      ...openDiscussionContent,
+      message: (
+        <>
+          <b>{longEmail}</b> wants to join your organization
+        </>
+      ),
+      place: longOneWordTeamName
+    }
+  })
+  expect(sentence.textContent).toBe(`${longEmail} wants to join your organization`)
+  expect(sentence.className.split(' ')).toContain('wrap-break-word')
+  expect(sentence.parentElement!.className.split(' ')).toContain('min-w-0')
+  const timeAndPlace = metaLine.firstElementChild!
+  expect(timeAndPlace.textContent).toBe(`2 hours ago · ${longOneWordTeamName}`)
+  expect(timeAndPlace.className.split(' ')).toEqual(
+    expect.arrayContaining(['wrap-break-word', 'min-w-0'])
+  )
+})
+
 test('the meta line names the time alone when the notification has no place', async () => {
   const {metaLine} = await renderRow({content: {...openDiscussionContent, place: null}})
   expect(metaLine.firstElementChild!.textContent).toBe('2 hours ago')
