@@ -11,6 +11,7 @@ interface Props {
   scope: ScopeFilterValue
   scopeOptionsByKind: ScopeOptionsByKind
   rows: readonly HistoryRow[]
+  isScopeLoaded: boolean
   allPillRef: Ref<HTMLButtonElement>
   onRefineScope: (scope: ScopeFilterValue) => void
 }
@@ -26,7 +27,8 @@ const withPickedOption = (
   return {...scopeOptionsByKind, [scope.kind]: [...options, {id: scope.id, name: pickedName}]}
 }
 
-const HistoryFilterBar = ({scope, scopeOptionsByKind, rows, allPillRef, onRefineScope}: Props) => {
+const HistoryFilterBar = (props: Props) => {
+  const {scope, scopeOptionsByKind, rows, isScopeLoaded, allPillRef, onRefineScope} = props
   const pickedName = getHistoryPickedScopeName(scope, scopeOptionsByKind, rows)
   const shownOptionsByKind = withPickedOption(scope, scopeOptionsByKind, pickedName)
   const shownScope = getEffectiveScopeFilter(scope, shownOptionsByKind)
@@ -38,7 +40,7 @@ const HistoryFilterBar = ({scope, scopeOptionsByKind, rows, allPillRef, onRefine
         onRefineScope={onRefineScope}
         allPillRef={allPillRef}
       />
-      {shownScope !== scope && (
+      {isScopeLoaded && shownScope !== scope && (
         <Redirect
           to='/notifications/history'
           search={(prev) => ({...prev, ...getScopeFilterSearch(shownScope)})}

@@ -39,6 +39,7 @@ const rowAboutOldPage: HistoryRow = {
 const allPillRef = createRef<HTMLButtonElement>()
 let scopeOptionsByKind = optionsWithTwoOrganizations
 let loadedRows: readonly HistoryRow[] = []
+let isScopeLoaded = true
 
 const BarWithUrlFilters = () => {
   const {scope, refineHistory} = useHistoryFilters()
@@ -47,6 +48,7 @@ const BarWithUrlFilters = () => {
       scope={scope}
       scopeOptionsByKind={scopeOptionsByKind}
       rows={loadedRows}
+      isScopeLoaded={isScopeLoaded}
       allPillRef={allPillRef}
       onRefineScope={refineHistory}
     />
@@ -67,6 +69,7 @@ afterAll(async () => {
 beforeEach(() => {
   scopeOptionsByKind = optionsWithTwoOrganizations
   loadedRows = []
+  isScopeLoaded = true
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -193,4 +196,12 @@ test('an id in neither the options nor the rows heals once to its kind, replacin
   expect(router.state.location.search).toEqual({notification: 'n1', about: 'page'})
   expect(router.history.length).toBe(1)
   expect(getPickerLabel()).toBe('All Pages')
+})
+
+test('an id the rows don’t know is not healed while those rows belong to another filter', async () => {
+  isScopeLoaded = false
+  const initialEntry = '/notifications/history?about=page&pageId=p404'
+  const {router, navigations} = await renderBar(initialEntry)
+  expect(navigations).toEqual([initialEntry])
+  expect(router.state.location.search).toEqual({about: 'page', pageId: 'p404'})
 })

@@ -1,9 +1,10 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
 import * as RadixTooltip from '@radix-ui/react-tooltip'
 import {RouterProvider} from '@tanstack/react-router'
-import {act} from 'react'
+import {act, useSyncExternalStore} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import type {HistoryPage_viewer$key} from '../../../../__generated__/HistoryPage_viewer.graphql'
+import type {NotificationScopeInput} from '../../../../__generated__/HistoryRouteQuery.graphql'
 import type {TimelineEvent_timelineEvent$key} from '../../../../__generated__/TimelineEvent_timelineEvent.graphql'
 import type {useHistoryRows_query$key} from '../../../../__generated__/useHistoryRows_query.graphql'
 import useDocumentTitle from '../../../../hooks/useDocumentTitle'
@@ -18,6 +19,7 @@ import type {NotificationBurst} from '../../groupNotificationBursts'
 import NotificationsTabs, {HISTORY_TAB_ID} from '../../NotificationsTabs'
 import HistoryPage from '../HistoryPage'
 import type {HistoryMeetingRowData, HistoryRow} from '../HistoryRow'
+import {getHistoryScopeVariables} from '../historyQueryVariables'
 
 interface MockLoadedHistory {
   rows: readonly HistoryRow[]
@@ -26,12 +28,17 @@ interface MockLoadedHistory {
 }
 
 const mockBreakpoint = {isWide: true}
-const mockHistory: {shownHistory: MockLoadedHistory; listeners: Set<() => void>} = {
+const mockHistory: {
+  shownHistory: MockLoadedHistory
+  loadedScope: NotificationScopeInput | null
+  listeners: Set<() => void>
+} = {
   shownHistory: {
     rows: [],
     timelineEventRefsById: new Map(),
     leftTeamNotificationIds: new Set()
   },
+  loadedScope: null,
   listeners: new Set()
 }
 const mockMeetingPaneMounts: string[] = []
@@ -114,10 +121,26 @@ jest.mock('../HistoryMeetingPane', () => ({
 const viewerRef = {
   unreadNotificationCount: 3,
   organizations: [{id: 'o1', name: 'Acme'}],
-  historyTeams: [{id: 'team1', name: 'C Team', isArchived: false, isViewerOnTeam: true}],
+  historyTeams: [
+    {id: 'team1', name: 'C Team', isArchived: false, isViewerOnTeam: true},
+    {id: 'team2', name: 'Ops', isArchived: false, isViewerOnTeam: true}
+  ],
   historyPages: []
 } as unknown as HistoryPage_viewer$key
 const queryRef = {} as unknown as useHistoryRows_query$key
+
+const subscribeToMockHistory = (onChange: () => void) => {
+  mockHistory.listeners.add(onChange)
+  return () => mockHistory.listeners.delete(onChange)
+}
+
+const HistoryPageAtLoadedScope = () => {
+  const loadedScope = useSyncExternalStore(subscribeToMockHistory, () => mockHistory.loadedScope)
+  return <HistoryPage queryRef={queryRef} viewerRef={viewerRef} loadedScope={loadedScope} />
+}
+
+const getUrlScope = (entry: string) =>
+  getHistoryScopeVariables(Object.fromEntries(new URLSearchParams(entry.split('?')[1] ?? ''))).scope
 
 const designResearchOps = {
   notificationIds: ['k1', 'k2', 'k3'],
@@ -214,11 +237,12 @@ afterEach(async () => {
   }
 })
 
-const renderAt = async (initialEntry: string) => {
+const renderAt = async (initialEntry: string, loadedScope = getUrlScope(initialEntry)) => {
+  mockHistory.loadedScope = loadedScope
   const router = createTestRouter({
     routes: {
       '/notifications': <NotificationsTabs selectedTab='inbox' unreadCount={3} />,
-      '/notifications/history': <HistoryPage queryRef={queryRef} viewerRef={viewerRef} />
+      '/notifications/history': <HistoryPageAtLoadedScope />
     },
     initialEntry
   })
@@ -233,8 +257,12 @@ const renderAt = async (initialEntry: string) => {
   return {router}
 }
 
-const changeHistory = async (nextHistory: MockLoadedHistory) => {
+const changeHistory = async (
+  nextHistory: MockLoadedHistory,
+  loadedScope = mockHistory.loadedScope
+) => {
   mockHistory.shownHistory = nextHistory
+  mockHistory.loadedScope = loadedScope
   await act(async () => {
     mockHistory.listeners.forEach((notify) => notify())
     await sleep(10)
@@ -694,4 +722,71 @@ test('Clear filters returns to All, keeps the selection, and puts focus on the A
   expect(allPill.textContent).toBe('All')
   expect(allPill.getAttribute('aria-pressed')).toBe('true')
   expect(document.activeElement).toBe(allPill)
+})
+
+const getFilterBarText = () => getListColumn().children[1]!.textContent
+const getPressedPill = () =>
+  container.querySelector('[aria-label="Show items about"] [aria-pressed=true]')!.textContent
+const moveUrlTo = (router: Awaited<ReturnType<typeof renderAt>>['router'], search: object) =>
+  act(async () => {
+    await router.navigate({to: '/notifications/history', search, replace: true})
+    await sleep(10)
+  })
+
+test('a team picked while the kind’s rows still show keeps the kind and its rows until the team’s rows land', async () => {
+  mockHistory.shownHistory = historyAboutEveryKind()
+  const {router} = await renderAt('/notifications/history?about=team')
+  await moveUrlTo(router, {about: 'team', teamId: 'team1'})
+  expect(getShownRowIds()).toEqual(['event1', 'teamNote'])
+  expect(getFilterBarText()).toContain('All teams')
+  expect(getFilterBarText()).not.toContain('C Team')
+  await changeHistory(loadedHistory([makeMeetingRow('event1')]), {teamIds: ['team1']})
+  expect(getShownRowIds()).toEqual(['event1'])
+  expect(getFilterBarText()).toContain('C Team')
+})
+
+test('a second team picked keeps the first team’s name over its rows until the second team’s rows land', async () => {
+  mockHistory.shownHistory = loadedHistory([makeMeetingRow('event1')])
+  const {router} = await renderAt('/notifications/history?about=team&teamId=team1')
+  await moveUrlTo(router, {about: 'team', teamId: 'team2'})
+  expect(getShownRowIds()).toEqual(['event1'])
+  expect(getFilterBarText()).toContain('C Team')
+  expect(getFilterBarText()).not.toContain('Ops')
+  await changeHistory(loadedHistory([makeNotificationRow('n1')]), {teamIds: ['team2']})
+  expect(getShownRowIds()).toEqual(['n1'])
+  expect(getFilterBarText()).toContain('Ops')
+})
+
+test('Clear filters on an empty team keeps it filtered until everything lands', async () => {
+  const {router} = await renderAt('/notifications/history?about=team&teamId=team1')
+  const getClearButton = () =>
+    Array.from(container.querySelectorAll('button')).find(
+      ({textContent}) => textContent === 'Clear filters'
+    )
+  await act(async () => {
+    getClearButton()!.click()
+    await sleep(10)
+  })
+  expect(router.state.location.search).toEqual({})
+  expect(getClearButton()).toBeDefined()
+  expect(getPressedPill()).toBe('Team')
+  await changeHistory(historyWithEverything(), null)
+  expect(getClearButton()).toBeUndefined()
+  expect(getPressedPill()).toBe('All')
+})
+
+test('a picked Page its rows don’t know yet is not healed while the previous Page’s rows show', async () => {
+  const {router} = await renderAt('/notifications/history?about=page&pageId=pNew', {
+    pageIds: ['pOld']
+  })
+  expect(router.state.location.search).toEqual({about: 'page', pageId: 'pNew'})
+  expect(router.history.length).toBe(1)
+  await changeHistory(
+    loadedHistory([
+      makeScopedNotificationRow('pageNote', {kind: 'page', option: {id: 'pNew', name: 'Fresh'}})
+    ]),
+    {pageIds: ['pNew']}
+  )
+  expect(router.state.location.search).toEqual({about: 'page', pageId: 'pNew'})
+  expect(getFilterBarText()).toContain('Fresh')
 })

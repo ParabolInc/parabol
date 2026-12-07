@@ -9,6 +9,7 @@ const routeApi = getRouteApi('/tipTapLayout/privateLayout/dashboardLayout/notifi
 
 const HistoryRoute = () => {
   const {queryRef} = routeApi.useLoaderData()
+  const {scope: loadedScope} = routeApi.useLoaderDeps()
   useQueryRefLease(queryRef)
   const query = usePreloadedQuery<HistoryRouteQuery>(
     graphql`
@@ -22,7 +23,7 @@ const HistoryRoute = () => {
     `,
     queryRef
   )
-  return <HistoryPage queryRef={query} viewerRef={query.viewer} />
+  return <HistoryPage queryRef={query} viewerRef={query.viewer} loadedScope={loadedScope} />
 }
 
 export default HistoryRoute

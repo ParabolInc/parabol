@@ -421,6 +421,30 @@ test('ungrouped options get no named group around them', async () => {
   expect(menu()!.querySelector('[role="group"][aria-labelledby]')).toBeNull()
 })
 
+test('an ungrouped option among grouped ones sits outside every group, with no blank title', async () => {
+  const options = [
+    {id: 't1', name: 'Alpha', group: 'Your teams'},
+    {id: 't9', name: 'Named from a row'},
+    {id: 't2', name: 'Bravo', group: 'Teams you left'},
+    {id: 't8', name: 'Also from a row'}
+  ]
+  await mountMenu({kind: 'team', options, pickedId: null})
+  expect(namedGroups()).toEqual([
+    {name: 'Your teams', items: ['Alpha']},
+    {name: 'Teams you left', items: ['Bravo']}
+  ])
+  expect(sectionTitles()).toEqual(['Your teams', 'Teams you left'])
+  expect(itemsAndTitlesInOrder()).toEqual([
+    'All teams',
+    'Your teams',
+    'Alpha',
+    'Named from a row',
+    'Also from a row',
+    'Teams you left',
+    'Bravo'
+  ])
+})
+
 test('a search keeps the groups in order, titles only the groups that match, and Enter picks the first one shown', async () => {
   await mountMenu({kind: 'team', options: GROUPED_TEAMS, pickedId: null})
   await typeInSearch('ra')

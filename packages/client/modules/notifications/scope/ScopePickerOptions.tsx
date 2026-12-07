@@ -1,5 +1,5 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
-import {type RefObject, useId} from 'react'
+import {Fragment, type RefObject, useId} from 'react'
 import type {ScopeOption} from './ScopeFilterValue'
 import ScopePickerGroupTitle from './ScopePickerGroupTitle'
 import ScopePickerOption from './ScopePickerOption'
@@ -37,8 +37,9 @@ const ScopePickerOptions = ({options, firstOptionRef}: Props) => {
     <>
       {groupConsecutiveOptions(options).map(({title, options: groupOptions}, index) => {
         const titleId = `${groupIdPrefix}-${index}`
+        if (!title) return <Fragment key={titleId}>{groupOptions.map(renderOption)}</Fragment>
         return (
-          <DropdownMenu.Group key={title} aria-labelledby={titleId}>
+          <DropdownMenu.Group key={titleId} aria-labelledby={titleId}>
             <ScopePickerGroupTitle id={titleId}>{title}</ScopePickerGroupTitle>
             {groupOptions.map(renderOption)}
           </DropdownMenu.Group>

@@ -5,12 +5,11 @@ import notificationsListHeaderClassName from '../notificationsListHeaderClassNam
 import type {ScopeOptionsByKind} from '../scope/ScopeFilterValue'
 import HistoryFilterBar from './HistoryFilterBar'
 import HistoryList from './HistoryList'
-import type useHistoryFilters from './useHistoryFilters'
-import type useHistoryRows from './useHistoryRows'
+import type useShownHistory from './useShownHistory'
 
 interface Props {
-  historyRows: ReturnType<typeof useHistoryRows>
-  historyFilters: ReturnType<typeof useHistoryFilters>
+  historyRows: ReturnType<typeof useShownHistory>['historyRows']
+  historyFilters: ReturnType<typeof useShownHistory>['historyFilters']
   scopeOptionsByKind: ScopeOptionsByKind
   unreadCount: number
   selectedRowId: string | null
@@ -20,7 +19,7 @@ interface Props {
 const HistoryColumn = (props: Props) => {
   const {historyRows, historyFilters, scopeOptionsByKind, unreadCount, selectedRowId, isWide} =
     props
-  const {scope, refineHistory, clearHistoryFilters} = historyFilters
+  const {scope, isScopeLoaded, refineHistory, clearHistoryFilters} = historyFilters
   const allPillRef = useRef<HTMLButtonElement>(null)
   const clearFilters = () => {
     allPillRef.current?.focus()
@@ -35,6 +34,7 @@ const HistoryColumn = (props: Props) => {
         scope={scope}
         scopeOptionsByKind={scopeOptionsByKind}
         rows={historyRows.rows}
+        isScopeLoaded={isScopeLoaded}
         allPillRef={allPillRef}
         onRefineScope={refineHistory}
       />

@@ -1,34 +1,27 @@
 import graphql from 'babel-plugin-relay/macro'
-import {useMemo, useRef} from 'react'
 import {useFragment} from 'react-relay'
 import type {HistoryPage_viewer$key} from '../../../__generated__/HistoryPage_viewer.graphql'
+import type {NotificationScopeInput} from '../../../__generated__/HistoryRouteQuery.graphql'
 import type {useHistoryRows_query$key} from '../../../__generated__/useHistoryRows_query.graphql'
 import useBreakpoint from '../../../hooks/useBreakpoint'
 import useDocumentTitle from '../../../hooks/useDocumentTitle'
 import {Breakpoint} from '../../../types/constEnums'
-import {isInScope} from '../filterInboxNotifications'
-import getSelectedBurstRow from '../getSelectedBurstRow'
 import NotificationsBackLink from '../NotificationsBackLink'
 import NotificationsDetailColumn from '../NotificationsDetailColumn'
 import NotificationsHotkeyHint from '../NotificationsHotkeyHint'
 import NotificationsPickPrompt from '../NotificationsPickPrompt'
-import useFocusBurstRowOnRegroup from '../useFocusBurstRowOnRegroup'
-import useFocusOpenedRowOnReturn from '../useFocusOpenedRowOnReturn'
-import useNotificationsSearchStr from '../useNotificationsSearchStr'
-import getHistoryScopeOptions from './getHistoryScopeOptions'
-import getSelectedHistoryItem from './getSelectedHistoryItem'
 import HistoryColumn from './HistoryColumn'
 import HistoryDetailPane from './HistoryDetailPane'
-import useHistoryFilters from './useHistoryFilters'
-import useHistoryHotkeys from './useHistoryHotkeys'
-import useHistoryRows from './useHistoryRows'
+import useHistorySelection from './useHistorySelection'
+import useShownHistory from './useShownHistory'
 
 interface Props {
   queryRef: useHistoryRows_query$key
   viewerRef: HistoryPage_viewer$key
+  loadedScope: NotificationScopeInput | null
 }
 
-const HistoryPage = ({queryRef, viewerRef}: Props) => {
+const HistoryPage = ({queryRef, viewerRef, loadedScope}: Props) => {
   const viewer = useFragment(
     graphql`
       fragment HistoryPage_viewer on User {
@@ -58,31 +51,20 @@ const HistoryPage = ({queryRef, viewerRef}: Props) => {
     `,
     viewerRef
   )
-  const loadedHistory = useHistoryRows(queryRef)
-  const historyFilters = useHistoryFilters()
-  const {scope} = historyFilters
-  const scopeOptionsByKind = useMemo(() => getHistoryScopeOptions(viewer), [viewer])
-  const rows = useMemo(
-    () =>
-      scope.kind !== 'all' && scope.id === null
-        ? loadedHistory.rows.filter((row) => isInScope(row, scope))
-        : loadedHistory.rows,
-    [loadedHistory.rows, scope]
+  const {historyRows, historyFilters, scopeOptionsByKind} = useShownHistory(
+    queryRef,
+    viewer,
+    loadedScope
   )
-  const {timelineEventRefsById, leftTeamNotificationIds} = loadedHistory
+  const {rows, timelineEventRefsById, leftTeamNotificationIds} = historyRows
   const isWide = useBreakpoint(Breakpoint.SIDEBAR_LEFT)
-  const selectedItem = getSelectedHistoryItem(useNotificationsSearchStr('/notifications/history'))
-  const {selectedRowId, selectedBurst} = getSelectedBurstRow(rows, selectedItem?.id ?? null)
-  const paneRef = useRef<HTMLDivElement>(null)
-  useHistoryHotkeys({rows, selectedRowId, isWide, paneRef})
-  useFocusOpenedRowOnReturn(selectedRowId, isWide)
-  useFocusBurstRowOnRegroup(selectedRowId, selectedBurst)
+  const {selectedItem, selectedRowId, selectedBurst, paneRef} = useHistorySelection(rows, isWide)
   useDocumentTitle('History | Parabol', 'History')
   return (
     <div className='flex h-full min-h-0'>
       <h1 className='sr-only'>Notifications</h1>
       <HistoryColumn
-        historyRows={{...loadedHistory, rows}}
+        historyRows={historyRows}
         historyFilters={historyFilters}
         scopeOptionsByKind={scopeOptionsByKind}
         unreadCount={viewer.unreadNotificationCount}
