@@ -1,11 +1,14 @@
-import {type SqlBool, sql} from 'kysely'
+import {sql} from 'kysely'
 import generateUID from '../../../generateUID'
 import getKysely from '../../getKysely'
 import {
-  decodeNotificationListCursor,
-  encodeNotificationListCursor,
-  notificationCursorCreatedAt
-} from '../notificationListCursor'
+  decodeKeysetCursor,
+  encodeKeysetCursor,
+  isBeforeKeyset,
+  keysetCreatedAt,
+  keysetId,
+  takeNewestFirst
+} from '../keysetCursor'
 import {encodePageSearchCursor} from '../pageSearchCursor'
 
 const pg = getKysely()
@@ -16,13 +19,13 @@ afterAll(async () => {
   await pg.destroy()
 })
 
-describe('notification list cursor', () => {
+describe('keyset cursor', () => {
   it.each([
     ['2026-11-29T12:00:00.123456Z', 'q1B2c3'],
     ['2016-06-01T00:00:00.000000Z', 'a'.repeat(100)],
     ['2024-02-29T23:59:59.999999Z', 'leap-day']
   ])('round-trips %s', (createdAt, id) =>
-    expect(decodeNotificationListCursor(encodeNotificationListCursor(createdAt, id))).toEqual({
+    expect(decodeKeysetCursor(encodeKeysetCursor(createdAt, id))).toEqual({
       createdAt,
       id
     })
@@ -68,10 +71,10 @@ describe('notification list cursor', () => {
     ],
     ['null', btoa('null')],
     ['a page search cursor', encodePageSearchCursor('fused', 20)]
-  ])('rejects %s', (_label, cursor) => expect(decodeNotificationListCursor(cursor)).toBeNull())
+  ])('rejects %s', (_label, cursor) => expect(decodeKeysetCursor(cursor)).toBeNull())
 })
 
-describe('notification list cursor against the database', () => {
+describe('keyset cursor against the database', () => {
   const insertViewer = async () => {
     const id = `cursor-${generateUID()}`
     await pg
@@ -94,18 +97,18 @@ describe('notification list cursor against the database', () => {
       .execute()
 
   const readPage = (userId: string, first: number, after: string | null) => {
-    const afterRow = after ? decodeNotificationListCursor(after) : null
+    const afterRow = after ? decodeKeysetCursor(after) : null
     const query = pg
       .selectFrom('Notification')
-      .select(['id', notificationCursorCreatedAt.as('cursorCreatedAt')])
+      .select(['id', keysetCreatedAt(sql.ref('Notification.createdAt')).as('cursorCreatedAt')])
       .where('userId', '=', userId)
       .orderBy('createdAt', 'desc')
-      .orderBy(sql`"id" COLLATE "C"`, 'desc')
+      .orderBy(keysetId(sql.ref('Notification.id')), 'desc')
       .limit(first)
     return afterRow
       ? query
           .where(
-            sql<SqlBool>`("createdAt", "id" COLLATE "C") < (${afterRow.createdAt}::timestamptz, ${afterRow.id})`
+            isBeforeKeyset(sql.ref('Notification.createdAt'), sql.ref('Notification.id'), afterRow)
           )
           .execute()
       : query.execute()
@@ -119,7 +122,7 @@ describe('notification list cursor against the database', () => {
       ids.push(...rows.map((row) => row.id))
       const lastRow = rows.at(-1)
       if (!lastRow) break
-      after = encodeNotificationListCursor(lastRow.cursorCreatedAt, lastRow.id)
+      after = encodeKeysetCursor(lastRow.cursorCreatedAt, lastRow.id)
     }
     return ids
   }
@@ -143,7 +146,7 @@ describe('notification list cursor against the database', () => {
       await sql`SET LOCAL TIME ZONE 'Pacific/Auckland'`.execute(trx)
       return trx
         .selectFrom('Notification')
-        .select(notificationCursorCreatedAt.as('cursorCreatedAt'))
+        .select(keysetCreatedAt(sql.ref('Notification.createdAt')).as('cursorCreatedAt'))
         .where('id', '=', id)
         .executeTakeFirstOrThrow()
     })
@@ -185,4 +188,28 @@ describe('notification list cursor against the database', () => {
       )
     }
   )
+})
+
+describe('merging sources', () => {
+  test('merges lists newest first, inside one millisecond, ties by id in byte order', () => {
+    const row = (cursorCreatedAt: string, id: string) => ({cursorCreatedAt, id})
+    const timeline = [
+      row('2026-11-29T12:00:00.123456Z', 't1'),
+      row('2026-11-29T12:00:00.123000Z', 'B')
+    ]
+    const notifications = [
+      row('2026-11-29T12:00:00.123400Z', 'n1'),
+      row('2026-11-29T12:00:00.123000Z', 'a')
+    ]
+    expect(takeNewestFirst([timeline, notifications], 3)).toEqual({
+      rows: [timeline[0], notifications[0], notifications[1]],
+      hasNextPage: true
+    })
+    expect(takeNewestFirst([timeline, notifications], 4).hasNextPage).toBe(false)
+  })
+
+  test('an empty source leaves the other list as it is', () => {
+    const rows = [{cursorCreatedAt: '2026-11-29T12:00:00.000001Z', id: 'x'}]
+    expect(takeNewestFirst([[], rows], 5)).toEqual({rows, hasNextPage: false})
+  })
 })

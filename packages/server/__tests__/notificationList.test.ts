@@ -1,12 +1,11 @@
 import ms from 'ms'
 import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
-import {encodeNotificationListCursor} from '../postgres/queries/notificationListCursor'
+import {encodeKeysetCursor} from '../postgres/queries/keysetCursor'
 import {CipherId} from '../utils/CipherId'
 import {createPage, sendPublic, signUp} from './common'
 import {createPersonalAccessToken} from './mcpClient'
 import {
-  type Auth,
   impersonationTokenFor,
   insertDomainJoinRequest,
   insertNotifications,
@@ -20,6 +19,7 @@ import {
   type TestUser,
   tokenFor
 } from './notificationFixtures'
+import {walk} from './scopedNotificationRows'
 
 afterAll(async () => {
   await getKysely().destroy()
@@ -109,28 +109,6 @@ const idsOf = (data: NotificationListData) =>
 const typesOf = (data: NotificationListData) =>
   data.viewer.notificationList.edges.map(({node}) => node!.type)
 
-const walk = async (
-  query: string,
-  auth: Auth,
-  variables: Record<string, unknown>,
-  pageSize: number
-) => {
-  const ids: string[] = []
-  let after: string | null = null
-  for (let pageCount = 0; pageCount < 20; pageCount++) {
-    const data: NotificationListData = await send(
-      query,
-      {...variables, first: pageSize, after},
-      auth
-    )
-    ids.push(...idsOf(data))
-    const {hasNextPage, endCursor} = data.viewer.notificationList.pageInfo
-    if (!hasNextPage) return ids
-    after = endCursor
-  }
-  throw new Error('walk did not reach the last page in 20 pages')
-}
-
 const archivedRow = (viewer: {teamId: string; userId: string}) =>
   ({type: 'TEAM_ARCHIVED', teamId: viewer.teamId, archivorUserId: viewer.userId}) as const
 
@@ -155,8 +133,8 @@ test('a burst that shares one timestamp pages by id, with nothing skipped or rep
   const idsInOnePage = idsOf(await send(NOTIFICATION_LIST, {first: 500}, auth))
 
   expect(idsInOnePage).toEqual([teamArchivedId, ...[...kickedOutIds].sort().reverse()])
-  expect(await walk(NOTIFICATION_LIST, auth, {}, 2)).toEqual(idsInOnePage)
-  expect(await walk(NOTIFICATION_LIST, auth, {}, 1)).toEqual(idsInOnePage)
+  expect(await walk(NOTIFICATION_LIST, 'notificationList', auth, {}, 2)).toEqual(idsInOnePage)
+  expect(await walk(NOTIFICATION_LIST, 'notificationList', auth, {}, 1)).toEqual(idsInOnePage)
 })
 
 test('rows inside one millisecond page one at a time without a skip', async () => {
@@ -168,12 +146,12 @@ test('rows inside one millisecond page one at a time without a skip', async () =
     {...archivedRow(viewer), createdAt: '2026-11-29T12:00:00.123000Z'}
   ])
 
-  expect(await walk(NOTIFICATION_LIST, auth, {}, 1)).toEqual(insertedIds)
-  expect(await walk(NOTIFICATION_LIST, auth, {}, 2)).toEqual(insertedIds)
+  expect(await walk(NOTIFICATION_LIST, 'notificationList', auth, {}, 1)).toEqual(insertedIds)
+  expect(await walk(NOTIFICATION_LIST, 'notificationList', auth, {}, 2)).toEqual(insertedIds)
   const firstPage: NotificationListPage = (await send(NOTIFICATION_LIST, {first: 1}, auth)).viewer
     .notificationList
   expect(firstPage.pageInfo.endCursor).toBe(
-    encodeNotificationListCursor('2026-11-29T12:00:00.123456Z', insertedIds[0]!)
+    encodeKeysetCursor('2026-11-29T12:00:00.123456Z', insertedIds[0]!)
   )
 })
 
@@ -195,7 +173,9 @@ test('ids that share a timestamp sort in byte order, as JavaScript sorts them', 
   expect(idsOf(await send(NOTIFICATION_LIST, {first: 500}, auth))).toEqual(
     idsInByteOrderNewestFirst
   )
-  expect(await walk(NOTIFICATION_LIST, auth, {}, 2)).toEqual(idsInByteOrderNewestFirst)
+  expect(await walk(NOTIFICATION_LIST, 'notificationList', auth, {}, 2)).toEqual(
+    idsInByteOrderNewestFirst
+  )
 })
 
 test("readAfter keeps every unread notification and only recent read ones, and only the viewer's", async () => {
@@ -246,7 +226,7 @@ test("a guessed cursor only narrows the list, and never brings back someone else
     {...archivedRow(viewer), createdAt: '2026-11-29T12:00:00.300000Z'}
   ])
   const listAfter = (createdAt: string, id: string) =>
-    send(NOTIFICATION_LIST, {first: 500, after: encodeNotificationListCursor(createdAt, id)}, auth)
+    send(NOTIFICATION_LIST, {first: 500, after: encodeKeysetCursor(createdAt, id)}, auth)
 
   const afterOthersRowResponse = await listAfter('2026-11-29T12:00:00.300000Z', othersMiddleRow!)
   const afterFarFutureResponse = await listAfter('2999-01-01T00:00:00.000000Z', 'zzzz')
@@ -287,7 +267,11 @@ test("hidden rows don't shorten a page", async () => {
 
   expect(idsOf(firstPage)).toEqual([rowIds[0], rowIds[2]])
   expect(firstPage.viewer.notificationList.pageInfo.hasNextPage).toBe(true)
-  expect(await walk(NOTIFICATION_LIST, auth, {}, 2)).toEqual([rowIds[0], rowIds[2], rowIds[4]])
+  expect(await walk(NOTIFICATION_LIST, 'notificationList', auth, {}, 2)).toEqual([
+    rowIds[0],
+    rowIds[2],
+    rowIds[4]
+  ])
 })
 
 test('one broken notification leaves the rest of the list', async () => {
@@ -331,7 +315,7 @@ test.each([
   ['text', 'not a cursor'],
   ['empty', ''],
   ["the bell's date cursor", new Date().toJSON()],
-  ['a date that does not exist', encodeNotificationListCursor('2026-02-30T00:00:00.000000Z', 'a')]
+  ['a date that does not exist', encodeKeysetCursor('2026-02-30T00:00:00.000000Z', 'a')]
 ])('an after that is %s is refused', async (_label, after) => {
   const viewer = await signUp()
 
@@ -669,6 +653,7 @@ test('a filter keeps the Inbox window and the cursor', async () => {
   expect(
     await walk(
       SCOPED_NOTIFICATION_LIST,
+      'notificationList',
       {cookie: viewer.cookie},
       {teamIds: [viewer.teamId], readAfter: thirtyDaysAgo},
       1

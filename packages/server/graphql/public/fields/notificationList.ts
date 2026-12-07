@@ -1,14 +1,16 @@
 import {GraphQLError} from 'graphql'
-import {type SqlBool, sql} from 'kysely'
+import {sql} from 'kysely'
 import isNotificationInScope, {
   type NotificationScope
 } from '../../../postgres/isNotificationInScope'
 import isNotificationVisible from '../../../postgres/isNotificationVisible'
 import {
-  decodeNotificationListCursor,
-  encodeNotificationListCursor,
-  notificationCursorCreatedAt
-} from '../../../postgres/queries/notificationListCursor'
+  decodeKeysetCursor,
+  encodeKeysetCursor,
+  isBeforeKeyset,
+  keysetCreatedAt,
+  keysetId
+} from '../../../postgres/queries/keysetCursor'
 import {selectNotifications} from '../../../postgres/select'
 import {getUserId} from '../../../utils/authorization'
 import {CipherId} from '../../../utils/CipherId'
@@ -19,7 +21,7 @@ const NOTIFICATION_LIST_MAX_FILTER_IDS = 100
 
 const decodeAfter = (after: string | null | undefined) => {
   if (after === null || after === undefined) return null
-  const afterCursor = decodeNotificationListCursor(after)
+  const afterCursor = decodeKeysetCursor(after)
   if (!afterCursor) {
     throw new GraphQLError('after must be an endCursor from notificationList', {
       extensions: {code: 'BAD_USER_INPUT'}
@@ -77,17 +79,17 @@ export const notificationList: NonNullable<UserResolvers['notificationList']> = 
     )
     .$if(!!afterCursor, (qb) =>
       qb.where(
-        sql<SqlBool>`("Notification"."createdAt", "Notification"."id" COLLATE "C") < (${afterCursor!.createdAt}::timestamptz, ${afterCursor!.id})`
+        isBeforeKeyset(sql.ref('Notification.createdAt'), sql.ref('Notification.id'), afterCursor!)
       )
     )
-    .select(notificationCursorCreatedAt.as('cursorCreatedAt'))
+    .select(keysetCreatedAt(sql.ref('Notification.createdAt')).as('cursorCreatedAt'))
     .orderBy('createdAt', 'desc')
-    .orderBy(sql`"Notification"."id" COLLATE "C"`, 'desc')
+    .orderBy(keysetId(sql.ref('Notification.id')), 'desc')
     .limit(first + 1)
     .execute()
   const edges = rowsPlusOne.slice(0, first).map((row) => ({
     node: row,
-    cursor: encodeNotificationListCursor(row.cursorCreatedAt, row.id)
+    cursor: encodeKeysetCursor(row.cursorCreatedAt, row.id)
   }))
   return {
     edges,
