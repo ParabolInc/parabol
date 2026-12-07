@@ -14,6 +14,7 @@ import PromoteToBillingLeaderPane from './PromoteToBillingLeaderPane'
 import PromptToJoinOrgPane from './PromptToJoinOrgPane'
 import RequestToJoinOrgPane from './RequestToJoinOrgPane'
 import ResponseMentionedPane from './ResponseMentionedPane'
+import ResponseRepliedPane from './ResponseRepliedPane'
 import TaskInvolvesPane from './TaskInvolvesPane'
 import TeamArchivedPane from './TeamArchivedPane'
 import TeamHealthResponseDuePane from './TeamHealthResponseDuePane'
@@ -44,6 +45,7 @@ const NotificationDetailPicker = (props: Props) => {
         ...RequestToJoinOrgPane_notification @alias
         ...DiscussionMentionedPane_notification @alias
         ...ResponseMentionedPane_notification @alias
+        ...ResponseRepliedPane_notification @alias
         ...NotificationGenericPane_notification
       }
     `,
@@ -57,6 +59,7 @@ const NotificationDetailPicker = (props: Props) => {
         ...TeamInvitationPane_viewer
         ...DiscussionMentionedPane_viewer
         ...ResponseMentionedPane_viewer
+        ...ResponseRepliedPane_viewer
       }
     `,
     viewerRef
@@ -75,7 +78,8 @@ const NotificationDetailPicker = (props: Props) => {
     PromptToJoinOrgPane_notification: promptToJoinOrg,
     RequestToJoinOrgPane_notification: requestToJoinOrg,
     DiscussionMentionedPane_notification: discussionMentioned,
-    ResponseMentionedPane_notification: responseMentioned
+    ResponseMentionedPane_notification: responseMentioned,
+    ResponseRepliedPane_notification: responseReplied
   } = notification
   if (meetingStageTimeLimitEnd)
     return <MeetingStageTimeLimitEndPane notification={meetingStageTimeLimitEnd} />
@@ -96,6 +100,7 @@ const NotificationDetailPicker = (props: Props) => {
     return <DiscussionMentionedPane notification={discussionMentioned} viewer={viewer} />
   if (responseMentioned)
     return <ResponseMentionedPane notification={responseMentioned} viewer={viewer} />
+  if (responseReplied) return <ResponseRepliedPane notification={responseReplied} viewer={viewer} />
   return <NotificationGenericPane notification={notification} burst={burst} />
 }
 

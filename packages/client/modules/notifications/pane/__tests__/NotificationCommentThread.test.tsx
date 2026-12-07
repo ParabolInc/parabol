@@ -179,6 +179,11 @@ test("draws the item before the mention and the mention's row, in thread order",
   expect(mockTombstoneRenders).toEqual([])
 })
 
+test("draws only the mention's row when nothing before it is wanted", () => {
+  renderThread(topLevelMention, {hasItemBefore: false})
+  expect(drawnRowIds()).toEqual(['comment2'])
+})
+
 test('a reply draws its top-level row only', () => {
   renderThread(replyMention)
   expect(drawnRowIds()).toEqual(['comment2'])

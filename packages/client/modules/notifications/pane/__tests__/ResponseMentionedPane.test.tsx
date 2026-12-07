@@ -53,7 +53,7 @@ jest.mock('../NotificationReplyComposer', () => ({
 }))
 
 const frozenNow = new Date('2026-12-06T10:00:00').getTime()
-const {container, renderPaneInRouter, headerMeta} = setUpPaneInRouter(frozenNow)
+const {container, renderPaneInRouter, headerMeta, noteLine} = setUpPaneInRouter(frozenNow)
 
 let consoleError: jest.SpyInstance
 
@@ -124,7 +124,6 @@ const renderPane = ({
 
 const cardProps = () => mockCardProps!
 const replyBox = () => container.querySelector('[data-part="reply box"]')
-const closedNote = () => container.querySelector('p > span')
 const links = () => Array.from(container.querySelectorAll('a'))
 const withStages = (stages: object[]) => ({...runningStandup, phases: [{stages}]})
 
@@ -149,7 +148,7 @@ test('shows their shared answers and a box that comments on their answer', async
   expect(mockComposerProps!.replyTarget).toBeNull()
   expect(mockComposerProps!.discussion).toBe(leeStage.discussion)
   expect(mockComposerProps!.viewer).toBe(viewer)
-  expect(closedNote()).toBeNull()
+  expect(noteLine()).toBeNull()
 })
 
 test('hands the card and the box one editor ref, so Reply reaches the box', async () => {
@@ -171,7 +170,7 @@ test('says the answer is no longer shared, with no card and no reply box', async
   expect(cardProps().isShared).toBe(false)
   expect(replyBox()).toBeNull()
   expect(mockComposerProps).toBeNull()
-  expect(closedNote()).toBeNull()
+  expect(noteLine()).toBeNull()
 })
 
 test('says the answer is no longer shared when its author has no stage', async () => {
@@ -179,7 +178,7 @@ test('says the answer is no longer shared when its author has no stage', async (
   expect(cardProps().stage).toBeNull()
   expect(cardProps().isShared).toBe(false)
   expect(replyBox()).toBeNull()
-  expect(closedNote()).toBeNull()
+  expect(noteLine()).toBeNull()
 })
 
 test('offers no reply box to someone not in the stand-up yet', async () => {
@@ -187,13 +186,13 @@ test('offers no reply box to someone not in the stand-up yet', async () => {
   expect(cardProps().isShared).toBe(true)
   expect(replyBox()).toBeNull()
   expect(mockComposerProps).toBeNull()
-  expect(closedNote()!.textContent).toBe('Reply once you’ve joined Daily Standup.')
+  expect(noteLine()!.textContent).toBe('Reply once you’ve joined Daily Standup.')
 })
 
 test('keeps the reply box after the stand-up ends', async () => {
   await renderPane({meeting: {...runningStandup, endedAt: '2026-12-06T09:30:00'}})
   expect(replyBox()).not.toBeNull()
-  expect(closedNote()).toBeNull()
+  expect(noteLine()).toBeNull()
 })
 
 test('offers no reply box once the stand-up has ended to someone who never joined', async () => {
@@ -201,5 +200,5 @@ test('offers no reply box once the stand-up has ended to someone who never joine
     meeting: {...runningStandup, endedAt: '2026-12-06T09:30:00', viewerMeetingMember: null}
   })
   expect(replyBox()).toBeNull()
-  expect(closedNote()!.textContent).toBe('Daily Standup has ended, so replies are closed.')
+  expect(noteLine()!.textContent).toBe('Daily Standup has ended, so replies are closed.')
 })

@@ -54,6 +54,7 @@ const setUpPaneInRouter = (frozenNow: number) => {
   const headerMeta = () => container.querySelector('h2 + p')!.textContent
   const paneNote = () => container.querySelector('section ~ p')!
   const sectionNote = () => container.querySelector('section p')
+  const noteLine = () => container.querySelector('p > span')
   const objectCardText = () =>
     container.querySelector('section [aria-hidden="true"]')!.nextElementSibling!
   const objectCardTitle = () => objectCardText().firstElementChild!.textContent
@@ -66,6 +67,7 @@ const setUpPaneInRouter = (frozenNow: number) => {
     headerMeta,
     paneNote,
     sectionNote,
+    noteLine,
     objectCardTitle,
     objectCardLine
   }

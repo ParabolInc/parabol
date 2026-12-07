@@ -45,10 +45,11 @@ const loadCounts = () => ({
   responseCard: mockResponseCardLoadCount
 })
 
-test('loading the pane picker and the mention panes loads no thread, composer, task editor or standup card code until one shows', async () => {
+test('loading the pane picker and the mention and reply panes loads no thread, composer, task editor or standup card code until one shows', async () => {
   await import('../NotificationDetailPicker')
   await import('../DiscussionMentionedPane')
   await import('../ResponseMentionedPane')
+  await import('../ResponseRepliedPane')
   expect(loadCounts()).toEqual({
     threadRow: 0,
     composer: 0,
