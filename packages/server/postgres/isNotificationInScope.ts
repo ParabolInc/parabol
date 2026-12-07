@@ -1,5 +1,6 @@
 import {GraphQLError} from 'graphql'
 import type {Expression, ExpressionBuilder, SqlBool} from 'kysely'
+import type {NotificationScopeInput} from '../graphql/public/resolverTypes'
 import {CipherId} from '../utils/CipherId'
 import type {DB} from './types/pg'
 
@@ -7,44 +8,28 @@ export type NotificationScope = {teamIds: string[]} | {orgIds: string[]} | {page
 
 const MAX_SCOPE_IDS = 100
 
-type ScopeLists = {
-  teamIds?: string[] | null
-  orgIds?: string[] | null
-  pageIds?: string[] | null
+const checkScopeIds = (fieldName: string, ids: string[]) => {
+  if (ids.length > MAX_SCOPE_IDS) {
+    throw new GraphQLError(`scope.${fieldName} takes at most ${MAX_SCOPE_IDS} ids`, {
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
+  }
+  if (ids.some((id) => id.includes('\u0000'))) {
+    throw new GraphQLError(`An id in scope.${fieldName} contains an invalid character`, {
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
+  }
+  return ids
 }
 
-type ScopeArgNames = {teamIds: string; orgIds: string; pageIds: string}
-
 export const toNotificationScope = (
-  {teamIds, orgIds, pageIds}: ScopeLists,
-  argNames: ScopeArgNames
+  scopeInput: NotificationScopeInput | null | undefined
 ): NotificationScope | null => {
-  const argNameList = Object.values(argNames)
-  const leadingArgNames = argNameList.slice(0, -1).join(', ')
-  const lastArgName = argNameList.at(-1)
-  const givenLists = [teamIds, orgIds, pageIds].filter((ids) => !!ids)
-  if (givenLists.length > 1) {
-    throw new GraphQLError(`Filter by ${leadingArgNames} or ${lastArgName}, not more than one`, {
-      extensions: {code: 'BAD_USER_INPUT'}
-    })
-  }
-  if (givenLists.some((ids) => ids.length > MAX_SCOPE_IDS)) {
-    throw new GraphQLError(
-      `${leadingArgNames} and ${lastArgName} take at most ${MAX_SCOPE_IDS} ids`,
-      {
-        extensions: {code: 'BAD_USER_INPUT'}
-      }
-    )
-  }
-  if ([teamIds, orgIds].some((ids) => ids?.some((id) => id.includes('\u0000')))) {
-    throw new GraphQLError('An id contains an invalid character', {
-      extensions: {code: 'BAD_USER_INPUT'}
-    })
-  }
-  if (teamIds) return {teamIds}
-  if (orgIds) return {orgIds}
-  if (pageIds) return {pageIds: pageIds.map((pageId) => CipherId.fromClient(pageId)[0])}
-  return null
+  if (!scopeInput) return null
+  if (scopeInput.teamIds) return {teamIds: checkScopeIds('teamIds', scopeInput.teamIds)}
+  if (scopeInput.orgIds) return {orgIds: checkScopeIds('orgIds', scopeInput.orgIds)}
+  const pageIds = checkScopeIds('pageIds', scopeInput.pageIds)
+  return {pageIds: pageIds.map((pageId) => CipherId.fromClient(pageId)[0])}
 }
 
 export default function isNotificationInScope(scope: NotificationScope) {

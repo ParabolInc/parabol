@@ -14,11 +14,6 @@ import {getUserId} from '../../../utils/authorization'
 import type {UserResolvers} from '../resolverTypes'
 
 const NOTIFICATION_LIST_MAX_FIRST = 500
-const NOTIFICATION_LIST_SCOPE_ARG_NAMES = {
-  teamIds: 'teamIds',
-  orgIds: 'orgIds',
-  pageIds: 'pageIds'
-}
 
 const decodeAfter = (after: string | null | undefined) => {
   if (after === null || after === undefined) return null
@@ -33,7 +28,7 @@ const decodeAfter = (after: string | null | undefined) => {
 
 export const notificationList: NonNullable<UserResolvers['notificationList']> = async (
   _source,
-  {first, after, teamIds, orgIds, pageIds, readAfter},
+  {first, after, scope: scopeInput, readAfter},
   {authToken}
 ) => {
   if (first < 1 || first > NOTIFICATION_LIST_MAX_FIRST) {
@@ -42,7 +37,7 @@ export const notificationList: NonNullable<UserResolvers['notificationList']> = 
     })
   }
   const afterCursor = decodeAfter(after)
-  const scope = toNotificationScope({teamIds, orgIds, pageIds}, NOTIFICATION_LIST_SCOPE_ARG_NAMES)
+  const scope = toNotificationScope(scopeInput)
   const rowsPlusOne = await selectNotifications()
     .where('userId', '=', getUserId(authToken))
     .where(isNotificationVisible(authToken.tms))

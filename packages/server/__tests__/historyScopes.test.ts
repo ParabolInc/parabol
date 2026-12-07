@@ -20,9 +20,9 @@ afterAll(async () => {
 })
 
 const HISTORY = `
-  query HistoryScopes($first: Int!, $after: String, $orgId: ID, $teamId: ID, $pageId: ID) {
+  query HistoryScopes($first: Int!, $after: String, $scope: NotificationScopeInput) {
     viewer {
-      history(first: $first, after: $after, orgId: $orgId, teamId: $teamId, pageId: $pageId) {
+      history(first: $first, after: $after, scope: $scope) {
         edges {
           cursor
           node {
@@ -83,7 +83,7 @@ test('a team holds its past meetings and its notifications', async () => {
   const {viewer, rows, pastMeetingId, allIds} = await setUpHistoryRows()
   const {meetingRow, teamRow, oldReadTeamRow} = rows
 
-  const teamHistory = await historyOf(viewer, {teamId: viewer.teamId})
+  const teamHistory = await historyOf(viewer, {scope: {teamIds: [viewer.teamId]}})
 
   expect(idsAmong(teamHistory, allIds)).toEqual([
     pastMeetingId,
@@ -97,7 +97,7 @@ test('an organization holds its notifications and no meetings', async () => {
   const {viewer, rows, allIds} = await setUpHistoryRows()
   const {orgRow, joinRequestRow, promptRow} = rows
 
-  const organizationHistory = await historyOf(viewer, {orgId: viewer.orgId})
+  const organizationHistory = await historyOf(viewer, {scope: {orgIds: [viewer.orgId]}})
 
   expect(idsAmong(organizationHistory, allIds)).toEqual([orgRow, joinRequestRow, promptRow])
 })
@@ -105,7 +105,7 @@ test('an organization holds its notifications and no meetings', async () => {
 test('a Page holds its notifications only', async () => {
   const {viewer, pageId, rows, allIds} = await setUpHistoryRows()
 
-  const pageHistory = await historyOf(viewer, {pageId})
+  const pageHistory = await historyOf(viewer, {scope: {pageIds: [pageId]}})
 
   expect(idsAmong(pageHistory, allIds)).toEqual([rows.pageRow])
 })
@@ -119,7 +119,7 @@ test('a team you left keeps its removal notice and loses its meetings', async ()
     {...archivedRow(member), createdAt: ago(ms('1h'))}
   ])
   const mentionId = await notificationIdOf(member.userId, 'DISCUSSION_MENTIONED')
-  const beforeRemoval = await historyOf(member, {teamId: owner.teamId})
+  const beforeRemoval = await historyOf(member, {scope: {teamIds: [owner.teamId]}})
   expect(idsAmong(beforeRemoval, [pastMeetingId!, mentionId, ownTeamRowId!]).sort()).toEqual(
     [pastMeetingId!, mentionId].sort()
   )
@@ -129,9 +129,9 @@ test('a team you left keeps its removal notice and loses its meetings', async ()
   const kickedOutId = await notificationIdOf(member.userId, 'KICKED_OUT')
   const touchedIds = [pastMeetingId!, mentionId, kickedOutId, ownTeamRowId!]
   expect(idsAmong(await historyOf(member), touchedIds)).toEqual([kickedOutId, ownTeamRowId])
-  expect(idsAmong(await historyOf(member, {teamId: owner.teamId}), touchedIds)).toEqual([
-    kickedOutId
-  ])
+  expect(idsAmong(await historyOf(member, {scope: {teamIds: [owner.teamId]}}), touchedIds)).toEqual(
+    [kickedOutId]
+  )
 })
 
 test('an archived team keeps its past meetings; a mention from its meeting drops out', async () => {
@@ -160,10 +160,9 @@ test('an archived team keeps its past meetings; a mention from its meeting drops
     pastMeetingId,
     orgRowId
   ])
-  expect(idsAmong(await historyOf(viewer, {teamId: viewer.teamId}), insertedIds)).toEqual([
-    teamArchivedId,
-    pastMeetingId
-  ])
+  expect(
+    idsAmong(await historyOf(viewer, {scope: {teamIds: [viewer.teamId]}}), insertedIds)
+  ).toEqual([teamArchivedId, pastMeetingId])
 })
 
 test("a team, org or Page that isn't yours shows none of its owner's rows", async () => {
@@ -186,52 +185,68 @@ test("a team, org or Page that isn't yours shows none of its owner's rows", asyn
   ])
   const otherRowIds = [pastMeetingId!, teamArchivedId!, orgRowId!, pageRowId!]
 
-  expect(idsAmong(await historyOf(other, {teamId: other.teamId}), otherRowIds).sort()).toEqual(
-    [pastMeetingId!, teamArchivedId!].sort()
-  )
-  expect(idsAmong(await historyOf(other, {orgId: other.orgId}), otherRowIds)).toEqual([orgRowId])
-  expect(idsAmong(await historyOf(other, {pageId: otherPageId}), otherRowIds)).toEqual([pageRowId])
+  expect(
+    idsAmong(await historyOf(other, {scope: {teamIds: [other.teamId]}}), otherRowIds).sort()
+  ).toEqual([pastMeetingId!, teamArchivedId!].sort())
+  expect(idsAmong(await historyOf(other, {scope: {orgIds: [other.orgId]}}), otherRowIds)).toEqual([
+    orgRowId
+  ])
+  expect(idsAmong(await historyOf(other, {scope: {pageIds: [otherPageId]}}), otherRowIds)).toEqual([
+    pageRowId
+  ])
   for (const scope of [
-    {teamId: other.teamId},
-    {orgId: other.orgId},
-    {pageId: otherPageId},
-    {pageId: 'page:999'}
+    {teamIds: [other.teamId]},
+    {orgIds: [other.orgId]},
+    {pageIds: [otherPageId]},
+    {pageIds: ['page:999']}
   ]) {
-    expect(idsAmong(await historyOf(viewer, scope), otherRowIds)).toEqual([])
+    expect(idsAmong(await historyOf(viewer, {scope}), otherRowIds)).toEqual([])
   }
 })
 
 test('a scoped cursor pages without a skip', async () => {
   const {viewer} = await setUpHistoryRows()
-  const teamHistory = await historyOf(viewer, {teamId: viewer.teamId})
+  const teamHistory = await historyOf(viewer, {scope: {teamIds: [viewer.teamId]}})
   const idsInOnePage = teamHistory.viewer.history.edges.map(({node}) => node!.id)
 
   expect(idsInOnePage).toHaveLength(4)
   for (const pageSize of [1, 2, 3]) {
     expect(
-      await walk(HISTORY, 'history', {cookie: viewer.cookie}, {teamId: viewer.teamId}, pageSize)
+      await walk(
+        HISTORY,
+        'history',
+        {cookie: viewer.cookie},
+        {scope: {teamIds: [viewer.teamId]}},
+        pageSize
+      )
     ).toEqual(idsInOnePage)
   }
 })
 
 test.each([
-  ['a team and an organization', {teamId: 'teamOne', orgId: 'orgOne'}],
-  ['an organization and a Page', {orgId: 'orgOne', pageId: 'page:1'}],
-  ['a team and a Page', {teamId: 'teamOne', pageId: 'page:1'}]
+  ['a team and an organization', {teamIds: ['teamOne'], orgIds: ['orgOne']}],
+  ['an organization and a Page', {orgIds: ['orgOne'], pageIds: ['page:1']}],
+  ['a team and a Page', {teamIds: ['teamOne'], pageIds: ['page:1']}]
 ])('two scopes at once are refused: %s', async (_scopes, scope) => {
   const viewer = await signUp()
 
-  expect(await errorOf(viewer, {first: 5, ...scope})).toMatchObject({
-    message: 'Filter by orgId, teamId or pageId, not more than one',
-    extensions: {code: 'BAD_USER_INPUT'}
+  const res = await sendPublic({
+    query: HISTORY,
+    variables: {first: 5, scope},
+    cookie: viewer.cookie
   })
+
+  expect(res.errors?.[0]?.message).toMatch(
+    'Exactly one key must be specified for OneOf type "NotificationScopeInput"'
+  )
+  expect(res.data ?? null).toBeNull()
 })
 
-test.each(['teamId', 'orgId'])('a NUL in %s is refused as bad input', async (argName) => {
+test.each(['teamIds', 'orgIds'])('a NUL in scope.%s is refused as bad input', async (listName) => {
   const viewer = await signUp()
 
-  expect(await errorOf(viewer, {first: 5, [argName]: 'no\u0000Such'})).toMatchObject({
-    message: 'An id contains an invalid character',
+  expect(await errorOf(viewer, {first: 5, scope: {[listName]: ['no\u0000Such']}})).toMatchObject({
+    message: `An id in scope.${listName} contains an invalid character`,
     extensions: {code: 'BAD_USER_INPUT'}
   })
 })

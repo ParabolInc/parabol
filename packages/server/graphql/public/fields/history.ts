@@ -27,12 +27,7 @@ export const HISTORY_MEETING_EVENT_TYPES = [
   'TEAM_HEALTH_COMPLETE'
 ] as const satisfies Timelineeventenum[]
 
-const HISTORY_SCOPE_ARG_NAMES = {orgIds: 'orgId', teamIds: 'teamId', pageIds: 'pageId'}
-
 type HistoryRow = HistoryItemSource & KeysetRow
-
-const toSingleIdList = (id: string | null | undefined) =>
-  id === null || id === undefined ? null : [id]
 
 const decodeAfter = (after: string | null | undefined) => {
   if (after === null || after === undefined) return null
@@ -47,7 +42,7 @@ const decodeAfter = (after: string | null | undefined) => {
 
 export const history: NonNullable<UserResolvers['history']> = async (
   _source,
-  {first, after, orgId, teamId, pageId},
+  {first, after, scope: scopeInput},
   {authToken, dataLoader}
 ) => {
   if (first < 1 || first > HISTORY_MAX_FIRST) {
@@ -56,14 +51,7 @@ export const history: NonNullable<UserResolvers['history']> = async (
     })
   }
   const afterCursor = decodeAfter(after)
-  const scope = toNotificationScope(
-    {
-      orgIds: toSingleIdList(orgId),
-      teamIds: toSingleIdList(teamId),
-      pageIds: toSingleIdList(pageId)
-    },
-    HISTORY_SCOPE_ARG_NAMES
-  )
+  const scope = toNotificationScope(scopeInput)
   const viewerId = getUserId(authToken)
   const teamMembers = await dataLoader.get('teamMembersByUserId').load(viewerId)
   const memberTeamIds = teamMembers.map((teamMember) => teamMember.teamId)

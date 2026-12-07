@@ -5,25 +5,24 @@ import {selectPages} from '../../../postgres/select'
 import {getUserId} from '../../../utils/authorization'
 import type {UserResolvers} from '../resolverTypes'
 
-const NOTIFICATION_PAGES_MAX_FIRST = 50
-const NOTIFICATION_PAGES_MAX_SEARCH_LENGTH = 200
+const HISTORY_PAGES_MAX_FIRST = 50
+const HISTORY_PAGES_MAX_SEARCH_LENGTH = 200
 
-export const notificationPages: NonNullable<UserResolvers['notificationPages']> = async (
+export const historyPages: NonNullable<UserResolvers['historyPages']> = async (
   _source,
   {search, first},
   {authToken}
 ) => {
-  if (first < 1 || first > NOTIFICATION_PAGES_MAX_FIRST) {
-    throw new GraphQLError(`first must be between 1 and ${NOTIFICATION_PAGES_MAX_FIRST}`, {
+  if (first < 1 || first > HISTORY_PAGES_MAX_FIRST) {
+    throw new GraphQLError(`first must be between 1 and ${HISTORY_PAGES_MAX_FIRST}`, {
       extensions: {code: 'BAD_USER_INPUT'}
     })
   }
   const searchText = (search ?? '').replaceAll('\u0000', '').trim()
-  if (searchText.length > NOTIFICATION_PAGES_MAX_SEARCH_LENGTH) {
-    throw new GraphQLError(
-      `search takes at most ${NOTIFICATION_PAGES_MAX_SEARCH_LENGTH} characters`,
-      {extensions: {code: 'BAD_USER_INPUT'}}
-    )
+  if (searchText.length > HISTORY_PAGES_MAX_SEARCH_LENGTH) {
+    throw new GraphQLError(`search takes at most ${HISTORY_PAGES_MAX_SEARCH_LENGTH} characters`, {
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
   }
   return selectPages()
     .innerJoin(

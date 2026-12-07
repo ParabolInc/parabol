@@ -98,10 +98,10 @@ test('a team you were only invited to is not listed', async () => {
   expect(historyTeams.map(({id}) => id)).toEqual([viewer.teamId])
 })
 
-const NOTIFICATION_PAGES = `
-  query NotificationPages($first: Int!, $search: String) {
+const HISTORY_PAGES = `
+  query HistoryPages($first: Int!, $search: String) {
     viewer {
-      notificationPages(first: $first, search: $search) {
+      historyPages(first: $first, search: $search) {
         id
         title
         access {
@@ -115,7 +115,7 @@ const NOTIFICATION_PAGES = `
 const HISTORY_OF_PAGE = `
   query HistoryOfPage($pageId: ID!) {
     viewer {
-      history(first: 10, pageId: $pageId) {
+      history(first: 10, scope: {pageIds: [$pageId]}) {
         edges {
           node {
             id
@@ -126,20 +126,20 @@ const HISTORY_OF_PAGE = `
   }
 `
 
-type NotificationPage = {id: string; title: string | null; access: {viewer: string | null}}
+type HistoryPage = {id: string; title: string | null; access: {viewer: string | null}}
 
 const pagesOf = async (
   user: TestUser,
   variables: Record<string, unknown>
-): Promise<NotificationPage[]> =>
-  (await send(NOTIFICATION_PAGES, variables, {cookie: user.cookie})).viewer.notificationPages
+): Promise<HistoryPage[]> =>
+  (await send(HISTORY_PAGES, variables, {cookie: user.cookie})).viewer.historyPages
 
 const pagesErrorOf = async (user: TestUser, variables: Record<string, unknown>) =>
-  (await sendPublic({query: NOTIFICATION_PAGES, variables, cookie: user.cookie})).errors?.[0]
+  (await sendPublic({query: HISTORY_PAGES, variables, cookie: user.cookie})).errors?.[0]
 
-const idsOf = (pages: NotificationPage[]) => pages.map(({id}) => id)
+const idsOf = (pages: HistoryPage[]) => pages.map(({id}) => id)
 
-const titlesOf = (pages: NotificationPage[]) => pages.map(({title}) => title)
+const titlesOf = (pages: HistoryPage[]) => pages.map(({title}) => title)
 
 const databaseIdOf = (pageId: string) => CipherId.fromClient(pageId)[0]
 
@@ -310,7 +310,7 @@ test('a search over 200 characters is refused', async () => {
 
 test.each([
   ['History teams', HISTORY_TEAMS, {}],
-  ['notification Pages', NOTIFICATION_PAGES, {first: 5}]
+  ['History Pages', HISTORY_PAGES, {first: 5}]
 ])('a personal access token cannot list %s', async (_listName, query, variables) => {
   const viewer = await signUp()
 
