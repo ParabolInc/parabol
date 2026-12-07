@@ -220,13 +220,15 @@ const MobileDashSidebar = (props: Props) => {
                 }
               />
             )}
-            <LeftDashNavItem
-              onClick={handleMenuClick}
-              Icon={TimelineIcon}
-              href={'/me'}
-              label={'History'}
-              exact
-            />
+            {!isNotificationsEnabled && (
+              <LeftDashNavItem
+                onClick={handleMenuClick}
+                Icon={TimelineIcon}
+                href={'/me'}
+                label={'History'}
+                exact
+              />
+            )}
             <LeftDashNavItem
               onClick={handleMenuClick}
               Icon={PlaylistAddCheckIcon}
