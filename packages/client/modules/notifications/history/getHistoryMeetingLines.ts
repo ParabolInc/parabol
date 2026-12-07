@@ -17,7 +17,7 @@ export interface HistoryMeetingCounts {
 interface CountPart {
   field: Exclude<keyof HistoryMeetingCounts, 'meetingType'>
   singular: string
-  plural?: string
+  pluralWord?: string
 }
 
 const countPartsByMeetingType: Record<MeetingTypeEnum, readonly CountPart[]> = {
@@ -33,11 +33,11 @@ const countPartsByMeetingType: Record<MeetingTypeEnum, readonly CountPart[]> = {
   ],
   teamPrompt: [
     {field: 'responseCount', singular: 'response'},
-    {field: 'commentCount', singular: 'reply', plural: 'replies'},
+    {field: 'commentCount', singular: 'reply', pluralWord: 'replies'},
     {field: 'taskCount', singular: 'task'}
   ],
   poker: [
-    {field: 'storyCount', singular: 'story', plural: 'stories'},
+    {field: 'storyCount', singular: 'story', pluralWord: 'stories'},
     {field: 'commentCount', singular: 'comment'}
   ],
   teamHealth: []
@@ -48,12 +48,12 @@ const getHistoryMeetingLines = (
   now: number
 ) => {
   const {meetingType, teamName, createdAt} = meeting
-  const date = getHistoryRowTime(createdAt, now, {isAlwaysAbsolute: true})
-  const placeLine = `${teamName} · ${MeetingTypeToReadable[meetingType]} · ${date}`
+  const dateText = getHistoryRowTime(createdAt, now, {isAlwaysAbsolute: true})
+  const placeLine = `${teamName} · ${MeetingTypeToReadable[meetingType]} · ${dateText}`
   const countTexts = countPartsByMeetingType[meetingType].flatMap((part) => {
     const count = meeting[part.field]
     if (count === null || count === undefined) return []
-    return [`${count} ${plural(count, part.singular, part.plural)}`]
+    return [`${count} ${plural(count, part.singular, part.pluralWord)}`]
   })
   return {placeLine, countsLine: countTexts.length > 0 ? countTexts.join(' · ') : null}
 }

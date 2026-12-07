@@ -138,6 +138,16 @@ describe('the place line', () => {
     ).toBe('C Team · Standup · Nov 26')
   })
 
+  test('adds the year by the now argument, not by the system clock', () => {
+    const nextYearArgument = new Date('2027-01-05T10:00:00').getTime()
+    expect(
+      getHistoryMeetingLines(
+        {meetingType: 'teamPrompt', teamName: 'C Team', createdAt: '2026-12-31T10:00:00'},
+        nextYearArgument
+      ).placeLine
+    ).toBe('C Team · Standup · Dec 31, 2026')
+  })
+
   test('adds the year for a meeting from before this year', () => {
     expect(
       getLines({meetingType: 'retrospective', teamName: 'C Team', createdAt: '2025-09-02T10:00:00'})

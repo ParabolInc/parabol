@@ -58,6 +58,16 @@ describe('for an item from before today', () => {
   })
 })
 
+test('reads the now argument, not the system clock', () => {
+  const nowArgument = new Date('2026-12-03T10:00:00').getTime()
+  expect(getHistoryRowTime('2026-12-03T09:00:00', nowArgument)).toBe('1 hour ago')
+  expect(getHistoryRowTime('2026-11-26T14:00:00', nowArgument)).toBe('Nov 26')
+  const nextYearArgument = new Date('2027-01-05T10:00:00').getTime()
+  expect(getHistoryRowTime('2026-12-31T23:00:00', nextYearArgument, {isAlwaysAbsolute: true})).toBe(
+    'Dec 31, 2026'
+  )
+})
+
 test('adds last year when the clock has just passed New Year', () => {
   jest.setSystemTime(new Date('2027-01-05T10:00:00'))
   expect(getHistoryRowTime('2026-12-31T23:00:00', Date.now())).toBe('Dec 31, 2026')

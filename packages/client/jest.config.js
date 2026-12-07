@@ -1,3 +1,5 @@
+process.env.TZ = 'America/Chicago'
+
 module.exports = {
   testEnvironment: 'node',
   transform: {
