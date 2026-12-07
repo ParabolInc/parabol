@@ -81,6 +81,7 @@ const rowsAcrossDividers: HistoryRow[] = [
 const loadNext = jest.fn()
 
 const onClearFilters = jest.fn()
+const onStatusChange = jest.fn()
 
 const makeHistoryRows = (
   rows: readonly HistoryRow[],
@@ -115,6 +116,7 @@ beforeEach(() => {
   observedElements.length = 0
   loadNext.mockClear()
   onClearFilters.mockClear()
+  onStatusChange.mockClear()
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -158,6 +160,7 @@ const renderList = async (
         isFiltered={isFiltered}
         isScopeLoaded={isScopeLoaded}
         onClearFilters={onClearFilters}
+        onStatusChange={onStatusChange}
       />
     )
   )
@@ -263,26 +266,51 @@ test('rows that match stay above Look further back once loading stops', async ()
   expect(buttonNamed('Look further back')).toBeDefined()
 })
 
-const getStatus = () => container.querySelector('[role=status]')!
+const getReportedStatus = () => onStatusChange.mock.calls.at(-1)![0]
 
-test('the Loading… line and the no-match message are announced from a status region that is always there', async () => {
+test('reports Loading… while it looks for rows, then Nothing in History matches once it is done', async () => {
   await renderList([], {hasNext: true, isFiltered: true})
-  const status = getStatus()
-  expect(status.textContent).toBe('Loading…')
+  expect(getReportedStatus()).toBe('Loading…')
   await renderList([], {hasNext: false, isFiltered: true})
-  expect(getStatus()).toBe(status)
-  expect(status.textContent).toBe('Nothing in History matchesClear filters')
-  await renderList(rowsAcrossDividers, {isFiltered: true})
-  expect(getStatus()).toBe(status)
-  expect(status.textContent).toBe('')
+  expect(getReportedStatus()).toBe('Nothing in History matches')
+  await renderList(rowsAcrossDividers, {hasNext: false, isFiltered: true})
+  expect(getReportedStatus()).toBe('')
 })
 
-test('Nothing here yet and the date dividers sit outside the status region', async () => {
+test('reports nothing for Nothing here yet or for rows', async () => {
   await renderList([], {hasNext: false})
-  expect(getStatus().textContent).toBe('')
+  expect(getReportedStatus()).toBe('')
   expect(container.textContent).toBe('Nothing here yet')
   await renderList(rowsAcrossDividers)
-  expect(getStatus().querySelector('h2, li')).toBeNull()
+  expect(getReportedStatus()).toBe('')
+})
+
+test('takes its report back when it unmounts', async () => {
+  await renderList([], {hasNext: true, isFiltered: true})
+  expect(getReportedStatus()).toBe('Loading…')
+  await act(async () => root.render(null))
+  expect(getReportedStatus()).toBe('')
+})
+
+test('has no status region of its own, so the one above it can outlive it', async () => {
+  await renderList([], {hasNext: false, isFiltered: true})
+  expect(container.querySelector('[role=status]')).toBeNull()
+  expect(buttonNamed('Clear filters')).toBeDefined()
+})
+
+test('while the scope is still loading an empty list says Loading…, never Nothing in History matches', async () => {
+  await renderList([], {hasNext: false, isFiltered: true, isScopeLoaded: false})
+  expect(container.textContent).toBe('Loading…')
+  expect(getReportedStatus()).toBe('Loading…')
+  expect(buttonNamed('Clear filters')).toBeUndefined()
+  await renderList([], {hasNext: false, isFiltered: true, isScopeLoaded: true})
+  expect(container.textContent).toBe('Nothing in History matchesClear filters')
+  expect(getReportedStatus()).toBe('Nothing in History matches')
+})
+
+test('while the scope is still loading rows that show are not reported', async () => {
+  await renderList(rowsAcrossDividers, {isFiltered: true, isScopeLoaded: false})
+  expect(getReportedStatus()).toBe('')
 })
 
 test('while the scope is still loading it renders no sentinel, so the old list does not page', async () => {
@@ -325,6 +353,24 @@ test('Look further back leaves focus alone when the viewer has moved on before t
   })
   expect(document.activeElement).toBe(otherControl)
   otherControl.remove()
+})
+
+test('Look further back skips a row a live notification put above it and focuses the first row its page adds', async () => {
+  const matchingRows = [makeMeetingRow('e1', '2026-11-22T10:00:00')]
+  await renderList(matchingRows, {isFiltered: true})
+  await loadPageWithNoMatch(matchingRows)
+  await loadPageWithNoMatch(matchingRows)
+  await loadPageWithNoMatch(matchingRows)
+  await act(async () => buttonNamed('Look further back')!.click())
+  const liveRow = makeMeetingRow('e0', '2026-11-26T14:00:00')
+  await renderList([liveRow, ...matchingRows], {isFiltered: true, isLoadingNext: true})
+  expect(document.activeElement).toBe(document.body)
+  const olderRows = [
+    makeMeetingRow('e2', '2026-11-05T10:00:00'),
+    makeMeetingRow('e3', '2026-10-14T10:00:00')
+  ]
+  await renderList([liveRow, ...matchingRows, ...olderRows], {isFiltered: true})
+  expect(document.activeElement).toBe(container.querySelector('[data-row="e2"]'))
 })
 
 test('unfiltered and empty with no more pages still says Nothing here yet', async () => {

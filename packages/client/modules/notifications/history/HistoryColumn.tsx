@@ -1,4 +1,4 @@
-import {useRef} from 'react'
+import {useRef, useState} from 'react'
 import {cn} from '../../../ui/cn'
 import NotificationsTabs, {HISTORY_PANEL_ID, HISTORY_TAB_ID} from '../NotificationsTabs'
 import notificationsListColumnClassName from '../notificationsListColumnClassName'
@@ -23,6 +23,7 @@ const HistoryColumn = (props: Props) => {
   const {scope, shownScope, isScopeLoaded, newestPageOptions} = historyFilters
   const {refineHistory, clearHistoryFilters, searchPages} = historyFilters
   const allPillRef = useRef<HTMLButtonElement>(null)
+  const [statusText, setStatusText] = useState('')
   const clearFilters = () => {
     allPillRef.current?.focus()
     clearHistoryFilters()
@@ -53,15 +54,21 @@ const HistoryColumn = (props: Props) => {
           !isScopeLoaded && 'opacity-50 delay-200'
         )}
       >
-        <HistoryList
-          key={shownScope.kind === 'all' ? 'all' : `${shownScope.kind}:${shownScope.id ?? ''}`}
-          historyRows={historyRows}
-          selectedId={selectedRowId}
-          isWide={isWide}
-          isFiltered={shownScope.kind !== 'all'}
-          isScopeLoaded={isScopeLoaded}
-          onClearFilters={clearFilters}
-        />
+        <div inert={!isScopeLoaded}>
+          <HistoryList
+            key={shownScope.kind === 'all' ? 'all' : `${shownScope.kind}:${shownScope.id ?? ''}`}
+            historyRows={historyRows}
+            selectedId={selectedRowId}
+            isWide={isWide}
+            isFiltered={shownScope.kind !== 'all'}
+            isScopeLoaded={isScopeLoaded}
+            onClearFilters={clearFilters}
+            onStatusChange={setStatusText}
+          />
+        </div>
+      </div>
+      <div role='status' className='sr-only'>
+        {statusText}
       </div>
     </section>
   )
