@@ -1,9 +1,7 @@
-import {useEffect, useRef} from 'react'
-import useBreakpoint from '../../../hooks/useBreakpoint'
-import {Breakpoint} from '../../../types/constEnums'
 import relativeDate from '../../../utils/date/relativeDate'
 import type {NotificationContent} from '../content/NotificationContent'
 import NotificationAvatar from '../NotificationAvatar'
+import useFocusOnNarrowMount from '../useFocusOnNarrowMount'
 
 interface Props {
   content: NotificationContent
@@ -14,11 +12,7 @@ interface Props {
 const NotificationPaneHeader = ({content, createdAt, now}: Props) => {
   const {avatar, message, place} = content
   const time = relativeDate(createdAt, {now: new Date(now)})
-  const isWide = useBreakpoint(Breakpoint.SIDEBAR_LEFT)
-  const headingRef = useRef<HTMLHeadingElement>(null)
-  useEffect(() => {
-    if (!isWide) headingRef.current?.focus()
-  }, [])
+  const headingRef = useFocusOnNarrowMount<HTMLHeadingElement>()
   return (
     <div className='flex items-start gap-4'>
       <NotificationAvatar source={avatar} className='size-10' />

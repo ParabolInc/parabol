@@ -2,17 +2,21 @@ import {Link} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {NotificationListRow_notification$key} from '../../__generated__/NotificationListRow_notification.graphql'
-import {CALLOUT_TONE_STYLES} from '../../tiptap/extensions/callout/calloutToneStyles'
 import {cn} from '../../ui/cn'
-import focusOutlineClassName from '../../ui/focusOutlineClassName'
-import CheckCircle from '../../ui/icons/CheckCircle'
-import pickedRowClassName from '../../ui/pickedRowClassName'
+import relativeDate from '../../utils/date/relativeDate'
 import NotificationContentPicker from './content/NotificationContentPicker'
 import getNotificationRowElementId from './getNotificationRowElementId'
-import getNotificationRowMeta from './getNotificationRowMeta'
+import getNotificationRowLinkClassName from './getNotificationRowLinkClassName'
 import getUnreadNotificationIds from './getUnreadNotificationIds'
 import type {NotificationBurst} from './groupNotificationBursts'
+import getHistoryRowTime from './history/getHistoryRowTime'
 import NotificationAvatar from './NotificationAvatar'
+import NotificationRowMeta from './NotificationRowMeta'
+
+const pagePathByList = {
+  inbox: '/notifications',
+  history: '/notifications/history'
+} as const
 
 interface Props {
   notification: NotificationListRow_notification$key
@@ -20,10 +24,11 @@ interface Props {
   now: number
   replace: boolean
   burst: NotificationBurst | null
+  list?: 'inbox' | 'history'
 }
 
 const NotificationListRow = (props: Props) => {
-  const {notification: notificationRef, isSelected, now, replace, burst} = props
+  const {notification: notificationRef, isSelected, now, replace, burst, list = 'inbox'} = props
   const notification = useFragment(
     graphql`
       fragment NotificationListRow_notification on Notification {
@@ -36,22 +41,21 @@ const NotificationListRow = (props: Props) => {
     notificationRef
   )
   const {id, createdAt} = notification
-  const isUnread = getUnreadNotificationIds(notification, burst).length > 0
+  const isInbox = list === 'inbox'
+  const isUnread = isInbox && getUnreadNotificationIds(notification, burst).length > 0
+  const time = isInbox
+    ? relativeDate(createdAt, {now: new Date(now)})
+    : getHistoryRowTime(createdAt, now)
   return (
     <NotificationContentPicker notification={notification} burst={burst}>
       {({avatar, message, place, action, resolvedLabel}) => (
         <Link
           id={getNotificationRowElementId(id)}
-          to='/notifications'
-          search={(prev) => ({...prev, notification: id})}
+          to={pagePathByList[list]}
+          search={(prev) => ({...prev, notification: id, meeting: undefined})}
           replace={replace}
           aria-current={isSelected ? 'page' : undefined}
-          className={cn(
-            'relative flex w-full items-start gap-3 border-hairline border-b p-3 text-left text-fg-primary hover:text-fg-primary focus:text-fg-primary',
-            focusOutlineClassName,
-            'focus-visible:-outline-offset-2',
-            isSelected ? pickedRowClassName : 'hover:bg-surface-hover'
-          )}
+          className={getNotificationRowLinkClassName(isSelected)}
         >
           {isUnread && <span className='sr-only'>Unread</span>}
           <NotificationAvatar source={avatar} className='size-9' />
@@ -59,30 +63,21 @@ const NotificationListRow = (props: Props) => {
             <div className={cn('wrap-break-word text-sm leading-5', isUnread && 'font-medium')}>
               {message}
             </div>
-            <div className='mt-0.5 flex flex-wrap items-center gap-x-2 text-[13px] text-fg-secondary leading-[18px]'>
-              <span className='wrap-break-word min-w-0'>
-                {getNotificationRowMeta(createdAt, place, now)}
-              </span>
-              {resolvedLabel ? (
-                <span className='flex items-center gap-1 text-fg-primary'>
-                  <CheckCircle className={cn('text-base', CALLOUT_TONE_STYLES.tip.iconClass)} />
-                  {resolvedLabel}
-                </span>
-              ) : (
-                action && (
-                  <span className='font-semibold text-accent-strong'>
-                    {action.shortLabel ?? action.label}
-                  </span>
-                )
-              )}
-            </div>
+            <NotificationRowMeta
+              time={time}
+              place={place}
+              action={isInbox ? action : null}
+              resolvedLabel={isInbox ? resolvedLabel : undefined}
+            />
           </div>
-          <div
-            className={cn(
-              'mt-1.5 size-2 shrink-0 rounded-full bg-rose-500',
-              !isUnread && 'invisible'
-            )}
-          />
+          {isInbox && (
+            <div
+              className={cn(
+                'mt-1.5 size-2 shrink-0 rounded-full bg-rose-500',
+                !isUnread && 'invisible'
+              )}
+            />
+          )}
         </Link>
       )}
     </NotificationContentPicker>

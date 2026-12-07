@@ -1,6 +1,6 @@
 import getHistoryMeetingLines, {type HistoryMeetingCounts} from '../getHistoryMeetingLines'
 
-type MeetingInput = HistoryMeetingCounts & {teamName: string; createdAt: string}
+type MeetingInput = HistoryMeetingCounts & {teamName: string | null; createdAt: string}
 
 beforeEach(() => {
   jest.useFakeTimers({now: new Date('2026-11-26T15:00:00')})
@@ -189,4 +189,10 @@ describe('counts a meeting does not report', () => {
       }).countsLine
     ).toBe('6 responses')
   })
+})
+
+test('a meeting with no team leaves the team out of its place line', () => {
+  expect(
+    getLines({meetingType: 'teamHealth', teamName: null, createdAt: '2026-11-22T10:00:00'})
+  ).toEqual({placeLine: 'Team Health · Nov 22', countsLine: null})
 })

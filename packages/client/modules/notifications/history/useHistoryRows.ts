@@ -61,6 +61,7 @@ const useHistoryRows = (queryRef: useHistoryRows_query$key) => {
                     name
                   }
                   ...TimelineEvent_timelineEvent
+                  ...HistoryMeetingRow_timelineEvent
                 }
               }
             }

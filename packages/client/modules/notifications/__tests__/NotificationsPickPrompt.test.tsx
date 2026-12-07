@@ -28,6 +28,13 @@ test('asks the viewer to pick a notification, with nothing to click', () => {
   expect(container.querySelectorAll('a, button')).toHaveLength(0)
 })
 
+test('says the message it is given', async () => {
+  await act(async () =>
+    root.render(<NotificationsPickPrompt message='Pick anything on the left to see it here.' />)
+  )
+  expect(container.textContent).toBe('Pick anything on the left to see it here.')
+})
+
 test('renders the caught-up pane’s layout with only the prompt', () => {
   expect(container.innerHTML).toBe(
     '<div class="m-auto flex min-h-0 flex-col px-6 py-3 items-center text-center">' +

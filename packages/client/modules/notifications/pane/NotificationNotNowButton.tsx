@@ -21,7 +21,7 @@ const NotificationNotNowButton = ({notificationId}: Props) => {
     setNotificationStatus({variables: {notificationId, status: 'CLICKED'}})
     revealNotificationRow(notificationId, {shouldFocus: true})
     navigate({
-      to: '/notifications',
+      to: '.',
       search: (prev) => ({...prev, notification: undefined}),
       replace: isWide
     })

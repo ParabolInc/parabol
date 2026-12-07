@@ -1,8 +1,11 @@
 import '../../../tiptap/extensions/__tests__/installHappyDom'
 import * as RadixTooltip from '@radix-ui/react-tooltip'
-import {act, createRef} from 'react'
+import {RouterProvider} from '@tanstack/react-router'
+import {act, createRef, useState} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
+import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
+import sleep from '../../../utils/sleep'
 import NotificationsListHeader from '../NotificationsListHeader'
 import type {InboxView} from '../useInbox'
 import type {InboxNotification} from '../useInboxNotifications'
@@ -30,6 +33,10 @@ const filterToggleRef = createRef<HTMLButtonElement>()
 let root: Root
 let container: HTMLElement
 
+beforeAll(() => {
+  Object.assign(globalThis, {self: happyWindow})
+})
+
 afterAll(async () => {
   await happyWindow.happyDOM.close()
 })
@@ -46,6 +53,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   await act(async () => root.unmount())
+  destroyTestRouters()
   container.remove()
 })
 
@@ -72,22 +80,43 @@ const makeInbox = (
   selectedBurst: null
 })
 
+interface HarnessProps {
+  initialInbox: InboxView
+  isFilterPanelOpen: boolean
+}
+
+let showInbox: (inbox: InboxView) => void = () => {}
+
+const HeaderHarness = ({initialInbox, isFilterPanelOpen}: HarnessProps) => {
+  const [inbox, setInbox] = useState(initialInbox)
+  showInbox = setInbox
+  return (
+    <NotificationsListHeader
+      inbox={inbox}
+      isFilterPanelOpen={isFilterPanelOpen}
+      filterPanelId='inbox-filter-panel'
+      filterToggleRef={filterToggleRef}
+      onToggleFilterPanel={onToggleFilterPanel}
+    />
+  )
+}
+
 const renderHeader = async (inbox: InboxView, isFilterPanelOpen = false) => {
-  const render = (nextInbox: InboxView) =>
-    act(async () =>
-      root.render(
-        <RadixTooltip.Provider>
-          <NotificationsListHeader
-            inbox={nextInbox}
-            isFilterPanelOpen={isFilterPanelOpen}
-            filterPanelId='inbox-filter-panel'
-            filterToggleRef={filterToggleRef}
-            onToggleFilterPanel={onToggleFilterPanel}
-          />
-        </RadixTooltip.Provider>
-      )
+  const router = createTestRouter({
+    routes: {
+      '/notifications': <HeaderHarness initialInbox={inbox} isFilterPanelOpen={isFilterPanelOpen} />
+    },
+    initialEntry: '/notifications'
+  })
+  await act(async () => {
+    root.render(
+      <RadixTooltip.Provider>
+        <RouterProvider router={router} />
+      </RadixTooltip.Provider>
     )
-  await render(inbox)
+    await sleep(10)
+  })
+  const render = (nextInbox: InboxView) => act(async () => showInbox(nextInbox))
   return {render}
 }
 
