@@ -745,16 +745,16 @@ const permissionMap: PermissionMap<Resolvers> = {
   // Everything that describes how the team works is for the team. So is viewerTeamMember, because it
   // leads to the team's tasks and meetings. scale/scales stay open because the activity library
   // reads them off MeetingTemplate.team for org- & public-scoped templates. Someone who left a private
-  // team keeps only its identity and, while on its org, the billing basics.
+  // team doesn't get when it last met or its scales; both blank out, so the team still loads.
   Team: {
     '*': redactUnless(or(isSuperUser, isTeamMember<'Team.id'>('source.id'))),
-    autoJoin: isOnTeamOrgUnlessLeft,
+    autoJoin: isOnTeamOrg,
     billingTier: isOnTeamOrg,
-    createdAt: isOnTeamOrgUnlessLeft,
+    createdAt: isOnTeamOrg,
     id: allow,
     isArchived: allow,
     isOrgAdmin: allow,
-    isPublic: isOnTeamOrgUnlessLeft,
+    isPublic: isOnTeamOrg,
     isViewerLead: allow,
     isViewerOnTeam: allow,
     lastMetAt: isOnTeamOrgUnlessLeft,

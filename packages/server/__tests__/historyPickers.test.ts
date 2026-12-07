@@ -9,6 +9,7 @@ import {
   ARCHIVE_TEAM,
   insertNotifications,
   joinNewTeam,
+  notificationIdOf,
   removeMember,
   send,
   startTeamPrompt,
@@ -109,7 +110,7 @@ const teamFieldOf = async (user: TestUser, teamId: string, fieldName: string) =>
   return {value: teams.find(({id}) => id === teamId)?.[fieldName], errors: res.errors ?? []}
 }
 
-test('a private team you left shows its name, while its members read how it works', async () => {
+test('a private team you left shows its name but not when it met or its scales, which its members read', async () => {
   const viewer = await signUp()
   const owner = await signUp()
   const {teamId, teammate} = await joinNewTeam(owner, viewer)
@@ -129,14 +130,68 @@ test('a private team you left shows its name, while its members read how it work
     scales: []
   })
   for (const fieldName of ['autoJoin', 'createdAt', 'isPublic']) {
-    const memberField = await teamFieldOf(owner, teamId, fieldName)
-    const formerMemberField = await teamFieldOf(viewer, teamId, fieldName)
-    expect(memberField).toEqual({value: expect.anything(), errors: []})
-    expect(formerMemberField.errors[0]).toMatchObject({
-      extensions: {code: 'FORBIDDEN'},
-      path: ['viewer', 'historyTeams', expect.any(Number), fieldName]
+    expect(await teamFieldOf(viewer, teamId, fieldName)).toEqual({
+      value: expect.anything(),
+      errors: []
     })
   }
+})
+
+const KICKED_OUT_TEAM = `
+  query KickedOutTeam($id: ID!) {
+    viewer {
+      notification(id: $id) {
+        id
+        ... on NotifyKickedOut {
+          team {
+            id
+            name
+            autoJoin
+            createdAt
+            isPublic
+            lastMetAt
+            scale(scaleId: "fibonacciScale") {
+              id
+            }
+            scales {
+              id
+            }
+          }
+        }
+      }
+    }
+  }
+`
+
+test('a notification about a private team you left still loads with the team', async () => {
+  const viewer = await signUp()
+  const owner = await signUp()
+  const {teamId, teammate} = await joinNewTeam(owner, viewer)
+  await getKysely().updateTable('Team').set({isPublic: false}).where('id', '=', teamId).execute()
+  await startTeamPrompt({...owner, teamId})
+  await removeMember({...owner, teamId}, teammate)
+  const kickedOutId = await notificationIdOf(viewer.userId, 'KICKED_OUT')
+
+  const res = await sendPublic({
+    query: KICKED_OUT_TEAM,
+    variables: {id: kickedOutId},
+    cookie: viewer.cookie
+  })
+
+  expect(res.errors).toBeUndefined()
+  expect(res.data.viewer.notification).toEqual({
+    id: kickedOutId,
+    team: {
+      id: teamId,
+      name: expect.any(String),
+      autoJoin: expect.any(Boolean),
+      createdAt: expect.any(String),
+      isPublic: false,
+      lastMetAt: null,
+      scale: null,
+      scales: []
+    }
+  })
 })
 
 test('a public team you left reads as it does for the rest of its organization', async () => {
