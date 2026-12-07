@@ -49,7 +49,9 @@ graphql`
       id
     }
     timelineEvent {
+      teamId
       ...TimelineEventPokerComplete_timelineEvent @relay(mask: false) @alias
+      ...HistoryMeetingRow_timelineEvent @relay(mask: false)
     }
     removedTaskIds
   }

@@ -1,12 +1,25 @@
+import '../../tiptap/extensions/__tests__/installHappyDom'
 import {
   ConnectionHandler,
   commitLocalUpdate,
+  createOperationDescriptor,
   Environment,
   Network,
   RecordSource,
   Store
 } from 'relay-runtime'
+import NotificationSubscription from '../../__generated__/NotificationSubscription.graphql'
+import {happyWindow} from '../../tiptap/extensions/__tests__/installHappyDom'
 import handleAddNotifications from '../handlers/handleAddNotifications'
+import getConnectionNodeIds from './getConnectionNodeIds'
+import listFragmentsMissingData from './listFragmentsMissingData'
+import recordErrorsBesidesUnsentSubscriptionFields from './recordErrorsBesidesUnsentSubscriptionFields'
+import seedHistoryPage, {
+  historyConnectionId,
+  historyViewerId,
+  lookUpHistoryPage,
+  seededRetroEvent
+} from './seedHistoryPage'
 
 const viewerId = 'client:root:viewer'
 const olderNotificationId = 'notification1'
@@ -134,4 +147,139 @@ test('the Inbox edge is a NotificationListEdge, and both new edges have a null c
     cursor: null,
     node: {__ref: newNotificationId}
   })
+})
+
+const removalFromTeam1 = {
+  __typename: 'NotifyKickedOut',
+  __isNotification: 'NotifyKickedOut',
+  id: 'notification-removal',
+  type: 'KICKED_OUT',
+  status: 'UNREAD',
+  createdAt: '2026-12-07T09:00:00.000Z',
+  evictor: {id: 'user2', preferredName: 'Dana Lee', picture: ''},
+  organization: {id: 'org1', name: 'Acme'},
+  team: {id: 't1', name: 'C Team'}
+}
+const mentionInTeam2Meeting = {
+  __typename: 'NotifyResponseMentioned',
+  __isNotification: 'NotifyResponseMentioned',
+  id: 'notification-mention',
+  type: 'RESPONSE_MENTIONED',
+  status: 'UNREAD',
+  createdAt: '2026-12-07T08:00:00.000Z',
+  response: {id: 'response1', user: {id: 'user3', preferredName: 'Lee Park', picture: ''}},
+  meeting: {
+    __typename: 'TeamPromptMeeting',
+    id: 'meeting-team2',
+    name: 'Daily Standup',
+    team: {id: 't2', name: 'Platform'}
+  }
+}
+
+const createHistoryEnvironment = () => {
+  const environment = new Environment({
+    network: Network.create(async () => ({data: {}})),
+    store: new Store(new RecordSource())
+  })
+  seedHistoryPage(environment)
+  return environment
+}
+
+const deliverNotification = (environment: Environment, notification: {id: string}) => {
+  environment.commitPayload(createOperationDescriptor(NotificationSubscription, {}), {
+    notificationSubscription: {
+      fieldName: 'AddedNotification',
+      AddedNotification: {
+        addedNotification: notification,
+        user: {id: historyViewerId, unreadNotificationCount: 1}
+      }
+    }
+  })
+  commitLocalUpdate(environment, (store) => {
+    handleAddNotifications(store.get(notification.id)!, store)
+  })
+}
+
+const readHistoryEdge = (environment: Environment, nodeId: string) => {
+  const source = environment.getStore().getSource()
+  const edgeIds = (source.get(historyConnectionId)?.edges as {__refs: string[]}).__refs
+  const edge = edgeIds
+    .map((edgeId) => source.get(edgeId)!)
+    .find(({node}) => (node as {__ref: string}).__ref === nodeId)
+  return edge && {typename: edge.__typename, cursor: edge.cursor}
+}
+
+const readInsertedNotificationRow = (environment: Environment) => {
+  const {isMissingData, historyNodes} = lookUpHistoryPage(environment)
+  const [insertedNode] = historyNodes
+  return {
+    isMissingData,
+    fragmentsMissingData: listFragmentsMissingData(environment, historyNodes),
+    insertedRow: insertedNode && {
+      id: insertedNode.id,
+      type: insertedNode.type,
+      status: insertedNode.status
+    }
+  }
+}
+
+const historySearches = [
+  {about: 'nothing in the URL', search: ''},
+  {about: 'History filtered to team t2', search: '?about=team&teamId=t2'}
+]
+
+describe('History', () => {
+  afterEach(() => {
+    window.history.replaceState(null, '', '/')
+    jest.restoreAllMocks()
+  })
+
+  afterAll(async () => {
+    await happyWindow.happyDOM.close()
+  })
+
+  test.each(historySearches)(
+    'a removal from team t1 lands first in History, once, even when delivered twice, with $about',
+    ({search}) => {
+      window.history.replaceState(null, '', `/notifications/history${search}`)
+      const otherErrors = recordErrorsBesidesUnsentSubscriptionFields()
+      const environment = createHistoryEnvironment()
+      deliverNotification(environment, removalFromTeam1)
+      deliverNotification(environment, removalFromTeam1)
+      expect(getConnectionNodeIds(environment, historyConnectionId)).toEqual([
+        removalFromTeam1.id,
+        seededRetroEvent.id
+      ])
+      expect(readHistoryEdge(environment, removalFromTeam1.id)).toEqual({
+        typename: 'HistoryEdge',
+        cursor: null
+      })
+      expect(readInsertedNotificationRow(environment)).toEqual({
+        isMissingData: false,
+        fragmentsMissingData: [],
+        insertedRow: {id: removalFromTeam1.id, type: 'KICKED_OUT', status: 'UNREAD'}
+      })
+      expect(otherErrors).toEqual([])
+    }
+  )
+
+  test.each(historySearches)(
+    'a mention in a team t2 meeting lands first in History, with $about',
+    ({search}) => {
+      window.history.replaceState(null, '', `/notifications/history${search}`)
+      const otherErrors = recordErrorsBesidesUnsentSubscriptionFields()
+      const environment = createHistoryEnvironment()
+      deliverNotification(environment, mentionInTeam2Meeting)
+      expect(getConnectionNodeIds(environment, historyConnectionId)).toEqual([
+        mentionInTeam2Meeting.id,
+        seededRetroEvent.id
+      ])
+      expect(readInsertedNotificationRow(environment)).toEqual({
+        isMissingData: false,
+        fragmentsMissingData: [],
+        insertedRow: {id: mentionInTeam2Meeting.id, type: 'RESPONSE_MENTIONED', status: 'UNREAD'}
+      })
+      expect(otherErrors).toEqual([])
+    }
+  )
 })
