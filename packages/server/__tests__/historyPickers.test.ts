@@ -98,20 +98,6 @@ test('a team you were only invited to is not listed', async () => {
   expect(historyTeams.map(({id}) => id)).toEqual([viewer.teamId])
 })
 
-test('a personal access token cannot list History teams', async () => {
-  const viewer = await signUp()
-
-  const res = await sendPublic({
-    query: HISTORY_TEAMS,
-    bearerToken: await createPersonalAccessToken(['USERS_READ'], {cookie: viewer.cookie})
-  })
-
-  expect(res.errors?.[0]).toMatchObject({
-    message: 'This kind of access token cannot do this',
-    extensions: {code: 'FORBIDDEN'}
-  })
-})
-
 const NOTIFICATION_PAGES = `
   query NotificationPages($first: Int!, $search: String) {
     viewer {
@@ -322,12 +308,15 @@ test('a search over 200 characters is refused', async () => {
   })
 })
 
-test('a personal access token cannot list notification Pages', async () => {
+test.each([
+  ['History teams', HISTORY_TEAMS, {}],
+  ['notification Pages', NOTIFICATION_PAGES, {first: 5}]
+])('a personal access token cannot list %s', async (_listName, query, variables) => {
   const viewer = await signUp()
 
   const res = await sendPublic({
-    query: NOTIFICATION_PAGES,
-    variables: {first: 5},
+    query,
+    variables,
     bearerToken: await createPersonalAccessToken(['USERS_READ'], {cookie: viewer.cookie})
   })
 

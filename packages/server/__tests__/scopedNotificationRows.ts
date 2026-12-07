@@ -62,6 +62,8 @@ export const insertTimelineEvents = async (
   return rowIds
 }
 
+export const ago = (milliseconds: number) => new Date(Date.now() - milliseconds)
+
 export const setUpScopedRows = async () => {
   const viewer = await signUp()
   const other = await signUp()
@@ -79,7 +81,6 @@ export const setUpScopedRows = async () => {
     domain,
     new Date(Date.now() + ms('30d'))
   )
-  const ago = (milliseconds: number) => new Date(Date.now() - milliseconds)
   const [
     meetingRow,
     teamRow,

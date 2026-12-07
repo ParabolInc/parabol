@@ -19,19 +19,22 @@ export const toNotificationScope = (
   {teamIds, orgIds, pageIds}: ScopeLists,
   argNames: ScopeArgNames
 ): NotificationScope | null => {
-  const names = Object.values(argNames)
-  const leadingNames = names.slice(0, -1).join(', ')
-  const lastName = names.at(-1)
+  const argNameList = Object.values(argNames)
+  const leadingArgNames = argNameList.slice(0, -1).join(', ')
+  const lastArgName = argNameList.at(-1)
   const givenLists = [teamIds, orgIds, pageIds].filter((ids) => !!ids)
   if (givenLists.length > 1) {
-    throw new GraphQLError(`Filter by ${leadingNames} or ${lastName}, not more than one`, {
+    throw new GraphQLError(`Filter by ${leadingArgNames} or ${lastArgName}, not more than one`, {
       extensions: {code: 'BAD_USER_INPUT'}
     })
   }
   if (givenLists.some((ids) => ids.length > MAX_SCOPE_IDS)) {
-    throw new GraphQLError(`${leadingNames} and ${lastName} take at most ${MAX_SCOPE_IDS} ids`, {
-      extensions: {code: 'BAD_USER_INPUT'}
-    })
+    throw new GraphQLError(
+      `${leadingArgNames} and ${lastArgName} take at most ${MAX_SCOPE_IDS} ids`,
+      {
+        extensions: {code: 'BAD_USER_INPUT'}
+      }
+    )
   }
   if ([teamIds, orgIds].some((ids) => ids?.some((id) => id.includes('\u0000')))) {
     throw new GraphQLError('An id contains an invalid character', {

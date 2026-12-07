@@ -13,7 +13,7 @@ import {
   startTeamPrompt,
   type TestUser
 } from './notificationFixtures'
-import {insertTimelineEvents, setUpScopedRows, walk} from './scopedNotificationRows'
+import {ago, insertTimelineEvents, setUpScopedRows, walk} from './scopedNotificationRows'
 
 afterAll(async () => {
   await getKysely().destroy()
@@ -61,8 +61,6 @@ const idsAmong = (data: HistoryData, insertedIds: string[]) =>
 
 const errorOf = async (user: TestUser, variables: Record<string, unknown>) =>
   (await sendPublic({query: HISTORY, variables, cookie: user.cookie})).errors?.[0]
-
-const ago = (milliseconds: number) => new Date(Date.now() - milliseconds)
 
 const archivedRow = (user: TestUser) =>
   ({type: 'TEAM_ARCHIVED', teamId: user.teamId, archivorUserId: user.userId}) as const
