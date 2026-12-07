@@ -1,7 +1,7 @@
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import type {DataLoaderWorker} from '../graphql/graphql'
 import publishUnreadCount from '../notifications/publishUnreadCount'
-import publish from '../utils/publish'
+import publish from './publish'
 
 const publishAuthTokens = async (userIds: string[], dataLoader: DataLoaderWorker) => {
   dataLoader.clearAll(['teamMembers', 'teams'])
