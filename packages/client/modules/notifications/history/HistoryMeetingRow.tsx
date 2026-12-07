@@ -85,7 +85,7 @@ const HistoryMeetingRow = ({timelineEvent: timelineEventRef, isSelected, now, re
     >
       <MeetingTypeIconTile meetingType={meeting.meetingType} className='size-9' />
       <div className='min-w-0 flex-1'>
-        <div className='wrap-break-word font-semibold text-sm leading-5'>{meeting.name}</div>
+        <div className='wrap-break-word text-sm leading-5'>{meeting.name}</div>
         <div className='mt-0.5 text-[13px] text-fg-secondary leading-[18px]'>
           <div className='wrap-break-word'>{placeLine}</div>
           {countsLine && <div className='wrap-break-word'>{countsLine}</div>}
