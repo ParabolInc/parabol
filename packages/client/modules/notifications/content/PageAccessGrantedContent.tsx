@@ -3,6 +3,7 @@ import {useFragment} from 'react-relay'
 import type {PageAccessGrantedContent_notification$key} from '~/__generated__/PageAccessGrantedContent_notification.graphql'
 import getPagePath from '../../../tiptap/getPagePath'
 import getPageRoleVerb from '../../../utils/getPageRoleVerb'
+import getStrongestRole from '../../../utils/getStrongestRole'
 import type {NotificationContentRender} from './NotificationContent'
 
 interface Props {
@@ -20,11 +21,16 @@ const PageAccessGrantedContent = ({notification: notificationRef, children}: Pro
         page {
           id
           title
+          access {
+            viewer
+            public
+          }
         }
       }
     `,
     notificationRef
   )
+  const canOpenPage = getStrongestRole(page.access) != null
   return children({
     avatar: {kind: 'person', picture: ownerPicture ?? null},
     message: (
@@ -34,7 +40,7 @@ const PageAccessGrantedContent = ({notification: notificationRef, children}: Pro
       </>
     ),
     place: page.title || null,
-    action: {label: 'View page', href: getPagePath(page.id, page.title).path}
+    action: canOpenPage ? {label: 'View page', href: getPagePath(page.id, page.title).path} : null
   })
 }
 

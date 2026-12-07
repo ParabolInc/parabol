@@ -1,12 +1,12 @@
 import {Link} from '@tanstack/react-router'
 import {useEffect, useRef} from 'react'
+import accentTextLinkClassName from '../../ui/accentTextLinkClassName'
 import ArrowForward from '../../ui/icons/ArrowForward'
 import CheckCircle from '../../ui/icons/CheckCircle'
 import Warning from '../../ui/icons/Warning'
 import ActivitiesCallout from './ActivitiesCallout'
 import getIdleEndedBannerCopy from './getIdleEndedBannerCopy'
 import type {IdleEndResult} from './idleEndRun'
-import idleLinkClassName from './idleLinkClassName'
 
 interface Props {
   idleEndResult: IdleEndResult
@@ -36,7 +36,7 @@ const IdleEndedBanner = (props: Props) => {
             to='/meetings/idle'
             search={true}
             state={{idleRetryMeetingIds: failedMeetings.map(({id}) => id)}}
-            className={idleLinkClassName}
+            className={accentTextLinkClassName}
           >
             Try again
             <ArrowForward className='text-base' />
