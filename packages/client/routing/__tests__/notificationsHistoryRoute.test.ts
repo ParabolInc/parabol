@@ -42,11 +42,7 @@ test('starts its query in its route loader', async () => {
   const {load, fetchQuery, loaderResult} = runLoader(flagsOf(true))
   expect((await loaderResult).queryRef).toBe(loadedQueryRef)
   expect(load).toHaveBeenCalledTimes(1)
-  expect(load).toHaveBeenCalledWith(
-    historyRouteQuery,
-    {first: 50},
-    {fetchPolicy: 'store-and-network'}
-  )
+  expect(load).toHaveBeenCalledWith(historyRouteQuery, {first: 50}, {fetchPolicy: 'network-only'})
   expect(fetchQuery).toHaveBeenCalledWith(historyRouteQuery, {first: 50})
 })
 

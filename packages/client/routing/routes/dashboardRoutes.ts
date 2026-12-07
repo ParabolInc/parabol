@@ -128,7 +128,7 @@ export const notificationsHistoryRoute = createRoute({
   loader: async ({context: {atmosphere, queryRefs}}) => {
     const variables = {first: HISTORY_FIRST}
     const queryRef = await queryRefs.load<HistoryRouteQuery>(historyRouteQuery, variables, {
-      fetchPolicy: 'store-and-network'
+      fetchPolicy: 'network-only'
     })
     const flagRead = await atmosphere.fetchQuery<HistoryRouteQuery>(historyRouteQuery, variables)
     if (flagRead instanceof Error || !getIsNotificationsEnabled(flagRead.viewer.organizations)) {
