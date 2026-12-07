@@ -27,7 +27,7 @@ const HistoryList = ({historyRows, selectedId, isWide}: Props) => {
   )
   return (
     <>
-      {rows.length === 0 && (
+      {rows.length === 0 && !hasNext && (
         <p className='break-words p-6 text-center text-fg-secondary text-sm'>Nothing here yet</p>
       )}
       {sections.map(({key, label, rows: sectionRows}) => (

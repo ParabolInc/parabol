@@ -1,10 +1,9 @@
 import type {TimelineEvent_timelineEvent$key} from '../../../__generated__/TimelineEvent_timelineEvent.graphql'
 import type {NotificationBurst} from '../groupNotificationBursts'
 import NotificationDetailPaneRoot from '../pane/NotificationDetailPaneRoot'
-import NotificationPaneNotFound from '../pane/NotificationPaneNotFound'
 import type {SelectedHistoryItem} from './getSelectedHistoryItem'
-import HistoryMeetingNotFound from './HistoryMeetingNotFound'
 import HistoryMeetingPane from './HistoryMeetingPane'
+import HistoryPaneNotFound from './HistoryPaneNotFound'
 
 interface Props {
   selection: SelectedHistoryItem
@@ -22,10 +21,12 @@ const HistoryDetailPane = ({
   const {kind, id} = selection
   if (kind === 'meeting') {
     const timelineEventRef = timelineEventRefsById.get(id)
-    if (!timelineEventRef) return <HistoryMeetingNotFound key={id} />
+    if (!timelineEventRef) {
+      return <HistoryPaneNotFound key={id} message='That meeting was not found.' />
+    }
     return <HistoryMeetingPane key={id} timelineEvent={timelineEventRef} />
   }
-  if (leftTeamNotificationIds.has(id)) return <NotificationPaneNotFound />
+  if (leftTeamNotificationIds.has(id)) return <HistoryPaneNotFound key={id} />
   return <NotificationDetailPaneRoot key={id} notificationId={id} burst={selectedBurst} />
 }
 

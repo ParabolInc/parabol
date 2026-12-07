@@ -15,6 +15,7 @@ import NotificationsTabs, {
 
 let root: Root
 let container: HTMLElement
+let consoleError: jest.SpyInstance
 
 beforeAll(() => {
   Object.assign(globalThis, {self: happyWindow})
@@ -25,15 +26,21 @@ afterAll(async () => {
 })
 
 beforeEach(() => {
+  consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
 })
 
 afterEach(async () => {
-  await act(async () => root.unmount())
-  destroyTestRouters()
-  container.remove()
+  try {
+    await act(async () => root.unmount())
+    destroyTestRouters()
+    container.remove()
+    expect(consoleError.mock.calls).toEqual([])
+  } finally {
+    consoleError.mockRestore()
+  }
 })
 
 const getVisibleText = (tab: HTMLElement) =>
@@ -53,15 +60,18 @@ const renderTabs = async ({
   initialSearch = ''
 }: RenderOptions = {}) => {
   const pagePath = selectedTab === 'inbox' ? '/notifications' : '/notifications/history'
-  const tabsElement = (
+  const makeTabsElement = (pageTab: 'inbox' | 'history') => (
     <NotificationsTabs
-      selectedTab={selectedTab}
+      selectedTab={pageTab}
       unreadCount={unreadCount}
       selectedTabRef={selectedTabRef}
     />
   )
   const router = createTestRouter({
-    routes: {[pagePath]: tabsElement},
+    routes: {
+      '/notifications': makeTabsElement('inbox'),
+      '/notifications/history': makeTabsElement('history')
+    },
     initialEntry: `${pagePath}${initialSearch}`
   })
   await act(async () => {
@@ -200,6 +210,34 @@ test('ArrowRight and ArrowLeft move focus between the tabs', async () => {
     historyTab.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowLeft', bubbles: true}))
   })
   expect(document.activeElement).toBe(inboxTab)
+})
+
+test('Space on a focused tab opens it without scrolling the page', async () => {
+  const {router, historyTab} = await renderTabs({selectedTab: 'inbox'})
+  act(() => historyTab.focus())
+  const spaceKeyDown = new KeyboardEvent('keydown', {key: ' ', bubbles: true, cancelable: true})
+  await act(async () => {
+    historyTab.dispatchEvent(spaceKeyDown)
+    await sleep(10)
+  })
+  expect(spaceKeyDown.defaultPrevented).toBe(true)
+  expect(router.state.location.pathname).toBe('/notifications/history')
+  expect(router.state.location.state.notificationsTabFocus).toBe(true)
+})
+
+test('Space on the selected tab stays put, adding no history entry', async () => {
+  const {router, inboxTab} = await renderTabs({selectedTab: 'inbox'})
+  act(() => inboxTab.focus())
+  const {href} = router.state.location
+  const historyLength = router.history.length
+  const spaceKeyDown = new KeyboardEvent('keydown', {key: ' ', bubbles: true, cancelable: true})
+  await act(async () => {
+    inboxTab.dispatchEvent(spaceKeyDown)
+    await sleep(10)
+  })
+  expect(spaceKeyDown.defaultPrevented).toBe(true)
+  expect(router.state.location.href).toBe(href)
+  expect(router.history.length).toBe(historyLength)
 })
 
 test("History's link drops the Inbox's search, selection and filters", async () => {

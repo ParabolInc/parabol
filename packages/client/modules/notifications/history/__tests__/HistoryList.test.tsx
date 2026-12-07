@@ -69,17 +69,21 @@ const rowsAcrossDividers: HistoryRow[] = [
 
 const loadNext = jest.fn()
 
-const makeHistoryRows = (rows: readonly HistoryRow[]): ReturnType<typeof useHistoryRows> => ({
+const makeHistoryRows = (
+  rows: readonly HistoryRow[],
+  hasNext: boolean
+): ReturnType<typeof useHistoryRows> => ({
   rows,
   timelineEventRefsById: new Map(),
   leftTeamNotificationIds: new Set(),
-  hasNext: true,
+  hasNext,
   isLoadingNext: false,
   loadNext
 })
 
 let root: Root
 let container: HTMLElement
+let consoleError: jest.SpyInstance
 
 beforeAll(() => {
   Object.assign(globalThis, {IntersectionObserver: FakeIntersectionObserver})
@@ -90,6 +94,7 @@ afterAll(async () => {
 })
 
 beforeEach(() => {
+  consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
   jest.useFakeTimers({now})
   observedSentinels.length = 0
   loadNext.mockClear()
@@ -99,14 +104,29 @@ beforeEach(() => {
 })
 
 afterEach(async () => {
-  await act(async () => root.unmount())
-  container.remove()
-  jest.useRealTimers()
+  try {
+    await act(async () => root.unmount())
+    container.remove()
+    jest.useRealTimers()
+    expect(consoleError.mock.calls).toEqual([])
+  } finally {
+    consoleError.mockRestore()
+  }
 })
 
-const renderList = async (rows: readonly HistoryRow[], selectedId: string | null = null) => {
+interface RenderOptions {
+  selectedId?: string | null
+  hasNext?: boolean
+}
+
+const renderList = async (
+  rows: readonly HistoryRow[],
+  {selectedId = null, hasNext = true}: RenderOptions = {}
+) => {
   await act(async () =>
-    root.render(<HistoryList historyRows={makeHistoryRows(rows)} selectedId={selectedId} isWide />)
+    root.render(
+      <HistoryList historyRows={makeHistoryRows(rows, hasNext)} selectedId={selectedId} isWide />
+    )
   )
 }
 
@@ -137,15 +157,21 @@ test('notification rows are drawn as History rows', async () => {
 })
 
 test('marks the selected row', async () => {
-  await renderList(rowsAcrossDividers, 'e1')
+  await renderList(rowsAcrossDividers, {selectedId: 'e1'})
   expect(container.querySelector('[data-row="e1"]')!.getAttribute('data-selected')).toBe('true')
   expect(container.querySelector('[data-row="e2"]')!.getAttribute('data-selected')).toBe('false')
 })
 
-test('an empty History says Nothing here yet', async () => {
-  await renderList([])
+test('an empty History with no more pages says Nothing here yet', async () => {
+  await renderList([], {hasNext: false})
   expect(container.textContent).toBe('Nothing here yet')
   expect(container.querySelector('h2')).toBeNull()
+})
+
+test('an empty first page with more pages to load does not say Nothing here yet', async () => {
+  await renderList([], {hasNext: true})
+  expect(container.textContent).toBe('')
+  expect(observedSentinels).toHaveLength(1)
 })
 
 test('reaching the bottom asks for the next 50', async () => {

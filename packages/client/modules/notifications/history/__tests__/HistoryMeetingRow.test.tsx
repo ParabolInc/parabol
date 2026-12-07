@@ -38,6 +38,7 @@ const teamHealthEvent = {
 
 let root: Root
 let container: HTMLElement
+let consoleError: jest.SpyInstance
 
 beforeAll(() => {
   Object.assign(globalThis, {self: happyWindow})
@@ -48,15 +49,21 @@ afterAll(async () => {
 })
 
 beforeEach(() => {
+  consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
 })
 
 afterEach(async () => {
-  await act(async () => root.unmount())
-  destroyTestRouters()
-  container.remove()
+  try {
+    await act(async () => root.unmount())
+    destroyTestRouters()
+    container.remove()
+    expect(consoleError.mock.calls).toEqual([])
+  } finally {
+    consoleError.mockRestore()
+  }
 })
 
 interface RenderOptions {

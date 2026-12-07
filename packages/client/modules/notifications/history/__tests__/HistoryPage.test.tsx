@@ -23,8 +23,8 @@ interface MockLoadedHistory {
 }
 
 const mockBreakpoint = {isWide: true}
-const mockHistory: {loaded: MockLoadedHistory; listeners: Set<() => void>} = {
-  loaded: {
+const mockHistory: {shownHistory: MockLoadedHistory; listeners: Set<() => void>} = {
+  shownHistory: {
     rows: [],
     timelineEventRefsById: new Map(),
     leftTeamNotificationIds: new Set()
@@ -48,14 +48,14 @@ jest.mock('../../../../hooks/useDocumentTitle', () => ({__esModule: true, defaul
 jest.mock('../useHistoryRows', () => ({
   __esModule: true,
   default: () => {
-    const loaded: MockLoadedHistory = jest.requireActual('react').useSyncExternalStore(
+    const shownHistory: MockLoadedHistory = jest.requireActual('react').useSyncExternalStore(
       (onChange: () => void) => {
         mockHistory.listeners.add(onChange)
         return () => mockHistory.listeners.delete(onChange)
       },
-      () => mockHistory.loaded
+      () => mockHistory.shownHistory
     )
-    return {...loaded, hasNext: false, isLoadingNext: false, loadNext: () => {}}
+    return {...shownHistory, hasNext: false, isLoadingNext: false, loadNext: () => {}}
   }
 }))
 jest.mock('../HistoryList', () => ({
@@ -163,6 +163,7 @@ const historyWithEverything = () =>
 
 let root: Root
 let container: HTMLElement
+let consoleError: jest.SpyInstance
 
 beforeAll(() => {
   Object.assign(globalThis, {self: happyWindow})
@@ -175,8 +176,9 @@ afterAll(async () => {
 })
 
 beforeEach(() => {
+  consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
   mockBreakpoint.isWide = true
-  mockHistory.loaded = loadedHistory([])
+  mockHistory.shownHistory = loadedHistory([])
   mockMeetingPaneMounts.length = 0
   container = document.createElement('div')
   document.body.appendChild(container)
@@ -184,9 +186,14 @@ beforeEach(() => {
 })
 
 afterEach(async () => {
-  await act(async () => root.unmount())
-  destroyTestRouters()
-  container.remove()
+  try {
+    await act(async () => root.unmount())
+    destroyTestRouters()
+    container.remove()
+    expect(consoleError.mock.calls).toEqual([])
+  } finally {
+    consoleError.mockRestore()
+  }
 })
 
 const renderAt = async (initialEntry: string) => {
@@ -204,8 +211,8 @@ const renderAt = async (initialEntry: string) => {
   return {router}
 }
 
-const changeHistory = async (loaded: MockLoadedHistory) => {
-  mockHistory.loaded = loaded
+const changeHistory = async (nextHistory: MockLoadedHistory) => {
+  mockHistory.shownHistory = nextHistory
   await act(async () => {
     mockHistory.listeners.forEach((notify) => notify())
     await sleep(10)
@@ -298,7 +305,7 @@ test('names the page History in the browser tab', async () => {
 })
 
 test('a notification param opens that notification’s pane in the pane frame', async () => {
-  mockHistory.loaded = historyWithEverything()
+  mockHistory.shownHistory = historyWithEverything()
   await renderAt('/notifications/history?notification=n1')
   expect(getPane()!.getAttribute('data-pane')).toBe('n1')
   expect(getPane()!.getAttribute('data-burst')).toBe('')
@@ -312,7 +319,7 @@ test('a notification param opens that notification’s pane in the pane frame', 
 })
 
 test('an older burst member’s id selects the burst row and hands the pane its burst', async () => {
-  mockHistory.loaded = historyWithEverything()
+  mockHistory.shownHistory = historyWithEverything()
   await renderAt('/notifications/history?notification=k3')
   expect(getSelectedRowIds()).toEqual(['k1'])
   expect(getPane()!.getAttribute('data-pane')).toBe('k3')
@@ -320,7 +327,7 @@ test('an older burst member’s id selects the burst row and hands the pane its 
 })
 
 test('a meeting param opens the event’s card', async () => {
-  mockHistory.loaded = historyWithEverything()
+  mockHistory.shownHistory = historyWithEverything()
   await renderAt('/notifications/history?meeting=event1')
   expect(getMeetingPane()!.getAttribute('data-meeting-pane')).toBe('event1')
   expect(getPane()).toBeNull()
@@ -329,7 +336,7 @@ test('a meeting param opens the event’s card', async () => {
 })
 
 test('an event archived from its card leaves the list while its card stays', async () => {
-  mockHistory.loaded = historyWithEverything()
+  mockHistory.shownHistory = historyWithEverything()
   await renderAt('/notifications/history?meeting=event1')
   const card = getMeetingPane()!
   await changeHistory(
@@ -344,7 +351,7 @@ test('an event archived from its card leaves the list while its card stays', asy
 })
 
 test('a meeting param for no loaded event says the meeting was not found', async () => {
-  mockHistory.loaded = historyWithEverything()
+  mockHistory.shownHistory = historyWithEverything()
   await renderAt('/notifications/history?meeting=unknown')
   expect(getPaneFrame().textContent).toBe('That meeting was not found.')
   expect(getMeetingPane()).toBeNull()
@@ -352,7 +359,7 @@ test('a meeting param for no loaded event says the meeting was not found', async
 
 test('below the wide layout the meeting-not-found message takes focus, once per meeting param', async () => {
   mockBreakpoint.isWide = false
-  mockHistory.loaded = historyWithEverything()
+  mockHistory.shownHistory = historyWithEverything()
   const {router} = await renderAt('/notifications/history?meeting=unknown')
   const message = getPaneFrame().firstElementChild!
   expect(document.activeElement).toBe(message)
@@ -367,31 +374,46 @@ test('below the wide layout the meeting-not-found message takes focus, once per 
 })
 
 test('at the wide layout the meeting-not-found message leaves focus alone', async () => {
-  mockHistory.loaded = historyWithEverything()
+  mockHistory.shownHistory = historyWithEverything()
   await renderAt('/notifications/history?meeting=unknown')
   expect(getPaneFrame().textContent).toBe('That meeting was not found.')
   expect(document.activeElement).toBe(document.body)
 })
 
-test('the notification-not-found message stays out of the tab order', async () => {
+test('below the wide layout the notification-not-found message takes focus, once per notification param', async () => {
   mockBreakpoint.isWide = false
-  mockHistory.loaded = historyWithEverything()
-  await renderAt('/notifications/history?notification=n9')
+  mockHistory.shownHistory = loadedHistory([makeNotificationRow('n1')], {
+    leftTeamNotificationIds: ['n8', 'n9']
+  })
+  const {router} = await renderAt('/notifications/history?notification=n9')
   const message = getPaneFrame().firstElementChild!
-  expect(message.hasAttribute('tabindex')).toBe(false)
-  expect(message.className).toBe('my-auto empty:my-0 md:mb-0')
+  expect(document.activeElement).toBe(message)
+  expect(message.textContent).toBe('That notification was not found.')
+  expect(message.getAttribute('tabindex')).toBe('-1')
+  act(() => getPaneColumn().querySelector('a')!.focus())
+  await act(async () => {
+    await router.navigate({to: '/notifications/history', search: {notification: 'n8'}})
+    await sleep(10)
+  })
+  expect(document.activeElement).toBe(getPaneFrame().firstElementChild)
+})
+
+test('at the wide layout the notification-not-found message leaves focus alone', async () => {
+  mockHistory.shownHistory = historyWithEverything()
+  await renderAt('/notifications/history?notification=n9')
+  expect(getPaneFrame().textContent).toBe('That notification was not found.')
   expect(document.activeElement).toBe(document.body)
 })
 
 test('a mention from a team the viewer left says the notification was not found', async () => {
-  mockHistory.loaded = historyWithEverything()
+  mockHistory.shownHistory = historyWithEverything()
   await renderAt('/notifications/history?notification=n9')
   expect(getPaneFrame().textContent).toBe('That notification was not found.')
   expect(getPane()).toBeNull()
 })
 
 test('with no hint after it, a not-found message keeps an empty spacer so it stays centred', async () => {
-  mockHistory.loaded = historyWithEverything()
+  mockHistory.shownHistory = historyWithEverything()
   await renderAt('/notifications/history?meeting=unknown')
   const [message, spacer] = Array.from(getPaneFrame().children)
   expect(message!.textContent).toBe('That meeting was not found.')
@@ -399,7 +421,7 @@ test('with no hint after it, a not-found message keeps an empty spacer so it sta
 })
 
 test('History draws no J and K hint with an item open', async () => {
-  mockHistory.loaded = historyWithEverything()
+  mockHistory.shownHistory = historyWithEverything()
   await renderAt('/notifications/history?notification=n1')
   expect(container.querySelector('kbd')).toBeNull()
   expect(container.textContent).not.toContain('Press J and K')
@@ -412,7 +434,7 @@ test.each([
   'below the wide layout a $param hides the list, and the History back link returns to it with that row focused',
   async ({param, id}) => {
     mockBreakpoint.isWide = false
-    mockHistory.loaded = historyWithEverything()
+    mockHistory.shownHistory = historyWithEverything()
     const {router} = await renderAt(`/notifications/history?${param}=${id}`)
     expect(getListColumn().classList.contains('hidden')).toBe(true)
     expect(getPaneColumn().classList.contains('hidden')).toBe(false)
@@ -432,7 +454,7 @@ test.each([
 )
 
 test('at the wide layout the back link is hidden by its wrapper', async () => {
-  mockHistory.loaded = historyWithEverything()
+  mockHistory.shownHistory = historyWithEverything()
   await renderAt('/notifications/history?meeting=event1')
   const backLink = getPaneColumn().querySelector('a')!
   expect(backLink.parentElement!.className).toBe('sidebar-left:hidden px-4 pt-4')

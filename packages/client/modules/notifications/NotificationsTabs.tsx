@@ -24,26 +24,23 @@ const tabClassName = cn(
   'focus-visible:-outline-offset-2 h-11 flex-none px-3 text-sm'
 )
 
-const moveFocusBetweenTabs = (event: KeyboardEvent<HTMLDivElement>) => {
+const handleTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+  const isActivation = event.key === ' '
   const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
-  if (step === 0) return
+  if (step === 0 && !isActivation) return
   const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]'))
   const focusedIndex = tabs.findIndex((tab) => tab === document.activeElement)
   if (focusedIndex === -1) return
   event.preventDefault()
-  tabs[(focusedIndex + step + tabs.length) % tabs.length]?.focus()
+  if (isActivation) tabs[focusedIndex]?.click()
+  else tabs[(focusedIndex + step + tabs.length) % tabs.length]?.focus()
 }
 
 const NotificationsTabs = ({selectedTab, unreadCount, selectedTabRef}: Props) => {
   const tabRef = useFocusSelectedTabOnSwitch(selectedTabRef)
   const isInboxSelected = selectedTab === 'inbox'
   return (
-    <div
-      role='tablist'
-      aria-label='Notifications'
-      className='flex'
-      onKeyDown={moveFocusBetweenTabs}
-    >
+    <div role='tablist' aria-label='Notifications' className='flex' onKeyDown={handleTabKeyDown}>
       <NotificationsTabLink
         ref={isInboxSelected ? tabRef : undefined}
         to='/notifications'
