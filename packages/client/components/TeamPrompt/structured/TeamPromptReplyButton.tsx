@@ -25,7 +25,7 @@ const TeamPromptReplyButton = ({edgesRef, onReply, className}: Props) => {
   return (
     <PlainButton
       className={cn(
-        'flex items-start pt-2 font-semibold text-accent leading-6 hover:underline focus-visible:underline',
+        'flex items-start pt-2 font-semibold text-accent-strong leading-6 hover:underline focus-visible:underline',
         className
       )}
       onClick={onReply}
