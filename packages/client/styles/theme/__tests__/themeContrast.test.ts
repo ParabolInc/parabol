@@ -154,6 +154,12 @@ describe('light theme contrast', () => {
     expect(ratioOn('--color-fg-nav', surface, layers)).toBeGreaterThanOrEqual(AA_TEXT)
   })
 
+  it('accent-strong clears AA on surface-card', () => {
+    expect(ratioOn('--color-accent-strong', '--color-surface-card', layers)).toBeGreaterThanOrEqual(
+      AA_TEXT
+    )
+  })
+
   it('keeps fg-nav equal to fg-primary', () => {
     expect(resolve('--color-fg-nav', layers)).toBe(resolve('--color-fg-primary', layers))
   })
@@ -200,6 +206,12 @@ describe('dark theme contrast', () => {
 
   it.each(WELL_SURFACES)('fg-muted clears AA on %s', (surface) => {
     expect(ratioOn('--color-fg-muted', surface, layers)).toBeGreaterThanOrEqual(AA_TEXT)
+  })
+
+  it('accent-strong clears AA on surface-card', () => {
+    expect(ratioOn('--color-accent-strong', '--color-surface-card', layers)).toBeGreaterThanOrEqual(
+      AA_TEXT
+    )
   })
 
   it('keeps primary lighter than secondary lighter than muted', () => {

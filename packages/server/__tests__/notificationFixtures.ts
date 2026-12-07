@@ -72,6 +72,40 @@ const ADD_COMMENT = `
   }
 `
 
+const MEETING_PROMPTS = `
+  query MeetingPrompts($meetingId: ID!) {
+    viewer {
+      meeting(meetingId: $meetingId) {
+        ... on TeamPromptMeeting {
+          prompts {
+            id
+          }
+        }
+      }
+    }
+  }
+`
+
+const UPSERT_TEAM_PROMPT_RESPONSE = `
+  mutation UpsertTeamPromptResponse($meetingId: ID!, $promptId: ID!, $content: String!) {
+    upsertTeamPromptResponse(meetingId: $meetingId, promptId: $promptId, content: $content) {
+      teamPromptResponse {
+        id
+      }
+    }
+  }
+`
+
+const SHARE_TEAM_PROMPT_RESPONSES = `
+  mutation ShareTeamPromptResponses($meetingId: ID!) {
+    shareTeamPromptResponses(meetingId: $meetingId) {
+      responses {
+        id
+      }
+    }
+  }
+`
+
 const REMOVE_TEAM_MEMBER = `
   mutation RemoveTeamMember($teamId: ID!, $userId: ID!) {
     removeTeamMember(teamId: $teamId, userId: $userId) {
@@ -266,6 +300,22 @@ export const addMentionComment = async (
     },
     {cookie: author.cookie}
   )
+}
+
+export const shareTeamPromptAnswer = async (
+  author: TestUser,
+  meetingId: string,
+  content: string
+) => {
+  const auth = {cookie: author.cookie}
+  const {viewer} = await send(MEETING_PROMPTS, {meetingId}, auth)
+  const upserted = await send(
+    UPSERT_TEAM_PROMPT_RESPONSE,
+    {meetingId, promptId: viewer.meeting.prompts[0].id, content},
+    auth
+  )
+  await send(SHARE_TEAM_PROMPT_RESPONSES, {meetingId}, auth)
+  return upserted.upsertTeamPromptResponse.teamPromptResponse.id as string
 }
 
 export const setUpMention = async () => {

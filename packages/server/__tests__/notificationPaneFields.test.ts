@@ -11,20 +11,26 @@ import {
   ADD_TEAM,
   ARCHIVE_TEAM,
   type Auth,
+  addMentionComment,
   askToJoinDomain,
   domainJoinRequestRowOf,
   expireDomainJoinRequest,
   impersonationTokenFor,
   insertDomainJoinRequest,
   insertNotifications,
+  JOIN_MEETING,
   joinNewTeam,
   LIMITED_TOKEN_ERROR,
+  mentionsOf,
   notificationIdOf,
+  paragraphWithMentions,
   queryDomainJoinRequest,
   SECRET_TEXT,
   send,
   setUpDomainJoin,
   setUpMention,
+  setUpMentionTeam,
+  shareTeamPromptAnswer,
   startTeamPrompt,
   tokenFor
 } from './notificationFixtures'
@@ -92,6 +98,64 @@ const REQUEST_PANE_FIELDS = `
     }
   }
 `
+const COMMENT_FIELDS = `
+  id
+  threadParentId
+  isActive
+  content
+  isViewerComment
+  updatedAt
+  createdByUser { id preferredName picture }
+  reactjis { id count isViewerReactji users { id preferredName } }
+`
+const THREAD_NODE_FIELDS = `
+  id
+  threadSortOrder
+  threadParentId
+  __typename
+  ... on Comment {
+    content
+    isActive
+    isViewerComment
+    updatedAt
+    createdByUser { id preferredName picture }
+    reactjis { id isViewerReactji }
+  }
+  replies { id threadSortOrder }
+`
+const responseMeetingFields = (threadNodeFields: string) => `
+  id
+  name
+  meetingType
+  endedAt
+  viewerMeetingMember { id }
+  team { name }
+  prompts { id question groupColor }
+  phases {
+    ... on TeamPromptResponsesPhase {
+      stages {
+        id
+        meetingId
+        teamId
+        teamMember { userId user { id preferredName picture } }
+        responses {
+          id
+          promptId
+          content
+          sharedAt
+          updatedAt
+          reactjis { id count isViewerReactji users { id preferredName } }
+        }
+        discussion {
+          id
+          meetingId
+          team { id }
+          thread(first: 1000) { edges { node { ${threadNodeFields} } } }
+        }
+      }
+    }
+  }
+`
 const MENTION_PANE_FIELDS = `
   query MentionPaneFields($id: ID!) {
     viewer {
@@ -101,16 +165,7 @@ const MENTION_PANE_FIELDS = `
         type
         ... on NotifyDiscussionMentioned {
           author { preferredName picture }
-          comment {
-            id
-            threadParentId
-            isActive
-            content
-            isViewerComment
-            updatedAt
-            createdByUser { id preferredName picture }
-            reactjis { id count isViewerReactji users { id preferredName } }
-          }
+          comment { ${COMMENT_FIELDS} }
           meeting {
             id
             name
@@ -144,31 +199,75 @@ const MENTION_PANE_FIELDS = `
           }
           discussion {
             stage { __typename id ... on RetroDiscussStage { reflectionGroup { title } } }
-            thread(first: 1000) {
-              edges {
-                node {
-                  id
-                  threadSortOrder
-                  threadParentId
-                  __typename
-                  ... on Comment {
-                    content
-                    isActive
-                    isViewerComment
-                    updatedAt
-                    createdByUser { id preferredName picture }
-                    reactjis { id isViewerReactji }
-                  }
-                  replies { id threadSortOrder }
-                }
-              }
-            }
+            thread(first: 1000) { edges { node { ${THREAD_NODE_FIELDS} } } }
           }
         }
       }
     }
   }
 `
+const RESPONSE_MENTION_PANE_FIELDS = `
+  query ResponseMentionPaneFields($id: ID!) {
+    viewer {
+      id
+      picture
+      preferredName
+      notification(id: $id) {
+        id
+        createdAt
+        type
+        ... on NotifyResponseMentioned {
+          response {
+            id
+            userId
+            user { preferredName picture }
+          }
+          meeting {
+            ${responseMeetingFields(`
+              id
+              threadSortOrder
+              createdByUser { id picture preferredName }
+              replies { threadSortOrder }
+            `)}
+          }
+        }
+      }
+    }
+  }
+`
+const RESPONSE_REPLY_PANE_FIELDS = `
+  query ResponseReplyPaneFields($id: ID!) {
+    viewer {
+      id
+      picture
+      preferredName
+      notification(id: $id) {
+        id
+        createdAt
+        type
+        ... on NotifyResponseReplied {
+          author { preferredName picture }
+          comment { ${COMMENT_FIELDS} }
+          response { id }
+          meeting {
+            ${responseMeetingFields(`
+              ${THREAD_NODE_FIELDS}
+              createdByUser { id picture preferredName }
+            `)}
+          }
+        }
+      }
+    }
+  }
+`
+interface PaneStage {
+  teamMember: {userId: string}
+  responses: {id: string; sharedAt: string | null}[]
+  discussion: {thread: {edges: {node: {id: string}}[]}}
+}
+const stageOfUser = (phases: {stages?: PaneStage[]}[], userId: string) =>
+  phases.flatMap(({stages}) => stages ?? []).find(({teamMember}) => teamMember.userId === userId)!
+
 const PAYMENT_BRAND = `
   query PaymentBrand($id: ID!) {
     viewer {
@@ -345,6 +444,96 @@ test('a mentioned teammate who never joined the meeting reads every field the me
       createdByUser: expect.objectContaining({id: owner.userId})
     })
   )
+})
+
+test("a mentioned teammate who hasn't joined the stand-up reads every field the response pane shows", async () => {
+  const {owner, member, meetingId, discussionId} = await setUpMentionTeam()
+  const responseId = await shareTeamPromptAnswer(
+    owner,
+    meetingId,
+    paragraphWithMentions('Shipped the parser with ', mentionsOf([member]))
+  )
+  const mentionId = await notificationIdOf(member.userId, 'RESPONSE_MENTIONED')
+  await addMentionComment(owner, discussionId, [])
+
+  const responsePaneResult = await sendPublic({
+    query: RESPONSE_MENTION_PANE_FIELDS,
+    variables: {id: mentionId},
+    bearerToken: await tokenFor(member.userId)
+  })
+
+  expect(responsePaneResult.errors).toBeUndefined()
+  const {viewer} = responsePaneResult.data
+  const {notification} = viewer
+  expect(viewer.id).toBe(member.userId)
+  expect(notification).toMatchObject({
+    id: mentionId,
+    type: 'RESPONSE_MENTIONED',
+    response: {id: responseId, userId: owner.userId},
+    meeting: {id: meetingId, meetingType: 'teamPrompt', endedAt: null, viewerMeetingMember: null}
+  })
+  const ownerStage = stageOfUser(notification.meeting.phases, owner.userId)
+  expect(ownerStage.responses).toEqual([
+    expect.objectContaining({id: responseId, sharedAt: expect.any(String)})
+  ])
+  expect(ownerStage.discussion.thread.edges).toEqual([
+    {
+      node: expect.objectContaining({
+        id: expect.any(String),
+        createdByUser: expect.objectContaining({id: owner.userId}),
+        replies: []
+      })
+    }
+  ])
+})
+
+test('the author of an answer reads every field the reply pane shows', async () => {
+  const {owner, member, meetingId, discussionId} = await setUpMentionTeam()
+  const responseId = await shareTeamPromptAnswer(
+    owner,
+    meetingId,
+    paragraphWithMentions('Shipped the parser', [])
+  )
+  await send(JOIN_MEETING, {meetingId}, {cookie: member.cookie})
+  await addMentionComment(member, discussionId, [])
+  const replyId = await notificationIdOf(owner.userId, 'RESPONSE_REPLIED')
+
+  const replyPaneResult = await sendPublic({
+    query: RESPONSE_REPLY_PANE_FIELDS,
+    variables: {id: replyId},
+    bearerToken: await tokenFor(owner.userId)
+  })
+
+  expect(replyPaneResult.errors).toBeUndefined()
+  const {viewer} = replyPaneResult.data
+  const {notification} = viewer
+  expect(viewer.id).toBe(owner.userId)
+  expect(notification).toMatchObject({
+    id: replyId,
+    type: 'RESPONSE_REPLIED',
+    comment: {isActive: true, createdByUser: {id: member.userId}},
+    response: {id: responseId},
+    meeting: {
+      id: meetingId,
+      meetingType: 'teamPrompt',
+      endedAt: null,
+      viewerMeetingMember: {id: expect.any(String)}
+    }
+  })
+  const ownerStage = stageOfUser(notification.meeting.phases, owner.userId)
+  expect(ownerStage.responses).toEqual([
+    expect.objectContaining({id: responseId, sharedAt: expect.any(String)})
+  ])
+  expect(ownerStage.discussion.thread.edges).toEqual([
+    {
+      node: expect.objectContaining({
+        id: notification.comment.id,
+        content: expect.stringContaining(SECRET_TEXT),
+        createdByUser: expect.objectContaining({id: member.userId}),
+        replies: []
+      })
+    }
+  ])
 })
 
 test("a prompt to join shows the person's own request only while it is live", async () => {

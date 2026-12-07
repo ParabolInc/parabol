@@ -20,7 +20,7 @@ const TeamPromptRepliesAvatarList = (props: Props) => {
     graphql`
       fragment TeamPromptRepliesAvatarList_edges on ThreadableEdge @relay(plural: true) {
         node {
-          createdByUser {
+          createdByUserNullable: createdByUser {
             id
             ...AvatarListUser_user
           }
@@ -30,7 +30,9 @@ const TeamPromptRepliesAvatarList = (props: Props) => {
     edgesRef
   )
 
-  const discussionUsers = edges.map((edge) => edge.node.createdByUser).filter((user) => !!user)
+  const discussionUsers = edges
+    .map((edge) => edge.node.createdByUserNullable)
+    .filter((user) => !!user)
 
   const distinctDiscussionUsers = Object.values(
     Object.fromEntries(discussionUsers.map((user) => [user!.id, user!]))
