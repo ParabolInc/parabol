@@ -1,4 +1,4 @@
-import formatMonthDay from '../../../utils/date/formatMonthDay'
+import {format, startOfDay, startOfYear} from 'date-fns'
 import relativeDate from '../../../utils/date/relativeDate'
 
 interface HistoryRowTimeOptions {
@@ -7,14 +7,10 @@ interface HistoryRowTimeOptions {
 
 const getHistoryRowTime = (createdAt: string, now: number, options: HistoryRowTimeOptions = {}) => {
   const createdDate = new Date(createdAt)
-  const nowDate = new Date(now)
-  const startOfToday = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate())
-  if (createdDate >= startOfToday && !options.isAlwaysAbsolute) {
-    return relativeDate(createdAt, {now: nowDate})
+  if (createdDate >= startOfDay(now) && !options.isAlwaysAbsolute) {
+    return relativeDate(createdAt, {now: new Date(now)})
   }
-  const monthDay = formatMonthDay(createdDate)
-  const createdYear = createdDate.getFullYear()
-  return createdYear < nowDate.getFullYear() ? `${monthDay}, ${createdYear}` : monthDay
+  return format(createdDate, createdDate < startOfYear(now) ? 'MMM d, yyyy' : 'MMM d')
 }
 
 export default getHistoryRowTime

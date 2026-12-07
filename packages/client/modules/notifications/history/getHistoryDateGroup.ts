@@ -1,17 +1,12 @@
-import {months} from '../../../utils/makeDateString'
+import {format, startOfDay, startOfMonth, subDays} from 'date-fns'
 
 const getHistoryDateGroup = (createdAt: string, now: number) => {
-  const createdAtMs = new Date(createdAt).getTime()
-  const nowDate = new Date(now)
-  const year = nowDate.getFullYear()
-  const month = nowDate.getMonth()
-  const day = nowDate.getDate()
-  if (createdAtMs >= new Date(year, month, day).getTime()) return 'Today'
-  if (createdAtMs >= new Date(year, month, day - 7).getTime()) return 'Last 7 days'
-  const monthName = months[month]
-  return createdAtMs >= new Date(year, month, 1).getTime()
-    ? `Earlier in ${monthName}`
-    : `Before ${monthName}`
+  const createdDate = new Date(createdAt)
+  const startOfToday = startOfDay(now)
+  if (createdDate >= startOfToday) return 'Today'
+  if (createdDate >= subDays(startOfToday, 7)) return 'Last 7 days'
+  const monthName = format(now, 'MMMM')
+  return createdDate >= startOfMonth(now) ? `Earlier in ${monthName}` : `Before ${monthName}`
 }
 
 export default getHistoryDateGroup
