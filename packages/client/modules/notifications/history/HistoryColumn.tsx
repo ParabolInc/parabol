@@ -1,19 +1,18 @@
 import NotificationsTabs, {HISTORY_PANEL_ID, HISTORY_TAB_ID} from '../NotificationsTabs'
 import notificationsListColumnClassName from '../notificationsListColumnClassName'
 import notificationsListHeaderClassName from '../notificationsListHeaderClassName'
-import type {SelectedHistoryItem} from './getSelectedHistoryItem'
 import HistoryList from './HistoryList'
 import type useHistoryRows from './useHistoryRows'
 
 interface Props {
   historyRows: ReturnType<typeof useHistoryRows>
   unreadCount: number
-  selectedItem: SelectedHistoryItem | null
+  selectedRowId: string | null
   isWide: boolean
 }
 
-const HistoryColumn = ({historyRows, unreadCount, selectedItem, isWide}: Props) => (
-  <section className={notificationsListColumnClassName(!!selectedItem)}>
+const HistoryColumn = ({historyRows, unreadCount, selectedRowId, isWide}: Props) => (
+  <section className={notificationsListColumnClassName(!!selectedRowId)}>
     <div className={notificationsListHeaderClassName}>
       <NotificationsTabs selectedTab='history' unreadCount={unreadCount} />
     </div>
@@ -23,11 +22,7 @@ const HistoryColumn = ({historyRows, unreadCount, selectedItem, isWide}: Props) 
       aria-labelledby={HISTORY_TAB_ID}
       className='min-h-0 flex-1 overflow-y-auto'
     >
-      <HistoryList
-        historyRows={historyRows}
-        selectedId={selectedItem?.id ?? null}
-        isWide={isWide}
-      />
+      <HistoryList historyRows={historyRows} selectedId={selectedRowId} isWide={isWide} />
     </div>
   </section>
 )

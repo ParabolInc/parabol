@@ -5,10 +5,10 @@ import type {NotificationsPage_viewer$key} from '../../__generated__/Notificatio
 import useBreakpoint from '../../hooks/useBreakpoint'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
 import {Breakpoint} from '../../types/constEnums'
-import {cn} from '../../ui/cn'
 import getSelectedNotificationId from './getSelectedNotificationId'
 import NotificationsBackLink from './NotificationsBackLink'
 import NotificationsCaughtUp from './NotificationsCaughtUp'
+import NotificationsDetailColumn from './NotificationsDetailColumn'
 import NotificationsHotkeyHint from './NotificationsHotkeyHint'
 import NotificationsInboxColumn from './NotificationsInboxColumn'
 import NotificationsPickPrompt from './NotificationsPickPrompt'
@@ -59,35 +59,30 @@ const NotificationsPage = ({viewerRef}: Props) => {
     <div className='flex h-full min-h-0'>
       <h1 className='sr-only'>Notifications</h1>
       <NotificationsInboxColumn inbox={inbox} selectedId={selectedRowId} isWide={isWide} />
-      <div
-        ref={paneRef}
-        className={cn(
-          'sidebar-left:flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-surface-app',
-          selectedId ? 'flex' : 'hidden'
-        )}
+      <NotificationsDetailColumn
+        paneRef={paneRef}
+        isOpen={!!selectedId}
+        backLink={<NotificationsBackLink to='/notifications' label='Notifications' />}
+        hint={<NotificationsHotkeyHint listName='notifications' />}
+        emptyState={
+          isCaughtUp ? (
+            <NotificationsCaughtUp viewerRef={viewer} />
+          ) : (
+            isPickPromptShown && <NotificationsPickPrompt />
+          )
+        }
       >
-        {selectedId ? (
-          <>
-            <NotificationsBackLink />
-            <div className='mx-auto flex w-full max-w-180 flex-1 flex-col px-4 sidebar-left:px-8 pt-6 sidebar-left:pt-8 pb-12 sidebar-left:pb-16'>
-              {leftTeamNotificationIds.has(selectedId) ? (
-                <NotificationPaneNotFound />
-              ) : (
-                <NotificationDetailPaneRoot
-                  key={selectedId}
-                  notificationId={selectedId}
-                  burst={selectedBurst}
-                />
-              )}
-              <NotificationsHotkeyHint />
-            </div>
-          </>
-        ) : isCaughtUp ? (
-          <NotificationsCaughtUp viewerRef={viewer} />
-        ) : (
-          isPickPromptShown && <NotificationsPickPrompt />
-        )}
-      </div>
+        {selectedId &&
+          (leftTeamNotificationIds.has(selectedId) ? (
+            <NotificationPaneNotFound />
+          ) : (
+            <NotificationDetailPaneRoot
+              key={selectedId}
+              notificationId={selectedId}
+              burst={selectedBurst}
+            />
+          ))}
+      </NotificationsDetailColumn>
     </div>
   )
 }

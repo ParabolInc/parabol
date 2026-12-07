@@ -1,4 +1,5 @@
 import getSelectedBurstRow from '../getSelectedBurstRow'
+import type {HistoryRow} from '../history/HistoryRow'
 import makeInboxNotification from './makeInboxNotification'
 
 const designResearchOps = {
@@ -35,4 +36,42 @@ test('a link to an id in no row keeps that id, with no burst', () => {
 
 test('nothing selected stands for no row', () => {
   expect(getSelectedBurstRow(inboxRows, null)).toEqual({selectedRowId: null, selectedBurst: null})
+})
+
+const historyRows: HistoryRow[] = [
+  {
+    kind: 'meeting',
+    id: 'event1',
+    createdAt: '2026-12-04T11:00:00.000Z',
+    burstCandidate: null,
+    burst: null,
+    scope: {kind: 'team', option: {id: 'team1', name: 'C Team'}},
+    timelineEventRef: Object.assign(
+      {
+        ' $fragmentSpreads': {
+          TimelineEvent_timelineEvent: true,
+          HistoryMeetingRow_timelineEvent: true
+        }
+      } as const,
+      {id: 'event1'}
+    )
+  },
+  {...makeInboxNotification('k1', 'READ', {burst: designResearchOps}), kind: 'notification'}
+]
+
+test.each(['k1', 'k3'])(
+  'in History a link to burst member %s stands for its burst row',
+  (selectedId) => {
+    expect(getSelectedBurstRow(historyRows, selectedId)).toEqual({
+      selectedRowId: 'k1',
+      selectedBurst: designResearchOps
+    })
+  }
+)
+
+test('in History a meeting stands for its own row, with no burst', () => {
+  expect(getSelectedBurstRow(historyRows, 'event1')).toEqual({
+    selectedRowId: 'event1',
+    selectedBurst: null
+  })
 })

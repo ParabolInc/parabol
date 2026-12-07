@@ -1,9 +1,13 @@
 import DetailPaneMessage from '../../../components/DetailPaneMessage'
 import centredPaneMessageClassName from './centredPaneMessageClassName'
 
-const NotificationPaneNotFound = () => (
+interface Props {
+  message?: string
+}
+
+const NotificationPaneNotFound = ({message = 'That notification was not found.'}: Props) => (
   <div className={centredPaneMessageClassName}>
-    <DetailPaneMessage message='That notification was not found.' />
+    <DetailPaneMessage message={message} />
   </div>
 )
 

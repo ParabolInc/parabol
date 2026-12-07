@@ -23,12 +23,18 @@ afterEach(() => {
   container.remove()
 })
 
-test('tells the viewer to press J and K, each key in a kbd, hidden below md and centred with a pane message', () => {
-  act(() => root.render(<NotificationsHotkeyHint />))
-  const hint = container.firstElementChild!
-  expect(hint.textContent).toBe('Press J and K to move through notifications.')
-  expect(hint.className).toBe('mt-6 hidden text-fg-muted text-xs md:mb-auto md:block')
-  const keys = Array.from(hint.querySelectorAll('kbd'))
-  expect(keys.map(({textContent}) => textContent)).toEqual(['J', 'K'])
-  expect(keys.map(({className}) => className)).toEqual([kbdClassName, kbdClassName])
-})
+test.each([
+  {listName: 'notifications', line: 'Press J and K to move through notifications.'},
+  {listName: 'History', line: 'Press J and K to move through History.'}
+] as const)(
+  'tells the viewer to press J and K through $listName, each key in a kbd, hidden below md and centred with a pane message',
+  ({listName, line}) => {
+    act(() => root.render(<NotificationsHotkeyHint listName={listName} />))
+    const hint = container.firstElementChild!
+    expect(hint.textContent).toBe(line)
+    expect(hint.className).toBe('mt-6 hidden text-fg-muted text-xs md:mb-auto md:block')
+    const keys = Array.from(hint.querySelectorAll('kbd'))
+    expect(keys.map(({textContent}) => textContent)).toEqual(['J', 'K'])
+    expect(keys.map(({className}) => className)).toEqual([kbdClassName, kbdClassName])
+  }
+)
