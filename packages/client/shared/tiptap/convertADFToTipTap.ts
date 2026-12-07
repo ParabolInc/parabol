@@ -133,7 +133,10 @@ function transformInlineContent(nodes?: AdfNode[]): TipTapTextNode[] {
 // Block node transformer
 // ---------------------------------------------------------------------------
 
-function transformNode(node: AdfNode): TipTapContentNode | TipTapContentNode[] | null {
+function transformNode(
+  node: AdfNode,
+  unsupportedTypes: Set<string>
+): TipTapContentNode | TipTapContentNode[] | null {
   switch (node.type) {
     // -------------------------------------------------------------------------
     case 'paragraph':
@@ -189,7 +192,7 @@ function transformNode(node: AdfNode): TipTapContentNode | TipTapContentNode[] |
     case 'blockquote':
       return {
         type: 'blockquote',
-        content: transformChildren(node.content)
+        content: transformChildren(node.content, unsupportedTypes)
       }
 
     // -------------------------------------------------------------------------
@@ -216,7 +219,7 @@ function transformNode(node: AdfNode): TipTapContentNode | TipTapContentNode[] |
             type: (cell.type === 'tableHeader' ? 'tableHeader' : 'tableCell') as
               | 'tableHeader'
               | 'tableCell',
-            content: transformChildren(cell.content)
+            content: transformChildren(cell.content, unsupportedTypes)
           }))
         })) as any
       }
@@ -237,7 +240,7 @@ function transformNode(node: AdfNode): TipTapContentNode | TipTapContentNode[] |
           },
           {
             type: 'detailsContent',
-            content: transformChildren(node.content)
+            content: transformChildren(node.content, unsupportedTypes)
           }
         ]
       }
@@ -252,7 +255,7 @@ function transformNode(node: AdfNode): TipTapContentNode | TipTapContentNode[] |
     case 'panel':
       return {
         type: 'blockquote',
-        content: transformChildren(node.content)
+        content: transformChildren(node.content, unsupportedTypes)
       }
 
     // -------------------------------------------------------------------------
@@ -260,7 +263,7 @@ function transformNode(node: AdfNode): TipTapContentNode | TipTapContentNode[] |
     // wild) — wrap in a paragraph so the doc stays valid.
     // -------------------------------------------------------------------------
     case 'text':
-      return transformNode({type: 'paragraph', content: [node]})
+      return transformNode({type: 'paragraph', content: [node]}, unsupportedTypes)
 
     case 'hardBreak':
       return null // only meaningful inside inline content; drop at block level
@@ -280,8 +283,15 @@ function transformNode(node: AdfNode): TipTapContentNode | TipTapContentNode[] |
       }
     }
 
-    default:
-      throw new Error(`[convertADFToTipTap] Unsupported ADF node type: "${node.type}"`)
+    // Atlassian keeps adding node types, so an unknown one keeps whatever text it holds instead of failing the doc
+    default: {
+      unsupportedTypes.add(node.type)
+      if (node.content?.some((child) => child.type === 'text')) {
+        return transformNode({type: 'paragraph', content: node.content}, unsupportedTypes)
+      }
+      const children = transformChildren(node.content, unsupportedTypes)
+      return children.length > 0 ? children : null
+    }
   }
 }
 
@@ -293,10 +303,13 @@ function transformNode(node: AdfNode): TipTapContentNode | TipTapContentNode[] |
  * Transforms a list of ADF child nodes into TipTapContentNodes, flattening
  * any nodes that expand to multiple outputs (e.g. mediaGroup).
  */
-function transformChildren(nodes?: AdfNode[]): TipTapContentNode[] {
+function transformChildren(
+  nodes: AdfNode[] | undefined,
+  unsupportedTypes: Set<string>
+): TipTapContentNode[] {
   if (!nodes) return []
   return nodes.flatMap((n) => {
-    const result = transformNode(n)
+    const result = transformNode(n, unsupportedTypes)
     if (!result) return []
     return Array.isArray(result) ? result : [result]
   })
@@ -373,10 +386,17 @@ function extractText(node: AdfNode): string {
  *
  * @param adf   - The root ADF document node (type: "doc").
  * @param title - The Jira issue `summary` field, used as the H1.
+ * @param onUnsupportedNodeType - Called once per node type the converter doesn't know, so it can be supported.
  */
-export function convertADFToTipTap(adf: AdfNode, title?: string): TipTapSerializedContent {
+export function convertADFToTipTap(
+  adf: AdfNode,
+  title?: string,
+  onUnsupportedNodeType?: (type: string) => void
+): TipTapSerializedContent {
   const inputNodes = adf.type === 'doc' ? (adf.content ?? []) : [adf]
-  const bodyNodes = transformChildren(inputNodes)
+  const unsupportedTypes = new Set<string>()
+  const bodyNodes = transformChildren(inputNodes, unsupportedTypes)
+  unsupportedTypes.forEach((type) => onUnsupportedNodeType?.(type))
 
   // Build the mandatory H1 from the title arg, the first heading in the body,
   // or an empty placeholder — in that order of preference.
