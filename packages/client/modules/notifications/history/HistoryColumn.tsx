@@ -1,30 +1,60 @@
+import {useRef} from 'react'
 import NotificationsTabs, {HISTORY_PANEL_ID, HISTORY_TAB_ID} from '../NotificationsTabs'
 import notificationsListColumnClassName from '../notificationsListColumnClassName'
 import notificationsListHeaderClassName from '../notificationsListHeaderClassName'
+import type {ScopeOptionsByKind} from '../scope/ScopeFilterValue'
+import HistoryFilterBar from './HistoryFilterBar'
 import HistoryList from './HistoryList'
+import type useHistoryFilters from './useHistoryFilters'
 import type useHistoryRows from './useHistoryRows'
 
 interface Props {
   historyRows: ReturnType<typeof useHistoryRows>
+  historyFilters: ReturnType<typeof useHistoryFilters>
+  scopeOptionsByKind: ScopeOptionsByKind
   unreadCount: number
   selectedRowId: string | null
   isWide: boolean
 }
 
-const HistoryColumn = ({historyRows, unreadCount, selectedRowId, isWide}: Props) => (
-  <section className={notificationsListColumnClassName(!!selectedRowId)}>
-    <div className={notificationsListHeaderClassName}>
-      <NotificationsTabs selectedTab='history' unreadCount={unreadCount} />
-    </div>
-    <div
-      role='tabpanel'
-      id={HISTORY_PANEL_ID}
-      aria-labelledby={HISTORY_TAB_ID}
-      className='min-h-0 flex-1 overflow-y-auto'
-    >
-      <HistoryList historyRows={historyRows} selectedId={selectedRowId} isWide={isWide} />
-    </div>
-  </section>
-)
+const HistoryColumn = (props: Props) => {
+  const {historyRows, historyFilters, scopeOptionsByKind, unreadCount, selectedRowId, isWide} =
+    props
+  const {scope, refineHistory, clearHistoryFilters} = historyFilters
+  const allPillRef = useRef<HTMLButtonElement>(null)
+  const clearFilters = () => {
+    allPillRef.current?.focus()
+    clearHistoryFilters()
+  }
+  return (
+    <section className={notificationsListColumnClassName(!!selectedRowId)}>
+      <div className={notificationsListHeaderClassName}>
+        <NotificationsTabs selectedTab='history' unreadCount={unreadCount} />
+      </div>
+      <HistoryFilterBar
+        scope={scope}
+        scopeOptionsByKind={scopeOptionsByKind}
+        rows={historyRows.rows}
+        allPillRef={allPillRef}
+        onRefineScope={refineHistory}
+      />
+      <div
+        role='tabpanel'
+        id={HISTORY_PANEL_ID}
+        aria-labelledby={HISTORY_TAB_ID}
+        className='min-h-0 flex-1 overflow-y-auto'
+      >
+        <HistoryList
+          key={scope.kind === 'all' ? 'all' : `${scope.kind}:${scope.id ?? ''}`}
+          historyRows={historyRows}
+          selectedId={selectedRowId}
+          isWide={isWide}
+          isFiltered={scope.kind !== 'all'}
+          onClearFilters={clearFilters}
+        />
+      </div>
+    </section>
+  )
+}
 
 export default HistoryColumn

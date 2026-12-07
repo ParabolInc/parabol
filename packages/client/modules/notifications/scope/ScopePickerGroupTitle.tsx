@@ -3,11 +3,14 @@ import type {ReactNode} from 'react'
 import menuSectionTitleClass from '../../../ui/Menu/menuSectionTitleClass'
 
 interface Props {
+  id: string
   children: ReactNode
 }
 
-const ScopePickerGroupTitle = ({children}: Props) => (
-  <DropdownMenu.Label className={menuSectionTitleClass}>{children}</DropdownMenu.Label>
+const ScopePickerGroupTitle = ({id, children}: Props) => (
+  <DropdownMenu.Label id={id} className={menuSectionTitleClass}>
+    {children}
+  </DropdownMenu.Label>
 )
 
 export default ScopePickerGroupTitle

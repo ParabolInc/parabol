@@ -391,6 +391,36 @@ test('grouped options get a title before each group in order, instead of the sin
   ])
 })
 
+const namedGroups = () =>
+  Array.from(menu()!.querySelectorAll<HTMLElement>('[role="group"][aria-labelledby]')).map(
+    (group) => ({
+      name: document.getElementById(group.getAttribute('aria-labelledby')!)?.textContent,
+      items: Array.from(group.querySelectorAll('[role="menuitemradio"]')).map(
+        (radio) => radio.textContent
+      )
+    })
+  )
+
+test('each group is a group named by its title, holding only its own items', async () => {
+  await mountMenu({kind: 'team', options: GROUPED_TEAMS, pickedId: null})
+  expect(namedGroups()).toEqual([
+    {name: 'Your teams', items: ['Draft team', 'Beta', 'Charlie', 'Delta']},
+    {name: 'Archived teams', items: ['Echo', 'Foxtrot', 'Golf']},
+    {name: 'Teams you left', items: ['Hotel', 'Raft crew']}
+  ])
+  await typeInSearch('ra')
+  expect(namedGroups()).toEqual([
+    {name: 'Your teams', items: ['Draft team']},
+    {name: 'Teams you left', items: ['Raft crew']}
+  ])
+})
+
+test('ungrouped options get no named group around them', async () => {
+  await mountMenu({kind: 'team', options: THREE_TEAMS, pickedId: null})
+  expect(menu()!.querySelectorAll('[role="group"]')).toHaveLength(1)
+  expect(menu()!.querySelector('[role="group"][aria-labelledby]')).toBeNull()
+})
+
 test('a search keeps the groups in order, titles only the groups that match, and Enter picks the first one shown', async () => {
   await mountMenu({kind: 'team', options: GROUPED_TEAMS, pickedId: null})
   await typeInSearch('ra')

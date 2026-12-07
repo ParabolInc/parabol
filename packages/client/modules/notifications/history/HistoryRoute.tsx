@@ -12,7 +12,7 @@ const HistoryRoute = () => {
   useQueryRefLease(queryRef)
   const query = usePreloadedQuery<HistoryRouteQuery>(
     graphql`
-      query HistoryRouteQuery($first: Int!, $after: String) {
+      query HistoryRouteQuery($first: Int!, $after: String, $scope: NotificationScopeInput) {
         ...useHistoryRows_query
         viewer {
           ...useIsNotificationsEnabled_viewer @relay(mask: false)

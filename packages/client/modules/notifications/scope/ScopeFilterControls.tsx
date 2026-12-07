@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {type Ref, useState} from 'react'
 import hasScopePicker from './hasScopePicker'
 import ScopeFilter from './ScopeFilter'
 import type {ScopeFilterValue, ScopeKind, ScopeOptionsByKind} from './ScopeFilterValue'
@@ -9,6 +9,8 @@ interface Props {
   scopeOptionsByKind: ScopeOptionsByKind
   onRefineScope: (scope: ScopeFilterValue) => void
   onPickerQueryChange?: (kind: ScopeKind, query: string) => void
+  scopeFilterClassName?: string
+  allPillRef?: Ref<HTMLButtonElement>
 }
 
 interface OpenPicker {
@@ -18,6 +20,7 @@ interface OpenPicker {
 
 const ScopeFilterControls = (props: Props) => {
   const {scope, scopeOptionsByKind, onRefineScope, onPickerQueryChange} = props
+  const {scopeFilterClassName, allPillRef} = props
   const [openPicker, setOpenPicker] = useState<OpenPicker | null>(null)
   const getPickerScope = (value: ScopeFilterValue) =>
     value.kind !== 'all' && hasScopePicker(value.kind, scopeOptionsByKind[value.kind])
@@ -32,7 +35,12 @@ const ScopeFilterControls = (props: Props) => {
   const pickerScope = getPickerScope(scope)
   return (
     <>
-      <ScopeFilter kind={scope.kind} onPickKind={pickKind} />
+      <ScopeFilter
+        kind={scope.kind}
+        onPickKind={pickKind}
+        className={scopeFilterClassName}
+        allPillRef={allPillRef}
+      />
       {pickerScope && (
         <ScopePicker
           kind={pickerScope.kind}

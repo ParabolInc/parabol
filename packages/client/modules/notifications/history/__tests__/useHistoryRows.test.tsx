@@ -166,11 +166,11 @@ const HistoryProbe = ({queryRef}: {queryRef: useHistoryRows_query$key}) => {
   return null
 }
 
-const renderHistory = async (environment: Environment) => {
+const renderHistory = async (environment: Environment, pageVariables = firstPageVariables) => {
   const queryData = await fetchQuery<HistoryListPaginationQueryTypes>(
     environment,
     HistoryListPaginationQuery,
-    firstPageVariables,
+    pageVariables,
     {fetchPolicy: 'store-or-network'}
   ).toPromise()
   if (!queryData) throw new Error('The first page is not in the store')
@@ -278,11 +278,37 @@ test('asks for the next page after the last cursor and keeps the list’s order'
   await renderHistory(environment)
   await act(async () => historyRowsResult.loadNext(50))
   expect(requestsSent).toEqual([
-    {name: 'HistoryListPaginationQuery', variables: {first: 50, after: lastCursorOnFirstPage}}
+    {
+      name: 'HistoryListPaginationQuery',
+      variables: {first: 50, after: lastCursorOnFirstPage, scope: null}
+    }
   ])
   expect(historyRowsResult.rows.map(({id}) => id)).toEqual(['event1', 'kicked1', 'kicked3'])
   expect(historyRowsResult.hasNext).toBe(false)
   expect(historyRowsResult.isLoadingNext).toBe(false)
+})
+
+test('a load scoped to a team and a bare load keep separate lists, and the next page keeps the scope', async () => {
+  const environment = createEnvironment()
+  seedFirstPage(environment)
+  const teamPageVariables = {first: 20, scope: {teamIds: ['team1']}}
+  environment.commitPayload(
+    createOperationDescriptor(HistoryListPaginationQuery, teamPageVariables),
+    makeHistoryPage([retroEvent], 1, true)
+  )
+  await renderHistory(environment, teamPageVariables)
+  expect(historyRowsResult.rows.map(({id}) => id)).toEqual(['event1'])
+  await act(async () => historyRowsResult.loadNext(50))
+  expect(requestsSent).toEqual([
+    {
+      name: 'HistoryListPaginationQuery',
+      variables: {first: 50, after: 'cursor1', scope: {teamIds: ['team1']}}
+    }
+  ])
+  expect(historyRowsResult.rows.map(({id}) => id)).toEqual(['event1', 'kicked3'])
+  await renderHistory(environment)
+  expect(historyRowsResult.rows.map(({id}) => id)).toEqual(['event1', 'kicked1'])
+  expect(historyRowsResult.hasNext).toBe(true)
 })
 
 test('keeps a meeting whose team did not resolve, with no scope option', async () => {

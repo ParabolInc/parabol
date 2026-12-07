@@ -69,15 +69,18 @@ const rowsAcrossDividers: HistoryRow[] = [
 
 const loadNext = jest.fn()
 
+const onClearFilters = jest.fn()
+
 const makeHistoryRows = (
   rows: readonly HistoryRow[],
-  hasNext: boolean
+  hasNext: boolean,
+  isLoadingNext = false
 ): ReturnType<typeof useHistoryRows> => ({
   rows,
   timelineEventRefsById: new Map(),
   leftTeamNotificationIds: new Set(),
   hasNext,
-  isLoadingNext: false,
+  isLoadingNext,
   loadNext
 })
 
@@ -98,6 +101,7 @@ beforeEach(() => {
   jest.useFakeTimers({now})
   observedSentinels.length = 0
   loadNext.mockClear()
+  onClearFilters.mockClear()
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -117,18 +121,29 @@ afterEach(async () => {
 interface RenderOptions {
   selectedId?: string | null
   hasNext?: boolean
+  isLoadingNext?: boolean
+  isFiltered?: boolean
 }
 
 const renderList = async (
   rows: readonly HistoryRow[],
-  {selectedId = null, hasNext = true}: RenderOptions = {}
+  {selectedId = null, hasNext = true, isLoadingNext = false, isFiltered = false}: RenderOptions = {}
 ) => {
   await act(async () =>
     root.render(
-      <HistoryList historyRows={makeHistoryRows(rows, hasNext)} selectedId={selectedId} isWide />
+      <HistoryList
+        historyRows={makeHistoryRows(rows, hasNext, isLoadingNext)}
+        selectedId={selectedId}
+        isWide
+        isFiltered={isFiltered}
+        onClearFilters={onClearFilters}
+      />
     )
   )
 }
+
+const buttonNamed = (name: string) =>
+  Array.from(container.querySelectorAll('button')).find(({textContent}) => textContent === name)
 
 test('draws the date dividers in order, each over its own rows', async () => {
   await renderList(rowsAcrossDividers)
@@ -180,4 +195,54 @@ test('reaching the bottom asks for the next 50', async () => {
   observedSentinels[0]!.reportVisible()
   expect(loadNext).toHaveBeenCalledTimes(1)
   expect(loadNext).toHaveBeenCalledWith(50)
+})
+
+test('filtered with nothing matching yet, a quiet Loading… line shows while more pages can load', async () => {
+  await renderList([], {hasNext: true, isFiltered: true})
+  expect(container.textContent).toBe('Loading…')
+  expect(observedSentinels).toHaveLength(1)
+})
+
+test('filtered with nothing matching and no more pages, Nothing in History matches offers Clear filters', async () => {
+  await renderList([], {hasNext: false, isFiltered: true})
+  expect(container.textContent).toBe('Nothing in History matchesClear filters')
+  await act(async () => buttonNamed('Clear filters')!.click())
+  expect(onClearFilters).toHaveBeenCalledTimes(1)
+  expect(buttonNamed('Look further back')).toBeUndefined()
+})
+
+const loadPageWithNoMatch = async (rows: readonly HistoryRow[]) => {
+  observedSentinels[0]!.reportVisible()
+  await renderList(rows, {isLoadingNext: true, isFiltered: true})
+  await renderList(rows, {isLoadingNext: false, isFiltered: true})
+}
+
+test('after three pages with no match, it stops, says so, and offers Look further back', async () => {
+  await renderList([], {isFiltered: true})
+  await loadPageWithNoMatch([])
+  await loadPageWithNoMatch([])
+  expect(container.textContent).toBe('Loading…')
+  await loadPageWithNoMatch([])
+  expect(loadNext).toHaveBeenCalledTimes(3)
+  expect(container.textContent).toBe('Nothing in History matchesClear filtersLook further back')
+  await act(async () => buttonNamed('Look further back')!.click())
+  expect(loadNext).toHaveBeenCalledTimes(4)
+  expect(loadNext).toHaveBeenLastCalledWith(50)
+  expect(buttonNamed('Look further back')).toBeUndefined()
+})
+
+test('rows that match stay above Look further back once loading stops', async () => {
+  const matchingRows = [makeMeetingRow('e1', '2026-11-22T10:00:00')]
+  await renderList(matchingRows, {isFiltered: true})
+  await loadPageWithNoMatch(matchingRows)
+  await loadPageWithNoMatch(matchingRows)
+  await loadPageWithNoMatch(matchingRows)
+  expect(container.querySelector('[data-row="e1"]')).not.toBeNull()
+  expect(container.textContent).not.toContain('Nothing in History matches')
+  expect(buttonNamed('Look further back')).toBeDefined()
+})
+
+test('unfiltered and empty with no more pages still says Nothing here yet', async () => {
+  await renderList([], {hasNext: false, isFiltered: false})
+  expect(container.textContent).toBe('Nothing here yet')
 })

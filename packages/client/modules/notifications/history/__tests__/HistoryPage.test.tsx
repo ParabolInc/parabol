@@ -1,4 +1,5 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
+import * as RadixTooltip from '@radix-ui/react-tooltip'
 import {RouterProvider} from '@tanstack/react-router'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
@@ -12,6 +13,7 @@ import sleep from '../../../../utils/sleep'
 import makeInboxNotification from '../../__tests__/makeInboxNotification'
 import pressLetterKey from '../../__tests__/pressLetterKey'
 import getNotificationRowElementId from '../../getNotificationRowElementId'
+import type {NotificationScope} from '../../getNotificationScope'
 import type {NotificationBurst} from '../../groupNotificationBursts'
 import NotificationsTabs, {HISTORY_TAB_ID} from '../../NotificationsTabs'
 import HistoryPage from '../HistoryPage'
@@ -63,13 +65,22 @@ jest.mock('../HistoryList', () => ({
   __esModule: true,
   default: ({
     historyRows,
-    selectedId
+    selectedId,
+    isFiltered,
+    onClearFilters
   }: {
     historyRows: {rows: readonly {id: string}[]}
     selectedId: string | null
+    isFiltered: boolean
+    onClearFilters: () => void
   }) => (
     <>
       History rows
+      {isFiltered && (
+        <button type='button' onClick={onClearFilters}>
+          Clear filters
+        </button>
+      )}
       {historyRows.rows.map(({id}) => (
         <a
           key={id}
@@ -100,7 +111,12 @@ jest.mock('../HistoryMeetingPane', () => ({
   }
 }))
 
-const viewerRef = {unreadNotificationCount: 3} as unknown as HistoryPage_viewer$key
+const viewerRef = {
+  unreadNotificationCount: 3,
+  organizations: [{id: 'o1', name: 'Acme'}],
+  historyTeams: [{id: 'team1', name: 'C Team', isArchived: false, isViewerOnTeam: true}],
+  historyPages: []
+} as unknown as HistoryPage_viewer$key
 const queryRef = {} as unknown as useHistoryRows_query$key
 
 const designResearchOps = {
@@ -207,7 +223,11 @@ const renderAt = async (initialEntry: string) => {
     initialEntry
   })
   await act(async () => {
-    root.render(<RouterProvider router={router} />)
+    root.render(
+      <RadixTooltip.Provider>
+        <RouterProvider router={router} />
+      </RadixTooltip.Provider>
+    )
     await sleep(10)
   })
   return {router}
@@ -601,4 +621,77 @@ test('at the wide layout the back link is hidden by its wrapper', async () => {
   await renderAt('/notifications/history?meeting=event1')
   const backLink = getPaneColumn().querySelector('a')!
   expect(backLink.parentElement!.className).toBe('sidebar-left:hidden px-4 pt-4')
+})
+
+const makeScopedNotificationRow = (id: string, scope: NotificationScope | null): HistoryRow => ({
+  ...makeInboxNotification(id, 'READ', {scope}),
+  kind: 'notification'
+})
+
+const historyAboutEveryKind = () =>
+  loadedHistory([
+    makeMeetingRow('event1'),
+    makeScopedNotificationRow('teamNote', {kind: 'team', option: {id: 'team2', name: 'Ops'}}),
+    makeScopedNotificationRow('pageNote', {kind: 'page', option: {id: 'p1', name: 'Roadmap'}}),
+    makeScopedNotificationRow('orgNote', {kind: 'organization', option: null}),
+    makeScopedNotificationRow('unscopedNote', null)
+  ])
+
+const getShownRowIds = () =>
+  Array.from(container.querySelectorAll('[role=tabpanel] a')).map(({textContent}) => textContent)
+
+test('the filter bar sits under the header, above the list', async () => {
+  await renderAt('/notifications/history')
+  const [header, filterBar, panel] = Array.from(getListColumn().children)
+  expect(header!.querySelector('[role=tablist]')).not.toBeNull()
+  expect(filterBar!.querySelector('[aria-label="Show items about"]')).not.toBeNull()
+  expect(panel!.getAttribute('role')).toBe('tabpanel')
+})
+
+test.each([
+  {
+    about: 'all',
+    search: '',
+    shownIds: ['event1', 'teamNote', 'pageNote', 'orgNote', 'unscopedNote']
+  },
+  {about: 'team', search: '?about=team', shownIds: ['event1', 'teamNote']},
+  {about: 'page', search: '?about=page', shownIds: ['pageNote']},
+  {about: 'organization', search: '?about=organization', shownIds: ['orgNote']}
+])('a kind with no id keeps only the rows about that kind ($about)', async ({search, shownIds}) => {
+  mockHistory.shownHistory = historyAboutEveryKind()
+  await renderAt(`/notifications/history${search}`)
+  expect(getShownRowIds()).toEqual(shownIds)
+})
+
+test('with an id the server already filtered, so every row passes untouched', async () => {
+  mockHistory.shownHistory = historyAboutEveryKind()
+  await renderAt('/notifications/history?about=team&teamId=team1')
+  expect(getShownRowIds()).toEqual(['event1', 'teamNote', 'pageNote', 'orgNote', 'unscopedNote'])
+})
+
+test('J moves only through the rows the kind keeps', async () => {
+  mockHistory.shownHistory = historyAboutEveryKind()
+  const {router} = await renderAt('/notifications/history?about=team&meeting=event1')
+  await pressLetterKey('j')
+  expect(router.state.location.search).toEqual({about: 'team', notification: 'teamNote'})
+  await pressLetterKey('j')
+  expect(router.state.location.search).toEqual({about: 'team', notification: 'teamNote'})
+})
+
+test('Clear filters returns to All, keeps the selection, and puts focus on the All pill', async () => {
+  mockHistory.shownHistory = historyAboutEveryKind()
+  const {router} = await renderAt('/notifications/history?about=page&notification=pageNote')
+  const clearButton = Array.from(container.querySelectorAll('button')).find(
+    ({textContent}) => textContent === 'Clear filters'
+  )!
+  await act(async () => {
+    clearButton.click()
+    await sleep(10)
+  })
+  expect(router.state.location.search).toEqual({notification: 'pageNote'})
+  expect(router.history.length).toBe(1)
+  const allPill = container.querySelector('[aria-label="Show items about"] button')!
+  expect(allPill.textContent).toBe('All')
+  expect(allPill.getAttribute('aria-pressed')).toBe('true')
+  expect(document.activeElement).toBe(allPill)
 })

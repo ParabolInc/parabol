@@ -11,13 +11,14 @@ type HistoryRouteLoaderDeps = RouteFunction<typeof notificationsHistoryRoute.opt
 
 const loadedQueryRef = {}
 
-const runLoader = (flagRead: unknown) => {
+const runLoader = (flagRead: unknown, deps: unknown = {scope: null}) => {
   const load = jest.fn(async () => loadedQueryRef)
   const fetchQuery = jest.fn(async () => flagRead)
   const {loader} = notificationsHistoryRoute.options
   if (typeof loader !== 'function') throw new Error('notificationsHistoryRoute has no loader')
   const loaderContext = {
-    context: {atmosphere: {fetchQuery}, queryRefs: {load}}
+    context: {atmosphere: {fetchQuery}, queryRefs: {load}},
+    deps
   } as unknown as Parameters<HistoryRouteLoader>[0]
   return {load, fetchQuery, loaderResult: loader(loaderContext)}
 }
@@ -42,8 +43,12 @@ test('starts its query in its route loader', async () => {
   const {load, fetchQuery, loaderResult} = runLoader(flagsOf(true))
   expect((await loaderResult).queryRef).toBe(loadedQueryRef)
   expect(load).toHaveBeenCalledTimes(1)
-  expect(load).toHaveBeenCalledWith(historyRouteQuery, {first: 50}, {fetchPolicy: 'network-only'})
-  expect(fetchQuery).toHaveBeenCalledWith(historyRouteQuery, {first: 50})
+  expect(load).toHaveBeenCalledWith(
+    historyRouteQuery,
+    {first: 50, scope: null},
+    {fetchPolicy: 'network-only'}
+  )
+  expect(fetchQuery).toHaveBeenCalledWith(historyRouteQuery, {first: 50, scope: null})
 })
 
 test('one flagged organization is enough', async () => {
@@ -74,13 +79,32 @@ const loaderDepsOf = (search: Record<string, unknown>) => {
   return loaderDeps({search} as unknown as Parameters<HistoryRouteLoaderDeps>[0])
 }
 
-test('nothing in the URL reloads the list yet', () => {
+test("moving the selection doesn't reload the list", () => {
   const unscopedDeps = loaderDepsOf({})
   expect(loaderDepsOf({notification: 'n1'})).toEqual(unscopedDeps)
   expect(loaderDepsOf({meeting: 'e1'})).toEqual(unscopedDeps)
-  expect(loaderDepsOf({about: 'team', teamId: 't1'})).toEqual(unscopedDeps)
   expect(notificationsHistoryRoute.options.staleTime).toBe(Number.POSITIVE_INFINITY)
   expect(notificationsHistoryRoute.options.pendingMs).toBe(Number.POSITIVE_INFINITY)
+})
+
+test("picking a kind with no id doesn't reload", () => {
+  expect(loaderDepsOf({about: 'team'})).toEqual(loaderDepsOf({}))
+  expect(loaderDepsOf({about: 'page', notification: 'n1'})).toEqual(loaderDepsOf({}))
+})
+
+test('a picked team reloads with that team only', () => {
+  expect(loaderDepsOf({about: 'team', teamId: 't1', orgId: 'o1'})).toEqual({
+    scope: {teamIds: ['t1']}
+  })
+  expect(loaderDepsOf({about: 'organization', orgId: 'o1'})).toEqual({scope: {orgIds: ['o1']}})
+  expect(loaderDepsOf({about: 'page', pageId: 'p1'})).toEqual({scope: {pageIds: ['p1']}})
+  expect(loaderDepsOf({about: 'team'})).toEqual({scope: null})
+  const {load} = runLoader(flagsOf(true), loaderDepsOf({about: 'team', teamId: 't1'}))
+  expect(load).toHaveBeenCalledWith(
+    historyRouteQuery,
+    {first: 50, scope: {teamIds: ['t1']}},
+    {fetchPolicy: 'network-only'}
+  )
 })
 
 test('reported under its own route', () => {

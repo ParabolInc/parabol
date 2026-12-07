@@ -1,5 +1,5 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
-import {type ChangeEvent, Fragment, forwardRef, type KeyboardEvent, useRef} from 'react'
+import {type ChangeEvent, forwardRef, type KeyboardEvent, useRef} from 'react'
 import {EmptyDropdownMenuItemLabel} from '../../../components/EmptyDropdownMenuItemLabel'
 import useSearchFilter from '../../../hooks/useSearchFilter'
 import {cn} from '../../../ui/cn'
@@ -12,8 +12,7 @@ import pickerMenuContentClassName from '../../../ui/Menu/pickerMenuContentClassN
 import useFocusAfterMenuAutoFocus from '../../../ui/Menu/useFocusAfterMenuAutoFocus'
 import orderScopeOptionsByGroup from './orderScopeOptionsByGroup'
 import type {ScopeKind, ScopeOption} from './ScopeFilterValue'
-import ScopePickerGroupTitle from './ScopePickerGroupTitle'
-import ScopePickerOption from './ScopePickerOption'
+import ScopePickerOptions from './ScopePickerOptions'
 import SCOPE_KIND_COPY from './scopeKindCopy'
 
 interface Props {
@@ -80,14 +79,7 @@ const ScopePickerMenu = forwardRef<HTMLDivElement, Props>((props, ref) => {
         {shownItems.length === 0 && (
           <EmptyDropdownMenuItemLabel>{noMatchLabel}</EmptyDropdownMenuItemLabel>
         )}
-        {shownItems.map((option, index) => (
-          <Fragment key={option.id}>
-            {option.group && option.group !== shownItems[index - 1]?.group && (
-              <ScopePickerGroupTitle>{option.group}</ScopePickerGroupTitle>
-            )}
-            <ScopePickerOption ref={index === 0 ? firstMatchRef : undefined} option={option} />
-          </Fragment>
-        ))}
+        <ScopePickerOptions options={shownItems} firstOptionRef={firstMatchRef} />
       </DropdownMenu.RadioGroup>
     </MenuContent>
   )

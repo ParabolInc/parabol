@@ -15,9 +15,11 @@ import getConnectionNodeIds from './getConnectionNodeIds'
 import listFragmentsMissingData from './listFragmentsMissingData'
 import recordErrorsBesidesUnsentSubscriptionFields from './recordErrorsBesidesUnsentSubscriptionFields'
 import seedHistoryPage, {
+  getTeamHistoryConnectionId,
   historyConnectionId,
   historyViewerId,
   lookUpHistoryPage,
+  lookUpTeamHistoryPage,
   readHistoryEdge,
   seededRetroEvent
 } from './seedHistoryPage'
@@ -177,6 +179,16 @@ const mentionInTeam2Meeting = {
   }
 }
 
+const promotionInOrg1 = {
+  __typename: 'NotifyPromoteToOrgLeader',
+  __isNotification: 'NotifyPromoteToOrgLeader',
+  id: 'notification-promotion',
+  type: 'PROMOTE_TO_BILLING_LEADER',
+  status: 'UNREAD',
+  createdAt: '2026-12-07T07:00:00.000Z',
+  organization: {id: 'org1', name: 'Acme', picture: null}
+}
+
 const createHistoryEnvironment = () => {
   const environment = new Environment({
     network: Network.create(async () => ({data: {}})),
@@ -271,6 +283,85 @@ describe('History', () => {
         fragmentsMissingData: [],
         insertedRow: {id: mentionInTeam2Meeting.id, type: 'RESPONSE_MENTIONED', status: 'UNREAD'}
       })
+      expect(otherErrors).toEqual([])
+    }
+  )
+
+  const createTeamHistoryEnvironment = (teamIds: string[]) => {
+    const environment = createHistoryEnvironment()
+    for (const teamId of teamIds) seedHistoryPage(environment, teamId)
+    return environment
+  }
+
+  const readTeamNodeIds = (environment: Environment, teamId: string) =>
+    getConnectionNodeIds(environment, getTeamHistoryConnectionId(teamId))
+
+  test.each(historySearches)(
+    'a removal from team t1 lands first in All and in t1, once, even when delivered twice, with $about',
+    ({search}) => {
+      window.history.replaceState(null, '', `/notifications/history${search}`)
+      const otherErrors = recordErrorsBesidesUnsentSubscriptionFields()
+      const environment = createTeamHistoryEnvironment(['t1', 't2'])
+      deliverNotification(environment, removalFromTeam1)
+      deliverNotification(environment, removalFromTeam1)
+      expect(getConnectionNodeIds(environment, historyConnectionId)).toEqual([
+        removalFromTeam1.id,
+        seededRetroEvent.id
+      ])
+      expect(readTeamNodeIds(environment, 't1')).toEqual([removalFromTeam1.id, seededRetroEvent.id])
+      expect(readTeamNodeIds(environment, 't2')).toEqual([seededRetroEvent.id])
+      const {isMissingData, historyNodes} = lookUpTeamHistoryPage(environment, 't1')
+      expect(isMissingData).toBe(false)
+      expect(listFragmentsMissingData(environment, historyNodes)).toEqual([])
+      expect(otherErrors).toEqual([])
+    }
+  )
+
+  test.each(historySearches)(
+    'a mention in a team t2 meeting lands in All and t2 through its meeting, never in t1, with $about',
+    ({search}) => {
+      window.history.replaceState(null, '', `/notifications/history${search}`)
+      const otherErrors = recordErrorsBesidesUnsentSubscriptionFields()
+      const environment = createTeamHistoryEnvironment(['t1', 't2'])
+      deliverNotification(environment, mentionInTeam2Meeting)
+      expect(getConnectionNodeIds(environment, historyConnectionId)).toEqual([
+        mentionInTeam2Meeting.id,
+        seededRetroEvent.id
+      ])
+      expect(readTeamNodeIds(environment, 't2')).toEqual([
+        mentionInTeam2Meeting.id,
+        seededRetroEvent.id
+      ])
+      expect(readTeamNodeIds(environment, 't1')).toEqual([seededRetroEvent.id])
+      expect(otherErrors).toEqual([])
+    }
+  )
+
+  test('a mention in a team t2 meeting lands in All only while only t1 is loaded', () => {
+    const otherErrors = recordErrorsBesidesUnsentSubscriptionFields()
+    const environment = createTeamHistoryEnvironment(['t1'])
+    deliverNotification(environment, mentionInTeam2Meeting)
+    expect(getConnectionNodeIds(environment, historyConnectionId)).toEqual([
+      mentionInTeam2Meeting.id,
+      seededRetroEvent.id
+    ])
+    expect(readTeamNodeIds(environment, 't1')).toEqual([seededRetroEvent.id])
+    expect(otherErrors).toEqual([])
+  })
+
+  test.each(historySearches)(
+    'a notification about no team lands in All only, with $about',
+    ({search}) => {
+      window.history.replaceState(null, '', `/notifications/history${search}`)
+      const otherErrors = recordErrorsBesidesUnsentSubscriptionFields()
+      const environment = createTeamHistoryEnvironment(['t1', 't2'])
+      deliverNotification(environment, promotionInOrg1)
+      expect(getConnectionNodeIds(environment, historyConnectionId)).toEqual([
+        promotionInOrg1.id,
+        seededRetroEvent.id
+      ])
+      expect(readTeamNodeIds(environment, 't1')).toEqual([seededRetroEvent.id])
+      expect(readTeamNodeIds(environment, 't2')).toEqual([seededRetroEvent.id])
       expect(otherErrors).toEqual([])
     }
   )

@@ -1,3 +1,4 @@
+import type {NotificationScope} from './getNotificationScope'
 import type {ScopeFilterValue} from './scope/ScopeFilterValue'
 import type {InboxNotification} from './useInboxNotifications'
 
@@ -6,7 +7,10 @@ export interface InboxFilters {
   scope: ScopeFilterValue
 }
 
-const isInScope = ({scope}: InboxNotification, scopeFilter: ScopeFilterValue) => {
+export const isInScope = (
+  {scope}: {scope: NotificationScope | null},
+  scopeFilter: ScopeFilterValue
+) => {
   if (scopeFilter.kind === 'all') return true
   if (scope?.kind !== scopeFilter.kind) return false
   return scopeFilter.id === null || scope.option?.id === scopeFilter.id

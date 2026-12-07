@@ -27,6 +27,7 @@ const InboxFilterPanel = (props: Props) => {
         scope={filters.scope}
         scopeOptionsByKind={scopeOptionsByKind}
         onRefineScope={(scope) => refineInbox({scope})}
+        scopeFilterClassName='mt-3'
       />
     </div>
   )

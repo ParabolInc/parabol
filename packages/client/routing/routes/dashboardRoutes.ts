@@ -27,7 +27,10 @@ import shareTopicModalQuery, {
 } from '../../__generated__/ShareTopicModalQuery.graphql'
 import getIsActivitiesEnabled from '../../modules/activities/getIsActivitiesEnabled'
 import getIsNotificationsEnabled from '../../modules/notifications/getIsNotificationsEnabled'
-import {HISTORY_FIRST} from '../../modules/notifications/history/historyQueryVariables'
+import {
+  getHistoryScopeVariables,
+  HISTORY_FIRST
+} from '../../modules/notifications/history/historyQueryVariables'
 import {getInboxReadAfter, INBOX_FIRST} from '../../modules/notifications/inboxQueryVariables'
 import findReportPin from '../../modules/reports/findReportPin'
 import loadReportPageQuery from '../../modules/reports/loadReportPageQuery'
@@ -124,9 +127,9 @@ export const notificationsRoute = createRoute({
 export const notificationsHistoryRoute = createRoute({
   getParentRoute: () => dashboardLayoutRoute,
   path: 'notifications/history',
-  loaderDeps: () => ({}),
-  loader: async ({context: {atmosphere, queryRefs}}) => {
-    const variables = {first: HISTORY_FIRST}
+  loaderDeps: ({search}) => getHistoryScopeVariables(search),
+  loader: async ({context: {atmosphere, queryRefs}, deps}) => {
+    const variables = {first: HISTORY_FIRST, scope: deps.scope}
     const queryRef = await queryRefs.load<HistoryRouteQuery>(historyRouteQuery, variables, {
       fetchPolicy: 'network-only'
     })
