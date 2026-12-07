@@ -268,6 +268,21 @@ type User {
   ): Notification
 
   """
+  The viewer's History, newest first: past meetings of the teams they are on, archived ones included, and their notifications, read or not. For the web app only
+  """
+  history(
+    """
+    How many to return, from 1 to 100
+    """
+    first: Int!
+
+    """
+    The endCursor of the page before
+    """
+    after: String
+  ): HistoryConnection!
+
+  """
   all the notifications for a single user
   """
   notifications(first: Int!, after: DateTime, types: [NotificationEnum!]): NotificationConnection!

@@ -1,3 +1,7 @@
+import type {Insertable} from 'kysely'
+import generateUID from '../generateUID'
+import getKysely from '../postgres/getKysely'
+import type {TimelineEvent} from '../postgres/types/pg'
 import {type Auth, send} from './notificationFixtures'
 
 type ConnectionPage = {
@@ -23,4 +27,28 @@ export const walk = async (
     after = pageInfo.endCursor
   }
   throw new Error('walk did not reach the last page in 20 pages')
+}
+
+type TimelineEventFixtureRow = Pick<Insertable<TimelineEvent>, 'createdAt'> &
+  Partial<Pick<Insertable<TimelineEvent>, 'id' | 'teamId' | 'orgId' | 'type' | 'isActive'>>
+
+export const insertTimelineEvents = async (
+  userId: string,
+  meetingId: string,
+  rows: TimelineEventFixtureRow[]
+) => {
+  const rowIds = rows.map((row) => row.id ?? generateUID())
+  await getKysely()
+    .insertInto('TimelineEvent')
+    .values(
+      rows.map((row, idx) => ({
+        type: 'TEAM_PROMPT_COMPLETE',
+        ...row,
+        id: rowIds[idx]!,
+        userId,
+        meetingId
+      }))
+    )
+    .execute()
+  return rowIds
 }
