@@ -356,26 +356,27 @@ test.each<[string, (viewer: TestUser) => Promise<string>]>([
   })
 })
 
-test.each([['history', 'history(first: 5) { edges { cursor } }']])(
-  "another person's %s is refused",
-  async (fieldName, selection) => {
-    const {owner, member, meetingId} = await setUpMentionTeam()
-    const [memberRowId] = await insertTimelineEvents(member.userId, meetingId, [
-      meetingRow(owner, '2026-11-29T12:00:00.000000Z')
-    ])
+test.each([
+  ['history', 'history(first: 5) { edges { cursor } }'],
+  ['historyTeams', 'historyTeams { id }'],
+  ['historyPages', 'historyPages(first: 5) { id }']
+])("another person's %s is refused", async (fieldName, selection) => {
+  const {owner, member, meetingId} = await setUpMentionTeam()
+  const [memberRowId] = await insertTimelineEvents(member.userId, meetingId, [
+    meetingRow(owner, '2026-11-29T12:00:00.000000Z')
+  ])
 
-    const {errors, data} = await sendPublic({
-      query: TEAMMATE_FIELD(selection),
-      variables: {teamId: owner.teamId},
-      cookie: owner.cookie
-    })
+  const {errors, data} = await sendPublic({
+    query: TEAMMATE_FIELD(selection),
+    variables: {teamId: owner.teamId},
+    cookie: owner.cookie
+  })
 
-    expect(errors).toHaveLength(1)
-    expect(errors[0]).toMatchObject({
-      message: 'Viewer is incorrect user',
-      extensions: {code: 'FORBIDDEN'}
-    })
-    expect(errors[0].path.at(-1)).toBe(fieldName)
-    expect(JSON.stringify(data)).not.toContain(memberRowId!)
-  }
-)
+  expect(errors).toHaveLength(1)
+  expect(errors[0]).toMatchObject({
+    message: 'Viewer is incorrect user',
+    extensions: {code: 'FORBIDDEN'}
+  })
+  expect(errors[0].path.at(-1)).toBe(fieldName)
+  expect(JSON.stringify(data)).not.toContain(memberRowId!)
+})
