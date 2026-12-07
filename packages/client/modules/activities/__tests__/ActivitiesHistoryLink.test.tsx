@@ -10,6 +10,20 @@ jest.mock('react-relay', () => ({
   useFragment: (_fragment: unknown, fragmentRef: unknown) => fragmentRef
 }))
 
+let consoleError: jest.SpyInstance
+
+beforeEach(() => {
+  consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
+})
+
+afterEach(() => {
+  try {
+    expect(consoleError.mock.calls).toEqual([])
+  } finally {
+    consoleError.mockRestore()
+  }
+})
+
 const makeViewerRef = (...organizationFlags: boolean[]) =>
   ({
     organizations: organizationFlags.map((isNotificationsEnabled, index) => ({

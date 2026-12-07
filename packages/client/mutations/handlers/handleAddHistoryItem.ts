@@ -12,6 +12,7 @@ const recordHistoryItemKind = (
   kindKey: HistoryItemKindKey,
   store: RecordSourceSelectorProxy
 ) => {
+  // Relay records abstract-type refinements on this type record. History reads `... on Notification` and `... on TimelineEvent`, so a typename it hasn't loaded needs both set.
   const typeRecordId = `${relayTypeRecordIdPrefix}${historyItem.getType()}`
   const typeRecord = store.get(typeRecordId) ?? store.create(typeRecordId, '__TypeSchema')
   for (const historyItemKindKey of historyItemKindKeys) {

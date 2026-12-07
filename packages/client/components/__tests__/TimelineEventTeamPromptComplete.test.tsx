@@ -1,6 +1,7 @@
 import '../../tiptap/extensions/__tests__/installHappyDom'
 import {act, type ReactNode} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
+import type {TimelineEventTeamPromptComplete_timelineEvent$key} from '../../__generated__/TimelineEventTeamPromptComplete_timelineEvent.graphql'
 import TimelineEventTeamPromptComplete from '../TimelineEventTeamPromptComplete'
 
 let mockTimelineEvent: object
@@ -22,18 +23,29 @@ jest.mock('../StyledLink', () => ({
   default: ({children}: {children: ReactNode}) => <a>{children}</a>
 }))
 
+const timelineEventRef: TimelineEventTeamPromptComplete_timelineEvent$key = {
+  ' $fragmentSpreads': {TimelineEventTeamPromptComplete_timelineEvent: true}
+}
+
 let root: Root
 let container: HTMLElement
+let consoleError: jest.SpyInstance
 
 beforeEach(() => {
+  consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
 })
 
 afterEach(() => {
-  act(() => root.unmount())
-  container.remove()
+  try {
+    act(() => root.unmount())
+    container.remove()
+    expect(consoleError.mock.calls).toEqual([])
+  } finally {
+    consoleError.mockRestore()
+  }
 })
 
 const render = (commentCount: number) => {
@@ -50,7 +62,7 @@ const render = (commentCount: number) => {
       summaryPageId: null
     }
   }
-  act(() => root.render(<TimelineEventTeamPromptComplete timelineEvent={{} as never} />))
+  act(() => root.render(<TimelineEventTeamPromptComplete timelineEvent={timelineEventRef} />))
 }
 
 test('the standup card counts comments as replies', () => {

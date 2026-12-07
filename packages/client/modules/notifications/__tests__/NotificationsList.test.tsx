@@ -96,6 +96,7 @@ interface RenderOptions {
   hasMoreThanCap?: boolean
   query?: string
   isFiltered?: boolean
+  initialEntry?: string
 }
 
 const onClearFilters = jest.fn()
@@ -106,7 +107,8 @@ const renderList = async ({
   isWide = false,
   hasMoreThanCap = false,
   query = '',
-  isFiltered = query !== ''
+  isFiltered = query !== '',
+  initialEntry = '/notifications'
 }: RenderOptions) => {
   listProps = {
     sections,
@@ -125,7 +127,7 @@ const renderList = async ({
     const listRouter = createTestRouter({
       routes: {'/notifications': null, '/notifications/history': null},
       rootComponent: ListUnderTest,
-      initialEntry: '/notifications'
+      initialEntry
     })
     router = listRouter
     await act(async () => {
@@ -254,7 +256,11 @@ test('offers Older items in History in the Read heading, to History with no para
 })
 
 test('Older items in History opens History without the Inbox’s search', async () => {
-  await renderList({sections: unreadAndReadSections})
+  await renderList({
+    sections: unreadAndReadSections,
+    initialEntry: '/notifications?about=team&teamId=t1'
+  })
+  expect(router!.state.location.search).toEqual({about: 'team', teamId: 't1'})
   await act(async () => {
     getOlderItemsLink()!.click()
     await sleep(10)

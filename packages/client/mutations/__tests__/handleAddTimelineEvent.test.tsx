@@ -28,6 +28,7 @@ import seedHistoryPage, {
   historyPageVariables,
   historyViewerId,
   lookUpHistoryPage,
+  readHistoryEdge,
   seededRetroEvent
 } from './seedHistoryPage'
 
@@ -131,15 +132,6 @@ const readMeTimelineEdges = (environment: Environment) => {
     const {__typename, cursor, node} = source.get(edgeId)!
     return {typename: __typename, cursor, nodeId: (node as {__ref: string}).__ref}
   })
-}
-
-const readHistoryEdge = (environment: Environment, nodeId: string) => {
-  const source = environment.getStore().getSource()
-  const edgeIds = (source.get(historyConnectionId)?.edges as {__refs: string[]}).__refs
-  const edge = edgeIds
-    .map((edgeId) => source.get(edgeId)!)
-    .find(({node}) => (node as {__ref: string}).__ref === nodeId)
-  return edge && {typename: edge.__typename, cursor: edge.cursor}
 }
 
 const readInsertedEventRow = (environment: Environment) => {

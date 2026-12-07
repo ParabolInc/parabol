@@ -56,6 +56,15 @@ export const lookUpHistoryPage = (environment: Environment) => {
   return {isMissingData, historyNodes: edges.map(({node}) => node)}
 }
 
+export const readHistoryEdge = (environment: Environment, nodeId: string) => {
+  const source = environment.getStore().getSource()
+  const edgeIds = (source.get(historyConnectionId)?.edges as {__refs: string[]}).__refs
+  const edge = edgeIds
+    .map((edgeId) => source.get(edgeId)!)
+    .find(({node}) => (node as {__ref: string}).__ref === nodeId)
+  return edge && {typename: edge.__typename, cursor: edge.cursor}
+}
+
 const seedHistoryPage = (environment: Environment) =>
   environment.commitPayload(historyPageOperation, {
     viewer: {

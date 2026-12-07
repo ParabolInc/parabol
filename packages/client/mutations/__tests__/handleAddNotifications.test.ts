@@ -18,6 +18,7 @@ import seedHistoryPage, {
   historyConnectionId,
   historyViewerId,
   lookUpHistoryPage,
+  readHistoryEdge,
   seededRetroEvent
 } from './seedHistoryPage'
 
@@ -198,15 +199,6 @@ const deliverNotification = (environment: Environment, notification: {id: string
   commitLocalUpdate(environment, (store) => {
     handleAddNotifications(store.get(notification.id)!, store)
   })
-}
-
-const readHistoryEdge = (environment: Environment, nodeId: string) => {
-  const source = environment.getStore().getSource()
-  const edgeIds = (source.get(historyConnectionId)?.edges as {__refs: string[]}).__refs
-  const edge = edgeIds
-    .map((edgeId) => source.get(edgeId)!)
-    .find(({node}) => (node as {__ref: string}).__ref === nodeId)
-  return edge && {typename: edge.__typename, cursor: edge.cursor}
 }
 
 const readInsertedNotificationRow = (environment: Environment) => {
