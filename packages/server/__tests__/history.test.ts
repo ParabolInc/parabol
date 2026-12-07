@@ -6,6 +6,7 @@ import {createPage, sendPublic, signUp} from './common'
 import {createPersonalAccessToken} from './mcpClient'
 import {
   type Auth,
+  impersonationTokenFor,
   insertNotifications,
   removeFromEveryTeam,
   send,
@@ -103,7 +104,7 @@ const idsAmong = (data: HistoryData, insertedIds: string[]) =>
 const typenamesAmong = (data: HistoryData, insertedIds: string[]) =>
   nodesAmong(data, insertedIds).map(({__typename}) => __typename)
 
-const typenames = (data: HistoryData) => data.viewer.history.edges.map(({node}) => node!.__typename)
+const typenames = (data: HistoryData) => data.viewer.history.edges.map(({node}) => node?.__typename)
 
 const errorOf = async (user: TestUser, variables: Record<string, unknown>) =>
   (await sendPublic({query: HISTORY, variables, cookie: user.cookie})).errors?.[0]
@@ -118,11 +119,11 @@ test('meetings and notifications come back in one list, newest first', async () 
   const viewer = await signUp()
   const meetingId = await startTeamPrompt(viewer)
   const pageId = await createPage(viewer.cookie, viewer.teamId)
-  const [t600, t300] = await insertTimelineEvents(viewer.userId, meetingId, [
+  const meetingIds = await insertTimelineEvents(viewer.userId, meetingId, [
     meetingRow(viewer, '2026-11-29T12:00:00.600000Z'),
     meetingRow(viewer, '2026-11-29T12:00:00.300000Z')
   ])
-  const [n500, p200, n100] = await insertNotifications(viewer.userId, [
+  const notificationIds = await insertNotifications(viewer.userId, [
     {...archivedRow(viewer), createdAt: '2026-11-29T12:00:00.500000Z'},
     {
       type: 'PAGE_ACCESS_GRANTED',
@@ -133,12 +134,20 @@ test('meetings and notifications come back in one list, newest first', async () 
     },
     {...archivedRow(viewer), createdAt: '2026-11-29T12:00:00.100000Z'}
   ])
-  const inserted = [t600, n500, t300, p200, n100] as string[]
+  const [newerMeetingId, olderMeetingId] = meetingIds
+  const [newerArchivedId, pageAccessId, olderArchivedId] = notificationIds
+  const insertedIds = [...meetingIds, ...notificationIds]
 
   const firstPage = await historyOf(viewer)
 
-  expect(idsAmong(firstPage, inserted)).toEqual([t600, n500, t300, p200, n100])
-  expect(typenamesAmong(firstPage, inserted)).toEqual([
+  expect(idsAmong(firstPage, insertedIds)).toEqual([
+    newerMeetingId,
+    newerArchivedId,
+    olderMeetingId,
+    pageAccessId,
+    olderArchivedId
+  ])
+  expect(typenamesAmong(firstPage, insertedIds)).toEqual([
     'TimelineEventTeamPromptComplete',
     'NotifyTeamArchived',
     'TimelineEventTeamPromptComplete',
@@ -168,18 +177,20 @@ test('rows sharing one timestamp across both sources page by id with nothing ski
   const prefix = generateUID()
   const createdAt = '2026-11-29T12:00:00.500000Z'
   await insertTimelineEvents(viewer.userId, meetingId, [
-    {...meetingRow(viewer, createdAt), id: `${prefix}A`},
-    {...meetingRow(viewer, createdAt), id: `${prefix}c`}
+    {...meetingRow(viewer, createdAt), id: `${prefix}b`},
+    {...meetingRow(viewer, createdAt), id: `${prefix}D`},
+    {...meetingRow(viewer, createdAt), id: `${prefix}E`}
   ])
   await insertNotifications(viewer.userId, [
+    {...archivedRow(viewer), id: `${prefix}a`, createdAt},
     {...archivedRow(viewer), id: `${prefix}B`, createdAt},
-    {...archivedRow(viewer), id: `${prefix}a`, createdAt}
+    {...archivedRow(viewer), id: `${prefix}C`, createdAt}
   ])
-  const expected = [`${prefix}c`, `${prefix}a`, `${prefix}B`, `${prefix}A`]
+  const idsNewestFirst = ['b', 'a', 'E', 'D', 'C', 'B'].map((suffix) => `${prefix}${suffix}`)
 
   for (const pageSize of [1, 2, 3]) {
     const walkedIds = await walk(HISTORY, 'history', {cookie: viewer.cookie}, {}, pageSize)
-    expect(walkedIds.filter((id) => expected.includes(id))).toEqual(expected)
+    expect(walkedIds.filter((id) => idsNewestFirst.includes(id))).toEqual(idsNewestFirst)
   }
 })
 
@@ -264,6 +275,28 @@ test('someone who left every team still sees their notifications', async () => {
   const viewerHistory = await historyOf(viewer, {}, {bearerToken: await tokenFor(viewer.userId)})
 
   expect(idsAmong(viewerHistory, [kickedOutId!, timelineId!])).toEqual([kickedOutId])
+})
+
+test("an impersonation token reads the person's History", async () => {
+  const viewer = await signUp()
+  const meetingId = await startTeamPrompt(viewer)
+  const meetingIds = await insertTimelineEvents(viewer.userId, meetingId, [
+    meetingRow(viewer, '2026-11-29T12:00:00.200000Z')
+  ])
+  const notificationIds = await insertNotifications(viewer.userId, [
+    {...archivedRow(viewer), createdAt: '2026-11-29T12:00:00.100000Z'}
+  ])
+  const insertedIds = [...meetingIds, ...notificationIds]
+
+  const impersonatedHistory = await historyOf(
+    viewer,
+    {},
+    {bearerToken: await impersonationTokenFor(viewer.userId)}
+  )
+  const ownHistory = await historyOf(viewer, {}, {bearerToken: await tokenFor(viewer.userId)})
+
+  expect(idsAmong(impersonatedHistory, insertedIds)).toEqual(insertedIds)
+  expect(idsAmong(impersonatedHistory, insertedIds)).toEqual(idsAmong(ownHistory, insertedIds))
 })
 
 test('timeline is unchanged', async () => {

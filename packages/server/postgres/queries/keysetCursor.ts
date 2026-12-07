@@ -23,7 +23,7 @@ export const keysetCreatedAt = (createdAt: KeysetColumn) =>
 export const keysetId = (id: KeysetColumn) => sql<string>`${id} COLLATE "C"`
 
 export const isBeforeKeyset = (createdAt: KeysetColumn, id: KeysetColumn, cursor: KeysetCursor) =>
-  sql<SqlBool>`(${createdAt}, ${id} COLLATE "C") < (${cursor.createdAt}::timestamptz, ${cursor.id})`
+  sql<SqlBool>`(${createdAt}, ${keysetId(id)}) < (${cursor.createdAt}::timestamptz, ${cursor.id})`
 
 export const encodeKeysetCursor = (createdAt: string, id: string) =>
   btoa(JSON.stringify({createdAt, id}))

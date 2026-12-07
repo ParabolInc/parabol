@@ -268,7 +268,7 @@ type User {
   ): Notification
 
   """
-  The viewer's History, newest first: past meetings of the teams they are on, archived ones included, and their notifications, read or not. For the web app only
+  The viewer's History, newest first: past meetings of the teams they are on, archived teams included, and their notifications, read or not. For the web app only
   """
   history(
     """

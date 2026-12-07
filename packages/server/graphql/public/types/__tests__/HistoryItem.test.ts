@@ -40,7 +40,7 @@ const interfaceNamesOf = (kind: Kind.OBJECT_TYPE_DEFINITION | Kind.INTERFACE_TYP
     if (definition.kind !== kind) return
     namesByType.set(
       definition.name.value,
-      (definition.interfaces ?? []).map((implemented) => implemented.name.value)
+      (definition.interfaces ?? []).map((implementedInterface) => implementedInterface.name.value)
     )
   })
   return namesByType
@@ -87,7 +87,7 @@ test.each(implementersOf('Notification'))(
     expect(await resolve({type, status: 'UNREAD', historySource: 'notification'})).toBe(typename)
     expect(await isTypeOf(typename, {type})).toBe(true)
     expect(interfacesOf(typename)).toEqual(
-      expect.arrayContaining([...MASTER_INTERFACES[typename]!, 'HistoryItem'])
+      expect.arrayContaining([...(MASTER_INTERFACES[typename] ?? ['Notification']), 'HistoryItem'])
     )
   }
 )
