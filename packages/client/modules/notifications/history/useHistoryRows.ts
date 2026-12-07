@@ -46,7 +46,6 @@ const useHistoryRows = (queryRef: useHistoryRows_query$key) => {
             @connection(key: "HistoryList_history", filters: []) {
             edges {
               node {
-                __typename
                 id
                 createdAt
                 ... on Notification {
@@ -57,7 +56,6 @@ const useHistoryRows = (queryRef: useHistoryRows_query$key) => {
                 }
                 ... on TimelineEvent {
                   isActive
-                  teamId
                   eventTeam: team {
                     id
                     name
@@ -80,7 +78,7 @@ const useHistoryRows = (queryRef: useHistoryRows_query$key) => {
   const {rows, timelineEventRefsById, leftTeamNotificationIds} = useMemo((): LoadedHistory => {
     const unburstedRows: HistoryRow[] = []
     const eventRefsById = new Map<string, TimelineEvent_timelineEvent$key>()
-    const leftNotificationIds = new Set<string>()
+    const leftTeamNotificationIds = new Set<string>()
     for (const {node} of historyConnection.edges) {
       if (!node) continue
       if (isTimelineEventNode(node)) {
@@ -97,7 +95,7 @@ const useHistoryRows = (queryRef: useHistoryRows_query$key) => {
         })
       } else if (isNotificationNode(node)) {
         const listing = listNotificationNode(node, viewerTeamIds)
-        if (listing.kind === 'leftTeam') leftNotificationIds.add(listing.id)
+        if (listing.kind === 'leftTeam') leftTeamNotificationIds.add(listing.id)
         if (listing.kind === 'listed') {
           unburstedRows.push({...listing.notification, kind: 'notification'})
         }
@@ -106,7 +104,7 @@ const useHistoryRows = (queryRef: useHistoryRows_query$key) => {
     return {
       rows: groupNotificationBursts<HistoryNotificationRow, HistoryMeetingRowData>(unburstedRows),
       timelineEventRefsById: eventRefsById,
-      leftTeamNotificationIds: leftNotificationIds
+      leftTeamNotificationIds
     }
   }, [historyConnection.edges, viewerTeamIds])
   return {rows, timelineEventRefsById, leftTeamNotificationIds, hasNext, isLoadingNext, loadNext}

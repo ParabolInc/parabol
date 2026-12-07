@@ -29,12 +29,13 @@ const makeNode = (
   ' $fragmentSpreads': fragmentSpreads
 })
 
-const kickedOutOfPlatform = makeNode('KICKED_OUT', {
+const removalFromPlatformFacetFields = {
   __typename: 'NotifyKickedOut',
   evictor: {id: 'user2', preferredName: 'Dana Lee'},
   organization: {id: 'org2', name: 'Globex'},
   team: {id: 'team2', name: 'Platform'}
-})
+}
+const removalFromPlatform = makeNode('KICKED_OUT', removalFromPlatformFacetFields)
 
 const discussionMentionedInTeam = (teamId: string) =>
   makeNode('DISCUSSION_MENTIONED', {
@@ -46,7 +47,7 @@ const discussionMentionedInTeam = (teamId: string) =>
 const noTeams: ReadonlySet<string> = new Set()
 
 test('lists a shown type with its facets', () => {
-  expect(listNotificationNode(kickedOutOfPlatform, noTeams)).toEqual({
+  expect(listNotificationNode(removalFromPlatform, noTeams)).toEqual({
     kind: 'listed',
     notification: {
       id: 'n1',
@@ -61,13 +62,13 @@ test('lists a shown type with its facets', () => {
         teamName: 'Platform'
       },
       burst: null,
-      notificationRef: kickedOutOfPlatform
+      notificationRef: removalFromPlatform
     }
   })
 })
 
 test('carries the status the notification has', () => {
-  const readRemoval = makeNode('KICKED_OUT', kickedOutOfPlatform, 'READ')
+  const readRemoval = makeNode('KICKED_OUT', removalFromPlatformFacetFields, 'READ')
   expect(listNotificationNode(readRemoval, noTeams)).toMatchObject({
     kind: 'listed',
     notification: {status: 'READ'}

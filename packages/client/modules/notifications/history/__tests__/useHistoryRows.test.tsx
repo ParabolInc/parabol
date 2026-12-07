@@ -31,16 +31,20 @@ const viewerId = 'user1'
 const firstPageVariables = {first: 20}
 const firstPageOperation = createOperationDescriptor(HistoryListPaginationQuery, firstPageVariables)
 
-const makeRetroEvent = (id: string, createdAt: string, isActive: boolean) => ({
+const makeRetroEvent = (
+  id: string,
+  createdAt: string,
+  isActive: boolean,
+  team: {id: string; name: string} | null = {id: 'team1', name: 'C Team'}
+) => ({
   __typename: 'TimelineEventCompletedRetroMeeting',
   __isTimelineEvent: 'TimelineEventCompletedRetroMeeting',
   id,
   createdAt,
   type: 'retroComplete',
   isActive,
-  teamId: 'team1',
-  eventTeam: {id: 'team1', name: 'C Team'},
-  team: {id: 'team1', name: 'C Team'},
+  eventTeam: team,
+  team,
   meeting: {
     id: `meeting-${id}`,
     name: 'Sprint 42 Retro',
@@ -84,14 +88,14 @@ const makeResponseMentioned = (id: string, createdAt: string, teamId: string) =>
 
 const retroEvent = makeRetroEvent('event1', '2026-12-03T10:00:00.000Z', true)
 const archivedRetroEvent = makeRetroEvent('event2', '2026-12-02T10:00:00.000Z', false)
-const kickedOutFromDesign = makeKickedOut('kicked1', '2026-12-03T09:00:30.000Z', 'user2', 'Design')
-const kickedOutFromResearch = makeKickedOut(
+const removalFromDesign = makeKickedOut('kicked1', '2026-12-03T09:00:30.000Z', 'user2', 'Design')
+const removalFromResearch = makeKickedOut(
   'kicked2',
   '2026-12-03T09:00:00.000Z',
   'user2',
   'Research'
 )
-const mentioned = {
+const hiddenMention = {
   __typename: 'NotifyMentioned',
   __isNotification: 'NotifyMentioned',
   id: 'mentioned1',
@@ -106,23 +110,14 @@ const responseMentionedInLeftTeam = makeResponseMentioned(
   '2026-12-03T07:00:00.000Z',
   'team-left'
 )
-const eventWithoutTeam = {
-  __typename: 'TimelineEventJoinedParabol',
-  __isTimelineEvent: 'TimelineEventJoinedParabol',
-  id: 'event3',
-  createdAt: '2026-12-01T10:00:00.000Z',
-  type: 'joinedParabol',
-  isActive: true,
-  teamId: null,
-  eventTeam: null
-}
-const kickedOutByStranger = makeKickedOut('kicked3', '2026-11-30T09:00:00.000Z', 'user9', 'Ops')
+const retroEventWithoutTeam = makeRetroEvent('event3', '2026-12-01T10:00:00.000Z', true, null)
+const removalByStranger = makeKickedOut('kicked3', '2026-11-30T09:00:00.000Z', 'user9', 'Ops')
 
 const firstPageNodes = [
   retroEvent,
-  kickedOutFromDesign,
-  kickedOutFromResearch,
-  mentioned,
+  removalFromDesign,
+  removalFromResearch,
+  hiddenMention,
   responseMentionedInLeftTeam,
   archivedRetroEvent,
   null
@@ -151,7 +146,7 @@ const createEnvironment = () =>
     network: Network.create(async (params: RequestParameters, variables: Variables) => {
       requestsSent.push({name: params.name, variables})
       return {
-        data: makeHistoryPage([kickedOutByStranger], firstPageNodes.length + 1, false)
+        data: makeHistoryPage([removalByStranger], firstPageNodes.length + 1, false)
       }
     }),
     store: new Store(new RecordSource())
@@ -208,6 +203,7 @@ afterEach(async () => {
   await unmountDroppingRelayCleanupTimer()
   container.remove()
   jest.restoreAllMocks()
+  expect(consoleErrors).toEqual([])
 })
 
 afterAll(async () => {
@@ -258,7 +254,6 @@ test('reads a page as a meeting row then a burst, dropping what History does not
   expect(historyRowsResult.leftTeamNotificationIds).toEqual(new Set(['mentioned2']))
   expect(historyRowsResult.hasNext).toBe(true)
   expect(historyRowsResult.isLoadingNext).toBe(false)
-  expect(consoleErrors).toEqual([])
 })
 
 test('keeps every loaded meeting for its pane, an archived one included', async () => {
@@ -287,16 +282,14 @@ test('asks for the next page after the last cursor and keeps the list’s order'
   expect(historyRowsResult.rows.map(({id}) => id)).toEqual(['event1', 'kicked1', 'kicked3'])
   expect(historyRowsResult.hasNext).toBe(false)
   expect(historyRowsResult.isLoadingNext).toBe(false)
-  expect(consoleErrors).toEqual([])
 })
 
 test('keeps a meeting whose team did not resolve, with no scope option', async () => {
   const environment = createEnvironment()
-  seedFirstPage(environment, [eventWithoutTeam])
+  seedFirstPage(environment, [retroEventWithoutTeam])
   await renderHistory(environment)
   const {meetingRows} = readRowsByKind()
   expect(meetingRows.map(({id, scope}) => ({id, scope}))).toEqual([
     {id: 'event3', scope: {kind: 'team', option: null}}
   ])
-  expect(consoleErrors).toEqual([])
 })
