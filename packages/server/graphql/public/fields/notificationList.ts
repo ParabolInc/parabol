@@ -1,8 +1,6 @@
 import {GraphQLError} from 'graphql'
 import {sql} from 'kysely'
-import isNotificationInScope, {
-  type NotificationScope
-} from '../../../postgres/isNotificationInScope'
+import isNotificationInScope, {toNotificationScope} from '../../../postgres/isNotificationInScope'
 import isNotificationVisible from '../../../postgres/isNotificationVisible'
 import {
   decodeKeysetCursor,
@@ -13,11 +11,14 @@ import {
 } from '../../../postgres/queries/keysetCursor'
 import {selectNotifications} from '../../../postgres/select'
 import {getUserId} from '../../../utils/authorization'
-import {CipherId} from '../../../utils/CipherId'
 import type {UserResolvers} from '../resolverTypes'
 
 const NOTIFICATION_LIST_MAX_FIRST = 500
-const NOTIFICATION_LIST_MAX_FILTER_IDS = 100
+const NOTIFICATION_LIST_SCOPE_ARG_NAMES = {
+  teamIds: 'teamIds',
+  orgIds: 'orgIds',
+  pageIds: 'pageIds'
+}
 
 const decodeAfter = (after: string | null | undefined) => {
   if (after === null || after === undefined) return null
@@ -28,34 +29,6 @@ const decodeAfter = (after: string | null | undefined) => {
     })
   }
   return afterCursor
-}
-
-const getNotificationScope = (
-  teamIds: string[] | null | undefined,
-  orgIds: string[] | null | undefined,
-  pageIds: string[] | null | undefined
-): NotificationScope | null => {
-  const givenLists = [teamIds, orgIds, pageIds].filter((ids) => !!ids)
-  if (givenLists.length > 1) {
-    throw new GraphQLError('Filter by teamIds, orgIds or pageIds, not more than one', {
-      extensions: {code: 'BAD_USER_INPUT'}
-    })
-  }
-  if (givenLists.some((ids) => ids.length > NOTIFICATION_LIST_MAX_FILTER_IDS)) {
-    throw new GraphQLError(
-      `teamIds, orgIds and pageIds take at most ${NOTIFICATION_LIST_MAX_FILTER_IDS} ids`,
-      {extensions: {code: 'BAD_USER_INPUT'}}
-    )
-  }
-  if ([teamIds, orgIds].some((ids) => ids?.some((id) => id.includes('\u0000')))) {
-    throw new GraphQLError('An id contains an invalid character', {
-      extensions: {code: 'BAD_USER_INPUT'}
-    })
-  }
-  if (teamIds) return {teamIds}
-  if (orgIds) return {orgIds}
-  if (pageIds) return {pageIds: pageIds.map((pageId) => CipherId.fromClient(pageId)[0])}
-  return null
 }
 
 export const notificationList: NonNullable<UserResolvers['notificationList']> = async (
@@ -69,7 +42,7 @@ export const notificationList: NonNullable<UserResolvers['notificationList']> = 
     })
   }
   const afterCursor = decodeAfter(after)
-  const scope = getNotificationScope(teamIds, orgIds, pageIds)
+  const scope = toNotificationScope({teamIds, orgIds, pageIds}, NOTIFICATION_LIST_SCOPE_ARG_NAMES)
   const rowsPlusOne = await selectNotifications()
     .where('userId', '=', getUserId(authToken))
     .where(isNotificationVisible(authToken.tms))

@@ -1,5 +1,6 @@
 import {GraphQLError} from 'graphql'
 import {sql} from 'kysely'
+import isNotificationInScope, {toNotificationScope} from '../../../postgres/isNotificationInScope'
 import isNotificationVisible from '../../../postgres/isNotificationVisible'
 import {
   decodeKeysetCursor,
@@ -26,7 +27,12 @@ export const HISTORY_MEETING_EVENT_TYPES = [
   'TEAM_HEALTH_COMPLETE'
 ] as const satisfies Timelineeventenum[]
 
+const HISTORY_SCOPE_ARG_NAMES = {orgIds: 'orgId', teamIds: 'teamId', pageIds: 'pageId'}
+
 type HistoryRow = HistoryItemSource & KeysetRow
+
+const toSingleIdList = (id: string | null | undefined) =>
+  id === null || id === undefined ? null : [id]
 
 const decodeAfter = (after: string | null | undefined) => {
   if (after === null || after === undefined) return null
@@ -41,7 +47,7 @@ const decodeAfter = (after: string | null | undefined) => {
 
 export const history: NonNullable<UserResolvers['history']> = async (
   _source,
-  {first, after},
+  {first, after, orgId, teamId, pageId},
   {authToken, dataLoader}
 ) => {
   if (first < 1 || first > HISTORY_MAX_FIRST) {
@@ -50,17 +56,30 @@ export const history: NonNullable<UserResolvers['history']> = async (
     })
   }
   const afterCursor = decodeAfter(after)
+  const scope = toNotificationScope(
+    {
+      orgIds: toSingleIdList(orgId),
+      teamIds: toSingleIdList(teamId),
+      pageIds: toSingleIdList(pageId)
+    },
+    HISTORY_SCOPE_ARG_NAMES
+  )
   const viewerId = getUserId(authToken)
   const teamMembers = await dataLoader.get('teamMembersByUserId').load(viewerId)
-  const teamIds = teamMembers.map(({teamId}) => teamId)
+  const memberTeamIds = teamMembers.map((teamMember) => teamMember.teamId)
+  const timelineTeamIds = !scope
+    ? memberTeamIds
+    : 'teamIds' in scope
+      ? memberTeamIds.filter((memberTeamId) => scope.teamIds.includes(memberTeamId))
+      : []
   const [timelineRows, notificationRows] = await Promise.all([
-    teamIds.length === 0
+    timelineTeamIds.length === 0
       ? []
       : selectTimelineEvent()
           .where('userId', '=', viewerId)
           .where('isActive', '=', true)
           .where('type', 'in', [...HISTORY_MEETING_EVENT_TYPES])
-          .where('teamId', 'in', teamIds)
+          .where('teamId', 'in', timelineTeamIds)
           .$if(!!afterCursor, (qb) =>
             qb.where(
               isBeforeKeyset(
@@ -78,6 +97,7 @@ export const history: NonNullable<UserResolvers['history']> = async (
     selectNotifications()
       .where('userId', '=', viewerId)
       .where(isNotificationVisible(authToken.tms))
+      .$if(!!scope, (qb) => qb.where(isNotificationInScope(scope!)))
       .$if(!!afterCursor, (qb) =>
         qb.where(
           isBeforeKeyset(

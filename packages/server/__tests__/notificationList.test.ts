@@ -2,12 +2,10 @@ import ms from 'ms'
 import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
 import {encodeKeysetCursor} from '../postgres/queries/keysetCursor'
-import {CipherId} from '../utils/CipherId'
-import {createPage, sendPublic, signUp} from './common'
+import {sendPublic, signUp} from './common'
 import {createPersonalAccessToken} from './mcpClient'
 import {
   impersonationTokenFor,
-  insertDomainJoinRequest,
   insertNotifications,
   LIMITED_TOKEN_ERROR,
   removeMember,
@@ -19,7 +17,7 @@ import {
   type TestUser,
   tokenFor
 } from './notificationFixtures'
-import {walk} from './scopedNotificationRows'
+import {setUpScopedRows, walk} from './scopedNotificationRows'
 
 afterAll(async () => {
   await getKysely().destroy()
@@ -394,102 +392,6 @@ const scopedIds = async (user: TestUser, variables: Record<string, unknown>) =>
   idsOf(
     await send(SCOPED_NOTIFICATION_LIST, {first: 500, ...variables}, {cookie: user.cookie})
   ).sort()
-
-const setUpScopedRows = async () => {
-  const viewer = await signUp()
-  const other = await signUp()
-  const meetingOnViewerTeam = await startTeamPrompt(viewer)
-  const pageId = await createPage(viewer.cookie, viewer.teamId)
-  const domain = `n3-${generateUID()}.test`.toLowerCase()
-  const pg = getKysely()
-  await pg
-    .updateTable('Organization')
-    .set({activeDomain: domain})
-    .where('id', '=', viewer.orgId)
-    .execute()
-  const {id: domainJoinRequestId} = await insertDomainJoinRequest(
-    other.userId,
-    domain,
-    new Date(Date.now() + ms('30d'))
-  )
-  const ago = (milliseconds: number) => new Date(Date.now() - milliseconds)
-  const [
-    meetingRow,
-    teamRow,
-    oldReadTeamRow,
-    otherTeamRow,
-    orgRow,
-    joinRequestRow,
-    pageRow,
-    promptRow
-  ] = await insertNotifications(viewer.userId, [
-    {
-      type: 'MEETING_STAGE_TIME_LIMIT_END',
-      meetingId: meetingOnViewerTeam,
-      status: 'UNREAD',
-      createdAt: ago(ms('1m'))
-    },
-    {
-      type: 'TEAM_ARCHIVED',
-      teamId: viewer.teamId,
-      archivorUserId: viewer.userId,
-      status: 'UNREAD',
-      createdAt: ago(ms('2m'))
-    },
-    {
-      type: 'TEAM_ARCHIVED',
-      teamId: viewer.teamId,
-      archivorUserId: viewer.userId,
-      status: 'READ',
-      createdAt: ago(ms('40d'))
-    },
-    {
-      type: 'KICKED_OUT',
-      teamId: other.teamId,
-      evictorUserId: other.userId,
-      createdAt: ago(ms('3m'))
-    },
-    {type: 'PROMOTE_TO_BILLING_LEADER', orgId: viewer.orgId, createdAt: ago(ms('4m'))},
-    {
-      type: 'REQUEST_TO_JOIN_ORG',
-      domainJoinRequestId,
-      email: other.email,
-      name: 'Other',
-      picture: 'https://example.com/other.png',
-      requestCreatedBy: other.userId,
-      createdAt: ago(ms('5m'))
-    },
-    {
-      type: 'PAGE_ACCESS_GRANTED',
-      pageId: CipherId.fromClient(pageId)[0],
-      ownerId: other.userId,
-      role: 'viewer',
-      createdAt: ago(ms('6m'))
-    },
-    {type: 'PROMPT_TO_JOIN_ORG', activeDomain: domain, createdAt: ago(ms('7m'))}
-  ])
-  await insertNotifications(other.userId, [
-    {type: 'TEAM_ARCHIVED', teamId: viewer.teamId, archivorUserId: other.userId},
-    {type: 'MEETING_STAGE_TIME_LIMIT_END', meetingId: meetingOnViewerTeam},
-    {type: 'PROMOTE_TO_BILLING_LEADER', orgId: viewer.orgId},
-    {type: 'PROMPT_TO_JOIN_ORG', activeDomain: domain}
-  ])
-  return {
-    viewer,
-    other,
-    pageId,
-    rows: {
-      meetingRow,
-      teamRow,
-      oldReadTeamRow,
-      otherTeamRow,
-      orgRow,
-      joinRequestRow,
-      pageRow,
-      promptRow
-    }
-  }
-}
 
 test("teamIds keeps the team's rows and its meetings' rows, and nobody else's", async () => {
   const {viewer, other, rows} = await setUpScopedRows()

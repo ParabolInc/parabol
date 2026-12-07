@@ -280,6 +280,21 @@ type User {
     The endCursor of the page before
     """
     after: String
+
+    """
+    Only notifications about this organization: billing and requests to join. Give at most one of orgId, teamId and pageId
+    """
+    orgId: ID
+
+    """
+    Only this team's past meetings and the notifications about it, the team's meetings included
+    """
+    teamId: ID
+
+    """
+    Only notifications about this Page
+    """
+    pageId: ID
   ): HistoryConnection!
 
   """
