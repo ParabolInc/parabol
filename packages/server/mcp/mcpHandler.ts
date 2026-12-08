@@ -1,6 +1,10 @@
 import type {HttpRequest, HttpResponse} from 'uWebSockets.js'
 import {STATUS_CODES} from 'node:http'
-import {WebStandardStreamableHTTPServerTransport} from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
+import {
+  createMcpHandler,
+  isLegacyRequest,
+  WebStandardStreamableHTTPServerTransport
+} from '@modelcontextprotocol/server'
 import {GraphQLError} from 'graphql'
 import appOrigin from '../appOrigin'
 import {getNewDataLoader} from '../dataloader/getNewDataLoader'
@@ -17,7 +21,8 @@ import getMCPToolset, {type MCPToolset} from './getMCPToolset'
 import type {MCPContext} from './MCPContext'
 
 const MAX_BODY_BYTES = 4 * 1024 * 1024
-const TRANSPORT_HEADERS = ['accept', 'content-type', 'mcp-protocol-version']
+const isTransportHeader = (name: string) =>
+  name === 'accept' || name === 'content-type' || name.startsWith('mcp-')
 const WWW_AUTHENTICATE = `Bearer resource_metadata="${appOrigin}/.well-known/oauth-protected-resource/mcp", scope="${Object.values(OAuthScopeEnum).join(' ')}"`
 
 const writeResponse = async (res: HttpResponse, response: Response) => {
@@ -55,7 +60,7 @@ const authenticate = async (
   }
 }
 
-const handleMCPRequest = async (context: MCPContext, toolset: MCPToolset, request: Request) => {
+const handleLegacyRequest = async (context: MCPContext, toolset: MCPToolset, request: Request) => {
   const server = createMCPServer(context, toolset)
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
@@ -69,6 +74,19 @@ const handleMCPRequest = async (context: MCPContext, toolset: MCPToolset, reques
   }
 }
 
+const handleMCPRequest = async (context: MCPContext, toolset: MCPToolset, request: Request) => {
+  if (await isLegacyRequest(request)) return handleLegacyRequest(context, toolset, request)
+  const handler = createMcpHandler(() => createMCPServer(context, toolset), {
+    legacy: 'reject',
+    responseMode: 'json'
+  })
+  try {
+    return await handler.fetch(request)
+  } finally {
+    await handler.close()
+  }
+}
+
 const mcpHandler = uWSAsyncHandler(async (res: HttpResponse, req: HttpRequest) => {
   const bearerToken = getBearerToken(req.getHeader('authorization'))
   if (!bearerToken) {
@@ -77,9 +95,8 @@ const mcpHandler = uWSAsyncHandler(async (res: HttpResponse, req: HttpRequest) =
   }
   const ip = uwsGetIP(res, req)
   const headers = new Headers()
-  TRANSPORT_HEADERS.forEach((name) => {
-    const value = req.getHeader(name)
-    if (value) headers.set(name, value)
+  req.forEach((name, value) => {
+    if (isTransportHeader(name)) headers.set(name, value)
   })
   const body = await parseBody({
     res,
@@ -118,7 +135,7 @@ export const mcpPreflightHandler = (res: HttpResponse) => {
   res.writeHeader('Access-Control-Allow-Origin', '*')
   res.writeHeader(
     'Access-Control-Allow-Headers',
-    'authorization, content-type, mcp-protocol-version'
+    'authorization, content-type, mcp-protocol-version, mcp-method, mcp-name'
   )
   res.writeHeader('Access-Control-Expose-Headers', 'www-authenticate')
   res.end()

@@ -1,5 +1,6 @@
 import {costLimitRule} from '@escape.tech/graphql-armor-cost-limit'
 import {maxDepthRule} from '@escape.tech/graphql-armor-max-depth'
+import type {JSONObject} from '@modelcontextprotocol/server'
 import {
   type GraphQLSchema,
   getNamedType,
@@ -21,6 +22,7 @@ import {
 import getLeadingComment from './getLeadingComment'
 import getVariableSchema, {addDescription} from './getVariableSchema'
 import type OperationTool from './OperationTool'
+import toJSONValue from './toJSONValue'
 import {readAnnotations, writeAnnotations} from './toolAnnotations'
 
 const MAX_OPERATION_COST = 300
@@ -110,7 +112,7 @@ const compileOperationTool = (
   }
 
   const feedingDescriptions = getFeedingDescriptions(schema, document)
-  const properties: Record<string, object> = {}
+  const properties: JSONObject = {}
   const required: string[] = []
   for (const variableDefinition of operation.variableDefinitions ?? []) {
     const variableName = variableDefinition.variable.name.value
@@ -122,7 +124,7 @@ const compileOperationTool = (
     addDescription(variableSchema, variableDescription)
     const hasDefault = variableDefinition.defaultValue !== undefined
     if (hasDefault) {
-      variableSchema.default = valueFromAST(variableDefinition.defaultValue, type)
+      variableSchema.default = toJSONValue(valueFromAST(variableDefinition.defaultValue, type))
     } else if (variableDefinition.type.kind === Kind.NON_NULL_TYPE) {
       required.push(variableName)
     }

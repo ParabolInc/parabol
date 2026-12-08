@@ -1,3 +1,4 @@
+import type {JSONObject} from '@modelcontextprotocol/server'
 import {
   type GraphQLInputType,
   type GraphQLSchema,
@@ -7,6 +8,7 @@ import {
   isNonNullType,
   isScalarType
 } from 'graphql'
+import toJSONValue from './toJSONValue'
 
 export const addDescription = (
   variableSchema: Record<string, unknown>,
@@ -23,7 +25,7 @@ const getVariableSchema = (
   type: GraphQLInputType,
   fileName: string,
   expanding: ReadonlySet<string> = new Set()
-): Record<string, unknown> => {
+): JSONObject => {
   if (isNonNullType(type)) return getVariableSchema(schema, type.ofType, fileName, expanding)
   if (isListType(type)) {
     return {type: 'array', items: getVariableSchema(schema, type.ofType, fileName, expanding)}
@@ -44,12 +46,12 @@ const getVariableSchema = (
       throw new Error(`${fileName}: input type ${type.name} refers to itself`)
     }
     const nextExpanding = new Set(expanding).add(type.name)
-    const properties: Record<string, unknown> = {}
+    const properties: JSONObject = {}
     const required: string[] = []
     for (const field of Object.values(type.getFields())) {
       const fieldSchema = getVariableSchema(schema, field.type, fileName, nextExpanding)
       addDescription(fieldSchema, field.description)
-      if (field.defaultValue !== undefined) fieldSchema.default = field.defaultValue
+      if (field.defaultValue !== undefined) fieldSchema.default = toJSONValue(field.defaultValue)
       properties[field.name] = fieldSchema
       if (isNonNullType(field.type) && field.defaultValue === undefined) required.push(field.name)
     }

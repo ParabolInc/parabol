@@ -1,4 +1,4 @@
-import type {CallToolResult} from '@modelcontextprotocol/sdk/types.js'
+import type {CallToolResult} from '@modelcontextprotocol/server'
 import type {Mutation} from '../graphql/public/resolverTypes'
 import type {MCPContext} from './MCPContext'
 import runGraphQL from './runGraphQL'

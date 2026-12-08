@@ -1,4 +1,4 @@
-import type {CallToolResult, ToolAnnotations} from '@modelcontextprotocol/sdk/types.js'
+import type {CallToolResult, ToolAnnotations} from '@modelcontextprotocol/server'
 import {z} from 'zod'
 import type {MCPContext} from './MCPContext'
 import type MCPToolEntry from './MCPToolEntry'
