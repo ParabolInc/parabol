@@ -7,7 +7,7 @@ import {redisHocusPocus} from '../../hocusPocus'
 import {CipherId} from '../CipherId'
 import {getPageMarkdownBlocks, PAGE_BLOCK_SEPARATOR} from './getPageMarkdownBlocks'
 
-const readPageJSON = async (pageId: number, dataLoader: DataLoaderWorker) => {
+export const readPageJSON = async (pageId: number, dataLoader: DataLoaderWorker) => {
   const liveContent = await redisHocusPocus.handleEvent(
     'readPageContent',
     CipherId.toClient(pageId, 'page'),

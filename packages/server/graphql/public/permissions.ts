@@ -864,6 +864,13 @@ const permissionMap: PermissionMap<Resolvers> = {
   NotifyKickedOut: {
     organization: isRecipientWithUnrestrictedGrant
   },
+  NotifyPageMentioned: {
+    excerpt: and(
+      isRecipientWithUnrestrictedGrant,
+      hasPageAccess<'NotifyPageMentioned.excerpt'>('source.pageId', 'viewer'),
+      rateLimit({perMinute: 100, perHour: 1000, cache: 'strict'})
+    )
+  },
   NotifyPaymentRejected: {
     brand: isRecipientWithUnrestrictedGrant,
     last4: isRecipientWithUnrestrictedGrant

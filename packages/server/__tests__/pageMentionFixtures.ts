@@ -11,8 +11,8 @@ export type PageNode = {
   content?: PageNode[]
 }
 
-export const PAGE_MENTION_HEADER_FIELDS = `
-  query PageMentionHeaderFields($id: ID!) {
+const pageMentionQuery = (name: string, extraFields = '') => `
+  query ${name}($id: ID!) {
     viewer {
       notification(id: $id) {
         __typename
@@ -30,11 +30,16 @@ export const PAGE_MENTION_HEADER_FIELDS = `
             id
             preferredName
           }
+          ${extraFields}
         }
       }
     }
   }
 `
+
+export const PAGE_MENTION_HEADER_FIELDS = pageMentionQuery('PageMentionHeaderFields')
+
+export const PAGE_MENTION_FIELDS = pageMentionQuery('PageMentionFields', 'excerpt')
 
 export const pageDoc = (blocks: PageNode[]) => JSON.stringify({type: 'doc', content: blocks})
 
