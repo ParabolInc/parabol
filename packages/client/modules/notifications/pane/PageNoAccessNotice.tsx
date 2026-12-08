@@ -5,12 +5,17 @@ import getPageDisplayTitle from '../../pages/getPageDisplayTitle'
 interface Props {
   title: string | null | undefined
   isSyncedBlock: boolean
+  message?: string
 }
 
-const PageNoAccessNotice = ({title, isSyncedBlock}: Props) => (
+const PageNoAccessNotice = ({
+  title,
+  isSyncedBlock,
+  message = 'You no longer have access to this Page'
+}: Props) => (
   <SyncedBlockPanel icon={Lock}>
-    <b className='font-semibold text-fg-primary'>{getPageDisplayTitle(title, isSyncedBlock)}</b> ·
-    You no longer have access to this Page
+    <b className='font-semibold text-fg-primary'>{getPageDisplayTitle(title, isSyncedBlock)}</b> ·{' '}
+    {message}
   </SyncedBlockPanel>
 )
 

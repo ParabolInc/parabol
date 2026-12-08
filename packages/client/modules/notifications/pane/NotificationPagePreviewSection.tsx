@@ -14,10 +14,12 @@ interface Props {
   excerpt?: ReactNode
   renderAside?: (viewerRole: PageRoleEnum) => ReactNode
   dateText?: string
+  showsTitle?: boolean
+  noAccessMessage?: string
 }
 
 const NotificationPagePreviewSection = (props: Props) => {
-  const {page: pageRef, label, excerpt, renderAside, dateText} = props
+  const {page: pageRef, label, excerpt, renderAside, dateText, showsTitle, noAccessMessage} = props
   const page = useFragment(
     graphql`
       fragment NotificationPagePreviewSection_page on Page {
@@ -36,11 +38,20 @@ const NotificationPagePreviewSection = (props: Props) => {
   return (
     <NotificationPaneSection label={label}>
       {viewerRole != null ? (
-        <PagePreviewCard page={page} aside={renderAside?.(viewerRole)} dateText={dateText}>
+        <PagePreviewCard
+          page={page}
+          aside={renderAside?.(viewerRole)}
+          dateText={dateText}
+          showsTitle={showsTitle}
+        >
           {excerpt}
         </PagePreviewCard>
       ) : (
-        <PageNoAccessNotice title={page.title} isSyncedBlock={page.isSyncedBlock} />
+        <PageNoAccessNotice
+          title={page.title}
+          isSyncedBlock={page.isSyncedBlock}
+          message={noAccessMessage}
+        />
       )}
     </NotificationPaneSection>
   )

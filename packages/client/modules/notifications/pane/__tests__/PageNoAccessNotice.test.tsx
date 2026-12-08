@@ -47,6 +47,21 @@ test.each(['', null])('a synced block the viewer lost reads Synced block (title 
   expect(container.textContent).toBe('Synced block · You no longer have access to this Page')
 })
 
+test('a given message replaces the line after the title', () => {
+  act(() =>
+    root.render(
+      <PageNoAccessNotice
+        title='Roadmap'
+        isSyncedBlock={false}
+        message='Request access to read what Ana Lopez wrote.'
+      />
+    )
+  )
+  expect(container.textContent).toBe('Roadmap · Request access to read what Ana Lopez wrote.')
+  expect(container.textContent).not.toContain('You no longer have access to this Page')
+  expect(container.querySelector('b')!.textContent).toBe('Roadmap')
+})
+
 test('offers no way to ask for access', () => {
   renderNotice('Roadmap')
   expect(container.querySelector('button, a')).toBeNull()
