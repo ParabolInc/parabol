@@ -924,6 +924,15 @@ test.each([
   }
 )
 
+test('below 1024 px going back after the open notification left the Inbox moves no focus into the list', async () => {
+  const {router} = await renderPage({isWide: false})
+  await clickAndSettle(getRow('n2'))
+  await changeInbox([makeNotification('n1', 'READ'), makeNotification('n3', 'UNREAD')])
+  await goBackWithTheBackLink()
+  expect(router.state.location.href).toBe('/notifications')
+  expect(getListColumn().contains(document.activeElement)).toBe(false)
+})
+
 test('below 1024 px opening a row moves no focus to the list', async () => {
   await renderPage({isWide: false})
   await clickAndSettle(getRow('n2'))

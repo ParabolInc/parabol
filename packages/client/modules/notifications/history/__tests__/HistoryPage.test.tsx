@@ -923,3 +923,95 @@ test('J and K do nothing while a scoped load is pending, then move through the n
     notification: 'n2'
   })
 })
+
+const fourMeetings = () =>
+  loadedHistory(['event1', 'event2', 'event3', 'event4'].map(makeMeetingRow))
+const withoutTheThirdMeeting = () =>
+  loadedHistory(['event1', 'event2', 'event4'].map(makeMeetingRow))
+
+test.each([
+  {key: 'j', landsOn: 'event4'},
+  {key: 'k', landsOn: 'event2'}
+])(
+  'with the open meeting gone from the list, $key selects the row beside where it was',
+  async ({key, landsOn}) => {
+    mockHistory.shownHistory = fourMeetings()
+    const {router} = await renderAt('/notifications/history?meeting=event3')
+    await changeHistory(withoutTheThirdMeeting())
+    expect(getMeetingPane()!.getAttribute('data-meeting-pane')).toBe('event3')
+    await pressLetterKey(key)
+    expect(router.state.location.search).toEqual({meeting: landsOn})
+  }
+)
+
+test('picking a team with a meeting open keeps it open, and J selects the first of the team’s rows', async () => {
+  mockHistory.shownHistory = loadedHistory([
+    makeScopedNotificationRow('opsNote', {kind: 'team', option: {id: 'team2', name: 'Ops'}}),
+    makeMeetingRow('event1'),
+    makeScopedNotificationRow('opsReply', {kind: 'team', option: {id: 'team2', name: 'Ops'}})
+  ])
+  const {router} = await renderAt('/notifications/history?about=team&meeting=event1')
+  await clickAndSettle(getPill('Team'))
+  await clickAndSettle(getMenuItem('C Team'))
+  await changeHistory(
+    loadedHistory([
+      makeNotificationRow('n1'),
+      makeNotificationRow('n2'),
+      makeNotificationRow('n3')
+    ]),
+    {teamIds: ['team1']}
+  )
+  expectMeetingPaneKept()
+  await pressLetterKey('j')
+  expect(router.state.location.search).toEqual({about: 'team', teamId: 'team1', notification: 'n1'})
+})
+
+test('picking the Page kind with a meeting open keeps it open, and J selects the first Page row', async () => {
+  const roadmap = {kind: 'page', option: {id: 'p1', name: 'Roadmap'}} as const
+  mockHistory.shownHistory = loadedHistory([
+    makeScopedNotificationRow('pageNote', roadmap),
+    makeScopedNotificationRow('orgNote', {kind: 'organization', option: null}),
+    makeMeetingRow('event1'),
+    makeScopedNotificationRow('pageReply', roadmap),
+    makeScopedNotificationRow('pageMention', roadmap)
+  ])
+  const {router} = await renderAt('/notifications/history?meeting=event1')
+  await moveUrlTo(router, {about: 'page', meeting: 'event1'})
+  expect(getShownRowIds()).toEqual(['pageNote', 'pageReply', 'pageMention'])
+  expectMeetingPaneKept()
+  await pressLetterKey('j')
+  expect(router.state.location.search).toEqual({about: 'page', notification: 'pageNote'})
+})
+
+const goBackWithTheBackLink = () =>
+  act(async () => {
+    getPaneColumn().querySelector('a')!.click()
+    await sleep(10)
+  })
+
+test('below the wide layout, Back after the open meeting left the list focuses the row that took its place', async () => {
+  mockBreakpoint.isWide = false
+  mockHistory.shownHistory = fourMeetings()
+  const {router} = await renderAt('/notifications/history?meeting=event3')
+  await changeHistory(withoutTheThirdMeeting())
+  await goBackWithTheBackLink()
+  expect(router.state.location.href).toBe('/notifications/history')
+  expect(document.activeElement).toBe(getRow('event4'))
+})
+
+test('below the wide layout, Back after the only row left the list focuses the History tab', async () => {
+  mockBreakpoint.isWide = false
+  mockHistory.shownHistory = loadedHistory([makeMeetingRow('event1')])
+  await renderAt('/notifications/history?meeting=event1')
+  await changeHistory(loadedHistory([]))
+  await goBackWithTheBackLink()
+  expect(document.activeElement).toBe(document.getElementById(HISTORY_TAB_ID))
+})
+
+test('below the wide layout, Back from a meeting the list never had focuses the first row', async () => {
+  mockBreakpoint.isWide = false
+  mockHistory.shownHistory = withoutTheThirdMeeting()
+  await renderAt('/notifications/history?meeting=event3')
+  await goBackWithTheBackLink()
+  expect(document.activeElement).toBe(getRow('event1'))
+})

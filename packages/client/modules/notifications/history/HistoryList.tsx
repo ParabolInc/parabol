@@ -4,13 +4,13 @@ import {MIN} from '../../../utils/date/relativeDate'
 import getNotificationRowKey from '../getNotificationRowKey'
 import NotificationListRow from '../NotificationListRow'
 import NotificationsListSection from '../NotificationsListSection'
-import NotificationsNoMatch from '../NotificationsNoMatch'
 import getHistorySections from './getHistorySections'
 import getHistoryStatus, {HISTORY_STATUS_TEXT} from './getHistoryStatus'
-import HistoryLookFurtherBack from './HistoryLookFurtherBack'
+import HistoryListFooter from './HistoryListFooter'
 import HistoryMeetingRow from './HistoryMeetingRow'
 import useCappedHistoryLoad from './useCappedHistoryLoad'
 import useFocusFirstNewHistoryRow from './useFocusFirstNewHistoryRow'
+import useFocusWhenLookingRunsOut from './useFocusWhenLookingRunsOut'
 import type useHistoryRows from './useHistoryRows'
 
 interface Props {
@@ -32,11 +32,10 @@ const HistoryList = (props: Props) => {
   useRefreshInterval(MIN)
   const now = Date.now()
   const sections = getHistorySections(rows, now)
-  const {sentinel, isCapped, lookFurtherBack, isExhausted} = useCappedHistoryLoad(
-    historyRows,
-    rows.length
-  )
+  const {sentinel, isCapped, isLookingFurtherBack, lookFurtherBack, isExhausted} =
+    useCappedHistoryLoad(historyRows, rows.length)
   const focusFirstNewRowOnLoad = useFocusFirstNewHistoryRow(rows)
+  const clearButtonRef = useFocusWhenLookingRunsOut(isLookingFurtherBack, hasNext, rows)
   const isEmpty = rows.length === 0
   const isDoneLooking = isExhausted || isCapped
   const status = getHistoryStatus({isEmpty, isFiltered, isScopeLoaded, isDoneLooking})
@@ -51,13 +50,6 @@ const HistoryList = (props: Props) => {
         <p className={quietLineClassName}>Nothing here yet</p>
       )}
       {status === 'loading' && <p className={quietLineClassName}>{HISTORY_STATUS_TEXT.loading}</p>}
-      {status === 'noMatch' && (
-        <NotificationsNoMatch
-          message={HISTORY_STATUS_TEXT.noMatch}
-          clearLabel='Clear filters'
-          onClear={onClearFilters}
-        />
-      )}
       {sections.map(({key, label, rows: sectionRows}) => (
         <NotificationsListSection key={key} heading={label}>
           {sectionRows.map((row) => (
@@ -83,15 +75,20 @@ const HistoryList = (props: Props) => {
           ))}
         </NotificationsListSection>
       ))}
-      {isCapped && hasNext && (
-        <HistoryLookFurtherBack
-          onLookFurtherBack={() => {
-            focusFirstNewRowOnLoad()
-            lookFurtherBack()
-          }}
-        />
-      )}
-      {isScopeLoaded && sentinel}
+      <HistoryListFooter
+        status={status}
+        isLookingFurtherBack={isLookingFurtherBack}
+        isCapped={isCapped}
+        hasNext={hasNext}
+        sentinel={sentinel}
+        isScopeLoaded={isScopeLoaded}
+        onLookFurtherBack={() => {
+          focusFirstNewRowOnLoad()
+          lookFurtherBack()
+        }}
+        onClearFilters={onClearFilters}
+        clearButtonRef={clearButtonRef}
+      />
     </>
   )
 }

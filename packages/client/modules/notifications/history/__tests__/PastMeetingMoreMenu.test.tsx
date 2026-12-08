@@ -133,7 +133,7 @@ test('the trigger stretches to the height of the buttons beside it instead of st
   expect(triggerClasses).not.toContain('h-9')
 })
 
-test('choosing Archive commits with the id and keeps focus off More through the answer', async () => {
+test('choosing Archive commits with the id and keeps focus on More while the answer is pending', async () => {
   await openMenu()
 
   await chooseArchive()
@@ -141,12 +141,11 @@ test('choosing Archive commits with the id and keeps focus off More through the 
   expect(fetchFn).toHaveBeenCalledTimes(1)
   expect(fetchFn.mock.calls[0]![1]).toEqual({timelineEventId})
   expect(menuItems()).toHaveLength(0)
-  expect(document.activeElement).not.toBe(moreButton())
+  expect(document.activeElement).toBe(moreButton())
 
   await act(async () => respondToArchive(archivedResponse))
   await settleTimers()
 
-  expect(document.activeElement).not.toBe(moreButton())
   expect(mockEmit).not.toHaveBeenCalled()
 })
 
@@ -197,10 +196,10 @@ test('a refused archive shows the snackbar', async () => {
   )
 })
 
-test('a refused archive puts focus on More', async () => {
+test('a refused archive leaves focus on More', async () => {
   await openMenu()
   await chooseArchive()
-  expect(isMoreFocused()).toBe(false)
+  expect(isMoreFocused()).toBe(true)
 
   await refuseArchiveAsForbidden()
   await settleTimers()

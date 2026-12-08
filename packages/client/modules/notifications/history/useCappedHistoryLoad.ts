@@ -13,6 +13,7 @@ interface HistoryPagination {
 const useCappedHistoryLoad = (paginationRes: HistoryPagination, matchingRowCount: number) => {
   const {hasNext, isLoadingNext, loadNext} = paginationRes
   const [emptyPageCount, setEmptyPageCount] = useState(0)
+  const [lookStartRowCount, setLookStartRowCount] = useState<number | null>(null)
   const loadStartCountRef = useRef<number | null>(null)
   useEffect(() => {
     if (isLoadingNext) {
@@ -25,6 +26,11 @@ const useCappedHistoryLoad = (paginationRes: HistoryPagination, matchingRowCount
     setEmptyPageCount((count) => (matchingRowCount > loadStartCount ? 0 : count + 1))
   }, [isLoadingNext, matchingRowCount])
   const isCapped = emptyPageCount >= EMPTY_PAGE_CAP
+  const isLookingFurtherBack =
+    lookStartRowCount !== null && matchingRowCount <= lookStartRowCount && !isCapped && hasNext
+  useEffect(() => {
+    if (!isLookingFurtherBack) setLookStartRowCount(null)
+  }, [isLookingFurtherBack])
   const sentinel = useLoadNextOnScrollBottom(
     {hasNext: hasNext && !isCapped, isLoadingNext, loadNext},
     {},
@@ -32,9 +38,16 @@ const useCappedHistoryLoad = (paginationRes: HistoryPagination, matchingRowCount
   )
   const lookFurtherBack = () => {
     setEmptyPageCount(0)
+    setLookStartRowCount(matchingRowCount)
     loadNext(HISTORY_FIRST)
   }
-  return {sentinel: isCapped ? null : sentinel, isCapped, lookFurtherBack, isExhausted: !hasNext}
+  return {
+    sentinel: isCapped ? null : sentinel,
+    isCapped,
+    isLookingFurtherBack,
+    lookFurtherBack,
+    isExhausted: !hasNext
+  }
 }
 
 export default useCappedHistoryLoad

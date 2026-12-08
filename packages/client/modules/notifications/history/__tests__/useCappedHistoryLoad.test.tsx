@@ -127,3 +127,46 @@ test('exhausted once there is no next page', async () => {
   await reachBottom()
   expect(loadNext).not.toHaveBeenCalled()
 })
+
+const capWithNothingMatching = async () => {
+  await render({})
+  await loadPage(0)
+  await loadPage(0)
+  await loadPage(0)
+  expect(cappedLoad.isCapped).toBe(true)
+}
+
+test('looking further back stays on through empty pages until the cap trips again', async () => {
+  await capWithNothingMatching()
+  expect(cappedLoad.isLookingFurtherBack).toBe(false)
+  await act(async () => cappedLoad.lookFurtherBack())
+  expect(cappedLoad.isLookingFurtherBack).toBe(true)
+  await render({isLoadingNext: true})
+  await render({isLoadingNext: false})
+  expect(cappedLoad.isLookingFurtherBack).toBe(true)
+  await loadPage(0)
+  expect(cappedLoad.isLookingFurtherBack).toBe(true)
+  await loadPage(0)
+  expect(cappedLoad.isCapped).toBe(true)
+  expect(cappedLoad.isLookingFurtherBack).toBe(false)
+})
+
+test('looking further back stops once a matching row lands, and stays off if a row leaves', async () => {
+  await capWithNothingMatching()
+  await act(async () => cappedLoad.lookFurtherBack())
+  await render({isLoadingNext: true})
+  expect(cappedLoad.isLookingFurtherBack).toBe(true)
+  await render({matchingRowCount: 1})
+  expect(cappedLoad.isLookingFurtherBack).toBe(false)
+  await render({isLoadingNext: false})
+  await render({matchingRowCount: 0})
+  expect(cappedLoad.isLookingFurtherBack).toBe(false)
+})
+
+test('looking further back stops once History runs out', async () => {
+  await capWithNothingMatching()
+  await act(async () => cappedLoad.lookFurtherBack())
+  await render({isLoadingNext: true})
+  await render({isLoadingNext: false, hasNext: false})
+  expect(cappedLoad.isLookingFurtherBack).toBe(false)
+})

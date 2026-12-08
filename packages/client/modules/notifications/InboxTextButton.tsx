@@ -1,8 +1,11 @@
+import type {Ref} from 'react'
 import {Button, type ButtonProps} from '../../ui/Button/Button'
 import {cn} from '../../ui/cn'
 import focusOutlineClassName from '../../ui/focusOutlineClassName'
 
-type Props = Omit<ButtonProps, 'variant' | 'size' | 'shape' | 'asChild' | 'className'>
+type Props = Omit<ButtonProps, 'variant' | 'size' | 'shape' | 'asChild' | 'className'> & {
+  ref?: Ref<HTMLButtonElement>
+}
 
 const InboxTextButton = (props: Props) => (
   <Button

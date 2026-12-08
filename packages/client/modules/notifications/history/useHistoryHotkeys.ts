@@ -1,18 +1,25 @@
 import {useNavigate} from '@tanstack/react-router'
 import {type RefObject, useMemo} from 'react'
 import useNotificationHotkeys from '../useNotificationHotkeys'
+import getRowIdsKeepingSelection from './getRowIdsKeepingSelection'
 import type {HistoryRow} from './HistoryRow'
 
 interface Input {
   rows: readonly HistoryRow[]
+  rowIds: readonly string[]
   selectedRowId: string | null
+  rememberedIndex: number | null
   isWide: boolean
   isScopeLoaded: boolean
   paneRef: RefObject<HTMLElement | null>
 }
 
-const useHistoryHotkeys = ({rows, selectedRowId, isWide, isScopeLoaded, paneRef}: Input) => {
-  const rowIds = useMemo(() => (isScopeLoaded ? rows.map(({id}) => id) : []), [rows, isScopeLoaded])
+const useHistoryHotkeys = (input: Input) => {
+  const {rows, rowIds, selectedRowId, rememberedIndex, isWide, isScopeLoaded, paneRef} = input
+  const navigableRowIds = useMemo(
+    () => (isScopeLoaded ? getRowIdsKeepingSelection(rowIds, selectedRowId, rememberedIndex) : []),
+    [rowIds, selectedRowId, rememberedIndex, isScopeLoaded]
+  )
   const navigate = useNavigate()
   const selectRow = (rowId: string, replace: boolean) => {
     const isMeetingRow = rows.some(({id, kind}) => id === rowId && kind === 'meeting')
@@ -25,7 +32,13 @@ const useHistoryHotkeys = ({rows, selectedRowId, isWide, isScopeLoaded, paneRef}
       replace
     })
   }
-  useNotificationHotkeys({rowIds, selectedId: selectedRowId, isWide, paneRef, selectRow})
+  useNotificationHotkeys({
+    rowIds: navigableRowIds,
+    selectedId: selectedRowId,
+    isWide,
+    paneRef,
+    selectRow
+  })
 }
 
 export default useHistoryHotkeys

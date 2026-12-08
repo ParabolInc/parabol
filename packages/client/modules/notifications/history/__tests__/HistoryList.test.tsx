@@ -248,7 +248,7 @@ test('after three pages with no match, it stops, says so, and offers Look furthe
   await act(async () => buttonNamed('Look further back')!.click())
   expect(loadNext).toHaveBeenCalledTimes(4)
   expect(loadNext).toHaveBeenLastCalledWith(50)
-  expect(buttonNamed('Look further back')).toBeUndefined()
+  expect(buttonNamed('Look further back')!.getAttribute('aria-disabled')).toBe('true')
 })
 
 test('rows that match stay above Look further back once loading stops', async () => {
@@ -326,7 +326,7 @@ test('Look further back hands focus to the first row its page adds', async () =>
   act(() => lookFurtherBackButton.focus())
   expect(document.activeElement).toBe(lookFurtherBackButton)
   await act(async () => lookFurtherBackButton.click())
-  expect(document.activeElement).toBe(document.body)
+  expect(document.activeElement).toBe(lookFurtherBackButton)
   const olderRows = [
     makeMeetingRow('e2', '2026-11-05T10:00:00'),
     makeMeetingRow('e3', '2026-10-14T10:00:00')
@@ -367,6 +367,63 @@ test('Look further back skips a row a live notification put above it and focuses
   ]
   await renderList([liveRow, ...matchingRows, ...olderRows], {isFiltered: true})
   expect(document.activeElement).toBe(container.querySelector('[data-row="e2"]'))
+})
+
+const capAndLookFurtherBack = async (rows: readonly HistoryRow[]) => {
+  await renderList(rows, {isFiltered: true})
+  await loadPageWithNoMatch(rows)
+  await loadPageWithNoMatch(rows)
+  await loadPageWithNoMatch(rows)
+  const lookFurtherBackButton = buttonNamed('Look further back')!
+  act(() => lookFurtherBackButton.focus())
+  await act(async () => lookFurtherBackButton.click())
+  return lookFurtherBackButton
+}
+
+test('Look further back stays mounted, busy and focused through three empty pages', async () => {
+  const lookFurtherBackButton = await capAndLookFurtherBack([])
+  expect(loadNext).toHaveBeenCalledTimes(4)
+  expect(lookFurtherBackButton.getAttribute('aria-disabled')).toBe('true')
+  expect(lookFurtherBackButton.hasAttribute('disabled')).toBe(false)
+  await act(async () => lookFurtherBackButton.click())
+  expect(loadNext).toHaveBeenCalledTimes(4)
+  await renderList([], {isLoadingNext: true, isFiltered: true})
+  await renderList([], {isLoadingNext: false, isFiltered: true})
+  await loadPageWithNoMatch([])
+  expect(buttonNamed('Look further back')).toBe(lookFurtherBackButton)
+  expect(document.activeElement).toBe(lookFurtherBackButton)
+  await loadPageWithNoMatch([])
+  expect(buttonNamed('Look further back')).toBe(lookFurtherBackButton)
+  expect(lookFurtherBackButton.hasAttribute('aria-disabled')).toBe(false)
+  expect(document.activeElement).toBe(lookFurtherBackButton)
+  expect(container.textContent).toBe('Nothing in History matchesClear filtersLook further back')
+})
+
+test('History running out while looking further back with nothing found puts focus on Clear filters', async () => {
+  await capAndLookFurtherBack([])
+  await renderList([], {isLoadingNext: true, isFiltered: true})
+  await renderList([], {hasNext: false, isFiltered: true})
+  expect(buttonNamed('Look further back')).toBeUndefined()
+  expect(document.activeElement).toBe(buttonNamed('Clear filters'))
+})
+
+test('History running out while looking further back with rows listed puts focus on the last row', async () => {
+  const matchingRows = [
+    makeMeetingRow('e1', '2026-11-22T10:00:00'),
+    makeMeetingRow('e2', '2026-11-05T10:00:00')
+  ]
+  await capAndLookFurtherBack(matchingRows)
+  await renderList(matchingRows, {isLoadingNext: true, isFiltered: true})
+  await renderList(matchingRows, {hasNext: false, isFiltered: true})
+  expect(buttonNamed('Look further back')).toBeUndefined()
+  expect(document.activeElement).toBe(container.querySelector('[data-row="e2"]'))
+})
+
+test('History running out when nobody looked further back leaves focus alone', async () => {
+  const matchingRows = [makeMeetingRow('e1', '2026-11-22T10:00:00')]
+  await renderList(matchingRows, {isFiltered: true})
+  await renderList(matchingRows, {hasNext: false, isFiltered: true})
+  expect(document.activeElement).toBe(document.body)
 })
 
 test('unfiltered and empty with no more pages still says Nothing here yet', async () => {

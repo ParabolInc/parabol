@@ -374,11 +374,11 @@ const chooseArchive = async () => {
 const archiveInStore = () =>
   changePane({data: {viewer: {timelineEvent: makeTimelineEvent({isActive: false})}}})
 
-test('after this tab’s Archive, focus lands on the resolved line once the store archives the meeting', async () => {
+test('after this tab’s Archive, focus stays on More until the store archives the meeting, then lands on the resolved line', async () => {
   await renderPane(makeTimelineEvent())
   await chooseArchive()
   expect(resolvedLine()).toBeNull()
-  expect(document.activeElement === document.body).toBe(true)
+  expect(document.activeElement === moreButton()).toBe(true)
   await archiveInStore()
   await settleTimers()
   expect(document.activeElement === resolvedLine()).toBe(true)
@@ -405,10 +405,37 @@ test('archived elsewhere while focus is outside the pane leaves focus alone', as
   expect(document.activeElement === focusedOutside).toBe(true)
 })
 
-test('after a refused Archive, focus is back on More and the pane is unchanged', async () => {
+test.each([
+  {change: 'the team is archived', fixture: {isTeamArchived: true}},
+  {change: 'the meeting is locked', fixture: {locked: true, canUpgrade: false}},
+  {change: 'the meeting is locked with an upgrade offer', fixture: {locked: true}}
+])(
+  'when $change while focus is in the actions row, focus moves to the heading',
+  async ({fixture}) => {
+    await renderPane(makeTimelineEvent())
+    await act(async () => getLink('Open summary')!.focus())
+    await changePane({data: {viewer: {timelineEvent: makeTimelineEvent(fixture)}}})
+    await settleTimers()
+    expect(getLink('Open summary')).toBeUndefined()
+    expect(resolvedLine()).toBeNull()
+    expect(document.activeElement === heading()).toBe(true)
+  }
+)
+
+test('archived and locked at once while focus is in the actions row: focus moves to the resolved line', async () => {
+  await renderPane(makeTimelineEvent())
+  await act(async () => getLink('Open summary')!.focus())
+  await changePane({
+    data: {viewer: {timelineEvent: makeTimelineEvent({isActive: false, locked: true})}}
+  })
+  await settleTimers()
+  expect(document.activeElement === resolvedLine()).toBe(true)
+})
+
+test('after a refused Archive, focus is still on More and the pane is unchanged', async () => {
   await renderPane(makeTimelineEvent())
   const archiveConfig = await chooseArchive()
-  expect(document.activeElement === moreButton()).toBe(false)
+  expect(document.activeElement === moreButton()).toBe(true)
   await act(async () => archiveConfig.onError!(new Error('Not allowed to archive this meeting')))
   await settleTimers()
   expect(document.activeElement === moreButton()).toBe(true)

@@ -51,7 +51,8 @@ const HistoryPage = ({queryRef, viewerRef, loadedScope}: Props) => {
   const {selectedItem, selectedRowId, selectedBurst, paneRef} = useHistorySelection(
     rows,
     isWide,
-    historyFilters.isScopeLoaded
+    historyFilters.isScopeLoaded,
+    historyFilters.shownScope
   )
   useDocumentTitle('History | Parabol', 'History')
   return (
