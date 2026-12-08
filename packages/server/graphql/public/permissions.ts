@@ -890,6 +890,7 @@ const permissionMap: PermissionMap<Resolvers> = {
     history: and(isUserSelf, hasTokenAudience(['action'])),
     historyTeams: and(isUserSelf, hasTokenAudience(['action'])),
     historyPages: and(isUserSelf, hasTokenAudience(['action'])),
+    timelineEvent: and(isUserSelf, hasTokenAudience(['action'])),
     unreadNotificationCount: and(isUserSelf, hasUnrestrictedGrant),
     notification: and(isUserSelf, hasUnrestrictedGrant),
     notifications: and(isUserSelf, hasUnrestrictedGrant),

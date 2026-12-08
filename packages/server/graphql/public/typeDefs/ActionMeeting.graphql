@@ -154,4 +154,9 @@ type ActionMeeting implements NewMeeting {
   The ID of the publicly shareable summary page for this meeting, if one has been generated
   """
   summaryPageId: ID
+
+  """
+  The page containing the meeting summary. Null if there is none or it was deleted
+  """
+  summaryPage: Page @scope(name: PAGES_READ)
 }

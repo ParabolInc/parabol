@@ -126,4 +126,9 @@ interface NewMeeting {
   The ID of the page containing the meeting summary, if one was created
   """
   summaryPageId: ID
+
+  """
+  The page containing the meeting summary. Null if there is none or it was deleted
+  """
+  summaryPage: Page @scope(name: PAGES_READ)
 }
