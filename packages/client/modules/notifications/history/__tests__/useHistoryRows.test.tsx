@@ -257,21 +257,6 @@ test('reads a page as a meeting row then a burst, dropping what History does not
   expect(historyRowsResult.isLoadingNext).toBe(false)
 })
 
-test('keeps every loaded meeting for its pane, an archived one included', async () => {
-  const environment = createEnvironment()
-  seedFirstPage(environment)
-  await renderHistory(environment)
-  const {meetingRows} = readRowsByKind()
-  const {timelineEventRefsById} = historyRowsResult
-  expect([...timelineEventRefsById.keys()]).toEqual(['event1', 'event2'])
-  expect(meetingRows.map(({id}) => id)).toEqual(['event1'])
-  expect(
-    meetingRows.map(
-      ({timelineEventRef}) => timelineEventRef === timelineEventRefsById.get('event1')
-    )
-  ).toEqual([true])
-})
-
 test('asks for the next page after the last cursor and keeps the list’s order', async () => {
   const environment = createEnvironment()
   seedFirstPage(environment)

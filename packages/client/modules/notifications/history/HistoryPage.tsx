@@ -46,7 +46,7 @@ const HistoryPage = ({queryRef, viewerRef, loadedScope}: Props) => {
     viewer,
     loadedScope
   )
-  const {rows, timelineEventRefsById, leftTeamNotificationIds} = historyRows
+  const {rows, leftTeamNotificationIds} = historyRows
   const isWide = useBreakpoint(Breakpoint.SIDEBAR_LEFT)
   const {selectedItem, selectedRowId, selectedBurst, paneRef} = useHistorySelection(
     rows,
@@ -78,7 +78,6 @@ const HistoryPage = ({queryRef, viewerRef, loadedScope}: Props) => {
           <HistoryDetailPane
             selection={selectedItem}
             selectedBurst={selectedBurst}
-            timelineEventRefsById={timelineEventRefsById}
             leftTeamNotificationIds={leftTeamNotificationIds}
           />
         )}

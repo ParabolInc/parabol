@@ -2,7 +2,6 @@ import graphql from 'babel-plugin-relay/macro'
 import {useMemo} from 'react'
 import {usePaginationFragment} from 'react-relay'
 import type {HistoryListPaginationQuery} from '../../../__generated__/HistoryListPaginationQuery.graphql'
-import type {TimelineEvent_timelineEvent$key} from '../../../__generated__/TimelineEvent_timelineEvent.graphql'
 import type {
   useHistoryRows_query$data,
   useHistoryRows_query$key
@@ -13,7 +12,6 @@ import type {HistoryMeetingRowData, HistoryNotificationRow, HistoryRow} from './
 
 interface LoadedHistory {
   rows: readonly HistoryRow[]
-  timelineEventRefsById: ReadonlyMap<string, TimelineEvent_timelineEvent$key>
   leftTeamNotificationIds: ReadonlySet<string>
 }
 
@@ -60,7 +58,6 @@ const useHistoryRows = (queryRef: useHistoryRows_query$key) => {
                     id
                     name
                   }
-                  ...TimelineEvent_timelineEvent
                   ...HistoryMeetingRow_timelineEvent
                 }
               }
@@ -76,14 +73,12 @@ const useHistoryRows = (queryRef: useHistoryRows_query$key) => {
     () => new Set(teams.map(({id}) => id)),
     [teams]
   )
-  const {rows, timelineEventRefsById, leftTeamNotificationIds} = useMemo((): LoadedHistory => {
+  const {rows, leftTeamNotificationIds} = useMemo((): LoadedHistory => {
     const unburstedRows: HistoryRow[] = []
-    const eventRefsById = new Map<string, TimelineEvent_timelineEvent$key>()
     const leftTeamNotificationIds = new Set<string>()
     for (const {node} of historyConnection.edges) {
       if (!node) continue
       if (isTimelineEventNode(node)) {
-        eventRefsById.set(node.id, node)
         if (!node.isActive) continue
         unburstedRows.push({
           kind: 'meeting',
@@ -104,13 +99,11 @@ const useHistoryRows = (queryRef: useHistoryRows_query$key) => {
     }
     return {
       rows: groupNotificationBursts<HistoryNotificationRow, HistoryMeetingRowData>(unburstedRows),
-      timelineEventRefsById: eventRefsById,
       leftTeamNotificationIds
     }
   }, [historyConnection.edges, viewerTeamIds])
   return {
     rows,
-    timelineEventRefsById,
     leftTeamNotificationIds,
     viewerTeamIds,
     hasNext,
