@@ -48,10 +48,7 @@ const historyRows: HistoryRow[] = [
     scope: {kind: 'team', option: {id: 'team1', name: 'C Team'}},
     timelineEventRef: Object.assign(
       {
-        ' $fragmentSpreads': {
-          TimelineEvent_timelineEvent: true,
-          HistoryMeetingRow_timelineEvent: true
-        }
+        ' $fragmentSpreads': {HistoryMeetingRow_timelineEvent: true}
       } as const,
       {id: 'event1'}
     )

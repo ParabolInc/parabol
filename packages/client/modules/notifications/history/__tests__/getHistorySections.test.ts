@@ -17,7 +17,7 @@ const makeMeetingRow = (id: string, createdAt: string): HistoryMeetingRowData =>
   burst: null,
   scope: {kind: 'team', option: {id: 'team1', name: 'C Team'}},
   timelineEventRef: {
-    ' $fragmentSpreads': {TimelineEvent_timelineEvent: true, HistoryMeetingRow_timelineEvent: true}
+    ' $fragmentSpreads': {HistoryMeetingRow_timelineEvent: true}
   }
 })
 

@@ -14,7 +14,7 @@ interface Props {
   timelineEventId: string
   teamName: string
   onArchived: () => void
-  onArchiveRefused: () => void
+  onArchiveRefused?: () => void
 }
 
 const PastMeetingMoreMenu = ({timelineEventId, teamName, onArchived, onArchiveRefused}: Props) => {
@@ -32,7 +32,7 @@ const PastMeetingMoreMenu = ({timelineEventId, teamName, onArchived, onArchiveRe
         hasChosenArchiveRef.current = false
         snackOnError(atmosphere)(error)
         moreButtonRef.current?.focus()
-        onArchiveRefused()
+        onArchiveRefused?.()
       }
     })
   }

@@ -56,10 +56,7 @@ const makeMeetingRow = (id: string, createdAt: string): HistoryMeetingRowData =>
   scope: {kind: 'team', option: {id: 'team1', name: 'C Team'}},
   timelineEventRef: Object.assign(
     {
-      ' $fragmentSpreads': {
-        TimelineEvent_timelineEvent: true,
-        HistoryMeetingRow_timelineEvent: true
-      }
+      ' $fragmentSpreads': {HistoryMeetingRow_timelineEvent: true}
     } as const,
     {id}
   )
@@ -89,7 +86,6 @@ const makeHistoryRows = (
   isLoadingNext = false
 ): ReturnType<typeof useHistoryRows> => ({
   rows,
-  timelineEventRefsById: new Map(),
   leftTeamNotificationIds: new Set(),
   viewerTeamIds: new Set(),
   hasNext,

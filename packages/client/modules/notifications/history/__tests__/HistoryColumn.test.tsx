@@ -68,7 +68,6 @@ const renderColumn = async ({
   const props: ComponentProps<typeof HistoryColumn> = {
     historyRows: {
       rows,
-      timelineEventRefsById: new Map(),
       leftTeamNotificationIds: new Set(),
       viewerTeamIds: new Set(),
       hasNext,
