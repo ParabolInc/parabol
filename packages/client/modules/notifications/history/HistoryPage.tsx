@@ -1,69 +1,66 @@
-import {useNavigate} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
-import {useMemo, useRef} from 'react'
 import {useFragment} from 'react-relay'
 import type {HistoryPage_viewer$key} from '../../../__generated__/HistoryPage_viewer.graphql'
+import type {NotificationScopeInput} from '../../../__generated__/HistoryRouteQuery.graphql'
+import type {useHistoryPageSearch_query$key} from '../../../__generated__/useHistoryPageSearch_query.graphql'
 import type {useHistoryRows_query$key} from '../../../__generated__/useHistoryRows_query.graphql'
 import useBreakpoint from '../../../hooks/useBreakpoint'
 import useDocumentTitle from '../../../hooks/useDocumentTitle'
 import {Breakpoint} from '../../../types/constEnums'
-import getSelectedBurstRow from '../getSelectedBurstRow'
 import NotificationsBackLink from '../NotificationsBackLink'
 import NotificationsDetailColumn from '../NotificationsDetailColumn'
 import NotificationsHotkeyHint from '../NotificationsHotkeyHint'
 import NotificationsPickPrompt from '../NotificationsPickPrompt'
-import useFocusBurstRowOnRegroup from '../useFocusBurstRowOnRegroup'
-import useFocusOpenedRowOnReturn from '../useFocusOpenedRowOnReturn'
-import useNotificationHotkeys from '../useNotificationHotkeys'
-import useNotificationsSearchStr from '../useNotificationsSearchStr'
-import getSelectedHistoryItem from './getSelectedHistoryItem'
 import HistoryColumn from './HistoryColumn'
 import HistoryDetailPane from './HistoryDetailPane'
-import useHistoryRows from './useHistoryRows'
+import useHistorySelection from './useHistorySelection'
+import useShownHistory from './useShownHistory'
 
 interface Props {
-  queryRef: useHistoryRows_query$key
+  queryRef: useHistoryRows_query$key & useHistoryPageSearch_query$key
   viewerRef: HistoryPage_viewer$key
+  loadedScope: NotificationScopeInput | null
 }
 
-const HistoryPage = ({queryRef, viewerRef}: Props) => {
+const HistoryPage = ({queryRef, viewerRef, loadedScope}: Props) => {
   const viewer = useFragment(
     graphql`
       fragment HistoryPage_viewer on User {
         unreadNotificationCount
+        organizations {
+          id
+          name
+        }
+        historyTeams {
+          id
+          name
+          isArchived
+          isViewerOnTeam
+        }
       }
     `,
     viewerRef
   )
-  const historyRows = useHistoryRows(queryRef)
+  const {historyRows, historyFilters, scopeOptionsByKind} = useShownHistory(
+    queryRef,
+    viewer,
+    loadedScope
+  )
   const {rows, timelineEventRefsById, leftTeamNotificationIds} = historyRows
   const isWide = useBreakpoint(Breakpoint.SIDEBAR_LEFT)
-  const selectedItem = getSelectedHistoryItem(useNotificationsSearchStr('/notifications/history'))
-  const {selectedRowId, selectedBurst} = getSelectedBurstRow(rows, selectedItem?.id ?? null)
-  const paneRef = useRef<HTMLDivElement>(null)
-  const rowIds = useMemo(() => rows.map(({id}) => id), [rows])
-  const navigate = useNavigate()
-  const selectRow = (rowId: string, replace: boolean) => {
-    const row = rows.find(({id}) => id === rowId)
-    if (!row) return
-    navigate({
-      to: '/notifications/history',
-      search: (prev) =>
-        row.kind === 'meeting'
-          ? {...prev, meeting: row.id, notification: undefined}
-          : {...prev, notification: row.id, meeting: undefined},
-      replace
-    })
-  }
-  useNotificationHotkeys({rowIds, selectedId: selectedRowId, isWide, paneRef, selectRow})
-  useFocusOpenedRowOnReturn(selectedRowId, isWide)
-  useFocusBurstRowOnRegroup(selectedRowId, selectedBurst)
+  const {selectedItem, selectedRowId, selectedBurst, paneRef} = useHistorySelection(
+    rows,
+    isWide,
+    historyFilters.isScopeLoaded
+  )
   useDocumentTitle('History | Parabol', 'History')
   return (
     <div className='flex h-full min-h-0'>
       <h1 className='sr-only'>Notifications</h1>
       <HistoryColumn
         historyRows={historyRows}
+        historyFilters={historyFilters}
+        scopeOptionsByKind={scopeOptionsByKind}
         unreadCount={viewer.unreadNotificationCount}
         selectedRowId={selectedRowId}
         isWide={isWide}

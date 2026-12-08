@@ -12,22 +12,29 @@ import {
   RecordSource,
   Store
 } from 'relay-runtime'
+import EndCheckInMutation from '../../__generated__/EndCheckInMutation.graphql'
+import EndRetrospectiveMutation from '../../__generated__/EndRetrospectiveMutation.graphql'
+import EndSprintPokerMutation from '../../__generated__/EndSprintPokerMutation.graphql'
 import EndTeamPromptMutation from '../../__generated__/EndTeamPromptMutation.graphql'
 import HistoryRouteQuery, {
   type HistoryRouteQuery as HistoryRouteQueryTypes
 } from '../../__generated__/HistoryRouteQuery.graphql'
 import TimelineFeedListPaginationQuery from '../../__generated__/TimelineFeedListPaginationQuery.graphql'
+import useEndTeamHealthMutation from '../../__generated__/useEndTeamHealthMutation.graphql'
 import type {useHistoryRows_query$key} from '../../__generated__/useHistoryRows_query.graphql'
 import useHistoryRows from '../../modules/notifications/history/useHistoryRows'
 import {happyWindow} from '../../tiptap/extensions/__tests__/installHappyDom'
 import handleAddTimelineEvent from '../handlers/handleAddTimelineEvent'
+import fillUnsentPayloadFields from './fillUnsentPayloadFields'
 import getConnectionNodeIds from './getConnectionNodeIds'
 import listFragmentsMissingData from './listFragmentsMissingData'
 import seedHistoryPage, {
+  getTeamHistoryConnectionId,
   historyConnectionId,
   historyPageVariables,
   historyViewerId,
   lookUpHistoryPage,
+  lookUpTeamHistoryPage,
   readHistoryEdge,
   seededRetroEvent
 } from './seedHistoryPage'
@@ -202,6 +209,145 @@ test.each([
         eventTeam: {id: 't1', name: 'C Team'}
       }
     })
+  }
+)
+
+test.each([
+  {about: 'nothing in the URL', search: ''},
+  {about: 'History filtered to team t2', search: '?about=team&teamId=t2'}
+])(
+  'a standup ended on team t1 lands in All and in t1, once, and never in t2, with $about',
+  ({search}) => {
+    window.history.replaceState(null, '', `/notifications/history${search}`)
+    const environment = createEnvironment()
+    seedHistoryPage(environment, 't1')
+    seedHistoryPage(environment, 't2')
+    endStandup(environment)
+    endStandup(environment)
+    expect(getConnectionNodeIds(environment, historyConnectionId)).toEqual([
+      standupEvent.id,
+      seededRetroEvent.id
+    ])
+    expect(getConnectionNodeIds(environment, getTeamHistoryConnectionId('t1'))).toEqual([
+      standupEvent.id,
+      seededRetroEvent.id
+    ])
+    expect(getConnectionNodeIds(environment, getTeamHistoryConnectionId('t2'))).toEqual([
+      seededRetroEvent.id
+    ])
+    const {isMissingData, historyNodes} = lookUpTeamHistoryPage(environment, 't1')
+    expect(isMissingData).toBe(false)
+    expect(listFragmentsMissingData(environment, historyNodes)).toEqual([])
+    expect(historyNodes[0]).toMatchObject({id: standupEvent.id, isActive: true})
+  }
+)
+
+const makeEndedEvent = (typename: string, meeting: {id: string}) => ({
+  __typename: typename,
+  __isTimelineEvent: typename,
+  id: `event-${meeting.id}`,
+  createdAt: '2026-12-07T11:00:00.000Z',
+  type: typename,
+  isActive: true,
+  teamId: 't1',
+  team: {id: 't1', name: 'C Team'},
+  eventTeam: {id: 't1', name: 'C Team'},
+  meeting
+})
+
+const endedMeetingBase = {
+  endedAt: '2026-12-07T11:00:00.000Z',
+  teamId: 't1',
+  locked: false,
+  summaryPageId: null,
+  commentCount: 2,
+  taskCount: 1,
+  organization: {id: 'org1', viewerOrganizationUser: {id: 'orgUser1'}}
+}
+
+test.each([
+  {
+    mutation: 'EndRetrospective',
+    request: EndRetrospectiveMutation,
+    rootField: 'endRetrospective',
+    eventTypename: 'TimelineEventCompletedRetroMeeting',
+    meeting: {
+      ...endedMeetingBase,
+      id: 'meeting-retro-ended',
+      name: 'Retro 7',
+      meetingType: 'retrospective',
+      reflectionCount: 9,
+      topicCount: 3
+    }
+  },
+  {
+    mutation: 'EndCheckIn',
+    request: EndCheckInMutation,
+    rootField: 'endCheckIn',
+    eventTypename: 'TimelineEventCompletedActionMeeting',
+    meeting: {
+      ...endedMeetingBase,
+      id: 'meeting-check-in-ended',
+      name: 'Check-in 7',
+      meetingType: 'action',
+      agendaItemCount: 4
+    }
+  },
+  {
+    mutation: 'EndSprintPoker',
+    request: EndSprintPokerMutation,
+    rootField: 'endSprintPoker',
+    eventTypename: 'TimelineEventPokerComplete',
+    meeting: {
+      ...endedMeetingBase,
+      id: 'meeting-poker-ended',
+      name: 'Poker 7',
+      meetingType: 'poker',
+      storyCount: 5
+    }
+  },
+  {
+    mutation: 'useEndTeamHealth',
+    request: useEndTeamHealthMutation,
+    rootField: 'endTeamHealth',
+    eventTypename: 'TimelineEventTeamHealthComplete',
+    meeting: {
+      ...endedMeetingBase,
+      id: 'meeting-team-health-ended',
+      name: 'Team Health 7',
+      meetingType: 'teamHealth'
+    }
+  }
+])(
+  'an event from $mutation lands first in History and reads back whole',
+  ({request, rootField, eventTypename, meeting}) => {
+    const environment = createEnvironment()
+    const endedEvent = makeEndedEvent(eventTypename, meeting)
+    environment.commitPayload(
+      createOperationDescriptor(request, {meetingId: meeting.id}),
+      fillUnsentPayloadFields(request, {
+        [rootField]: {meeting, timelineEvent: endedEvent}
+      })
+    )
+    commitLocalUpdate(environment, (store) => {
+      handleAddTimelineEvent(store.get(meeting.id)!, store.get(endedEvent.id)!, store)
+    })
+    const {isMissingData, historyNodes} = lookUpHistoryPage(environment)
+    expect(isMissingData).toBe(false)
+    expect(listFragmentsMissingData(environment, historyNodes)).toEqual([])
+    expect(
+      historyNodes.map(
+        (historyNode) =>
+          historyNode && {
+            id: historyNode.id,
+            isActive: historyNode.isActive,
+            eventTeam: historyNode.eventTeam
+          }
+      )
+    ).toEqual([
+      {id: endedEvent.id, isActive: true, eventTeam: {id: 't1', name: 'C Team'}},
+      {id: seededRetroEvent.id, isActive: true, eventTeam: {id: 't1', name: 'C Team'}}
+    ])
   }
 )
 

@@ -1,7 +1,5 @@
-import {SCOPE_ID_PARAMS, type ScopeFilterValue, type ScopeKind} from './ScopeFilterValue'
-
-const isScopeKind = (about: string | null): about is ScopeKind =>
-  about !== null && Object.hasOwn(SCOPE_ID_PARAMS, about)
+import isScopeKind from './isScopeKind'
+import {SCOPE_ID_PARAMS, type ScopeFilterValue} from './ScopeFilterValue'
 
 const parseScopeFilter = (searchStr: string): ScopeFilterValue => {
   const searchParams = new URLSearchParams(searchStr)

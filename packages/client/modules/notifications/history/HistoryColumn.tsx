@@ -1,30 +1,77 @@
+import {useRef, useState} from 'react'
+import {cn} from '../../../ui/cn'
 import NotificationsTabs, {HISTORY_PANEL_ID, HISTORY_TAB_ID} from '../NotificationsTabs'
 import notificationsListColumnClassName from '../notificationsListColumnClassName'
 import notificationsListHeaderClassName from '../notificationsListHeaderClassName'
+import type {ScopeOptionsByKind} from '../scope/ScopeFilterValue'
+import HistoryFilterBar from './HistoryFilterBar'
 import HistoryList from './HistoryList'
-import type useHistoryRows from './useHistoryRows'
+import type useShownHistory from './useShownHistory'
 
 interface Props {
-  historyRows: ReturnType<typeof useHistoryRows>
+  historyRows: ReturnType<typeof useShownHistory>['historyRows']
+  historyFilters: ReturnType<typeof useShownHistory>['historyFilters']
+  scopeOptionsByKind: ScopeOptionsByKind
   unreadCount: number
   selectedRowId: string | null
   isWide: boolean
 }
 
-const HistoryColumn = ({historyRows, unreadCount, selectedRowId, isWide}: Props) => (
-  <section className={notificationsListColumnClassName(!!selectedRowId)}>
-    <div className={notificationsListHeaderClassName}>
-      <NotificationsTabs selectedTab='history' unreadCount={unreadCount} />
-    </div>
-    <div
-      role='tabpanel'
-      id={HISTORY_PANEL_ID}
-      aria-labelledby={HISTORY_TAB_ID}
-      className='min-h-0 flex-1 overflow-y-auto'
-    >
-      <HistoryList historyRows={historyRows} selectedId={selectedRowId} isWide={isWide} />
-    </div>
-  </section>
-)
+const HistoryColumn = (props: Props) => {
+  const {historyRows, historyFilters, scopeOptionsByKind, unreadCount, selectedRowId, isWide} =
+    props
+  const {scope, shownScope, isScopeLoaded, newestPageOptions} = historyFilters
+  const {refineHistory, clearHistoryFilters, searchPages} = historyFilters
+  const allPillRef = useRef<HTMLButtonElement>(null)
+  const [statusText, setStatusText] = useState('')
+  const clearFilters = () => {
+    allPillRef.current?.focus()
+    clearHistoryFilters()
+  }
+  return (
+    <section className={notificationsListColumnClassName(!!selectedRowId)}>
+      <div className={notificationsListHeaderClassName}>
+        <NotificationsTabs selectedTab='history' unreadCount={unreadCount} />
+      </div>
+      <HistoryFilterBar
+        scope={scope}
+        scopeOptionsByKind={scopeOptionsByKind}
+        rows={historyRows.rows}
+        viewerTeamIds={historyRows.viewerTeamIds}
+        newestPageOptions={newestPageOptions}
+        isScopeLoaded={isScopeLoaded}
+        allPillRef={allPillRef}
+        onRefineScope={refineHistory}
+        onSearchPages={searchPages}
+      />
+      <div
+        role='tabpanel'
+        id={HISTORY_PANEL_ID}
+        aria-labelledby={HISTORY_TAB_ID}
+        aria-busy={!isScopeLoaded || undefined}
+        className={cn(
+          'min-h-0 flex-1 overflow-y-auto transition-opacity',
+          !isScopeLoaded && 'opacity-50 delay-200'
+        )}
+      >
+        <div inert={!isScopeLoaded}>
+          <HistoryList
+            key={shownScope.kind === 'all' ? 'all' : `${shownScope.kind}:${shownScope.id ?? ''}`}
+            historyRows={historyRows}
+            selectedId={selectedRowId}
+            isWide={isWide}
+            isFiltered={shownScope.kind !== 'all'}
+            isScopeLoaded={isScopeLoaded}
+            onClearFilters={clearFilters}
+            onStatusChange={setStatusText}
+          />
+        </div>
+      </div>
+      <div role='status' className='sr-only'>
+        {statusText}
+      </div>
+    </section>
+  )
+}
 
 export default HistoryColumn

@@ -255,18 +255,34 @@ test('offers Older items in History in the Read heading, to History with no para
   )
 })
 
-test('Older items in History opens History without the Inbox’s search', async () => {
+test('Older items in History opens History with the Inbox’s filters, without its search', async () => {
   await renderList({
     sections: unreadAndReadSections,
-    initialEntry: '/notifications?about=team&teamId=t1'
+    initialEntry: '/notifications?q=maya&notification=n1&about=team&teamId=t1'
   })
-  expect(router!.state.location.search).toEqual({about: 'team', teamId: 't1'})
+  expect(getOlderItemsLink()!.getAttribute('href')).toBe(
+    '/notifications/history?about=team&teamId=t1'
+  )
   await act(async () => {
     getOlderItemsLink()!.click()
     await sleep(10)
   })
   expect(router!.state.location.pathname).toBe('/notifications/history')
-  expect(router!.state.location.search).toEqual({})
+  expect(router!.state.location.search).toEqual({about: 'team', teamId: 't1'})
+})
+
+test('the cap line’s History link carries the Inbox’s filters too', async () => {
+  await renderList({
+    sections: unreadAndReadSections,
+    hasMoreThanCap: true,
+    initialEntry: '/notifications?q=maya&about=organization&orgId=o1'
+  })
+  const capHistoryLink = Array.from(container.querySelectorAll('a')).find(
+    ({textContent}) => textContent === 'History'
+  )!
+  expect(capHistoryLink.getAttribute('href')).toBe(
+    '/notifications/history?about=organization&orgId=o1'
+  )
 })
 
 test('offers Older items in History only with a Read section', async () => {

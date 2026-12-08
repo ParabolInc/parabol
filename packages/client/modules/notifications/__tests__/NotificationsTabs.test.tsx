@@ -240,20 +240,39 @@ test('Space on the selected tab stays put, adding no history entry', async () =>
   expect(router.history.length).toBe(historyLength)
 })
 
-test("History's link drops the Inbox's search, selection and filters", async () => {
+test("History's link carries the Inbox's filters and drops its search and selection", async () => {
   const {router, historyTab} = await renderTabs({
     initialSearch: '?q=maya&notification=n1&about=team&teamId=t1'
   })
-  expect(historyTab.getAttribute('href')).toBe('/notifications/history')
+  expect(historyTab.getAttribute('href')).toBe('/notifications/history?about=team&teamId=t1')
   await act(async () => {
     historyTab.click()
     await sleep(10)
   })
   expect(router.state.location.pathname).toBe('/notifications/history')
-  expect(router.state.location.search).toEqual({})
+  expect(router.state.location.search).toEqual({about: 'team', teamId: 't1'})
 })
 
-test("Inbox's link drops History's selection", async () => {
+test("Inbox's link carries History's filters and drops its selection", async () => {
+  const {router, inboxTab} = await renderTabs({
+    selectedTab: 'history',
+    initialSearch: '?meeting=e1&about=page&pageId=p1'
+  })
+  expect(inboxTab.getAttribute('href')).toBe('/notifications?about=page&pageId=p1')
+  await act(async () => {
+    inboxTab.click()
+    await sleep(10)
+  })
+  expect(router.state.location.pathname).toBe('/notifications')
+  expect(router.state.location.search).toEqual({about: 'page', pageId: 'p1'})
+})
+
+test("with no filters, History's link carries nothing", async () => {
+  const {historyTab} = await renderTabs({initialSearch: '?q=maya&notification=n1'})
+  expect(historyTab.getAttribute('href')).toBe('/notifications/history')
+})
+
+test("with no filters, Inbox's link carries nothing", async () => {
   const {inboxTab} = await renderTabs({selectedTab: 'history', initialSearch: '?meeting=e1'})
   expect(inboxTab.getAttribute('href')).toBe('/notifications')
 })

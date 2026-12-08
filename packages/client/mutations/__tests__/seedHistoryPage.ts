@@ -65,18 +65,49 @@ export const readHistoryEdge = (environment: Environment, nodeId: string) => {
   return edge && {typename: edge.__typename, cursor: edge.cursor}
 }
 
-const seedHistoryPage = (environment: Environment) =>
-  environment.commitPayload(historyPageOperation, {
-    viewer: {
-      id: historyViewerId,
-      organizations: [{id: 'org1', isNotificationsEnabled: true}],
-      unreadNotificationCount: 0,
-      teams: [{id: 't1'}, {id: 't2'}],
-      history: {
-        edges: [{cursor: 'cursor1', node: seededRetroEvent}],
-        pageInfo: {hasNextPage: false, endCursor: 'cursor1'}
+const getTeamHistoryPageVariables = (teamId: string) => ({first: 50, scope: {teamIds: [teamId]}})
+
+export const getTeamHistoryConnectionId = (teamId: string) =>
+  ConnectionHandler.getConnectionID(historyViewerId, 'HistoryList_history', {
+    scope: getTeamHistoryPageVariables(teamId).scope
+  })
+
+export const lookUpTeamHistoryPage = (environment: Environment, teamId: string) => {
+  const teamPageOperation = createOperationDescriptor(
+    HistoryRouteQuery,
+    getTeamHistoryPageVariables(teamId)
+  )
+  const {data, isMissingData} = environment.lookup(
+    createReaderSelector(
+      historyRowsQueryFragment,
+      ROOT_ID,
+      teamPageOperation.request.variables,
+      teamPageOperation.request
+    )
+  )
+  const {edges} = (data as useHistoryRows_query$data).viewer.history
+  return {isMissingData, historyNodes: edges.map(({node}) => node)}
+}
+
+const seedHistoryPage = (environment: Environment, teamId: string | null = null) =>
+  environment.commitPayload(
+    teamId
+      ? createOperationDescriptor(HistoryRouteQuery, getTeamHistoryPageVariables(teamId))
+      : historyPageOperation,
+    {
+      viewer: {
+        id: historyViewerId,
+        organizations: [{id: 'org1', name: 'Acme', isNotificationsEnabled: true}],
+        unreadNotificationCount: 0,
+        historyTeams: [],
+        historyPages: [],
+        teams: [{id: 't1'}, {id: 't2'}],
+        history: {
+          edges: [{cursor: 'cursor1', node: seededRetroEvent}],
+          pageInfo: {hasNextPage: false, endCursor: 'cursor1'}
+        }
       }
     }
-  })
+  )
 
 export default seedHistoryPage
