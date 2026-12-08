@@ -144,11 +144,29 @@ const searchTextCases: {
       page: {title: 'Roadmap'}
     },
     names: ['Riley Chen', 'riley@acme.co', 'Roadmap']
+  },
+  {
+    type: 'PAGE_MENTIONED with an untitled page',
+    notification: {
+      __typename: 'NotifyPageMentioned',
+      mentionAuthor: {preferredName: 'Ana Lopez'},
+      page: {title: ''}
+    },
+    names: ['Ana Lopez']
   }
 ]
 
 test.each(searchTextCases)('$type names $names', ({notification, names}) => {
   expect(getNotificationSearchText(toNotificationData(notification)).split('\n')).toEqual(names)
+})
+
+test('a Page mention is found by its author and its Page', () => {
+  const pageMention = {
+    __typename: 'NotifyPageMentioned',
+    mentionAuthor: {preferredName: 'Ana Lopez'},
+    page: {title: 'Roadmap'}
+  }
+  expect(getNotificationSearchText(toNotificationData(pageMention))).toBe('Ana Lopez\nRoadmap')
 })
 
 test('a type the page doesn’t show has no search text', () => {

@@ -89,6 +89,18 @@ const contentFixtureByType: Record<string, {aliasName: string; content: object}>
       }
     }
   },
+  PAGE_MENTIONED: {
+    aliasName: 'PageMentionedContent_notification',
+    content: {
+      mentionAuthor: {preferredName: 'Ana Lopez', picture: null},
+      page: {
+        id: 'page:7',
+        title: 'Roadmap',
+        isSyncedBlock: false,
+        access: {viewer: 'viewer', public: null}
+      }
+    }
+  },
   PAYMENT_REJECTED: {
     aliasName: 'PaymentRejectedContent_notification',
     content: {brand: 'Visa', last4: '4242', organization: {id: 'org1', name: 'Acme'}}
@@ -192,6 +204,7 @@ test('lists the types the page can show', () => {
     'MEETING_STAGE_TIME_LIMIT_END',
     'PAGE_ACCESS_GRANTED',
     'PAGE_ACCESS_REQUESTED',
+    'PAGE_MENTIONED',
     'PAYMENT_REJECTED',
     'PROMOTE_TO_BILLING_LEADER',
     'PROMPT_TO_JOIN_ORG',

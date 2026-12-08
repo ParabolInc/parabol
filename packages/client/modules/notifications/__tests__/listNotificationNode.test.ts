@@ -75,6 +75,24 @@ test('carries the status the notification has', () => {
   })
 })
 
+test('a Page mention is listed, with its Page as the scope', () => {
+  const pageMention = makeNode('PAGE_MENTIONED', {
+    __typename: 'NotifyPageMentioned',
+    mentionAuthor: {preferredName: 'Ana Lopez'},
+    page: {id: 'page:7', title: 'Roadmap', isSyncedBlock: false}
+  })
+  expect(listNotificationNode(pageMention, noTeams)).toMatchObject({
+    kind: 'listed',
+    notification: {
+      id: 'n1',
+      searchText: 'Ana Lopez\nRoadmap',
+      scope: {kind: 'page', option: {id: 'page:7', name: 'Roadmap'}},
+      burstCandidate: null,
+      notificationRef: pageMention
+    }
+  })
+})
+
 test('hides a type the page does not show', () => {
   const mention = makeNode('MENTIONED', {__typename: 'NotifyMentioned'})
   expect(listNotificationNode(mention, noTeams)).toEqual({kind: 'hidden'})

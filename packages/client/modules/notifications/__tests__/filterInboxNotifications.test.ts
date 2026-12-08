@@ -62,6 +62,23 @@ test('a picked option keeps only its rows', () => {
   expect(filterBy('', {kind: 'page', id: 't1'})).toEqual([])
 })
 
+test('a Page filter keeps that Page’s mentions and drops another Page’s', () => {
+  const q4PlanScope: NotificationScope = {kind: 'page', option: {id: 'page:2', name: 'Q4 plan'}}
+  const pageMentions = [
+    makeInboxNotification('m1', 'UNREAD', {searchText: 'Ana Lopez\nRoadmap', scope: roadmapScope}),
+    makeInboxNotification('m2', 'UNREAD', {searchText: 'Ana Lopez\nQ4 plan', scope: q4PlanScope}),
+    makeInboxNotification('m3', 'UNREAD', {searchText: 'Sam Kim\nRoadmap', scope: roadmapScope})
+  ]
+  const idsUnder = (scope: ScopeFilterValue) =>
+    idsOf(filterInboxNotifications(pageMentions, {query: '', scope}))
+  expect(idsUnder({kind: 'page', id: 'page:1'})).toEqual(['m1', 'm3'])
+  expect(idsUnder({kind: 'page', id: 'page:2'})).toEqual(['m2'])
+  expect(idsOf(filterInboxNotifications(pageMentions, {query: 'ana', scope: everyScope}))).toEqual([
+    'm1',
+    'm2'
+  ])
+})
+
 test('rows with no scope show only under All', () => {
   expect(filterBy('unscoped', everyScope)).toEqual(['g'])
   expect(filterBy('unscoped', {kind: 'organization', id: null})).toEqual([])
