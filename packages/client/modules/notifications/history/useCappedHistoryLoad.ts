@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState} from 'react'
 import useLoadNextOnScrollBottom from '../../../hooks/useLoadNextOnScrollBottom'
+import getFirstRowAfter from './getFirstRowAfter'
 import {HISTORY_FIRST} from './historyQueryVariables'
 
 const EMPTY_PAGE_CAP = 3
@@ -10,10 +11,18 @@ interface HistoryPagination {
   loadNext: (count: number) => void
 }
 
-const useCappedHistoryLoad = (paginationRes: HistoryPagination, matchingRowCount: number) => {
+interface LookAnchor {
+  lastRowId: string | null
+}
+
+const useCappedHistoryLoad = (
+  paginationRes: HistoryPagination,
+  matchingRows: readonly {id: string}[]
+) => {
   const {hasNext, isLoadingNext, loadNext} = paginationRes
+  const matchingRowCount = matchingRows.length
   const [emptyPageCount, setEmptyPageCount] = useState(0)
-  const [lookStartRowCount, setLookStartRowCount] = useState<number | null>(null)
+  const [lookAnchor, setLookAnchor] = useState<LookAnchor | null>(null)
   const loadStartCountRef = useRef<number | null>(null)
   useEffect(() => {
     if (isLoadingNext) {
@@ -26,10 +35,11 @@ const useCappedHistoryLoad = (paginationRes: HistoryPagination, matchingRowCount
     setEmptyPageCount((count) => (matchingRowCount > loadStartCount ? 0 : count + 1))
   }, [isLoadingNext, matchingRowCount])
   const isCapped = emptyPageCount >= EMPTY_PAGE_CAP
-  const isLookingFurtherBack =
-    lookStartRowCount !== null && matchingRowCount <= lookStartRowCount && !isCapped && hasNext
+  const hasFoundOlderRow =
+    !!lookAnchor && getFirstRowAfter(matchingRows, lookAnchor.lastRowId) !== undefined
+  const isLookingFurtherBack = !!lookAnchor && !hasFoundOlderRow && !isCapped && hasNext
   useEffect(() => {
-    if (!isLookingFurtherBack) setLookStartRowCount(null)
+    if (!isLookingFurtherBack) setLookAnchor(null)
   }, [isLookingFurtherBack])
   const sentinel = useLoadNextOnScrollBottom(
     {hasNext: hasNext && !isCapped, isLoadingNext, loadNext},
@@ -38,7 +48,7 @@ const useCappedHistoryLoad = (paginationRes: HistoryPagination, matchingRowCount
   )
   const lookFurtherBack = () => {
     setEmptyPageCount(0)
-    setLookStartRowCount(matchingRowCount)
+    setLookAnchor({lastRowId: matchingRows.at(-1)?.id ?? null})
     loadNext(HISTORY_FIRST)
   }
   return {

@@ -33,7 +33,7 @@ const HistoryList = (props: Props) => {
   const now = Date.now()
   const sections = getHistorySections(rows, now)
   const {sentinel, isCapped, isLookingFurtherBack, lookFurtherBack, isExhausted} =
-    useCappedHistoryLoad(historyRows, rows.length)
+    useCappedHistoryLoad(historyRows, rows)
   const focusFirstNewRowOnLoad = useFocusFirstNewHistoryRow(rows)
   const clearButtonRef = useFocusWhenLookingRunsOut(isLookingFurtherBack, hasNext, rows)
   const isEmpty = rows.length === 0

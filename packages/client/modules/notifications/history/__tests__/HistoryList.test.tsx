@@ -399,6 +399,31 @@ test('Look further back stays mounted, busy and focused through three empty page
   expect(container.textContent).toBe('Nothing in History matchesClear filtersLook further back')
 })
 
+test('a live row landing above the list keeps Look further back busy, mounted and focused', async () => {
+  const matchingRows = [makeMeetingRow('e1', '2026-11-22T10:00:00')]
+  const lookFurtherBackButton = await capAndLookFurtherBack(matchingRows)
+  const liveRows = [makeMeetingRow('e0', '2026-11-26T14:00:00'), ...matchingRows]
+  await renderList(liveRows, {isLoadingNext: true, isFiltered: true})
+  expect(buttonNamed('Look further back')).toBe(lookFurtherBackButton)
+  expect(lookFurtherBackButton.getAttribute('aria-disabled')).toBe('true')
+  expect(document.activeElement).toBe(lookFurtherBackButton)
+  await renderList(liveRows, {isFiltered: true})
+  expect(buttonNamed('Look further back')).toBe(lookFurtherBackButton)
+  expect(lookFurtherBackButton.getAttribute('aria-disabled')).toBe('true')
+  expect(document.activeElement).toBe(lookFurtherBackButton)
+})
+
+test('a row leaving during the load still ends Look further back once an older row lands', async () => {
+  const keptRow = makeMeetingRow('e2', '2026-11-20T10:00:00')
+  const matchingRows = [makeMeetingRow('e1', '2026-11-22T10:00:00'), keptRow]
+  await capAndLookFurtherBack(matchingRows)
+  await renderList([keptRow], {isLoadingNext: true, isFiltered: true})
+  expect(buttonNamed('Look further back')!.getAttribute('aria-disabled')).toBe('true')
+  await renderList([keptRow, makeMeetingRow('e3', '2026-11-05T10:00:00')], {isFiltered: true})
+  expect(buttonNamed('Look further back')).toBeUndefined()
+  expect(document.activeElement).toBe(container.querySelector('[data-row="e3"]'))
+})
+
 test('History running out while looking further back with nothing found puts focus on Clear filters', async () => {
   await capAndLookFurtherBack([])
   await renderList([], {isLoadingNext: true, isFiltered: true})

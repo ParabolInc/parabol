@@ -18,16 +18,21 @@ class FakeIntersectionObserver {
 interface ProbeProps {
   hasNext: boolean
   isLoadingNext: boolean
-  matchingRowCount: number
+  matchingRowIds: readonly string[]
 }
 
 const loadNext = jest.fn()
 let cappedLoad: ReturnType<typeof useCappedHistoryLoad>
 
-const CappedLoadProbe = ({hasNext, isLoadingNext, matchingRowCount}: ProbeProps) => {
-  cappedLoad = useCappedHistoryLoad({hasNext, isLoadingNext, loadNext}, matchingRowCount)
+const CappedLoadProbe = ({hasNext, isLoadingNext, matchingRowIds}: ProbeProps) => {
+  cappedLoad = useCappedHistoryLoad(
+    {hasNext, isLoadingNext, loadNext},
+    matchingRowIds.map((id) => ({id}))
+  )
   return <div data-probe>{cappedLoad.sentinel}</div>
 }
+
+const olderRowIds = (count: number) => Array.from({length: count}, (_, index) => `older${index}`)
 
 let root: Root
 let container: HTMLElement
@@ -68,12 +73,12 @@ const reachBottom = async () => {
 const loadPage = async (matchingRowCountAfter: number) => {
   await reachBottom()
   await render({isLoadingNext: true})
-  await render({matchingRowCount: matchingRowCountAfter})
+  await render({matchingRowIds: olderRowIds(matchingRowCountAfter)})
   await render({isLoadingNext: false})
 }
 
 beforeEach(() => {
-  shownProps = {hasNext: true, isLoadingNext: false, matchingRowCount: 0}
+  shownProps = {hasNext: true, isLoadingNext: false, matchingRowIds: []}
 })
 
 test('with nothing matching, loading stops after the third page that adds nothing', async () => {
@@ -128,13 +133,17 @@ test('exhausted once there is no next page', async () => {
   expect(loadNext).not.toHaveBeenCalled()
 })
 
-const capWithNothingMatching = async () => {
-  await render({})
-  await loadPage(0)
-  await loadPage(0)
-  await loadPage(0)
+const capWith = async (matchingRowIds: readonly string[]) => {
+  await render({matchingRowIds})
+  for (let pageCount = 0; pageCount < 3; pageCount++) {
+    await reachBottom()
+    await render({isLoadingNext: true})
+    await render({isLoadingNext: false})
+  }
   expect(cappedLoad.isCapped).toBe(true)
 }
+
+const capWithNothingMatching = () => capWith([])
 
 test('looking further back stays on through empty pages until the cap trips again', async () => {
   await capWithNothingMatching()
@@ -156,10 +165,30 @@ test('looking further back stops once a matching row lands, and stays off if a r
   await act(async () => cappedLoad.lookFurtherBack())
   await render({isLoadingNext: true})
   expect(cappedLoad.isLookingFurtherBack).toBe(true)
-  await render({matchingRowCount: 1})
+  await render({matchingRowIds: ['older0']})
   expect(cappedLoad.isLookingFurtherBack).toBe(false)
   await render({isLoadingNext: false})
-  await render({matchingRowCount: 0})
+  await render({matchingRowIds: []})
+  expect(cappedLoad.isLookingFurtherBack).toBe(false)
+})
+
+test('looking further back stays on when a live row lands above the rows already listed', async () => {
+  await capWith(['e1', 'e2'])
+  await act(async () => cappedLoad.lookFurtherBack())
+  await render({isLoadingNext: true})
+  await render({matchingRowIds: ['live', 'e1', 'e2']})
+  expect(cappedLoad.isLookingFurtherBack).toBe(true)
+  await render({isLoadingNext: false})
+  expect(cappedLoad.isLookingFurtherBack).toBe(true)
+})
+
+test('looking further back stops when an older row lands even after a listed row left', async () => {
+  await capWith(['e1', 'e2'])
+  await act(async () => cappedLoad.lookFurtherBack())
+  await render({isLoadingNext: true})
+  await render({matchingRowIds: ['e2']})
+  expect(cappedLoad.isLookingFurtherBack).toBe(true)
+  await render({matchingRowIds: ['e2', 'e3']})
   expect(cappedLoad.isLookingFurtherBack).toBe(false)
 })
 
