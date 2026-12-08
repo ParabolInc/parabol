@@ -15,6 +15,7 @@ export const NOTIFICATION_TYPENAMES = {
   MENTIONED: 'NotifyMentioned',
   PAGE_ACCESS_GRANTED: 'NotifyPageAccessGranted',
   PAGE_ACCESS_REQUESTED: 'NotifyPageAccessRequested',
+  PAGE_MENTIONED: 'NotifyPageMentioned',
   PAYMENT_REJECTED: 'NotifyPaymentRejected',
   PROMOTE_TO_BILLING_LEADER: 'NotifyPromoteToOrgLeader',
   PROMPT_TO_JOIN_ORG: 'NotifyPromptToJoinOrg',
