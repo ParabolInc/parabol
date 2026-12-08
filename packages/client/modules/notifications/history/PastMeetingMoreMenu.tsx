@@ -41,7 +41,10 @@ const PastMeetingMoreMenu = ({timelineEventId, teamName}: Props) => {
           size='md'
           shape='icon'
           aria-label='More'
-          className={cn(focusOutlineClassName, 'p-0 data-[state=open]:border-accent')}
+          className={cn(
+            focusOutlineClassName,
+            'h-auto min-h-9 self-stretch p-0 data-[state=open]:border-accent'
+          )}
         >
           <MoreVert className='text-xl' />
         </Button>

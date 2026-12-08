@@ -127,6 +127,12 @@ test('the trigger is named More and opens a menu with one item, Archive for the 
   expect(fetchFn).not.toHaveBeenCalled()
 })
 
+test('the trigger stretches to the height of the buttons beside it instead of staying 36px', () => {
+  const triggerClasses = moreButton().className.split(' ')
+  expect(triggerClasses).toEqual(expect.arrayContaining(['self-stretch', 'h-auto', 'min-h-9']))
+  expect(triggerClasses).not.toContain('h-9')
+})
+
 test('choosing Archive commits with the id and keeps focus off More through the answer', async () => {
   await openMenu()
 
