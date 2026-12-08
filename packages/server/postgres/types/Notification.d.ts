@@ -125,6 +125,12 @@ export interface PageAccessRequestedNotification extends BaseNotification {
   role: Pageroleenum
 }
 
+export interface PageMentionedNotification extends BaseNotification {
+  type: 'PAGE_MENTIONED'
+  pageId: number
+  authorId: string
+}
+
 export interface TeamHealthResponseDueNotification extends BaseNotification {
   type: 'TEAM_HEALTH_RESPONSE_DUE'
   meetingId: string
@@ -135,6 +141,7 @@ export type AnyNotification =
   | KickedOutNotification
   | MeetingStageTimeLimitEndNotification
   | MentionedNotification
+  | PageMentionedNotification
   | PaymentRejectedNotification
   | PromoteToBillingLeaderNotification
   | PromptToJoinOrgNotification

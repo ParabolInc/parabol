@@ -1,0 +1,40 @@
+"""
+Someone mentioned the viewer in a Page
+"""
+type NotifyPageMentioned implements Notification & HistoryItem {
+  """
+  A shortid for the notification
+  """
+  id: ID!
+
+  """
+  UNREAD if new, READ if viewer has seen it, CLICKED if viewed clicked it
+  """
+  status: NotificationStatusEnum!
+
+  """
+  The datetime to activate the notification & send it to the client
+  """
+  createdAt: DateTime!
+  type: NotificationEnum!
+
+  """
+  The userId that should see this notification
+  """
+  userId: ID!
+
+  """
+  The Page the viewer was mentioned in
+  """
+  page: Page!
+
+  """
+  The person who mentioned the viewer
+  """
+  author: User!
+
+  """
+  The block holding the viewer's first mention in the Page and the block before it, in markdown, separated by a blank line. Null once the viewer is no longer mentioned. Only for those who can open the Page
+  """
+  excerpt: String @scope(name: PAGES_READ)
+}

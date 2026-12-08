@@ -28,6 +28,7 @@ const sendBatchNotificationEmails: MutationResolvers['sendBatchNotificationEmail
     .distinct()
     .where('createdAt', '>', yesterday)
     .where('status', '=', 'UNREAD')
+    .where('type', '!=', 'PAGE_MENTIONED')
     .execute()
 
   // :TODO: (jmtaber129): Filter out team invitations for users who are already on the team.
@@ -54,6 +55,7 @@ const sendBatchNotificationEmails: MutationResolvers['sendBatchNotificationEmail
           .where('userId', '=', user.id)
           .where('createdAt', '>', yesterday)
           .where('status', '=', 'UNREAD')
+          .where('type', '!=', 'PAGE_MENTIONED')
           .where(isNotificationVisible(tms))
           .executeTakeFirstOrThrow()
         const notificationCount = Number(visibleUnreadCount)
