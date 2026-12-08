@@ -84,14 +84,19 @@ type TimelineEventData = {
 const timelineEventOf = async (id: string, auth: Auth): Promise<TimelineEventData> =>
   (await send(TIMELINE_EVENT, {id}, auth)).viewer.timelineEvent
 
-const meetingRow = (user: TestUser, teamId = user.teamId) =>
+const meetingEventRow = (user: TestUser, teamId = user.teamId) =>
   ({createdAt: '2026-12-07T12:00:00.000000Z', teamId, orgId: user.orgId}) as const
 
-const setUpOwnMeetingEvent = async () => {
+type MeetingEventRowOverride = Pick<
+  Parameters<typeof insertTimelineEvents>[2][number],
+  'isActive' | 'type'
+>
+
+const setUpOwnMeetingEvent = async (rowOverride: MeetingEventRowOverride = {}) => {
   const viewer = await signUp()
   const meetingId = await startTeamPrompt(viewer)
   const [timelineEventId] = await insertTimelineEvents(viewer.userId, meetingId, [
-    meetingRow(viewer)
+    {...meetingEventRow(viewer), ...rowOverride}
   ])
   return {viewer, meetingId, timelineEventId: timelineEventId!}
 }
@@ -126,7 +131,9 @@ test('returns your own past meeting by id', async () => {
 
 test("another person's event is null", async () => {
   const {owner, member, meetingId} = await setUpMentionTeam()
-  const [memberEventId] = await insertTimelineEvents(member.userId, meetingId, [meetingRow(owner)])
+  const [memberEventId] = await insertTimelineEvents(member.userId, meetingId, [
+    meetingEventRow(owner)
+  ])
 
   const timelineEvent = await timelineEventOf(memberEventId!, {cookie: owner.cookie})
 
@@ -145,25 +152,20 @@ test('a team you left is null', async () => {
 })
 
 test('an archived event is null', async () => {
-  const viewer = await signUp()
-  const meetingId = await startTeamPrompt(viewer)
-  const [archivedEventId] = await insertTimelineEvents(viewer.userId, meetingId, [
-    {...meetingRow(viewer), isActive: false}
-  ])
+  const {viewer, timelineEventId} = await setUpOwnMeetingEvent({isActive: false})
 
-  const timelineEvent = await timelineEventOf(archivedEventId!, {cookie: viewer.cookie})
+  const timelineEvent = await timelineEventOf(timelineEventId, {cookie: viewer.cookie})
 
   expect(timelineEvent).toBeNull()
 })
 
-test('a joined-Parabol event is null', async () => {
-  const viewer = await signUp()
-  const meetingId = await startTeamPrompt(viewer)
-  const [joinedEventId] = await insertTimelineEvents(viewer.userId, meetingId, [
-    {...meetingRow(viewer), type: 'joinedParabol'}
-  ])
+test.each([
+  ['joined-Parabol', 'joinedParabol'],
+  ['created-team', 'createdTeam']
+] as const)('a %s event is null', async (_name, type) => {
+  const {viewer, timelineEventId} = await setUpOwnMeetingEvent({type})
 
-  const timelineEvent = await timelineEventOf(joinedEventId!, {cookie: viewer.cookie})
+  const timelineEvent = await timelineEventOf(timelineEventId, {cookie: viewer.cookie})
 
   expect(timelineEvent).toBeNull()
 })
@@ -190,7 +192,7 @@ test("an archived team's meeting still opens", async () => {
   ).addTeam.team.id as string
   const meetingId = await startTeamPrompt({...viewer, teamId: archivedTeamId})
   const [timelineEventId] = await insertTimelineEvents(viewer.userId, meetingId, [
-    meetingRow(viewer, archivedTeamId)
+    meetingEventRow(viewer, archivedTeamId)
   ])
   await send(ARCHIVE_TEAM, {teamId: archivedTeamId}, {cookie: viewer.cookie})
 
@@ -261,7 +263,9 @@ test('a teammate without Page access gets only the title', async () => {
   const ownersPrivatePageId = await createPage(owner.cookie)
   await setPageTitle(ownersPrivatePageId, 'Owner’s private summary')
   await setSummaryPage(meetingId, ownersPrivatePageId)
-  const [memberEventId] = await insertTimelineEvents(member.userId, meetingId, [meetingRow(owner)])
+  const [memberEventId] = await insertTimelineEvents(member.userId, meetingId, [
+    meetingEventRow(owner)
+  ])
 
   const timelineEvent = await timelineEventOf(memberEventId!, {cookie: member.cookie})
   const contentRes = await sendPublic({
@@ -289,4 +293,36 @@ test('a teammate without Page access gets only the title', async () => {
     'summaryPage',
     'content'
   ])
+})
+
+const MEETING_SUMMARY_PAGE = `
+  query MeetingSummaryPage($meetingId: ID!) {
+    viewer {
+      meeting(meetingId: $meetingId) {
+        summaryPage {
+          title
+        }
+      }
+    }
+  }
+`
+
+test.each([
+  ['shared with the token’s team', 'Team summary', true],
+  ['outside the token’s limit', 'Private summary', false]
+] as const)('a team-limited token reads a summary Page %s', async (_name, title, isTeamShared) => {
+  const {viewer, meetingId} = await setUpOwnMeetingEvent()
+  const summaryPageId = await createPage(viewer.cookie, isTeamShared ? viewer.teamId : undefined)
+  await setPageTitle(summaryPageId, title)
+  await setSummaryPage(meetingId, summaryPageId)
+  const teamLimitedToken = await createPersonalAccessToken(
+    ['USERS_READ', 'MEETINGS_READ', 'PAGES_READ'],
+    {cookie: viewer.cookie, grantedOrgIds: [], grantedTeamIds: [viewer.teamId]}
+  )
+
+  const tokenData = await send(MEETING_SUMMARY_PAGE, {meetingId}, {bearerToken: teamLimitedToken})
+  const sessionData = await send(MEETING_SUMMARY_PAGE, {meetingId}, {cookie: viewer.cookie})
+
+  expect(tokenData.viewer.meeting.summaryPage).toEqual(isTeamShared ? {title} : null)
+  expect(sessionData.viewer.meeting.summaryPage).toEqual({title})
 })

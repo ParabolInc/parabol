@@ -82,6 +82,12 @@ const canAdministerTeam = or(
   isTeamMember<'Team.id'>('source.id'),
   isViewerBillingLeader<'Team.orgId'>('source.orgId')
 )
+const canReadSummaryPage = redactUnless(
+  or(
+    hasUnrestrictedGrant,
+    hasPageAccess<'NewMeeting.summaryPage'>('source.summaryPageId', 'viewer')
+  )
+)
 const isSupportChatEnabled = isEnvVarTrue('SUPPORT_CHAT_ENABLED')
 const canReadSupportThreads = and(isSupportChatEnabled, isUserSelf, hasTokenAudience(['action']))
 const canReadSupportInbox = and(canReadSupportThreads, isSuperUser)
@@ -786,10 +792,23 @@ const permissionMap: PermissionMap<Resolvers> = {
     ),
     tier: isOnTeamOrg
   },
+  ActionMeeting: {
+    summaryPage: canReadSummaryPage
+  },
+  PokerMeeting: {
+    summaryPage: canReadSummaryPage
+  },
   RetrospectiveMeeting: {
     viewerInspirationIssues:
       isMeetingMember<'RetrospectiveMeeting.viewerInspirationIssues'>('source.id'),
-    teamHealthMeeting: isTeamMemberOfMeeting<'RetrospectiveMeeting.teamHealthMeeting'>('source.id')
+    teamHealthMeeting: isTeamMemberOfMeeting<'RetrospectiveMeeting.teamHealthMeeting'>('source.id'),
+    summaryPage: canReadSummaryPage
+  },
+  TeamHealthMeeting: {
+    summaryPage: canReadSummaryPage
+  },
+  TeamPromptMeeting: {
+    summaryPage: canReadSummaryPage
   },
   // Votes are anonymous, and either field could link a vote to the person who cast it
   RetrospectiveMeetingMember: {
