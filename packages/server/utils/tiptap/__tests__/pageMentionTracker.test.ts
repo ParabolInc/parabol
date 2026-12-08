@@ -8,6 +8,7 @@ import {
   stopPageMentionTracking,
   takeNewPageMentions
 } from '../pageMentionTracker'
+import {asServer, asUser, mentionElement, paragraphElement} from './yjsMentionFixtures'
 
 const {getPageUserMentionElements: actualGetPageUserMentionElements} = jest.requireActual<
   typeof import('../getPageUserMentionElements')
@@ -33,21 +34,6 @@ const DOCUMENT_NAME = 'page-mention-tracker-test'
 const EDITOR_ID = 'editor'
 const SECOND_EDITOR_ID = 'second-editor'
 
-const asUser = (userId: string) => ({source: 'connection', connection: {context: {userId}}})
-const asServer = () => ({source: 'local', context: {}})
-
-const mentionElement = (mentionedUserId: string) => {
-  const mention = new Y.XmlElement('pageUserMention')
-  mention.setAttribute('id', mentionedUserId)
-  return mention
-}
-
-const paragraphElement = (...children: Y.XmlElement[]) => {
-  const paragraph = new Y.XmlElement('paragraph')
-  paragraph.insert(0, children)
-  return paragraph
-}
-
 const observeMentions = (document: Y.Doc) => {
   document.getXmlFragment('default').observeDeep((events) => {
     events.forEach((event) => collectAddedPageMentions(event, DOCUMENT_NAME))
@@ -58,7 +44,11 @@ const openPage = (...loadedMentionIds: string[]) => {
   const document = new Y.Doc()
   const fragment = document.getXmlFragment('default')
   if (loadedMentionIds.length > 0) {
-    fragment.insert(0, [paragraphElement(...loadedMentionIds.map(mentionElement))])
+    fragment.insert(0, [
+      paragraphElement(
+        ...loadedMentionIds.map((loadedMentionId) => mentionElement(loadedMentionId))
+      )
+    ])
   }
   startPageMentionTracking(DOCUMENT_NAME, document)
   observeMentions(document)
@@ -208,6 +198,29 @@ test('rewriting a mention to someone else is new', () => {
   expect(take(document)).toEqual([{mentionedUserId: 'bo', authorId: EDITOR_ID}])
 })
 
+test('a mention rewritten by the server is never credited', () => {
+  const document = openPage('ana')
+  const loadedParagraph = document.getXmlFragment('default').get(0) as Y.XmlElement
+  const loadedMention = loadedParagraph.get(0) as Y.XmlElement
+  document.transact(() => {
+    loadedMention.setAttribute('id', 'bo')
+  }, asServer())
+  expect(take(document)).toEqual([])
+  addMention(document, 'bo', asUser(EDITOR_ID))
+  expect(take(document)).toEqual([{mentionedUserId: 'bo', authorId: EDITOR_ID}])
+})
+
+test("changing only a mention's label is not new", () => {
+  const document = openPage()
+  addMention(document, 'ana', asServer())
+  const addedParagraph = document.getXmlFragment('default').get(0) as Y.XmlElement
+  const addedMention = addedParagraph.get(0) as Y.XmlElement
+  document.transact(() => {
+    addedMention.setAttribute('label', 'Ana Renamed')
+  }, asUser(EDITOR_ID))
+  expect(take(document)).toEqual([])
+})
+
 test('a mention inside an inserted list is found', () => {
   const document = openPage()
   document.transact(() => {
@@ -252,7 +265,11 @@ test('at most 500 people wait per Page', () => {
   document.transact(() => {
     document
       .getXmlFragment('default')
-      .insert(0, [paragraphElement(...mentionedUserIds.map(mentionElement))])
+      .insert(0, [
+        paragraphElement(
+          ...mentionedUserIds.map((mentionedUserId) => mentionElement(mentionedUserId))
+        )
+      ])
   }, asUser(EDITOR_ID))
   const newMentionedUserIds = take(document).map(({mentionedUserId}) => mentionedUserId)
   expect(newMentionedUserIds).toEqual(mentionedUserIds.slice(0, 500))

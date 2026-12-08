@@ -1,7 +1,8 @@
-import {type Doc, XmlElement} from 'yjs'
+import type {Doc} from 'yjs'
 import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
 import {CipherId} from '../utils/CipherId'
+import {mentionElement, paragraphElement} from '../utils/tiptap/__tests__/yjsMentionFixtures'
 import {
   applyOrganizationFeatureFlag,
   readPageContent,
@@ -86,7 +87,9 @@ const setUpPageMentionDetection = async () => {
     .insertInto('OrganizationUser')
     .values({id: generateUID(), orgId: plainOrgMate.orgId, userId: author.userId})
     .execute()
-  await applyOrganizationFeatureFlag('Notifications', [author.orgId])
+  expect(await applyOrganizationFeatureFlag('Notifications', [author.orgId])).toEqual({
+    data: {applyFeatureFlag: {organizations: [{id: author.orgId}]}}
+  })
   await send(
     SHARE_PAGE,
     {pageId, subjectId: secondOrgMate.userId, role: 'editor'},
@@ -99,15 +102,6 @@ const mentionParagraph = (...mentioned: TestUser[]): PageNode => ({
   type: 'paragraph',
   content: mentioned.map(({userId}) => pageUserMention(userId, 'Teammate'))
 })
-
-const mentionParagraphElement = (mentioned: TestUser) => {
-  const mention = new XmlElement('pageUserMention')
-  mention.setAttribute('id', mentioned.userId)
-  mention.setAttribute('label', 'Teammate')
-  const paragraph = new XmlElement('paragraph')
-  paragraph.insert(0, [mention])
-  return paragraph
-}
 
 const pageJsonOf = (editor: TestUser, pageId: string) =>
   readPageContent({cookie: editor.cookie}, pageId, 'json')
@@ -131,8 +125,8 @@ test('mentioning an org-mate in a Page notifies them, credited to the editor', a
   expect(orgMateRows).toMatchObject([
     {type: 'PAGE_MENTIONED', authorId: author.userId, status: 'UNREAD'}
   ])
-  for (const unnotified of [outsider, plainOrgMate, author]) {
-    expect(await pageMentionRowsOf(unnotified.userId, dbPageId)).toEqual([])
+  for (const unnotifiedUser of [outsider, plainOrgMate, author]) {
+    expect(await pageMentionRowsOf(unnotifiedUser.userId, dbPageId)).toEqual([])
   }
 })
 
@@ -192,7 +186,9 @@ test("an edit over the Page's live connection is credited to that editor", async
   const {author, secondOrgMate, pageId, dbPageId} = await setUpPageMentionDetection()
 
   await sendTipTap({cookie: author.cookie, pageId}, async (document: Doc) => {
-    document.getXmlFragment('default').push([mentionParagraphElement(secondOrgMate)])
+    document
+      .getXmlFragment('default')
+      .push([paragraphElement(mentionElement(secondOrgMate.userId, 'Teammate'))])
     await waitUntil(
       async () => (await pageJsonOf(author, pageId))?.includes(secondOrgMate.userId) ?? false
     )
@@ -207,7 +203,9 @@ test('two editors in one save are each credited', async () => {
     await setUpPageMentionDetection()
 
   await sendTipTap({cookie: secondOrgMate.cookie, pageId}, async (document: Doc) => {
-    document.getXmlFragment('default').push([mentionParagraphElement(orgMate)])
+    document
+      .getXmlFragment('default')
+      .push([paragraphElement(mentionElement(orgMate.userId, 'Teammate'))])
     await waitUntil(
       async () => (await pageJsonOf(secondOrgMate, pageId))?.includes(orgMate.userId) ?? false
     )

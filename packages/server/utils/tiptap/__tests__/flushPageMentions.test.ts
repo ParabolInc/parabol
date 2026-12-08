@@ -30,9 +30,9 @@ test('hands new mentions to notifyPageMentions without waiting', () => {
   takeNewPageMentions.mockReturnValue(NEW_MENTIONS)
   notifyPageMentions.mockReturnValue(new Promise(() => {}))
 
-  const returned = flushPageMentions(DOCUMENT_NAME, document, PAGE_ID)
+  const flushResult = flushPageMentions(DOCUMENT_NAME, document, PAGE_ID)
 
-  expect(returned).toBeUndefined()
+  expect(flushResult).toBeUndefined()
   expect(takeNewPageMentions).toHaveBeenCalledWith(DOCUMENT_NAME, document)
   expect(notifyPageMentions).toHaveBeenCalledWith(PAGE_ID, NEW_MENTIONS)
 })
@@ -60,7 +60,9 @@ test('a rejected notify is logged, not thrown', async () => {
     process.off('unhandledRejection', unhandledRejection)
   }
 
-  expect(logError).toHaveBeenCalledWith(notifyFailure)
+  expect(logError).toHaveBeenCalledWith(notifyFailure, {
+    extras: {documentName: DOCUMENT_NAME, pageId: PAGE_ID}
+  })
   expect(unhandledRejection).not.toHaveBeenCalled()
 })
 

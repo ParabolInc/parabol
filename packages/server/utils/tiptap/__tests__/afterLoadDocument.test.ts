@@ -3,6 +3,7 @@ import * as Y from 'yjs'
 import {CipherId} from '../../CipherId'
 import {afterLoadDocument} from '../afterLoadDocument'
 import {takeNewPageMentions} from '../pageMentionTracker'
+import {asUser, mentionElement, paragraphElement} from './yjsMentionFixtures'
 
 const {getData: actualGetData} = jest.requireActual<
   typeof import('../../../../client/tiptap/extensions/database/data')
@@ -23,22 +24,13 @@ jest.mock('../syncPageEmbeds', () => ({syncPageEmbeds: async () => {}}))
 jest.mock('../syncPageUserMentionNames', () => ({syncPageUserMentionNames: async () => {}}))
 
 const EDITOR_ID = 'editor'
-const asUser = (userId: string) => ({source: 'connection', connection: {context: {userId}}})
 
 let pageCount = 0
 const nextPageDocumentName = () => CipherId.toClient(++pageCount, 'page')
 
-const mentionParagraph = (mentionedUserId: string) => {
-  const mention = new Y.XmlElement('pageUserMention')
-  mention.setAttribute('id', mentionedUserId)
-  const paragraph = new Y.XmlElement('paragraph')
-  paragraph.insert(0, [mention])
-  return paragraph
-}
-
 const pageWithMentionOf = (mentionedUserId: string) => {
   const document = new Y.Doc()
-  document.getXmlFragment('default').insert(0, [mentionParagraph(mentionedUserId)])
+  document.getXmlFragment('default').insert(0, [paragraphElement(mentionElement(mentionedUserId))])
   return document
 }
 
@@ -48,7 +40,7 @@ const loadPage = (documentName: string, document: Y.Doc) =>
 const addMentionAsEditor = (document: Y.Doc, mentionedUserId: string) => {
   document.transact(() => {
     const fragment = document.getXmlFragment('default')
-    fragment.insert(fragment.length, [mentionParagraph(mentionedUserId)])
+    fragment.insert(fragment.length, [paragraphElement(mentionElement(mentionedUserId))])
   }, asUser(EDITOR_ID))
 }
 
@@ -60,7 +52,7 @@ test("the Page's mentions as loaded are the baseline, and a mention added later 
   document.transact(() => {
     const fragment = document.getXmlFragment('default')
     fragment.delete(0, 1)
-    fragment.insert(0, [mentionParagraph('ana')])
+    fragment.insert(0, [paragraphElement(mentionElement('ana'))])
   }, asUser(EDITOR_ID))
   addMentionAsEditor(document, 'ben')
 

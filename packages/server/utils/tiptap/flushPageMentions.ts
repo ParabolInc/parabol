@@ -7,7 +7,9 @@ export const flushPageMentions = (documentName: string, document: Y.Doc, pageId:
   try {
     const newMentions = takeNewPageMentions(documentName, document)
     if (newMentions.length === 0) return
-    notifyPageMentions(pageId, newMentions).catch(logError)
+    notifyPageMentions(pageId, newMentions).catch((error) =>
+      logError(error, {extras: {documentName, pageId}})
+    )
   } catch (error) {
     logError(error as Error, {extras: {documentName}})
   }

@@ -4,11 +4,9 @@ import {serverTipTapExtensions} from 'parabol-client/shared/tiptap/serverTipTapE
 import * as Y from 'yjs'
 import {getAddedXmlElements} from '../getAddedXmlElements'
 import {getPageUserMentionElements, isPageUserMention} from '../getPageUserMentionElements'
+import {asServer, asUser, mentionElement, paragraphElement} from './yjsMentionFixtures'
 
 const EDITOR_ID = 'user-editor'
-
-const asUser = (userId: string) => ({source: 'connection', connection: {context: {userId}}})
-const asServer = () => ({source: 'local', context: {}})
 
 const mentionOf = (id: string): JSONContent => ({
   type: 'pageUserMention',
@@ -26,18 +24,6 @@ const fragmentOf = (blocks: JSONContent[]) =>
 
 const mentionIdsOf = (fragment: Y.XmlFragment) =>
   getPageUserMentionElements(fragment).map((mention) => mention.getAttribute('id'))
-
-const mentionElement = (id: string) => {
-  const mention = new Y.XmlElement('pageUserMention')
-  mention.setAttribute('id', id)
-  return mention
-}
-
-const paragraphElement = (...children: Y.XmlElement[]) => {
-  const paragraph = new Y.XmlElement('paragraph')
-  paragraph.insert(0, children)
-  return paragraph
-}
 
 test('finds mentions at any depth, in document order', () => {
   const fragment = fragmentOf([
