@@ -34,7 +34,7 @@ const PagePreviewCard = ({page: pageRef, aside, dateText, children}: Props) => {
   )
   const {id, title, updatedAt, isSyncedBlock} = page
   const {pageCode} = getPagePath(id, title)
-  const footDate =
+  const footerDateText =
     dateText ?? (updatedAt ? `Edited ${relativeDate(updatedAt, {smallDiff: 'just now'})}` : null)
   return (
     <div className={cn('overflow-hidden', paneObjectCardClassName)}>
@@ -49,7 +49,7 @@ const PagePreviewCard = ({page: pageRef, aside, dateText, children}: Props) => {
         {children}
       </div>
       <div className='border-hairline border-t px-5 py-2 text-fg-muted text-xs'>
-        {footDate && `${footDate} · `}
+        {footerDateText && `${footerDateText} · `}
         <Link
           to='/pages/$pageSlug'
           params={{pageSlug: getPageSlug(pageCode, title)}}

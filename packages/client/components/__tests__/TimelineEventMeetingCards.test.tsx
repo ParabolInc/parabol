@@ -236,6 +236,23 @@ describe('standup card', () => {
     )
   })
 
+  test('unlocked, with two responses and one reply and task', () => {
+    const markup = renderMarkup(card, {
+      team,
+      meeting: {
+        ...standupMeeting,
+        responseCount: 2,
+        commentCount: 1,
+        taskCount: 1,
+        locked: false,
+        organization: organizationWithMembership
+      }
+    })
+    expect(markup).toBe(
+      '<div data-icon-name="group_work" data-has-icon-svg="false"><span class="font-semibold text-fg-primary text-sm">Daily Standup with Parabol</span><div class="px-4 pb-4 text-sm min-[600px]:pl-14">Your team shared <span class="font-semibold">2 responses</span>.<br>You all wrote <span class="font-semibold">1 reply</span> and assigned <span class="font-semibold">1 task</span>.<br><a class="font-semibold" href="/meet/meeting3/responses">See responses and discussions</a> or <a class="font-semibold" href="/pages/1234">review a summary</a></div></div>'
+    )
+  })
+
   test('unlocked without a summary Page', () => {
     const markup = renderMarkup(card, {
       team,
@@ -288,6 +305,22 @@ describe('poker card', () => {
     })
     expect(markup).toBe(
       '<div data-has-icon-svg="true"><span class="font-semibold text-fg-primary text-sm">Sprint Poker with Parabol Complete</span><div class="px-4 pb-4 text-sm min-[600px]:pl-14">You voted on <span class="font-semibold">1 story</span> and added <span class="font-semibold">0 comments</span>.<br><a class="font-semibold" href="/meet/meeting4/estimate/1">See the estimates</a> in your meeting or <a class="font-semibold" href="/pages/1234">review a summary</a></div></div>'
+    )
+  })
+
+  test('unlocked, with two stories and one comment', () => {
+    const markup = renderMarkup(card, {
+      team,
+      meeting: {
+        ...pokerMeeting,
+        storyCount: 2,
+        commentCount: 1,
+        locked: false,
+        organization: organizationWithMembership
+      }
+    })
+    expect(markup).toBe(
+      '<div data-has-icon-svg="true"><span class="font-semibold text-fg-primary text-sm">Sprint Poker with Parabol Complete</span><div class="px-4 pb-4 text-sm min-[600px]:pl-14">You voted on <span class="font-semibold">2 stories</span> and added <span class="font-semibold">1 comment</span>.<br><a class="font-semibold" href="/meet/meeting4/estimate/1">See the estimates</a> in your meeting or <a class="font-semibold" href="/pages/1234">review a summary</a></div></div>'
     )
   })
 
