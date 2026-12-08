@@ -4,6 +4,7 @@ import type {PageAccessRequestedPane_notification$key} from '../../../__generate
 import useFocusRescue from '../../../hooks/useFocusRescue'
 import getPageAccessRequestState from '../getPageAccessRequestState'
 import NotificationGenericPane from './NotificationGenericPane'
+import NotificationPageExcerptRoot from './NotificationPageExcerptRoot'
 import NotificationPagePreviewSection from './NotificationPagePreviewSection'
 import NotificationPaneSection from './NotificationPaneSection'
 import PageAccessRequestButtons from './PageAccessRequestButtons'
@@ -74,7 +75,8 @@ const PageAccessRequestedPane = ({notification: notificationRef}: Props) => {
       )}
       <NotificationPagePreviewSection
         page={page}
-        notificationId={id}
+        label='The page'
+        excerpt={<NotificationPageExcerptRoot notificationId={id} />}
         renderAside={() => <PageSharedWith page={page} />}
       />
     </NotificationGenericPane>

@@ -12,7 +12,7 @@ jest.mock('babel-plugin-relay/macro', () => ({
 }))
 jest.mock('react-relay', () => ({
   ...jest.requireActual('react-relay'),
-  useFragment: () => mockTimelineEvent
+  useFragment: (_node: object, ref: object) => (ref === timelineEventRef ? mockTimelineEvent : ref)
 }))
 jest.mock('../TimelineEventCard', () => ({
   __esModule: true,

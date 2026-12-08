@@ -1,8 +1,9 @@
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {TimelineEventCompletedRetroMeeting_timelineEvent$key} from '../__generated__/TimelineEventCompletedRetroMeeting_timelineEvent.graphql'
-import {GQLID} from '../utils/GQLID'
-import plural from '../utils/plural'
+import getMeetingSummaryLinkOptions from '../utils/meetings/getMeetingSummaryLinkOptions'
+import meetingDiscussionLinks from '../utils/meetings/meetingDiscussionLinks'
+import RetroMeetingRecap from './RetroMeetingRecap'
 import StyledLink from './StyledLink'
 import TimelineEventTitle from './TImelineEventTitle'
 import TimelineEventBody from './TimelineEventBody'
@@ -21,11 +22,7 @@ const TimelineEventCompletedRetroMeeting = (props: Props) => {
         id
         meeting {
           id
-          commentCount
           name
-          reflectionCount
-          taskCount
-          topicCount
           locked
           organization {
             id
@@ -34,6 +31,7 @@ const TimelineEventCompletedRetroMeeting = (props: Props) => {
             }
           }
           summaryPageId
+          ...RetroMeetingRecap_meeting
         }
         team {
           id
@@ -44,23 +42,11 @@ const TimelineEventCompletedRetroMeeting = (props: Props) => {
     timelineEventRef
   )
   const {meeting, team} = timelineEvent
-  const {
-    id: meetingId,
-    name: meetingName,
-    commentCount,
-    reflectionCount,
-    topicCount,
-    taskCount,
-    locked,
-    organization,
-    summaryPageId
-  } = meeting
+  const {id: meetingId, name: meetingName, locked, organization, summaryPageId} = meeting
   const {name: teamName} = team
   const {id: orgId, viewerOrganizationUser} = organization
   const canUpgrade = !!viewerOrganizationUser
-  const summaryURL = summaryPageId
-    ? `/pages/${GQLID.fromKey(summaryPageId)[0]}`
-    : `/new-summary/${meetingId}`
+  const discussionLink = meetingDiscussionLinks.retrospective
 
   return (
     <TimelineEventCard
@@ -69,25 +55,7 @@ const TimelineEventCompletedRetroMeeting = (props: Props) => {
       title={<TimelineEventTitle>{`${meetingName} with ${teamName} Complete`}</TimelineEventTitle>}
     >
       <TimelineEventBody>
-        {'Your team shared '}
-        <span className='font-semibold'>
-          {reflectionCount} {plural(reflectionCount, 'reflection')}
-        </span>
-        {' and grouped them into '}
-        <span className='font-semibold'>
-          {topicCount} {plural(topicCount, 'topic')}
-        </span>
-        {'.'}
-        <br />
-        {'You added '}
-        <span className='font-semibold'>
-          {commentCount} {plural(commentCount, 'comment')}
-        </span>
-        {' and created '}
-        <span className='font-semibold'>
-          {taskCount} {plural(taskCount, 'task')}
-        </span>
-        {'.'}
+        <RetroMeetingRecap meeting={meeting} />
         <br />
         {locked ? (
           canUpgrade && (
@@ -103,12 +71,15 @@ const TimelineEventCompletedRetroMeeting = (props: Props) => {
             <StyledLink
               className='font-semibold'
               to='/meet/$meetingId/$'
-              params={{meetingId, _splat: 'discuss/1'}}
+              params={{meetingId, _splat: discussionLink.splat}}
             >
-              See the discussion
+              {discussionLink.label}
             </StyledLink>
             {' in your meeting or '}
-            <StyledLink className='font-semibold' to={summaryURL}>
+            <StyledLink
+              className='font-semibold'
+              {...getMeetingSummaryLinkOptions(meetingId, summaryPageId)}
+            >
               review a summary
             </StyledLink>
           </>

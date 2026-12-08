@@ -65,16 +65,28 @@ afterEach(async () => {
   container.remove()
 })
 
-const renderCard = async (
+interface RenderCardOptions {
+  page?: typeof q4PlanPage
+  loadPage?: jest.Mock
+  aside?: ReactNode
+  dateText?: string
+}
+
+const renderCard = async ({
   page = q4PlanPage,
   loadPage = jest.fn(async () => null),
-  aside: ReactNode = <span>Can edit</span>
-) => {
+  aside = <span>Can edit</span>,
+  dateText
+}: RenderCardOptions = {}) => {
   const router = createTestRouter({
     routes: {'/notifications': null, '/pages/$pageSlug': null},
     rootComponent: () => (
       <>
-        <PagePreviewCard page={page as unknown as PagePreviewCard_page$key} aside={aside}>
+        <PagePreviewCard
+          page={page as unknown as PagePreviewCard_page$key}
+          aside={aside}
+          dateText={dateText}
+        >
           <p>Excerpt slot</p>
         </PagePreviewCard>
         <Outlet />
@@ -124,7 +136,7 @@ test('draws the breadcrumb, the aside, the title and the excerpt slot', async ()
 
 test('says when it was last edited and links to the Page without preloading', async () => {
   const loadPage = jest.fn(async () => null)
-  const {router, foot} = await renderCard(q4PlanPage, loadPage)
+  const {router, foot} = await renderCard({loadPage})
   expect(foot.textContent).toBe('Edited 2 days ago · Open page')
   expect(foot.className.split(' ')).toEqual(
     expect.arrayContaining(['border-t', 'border-hairline', 'text-fg-muted', 'text-xs'])
@@ -156,17 +168,30 @@ test('says when it was last edited and links to the Page without preloading', as
 })
 
 test('says just now for a fresh edit', async () => {
-  const {foot} = await renderCard({...q4PlanPage, updatedAt: '2026-12-04T11:59:40'})
+  const {foot} = await renderCard({page: {...q4PlanPage, updatedAt: '2026-12-04T11:59:40'}})
   expect(foot.textContent).toBe('Edited just now · Open page')
 })
 
+test('shows the given date text in place of the edited time', async () => {
+  const {foot} = await renderCard({dateText: 'Created Nov 19'})
+  expect(foot.textContent).toBe('Created Nov 19 · Open page')
+})
+
+test('shows the given date text even when the Page has no edited time', async () => {
+  const {foot} = await renderCard({
+    page: {...q4PlanPage, updatedAt: null},
+    dateText: 'Created Nov 19'
+  })
+  expect(foot.textContent).toBe('Created Nov 19 · Open page')
+})
+
 test('leaves out the edited time when there is none', async () => {
-  const {foot} = await renderCard({...q4PlanPage, updatedAt: null})
+  const {foot} = await renderCard({page: {...q4PlanPage, updatedAt: null}})
   expect(foot.textContent).toBe('Open page')
 })
 
 test('reads <Untitled> for a Page with no title and still links to it', async () => {
-  const {body} = await renderCard({...q4PlanPage, title: ''})
+  const {body} = await renderCard({page: {...q4PlanPage, title: ''}})
   expect(body.querySelector('h4')!.textContent).toBe('<Untitled>')
   expect(openPageLink().getAttribute('href')).toBe('/pages/9')
 })
@@ -179,14 +204,16 @@ test('the Open page link marks nothing', async () => {
 })
 
 test('names an unnamed synced block Synced block', async () => {
-  const {crumbRow, body} = await renderCard({...q4PlanPage, title: '', isSyncedBlock: true})
+  const {crumbRow, body} = await renderCard({
+    page: {...q4PlanPage, title: '', isSyncedBlock: true}
+  })
   expect(body.querySelector('h4')!.textContent).toBe('Synced block')
   expect(crumbRow.firstElementChild!.textContent).toBe('Alpha / Synced block')
 })
 
 test("hides the aside's box when the aside draws nothing", async () => {
   const DrawsNothing = () => null
-  const {crumbRow} = await renderCard(q4PlanPage, undefined, <DrawsNothing />)
+  const {crumbRow} = await renderCard({aside: <DrawsNothing />})
   const asideBox = crumbRow.lastElementChild!
   expect(crumbRow.children).toHaveLength(2)
   expect(asideBox.childNodes).toHaveLength(0)

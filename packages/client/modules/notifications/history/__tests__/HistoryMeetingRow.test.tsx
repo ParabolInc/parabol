@@ -122,6 +122,14 @@ test('the type tile is decorative, so the text carries the type', async () => {
   expect(tile.className).toContain('bg-grape-500')
 })
 
+test('the type tile draws its icon at 20 px', async () => {
+  const {row} = await renderRow()
+  const tile = row.querySelector('[aria-hidden]')!
+  const icon = tile.firstElementChild!
+  expect(icon.getAttribute('class')!.split(' ')).toContain('text-xl')
+  expect(icon.getAttribute('class')!.split(' ')).not.toContain('text-base')
+})
+
 test('a selected row is marked current and picked, like a notification row', async () => {
   const {row} = await renderRow({isSelected: true})
   expect(row.getAttribute('aria-current')).toBe('page')

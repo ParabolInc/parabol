@@ -1,0 +1,44 @@
+import graphql from 'babel-plugin-relay/macro'
+import {useFragment} from 'react-relay'
+import type {CheckInMeetingRecap_meeting$key} from '../__generated__/CheckInMeetingRecap_meeting.graphql'
+import relativeDate from '../utils/date/relativeDate'
+import plural from '../utils/plural'
+
+interface Props {
+  meeting: CheckInMeetingRecap_meeting$key
+}
+
+const CheckInMeetingRecap = (props: Props) => {
+  const {meeting: meetingRef} = props
+  const meeting = useFragment(
+    graphql`
+      fragment CheckInMeetingRecap_meeting on ActionMeeting {
+        createdAt
+        endedAt
+        agendaItemCount
+        commentCount
+        taskCount
+      }
+    `,
+    meetingRef
+  )
+  const {createdAt, endedAt, agendaItemCount, commentCount, taskCount} = meeting
+  const meetingDuration = relativeDate(createdAt, {
+    now: endedAt,
+    max: 2,
+    suffix: false,
+    smallDiff: 'less than a minute'
+  })
+  return (
+    <>
+      {`It lasted ${meetingDuration} and generated `}
+      <span className='font-semibold'>{`${taskCount} ${plural(taskCount, 'task')}`}</span>
+      {', '}
+      <span className='font-semibold'>{`${agendaItemCount} ${plural(agendaItemCount, 'agenda item')}`}</span>
+      {' and '}
+      <span className='font-semibold'>{`${commentCount} ${plural(commentCount, 'comment')}.`}</span>
+    </>
+  )
+}
+
+export default CheckInMeetingRecap

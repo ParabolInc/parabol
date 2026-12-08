@@ -83,7 +83,11 @@ const HistoryMeetingRow = ({timelineEvent: timelineEventRef, isSelected, now, re
       aria-current={isSelected ? 'page' : undefined}
       className={getNotificationRowLinkClassName(isSelected)}
     >
-      <MeetingTypeIconTile meetingType={meeting.meetingType} className='size-9' />
+      <MeetingTypeIconTile
+        meetingType={meeting.meetingType}
+        className='size-9'
+        iconClassName='text-xl'
+      />
       <div className='min-w-0 flex-1'>
         <div className='wrap-break-word text-sm leading-5'>{meeting.name}</div>
         <div className='mt-0.5 text-[13px] text-fg-secondary leading-[18px]'>
