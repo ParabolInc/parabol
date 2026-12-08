@@ -35,6 +35,7 @@ import seedHistoryPage, {
   historyViewerId,
   lookUpHistoryPage,
   lookUpTeamHistoryPage,
+  makeSeededRetroEvent,
   readHistoryEdge,
   seededRetroEvent
 } from './seedHistoryPage'
@@ -85,17 +86,17 @@ const seedMeTimeline = (environment: Environment) =>
     }
   )
 
-const createEnvironment = () => {
+const createEnvironment = (seededHistory?: Parameters<typeof seedHistoryPage>[2]) => {
   const environment = new Environment({
     network: Network.create(async () => ({data: {}})),
     store: new Store(new RecordSource())
   })
-  seedHistoryPage(environment)
+  seedHistoryPage(environment, null, seededHistory)
   seedMeTimeline(environment)
   return environment
 }
 
-const endStandup = (environment: Environment) => {
+const endStandup = (environment: Environment, endedEvent = standupEvent) => {
   environment.commitPayload(
     createOperationDescriptor(EndTeamPromptMutation, {meetingId: standupMeeting.id}),
     {
@@ -117,12 +118,12 @@ const endStandup = (environment: Environment) => {
           phases: []
         },
         team: {id: 't1', agendaItems: []},
-        timelineEvent: standupEvent
+        timelineEvent: endedEvent
       }
     }
   )
   commitLocalUpdate(environment, (store) => {
-    handleAddTimelineEvent(store.get(standupMeeting.id)!, store.get(standupEvent.id)!, store)
+    handleAddTimelineEvent(store.get(standupMeeting.id)!, store.get(endedEvent.id)!, store)
   })
 }
 
@@ -241,6 +242,68 @@ test.each([
     expect(historyNodes[0]).toMatchObject({id: standupEvent.id, isActive: true})
   }
 )
+
+describe('in date order', () => {
+  const newestRetroEvent = makeSeededRetroEvent('newest', '2026-12-05T10:00:00.000Z')
+  const middleRetroEvent = makeSeededRetroEvent('middle', '2026-12-03T10:00:00.000Z')
+  const loadedRows = [newestRetroEvent, middleRetroEvent, seededRetroEvent]
+  const loadedRowIds = loadedRows.map(({id}) => id)
+  const makeStandupEventCreatedAt = (idSuffix: string, createdAt: string) => ({
+    ...standupEvent,
+    id: `event-standup-${idSuffix}`,
+    createdAt
+  })
+  const standupBetweenMiddleAndOldest = makeStandupEventCreatedAt(
+    'between',
+    '2026-12-02T10:00:00.000Z'
+  )
+  const standupNewerThanLoaded = makeStandupEventCreatedAt('newer', '2026-12-06T10:00:00.000Z')
+  const standupOlderThanLoaded = makeStandupEventCreatedAt('older', '2026-11-30T10:00:00.000Z')
+
+  test('a standup that ended between the second and third loaded rows lands third, once', () => {
+    const environment = createEnvironment({rows: loadedRows, hasNextPage: true})
+    endStandup(environment, standupBetweenMiddleAndOldest)
+    endStandup(environment, standupBetweenMiddleAndOldest)
+    expect(getConnectionNodeIds(environment, historyConnectionId)).toEqual([
+      newestRetroEvent.id,
+      middleRetroEvent.id,
+      standupBetweenMiddleAndOldest.id,
+      seededRetroEvent.id
+    ])
+    expect(readHistoryEdge(environment, standupBetweenMiddleAndOldest.id)).toEqual({
+      typename: 'HistoryEdge',
+      cursor: null
+    })
+  })
+
+  test('a standup that ended after every loaded row lands first', () => {
+    const environment = createEnvironment({rows: loadedRows, hasNextPage: true})
+    endStandup(environment, standupNewerThanLoaded)
+    expect(getConnectionNodeIds(environment, historyConnectionId)).toEqual([
+      standupNewerThanLoaded.id,
+      ...loadedRowIds
+    ])
+  })
+
+  test.each([
+    {hasNextPage: true, expectedNodeIds: loadedRowIds},
+    {hasNextPage: false, expectedNodeIds: [...loadedRowIds, standupOlderThanLoaded.id]}
+  ])(
+    'a standup older than every loaded row is skipped while hasNextPage is true and appended when it is false, with hasNextPage $hasNextPage',
+    ({hasNextPage, expectedNodeIds}) => {
+      const environment = createEnvironment({rows: loadedRows, hasNextPage})
+      endStandup(environment, standupOlderThanLoaded)
+      expect(getConnectionNodeIds(environment, historyConnectionId)).toEqual(expectedNodeIds)
+      expect(readMeTimelineEdges(environment)).toEqual([
+        {
+          typename: 'TimelineEventEdge',
+          cursor: standupMeeting.endedAt,
+          nodeId: standupOlderThanLoaded.id
+        }
+      ])
+    }
+  )
+})
 
 const makeEndedEvent = (typename: string, meeting: {id: string}) => ({
   __typename: typename,
