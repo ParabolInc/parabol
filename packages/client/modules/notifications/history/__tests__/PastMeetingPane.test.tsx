@@ -445,6 +445,7 @@ test('the not-found message is one centred element, so the hint after it keeps i
 test('below the wide layout the not-found message takes focus, once per meeting', async () => {
   mockBreakpoint.isWide = false
   await renderPane(null)
+  expect(notFoundMessage().textContent).toBe('That meeting was not found.')
   expect(document.activeElement === notFoundMessage()).toBe(true)
   expect(notFoundMessage().getAttribute('tabindex')).toBe('-1')
   await act(async () => document.body.focus())
