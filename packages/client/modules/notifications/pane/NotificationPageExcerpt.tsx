@@ -24,7 +24,7 @@ const query = graphql`
           }
         }
         ... on NotifyPageMentioned {
-          excerpt
+          excerpt @catch(to: RESULT)
         }
       }
     }
@@ -35,7 +35,8 @@ const NotificationPageExcerpt = ({queryRef}: Props) => {
   const {viewer} = usePreloadedQuery<NotificationPageExcerptQuery>(query, queryRef)
   const {notification} = viewer
   if (notification?.__typename === 'NotifyPageMentioned') {
-    return <PageMentionExcerpt excerpt={notification.excerpt ?? null} />
+    const {excerpt} = notification
+    return excerpt.ok ? <PageMentionExcerpt excerpt={excerpt.value ?? null} /> : null
   }
   const content = notification && 'page' in notification ? notification.page.content : null
   return content ? <PageContentExcerpt markdown={content} /> : null

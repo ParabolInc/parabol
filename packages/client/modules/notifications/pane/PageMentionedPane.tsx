@@ -1,10 +1,12 @@
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {PageMentionedPane_notification$key} from '../../../__generated__/PageMentionedPane_notification.graphql'
+import useFocusRescue from '../../../hooks/useFocusRescue'
 import getStrongestRole from '../../../utils/getStrongestRole'
 import NotificationGenericPane from './NotificationGenericPane'
 import NotificationPageExcerptRoot from './NotificationPageExcerptRoot'
 import NotificationPagePreviewSection from './NotificationPagePreviewSection'
+import PageMentionRequestAccess from './PageMentionRequestAccess'
 
 interface Props {
   notification: PageMentionedPane_notification$key
@@ -19,6 +21,8 @@ const PageMentionedPane = ({notification: notificationRef}: Props) => {
           preferredName
         }
         page {
+          id
+          viewerAccessRequestedAt
           access {
             viewer
             public
@@ -32,8 +36,18 @@ const PageMentionedPane = ({notification: notificationRef}: Props) => {
   )
   const {id, mentionAuthor, page} = notification
   const canOpenPage = getStrongestRole(page.access) != null
+  const resolvedLineRef = useFocusRescue<HTMLDivElement>(
+    !canOpenPage && page.viewerAccessRequestedAt == null
+  )
   return (
-    <NotificationGenericPane notification={notification} place={null}>
+    <NotificationGenericPane
+      notification={notification}
+      place={null}
+      mainAction={
+        canOpenPage ? undefined : <PageMentionRequestAccess notificationId={id} pageId={page.id} />
+      }
+      resolvedLineRef={resolvedLineRef}
+    >
       <NotificationPagePreviewSection
         page={page}
         label={canOpenPage ? 'Where you were mentioned' : 'The page'}

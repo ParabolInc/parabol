@@ -7,6 +7,8 @@ import getStrongestRole from '../../../utils/getStrongestRole'
 import getPageDisplayTitle from '../../pages/getPageDisplayTitle'
 import type {NotificationContentRender} from './NotificationContent'
 
+const ACCESS_REQUESTED_LABEL = 'Access requested'
+
 interface Props {
   notification: PageMentionedContent_notification$key
   children: NotificationContentRender
@@ -24,6 +26,7 @@ const PageMentionedContent = ({notification: notificationRef, children}: Props) 
           id
           title
           isSyncedBlock
+          viewerAccessRequestedAt
           access {
             viewer
             public
@@ -34,17 +37,24 @@ const PageMentionedContent = ({notification: notificationRef, children}: Props) 
     notificationRef
   )
   const canOpenPage = getStrongestRole(page.access) != null
+  const isAccessRequested = !canOpenPage && page.viewerAccessRequestedAt != null
   const isUnnamedSyncedBlock = page.isSyncedBlock && !page.title
+  const pageName = isUnnamedSyncedBlock
+    ? 'a synced block'
+    : getPageDisplayTitle(page.title, page.isSyncedBlock)
   return children({
     avatar: {kind: 'person', picture: mentionAuthor.picture},
     message: (
       <>
         <b>{mentionAuthor.preferredName}</b> mentioned you in{' '}
         {isUnnamedSyncedBlock ? (
-          <>a synced block{!canOpenPage && ' you can’t open yet'}</>
+          <>
+            {pageName}
+            {!canOpenPage && ' you can’t open yet'}
+          </>
         ) : (
           <>
-            <b>{getPageDisplayTitle(page.title, page.isSyncedBlock)}</b>
+            <b>{pageName}</b>
             {!canOpenPage && ', a Page you can’t open yet'}
           </>
         )}
@@ -56,7 +66,11 @@ const PageMentionedContent = ({notification: notificationRef, children}: Props) 
           label: 'Open the Page',
           href: `${getPagePath(page.id, page.title).path}${PAGE_MENTION_HASH}`
         }
-      : null
+      : null,
+    resolvedLabel: isAccessRequested ? ACCESS_REQUESTED_LABEL : undefined,
+    resolvedSentence: isAccessRequested
+      ? `${ACCESS_REQUESTED_LABEL}. You can open ${pageName} once an owner approves.`
+      : undefined
   })
 }
 
