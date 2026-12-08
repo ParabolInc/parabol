@@ -230,6 +230,15 @@ test('the open retro board: header, actions, what happened and the dated summary
   expect(resolvedLine()).toBeNull()
 })
 
+test('the heading bolds the meeting name and the team name, as the Inbox headings bold theirs', async () => {
+  await renderPane(makeTimelineEvent())
+  expect(Array.from(heading().querySelectorAll('b'), ({textContent}) => textContent)).toEqual([
+    'Sprint 41 Retro',
+    'C Team'
+  ])
+  expect(heading().textContent).toBe('Sprint 41 Retro with C Team')
+})
+
 test('the summary is the real Page preview with no aside and a Created footer', async () => {
   await renderPane(makeTimelineEvent())
   const summarySection = getSection('Summary')

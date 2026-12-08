@@ -23,7 +23,11 @@ const PastMeetingPaneHeader = (props: Props) => {
           iconClassName='text-xl'
         />
       }
-      heading={`${meetingName} with ${teamName}`}
+      heading={
+        <>
+          <b>{meetingName}</b> with <b>{teamName}</b>
+        </>
+      }
       subline={getPastMeetingSubline(
         {meetingType, endedAt, memberCount},
         eventCreatedAt,
