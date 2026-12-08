@@ -29,7 +29,7 @@ const mockPaneBurst = {latest: undefined as NotificationBurst | null | undefined
 const mockInbox = {
   notifications: [] as InboxNotification[],
   viewerTeamIds: new Set<string>() as ReadonlySet<string>,
-  leftTeamNotificationIds: new Set<string>(),
+  leftTeamNotificationIds: new Set<string>() as ReadonlySet<string>,
   listeners: new Set<() => void>()
 }
 const mockPickPrompt = {mounts: 0}
@@ -191,6 +191,7 @@ interface RenderOptions {
   isWide: boolean
   notifications?: InboxNotification[]
   viewerTeamIds?: ReadonlySet<string>
+  leftTeamNotificationIds?: ReadonlySet<string>
   initialEntry?: string
   loaders?: Record<string, () => Promise<unknown>>
 }
@@ -199,13 +200,14 @@ const renderPage = async ({
   isWide,
   notifications = mixedNotifications,
   viewerTeamIds = new Set(),
+  leftTeamNotificationIds = new Set(),
   initialEntry = '/notifications',
   loaders
 }: RenderOptions) => {
   mockBreakpoint.isWide = isWide
   mockInbox.notifications = notifications
   mockInbox.viewerTeamIds = viewerTeamIds
-  mockInbox.leftTeamNotificationIds = new Set()
+  mockInbox.leftTeamNotificationIds = leftTeamNotificationIds
   const router = createTestRouter({
     routes: {
       '/notifications': <NotificationsPage viewerRef={viewerRef} />,
@@ -367,6 +369,36 @@ test('the open notification reads as not found once the viewer leaves its team',
   expect(getPaneColumn().textContent).toContain('That notification was not found.')
   expect(getPaneColumn().querySelector('button')).toBeNull()
   expect(getHotkeyHint()).toBeDefined()
+})
+
+test('below 1024 px a left-team notification param takes focus on its not-found message, once per param', async () => {
+  const {router} = await renderPage({
+    isWide: false,
+    leftTeamNotificationIds: new Set(['n8', 'n9']),
+    initialEntry: '/notifications?notification=n8'
+  })
+  const message = getPaneColumn().lastElementChild!.firstElementChild!
+  expect(message.textContent).toBe('That notification was not found.')
+  expect(document.activeElement).toBe(message)
+  await act(async () => getPaneColumn().querySelector('a')!.focus())
+  expect(document.activeElement).not.toBe(message)
+  await act(async () => {
+    await router.navigate({to: '/notifications', search: {notification: 'n9'}})
+    await sleep(10)
+  })
+  const nextMessage = getPaneColumn().lastElementChild!.firstElementChild!
+  expect(nextMessage.textContent).toBe('That notification was not found.')
+  expect(document.activeElement).toBe(nextMessage)
+})
+
+test('at 1024 px and wider a left-team notification param leaves focus alone', async () => {
+  await renderPage({
+    isWide: true,
+    leftTeamNotificationIds: new Set(['n9']),
+    initialEntry: '/notifications?notification=n9'
+  })
+  expect(getPaneColumn().textContent).toContain('That notification was not found.')
+  expect(document.activeElement).toBe(document.body)
 })
 
 test('a deep link keeps its selection when the id is in no row', async () => {
@@ -891,6 +923,15 @@ test.each([
     expect(scrollIntoViewMock.mock.contexts[0]).toBe(getRow('n2'))
   }
 )
+
+test('below 1024 px going back after the open notification left the Inbox moves no focus into the list', async () => {
+  const {router} = await renderPage({isWide: false})
+  await clickAndSettle(getRow('n2'))
+  await changeInbox([makeNotification('n1', 'READ'), makeNotification('n3', 'UNREAD')])
+  await goBackWithTheBackLink()
+  expect(router.state.location.href).toBe('/notifications')
+  expect(getListColumn().contains(document.activeElement)).toBe(false)
+})
 
 test('below 1024 px opening a row moves no focus to the list', async () => {
   await renderPage({isWide: false})

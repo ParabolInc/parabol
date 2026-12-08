@@ -1,7 +1,7 @@
 import graphql from 'babel-plugin-relay/macro'
 import {type PreloadedQuery, usePreloadedQuery} from 'react-relay'
 import type {PastMeetingPaneQuery} from '../../../__generated__/PastMeetingPaneQuery.graphql'
-import HistoryPaneNotFound from './HistoryPaneNotFound'
+import NotificationPaneNotFound from '../pane/NotificationPaneNotFound'
 import PastMeetingPaneBody from './PastMeetingPaneBody'
 
 interface Props {
@@ -24,7 +24,7 @@ const PastMeetingPane = ({queryRef}: Props) => {
   return timelineEvent ? (
     <PastMeetingPaneBody timelineEvent={timelineEvent} />
   ) : (
-    <HistoryPaneNotFound message='That meeting was not found.' />
+    <NotificationPaneNotFound message='That meeting was not found.' />
   )
 }
 

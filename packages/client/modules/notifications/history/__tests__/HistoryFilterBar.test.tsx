@@ -224,24 +224,32 @@ test('an id in neither the options nor the rows heals once to its kind, replacin
   expect(getPickerLabel()).toBe('All Pages')
 })
 
-test('the heal hands Redirect a plain search object, keeping the notification and dropping the meeting', async () => {
+test('the heal hands Redirect a plain search object, keeping the notification and the meeting', async () => {
   const initialEntry = '/notifications/history?notification=n1&meeting=e1&about=page&pageId=p404'
   const {router, navigations} = await renderBar(initialEntry)
   const redirectSearches = redirectMock.mock.calls.map(([{search}]) => search)
   expect(redirectSearches.length).toBeGreaterThan(0)
   redirectSearches.forEach((search) => {
     expect(typeof search).toBe('object')
-    expect(search).toEqual({notification: 'n1', about: 'page'})
+    expect(search).toEqual({notification: 'n1', meeting: 'e1', about: 'page'})
   })
-  expect(navigations).toEqual([initialEntry, '/notifications/history?notification=n1&about=page'])
-  expect(router.state.location.search).toEqual({notification: 'n1', about: 'page'})
+  expect(navigations).toEqual([
+    initialEntry,
+    '/notifications/history?notification=n1&meeting=e1&about=page'
+  ])
+  expect(router.state.location.search).toEqual({notification: 'n1', meeting: 'e1', about: 'page'})
 })
 
-test('picking a team closes an open meeting but not an open notification', async () => {
+test('picking a team keeps an open meeting and an open notification', async () => {
   const {router} = await renderBar('/notifications/history?about=team&meeting=e1&notification=n1')
   await settle(() => getPill('Team').click())
   await settle(() => getMenuItem('Zeta').click())
-  expect(router.state.location.search).toEqual({about: 'team', teamId: 't2', notification: 'n1'})
+  expect(router.state.location.search).toEqual({
+    about: 'team',
+    teamId: 't2',
+    meeting: 'e1',
+    notification: 'n1'
+  })
 })
 
 test('an id the rows don’t know is not healed while those rows belong to another filter', async () => {

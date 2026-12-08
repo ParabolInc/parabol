@@ -1,14 +1,15 @@
-import type {ReactNode} from 'react'
+import type {ReactNode, RefObject} from 'react'
 import useFocusOnNarrowMount from '../useFocusOnNarrowMount'
 
 interface Props {
   leading: ReactNode
   heading: ReactNode
   subline: string
+  headingRef?: RefObject<HTMLHeadingElement | null>
 }
 
-const PaneHeaderFrame = ({leading, heading, subline}: Props) => {
-  const headingRef = useFocusOnNarrowMount<HTMLHeadingElement>()
+const PaneHeaderFrame = ({leading, heading, subline, headingRef: givenHeadingRef}: Props) => {
+  const headingRef = useFocusOnNarrowMount<HTMLHeadingElement>(givenHeadingRef)
   return (
     <div className='flex items-start gap-4'>
       {leading}

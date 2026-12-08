@@ -88,7 +88,7 @@ const NotificationsPage = ({viewerRef}: Props) => {
       >
         {selectedId &&
           (leftTeamNotificationIds.has(selectedId) ? (
-            <NotificationPaneNotFound />
+            <NotificationPaneNotFound key={selectedId} />
           ) : (
             <NotificationDetailPaneRoot
               key={selectedId}

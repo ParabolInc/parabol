@@ -1,3 +1,4 @@
+import type {RefObject} from 'react'
 import type {MeetingTypeEnum} from '../../../__generated__/SummarySheet_meeting.graphql'
 import MeetingTypeIconTile from '../../../components/MeetingTypeIconTile'
 import PaneHeaderFrame from '../pane/PaneHeaderFrame'
@@ -10,10 +11,12 @@ interface Props {
   endedAt: string | null
   memberCount: number
   eventCreatedAt: string
+  headingRef: RefObject<HTMLHeadingElement | null>
 }
 
 const PastMeetingPaneHeader = (props: Props) => {
-  const {meetingType, meetingName, teamName, endedAt, memberCount, eventCreatedAt} = props
+  const {meetingType, meetingName, teamName, endedAt, memberCount, eventCreatedAt, headingRef} =
+    props
   return (
     <PaneHeaderFrame
       leading={
@@ -33,6 +36,7 @@ const PastMeetingPaneHeader = (props: Props) => {
         eventCreatedAt,
         Date.now()
       )}
+      headingRef={headingRef}
     />
   )
 }

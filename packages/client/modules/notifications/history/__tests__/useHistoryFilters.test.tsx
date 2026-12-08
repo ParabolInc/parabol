@@ -99,19 +99,18 @@ test.each([
   {change: 'All from a picked team', entry: 'about=team&teamId=t1', next: {kind: 'all'}},
   {change: 'a picked Page', entry: 'about=page&pageId=p1', next: {kind: 'page', id: 'p2'}}
 ] as const)(
-  '$change reloads History, so it closes an open meeting and keeps the notification',
+  '$change reloads History, and keeps the open meeting and the notification',
   async ({entry, next}) => {
     const {router} = await renderProbe(`/notifications/history?${entry}&meeting=e1&notification=n1`)
     await settle(() => historyFilters.refineHistory(next))
-    expect(router.state.location.search).not.toHaveProperty('meeting')
-    expect(router.state.location.search).toMatchObject({notification: 'n1'})
+    expect(router.state.location.search).toMatchObject({meeting: 'e1', notification: 'n1'})
   }
 )
 
-test('clearing the filters from a picked team closes an open meeting', async () => {
+test('clearing the filters from a picked team keeps an open meeting', async () => {
   const {router} = await renderProbe('/notifications/history?about=team&teamId=t1&meeting=e1')
   await settle(() => historyFilters.clearHistoryFilters())
-  expect(router.state.location.search).toEqual({})
+  expect(router.state.location.search).toEqual({meeting: 'e1'})
 })
 
 test.each([

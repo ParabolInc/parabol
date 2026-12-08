@@ -48,6 +48,12 @@ jest.mock('../../../../mutations/useArchiveTimelineEventMutation', () => ({
   __esModule: true,
   default: () => [mockArchive, false]
 }))
+jest.mock('../PastMeetingSummaryExcerptRoot', () => ({
+  __esModule: true,
+  default: ({timelineEventId}: {timelineEventId: string}) => (
+    <span data-excerpt-for={timelineEventId} />
+  )
+}))
 jest.mock('../../../../components/RetroMeetingRecap', () => ({
   __esModule: true,
   default: () => <span data-recap='retrospective' />
@@ -249,6 +255,19 @@ test('the summary is the real Page preview with no aside and a Created footer', 
   expect(footer!.querySelector('a')!.getAttribute('href')).toBe('/pages/sprint-41-retro-summary-7')
 })
 
+test('the summary card holds the excerpt of the summary Page, loaded by the event id', async () => {
+  await renderPane(makeTimelineEvent())
+  const [, cardBody] = Array.from(getSection('Summary').querySelector('h3 + div')!.children)
+  expect(cardBody!.querySelector('[data-excerpt-for]')!.getAttribute('data-excerpt-for')).toBe('e1')
+})
+
+test('a summary Page the viewer can’t open loads no excerpt', async () => {
+  await renderPane(
+    makeTimelineEvent({summaryPage: {...retroSummaryPage, access: {viewer: null, public: null}}})
+  )
+  expect(container.querySelector('[data-excerpt-for]')).toBeNull()
+})
+
 test('a summary Page with no createdAt has no Created in its footer', async () => {
   await renderPane(makeTimelineEvent({summaryPage: {...retroSummaryPage, createdAt: null}}))
   const footer = getSection('Summary').querySelector('h3 + div')!.lastElementChild!
@@ -355,11 +374,11 @@ const chooseArchive = async () => {
 const archiveInStore = () =>
   changePane({data: {viewer: {timelineEvent: makeTimelineEvent({isActive: false})}}})
 
-test('after this tab’s Archive, focus lands on the resolved line once the store archives the meeting', async () => {
+test('after this tab’s Archive, focus stays on More until the store archives the meeting, then lands on the resolved line', async () => {
   await renderPane(makeTimelineEvent())
   await chooseArchive()
   expect(resolvedLine()).toBeNull()
-  expect(document.activeElement === document.body).toBe(true)
+  expect(document.activeElement === moreButton()).toBe(true)
   await archiveInStore()
   await settleTimers()
   expect(document.activeElement === resolvedLine()).toBe(true)
@@ -386,10 +405,37 @@ test('archived elsewhere while focus is outside the pane leaves focus alone', as
   expect(document.activeElement === focusedOutside).toBe(true)
 })
 
-test('after a refused Archive, focus is back on More and the pane is unchanged', async () => {
+test.each([
+  {change: 'the team is archived', fixture: {isTeamArchived: true}},
+  {change: 'the meeting is locked', fixture: {locked: true, canUpgrade: false}},
+  {change: 'the meeting is locked with an upgrade offer', fixture: {locked: true}}
+])(
+  'when $change while focus is in the actions row, focus moves to the heading',
+  async ({fixture}) => {
+    await renderPane(makeTimelineEvent())
+    await act(async () => getLink('Open summary')!.focus())
+    await changePane({data: {viewer: {timelineEvent: makeTimelineEvent(fixture)}}})
+    await settleTimers()
+    expect(getLink('Open summary')).toBeUndefined()
+    expect(resolvedLine()).toBeNull()
+    expect(document.activeElement === heading()).toBe(true)
+  }
+)
+
+test('archived and locked at once while focus is in the actions row: focus moves to the resolved line', async () => {
+  await renderPane(makeTimelineEvent())
+  await act(async () => getLink('Open summary')!.focus())
+  await changePane({
+    data: {viewer: {timelineEvent: makeTimelineEvent({isActive: false, locked: true})}}
+  })
+  await settleTimers()
+  expect(document.activeElement === resolvedLine()).toBe(true)
+})
+
+test('after a refused Archive, focus is still on More and the pane is unchanged', async () => {
   await renderPane(makeTimelineEvent())
   const archiveConfig = await chooseArchive()
-  expect(document.activeElement === moreButton()).toBe(false)
+  expect(document.activeElement === moreButton()).toBe(true)
   await act(async () => archiveConfig.onError!(new Error('Not allowed to archive this meeting')))
   await settleTimers()
   expect(document.activeElement === moreButton()).toBe(true)
@@ -426,6 +472,7 @@ test('the not-found message is one centred element, so the hint after it keeps i
 test('below the wide layout the not-found message takes focus, once per meeting', async () => {
   mockBreakpoint.isWide = false
   await renderPane(null)
+  expect(notFoundMessage().textContent).toBe('That meeting was not found.')
   expect(document.activeElement === notFoundMessage()).toBe(true)
   expect(notFoundMessage().getAttribute('tabindex')).toBe('-1')
   await act(async () => document.body.focus())

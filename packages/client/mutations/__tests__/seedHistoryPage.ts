@@ -43,6 +43,13 @@ export const seededRetroEvent = {
   }
 }
 
+export const makeSeededRetroEvent = (idSuffix: string, createdAt: string) => ({
+  ...seededRetroEvent,
+  id: `event-retro-${idSuffix}`,
+  createdAt,
+  meeting: {...seededRetroEvent.meeting, id: `meeting-retro-${idSuffix}`}
+})
+
 export const lookUpHistoryPage = (environment: Environment) => {
   const {data, isMissingData} = environment.lookup(
     createReaderSelector(
@@ -89,7 +96,16 @@ export const lookUpTeamHistoryPage = (environment: Environment, teamId: string) 
   return {isMissingData, historyNodes: edges.map(({node}) => node)}
 }
 
-const seedHistoryPage = (environment: Environment, teamId: string | null = null) =>
+export interface SeededHistory {
+  rows: readonly {id: string}[]
+  hasNextPage: boolean
+}
+
+const seedHistoryPage = (
+  environment: Environment,
+  teamId: string | null = null,
+  {rows, hasNextPage}: SeededHistory = {rows: [seededRetroEvent], hasNextPage: false}
+) =>
   environment.commitPayload(
     teamId
       ? createOperationDescriptor(HistoryRouteQuery, getTeamHistoryPageVariables(teamId))
@@ -103,8 +119,8 @@ const seedHistoryPage = (environment: Environment, teamId: string | null = null)
         historyPages: [],
         teams: [{id: 't1'}, {id: 't2'}],
         history: {
-          edges: [{cursor: 'cursor1', node: seededRetroEvent}],
-          pageInfo: {hasNextPage: false, endCursor: 'cursor1'}
+          edges: rows.map((row, rowIndex) => ({cursor: `cursor${rowIndex + 1}`, node: row})),
+          pageInfo: {hasNextPage, endCursor: `cursor${rows.length}`}
         }
       }
     }

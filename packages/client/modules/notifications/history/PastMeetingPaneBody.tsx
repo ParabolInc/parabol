@@ -94,6 +94,7 @@ const PastMeetingPaneBody = ({timelineEvent: timelineEventRef}: Props) => {
     canUpgrade: !!organization?.viewerOrganizationUser
   })
   const resolvedLineRef = useFocusRescue<HTMLDivElement>(state.showsActions)
+  const headingRef = useFocusRescue<HTMLHeadingElement>(state.showsActions)
   if (!meeting) return null
   const {id: meetingId, name, meetingType, endedAt, summaryPageId, summaryPage} = meeting
   const teamName = eventTeam?.name ?? ''
@@ -109,6 +110,7 @@ const PastMeetingPaneBody = ({timelineEvent: timelineEventRef}: Props) => {
         endedAt={endedAt ?? null}
         memberCount={meeting.meetingMembers.length}
         eventCreatedAt={createdAt}
+        headingRef={headingRef}
       />
       {state.note === 'teamArchived' && (
         <NotificationPaneNote icon={Archive} className='mt-4'>
@@ -131,7 +133,11 @@ const PastMeetingPaneBody = ({timelineEvent: timelineEventRef}: Props) => {
       )}
       {state.showsRecap && <PastMeetingRecap timelineEvent={timelineEvent} />}
       {state.showsSummary && summaryPage && (
-        <PastMeetingSummarySection summaryPage={summaryPage} createdAt={summaryPage.createdAt} />
+        <PastMeetingSummarySection
+          summaryPage={summaryPage}
+          createdAt={summaryPage.createdAt}
+          timelineEventId={timelineEventId}
+        />
       )}
     </>
   )

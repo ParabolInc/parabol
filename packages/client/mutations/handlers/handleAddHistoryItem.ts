@@ -1,6 +1,6 @@
 import type {RecordProxy, RecordSourceSelectorProxy} from 'relay-runtime'
-import prependNodeToConnOnce from '../../utils/relay/prependNodeToConnOnce'
 import getHistoryConns from '../connections/getHistoryConns'
+import insertHistoryEdgeByDate from './insertHistoryEdgeByDate'
 
 const historyItemKindKeys = ['__isNotification', '__isTimelineEvent'] as const
 type HistoryItemKindKey = (typeof historyItemKindKeys)[number]
@@ -32,7 +32,7 @@ const handleAddHistoryItem = (
   if (historyConnections.length === 0) return
   recordHistoryItemKind(historyItem, kindKey, store)
   for (const historyConnection of historyConnections) {
-    prependNodeToConnOnce(store, historyConnection, historyItem, 'HistoryEdge')
+    insertHistoryEdgeByDate(store, historyConnection, historyItem)
   }
 }
 

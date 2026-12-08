@@ -1,4 +1,3 @@
-import {useRef} from 'react'
 import useAtmosphere from '../../../hooks/useAtmosphere'
 import {snackOnError} from '../../../mutations/handlers/snackOnError'
 import useArchiveTimelineEventMutation from '../../../mutations/useArchiveTimelineEventMutation'
@@ -18,25 +17,17 @@ interface Props {
 const PastMeetingMoreMenu = ({timelineEventId, teamName}: Props) => {
   const atmosphere = useAtmosphere()
   const [archiveTimelineEvent, submitting] = useArchiveTimelineEventMutation()
-  const hasChosenArchiveRef = useRef(false)
-  const moreButtonRef = useRef<HTMLButtonElement>(null)
   const archive = () => {
     if (submitting) return
-    hasChosenArchiveRef.current = true
     archiveTimelineEvent({
       variables: {timelineEventId},
-      onError: (error) => {
-        hasChosenArchiveRef.current = false
-        snackOnError(atmosphere)(error)
-        moreButtonRef.current?.focus()
-      }
+      onError: snackOnError(atmosphere)
     })
   }
   return (
     <Menu
       trigger={
         <Button
-          ref={moreButtonRef}
           variant='outline'
           size='md'
           shape='icon'
@@ -50,12 +41,7 @@ const PastMeetingMoreMenu = ({timelineEventId, teamName}: Props) => {
         </Button>
       }
     >
-      <MenuContent
-        align='end'
-        onCloseAutoFocus={(event) => {
-          if (hasChosenArchiveRef.current) event.preventDefault()
-        }}
-      >
+      <MenuContent align='end'>
         <MenuItem aria-disabled={submitting} isDisabled={submitting} onSelect={archive}>
           <Archive className={MENU_ITEM_ICON} />
           Archive for {teamName}

@@ -4,6 +4,7 @@ import {
   commitLocalUpdate,
   createOperationDescriptor,
   Environment,
+  getRelayHandleKey,
   Network,
   RecordSource,
   Store
@@ -20,7 +21,9 @@ import seedHistoryPage, {
   historyViewerId,
   lookUpHistoryPage,
   lookUpTeamHistoryPage,
+  makeSeededRetroEvent,
   readHistoryEdge,
+  type SeededHistory,
   seededRetroEvent
 } from './seedHistoryPage'
 
@@ -189,12 +192,12 @@ const promotionInOrg1 = {
   organization: {id: 'org1', name: 'Acme', picture: null}
 }
 
-const createHistoryEnvironment = () => {
+const createHistoryEnvironment = (seededHistory?: SeededHistory) => {
   const environment = new Environment({
     network: Network.create(async () => ({data: {}})),
     store: new Store(new RecordSource())
   })
-  seedHistoryPage(environment)
+  seedHistoryPage(environment, null, seededHistory)
   return environment
 }
 
@@ -365,4 +368,131 @@ describe('History', () => {
       expect(otherErrors).toEqual([])
     }
   )
+
+  describe('in date order', () => {
+    const newestRetroEvent = makeSeededRetroEvent('newest', '2026-12-05T10:00:00.000Z')
+    const middleRetroEvent = makeSeededRetroEvent('middle', '2026-12-03T10:00:00.000Z')
+    const loadedRows = [newestRetroEvent, middleRetroEvent, seededRetroEvent]
+    const loadedRowIds = loadedRows.map(({id}) => id)
+    const makeRemovalCreatedAt = (idSuffix: string, createdAt: string | null) => ({
+      ...removalFromTeam1,
+      id: `notification-removal-${idSuffix}`,
+      createdAt
+    })
+    const removalBetweenMiddleAndOldest = makeRemovalCreatedAt(
+      'between',
+      '2026-12-02T10:00:00.000Z'
+    )
+    const removalNewerThanLoaded = makeRemovalCreatedAt('newer', '2026-12-06T10:00:00.000Z')
+    const removalOlderThanLoaded = makeRemovalCreatedAt('older', '2026-11-30T10:00:00.000Z')
+    const removalWithoutCreatedAt = makeRemovalCreatedAt('undated', null)
+
+    const createPagedHistoryEnvironment = (hasNextPage: boolean) =>
+      createHistoryEnvironment({rows: loadedRows, hasNextPage})
+
+    test.each([{hasNextPage: true}, {hasNextPage: false}])(
+      'a notification created between the second and third loaded rows lands third, once, even when delivered twice, with hasNextPage $hasNextPage',
+      ({hasNextPage}) => {
+        const otherErrors = recordErrorsBesidesUnsentSubscriptionFields()
+        const environment = createPagedHistoryEnvironment(hasNextPage)
+        const expectedNodeIds = [
+          newestRetroEvent.id,
+          middleRetroEvent.id,
+          removalBetweenMiddleAndOldest.id,
+          seededRetroEvent.id
+        ]
+        deliverNotification(environment, removalBetweenMiddleAndOldest)
+        expect(getConnectionNodeIds(environment, historyConnectionId)).toEqual(expectedNodeIds)
+        expect(readHistoryEdge(environment, removalBetweenMiddleAndOldest.id)).toEqual({
+          typename: 'HistoryEdge',
+          cursor: null
+        })
+        deliverNotification(environment, removalBetweenMiddleAndOldest)
+        expect(getConnectionNodeIds(environment, historyConnectionId)).toEqual(expectedNodeIds)
+        expect(otherErrors).toEqual([])
+      }
+    )
+
+    test('a notification newer than every loaded row lands first', () => {
+      const otherErrors = recordErrorsBesidesUnsentSubscriptionFields()
+      const environment = createPagedHistoryEnvironment(true)
+      deliverNotification(environment, removalNewerThanLoaded)
+      expect(getConnectionNodeIds(environment, historyConnectionId)).toEqual([
+        removalNewerThanLoaded.id,
+        ...loadedRowIds
+      ])
+      expect(otherErrors).toEqual([])
+    })
+
+    test.each([
+      {hasNextPage: true, expectedNodeIds: loadedRowIds},
+      {hasNextPage: false, expectedNodeIds: [...loadedRowIds, removalOlderThanLoaded.id]}
+    ])(
+      'a notification older than every loaded row is skipped while hasNextPage is true and appended when it is false, with hasNextPage $hasNextPage',
+      ({hasNextPage, expectedNodeIds}) => {
+        const otherErrors = recordErrorsBesidesUnsentSubscriptionFields()
+        const environment = createPagedHistoryEnvironment(hasNextPage)
+        deliverNotification(environment, removalOlderThanLoaded)
+        deliverNotification(environment, removalOlderThanLoaded)
+        expect(getConnectionNodeIds(environment, historyConnectionId)).toEqual(expectedNodeIds)
+        expect(otherErrors).toEqual([])
+      }
+    )
+
+    test('a notification with no createdAt lands first, as before, even with a next page', () => {
+      const otherErrors = recordErrorsBesidesUnsentSubscriptionFields()
+      const environment = createPagedHistoryEnvironment(true)
+      deliverNotification(environment, removalWithoutCreatedAt)
+      expect(getConnectionNodeIds(environment, historyConnectionId)).toEqual([
+        removalWithoutCreatedAt.id,
+        ...loadedRowIds
+      ])
+      expect(otherErrors).toEqual([])
+    })
+
+    test('each History connection decides on its own next page', () => {
+      const otherErrors = recordErrorsBesidesUnsentSubscriptionFields()
+      const environment = createPagedHistoryEnvironment(true)
+      seedHistoryPage(environment, 't1', {rows: loadedRows, hasNextPage: false})
+      deliverNotification(environment, removalOlderThanLoaded)
+      expect(getConnectionNodeIds(environment, historyConnectionId)).toEqual(loadedRowIds)
+      expect(getConnectionNodeIds(environment, getTeamHistoryConnectionId('t1'))).toEqual([
+        ...loadedRowIds,
+        removalOlderThanLoaded.id
+      ])
+      expect(otherErrors).toEqual([])
+    })
+
+    test("a notification older than every loaded row still lands first in the bell's and the Inbox's connections", () => {
+      const otherErrors = recordErrorsBesidesUnsentSubscriptionFields()
+      const environment = createPagedHistoryEnvironment(true)
+      const bellAndInboxConnections = [bellConnection, inboxConnection]
+      commitLocalUpdate(environment, (store) => {
+        const viewer = store.get(historyViewerId)!
+        const olderNotification = store.create('notification-older-in-bell', 'NotifyKickedOut')
+        for (const {key, connectionType, edgeType} of bellAndInboxConnections) {
+          const connection = store.create(
+            ConnectionHandler.getConnectionID(historyViewerId, key),
+            connectionType
+          )
+          const olderEdge = ConnectionHandler.createEdge(
+            store,
+            connection,
+            olderNotification,
+            edgeType
+          )
+          connection.setLinkedRecords([olderEdge], 'edges')
+          viewer.setLinkedRecord(connection, getRelayHandleKey('connection', key, null))
+        }
+      })
+      deliverNotification(environment, removalOlderThanLoaded)
+      for (const {key} of bellAndInboxConnections) {
+        expect(
+          getConnectionNodeIds(environment, ConnectionHandler.getConnectionID(historyViewerId, key))
+        ).toEqual([removalOlderThanLoaded.id, 'notification-older-in-bell'])
+      }
+      expect(getConnectionNodeIds(environment, historyConnectionId)).toEqual(loadedRowIds)
+      expect(otherErrors).toEqual([])
+    })
+  })
 })

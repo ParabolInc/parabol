@@ -10,11 +10,14 @@ beforeAll(() => {
   Object.assign(globalThis, {__APP_VERSION__: '0.0.0'})
 })
 
-test('loading either Page pane, the excerpt Root and its query loads no editor code until the excerpt itself loads', async () => {
+test('loading any Page or past-meeting pane, the excerpt Roots and their queries loads no editor code until the excerpt itself loads', async () => {
   await import('../PageAccessGrantedPane')
   await import('../PageAccessRequestedPane')
   await import('../NotificationPageExcerptRoot')
   await import('../NotificationPageExcerpt')
+  await import('../../history/PastMeetingPane')
+  await import('../../history/PastMeetingSummaryExcerptRoot')
+  await import('../../history/PastMeetingSummaryExcerpt')
   expect(mockMarkdownManagerLoadCount).toBe(0)
   await import('../PagePreviewExcerpt')
   expect(mockMarkdownManagerLoadCount).toBe(1)
