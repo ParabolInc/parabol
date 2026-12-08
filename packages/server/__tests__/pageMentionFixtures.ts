@@ -1,8 +1,8 @@
 import sleep from 'parabol-client/utils/sleep'
 import getKysely from '../postgres/getKysely'
 import {CipherId} from '../utils/CipherId'
-import {createPage, signUp} from './common'
-import {insertNotifications, joinNewTeam} from './notificationFixtures'
+import {createPage, sendPublic, signUp} from './common'
+import {insertNotifications, joinNewTeam, type TestUser} from './notificationFixtures'
 
 export type PageNode = {
   type: string
@@ -47,6 +47,25 @@ export const pageUserMention = (userId: string, label: string): PageNode => ({
   type: 'pageUserMention',
   attrs: {id: userId, label}
 })
+
+const EDIT_PAGE_CONTENT = `
+  mutation EditPageContent($pageId: ID!, $content: String!) {
+    editPageContent(pageId: $pageId, content: $content, format: json) {
+      page {
+        id
+      }
+    }
+  }
+`
+
+export const writePageBlocks = async (author: TestUser, pageId: string, blocks: PageNode[]) => {
+  const res = await sendPublic({
+    query: EDIT_PAGE_CONTENT,
+    variables: {pageId, content: pageDoc(blocks)},
+    cookie: author.cookie
+  })
+  expect(res.errors).toBeUndefined()
+}
 
 export const setUpPageMention = async () => {
   const [author, invitee] = await Promise.all([signUp(), signUp()])

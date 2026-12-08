@@ -1,23 +1,11 @@
 import * as Y from 'yjs'
 import getKysely from '../../postgres/getKysely'
+import {getPageUserMentionElements} from './getPageUserMentionElements'
 
 const MAX_MENTIONED_USERS = 500
 
 export const syncPageUserMentionNames = async (document: Y.Doc, pageId: number) => {
-  const frag = document.getXmlFragment('default')
-  const mentionElements: Y.XmlElement[] = []
-
-  // @ts-ignore createTreeWalker is available on Y.XmlFragment in this environment
-  const walker = frag.createTreeWalker((yxml) => {
-    if (yxml instanceof Y.XmlElement && yxml.nodeName === 'pageUserMention') {
-      return true
-    }
-    return false
-  })
-
-  for (const node of walker) {
-    mentionElements.push(node as Y.XmlElement)
-  }
+  const mentionElements = getPageUserMentionElements(document.getXmlFragment('default'))
 
   if (mentionElements.length === 0) return
 
