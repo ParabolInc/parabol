@@ -1,4 +1,4 @@
-import {Server} from '@modelcontextprotocol/sdk/server/index.js'
+import {Server} from '@modelcontextprotocol/server'
 import packageJSON from '../package.json'
 import type {MCPToolset} from './getMCPToolset'
 import type {MCPContext} from './MCPContext'
