@@ -86,7 +86,12 @@ export const privateLayoutRoute = createRoute({
   // A signed-out visitor goes to sign in before any page's data loads, except to read a public page
   beforeLoad: ({context: {atmosphere}, location, matches}) => {
     const {authObj} = atmosphere
-    if (authObj && authObj.exp > Date.now() / 1000) return
+    if (authObj && authObj.exp > Date.now() / 1000) {
+      // A meeting holds this layout until its loader has subscribed, so the socket can't wait for the layout's own
+      // subscriptions to mount: connecting now overlaps the handshake with the meeting's join
+      atmosphere.getSubscriptionClient()
+      return
+    }
     const isPublicPage = matches.some(
       ({routeId}) => routeId === '/tipTapLayout/privateLayout/dashboardLayout/pages/$pageSlug'
     )
