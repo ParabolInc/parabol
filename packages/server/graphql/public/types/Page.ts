@@ -1,4 +1,5 @@
 import {GraphQLError} from 'graphql'
+import {isPageAccessRequestInWindow} from '../../../postgres/expressions'
 import getKysely from '../../../postgres/getKysely'
 import {getUserId} from '../../../utils/authorization'
 import {CipherId} from '../../../utils/CipherId'
@@ -95,6 +96,16 @@ const Page: ReqResolvers<'Page'> = {
     const viewerId = getUserId(authToken)
     const exports = await dataLoader.get('pageExportsByPageId').load(id)
     return exports.find(({userId}) => userId === viewerId) ?? null
+  },
+  viewerAccessRequestedAt: async ({id}, _args, {authToken}) => {
+    const request = await getKysely()
+      .selectFrom('PageAccessRequest')
+      .select('createdAt')
+      .where('pageId', '=', id)
+      .where('userId', '=', getUserId(authToken))
+      .where((eb) => isPageAccessRequestInWindow(eb.ref('createdAt')))
+      .executeTakeFirst()
+    return request?.createdAt ?? null
   }
 }
 

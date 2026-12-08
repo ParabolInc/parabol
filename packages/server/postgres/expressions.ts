@@ -1,4 +1,5 @@
 import {type Expression, type ExpressionBuilder, type StringReference, sql} from 'kysely'
+import PAGE_ACCESS_REQUEST_DAYS from '../../client/shared/pageAccessRequestDays'
 import {type TSVLanguage} from '../../embedder/getSupportedLanguages'
 import numberVectorToString from '../../embedder/indexing/numberVectorToString'
 
@@ -59,6 +60,9 @@ export const tsHeadline = <
     .join(', ')
   return sql<string>`ts_headline(${language}, ${eb.ref(embedTextColumn)}, ${eb.ref(webQuery)}, ${optionStr})`
 }
+
+export const isPageAccessRequestInWindow = (createdAt: Expression<Date>) =>
+  sql<boolean>`${createdAt} >= now() - make_interval(days => ${PAGE_ACCESS_REQUEST_DAYS})`
 
 export const pageTitleTsv = (title: Expression<string | null>) =>
   sql<string>`to_tsvector('simple', coalesce(${title}, ''))`
