@@ -7,9 +7,10 @@ import meetingTypeToIconComponent from '../utils/meetings/meetingTypeToIconCompo
 interface Props {
   meetingType: MeetingTypeEnum
   className?: string
+  iconClassName?: string
 }
 
-const MeetingTypeIconTile = ({meetingType, className}: Props) => {
+const MeetingTypeIconTile = ({meetingType, className, iconClassName = 'text-base'}: Props) => {
   const MeetingTypeIcon = meetingTypeToIconComponent[meetingType] ?? Schedule
   return (
     <span
@@ -20,7 +21,7 @@ const MeetingTypeIconTile = ({meetingType, className}: Props) => {
         className
       )}
     >
-      <MeetingTypeIcon className='text-base' />
+      <MeetingTypeIcon className={iconClassName} />
     </span>
   )
 }

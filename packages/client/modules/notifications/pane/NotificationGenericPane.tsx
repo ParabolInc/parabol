@@ -9,6 +9,7 @@ import type {NotificationBurst} from '../groupNotificationBursts'
 import NotificationPaneAction from './NotificationPaneAction'
 import NotificationPaneHeader from './NotificationPaneHeader'
 import NotificationResolvedLine from './NotificationResolvedLine'
+import paneActionsRowClassName from './paneActionsRowClassName'
 
 interface Props {
   notification: NotificationGenericPane_notification$key
@@ -67,7 +68,7 @@ const NotificationGenericPane = (props: Props) => {
               now={Date.now()}
             />
             {(paneMainAction || secondaryAction) && (
-              <div className='mt-4 flex flex-wrap gap-2 sidebar-left:pl-14'>
+              <div className={paneActionsRowClassName}>
                 {paneMainAction}
                 {secondaryAction}
               </div>

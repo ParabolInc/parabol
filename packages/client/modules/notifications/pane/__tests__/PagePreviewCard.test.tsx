@@ -68,13 +68,18 @@ afterEach(async () => {
 const renderCard = async (
   page = q4PlanPage,
   loadPage = jest.fn(async () => null),
-  aside: ReactNode = <span>Can edit</span>
+  aside: ReactNode = <span>Can edit</span>,
+  dateText?: string
 ) => {
   const router = createTestRouter({
     routes: {'/notifications': null, '/pages/$pageSlug': null},
     rootComponent: () => (
       <>
-        <PagePreviewCard page={page as unknown as PagePreviewCard_page$key} aside={aside}>
+        <PagePreviewCard
+          page={page as unknown as PagePreviewCard_page$key}
+          aside={aside}
+          dateText={dateText}
+        >
           <p>Excerpt slot</p>
         </PagePreviewCard>
         <Outlet />
@@ -158,6 +163,21 @@ test('says when it was last edited and links to the Page without preloading', as
 test('says just now for a fresh edit', async () => {
   const {foot} = await renderCard({...q4PlanPage, updatedAt: '2026-12-04T11:59:40'})
   expect(foot.textContent).toBe('Edited just now · Open page')
+})
+
+test('shows the given date text in place of the edited time', async () => {
+  const {foot} = await renderCard(q4PlanPage, undefined, undefined, 'Created Nov 19')
+  expect(foot.textContent).toBe('Created Nov 19 · Open page')
+})
+
+test('shows the given date text even when the Page has no edited time', async () => {
+  const {foot} = await renderCard(
+    {...q4PlanPage, updatedAt: null},
+    undefined,
+    undefined,
+    'Created Nov 19'
+  )
+  expect(foot.textContent).toBe('Created Nov 19 · Open page')
 })
 
 test('leaves out the edited time when there is none', async () => {

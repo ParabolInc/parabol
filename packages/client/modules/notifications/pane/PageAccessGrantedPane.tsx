@@ -4,6 +4,7 @@ import type {PageAccessGrantedPane_notification$key} from '../../../__generated_
 import BaseTag from '../../../components/Tag/BaseTag'
 import getPageRoleLabel from '../../pages/getPageRoleLabel'
 import NotificationGenericPane from './NotificationGenericPane'
+import NotificationPageExcerptRoot from './NotificationPageExcerptRoot'
 import NotificationPagePreviewSection from './NotificationPagePreviewSection'
 
 interface Props {
@@ -28,7 +29,8 @@ const PageAccessGrantedPane = ({notification: notificationRef}: Props) => {
     <NotificationGenericPane notification={notification} place={null}>
       <NotificationPagePreviewSection
         page={page}
-        notificationId={id}
+        label='The page'
+        excerpt={<NotificationPageExcerptRoot notificationId={id} />}
         renderAside={(viewerRole) => (
           <BaseTag className='ml-0 bg-surface-well text-fg-primary'>
             {getPageRoleLabel(viewerRole)}

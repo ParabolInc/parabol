@@ -14,11 +14,12 @@ import paneObjectCardClassName from './paneObjectCardClassName'
 
 interface Props {
   page: PagePreviewCard_page$key
-  aside: ReactNode
+  aside?: ReactNode
+  dateText?: string
   children?: ReactNode
 }
 
-const PagePreviewCard = ({page: pageRef, aside, children}: Props) => {
+const PagePreviewCard = ({page: pageRef, aside, dateText, children}: Props) => {
   const page = useFragment(
     graphql`
       fragment PagePreviewCard_page on Page {
@@ -33,6 +34,8 @@ const PagePreviewCard = ({page: pageRef, aside, children}: Props) => {
   )
   const {id, title, updatedAt, isSyncedBlock} = page
   const {pageCode} = getPagePath(id, title)
+  const footDate =
+    dateText ?? (updatedAt ? `Edited ${relativeDate(updatedAt, {smallDiff: 'just now'})}` : null)
   return (
     <div className={cn('overflow-hidden', paneObjectCardClassName)}>
       <div className='flex items-center justify-between gap-3 border-hairline border-b px-5 py-2.5 text-fg-secondary text-xs'>
@@ -46,7 +49,7 @@ const PagePreviewCard = ({page: pageRef, aside, children}: Props) => {
         {children}
       </div>
       <div className='border-hairline border-t px-5 py-2 text-fg-muted text-xs'>
-        {updatedAt && `Edited ${relativeDate(updatedAt, {smallDiff: 'just now'})} · `}
+        {footDate && `${footDate} · `}
         <Link
           to='/pages/$pageSlug'
           params={{pageSlug: getPageSlug(pageCode, title)}}
