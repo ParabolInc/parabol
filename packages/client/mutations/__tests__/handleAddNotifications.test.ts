@@ -23,6 +23,7 @@ import seedHistoryPage, {
   lookUpTeamHistoryPage,
   makeSeededRetroEvent,
   readHistoryEdge,
+  type SeededHistory,
   seededRetroEvent
 } from './seedHistoryPage'
 
@@ -191,7 +192,7 @@ const promotionInOrg1 = {
   organization: {id: 'org1', name: 'Acme', picture: null}
 }
 
-const createHistoryEnvironment = (seededHistory?: Parameters<typeof seedHistoryPage>[2]) => {
+const createHistoryEnvironment = (seededHistory?: SeededHistory) => {
   const environment = new Environment({
     network: Network.create(async () => ({data: {}})),
     store: new Store(new RecordSource())

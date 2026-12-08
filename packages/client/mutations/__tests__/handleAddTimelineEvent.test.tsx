@@ -37,6 +37,7 @@ import seedHistoryPage, {
   lookUpTeamHistoryPage,
   makeSeededRetroEvent,
   readHistoryEdge,
+  type SeededHistory,
   seededRetroEvent
 } from './seedHistoryPage'
 
@@ -86,7 +87,7 @@ const seedMeTimeline = (environment: Environment) =>
     }
   )
 
-const createEnvironment = (seededHistory?: Parameters<typeof seedHistoryPage>[2]) => {
+const createEnvironment = (seededHistory?: SeededHistory) => {
   const environment = new Environment({
     network: Network.create(async () => ({data: {}})),
     store: new Store(new RecordSource())

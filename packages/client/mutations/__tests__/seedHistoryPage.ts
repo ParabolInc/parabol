@@ -96,7 +96,7 @@ export const lookUpTeamHistoryPage = (environment: Environment, teamId: string) 
   return {isMissingData, historyNodes: edges.map(({node}) => node)}
 }
 
-interface SeededHistory {
+export interface SeededHistory {
   rows: readonly {id: string}[]
   hasNextPage: boolean
 }
