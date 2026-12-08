@@ -8,7 +8,13 @@ import sleep from '../../../../utils/sleep'
 import NotificationPageExcerpt from '../NotificationPageExcerpt'
 
 interface ExcerptQueryData {
-  viewer: {notification: {page?: {content: string | null}} | null}
+  viewer: {
+    notification: {
+      __typename?: string
+      page?: {content: string | null}
+      excerpt?: string | null
+    } | null
+  }
 }
 
 let mockData: ExcerptQueryData
@@ -27,6 +33,12 @@ jest.mock('../PagePreviewExcerpt', () => ({
     if (mockExcerpt.isLoading) throw new Promise(() => {})
     return jest.requireActual('react').createElement('div', {'data-markdown': markdown})
   }
+}))
+
+jest.mock('../PageMentionExcerptBlocks', () => ({
+  __esModule: true,
+  default: ({markdown}: {markdown: string}) =>
+    jest.requireActual('react').createElement('div', {'data-mention-markdown': markdown})
 }))
 
 const queryRef = {} as PreloadedQuery<NotificationPageExcerptQuery>
@@ -94,4 +106,34 @@ test.each([
 ])('draws nothing when $caseName', async ({notification}) => {
   await renderExcerpt({viewer: {notification}})
   expect(container.innerHTML).toBe('')
+})
+
+test.each(['NotifyPageAccessGranted', 'NotifyPageAccessRequested'])(
+  'a %s notification still shows the excerpt of its Page',
+  async (typeName) => {
+    await renderExcerpt({
+      viewer: {notification: {__typename: typeName, page: {content: '# Q4 plan\n\nShip it.'}}}
+    })
+    expect(container.querySelector('[data-markdown]')!.getAttribute('data-markdown')).toBe(
+      '# Q4 plan\n\nShip it.'
+    )
+    expect(container.querySelector('[data-mention-markdown]')).toBeNull()
+  }
+)
+
+test('a Page mention shows its excerpt', async () => {
+  const excerpt = 'The platform lands in Now.\n\nTimeline retros: [@ id="u1" label="Jordan"] go.'
+  await renderExcerpt({viewer: {notification: {__typename: 'NotifyPageMentioned', excerpt}}})
+  expect(
+    container.querySelector('[data-mention-markdown]')!.getAttribute('data-mention-markdown')
+  ).toBe(excerpt)
+  expect(mockRenderExcerpt).not.toHaveBeenCalled()
+})
+
+test('a Page mention whose mention was deleted says so', async () => {
+  await renderExcerpt({
+    viewer: {notification: {__typename: 'NotifyPageMentioned', excerpt: null}}
+  })
+  expect(container.textContent).toBe('The mention was removed from this Page.')
+  expect(container.querySelector('[data-mention-markdown]')).toBeNull()
 })

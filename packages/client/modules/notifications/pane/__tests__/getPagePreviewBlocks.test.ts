@@ -92,3 +92,33 @@ test('reads a mention as the name and & < > as typed', () => {
     )
   ).toEqual([textBlock('> 5 asked Ann about <b> & more')])
 })
+
+test('a Page mention excerpt keeps its first block', () => {
+  expect(
+    getPagePreviewBlocks(
+      'The platform lands in Now.\n\nTimeline retros: [@ id="u1" label="Jordan"] can you run the pilot?',
+      2,
+      {hasTitle: false, mentionPrefix: '@'}
+    )
+  ).toEqual([
+    textBlock('The platform lands in Now.'),
+    textBlock('Timeline retros: @Jordan can you run the pilot?')
+  ])
+})
+
+test('a mention in the title alone is kept as a heading', () => {
+  expect(
+    getPagePreviewBlocks('# Roadmap for [@ id="u1" label="Jordan"]', 2, {
+      hasTitle: false,
+      mentionPrefix: '@'
+    })
+  ).toEqual([textBlock('Roadmap for @Jordan', true)])
+})
+
+test('a title is still left out unless the markdown says it has none', () => {
+  expect(
+    getPagePreviewBlocks('# Roadmap for [@ id="u1" label="Jordan"]\n\nBody', 2, {
+      mentionPrefix: '@'
+    })
+  ).toEqual([textBlock('Body')])
+})
