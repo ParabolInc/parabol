@@ -32,7 +32,6 @@ export const afterLoadDocument: Extension['afterLoadDocument'] = async ({
   if (documentObservers.has(documentName)) return
   const [pageId, , entity] = CipherId.fromClient(documentName)
   if (entity !== 'page') return
-  startPageMentionTracking(documentName, document)
   syncPageUserMentionNames(document, pageId).catch(Logger.log)
   syncPageEmbeds(document).catch(Logger.log)
   const root = document.getXmlFragment('default')
@@ -86,6 +85,7 @@ export const afterLoadDocument: Extension['afterLoadDocument'] = async ({
   }
   data.observeDeep(dataObserver)
 
+  startPageMentionTracking(documentName, document)
   documentObservers.set(documentName, {root: rootObserver, data: dataObserver})
 }
 

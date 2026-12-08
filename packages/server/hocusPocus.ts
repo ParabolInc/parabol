@@ -15,6 +15,7 @@ import logError from './utils/logError'
 import {publishPageNotification} from './utils/publishPageNotification'
 import {afterLoadDocument, afterUnloadDocument} from './utils/tiptap/afterLoadDocument'
 import {authenticateYjsConnection, type YjsContext} from './utils/tiptap/authenticateYjsConnection'
+import {flushPageMentions} from './utils/tiptap/flushPageMentions'
 import {getEmptyPageDocState} from './utils/tiptap/getEmptyPageDocState'
 import * as hocusPocusCustomEvents from './utils/tiptap/hocusPocusCustomEvents'
 import {updateAllBacklinkedPageLinkTitles} from './utils/tiptap/hocusPocusHub'
@@ -115,6 +116,7 @@ export const hocuspocus = new SafeHocuspocus<YjsContext>({
             logError(e instanceof Error ? e : new Error(String(e)), {tags: {documentName}})
           }
           const {updatedTitle} = await updatePageContent(dbId, content, state)
+          flushPageMentions(documentName, document, dbId)
           if (updatedTitle) {
             await Promise.all([
               pushGQLTitleUpdates(dbId),

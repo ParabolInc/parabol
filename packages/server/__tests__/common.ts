@@ -40,6 +40,20 @@ export async function sendIntranet(req: {query: string; variables?: Record<strin
   return response.json()
 }
 
+export const applyOrganizationFeatureFlag = (flagName: string, orgIds: string[]) =>
+  sendIntranet({
+    query: `
+      mutation ApplyFlag($flagName: String!, $orgIds: [ID!]) {
+        applyFeatureFlag(flagName: $flagName, subjects: {orgIds: $orgIds}) {
+          organizations {
+            id
+          }
+        }
+      }
+    `,
+    variables: {flagName, orgIds}
+  })
+
 const PROCESS_RECURRENCE = `
   mutation {
     processRecurrence {
