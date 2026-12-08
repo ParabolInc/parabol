@@ -1,8 +1,9 @@
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {TimelineEventTeamPromptComplete_timelineEvent$key} from '../__generated__/TimelineEventTeamPromptComplete_timelineEvent.graphql'
-import {GQLID} from '../utils/GQLID'
-import plural from '../utils/plural'
+import getMeetingSummaryLinkOptions from '../utils/meetings/getMeetingSummaryLinkOptions'
+import meetingDiscussionLinks from '../utils/meetings/meetingDiscussionLinks'
+import StandupMeetingRecap from './StandupMeetingRecap'
 import StyledLink from './StyledLink'
 import TimelineEventTitle from './TImelineEventTitle'
 import TimelineEventBody from './TimelineEventBody'
@@ -22,9 +23,6 @@ const TimelineEventTeamPromptComplete = (props: Props) => {
         meeting {
           id
           name
-          responseCount
-          taskCount
-          commentCount
           locked
           organization {
             id
@@ -33,6 +31,7 @@ const TimelineEventTeamPromptComplete = (props: Props) => {
             }
           }
           summaryPageId
+          ...StandupMeetingRecap_meeting
         }
         team {
           id
@@ -48,22 +47,11 @@ const TimelineEventTeamPromptComplete = (props: Props) => {
     return null
   }
 
-  const {
-    id: meetingId,
-    name: meetingName,
-    responseCount,
-    commentCount,
-    taskCount,
-    locked,
-    organization,
-    summaryPageId
-  } = meeting
+  const {id: meetingId, name: meetingName, locked, organization, summaryPageId} = meeting
   const {name: teamName} = team
   const {id: orgId, viewerOrganizationUser} = organization
   const canUpgrade = !!viewerOrganizationUser
-  const summaryURL = summaryPageId
-    ? `/pages/${GQLID.fromKey(summaryPageId)[0]}`
-    : `/new-summary/${meetingId}`
+  const discussionLink = meetingDiscussionLinks.teamPrompt
 
   return (
     <TimelineEventCard
@@ -72,21 +60,7 @@ const TimelineEventTeamPromptComplete = (props: Props) => {
       title={<TimelineEventTitle>{`${meetingName} with ${teamName}`}</TimelineEventTitle>}
     >
       <TimelineEventBody>
-        {'Your team shared '}
-        <span className='font-semibold'>
-          {responseCount} {plural(responseCount, 'response', 'responses')}
-        </span>
-        {'.'}
-        <br />
-        {'You all wrote '}
-        <span className='font-semibold'>
-          {commentCount} {plural(commentCount, 'reply', 'replies')}
-        </span>
-        {' and assigned '}
-        <span className='font-semibold'>
-          {taskCount} {plural(taskCount, 'task', 'tasks')}
-        </span>
-        {'.'}
+        <StandupMeetingRecap meeting={meeting} />
         <br />
         {locked ? (
           canUpgrade && (
@@ -102,12 +76,15 @@ const TimelineEventTeamPromptComplete = (props: Props) => {
             <StyledLink
               className='font-semibold'
               to='/meet/$meetingId/$'
-              params={{meetingId, _splat: 'responses'}}
+              params={{meetingId, _splat: discussionLink.splat}}
             >
-              See responses and discussions
+              {discussionLink.label}
             </StyledLink>
             {' or '}
-            <StyledLink className='font-semibold' to={summaryURL}>
+            <StyledLink
+              className='font-semibold'
+              {...getMeetingSummaryLinkOptions(meetingId, summaryPageId)}
+            >
               review a summary
             </StyledLink>
           </>

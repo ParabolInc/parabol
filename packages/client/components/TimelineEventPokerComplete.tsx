@@ -1,9 +1,10 @@
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {TimelineEventPokerComplete_timelineEvent$key} from '../__generated__/TimelineEventPokerComplete_timelineEvent.graphql'
-import {GQLID} from '../utils/GQLID'
-import plural from '../utils/plural'
+import getMeetingSummaryLinkOptions from '../utils/meetings/getMeetingSummaryLinkOptions'
+import meetingDiscussionLinks from '../utils/meetings/meetingDiscussionLinks'
 import CardsSVG from './CardsSVG'
+import PokerMeetingRecap from './PokerMeetingRecap'
 import StyledLink from './StyledLink'
 import TimelineEventTitle from './TImelineEventTitle'
 import TimelineEventBody from './TimelineEventBody'
@@ -22,8 +23,6 @@ const TimelineEventPokerComplete = (props: Props) => {
         id
         meeting {
           id
-          commentCount
-          storyCount
           name
           phases {
             phaseType
@@ -41,6 +40,7 @@ const TimelineEventPokerComplete = (props: Props) => {
             }
           }
           summaryPageId
+          ...PokerMeetingRecap_meeting
         }
         team {
           id
@@ -52,22 +52,11 @@ const TimelineEventPokerComplete = (props: Props) => {
     timelineEventRef
   )
   const {meeting, team} = timelineEvent
-  const {
-    id: meetingId,
-    name: meetingName,
-    commentCount,
-    storyCount,
-    locked,
-    organization,
-    summaryPageId
-  } = meeting
+  const {id: meetingId, name: meetingName, locked, organization, summaryPageId} = meeting
   const {name: teamName} = team
   const {id: orgId, viewerOrganizationUser} = organization
   const canUpgrade = !!viewerOrganizationUser
-
-  const summaryURL = summaryPageId
-    ? `/pages/${GQLID.fromKey(summaryPageId)[0]}`
-    : `/new-summary/${meetingId}`
+  const discussionLink = meetingDiscussionLinks.poker
   return (
     <TimelineEventCard
       IconSVG={locked && canUpgrade ? undefined : <CardsSVG />}
@@ -76,15 +65,7 @@ const TimelineEventPokerComplete = (props: Props) => {
       title={<TimelineEventTitle>{`${meetingName} with ${teamName} Complete`}</TimelineEventTitle>}
     >
       <TimelineEventBody>
-        {'You voted on '}
-        <span className='font-semibold'>
-          {storyCount} {plural(storyCount, 'story', 'stories')}
-        </span>
-        {' and added '}
-        <span className='font-semibold'>
-          {commentCount} {plural(commentCount, 'comment')}
-        </span>
-        {'.'}
+        <PokerMeetingRecap meeting={meeting} />
         <br />
         {locked ? (
           canUpgrade && (
@@ -100,12 +81,15 @@ const TimelineEventPokerComplete = (props: Props) => {
             <StyledLink
               className='font-semibold'
               to='/meet/$meetingId/$'
-              params={{meetingId, _splat: 'estimate/1'}}
+              params={{meetingId, _splat: discussionLink.splat}}
             >
-              See the estimates
+              {discussionLink.label}
             </StyledLink>
             {' in your meeting or '}
-            <StyledLink className='font-semibold' to={summaryURL}>
+            <StyledLink
+              className='font-semibold'
+              {...getMeetingSummaryLinkOptions(meetingId, summaryPageId)}
+            >
               review a summary
             </StyledLink>
           </>
