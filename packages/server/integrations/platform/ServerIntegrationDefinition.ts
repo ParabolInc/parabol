@@ -37,9 +37,19 @@ export interface IssueReadCtx extends IntegrationCtx {
   fieldsToFetch: string
 }
 
+export interface IssueLink {
+  identifier: string
+  url: string
+  title: string
+}
+
+export type IssueLinkCtx = Omit<IssueReadCtx, 'fieldsToFetch'>
+
 export interface IssueReadCapability {
   /** The raw issue payload in the shape the service's TaskIntegration GraphQL type resolves — never re-wrapped, so __typename/discriminant keys survive */
   getIssue(ctx: IssueReadCtx): Promise<unknown>
+  /** The issue in the same shape for every service, read with the same access as getIssue. null when the issue can't be read */
+  getIssueLink(ctx: IssueLinkCtx): Promise<IssueLink | null>
   /** The Task.integrationHash a client echoed, parsed into the issue parts the Task row stores. null when malformed */
   parseIntegrationHash(integrationHash: string): IssueParts | null
 }

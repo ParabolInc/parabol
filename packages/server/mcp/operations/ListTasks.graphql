@@ -1,4 +1,4 @@
-# List the tasks on your teams, assigned or not, most recently updated first. Filter by team or status. When hasNextPage is true, pass pageInfo.endCursor as after for the next tasks. Timestamps and due dates are UTC. Needs users:read and tasks:read.
+# List the tasks on your teams, assigned or not, most recently updated first. Filter by team or status. A task linked to an issue in Jira, GitHub, Linear or another tool has integrationLink: the tool, the issue's identifier (such as ENG-123), web address and title. When hasNextPage is true, pass pageInfo.endCursor as after for the next tasks. Timestamps and due dates are UTC. Needs users:read and tasks:read.
 query ListTasks(
   # Most tasks to return
   $first: Int = 50
@@ -21,6 +21,12 @@ query ListTasks(
         node {
           id
           plaintextContent
+          integrationLink {
+            service
+            identifier
+            url
+            title
+          }
           status
           teamId
           userId

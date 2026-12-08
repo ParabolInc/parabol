@@ -12,6 +12,7 @@ import {
 } from '../platform/ServerIntegrationDefinition'
 import describeJiraServerDimensionField from './describeJiraServerDimensionField'
 import fetchJiraServerProjects, {type JiraServerProject} from './fetchJiraServerProjects'
+import getJiraServerIssueLink from './getJiraServerIssueLink'
 import JiraServerRestManager from './JiraServerRestManager'
 import listJiraServerDimensionFields from './listJiraServerDimensionFields'
 import parseJiraServerIntegrationHash from './parseJiraServerIntegrationHash'
@@ -44,6 +45,7 @@ export class JiraServerServerIntegration extends ServerIntegrationDefinition {
     },
     issueRead: {
       getIssue: resolveJiraServerTaskIntegration,
+      getIssueLink: getJiraServerIssueLink,
       parseIntegrationHash: parseJiraServerIntegrationHash
     },
     issueSearch: {buildQuery: buildJiraSearchQuery},

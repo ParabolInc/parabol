@@ -81,6 +81,11 @@ type Task implements Threadable {
   integration: TaskIntegration
 
   """
+  The linked issue's identifier, web address and title, the same fields for every tool. Null when the task is not linked, or when the issue can't be read with the access of the person who linked it
+  """
+  integrationLink: TaskIntegrationLink
+
+  """
   A hash of the integrated task
   """
   integrationHash: ID

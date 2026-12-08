@@ -4,6 +4,7 @@ import {
   VOTE_FIELD_ID_BLACKLIST
 } from '../../../integrations/jiraServer/jiraServerVoteFields'
 import type {JiraServerIssue as JiraServerRestIssue} from '../../../integrations/jiraServer/loadJiraServerIssues'
+import toJiraServerIssueUrl from '../../../integrations/jiraServer/toJiraServerIssueUrl'
 import type {JiraServerIssueResolvers} from '../resolverTypes'
 
 export type JiraServerIssueSource = JiraServerRestIssue & {
@@ -18,10 +19,7 @@ const JiraServerIssue: JiraServerIssueResolvers = {
     return JiraServerIssueId.join(providerId, projectId, id)
   },
 
-  url: ({issueKey, self}) => {
-    const {origin} = new URL(self)
-    return `${origin}/browse/${issueKey}`
-  },
+  url: ({issueKey, self}) => toJiraServerIssueUrl(self, issueKey),
 
   title: ({summary}) => summary,
 

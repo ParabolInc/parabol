@@ -1,0 +1,16 @@
+"""
+The issue in another tool that a task is linked to, described the same way for every tool
+"""
+type TaskIntegrationLink {
+  "The tool the issue is in"
+  service: TaskServiceEnum!
+
+  "The issue's human-readable identifier in that tool, such as ENG-123, PROJ-42 or owner/repo#42"
+  identifier: String!
+
+  "The issue's web address"
+  url: String!
+
+  "The issue's title in that tool"
+  title: String!
+}
