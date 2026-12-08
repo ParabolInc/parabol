@@ -15,13 +15,12 @@ interface Props {
   summaryPageId: string | null
   teamName: string
   timelineEventId: string
-  onArchived: () => void
 }
 
 const linkButtonClassName = cn(focusOutlineClassName, paneButtonLabelWrapClassName)
 
 const PastMeetingActions = (props: Props) => {
-  const {meetingId, meetingType, summaryPageId, teamName, timelineEventId, onArchived} = props
+  const {meetingId, meetingType, summaryPageId, teamName, timelineEventId} = props
   const discussionLink = meetingDiscussionLinks[meetingType]
   return (
     <div className={paneActionsRowClassName}>
@@ -39,11 +38,7 @@ const PastMeetingActions = (props: Props) => {
           {discussionLink.label}
         </Link>
       </Button>
-      <PastMeetingMoreMenu
-        timelineEventId={timelineEventId}
-        teamName={teamName}
-        onArchived={onArchived}
-      />
+      <PastMeetingMoreMenu timelineEventId={timelineEventId} teamName={teamName} />
     </div>
   )
 }

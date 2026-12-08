@@ -24,7 +24,7 @@ const mockPane: {data: object; paneKey: string; listeners: Set<() => void>} = {
 const mockArchive = jest.fn<void, [ArchiveConfig]>()
 const mockEmit = jest.fn()
 
-const subscribeToMockPane = (onChange: () => void) => {
+const mockSubscribeToPane = (onChange: () => void) => {
   mockPane.listeners.add(onChange)
   return () => mockPane.listeners.delete(onChange)
 }
@@ -34,13 +34,7 @@ jest.mock('react-relay', () => ({
   ...jest.requireActual('react-relay'),
   useFragment: (_fragment: unknown, fragmentRef: unknown) => fragmentRef,
   usePreloadedQuery: () =>
-    jest.requireActual('react').useSyncExternalStore(
-      (onChange: () => void) => {
-        mockPane.listeners.add(onChange)
-        return () => mockPane.listeners.delete(onChange)
-      },
-      () => mockPane.data
-    )
+    jest.requireActual('react').useSyncExternalStore(mockSubscribeToPane, () => mockPane.data)
 }))
 jest.mock('../../../../hooks/useBreakpoint', () => ({
   __esModule: true,
@@ -145,7 +139,7 @@ const makeTimelineEvent = ({
 }
 
 const PastMeetingPaneAtKey = () => {
-  const paneKey = useSyncExternalStore(subscribeToMockPane, () => mockPane.paneKey)
+  const paneKey = useSyncExternalStore(mockSubscribeToPane, () => mockPane.paneKey)
   return <PastMeetingPane key={paneKey} queryRef={queryRef} />
 }
 
@@ -320,6 +314,7 @@ test('once archived: the resolved line above the header, and no actions row', as
   expect(getLink('See the discussion')).toBeUndefined()
   expect(moreButton()).toBeNull()
   expect(sectionLabels()).toEqual(['What happened', 'Summary'])
+  expect(document.activeElement === document.body).toBe(true)
 })
 
 const pressKey = async (key: string) => {
@@ -348,16 +343,38 @@ const chooseArchive = async () => {
   return archiveConfig
 }
 
-test('after Archive completes, focus lands on the resolved line once it renders', async () => {
+const archiveInStore = () =>
+  changePane({data: {viewer: {timelineEvent: makeTimelineEvent({isActive: false})}}})
+
+test('after this tab’s Archive, focus lands on the resolved line once the store archives the meeting', async () => {
   await renderPane(makeTimelineEvent())
-  const archiveConfig = await chooseArchive()
-  const archivedResponse = {archiveTimelineEvent: {timelineEvent: {id: 'e1', isActive: false}}}
-  await act(async () => archiveConfig.onCompleted!(archivedResponse, null))
+  await chooseArchive()
   expect(resolvedLine()).toBeNull()
-  await changePane({data: {viewer: {timelineEvent: makeTimelineEvent({isActive: false})}}})
+  expect(document.activeElement === document.body).toBe(true)
+  await archiveInStore()
   await settleTimers()
   expect(document.activeElement === resolvedLine()).toBe(true)
   expect(moreButton()).toBeNull()
+})
+
+test('archived elsewhere while focus is in the actions row: focus moves to the resolved line', async () => {
+  await renderPane(makeTimelineEvent())
+  await act(async () => getLink('Open summary')!.focus())
+  expect(document.activeElement === getLink('Open summary')).toBe(true)
+  await archiveInStore()
+  await settleTimers()
+  expect(mockArchive).not.toHaveBeenCalled()
+  expect(document.activeElement === resolvedLine()).toBe(true)
+})
+
+test('archived elsewhere while focus is outside the pane leaves focus alone', async () => {
+  const focusedOutside = document.body.appendChild(document.createElement('button'))
+  await renderPane(makeTimelineEvent())
+  await act(async () => focusedOutside.focus())
+  await archiveInStore()
+  await settleTimers()
+  expect(resolvedLine()).not.toBeNull()
+  expect(document.activeElement === focusedOutside).toBe(true)
 })
 
 test('after a refused Archive, focus is back on More and the pane is unchanged', async () => {

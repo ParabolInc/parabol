@@ -132,11 +132,14 @@ test('commits once with the id and takes the meeting out of History before the s
   expect(getConnectionNodeIds(environment, historyConnectionId)).toEqual([])
   expect(getConnectionNodeIds(environment, teamHistoryConnectionId)).toEqual([])
   expect(onCompleted).not.toHaveBeenCalled()
+  const readIsActive = () => environment.getStore().getSource().get(timelineEventId)?.isActive
+  expect(readIsActive()).toBe(true)
 
   await respond(archivedResponse)
 
   expect(isSubmitting()).toBe(false)
   expect(onCompleted).toHaveBeenCalledTimes(1)
+  expect(readIsActive()).toBe(false)
   expect(getConnectionNodeIds(environment, historyConnectionId)).toEqual([])
   expect(getConnectionNodeIds(environment, teamHistoryConnectionId)).toEqual([])
   expect(mockAtmosphere.eventEmitter.emit).not.toHaveBeenCalled()

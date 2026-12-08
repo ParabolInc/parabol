@@ -34,6 +34,7 @@ jest.mock('../PastMeetingPane', () => ({
 
 let root: Root
 let container: HTMLElement
+let consoleError: jest.SpyInstance
 
 beforeAll(() => {
   Object.assign(globalThis, {self: happyWindow})
@@ -44,6 +45,7 @@ afterAll(async () => {
 })
 
 beforeEach(() => {
+  consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
   mockPane.state = 'shown'
   mockQueryRef = {}
   mockUseQueryLoaderNow.mockClear()
@@ -53,8 +55,13 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  act(() => root.unmount())
-  container.remove()
+  try {
+    act(() => root.unmount())
+    container.remove()
+    expect(consoleError.mock.calls).toEqual([])
+  } finally {
+    consoleError.mockRestore()
+  }
 })
 
 const renderRoot = () => {

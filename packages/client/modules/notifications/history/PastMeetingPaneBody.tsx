@@ -3,6 +3,7 @@ import {useFragment} from 'react-relay'
 import type {PastMeetingPaneBody_meeting$key} from '../../../__generated__/PastMeetingPaneBody_meeting.graphql'
 import type {PastMeetingPaneBody_timelineEvent$key} from '../../../__generated__/PastMeetingPaneBody_timelineEvent.graphql'
 import TimelineHistoryLockedCard from '../../../components/TimelineHistoryLockedCard'
+import useFocusRescue from '../../../hooks/useFocusRescue'
 import {Archive} from '../../../ui/icons'
 import NotificationPaneNote from '../pane/NotificationPaneNote'
 import NotificationResolvedLine from '../pane/NotificationResolvedLine'
@@ -11,7 +12,6 @@ import PastMeetingActions from './PastMeetingActions'
 import PastMeetingPaneHeader from './PastMeetingPaneHeader'
 import PastMeetingRecap from './PastMeetingRecap'
 import PastMeetingSummarySection from './PastMeetingSummarySection'
-import useFocusOnceShown from './useFocusOnceShown'
 
 interface Props {
   timelineEvent: PastMeetingPaneBody_timelineEvent$key
@@ -93,9 +93,7 @@ const PastMeetingPaneBody = ({timelineEvent: timelineEventRef}: Props) => {
     locked: !!meeting?.locked,
     canUpgrade: !!organization?.viewerOrganizationUser
   })
-  const [resolvedLineRef, focusResolvedLineOnceShown] = useFocusOnceShown<HTMLDivElement>(
-    state.showsResolvedLine
-  )
+  const resolvedLineRef = useFocusRescue<HTMLDivElement>(state.showsActions)
   if (!meeting) return null
   const {id: meetingId, name, meetingType, endedAt, summaryPageId, summaryPage} = meeting
   const teamName = eventTeam?.name ?? ''
@@ -124,7 +122,6 @@ const PastMeetingPaneBody = ({timelineEvent: timelineEventRef}: Props) => {
           summaryPageId={summaryPageId ?? null}
           teamName={teamName}
           timelineEventId={timelineEventId}
-          onArchived={focusResolvedLineOnceShown}
         />
       )}
       {state.showsLockedCard && (

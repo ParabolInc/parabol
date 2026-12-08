@@ -13,11 +13,9 @@ import {MENU_ITEM_ICON, MenuItem} from '../../../ui/Menu/MenuItem'
 interface Props {
   timelineEventId: string
   teamName: string
-  onArchived: () => void
-  onArchiveRefused?: () => void
 }
 
-const PastMeetingMoreMenu = ({timelineEventId, teamName, onArchived, onArchiveRefused}: Props) => {
+const PastMeetingMoreMenu = ({timelineEventId, teamName}: Props) => {
   const atmosphere = useAtmosphere()
   const [archiveTimelineEvent, submitting] = useArchiveTimelineEventMutation()
   const hasChosenArchiveRef = useRef(false)
@@ -27,12 +25,10 @@ const PastMeetingMoreMenu = ({timelineEventId, teamName, onArchived, onArchiveRe
     hasChosenArchiveRef.current = true
     archiveTimelineEvent({
       variables: {timelineEventId},
-      onCompleted: () => onArchived(),
       onError: (error) => {
         hasChosenArchiveRef.current = false
         snackOnError(atmosphere)(error)
         moreButtonRef.current?.focus()
-        onArchiveRefused?.()
       }
     })
   }

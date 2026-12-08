@@ -50,13 +50,9 @@ let host: HTMLElement
 let respondToArchive: (response: GraphQLResponse) => void
 let refuseArchive: (error: Error) => void
 let fetchFn: jest.Mock<Promise<GraphQLResponse>, [RequestParameters, Variables]>
-const onArchived = jest.fn()
-const onArchiveRefused = jest.fn()
 
 beforeEach(async () => {
   mockEmit.mockClear()
-  onArchived.mockClear()
-  onArchiveRefused.mockReset()
   host = document.body.appendChild(document.createElement('div'))
   root = createRoot(host)
   fetchFn = jest.fn(
@@ -74,12 +70,7 @@ beforeEach(async () => {
   await act(async () =>
     root.render(
       <RelayEnvironmentProvider environment={environment}>
-        <PastMeetingMoreMenu
-          timelineEventId={timelineEventId}
-          teamName={teamName}
-          onArchived={onArchived}
-          onArchiveRefused={onArchiveRefused}
-        />
+        <PastMeetingMoreMenu timelineEventId={timelineEventId} teamName={teamName} />
       </RelayEnvironmentProvider>
     )
   )
@@ -136,7 +127,7 @@ test('the trigger is named More and opens a menu with one item, Archive for the 
   expect(fetchFn).not.toHaveBeenCalled()
 })
 
-test('choosing Archive commits with the id, keeps focus off More, and tells the caller once it completes', async () => {
+test('choosing Archive commits with the id and keeps focus off More through the answer', async () => {
   await openMenu()
 
   await chooseArchive()
@@ -145,13 +136,12 @@ test('choosing Archive commits with the id, keeps focus off More, and tells the 
   expect(fetchFn.mock.calls[0]![1]).toEqual({timelineEventId})
   expect(menuItems()).toHaveLength(0)
   expect(document.activeElement).not.toBe(moreButton())
-  expect(onArchived).not.toHaveBeenCalled()
 
   await act(async () => respondToArchive(archivedResponse))
+  await settleTimers()
 
-  expect(onArchived).toHaveBeenCalledTimes(1)
-  expect(onArchived).toHaveBeenCalledWith()
-  expect(onArchiveRefused).not.toHaveBeenCalled()
+  expect(document.activeElement).not.toBe(moreButton())
+  expect(mockEmit).not.toHaveBeenCalled()
 })
 
 test('closing the menu without choosing Archive still returns focus to More', async () => {
@@ -189,7 +179,7 @@ const refuseArchiveAsForbidden = () =>
 
 const isMoreFocused = () => document.activeElement === moreButton()
 
-test('a refused archive shows the snackbar, then tells the caller', async () => {
+test('a refused archive shows the snackbar', async () => {
   await openMenu()
   await chooseArchive()
 
@@ -199,18 +189,9 @@ test('a refused archive shows the snackbar, then tells the caller', async () => 
     'addSnackbar',
     expect.objectContaining({message: 'Not allowed to archive this meeting'})
   )
-  expect(onArchiveRefused).toHaveBeenCalledTimes(1)
-  expect(mockEmit.mock.invocationCallOrder[0]).toBeLessThan(
-    onArchiveRefused.mock.invocationCallOrder[0]!
-  )
-  expect(onArchived).not.toHaveBeenCalled()
 })
 
-test('a refused archive puts focus on More before it tells the caller', async () => {
-  let wasMoreFocusedWhenCallerWasTold = false
-  onArchiveRefused.mockImplementation(() => {
-    wasMoreFocusedWhenCallerWasTold = isMoreFocused()
-  })
+test('a refused archive puts focus on More', async () => {
   await openMenu()
   await chooseArchive()
   expect(isMoreFocused()).toBe(false)
@@ -219,7 +200,6 @@ test('a refused archive puts focus on More before it tells the caller', async ()
   await settleTimers()
 
   expect(isMoreFocused()).toBe(true)
-  expect(wasMoreFocusedWhenCallerWasTold).toBe(true)
 })
 
 test('after a refusal, closing the menu without choosing Archive returns focus to More', async () => {
