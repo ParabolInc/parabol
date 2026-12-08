@@ -8,6 +8,13 @@ import {
 } from 'relay-runtime'
 import type Atmosphere from '../../Atmosphere'
 import {archiveTimelineEventNotificationUpdater} from '../ArchiveTimelineEventMutation'
+import handleRemoveTimelineEvent from '../handlers/handleRemoveTimelineEvent'
+import getConnectionNodeIds from './getConnectionNodeIds'
+import seedHistoryPage, {
+  getTeamHistoryConnectionId,
+  historyConnectionId,
+  seededRetroEvent
+} from './seedHistoryPage'
 
 jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
 
@@ -113,5 +120,86 @@ describe('archiveTimelineEventNotificationUpdater', () => {
     archiveTimelineEvent(environment)
     expect(readEdges(environment, activeConnId)).toEqual([])
     expect(readEdges(environment, archivedConnId)).toEqual([])
+  })
+})
+
+describe('archiving a timeline event and History', () => {
+  const originalWindow = globalThis.window
+  const teamId = seededRetroEvent.eventTeam.id
+  const teamHistoryConnectionId = getTeamHistoryConnectionId(teamId)
+
+  beforeEach(() => {
+    Object.assign(globalThis, {window: {location: {search: ''}}})
+  })
+  afterEach(() => {
+    Object.assign(globalThis, {window: originalWindow})
+  })
+
+  const createHistoryEnvironment = () => {
+    const environment = new Environment({
+      network: Network.create(async () => ({data: {}})),
+      store: new Store(new RecordSource())
+    })
+    seedHistoryPage(environment)
+    seedHistoryPage(environment, teamId)
+    return environment
+  }
+
+  const archiveThroughSubscription = (environment: Environment, archivedEventId: string) => {
+    commitLocalUpdate(environment, (store) => {
+      const payload = store.create('client:payload1', 'ArchiveTimelineEventPayload')
+      payload.setLinkedRecord(store.get(archivedEventId)!, 'timelineEvent')
+      archiveTimelineEventNotificationUpdater(payload, {atmosphere: {} as Atmosphere, store})
+    })
+  }
+
+  it("archiving a meeting takes it out of History and its team's History", () => {
+    const environment = createHistoryEnvironment()
+    expect(environment.getStore().getSource().get(seededRetroEvent.id)).not.toHaveProperty('teamId')
+    expect(getConnectionNodeIds(environment, historyConnectionId)).toEqual([seededRetroEvent.id])
+    expect(getConnectionNodeIds(environment, teamHistoryConnectionId)).toEqual([
+      seededRetroEvent.id
+    ])
+    commitLocalUpdate(environment, (store) => {
+      handleRemoveTimelineEvent(seededRetroEvent.id, store)
+    })
+    expect(getConnectionNodeIds(environment, historyConnectionId)).toEqual([])
+    expect(getConnectionNodeIds(environment, teamHistoryConnectionId)).toEqual([])
+  })
+
+  it("the subscription's archive does the same", () => {
+    const environment = createHistoryEnvironment()
+    archiveThroughSubscription(environment, seededRetroEvent.id)
+    expect(getConnectionNodeIds(environment, historyConnectionId)).toEqual([])
+    expect(getConnectionNodeIds(environment, teamHistoryConnectionId)).toEqual([])
+  })
+
+  it("finds the team through the event's teamId when it has no linked team", () => {
+    const environment = createHistoryEnvironment()
+    commitLocalUpdate(environment, (store) => {
+      const retroEvent = store.get(seededRetroEvent.id)!
+      retroEvent.setValue(null, 'team')
+      retroEvent.setValue(teamId, 'teamId')
+      handleRemoveTimelineEvent(seededRetroEvent.id, store)
+    })
+    expect(getConnectionNodeIds(environment, historyConnectionId)).toEqual([])
+    expect(getConnectionNodeIds(environment, teamHistoryConnectionId)).toEqual([])
+  })
+
+  it('an event History never loaded changes nothing', () => {
+    const environment = createHistoryEnvironment()
+    const unloadedEventId = 'event-unloaded'
+    commitLocalUpdate(environment, (store) => {
+      const unloadedEvent = store.create(unloadedEventId, 'TimelineEventCompletedRetroMeeting')
+      unloadedEvent.setValue(unloadedEventId, 'id')
+    })
+    archiveThroughSubscription(environment, unloadedEventId)
+    commitLocalUpdate(environment, (store) => {
+      handleRemoveTimelineEvent('event-never-in-the-store', store)
+    })
+    expect(getConnectionNodeIds(environment, historyConnectionId)).toEqual([seededRetroEvent.id])
+    expect(getConnectionNodeIds(environment, teamHistoryConnectionId)).toEqual([
+      seededRetroEvent.id
+    ])
   })
 })

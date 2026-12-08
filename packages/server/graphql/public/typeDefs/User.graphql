@@ -293,6 +293,16 @@ type User {
   ): [Page!]!
 
   """
+  One of your past meetings in History, by its id. Null when it isn't in your History
+  """
+  timelineEvent(
+    """
+    The timeline event's id
+    """
+    id: ID!
+  ): TimelineEvent
+
+  """
   all the notifications for a single user
   """
   notifications(first: Int!, after: DateTime, types: [NotificationEnum!]): NotificationConnection!

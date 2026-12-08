@@ -56,6 +56,7 @@ import {aiPrompts} from '../fields/aiPrompts'
 import {history} from '../fields/history'
 import {historyPages} from '../fields/historyPages'
 import {historyTeams} from '../fields/historyTeams'
+import {historyTimelineEvent} from '../fields/historyTimelineEvent'
 import {invoices} from '../fields/invoices'
 import {notificationList} from '../fields/notificationList'
 import {pageInsights} from '../fields/pageInsights'
@@ -209,6 +210,7 @@ const User: ReqResolvers<'User'> = {
   history,
   historyPages,
   historyTeams,
+  timelineEvent: historyTimelineEvent,
   unreadNotificationCount: (_source, _args, {authToken}) =>
     getUnreadNotificationCount(getUserId(authToken), authToken.tms),
   notification: (_source, {id}, {authToken}) =>
