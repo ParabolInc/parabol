@@ -5,6 +5,37 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 This CHANGELOG follows conventions [outlined here](http://keepachangelog.com/).
 
+## [16.17.0](https://github.com/ParabolInc/parabol/compare/v16.16.1...v16.17.0) (2026-12-08)
+
+
+### Added
+
+* **history:** filter History by organization, team or Page ([#14598](https://github.com/ParabolInc/parabol/issues/14598)) ([8147846](https://github.com/ParabolInc/parabol/commit/81478464fd6e409a56f0ab209076369e6815993d))
+* **history:** one list of past meetings and notifications ([#14597](https://github.com/ParabolInc/parabol/issues/14597)) ([85c52f7](https://github.com/ParabolInc/parabol/commit/85c52f7199b595c0eed39ea989ff8301f90f3333))
+* **mcp:** show the linked issue on poker stories and tasks ([#14612](https://github.com/ParabolInc/parabol/issues/14612)) ([eb6d676](https://github.com/ParabolInc/parabol/commit/eb6d6763c8ded79ce792729db476c1313190b111))
+* **notifications:** answer Page access requests in the pane ([#14586](https://github.com/ParabolInc/parabol/issues/14586)) ([04981e5](https://github.com/ParabolInc/parabol/commit/04981e5e9b8484d1f0c06e72c5ac4c76fbfa2bd2))
+* **notifications:** discussion-mention pane ([#14595](https://github.com/ParabolInc/parabol/issues/14595)) ([f30fe99](https://github.com/ParabolInc/parabol/commit/f30fe99879b4ff5b679c4f46752e9ca44c8cfda7))
+* **notifications:** join-request pane ([#14592](https://github.com/ParabolInc/parabol/issues/14592)) ([c41e344](https://github.com/ParabolInc/parabol/commit/c41e34459d2182bbc546cea351c8dccd2258558a))
+* **notifications:** move through History with J and K, and keep it live ([#14604](https://github.com/ParabolInc/parabol/issues/14604)) ([ed1ef34](https://github.com/ParabolInc/parabol/commit/ed1ef34c1d59fed5b5a570ebd7e64f9911938e6b))
+* **notifications:** preview the Page in the page-shared pane ([#14583](https://github.com/ParabolInc/parabol/issues/14583)) ([1a4239e](https://github.com/ParabolInc/parabol/commit/1a4239eff6bdcaae3ec3e32ca2acc98268c60518))
+* **notifications:** reply to standup mentions and replies from the pane ([#14596](https://github.com/ParabolInc/parabol/issues/14596)) ([2cdeee0](https://github.com/ParabolInc/parabol/commit/2cdeee000229007e6baed06ae4632e4497d64603))
+* **notifications:** team invitation and join-prompt panes ([#14591](https://github.com/ParabolInc/parabol/issues/14591)) ([e8d1481](https://github.com/ParabolInc/parabol/commit/e8d148139ce3de610c03088f2dbcc292193a7778))
+* **notifications:** the History tab, behind its flag ([#14603](https://github.com/ParabolInc/parabol/issues/14603)) ([f28865c](https://github.com/ParabolInc/parabol/commit/f28865c75e67810efc7f337bc61870f970f98703))
+* **notifications:** the task pane with Mark done ([#14589](https://github.com/ParabolInc/parabol/issues/14589)) ([ee6520b](https://github.com/ParabolInc/parabol/commit/ee6520bbf1205cd62b7514b4f11eac85616ac06a))
+
+
+### Fixed
+
+* **jira:** keep an unknown ADF node's text instead of failing the whole description ([#14560](https://github.com/ParabolInc/parabol/issues/14560)) ([b2d137e](https://github.com/ParabolInc/parabol/commit/b2d137ec53c3a0a3d6baa994d11b50e5780904b1))
+* **notifications:** keep the app loading when a notification names a Page you can no longer open ([#14581](https://github.com/ParabolInc/parabol/issues/14581)) ([cd12523](https://github.com/ParabolInc/parabol/commit/cd12523f8d88824f74cc706fdb3b1b45ae26a769))
+* **server:** keep archived teams and signed-out sessions from granting access ([#14491](https://github.com/ParabolInc/parabol/issues/14491)) ([a0ef9b2](https://github.com/ParabolInc/parabol/commit/a0ef9b20c3513243ca0db799a7b70161c9920081))
+
+
+### Changed
+
+* **client:** the add-comment mutation as a hook ([#14593](https://github.com/ParabolInc/parabol/issues/14593)) ([6a67706](https://github.com/ParabolInc/parabol/commit/6a677066e50f3d9e5f63429edb4eac3857cc97ac))
+* **notifications:** History rows and dividers for the coming History tab ([#14602](https://github.com/ParabolInc/parabol/issues/14602)) ([7c01600](https://github.com/ParabolInc/parabol/commit/7c016006b8306cad7932dec0fecd6da08d912e16))
+
 ## [16.16.1](https://github.com/ParabolInc/parabol/compare/v16.16.0...v16.16.1) (2026-12-07)
 
 
