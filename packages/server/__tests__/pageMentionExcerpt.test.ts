@@ -1,7 +1,7 @@
 import type {Doc, XmlElement, XmlText} from 'yjs'
 import getKysely from '../postgres/getKysely'
 import {CipherId} from '../utils/CipherId'
-import {createPage, sendPublic, sendTipTap} from './common'
+import {createPage, readPageContent, sendPublic, sendTipTap, waitUntil} from './common'
 import {createPersonalAccessToken} from './mcpClient'
 import {send, type TestUser} from './notificationFixtures'
 import {
@@ -22,16 +22,6 @@ const EDIT_PAGE_CONTENT = `
     editPageContent(pageId: $pageId, content: $content, format: json) {
       page {
         id
-      }
-    }
-  }
-`
-
-const PAGE_CONTENT = `
-  query PageContent($pageId: ID!) {
-    public {
-      page(pageId: $pageId) {
-        content(format: markdown)
       }
     }
   }
@@ -79,19 +69,6 @@ const setUpMentionedPage = async () => {
 const setPageTitle = (dbPageId: number, title: string) =>
   getKysely().updateTable('Page').set({title}).where('id', '=', dbPageId).execute()
 
-const readMarkdown = async (author: TestUser, pageId: string) => {
-  const res = await sendPublic({query: PAGE_CONTENT, variables: {pageId}, cookie: author.cookie})
-  return res.data?.public?.page?.content as string | null | undefined
-}
-
-const waitFor = async (isDone: () => Promise<boolean>) => {
-  for (let attempt = 0; attempt < 50; attempt++) {
-    if (await isDone()) return
-    await new Promise((resolve) => setTimeout(resolve, 100))
-  }
-  throw new Error('Timed out waiting for the Page to sync')
-}
-
 test('the recipient reads the block with their mention and the one before it', async () => {
   const {orgMate, notificationId} = await setUpMentionedPage()
 
@@ -109,7 +86,10 @@ test('the excerpt reflects unsaved edits', async () => {
   await sendTipTap({cookie: author.cookie, pageId}, async (doc: Doc) => {
     const mentionBlock = doc.getXmlFragment('default').get(MENTION_BLOCK_INDEX) as XmlElement
     ;(mentionBlock.get(0) as XmlText).insert(0, 'Live ')
-    await waitFor(async () => (await readMarkdown(author, pageId))?.includes('Live ') ?? false)
+    await waitUntil(
+      async () =>
+        (await readPageContent({cookie: author.cookie}, pageId))?.includes('Live ') ?? false
+    )
 
     const {viewer} = await send(PAGE_MENTION_FIELDS, {id: notificationId}, {cookie: orgMate.cookie})
 
@@ -169,6 +149,7 @@ test("a token without pages:read can't read the excerpt", async () => {
 
   expect(res.errors).toHaveLength(1)
   expect(res.errors[0].extensions.code).toBe('FORBIDDEN')
+  expect(res.errors[0].message).toContain('missing required scope: pages:read')
   expect(res.errors[0].path).toEqual(EXCERPT_PATH)
   expect(res.data.viewer.notification).toMatchObject({
     excerpt: null,

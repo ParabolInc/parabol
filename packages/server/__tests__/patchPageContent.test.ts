@@ -1,6 +1,6 @@
 import {type Doc, XmlElement, type XmlText} from 'yjs'
 import getKysely from '../postgres/getKysely'
-import {sendPublic, sendTipTap, signUp} from './common'
+import {readPageContent, sendPublic, sendTipTap, signUp, waitUntil} from './common'
 
 afterAll(async () => {
   await getKysely().destroy()
@@ -32,16 +32,6 @@ const PATCH_PAGE_CONTENT = `
       page {
         id
         content
-      }
-    }
-  }
-`
-
-const PAGE_CONTENT = `
-  query PageContent($pageId: ID!, $format: PageContentFormatEnum!) {
-    public {
-      page(pageId: $pageId) {
-        content(format: $format)
       }
     }
   }
@@ -87,15 +77,10 @@ const createToken = async (cookie: string, scopes: string[], grantedPageIds?: st
 const patch = (auth: Auth, pageId: string, edits: Record<string, unknown>[]) =>
   sendPublic({query: PATCH_PAGE_CONTENT, variables: {pageId, edits}, ...auth})
 
-const readContent = async (auth: Auth, pageId: string, format = 'markdown') => {
-  const res = await sendPublic({query: PAGE_CONTENT, variables: {pageId, format}, ...auth})
-  return res.data?.public?.page?.content as string | null | undefined
-}
-
 test('an agent reads Markdown and patches one block', async () => {
   const {cookie} = await signUp()
   const pageId = await createPage(cookie, '# Plan\n\nFirst step\n\nSecond step')
-  expect(await readContent({cookie}, pageId)).toBe('# Plan\n\nFirst step\n\nSecond step')
+  expect(await readPageContent({cookie}, pageId)).toBe('# Plan\n\nFirst step\n\nSecond step')
 
   const res = await patch({cookie}, pageId, [
     {oldText: 'Second step', newText: 'Second step\n\n- [ ] Third step'}
@@ -104,7 +89,7 @@ test('an agent reads Markdown and patches one block', async () => {
   expect(res.data.patchPageContent.page.content).toBe(
     '# Plan\n\nFirst step\n\nSecond step\n\n- [ ] Third step'
   )
-  const json = JSON.parse((await readContent({cookie}, pageId, 'json'))!)
+  const json = JSON.parse((await readPageContent({cookie}, pageId, 'json'))!)
   expect(json.content.at(-1).type).toBe('taskList')
 })
 
@@ -116,16 +101,8 @@ test('a failed edit returns its code and changes nothing', async () => {
     {oldText: 'Missing', newText: 'Anything'}
   ])
   expect(res.errors?.[0]?.extensions?.code).toBe('CONFLICT')
-  expect(await readContent({cookie}, pageId)).toBe('# Plan\n\nFirst step')
+  expect(await readPageContent({cookie}, pageId)).toBe('# Plan\n\nFirst step')
 })
-
-const waitFor = async (isDone: () => boolean | Promise<boolean>) => {
-  for (let attempt = 0; attempt < 50; attempt++) {
-    if (await isDone()) return
-    await new Promise((resolve) => setTimeout(resolve, 100))
-  }
-  throw new Error('Timed out waiting for the page to sync')
-}
 
 test('a patch merges with a live editor instead of overwriting it', async () => {
   const {cookie} = await signUp()
@@ -133,13 +110,15 @@ test('a patch merges with a live editor instead of overwriting it', async () => 
   await sendTipTap({cookie, pageId}, async (doc: Doc) => {
     const second = doc.getXmlFragment('default').get(2) as XmlElement
     ;(second.get(0) as XmlText).insert(0, 'Live ')
-    await waitFor(async () => (await readContent({cookie}, pageId))?.includes('Live') ?? false)
+    await waitUntil(
+      async () => (await readPageContent({cookie}, pageId))?.includes('Live') ?? false
+    )
     const res = await patch({cookie}, pageId, [{oldText: 'First', newText: 'Opening'}])
     expect(res.errors).toBeUndefined()
     expect(res.data.patchPageContent.page.content).toBe(
       '# Plan\n\nOpening step\n\nLive Second step'
     )
-    await waitFor(() => doc.getXmlFragment('default').toString().includes('Opening step'))
+    await waitUntil(() => doc.getXmlFragment('default').toString().includes('Opening step'))
   })
 })
 
@@ -153,20 +132,20 @@ test('setting content refuses an image Parabol does not host, but keeps one the 
   const refused = await setContent(`# Plan\n\n![x](${src})`)
   expect(refused.errors?.[0]?.extensions?.code).toBe('BAD_USER_INPUT')
   expect(refused.errors?.[0]?.message).toContain('uploadUserAsset')
-  expect(await readContent({cookie}, pageId)).toBe('# Plan\n\nFirst step')
+  expect(await readPageContent({cookie}, pageId)).toBe('# Plan\n\nFirst step')
 
   await sendTipTap({cookie, pageId}, async (doc: Doc) => {
     const image = new XmlElement('imageBlock')
     image.setAttribute('src', src)
     image.setAttribute('alt', 'x')
     doc.getXmlFragment('default').push([image])
-    await waitFor(async () => (await readContent({cookie}, pageId))?.includes(src) ?? false)
+    await waitUntil(async () => (await readPageContent({cookie}, pageId))?.includes(src) ?? false)
   })
-  const read = await readContent({cookie}, pageId)
+  const read = await readPageContent({cookie}, pageId)
   expect(read).toBe(`# Plan\n\nFirst step\n\n![x](${src})`)
   const rewritten = read!.replace('First step', 'Opening step')
   expect((await setContent(rewritten)).errors).toBeUndefined()
-  expect(await readContent({cookie}, pageId)).toBe(rewritten)
+  expect(await readPageContent({cookie}, pageId)).toBe(rewritten)
 })
 
 test('the payload has the title an edit gave the page', async () => {
@@ -196,7 +175,7 @@ test('a token needs pages:write to patch and a grant for the page', async () => 
   const edits = [{oldText: 'First', newText: 'Opening'}]
 
   const readToken = await createToken(cookie, ['PAGES_READ'])
-  expect(await readContent({bearerToken: readToken}, pageId)).toBe('# Plan\n\nFirst step')
+  expect(await readPageContent({bearerToken: readToken}, pageId)).toBe('# Plan\n\nFirst step')
   const readOnly = await patch({bearerToken: readToken}, pageId, edits)
   expect(readOnly.errors?.[0]?.extensions?.code).toBe('FORBIDDEN')
 
@@ -213,8 +192,8 @@ test('a token needs pages:write to patch and a grant for the page', async () => 
 test('someone without access can neither read nor patch the page', async () => {
   const [owner, stranger] = await Promise.all([signUp(), signUp()])
   const pageId = await createPage(owner.cookie, '# Plan\n\nFirst step')
-  expect(await readContent({cookie: stranger.cookie}, pageId)).toBeFalsy()
+  expect(await readPageContent({cookie: stranger.cookie}, pageId)).toBeFalsy()
   const res = await patch({cookie: stranger.cookie}, pageId, [{oldText: 'First', newText: 'X'}])
   expect(res.errors?.[0]?.extensions?.code).toBe('FORBIDDEN')
-  expect(await readContent({cookie: owner.cookie}, pageId)).toBe('# Plan\n\nFirst step')
+  expect(await readPageContent({cookie: owner.cookie}, pageId)).toBe('# Plan\n\nFirst step')
 })

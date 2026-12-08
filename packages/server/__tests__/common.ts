@@ -579,6 +579,33 @@ export const createPage = async (cookie: string, teamId?: string) => {
   return res.data.createPage.page.id as string
 }
 
+const PAGE_CONTENT = `
+  query PageContent($pageId: ID!, $format: PageContentFormatEnum!) {
+    public {
+      page(pageId: $pageId) {
+        content(format: $format)
+      }
+    }
+  }
+`
+
+export const readPageContent = async (
+  auth: {cookie?: string; bearerToken?: string},
+  pageId: string,
+  format = 'markdown'
+) => {
+  const res = await sendPublic({query: PAGE_CONTENT, variables: {pageId, format}, ...auth})
+  return res.data?.public?.page?.content as string | null | undefined
+}
+
+export const waitUntil = async (isDone: () => boolean | Promise<boolean>) => {
+  for (let attempt = 0; attempt < 50; attempt++) {
+    if (await isDone()) return
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+  throw new Error('Timed out waiting for the condition')
+}
+
 export const getUserTeams = async (userId: string) => {
   const user = await sendIntranet({
     query: `
