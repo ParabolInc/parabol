@@ -21,15 +21,17 @@ const PastMeetingMoreMenu = ({timelineEventId, teamName, onArchived, onArchiveRe
   const atmosphere = useAtmosphere()
   const [archiveTimelineEvent, submitting] = useArchiveTimelineEventMutation()
   const hasChosenArchiveRef = useRef(false)
+  const moreButtonRef = useRef<HTMLButtonElement>(null)
   const archive = () => {
     if (submitting) return
     hasChosenArchiveRef.current = true
     archiveTimelineEvent({
       variables: {timelineEventId},
-      onCompleted: onArchived,
+      onCompleted: () => onArchived(),
       onError: (error) => {
         hasChosenArchiveRef.current = false
         snackOnError(atmosphere)(error)
+        moreButtonRef.current?.focus()
         onArchiveRefused()
       }
     })
@@ -38,6 +40,7 @@ const PastMeetingMoreMenu = ({timelineEventId, teamName, onArchived, onArchiveRe
     <Menu
       trigger={
         <Button
+          ref={moreButtonRef}
           variant='outline'
           size='md'
           shape='icon'

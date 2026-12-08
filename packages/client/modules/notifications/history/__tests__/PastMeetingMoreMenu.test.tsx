@@ -56,7 +56,7 @@ const onArchiveRefused = jest.fn()
 beforeEach(async () => {
   mockEmit.mockClear()
   onArchived.mockClear()
-  onArchiveRefused.mockClear()
+  onArchiveRefused.mockReset()
   host = document.body.appendChild(document.createElement('div'))
   root = createRoot(host)
   fetchFn = jest.fn(
@@ -150,6 +150,7 @@ test('choosing Archive commits with the id, keeps focus off More, and tells the 
   await act(async () => respondToArchive(archivedResponse))
 
   expect(onArchived).toHaveBeenCalledTimes(1)
+  expect(onArchived).toHaveBeenCalledWith()
   expect(onArchiveRefused).not.toHaveBeenCalled()
 })
 
@@ -173,11 +174,8 @@ test('choosing Archive again while it is committing does nothing', async () => {
   expect(fetchFn).toHaveBeenCalledTimes(1)
 })
 
-test('a refused archive shows the snackbar, then tells the caller, and More gets focus back on close', async () => {
-  await openMenu()
-  await chooseArchive()
-
-  await act(async () =>
+const refuseArchiveAsForbidden = () =>
+  act(async () =>
     refuseArchive(
       new GraphQLServerError([
         {
@@ -189,6 +187,14 @@ test('a refused archive shows the snackbar, then tells the caller, and More gets
     )
   )
 
+const isMoreFocused = () => document.activeElement === moreButton()
+
+test('a refused archive shows the snackbar, then tells the caller', async () => {
+  await openMenu()
+  await chooseArchive()
+
+  await refuseArchiveAsForbidden()
+
   expect(mockEmit).toHaveBeenCalledWith(
     'addSnackbar',
     expect.objectContaining({message: 'Not allowed to archive this meeting'})
@@ -198,9 +204,33 @@ test('a refused archive shows the snackbar, then tells the caller, and More gets
     onArchiveRefused.mock.invocationCallOrder[0]!
   )
   expect(onArchived).not.toHaveBeenCalled()
+})
+
+test('a refused archive puts focus on More before it tells the caller', async () => {
+  let wasMoreFocusedWhenCallerWasTold = false
+  onArchiveRefused.mockImplementation(() => {
+    wasMoreFocusedWhenCallerWasTold = isMoreFocused()
+  })
+  await openMenu()
+  await chooseArchive()
+  expect(isMoreFocused()).toBe(false)
+
+  await refuseArchiveAsForbidden()
+  await settleTimers()
+
+  expect(isMoreFocused()).toBe(true)
+  expect(wasMoreFocusedWhenCallerWasTold).toBe(true)
+})
+
+test('after a refusal, closing the menu without choosing Archive returns focus to More', async () => {
+  await openMenu()
+  await chooseArchive()
+  await refuseArchiveAsForbidden()
+  await act(async () => document.body.focus())
+  expect(isMoreFocused()).toBe(false)
 
   await openMenu()
   await pressKey('Escape')
 
-  expect(document.activeElement).toBe(moreButton())
+  expect(isMoreFocused()).toBe(true)
 })
