@@ -26,6 +26,7 @@ import ReflectionGroupVoting from '../ReflectionGroupVoting'
 import ExpandedReflectionStack from '../RetroReflectPhase/ExpandedReflectionStack'
 import DraggableReflectionCard from './DraggableReflectionCard'
 import GroupColorMarker from './GroupColorMarker'
+import getMergePreviewColor from './getMergePreviewColor'
 import ReflectionGroupCount from './ReflectionGroupCount'
 import ReflectionGroupHeadline from './ReflectionGroupHeadline'
 import SuggestedGroupBadge, {type SuggestedGroupBadgeState} from './SuggestedGroupBadge'
@@ -119,6 +120,7 @@ const ReflectionGroup = (props: Props) => {
         titleIsUserDefined
         title
         activeReflectionGroupSimilarity
+        acceptAllMergeNumber
         viewerDropTargetDragId
         reflections {
           ...DraggableReflectionCard_reflection
@@ -154,6 +156,7 @@ const ReflectionGroup = (props: Props) => {
     title,
     titleIsUserDefined,
     activeReflectionGroupSimilarity: similarityScore,
+    acceptAllMergeNumber,
     viewerDropTargetDragId,
     reflections
   } = reflectionGroup
@@ -252,18 +255,24 @@ const ReflectionGroup = (props: Props) => {
   // sees — so hold every highlight until the stack has settled
   const isSettled = !visibleReflections.some((reflection) => reflection.isDropping)
   const showRing = similarityScore != null && (similarityScore > 0 || isHoverSource) && isSettled
+  const mergePreviewRingClass =
+    acceptAllMergeNumber != null && isSettled
+      ? getMergePreviewColor(acceptAllMergeNumber).ring
+      : null
   // The badge hangs off a card, so it needs one on screen to pin it to
   const hasVisibleCard = isSettled && staticReflections.length > 0
   const badgeState: SuggestedGroupBadgeState | null =
     !hasVisibleCard || (isSpotlightSrcGroup && isBehindSpotlight)
       ? null
-      : isHoverSource && onGroupMatches
-        ? 'source'
-        : similarityScore != null && similarityScore !== -1
-          ? 'match'
-          : hasSuggestion
-            ? 'idle'
-            : null
+      : acceptAllMergeNumber != null
+        ? 'match'
+        : isHoverSource && onGroupMatches
+          ? 'source'
+          : similarityScore != null && similarityScore !== -1
+            ? 'match'
+            : hasSuggestion
+              ? 'idle'
+              : null
 
   const isCardLanding = staticReflections.some((reflection) => reflection.isDropping)
   // Your own card lands from the moment you let go, before the server says it's no longer being dragged
@@ -359,8 +368,10 @@ const ReflectionGroup = (props: Props) => {
         <div
           className={cn(
             'relative isolate rounded',
-            (showRing || isDropTarget) && 'ring-2',
-            isDropTarget ? 'ring-accent-strong' : showRing && litRingClass
+            (showRing || isDropTarget || mergePreviewRingClass) && 'ring-2',
+            isDropTarget
+              ? 'ring-accent-strong'
+              : (mergePreviewRingClass ?? (showRing && litRingClass))
           )}
           // Only reaching the title, a card or the badge lights the group
           onMouseEnter={() => {
@@ -502,6 +513,7 @@ const ReflectionGroup = (props: Props) => {
               <SuggestedGroupBadge
                 state={badgeState}
                 isGroupMatchArmed={isGroupMatchArmed}
+                mergeNumber={acceptAllMergeNumber}
                 onGroup={() => onGroupMatches?.(reflectionGroupId)}
                 onHoverGroup={() => {
                   if (hoverReflectionId) onHoverReflection?.(hoverReflectionId)

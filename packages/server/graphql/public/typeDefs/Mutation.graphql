@@ -705,8 +705,8 @@ type Mutation {
     @scope(name: MEETINGS_WRITE)
 
   """
-  Forms every stored suggested group that can be applied without splitting a group people made or
-  merging two groups people named. Facilitator only. Undo with resetReflectionGroups.
+  Groups every stored suggestion at once, ending where grouping each one by hand would: the groups
+  holding a suggestion's cards merge into one. Facilitator only. Undo with resetReflectionGroups.
   """
   acceptSuggestedGroups(
     """
