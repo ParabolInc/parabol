@@ -1,5 +1,5 @@
 import graphql from 'babel-plugin-relay/macro'
-import {type ReactElement, Suspense} from 'react'
+import {type ReactElement, Suspense, useEffect} from 'react'
 import {useFragment} from 'react-relay'
 import type {
   NewMeetingPhaseTypeEnum,
@@ -127,6 +127,11 @@ const RetroMeeting = (props: Props) => {
   const takeArrowStep = useStepThroughTeamHealthInRetro(meeting)
   const {toggleSidebar, handleGotoNext, gotoStageId, safeRoute, handleMenuClick, demoPortal} =
     useMeeting(meeting, takeArrowStep)
+  // a phase whose code hasn't loaded blanks the meeting the first time it shows, so load them all
+  // once the meeting is up
+  useEffect(() => {
+    Object.values(phaseLookup).forEach((lazy) => lazy.preload())
+  }, [])
   const atmosphere = useAtmosphere()
   const {id: meetingId, showSidebar, localPhase, meetingSeries, rightDrawerOpen} = meeting
   const {phases, teamHealthMeeting} = meeting
