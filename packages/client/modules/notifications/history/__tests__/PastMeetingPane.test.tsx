@@ -48,6 +48,12 @@ jest.mock('../../../../mutations/useArchiveTimelineEventMutation', () => ({
   __esModule: true,
   default: () => [mockArchive, false]
 }))
+jest.mock('../PastMeetingSummaryExcerptRoot', () => ({
+  __esModule: true,
+  default: ({timelineEventId}: {timelineEventId: string}) => (
+    <span data-excerpt-for={timelineEventId} />
+  )
+}))
 jest.mock('../../../../components/RetroMeetingRecap', () => ({
   __esModule: true,
   default: () => <span data-recap='retrospective' />
@@ -247,6 +253,19 @@ test('the summary is the real Page preview with no aside and a Created footer', 
   expect(crumbRow!.lastElementChild!.childElementCount).toBe(0)
   expect(footer!.textContent).toBe('Created Nov 19 · Open page')
   expect(footer!.querySelector('a')!.getAttribute('href')).toBe('/pages/sprint-41-retro-summary-7')
+})
+
+test('the summary card holds the excerpt of the summary Page, loaded by the event id', async () => {
+  await renderPane(makeTimelineEvent())
+  const [, cardBody] = Array.from(getSection('Summary').querySelector('h3 + div')!.children)
+  expect(cardBody!.querySelector('[data-excerpt-for]')!.getAttribute('data-excerpt-for')).toBe('e1')
+})
+
+test('a summary Page the viewer can’t open loads no excerpt', async () => {
+  await renderPane(
+    makeTimelineEvent({summaryPage: {...retroSummaryPage, access: {viewer: null, public: null}}})
+  )
+  expect(container.querySelector('[data-excerpt-for]')).toBeNull()
 })
 
 test('a summary Page with no createdAt has no Created in its footer', async () => {

@@ -131,7 +131,11 @@ const PastMeetingPaneBody = ({timelineEvent: timelineEventRef}: Props) => {
       )}
       {state.showsRecap && <PastMeetingRecap timelineEvent={timelineEvent} />}
       {state.showsSummary && summaryPage && (
-        <PastMeetingSummarySection summaryPage={summaryPage} createdAt={summaryPage.createdAt} />
+        <PastMeetingSummarySection
+          summaryPage={summaryPage}
+          createdAt={summaryPage.createdAt}
+          timelineEventId={timelineEventId}
+        />
       )}
     </>
   )
