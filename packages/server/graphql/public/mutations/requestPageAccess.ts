@@ -66,6 +66,7 @@ const requestPageAccess: MutationResolvers['requestPageAccess'] = async (
       })
     )
     .execute()
+  dataLoader.get('pageAccessRequestByPageIdUserId').clear({pageId: dbPageId, userId: viewerId})
 
   const notificationsToInsert = owners.map(({userId}) => ({
     id: generateUID(),

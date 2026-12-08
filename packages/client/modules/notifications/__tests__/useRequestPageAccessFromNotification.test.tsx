@@ -61,9 +61,12 @@ afterEach(async () => {
 })
 
 const RequestProbe = () => {
-  const [send, sending] = useRequestPageAccessFromNotification('notification1', 'page:7')
-  sendRequest = send
-  isSending = sending
+  const [sendFromHook, isSendingFromHook] = useRequestPageAccessFromNotification(
+    'notification1',
+    'page:7'
+  )
+  sendRequest = sendFromHook
+  isSending = isSendingFromHook
   return null
 }
 
@@ -77,8 +80,8 @@ const readOfPageRequestedAt = (viewerAccessRequestedAt: string | null) => ({
 const confirmationReadReturning = (data: object) =>
   mockFetchQuery.mockReturnValue({toPromise: () => Promise.resolve(data)})
 
-const send = async (note: string, onRefused: () => void = jest.fn()) => {
-  await act(async () => sendRequest(note, onRefused))
+const send = async (note: string) => {
+  await act(async () => sendRequest(note))
   const [config] = mockExecute.mock.calls.at(-1)!
   return config
 }
@@ -98,8 +101,7 @@ const expectNotificationClickedOnce = () => {
 }
 
 test('sends the note for view access and records it', async () => {
-  const onRefused = jest.fn()
-  const config = await send('  For the Q1 plan ', onRefused)
+  const config = await send('  For the Q1 plan ')
   expect(mockExecute).toHaveBeenCalledTimes(1)
   expect(config.variables).toEqual({pageId: 'page:7', reason: 'For the Q1 plan', role: 'viewer'})
   const setValue = jest.fn()
@@ -112,7 +114,6 @@ test('sends the note for view access and records it', async () => {
   await act(async () => config.onCompleted({requestPageAccess: true}, null))
   expectNotificationClickedOnce()
   expect(mockEmit).not.toHaveBeenCalled()
-  expect(onRefused).not.toHaveBeenCalled()
   expect(mockFetchQuery).not.toHaveBeenCalled()
 })
 
@@ -123,8 +124,7 @@ test('sends an empty note as it is', async () => {
 
 test('a request the server already holds counts as sent', async () => {
   confirmationReadReturning(readOfPageRequestedAt('2026-12-07T09:00:00'))
-  const onRefused = jest.fn()
-  const {onError} = await send('', onRefused)
+  const {onError} = await send('')
   await act(async () => onError(serverRefusal('TOO_MANY_REQUESTS')))
   expect(mockFetchQuery).toHaveBeenCalledWith(
     mockAtmosphere,
@@ -136,46 +136,37 @@ test('a request the server already holds counts as sent', async () => {
   )
   expectNotificationClickedOnce()
   expect(mockEmit).not.toHaveBeenCalled()
-  expect(onRefused).not.toHaveBeenCalled()
 })
 
 test('a rate-limit refusal is not a sent request', async () => {
   confirmationReadReturning(readOfPageRequestedAt(null))
-  const onRefused = jest.fn()
-  const {onError} = await send('', onRefused)
+  const {onError} = await send('')
   await act(async () => onError(serverRefusal('TOO_MANY_REQUESTS')))
   expectTheRefusalSnack()
-  expect(onRefused).toHaveBeenCalledTimes(1)
   expect(mockSetNotificationStatus).not.toHaveBeenCalled()
 })
 
 test('a failed confirmation reads as refused', async () => {
   mockFetchQuery.mockReturnValue({toPromise: () => Promise.reject(new Error('Offline'))})
-  const onRefused = jest.fn()
-  const {onError} = await send('', onRefused)
+  const {onError} = await send('')
   await act(async () => onError(serverRefusal('TOO_MANY_REQUESTS')))
   expectTheRefusalSnack()
-  expect(onRefused).toHaveBeenCalledTimes(1)
   expect(mockSetNotificationStatus).not.toHaveBeenCalled()
   expect(isSending).toBe(false)
 })
 
-test('a refused request says so and keeps the form', async () => {
-  const onRefused = jest.fn()
-  const {onError} = await send('', onRefused)
+test('a refused request says so and is not marked clicked', async () => {
+  const {onError} = await send('')
   await act(async () => onError(serverRefusal('FORBIDDEN')))
   expectTheRefusalSnack()
-  expect(onRefused).toHaveBeenCalledTimes(1)
   expect(mockFetchQuery).not.toHaveBeenCalled()
   expect(mockSetNotificationStatus).not.toHaveBeenCalled()
 })
 
 test('a refusal that arrives with the response reads the same way', async () => {
-  const onRefused = jest.fn()
-  const {onCompleted} = await send('', onRefused)
+  const {onCompleted} = await send('')
   await act(async () => onCompleted(null, [{message: 'Refused', extensions: {code: 'FORBIDDEN'}}]))
   expectTheRefusalSnack()
-  expect(onRefused).toHaveBeenCalledTimes(1)
   expect(mockFetchQuery).not.toHaveBeenCalled()
   expect(mockSetNotificationStatus).not.toHaveBeenCalled()
 })
@@ -184,7 +175,7 @@ test('a second send while one is out does nothing', async () => {
   mockSubmitting = true
   await act(async () => root.render(<RequestProbe />))
   expect(isSending).toBe(true)
-  await act(async () => sendRequest('Again', jest.fn()))
+  await act(async () => sendRequest('Again'))
   expect(mockExecute).not.toHaveBeenCalled()
 })
 
@@ -196,7 +187,7 @@ test('a second send while confirming does nothing', async () => {
   const {onError} = await send('')
   await act(async () => onError(serverRefusal('TOO_MANY_REQUESTS')))
   expect(isSending).toBe(true)
-  await act(async () => sendRequest('Again', jest.fn()))
+  await act(async () => sendRequest('Again'))
   expect(mockExecute).toHaveBeenCalledTimes(1)
   await act(async () => answerConfirmation(readOfPageRequestedAt('2026-12-07T09:00:00')))
   expect(isSending).toBe(false)

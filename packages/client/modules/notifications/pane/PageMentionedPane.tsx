@@ -36,9 +36,8 @@ const PageMentionedPane = ({notification: notificationRef}: Props) => {
   )
   const {id, mentionAuthor, page} = notification
   const canOpenPage = getStrongestRole(page.access) != null
-  const resolvedLineRef = useFocusRescue<HTMLDivElement>(
-    !canOpenPage && page.viewerAccessRequestedAt == null
-  )
+  const isAccessRequested = page.viewerAccessRequestedAt != null
+  const resolvedLineRef = useFocusRescue<HTMLDivElement>(!canOpenPage && !isAccessRequested)
   return (
     <NotificationGenericPane
       notification={notification}

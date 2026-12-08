@@ -32,16 +32,15 @@ const useRequestPageAccessFromNotification = (notificationId: string, pageId: st
     setNotificationStatus({variables: {notificationId, status: 'CLICKED'}})
   }
 
-  const refuse = (onRefused?: () => void) => {
+  const refuse = () => {
     atmosphere.eventEmitter.emit('addSnackbar', {
       key: 'requestPageAccessFromNotification',
       message: 'Couldn’t request access. Try again.',
       autoDismiss: 10
     })
-    onRefused?.()
   }
 
-  const confirmServerHoldsRequest = (onRefused?: () => void) => {
+  const confirmServerHoldsRequest = () => {
     setIsConfirming(true)
     fetchQuery<useRequestPageAccessFromNotificationQuery>(
       atmosphere,
@@ -56,27 +55,27 @@ const useRequestPageAccessFromNotification = (notificationId: string, pageId: st
       )
       .then((requestedAt) => {
         if (requestedAt) markClicked()
-        else refuse(onRefused)
+        else refuse()
       })
       .finally(() => setIsConfirming(false))
   }
 
-  const handleRefusal = (code: unknown, onRefused?: () => void) => {
-    if (code === 'TOO_MANY_REQUESTS') confirmServerHoldsRequest(onRefused)
-    else refuse(onRefused)
+  const handleRefusal = (code: unknown) => {
+    if (code === 'TOO_MANY_REQUESTS') confirmServerHoldsRequest()
+    else refuse()
   }
 
-  const send = (note: string, onRefused?: () => void) => {
+  const send = (note: string) => {
     if (submitting || isConfirming) return
     execute({
       variables: {pageId, reason: note.trim(), role: 'viewer'},
       updater: (store) => {
         store.get(pageId)?.setValue(new Date().toISOString(), 'viewerAccessRequestedAt')
       },
-      onError: (error) => handleRefusal(getMutationError(error).code ?? 'ERROR', onRefused),
+      onError: (error) => handleRefusal(getMutationError(error).code ?? 'ERROR'),
       onCompleted: (_response, errors) => {
         const firstError = errors?.[0]
-        if (firstError) handleRefusal(firstError.extensions?.code ?? 'ERROR', onRefused)
+        if (firstError) handleRefusal(firstError.extensions?.code ?? 'ERROR')
         else markClicked()
       }
     })
