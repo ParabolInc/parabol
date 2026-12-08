@@ -1,44 +1,11 @@
-import {CookieListItem, getCookieString, parse} from '@whatwg-node/cookie-store'
+import {parse} from '@whatwg-node/cookie-store'
 import AuthToken from '../database/types/AuthToken'
 import {GQLContext} from '../graphql/graphql'
 import {linkJWTSessions} from './blacklistJWT'
-import encodeAuthToken, {encodeUnsignedAuthToken} from './encodeAuthToken'
+import {createCookies, serverCookie} from './createCookieHeaders'
 // for the cookieStore declaration
 import '@whatwg-node/server-plugin-cookies'
 import {Logger} from './Logger'
-
-/**
- * We use one secure httpOnly cookie which is signed and used for authentication
- * A second one is client readable and just used for the client to determine the auth state
- */
-const serverCookie = '__Host-Http-authToken'
-const clientCookie = 'authToken'
-
-const createCookies = (token: AuthToken | null) => {
-  const serverValue = token ? encodeAuthToken(token) : ''
-  const clientValue = token ? encodeUnsignedAuthToken(token) : ''
-  const expires = token ? token.exp * 1000 : Date.now()
-
-  return [
-    {
-      name: serverCookie,
-      value: serverValue,
-      expires,
-      domain: null,
-      path: '/',
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: true
-    },
-    {
-      name: clientCookie,
-      value: clientValue,
-      expires,
-      domain: null,
-      path: '/'
-    }
-  ] as CookieListItem[]
-}
 
 // A request made with a PAT or an OAuth access token must never be answered with a session
 const isAnsweredWithSession = (context: GQLContext, authToken: AuthToken) =>
@@ -54,11 +21,6 @@ export const setAuthCookie = (context: GQLContext, authToken: AuthToken) => {
   cookies.forEach((cookie) => {
     context.request.cookieStore?.set(cookie)
   })
-}
-
-export const createCookieHeaders = (authToken: AuthToken) => {
-  const cookies = createCookies(authToken)
-  return cookies.map(getCookieString)
 }
 
 export const unsetAuthCookie = (context: GQLContext) => {

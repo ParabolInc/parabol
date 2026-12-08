@@ -1,8 +1,8 @@
 import type {HttpRequest, HttpResponse} from 'uWebSockets.js'
 import uWSAsyncHandler from '../graphql/uWSAsyncHandler'
 import parseBody from '../parseBody'
-import {createCookieHeaders} from './authCookie'
 import {callGQL} from './callGQL'
+import createCookieHeaders from './createCookieHeaders'
 import getVerifiedAuthToken from './getVerifiedAuthToken'
 import isExpectedError from './isExpectedError'
 
