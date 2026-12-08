@@ -41,7 +41,8 @@ const PageMentionExcerptBlocks = ({markdown}: Props) => {
       {mentionBlock && (
         <p
           className={cn(
-            '-mx-2 m-0 rounded-md bg-callout-info-fill px-2 py-1.5 text-fg-primary text-sm leading-[22px] shadow-[inset_3px_0_0_var(--color-accent-strong)]',
+            'm-0',
+            '-mx-2 rounded-md bg-callout-info-fill px-2 py-1.5 text-fg-primary text-sm leading-[22px] shadow-[inset_3px_0_0_var(--color-accent-strong)]',
             mentionBlock.isHeading && 'font-semibold'
           )}
         >

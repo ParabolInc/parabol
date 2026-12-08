@@ -39,9 +39,46 @@ test('draws the block before in secondary text and the mention block highlighted
   expect(classesOf(blockBefore!)).not.toContain('bg-callout-info-fill')
   expect(mentionBlock!.textContent).toBe('Timeline retros: @Jordan can you run the pilot?')
   expect(classesOf(mentionBlock!)).toContain('bg-callout-info-fill')
+  expect(classesOf(mentionBlock!)).toContain('-mx-2')
   expect(mentionBlock!.className).toContain('--color-accent-strong')
   expect(classesOf(mentionBlock!)).not.toContain('text-fg-secondary')
 })
+
+const blockBeforeClasses = ['m-0', 'mb-2', 'text-sm', 'leading-[22px]']
+const mentionBlockClasses = [
+  'm-0',
+  '-mx-2',
+  'rounded-md',
+  'bg-callout-info-fill',
+  'px-2',
+  'py-1.5',
+  'text-fg-primary',
+  'text-sm',
+  'leading-[22px]',
+  'shadow-[inset_3px_0_0_var(--color-accent-strong)]'
+]
+
+test.each([
+  {
+    caseName: 'a paragraph before a paragraph mention',
+    markdown: `Before.\n\n${mentionLine}`,
+    expectedBefore: [...blockBeforeClasses, 'text-fg-secondary'],
+    expectedMention: mentionBlockClasses
+  },
+  {
+    caseName: 'a heading before a heading mention',
+    markdown: '## Next\n\n# Roadmap for [@ id="u1" label="Jordan"]',
+    expectedBefore: [...blockBeforeClasses, 'font-semibold', 'text-fg-primary'],
+    expectedMention: [...mentionBlockClasses, 'font-semibold']
+  }
+])(
+  'keeps every class of both blocks for $caseName',
+  ({markdown, expectedBefore, expectedMention}) => {
+    const [blockBefore, mentionBlock] = renderBlocks(markdown)
+    expect(classesOf(blockBefore!).sort()).toEqual([...expectedBefore].sort())
+    expect(classesOf(mentionBlock!).sort()).toEqual([...expectedMention].sort())
+  }
+)
 
 test('draws both blocks inside one column under the breadcrumb', () => {
   renderBlocks(`The platform lands in Now.\n\n${mentionLine}`)
