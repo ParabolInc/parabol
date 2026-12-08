@@ -101,7 +101,7 @@ export async function sendTipTap<T>(
     document: doc
   })
   provider.attach()
-  return new Promise((resolve) => {
+  return new Promise<T>((resolve) => {
     provider.on('synced', async () => {
       const res = await cb(provider.document)
       // no great way to get these in an afterAll or globalTeardown, so we destroy them per-request

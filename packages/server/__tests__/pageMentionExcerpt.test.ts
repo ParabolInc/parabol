@@ -8,24 +8,14 @@ import {
   insertPageMention,
   PAGE_MENTION_FIELDS,
   type PageNode,
-  pageDoc,
   pageUserMention,
-  setUpPageMention
+  setUpPageMention,
+  writePageBlocks
 } from './pageMentionFixtures'
 
 afterAll(async () => {
   await getKysely().destroy()
 })
-
-const EDIT_PAGE_CONTENT = `
-  mutation EditPageContent($pageId: ID!, $content: String!) {
-    editPageContent(pageId: $pageId, content: $content, format: json) {
-      page {
-        id
-      }
-    }
-  }
-`
 
 const EXCERPT_PATH = ['viewer', 'notification', 'excerpt']
 const MENTION_BLOCK_INDEX = 3
@@ -50,18 +40,9 @@ const mentionPageBlocks = (mentioned: TestUser): PageNode[] => [
   paragraphOf(pageUserMention(mentioned.userId, 'Ana'), textNode(' again'))
 ]
 
-const writePage = async (author: TestUser, pageId: string, blocks: PageNode[]) => {
-  const res = await sendPublic({
-    query: EDIT_PAGE_CONTENT,
-    variables: {pageId, content: pageDoc(blocks)},
-    cookie: author.cookie
-  })
-  expect(res.errors).toBeUndefined()
-}
-
 const setUpMentionedPage = async () => {
   const {author, orgMate, pageId, dbPageId} = await setUpPageMention()
-  await writePage(author, pageId, mentionPageBlocks(orgMate))
+  await writePageBlocks(author, pageId, mentionPageBlocks(orgMate))
   const notificationId = await insertPageMention(orgMate.userId, dbPageId, author.userId)
   return {author, orgMate, pageId, dbPageId, notificationId}
 }
@@ -99,7 +80,10 @@ test('the excerpt reflects unsaved edits', async () => {
 
 test('the excerpt is null once the mention is deleted', async () => {
   const {author, orgMate, pageId, notificationId} = await setUpMentionedPage()
-  await writePage(author, pageId, [titleBlock, paragraphOf(textNode('Nobody is mentioned now'))])
+  await writePageBlocks(author, pageId, [
+    titleBlock,
+    paragraphOf(textNode('Nobody is mentioned now'))
+  ])
 
   const {viewer} = await send(PAGE_MENTION_FIELDS, {id: notificationId}, {cookie: orgMate.cookie})
 
@@ -114,7 +98,7 @@ test("someone who can't open the Page gets FORBIDDEN on excerpt", async () => {
   const {author, orgMate} = await setUpPageMention()
   const pageWithoutTeam = await createPage(author.cookie)
   const [dbPageWithoutTeam] = CipherId.fromClient(pageWithoutTeam)
-  await writePage(author, pageWithoutTeam, mentionPageBlocks(orgMate))
+  await writePageBlocks(author, pageWithoutTeam, mentionPageBlocks(orgMate))
   await setPageTitle(dbPageWithoutTeam, 'Quarterly plan')
   const notificationId = await insertPageMention(orgMate.userId, dbPageWithoutTeam, author.userId)
 
