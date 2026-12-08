@@ -7,7 +7,6 @@ import generateRandomString from '../../../generateRandomString'
 import getKysely from '../../../postgres/getKysely'
 import {getUserId, isTeamMember} from '../../../utils/authorization'
 import type {FeatureFlagName} from '../../../utils/featureFlags'
-import standardError from '../../../utils/standardError'
 import isValid from '../../isValid'
 import connectionFromTasks from '../../queries/helpers/connectionFromTasks'
 import {getFeatureTier} from '../../types/helpers/getFeatureTier'
@@ -118,15 +117,9 @@ const Team: TeamResolvers = {
     const retroMeetings = meetings.filter((meeting) => meeting.meetingType === 'retrospective')
     return retroMeetings.length
   },
-  scale: async ({id: teamId}, {scaleId}, {authToken, dataLoader}) => {
-    const viewerId = getUserId(authToken)
+  scale: async ({id: teamId}, {scaleId}, {dataLoader}) => {
     const activeScales = await dataLoader.get('scalesByTeamId').load(teamId)
-    const scale = activeScales.find(({id}: {id: string}) => id === scaleId)
-    if (!scale) {
-      standardError(new Error('Scale not found'), {userId: viewerId})
-      return null
-    }
-    return scale
+    return activeScales.find(({id}: {id: string}) => id === scaleId) ?? null
   },
   scales: async ({id: teamId}, _args, {dataLoader}) => {
     const availableScales = await dataLoader.get('scalesByTeamId').loadMany([teamId, 'aGhostTeam'])
@@ -142,11 +135,7 @@ const Team: TeamResolvers = {
     return '!'
   },
   tasks: async ({id: teamId}, _args, {authToken, dataLoader}) => {
-    if (!isTeamMember(authToken, teamId)) {
-      const err = new Error('Team not found')
-      standardError(err, {tags: {teamId}})
-      return connectionFromTasks([], 0)
-    }
+    if (!isTeamMember(authToken, teamId)) return connectionFromTasks([], 0)
     const viewerId = getUserId(authToken)
     const allTasks = await dataLoader.get('tasksByTeamId').load(teamId)
     const tasks = allTasks.filter((task) => {

@@ -8,9 +8,9 @@ import type {
   TeamHealthMeeting
 } from '../../../postgres/types/Meeting'
 import {getNextRRuleDate} from '../../../utils/getNextRRuleDate'
+import {Logger} from '../../../utils/Logger'
 import logError from '../../../utils/logError'
 import publish, {type SubOptions} from '../../../utils/publish'
-import standardError from '../../../utils/standardError'
 import type {DataLoaderWorker} from '../../graphql'
 import getValidPromptTemplateId from './getValidPromptTemplateId'
 import isStartMeetingLocked from './isStartMeetingLocked'
@@ -44,7 +44,10 @@ const startRecurringMeeting = async (
 
   // AUTH
   const unpaidError = await isStartMeetingLocked(teamId, dataLoader)
-  if (unpaidError) return standardError(new Error(unpaidError), {userId: facilitatorId})
+  if (unpaidError) {
+    Logger.info(unpaidError, {userId: facilitatorId})
+    return {error: {message: unpaidError}}
+  }
 
   const [lastMeeting, meetingSettings] = await Promise.all([
     dataLoader.get('lastMeetingByMeetingSeriesId').load(meetingSeriesId),
@@ -172,12 +175,14 @@ const startRecurringMeeting = async (
       syncRetrosWithTeamHealthCheck(meeting.id).catch(logError)
       return meeting
     }
-    return standardError(new Error('Unhandled recurring meeting type'), {
+    const unhandledTypeError = new Error('Unhandled recurring meeting type')
+    logError(unhandledTypeError, {
       tags: {
         meetingSeriesId: meetingSeries.id,
         meetingType: meetingSeries.meetingType
       }
     })
+    return {error: {message: unhandledTypeError.message}}
   })()
 
   if ('error' in meeting) {

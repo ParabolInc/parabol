@@ -43,7 +43,6 @@ import getUserDetail from '../../../utils/getUserDetail'
 import {getUserSocketCount} from '../../../utils/getUserSocketCount'
 import isDomainJoinRequestExpired from '../../../utils/isDomainJoinRequestExpired'
 import logError from '../../../utils/logError'
-import standardError from '../../../utils/standardError'
 import getWhatsNewForUser from '../../../whatsNew/getWhatsNewForUser'
 import errorFilter from '../../errorFilter'
 import type {DataLoaderWorker} from '../../graphql'
@@ -253,15 +252,9 @@ const User: ReqResolvers<'User'> = {
     const viewerId = getUserId(authToken)
     // VALIDATE
     if ((teamIds && teamIds.length > 100) || (userIds && userIds.length > 100)) {
-      const err = new Error('Task filter is too broad')
-      standardError(err, {
-        userId: viewerId,
-        tags: {
-          userIds: JSON.stringify(userIds),
-          teamIds: JSON.stringify(teamIds)
-        }
+      throw new GraphQLError('Filter tasks by at most 100 teams and 100 users', {
+        extensions: {code: 'BAD_USER_INPUT'}
       })
-      return connectionFromTasks([], 0)
     }
     // common queries
     // - give me all the tasks for a particular team (users: all, team: abc)
@@ -368,21 +361,9 @@ const User: ReqResolvers<'User'> = {
 
     // VALIDATE
     if (teamIds && teamIds.length > 100) {
-      const error = new Error('Timeline filter is too broad')
-      standardError(error, {
-        userId: viewerId,
-        tags: {teamIds: JSON.stringify(teamIds)}
+      throw new GraphQLError('Filter the timeline by at most 100 teams', {
+        extensions: {code: 'BAD_USER_INPUT'}
       })
-      return {
-        error,
-        pageInfo: {
-          startCursor: after,
-          endCursor: after,
-          hasNextPage: false,
-          hasPreviousPage: false
-        },
-        edges: []
-      }
     }
     const userTeamMembers = await dataLoader.get('teamMembersByUserId').load(viewerId)
     const accessibleTeamIds = userTeamMembers.map(({teamId}) => teamId)

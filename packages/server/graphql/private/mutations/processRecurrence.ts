@@ -1,4 +1,5 @@
 import dayjs from 'dayjs'
+import {GraphQLError} from 'graphql'
 import {sql} from 'kysely'
 import ms from 'ms'
 import {RRuleSet} from 'rrule-rust'
@@ -10,7 +11,6 @@ import getKysely from '../../../postgres/getKysely'
 import {selectNewMeetings} from '../../../postgres/select'
 import traceAsync from '../../../tracing/traceAsync'
 import {toUTCDateTime} from '../../../utils/getNextRRuleDate'
-import standardError from '../../../utils/standardError'
 import getDefaultTeamFacilitator from '../../mutations/helpers/getDefaultTeamFacilitator'
 import logMeetingEndFailure from '../../mutations/helpers/logMeetingEndFailure'
 import remindTeamHealthResponders from '../../mutations/helpers/remindTeamHealthResponders'
@@ -69,7 +69,9 @@ const processRecurrence: MutationResolvers['processRecurrence'] = checkSequentia
             } else if (meeting.meetingType === 'teamHealth') {
               return safeEndTeamHealth({meeting, context, info, isSeriesEnd: true})
             }
-            return standardError(new Error('Unhandled recurring meeting type'), {tags})
+            throw new GraphQLError('Unhandled recurring meeting type', {
+              extensions: {code: 'INTERNAL_SERVER_ERROR'}
+            })
           }
           // one meeting that cannot be closed must not stop every other series from advancing
           return endMeeting()

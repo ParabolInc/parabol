@@ -8,6 +8,7 @@ import TeamMemberId from 'parabol-client/shared/gqlIds/TeamMemberId'
 import {Threshold} from 'parabol-client/types/constEnums'
 import {Doc} from 'yjs'
 import AuthToken from '../database/types/AuthToken'
+import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
 import type {Integrationproviderserviceenum} from '../postgres/types/pg'
 import encodeAuthToken from '../utils/encodeAuthToken'
@@ -181,6 +182,30 @@ export const getMeetingSettingsId = async (
     ...auth
   })
   return res.data.viewer.team.meetingSettings.id as string
+}
+
+export const ADD_ORG = `
+  mutation AddOrg($newTeam: NewTeamInput!, $orgName: String!) {
+    addOrg(newTeam: $newTeam, orgName: $orgName) {
+      team {
+        id
+        orgId
+      }
+    }
+  }
+`
+
+export const addOrg = async (cookie: string) => {
+  const added = await sendPublic({
+    query: ADD_ORG,
+    variables: {
+      newTeam: {name: `Team ${generateUID()}`, orgId: '', isPublic: false},
+      orgName: `Org ${generateUID()}`
+    },
+    cookie
+  })
+  const {id: teamId, orgId} = added.data.addOrg.team
+  return {teamId: teamId as string, orgId: orgId as string}
 }
 
 export const SIGNUP_WITH_PASSWORD_MUTATION = `

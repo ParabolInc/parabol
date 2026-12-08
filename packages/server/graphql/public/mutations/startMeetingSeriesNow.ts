@@ -5,7 +5,6 @@ import AuthToken from '../../../database/types/AuthToken'
 import {getNewDataLoader} from '../../../dataloader/getNewDataLoader'
 import {getUserId, isTeamMember} from '../../../utils/authorization'
 import {getUpcomingRRuleDates} from '../../../utils/getNextRRuleDate'
-import standardError from '../../../utils/standardError'
 import isValid from '../../isValid'
 import canAdminMeetingSeries from '../../mutations/helpers/canAdminMeetingSeries'
 import logMeetingEndFailure from '../../mutations/helpers/logMeetingEndFailure'
@@ -87,7 +86,9 @@ const startMeetingSeriesNow: MutationResolvers['startMeetingSeriesNow'] = async 
         } else if (meeting.meetingType === 'teamHealth') {
           return safeEndTeamHealth({meeting, context: endContext, info, isSeriesEnd: true})
         }
-        return standardError(new Error('Unhandled recurring meeting type'), {tags})
+        throw new GraphQLError('Unhandled recurring meeting type', {
+          extensions: {code: 'INTERNAL_SERVER_ERROR'}
+        })
       }
       return endMeeting()
         .catch((e) => logMeetingEndFailure(e, {tags}))

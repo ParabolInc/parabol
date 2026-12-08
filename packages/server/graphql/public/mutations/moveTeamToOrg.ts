@@ -1,49 +1,21 @@
+import {GraphQLError} from 'graphql'
 import {InvoiceItemType} from 'parabol-client/types/constEnums'
 import adjustUserCount from '../../../billing/helpers/adjustUserCount'
 import getKysely from '../../../postgres/getKysely'
 import safeArchiveEmptyStarterOrganization from '../../../safeMutations/safeArchiveEmptyStarterOrganization'
-import {getUserId, isSuperUser} from '../../../utils/authorization'
-import {Logger} from '../../../utils/Logger'
-import standardError from '../../../utils/standardError'
 import type {DataLoaderWorker} from '../../graphql'
 import isValid from '../../isValid'
-import type {ResourceGrants} from '../ResourceGrants'
 import type {MutationResolvers} from '../resolverTypes'
 
 const MAX_NUM_TEAMS = 40
 
 const moveToOrg = async (
-  teamId: string,
+  team: {id: string; orgId: string},
   orgId: string,
-  authToken: any,
-  dataLoader: DataLoaderWorker,
-  resourceGrants: ResourceGrants | undefined
+  dataLoader: DataLoaderWorker
 ) => {
   const pg = getKysely()
-  const su = isSuperUser(authToken)
-  const [org, team] = await Promise.all([
-    dataLoader.get('organizations').load(orgId),
-    dataLoader.get('teams').load(teamId)
-  ])
-  if (!team) return standardError(new Error('Did not find the team'))
-  if (!org) return standardError(new Error('Did not find the organization'))
-  const {orgId: currentOrgId} = team
-  if (!su) {
-    const userId = getUserId(authToken)
-    if (!userId) return standardError(new Error('No userId provided'))
-    const oldOrganizationUser = await dataLoader
-      .get('organizationUsersByUserIdOrgId')
-      .load({orgId: currentOrgId, userId})
-    const isBillingLeaderForTeam =
-      (oldOrganizationUser?.role === 'BILLING_LEADER' ||
-        oldOrganizationUser?.role === 'ORG_ADMIN') &&
-      (!resourceGrants || (await resourceGrants.hasOrg(currentOrgId)))
-    if (!isBillingLeaderForTeam)
-      return standardError(new Error('Not organization leader'), {userId})
-    if (orgId === currentOrgId)
-      return standardError(new Error('Team already on organization'), {userId})
-  }
-
+  const {id: teamId, orgId: currentOrgId} = team
   const teamMembers = await dataLoader.get('teamMembersByTeamId').load(teamId)
   const teamMemberUserIds = teamMembers.map(({userId}) => userId)
   const orgUserKeys = teamMemberUserIds.map((userId) => ({userId, orgId}))
@@ -88,22 +60,37 @@ const moveToOrg = async (
 const moveTeamToOrg: MutationResolvers['moveTeamToOrg'] = async (
   _source,
   {teamIds, orgId},
-  {authToken, dataLoader, resourceGrants}
+  {dataLoader}
 ) => {
-  if (teamIds.length > MAX_NUM_TEAMS) {
-    return `Error: Can only move ${MAX_NUM_TEAMS} teams at once. Please split team IDs into batches.`
+  const uniqueTeamIds = [...new Set(teamIds)]
+  if (uniqueTeamIds.length > MAX_NUM_TEAMS) {
+    throw new GraphQLError(
+      `Can only move ${MAX_NUM_TEAMS} teams at once. Please split team IDs into batches`,
+      {extensions: {code: 'BAD_USER_INPUT'}}
+    )
   }
-  const results = [] as (string | any)[]
-  for (let i = 0; i < teamIds.length; i++) {
-    const teamId = teamIds[i]!
-    const result = await moveToOrg(teamId, orgId, authToken, dataLoader, resourceGrants)
-    results.push(result)
+  const [org, loadedTeams] = await Promise.all([
+    dataLoader.get('organizations').load(orgId),
+    dataLoader.get('teams').loadMany(uniqueTeamIds)
+  ])
+  if (!org) throw new GraphQLError('Organization not found', {extensions: {code: 'NOT_FOUND'}})
+  const teams = uniqueTeamIds.map((teamId, idx) => {
+    const team = loadedTeams[idx]
+    if (!team || team instanceof Error) {
+      throw new GraphQLError(`Team ${teamId} not found`, {extensions: {code: 'NOT_FOUND'}})
+    }
+    if (team.orgId === orgId) {
+      throw new GraphQLError(`Team ${teamId} is already on the organization`, {
+        extensions: {code: 'CONFLICT'}
+      })
+    }
+    return team
+  })
+  const moveSummaries: string[] = []
+  for (const team of teams) {
+    moveSummaries.push(await moveToOrg(team, orgId, dataLoader))
   }
-  const successes = results.filter((result) => typeof result === 'string')
-  const failures = results.filter((result) => typeof result !== 'string')
-  const successStr = successes.join('\n')
-  Logger.error('failures', failures)
-  return successStr
+  return moveSummaries.join('\n')
 }
 
 export default moveTeamToOrg

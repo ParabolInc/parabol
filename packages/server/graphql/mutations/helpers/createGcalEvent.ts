@@ -3,8 +3,8 @@ import type {RRuleSet} from 'rrule-rust'
 import appOrigin from '../../../appOrigin'
 import generateUID from '../../../generateUID'
 import makeGcalCalendar from '../../../integrations/gcal/makeGcalCalendar'
+import {Logger} from '../../../utils/Logger'
 import {buildMeetingSeriesSlug} from '../../../utils/meetingSeriesSlug'
-import standardError from '../../../utils/standardError'
 import type {DataLoaderWorker} from '../../graphql'
 import type {CreateGcalEventInput} from '../../public/resolverTypes'
 
@@ -45,6 +45,11 @@ type Input = {
   dataLoader: DataLoaderWorker
 }
 
+const logGcalFailure = (error: Error, userId: string) => {
+  Logger.warn(error, {userId})
+  return {error: {message: error.message}}
+}
+
 const createGcalEvent = async (
   input: Input
 ): Promise<{gcalSeriesId?: string; error?: {message: string}}> => {
@@ -59,9 +64,7 @@ const createGcalEvent = async (
     .get('freshAuth')
     .load({service: 'gcal', teamId, userId: viewerId})
   if (!gcalAuth) {
-    return standardError(new Error('Could not retrieve Google Calendar auth'), {
-      userId: viewerId
-    })
+    return logGcalFailure(new Error('Could not retrieve Google Calendar auth'), viewerId)
   }
   const startDateTime = new Date(startTimestamp * 1000).toISOString()
   const endDateTime = new Date(endTimestamp * 1000).toISOString()
@@ -121,7 +124,7 @@ const createGcalEvent = async (
     return {gcalSeriesId: event.data.id ?? undefined}
   } catch (err) {
     const error = err instanceof Error ? err : new Error('Unable to create event in gcal')
-    return standardError(error, {userId: viewerId})
+    return logGcalFailure(error, viewerId)
   }
 }
 
@@ -139,9 +142,7 @@ export const updateGcalSeries = async (input: UpdateGcalSeriesInput) => {
 
   const gcalAuth = await dataLoader.get('freshAuth').load({service: 'gcal', teamId, userId})
   if (!gcalAuth) {
-    return standardError(new Error('Could not retrieve Google Calendar auth'), {
-      userId
-    })
+    return logGcalFailure(new Error('Could not retrieve Google Calendar auth'), userId)
   }
   const calendar = makeGcalCalendar(gcalAuth)
   const recurrence = rrule === undefined ? undefined : convertRruleToGcal(rrule)
@@ -165,7 +166,7 @@ export const updateGcalSeries = async (input: UpdateGcalSeriesInput) => {
     return {gcalSeriesId: event.data.id ?? undefined}
   } catch (err) {
     const error = err instanceof Error ? err : new Error('Unable to create event in gcal')
-    return standardError(error, {userId})
+    return logGcalFailure(error, userId)
   }
 }
 

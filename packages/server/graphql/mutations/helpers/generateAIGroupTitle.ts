@@ -1,10 +1,10 @@
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import {getSimpleGroupTitle} from '../../../../client/utils/getSimpleGroupTitle'
 import {getNewDataLoader} from '../../../dataloader/getNewDataLoader'
+import {Logger} from '../../../utils/Logger'
 import loadTeamBriefing from '../../../utils/loadTeamBriefing'
 import OpenAIServerManager from '../../../utils/OpenAIServerManager'
 import publish from '../../../utils/publish'
-import standardError from '../../../utils/standardError'
 import updateSmartGroupTitle from './updateReflectionLocation/updateSmartGroupTitle'
 
 interface Reflection {
@@ -25,7 +25,7 @@ const generateAIGroupTitle = async (
     const manager = new OpenAIServerManager()
     const aiTitle = await manager.generateGroupTitle(reflections, teamBriefing)
     const newTitle = aiTitle ?? getSimpleGroupTitle(reflections)
-    if (!newTitle) standardError(new Error('Failed to generate AI title'))
+    if (!newTitle) Logger.warn('Failed to generate AI title')
     await updateSmartGroupTitle(reflectionGroupId, newTitle)
     const operationId = dataLoader.share()
     await dataLoader.get('retroReflectionGroups').load(reflectionGroupId)

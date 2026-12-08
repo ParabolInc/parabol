@@ -342,7 +342,13 @@ const permissionMap: PermissionMap<Resolvers> = {
       'args.promptId',
       'templatePrompts'
     ),
-    moveTeamToOrg: or(isSuperUser, isViewerBillingLeader<'Mutation.moveTeamToOrg'>('args.orgId')),
+    moveTeamToOrg: or(
+      isSuperUser,
+      and(
+        isViewerBillingLeader<'Mutation.moveTeamToOrg'>('args.orgId'),
+        isViewerBillingLeader<'Mutation.moveTeamToOrg'>('args.teamIds', 'teams')
+      )
+    ),
     navigateMeeting: isMeetingFacilitator<'Mutation.navigateMeeting'>('args.meetingId'),
     patchPageContent: and(
       isAuthenticated,
@@ -860,6 +866,9 @@ const permissionMap: PermissionMap<Resolvers> = {
   },
   ClickUpIntegration: {
     tasks: isUserViewer<'ClickUpIntegration.tasks'>('source.userId')
+  },
+  JiraServerIntegration: {
+    issues: isUserViewer<'JiraServerIntegration.issues'>('source.userId')
   },
   NotifyKickedOut: {
     organization: isRecipientWithUnrestrictedGrant
