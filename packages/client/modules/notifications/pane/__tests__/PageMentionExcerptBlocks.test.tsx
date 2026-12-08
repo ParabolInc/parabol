@@ -44,9 +44,10 @@ test('draws the block before in secondary text and the mention block highlighted
   expect(classesOf(mentionBlock!)).not.toContain('text-fg-secondary')
 })
 
-const blockBeforeClasses = ['m-0', 'mb-2', 'text-sm', 'leading-[22px]']
+const blockBeforeClasses = ['m-0', 'mb-2', 'text-sm', 'leading-[22px]', 'wrap-break-word']
 const mentionBlockClasses = [
   'm-0',
+  'wrap-break-word',
   '-mx-2',
   'rounded-md',
   'bg-callout-info-fill',
@@ -80,11 +81,18 @@ test.each([
   }
 )
 
-test('draws both blocks inside one column under the breadcrumb', () => {
+test('draws both blocks inside one column straight under the breadcrumb', () => {
   renderBlocks(`The platform lands in Now.\n\n${mentionLine}`)
-  expect(classesOf(container.firstElementChild!)).toEqual(
-    expect.arrayContaining(['mt-2', 'flex', 'flex-col'])
+  expect(classesOf(container.firstElementChild!).sort()).toEqual(['flex', 'flex-col'])
+})
+
+test('wraps a long unbroken word inside both blocks', () => {
+  const unbrokenWord = 'n19-'.repeat(60)
+  const [blockBefore, mentionBlock] = renderBlocks(
+    `${unbrokenWord}\n\n${unbrokenWord} [@ id="u1" label="Jordan"]`
   )
+  expect(classesOf(blockBefore!)).toContain('wrap-break-word')
+  expect(classesOf(mentionBlock!)).toContain('wrap-break-word')
 })
 
 test('a single block is the highlighted mention block', () => {

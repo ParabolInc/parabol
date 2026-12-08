@@ -10,12 +10,10 @@ interface Props {
 
 const PageMentionExcerpt = ({excerpt}: Props) => {
   if (excerpt === null) {
-    return (
-      <p className='mt-2 mb-0 text-fg-secondary text-sm'>The mention was removed from this Page.</p>
-    )
+    return <p className='m-0 text-fg-secondary text-sm'>The mention was removed from this Page.</p>
   }
   return (
-    <Suspense fallback={<div className='mt-2 h-[22px]' />}>
+    <Suspense fallback={<div className='h-[22px]' />}>
       <PageMentionExcerptBlocks markdown={excerpt} />
     </Suspense>
   )

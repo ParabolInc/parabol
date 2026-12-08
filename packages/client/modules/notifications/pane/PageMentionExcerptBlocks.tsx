@@ -27,11 +27,11 @@ const PageMentionExcerptBlocks = ({markdown}: Props) => {
   const mentionBlock = getTextBlock(markdownOfMention)
   if (!blockBefore && !mentionBlock) return null
   return (
-    <div className='mt-2 flex flex-col'>
+    <div className='flex flex-col'>
       {blockBefore && (
         <p
           className={cn(
-            'm-0 mb-2 text-sm leading-[22px]',
+            'wrap-break-word m-0 mb-2 text-sm leading-[22px]',
             blockBefore.isHeading ? 'font-semibold text-fg-primary' : 'text-fg-secondary'
           )}
         >
@@ -42,7 +42,7 @@ const PageMentionExcerptBlocks = ({markdown}: Props) => {
         <p
           className={cn(
             'm-0',
-            '-mx-2 rounded-md bg-callout-info-fill px-2 py-1.5 text-fg-primary text-sm leading-[22px] shadow-[inset_3px_0_0_var(--color-accent-strong)]',
+            'wrap-break-word -mx-2 rounded-md bg-callout-info-fill px-2 py-1.5 text-fg-primary text-sm leading-[22px] shadow-[inset_3px_0_0_var(--color-accent-strong)]',
             mentionBlock.isHeading && 'font-semibold'
           )}
         >

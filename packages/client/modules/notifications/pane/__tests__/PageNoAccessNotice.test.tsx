@@ -62,6 +62,20 @@ test('a given message replaces the line after the title', () => {
   expect(container.querySelector('b')!.textContent).toBe('Roadmap')
 })
 
+test.each([
+  {caseName: 'the default line', message: undefined},
+  {caseName: 'a given message', message: 'Request access to read what Ana Lopez wrote.'}
+])('keeps the text after the title in one text node with $caseName', ({message}) => {
+  act(() =>
+    root.render(<PageNoAccessNotice title='Roadmap' isSyncedBlock={false} message={message} />)
+  )
+  const textNodesBesideTitle = Array.from(container.querySelector('b')!.parentElement!.childNodes)
+    .filter((child) => child.nodeType === child.TEXT_NODE)
+    .map(({textContent}) => textContent)
+  expect(textNodesBesideTitle).toHaveLength(1)
+  expect(textNodesBesideTitle[0]).toMatch(/^ · \S/)
+})
+
 test('offers no way to ask for access', () => {
   renderNotice('Roadmap')
   expect(container.querySelector('button, a')).toBeNull()

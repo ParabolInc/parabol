@@ -17,7 +17,7 @@ jest.mock('../PageMentionExcerptBlocks', () => ({
   }
 }))
 
-const blocksSpace = '<div class="mt-2 h-[22px]"></div>'
+const blocksSpace = '<div class="h-[22px]"></div>'
 
 let root: Root
 let container: HTMLElement
@@ -63,4 +63,11 @@ test('says the mention was removed when the excerpt is null', async () => {
   await renderExcerpt(null)
   expect(container.textContent).toBe('The mention was removed from this Page.')
   expect(mockRenderBlocks).not.toHaveBeenCalled()
+})
+
+test('the removed-mention line sits straight under the breadcrumb', async () => {
+  await renderExcerpt(null)
+  expect(container.innerHTML).toBe(
+    '<p class="m-0 text-fg-secondary text-sm">The mention was removed from this Page.</p>'
+  )
 })

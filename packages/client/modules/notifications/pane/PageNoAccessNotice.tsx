@@ -14,8 +14,8 @@ const PageNoAccessNotice = ({
   message = 'You no longer have access to this Page'
 }: Props) => (
   <SyncedBlockPanel icon={Lock}>
-    <b className='font-semibold text-fg-primary'>{getPageDisplayTitle(title, isSyncedBlock)}</b> ·{' '}
-    {message}
+    <b className='font-semibold text-fg-primary'>{getPageDisplayTitle(title, isSyncedBlock)}</b>
+    {` · ${message}`}
   </SyncedBlockPanel>
 )
 
