@@ -5,6 +5,30 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 This CHANGELOG follows conventions [outlined here](http://keepachangelog.com/).
 
+## [16.18.0](https://github.com/ParabolInc/parabol/compare/v16.17.0...v16.18.0) (2026-12-08)
+
+
+### Added
+
+* **mcp:** serve the 2026-07-28 MCP protocol with the v2 SDK ([#14621](https://github.com/ParabolInc/parabol/issues/14621)) ([b9eb60e](https://github.com/ParabolInc/parabol/commit/b9eb60e8a1fcb3e477c4cff8224346dd4e7c32de))
+* **notifications:** filter History by organization, team or Page ([#14606](https://github.com/ParabolInc/parabol/issues/14606)) ([ef50828](https://github.com/ParabolInc/parabol/commit/ef5082878de97b3583858e417ba0c12b823fa2f0))
+* **notifications:** open a past meeting in History's pane ([#14610](https://github.com/ParabolInc/parabol/issues/14610)) ([55829a8](https://github.com/ParabolInc/parabol/commit/55829a88d8c4646a1cffbb07db2c482529451f4c))
+
+
+### Fixed
+
+* **editor:** let Enter through when the emoji or mention menu is empty ([#14617](https://github.com/ParabolInc/parabol/issues/14617)) ([4dd7162](https://github.com/ParabolInc/parabol/commit/4dd716251a955c66fa231b8b513e0cb8f78476eb))
+* **notifications:** keep History's meeting links, focus and order steady ([#14611](https://github.com/ParabolInc/parabol/issues/14611)) ([1abfebe](https://github.com/ParabolInc/parabol/commit/1abfebec764cbd364a41d5fa41e911c856c31eda))
+* **retro:** make Accept all group every suggestion, no questions asked ([#14616](https://github.com/ParabolInc/parabol/issues/14616)) ([16876eb](https://github.com/ParabolInc/parabol/commit/16876eb79fc160d32de031477701fd9b9363cf9b))
+
+
+### Changed
+
+* **history:** let History find a past meeting and its summary ([#14607](https://github.com/ParabolInc/parabol/issues/14607)) ([de35fbd](https://github.com/ParabolInc/parabol/commit/de35fbda2514081be611ad653530200e7af196b2))
+* **notifications:** decide who a Page mention would notify ([#14615](https://github.com/ParabolInc/parabol/issues/14615)) ([8f9e489](https://github.com/ParabolInc/parabol/commit/8f9e489a28010e0f165f758b3749ccea91931d14))
+* **notifications:** get ready to notify people mentioned in a Page ([#14614](https://github.com/ParabolInc/parabol/issues/14614)) ([aa4b339](https://github.com/ParabolInc/parabol/commit/aa4b339338022c4dc4d8c626651ff9c33b35bc7b))
+* **timeline:** share meeting card recaps and pane parts ([#14609](https://github.com/ParabolInc/parabol/issues/14609)) ([7ef38c6](https://github.com/ParabolInc/parabol/commit/7ef38c6a1e589dd5f41566f82e58479298ec5ea6))
+
 ## [16.17.0](https://github.com/ParabolInc/parabol/compare/v16.16.1...v16.17.0) (2026-12-08)
 
 
