@@ -1,9 +1,11 @@
-# Show one sprint poker meeting: one stage per story and dimension (such as Story Points), with the story's task id and text, the final score, and who has voted. Keep votes hidden while isVoting is true: pass showVotes only once it is false, to see each vote and who cast it. discussionId opens the story's comments with get_discussion. summaryPageId, when set, is a page to open with read_page. For another kind of meeting it returns no stages; use get_meeting. Timestamps are UTC. Needs users:read, meetings:read and tasks:read.
+# Show one sprint poker meeting: one stage per story and dimension (such as Story Points), with the story's task id and text, the final score, and who has voted. With showIssueLinks, a story imported from Jira, GitHub, Linear or another tool has integrationLink: the tool, the issue's identifier (such as ENG-123), web address and title; it is null when the issue can't be read. Keep votes hidden while isVoting is true: pass showVotes only once it is false, to see each vote and who cast it. discussionId opens the story's comments with get_discussion. summaryPageId, when set, is a page to open with read_page. For another kind of meeting it returns no stages; use get_meeting. Timestamps are UTC. Needs users:read, meetings:read and tasks:read.
 query GetPokerMeeting(
   # The sprint poker meeting id, from list_meetings or start_sprint_poker
   $meetingId: ID!
   # true to see each vote and its voter's name. Pass it only after the team reveals the votes, when isVoting is false
   $showVotes: Boolean = false
+  # true to see the issue each story links to. The links don't change during the meeting, so pass it once rather than on every read
+  $showIssueLinks: Boolean = false
 ) {
   viewer {
     meeting(meetingId: $meetingId) {
@@ -24,6 +26,12 @@ query GetPokerMeeting(
             taskId
             task {
               plaintextContent
+              integrationLink @include(if: $showIssueLinks) {
+                service
+                identifier
+                url
+                title
+              }
             }
             scores {
               userId

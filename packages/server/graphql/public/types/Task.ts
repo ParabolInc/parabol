@@ -11,7 +11,10 @@ import getIssueLabels from '../../../utils/githubQueries/getIssueLabels.graphql'
 import logError from '../../../utils/logError'
 import type {GQLContext} from '../../graphql'
 import isValid from '../../isValid'
-import {resolveTaskIntegration} from '../../resolvers/resolveTaskIntegration'
+import {
+  resolveTaskIntegration,
+  resolveTaskIntegrationLink
+} from '../../resolvers/resolveTaskIntegration'
 import type {ResolversInterfaceTypes, ResolversTypes} from '../resolverTypes'
 import type {ReqResolvers} from './ReqResolvers'
 
@@ -145,6 +148,8 @@ const Task: Omit<ReqResolvers<'Task'>, 'replies'> = {
     (await resolveTaskIntegration(source, context, info)) as
       | ResolversInterfaceTypes<ResolversTypes>['TaskIntegration']
       | null,
+
+  integrationLink: (task, _args, context, info) => resolveTaskIntegrationLink(task, context, info),
 
   team: ({teamId}, _args, {dataLoader}) => {
     return dataLoader.get('teams').loadNonNull(teamId)

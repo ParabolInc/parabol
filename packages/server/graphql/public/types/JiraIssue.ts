@@ -2,6 +2,7 @@ import JiraIssueId from '../../../../client/integrations/jira/shared/JiraIssueId
 import JiraProjectKeyId from '../../../../client/integrations/jira/shared/JiraProjectKeyId'
 import type {JiraRawStatus} from '../../../integrations/jira/AtlassianServerManager'
 import {generateJiraExtraFields} from '../../../integrations/jira/generateJiraExtraFields'
+import getJiraIssueUrl from '../../../integrations/jira/getJiraIssueUrl'
 import type {JiraIssueResolvers} from '../resolverTypes'
 
 export type JiraIssueSource = {
@@ -26,10 +27,7 @@ const JiraIssue: JiraIssueResolvers = {
   cloudName: async ({cloudId, teamId, userId}, _args: unknown, {dataLoader}) => {
     return dataLoader.get('atlassianCloudName').load({cloudId, teamId, userId})
   },
-  url: async ({cloudId, teamId, userId, issueKey}, _args: unknown, {dataLoader}) => {
-    const cloudName = await dataLoader.get('atlassianCloudName').load({cloudId, teamId, userId})
-    return `https://${cloudName}.atlassian.net/browse/${issueKey}`
-  },
+  url: (source, _args: unknown, {dataLoader}) => getJiraIssueUrl(dataLoader, source),
   issueIcon: ({issuetype}) => {
     return issuetype.iconUrl
   },
