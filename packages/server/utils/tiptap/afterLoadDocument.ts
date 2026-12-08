@@ -7,6 +7,11 @@ import {Logger} from '../Logger'
 import {getUserIdFromTransaction} from './getUserIdFromTransaction'
 import {handleAddedPageLinks} from './handleAddedPageLinks'
 import {handleDeletedPageLinks} from './handleDeletedPageLinks'
+import {
+  collectAddedPageMentions,
+  startPageMentionTracking,
+  stopPageMentionTracking
+} from './pageMentionTracker'
 import {rehostExternalAssets} from './rehostExternalAssets'
 import {removeClientThinkingBlocks} from './removeClientThinkingBlocks'
 import {syncPageEmbeds} from './syncPageEmbeds'
@@ -27,6 +32,7 @@ export const afterLoadDocument: Extension['afterLoadDocument'] = async ({
   if (documentObservers.has(documentName)) return
   const [pageId, , entity] = CipherId.fromClient(documentName)
   if (entity !== 'page') return
+  startPageMentionTracking(documentName, document)
   syncPageUserMentionNames(document, pageId).catch(Logger.log)
   syncPageEmbeds(document).catch(Logger.log)
   const root = document.getXmlFragment('default')
@@ -37,6 +43,7 @@ export const afterLoadDocument: Extension['afterLoadDocument'] = async ({
       handleAddedPageLinks(e, pageId)
       handleDeletedPageLinks(e, pageId)
       rehostExternalAssets(e, pageId)
+      collectAddedPageMentions(e, documentName)
     })
   }
   root.observeDeep(rootObserver)
@@ -86,4 +93,5 @@ export const afterUnloadDocument: Extension['afterUnloadDocument'] = async ({doc
   // The Y.Doc is already destroyed by the time afterUnloadDocument fires,
   // so the observers are gone with it. We just need to clean up our tracking map.
   documentObservers.delete(documentName)
+  stopPageMentionTracking(documentName)
 }
