@@ -33,16 +33,26 @@ jest.mock('../../../support/useScrollToNewest', () => ({
   __esModule: true,
   default: (resetKey: string, followKey: string) => {
     mockScrollKeys.push({resetKey, followKey})
-    return {regionRef: {current: null}, scrollToNewest: () => {}}
+    return {regionRef: {current: null}, scrollToNewest: mockScrollToNewest}
+  }
+}))
+jest.mock('../SupportThreadReplyBox', () => ({
+  __esModule: true,
+  default: ({onSent}: {onSent: () => void}) => {
+    mockReplyBoxSent.current = onSent
+    return null
   }
 }))
 
 const mockSeenStates: object[] = []
 const mockScrollKeys: {resetKey: string; followKey: string}[] = []
+const mockScrollToNewest = jest.fn()
+const mockReplyBoxSent: {current: () => void} = {current: () => {}}
 
 beforeEach(() => {
   mockSeenStates.length = 0
   mockScrollKeys.length = 0
+  mockScrollToNewest.mockClear()
 })
 
 const frozenNow = new Date('2026-12-08T12:00:00').getTime()
@@ -229,4 +239,11 @@ test('opens at the newest message and follows new messages and typing', async ()
     typingAuthors: [{name: 'Maya', isStaff: true}]
   })
   expect(lastScrollKeys().followKey).not.toBe(followKeyAfterReply)
+})
+
+test('a sent reply scrolls to the newest message', async () => {
+  await renderPane(openThread)
+  expect(mockScrollToNewest).not.toHaveBeenCalled()
+  act(() => mockReplyBoxSent.current())
+  expect(mockScrollToNewest).toHaveBeenCalledTimes(1)
 })

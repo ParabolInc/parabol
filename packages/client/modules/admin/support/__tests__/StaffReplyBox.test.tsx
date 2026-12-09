@@ -13,6 +13,7 @@ import {
   Store,
   type Variables
 } from 'relay-runtime'
+import addedReply from '../../../support/__tests__/addSupportMessageResponse'
 import StaffReplyBox from '../StaffReplyBox'
 
 jest.mock('babel-plugin-relay/macro', () => ({
@@ -27,44 +28,6 @@ jest.mock('../../../../hooks/useAtmosphere', () => ({
   __esModule: true,
   default: () => ({eventEmitter: {emit: mockEmit}})
 }))
-
-const createdAt = '2026-11-30T14:40:00.000Z'
-const addedReply = {
-  addSupportMessage: {
-    thread: {
-      id: 't',
-      subject: 'Billing',
-      status: 'open',
-      threadStatus: 'open',
-      isStaffStarted: false,
-      lastMessageAt: createdAt,
-      resolvedAt: null,
-      resolvedBy: null,
-      unreadCount: 0,
-      isStaffOnline: true,
-      organization: {id: 'o', name: 'Acme', picture: null, tier: 'team', billingTier: 'team'},
-      startedBy: {name: 'Jo'},
-      lastMessage: {id: 'm', author: {name: 'Maya', isStaff: true}, plaintextContent: 'Billing'},
-      members: [],
-      typingAuthors: [],
-      messages: [
-        {
-          id: 'm',
-          isInternal: false,
-          createdAt,
-          content: '{}',
-          author: {
-            userId: null,
-            name: 'Maya',
-            picture: 'https://parabol.test/maya.png',
-            isStaff: true
-          }
-        }
-      ]
-    },
-    user: {id: 'u', unreadNotificationCount: 0, supportInbox: {openCount: 3, waitingOnUsCount: 0}}
-  }
-}
 
 const typingReply = {threadId: 't', isTyping: true, isInternal: false}
 const typingNote = {threadId: 't', isTyping: true, isInternal: true}

@@ -9,6 +9,7 @@ import useScrollToNewest from '../../support/useScrollToNewest'
 import notificationsDetailColumnSelector from '../notificationsDetailColumnSelector'
 import SupportThreadHeader from './SupportThreadHeader'
 import SupportThreadPeople from './SupportThreadPeople'
+import SupportThreadReplyBox from './SupportThreadReplyBox'
 import SupportThreadResolvedLine from './SupportThreadResolvedLine'
 import SupportThreadSeeLine from './SupportThreadSeeLine'
 import useMarkSupportThreadSeen from './useMarkSupportThreadSeen'
@@ -55,6 +56,7 @@ const SupportThreadPane = ({thread: threadRef, viewerId}: Props) => {
         ...SupportThreadHeader_thread
         ...SupportThreadPeople_thread
         ...SupportThreadResolvedLine_thread
+        ...SupportThreadReplyBox_thread
       }
     `,
     threadRef
@@ -64,7 +66,7 @@ const SupportThreadPane = ({thread: threadRef, viewerId}: Props) => {
   const newestOtherMessageId =
     customerMessages.findLast(({author}) => author?.userId !== viewerId)?.id ?? null
   useMarkSupportThreadSeen({id, unreadCount, newestOtherMessageId})
-  const {regionRef} = useScrollToNewest(
+  const {regionRef, scrollToNewest} = useScrollToNewest(
     id,
     getSupportScrollFollowKey(customerMessages, typingAuthors)
   )
@@ -80,11 +82,12 @@ const SupportThreadPane = ({thread: threadRef, viewerId}: Props) => {
       <SupportThreadHeader thread={thread} />
       <SupportThreadSeeLine orgName={organization.name} />
       <SupportThreadPeople thread={thread} viewerId={viewerId} />
-      <div ref={attachDetailColumnRegion} className='mt-4 flex flex-col'>
+      <div ref={attachDetailColumnRegion} className='mt-4 flex flex-1 flex-col'>
         <SupportMessageList messages={customerMessages} viewerId={viewerId} />
         {status === 'resolved' && <SupportThreadResolvedLine thread={thread} viewerId={viewerId} />}
         <CommentingStatusText commentorNames={typingAuthors.map(({name}) => name)} />
       </div>
+      <SupportThreadReplyBox key={id} thread={thread} onSent={scrollToNewest} />
     </>
   )
 }
