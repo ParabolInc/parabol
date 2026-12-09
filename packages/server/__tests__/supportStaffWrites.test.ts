@@ -701,7 +701,7 @@ test.each<[string, string, (customer: Customer, superUser: Customer) => Promise<
   expect(await countOrgThreads(customer.orgId)).toBe(0)
 })
 
-test('a staffer who is no longer a superuser cannot open or list a thread they worked in, and can again as a superuser', async () => {
+test('a staffer who is no longer a superuser cannot open a thread they worked in, and can again as a superuser, who finds it by id and in supportInbox, never in supportThreads', async () => {
   const {staff, threadId} = await seedForNewCustomer()
   const id = SupportThreadId.join(threadId)
   const readAs = async (cookie: string) => {
@@ -720,7 +720,7 @@ test('a staffer who is no longer a superuser cannot open or list a thread they w
   }
   expect(await readAs(staff.cookie)).toEqual({listedThreadIds: [], openedThread: null})
   expect(await readAs(superUserCookie(staff))).toEqual({
-    listedThreadIds: [id],
+    listedThreadIds: [],
     openedThread: expect.objectContaining({lastMessage: {plaintextContent: STAFF_REPLY_TEXT}})
   })
 })

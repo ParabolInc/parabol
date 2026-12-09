@@ -1,5 +1,5 @@
 """
-Something in the viewer's History: a past meeting, a notification or a What's new entry
+Something in the viewer's History: a past meeting, a notification, a What's new entry or a support conversation. History orders a support conversation by its latest message
 """
 interface HistoryItem {
   "Unique identifier"

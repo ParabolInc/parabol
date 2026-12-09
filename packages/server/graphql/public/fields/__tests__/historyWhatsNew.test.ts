@@ -60,7 +60,7 @@ const typenameOf = async (node: HistoryItemSource) => {
 }
 
 const graphqlIdOf = async (node: HistoryItemSource) =>
-  node.historySource === 'whatsNew' ? resolveWhatsNewEntryId(node, {}, {}, info) : node.id
+  node.historySource === 'whatsNew' ? resolveWhatsNewEntryId(node, {}, {}, info) : String(node.id)
 
 const insertViewer = async () => {
   const id = `historyWhatsNewViewer|${generateUID()}`

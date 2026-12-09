@@ -170,6 +170,20 @@ test('a superuser who is not in the thread reads it too', async () => {
   })
 })
 
+test('User.supportThreads leaves out threads the viewer staffs', async () => {
+  const {customer, staff, threadId} = await seedForNewCustomer()
+  const [staffList, customerList] = await Promise.all([
+    sendPublic({query: SUPPORT_THREADS, cookie: superUserCookie(staff)}),
+    sendPublic({query: SUPPORT_THREADS, cookie: customer.cookie})
+  ])
+  expect(staffList.errors).toBeUndefined()
+  expect(customerList.errors).toBeUndefined()
+  expect(staffList.data.viewer.supportThreads).toEqual([])
+  expect(customerList.data.viewer.supportThreads.map(({id}: {id: string}) => id)).toEqual([
+    SupportThreadId.join(threadId)
+  ])
+})
+
 test.each([
   ['with every grant', () => allGrants],
   [
