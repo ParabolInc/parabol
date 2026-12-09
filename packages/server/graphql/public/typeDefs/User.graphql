@@ -272,7 +272,7 @@ type User {
     after: String
 
     """
-    Only notifications about these teams, organizations or Pages. Scoped to teams, History also keeps those teams' past meetings. A scope leaves What's new entries out. An organization scope keeps that organization's support conversations; other scopes leave them out. Leave it out for everything
+    Only notifications about these teams, organizations or Pages, or only support conversations. Scoped to teams, History also keeps those teams' past meetings. A scope leaves What's new entries out. An organization scope keeps that organization's support conversations; team and Page scopes leave them out. Leave it out for everything
     """
     scope: NotificationScopeInput
   ): HistoryConnection!

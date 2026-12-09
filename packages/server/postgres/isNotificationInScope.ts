@@ -4,7 +4,11 @@ import type {NotificationScopeInput} from '../graphql/public/resolverTypes'
 import {CipherId} from '../utils/CipherId'
 import type {DB} from './types/pg'
 
-export type NotificationScope = {teamIds: string[]} | {orgIds: string[]} | {pageIds: number[]}
+export type NotificationScope =
+  | {teamIds: string[]}
+  | {orgIds: string[]}
+  | {pageIds: number[]}
+  | {supportThreads: true}
 
 const MAX_SCOPE_IDS = 100
 
@@ -28,8 +32,16 @@ export const toNotificationScope = (
   if (!scopeInput) return null
   if (scopeInput.teamIds) return {teamIds: checkScopeIds('teamIds', scopeInput.teamIds)}
   if (scopeInput.orgIds) return {orgIds: checkScopeIds('orgIds', scopeInput.orgIds)}
-  const pageIds = checkScopeIds('pageIds', scopeInput.pageIds)
-  return {pageIds: pageIds.map((pageId) => CipherId.fromClient(pageId)[0])}
+  if (scopeInput.pageIds) {
+    const pageIds = checkScopeIds('pageIds', scopeInput.pageIds)
+    return {pageIds: pageIds.map((pageId) => CipherId.fromClient(pageId)[0])}
+  }
+  if (!scopeInput.supportThreads) {
+    throw new GraphQLError('scope.supportThreads must be true', {
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
+  }
+  return {supportThreads: true}
 }
 
 export default function isNotificationInScope(scope: NotificationScope) {
@@ -70,6 +82,7 @@ export default function isNotificationInScope(scope: NotificationScope) {
         )
       ])
     }
+    if ('supportThreads' in scope) return eb.lit(false)
     const {pageIds} = scope
     if (pageIds.length === 0) return eb.lit(false)
     return eb('Notification.pageId', 'in', pageIds)
