@@ -243,7 +243,7 @@ type User {
   ): NotificationListConnection!
 
   """
-  How many of the viewer's notifications are unread
+  How many of the viewer's notifications and What's new entries are unread
   """
   unreadNotificationCount: Int!
 
