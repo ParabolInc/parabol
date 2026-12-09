@@ -65,6 +65,10 @@ const createdThread = {
       status: 'open',
       isStaffStarted: true,
       lastMessageAt: '2026-11-30T14:40:00.000Z',
+      resolvedAt: null,
+      resolvedBy: null,
+      unreadCount: 0,
+      isStaffOnline: true,
       organization: {
         id: 'org1',
         name: 'Acme',
@@ -75,7 +79,11 @@ const createdThread = {
       startedBy: {name: 'Maya'},
       lastMessage: {id: 'message', author: {isStaff: true}}
     },
-    user: {id: 'viewer', supportInbox: {openCount: 1, waitingOnUsCount: 0}}
+    user: {
+      id: 'viewer',
+      unreadNotificationCount: 0,
+      supportInbox: {openCount: 1, waitingOnUsCount: 0}
+    }
   }
 }
 
