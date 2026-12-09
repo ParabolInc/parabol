@@ -9,6 +9,7 @@ const getScopeFilterSearch = (value: ScopeFilterValue): ScopeFilterSearch => {
   }
   if (value.kind === 'all') return scopeFilterSearch
   scopeFilterSearch.about = value.kind
+  if (value.kind === 'support') return scopeFilterSearch
   scopeFilterSearch[SCOPE_ID_PARAMS[value.kind]] = value.id ?? undefined
   return scopeFilterSearch
 }

@@ -56,11 +56,12 @@ const HistoryColumn = (props: Props) => {
       >
         <div inert={!isScopeLoaded}>
           <HistoryList
-            key={shownScope.kind === 'all' ? 'all' : `${shownScope.kind}:${shownScope.id ?? ''}`}
+            key={'id' in shownScope ? `${shownScope.kind}:${shownScope.id ?? ''}` : shownScope.kind}
             historyRows={historyRows}
             selectedId={selectedRowId}
             isWide={isWide}
             isFiltered={shownScope.kind !== 'all'}
+            isSupportScope={shownScope.kind === 'support'}
             isScopeLoaded={isScopeLoaded}
             onClearFilters={clearFilters}
             onStatusChange={setStatusText}

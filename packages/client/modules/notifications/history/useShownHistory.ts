@@ -27,7 +27,7 @@ const useShownHistory = (
   )
   const rows = useMemo(
     () =>
-      shownScope.kind !== 'all' && shownScope.id === null
+      shownScope.kind !== 'all' && shownScope.kind !== 'support' && shownScope.id === null
         ? loadedHistory.rows.filter((row) => isInScope(row, shownScope))
         : loadedHistory.rows,
     [loadedHistory.rows, shownScope]

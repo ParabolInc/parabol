@@ -41,3 +41,32 @@ test.each([
     isScopeLoaded: false
   })
 })
+
+test('Support shown over its own rows is loaded', () => {
+  const urlScope = {kind: 'support'} as const
+  const shownHistoryScope = getShownHistoryScope(urlScope, {supportThreads: true})
+  expect(shownHistoryScope).toEqual({scope: urlScope, isScopeLoaded: true})
+  expect(shownHistoryScope.scope).toBe(urlScope)
+})
+
+test('Support picked over other rows shows Support, not loaded, until its rows land', () => {
+  expect(getShownHistoryScope({kind: 'support'}, null)).toEqual({
+    scope: {kind: 'support'},
+    isScopeLoaded: false
+  })
+  expect(getShownHistoryScope({kind: 'support'}, {teamIds: ['t1']})).toEqual({
+    scope: {kind: 'team', id: 't1'},
+    isScopeLoaded: false
+  })
+})
+
+test.each([
+  {case: 'clearing to everything', urlScope: {kind: 'all'} as const},
+  {case: 'moving to a kind', urlScope: {kind: 'team', id: null} as const},
+  {case: 'picking an id', urlScope: {kind: 'organization', id: 'o1'} as const}
+])('$case keeps Support until the new rows land', ({urlScope}) => {
+  expect(getShownHistoryScope(urlScope, {supportThreads: true})).toEqual({
+    scope: {kind: 'support'},
+    isScopeLoaded: false
+  })
+})

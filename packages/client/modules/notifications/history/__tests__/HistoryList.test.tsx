@@ -186,6 +186,7 @@ interface RenderOptions {
   hasNext?: boolean
   isLoadingNext?: boolean
   isFiltered?: boolean
+  isSupportScope?: boolean
   isScopeLoaded?: boolean
 }
 
@@ -196,6 +197,7 @@ const renderList = async (
     hasNext = true,
     isLoadingNext = false,
     isFiltered = false,
+    isSupportScope = false,
     isScopeLoaded = true
   }: RenderOptions = {}
 ) => {
@@ -206,6 +208,7 @@ const renderList = async (
         selectedId={selectedId}
         isWide
         isFiltered={isFiltered}
+        isSupportScope={isSupportScope}
         isScopeLoaded={isScopeLoaded}
         onClearFilters={onClearFilters}
         onStatusChange={onStatusChange}
@@ -281,6 +284,14 @@ test('filtered with nothing matching and no more pages, Nothing in History match
   await act(async () => buttonNamed('Clear filters')!.click())
   expect(onClearFilters).toHaveBeenCalledTimes(1)
   expect(buttonNamed('Look further back')).toBeUndefined()
+})
+
+test('Support with no conversations says so, announces it and offers Clear filters', async () => {
+  await renderList([], {hasNext: false, isFiltered: true, isSupportScope: true})
+  expect(container.textContent).toBe('No conversations with Parabol Support yetClear filters')
+  expect(onStatusChange).toHaveBeenLastCalledWith('No conversations with Parabol Support yet')
+  await act(async () => buttonNamed('Clear filters')!.click())
+  expect(onClearFilters).toHaveBeenCalledTimes(1)
 })
 
 const loadPageWithNoMatch = async (rows: readonly HistoryRow[]) => {

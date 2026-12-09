@@ -1,10 +1,14 @@
-import {Business, Description, Groups} from '../../../ui/icons'
+import {Business, Description, Groups, LiveHelp} from '../../../ui/icons'
 import type {IconComponent} from '../../../ui/icons/IconComponent'
 import type {ScopeKind} from './ScopeFilterValue'
 
-interface ScopeKindCopy {
-  label: string
+interface PillCopy {
+  pillLabel: string
   Icon: IconComponent
+}
+
+interface ScopeKindCopy extends PillCopy {
+  label: string
   allLabel: string
   pickerPrefix: string
   menuLabel: string
@@ -16,6 +20,7 @@ interface ScopeKindCopy {
 
 const SCOPE_KIND_COPY: Record<ScopeKind, ScopeKindCopy> = {
   organization: {
+    pillLabel: 'Org',
     label: 'Organization',
     Icon: Business,
     allLabel: 'All organizations',
@@ -27,6 +32,7 @@ const SCOPE_KIND_COPY: Record<ScopeKind, ScopeKindCopy> = {
     noMatchLabel: 'No organizations found!'
   },
   team: {
+    pillLabel: 'Team',
     label: 'Team',
     Icon: Groups,
     allLabel: 'All teams',
@@ -38,6 +44,7 @@ const SCOPE_KIND_COPY: Record<ScopeKind, ScopeKindCopy> = {
     noMatchLabel: 'No teams found!'
   },
   page: {
+    pillLabel: 'Page',
     label: 'Page',
     Icon: Description,
     allLabel: 'All Pages',
@@ -49,5 +56,7 @@ const SCOPE_KIND_COPY: Record<ScopeKind, ScopeKindCopy> = {
     noMatchLabel: 'No Page notifications found.'
   }
 }
+
+export const SUPPORT_PILL_COPY: PillCopy = {pillLabel: 'Support', Icon: LiveHelp}
 
 export default SCOPE_KIND_COPY

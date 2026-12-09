@@ -3,6 +3,14 @@ import parseScopeFilter from '../../scope/parseScopeFilter'
 import getShownHistoryScope from '../getShownHistoryScope'
 import {getHistoryScopeVariables} from '../historyQueryVariables'
 
+const setSupportChat = (isChatEnabled: boolean) => {
+  Object.assign(globalThis, {window: {__ACTION__: {SUPPORT_CHAT_ENABLED: isChatEnabled}}})
+}
+
+afterEach(() => {
+  Reflect.deleteProperty(globalThis, 'window')
+})
+
 test('a picked id is the one scope History is loaded with', () => {
   expect(getHistoryScopeVariables({about: 'team', teamId: 't1'})).toEqual({
     scope: {teamIds: ['t1']}
@@ -47,4 +55,17 @@ test.each([
   expect(urlScope).toEqual(expectedUrlScope)
   expect(getHistoryScopeVariables(search)).toEqual({scope})
   expect(getShownHistoryScope(urlScope, scope).isScopeLoaded).toBe(true)
+})
+
+test('with support chat on, Support loads only support conversations', () => {
+  setSupportChat(true)
+  expect(getHistoryScopeVariables({about: 'support'})).toEqual({scope: {supportThreads: true}})
+  expect(getHistoryScopeVariables({about: 'support', orgId: 'o1'})).toEqual({
+    scope: {supportThreads: true}
+  })
+})
+
+test('with support chat off, Support loads everything', () => {
+  setSupportChat(false)
+  expect(getHistoryScopeVariables({about: 'support'})).toEqual({scope: null})
 })

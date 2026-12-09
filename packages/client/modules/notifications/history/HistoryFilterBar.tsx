@@ -4,6 +4,7 @@ import {parseSearch} from '../../../routing/searchParams'
 import getEffectiveScopeFilter from '../scope/getEffectiveScopeFilter'
 import ScopeFilterControls from '../scope/ScopeFilterControls'
 import type {ScopeFilterValue, ScopeOption, ScopeOptionsByKind} from '../scope/ScopeFilterValue'
+import isSupportChatOn from '../support/isSupportChatOn'
 import useNotificationsSearchStr from '../useNotificationsSearchStr'
 import getHistoryPickerOptions, {type HistoryPickedOption} from './getHistoryPickerOptions'
 import getRefinedHistorySearch from './getRefinedHistorySearch'
@@ -35,7 +36,7 @@ const HistoryFilterBar = (props: Props) => {
   })
   const healedScope = getEffectiveScopeFilter(scope, shownOptionsByKind)
   const refineScope = (nextScope: ScopeFilterValue) => {
-    if (nextScope.kind !== 'all') {
+    if (nextScope.kind !== 'all' && nextScope.kind !== 'support') {
       const pickedOption = shownOptionsByKind[nextScope.kind].find(({id}) => id === nextScope.id)
       if (pickedOption) setLastPickedOption({kind: nextScope.kind, option: pickedOption})
     }
@@ -51,6 +52,7 @@ const HistoryFilterBar = (props: Props) => {
           if (kind === 'page') onSearchPages(query)
         }}
         pickerSearchMaxLengthByKind={{page: HISTORY_PAGE_SEARCH_MAX_LENGTH}}
+        isSupportOffered={isSupportChatOn()}
         allPillRef={allPillRef}
       />
       {isScopeLoaded && healedScope !== scope && (

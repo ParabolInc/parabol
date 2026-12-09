@@ -21,9 +21,9 @@ const HistoryListFooter = (props: Props) => {
   const {onLookFurtherBack, onClearFilters, clearButtonRef} = props
   return (
     <>
-      {status === 'noMatch' && (
+      {(status === 'noMatch' || status === 'noSupportThreads') && (
         <NotificationsNoMatch
-          message={HISTORY_STATUS_TEXT.noMatch}
+          message={HISTORY_STATUS_TEXT[status]}
           clearLabel='Clear filters'
           onClear={onClearFilters}
           clearButtonRef={clearButtonRef}
