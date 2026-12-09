@@ -20,6 +20,7 @@ const makeEntry = (id: string) => ({
   title: `Title of ${id}`,
   body: [`A paragraph of ${id}`],
   imageUrl: `/static/${id}.png`,
+  thumbnailUrl: `/static/${id}-thumbnail.png`,
   imageAlt: `An image of ${id}`,
   media: null,
   actionLabel: 'Try it',
