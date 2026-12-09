@@ -5,6 +5,7 @@ import {CloseCode, handleProtocols, MessageType, parseMessage, stringifyMessage}
 import {type Extra, makeBehavior, type UpgradeData} from 'graphql-ws/use/uWebSockets'
 import type http from 'http'
 import {decode} from 'jsonwebtoken'
+import {MAX_SOCKET_MESSAGE_BYTES} from '../client/shared/maxSocketMessageBytes'
 import {SubscriptionChannel} from '../client/types/constEnums'
 import sleep from '../client/utils/sleep'
 import {activeClients} from './activeClients'
@@ -445,6 +446,8 @@ wsHandler.message = (socket, message, isBinary) => {
   }
   return handleGraphQLMessage(socket, message, isBinary)
 }
+
+wsHandler.maxPayloadLength = MAX_SOCKET_MESSAGE_BYTES
 
 // Hack because graphql-ws doesn't support a way to extract the IP address, so we override the upgrade method
 wsHandler.upgrade = async (res, req, context) => {
