@@ -8,6 +8,7 @@ graphql`
   fragment useSetSupportThreadSeenMutation_notification on SetSupportThreadSeenPayload {
     thread {
       id
+      ...SupportThreadListRow_thread
       status
       subject
       lastMessageAt

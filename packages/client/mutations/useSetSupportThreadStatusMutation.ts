@@ -25,6 +25,7 @@ graphql`
   fragment useSetSupportThreadStatusMutation_notification on SetSupportThreadStatusPayload {
     thread {
       id
+      ...SupportThreadListRow_thread
       status
       subject
       lastMessageAt

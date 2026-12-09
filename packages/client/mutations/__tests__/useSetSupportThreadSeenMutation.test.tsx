@@ -31,13 +31,16 @@ const markedSeenPayload = {
     thread: {
       id: supportThreadId,
       status: 'open',
+      threadStatus: 'open',
       subject: 'Billing',
       lastMessageAt: '2026-12-09T10:05:00.000',
       resolvedAt: null,
       resolvedBy: null,
       unreadCount: 0,
       isStaffOnline: true,
-      organization: {id: 'org1', name: 'Acme'}
+      organization: {id: 'org1', name: 'Acme'},
+      lastMessage: {id: 'supportMessage:m2', plaintextContent: 'Done.'},
+      members: [{name: 'Maya', isStaff: true}]
     },
     user: {id: viewerId, unreadNotificationCount: 1}
   }

@@ -4,7 +4,12 @@ import {createRoot, type Root} from 'react-dom/client'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
 import makeInboxNotification from '../../__tests__/makeInboxNotification'
 import HistoryList from '../HistoryList'
-import type {HistoryMeetingRowData, HistoryRow, HistoryWhatsNewRowData} from '../HistoryRow'
+import type {
+  HistoryMeetingRowData,
+  HistoryRow,
+  HistorySupportThreadRowData,
+  HistoryWhatsNewRowData
+} from '../HistoryRow'
 import type useHistoryRows from '../useHistoryRows'
 
 jest.mock('../HistoryMeetingRow', () => ({
@@ -44,6 +49,18 @@ jest.mock('../../whatsNew/WhatsNewListRow', () => ({
       'data-selected': isSelected,
       'data-list': list,
       id: `notification-row-${whatsNewEntry.id}`,
+      tabIndex: -1
+    })
+}))
+
+jest.mock('../../support/SupportThreadListRow', () => ({
+  __esModule: true,
+  default: ({thread, isSelected}: {thread: {id: string}; isSelected: boolean}) =>
+    jest.requireActual('react').createElement('a', {
+      'data-row': thread.id,
+      'data-selected': isSelected,
+      'data-kind': 'thread',
+      id: `notification-row-${thread.id}`,
       tabIndex: -1
     })
 }))
@@ -513,4 +530,47 @@ test('renders a What’s new row under its date', async () => {
   const whatsNewRow = container.querySelector('[data-row="WhatsNew:fixtureEntry"]')!
   expect(whatsNewRow.getAttribute('data-list')).toBe('history')
   expect(whatsNewRow.getAttribute('data-selected')).toBe('true')
+})
+
+const makeSupportThreadRow = (id: string, lastMessageAt: string): HistorySupportThreadRowData => ({
+  kind: 'thread',
+  id,
+  createdAt: lastMessageAt,
+  burstCandidate: null,
+  burst: null,
+  scope: {kind: 'organization', option: {id: 'org1', name: 'Acme'}},
+  supportThreadRef: Object.assign(
+    {
+      ' $fragmentSpreads': {SupportThreadListRow_thread: true}
+    } as const,
+    {id}
+  )
+})
+
+test('renders a conversation row under the date of its latest message, marked when selected', async () => {
+  await renderList(
+    [
+      makeSupportThreadRow('supportThread:open', '2026-11-26T11:00:00'),
+      makeNotificationRow('n1', '2026-11-26T09:00:00'),
+      makeSupportThreadRow('supportThread:resolved', '2026-11-22T11:00:00'),
+      makeMeetingRow('e1', '2026-11-22T10:00:00')
+    ],
+    {selectedId: 'supportThread:resolved'}
+  )
+  const sections = Array.from(container.querySelectorAll('h2')).map((heading) => ({
+    heading: heading.textContent,
+    rowIds: Array.from(
+      container.querySelectorAll(`ul[aria-labelledby="${heading.id}"] [data-row]`)
+    ).map((row) => row.getAttribute('data-row'))
+  }))
+  expect(sections).toEqual([
+    {heading: 'Today', rowIds: ['supportThread:open', 'n1']},
+    {heading: 'Last 7 days', rowIds: ['supportThread:resolved', 'e1']}
+  ])
+  const selectedThreadRow = container.querySelector('[data-row="supportThread:resolved"]')!
+  expect(selectedThreadRow.getAttribute('data-kind')).toBe('thread')
+  expect(selectedThreadRow.getAttribute('data-selected')).toBe('true')
+  expect(
+    container.querySelector('[data-row="supportThread:open"]')!.getAttribute('data-selected')
+  ).toBe('false')
 })

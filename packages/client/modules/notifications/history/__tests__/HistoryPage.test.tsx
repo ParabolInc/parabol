@@ -20,7 +20,12 @@ import type {NotificationBurst} from '../../groupNotificationBursts'
 import NotificationsTabs, {HISTORY_TAB_ID} from '../../NotificationsTabs'
 import type {ScopeOption} from '../../scope/ScopeFilterValue'
 import HistoryPage from '../HistoryPage'
-import type {HistoryMeetingRowData, HistoryRow, HistoryWhatsNewRowData} from '../HistoryRow'
+import type {
+  HistoryMeetingRowData,
+  HistoryRow,
+  HistorySupportThreadRowData,
+  HistoryWhatsNewRowData
+} from '../HistoryRow'
 import {getHistoryScopeVariables} from '../historyQueryVariables'
 
 interface MockLoadedHistory {
@@ -209,6 +214,21 @@ const makeWhatsNewRow = (id: string): HistoryWhatsNewRowData => ({
   whatsNewEntryRef: Object.assign(
     {
       ' $fragmentSpreads': {WhatsNewListRow_whatsNewEntry: true}
+    } as const,
+    {id}
+  )
+})
+
+const makeSupportThreadRow = (id: string): HistorySupportThreadRowData => ({
+  kind: 'thread',
+  id,
+  createdAt: '2026-12-04T10:45:00',
+  burstCandidate: null,
+  burst: null,
+  scope: {kind: 'organization', option: {id: 'o1', name: 'Acme'}},
+  supportThreadRef: Object.assign(
+    {
+      ' $fragmentSpreads': {SupportThreadListRow_thread: true}
     } as const,
     {id}
   )
@@ -573,6 +593,28 @@ test('J onto a What’s new row writes whatsNew and clears notification', async 
   ).toBe('WhatsNew:fixtureEntry')
   await pressLetterKey('j')
   expect(router.state.location.search).toEqual({meeting: 'event1'})
+})
+
+test('J/K across a conversation row selects ?thread=', async () => {
+  mockHistory.shownHistory = loadedHistory([
+    makeNotificationRow('n1'),
+    makeSupportThreadRow('supportThread:open'),
+    makeMeetingRow('event1')
+  ])
+  const {router} = await renderAt('/notifications/history?notification=n1')
+  await pressLetterKey('j')
+  expect(router.state.location.search).toEqual({thread: 'supportThread:open'})
+  expect(router.history.length).toBe(1)
+  expect(getSelectedRowIds()).toEqual(['supportThread:open'])
+  expect(
+    container.querySelector('[data-support-thread-pane]')!.getAttribute('data-support-thread-pane')
+  ).toBe('supportThread:open')
+  await pressLetterKey('j')
+  expect(router.state.location.search).toEqual({meeting: 'event1'})
+  await pressLetterKey('k')
+  expect(router.state.location.search).toEqual({thread: 'supportThread:open'})
+  await pressLetterKey('k')
+  expect(router.state.location.search).toEqual({notification: 'n1'})
 })
 
 test('J from an older burst member’s id moves past the whole burst row', async () => {

@@ -63,6 +63,7 @@ const createdThread = {
       id: newThreadId,
       subject: 'Hello',
       status: 'open',
+      threadStatus: 'open',
       isStaffStarted: true,
       lastMessageAt: '2026-11-30T14:40:00.000Z',
       resolvedAt: null,
@@ -77,7 +78,7 @@ const createdThread = {
         billingTier: 'starter'
       },
       startedBy: {name: 'Maya'},
-      lastMessage: {id: 'message', author: {isStaff: true}},
+      lastMessage: {id: 'message', author: {isStaff: true}, plaintextContent: 'Hello'},
       members: [],
       typingAuthors: [],
       messages: []

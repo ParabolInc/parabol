@@ -8,10 +8,12 @@ import type {
 } from '../../../__generated__/useHistoryRows_query.graphql'
 import groupNotificationBursts from '../groupNotificationBursts'
 import listNotificationNode from '../listNotificationNode'
+import toSupportThreadHistoryRow from '../support/toSupportThreadHistoryRow'
 import type {
   HistoryMeetingRowData,
   HistoryNotificationRow,
   HistoryRow,
+  HistorySupportThreadRowData,
   HistoryWhatsNewRowData
 } from './HistoryRow'
 
@@ -34,6 +36,11 @@ const isTimelineEventNode = (
 ): node is HistoryNode & Required<Pick<HistoryNode, 'isActive'>> => node.isActive !== undefined
 
 const isWhatsNewEntryNode = (node: HistoryNode) => node.__typename === 'WhatsNewEntry'
+
+const isSupportThreadNode = (
+  node: HistoryNode
+): node is HistoryNode & Required<Pick<HistoryNode, 'lastMessageAt' | 'organization'>> =>
+  node.__typename === 'SupportThread'
 
 const useHistoryRows = (queryRef: useHistoryRows_query$key) => {
   const {data, hasNext, isLoadingNext, loadNext} = usePaginationFragment<
@@ -70,6 +77,14 @@ const useHistoryRows = (queryRef: useHistoryRows_query$key) => {
                 }
                 ... on WhatsNewEntry {
                   ...WhatsNewListRow_whatsNewEntry
+                }
+                ... on SupportThread {
+                  lastMessageAt
+                  organization {
+                    id
+                    name
+                  }
+                  ...SupportThreadListRow_thread
                 }
               }
             }
@@ -110,6 +125,8 @@ const useHistoryRows = (queryRef: useHistoryRows_query$key) => {
           scope: null,
           whatsNewEntryRef: node
         })
+      } else if (isSupportThreadNode(node)) {
+        unburstedRows.push(toSupportThreadHistoryRow(node))
       } else if (isNotificationNode(node)) {
         const listing = listNotificationNode(node, viewerTeamIds)
         if (listing.kind === 'leftTeam') leftTeamNotificationIds.add(listing.id)
@@ -121,7 +138,7 @@ const useHistoryRows = (queryRef: useHistoryRows_query$key) => {
     return {
       rows: groupNotificationBursts<
         HistoryNotificationRow,
-        HistoryMeetingRowData | HistoryWhatsNewRowData
+        HistoryMeetingRowData | HistoryWhatsNewRowData | HistorySupportThreadRowData
       >(unburstedRows),
       leftTeamNotificationIds
     }
