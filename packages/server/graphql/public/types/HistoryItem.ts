@@ -1,12 +1,14 @@
 import type {TimelineEvent as TimelineEventDB} from '../../../postgres/types'
 import type {AnyNotification as AnyNotificationDB} from '../../../postgres/types/Notification'
 import type {Notification} from '../../../postgres/types/pg'
+import type {UserWhatsNewEntry} from '../../../whatsNew/getWhatsNewForUser'
 import type {HistoryItemResolvers} from '../resolverTypes'
 import {timelineEventTypename} from './TimelineEvent'
 
 export type HistoryItemSource =
   | (TimelineEventDB & {historySource: 'timeline'; cursorCreatedAt?: string})
   | (AnyNotificationDB & {historySource: 'notification'; cursorCreatedAt?: string})
+  | (UserWhatsNewEntry & {historySource: 'whatsNew'; id: string; cursorCreatedAt?: string})
 
 export const NOTIFICATION_TYPENAMES = {
   DISCUSSION_MENTIONED: 'NotifyDiscussionMentioned',
@@ -31,10 +33,12 @@ export const NOTIFICATION_TYPENAMES = {
 } as const satisfies Record<Notification['type'], string>
 
 const HistoryItem: HistoryItemResolvers = {
-  __resolveType: (item) =>
-    item.historySource === 'notification'
+  __resolveType: (item) => {
+    if (item.historySource === 'whatsNew') return 'WhatsNewEntry'
+    return item.historySource === 'notification'
       ? NOTIFICATION_TYPENAMES[item.type]
       : timelineEventTypename(item.type)
+  }
 }
 
 export default HistoryItem
