@@ -12,6 +12,7 @@ import {commitLocalUpdate, useFragment} from 'react-relay'
 import type {DiscussionThreadInput_discussion$key} from '~/__generated__/DiscussionThreadInput_discussion.graphql'
 import type {DiscussionThreadInput_viewer$key} from '~/__generated__/DiscussionThreadInput_viewer.graphql'
 import useAtmosphere from '~/hooks/useAtmosphere'
+import {snackOnError} from '~/mutations/handlers/snackOnError'
 import useAddCommentMutation from '~/mutations/useAddCommentMutation'
 import {SORT_STEP} from '~/utils/constants'
 import dndNoise from '~/utils/dndNoise'
@@ -143,10 +144,14 @@ const DiscussionThreadInput = (props: Props) => {
   const {id: teamId} = team
   const activeReplyTarget = replyTarget === undefined ? replyingTo : replyTarget
   const atmosphere = useAtmosphere()
-  const clearReplyingTo = useEventCallback(() => {
+  const clearReplyingTo = useEventCallback((onlyIfReplyingToId?: string) => {
     if (!isReply) return
     commitLocalUpdate(atmosphere, (store) => {
-      store.get(discussionId)?.setValue(null, 'replyingTo')
+      const discussionRecord = store.get(discussionId)
+      if (!discussionRecord) return
+      const replyingToId = discussionRecord.getLinkedRecord('replyingTo')?.getDataID()
+      if (onlyIfReplyingToId && replyingToId !== onlyIfReplyingToId) return
+      discussionRecord.setValue(null, 'replyingTo')
     })
   })
   const {viewerId} = atmosphere
@@ -173,6 +178,15 @@ const DiscussionThreadInput = (props: Props) => {
   })
 
   useTipTapTypingStatus(editor, discussionId, isAnonymousComment)
+  const isSendingRef = useRef(false)
+  useEffect(() => {
+    const replyingToId = replyingTo?.id
+    if (!isReply || !editor || !replyingToId) return
+    // a reply composer that goes away while its reply sends, as when the topic changes, takes its target with it
+    editor.on('destroy', () => {
+      if (isSendingRef.current && editor.isEmpty) clearReplyingTo(replyingToId)
+    })
+  }, [editor])
   const [commitAddComment, submitting] = useAddCommentMutation()
 
   useInitialLocalState(discussionId, 'isAnonymousComment', false)
@@ -189,6 +203,7 @@ const DiscussionThreadInput = (props: Props) => {
   const commentSubmitState = !allowComments || editor?.isEmpty ? 'idle' : 'typing'
 
   const addComment = (rawContent: string) => {
+    isSendingRef.current = true
     const threadParentId = activeReplyTarget?.threadParentId ?? activeReplyTarget?.id
     const comment = {
       content: rawContent,
@@ -197,9 +212,25 @@ const DiscussionThreadInput = (props: Props) => {
       threadParentId,
       threadSortOrder: getMaxSortOrder() + SORT_STEP
     }
-    commitAddComment({variables: {comment}})
+    const showError = snackOnError(atmosphere)
+    commitAddComment({
+      variables: {comment},
+      onError: (error) => {
+        isSendingRef.current = false
+        showError(error)
+        if (editor && !editor.isDestroyed && editor.isEmpty) {
+          // without an update event, so teammates don't see the viewer start typing again
+          editor.commands.setContent(JSON.parse(rawContent), {emitUpdate: false})
+        }
+      },
+      onCompleted: (_response, errors) => {
+        isSendingRef.current = false
+        const error = errors?.[0]
+        if (error) showError(error)
+        if (editor && !editor.isDestroyed && editor.isEmpty) clearReplyingTo()
+      }
+    })
     editor?.commands.clearOnSubmit()
-    clearReplyingTo()
     editor?.commands.focus('end')
   }
   const addTask = (content?: string, userId = viewerId) => {
@@ -264,7 +295,7 @@ const DiscussionThreadInput = (props: Props) => {
     if (editorRef) editorRef.current = editor ?? null
   }, [editor, editorRef])
   const containerRef = useRef<HTMLDivElement>(null)
-  useClickAway(containerRef, clearReplyingTo)
+  useClickAway(containerRef, () => clearReplyingTo())
   if (!editor) return null
   return (
     <div

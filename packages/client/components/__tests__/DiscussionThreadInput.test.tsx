@@ -20,11 +20,15 @@ const mockCommitLocalUpdate = jest.fn()
 const mockCommitAddComment = jest.fn()
 const mockCreateTask = jest.fn()
 const mockClearOnSubmit = jest.fn()
+const mockShowSnackbar = jest.fn()
 let mockSubmitting: boolean
 let mockEditor: {
   isEmpty: boolean
+  isDestroyed: boolean
   getJSON: () => typeof editorDoc
-  commands: {clearOnSubmit: jest.Mock; focus: jest.Mock}
+  on: (event: 'destroy', handler: () => void) => void
+  destroy: () => void
+  commands: {clearOnSubmit: jest.Mock; focus: jest.Mock; setContent: jest.Mock}
 }
 let mockEditorOptions: {onEnter: () => void}
 let mockEditorContent: string
@@ -37,7 +41,7 @@ jest.mock('react-relay', () => ({
 }))
 jest.mock('../../hooks/useAtmosphere', () => ({
   __esModule: true,
-  default: () => ({viewerId: 'user1'})
+  default: () => ({viewerId: 'user1', eventEmitter: {emit: mockShowSnackbar}})
 }))
 jest.mock('../../hooks/useTipTapCommentEditor', () => ({
   useTipTapCommentEditor: (content: string, options: {onEnter: () => void}) => {
@@ -94,11 +98,19 @@ beforeEach(() => {
   mockCommitAddComment.mockReset()
   mockCreateTask.mockReset()
   mockClearOnSubmit.mockReset()
+  mockShowSnackbar.mockReset()
   mockSubmitting = false
+  const destroyHandlers: (() => void)[] = []
   mockEditor = {
     isEmpty: false,
+    isDestroyed: false,
     getJSON: () => editorDoc,
-    commands: {clearOnSubmit: mockClearOnSubmit, focus: jest.fn()}
+    on: (_event, handler) => destroyHandlers.push(handler),
+    destroy: () => {
+      destroyHandlers.forEach((handler) => handler())
+      mockEditor.isDestroyed = true
+    },
+    commands: {clearOnSubmit: mockClearOnSubmit, focus: jest.fn(), setContent: jest.fn()}
   }
   container = document.createElement('div')
   document.body.appendChild(container)
@@ -134,6 +146,12 @@ const pressEnter = () =>
   act(async () => {
     mockEditorOptions.onEnter()
   })
+type SendConfig = {
+  variables: {comment: {threadParentId?: string}}
+  onError: (error: Error) => void
+  onCompleted: (response: unknown, errors?: {message: string}[] | null) => void
+}
+const lastSend = () => mockCommitAddComment.mock.calls.at(-1)![0] as SendConfig
 const sentThreadParentId = () =>
   (mockCommitAddComment.mock.calls[0][0] as {variables: {comment: {threadParentId?: string}}})
     .variables.comment.threadParentId
@@ -155,15 +173,13 @@ test('sends the comment the viewer typed', async () => {
   await renderComposer()
   await pressEnter()
   expect(mockCommitAddComment).toHaveBeenCalledTimes(1)
-  expect(mockCommitAddComment).toHaveBeenCalledWith({
-    variables: {
-      comment: {
-        content: JSON.stringify(editorDoc),
-        isAnonymous: false,
-        discussionId: 'disc1',
-        threadParentId: undefined,
-        threadSortOrder: 3 + SORT_STEP
-      }
+  expect(lastSend().variables).toEqual({
+    comment: {
+      content: JSON.stringify(editorDoc),
+      isAnonymous: false,
+      discussionId: 'disc1',
+      threadParentId: undefined,
+      threadSortOrder: 3 + SORT_STEP
     }
   })
   expect(mockClearOnSubmit).toHaveBeenCalledTimes(1)
@@ -201,9 +217,10 @@ test.each([
 test('replies under the comment being answered', async () => {
   await renderComposer(commentBeingAnswered)
   await pressEnter()
-  expect(mockCommitAddComment).toHaveBeenCalledWith({
-    variables: {comment: expect.objectContaining({threadParentId: 'comment0'})}
-  })
+  expect(sentThreadParentId()).toBe('comment0')
+  expect(mockCommitLocalUpdate).not.toHaveBeenCalled()
+  mockEditor.isEmpty = true
+  await act(async () => lastSend().onCompleted({}))
   expect(mockCommitLocalUpdate).toHaveBeenCalledTimes(1)
 })
 
@@ -303,6 +320,8 @@ test.each([
 ])('clears the comment it answered %s', async (_where, isLinkedFromViewer) => {
   await renderComposer(commentBeingAnswered)
   await pressEnter()
+  mockEditor.isEmpty = true
+  await act(async () => lastSend().onCompleted({}))
   const updatedDiscussion = runCapturedUpdate(isLinkedFromViewer, {replyingTo: {__ref: 'comment0'}})
   expect(updatedDiscussion?.replyingTo).toBeNull()
 })
@@ -315,6 +334,83 @@ test.each([
   await act(async () => anonymousSwitch().click())
   const updatedDiscussion = runCapturedUpdate(isLinkedFromViewer, {isAnonymousComment: false})
   expect(updatedDiscussion?.isAnonymousComment).toBe(true)
+})
+
+describe('while a reply sends', () => {
+  let replyingToId: string | null
+  const discussionRecord = {
+    getLinkedRecord: () => (replyingToId ? {getDataID: () => replyingToId} : undefined),
+    setValue: (value: null) => {
+      replyingToId = value
+    }
+  }
+
+  beforeEach(() => {
+    replyingToId = 'comment0'
+    mockClearOnSubmit.mockImplementation(() => {
+      mockEditor.isEmpty = true
+    })
+    mockCommitLocalUpdate.mockImplementation(
+      (_environment: unknown, update: (store: unknown) => void) =>
+        update({get: () => discussionRecord})
+    )
+  })
+
+  const sendReply = async () => {
+    await renderComposer(commentBeingAnswered)
+    await pressEnter()
+    return lastSend()
+  }
+  const unmountThenDestroyEditor = async () => {
+    await act(async () => root.unmount())
+    mockEditor.destroy()
+  }
+
+  test('a reply that fails goes back in its composer and says why', async () => {
+    const {onError} = await sendReply()
+    expect(mockEditor.isEmpty).toBe(true)
+    await act(async () => onError(new Error('This is too long to send.')))
+    expect(mockEditor.commands.setContent).toHaveBeenCalledWith(editorDoc, {emitUpdate: false})
+    expect(mockShowSnackbar).toHaveBeenCalledWith(
+      'addSnackbar',
+      expect.objectContaining({message: 'This is too long to send.'})
+    )
+    expect(replyingToId).toBe('comment0')
+  })
+
+  test('a reply composer closes once its reply is sent', async () => {
+    const {onCompleted} = await sendReply()
+    await act(async () => onCompleted({}))
+    expect(replyingToId).toBe(null)
+  })
+
+  test('text typed while a reply sends stays open', async () => {
+    const {onCompleted} = await sendReply()
+    mockEditor.isEmpty = false
+    await act(async () => onCompleted({}))
+    expect(replyingToId).toBe('comment0')
+  })
+
+  test('a reply to another comment, opened while one sends, stays open', async () => {
+    const {onCompleted} = await sendReply()
+    replyingToId = 'comment2'
+    await unmountThenDestroyEditor()
+    await act(async () => onCompleted({}))
+    expect(replyingToId).toBe('comment2')
+  })
+
+  test('a reply composer that goes away while its reply sends takes its target with it', async () => {
+    await sendReply()
+    await unmountThenDestroyEditor()
+    expect(replyingToId).toBe(null)
+  })
+
+  test('a reply composer that goes away with nothing sending leaves its target to the one reopened', async () => {
+    await renderComposer(commentBeingAnswered)
+    mockEditor.isEmpty = true
+    await unmountThenDestroyEditor()
+    expect(replyingToId).toBe('comment0')
+  })
 })
 
 describe('on screen', () => {
