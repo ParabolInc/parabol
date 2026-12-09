@@ -69,8 +69,11 @@ const makeInbox = (
   scopeOptionsByKind: {organization: [], team: [], page: []},
   refineInbox: jest.fn(),
   clearInboxFilters: jest.fn(),
-  sections: {unread: displayedNotifications, read: []},
+  sections: {whatsNew: [], unread: displayedNotifications, read: [], readWhatsNew: []},
   displayedNotifications,
+  rowIds: displayedNotifications.map(({id}) => id),
+  whatsNewEntryIds: new Set(),
+  unreadWhatsNewEntryCount: 0,
   hasUnread: unreadNotificationCount > 0,
   leftTeamNotificationIds: new Set(),
   hasMoreThanCap: false,
@@ -275,4 +278,14 @@ test('a search that hides every unread row moves no focus', async () => {
   await render(makeInbox(1, [], true))
   expect(getMarkAllReadButton()).toBeUndefined()
   expect(document.activeElement).toBe(document.body)
+})
+
+test('Mark all read hides when only What’s new entries are unread', async () => {
+  await renderHeader({...makeInbox(2), unreadWhatsNewEntryCount: 2})
+  expect(getMarkAllReadButton()).toBeUndefined()
+})
+
+test('shows when a notification is unread beside an entry', async () => {
+  await renderHeader({...makeInbox(2), unreadWhatsNewEntryCount: 1})
+  expect(getMarkAllReadButton()).toBeDefined()
 })

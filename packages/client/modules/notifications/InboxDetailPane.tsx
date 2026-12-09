@@ -4,26 +4,26 @@ import NotificationPaneNotFound from './pane/NotificationPaneNotFound'
 import WhatsNewPaneRoot from './whatsNew/WhatsNewPaneRoot'
 
 interface Props {
-  selectedId: string | null
+  selectedNotificationId: string | null
   selectedWhatsNewEntryId: string | null
   selectedBurst: NotificationBurst | null
   leftTeamNotificationIds: ReadonlySet<string>
 }
 
 const InboxDetailPane = ({
-  selectedId,
+  selectedNotificationId,
   selectedWhatsNewEntryId,
   selectedBurst,
   leftTeamNotificationIds
 }: Props) => {
-  if (selectedId) {
-    if (leftTeamNotificationIds.has(selectedId)) {
-      return <NotificationPaneNotFound key={selectedId} />
+  if (selectedNotificationId) {
+    if (leftTeamNotificationIds.has(selectedNotificationId)) {
+      return <NotificationPaneNotFound key={selectedNotificationId} />
     }
     return (
       <NotificationDetailPaneRoot
-        key={selectedId}
-        notificationId={selectedId}
+        key={selectedNotificationId}
+        notificationId={selectedNotificationId}
         burst={selectedBurst}
       />
     )

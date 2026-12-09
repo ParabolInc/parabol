@@ -4,6 +4,8 @@ import {createRoot, type Root} from 'react-dom/client'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
 import useHeldUnreadIds from '../useHeldUnreadIds'
 import type {InboxNotification} from '../useInboxNotifications'
+import makeInboxWhatsNewEntry from '../whatsNew/__tests__/makeInboxWhatsNewEntry'
+import type {InboxWhatsNewEntry} from '../whatsNew/useInboxWhatsNew'
 import makeInboxNotification from './makeInboxNotification'
 
 let root: Root
@@ -186,4 +188,24 @@ test('a row read after a release keeps its place', async () => {
   await renderRows([makeInboxNotification('n1', 'READ'), makeInboxNotification('n2', 'READ')], 'n2')
   expect(isHeld('n1')).toBe(false)
   expect(isHeld('n2')).toBe(true)
+})
+
+const EntryHeldUnreadProbe = ({
+  entries,
+  selectedId
+}: {
+  entries: readonly InboxWhatsNewEntry[]
+  selectedId: string | null
+}) => {
+  heldUnreadState = useHeldUnreadIds(entries, selectedId)
+  return null
+}
+
+test('an entry opened while unread is held after it is read', async () => {
+  const entryId = 'WhatsNew:fixtureEntry'
+  const renderEntries = (entries: readonly InboxWhatsNewEntry[]) =>
+    act(async () => root.render(<EntryHeldUnreadProbe entries={entries} selectedId={entryId} />))
+  await renderEntries([makeInboxWhatsNewEntry(entryId, 'UNREAD')])
+  await renderEntries([makeInboxWhatsNewEntry(entryId, 'READ')])
+  expect(isHeld(entryId)).toBe(true)
 })

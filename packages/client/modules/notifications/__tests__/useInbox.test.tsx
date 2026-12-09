@@ -6,11 +6,14 @@ import type {
   NotificationStatusEnum,
   useInboxNotifications_viewer$key
 } from '../../../__generated__/useInboxNotifications_viewer.graphql'
+import type {useInboxWhatsNew_viewer$key} from '../../../__generated__/useInboxWhatsNew_viewer.graphql'
 import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
 import sleep from '../../../utils/sleep'
 import useInbox, {type InboxView} from '../useInbox'
 import type {InboxNotification} from '../useInboxNotifications'
+import makeInboxWhatsNewEntry from '../whatsNew/__tests__/makeInboxWhatsNewEntry'
+import type {InboxWhatsNewEntry} from '../whatsNew/useInboxWhatsNew'
 import makeInboxNotification from './makeInboxNotification'
 
 const teamAndPageNotifications = [
@@ -77,7 +80,14 @@ jest.mock('../useInboxNotifications', () => ({
   })
 }))
 
-const viewerRef = {} as useInboxNotifications_viewer$key
+let mockWhatsNewEntries: InboxWhatsNewEntry[] = []
+
+jest.mock('../whatsNew/useInboxWhatsNew', () => ({
+  __esModule: true,
+  default: () => mockWhatsNewEntries
+}))
+
+const viewerRef = {} as useInboxNotifications_viewer$key & useInboxWhatsNew_viewer$key
 const inboxViews: InboxView[] = []
 let rerenderProbe = () => {}
 let probeSelectedId: string | null = null
@@ -281,4 +291,56 @@ test('a removal that pushes the oldest out of the open burst keeps it held as it
   const splitOffView = await showNotifications([makeRemoval('k0', 40, 'Sales'), ...readPair])
   expect(splitOffView.selectedRowId).toBe('k2')
   expect(splitOffView.selectedBurst).toBeNull()
+})
+
+describe('What’s new entries', () => {
+  const unreadEntry = makeInboxWhatsNewEntry('WhatsNew:unreadEntry', 'UNREAD', {
+    searchText: 'Embed blocks'
+  })
+  const secondUnreadEntry = makeInboxWhatsNewEntry('WhatsNew:secondUnreadEntry', 'UNREAD')
+  const readEntry = makeInboxWhatsNewEntry('WhatsNew:readEntry', 'READ', {
+    createdAt: '2026-12-01T10:00:00'
+  })
+
+  afterEach(() => {
+    mockWhatsNewEntries = []
+  })
+
+  test('an unread entry counts as unread for the empty pane', async () => {
+    mockNotifications = [acmeNotification, globexNotification]
+    mockWhatsNewEntries = [unreadEntry]
+    const inboxView = await readInbox('/notifications')
+    expect(inboxView.hasUnread).toBe(true)
+  })
+
+  test('Mark all read’s notifications never include an entry', async () => {
+    mockWhatsNewEntries = [unreadEntry, readEntry]
+    const inboxView = await readInbox('/notifications')
+    expect(getIds(inboxView.displayedNotifications)).toEqual(['n2', 'n3', 'n1'])
+    expect(inboxView.rowIds).toEqual([
+      'WhatsNew:unreadEntry',
+      'n2',
+      'n3',
+      'n1',
+      'WhatsNew:readEntry'
+    ])
+    expect(inboxView.whatsNewEntryIds).toEqual(
+      new Set(['WhatsNew:unreadEntry', 'WhatsNew:readEntry'])
+    )
+  })
+
+  test('unreadWhatsNewEntryCount counts unread entries before filtering', async () => {
+    mockWhatsNewEntries = [unreadEntry, secondUnreadEntry, readEntry]
+    const inboxView = await readInbox('/notifications?q=zebra')
+    expect(inboxView.sections.whatsNew).toEqual([])
+    expect(inboxView.unreadWhatsNewEntryCount).toBe(2)
+  })
+
+  test('a selected entry is the selected row', async () => {
+    mockWhatsNewEntries = [unreadEntry]
+    probeSelectedId = 'WhatsNew:unreadEntry'
+    const inboxView = await readInbox('/notifications?whatsNew=WhatsNew:unreadEntry')
+    expect(inboxView.selectedRowId).toBe('WhatsNew:unreadEntry')
+    expect(inboxView.selectedBurst).toBeNull()
+  })
 })

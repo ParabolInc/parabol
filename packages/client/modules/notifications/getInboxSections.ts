@@ -1,21 +1,26 @@
 import getInboxRowNotificationIds from './getInboxRowNotificationIds'
 import type {InboxNotification} from './useInboxNotifications'
+import type {InboxWhatsNewEntry} from './whatsNew/useInboxWhatsNew'
 
 export interface InboxSections {
+  whatsNew: readonly InboxWhatsNewEntry[]
   unread: readonly InboxNotification[]
   read: readonly InboxNotification[]
+  readWhatsNew: readonly InboxWhatsNewEntry[]
 }
 
 const getInboxSections = (
   notifications: readonly InboxNotification[],
-  heldUnreadIds: ReadonlySet<string>
+  heldUnreadIds: ReadonlySet<string>,
+  whatsNewEntries: readonly InboxWhatsNewEntry[] = []
 ): InboxSections => {
-  const isInUnreadSection = (notification: InboxNotification) =>
-    notification.status === 'UNREAD' ||
-    getInboxRowNotificationIds(notification).some((id) => heldUnreadIds.has(id))
+  const isUnreadOrHeld = (row: InboxNotification | InboxWhatsNewEntry) =>
+    row.status === 'UNREAD' || getInboxRowNotificationIds(row).some((id) => heldUnreadIds.has(id))
   return {
-    unread: notifications.filter(isInUnreadSection),
-    read: notifications.filter((notification) => !isInUnreadSection(notification))
+    whatsNew: whatsNewEntries.filter(isUnreadOrHeld),
+    unread: notifications.filter(isUnreadOrHeld),
+    read: notifications.filter((notification) => !isUnreadOrHeld(notification)),
+    readWhatsNew: whatsNewEntries.filter((entry) => !isUnreadOrHeld(entry))
   }
 }
 

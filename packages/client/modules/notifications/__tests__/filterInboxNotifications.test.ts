@@ -2,6 +2,7 @@ import filterInboxNotifications from '../filterInboxNotifications'
 import type {NotificationScope} from '../getNotificationScope'
 import type {ScopeFilterValue} from '../scope/ScopeFilterValue'
 import type {InboxNotification} from '../useInboxNotifications'
+import makeInboxWhatsNewEntry from '../whatsNew/__tests__/makeInboxWhatsNewEntry'
 import makeInboxNotification from './makeInboxNotification'
 
 const cTeamScope: NotificationScope = {kind: 'team', option: {id: 't1', name: 'C Team'}}
@@ -103,4 +104,28 @@ test('a scope with no query reads no row’s search text', () => {
   })
   expect(idsOf(shownNotifications)).toEqual(['a'])
   expect(readSearchText).not.toHaveBeenCalled()
+})
+
+const embedBlocksEntry = makeInboxWhatsNewEntry('WhatsNew:embedBlocks', 'UNREAD', {
+  searchText: 'Embed blocks in Pages\nPaste a link to see it inline.\nFigma and Loom work today.'
+})
+
+test('a scope filter hides What’s new entries', () => {
+  expect(filterInboxNotifications([embedBlocksEntry], {query: '', scope: everyScope})).toEqual([
+    embedBlocksEntry
+  ])
+  for (const kind of ['organization', 'team', 'page'] as const) {
+    expect(
+      filterInboxNotifications([embedBlocksEntry], {query: '', scope: {kind, id: null}})
+    ).toEqual([])
+  }
+})
+
+test('a search finds an entry by a word in its second paragraph', () => {
+  expect(filterInboxNotifications([embedBlocksEntry], {query: 'figma', scope: everyScope})).toEqual(
+    [embedBlocksEntry]
+  )
+  expect(filterInboxNotifications([embedBlocksEntry], {query: 'zebra', scope: everyScope})).toEqual(
+    []
+  )
 })

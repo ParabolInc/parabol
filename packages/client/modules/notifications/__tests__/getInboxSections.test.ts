@@ -1,4 +1,5 @@
 import getInboxSections from '../getInboxSections'
+import makeInboxWhatsNewEntry from '../whatsNew/__tests__/makeInboxWhatsNewEntry'
 import makeInboxNotification from './makeInboxNotification'
 
 test('puts unread and held notifications first and the rest after, each in list order', () => {
@@ -27,4 +28,30 @@ test('keeps a read burst in Unread while any of its notifications is held', () =
   )
   expect(sections.unread.map(({id}) => id)).toEqual(['k0'])
   expect(sections.read.map(({id}) => id)).toEqual(['k5'])
+})
+
+test('unread entries are cards', () => {
+  const sections = getInboxSections([makeInboxNotification('u1', 'UNREAD')], new Set(), [
+    makeInboxWhatsNewEntry('WhatsNew:unreadEntry', 'UNREAD')
+  ])
+  expect(sections.whatsNew.map(({id}) => id)).toEqual(['WhatsNew:unreadEntry'])
+  expect(sections.unread.map(({id}) => id)).toEqual(['u1'])
+  expect(sections.readWhatsNew).toEqual([])
+})
+
+test('an entry opened while unread stays a card', () => {
+  const sections = getInboxSections([], new Set(['WhatsNew:openedEntry']), [
+    makeInboxWhatsNewEntry('WhatsNew:openedEntry', 'READ')
+  ])
+  expect(sections.whatsNew.map(({id}) => id)).toEqual(['WhatsNew:openedEntry'])
+  expect(sections.readWhatsNew).toEqual([])
+})
+
+test('an entry read elsewhere goes under Read', () => {
+  const sections = getInboxSections([makeInboxNotification('r1', 'READ')], new Set(), [
+    makeInboxWhatsNewEntry('WhatsNew:readElsewhereEntry', 'READ')
+  ])
+  expect(sections.whatsNew).toEqual([])
+  expect(sections.readWhatsNew.map(({id}) => id)).toEqual(['WhatsNew:readElsewhereEntry'])
+  expect(sections.read.map(({id}) => id)).toEqual(['r1'])
 })

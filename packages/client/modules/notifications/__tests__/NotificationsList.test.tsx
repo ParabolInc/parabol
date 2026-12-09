@@ -90,7 +90,7 @@ afterEach(async () => {
 })
 
 interface RenderOptions {
-  sections: InboxSections
+  sections: Partial<InboxSections>
   selectedId?: string | null
   isWide?: boolean
   hasMoreThanCap?: boolean
@@ -111,7 +111,7 @@ const renderList = async ({
   initialEntry = '/notifications'
 }: RenderOptions) => {
   listProps = {
-    sections,
+    sections: {whatsNew: [], unread: [], read: [], readWhatsNew: [], ...sections},
     selectedId,
     isWide,
     hasMoreThanCap,
@@ -142,7 +142,7 @@ const getHeadings = () => Array.from(container.querySelectorAll('h2'))
 const getHeadingTexts = () => getHeadings().map(({textContent}) => textContent)
 const getLists = () => Array.from(container.querySelectorAll('ul'))
 
-const unreadAndReadSections: InboxSections = {
+const unreadAndReadSections: Partial<InboxSections> = {
   unread: [makeInboxNotification('n1'), makeInboxNotification('n2')],
   read: [makeInboxNotification('n3', 'READ')]
 }
