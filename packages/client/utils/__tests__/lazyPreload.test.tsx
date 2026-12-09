@@ -1,7 +1,7 @@
 import {Window} from 'happy-dom'
 import {Suspense, startTransition, useEffect} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
-import lazyPreload from '../lazyPreload'
+import lazyPreload, {type LazyPreload} from '../lazyPreload'
 
 const happyWindow = new Window({url: 'https://parabol.test/'})
 const tick = () => new Promise((resolve) => setTimeout(resolve, 10))
@@ -41,7 +41,7 @@ afterEach(() => {
   container.remove()
 })
 
-const renderLabel = (LazyLabel: ReturnType<typeof lazyPreload<typeof Label>>, text: string) =>
+const renderLabel = (LazyLabel: LazyPreload<typeof Label>, text: string) =>
   root.render(
     <Suspense fallback='loading'>
       <LazyLabel text={text} />

@@ -17,8 +17,11 @@ export type LazyPreloadedComponent = ComponentType<any> & {
   preload: () => Promise<{default: ComponentType<any>}>
 }
 
-const lazyPreload = <T extends ComponentType<any>>(thunk: ImportThunk<T>): LazyPreload<T> => {
-  let loadedComponent: T | undefined
+// preload resolves to the whole module, so a caller can reach the module's other exports
+const lazyPreload = <TModule extends {default: ComponentType<any>}>(
+  thunk: () => Promise<TModule>
+) => {
+  let loadedComponent: TModule['default'] | undefined
   const preload = () =>
     thunk().then((module) => {
       loadedComponent = module.default
@@ -28,7 +31,7 @@ const lazyPreload = <T extends ComponentType<any>>(thunk: ImportThunk<T>): LazyP
   // React.lazy suspends on its first render even after its code has loaded, and React can then hold the nearest
   // Suspense fallback for up to 300ms, so an instance that mounts once the code is in renders it directly. Each
   // instance keeps the type it mounted with, because switching types later would remount the component
-  const LazyPreloadComponent = (props: ComponentProps<T>) => {
+  const LazyPreloadComponent = (props: ComponentProps<TModule['default']>) => {
     const [mountedComponent] = useState(() => loadedComponent)
     return mountedComponent
       ? createElement(mountedComponent, props)

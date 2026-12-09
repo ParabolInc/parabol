@@ -171,6 +171,9 @@ export const meetingRoute = createRoute({
   path: 'meet/$meetingId',
   // everyone in the meeting sees the viewer join, so only a visit joins, never a preload
   preload: false,
+  // and a visit joins once: when the meeting's first render redirects to its stage, the router would otherwise run
+  // this loader, and join, again
+  shouldReload: false,
   // The viewer stays joined until the router drops this match and aborts its loader, as soon as another page
   // commits. A gcTime would keep the match, and the viewer joined, that much longer
   loader: async ({
@@ -180,10 +183,12 @@ export const meetingRoute = createRoute({
     location
   }) => {
     // the subscription and the meeting and thread queries are too big for the entry bundle
-    const [{default: joinMeeting}, {default: warmDiscussionThread}] = await Promise.all([
-      import(/* webpackChunkName: 'joinMeeting' */ '../joinMeeting'),
-      import(/* webpackChunkName: 'joinMeeting' */ '../warmDiscussionThread')
-    ])
+    const [{default: joinMeeting}, {default: warmDiscussionThread}, {default: preloadMeeting}] =
+      await Promise.all([
+        import(/* webpackChunkName: 'joinMeeting' */ '../joinMeeting'),
+        import(/* webpackChunkName: 'joinMeeting' */ '../warmDiscussionThread'),
+        import(/* webpackChunkName: 'joinMeeting' */ '../preloadMeeting')
+      ])
     const queryRef = await joinMeeting(
       atmosphere,
       {navigate},
@@ -192,6 +197,7 @@ export const meetingRoute = createRoute({
       abortController.signal
     )
     warmDiscussionThread(atmosphere, queryRefs, meetingId, location.pathname)
+    await preloadMeeting(atmosphere, meetingId, location.pathname)
     return {queryRef}
   },
   // a meeting replaces the whole page, so the page that opened it stays up until the meeting can show
