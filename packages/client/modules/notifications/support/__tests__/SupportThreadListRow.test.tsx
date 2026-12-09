@@ -174,7 +174,7 @@ test('is the row element for its id and marks itself current when selected', asy
   expect(row.getAttribute('aria-current')).toBe('page')
 })
 
-test('selecting it writes thread in History and clears the other selections', async () => {
+test('selecting it writes supportThread in History and clears the other selections', async () => {
   const {router, row} = await renderRow(openThread, {
     initialSearch: '?notification=n1&meeting=m1&whatsNew=w1'
   })
@@ -183,5 +183,5 @@ test('selecting it writes thread in History and clears the other selections', as
     await sleep(10)
   })
   expect(router.state.location.pathname).toBe('/notifications/history')
-  expect(router.state.location.search).toEqual({thread: supportThreadId})
+  expect(router.state.location.search).toEqual({supportThread: supportThreadId})
 })

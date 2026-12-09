@@ -220,7 +220,7 @@ const makeWhatsNewRow = (id: string): HistoryWhatsNewRowData => ({
 })
 
 const makeSupportThreadRow = (id: string): HistorySupportThreadRowData => ({
-  kind: 'thread',
+  kind: 'supportThread',
   id,
   createdAt: '2026-12-04T10:45:00',
   burstCandidate: null,
@@ -595,7 +595,7 @@ test('J onto a What’s new row writes whatsNew and clears notification', async 
   expect(router.state.location.search).toEqual({meeting: 'event1'})
 })
 
-test('J/K across a conversation row selects ?thread=', async () => {
+test('J/K across a conversation row selects ?supportThread=', async () => {
   mockHistory.shownHistory = loadedHistory([
     makeNotificationRow('n1'),
     makeSupportThreadRow('supportThread:open'),
@@ -603,7 +603,7 @@ test('J/K across a conversation row selects ?thread=', async () => {
   ])
   const {router} = await renderAt('/notifications/history?notification=n1')
   await pressLetterKey('j')
-  expect(router.state.location.search).toEqual({thread: 'supportThread:open'})
+  expect(router.state.location.search).toEqual({supportThread: 'supportThread:open'})
   expect(router.history.length).toBe(1)
   expect(getSelectedRowIds()).toEqual(['supportThread:open'])
   expect(
@@ -612,7 +612,7 @@ test('J/K across a conversation row selects ?thread=', async () => {
   await pressLetterKey('j')
   expect(router.state.location.search).toEqual({meeting: 'event1'})
   await pressLetterKey('k')
-  expect(router.state.location.search).toEqual({thread: 'supportThread:open'})
+  expect(router.state.location.search).toEqual({supportThread: 'supportThread:open'})
   await pressLetterKey('k')
   expect(router.state.location.search).toEqual({notification: 'n1'})
 })

@@ -374,7 +374,7 @@ const makeSupportThread = (id: string, status: 'open' | 'resolved', lastMessageA
 const openSupportThread = makeSupportThread('supportThread:open', 'open', '2026-12-03T09:45:00')
 
 const readSupportThreadRows = () =>
-  historyRowsResult.rows.flatMap((row) => (row.kind === 'thread' ? [row] : []))
+  historyRowsResult.rows.flatMap((row) => (row.kind === 'supportThread' ? [row] : []))
 
 test('a conversation row is dated by its latest message and grouped by it', async () => {
   const environment = createEnvironment()
@@ -382,7 +382,7 @@ test('a conversation row is dated by its latest message and grouped by it', asyn
   await renderHistory(environment)
   expect(historyRowsResult.rows.map(({kind, id}) => [kind, id])).toEqual([
     ['meeting', 'event1'],
-    ['thread', 'supportThread:open'],
+    ['supportThread', 'supportThread:open'],
     ['notification', 'kicked1']
   ])
   const [supportThreadRow] = readSupportThreadRows()
@@ -406,8 +406,8 @@ test('a conversation node is never read as a notification', async () => {
   seedFirstPage(environment, [openSupportThread, resolvedSupportThread])
   await renderHistory(environment)
   expect(historyRowsResult.rows.map(({kind, id}) => [kind, id])).toEqual([
-    ['thread', 'supportThread:open'],
-    ['thread', 'supportThread:resolved']
+    ['supportThread', 'supportThread:open'],
+    ['supportThread', 'supportThread:resolved']
   ])
   expect(readRowsByKind().notificationRows).toEqual([])
   expect(historyRowsResult.leftTeamNotificationIds).toEqual(new Set())

@@ -48,7 +48,7 @@ const SupportThreadListRow = (props: Props) => {
     <Link
       id={getNotificationRowElementId(id)}
       to='/notifications/history'
-      search={(prev) => ({...prev, ...getSelectionSearch({kind: 'thread', id})})}
+      search={(prev) => ({...prev, ...getSelectionSearch({kind: 'supportThread', id})})}
       replace={replace}
       aria-current={isSelected ? 'page' : undefined}
       className={getNotificationRowLinkClassName(isSelected)}

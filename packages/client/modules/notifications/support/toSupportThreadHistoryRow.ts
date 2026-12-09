@@ -12,7 +12,7 @@ const toSupportThreadHistoryRow = (
 ): HistorySupportThreadRowData => {
   const {id, lastMessageAt, organization} = supportThreadNode
   return {
-    kind: 'thread',
+    kind: 'supportThread',
     id,
     createdAt: lastMessageAt,
     burstCandidate: null,

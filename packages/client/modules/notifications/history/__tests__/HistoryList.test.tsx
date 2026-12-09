@@ -59,7 +59,7 @@ jest.mock('../../support/SupportThreadListRow', () => ({
     jest.requireActual('react').createElement('a', {
       'data-row': thread.id,
       'data-selected': isSelected,
-      'data-kind': 'thread',
+      'data-kind': 'supportThread',
       id: `notification-row-${thread.id}`,
       tabIndex: -1
     })
@@ -533,7 +533,7 @@ test('renders a What’s new row under its date', async () => {
 })
 
 const makeSupportThreadRow = (id: string, lastMessageAt: string): HistorySupportThreadRowData => ({
-  kind: 'thread',
+  kind: 'supportThread',
   id,
   createdAt: lastMessageAt,
   burstCandidate: null,
@@ -568,7 +568,7 @@ test('renders a conversation row under the date of its latest message, marked wh
     {heading: 'Last 7 days', rowIds: ['supportThread:resolved', 'e1']}
   ])
   const selectedThreadRow = container.querySelector('[data-row="supportThread:resolved"]')!
-  expect(selectedThreadRow.getAttribute('data-kind')).toBe('thread')
+  expect(selectedThreadRow.getAttribute('data-kind')).toBe('supportThread')
   expect(selectedThreadRow.getAttribute('data-selected')).toBe('true')
   expect(
     container.querySelector('[data-row="supportThread:open"]')!.getAttribute('data-selected')

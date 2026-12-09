@@ -27,7 +27,7 @@ export interface HistoryWhatsNewRowData {
 }
 
 export interface HistorySupportThreadRowData {
-  kind: 'thread'
+  kind: 'supportThread'
   id: string
   createdAt: string
   burstCandidate: null

@@ -33,7 +33,7 @@ const HistoryListRow = (props: Props) => {
           list='history'
         />
       )
-    case 'thread':
+    case 'supportThread':
       return (
         <SupportThreadListRow
           thread={row.supportThreadRef}

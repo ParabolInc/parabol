@@ -11,9 +11,9 @@ const supportThreadNode = Object.assign(
   }
 )
 
-test('a conversation becomes a thread row dated by its latest message, scoped to its organization', () => {
+test('a conversation becomes a supportThread row dated by its latest message, scoped to its organization', () => {
   expect(toSupportThreadHistoryRow(supportThreadNode)).toEqual({
-    kind: 'thread',
+    kind: 'supportThread',
     id: 'supportThread:open',
     createdAt: '2026-12-03T09:45:00',
     burstCandidate: null,
