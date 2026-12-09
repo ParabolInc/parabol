@@ -9,6 +9,9 @@ const acceptTeamInvitationPayload = {
       activeMeetings: [],
       activeMeetingSeries: [],
       agendaItems: [],
+      membersByName: [
+        {id: 'user1::team1', userId: 'user1', user: {id: 'user1', preferredName: 'Jo'}}
+      ],
       organization: {
         id: 'org1',
         name: 'Acme',

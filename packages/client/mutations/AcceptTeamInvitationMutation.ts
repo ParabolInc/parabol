@@ -65,6 +65,14 @@ graphql`
         billingTier
       }
       ...PublicTeamsFrag_team
+      membersByName: teamMembers(sortBy: "preferredName") {
+        id
+        userId
+        user {
+          id
+          preferredName
+        }
+      }
     }
     meeting {
       id
