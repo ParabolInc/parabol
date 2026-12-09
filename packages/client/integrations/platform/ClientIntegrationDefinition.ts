@@ -3,7 +3,7 @@ import type {TaskIntegrationLink_integration$data} from '../../__generated__/Tas
 import type Atmosphere from '../../Atmosphere'
 import type {MenuMutationProps} from '../../hooks/useMutationProps'
 import type {IntegrationMeta} from '../../shared/integrations/IntegrationMeta'
-import type {LazyExoticPreload} from '../../utils/lazyPreload'
+import type {LazyPreload} from '../../utils/lazyPreload'
 import type {IntegrationSearchFilter} from './IntegrationSearchFilter'
 import type {
   FilterMenuProps,
@@ -50,7 +50,7 @@ export interface ScopingCapability extends SearchMetaCodec {
   /** Runs the service's own results query for the search state and renders the host's list with the normalized items; build it with makeScopingResults */
   Results: ComponentType<ScopingResultsProps>
   /** Omit for a service with nothing to filter by; the host then hides the filter button */
-  FilterMenu?: LazyExoticPreload<ComponentType<FilterMenuProps>>
+  FilterMenu?: LazyPreload<ComponentType<FilterMenuProps>>
   /** Omit for a service that cannot create a record from the panel; the host then hides the new-record button */
   NewRecordInput?: LazyExoticComponent<ComponentType<NewRecordInputProps>>
   placeholder(state: ScopingSearchState): string
