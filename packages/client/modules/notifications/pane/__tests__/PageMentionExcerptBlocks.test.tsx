@@ -36,11 +36,11 @@ test('draws the block before in secondary text and the mention block highlighted
   expect(container.querySelectorAll('p')).toHaveLength(2)
   expect(blockBefore!.textContent).toBe('The platform lands in Now.')
   expect(classesOf(blockBefore!)).toContain('text-fg-secondary')
-  expect(classesOf(blockBefore!)).not.toContain('bg-callout-info-fill')
+  expect(classesOf(blockBefore!)).not.toContain('bg-accent-active/8')
   expect(mentionBlock!.textContent).toBe('Timeline retros: @Jordan can you run the pilot?')
-  expect(classesOf(mentionBlock!)).toContain('bg-callout-info-fill')
-  expect(classesOf(mentionBlock!)).toContain('-mx-2')
-  expect(mentionBlock!.className).toContain('--color-accent-strong')
+  expect(classesOf(mentionBlock!)).toContain('bg-accent-active/8')
+  expect(classesOf(mentionBlock!)).toContain('ring-accent-active/60')
+  expect(mentionBlock!.className).not.toContain('accent-strong')
   expect(classesOf(mentionBlock!)).not.toContain('text-fg-secondary')
 })
 
@@ -48,15 +48,18 @@ const blockBeforeClasses = ['m-0', 'mb-2', 'text-sm', 'leading-[22px]', 'wrap-br
 const mentionBlockClasses = [
   'm-0',
   'wrap-break-word',
-  '-mx-2',
-  'rounded-md',
-  'bg-callout-info-fill',
-  'px-2',
+  '-mx-3',
+  'rounded-[10px]',
+  'bg-accent-active/8',
+  'px-3',
   'py-1.5',
   'text-fg-primary',
   'text-sm',
   'leading-[22px]',
-  'shadow-[inset_3px_0_0_var(--color-accent-strong)]'
+  'ring-[1.5px]',
+  'ring-accent-active/60',
+  'ring-inset',
+  'dark:bg-accent-active/14'
 ]
 
 test.each([
@@ -98,7 +101,7 @@ test('wraps a long unbroken word inside both blocks', () => {
 test('a single block is the highlighted mention block', () => {
   const blocks = renderBlocks(mentionLine)
   expect(blocks).toHaveLength(1)
-  expect(classesOf(blocks[0]!)).toContain('bg-callout-info-fill')
+  expect(classesOf(blocks[0]!)).toContain('bg-accent-active/8')
   expect(blocks[0]!.textContent).toBe('Timeline retros: @Jordan can you run the pilot?')
 })
 
@@ -106,7 +109,7 @@ test('a heading block is bold', () => {
   const [mentionBlock] = renderBlocks('# Roadmap for [@ id="u1" label="Jordan"]')
   expect(mentionBlock!.textContent).toBe('Roadmap for @Jordan')
   expect(classesOf(mentionBlock!)).toContain('font-semibold')
-  expect(classesOf(mentionBlock!)).toContain('bg-callout-info-fill')
+  expect(classesOf(mentionBlock!)).toContain('bg-accent-active/8')
 })
 
 test('a heading before the mention is bold and in primary text', () => {
@@ -131,7 +134,7 @@ test('a mention block the parser drops highlights nothing', () => {
   expect(blocks).toHaveLength(1)
   expect(blocks[0]!.textContent).toBe('Before.')
   expect(classesOf(blocks[0]!)).toContain('text-fg-secondary')
-  expect(container.innerHTML).not.toContain('bg-callout-info-fill')
+  expect(container.innerHTML).not.toContain('bg-accent-active/8')
 })
 
 test('draws nothing when neither block can be read', () => {

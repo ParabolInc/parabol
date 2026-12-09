@@ -42,7 +42,7 @@ const PageMentionExcerptBlocks = ({markdown}: Props) => {
         <p
           className={cn(
             'm-0',
-            'wrap-break-word -mx-2 rounded-md bg-callout-info-fill px-2 py-1.5 text-fg-primary text-sm leading-[22px] shadow-[inset_3px_0_0_var(--color-accent-strong)]',
+            'wrap-break-word -mx-3 rounded-[10px] bg-accent-active/8 px-3 py-1.5 text-fg-primary text-sm leading-[22px] ring-[1.5px] ring-accent-active/60 ring-inset dark:bg-accent-active/14',
             mentionBlock.isHeading && 'font-semibold'
           )}
         >
