@@ -43,7 +43,7 @@ const SupportThreadHeader = ({thread: threadRef}: Props) => {
     ? ` · resolved ${formatSupportDate(new Date(resolvedAt), new Date())}`
     : ''
   return (
-    <header className='-mx-4 sidebar-left:-mx-8 -mt-6 sidebar-left:-mt-8 sticky top-0 z-10 mb-4 flex items-center gap-3 border-hairline border-b bg-surface-card px-4 sidebar-left:px-8 py-3'>
+    <header className='-mt-6 sidebar-left:-mt-8 sticky top-0 z-10 mb-4 ml-[calc(50%-50cqw)] flex w-[100cqw] items-center gap-3 border-hairline border-b bg-surface-card px-4 sidebar-left:px-6 py-3'>
       <NotificationAvatar source={{kind: 'parabol'}} className='size-9 shrink-0' />
       <div className='min-w-0 flex-1'>
         <h2

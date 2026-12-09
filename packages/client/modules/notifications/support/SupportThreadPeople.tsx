@@ -1,8 +1,8 @@
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {SupportThreadPeople_thread$key} from '../../../__generated__/SupportThreadPeople_thread.graphql'
-import {cn} from '../../../ui/cn'
 import NotificationAvatar from '../NotificationAvatar'
+import getSupportPeopleAvatars from './getSupportPeopleAvatars'
 import getSupportPeopleLine from './getSupportPeopleLine'
 
 interface Props {
@@ -26,12 +26,12 @@ const SupportThreadPeople = ({thread: threadRef, viewerId}: Props) => {
   )
   return (
     <div className='mt-3 flex items-center gap-2 py-1 text-fg-secondary text-sm'>
-      <span className='flex shrink-0'>
-        {members.slice(0, 2).map(({userId, name, picture, isStaff}, index) => (
+      <span className='flex shrink-0 gap-1'>
+        {getSupportPeopleAvatars(members, viewerId).map(({userId, name, picture, isStaff}) => (
           <NotificationAvatar
-            key={userId ?? name}
+            key={isStaff ? 'staff' : (userId ?? name)}
             source={isStaff ? {kind: 'parabol'} : {kind: 'person', picture}}
-            className={cn('size-6 ring-2 ring-surface-card', index > 0 && '-ml-0.5')}
+            className='size-6 ring-2 ring-surface-card'
           />
         ))}
       </span>

@@ -314,7 +314,7 @@ const getTab = (label: string) =>
 
 const getListColumn = () => container.querySelector('section')!
 const getPaneColumn = () => container.querySelector('section + div')!
-const getPaneFrame = () => getPaneColumn().lastElementChild!
+const getPaneFrame = () => getPaneColumn().firstElementChild!.lastElementChild!
 const getRow = (id: string) =>
   container.querySelector<HTMLElement>(`#${getNotificationRowElementId(id)}`)
 const getSelectedRowIds = () =>
@@ -399,7 +399,7 @@ test('a notification param opens that notification’s pane in the pane frame', 
   expect(getPane()!.getAttribute('data-burst')).toBe('')
   expect(getSelectedRowIds()).toEqual(['n1'])
   const frame = getPane()!.parentElement!
-  expect(frame.parentElement).toBe(getPaneColumn())
+  expect(frame).toBe(getPaneFrame())
   expect(frame.className).toBe(
     'mx-auto flex w-full max-w-180 flex-1 flex-col px-4 sidebar-left:px-8 pt-6 sidebar-left:pt-8 pb-12 sidebar-left:pb-16'
   )
@@ -425,7 +425,7 @@ test.each([
     expect(getMeetingPane()!.getAttribute('data-meeting-pane')).toBe(meetingId)
     expect(getPane()).toBeNull()
     expect(getSelectedRowIds()).toEqual(selectedRowIds)
-    expect(getMeetingPane()!.parentElement!.parentElement).toBe(getPaneColumn())
+    expect(getMeetingPane()!.parentElement).toBe(getPaneFrame())
     expect(container.textContent).not.toContain('That meeting was not found.')
   }
 )
@@ -435,7 +435,7 @@ test('?whatsNew= opens the What’s new pane', async () => {
   await renderAt('/notifications/history?whatsNew=WhatsNew:fixtureEntry')
   const whatsNewPane = container.querySelector('[data-whats-new-pane]')!
   expect(whatsNewPane.getAttribute('data-whats-new-pane')).toBe('WhatsNew:fixtureEntry')
-  expect(whatsNewPane.parentElement!.parentElement).toBe(getPaneColumn())
+  expect(whatsNewPane.parentElement).toBe(getPaneFrame())
   expect(getPane()).toBeNull()
   expect(container.textContent).not.toContain('That notification was not found.')
 })
