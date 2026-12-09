@@ -28,13 +28,13 @@ const WhatsNewCard = (props: Props) => {
         id
         title
         body
-        imageUrl
+        thumbnailUrl
         createdAt
       }
     `,
     whatsNewEntryRef
   )
-  const {id, title, body, imageUrl, createdAt} = whatsNewEntry
+  const {id, title, body, thumbnailUrl, createdAt} = whatsNewEntry
   return (
     <Link
       id={getNotificationRowElementId(id)}
@@ -58,7 +58,7 @@ const WhatsNewCard = (props: Props) => {
         <p className='m-0 line-clamp-2 text-fg-secondary text-xs leading-4'>{body[0]}</p>
       </div>
       <div className='relative w-26 shrink-0'>
-        <img src={imageUrl} alt='' className='absolute inset-0 size-full object-cover' />
+        <img src={thumbnailUrl} alt='' className='absolute inset-0 size-full object-cover' />
       </div>
       <div
         className={cn('absolute top-3 right-29', unreadDotClassName, isHeldRead && 'invisible')}

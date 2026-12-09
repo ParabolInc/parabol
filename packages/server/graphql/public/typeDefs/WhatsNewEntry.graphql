@@ -9,6 +9,8 @@ type WhatsNewEntry implements HistoryItem {
   body: [String!]!
   imageUrl: String!
   imageAlt: String!
+  "The Inbox card's preview image, ideally square. Falls back to imageUrl when the entry sets no thumbnail"
+  thumbnailUrl: String!
   "A video or design the image previews, on its own site. null if the entry has none"
   media: WhatsNewMedia
   actionLabel: String!

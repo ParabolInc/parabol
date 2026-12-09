@@ -22,7 +22,7 @@ const entriesWithFileNames = entryFileNames.map((fileName): [string, WhatsNewEnt
 
 const getEntryProblems = (entry: WhatsNewEntryDefinition, fileName: string): string[] => {
   const problems: string[] = []
-  const {id, title, body, image, media, action, writtenAt, expiresInDays, needs} = entry
+  const {id, title, body, image, thumbnail, media, action, writtenAt, expiresInDays, needs} = entry
   if (!/^[a-z][A-Za-z0-9]{2,99}$/.test(id))
     problems.push('id: must be camelCase, 3 to 100 characters')
   if (id !== fileName) problems.push(`id: must equal the file name ${fileName}`)
@@ -32,6 +32,11 @@ const getEntryProblems = (entry: WhatsNewEntryDefinition, fileName: string): str
   if (!new RegExp(`^${id}-[1-9][0-9]*\\.(png|jpg)$`).test(path.basename(image.src)))
     problems.push(`image: must be named ${id}-<n>.png or ${id}-<n>.jpg`)
   if (!image.alt.trim()) problems.push('image.alt: must not be empty')
+  if (
+    thumbnail &&
+    !new RegExp(`^${id}-[1-9][0-9]*\\.(png|jpg)$`).test(path.basename(thumbnail.src))
+  )
+    problems.push(`thumbnail: must be named ${id}-<n>.png or ${id}-<n>.jpg`)
   if (!action.label.trim()) problems.push('action.label: must not be empty')
   if (!/^\/(?![/\\])\S*$/.test(action.path)) problems.push('action.path: must be an in-app path')
   if (media) {
@@ -58,9 +63,20 @@ for (const [fileName, entry] of entriesWithFileNames) {
   })
 }
 
-test('the fixture is a valid entry and its image loads', () => {
+test('the fixture is a valid entry and its image and thumbnail load', () => {
   expect(getEntryProblems(fixtureEntry, 'fixtureEntry')).toEqual([])
   expect(path.basename(fixtureEntry.image.src)).toBe('fixtureEntry-1.png')
+  expect(path.basename(fixtureEntry.thumbnail!.src)).toBe('fixtureEntry-2.png')
+})
+
+test('an entry without a thumbnail is valid', () => {
+  const {thumbnail: _thumbnail, ...entryWithoutThumbnail} = fixtureEntry
+  expect(getEntryProblems(entryWithoutThumbnail, 'fixtureEntry')).toEqual([])
+})
+
+test('a thumbnail named like an image is accepted', () => {
+  const entryWithJpgThumbnail = {...fixtureEntry, thumbnail: {src: 'fixtureEntry-3.jpg'}}
+  expect(getEntryProblems(entryWithJpgThumbnail, 'fixtureEntry')).toEqual([])
 })
 
 test('every entry file is registered and every registered entry has a file', () => {
@@ -76,6 +92,8 @@ test.each<[string, WhatsNewEntryDefinition, string]>([
   ['id', {...fixtureEntry, id: 'Fixture'}, 'Fixture'],
   ['id', fixtureEntry, 'someOtherFile'],
   ['image', {...fixtureEntry, image: {src: 'otherEntry-1.png', alt: 'x'}}, 'fixtureEntry'],
+  ['thumbnail', {...fixtureEntry, thumbnail: {src: 'otherEntry-2.png'}}, 'fixtureEntry'],
+  ['thumbnail', {...fixtureEntry, thumbnail: {src: 'fixtureEntry-2.gif'}}, 'fixtureEntry'],
   ['action.path', {...fixtureEntry, action: {label: 'Go', path: '//evil.example'}}, 'fixtureEntry'],
   [
     'media.url',

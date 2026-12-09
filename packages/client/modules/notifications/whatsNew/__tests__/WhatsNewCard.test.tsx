@@ -62,7 +62,7 @@ const renderCard = async ({
       'Paste a Figma, Loom or YouTube link into any Page and it plays right there.',
       'Embeds keep their place when you move the block.'
     ],
-    imageUrl: thumbnailUrl,
+    thumbnailUrl,
     createdAt: '2026-12-03T09:00:00'
   } as unknown as WhatsNewCard_whatsNewEntry$key
   const router = createTestRouter({

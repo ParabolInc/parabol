@@ -10,7 +10,7 @@ const makeInboxWhatsNewEntry = (
     id,
     title: 'Fixture entry',
     body: ['Fixture paragraph.'],
-    imageUrl: 'https://example.com/fixture-entry.png',
+    thumbnailUrl: 'https://example.com/fixture-entry-thumbnail.png',
     createdAt
   }
   return {
