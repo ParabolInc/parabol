@@ -702,7 +702,7 @@ test.each<[string, string, (customer: Customer, superUser: Customer) => Promise<
 })
 
 test('a staffer who is no longer a superuser cannot open a thread they worked in, and can again as a superuser, who finds it by id and in supportInbox, never in supportThreads', async () => {
-  const {staff, threadId} = await seedForNewCustomer()
+  const {customer, staff, threadId} = await seedForNewCustomer()
   const id = SupportThreadId.join(threadId)
   const readAs = async (cookie: string) => {
     const [listResult, openResult] = await Promise.all([
@@ -723,6 +723,15 @@ test('a staffer who is no longer a superuser cannot open a thread they worked in
     listedThreadIds: [],
     openedThread: expect.objectContaining({lastMessage: {plaintextContent: STAFF_REPLY_TEXT}})
   })
+  const inboxResult = await sendPublic({
+    query: INBOX,
+    variables: {filter: 'open', search: customer.orgId, first: 10},
+    cookie: superUserCookie(staff)
+  })
+  expect(inboxResult.errors).toBeUndefined()
+  expect(
+    inboxResult.data.viewer.supportInbox.threads.edges.map(({node}: InboxEdge) => node.id)
+  ).toEqual([id])
 })
 
 test.each<[string, string, (seededCustomer: SeededCustomer) => Promise<Record<string, string>>]>([

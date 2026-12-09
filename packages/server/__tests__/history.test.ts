@@ -1,6 +1,7 @@
 import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
 import {encodeKeysetCursor} from '../postgres/queries/keysetCursor'
+import SupportThreadId from '../support/SupportThreadId'
 import {CipherId} from '../utils/CipherId'
 import {createPage, sendPublic, signUp} from './common'
 import {createPersonalAccessToken} from './mcpClient'
@@ -16,6 +17,7 @@ import {
   tokenFor
 } from './notificationFixtures'
 import {insertTimelineEvents, walk} from './scopedNotificationRows'
+import {seedForNewCustomer, superUserCookie} from './supportTestHelpers'
 
 afterAll(async () => {
   await getKysely().destroy()
@@ -297,6 +299,19 @@ test("an impersonation token reads the person's History", async () => {
 
   expect(idsAmong(impersonatedHistory, insertedIds)).toEqual(insertedIds)
   expect(idsAmong(impersonatedHistory, insertedIds)).toEqual(idsAmong(ownHistory, insertedIds))
+})
+
+test("a customer's History lists their support conversation, and their staff member's does not", async () => {
+  const {customer, staff, threadId} = await seedForNewCustomer()
+  const supportThreadId = SupportThreadId.join(threadId)
+
+  const customerHistory = await historyOf(customer)
+  const staffHistory = await historyOf(staff, {}, {cookie: superUserCookie(staff)})
+
+  expect(nodesAmong(customerHistory, [supportThreadId])).toEqual([
+    {__typename: 'SupportThread', id: supportThreadId, createdAt: expect.any(String)}
+  ])
+  expect(nodesAmong(staffHistory, [supportThreadId])).toEqual([])
 })
 
 test('timeline is unchanged', async () => {

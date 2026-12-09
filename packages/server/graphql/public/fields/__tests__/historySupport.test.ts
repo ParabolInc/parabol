@@ -1,7 +1,3 @@
-import type {GraphQLResolveInfo} from 'graphql'
-import AuthToken from '../../../../database/types/AuthToken'
-import {getNewDataLoader} from '../../../../dataloader/getNewDataLoader'
-import generateUID from '../../../../generateUID'
 import getKysely from '../../../../postgres/getKysely'
 import {decodeKeysetCursor} from '../../../../postgres/queries/keysetCursor'
 import {
@@ -11,44 +7,15 @@ import {
   seedSupportThread
 } from '../../../../support/__tests__/supportSeed'
 import SupportThreadId from '../../../../support/SupportThreadId'
-import type {GQLContext} from '../../../graphql'
-import type {ResolverFn, ResolversParentTypes, UserHistoryArgs} from '../../resolverTypes'
-import HistoryItem, {type HistoryItemSource} from '../../types/HistoryItem'
-import SupportThread, {type SupportThreadSource} from '../../types/SupportThread'
-import {history} from '../history'
+import {insertNotification, readEveryPage, readHistory, typenameOf} from './historyTestHelpers'
 
 const pg = getKysely()
-const info = {} as GraphQLResolveInfo
 const originalSupportChatEnabled = process.env.SUPPORT_CHAT_ENABLED
 
 const at09 = new Date('2026-12-08T09:00:00.000Z')
 const at10 = new Date('2026-12-08T10:00:00.000Z')
 const at11 = new Date('2026-12-08T11:00:00.000Z')
 const at12 = new Date('2026-12-08T12:00:00.000Z')
-
-const resolveHistory = history as ResolverFn<
-  ResolversParentTypes['HistoryConnection'],
-  {},
-  Pick<GQLContext, 'authToken' | 'dataLoader'>,
-  UserHistoryArgs
->
-
-const resolveSupportThreadId = SupportThread.id as ResolverFn<string, SupportThreadSource, {}, {}>
-
-const typenameOf = async (node: HistoryItemSource) => {
-  const resolver = HistoryItem.__resolveType
-  if (typeof resolver !== 'function') throw new Error('resolver must be a function')
-  return resolver(node, {} as unknown as GQLContext, info)
-}
-
-const graphqlIdOf = async (node: HistoryItemSource) =>
-  node.historySource === 'supportThread' ? resolveSupportThreadId(node, {}, {}, info) : node.id
-
-const insertNotification = async (userId: string, createdAt: Date) => {
-  const id = generateUID()
-  await pg.insertInto('Notification').values({id, userId, createdAt, type: 'KICKED_OUT'}).execute()
-  return id
-}
 
 const setLastMessageAt = (threadId: number, lastMessageAt: Date) =>
   pg.updateTable('SupportThread').set({lastMessageAt}).where('id', '=', threadId).execute()
@@ -69,33 +36,6 @@ const seedParticipants = async () => {
   ])
   const orgId = await insertSupportOrg([{userId: customerId}])
   return {customerId, staffId, orgId}
-}
-
-const readHistory = async (viewerId: string, args: UserHistoryArgs, rol: 'su' | null = null) => {
-  const dataLoader = getNewDataLoader('historySupport.test')
-  try {
-    const authToken = new AuthToken({sub: viewerId, tms: [], rol})
-    const connection = await resolveHistory({}, args, {authToken, dataLoader}, info)
-    const nodes = connection.edges.map(({node}) => node!)
-    return {connection, nodes, ids: await Promise.all(nodes.map(graphqlIdOf))}
-  } finally {
-    dataLoader.dispose()
-  }
-}
-
-const readEveryPage = async (viewerId: string, first: number) => {
-  const ids: string[] = []
-  let after: string | null = null
-  for (let pageCount = 0; pageCount < 10; pageCount++) {
-    const page: Awaited<ReturnType<typeof readHistory>> = await readHistory(viewerId, {
-      first,
-      after
-    })
-    ids.push(...page.ids)
-    if (!page.connection.pageInfo.hasNextPage) break
-    after = page.connection.pageInfo.endCursor ?? null
-  }
-  return ids
 }
 
 beforeEach(() => {

@@ -1,18 +1,10 @@
-import type {GraphQLResolveInfo} from 'graphql'
 import ms from 'ms'
-import AuthToken from '../../../../database/types/AuthToken'
-import {getNewDataLoader} from '../../../../dataloader/getNewDataLoader'
 import generateUID from '../../../../generateUID'
 import getKysely from '../../../../postgres/getKysely'
 import {decodeKeysetCursor} from '../../../../postgres/queries/keysetCursor'
 import fixtureEntry from '../../../../whatsNew/__tests__/fixtures/fixtureEntry'
-import type {UserWhatsNewEntry} from '../../../../whatsNew/getWhatsNewForUser'
 import type {WhatsNewEntryDefinition} from '../../../../whatsNew/WhatsNewEntryDefinition'
-import type {GQLContext} from '../../../graphql'
-import type {ResolverFn, ResolversParentTypes, UserHistoryArgs} from '../../resolverTypes'
-import HistoryItem, {type HistoryItemSource} from '../../types/HistoryItem'
-import WhatsNewEntry from '../../types/WhatsNewEntry'
-import {history} from '../history'
+import {insertNotification, readEveryPage, readHistory, typenameOf} from './historyTestHelpers'
 
 jest.mock('../../../../whatsNew/whatsNewEntries', () => ({
   __esModule: true,
@@ -22,7 +14,6 @@ jest.mock('../../../../whatsNew/whatsNewEntries', () => ({
 }))
 
 const pg = getKysely()
-const info = {} as GraphQLResolveInfo
 const viewerIds: string[] = []
 
 const minutesAgo = (minutes: number) => new Date(Date.now() - ms(`${minutes}m`))
@@ -44,24 +35,6 @@ const registerEntries = (...slugs: string[]) => {
   mockEntries = slugs.map((id) => ({...fixtureEntry, id, expiresInDays: 30}))
 }
 
-const resolveHistory = history as ResolverFn<
-  ResolversParentTypes['HistoryConnection'],
-  {},
-  Pick<GQLContext, 'authToken' | 'dataLoader'>,
-  UserHistoryArgs
->
-
-const resolveWhatsNewEntryId = WhatsNewEntry.id as ResolverFn<string, UserWhatsNewEntry, {}, {}>
-
-const typenameOf = async (node: HistoryItemSource) => {
-  const resolver = HistoryItem.__resolveType
-  if (typeof resolver !== 'function') throw new Error('resolver must be a function')
-  return resolver(node, {} as unknown as GQLContext, info)
-}
-
-const graphqlIdOf = async (node: HistoryItemSource) =>
-  node.historySource === 'whatsNew' ? resolveWhatsNewEntryId(node, {}, {}, info) : String(node.id)
-
 const insertViewer = async () => {
   const id = `historyWhatsNewViewer|${generateUID()}`
   await pg
@@ -75,38 +48,6 @@ const insertViewer = async () => {
     .execute()
   viewerIds.push(id)
   return id
-}
-
-const insertNotification = async (userId: string, createdAt: Date, id = generateUID()) => {
-  await pg.insertInto('Notification').values({id, userId, createdAt, type: 'KICKED_OUT'}).execute()
-  return id
-}
-
-const readHistory = async (viewerId: string, args: UserHistoryArgs) => {
-  const dataLoader = getNewDataLoader('historyWhatsNew.test')
-  try {
-    const authToken = new AuthToken({sub: viewerId, tms: []})
-    const connection = await resolveHistory({}, args, {authToken, dataLoader}, info)
-    const nodes = connection.edges.map(({node}) => node!)
-    return {connection, nodes, ids: await Promise.all(nodes.map(graphqlIdOf))}
-  } finally {
-    dataLoader.dispose()
-  }
-}
-
-const readEveryPage = async (viewerId: string, first: number) => {
-  const ids: string[] = []
-  let after: string | null = null
-  for (let pageCount = 0; pageCount < 10; pageCount++) {
-    const page: Awaited<ReturnType<typeof readHistory>> = await readHistory(viewerId, {
-      first,
-      after
-    })
-    ids.push(...page.ids)
-    if (!page.connection.pageInfo.hasNextPage) break
-    after = page.connection.pageInfo.endCursor ?? null
-  }
-  return ids
 }
 
 beforeAll(async () => {
