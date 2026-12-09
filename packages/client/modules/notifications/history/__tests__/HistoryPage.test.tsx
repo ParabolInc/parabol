@@ -436,7 +436,7 @@ test('?whatsNew= opens the What’s new pane', async () => {
 
 test('a selected conversation shows "That conversation was not found." in History', async () => {
   mockHistory.shownHistory = historyWithEverything()
-  await renderAt('/notifications/history?thread=thread1')
+  await renderAt('/notifications/history?supportThread=supportThread1')
   expect(getPaneFrame().firstElementChild!.textContent).toBe('That conversation was not found.')
   expect(getPane()).toBeNull()
   expect(getSelectedRowIds()).toEqual([])

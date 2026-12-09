@@ -7,7 +7,7 @@ test.each([
       notification: 'selected1',
       meeting: undefined,
       whatsNew: undefined,
-      thread: undefined
+      supportThread: undefined
     }
   },
   {
@@ -16,7 +16,7 @@ test.each([
       notification: undefined,
       meeting: 'selected1',
       whatsNew: undefined,
-      thread: undefined
+      supportThread: undefined
     }
   },
   {
@@ -25,7 +25,7 @@ test.each([
       notification: undefined,
       meeting: undefined,
       whatsNew: 'selected1',
-      thread: undefined
+      supportThread: undefined
     }
   }
 ])('sets the selected kind and clears the other three: $kind', ({kind, expectedSearch}) => {
@@ -34,23 +34,23 @@ test.each([
   expect(Object.keys(selectionSearch).sort()).toEqual([
     'meeting',
     'notification',
-    'thread',
+    'supportThread',
     'whatsNew'
   ])
 })
 
-test('a thread selection sets thread and clears the other three', () => {
-  const selectionSearch = getSelectionSearch({kind: 'thread', id: 'thread1'})
+test('a supportThread selection sets supportThread and clears the other three', () => {
+  const selectionSearch = getSelectionSearch({kind: 'supportThread', id: 'supportThread1'})
   expect(selectionSearch).toStrictEqual({
     notification: undefined,
     meeting: undefined,
     whatsNew: undefined,
-    thread: 'thread1'
+    supportThread: 'supportThread1'
   })
   expect(Object.keys(selectionSearch).sort()).toEqual([
     'meeting',
     'notification',
-    'thread',
+    'supportThread',
     'whatsNew'
   ])
 })
@@ -61,12 +61,12 @@ test('null clears all four', () => {
     notification: undefined,
     meeting: undefined,
     whatsNew: undefined,
-    thread: undefined
+    supportThread: undefined
   })
   expect(Object.keys(selectionSearch).sort()).toEqual([
     'meeting',
     'notification',
-    'thread',
+    'supportThread',
     'whatsNew'
   ])
 })

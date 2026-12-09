@@ -401,8 +401,11 @@ test('?whatsNew= opens the What’s new pane on Inbox', async () => {
 })
 
 test('arrival leaves a selected conversation alone', async () => {
-  const {router} = await renderPage({isWide: true, initialEntry: '/notifications?thread=thread1'})
-  expect(router.state.location.search).toEqual({thread: 'thread1'})
+  const {router} = await renderPage({
+    isWide: true,
+    initialEntry: '/notifications?supportThread=supportThread1'
+  })
+  expect(router.state.location.search).toEqual({supportThread: 'supportThread1'})
   expect(router.history.length).toBe(1)
   expect(getPane()).toBeNull()
   expect(mockPaneMounts).toEqual([])
@@ -410,7 +413,10 @@ test('arrival leaves a selected conversation alone', async () => {
 })
 
 test('a selected conversation opens the detail column on a phone', async () => {
-  const {router} = await renderPage({isWide: false, initialEntry: '/notifications?thread=thread1'})
+  const {router} = await renderPage({
+    isWide: false,
+    initialEntry: '/notifications?supportThread=supportThread1'
+  })
   expect(getPaneColumn().classList.contains('hidden')).toBe(false)
   expect(getListColumn().classList.contains('hidden')).toBe(true)
   await goBackWithTheBackLink()
@@ -420,7 +426,7 @@ test('a selected conversation opens the detail column on a phone', async () => {
 })
 
 test('a selected conversation shows "That conversation was not found." in Inbox', async () => {
-  await renderPage({isWide: true, initialEntry: '/notifications?thread=thread1'})
+  await renderPage({isWide: true, initialEntry: '/notifications?supportThread=supportThread1'})
   expect(getPaneColumn().textContent).toContain('That conversation was not found.')
   expect(getPane()).toBeNull()
   expect(mockWhatsNewPaneMounts).toEqual([])

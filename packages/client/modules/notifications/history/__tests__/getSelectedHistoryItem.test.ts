@@ -48,18 +48,26 @@ test('meeting wins over whatsNew', () => {
   })
 })
 
-test('a conversation is selected by thread', () => {
-  expect(getSelectedHistoryItem('?thread=thread1')).toEqual({kind: 'thread', id: 'thread1'})
-  expect(getSelectedHistoryItem('?thread=')).toBeNull()
+test('a conversation is selected by supportThread', () => {
+  expect(getSelectedHistoryItem('?supportThread=supportThread1')).toEqual({
+    kind: 'supportThread',
+    id: 'supportThread1'
+  })
+  expect(getSelectedHistoryItem('?supportThread=')).toBeNull()
 })
 
-test('thread comes after notification, meeting and whatsNew', () => {
-  expect(getSelectedHistoryItem('?thread=thread1&notification=n1')).toEqual({
+test('supportThread comes after notification, meeting and whatsNew', () => {
+  expect(getSelectedHistoryItem('?supportThread=supportThread1&notification=n1')).toEqual({
     kind: 'notification',
     id: 'n1'
   })
-  expect(getSelectedHistoryItem('?thread=thread1&meeting=e1')).toEqual({kind: 'meeting', id: 'e1'})
-  expect(getSelectedHistoryItem('?thread=thread1&whatsNew=WhatsNew:embedBlocks')).toEqual({
+  expect(getSelectedHistoryItem('?supportThread=supportThread1&meeting=e1')).toEqual({
+    kind: 'meeting',
+    id: 'e1'
+  })
+  expect(
+    getSelectedHistoryItem('?supportThread=supportThread1&whatsNew=WhatsNew:embedBlocks')
+  ).toEqual({
     kind: 'whatsNew',
     id: 'WhatsNew:embedBlocks'
   })
