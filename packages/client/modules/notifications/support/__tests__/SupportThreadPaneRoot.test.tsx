@@ -17,6 +17,7 @@ const openThread = {
   id: 'supportThread:open',
   status: 'open',
   subject: 'Billing question',
+  unreadCount: 0,
   resolvedAt: null,
   resolvedBy: null,
   isStaffOnline: false,

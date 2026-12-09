@@ -20,6 +20,7 @@ const NotificationsDetailColumn = ({
 }: Props) => (
   <div
     ref={paneRef}
+    data-notifications-detail-column
     className={cn(
       'sidebar-left:flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-surface-app',
       isOpen ? 'flex' : 'hidden'

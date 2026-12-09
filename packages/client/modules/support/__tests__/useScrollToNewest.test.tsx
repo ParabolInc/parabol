@@ -1,0 +1,112 @@
+import '../../../tiptap/extensions/__tests__/installHappyDom'
+import {act} from 'react'
+import {createRoot, type Root} from 'react-dom/client'
+import useScrollToNewest from '../useScrollToNewest'
+
+const visibleHeight = 100
+let contentHeight: number
+let regionScrollTop: number
+let region: HTMLDivElement | null
+let scrollToNewest: () => void
+
+const giveRegionGeometry = (element: HTMLDivElement) => {
+  Object.defineProperties(element, {
+    scrollHeight: {configurable: true, get: () => contentHeight},
+    clientHeight: {configurable: true, get: () => visibleHeight},
+    scrollTop: {
+      configurable: true,
+      get: () => regionScrollTop,
+      set: (scrollTop: number) => {
+        regionScrollTop = scrollTop
+      }
+    }
+  })
+}
+
+interface Props {
+  resetKey: string
+  followKey: string
+}
+
+const ScrollProbe = ({resetKey, followKey}: Props) => {
+  const scrolling = useScrollToNewest(resetKey, followKey)
+  scrollToNewest = scrolling.scrollToNewest
+  return (
+    <div
+      ref={(element) => {
+        if (element) giveRegionGeometry(element)
+        region = element
+        scrolling.regionRef.current = element
+      }}
+    />
+  )
+}
+
+let root: Root
+let container: HTMLElement
+
+const render = (props: Props) => {
+  act(() => root.render(<ScrollProbe {...props} />))
+}
+
+const scrollRegionTo = (scrollTop: number) => {
+  regionScrollTop = scrollTop
+  act(() => {
+    region!.dispatchEvent(new Event('scroll'))
+  })
+}
+
+beforeEach(() => {
+  contentHeight = 500
+  regionScrollTop = 0
+  container = document.createElement('div')
+  document.body.appendChild(container)
+  root = createRoot(container)
+})
+
+afterEach(() => {
+  act(() => root.unmount())
+  container.remove()
+})
+
+test('opens at the newest message', () => {
+  render({resetKey: 'supportThread:open', followKey: 'm1'})
+  expect(regionScrollTop).toBe(500)
+  scrollRegionTo(0)
+  contentHeight = 800
+  render({resetKey: 'supportThread:other', followKey: 'm9'})
+  expect(regionScrollTop).toBe(800)
+})
+
+test('follows a new message only while at the bottom', () => {
+  render({resetKey: 'supportThread:open', followKey: 'm1'})
+  contentHeight = 600
+  render({resetKey: 'supportThread:open', followKey: 'm2'})
+  expect(regionScrollTop).toBe(600)
+  scrollRegionTo(100)
+  contentHeight = 700
+  render({resetKey: 'supportThread:open', followKey: 'm3'})
+  expect(regionScrollTop).toBe(100)
+  scrollRegionTo(590)
+  contentHeight = 800
+  render({resetKey: 'supportThread:open', followKey: 'm4'})
+  expect(regionScrollTop).toBe(800)
+})
+
+test('a render that changes nothing leaves the reader where they are', () => {
+  render({resetKey: 'supportThread:open', followKey: 'm1'})
+  scrollRegionTo(100)
+  render({resetKey: 'supportThread:open', followKey: 'm1'})
+  expect(regionScrollTop).toBe(100)
+})
+
+test('scrolling to the newest on demand resumes following', () => {
+  render({resetKey: 'supportThread:open', followKey: 'm1'})
+  scrollRegionTo(0)
+  contentHeight = 600
+  act(() => scrollToNewest())
+  expect(regionScrollTop).toBe(600)
+  contentHeight = 700
+  render({resetKey: 'supportThread:open', followKey: 'm2'})
+  expect(regionScrollTop).toBe(700)
+})

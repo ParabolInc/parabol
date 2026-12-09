@@ -1,4 +1,5 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
+import {act, useState} from 'react'
 import {RelayEnvironmentProvider} from 'react-relay'
 import {Environment, Network, RecordSource, Store} from 'relay-runtime'
 import type {SupportThreadPane_thread$key} from '../../../../__generated__/SupportThreadPane_thread.graphql'
@@ -22,6 +23,22 @@ jest.mock('../../../../mutations/useSetSupportThreadStatusMutation', () => ({
   __esModule: true,
   default: () => [jest.fn(), false]
 }))
+jest.mock('../useMarkSupportThreadSeen', () => ({
+  __esModule: true,
+  default: (seenState: object) => {
+    mockSeenStates.push(seenState)
+  }
+}))
+jest.mock('../../../support/useScrollToNewest', () => ({
+  __esModule: true,
+  default: (resetKey: string, followKey: string) => {
+    mockScrollKeys.push({resetKey, followKey})
+    return {regionRef: {current: null}, scrollToNewest: () => {}}
+  }
+}))
+
+const mockSeenStates: object[] = []
+const mockScrollKeys: {resetKey: string; followKey: string}[] = []
 
 const frozenNow = new Date('2026-12-08T12:00:00').getTime()
 const {container, renderPaneInRouter} = setUpPaneInRouter(frozenNow)
@@ -45,6 +62,7 @@ const openThread = {
   id: 'supportThread:open',
   status: 'open',
   subject: 'Billing question',
+  unreadCount: 1,
   resolvedAt: null,
   resolvedBy: null,
   isStaffOnline: false,
@@ -68,15 +86,29 @@ const paneEnvironment = new Environment({
   store: new Store(new RecordSource())
 })
 
+let showThread: (thread: object) => void
+
+const PaneHost = ({initialThread}: {initialThread: object}) => {
+  const [thread, setThread] = useState(initialThread)
+  showThread = setThread
+  return (
+    <SupportThreadPane
+      thread={thread as unknown as SupportThreadPane_thread$key}
+      viewerId={viewerId}
+    />
+  )
+}
+
 const renderPane = (thread: object) =>
   renderPaneInRouter(
     <RelayEnvironmentProvider environment={paneEnvironment}>
-      <SupportThreadPane
-        thread={thread as unknown as SupportThreadPane_thread$key}
-        viewerId={viewerId}
-      />
+      <PaneHost initialThread={thread} />
     </RelayEnvironmentProvider>
   )
+
+const updatePane = async (thread: object) => {
+  await act(async () => showThread(thread))
+}
 
 const resolvedLine = () =>
   Array.from(container.querySelectorAll('p')).find(({textContent}) =>
@@ -132,4 +164,64 @@ test('the resolved line reads Maya marked this resolved · Oct 1', async () => {
 test('the resolved line reads You marked this resolved · Oct 1 for the viewer', async () => {
   await renderPane({...resolvedThread, resolvedBy: {userId: viewerId, name: 'Jordan'}})
   expect(resolvedLine()!.textContent).toBe('You marked this resolved · Oct 1')
+})
+
+const lastSeenState = () => mockSeenStates.at(-1)
+const lastScrollKeys = () => mockScrollKeys.at(-1)!
+
+test('typing shows Maya is typing', async () => {
+  await renderPane({...openThread, typingAuthors: [{name: 'Maya', isStaff: true}]})
+  const text = container.textContent!
+  expect(text).toContain('Maya is typing')
+  expect(text.indexOf('Done. Your trial is extended.')).toBeLessThan(text.indexOf('Maya is typing'))
+})
+
+test('marks the newest staff message seen', async () => {
+  await renderPane(openThread)
+  expect(lastSeenState()).toEqual({
+    id: 'supportThread:open',
+    unreadCount: 1,
+    newestOtherMessageId: 'm2'
+  })
+})
+
+test("not for the viewer's own message", async () => {
+  await renderPane({
+    ...openThread,
+    messages: [...openThread.messages, makeMessage('m3', jordan, 'Thanks!')]
+  })
+  expect(lastSeenState()).toMatchObject({newestOtherMessageId: 'm2'})
+  await updatePane({...openThread, messages: [openThread.messages[0]]})
+  expect(lastSeenState()).toMatchObject({newestOtherMessageId: null})
+})
+
+test('a newest internal note is never marked seen or scrolled to', async () => {
+  await renderPane(openThread)
+  const customerScrollKeys = lastScrollKeys()
+  const paneRenderCount = mockScrollKeys.length
+  await updatePane({
+    ...openThread,
+    messages: [...openThread.messages, makeMessage('m3', maya, 'Their card expired', true)]
+  })
+  expect(mockScrollKeys.length).toBeGreaterThan(paneRenderCount)
+  expect(lastSeenState()).toMatchObject({newestOtherMessageId: 'm2'})
+  expect(lastScrollKeys()).toEqual(customerScrollKeys)
+})
+
+test('opens at the newest message and follows new messages and typing', async () => {
+  await renderPane(openThread)
+  const openedScrollKeys = lastScrollKeys()
+  expect(openedScrollKeys.resetKey).toBe('supportThread:open')
+  await updatePane({
+    ...openThread,
+    messages: [...openThread.messages, makeMessage('m3', maya, 'Anything else?')]
+  })
+  const followKeyAfterReply = lastScrollKeys().followKey
+  expect(followKeyAfterReply).not.toBe(openedScrollKeys.followKey)
+  await updatePane({
+    ...openThread,
+    messages: [...openThread.messages, makeMessage('m3', maya, 'Anything else?')],
+    typingAuthors: [{name: 'Maya', isStaff: true}]
+  })
+  expect(lastScrollKeys().followKey).not.toBe(followKeyAfterReply)
 })
