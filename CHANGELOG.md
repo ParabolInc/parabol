@@ -5,6 +5,31 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 This CHANGELOG follows conventions [outlined here](http://keepachangelog.com/).
 
+## [16.19.0](https://github.com/ParabolInc/parabol/compare/v16.18.0...v16.19.0) (2026-12-09)
+
+
+### Added
+
+* **server:** retire standardError ([#14623](https://github.com/ParabolInc/parabol/issues/14623)) ([da204d5](https://github.com/ParabolInc/parabol/commit/da204d546a3cd03c6a0b330401820a8d06a8bdbe))
+
+
+### Fixed
+
+* **client:** give a new team its members, so the tasks page doesn't crash filtering by them ([#14640](https://github.com/ParabolInc/parabol/issues/14640)) ([437ccb4](https://github.com/ParabolInc/parabol/commit/437ccb41525f176c3e6e6cb35c0a29eb6dc515b1))
+* **client:** load a meeting's code before it first renders, so a cold load doesn't hold the page empty ([#14642](https://github.com/ParabolInc/parabol/issues/14642)) ([b8846f2](https://github.com/ParabolInc/parabol/commit/b8846f2ac67e5c590af2c495b0bbc3f853cce537))
+* **client:** open the socket before a cold meeting load joins ([#14624](https://github.com/ParabolInc/parabol/issues/14624)) ([eb43855](https://github.com/ParabolInc/parabol/commit/eb43855f8af92f8faf44d15253a028d0e8495800))
+* **client:** preload retro and poker phases, so a phase doesn't blank the first time it shows ([#14627](https://github.com/ParabolInc/parabol/issues/14627)) ([c18ad9f](https://github.com/ParabolInc/parabol/commit/c18ad9f61ae666c93c5f28c8a0f9a897b6a1bdee))
+* **client:** render a preloaded lazy component at once, so menus and meeting phases don't open empty ([#14630](https://github.com/ParabolInc/parabol/issues/14630)) ([a252ee6](https://github.com/ParabolInc/parabol/commit/a252ee631d197147466dbe66da4fec326e401893))
+* **deps:** clear the high and critical Dependabot alerts ([#14638](https://github.com/ParabolInc/parabol/issues/14638)) ([a1eef46](https://github.com/ParabolInc/parabol/commit/a1eef46ef8b0618c186a6b787ca99d0f164b1ff7))
+* **dev:** sign in with dev:login again ([#14625](https://github.com/ParabolInc/parabol/issues/14625)) ([fc948d9](https://github.com/ParabolInc/parabol/commit/fc948d9aedfb430d8c2cd0de9cba22d3970096d6))
+* **server:** index each team's open tasks so its task list skips the archived ones ([#14620](https://github.com/ParabolInc/parabol/issues/14620)) ([6146a09](https://github.com/ParabolInc/parabol/commit/6146a094b2852eb8b6198e7e1a350b0199ba097f))
+* **websocket:** fail operations over 16 KiB instead of dropping the socket ([#14494](https://github.com/ParabolInc/parabol/issues/14494)) ([d7cc2ea](https://github.com/ParabolInc/parabol/commit/d7cc2ea21a47e9d87740ff74e0836ed20a42edfe))
+
+
+### Changed
+
+* ignore archives so a database dump can't be committed by accident ([#14637](https://github.com/ParabolInc/parabol/issues/14637)) ([74d7273](https://github.com/ParabolInc/parabol/commit/74d7273ef0f2535c5f14c2b708af4b65e34c6f2a))
+
 ## [16.18.0](https://github.com/ParabolInc/parabol/compare/v16.17.0...v16.18.0) (2026-12-08)
 
 
