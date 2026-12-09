@@ -2,8 +2,6 @@ import DataLoader from 'dataloader'
 import type {Selectable} from 'kysely'
 import TeamMemberId from '../../client/shared/gqlIds/TeamMemberId'
 import type {PageSectionEnum} from '../graphql/public/resolverTypes'
-import {isPageAccessRequestInWindow} from '../postgres/expressions'
-import getKysely from '../postgres/getKysely'
 import {selectPageAccess, selectPageExports, selectPageUserSortOrder} from '../postgres/select'
 import type {PageExport} from '../postgres/types'
 import type {PageAccess, Pageroleenum} from '../postgres/types/pg'
@@ -67,34 +65,6 @@ export const pageGrantByPageIdUserId = (parent: RootDataLoader, dependsOn: Regis
         (key) =>
           res.find(({pageId, userId}) => pageId === key.pageId && userId === key.userId)?.role ??
           null
-      )
-    },
-    {
-      ...parent.dataLoaderOptions,
-      cacheKeyFn: (key) => `${key.pageId}:${key.userId}`
-    }
-  )
-}
-
-export const pageAccessRequestByPageIdUserId = (parent: RootDataLoader) => {
-  return new DataLoader<{pageId: number; userId: string}, Date | null, string>(
-    async (keys) => {
-      const requests = await getKysely()
-        .selectFrom('PageAccessRequest')
-        .select(['pageId', 'userId', 'createdAt'])
-        .where(({eb, refTuple, tuple}) =>
-          eb(
-            refTuple('pageId', 'userId'),
-            'in',
-            keys.map((key) => tuple(key.pageId, key.userId))
-          )
-        )
-        .where((eb) => isPageAccessRequestInWindow(eb.ref('createdAt')))
-        .execute()
-      return keys.map(
-        (key) =>
-          requests.find(({pageId, userId}) => pageId === key.pageId && userId === key.userId)
-            ?.createdAt ?? null
       )
     },
     {

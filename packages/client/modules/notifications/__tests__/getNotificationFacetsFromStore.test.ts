@@ -83,7 +83,6 @@ const pageMentioned = {
     id: 'page:7',
     title: 'Q4 plan',
     isSyncedBlock: false,
-    viewerAccessRequestedAt: null,
     access: {viewer: 'viewer', public: null}
   }
 }

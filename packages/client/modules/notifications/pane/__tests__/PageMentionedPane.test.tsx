@@ -45,16 +45,15 @@ beforeEach(() => {
 const viewerAccess = {viewer: 'viewer', public: null}
 const noAccess = {viewer: null, public: null}
 
-const requestedAt = '2026-12-08T09:00:00'
-
-interface ShownPage {
+interface ShownMention {
   access: object
-  viewerAccessRequestedAt: string | null
+  status: string
 }
 
-const makeNotification = ({access, viewerAccessRequestedAt}: ShownPage) =>
+const makeNotification = ({access, status}: ShownMention) =>
   ({
     id: 'notification1',
+    status,
     createdAt: '2026-12-08T10:00:00',
     mentionAuthor: {preferredName: 'Ana Lopez', picture: null},
     page: {
@@ -65,25 +64,22 @@ const makeNotification = ({access, viewerAccessRequestedAt}: ShownPage) =>
       isDatabase: false,
       team: {name: 'Alpha'},
       ancestors: [],
-      access,
-      viewerAccessRequestedAt
+      access
     }
   }) as unknown as PageMentionedPane_notification$key
 
-let changeShownPage: (page: ShownPage) => void = () => {}
+let changeShownMention: (mention: ShownMention) => void = () => {}
 
-const MentionPaneWithChangingPage = ({firstPage}: {firstPage: ShownPage}) => {
-  const [page, setPage] = useState(firstPage)
+const MentionPaneThatChanges = ({firstMention}: {firstMention: ShownMention}) => {
+  const [mention, setMention] = useState(firstMention)
   useEffect(() => {
-    changeShownPage = setPage
+    changeShownMention = setMention
   }, [])
-  return <PageMentionedPane notification={makeNotification(page)} />
+  return <PageMentionedPane notification={makeNotification(mention)} />
 }
 
-const renderPane = (access: object, viewerAccessRequestedAt: string | null = null) =>
-  renderPaneInRouter(
-    <PageMentionedPane notification={makeNotification({access, viewerAccessRequestedAt})} />
-  )
+const renderPane = (access: object, status = 'UNREAD') =>
+  renderPaneInRouter(<PageMentionedPane notification={makeNotification({access, status})} />)
 
 const excerpt = () => container.querySelector('[data-excerpt-for]')
 const openThePageLink = () =>
@@ -127,12 +123,10 @@ test('asks for the excerpt through the public link', async () => {
 
 test('losing access swaps the excerpt for the lock', async () => {
   await renderPaneInRouter(
-    <MentionPaneWithChangingPage
-      firstPage={{access: viewerAccess, viewerAccessRequestedAt: null}}
-    />
+    <MentionPaneThatChanges firstMention={{access: viewerAccess, status: 'UNREAD'}} />
   )
   expect(excerpt()).not.toBeNull()
-  await act(async () => changeShownPage({access: noAccess, viewerAccessRequestedAt: null}))
+  await act(async () => changeShownMention({access: noAccess, status: 'UNREAD'}))
   expect(excerpt()).toBeNull()
   expect(sectionLabels()).toEqual(['The page'])
   expect(container.querySelector('section')!.textContent).toContain(
@@ -156,13 +150,13 @@ test('offers Open the Page, not Request access, with access', async () => {
 
 test('a sent request replaces the buttons with the green line', async () => {
   await renderPaneInRouter(
-    <MentionPaneWithChangingPage firstPage={{access: noAccess, viewerAccessRequestedAt: null}} />
+    <MentionPaneThatChanges firstMention={{access: noAccess, status: 'UNREAD'}} />
   )
   await act(async () => buttonLabelled('Request access')!.click())
   const sendButton = buttonLabelled('Send request')!
   act(() => sendButton.focus())
   expect(document.activeElement).toBe(sendButton)
-  await act(async () => changeShownPage({access: noAccess, viewerAccessRequestedAt: requestedAt}))
+  await act(async () => changeShownMention({access: noAccess, status: 'CLICKED'}))
   expect(sendButton.isConnected).toBe(false)
   expect(buttonLabelled('Request access')).toBeUndefined()
   expect(container.querySelector('textarea')).toBeNull()
@@ -179,7 +173,7 @@ test('a sent request replaces the buttons with the green line', async () => {
 })
 
 test('a request from an earlier visit shows the green line on load', async () => {
-  await renderPane(noAccess, requestedAt)
+  await renderPane(noAccess, 'CLICKED')
   expect(resolvedLine()!.textContent).toBe(
     'Access requested. You can open Roadmap once an owner approves.'
   )
@@ -190,15 +184,11 @@ test('a request from an earlier visit shows the green line on load', async () =>
 
 test('access granted after a request shows Open the Page and the excerpt', async () => {
   await renderPaneInRouter(
-    <MentionPaneWithChangingPage
-      firstPage={{access: noAccess, viewerAccessRequestedAt: requestedAt}}
-    />
+    <MentionPaneThatChanges firstMention={{access: noAccess, status: 'CLICKED'}} />
   )
   expect(resolvedLine()).not.toBeNull()
   expect(excerpt()).toBeNull()
-  await act(async () =>
-    changeShownPage({access: viewerAccess, viewerAccessRequestedAt: requestedAt})
-  )
+  await act(async () => changeShownMention({access: viewerAccess, status: 'CLICKED'}))
   expect(resolvedLine()).toBeNull()
   expect(openThePageLink()).toBeDefined()
   expect(excerpt()!.getAttribute('data-excerpt-for')).toBe('notification1')

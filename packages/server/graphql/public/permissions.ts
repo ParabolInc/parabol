@@ -1007,8 +1007,7 @@ const permissionMap: PermissionMap<Resolvers> = {
         not(isTrue<'Page.title'>('source.isSyncedBlock')),
         hasPageAccess<'Page.title'>('source.id', 'viewer')
       )
-    ),
-    viewerAccessRequestedAt: isAuthenticated
+    )
   },
   // Who has access is for those granted access. Anyone with a public link only sees what the link grants
   PageAccess: {

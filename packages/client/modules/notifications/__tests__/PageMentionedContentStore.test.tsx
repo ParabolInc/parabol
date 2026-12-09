@@ -31,6 +31,7 @@ const mentionRecord = (notificationId: string) => ({
   __id: notificationId,
   __typename: 'NotifyPageMentioned',
   id: notificationId,
+  status: 'UNREAD',
   author: {__ref: 'user:ana'},
   page: {__ref: 'page:7'}
 })
@@ -95,7 +96,6 @@ beforeEach(async () => {
           id: 'page:7',
           title: 'Roadmap',
           isSyncedBlock: false,
-          viewerAccessRequestedAt: null,
           access: {__ref: pageAccessRecordId}
         },
         [pageAccessRecordId]: {
@@ -127,24 +127,23 @@ afterEach(async () => {
   }
 })
 
-test('asking for a Page resolves every mention of it', async () => {
+const markClicked = (notificationId: string) =>
+  act(async () =>
+    commitLocalUpdate(environment, (store) =>
+      store.get(notificationId)!.setValue('CLICKED', 'status')
+    )
+  )
+
+test('a request resolves the mention it was sent from', async () => {
   expect(contentOf('notification1').resolvedLabel).toBeUndefined()
   expect(contentOf('notification2').resolvedLabel).toBeUndefined()
-  await act(async () =>
-    commitLocalUpdate(environment, (store) =>
-      store.get('page:7')!.setValue('2026-12-08T09:00:00', 'viewerAccessRequestedAt')
-    )
-  )
+  await markClicked('notification1')
   expect(contentOf('notification1').resolvedLabel).toBe('Access requested')
-  expect(contentOf('notification2').resolvedLabel).toBe('Access requested')
+  expect(contentOf('notification2').resolvedLabel).toBeUndefined()
 })
 
-test('access granted later clears both', async () => {
-  await act(async () =>
-    commitLocalUpdate(environment, (store) =>
-      store.get('page:7')!.setValue('2026-12-08T09:00:00', 'viewerAccessRequestedAt')
-    )
-  )
+test('access granted later clears the requested line', async () => {
+  await markClicked('notification1')
   await act(async () =>
     commitLocalUpdate(environment, (store) =>
       store.get(pageAccessRecordId)!.setValue('viewer', 'viewer')

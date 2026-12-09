@@ -8,16 +8,9 @@ import useRequestPageAccessFromNotification from '../useRequestPageAccessFromNot
 const mockExecute = jest.fn()
 const mockSetNotificationStatus = jest.fn()
 const mockEmit = jest.fn()
-const mockFetchQuery = jest.fn()
 const mockAtmosphere = {eventEmitter: {emit: mockEmit}}
 let mockSubmitting = false
 
-jest.mock('babel-plugin-relay/macro', () => ({
-  __esModule: true,
-  default: () =>
-    jest.requireActual('../../../__generated__/useRequestPageAccessFromNotificationQuery.graphql')
-      .default
-}))
 jest.mock('../../../mutations/useRequestPageAccessMutation', () => ({
   useRequestPageAccessMutation: () => [mockExecute, mockSubmitting]
 }))
@@ -28,10 +21,6 @@ jest.mock('../../../mutations/useSetNotificationStatusMutation', () => ({
 jest.mock('../../../hooks/useAtmosphere', () => ({
   __esModule: true,
   default: () => mockAtmosphere
-}))
-jest.mock('relay-runtime', () => ({
-  ...jest.requireActual('relay-runtime'),
-  fetchQuery: (...args: unknown[]) => mockFetchQuery(...args)
 }))
 
 let root: Root
@@ -47,7 +36,6 @@ beforeEach(async () => {
   mockExecute.mockReset()
   mockSetNotificationStatus.mockReset()
   mockEmit.mockReset()
-  mockFetchQuery.mockReset()
   mockSubmitting = false
   container = document.createElement('div')
   document.body.appendChild(container)
@@ -73,13 +61,6 @@ const RequestProbe = () => {
 const serverRefusal = (code: GraphQLErrorCode) =>
   new GraphQLServerError([{name: 'GraphQLError', message: 'Refused', extensions: {code}}])
 
-const readOfPageRequestedAt = (viewerAccessRequestedAt: string | null) => ({
-  viewer: {notification: {page: {id: 'page:7', viewerAccessRequestedAt}}}
-})
-
-const confirmationReadReturning = (data: object) =>
-  mockFetchQuery.mockReturnValue({toPromise: () => Promise.resolve(data)})
-
 const send = async (note: string) => {
   await act(async () => sendRequest(note))
   const [config] = mockExecute.mock.calls.at(-1)!
@@ -100,21 +81,15 @@ const expectNotificationClickedOnce = () => {
   })
 }
 
-test('sends the note for view access and records it', async () => {
+test('sends the note for view access and marks the mention clicked once it lands', async () => {
   const config = await send('  For the Q1 plan ')
   expect(mockExecute).toHaveBeenCalledTimes(1)
   expect(config.variables).toEqual({pageId: 'page:7', reason: 'For the Q1 plan', role: 'viewer'})
-  const setValue = jest.fn()
-  config.updater({get: (recordId: string) => (recordId === 'page:7' ? {setValue} : null)})
-  expect(setValue).toHaveBeenCalledWith(
-    expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
-    'viewerAccessRequestedAt'
-  )
+  expect(config.updater).toBeUndefined()
   expect(mockSetNotificationStatus).not.toHaveBeenCalled()
   await act(async () => config.onCompleted({requestPageAccess: true}, null))
   expectNotificationClickedOnce()
   expect(mockEmit).not.toHaveBeenCalled()
-  expect(mockFetchQuery).not.toHaveBeenCalled()
 })
 
 test('sends an empty note as it is', async () => {
@@ -123,43 +98,25 @@ test('sends an empty note as it is', async () => {
 })
 
 test('a request the server already holds counts as sent', async () => {
-  confirmationReadReturning(readOfPageRequestedAt('2026-12-07T09:00:00'))
   const {onError} = await send('')
   await act(async () => onError(serverRefusal('TOO_MANY_REQUESTS')))
-  expect(mockFetchQuery).toHaveBeenCalledWith(
-    mockAtmosphere,
-    expect.objectContaining({
-      params: expect.objectContaining({name: 'useRequestPageAccessFromNotificationQuery'})
-    }),
-    {notificationId: 'notification1'},
-    {fetchPolicy: 'network-only'}
-  )
   expectNotificationClickedOnce()
   expect(mockEmit).not.toHaveBeenCalled()
 })
 
-test('a rate-limit refusal is not a sent request', async () => {
-  confirmationReadReturning(readOfPageRequestedAt(null))
-  const {onError} = await send('')
-  await act(async () => onError(serverRefusal('TOO_MANY_REQUESTS')))
-  expectTheRefusalSnack()
-  expect(mockSetNotificationStatus).not.toHaveBeenCalled()
-})
-
-test('a failed confirmation reads as refused', async () => {
-  mockFetchQuery.mockReturnValue({toPromise: () => Promise.reject(new Error('Offline'))})
-  const {onError} = await send('')
-  await act(async () => onError(serverRefusal('TOO_MANY_REQUESTS')))
-  expectTheRefusalSnack()
-  expect(mockSetNotificationStatus).not.toHaveBeenCalled()
-  expect(isSending).toBe(false)
+test('a held request that arrives with the response counts as sent', async () => {
+  const {onCompleted} = await send('')
+  await act(async () =>
+    onCompleted(null, [{message: 'Refused', extensions: {code: 'TOO_MANY_REQUESTS'}}])
+  )
+  expectNotificationClickedOnce()
+  expect(mockEmit).not.toHaveBeenCalled()
 })
 
 test('a refused request says so and is not marked clicked', async () => {
   const {onError} = await send('')
   await act(async () => onError(serverRefusal('FORBIDDEN')))
   expectTheRefusalSnack()
-  expect(mockFetchQuery).not.toHaveBeenCalled()
   expect(mockSetNotificationStatus).not.toHaveBeenCalled()
 })
 
@@ -167,7 +124,6 @@ test('a refusal that arrives with the response reads the same way', async () => 
   const {onCompleted} = await send('')
   await act(async () => onCompleted(null, [{message: 'Refused', extensions: {code: 'FORBIDDEN'}}]))
   expectTheRefusalSnack()
-  expect(mockFetchQuery).not.toHaveBeenCalled()
   expect(mockSetNotificationStatus).not.toHaveBeenCalled()
 })
 
@@ -177,19 +133,4 @@ test('a second send while one is out does nothing', async () => {
   expect(isSending).toBe(true)
   await act(async () => sendRequest('Again'))
   expect(mockExecute).not.toHaveBeenCalled()
-})
-
-test('a second send while confirming does nothing', async () => {
-  let answerConfirmation: (data: object) => void = () => {}
-  mockFetchQuery.mockReturnValue({
-    toPromise: () => new Promise((resolve) => (answerConfirmation = resolve))
-  })
-  const {onError} = await send('')
-  await act(async () => onError(serverRefusal('TOO_MANY_REQUESTS')))
-  expect(isSending).toBe(true)
-  await act(async () => sendRequest('Again'))
-  expect(mockExecute).toHaveBeenCalledTimes(1)
-  await act(async () => answerConfirmation(readOfPageRequestedAt('2026-12-07T09:00:00')))
-  expect(isSending).toBe(false)
-  expectNotificationClickedOnce()
 })

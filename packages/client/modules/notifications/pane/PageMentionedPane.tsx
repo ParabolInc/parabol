@@ -17,12 +17,12 @@ const PageMentionedPane = ({notification: notificationRef}: Props) => {
     graphql`
       fragment PageMentionedPane_notification on NotifyPageMentioned {
         id
+        status
         mentionAuthor: author {
           preferredName
         }
         page {
           id
-          viewerAccessRequestedAt
           access {
             viewer
             public
@@ -34,9 +34,9 @@ const PageMentionedPane = ({notification: notificationRef}: Props) => {
     `,
     notificationRef
   )
-  const {id, mentionAuthor, page} = notification
+  const {id, status, mentionAuthor, page} = notification
   const canOpenPage = getStrongestRole(page.access) != null
-  const isAccessRequested = page.viewerAccessRequestedAt != null
+  const isAccessRequested = status === 'CLICKED'
   const resolvedLineRef = useFocusRescue<HTMLDivElement>(!canOpenPage && !isAccessRequested)
   return (
     <NotificationGenericPane

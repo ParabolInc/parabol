@@ -1,4 +1,5 @@
-import {isPageAccessRequestInWindow} from '../../../postgres/expressions'
+import {sql} from 'kysely'
+import PAGE_ACCESS_REQUEST_DAYS from '../../../../client/shared/pageAccessRequestDays'
 import getKysely from '../../../postgres/getKysely'
 import {getUserId} from '../../../utils/authorization'
 import type {PageAccessResolvers} from '../resolverTypes'
@@ -66,7 +67,11 @@ const PageAccess: PageAccessResolvers = {
       .selectFrom('PageAccessRequest')
       .selectAll()
       .where('pageId', '=', id)
-      .where((eb) => isPageAccessRequestInWindow(eb.ref('createdAt')))
+      .where(
+        'createdAt',
+        '>=',
+        sql<Date>`now() - make_interval(days => ${PAGE_ACCESS_REQUEST_DAYS})`
+      )
       .orderBy('createdAt', 'desc')
       .execute()
     return requests

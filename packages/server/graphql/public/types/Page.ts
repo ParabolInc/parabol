@@ -95,11 +95,7 @@ const Page: ReqResolvers<'Page'> = {
     const viewerId = getUserId(authToken)
     const exports = await dataLoader.get('pageExportsByPageId').load(id)
     return exports.find(({userId}) => userId === viewerId) ?? null
-  },
-  viewerAccessRequestedAt: ({id}, _args, {authToken, dataLoader}) =>
-    dataLoader
-      .get('pageAccessRequestByPageIdUserId')
-      .load({pageId: id, userId: getUserId(authToken)})
+  }
 }
 
 export default Page

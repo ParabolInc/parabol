@@ -15,9 +15,10 @@ interface Props {
 }
 
 const PageMentionedContent = ({notification: notificationRef, children}: Props) => {
-  const {mentionAuthor, page} = useFragment(
+  const {status, mentionAuthor, page} = useFragment(
     graphql`
       fragment PageMentionedContent_notification on NotifyPageMentioned {
+        status
         mentionAuthor: author {
           preferredName
           picture
@@ -26,7 +27,6 @@ const PageMentionedContent = ({notification: notificationRef, children}: Props) 
           id
           title
           isSyncedBlock
-          viewerAccessRequestedAt
           access {
             viewer
             public
@@ -37,7 +37,7 @@ const PageMentionedContent = ({notification: notificationRef, children}: Props) 
     notificationRef
   )
   const canOpenPage = getStrongestRole(page.access) != null
-  const isAccessRequested = !canOpenPage && page.viewerAccessRequestedAt != null
+  const isAccessRequested = !canOpenPage && status === 'CLICKED'
   const isUnnamedSyncedBlock = page.isSyncedBlock && !page.title
   const pageName = isUnnamedSyncedBlock
     ? 'a synced block'
