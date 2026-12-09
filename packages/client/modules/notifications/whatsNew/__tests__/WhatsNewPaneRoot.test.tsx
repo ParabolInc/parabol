@@ -91,7 +91,7 @@ test('an entry not in the viewer’s list is not found', async () => {
   await renderRoot('WhatsNew:fromAnOldLink')
   await answerAndSettle(viewerAnswer(2, [embedBlocksEntry, darkModeEntry]))
   expect(shownEntryId()).toBeNull()
-  expect(document.body.textContent).toBe('That notification was not found.')
+  expect(document.body.textContent).toBe('That update isn’t available anymore.')
 })
 
 test('a refresh updates the unread count', async () => {
@@ -104,7 +104,7 @@ test('a refresh updates the unread count', async () => {
   await answerAndSettle(viewerAnswer(2, []))
   expect(unreadCountInStore()).toBe(2)
   expect(shownEntryId()).toBeNull()
-  expect(document.body.textContent).toBe('That notification was not found.')
+  expect(document.body.textContent).toBe('That update isn’t available anymore.')
 })
 
 test('a refresh stores the expiry the Inbox reads for an entry', async () => {

@@ -156,6 +156,7 @@ jest.mock('../NotificationsPickPrompt', () => ({
 
 const twoHoursAgo = '2026-12-03T10:00:00.000Z'
 const viewerRef = {} as unknown as NotificationsPage_viewer$key
+const readAfter = '2026-11-03T00:00:00.000Z'
 
 let root: Root
 let container: HTMLElement
@@ -228,7 +229,7 @@ const renderPage = async ({
   mockInbox.leftTeamNotificationIds = leftTeamNotificationIds
   const router = createTestRouter({
     routes: {
-      '/notifications': <NotificationsPage viewerRef={viewerRef} />,
+      '/notifications': <NotificationsPage viewerRef={viewerRef} readAfter={readAfter} />,
       '/meetings': <div />,
       '/team/$teamId': <div />,
       '/organization-join-request/$requestId': <div />
@@ -552,7 +553,7 @@ test('selects nothing while the router has settled on another page', async () =>
     routes: {'/notifications': null, '/meetings': null},
     rootComponent: () => (
       <>
-        <NotificationsPage viewerRef={viewerRef} />
+        <NotificationsPage viewerRef={viewerRef} readAfter={readAfter} />
         <Outlet />
       </>
     ),

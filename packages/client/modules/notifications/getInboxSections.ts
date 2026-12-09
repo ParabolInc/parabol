@@ -12,15 +12,18 @@ export interface InboxSections {
 const getInboxSections = (
   notifications: readonly InboxNotification[],
   heldUnreadIds: ReadonlySet<string>,
-  whatsNewEntries: readonly InboxWhatsNewEntry[] = []
+  whatsNewEntries: readonly InboxWhatsNewEntry[] = [],
+  readAfter: string | null = null
 ): InboxSections => {
   const isUnreadOrHeld = (row: InboxNotification | InboxWhatsNewEntry) =>
     row.status === 'UNREAD' || getInboxRowNotificationIds(row).some((id) => heldUnreadIds.has(id))
+  const isInReadWindow = ({createdAt}: InboxWhatsNewEntry) =>
+    readAfter === null || new Date(createdAt).getTime() > new Date(readAfter).getTime()
   return {
     whatsNew: whatsNewEntries.filter(isUnreadOrHeld),
     unread: notifications.filter(isUnreadOrHeld),
     read: notifications.filter((notification) => !isUnreadOrHeld(notification)),
-    readWhatsNew: whatsNewEntries.filter((entry) => !isUnreadOrHeld(entry))
+    readWhatsNew: whatsNewEntries.filter((entry) => !isUnreadOrHeld(entry) && isInReadWindow(entry))
   }
 }
 

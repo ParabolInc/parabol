@@ -106,7 +106,40 @@ test('shows the kicker, title, first paragraph and thumbnail', async () => {
   const thumbnail = card.querySelector('img')!
   expect(thumbnail.getAttribute('src')).toBe(thumbnailUrl)
   expect(thumbnail.getAttribute('alt')).toBe('')
-  expect(thumbnail.className.split(' ')).toEqual(expect.arrayContaining(['w-26', 'object-cover']))
+})
+
+test('the kicker leads with the sparkle, hidden from assistive technology', async () => {
+  const {card} = await renderCard()
+  const kicker = card.querySelector('p')!
+  expect(kicker.className.split(' ')).toEqual(
+    expect.arrayContaining(['flex', 'items-center', 'gap-1'])
+  )
+  const sparkle = kicker.firstElementChild!
+  expect(sparkle.tagName.toLowerCase()).toBe('svg')
+  expect(sparkle.getAttribute('aria-hidden')).toBe('true')
+  expect(sparkle.getAttribute('class')!.split(' ')).toContain('size-3.5')
+})
+
+test('the body stacks its lines with a small gap and sets the card’s height', async () => {
+  const {card} = await renderCard()
+  const body = card.querySelector('p')!.parentElement!
+  expect(body.className.split(' ')).toEqual(
+    expect.arrayContaining(['flex', 'flex-col', 'gap-0.5', 'flex-1'])
+  )
+})
+
+test('the thumbnail fills its column without sizing the card', async () => {
+  const {card} = await renderCard()
+  const thumbnail = card.querySelector('img')!
+  expect(thumbnail.className.split(' ')).toEqual(
+    expect.arrayContaining(['absolute', 'inset-0', 'size-full', 'object-cover'])
+  )
+  const thumbnailColumn = thumbnail.parentElement!
+  expect(thumbnailColumn.parentElement).toBe(card)
+  expect(thumbnailColumn.className.split(' ')).toEqual(
+    expect.arrayContaining(['relative', 'w-26', 'shrink-0'])
+  )
+  expect(thumbnailColumn.children).toHaveLength(1)
 })
 
 test('links to the entry with whatsNew and clears the other selections', async () => {

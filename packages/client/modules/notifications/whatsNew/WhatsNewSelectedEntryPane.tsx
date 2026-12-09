@@ -16,7 +16,7 @@ const WhatsNewSelectedEntryPane = ({queryRef, whatsNewEntryId}: Props) => {
   return selectedEntry ? (
     <WhatsNewPane whatsNewEntry={selectedEntry} />
   ) : (
-    <NotificationPaneNotFound />
+    <NotificationPaneNotFound message='That update isn’t available anymore.' />
   )
 }
 

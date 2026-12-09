@@ -21,9 +21,10 @@ import useSelectNewestUnreadOnArrival from './useSelectNewestUnreadOnArrival'
 
 interface Props {
   viewerRef: NotificationsPage_viewer$key
+  readAfter: string
 }
 
-const NotificationsPage = ({viewerRef}: Props) => {
+const NotificationsPage = ({viewerRef, readAfter}: Props) => {
   const viewer = useFragment(
     graphql`
       fragment NotificationsPage_viewer on User {
@@ -38,7 +39,7 @@ const NotificationsPage = ({viewerRef}: Props) => {
   const searchStr = useNotificationsSearchStr()
   const selectedNotificationId = getSelectedNotificationId(searchStr)
   const selectedWhatsNewEntryId = getSelectedWhatsNewEntryId(searchStr)
-  const inbox = useInbox(viewer, selectedNotificationId ?? selectedWhatsNewEntryId)
+  const inbox = useInbox(viewer, selectedNotificationId ?? selectedWhatsNewEntryId, readAfter)
   const {displayedNotifications, hasUnread, leftTeamNotificationIds, selectedRowId, selectedBurst} =
     inbox
   const isArrivalPending = useSelectNewestUnreadOnArrival({

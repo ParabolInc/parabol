@@ -55,3 +55,38 @@ test('an entry read elsewhere goes under Read', () => {
   expect(sections.readWhatsNew.map(({id}) => id)).toEqual(['WhatsNew:readElsewhereEntry'])
   expect(sections.read.map(({id}) => id)).toEqual(['r1'])
 })
+
+const readAfter = '2026-11-09T00:00:00'
+
+test('a read entry delivered before the Read window leaves the Inbox', () => {
+  const sections = getInboxSections(
+    [],
+    new Set(),
+    [
+      makeInboxWhatsNewEntry('WhatsNew:beforeWindowEntry', 'READ', {
+        createdAt: '2026-11-08T10:00:00'
+      }),
+      makeInboxWhatsNewEntry('WhatsNew:inWindowEntry', 'READ', {createdAt: '2026-11-10T10:00:00'})
+    ],
+    readAfter
+  )
+  expect(sections.whatsNew).toEqual([])
+  expect(sections.readWhatsNew.map(({id}) => id)).toEqual(['WhatsNew:inWindowEntry'])
+})
+
+test('an entry from before the Read window stays a card while unread or held', () => {
+  const sections = getInboxSections(
+    [],
+    new Set(['WhatsNew:openedEntry']),
+    [
+      makeInboxWhatsNewEntry('WhatsNew:unreadEntry', 'UNREAD', {createdAt: '2026-11-01T10:00:00'}),
+      makeInboxWhatsNewEntry('WhatsNew:openedEntry', 'READ', {createdAt: '2026-11-01T10:00:00'})
+    ],
+    readAfter
+  )
+  expect(sections.whatsNew.map(({id}) => id)).toEqual([
+    'WhatsNew:unreadEntry',
+    'WhatsNew:openedEntry'
+  ])
+  expect(sections.readWhatsNew).toEqual([])
+})

@@ -45,7 +45,8 @@ const getPickedScopeName = ({scope}: InboxFilters, scopeOptionsByKind: ScopeOpti
 
 const useInbox = (
   viewerRef: useInboxNotifications_viewer$key & useInboxWhatsNew_viewer$key,
-  selectedId: string | null
+  selectedId: string | null,
+  readAfter: string
 ): InboxView => {
   const {
     notifications,
@@ -56,17 +57,17 @@ const useInbox = (
     newestLoadedCreatedAt
   } = useInboxNotifications(viewerRef)
   const whatsNewEntries = useInboxWhatsNew(viewerRef)
-  const inboxRows = useMemo(() => groupNotificationBursts(notifications), [notifications])
-  const {selectedRowId, selectedBurst} = getSelectedBurstRow(inboxRows, selectedId)
+  const notificationRows = useMemo(() => groupNotificationBursts(notifications), [notifications])
+  const {selectedRowId, selectedBurst} = getSelectedBurstRow(notificationRows, selectedId)
   const holdableRows = useMemo(
-    () => [...inboxRows, ...whatsNewEntries],
-    [inboxRows, whatsNewEntries]
+    () => [...notificationRows, ...whatsNewEntries],
+    [notificationRows, whatsNewEntries]
   )
   const {heldUnreadIds, releaseHeldUnreadIds} = useHeldUnreadIds(holdableRows, selectedRowId)
   const {rawFilters, refineInbox, clearInboxFilters} = useInboxFilters()
   const scopeOptionsByKind = useMemo(
-    () => getScopeOptionsByKind(inboxRows, viewerTeamIds),
-    [inboxRows, viewerTeamIds]
+    () => getScopeOptionsByKind(notificationRows, viewerTeamIds),
+    [notificationRows, viewerTeamIds]
   )
   const effectiveScope = useMemo(
     () => getPickableScopeFilter(rawFilters.scope, scopeOptionsByKind),
@@ -79,11 +80,12 @@ const useInbox = (
   const sections = useMemo(
     () =>
       getInboxSections(
-        filterInboxNotifications(inboxRows, filters),
+        filterInboxNotifications(notificationRows, filters),
         heldUnreadIds,
-        filterInboxNotifications(whatsNewEntries, filters)
+        filterInboxNotifications(whatsNewEntries, filters),
+        readAfter
       ),
-    [inboxRows, whatsNewEntries, filters, heldUnreadIds]
+    [notificationRows, whatsNewEntries, filters, heldUnreadIds, readAfter]
   )
   const displayedNotifications = useMemo(() => [...sections.unread, ...sections.read], [sections])
   const rowIds = useMemo(() => getInboxRowIds(sections), [sections])
@@ -108,7 +110,8 @@ const useInbox = (
     rowIds,
     whatsNewEntryIds,
     unreadWhatsNewEntryCount,
-    hasUnread: getNewestUnreadNotificationId(inboxRows) !== null || unreadWhatsNewEntryCount > 0,
+    hasUnread:
+      getNewestUnreadNotificationId(notificationRows) !== null || unreadWhatsNewEntryCount > 0,
     leftTeamNotificationIds,
     hasMoreThanCap,
     newestLoadedCreatedAt,

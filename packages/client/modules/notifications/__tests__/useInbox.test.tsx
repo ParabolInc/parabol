@@ -91,11 +91,12 @@ const viewerRef = {} as useInboxNotifications_viewer$key & useInboxWhatsNew_view
 const inboxViews: InboxView[] = []
 let rerenderProbe = () => {}
 let probeSelectedId: string | null = null
+const readAfter = '2026-11-03T00:00:00.000Z'
 
 const InboxProbe = () => {
   const [, rerender] = useReducer((renderCount: number) => renderCount + 1, 0)
   rerenderProbe = rerender
-  inboxViews.push(useInbox(viewerRef, probeSelectedId))
+  inboxViews.push(useInbox(viewerRef, probeSelectedId, readAfter))
   return null
 }
 
@@ -342,5 +343,15 @@ describe('What’s new entries', () => {
     const inboxView = await readInbox('/notifications?whatsNew=WhatsNew:unreadEntry')
     expect(inboxView.selectedRowId).toBe('WhatsNew:unreadEntry')
     expect(inboxView.selectedBurst).toBeNull()
+  })
+
+  test('a read entry delivered before the Inbox’s Read window is not a row', async () => {
+    const beforeWindowEntry = makeInboxWhatsNewEntry('WhatsNew:beforeWindowEntry', 'READ', {
+      createdAt: '2026-11-02T10:00:00'
+    })
+    mockWhatsNewEntries = [unreadEntry, readEntry, beforeWindowEntry]
+    const inboxView = await readInbox('/notifications')
+    expect(inboxView.sections.readWhatsNew.map(({id}) => id)).toEqual(['WhatsNew:readEntry'])
+    expect(inboxView.rowIds).not.toContain('WhatsNew:beforeWindowEntry')
   })
 })
