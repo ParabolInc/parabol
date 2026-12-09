@@ -13,7 +13,9 @@ interface Props {
 const HistoryDetailPane = ({selection, selectedBurst, leftTeamNotificationIds}: Props) => {
   const {kind, id} = selection
   if (kind === 'meeting') return <PastMeetingPaneRoot key={id} timelineEventId={id} />
-  if (leftTeamNotificationIds.has(id)) return <NotificationPaneNotFound key={id} />
+  if (kind === 'whatsNew' || leftTeamNotificationIds.has(id)) {
+    return <NotificationPaneNotFound key={id} />
+  }
   return <NotificationDetailPaneRoot key={id} notificationId={id} burst={selectedBurst} />
 }
 

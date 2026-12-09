@@ -1,6 +1,5 @@
-import {useNavigate} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
-import {useMemo, useRef} from 'react'
+import {useRef} from 'react'
 import {useFragment} from 'react-relay'
 import type {NotificationsPage_viewer$key} from '../../__generated__/NotificationsPage_viewer.graphql'
 import useBreakpoint from '../../hooks/useBreakpoint'
@@ -15,10 +14,8 @@ import NotificationsInboxColumn from './NotificationsInboxColumn'
 import NotificationsPickPrompt from './NotificationsPickPrompt'
 import NotificationDetailPaneRoot from './pane/NotificationDetailPaneRoot'
 import NotificationPaneNotFound from './pane/NotificationPaneNotFound'
-import useFocusBurstRowOnRegroup from './useFocusBurstRowOnRegroup'
-import useFocusOpenedRowOnReturn from './useFocusOpenedRowOnReturn'
 import useInbox from './useInbox'
-import useNotificationHotkeys from './useNotificationHotkeys'
+import useInboxSelection from './useInboxSelection'
 import useNotificationsSearchStr from './useNotificationsSearchStr'
 import useSelectNewestUnreadOnArrival from './useSelectNewestUnreadOnArrival'
 
@@ -37,35 +34,15 @@ const NotificationsPage = ({viewerRef}: Props) => {
     viewerRef
   )
   const isWide = useBreakpoint(Breakpoint.SIDEBAR_LEFT)
-  const selectedId = getSelectedNotificationId(useNotificationsSearchStr())
-  const inbox = useInbox(viewer, selectedId)
+  const inbox = useInbox(viewer, getSelectedNotificationId(useNotificationsSearchStr()))
   const {displayedNotifications, hasUnread, leftTeamNotificationIds, selectedRowId, selectedBurst} =
     inbox
   const isArrivalPending = useSelectNewestUnreadOnArrival({
     isWide,
     notifications: displayedNotifications
   })
-  const notificationIds = useMemo(
-    () => displayedNotifications.map(({id}) => id),
-    [displayedNotifications]
-  )
   const paneRef = useRef<HTMLDivElement>(null)
-  const navigate = useNavigate()
-  const selectNotification = (notificationId: string, replace: boolean) =>
-    navigate({
-      to: '/notifications',
-      search: (prev) => ({...prev, notification: notificationId}),
-      replace
-    })
-  useNotificationHotkeys({
-    rowIds: notificationIds,
-    selectedId: selectedRowId,
-    isWide,
-    paneRef,
-    selectRow: selectNotification
-  })
-  useFocusOpenedRowOnReturn(selectedRowId, isWide)
-  useFocusBurstRowOnRegroup(selectedRowId, selectedBurst)
+  const {selectedId} = useInboxSelection({inbox, isWide, paneRef})
   useDocumentTitle('Notifications | Parabol', 'Notifications')
   const isCaughtUp = isWide && !hasUnread
   const isPickPromptShown = isWide && hasUnread && !isArrivalPending

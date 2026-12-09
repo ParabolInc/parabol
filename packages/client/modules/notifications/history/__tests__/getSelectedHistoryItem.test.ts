@@ -25,3 +25,25 @@ test('an empty value selects nothing', () => {
   expect(getSelectedHistoryItem('?meeting=')).toBeNull()
   expect(getSelectedHistoryItem('?notification=&meeting=e1')).toEqual({kind: 'meeting', id: 'e1'})
 })
+
+test('a What’s new entry is selected by whatsNew', () => {
+  expect(getSelectedHistoryItem('?whatsNew=WhatsNew:embedBlocks')).toEqual({
+    kind: 'whatsNew',
+    id: 'WhatsNew:embedBlocks'
+  })
+  expect(getSelectedHistoryItem('?whatsNew=')).toBeNull()
+})
+
+test('notification wins over whatsNew', () => {
+  expect(getSelectedHistoryItem('?whatsNew=WhatsNew:embedBlocks&notification=n1')).toEqual({
+    kind: 'notification',
+    id: 'n1'
+  })
+})
+
+test('meeting wins over whatsNew', () => {
+  expect(getSelectedHistoryItem('?whatsNew=WhatsNew:embedBlocks&meeting=e1')).toEqual({
+    kind: 'meeting',
+    id: 'e1'
+  })
+})

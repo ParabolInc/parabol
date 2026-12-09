@@ -1,5 +1,6 @@
 import {useNavigate} from '@tanstack/react-router'
 import {type RefObject, useMemo} from 'react'
+import getSelectionSearch from '../getSelectionSearch'
 import useNotificationHotkeys from '../useNotificationHotkeys'
 import getRowIdsKeepingSelection from './getRowIdsKeepingSelection'
 import type {HistoryRow} from './HistoryRow'
@@ -22,13 +23,10 @@ const useHistoryHotkeys = (input: Input) => {
   )
   const navigate = useNavigate()
   const selectRow = (rowId: string, replace: boolean) => {
-    const isMeetingRow = rows.some(({id, kind}) => id === rowId && kind === 'meeting')
+    const kind = rows.find(({id}) => id === rowId)?.kind ?? 'notification'
     navigate({
       to: '/notifications/history',
-      search: (prev) =>
-        isMeetingRow
-          ? {...prev, meeting: rowId, notification: undefined}
-          : {...prev, notification: rowId, meeting: undefined},
+      search: (prev) => ({...prev, ...getSelectionSearch({kind, id: rowId})}),
       replace
     })
   }
