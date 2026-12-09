@@ -24,6 +24,14 @@ graphql`
       ...MeetingsDashActiveMeetings
       ...Team_team
       ...ActivityDetailsSidebar_teams
+      membersByName: teamMembers(sortBy: "preferredName") {
+        id
+        userId
+        user {
+          id
+          preferredName
+        }
+      }
     }
   }
 `

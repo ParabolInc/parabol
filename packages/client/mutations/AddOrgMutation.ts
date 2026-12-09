@@ -36,6 +36,14 @@ graphql`
       ...PublicTeamsFrag_team
       ...MeetingsDashActiveMeetings
       ...Team_team
+      membersByName: teamMembers(sortBy: "preferredName") {
+        id
+        userId
+        user {
+          id
+          preferredName
+        }
+      }
     }
   }
 `
