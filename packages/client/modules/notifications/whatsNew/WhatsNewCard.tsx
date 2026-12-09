@@ -29,7 +29,6 @@ const WhatsNewCard = (props: Props) => {
         body
         imageUrl
         createdAt
-        readAt
       }
     `,
     whatsNewEntryRef

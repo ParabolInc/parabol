@@ -11,8 +11,7 @@ const makeInboxWhatsNewEntry = (
     title: 'Fixture entry',
     body: ['Fixture paragraph.'],
     imageUrl: 'https://example.com/fixture-entry.png',
-    createdAt,
-    readAt: status === 'READ' ? createdAt : null
+    createdAt
   }
   return {
     id,

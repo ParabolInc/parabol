@@ -63,8 +63,7 @@ const renderCard = async ({
       'Embeds keep their place when you move the block.'
     ],
     imageUrl: thumbnailUrl,
-    createdAt: '2026-12-03T09:00:00',
-    readAt: isHeldRead ? '2026-12-03T11:00:00' : null
+    createdAt: '2026-12-03T09:00:00'
   } as unknown as WhatsNewCard_whatsNewEntry$key
   const router = createTestRouter({
     routes: {

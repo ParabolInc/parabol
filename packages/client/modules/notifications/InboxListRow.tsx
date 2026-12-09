@@ -1,30 +1,30 @@
-import type {InboxReadRow} from './getInboxReadRows'
+import type {InboxRow} from './getInboxReadRows'
 import NotificationListRow from './NotificationListRow'
 import WhatsNewListRow from './whatsNew/WhatsNewListRow'
 
 interface Props {
-  readRow: InboxReadRow
+  inboxRow: InboxRow
   selectedId: string | null
   now: number
   replace: boolean
 }
 
-const InboxListRow = ({readRow, selectedId, now, replace}: Props) => {
-  const isSelected = readRow.row.id === selectedId
-  return readRow.kind === 'whatsNew' ? (
+const InboxListRow = ({inboxRow, selectedId, now, replace}: Props) => {
+  const isSelected = inboxRow.row.id === selectedId
+  return inboxRow.kind === 'whatsNew' ? (
     <WhatsNewListRow
-      whatsNewEntry={readRow.row.whatsNewEntryRef}
+      whatsNewEntry={inboxRow.row.whatsNewEntryRef}
       isSelected={isSelected}
       now={now}
       replace={replace}
     />
   ) : (
     <NotificationListRow
-      notification={readRow.row.notificationRef}
+      notification={inboxRow.row.notificationRef}
       isSelected={isSelected}
       now={now}
       replace={replace}
-      burst={readRow.row.burst}
+      burst={inboxRow.row.burst}
     />
   )
 }

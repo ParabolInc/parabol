@@ -1,6 +1,6 @@
 import useRefreshInterval from '../../hooks/useRefreshInterval'
 import {MIN} from '../../utils/date/relativeDate'
-import getInboxReadRows, {type InboxReadRow} from './getInboxReadRows'
+import getInboxReadRows, {type InboxRow} from './getInboxReadRows'
 import getInboxResultsLabel from './getInboxResultsLabel'
 import type {InboxSections} from './getInboxSections'
 import getNotificationRowKey from './getNotificationRowKey'
@@ -28,10 +28,10 @@ const NotificationsList = (props: Props) => {
   const unreadCount = sections.unread.filter(({status}) => status === 'UNREAD').length
   const readRows = getInboxReadRows(sections)
   const shownCount = sections.whatsNew.length + sections.unread.length + readRows.length
-  const renderRows = (rows: readonly InboxReadRow[]) =>
-    rows.map((readRow) => (
-      <li key={getNotificationRowKey(readRow.row)}>
-        <InboxListRow readRow={readRow} selectedId={selectedId} now={now} replace={isWide} />
+  const renderRows = (rows: readonly InboxRow[]) =>
+    rows.map((inboxRow) => (
+      <li key={getNotificationRowKey(inboxRow.row)}>
+        <InboxListRow inboxRow={inboxRow} selectedId={selectedId} now={now} replace={isWide} />
       </li>
     ))
   return (
