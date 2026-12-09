@@ -1,5 +1,5 @@
 import graphql from 'babel-plugin-relay/macro'
-import {useState} from 'react'
+import {Suspense, useState} from 'react'
 import {useFragment} from 'react-relay'
 import {PersonAdd} from '~/ui/icons'
 import type {AddTeamMemberAvatarButton_teamMembers$key} from '../__generated__/AddTeamMemberAvatarButton_teamMembers.graphql'
@@ -56,17 +56,20 @@ const AddTeamMemberAvatarButton = (props: Props) => {
         </TooltipTrigger>
         <TooltipContent>Invite to Team</TooltipContent>
       </Tooltip>
-      {isDemo ? (
-        <AddTeamMemberModalDemo isOpen={isOpen} onClose={() => setIsOpen(false)} />
-      ) : (
-        <AddTeamMemberModal
-          isOpen={isOpen}
-          onClose={() => setIsOpen(false)}
-          meetingId={meetingId}
-          teamId={teamId}
-          teamMembers={teamMembers}
-        />
-      )}
+      {/* the modal's code loads while it's closed, so its own boundary keeps that from blanking the page */}
+      <Suspense fallback={null}>
+        {isDemo ? (
+          <AddTeamMemberModalDemo isOpen={isOpen} onClose={() => setIsOpen(false)} />
+        ) : (
+          <AddTeamMemberModal
+            isOpen={isOpen}
+            onClose={() => setIsOpen(false)}
+            meetingId={meetingId}
+            teamId={teamId}
+            teamMembers={teamMembers}
+          />
+        )}
+      </Suspense>
     </>
   )
 }
