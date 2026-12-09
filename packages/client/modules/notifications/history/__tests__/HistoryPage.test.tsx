@@ -135,6 +135,12 @@ jest.mock('../../whatsNew/WhatsNewPaneRoot', () => ({
     <div data-whats-new-pane={whatsNewEntryId} />
   )
 }))
+jest.mock('../../support/SupportThreadPaneRoot', () => ({
+  __esModule: true,
+  default: ({supportThreadId}: {supportThreadId: string}) => (
+    <div data-support-thread-pane={supportThreadId} />
+  )
+}))
 jest.mock('../PastMeetingPaneRoot', () => ({
   __esModule: true,
   default: ({timelineEventId}: {timelineEventId: string}) => {
@@ -434,10 +440,12 @@ test('?whatsNew= opens the What’s new pane', async () => {
   expect(container.textContent).not.toContain('That notification was not found.')
 })
 
-test('a selected conversation shows "That conversation was not found." in History', async () => {
+test('mounts the conversation Root with the id', async () => {
   mockHistory.shownHistory = historyWithEverything()
   await renderAt('/notifications/history?supportThread=supportThread1')
-  expect(getPaneFrame().firstElementChild!.textContent).toBe('That conversation was not found.')
+  expect(getPaneFrame().firstElementChild!.getAttribute('data-support-thread-pane')).toBe(
+    'supportThread1'
+  )
   expect(getPane()).toBeNull()
   expect(getSelectedRowIds()).toEqual([])
 })

@@ -2,6 +2,7 @@ import type {NotificationBurst} from './groupNotificationBursts'
 import NotificationDetailPaneRoot from './pane/NotificationDetailPaneRoot'
 import NotificationPaneNotFound from './pane/NotificationPaneNotFound'
 import type {InboxSelection} from './support/getInboxSelection'
+import SupportThreadPaneRoot from './support/SupportThreadPaneRoot'
 import WhatsNewPaneRoot from './whatsNew/WhatsNewPaneRoot'
 
 interface Props {
@@ -28,9 +29,7 @@ const InboxDetailPane = ({selection, selectedBurst, leftTeamNotificationIds}: Pr
     return <WhatsNewPaneRoot key={whatsNewEntryId} whatsNewEntryId={whatsNewEntryId} />
   }
   if (supportThreadId) {
-    return (
-      <NotificationPaneNotFound key={supportThreadId} message='That conversation was not found.' />
-    )
+    return <SupportThreadPaneRoot key={supportThreadId} supportThreadId={supportThreadId} />
   }
   return null
 }

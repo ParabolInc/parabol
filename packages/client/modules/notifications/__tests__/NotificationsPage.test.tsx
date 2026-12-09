@@ -145,6 +145,12 @@ jest.mock('../whatsNew/WhatsNewPaneRoot', () => ({
     return <div data-whats-new-pane={whatsNewEntryId} />
   }
 }))
+jest.mock('../support/SupportThreadPaneRoot', () => ({
+  __esModule: true,
+  default: ({supportThreadId}: {supportThreadId: string}) => (
+    <div data-support-thread-pane={supportThreadId} />
+  )
+}))
 jest.mock('../../../mutations/useSetNotificationStatusMutation', () => ({
   __esModule: true,
   default: () => [(...args: unknown[]) => mockExecute(...args), false]
@@ -425,9 +431,10 @@ test('a selected conversation opens the detail column on a phone', async () => {
   expect(getPaneColumn().classList.contains('hidden')).toBe(true)
 })
 
-test('a selected conversation shows "That conversation was not found." in Inbox', async () => {
+test('mounts the conversation Root with the id', async () => {
   await renderPage({isWide: true, initialEntry: '/notifications?supportThread=supportThread1'})
-  expect(getPaneColumn().textContent).toContain('That conversation was not found.')
+  const supportThreadPane = getPaneColumn().querySelector('[data-support-thread-pane]')!
+  expect(supportThreadPane.getAttribute('data-support-thread-pane')).toBe('supportThread1')
   expect(getPane()).toBeNull()
   expect(mockWhatsNewPaneMounts).toEqual([])
 })
