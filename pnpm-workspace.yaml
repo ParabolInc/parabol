@@ -7,6 +7,7 @@ minimumReleaseAgeExclude:
   - nest-graphql-endpoint
   - '@tiptap/*'
   - fast-xml-parser
+  - node-gyp@13.2.0
 
 allowBuilds:
   '@parcel/watcher': true
@@ -42,7 +43,7 @@ overrides:
   git-url-parse: 12.0.0
   fbjs: '^3.0.0'
   parse-url: '^8.1.0'
-  fast-xml-parser: '^5.8.0'
+  fast-xml-parser: '^5.12.1'
   recursive-readdir: '^2.2.3'
   redux-offline: 'enahum/redux-offline#885024de96b6ec73650c340c8928066585c413df'
   react: '^19.3.1'
@@ -52,10 +53,10 @@ overrides:
   qs: '^6.14.1'
   handlebars: '^4.7.9'
   '@graphql-tools/utils': '^12.0.3'
-  'pm2>js-yaml': '^4.3.2'
   '@emotion/is-prop-valid': '-'
   '@tiptap/html>happy-dom': '^21.0.4'
   'sockjs>uuid': '^11.1.1'
+  'sockjs>websocket-driver': '^0.8.3'
 
 patchedDependencies:
   '@sereneinserenade/tiptap-search-and-replace@0.1.1': patches/@sereneinserenade__tiptap-search-and-replace@0.1.1.patch
