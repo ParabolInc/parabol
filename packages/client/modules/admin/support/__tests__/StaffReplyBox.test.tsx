@@ -44,13 +44,20 @@ const addedReply = {
       organization: {id: 'o', name: 'Acme', picture: null, tier: 'team', billingTier: 'team'},
       startedBy: {name: 'Jo'},
       lastMessage: {id: 'm', author: {isStaff: true}},
+      members: [],
+      typingAuthors: [],
       messages: [
         {
           id: 'm',
           isInternal: false,
           createdAt,
           content: '{}',
-          author: {name: 'Maya', picture: 'https://parabol.test/maya.png', isStaff: true}
+          author: {
+            userId: null,
+            name: 'Maya',
+            picture: 'https://parabol.test/maya.png',
+            isStaff: true
+          }
         }
       ]
     },

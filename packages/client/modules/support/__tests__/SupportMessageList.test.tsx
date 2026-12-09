@@ -161,4 +161,6 @@ test('a deleted author is never You, with or without a viewer', () => {
   })
   renderThreadMessages(environment)
   expect(authorLines()).toEqual(['Deleted User'])
+  renderThreadMessages(environment, jo.userId)
+  expect(authorLines()).toEqual(['Deleted User'])
 })

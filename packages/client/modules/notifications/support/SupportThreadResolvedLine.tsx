@@ -30,7 +30,7 @@ const SupportThreadResolvedLine = ({thread: threadRef, viewerId}: Props) => {
   return (
     <p className='mx-0 my-2 flex items-center gap-1.5 self-center text-fg-secondary text-xs'>
       <CheckCircle className='text-sm' />
-      {`${resolverName} marked this resolved · ${formatSupportDate(new Date(resolvedAt), new Date(Date.now()))}`}
+      {`${resolverName} marked this resolved · ${formatSupportDate(new Date(resolvedAt), new Date())}`}
     </p>
   )
 }

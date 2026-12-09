@@ -40,7 +40,7 @@ const SupportThreadHeader = ({thread: threadRef}: Props) => {
   const staffName = getSupportStaffName(members)
   const isStaffShownOnline = getIsSupportStaffShownOnline(isStaffOnline, typingAuthors, staffName)
   const resolvedDate = resolvedAt
-    ? ` · resolved ${formatSupportDate(new Date(resolvedAt), new Date(Date.now()))}`
+    ? ` · resolved ${formatSupportDate(new Date(resolvedAt), new Date())}`
     : ''
   return (
     <header className='-mx-4 sidebar-left:-mx-8 -mt-6 sidebar-left:-mt-8 sticky top-0 z-10 mb-4 flex items-center gap-3 border-hairline border-b bg-surface-card px-4 sidebar-left:px-8 py-3'>

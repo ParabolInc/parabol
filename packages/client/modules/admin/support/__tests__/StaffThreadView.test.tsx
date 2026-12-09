@@ -45,7 +45,12 @@ const threadTypedInBy = (threadId: string, typingAuthors: {name: string}[]) => (
           isInternal: false,
           createdAt: new Date(2026, 11, 4, 9, 5).toISOString(),
           content: JSON.stringify(plaintextToTipTap('Can you check our invoice?')),
-          author: {name: 'Ana', picture: 'https://parabol.test/ana.png', isStaff: false}
+          author: {
+            userId: null,
+            name: 'Ana',
+            picture: 'https://parabol.test/ana.png',
+            isStaff: false
+          }
         }
       ]
     }

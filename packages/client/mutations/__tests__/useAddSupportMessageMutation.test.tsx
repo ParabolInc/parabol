@@ -26,7 +26,12 @@ jest.mock('../../hooks/useAtmosphere', () => ({
 }))
 
 const createdAt = '2026-11-30T14:40:00.000Z'
-const staffAuthor = {name: 'Maya', picture: 'https://parabol.test/maya.png', isStaff: true}
+const staffAuthor = {
+  userId: null,
+  name: 'Maya',
+  picture: 'https://parabol.test/maya.png',
+  isStaff: true
+}
 const addedNote = {
   addSupportMessage: {
     thread: {
@@ -42,6 +47,8 @@ const addedNote = {
       organization: {id: 'o', name: 'Acme', picture: null, tier: 'team', billingTier: 'team'},
       startedBy: {name: 'Jo'},
       lastMessage: {id: 'm0', author: {isStaff: false}},
+      members: [],
+      typingAuthors: [],
       messages: [{id: 'm', isInternal: true, createdAt, content: '{}', author: staffAuthor}]
     },
     user: {
