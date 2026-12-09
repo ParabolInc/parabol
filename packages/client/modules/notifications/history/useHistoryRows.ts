@@ -8,7 +8,12 @@ import type {
 } from '../../../__generated__/useHistoryRows_query.graphql'
 import groupNotificationBursts from '../groupNotificationBursts'
 import listNotificationNode from '../listNotificationNode'
-import type {HistoryMeetingRowData, HistoryNotificationRow, HistoryRow} from './HistoryRow'
+import type {
+  HistoryMeetingRowData,
+  HistoryNotificationRow,
+  HistoryRow,
+  HistoryWhatsNewRowData
+} from './HistoryRow'
 
 interface LoadedHistory {
   rows: readonly HistoryRow[]
@@ -28,6 +33,8 @@ const isTimelineEventNode = (
   node: HistoryNode
 ): node is HistoryNode & Required<Pick<HistoryNode, 'isActive'>> => node.isActive !== undefined
 
+const isWhatsNewEntryNode = (node: HistoryNode) => node.__typename === 'WhatsNewEntry'
+
 const useHistoryRows = (queryRef: useHistoryRows_query$key) => {
   const {data, hasNext, isLoadingNext, loadNext} = usePaginationFragment<
     HistoryListPaginationQuery,
@@ -44,6 +51,7 @@ const useHistoryRows = (queryRef: useHistoryRows_query$key) => {
             @connection(key: "HistoryList_history", filters: ["scope"]) {
             edges {
               node {
+                __typename
                 id
                 createdAt
                 ... on Notification {
@@ -59,6 +67,9 @@ const useHistoryRows = (queryRef: useHistoryRows_query$key) => {
                     name
                   }
                   ...HistoryMeetingRow_timelineEvent
+                }
+                ... on WhatsNewEntry {
+                  ...WhatsNewListRow_whatsNewEntry
                 }
               }
             }
@@ -89,6 +100,16 @@ const useHistoryRows = (queryRef: useHistoryRows_query$key) => {
           scope: {kind: 'team', option: node.eventTeam ?? null},
           timelineEventRef: node
         })
+      } else if (isWhatsNewEntryNode(node)) {
+        unburstedRows.push({
+          kind: 'whatsNew',
+          id: node.id,
+          createdAt: node.createdAt,
+          burstCandidate: null,
+          burst: null,
+          scope: null,
+          whatsNewEntryRef: node
+        })
       } else if (isNotificationNode(node)) {
         const listing = listNotificationNode(node, viewerTeamIds)
         if (listing.kind === 'leftTeam') leftTeamNotificationIds.add(listing.id)
@@ -98,7 +119,10 @@ const useHistoryRows = (queryRef: useHistoryRows_query$key) => {
       }
     }
     return {
-      rows: groupNotificationBursts<HistoryNotificationRow, HistoryMeetingRowData>(unburstedRows),
+      rows: groupNotificationBursts<
+        HistoryNotificationRow,
+        HistoryMeetingRowData | HistoryWhatsNewRowData
+      >(unburstedRows),
       leftTeamNotificationIds
     }
   }, [historyConnection.edges, viewerTeamIds])

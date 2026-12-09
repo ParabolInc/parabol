@@ -4,7 +4,7 @@ import {createRoot, type Root} from 'react-dom/client'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
 import makeInboxNotification from '../../__tests__/makeInboxNotification'
 import HistoryList from '../HistoryList'
-import type {HistoryMeetingRowData, HistoryRow} from '../HistoryRow'
+import type {HistoryMeetingRowData, HistoryRow, HistoryWhatsNewRowData} from '../HistoryRow'
 import type useHistoryRows from '../useHistoryRows'
 
 jest.mock('../HistoryMeetingRow', () => ({
@@ -24,6 +24,26 @@ jest.mock('../../NotificationListRow', () => ({
       'data-row': notification.id,
       'data-list': list,
       id: `notification-row-${notification.id}`,
+      tabIndex: -1
+    })
+}))
+
+jest.mock('../../whatsNew/WhatsNewListRow', () => ({
+  __esModule: true,
+  default: ({
+    whatsNewEntry,
+    isSelected,
+    list
+  }: {
+    whatsNewEntry: {id: string}
+    isSelected: boolean
+    list: string
+  }) =>
+    jest.requireActual('react').createElement('a', {
+      'data-row': whatsNewEntry.id,
+      'data-selected': isSelected,
+      'data-list': list,
+      id: `notification-row-${whatsNewEntry.id}`,
       tabIndex: -1
     })
 }))
@@ -57,6 +77,21 @@ const makeMeetingRow = (id: string, createdAt: string): HistoryMeetingRowData =>
   timelineEventRef: Object.assign(
     {
       ' $fragmentSpreads': {HistoryMeetingRow_timelineEvent: true}
+    } as const,
+    {id}
+  )
+})
+
+const makeWhatsNewRow = (id: string, createdAt: string): HistoryWhatsNewRowData => ({
+  kind: 'whatsNew',
+  id,
+  createdAt,
+  burstCandidate: null,
+  burst: null,
+  scope: null,
+  whatsNewEntryRef: Object.assign(
+    {
+      ' $fragmentSpreads': {WhatsNewListRow_whatsNewEntry: true}
     } as const,
     {id}
   )
@@ -454,4 +489,28 @@ test('History running out when nobody looked further back leaves focus alone', a
 test('unfiltered and empty with no more pages still says Nothing here yet', async () => {
   await renderList([], {hasNext: false, isFiltered: false})
   expect(container.textContent).toBe('Nothing here yet')
+})
+
+test('renders a What’s new row under its date', async () => {
+  await renderList(
+    [
+      makeNotificationRow('n1', '2026-11-26T09:00:00'),
+      makeWhatsNewRow('WhatsNew:fixtureEntry', '2026-11-22T11:00:00'),
+      makeMeetingRow('e1', '2026-11-22T10:00:00')
+    ],
+    {selectedId: 'WhatsNew:fixtureEntry'}
+  )
+  const sections = Array.from(container.querySelectorAll('h2')).map((heading) => ({
+    heading: heading.textContent,
+    rowIds: Array.from(
+      container.querySelectorAll(`ul[aria-labelledby="${heading.id}"] [data-row]`)
+    ).map((row) => row.getAttribute('data-row'))
+  }))
+  expect(sections).toEqual([
+    {heading: 'Today', rowIds: ['n1']},
+    {heading: 'Last 7 days', rowIds: ['WhatsNew:fixtureEntry', 'e1']}
+  ])
+  const whatsNewRow = container.querySelector('[data-row="WhatsNew:fixtureEntry"]')!
+  expect(whatsNewRow.getAttribute('data-list')).toBe('history')
+  expect(whatsNewRow.getAttribute('data-selected')).toBe('true')
 })

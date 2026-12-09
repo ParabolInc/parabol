@@ -20,7 +20,7 @@ import type {NotificationBurst} from '../../groupNotificationBursts'
 import NotificationsTabs, {HISTORY_TAB_ID} from '../../NotificationsTabs'
 import type {ScopeOption} from '../../scope/ScopeFilterValue'
 import HistoryPage from '../HistoryPage'
-import type {HistoryMeetingRowData, HistoryRow} from '../HistoryRow'
+import type {HistoryMeetingRowData, HistoryRow, HistoryWhatsNewRowData} from '../HistoryRow'
 import {getHistoryScopeVariables} from '../historyQueryVariables'
 
 interface MockLoadedHistory {
@@ -191,6 +191,21 @@ const makeMeetingRow = (id: string): HistoryMeetingRowData => ({
   burst: null,
   scope: {kind: 'team', option: {id: 'team1', name: 'C Team'}},
   timelineEventRef: makeTimelineEventRef(id)
+})
+
+const makeWhatsNewRow = (id: string): HistoryWhatsNewRowData => ({
+  kind: 'whatsNew',
+  id,
+  createdAt: '2026-12-04T10:30:00.000Z',
+  burstCandidate: null,
+  burst: null,
+  scope: null,
+  whatsNewEntryRef: Object.assign(
+    {
+      ' $fragmentSpreads': {WhatsNewListRow_whatsNewEntry: true}
+    } as const,
+    {id}
+  )
 })
 
 const makeNotificationRow = (id: string, burst: NotificationBurst | null = null): HistoryRow => ({
@@ -522,6 +537,26 @@ test('J and K across a meeting row and notification rows write the right param a
   ])
   expect(router.history.length).toBe(1)
   expect(getSelectedRowIds()).toEqual(['event1'])
+})
+
+test('J onto a What’s new row writes whatsNew and clears notification', async () => {
+  mockHistory.shownHistory = loadedHistory([
+    makeNotificationRow('n1'),
+    makeWhatsNewRow('WhatsNew:fixtureEntry'),
+    makeMeetingRow('event1')
+  ])
+  const {router} = await renderAt('/notifications/history?notification=n1')
+  await pressLetterKey('j')
+  expect(router.state.location.href).toBe('/notifications/history?whatsNew=WhatsNew%3AfixtureEntry')
+  expect(router.state.location.search).toEqual({whatsNew: 'WhatsNew:fixtureEntry'})
+  expect(router.history.length).toBe(1)
+  expect(getSelectedRowIds()).toEqual(['WhatsNew:fixtureEntry'])
+  expect(getPane()).toBeNull()
+  expect(
+    container.querySelector('[data-whats-new-pane]')!.getAttribute('data-whats-new-pane')
+  ).toBe('WhatsNew:fixtureEntry')
+  await pressLetterKey('j')
+  expect(router.state.location.search).toEqual({meeting: 'event1'})
 })
 
 test('J from an older burst member’s id moves past the whole burst row', async () => {

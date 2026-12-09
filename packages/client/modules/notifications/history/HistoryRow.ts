@@ -1,4 +1,5 @@
 import type {HistoryMeetingRow_timelineEvent$key} from '../../../__generated__/HistoryMeetingRow_timelineEvent.graphql'
+import type {WhatsNewListRow_whatsNewEntry$key} from '../../../__generated__/WhatsNewListRow_whatsNewEntry.graphql'
 import type {NotificationScope} from '../getNotificationScope'
 import type {InboxNotification} from '../useInboxNotifications'
 
@@ -14,7 +15,17 @@ export interface HistoryMeetingRowData {
   timelineEventRef: HistoryMeetingRow_timelineEvent$key
 }
 
-export type HistoryRow = HistoryNotificationRow | HistoryMeetingRowData
+export interface HistoryWhatsNewRowData {
+  kind: 'whatsNew'
+  id: string
+  createdAt: string
+  burstCandidate: null
+  burst: null
+  scope: null
+  whatsNewEntryRef: WhatsNewListRow_whatsNewEntry$key
+}
+
+export type HistoryRow = HistoryNotificationRow | HistoryMeetingRowData | HistoryWhatsNewRowData
 
 export interface HistorySection {
   key: string
