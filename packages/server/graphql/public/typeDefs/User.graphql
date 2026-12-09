@@ -232,7 +232,7 @@ type User {
     after: String
 
     """
-    Only notifications about these teams, organizations or Pages. Leave it out for every notification
+    Only notifications about these teams, organizations or Pages. supportThreads is refused here. Leave it out for every notification
     """
     scope: NotificationScopeInput
 
