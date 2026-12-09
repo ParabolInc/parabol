@@ -15,8 +15,8 @@ jest.mock('react-relay', () => ({
   useFragment: (_fragment: unknown, fragmentRef: unknown) => fragmentRef
 }))
 
-const now = Date.parse('2026-12-03T12:00:00.000Z')
-const threeHoursAgo = '2026-12-03T09:00:00.000Z'
+const now = new Date('2026-12-03T12:00:00').getTime()
+const threeHoursAgo = '2026-12-03T09:00:00'
 const whatsNewEntryId = 'WhatsNew:fixtureEntry'
 
 let root: Root
