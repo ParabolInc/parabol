@@ -54,6 +54,7 @@ const NotificationsPage = ({viewerRef, readAfter}: Props) => {
       <NotificationsInboxColumn inbox={inbox} selectedId={selectedRowId} isWide={isWide} />
       <NotificationsDetailColumn
         paneRef={paneRef}
+        selectedId={selection.selectedId}
         isOpen={selection.selectedId !== null}
         backLink={<NotificationsBackLink to='/notifications' label='Notifications' />}
         hint={<NotificationsHotkeyHint listName='notifications' />}

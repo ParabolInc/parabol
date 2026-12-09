@@ -39,7 +39,11 @@ const markedSeenPayload = {
       unreadCount: 0,
       isStaffOnline: true,
       organization: {id: 'org1', name: 'Acme'},
-      lastMessage: {id: 'supportMessage:m2', plaintextContent: 'Done.'},
+      lastMessage: {
+        id: 'supportMessage:m2',
+        plaintextContent: 'Done.',
+        author: {name: 'Maya', isStaff: true}
+      },
       members: [{name: 'Maya', isStaff: true}]
     },
     user: {id: viewerId, unreadNotificationCount: 1}

@@ -19,6 +19,7 @@ const now = new Date('2026-12-08T12:00:00').getTime()
 const supportThreadId = 'supportThread:open'
 const jordan = {name: 'Jordan', isStaff: false}
 const maya = {name: 'Maya', isStaff: true}
+const sam = {name: 'Sam', isStaff: true}
 
 const openThread = {
   id: supportThreadId,
@@ -26,7 +27,7 @@ const openThread = {
   subject: 'Trial extension',
   lastMessageAt: '2026-12-08T11:58:00',
   organization: {name: 'Acme'},
-  lastMessage: {plaintextContent: 'Done. Your trial is extended to Dec 14.'},
+  lastMessage: {plaintextContent: 'Done. Your trial is extended to Dec 14.', author: maya},
   members: [jordan, maya]
 }
 const resolvedThread = {
@@ -121,10 +122,35 @@ test('a resolved one reads Billing question with Parabol Support, Oct 1 · Acme 
 })
 
 test('with no staff member yet it reads {subject} with Parabol Support, still Open', async () => {
-  const {message, metaLine} = await renderRow({...openThread, members: [jordan]})
+  const {message, metaLine} = await renderRow({
+    ...openThread,
+    members: [jordan],
+    lastMessage: {plaintextContent: 'Can we get 2 more weeks?', author: jordan}
+  })
   expect(message.textContent).toBe('Trial extension with Parabol Support')
   expect(message.querySelector('b')!.textContent).toBe('Trial extension')
   expect(metaLine.textContent).toBe('2 minutes ago · AcmeOpen')
+})
+
+test('when the customer wrote last it reads {subject} with Parabol Support, still Open', async () => {
+  const {message, metaLine} = await renderRow({
+    ...openThread,
+    lastMessage: {plaintextContent: 'Thanks, that worked', author: jordan}
+  })
+  expect(message.textContent).toBe('Trial extension with Parabol Support')
+  expect(message.textContent).not.toContain('Thanks, that worked')
+  expect(metaLine.textContent).toBe('2 minutes ago · AcmeOpen')
+})
+
+test('names the staff member who wrote last, not the newest to join', async () => {
+  const {message} = await renderRow({
+    ...openThread,
+    members: [jordan, maya, sam],
+    lastMessage: {plaintextContent: 'Done. Your trial is extended to Dec 14.', author: maya}
+  })
+  expect(message.textContent).toBe(
+    'Maya · Parabol Support: Done. Your trial is extended to Dec 14.'
+  )
 })
 
 test('with no last message it reads {subject} with Parabol Support, never a dangling colon', async () => {

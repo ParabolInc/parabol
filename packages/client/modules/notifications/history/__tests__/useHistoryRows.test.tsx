@@ -363,7 +363,11 @@ const makeSupportThread = (id: string, status: 'open' | 'resolved', lastMessageA
   createdAt: '2026-11-20T10:00:00',
   lastMessageAt,
   organization: {id: 'org1', name: 'Acme'},
-  lastMessage: {id: `message-${id}`, plaintextContent: 'Done. Your trial is extended.'},
+  lastMessage: {
+    id: `message-${id}`,
+    plaintextContent: 'Done. Your trial is extended.',
+    author: {name: 'Maya', isStaff: true}
+  },
   members: [{name: 'Maya', isStaff: true}]
 })
 

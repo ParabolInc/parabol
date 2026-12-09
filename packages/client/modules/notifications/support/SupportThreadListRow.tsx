@@ -8,7 +8,6 @@ import getSelectionSearch from '../getSelectionSearch'
 import getHistoryRowTime from '../history/getHistoryRowTime'
 import NotificationAvatar from '../NotificationAvatar'
 import NotificationRowMeta from '../NotificationRowMeta'
-import getSupportStaffName from './getSupportStaffName'
 
 interface Props {
   thread: SupportThreadListRow_thread$key
@@ -31,20 +30,20 @@ const SupportThreadListRow = (props: Props) => {
         }
         lastMessage {
           plaintextContent
-        }
-        members {
-          name
-          isStaff
+          author {
+            name
+            isStaff
+          }
         }
       }
     `,
     threadRef
   )
-  const {id, threadStatus, subject, lastMessageAt, organization, lastMessage, members} = thread
+  const {id, threadStatus, subject, lastMessageAt, organization, lastMessage} = thread
   const isResolved = threadStatus === 'resolved'
-  const staffName = getSupportStaffName(members)
   const snippet = lastMessage?.plaintextContent
-  const isNamedBySubject = isResolved || !staffName || !snippet
+  const lastStaffAuthorName =
+    !isResolved && snippet && lastMessage?.author?.isStaff ? lastMessage.author.name : null
   return (
     <Link
       id={getNotificationRowElementId(id)}
@@ -57,13 +56,13 @@ const SupportThreadListRow = (props: Props) => {
       <NotificationAvatar source={{kind: 'parabol'}} className='size-9' />
       <div className='min-w-0 flex-1'>
         <div className='wrap-break-word line-clamp-2 text-sm leading-5'>
-          {isNamedBySubject ? (
+          {lastStaffAuthorName === null ? (
             <>
               <b>{subject}</b> with Parabol Support
             </>
           ) : (
             <>
-              <b>{staffName}</b> · Parabol Support: {snippet}
+              <b>{lastStaffAuthorName}</b> · Parabol Support: {snippet}
             </>
           )}
         </div>

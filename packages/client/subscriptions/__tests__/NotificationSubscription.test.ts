@@ -223,7 +223,11 @@ describe('NotificationSubscription', () => {
       unreadCount: 1,
       isStaffOnline: true,
       organization: {id: ownOrg.id, name: ownOrg.name},
-      lastMessage: {id: 'supportMessage:latest', plaintextContent: 'Done.'}
+      lastMessage: {
+        id: 'supportMessage:latest',
+        plaintextContent: 'Done.',
+        author: {name: 'Maya', isStaff: true}
+      }
     }
     const supportMembers = [
       {userId: viewerId, name: 'Jo', picture: null, isStaff: false},

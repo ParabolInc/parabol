@@ -29,14 +29,14 @@ interface Props {
 }
 
 const ScrollProbe = ({resetKey, followKey}: Props) => {
-  const scrolling = useScrollToNewest(resetKey, followKey)
-  scrollToNewest = scrolling.scrollToNewest
+  const newestScroller = useScrollToNewest(resetKey, followKey)
+  scrollToNewest = newestScroller.scrollToNewest
   return (
     <div
       ref={(element) => {
         if (element) giveRegionGeometry(element)
         region = element
-        scrolling.regionRef.current = element
+        newestScroller.regionRef.current = element
       }}
     />
   )

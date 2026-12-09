@@ -1,4 +1,5 @@
 import graphql from 'babel-plugin-relay/macro'
+import {useCallback} from 'react'
 import {useFragment} from 'react-relay'
 import type {SupportThreadPane_thread$key} from '../../../__generated__/SupportThreadPane_thread.graphql'
 import CommentingStatusText from '../../../components/CommentingStatusText'
@@ -67,16 +68,19 @@ const SupportThreadPane = ({thread: threadRef, viewerId}: Props) => {
     id,
     getSupportScrollFollowKey(customerMessages, typingAuthors)
   )
-  const followDetailColumn = (messagesBlock: HTMLDivElement | null) => {
-    regionRef.current =
-      messagesBlock?.closest<HTMLDivElement>(notificationsDetailColumnSelector) ?? null
-  }
+  const attachDetailColumnRegion = useCallback(
+    (messagesBlock: HTMLDivElement | null) => {
+      regionRef.current =
+        messagesBlock?.closest<HTMLDivElement>(notificationsDetailColumnSelector) ?? null
+    },
+    [regionRef]
+  )
   return (
     <>
       <SupportThreadHeader thread={thread} />
       <SupportThreadSeeLine orgName={organization.name} />
       <SupportThreadPeople thread={thread} viewerId={viewerId} />
-      <div ref={followDetailColumn} className='mt-4 flex flex-col'>
+      <div ref={attachDetailColumnRegion} className='mt-4 flex flex-col'>
         <SupportMessageList messages={customerMessages} viewerId={viewerId} />
         {status === 'resolved' && <SupportThreadResolvedLine thread={thread} viewerId={viewerId} />}
         <CommentingStatusText commentorNames={typingAuthors.map(({name}) => name)} />

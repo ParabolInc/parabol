@@ -47,7 +47,7 @@ const makeThread = (id: string, lastMessageAt: string) => ({
   startedBy: {name: 'Maya'},
   lastMessage: {
     id: `${id}:message`,
-    author: {isStaff: id === newThreadId},
+    author: {name: 'Maya', isStaff: id === newThreadId},
     plaintextContent: 'Billing'
   }
 })

@@ -40,6 +40,11 @@ jest.mock('../../../support/useScrollToNewest', () => ({
 const mockSeenStates: object[] = []
 const mockScrollKeys: {resetKey: string; followKey: string}[] = []
 
+beforeEach(() => {
+  mockSeenStates.length = 0
+  mockScrollKeys.length = 0
+})
+
 const frozenNow = new Date('2026-12-08T12:00:00').getTime()
 const {container, renderPaneInRouter} = setUpPaneInRouter(frozenNow)
 
