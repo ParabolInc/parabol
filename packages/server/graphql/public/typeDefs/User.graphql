@@ -258,7 +258,7 @@ type User {
   ): Notification
 
   """
-  The viewer's History, newest first: past meetings of the teams they are on, archived teams included, and their notifications, read or not. For the web app only
+  The viewer's History, newest first: past meetings of the teams they are on, archived teams included, their notifications, read or not, and the What's new entries delivered to them. For the web app only
   """
   history(
     """
@@ -272,7 +272,7 @@ type User {
     after: String
 
     """
-    Only notifications about these teams, organizations or Pages. Scoped to teams, History also keeps those teams' past meetings. Leave it out for everything
+    Only notifications about these teams, organizations or Pages. Scoped to teams, History also keeps those teams' past meetings. A scope leaves What's new entries out. Leave it out for everything
     """
     scope: NotificationScopeInput
   ): HistoryConnection!

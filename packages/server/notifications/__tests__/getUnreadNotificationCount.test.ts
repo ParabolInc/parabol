@@ -75,7 +75,11 @@ const insertViewerWithTwoUnreadNotifications = async (label: string) => {
 }
 
 const deliver = async (entryId: string, deliveredAt: Date) => {
-  await pg.insertInto('WhatsNewEntry').values({id: entryId, deliveredAt}).execute()
+  await pg
+    .insertInto('WhatsNewEntry')
+    .values({id: entryId, deliveredAt})
+    .onConflict((oc) => oc.column('id').doUpdateSet({deliveredAt}))
+    .execute()
   deliveredEntryIds.push(entryId)
 }
 
@@ -94,8 +98,12 @@ afterEach(() => {
 })
 
 afterAll(async () => {
-  await pg.deleteFrom('WhatsNewEntry').where('id', 'in', deliveredEntryIds).execute()
-  await pg.deleteFrom('User').where('id', 'in', insertedUserIds).execute()
+  if (deliveredEntryIds.length > 0) {
+    await pg.deleteFrom('WhatsNewEntry').where('id', 'in', deliveredEntryIds).execute()
+  }
+  if (insertedUserIds.length > 0) {
+    await pg.deleteFrom('User').where('id', 'in', insertedUserIds).execute()
+  }
   await pg.destroy()
 })
 
@@ -106,6 +114,20 @@ test('unread entries add to unread notifications', async () => {
   await deliver(unreadEntry.id, daysAgo(1))
 
   expect(await countFor(viewerId)).toBe(3)
+})
+
+test('each unread entry adds one', async () => {
+  const viewerId = await insertViewerWithTwoUnreadNotifications('EachEntry')
+  const firstUnreadEntry = entryFor('EachFirstUnread')
+  const secondUnreadEntry = entryFor('EachSecondUnread')
+  const readEntry = entryFor('EachRead')
+  mockEntries = [firstUnreadEntry, secondUnreadEntry, readEntry]
+  await deliver(firstUnreadEntry.id, daysAgo(1))
+  await deliver(secondUnreadEntry.id, daysAgo(2))
+  await deliver(readEntry.id, daysAgo(3))
+  await markRead(viewerId, readEntry.id)
+
+  expect(await countFor(viewerId)).toBe(4)
 })
 
 test('a read entry adds nothing', async () => {
