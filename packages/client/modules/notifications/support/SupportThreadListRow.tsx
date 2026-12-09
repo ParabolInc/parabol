@@ -43,6 +43,8 @@ const SupportThreadListRow = (props: Props) => {
   const {id, threadStatus, subject, lastMessageAt, organization, lastMessage, members} = thread
   const isResolved = threadStatus === 'resolved'
   const staffName = getSupportStaffName(members)
+  const snippet = lastMessage?.plaintextContent
+  const isNamedBySubject = isResolved || !staffName || !snippet
   return (
     <Link
       id={getNotificationRowElementId(id)}
@@ -55,17 +57,13 @@ const SupportThreadListRow = (props: Props) => {
       <NotificationAvatar source={{kind: 'parabol'}} className='size-9' />
       <div className='min-w-0 flex-1'>
         <div className='wrap-break-word line-clamp-2 text-sm leading-5'>
-          {isResolved ? (
+          {isNamedBySubject ? (
             <>
               <b>{subject}</b> with Parabol Support
             </>
-          ) : staffName ? (
-            <>
-              <b>{staffName}</b> · Parabol Support: {lastMessage?.plaintextContent}
-            </>
           ) : (
             <>
-              <b>Parabol Support</b>: {lastMessage?.plaintextContent}
+              <b>{staffName}</b> · Parabol Support: {snippet}
             </>
           )}
         </div>

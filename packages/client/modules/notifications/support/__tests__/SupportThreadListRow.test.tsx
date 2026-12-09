@@ -120,10 +120,18 @@ test('a resolved one reads Billing question with Parabol Support, Oct 1 · Acme 
   expect(metaLine.textContent).not.toContain('Open')
 })
 
-test('with no staff member yet it reads Parabol Support: {snippet}', async () => {
-  const {message} = await renderRow({...openThread, members: [jordan]})
-  expect(message.textContent).toBe('Parabol Support: Done. Your trial is extended to Dec 14.')
-  expect(message.querySelector('b')!.textContent).toBe('Parabol Support')
+test('with no staff member yet it reads {subject} with Parabol Support, still Open', async () => {
+  const {message, metaLine} = await renderRow({...openThread, members: [jordan]})
+  expect(message.textContent).toBe('Trial extension with Parabol Support')
+  expect(message.querySelector('b')!.textContent).toBe('Trial extension')
+  expect(metaLine.textContent).toBe('2 minutes ago · AcmeOpen')
+})
+
+test('with no last message it reads {subject} with Parabol Support, never a dangling colon', async () => {
+  const {message, metaLine} = await renderRow({...openThread, lastMessage: null})
+  expect(message.textContent).toBe('Trial extension with Parabol Support')
+  expect(message.textContent).not.toContain(':')
+  expect(metaLine.textContent).toBe('2 minutes ago · AcmeOpen')
 })
 
 test('shows the Parabol mark and no unread dot', async () => {
