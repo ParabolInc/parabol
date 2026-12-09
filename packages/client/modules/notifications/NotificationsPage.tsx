@@ -6,14 +6,13 @@ import useBreakpoint from '../../hooks/useBreakpoint'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
 import {Breakpoint} from '../../types/constEnums'
 import getSelectedNotificationId from './getSelectedNotificationId'
+import InboxDetailPane from './InboxDetailPane'
 import NotificationsBackLink from './NotificationsBackLink'
 import NotificationsCaughtUp from './NotificationsCaughtUp'
 import NotificationsDetailColumn from './NotificationsDetailColumn'
 import NotificationsHotkeyHint from './NotificationsHotkeyHint'
 import NotificationsInboxColumn from './NotificationsInboxColumn'
 import NotificationsPickPrompt from './NotificationsPickPrompt'
-import NotificationDetailPaneRoot from './pane/NotificationDetailPaneRoot'
-import NotificationPaneNotFound from './pane/NotificationPaneNotFound'
 import useInbox from './useInbox'
 import useInboxSelection from './useInboxSelection'
 import useNotificationsSearchStr from './useNotificationsSearchStr'
@@ -42,17 +41,21 @@ const NotificationsPage = ({viewerRef}: Props) => {
     notifications: displayedNotifications
   })
   const paneRef = useRef<HTMLDivElement>(null)
-  const {selectedId} = useInboxSelection({inbox, isWide, paneRef})
+  const {selectedId, selectedWhatsNewEntryId} = useInboxSelection({inbox, isWide, paneRef})
   useDocumentTitle('Notifications | Parabol', 'Notifications')
   const isCaughtUp = isWide && !hasUnread
   const isPickPromptShown = isWide && hasUnread && !isArrivalPending
   return (
     <div className='flex h-full min-h-0'>
       <h1 className='sr-only'>Notifications</h1>
-      <NotificationsInboxColumn inbox={inbox} selectedId={selectedRowId} isWide={isWide} />
+      <NotificationsInboxColumn
+        inbox={inbox}
+        selectedId={selectedRowId ?? selectedWhatsNewEntryId}
+        isWide={isWide}
+      />
       <NotificationsDetailColumn
         paneRef={paneRef}
-        isOpen={!!selectedId}
+        isOpen={!!(selectedId || selectedWhatsNewEntryId)}
         backLink={<NotificationsBackLink to='/notifications' label='Notifications' />}
         hint={<NotificationsHotkeyHint listName='notifications' />}
         emptyState={
@@ -63,16 +66,12 @@ const NotificationsPage = ({viewerRef}: Props) => {
           )
         }
       >
-        {selectedId &&
-          (leftTeamNotificationIds.has(selectedId) ? (
-            <NotificationPaneNotFound key={selectedId} />
-          ) : (
-            <NotificationDetailPaneRoot
-              key={selectedId}
-              notificationId={selectedId}
-              burst={selectedBurst}
-            />
-          ))}
+        <InboxDetailPane
+          selectedId={selectedId}
+          selectedWhatsNewEntryId={selectedWhatsNewEntryId}
+          selectedBurst={selectedBurst}
+          leftTeamNotificationIds={leftTeamNotificationIds}
+        />
       </NotificationsDetailColumn>
     </div>
   )

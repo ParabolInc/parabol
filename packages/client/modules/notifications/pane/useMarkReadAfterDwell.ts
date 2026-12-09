@@ -1,11 +1,10 @@
-import {useEffect, useRef} from 'react'
-import useEventCallback from '../../../hooks/useEventCallback'
-import useIsPageVisible from '../../../hooks/useIsPageVisible'
+import {useRef} from 'react'
 import useSetNotificationStatusMutation from '../../../mutations/useSetNotificationStatusMutation'
 import getUnreadNotificationIds, {type NotificationWithStatus} from '../getUnreadNotificationIds'
 import type {NotificationBurst} from '../groupNotificationBursts'
+import useVisibleDwell from './useVisibleDwell'
 
-export const READ_DWELL_MS = 300
+export {READ_DWELL_MS} from './useVisibleDwell'
 
 const useMarkReadAfterDwell = (
   notification: NotificationWithStatus | null,
@@ -14,7 +13,7 @@ const useMarkReadAfterDwell = (
   const [execute] = useSetNotificationStatusMutation()
   const sentIdsRef = useRef<ReadonlySet<string>>(new Set())
   const unreadIds = notification ? getUnreadNotificationIds(notification, burst) : []
-  const markUnsentRead = useEventCallback(() => {
+  useVisibleDwell(unreadIds.join('\n'), () => {
     const unsentIds = unreadIds.filter((id) => !sentIdsRef.current.has(id))
     const [notificationId] = unsentIds
     if (!notificationId) return
@@ -25,13 +24,6 @@ const useMarkReadAfterDwell = (
         : {notificationId, status: 'READ'}
     })
   })
-  const isPageVisible = useIsPageVisible()
-  const unreadIdsKey = unreadIds.join('\n')
-  useEffect(() => {
-    if (!unreadIdsKey || !isPageVisible) return
-    const timeoutId = setTimeout(markUnsentRead, READ_DWELL_MS)
-    return () => clearTimeout(timeoutId)
-  }, [unreadIdsKey, isPageVisible, markUnsentRead])
 }
 
 export default useMarkReadAfterDwell

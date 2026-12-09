@@ -1,11 +1,9 @@
-import {Link} from '@tanstack/react-router'
 import {useState} from 'react'
 import useSetNotificationStatusMutation from '../../../mutations/useSetNotificationStatusMutation'
-import hrefOptions from '../../../routing/hrefOptions'
 import {Button} from '../../../ui/Button/Button'
 import {cn} from '../../../ui/cn'
-import focusOutlineClassName from '../../../ui/focusOutlineClassName'
 import type {NotificationContentAction} from '../content/NotificationContent'
+import PaneLinkButton from './PaneLinkButton'
 import paneActionButtonClassName from './paneActionButtonClassName'
 import paneButtonLabelWrapClassName from './paneButtonLabelWrapClassName'
 
@@ -20,19 +18,14 @@ const NotificationPaneAction = ({notificationId, action}: Props) => {
   const markClicked = () => {
     execute({variables: {notificationId, status: 'CLICKED'}})
   }
-  const labelWrapClassName = action.wrapLabel && paneButtonLabelWrapClassName
   if ('href' in action) {
     return (
-      <Button
-        asChild
-        variant='dialogPrimary'
-        size='md'
-        className={cn(focusOutlineClassName, labelWrapClassName)}
-      >
-        <Link {...hrefOptions(action.href)} preload={false} onClick={markClicked}>
-          {action.label}
-        </Link>
-      </Button>
+      <PaneLinkButton
+        label={action.label}
+        href={action.href}
+        onClick={markClicked}
+        wrapLabel={action.wrapLabel}
+      />
     )
   }
   return (
@@ -40,7 +33,7 @@ const NotificationPaneAction = ({notificationId, action}: Props) => {
       variant='dialogPrimary'
       size='md'
       aria-disabled={hasActed}
-      className={cn(paneActionButtonClassName, labelWrapClassName)}
+      className={cn(paneActionButtonClassName, action.wrapLabel && paneButtonLabelWrapClassName)}
       onClick={() => {
         if (hasActed) return
         setHasActed(true)
