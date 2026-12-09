@@ -15,6 +15,9 @@ const HistoryDetailPane = ({selection, selectedBurst, leftTeamNotificationIds}: 
   const {kind, id} = selection
   if (kind === 'meeting') return <PastMeetingPaneRoot key={id} timelineEventId={id} />
   if (kind === 'whatsNew') return <WhatsNewPaneRoot key={id} whatsNewEntryId={id} />
+  if (kind === 'thread') {
+    return <NotificationPaneNotFound key={id} message='That conversation was not found.' />
+  }
   if (leftTeamNotificationIds.has(id)) return <NotificationPaneNotFound key={id} />
   return <NotificationDetailPaneRoot key={id} notificationId={id} burst={selectedBurst} />
 }

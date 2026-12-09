@@ -434,6 +434,14 @@ test('?whatsNew= opens the What’s new pane', async () => {
   expect(container.textContent).not.toContain('That notification was not found.')
 })
 
+test('a selected conversation shows "That conversation was not found." in History', async () => {
+  mockHistory.shownHistory = historyWithEverything()
+  await renderAt('/notifications/history?thread=thread1')
+  expect(getPaneFrame().firstElementChild!.textContent).toBe('That conversation was not found.')
+  expect(getPane()).toBeNull()
+  expect(getSelectedRowIds()).toEqual([])
+})
+
 test('an event archived from its pane leaves the list while its pane stays', async () => {
   mockHistory.shownHistory = historyWithEverything()
   await renderAt('/notifications/history?meeting=event1')

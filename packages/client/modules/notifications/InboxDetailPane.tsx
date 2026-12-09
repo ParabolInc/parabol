@@ -1,36 +1,35 @@
 import type {NotificationBurst} from './groupNotificationBursts'
 import NotificationDetailPaneRoot from './pane/NotificationDetailPaneRoot'
 import NotificationPaneNotFound from './pane/NotificationPaneNotFound'
+import type {InboxSelection} from './support/getInboxSelection'
 import WhatsNewPaneRoot from './whatsNew/WhatsNewPaneRoot'
 
 interface Props {
-  selectedNotificationId: string | null
-  selectedWhatsNewEntryId: string | null
+  selection: InboxSelection
   selectedBurst: NotificationBurst | null
   leftTeamNotificationIds: ReadonlySet<string>
 }
 
-const InboxDetailPane = ({
-  selectedNotificationId,
-  selectedWhatsNewEntryId,
-  selectedBurst,
-  leftTeamNotificationIds
-}: Props) => {
-  if (selectedNotificationId) {
-    if (leftTeamNotificationIds.has(selectedNotificationId)) {
-      return <NotificationPaneNotFound key={selectedNotificationId} />
+const InboxDetailPane = ({selection, selectedBurst, leftTeamNotificationIds}: Props) => {
+  const {notificationId, whatsNewEntryId, supportThreadId} = selection
+  if (notificationId) {
+    if (leftTeamNotificationIds.has(notificationId)) {
+      return <NotificationPaneNotFound key={notificationId} />
     }
     return (
       <NotificationDetailPaneRoot
-        key={selectedNotificationId}
-        notificationId={selectedNotificationId}
+        key={notificationId}
+        notificationId={notificationId}
         burst={selectedBurst}
       />
     )
   }
-  if (selectedWhatsNewEntryId) {
+  if (whatsNewEntryId) {
+    return <WhatsNewPaneRoot key={whatsNewEntryId} whatsNewEntryId={whatsNewEntryId} />
+  }
+  if (supportThreadId) {
     return (
-      <WhatsNewPaneRoot key={selectedWhatsNewEntryId} whatsNewEntryId={selectedWhatsNewEntryId} />
+      <NotificationPaneNotFound key={supportThreadId} message='That conversation was not found.' />
     )
   }
   return null

@@ -400,6 +400,32 @@ test('?whatsNew= opens the What’s new pane on Inbox', async () => {
   expect(getPane()).toBeNull()
 })
 
+test('arrival leaves a selected conversation alone', async () => {
+  const {router} = await renderPage({isWide: true, initialEntry: '/notifications?thread=thread1'})
+  expect(router.state.location.search).toEqual({thread: 'thread1'})
+  expect(router.history.length).toBe(1)
+  expect(getPane()).toBeNull()
+  expect(mockPaneMounts).toEqual([])
+  expect(getRow('n2').getAttribute('aria-current')).toBeNull()
+})
+
+test('a selected conversation opens the detail column on a phone', async () => {
+  const {router} = await renderPage({isWide: false, initialEntry: '/notifications?thread=thread1'})
+  expect(getPaneColumn().classList.contains('hidden')).toBe(false)
+  expect(getListColumn().classList.contains('hidden')).toBe(true)
+  await goBackWithTheBackLink()
+  expect(router.state.location.href).toBe('/notifications')
+  expect(getListColumn().classList.contains('hidden')).toBe(false)
+  expect(getPaneColumn().classList.contains('hidden')).toBe(true)
+})
+
+test('a selected conversation shows "That conversation was not found." in Inbox', async () => {
+  await renderPage({isWide: true, initialEntry: '/notifications?thread=thread1'})
+  expect(getPaneColumn().textContent).toContain('That conversation was not found.')
+  expect(getPane()).toBeNull()
+  expect(mockWhatsNewPaneMounts).toEqual([])
+})
+
 test('the open notification reads as not found once the viewer leaves its team', async () => {
   const {router} = await renderPage({isWide: true})
   expect(getPane()!.getAttribute('data-pane')).toBe('n2')
@@ -1710,6 +1736,18 @@ describe('What’s new entries', () => {
     expect(router.state.location.search).toEqual({whatsNew: 'WhatsNew:olderEntry'})
     expect(router.history.length).toBe(1)
     expect(mockWhatsNewPaneMounts).toEqual(['WhatsNew:olderEntry', 'WhatsNew:olderEntry'])
+  })
+
+  test('selecting a What’s new card still writes whatsNew', async () => {
+    mockWhatsNew.entries = [unreadEntry]
+    const {router} = await renderPage({
+      isWide: false,
+      initialEntry: '/notifications?notification=n2'
+    })
+    await pressLetterKey('k')
+    expect(router.state.location.search).toEqual({whatsNew: 'WhatsNew:fixtureEntry'})
+    expect(mockWhatsNewPaneMounts).toEqual(['WhatsNew:fixtureEntry'])
+    expect(getPane()).toBeNull()
   })
 
   test('an unread entry shows the pick prompt, not caught up', async () => {

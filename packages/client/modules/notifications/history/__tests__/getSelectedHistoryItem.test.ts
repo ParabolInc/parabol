@@ -47,3 +47,20 @@ test('meeting wins over whatsNew', () => {
     id: 'e1'
   })
 })
+
+test('a conversation is selected by thread', () => {
+  expect(getSelectedHistoryItem('?thread=thread1')).toEqual({kind: 'thread', id: 'thread1'})
+  expect(getSelectedHistoryItem('?thread=')).toBeNull()
+})
+
+test('thread comes after notification, meeting and whatsNew', () => {
+  expect(getSelectedHistoryItem('?thread=thread1&notification=n1')).toEqual({
+    kind: 'notification',
+    id: 'n1'
+  })
+  expect(getSelectedHistoryItem('?thread=thread1&meeting=e1')).toEqual({kind: 'meeting', id: 'e1'})
+  expect(getSelectedHistoryItem('?thread=thread1&whatsNew=WhatsNew:embedBlocks')).toEqual({
+    kind: 'whatsNew',
+    id: 'WhatsNew:embedBlocks'
+  })
+})

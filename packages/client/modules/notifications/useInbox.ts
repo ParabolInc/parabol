@@ -4,6 +4,7 @@ import type {useInboxWhatsNew_viewer$key} from '../../__generated__/useInboxWhat
 import filterInboxNotifications, {type InboxFilters} from './filterInboxNotifications'
 import getInboxFilteredByLabel from './getInboxFilteredByLabel'
 import getInboxRowIds from './getInboxRowIds'
+import getInboxRowKindById, {type InboxRowKind} from './getInboxRowKindById'
 import getInboxSections, {type InboxSections} from './getInboxSections'
 import getNewestUnreadNotificationId from './getNewestUnreadNotificationId'
 import getScopeOptionsByKind from './getScopeOptionsByKind'
@@ -27,7 +28,7 @@ export interface InboxView {
   sections: InboxSections
   displayedNotifications: readonly InboxNotification[]
   rowIds: readonly string[]
-  whatsNewEntryIds: ReadonlySet<string>
+  rowKindById: ReadonlyMap<string, InboxRowKind>
   unreadWhatsNewEntryCount: number
   hasUnread: boolean
   leftTeamNotificationIds: ReadonlySet<string>
@@ -89,10 +90,7 @@ const useInbox = (
   )
   const displayedNotifications = useMemo(() => [...sections.unread, ...sections.read], [sections])
   const rowIds = useMemo(() => getInboxRowIds(sections), [sections])
-  const whatsNewEntryIds = useMemo(
-    () => new Set(whatsNewEntries.map(({id}) => id)),
-    [whatsNewEntries]
-  )
+  const rowKindById = useMemo(() => getInboxRowKindById(sections), [sections])
   const unreadWhatsNewEntryCount = whatsNewEntries.filter(({status}) => status === 'UNREAD').length
   const isFiltered = filters.query !== '' || filters.scope.kind !== 'all'
   return {
@@ -108,7 +106,7 @@ const useInbox = (
     sections,
     displayedNotifications,
     rowIds,
-    whatsNewEntryIds,
+    rowKindById,
     unreadWhatsNewEntryCount,
     hasUnread:
       getNewestUnreadNotificationId(notificationRows) !== null || unreadWhatsNewEntryCount > 0,
