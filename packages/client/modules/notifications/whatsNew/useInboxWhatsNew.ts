@@ -2,6 +2,8 @@ import graphql from 'babel-plugin-relay/macro'
 import {useMemo} from 'react'
 import {useFragment} from 'react-relay'
 import type {useInboxWhatsNew_viewer$key} from '../../../__generated__/useInboxWhatsNew_viewer.graphql'
+import type {WhatsNewCard_whatsNewEntry$key} from '../../../__generated__/WhatsNewCard_whatsNewEntry.graphql'
+import type {WhatsNewListRow_whatsNewEntry$key} from '../../../__generated__/WhatsNewListRow_whatsNewEntry.graphql'
 
 export interface InboxWhatsNewEntry {
   id: string
@@ -10,6 +12,7 @@ export interface InboxWhatsNewEntry {
   searchText: string
   scope: null
   burst: null
+  whatsNewEntryRef: WhatsNewCard_whatsNewEntry$key & WhatsNewListRow_whatsNewEntry$key
 }
 
 const useInboxWhatsNew = (viewerRef: useInboxWhatsNew_viewer$key): InboxWhatsNewEntry[] => {
@@ -23,6 +26,8 @@ const useInboxWhatsNew = (viewerRef: useInboxWhatsNew_viewer$key): InboxWhatsNew
           createdAt
           expiresAt
           readAt
+          ...WhatsNewCard_whatsNewEntry
+          ...WhatsNewListRow_whatsNewEntry
         }
       }
     `,
@@ -33,13 +38,14 @@ const useInboxWhatsNew = (viewerRef: useInboxWhatsNew_viewer$key): InboxWhatsNew
     return whatsNew
       .filter(({expiresAt}) => new Date(expiresAt).getTime() > now)
       .map(
-        ({id, title, body, createdAt, readAt}): InboxWhatsNewEntry => ({
-          id,
-          status: readAt ? 'READ' : 'UNREAD',
-          createdAt,
-          searchText: [title, ...body].join('\n'),
+        (whatsNewEntry): InboxWhatsNewEntry => ({
+          id: whatsNewEntry.id,
+          status: whatsNewEntry.readAt ? 'READ' : 'UNREAD',
+          createdAt: whatsNewEntry.createdAt,
+          searchText: [whatsNewEntry.title, ...whatsNewEntry.body].join('\n'),
           scope: null,
-          burst: null
+          burst: null,
+          whatsNewEntryRef: whatsNewEntry
         })
       )
   }, [whatsNew])

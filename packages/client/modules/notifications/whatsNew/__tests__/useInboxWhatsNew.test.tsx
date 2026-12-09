@@ -65,7 +65,8 @@ test('an unread entry is UNREAD and searchable by every paragraph', async () => 
       searchText:
         'Embed blocks in Pages\nPaste a link to see it inline.\nFigma, Loom and YouTube work today.',
       scope: null,
-      burst: null
+      burst: null,
+      whatsNewEntryRef: embedBlocksEntry
     }
   ])
 })

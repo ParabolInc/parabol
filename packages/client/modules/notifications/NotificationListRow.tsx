@@ -14,6 +14,7 @@ import getHistoryRowTime from './history/getHistoryRowTime'
 import NotificationAvatar from './NotificationAvatar'
 import NotificationRowMeta from './NotificationRowMeta'
 import notificationsPagePathByList from './notificationsPagePathByList'
+import unreadDotClassName from './unreadDotClassName'
 
 interface Props {
   notification: NotificationListRow_notification$key
@@ -68,12 +69,7 @@ const NotificationListRow = (props: Props) => {
             />
           </div>
           {isInbox && (
-            <div
-              className={cn(
-                'mt-1.5 size-2 shrink-0 rounded-full bg-rose-500',
-                !isUnread && 'invisible'
-              )}
-            />
+            <div className={cn('mt-1.5', unreadDotClassName, !isUnread && 'invisible')} />
           )}
         </Link>
       )}
