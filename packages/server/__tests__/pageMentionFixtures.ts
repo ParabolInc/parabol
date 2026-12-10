@@ -85,7 +85,7 @@ export const insertPageMention = async (
   return notificationId!
 }
 
-const pageMentionRowsOf = (userId: string, dbPageId: number) =>
+export const pageMentionRowsOf = (userId: string, dbPageId: number) =>
   getKysely()
     .selectFrom('Notification')
     .selectAll()

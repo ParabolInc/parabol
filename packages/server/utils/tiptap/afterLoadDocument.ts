@@ -7,6 +7,11 @@ import {Logger} from '../Logger'
 import {getUserIdFromTransaction} from './getUserIdFromTransaction'
 import {handleAddedPageLinks} from './handleAddedPageLinks'
 import {handleDeletedPageLinks} from './handleDeletedPageLinks'
+import {
+  collectAddedPageMentions,
+  startPageMentionTracking,
+  stopPageMentionTracking
+} from './pageMentionTracker'
 import {rehostExternalAssets} from './rehostExternalAssets'
 import {removeClientThinkingBlocks} from './removeClientThinkingBlocks'
 import {syncPageEmbeds} from './syncPageEmbeds'
@@ -37,6 +42,7 @@ export const afterLoadDocument: Extension['afterLoadDocument'] = async ({
       handleAddedPageLinks(e, pageId)
       handleDeletedPageLinks(e, pageId)
       rehostExternalAssets(e, pageId)
+      collectAddedPageMentions(e, documentName)
     })
   }
   root.observeDeep(rootObserver)
@@ -79,6 +85,7 @@ export const afterLoadDocument: Extension['afterLoadDocument'] = async ({
   }
   data.observeDeep(dataObserver)
 
+  startPageMentionTracking(documentName, document)
   documentObservers.set(documentName, {root: rootObserver, data: dataObserver})
 }
 
@@ -86,4 +93,5 @@ export const afterUnloadDocument: Extension['afterUnloadDocument'] = async ({doc
   // The Y.Doc is already destroyed by the time afterUnloadDocument fires,
   // so the observers are gone with it. We just need to clean up our tracking map.
   documentObservers.delete(documentName)
+  stopPageMentionTracking(documentName)
 }
