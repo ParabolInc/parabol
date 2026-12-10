@@ -144,6 +144,80 @@ test("a stranger, a staff member's own History, and a left org list none", async
   expect((await readHistory(leftCustomerId, {first: 10})).ids).toEqual([])
 })
 
+const supportScope = {supportThreads: true}
+
+test("a supportThreads scope keeps only the viewer's conversations, from every org, and pages them", async () => {
+  const [customerId, staffId] = await Promise.all([
+    insertSupportUser('SupportScopeCustomer'),
+    insertSupportUser('SupportScopeStaff')
+  ])
+  const firstOrgId = await insertSupportOrg([{userId: customerId}])
+  const secondOrgId = await insertSupportOrg([{userId: customerId}])
+  await insertNotification(customerId, at10)
+  const firstOrgThreadId = await seedThreadAt({orgId: firstOrgId, customerId, staffId}, at11)
+  const secondOrgThreadId = await seedThreadAt({orgId: secondOrgId, customerId, staffId}, at09)
+
+  expect((await readHistory(customerId, {first: 10, scope: supportScope})).ids).toEqual([
+    firstOrgThreadId,
+    secondOrgThreadId
+  ])
+  const firstPage = await readHistory(customerId, {first: 1, scope: supportScope})
+  expect(firstPage.ids).toEqual([firstOrgThreadId])
+  expect(firstPage.connection.pageInfo.hasNextPage).toBe(true)
+  const secondPage = await readHistory(customerId, {
+    first: 1,
+    after: firstPage.connection.pageInfo.endCursor,
+    scope: supportScope
+  })
+  expect(secondPage.ids).toEqual([secondOrgThreadId])
+  expect(secondPage.connection.pageInfo.hasNextPage).toBe(false)
+})
+
+test('a supportThreads scope lists none for a stranger, a staff member or a left org', async () => {
+  const [customerId, staffId, strangerId, leftCustomerId] = await Promise.all([
+    insertSupportUser('SupportScopeListed'),
+    insertSupportUser('SupportScopeListedStaff'),
+    insertSupportUser('SupportScopeStranger'),
+    insertSupportUser('SupportScopeLeft')
+  ])
+  const orgId = await insertSupportOrg([
+    {userId: customerId},
+    {userId: leftCustomerId, removedAt: new Date()}
+  ])
+  const threadId = await seedThreadAt({orgId, customerId, staffId}, at11)
+  await seedThreadAt({orgId, customerId: leftCustomerId, staffId}, at10)
+  await insertNotification(strangerId, at12)
+
+  const readSupportScope = (viewerId: string, rol: 'su' | null = null) =>
+    readHistory(viewerId, {first: 10, scope: supportScope}, rol)
+  expect((await readSupportScope(customerId)).ids).toEqual([threadId])
+  expect((await readSupportScope(strangerId)).ids).toEqual([])
+  expect((await readSupportScope(staffId, 'su')).ids).toEqual([])
+  expect((await readSupportScope(leftCustomerId)).ids).toEqual([])
+})
+
+test('a supportThreads scope with SUPPORT_CHAT_ENABLED unset lists nothing', async () => {
+  const participants = await seedParticipants()
+  await insertNotification(participants.customerId, at10)
+  await seedThreadAt(participants, at11)
+  delete process.env.SUPPORT_CHAT_ENABLED
+
+  expect(
+    (await readHistory(participants.customerId, {first: 10, scope: supportScope})).ids
+  ).toEqual([])
+})
+
+test('scope.supportThreads false is refused as bad input', async () => {
+  const participants = await seedParticipants()
+
+  await expect(
+    readHistory(participants.customerId, {first: 10, scope: {supportThreads: false}})
+  ).rejects.toMatchObject({
+    message: 'scope.supportThreads must be true',
+    extensions: {code: 'BAD_USER_INPUT'}
+  })
+})
+
 test('with SUPPORT_CHAT_ENABLED unset there are no conversations', async () => {
   const participants = await seedParticipants()
   const notificationId = await insertNotification(participants.customerId, at10)

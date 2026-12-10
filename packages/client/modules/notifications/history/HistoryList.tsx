@@ -17,6 +17,7 @@ interface Props {
   selectedId: string | null
   isWide: boolean
   isFiltered: boolean
+  isSupportScope: boolean
   isScopeLoaded: boolean
   onClearFilters: () => void
   onStatusChange: (statusText: string) => void
@@ -25,7 +26,7 @@ interface Props {
 const quietLineClassName = 'break-words p-6 text-center text-fg-secondary text-sm'
 
 const HistoryList = (props: Props) => {
-  const {historyRows, selectedId, isWide, isFiltered, isScopeLoaded} = props
+  const {historyRows, selectedId, isWide, isFiltered, isSupportScope, isScopeLoaded} = props
   const {onClearFilters, onStatusChange} = props
   const {rows, hasNext} = historyRows
   useRefreshInterval(MIN)
@@ -37,7 +38,13 @@ const HistoryList = (props: Props) => {
   const clearButtonRef = useFocusWhenLookingRunsOut(isLookingFurtherBack, hasNext, rows)
   const isEmpty = rows.length === 0
   const isDoneLooking = isExhausted || isCapped
-  const status = getHistoryStatus({isEmpty, isFiltered, isScopeLoaded, isDoneLooking})
+  const status = getHistoryStatus({
+    isEmpty,
+    isFiltered,
+    isSupportScope,
+    isScopeLoaded,
+    isDoneLooking
+  })
   const statusText = status ? HISTORY_STATUS_TEXT[status] : ''
   useEffect(() => {
     onStatusChange(statusText)

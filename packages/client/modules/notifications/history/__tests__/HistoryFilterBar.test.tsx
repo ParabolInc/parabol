@@ -52,6 +52,7 @@ let loadedRows: readonly HistoryRow[] = []
 let viewerTeamIds: ReadonlySet<string> = new Set()
 let newestPageOptions: readonly ScopeOption[] = []
 let isScopeLoaded = true
+let isSupportOffered = false
 const optionListeners = new Set<() => void>()
 
 const subscribeToOptions = (onChange: () => void) => {
@@ -70,6 +71,7 @@ const BarWithUrlFilters = () => {
       viewerTeamIds={viewerTeamIds}
       newestPageOptions={newestPageOptions}
       isScopeLoaded={isScopeLoaded}
+      isSupportOffered={isSupportOffered}
       allPillRef={allPillRef}
       onRefineScope={refineHistory}
       onSearchPages={onSearchPages}
@@ -94,6 +96,7 @@ beforeEach(() => {
   viewerTeamIds = new Set()
   newestPageOptions = []
   isScopeLoaded = true
+  isSupportOffered = false
   onSearchPages.mockClear()
   redirectMock.mockClear()
   container = document.createElement('div')
@@ -108,7 +111,13 @@ afterEach(async () => {
   })
   destroyTestRouters()
   document.body.replaceChildren()
+  Reflect.deleteProperty(happyWindow, '__ACTION__')
 })
+
+const setSupportChat = (isChatEnabled: boolean) => {
+  Object.assign(happyWindow, {__ACTION__: {SUPPORT_CHAT_ENABLED: isChatEnabled}})
+  isSupportOffered = isChatEnabled
+}
 
 const renderBar = async (initialEntry = '/notifications/history') => {
   const router = createTestRouter({
@@ -186,19 +195,19 @@ test('picking a team writes its id and shows its name; the X clears to All teams
   expect(getPickerLabel()).toBe('All teams')
 })
 
-test('with one organization, Organization filters by kind and has no picker', async () => {
+test('with one organization, Org filters by kind and has no picker', async () => {
   scopeOptionsByKind = optionsWithOneOrganization
   const {router} = await renderBar()
-  await settle(() => getPill('Organization').click())
+  await settle(() => getPill('Org').click())
   expect(router.state.location.search).toEqual({about: 'organization'})
-  expect(getPill('Organization').getAttribute('aria-pressed')).toBe('true')
+  expect(getPill('Org').getAttribute('aria-pressed')).toBe('true')
   expect(getPickerTrigger()).toBeNull()
   expect(getMenu()).toBeNull()
 })
 
-test('with two organizations, Organization opens a picker with both', async () => {
+test('with two organizations, Org opens a picker with both', async () => {
   await renderBar()
-  await settle(() => getPill('Organization').click())
+  await settle(() => getPill('Org').click())
   expect(getMenuItems().map(({textContent}) => textContent)).toEqual([
     'All organizations',
     'Acme',
@@ -343,4 +352,39 @@ test('a Page from the URL that a search leaves out keeps its name and is not hea
   expect(navigations).toEqual([initialEntry])
   expect(router.state.location.search).toEqual({about: 'page', pageId: 'p1'})
   expect(getPickerLabel()).toBe('Roadmap')
+})
+
+const getPillNames = () =>
+  Array.from(container.querySelectorAll<HTMLButtonElement>('[role=group] button')).map(
+    ({textContent}) => textContent
+  )
+
+test('with support chat off the pills are unchanged, and a Support URL shows everything', async () => {
+  setSupportChat(false)
+  await renderBar('/notifications/history?about=support')
+  expect(getPillNames()).toEqual(['All', 'Org', 'Team', 'Page'])
+  expect(getPill('All').getAttribute('aria-pressed')).toBe('true')
+})
+
+test('with support chat on, Support comes last, writes about=support and has no picker', async () => {
+  setSupportChat(true)
+  const {router} = await renderBar('/notifications/history?about=team&teamId=t1&supportThread=s1')
+  expect(getPillNames()).toEqual(['All', 'Org', 'Team', 'Page', 'Support'])
+  await settle(() => getPill('Support').click())
+  expect(router.state.location.search).toEqual({about: 'support', supportThread: 's1'})
+  expect(getPill('Support').getAttribute('aria-pressed')).toBe('true')
+  expect(getPill('All').getAttribute('aria-pressed')).toBe('false')
+  expect(getPickerTrigger()).toBeNull()
+  expect(getMenu()).toBeNull()
+  await settle(() => getPill('All').click())
+  expect(router.state.location.search).toEqual({supportThread: 's1'})
+})
+
+test('a Support URL keeps Support pressed on load, without a heal', async () => {
+  setSupportChat(true)
+  const initialEntry = '/notifications/history?about=support'
+  const {navigations} = await renderBar(initialEntry)
+  expect(getPill('Support').getAttribute('aria-pressed')).toBe('true')
+  expect(navigations).toEqual([initialEntry])
+  expect(redirectMock).not.toHaveBeenCalled()
 })

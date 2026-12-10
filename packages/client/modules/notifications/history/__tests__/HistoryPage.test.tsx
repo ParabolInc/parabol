@@ -157,14 +157,21 @@ jest.mock('../PastMeetingPaneRoot', () => ({
   }
 }))
 
-const viewerRef = {
+const viewer: {
+  unreadNotificationCount: number
+  organizations: {id: string; name: string}[]
+  historyTeams: {id: string; name: string; isArchived: boolean; isViewerOnTeam: boolean}[]
+  supportThreads: {id: string}[]
+} = {
   unreadNotificationCount: 3,
   organizations: [{id: 'o1', name: 'Acme'}],
   historyTeams: [
     {id: 'team1', name: 'C Team', isArchived: false, isViewerOnTeam: true},
     {id: 'team2', name: 'Ops', isArchived: false, isViewerOnTeam: true}
-  ]
-} as unknown as HistoryPage_viewer$key
+  ],
+  supportThreads: []
+}
+const viewerRef = viewer as unknown as HistoryPage_viewer$key
 const queryRef = {} as unknown as useHistoryRows_query$key & useHistoryPageSearch_query$key
 
 const subscribeToMockHistory = (onChange: () => void) => {
@@ -279,6 +286,8 @@ beforeEach(() => {
   mockHistory.pageOptions = []
   mockSearchPages.mockClear()
   mockMeetingPaneMounts.length = 0
+  viewer.supportThreads = []
+  Reflect.deleteProperty(happyWindow, '__ACTION__')
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -762,6 +771,52 @@ test('the filter bar sits under the header, above the list', async () => {
   expect(header!.querySelector('[role=tablist]')).not.toBeNull()
   expect(filterBar!.querySelector('[aria-label="Show items about"]')).not.toBeNull()
   expect(panel!.getAttribute('role')).toBe('tabpanel')
+})
+
+const getPillNames = () =>
+  Array.from(container.querySelectorAll('[aria-label="Show items about"] button')).map(
+    ({textContent}) => textContent
+  )
+
+const fourPills = ['All', 'Org', 'Team', 'Page']
+
+test.each([
+  {
+    case: 'chat on with a conversation shows it',
+    isChatEnabled: true,
+    supportThreads: [{id: 'supportThread:1'}],
+    pillNames: [...fourPills, 'Support']
+  },
+  {
+    case: 'chat on with no conversation hides it',
+    isChatEnabled: true,
+    supportThreads: [],
+    pillNames: fourPills
+  },
+  {
+    case: 'chat off with a conversation hides it',
+    isChatEnabled: false,
+    supportThreads: [{id: 'supportThread:1'}],
+    pillNames: fourPills
+  }
+])('the Support pill: $case', async ({isChatEnabled, supportThreads, pillNames}) => {
+  Object.assign(happyWindow, {__ACTION__: {SUPPORT_CHAT_ENABLED: isChatEnabled}})
+  viewer.supportThreads = supportThreads
+  await renderAt('/notifications/history')
+  expect(getPillNames()).toEqual(pillNames)
+})
+
+test('a Support URL with no conversation stays on Support, filtered, without a pill or a redirect', async () => {
+  Object.assign(happyWindow, {__ACTION__: {SUPPORT_CHAT_ENABLED: true}})
+  const {router} = await renderAt('/notifications/history?about=support')
+  expect(getPillNames()).toEqual(fourPills)
+  expect(router.state.location.search).toEqual({about: 'support'})
+  expect(getUrlScope('/notifications/history?about=support')).toEqual({supportThreads: true})
+  expect(
+    Array.from(container.querySelectorAll('button')).some(
+      ({textContent}) => textContent === 'Clear filters'
+    )
+  ).toBe(true)
 })
 
 test.each([

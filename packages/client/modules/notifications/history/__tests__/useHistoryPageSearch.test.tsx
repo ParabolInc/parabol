@@ -48,7 +48,8 @@ const makeRouteResult = (pages: ReturnType<typeof makePage>[]) => ({
     historyPages: pages,
     organizations: [],
     unreadNotificationCount: 0,
-    historyTeams: []
+    historyTeams: [],
+    supportThreads: []
   }
 })
 

@@ -145,9 +145,9 @@ test('pressing Page from a picked team drops the team and focuses the Page searc
   expect(document.activeElement).toBe(getMenuSearch())
 })
 
-test('pressing Organization opens the picker only with two or more organizations', async () => {
+test('pressing Org opens the picker only with two or more organizations', async () => {
   const {router} = await renderPanel()
-  await settle(() => getPill('Organization').click())
+  await settle(() => getPill('Org').click())
   expect(inboxWrites).toEqual([{scope: {kind: 'organization', id: null}}])
   expect(getMenu()!.getAttribute('aria-label')).toBe('Organizations')
   expect(getMenu()!.firstElementChild!.textContent).toBe('Your organizations')
@@ -166,9 +166,9 @@ test('pressing Organization opens the picker only with two or more organizations
   scopeOptionsByKind = optionsWithOneOrganization
   inboxWrites.length = 0
   await renderPanel()
-  await settle(() => getPill('Organization').click())
+  await settle(() => getPill('Org').click())
   expect(inboxWrites).toEqual([{scope: {kind: 'organization', id: null}}])
-  expect(getPill('Organization').getAttribute('aria-pressed')).toBe('true')
+  expect(getPill('Org').getAttribute('aria-pressed')).toBe('true')
   expect(getPickerTrigger()).toBeNull()
   expect(getMenu()).toBeNull()
 })
@@ -213,7 +213,7 @@ test('All clears the kind', async () => {
   expect(document.activeElement).toBe(allPill)
 })
 
-test('no picker under All or a one-organization Organization', async () => {
+test('no picker under All or a one-organization Org', async () => {
   scopeOptionsByKind = optionsWithOneOrganization
   await renderPanel()
   expect(getPill('All').getAttribute('aria-pressed')).toBe('true')
@@ -221,7 +221,7 @@ test('no picker under All or a one-organization Organization', async () => {
   await act(async () => root.unmount())
   root = createRoot(container)
   await renderPanel('/notifications?about=organization')
-  expect(getPill('Organization').getAttribute('aria-pressed')).toBe('true')
+  expect(getPill('Org').getAttribute('aria-pressed')).toBe('true')
   expect(getPickerTrigger()).toBeNull()
 })
 

@@ -1,6 +1,12 @@
 import getHistoryStatus, {HISTORY_STATUS_TEXT} from '../getHistoryStatus'
 
-const filteredAndEmpty = {isEmpty: true, isFiltered: true, isScopeLoaded: true, isDoneLooking: true}
+const filteredAndEmpty = {
+  isEmpty: true,
+  isFiltered: true,
+  isSupportScope: false,
+  isScopeLoaded: true,
+  isDoneLooking: true
+}
 
 test('an empty filtered list that is done looking, with its scope loaded, matches nothing', () => {
   expect(getHistoryStatus(filteredAndEmpty)).toBe('noMatch')
@@ -20,9 +26,17 @@ test('rows, or no filter, have no status', () => {
   expect(getHistoryStatus({...filteredAndEmpty, isFiltered: false})).toBeNull()
 })
 
-test('the two statuses have their own text', () => {
+test('an empty Support list that is done looking has no support conversations', () => {
+  expect(getHistoryStatus({...filteredAndEmpty, isSupportScope: true})).toBe('noSupportThreads')
+  expect(getHistoryStatus({...filteredAndEmpty, isSupportScope: true, isDoneLooking: false})).toBe(
+    'loading'
+  )
+})
+
+test('the statuses have their own text', () => {
   expect(HISTORY_STATUS_TEXT).toEqual({
     loading: 'Loading…',
-    noMatch: 'Nothing in History matches'
+    noMatch: 'Nothing in History matches',
+    noSupportThreads: 'No conversations with Parabol Support yet'
   })
 })

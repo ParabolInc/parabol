@@ -1,5 +1,5 @@
 """
-Which notifications to keep: those about these teams, these organizations or these Pages. Give exactly one
+Which notifications to keep: those about these teams, these organizations or these Pages, or, in history only, only support conversations. Give exactly one
 """
 input NotificationScopeInput @oneOf {
   """
@@ -16,4 +16,9 @@ input NotificationScopeInput @oneOf {
   Notifications about these Pages. At most 100
   """
   pageIds: [ID!]
+
+  """
+  For history only: just the viewer's support conversations, and no notifications. Give true. notificationList refuses it
+  """
+  supportThreads: Boolean
 }

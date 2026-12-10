@@ -305,6 +305,22 @@ test.each([0, 501])('first: %i is refused', async (first) => {
   })
 })
 
+test('scope.supportThreads is refused, since it applies to History only', async () => {
+  const viewer = await signUp()
+
+  const res = await sendPublic({
+    query: NOTIFICATION_LIST,
+    variables: {first: 10, scope: {supportThreads: true}},
+    cookie: viewer.cookie
+  })
+
+  expect(res.errors?.[0]).toMatchObject({
+    message: 'scope.supportThreads applies to history only',
+    extensions: {code: 'BAD_USER_INPUT'}
+  })
+  expect(res.data).toBeNull()
+})
+
 test.each([
   ['text', 'not a cursor'],
   ['empty', ''],

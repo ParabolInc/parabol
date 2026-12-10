@@ -38,6 +38,11 @@ export const notificationList: NonNullable<UserResolvers['notificationList']> = 
   }
   const afterCursor = decodeAfter(after)
   const scope = toNotificationScope(scopeInput)
+  if (scope && 'supportThreads' in scope) {
+    throw new GraphQLError('scope.supportThreads applies to history only', {
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
+  }
   const rowsPlusOne = await selectNotifications()
     .where('userId', '=', getUserId(authToken))
     .where(isNotificationVisible(authToken.tms))

@@ -10,6 +10,7 @@ interface Props {
   onRefineScope: (scope: ScopeFilterValue) => void
   onPickerQueryChange?: (kind: ScopeKind, query: string) => void
   pickerSearchMaxLengthByKind?: Partial<Record<ScopeKind, number>>
+  isSupportOffered?: boolean
   scopeFilterClassName?: string
   allPillRef?: Ref<HTMLButtonElement>
 }
@@ -21,14 +22,17 @@ interface OpenPicker {
 
 const ScopeFilterControls = (props: Props) => {
   const {scope, scopeOptionsByKind, onRefineScope, onPickerQueryChange} = props
-  const {pickerSearchMaxLengthByKind, scopeFilterClassName, allPillRef} = props
+  const {pickerSearchMaxLengthByKind, isSupportOffered, scopeFilterClassName, allPillRef} = props
   const [openPicker, setOpenPicker] = useState<OpenPicker | null>(null)
   const getPickerScope = (value: ScopeFilterValue) =>
-    value.kind !== 'all' && hasScopePicker(value.kind, scopeOptionsByKind[value.kind])
+    value.kind !== 'all' &&
+    value.kind !== 'support' &&
+    hasScopePicker(value.kind, scopeOptionsByKind[value.kind])
       ? value
       : null
-  const pickKind = (kind: ScopeKind | 'all') => {
-    const kindScope: ScopeFilterValue = kind === 'all' ? {kind} : {kind, id: null}
+  const pickKind = (kind: ScopeFilterValue['kind']) => {
+    const kindScope: ScopeFilterValue =
+      kind === 'all' || kind === 'support' ? {kind} : {kind, id: null}
     if (kind !== scope.kind) onRefineScope(kindScope)
     const pillPickerScope = getPickerScope(kindScope)
     setOpenPicker(pillPickerScope && {kind: pillPickerScope.kind, isFromPill: true})
@@ -39,6 +43,7 @@ const ScopeFilterControls = (props: Props) => {
       <ScopeFilter
         kind={scope.kind}
         onPickKind={pickKind}
+        isSupportOffered={isSupportOffered}
         className={scopeFilterClassName}
         allPillRef={allPillRef}
       />

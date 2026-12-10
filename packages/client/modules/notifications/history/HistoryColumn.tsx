@@ -20,7 +20,7 @@ interface Props {
 const HistoryColumn = (props: Props) => {
   const {historyRows, historyFilters, scopeOptionsByKind, unreadCount, selectedRowId, isWide} =
     props
-  const {scope, shownScope, isScopeLoaded, newestPageOptions} = historyFilters
+  const {scope, shownScope, isScopeLoaded, isSupportOffered, newestPageOptions} = historyFilters
   const {refineHistory, clearHistoryFilters, searchPages} = historyFilters
   const allPillRef = useRef<HTMLButtonElement>(null)
   const [statusText, setStatusText] = useState('')
@@ -40,6 +40,7 @@ const HistoryColumn = (props: Props) => {
         viewerTeamIds={historyRows.viewerTeamIds}
         newestPageOptions={newestPageOptions}
         isScopeLoaded={isScopeLoaded}
+        isSupportOffered={isSupportOffered}
         allPillRef={allPillRef}
         onRefineScope={refineHistory}
         onSearchPages={searchPages}
@@ -56,11 +57,12 @@ const HistoryColumn = (props: Props) => {
       >
         <div inert={!isScopeLoaded}>
           <HistoryList
-            key={shownScope.kind === 'all' ? 'all' : `${shownScope.kind}:${shownScope.id ?? ''}`}
+            key={'id' in shownScope ? `${shownScope.kind}:${shownScope.id ?? ''}` : shownScope.kind}
             historyRows={historyRows}
             selectedId={selectedRowId}
             isWide={isWide}
             isFiltered={shownScope.kind !== 'all'}
+            isSupportScope={shownScope.kind === 'support'}
             isScopeLoaded={isScopeLoaded}
             onClearFilters={clearFilters}
             onStatusChange={setStatusText}

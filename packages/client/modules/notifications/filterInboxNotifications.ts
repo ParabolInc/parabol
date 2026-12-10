@@ -16,7 +16,7 @@ export const isInScope = (
   scopeFilter: ScopeFilterValue
 ) => {
   if (scopeFilter.kind === 'all') return true
-  if (scope?.kind !== scopeFilter.kind) return false
+  if (scopeFilter.kind === 'support' || scope?.kind !== scopeFilter.kind) return false
   return scopeFilter.id === null || scope.option?.id === scopeFilter.id
 }
 

@@ -40,7 +40,7 @@ export interface InboxView {
 }
 
 const getPickedScopeName = ({scope}: InboxFilters, scopeOptionsByKind: ScopeOptionsByKind) =>
-  scope.kind === 'all'
+  scope.kind === 'all' || scope.kind === 'support'
     ? null
     : (scopeOptionsByKind[scope.kind].find(({id}) => id === scope.id)?.name ?? null)
 

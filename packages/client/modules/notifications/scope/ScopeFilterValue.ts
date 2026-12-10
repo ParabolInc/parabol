@@ -12,10 +12,13 @@ export interface ScopeOption {
 
 export type ScopeOptionsByKind = Record<ScopeKind, readonly ScopeOption[]>
 
-export type ScopeFilterValue = {kind: 'all'} | {kind: ScopeKind; id: string | null}
+export type ScopeFilterValue =
+  | {kind: 'all'}
+  | {kind: 'support'}
+  | {kind: ScopeKind; id: string | null}
 
 export interface ScopeFilterSearch {
-  about?: ScopeKind
+  about?: ScopeKind | 'support'
   orgId?: string
   teamId?: string
   pageId?: string

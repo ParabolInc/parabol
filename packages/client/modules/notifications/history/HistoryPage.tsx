@@ -37,6 +37,9 @@ const HistoryPage = ({queryRef, viewerRef, loadedScope}: Props) => {
           isArchived
           isViewerOnTeam
         }
+        supportThreads {
+          id
+        }
       }
     `,
     viewerRef
