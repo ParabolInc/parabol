@@ -158,6 +158,16 @@ const getNotificationFacets = (
             isSyncedBlock
           }
         }
+        ... on NotifyPageMentioned {
+          mentionAuthor: author {
+            preferredName
+          }
+          page {
+            id
+            title
+            isSyncedBlock
+          }
+        }
       }
     `,
     notificationRef

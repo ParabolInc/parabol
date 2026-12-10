@@ -16,10 +16,11 @@ interface Props {
   page: PagePreviewCard_page$key
   aside?: ReactNode
   dateText?: string
+  showsTitle?: boolean
   children?: ReactNode
 }
 
-const PagePreviewCard = ({page: pageRef, aside, dateText, children}: Props) => {
+const PagePreviewCard = ({page: pageRef, aside, dateText, showsTitle = true, children}: Props) => {
   const page = useFragment(
     graphql`
       fragment PagePreviewCard_page on Page {
@@ -43,9 +44,11 @@ const PagePreviewCard = ({page: pageRef, aside, dateText, children}: Props) => {
         <div className='flex shrink-0 items-center gap-1.5 empty:hidden'>{aside}</div>
       </div>
       <div className='px-5 py-4'>
-        <h4 className='m-0 font-semibold text-[22px] text-fg-primary leading-7'>
-          {getPageDisplayTitle(title, isSyncedBlock)}
-        </h4>
+        {showsTitle && (
+          <h4 className='m-0 font-semibold text-[22px] text-fg-primary leading-7'>
+            {getPageDisplayTitle(title, isSyncedBlock)}
+          </h4>
+        )}
         {children}
       </div>
       <div className='border-hairline border-t px-5 py-2 text-fg-muted text-xs'>

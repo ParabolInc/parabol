@@ -35,6 +35,8 @@ const getSearchableNames = (
       return [notification.ownerName, notification.page.title]
     case 'NotifyPageAccessRequested':
       return [notification.name, notification.email, notification.page.title]
+    case 'NotifyPageMentioned':
+      return [notification.mentionAuthor.preferredName, notification.page.title]
     default:
       return []
   }

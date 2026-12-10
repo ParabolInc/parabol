@@ -227,7 +227,7 @@ test('names the newest loaded notification’s time, counting types the page can
         {
           id: 'n1',
           status: 'UNREAD',
-          type: 'PAGE_MENTIONED',
+          type: 'MENTIONED',
           createdAt: '2026-12-03T10:00:00.123Z'
         },
         {

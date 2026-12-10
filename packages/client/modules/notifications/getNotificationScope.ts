@@ -31,7 +31,8 @@ const getNotificationScope = (
     case 'NotifyRequestToJoinOrg':
       return {kind: 'organization', option: null}
     case 'NotifyPageAccessGranted':
-    case 'NotifyPageAccessRequested': {
+    case 'NotifyPageAccessRequested':
+    case 'NotifyPageMentioned': {
       const {id, title, isSyncedBlock} = notification.page
       return {kind: 'page', option: {id, name: getPageDisplayTitle(title, isSyncedBlock)}}
     }

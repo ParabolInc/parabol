@@ -114,6 +114,15 @@ const scopeCases: {type: string; notification: object; scope: NotificationScope}
       page: {id: 'page:9', title: '', isSyncedBlock: false}
     },
     scope: {kind: 'page', option: {id: 'page:9', name: '<Untitled>'}}
+  },
+  {
+    type: 'PAGE_MENTIONED',
+    notification: {
+      __typename: 'NotifyPageMentioned',
+      mentionAuthor: {preferredName: 'Ana Lopez'},
+      page: {id: 'page:7', title: 'Roadmap', isSyncedBlock: false}
+    },
+    scope: {kind: 'page', option: {id: 'page:7', name: 'Roadmap'}}
   }
 ]
 
@@ -126,7 +135,7 @@ test('has one row for every type the Inbox shows', () => {
   expect(scopeCases).toHaveLength(SHOWN_NOTIFICATION_TYPES.size)
 })
 
-test.each(['NotifyPageAccessGranted', 'NotifyPageAccessRequested'])(
+test.each(['NotifyPageAccessGranted', 'NotifyPageAccessRequested', 'NotifyPageMentioned'])(
   '%s names an untitled synced block Synced block',
   (typename) => {
     const notification = {
@@ -139,6 +148,18 @@ test.each(['NotifyPageAccessGranted', 'NotifyPageAccessRequested'])(
     })
   }
 )
+
+test('a Page mention files under its Page', () => {
+  const pageMention = {
+    __typename: 'NotifyPageMentioned',
+    mentionAuthor: {preferredName: 'Ana Lopez'},
+    page: {id: 'page1', title: 'Roadmap', isSyncedBlock: false}
+  }
+  expect(getNotificationScope(toNotificationData(pageMention))).toEqual({
+    kind: 'page',
+    option: {id: 'page1', name: 'Roadmap'}
+  })
+})
 
 test('a type the page doesn’t show has no scope', () => {
   expect(getNotificationScope(toNotificationData({__typename: '%other'}))).toBeNull()

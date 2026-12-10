@@ -70,13 +70,15 @@ interface RenderCardOptions {
   loadPage?: jest.Mock
   aside?: ReactNode
   dateText?: string
+  showsTitle?: boolean
 }
 
 const renderCard = async ({
   page = q4PlanPage,
   loadPage = jest.fn(async () => null),
   aside = <span>Can edit</span>,
-  dateText
+  dateText,
+  showsTitle
 }: RenderCardOptions = {}) => {
   const router = createTestRouter({
     routes: {'/notifications': null, '/pages/$pageSlug': null},
@@ -86,6 +88,7 @@ const renderCard = async ({
           page={page as unknown as PagePreviewCard_page$key}
           aside={aside}
           dateText={dateText}
+          showsTitle={showsTitle}
         >
           <p>Excerpt slot</p>
         </PagePreviewCard>
@@ -132,6 +135,15 @@ test('draws the breadcrumb, the aside, the title and the excerpt slot', async ()
     expect.arrayContaining(['m-0', 'font-semibold', 'text-fg-primary'])
   )
   expect(title.nextElementSibling!.textContent).toBe('Excerpt slot')
+})
+
+test('showsTitle={false} leaves out the title and keeps the breadcrumb, the excerpt and the footer', async () => {
+  const {card, crumbRow, body, foot} = await renderCard({showsTitle: false})
+  expect(card.children).toHaveLength(3)
+  expect(body.querySelector('h4')).toBeNull()
+  expect(body.textContent).toBe('Excerpt slot')
+  expect(crumbRow.firstElementChild!.textContent).toBe('Alpha / Q4 plan')
+  expect(foot.textContent).toBe('Edited 2 days ago · Open page')
 })
 
 test('says when it was last edited and links to the Page without preloading', async () => {

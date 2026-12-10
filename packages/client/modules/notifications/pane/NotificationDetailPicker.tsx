@@ -9,6 +9,7 @@ import MeetingStageTimeLimitEndPane from './MeetingStageTimeLimitEndPane'
 import NotificationGenericPane from './NotificationGenericPane'
 import PageAccessGrantedPane from './PageAccessGrantedPane'
 import PageAccessRequestedPane from './PageAccessRequestedPane'
+import PageMentionedPane from './PageMentionedPane'
 import PaymentRejectedPane from './PaymentRejectedPane'
 import PromoteToBillingLeaderPane from './PromoteToBillingLeaderPane'
 import PromptToJoinOrgPane from './PromptToJoinOrgPane'
@@ -39,6 +40,7 @@ const NotificationDetailPicker = (props: Props) => {
         ...KickedOutPane_notification @alias
         ...PageAccessGrantedPane_notification @alias
         ...PageAccessRequestedPane_notification @alias
+        ...PageMentionedPane_notification @alias
         ...TaskInvolvesPane_notification @alias
         ...TeamInvitationPane_notification @alias
         ...PromptToJoinOrgPane_notification @alias
@@ -73,6 +75,7 @@ const NotificationDetailPicker = (props: Props) => {
     KickedOutPane_notification: kickedOut,
     PageAccessGrantedPane_notification: pageAccessGranted,
     PageAccessRequestedPane_notification: pageAccessRequested,
+    PageMentionedPane_notification: pageMentioned,
     TaskInvolvesPane_notification: taskInvolves,
     TeamInvitationPane_notification: teamInvitation,
     PromptToJoinOrgPane_notification: promptToJoinOrg,
@@ -92,6 +95,7 @@ const NotificationDetailPicker = (props: Props) => {
   if (kickedOut) return <KickedOutPane notification={kickedOut} viewer={viewer} burst={burst} />
   if (pageAccessGranted) return <PageAccessGrantedPane notification={pageAccessGranted} />
   if (pageAccessRequested) return <PageAccessRequestedPane notification={pageAccessRequested} />
+  if (pageMentioned) return <PageMentionedPane notification={pageMentioned} />
   if (taskInvolves) return <TaskInvolvesPane notification={taskInvolves} />
   if (teamInvitation) return <TeamInvitationPane notification={teamInvitation} viewer={viewer} />
   if (promptToJoinOrg) return <PromptToJoinOrgPane notification={promptToJoinOrg} />

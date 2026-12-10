@@ -47,6 +47,35 @@ test.each(['', null])('a synced block the viewer lost reads Synced block (title 
   expect(container.textContent).toBe('Synced block · You no longer have access to this Page')
 })
 
+test('a given message replaces the line after the title', () => {
+  act(() =>
+    root.render(
+      <PageNoAccessNotice
+        title='Roadmap'
+        isSyncedBlock={false}
+        message='Request access to read what Ana Lopez wrote.'
+      />
+    )
+  )
+  expect(container.textContent).toBe('Roadmap · Request access to read what Ana Lopez wrote.')
+  expect(container.textContent).not.toContain('You no longer have access to this Page')
+  expect(container.querySelector('b')!.textContent).toBe('Roadmap')
+})
+
+test.each([
+  {caseName: 'the default line', message: undefined},
+  {caseName: 'a given message', message: 'Request access to read what Ana Lopez wrote.'}
+])('keeps the text after the title in one text node with $caseName', ({message}) => {
+  act(() =>
+    root.render(<PageNoAccessNotice title='Roadmap' isSyncedBlock={false} message={message} />)
+  )
+  const textNodesBesideTitle = Array.from(container.querySelector('b')!.parentElement!.childNodes)
+    .filter((child) => child.nodeType === child.TEXT_NODE)
+    .map(({textContent}) => textContent)
+  expect(textNodesBesideTitle).toHaveLength(1)
+  expect(textNodesBesideTitle[0]).toMatch(/^ · \S/)
+})
+
 test('offers no way to ask for access', () => {
   renderNotice('Roadmap')
   expect(container.querySelector('button, a')).toBeNull()

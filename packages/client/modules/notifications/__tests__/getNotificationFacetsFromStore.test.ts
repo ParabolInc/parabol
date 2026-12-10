@@ -72,6 +72,20 @@ const pageAccessRequested = {
     }
   }
 }
+const pageMentioned = {
+  __typename: 'NotifyPageMentioned',
+  id: 'notification5',
+  type: 'PAGE_MENTIONED',
+  status: 'UNREAD',
+  createdAt,
+  mentionAuthor: {id: 'user5', preferredName: 'Ana Lopez', picture: ''},
+  page: {
+    id: 'page:7',
+    title: 'Q4 plan',
+    isSyncedBlock: false,
+    access: {viewer: 'viewer', public: null}
+  }
+}
 const paymentRejected = {
   __typename: 'NotifyPaymentRejected',
   id: 'notification4',
@@ -86,22 +100,26 @@ const notificationsInListOrder = [
   kickedOut,
   responseMentioned,
   pageAccessRequested,
+  pageMentioned,
   paymentRejected
 ]
 const searchTextsInListOrder = [
   'Dana Lee\nPlatform',
   'Lee Park\nDaily Standup\nC Team',
   'Riley Chen\nriley@acme.co\nRoadmap',
+  'Ana Lopez\nQ4 plan',
   'Acme'
 ]
 const scopesInListOrder = [
   {kind: 'team', option: {id: 'team2', name: 'Platform'}},
   {kind: 'team', option: {id: 'team1', name: 'C Team'}},
   {kind: 'page', option: {id: 'page:1', name: 'Roadmap'}},
+  {kind: 'page', option: {id: 'page:7', name: 'Q4 plan'}},
   {kind: 'organization', option: {id: 'org1', name: 'Acme'}}
 ]
 const burstCandidatesInListOrder = [
   {evictorId: 'user2', organizationId: 'org2', organizationName: 'Globex', teamName: 'Platform'},
+  null,
   null,
   null,
   null

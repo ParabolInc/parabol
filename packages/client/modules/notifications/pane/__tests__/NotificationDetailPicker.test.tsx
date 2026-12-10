@@ -60,6 +60,10 @@ jest.mock('../PageAccessRequestedPane', () => ({
   __esModule: true,
   default: () => 'Access-request pane'
 }))
+jest.mock('../PageMentionedPane', () => ({
+  __esModule: true,
+  default: () => 'Page mention pane'
+}))
 jest.mock('../TaskInvolvesPane', () => ({
   __esModule: true,
   default: () => 'Task pane'
@@ -276,6 +280,28 @@ test('picks the access-request pane for a Page access request, and the generic p
   expect(
     renderPickedPane({...unmatchedEarlierPanes, PageAccessRequestedPane_notification: null})
   ).toBe('Generic pane')
+})
+
+test('picks the Page mention pane for a Page mention, and the generic pane otherwise', () => {
+  const unmatchedEarlierPanes = {
+    MeetingStageTimeLimitEndPane_notification: null,
+    TeamHealthResponseDuePane_notification: null,
+    TeamArchivedPane_notification: null,
+    PromoteToBillingLeaderPane_notification: null,
+    PaymentRejectedPane_notification: null,
+    KickedOutPane_notification: null,
+    PageAccessGrantedPane_notification: null,
+    PageAccessRequestedPane_notification: null
+  }
+  expect(
+    renderPickedPane({
+      ...unmatchedEarlierPanes,
+      PageMentionedPane_notification: {page: {id: 'page:7'}}
+    })
+  ).toBe('Page mention pane')
+  expect(renderPickedPane({...unmatchedEarlierPanes, PageMentionedPane_notification: null})).toBe(
+    'Generic pane'
+  )
 })
 
 test('picks the task pane for a task notification, and the generic pane otherwise', () => {
