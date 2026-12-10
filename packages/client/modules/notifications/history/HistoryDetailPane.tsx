@@ -1,6 +1,7 @@
 import type {NotificationBurst} from '../groupNotificationBursts'
 import NotificationDetailPaneRoot from '../pane/NotificationDetailPaneRoot'
 import NotificationPaneNotFound from '../pane/NotificationPaneNotFound'
+import WhatsNewPaneRoot from '../whatsNew/WhatsNewPaneRoot'
 import type {SelectedHistoryItem} from './getSelectedHistoryItem'
 import PastMeetingPaneRoot from './PastMeetingPaneRoot'
 
@@ -13,9 +14,8 @@ interface Props {
 const HistoryDetailPane = ({selection, selectedBurst, leftTeamNotificationIds}: Props) => {
   const {kind, id} = selection
   if (kind === 'meeting') return <PastMeetingPaneRoot key={id} timelineEventId={id} />
-  if (kind === 'whatsNew' || leftTeamNotificationIds.has(id)) {
-    return <NotificationPaneNotFound key={id} />
-  }
+  if (kind === 'whatsNew') return <WhatsNewPaneRoot key={id} whatsNewEntryId={id} />
+  if (leftTeamNotificationIds.has(id)) return <NotificationPaneNotFound key={id} />
   return <NotificationDetailPaneRoot key={id} notificationId={id} burst={selectedBurst} />
 }
 

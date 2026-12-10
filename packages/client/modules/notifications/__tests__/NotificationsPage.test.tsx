@@ -25,6 +25,7 @@ import pressLetterKey from './pressLetterKey'
 
 const mockBreakpoint = {isWide: true, listeners: new Set<() => void>()}
 const mockPaneMounts: string[] = []
+const mockWhatsNewPaneMounts: string[] = []
 const mockPaneBurst = {latest: undefined as NotificationBurst | null | undefined}
 const mockInbox = {
   notifications: [] as InboxNotification[],
@@ -128,6 +129,15 @@ jest.mock('../pane/NotificationDetailPaneRoot', () => ({
     <MockPane {...props} />
   )
 }))
+jest.mock('../whatsNew/WhatsNewPaneRoot', () => ({
+  __esModule: true,
+  default: ({whatsNewEntryId}: {whatsNewEntryId: string}) => {
+    jest.requireActual('react').useEffect(() => {
+      mockWhatsNewPaneMounts.push(whatsNewEntryId)
+    }, [])
+    return <div data-whats-new-pane={whatsNewEntryId} />
+  }
+}))
 jest.mock('../../../mutations/useSetNotificationStatusMutation', () => ({
   __esModule: true,
   default: () => [(...args: unknown[]) => mockExecute(...args), false]
@@ -155,6 +165,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   mockPaneMounts.length = 0
+  mockWhatsNewPaneMounts.length = 0
   mockPaneBurst.latest = undefined
   mockPickPrompt.mounts = 0
   mockExecute.mockClear()
@@ -369,6 +380,16 @@ test('an open What’s new entry is not a bare arrival', async () => {
   expect(getPane()).toBeNull()
   expect(mockPaneMounts).toEqual([])
   expect(getRow('n2').getAttribute('aria-current')).toBeNull()
+})
+
+test('?whatsNew= opens the What’s new pane on Inbox', async () => {
+  await renderPage({isWide: false, initialEntry: '/notifications?whatsNew=WhatsNew:fixtureEntry'})
+  expect(mockWhatsNewPaneMounts).toEqual(['WhatsNew:fixtureEntry'])
+  const whatsNewPane = container.querySelector('[data-whats-new-pane]')!
+  expect(getPaneColumn().contains(whatsNewPane)).toBe(true)
+  expect(getPaneColumn().classList.contains('hidden')).toBe(false)
+  expect(getListColumn().classList.contains('hidden')).toBe(true)
+  expect(getPane()).toBeNull()
 })
 
 test('the open notification reads as not found once the viewer leaves its team', async () => {

@@ -129,6 +129,12 @@ jest.mock('../../pane/NotificationDetailPaneRoot', () => ({
     <div data-pane={notificationId} data-burst={burst?.notificationIds.join(',') ?? ''} />
   )
 }))
+jest.mock('../../whatsNew/WhatsNewPaneRoot', () => ({
+  __esModule: true,
+  default: ({whatsNewEntryId}: {whatsNewEntryId: string}) => (
+    <div data-whats-new-pane={whatsNewEntryId} />
+  )
+}))
 jest.mock('../PastMeetingPaneRoot', () => ({
   __esModule: true,
   default: ({timelineEventId}: {timelineEventId: string}) => {
@@ -402,6 +408,16 @@ test.each([
     expect(container.textContent).not.toContain('That meeting was not found.')
   }
 )
+
+test('?whatsNew= opens the What’s new pane', async () => {
+  mockHistory.shownHistory = historyWithEverything()
+  await renderAt('/notifications/history?whatsNew=WhatsNew:fixtureEntry')
+  const whatsNewPane = container.querySelector('[data-whats-new-pane]')!
+  expect(whatsNewPane.getAttribute('data-whats-new-pane')).toBe('WhatsNew:fixtureEntry')
+  expect(whatsNewPane.parentElement!.parentElement).toBe(getPaneColumn())
+  expect(getPane()).toBeNull()
+  expect(container.textContent).not.toContain('That notification was not found.')
+})
 
 test('an event archived from its pane leaves the list while its pane stays', async () => {
   mockHistory.shownHistory = historyWithEverything()

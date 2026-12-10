@@ -13,11 +13,7 @@ import type {NotificationBurst} from './groupNotificationBursts'
 import getHistoryRowTime from './history/getHistoryRowTime'
 import NotificationAvatar from './NotificationAvatar'
 import NotificationRowMeta from './NotificationRowMeta'
-
-const pagePathByList = {
-  inbox: '/notifications',
-  history: '/notifications/history'
-} as const
+import notificationsPagePathByList from './notificationsPagePathByList'
 
 interface Props {
   notification: NotificationListRow_notification$key
@@ -52,7 +48,7 @@ const NotificationListRow = (props: Props) => {
       {({avatar, message, place, action, resolvedLabel}) => (
         <Link
           id={getNotificationRowElementId(id)}
-          to={pagePathByList[list]}
+          to={notificationsPagePathByList[list]}
           search={(prev) => ({...prev, ...getSelectionSearch({kind: 'notification', id})})}
           replace={replace}
           aria-current={isSelected ? 'page' : undefined}
