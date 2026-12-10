@@ -38,6 +38,10 @@ const makeThread = (id: string, lastMessageAt: string) => ({
   status: 'open',
   isStaffStarted: id === newThreadId,
   lastMessageAt,
+  resolvedAt: null,
+  resolvedBy: null,
+  unreadCount: 0,
+  isStaffOnline: false,
   organization: {id: 'org1', name: 'Acme', picture: null, tier: 'starter', billingTier: 'starter'},
   startedBy: {name: 'Maya'},
   lastMessage: {id: `${id}:message`, author: {isStaff: id === newThreadId}}
@@ -60,8 +64,52 @@ const inboxPage = {
 const createdThread = {
   createSupportThread: {
     thread: makeThread(newThreadId, now),
-    user: {id: 'viewer', supportInbox: {openCount: 2, waitingOnUsCount: 0}}
+    user: {
+      id: 'viewer',
+      unreadNotificationCount: 0,
+      supportInbox: {openCount: 2, waitingOnUsCount: 0}
+    }
   }
+}
+
+const customerThreadId = 'supportThread:customer'
+const customerCreatedThread = {
+  createSupportThread: {
+    thread: makeThread(customerThreadId, now),
+    user: {id: 'viewer', unreadNotificationCount: 4, supportInbox: null}
+  }
+}
+
+const createViewerWithThreadList = (
+  response: typeof createdThread | typeof customerCreatedThread
+) => {
+  const environment = new Environment({
+    network: Network.create(async () => ({data: response})),
+    store: new Store(new RecordSource())
+  })
+  commitLocalUpdate(environment, (store) => {
+    const viewer = store.create('viewer', 'User')
+    viewer.setValue('viewer', 'id')
+    viewer.setValue(3, 'unreadNotificationCount')
+    const oldThread = store.create(oldThreadId, 'SupportThread')
+    viewer.setLinkedRecords([oldThread], 'supportThreads')
+    store.getRoot().setLinkedRecord(viewer, 'viewer')
+  })
+  return environment
+}
+
+const viewerThreadIds = (environment: Environment) => {
+  const threadIds: string[] = []
+  commitLocalUpdate(environment, (store) => {
+    store
+      .getRoot()
+      .getLinkedRecord('viewer')
+      ?.getLinkedRecords('supportThreads')
+      ?.forEach((thread) => {
+        if (thread) threadIds.push(thread.getDataID())
+      })
+  })
+  return threadIds
 }
 
 const edgeIds = (environment: Environment, filters: {filter: string; search: string | null}) => {
@@ -128,4 +176,43 @@ test('a new thread joins the top of the open, unsearched inbox, and only that on
   expect(edgeIds(environment, {filter: 'open', search: null})).toEqual([newThreadId, oldThreadId])
   expect(edgeIds(environment, {filter: 'open', search: 'acme'})).toEqual([oldThreadId])
   expect(fetchFn.mock.calls[0]![1]).toEqual({orgId: 'org1', content: '{}', isStaffStarted: true})
+})
+
+const renderCreateProbe = (environment: Environment) => {
+  let execute: ReturnType<typeof useCreateSupportThreadMutation>[0] | undefined
+  const Probe = () => {
+    ;[execute] = useCreateSupportThreadMutation()
+    return null
+  }
+  act(() =>
+    root.render(
+      <RelayEnvironmentProvider environment={environment}>
+        <Probe />
+      </RelayEnvironmentProvider>
+    )
+  )
+  return execute!
+}
+
+test('creating a thread adds it to viewer.supportThreads and stores the count', async () => {
+  const environment = createViewerWithThreadList(customerCreatedThread)
+  const execute = renderCreateProbe(environment)
+
+  await act(async () => {
+    execute({variables: {orgId: 'org1', content: '{}'}})
+  })
+
+  expect(viewerThreadIds(environment)).toEqual([oldThreadId, customerThreadId])
+  expect(environment.getStore().getSource().get('viewer')?.unreadNotificationCount).toBe(4)
+})
+
+test('a staff-started create leaves viewer.supportThreads alone', async () => {
+  const environment = createViewerWithThreadList(createdThread)
+  const execute = renderCreateProbe(environment)
+
+  await act(async () => {
+    execute({variables: {orgId: 'org1', content: '{}', isStaffStarted: true}})
+  })
+
+  expect(viewerThreadIds(environment)).toEqual([oldThreadId])
 })

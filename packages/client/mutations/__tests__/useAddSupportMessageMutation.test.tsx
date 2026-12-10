@@ -35,12 +35,20 @@ const addedNote = {
       status: 'open',
       isStaffStarted: false,
       lastMessageAt: createdAt,
+      resolvedAt: null,
+      resolvedBy: null,
+      unreadCount: 0,
+      isStaffOnline: true,
       organization: {id: 'o', name: 'Acme', picture: null, tier: 'team', billingTier: 'team'},
       startedBy: {name: 'Jo'},
       lastMessage: {id: 'm0', author: {isStaff: false}},
       messages: [{id: 'm', isInternal: true, createdAt, content: '{}', author: staffAuthor}]
     },
-    user: {id: 'u', supportInbox: {openCount: 3, waitingOnUsCount: 1}}
+    user: {
+      id: 'u',
+      unreadNotificationCount: 2,
+      supportInbox: {openCount: 3, waitingOnUsCount: 1}
+    }
   }
 }
 
@@ -99,6 +107,7 @@ test('a note sends isInternal, success runs onSuccess, and both kinds of error s
   expect(fetchFn.mock.calls[0]![1]).toEqual({threadId: 't', content: '{}', isInternal: true})
   expect(onSuccess).toHaveBeenCalledTimes(1)
   expect(emit).not.toHaveBeenCalled()
+  expect(environment.getStore().getSource().get('u')?.unreadNotificationCount).toBe(2)
 
   await sendNote()
   expect(onSuccess).toHaveBeenCalledTimes(1)

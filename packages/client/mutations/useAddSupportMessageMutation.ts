@@ -24,10 +24,40 @@ graphql`
   }
 `
 
+graphql`
+  fragment useAddSupportMessageMutation_notification on AddSupportMessagePayload {
+    thread {
+      id
+      status
+      subject
+      lastMessageAt
+      resolvedAt
+      resolvedBy {
+        userId
+        name
+      }
+      unreadCount
+      isStaffOnline
+      organization {
+        id
+        name
+      }
+      messages {
+        ...SupportMessageList_messages
+      }
+    }
+    user {
+      id
+      unreadNotificationCount
+    }
+  }
+`
+
 const mutation = graphql`
   mutation useAddSupportMessageMutation($threadId: ID!, $content: String!, $isInternal: Boolean) {
     addSupportMessage(threadId: $threadId, content: $content, isInternal: $isInternal) {
       ...useAddSupportMessageMutation_staffInbox @relay(mask: false)
+      ...useAddSupportMessageMutation_notification @relay(mask: false)
     }
   }
 `

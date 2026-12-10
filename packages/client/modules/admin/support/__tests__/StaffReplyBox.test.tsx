@@ -37,6 +37,10 @@ const addedReply = {
       status: 'open',
       isStaffStarted: false,
       lastMessageAt: createdAt,
+      resolvedAt: null,
+      resolvedBy: null,
+      unreadCount: 0,
+      isStaffOnline: true,
       organization: {id: 'o', name: 'Acme', picture: null, tier: 'team', billingTier: 'team'},
       startedBy: {name: 'Jo'},
       lastMessage: {id: 'm', author: {isStaff: true}},
@@ -50,7 +54,7 @@ const addedReply = {
         }
       ]
     },
-    user: {id: 'u', supportInbox: {openCount: 3, waitingOnUsCount: 0}}
+    user: {id: 'u', unreadNotificationCount: 0, supportInbox: {openCount: 3, waitingOnUsCount: 0}}
   }
 }
 

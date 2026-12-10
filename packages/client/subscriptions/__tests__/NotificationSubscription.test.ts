@@ -208,6 +208,116 @@ describe('NotificationSubscription', () => {
     expect(missingDataByFragment).toEqual(rowFragments.map(({name}) => [name, false]))
   })
 
+  describe('support conversations', () => {
+    const listedThreadId = 'supportThread:listed'
+    const supportThreadId = 'supportThread:a1'
+    const staffReplyAt = '2026-12-09T10:05:00.000'
+    const supportThread = {
+      id: supportThreadId,
+      status: 'open',
+      subject: 'Billing',
+      lastMessageAt: staffReplyAt,
+      resolvedAt: null,
+      resolvedBy: null,
+      unreadCount: 1,
+      isStaffOnline: true,
+      organization: {id: ownOrg.id, name: ownOrg.name}
+    }
+    const supportMembers = [
+      {userId: viewerId, name: 'Jo', picture: null, isStaff: false},
+      {userId: null, name: 'Maya', picture: null, isStaff: true}
+    ]
+    const countedUser = {id: viewerId, unreadNotificationCount: 2}
+
+    const seedViewerThreads = (atmosphere: Atmosphere) => {
+      commitLocalUpdate(atmosphere, (store) => {
+        const viewer = store.create(viewerId, 'User')
+        store.getRoot().setLinkedRecord(viewer, 'viewer')
+        viewer.setValue(1, 'unreadNotificationCount')
+        const listedThread = store.create(listedThreadId, 'SupportThread')
+        const thread = store.create(supportThreadId, 'SupportThread')
+        thread.setValue(0, 'unreadCount')
+        thread.setValue('2026-12-09T09:00:00.000', 'lastMessageAt')
+        viewer.setLinkedRecords([listedThread], 'supportThreads')
+      })
+    }
+
+    const viewerThreadIds = (atmosphere: Atmosphere) => {
+      const viewerThreads = atmosphere.getStore().getSource().get(viewerId)?.supportThreads as {
+        __refs: string[]
+      }
+      return viewerThreads.__refs
+    }
+
+    it("a staff reply event updates the thread and the viewer's unread count", () => {
+      const atmosphere = createTestAtmosphere({
+        notificationSubscription: {
+          fieldName: 'AddSupportMessagePayload',
+          AddSupportMessagePayload: {
+            thread: {
+              ...supportThread,
+              messages: [
+                {
+                  id: 'supportMessage:m2',
+                  isInternal: false,
+                  createdAt: staffReplyAt,
+                  content: '{}',
+                  author: {name: 'Maya', picture: null, isStaff: true}
+                }
+              ]
+            },
+            user: countedUser
+          }
+        }
+      })
+      seedViewerThreads(atmosphere)
+
+      NotificationSubscription(atmosphere, {}, {navigate: jest.fn()})
+
+      const records = atmosphere.getStore().getSource()
+      expect(records.get(supportThreadId)).toMatchObject({
+        unreadCount: 1,
+        lastMessageAt: staffReplyAt
+      })
+      expect(records.get(viewerId)?.unreadNotificationCount).toBe(2)
+      expect(viewerThreadIds(atmosphere)).toEqual([listedThreadId])
+    })
+
+    it('a staff-started thread event adds the thread to viewer.supportThreads once', () => {
+      const atmosphere = createTestAtmosphere({
+        notificationSubscription: {
+          fieldName: 'CreateSupportThreadPayload',
+          CreateSupportThreadPayload: {thread: supportThread, user: countedUser}
+        }
+      })
+      seedViewerThreads(atmosphere)
+
+      NotificationSubscription(atmosphere, {}, {navigate: jest.fn()})
+      NotificationSubscription(atmosphere, {}, {navigate: jest.fn()})
+
+      expect(viewerThreadIds(atmosphere)).toEqual([listedThreadId, supportThreadId])
+      expect(atmosphere.getStore().getSource().get(viewerId)?.unreadNotificationCount).toBe(2)
+    })
+
+    it('being added to a thread adds it to viewer.supportThreads', () => {
+      const atmosphere = createTestAtmosphere({
+        notificationSubscription: {
+          fieldName: 'AddSupportThreadMemberPayload',
+          AddSupportThreadMemberPayload: {
+            thread: {...supportThread, members: supportMembers},
+            user: countedUser
+          }
+        }
+      })
+      seedViewerThreads(atmosphere)
+
+      NotificationSubscription(atmosphere, {}, {navigate: jest.fn()})
+
+      expect(viewerThreadIds(atmosphere)).toEqual([listedThreadId, supportThreadId])
+      expect(atmosphere.getStore().getSource().get(viewerId)?.unreadNotificationCount).toBe(2)
+    })
+  })
+
   it('skips a payload the server could not resolve, so later store updates still apply', () => {
     const atmosphere = createTestAtmosphere({
       notificationSubscription: {

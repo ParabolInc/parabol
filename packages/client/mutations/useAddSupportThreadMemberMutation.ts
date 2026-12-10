@@ -13,10 +13,43 @@ graphql`
   }
 `
 
+graphql`
+  fragment useAddSupportThreadMemberMutation_notification on AddSupportThreadMemberPayload {
+    thread {
+      id
+      status
+      subject
+      lastMessageAt
+      resolvedAt
+      resolvedBy {
+        userId
+        name
+      }
+      unreadCount
+      isStaffOnline
+      organization {
+        id
+        name
+      }
+      members {
+        userId
+        name
+        picture
+        isStaff
+      }
+    }
+    user {
+      id
+      unreadNotificationCount
+    }
+  }
+`
+
 const mutation = graphql`
   mutation useAddSupportThreadMemberMutation($threadId: ID!, $userId: ID!) {
     addSupportThreadMember(threadId: $threadId, userId: $userId) {
       ...useAddSupportThreadMemberMutation_staffInbox @relay(mask: false)
+      ...useAddSupportThreadMemberMutation_notification @relay(mask: false)
     }
   }
 `

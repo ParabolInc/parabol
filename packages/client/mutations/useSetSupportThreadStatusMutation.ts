@@ -21,10 +21,37 @@ graphql`
   }
 `
 
+graphql`
+  fragment useSetSupportThreadStatusMutation_notification on SetSupportThreadStatusPayload {
+    thread {
+      id
+      status
+      subject
+      lastMessageAt
+      resolvedAt
+      resolvedBy {
+        userId
+        name
+      }
+      unreadCount
+      isStaffOnline
+      organization {
+        id
+        name
+      }
+    }
+    user {
+      id
+      unreadNotificationCount
+    }
+  }
+`
+
 const mutation = graphql`
   mutation useSetSupportThreadStatusMutation($threadId: ID!, $status: SupportThreadStatusEnum!) {
     setSupportThreadStatus(threadId: $threadId, status: $status) {
       ...useSetSupportThreadStatusMutation_staffInbox @relay(mask: false)
+      ...useSetSupportThreadStatusMutation_notification @relay(mask: false)
     }
   }
 `
