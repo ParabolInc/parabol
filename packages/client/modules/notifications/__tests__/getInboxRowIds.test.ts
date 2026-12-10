@@ -4,6 +4,7 @@ import makeInboxNotification from './makeInboxNotification'
 
 test('cards, then unread, then the merged Read rows', () => {
   const rowIds = getInboxRowIds({
+    pinned: [],
     whatsNew: [
       makeInboxWhatsNewEntry('WhatsNew:unreadEntry', 'UNREAD', {createdAt: '2026-12-01T10:00:00'})
     ],

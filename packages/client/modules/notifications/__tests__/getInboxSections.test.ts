@@ -1,4 +1,5 @@
 import getInboxSections from '../getInboxSections'
+import makeInboxSupportThread from '../support/__tests__/makeInboxSupportThread'
 import makeInboxWhatsNewEntry from '../whatsNew/__tests__/makeInboxWhatsNewEntry'
 import makeInboxNotification from './makeInboxNotification'
 
@@ -89,4 +90,69 @@ test('an entry from before the Read window stays a card while unread or held', (
     'WhatsNew:openedEntry'
   ])
   expect(sections.readWhatsNew).toEqual([])
+})
+
+describe('support conversations', () => {
+  const getPinnedIds = (
+    supportThreads: Parameters<typeof getInboxSections>[4],
+    heldUnreadIds: ReadonlySet<string> = new Set(),
+    selectedRowId: string | null = null
+  ) =>
+    getInboxSections([], heldUnreadIds, [], null, supportThreads, selectedRowId).pinned.map(
+      ({id}) => id
+    )
+
+  test('open conversations and resolved ones with unread messages are pinned, newest first', () => {
+    const supportThreads = [
+      makeInboxSupportThread('supportThread:newestOpen', {createdAt: '2026-12-08T11:00:00'}),
+      makeInboxSupportThread('supportThread:resolvedUnread', {
+        isOpen: false,
+        unreadCount: 2,
+        createdAt: '2026-12-07T11:00:00'
+      }),
+      makeInboxSupportThread('supportThread:olderOpen', {createdAt: '2026-12-01T11:00:00'})
+    ]
+    const sections = getInboxSections(
+      [makeInboxNotification('u1')],
+      new Set(),
+      [],
+      null,
+      supportThreads
+    )
+    expect(sections.pinned.map(({id}) => id)).toEqual([
+      'supportThread:newestOpen',
+      'supportThread:resolvedUnread',
+      'supportThread:olderOpen'
+    ])
+    expect(sections.unread.map(({id}) => id)).toEqual(['u1'])
+  })
+
+  test('a resolved, seen conversation is not in Inbox', () => {
+    const resolvedSeenThread = makeInboxSupportThread('supportThread:resolvedSeen', {
+      isOpen: false
+    })
+    const sections = getInboxSections([], new Set(), [], null, [resolvedSeenThread])
+    expect(sections.pinned).toEqual([])
+    expect(sections.read).toEqual([])
+    expect(sections.readWhatsNew).toEqual([])
+  })
+
+  test('a resolved conversation opened while unread stays pinned after it is seen', () => {
+    const seenThread = makeInboxSupportThread('supportThread:opened', {isOpen: false})
+    expect(getPinnedIds([seenThread], new Set(['supportThread:opened']))).toEqual([
+      'supportThread:opened'
+    ])
+  })
+
+  test('a selected conversation stays pinned after it is resolved', () => {
+    const resolvedThread = makeInboxSupportThread('supportThread:selected', {isOpen: false})
+    expect(getPinnedIds([resolvedThread], new Set(), 'supportThread:selected')).toEqual([
+      'supportThread:selected'
+    ])
+    expect(getPinnedIds([resolvedThread], new Set(), 'n1')).toEqual([])
+  })
+
+  test('a call without conversations has no Pinned section', () => {
+    expect(getInboxSections([makeInboxNotification('u1')], new Set()).pinned).toEqual([])
+  })
 })

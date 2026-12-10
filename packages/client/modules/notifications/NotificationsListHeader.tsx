@@ -21,6 +21,7 @@ const NotificationsListHeader = (props: Props) => {
   const {
     unreadNotificationCount,
     unreadWhatsNewEntryCount,
+    unreadSupportMessageCount,
     isFiltered,
     displayedNotifications,
     newestLoadedCreatedAt,
@@ -29,7 +30,7 @@ const NotificationsListHeader = (props: Props) => {
   const atmosphere = useAtmosphere()
   const hasUnreadToMark = isFiltered
     ? displayedNotifications.some(({status}) => status === 'UNREAD')
-    : unreadNotificationCount > unreadWhatsNewEntryCount
+    : unreadNotificationCount > unreadWhatsNewEntryCount + unreadSupportMessageCount
   const isMarkAllReadShown = hasUnreadToMark && !isImpersonationSession(atmosphere)
   const [hasUsedMarkAllRead, setHasUsedMarkAllRead] = useState(false)
   const isFocusHolderShown = isMarkAllReadShown || !hasUsedMarkAllRead

@@ -2,6 +2,7 @@ import useRefreshInterval from '../../hooks/useRefreshInterval'
 import {MIN} from '../../utils/date/relativeDate'
 import getInboxReadRows, {type InboxRow} from './getInboxReadRows'
 import getInboxResultsLabel from './getInboxResultsLabel'
+import getInboxRowIds from './getInboxRowIds'
 import type {InboxSections} from './getInboxSections'
 import getNotificationRowKey from './getNotificationRowKey'
 import InboxListRow from './InboxListRow'
@@ -9,6 +10,7 @@ import {INBOX_FIRST} from './inboxQueryVariables'
 import NotificationsListSection from './NotificationsListSection'
 import NotificationsNoMatch from './NotificationsNoMatch'
 import OlderItemsInHistoryLink from './OlderItemsInHistoryLink'
+import InboxPinnedSection from './support/InboxPinnedSection'
 import WhatsNewCard from './whatsNew/WhatsNewCard'
 
 interface Props {
@@ -27,7 +29,7 @@ const NotificationsList = (props: Props) => {
   const now = Date.now()
   const unreadCount = sections.unread.filter(({status}) => status === 'UNREAD').length
   const readRows = getInboxReadRows(sections)
-  const shownCount = sections.whatsNew.length + sections.unread.length + readRows.length
+  const shownCount = getInboxRowIds(sections).length
   const renderRows = (rows: readonly InboxRow[]) =>
     rows.map((inboxRow) => (
       <li key={getNotificationRowKey(inboxRow.row)}>
@@ -53,6 +55,7 @@ const NotificationsList = (props: Props) => {
         ) : (
           <p className='break-words p-6 text-center text-fg-secondary text-sm'>Nothing here yet</p>
         ))}
+      <InboxPinnedSection sections={sections} selectedId={selectedId} now={now} replace={isWide} />
       {sections.whatsNew.length > 0 && (
         <ul className='m-0 list-none p-0'>
           {sections.whatsNew.map((whatsNewEntry) => (

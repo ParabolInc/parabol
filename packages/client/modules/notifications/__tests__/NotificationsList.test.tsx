@@ -10,6 +10,7 @@ import sleep from '../../../utils/sleep'
 import getInboxRowIds from '../getInboxRowIds'
 import type {InboxSections} from '../getInboxSections'
 import NotificationsList from '../NotificationsList'
+import makeInboxSupportThread from '../support/__tests__/makeInboxSupportThread'
 import makeInboxWhatsNewEntry from '../whatsNew/__tests__/makeInboxWhatsNewEntry'
 import makeInboxNotification from './makeInboxNotification'
 
@@ -64,6 +65,24 @@ jest.mock('../whatsNew/WhatsNewListRow', () => ({
   __esModule: true,
   default: ({whatsNewEntry, isSelected}: WhatsNewListRowProps) => (
     <div data-row={whatsNewEntry.id} data-kind='entryRow' data-selected={String(isSelected)} />
+  )
+}))
+
+interface SupportThreadRowProps {
+  thread: {id: string}
+  isSelected: boolean
+  replace: boolean
+}
+
+jest.mock('../support/SupportThreadRow', () => ({
+  __esModule: true,
+  default: ({thread, isSelected, replace}: SupportThreadRowProps) => (
+    <div
+      data-row={thread.id}
+      data-kind='supportThread'
+      data-selected={String(isSelected)}
+      data-replace={String(replace)}
+    />
   )
 }))
 
@@ -145,7 +164,7 @@ const renderList = async ({
   initialEntry = '/notifications'
 }: RenderOptions) => {
   listProps = {
-    sections: {whatsNew: [], unread: [], read: [], readWhatsNew: [], ...sections},
+    sections: {pinned: [], whatsNew: [], unread: [], read: [], readWhatsNew: [], ...sections},
     selectedId,
     isWide,
     hasMoreThanCap,
@@ -476,7 +495,14 @@ test('a read entry sits in Read by its date', async () => {
 test('the rows appear in the J/K order', async () => {
   const rows = await renderList({sections: mergedReadSections})
   expect(getRowIds(rows)).toEqual(
-    getInboxRowIds({whatsNew: [], unread: [], read: [], readWhatsNew: [], ...mergedReadSections})
+    getInboxRowIds({
+      pinned: [],
+      whatsNew: [],
+      unread: [],
+      read: [],
+      readWhatsNew: [],
+      ...mergedReadSections
+    })
   )
 })
 
@@ -505,4 +531,60 @@ test('the results label counts a matching entry', async () => {
   })
   expect(getResultsStatus().textContent).toBe('3 results for “Embed”')
   expect(container.textContent).not.toContain('Nothing in Inbox matches')
+})
+
+describe('support conversations', () => {
+  const pinnedSections: Partial<InboxSections> = {
+    ...unreadAndReadSections,
+    pinned: [
+      makeInboxSupportThread('supportThread:open', {unreadCount: 2}),
+      makeInboxSupportThread('supportThread:seen')
+    ],
+    whatsNew: [makeInboxWhatsNewEntry('WhatsNew:unreadEntry')]
+  }
+
+  test('Pinned comes first, then the What’s new cards, Unread and Read, in J/K order', async () => {
+    const rows = await renderList({
+      sections: pinnedSections,
+      selectedId: 'supportThread:seen',
+      isWide: true
+    })
+    expect(getRowIds(rows)).toEqual([
+      'supportThread:open',
+      'supportThread:seen',
+      'WhatsNew:unreadEntry',
+      'n1',
+      'n2',
+      'n3'
+    ])
+    expect(getRowIds(rows)).toEqual(
+      getInboxRowIds({
+        pinned: [],
+        whatsNew: [],
+        readWhatsNew: [],
+        unread: [],
+        read: [],
+        ...pinnedSections
+      })
+    )
+    expect(getHeadingTexts()).toEqual(['Pinned', 'Unread · 2', 'Read · last 30 days'])
+    const [pinnedHeading] = getHeadings()
+    expect(getLists()[0]!.getAttribute('aria-labelledby')).toBe(pinnedHeading!.id)
+    expect(rows.slice(0, 2).map((row) => row.dataset.kind)).toEqual([
+      'supportThread',
+      'supportThread'
+    ])
+    expect(rows.slice(0, 2).map((row) => row.dataset.selected)).toEqual(['false', 'true'])
+    expect(rows.slice(0, 2).map((row) => row.dataset.replace)).toEqual(['true', 'true'])
+  })
+
+  test('an Inbox with only a conversation is not empty, and the results label counts it', async () => {
+    const rows = await renderList({
+      sections: {pinned: [makeInboxSupportThread('supportThread:open')]},
+      query: 'trial'
+    })
+    expect(getRowIds(rows)).toEqual(['supportThread:open'])
+    expect(container.textContent).not.toContain('Nothing in Inbox matches')
+    expect(getResultsStatus().textContent).toBe('1 result for “trial”')
+  })
 })

@@ -19,6 +19,8 @@ import type {NotificationBurst} from '../groupNotificationBursts'
 import keepNotificationsArrival from '../keepNotificationsArrival'
 import NotificationsPage from '../NotificationsPage'
 import useMarkReadAfterDwell, {READ_DWELL_MS} from '../pane/useMarkReadAfterDwell'
+import makeInboxSupportThread from '../support/__tests__/makeInboxSupportThread'
+import type {InboxSupportThread} from '../support/useInboxSupportThreads'
 import type {InboxNotification} from '../useInboxNotifications'
 import makeInboxWhatsNewEntry from '../whatsNew/__tests__/makeInboxWhatsNewEntry'
 import type {InboxWhatsNewEntry} from '../whatsNew/useInboxWhatsNew'
@@ -37,6 +39,7 @@ const mockInbox = {
 }
 const mockPickPrompt = {mounts: 0}
 const mockWhatsNew = {entries: [] as InboxWhatsNewEntry[]}
+const mockSupport = {threads: [] as InboxSupportThread[], unreadMessageCount: 0}
 const mockExecute = jest.fn()
 const scrollIntoViewMock = jest.fn()
 const originalScrollIntoView = HTMLElement.prototype.scrollIntoView
@@ -92,7 +95,9 @@ jest.mock('../useInboxNotifications', () => ({
     )
     return {
       notifications,
-      unreadNotificationCount: notifications.filter(({status}) => status === 'UNREAD').length,
+      unreadNotificationCount:
+        notifications.filter(({status}) => status === 'UNREAD').length +
+        mockSupport.unreadMessageCount,
       viewerTeamIds: mockInbox.viewerTeamIds,
       leftTeamNotificationIds: mockInbox.leftTeamNotificationIds,
       hasMoreThanCap: false,
@@ -103,6 +108,10 @@ jest.mock('../useInboxNotifications', () => ({
 jest.mock('../whatsNew/useInboxWhatsNew', () => ({
   __esModule: true,
   default: () => mockWhatsNew.entries
+}))
+jest.mock('../support/useInboxSupportThreads', () => ({
+  __esModule: true,
+  default: () => mockSupport.threads
 }))
 jest.mock('../../../hooks/useBreakpoint', () => ({
   __esModule: true,
@@ -1787,5 +1796,75 @@ describe('What’s new entries', () => {
     expect(router.history.length).toBe(1)
     expect(mockWhatsNewPaneMounts).toEqual([])
     expect(getPane()).toBeNull()
+  })
+})
+
+describe('support conversations', () => {
+  const unreadConversation = makeInboxSupportThread('supportThread1', {
+    unreadCount: 2,
+    searchText: 'Trial extension\nDone. Your trial is extended to Dec 14.\nMaya\nAcme'
+  })
+  const getSupportThreadPane = () => container.querySelector('[data-support-thread-pane]')
+
+  afterEach(() => {
+    mockSupport.threads = []
+    mockSupport.unreadMessageCount = 0
+    mockWhatsNew.entries = []
+  })
+
+  test('the pick prompt, not caught-up, while a conversation is unread', async () => {
+    mockSupport.threads = [unreadConversation]
+    mockSupport.unreadMessageCount = 2
+    await renderPage({isWide: true, notifications: readNotifications})
+    expect(getPaneColumn().contains(getPickPrompt())).toBe(true)
+    expect(getCaughtUpHeading()).toBeUndefined()
+  })
+
+  test('arrival never opens a conversation', async () => {
+    mockSupport.threads = [unreadConversation]
+    mockSupport.unreadMessageCount = 2
+    const {router} = await renderPage({isWide: true, notifications: readNotifications})
+    expect(router.state.location.href).toBe('/notifications')
+    expect(router.history.length).toBe(1)
+    expect(getSupportThreadPane()).toBeNull()
+    expect(getRow('supportThread1').getAttribute('aria-current')).toBeNull()
+  })
+
+  test('Mark all read hides when only conversations and entries are unread, and never sends a conversation id', async () => {
+    mockSupport.threads = [unreadConversation]
+    mockSupport.unreadMessageCount = 2
+    mockWhatsNew.entries = [makeInboxWhatsNewEntry('WhatsNew:fixtureEntry', 'UNREAD')]
+    await renderPage({isWide: false, notifications: readNotifications})
+    expect(getRowIds()).toContain('supportThread1')
+    expect(getMarkAllReadButton()).toBeUndefined()
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    const {router} = await renderPage({
+      isWide: false,
+      notifications: [makeNotification('n9', 'UNREAD', 'Maya trial notes'), ...readNotifications]
+    })
+    await searchInbox(router, 'trial')
+    expect(getRowIds()).toEqual(['supportThread1', 'n9'])
+    await clickAndSettle(getMarkAllReadButton()!)
+    const markAllReadCalls = mockExecute.mock.calls.filter(
+      ([{variables}]) => 'notificationIds' in variables
+    )
+    expect(markAllReadCalls).toHaveLength(1)
+    expect(markAllReadCalls[0]![0].variables).toEqual({notificationIds: ['n9'], status: 'READ'})
+  })
+
+  test('J and K move between a pinned conversation and the notifications', async () => {
+    mockSupport.threads = [unreadConversation]
+    const {router} = await renderPage({
+      isWide: false,
+      initialEntry: '/notifications?supportThread=supportThread1'
+    })
+    expect(getSupportThreadPane()!.getAttribute('data-support-thread-pane')).toBe('supportThread1')
+    expect(getRow('supportThread1').getAttribute('aria-current')).toBe('page')
+    await pressLetterKey('j')
+    expect(router.state.location.search).toEqual({notification: 'n2'})
+    await pressLetterKey('k')
+    expect(router.state.location.search).toEqual({supportThread: 'supportThread1'})
+    expect(router.history.length).toBe(1)
   })
 })

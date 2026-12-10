@@ -139,6 +139,7 @@ const loadPage = (environment: Environment, notifications: {id: string}[]) =>
       unreadNotificationCount: notifications.length,
       teams: [],
       whatsNew: [],
+      supportThreads: [],
       notificationList: {
         edges: notifications.map((node) => ({cursor: node.id, node})),
         pageInfo: {hasNextPage: false, endCursor: null}

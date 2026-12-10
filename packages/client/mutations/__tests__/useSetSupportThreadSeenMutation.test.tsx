@@ -44,7 +44,8 @@ const markedSeenPayload = {
         plaintextContent: 'Done.',
         author: {name: 'Maya', isStaff: true}
       },
-      members: [{name: 'Maya', isStaff: true}]
+      members: [{name: 'Maya', isStaff: true}],
+      typingAuthors: []
     },
     user: {id: viewerId, unreadNotificationCount: 1}
   }

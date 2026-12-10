@@ -69,11 +69,12 @@ const makeInbox = (
   scopeOptionsByKind: {organization: [], team: [], page: []},
   refineInbox: jest.fn(),
   clearInboxFilters: jest.fn(),
-  sections: {whatsNew: [], unread: displayedNotifications, read: [], readWhatsNew: []},
+  sections: {pinned: [], whatsNew: [], unread: displayedNotifications, read: [], readWhatsNew: []},
   displayedNotifications,
   rowIds: displayedNotifications.map(({id}) => id),
   rowKindById: new Map(),
   unreadWhatsNewEntryCount: 0,
+  unreadSupportMessageCount: 0,
   hasUnread: unreadNotificationCount > 0,
   leftTeamNotificationIds: new Set(),
   hasMoreThanCap: false,
@@ -287,5 +288,15 @@ test('Mark all read hides when only What’s new entries are unread', async () =
 
 test('shows when a notification is unread beside an entry', async () => {
   await renderHeader({...makeInbox(2), unreadWhatsNewEntryCount: 1})
+  expect(getMarkAllReadButton()).toBeDefined()
+})
+
+test('Mark all read hides when only conversations and entries are unread', async () => {
+  await renderHeader({...makeInbox(5), unreadWhatsNewEntryCount: 1, unreadSupportMessageCount: 4})
+  expect(getMarkAllReadButton()).toBeUndefined()
+})
+
+test('Mark all read shows when a notification is unread beside a conversation', async () => {
+  await renderHeader({...makeInbox(3), unreadSupportMessageCount: 2})
   expect(getMarkAllReadButton()).toBeDefined()
 })
