@@ -2,12 +2,11 @@ import {useEffect} from 'react'
 import useRefreshInterval from '../../../hooks/useRefreshInterval'
 import {MIN} from '../../../utils/date/relativeDate'
 import getNotificationRowKey from '../getNotificationRowKey'
-import NotificationListRow from '../NotificationListRow'
 import NotificationsListSection from '../NotificationsListSection'
 import getHistorySections from './getHistorySections'
 import getHistoryStatus, {HISTORY_STATUS_TEXT} from './getHistoryStatus'
 import HistoryListFooter from './HistoryListFooter'
-import HistoryMeetingRow from './HistoryMeetingRow'
+import HistoryListRow from './HistoryListRow'
 import useCappedHistoryLoad from './useCappedHistoryLoad'
 import useFocusFirstNewHistoryRow from './useFocusFirstNewHistoryRow'
 import useFocusWhenLookingRunsOut from './useFocusWhenLookingRunsOut'
@@ -54,23 +53,12 @@ const HistoryList = (props: Props) => {
         <NotificationsListSection key={key} heading={label}>
           {sectionRows.map((row) => (
             <li key={getNotificationRowKey(row)}>
-              {row.kind === 'meeting' ? (
-                <HistoryMeetingRow
-                  timelineEvent={row.timelineEventRef}
-                  isSelected={row.id === selectedId}
-                  now={now}
-                  replace={isWide}
-                />
-              ) : (
-                <NotificationListRow
-                  notification={row.notificationRef}
-                  isSelected={row.id === selectedId}
-                  now={now}
-                  replace={isWide}
-                  burst={row.burst}
-                  list='history'
-                />
-              )}
+              <HistoryListRow
+                row={row}
+                isSelected={row.id === selectedId}
+                now={now}
+                replace={isWide}
+              />
             </li>
           ))}
         </NotificationsListSection>

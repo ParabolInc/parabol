@@ -17,6 +17,7 @@ import HistoryListPaginationQuery, {
 } from '../../../../__generated__/HistoryListPaginationQuery.graphql'
 import type {useHistoryRows_query$key} from '../../../../__generated__/useHistoryRows_query.graphql'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
+import {isInScope} from '../../filterInboxNotifications'
 import useHistoryRows from '../useHistoryRows'
 
 jest.mock('babel-plugin-relay/macro', () => ({
@@ -85,6 +86,13 @@ const makeResponseMentioned = (id: string, createdAt: string, teamId: string) =>
     name: 'Daily Standup',
     team: {id: teamId, name: 'Other Team'}
   }
+})
+
+const makeWhatsNewEntry = (id: string, createdAt: string) => ({
+  __typename: 'WhatsNewEntry',
+  id,
+  createdAt,
+  title: 'Embed blocks'
 })
 
 const retroEvent = makeRetroEvent('event1', '2026-12-03T10:00:00.000Z', true)
@@ -304,4 +312,43 @@ test('keeps a meeting whose team did not resolve, with no scope option', async (
   expect(meetingRows.map(({id, scope}) => ({id, scope}))).toEqual([
     {id: 'event3', scope: {kind: 'team', option: null}}
   ])
+})
+
+const whatsNewEntry = makeWhatsNewEntry('WhatsNew:fixtureEntry', '2026-12-03T09:30:00.000Z')
+
+test('a What’s new entry becomes a whatsNew row in its place', async () => {
+  const environment = createEnvironment()
+  seedFirstPage(environment, [retroEvent, whatsNewEntry, removalFromDesign])
+  await renderHistory(environment)
+  expect(historyRowsResult.rows.map(({kind, id}) => [kind, id])).toEqual([
+    ['meeting', 'event1'],
+    ['whatsNew', 'WhatsNew:fixtureEntry'],
+    ['notification', 'kicked1']
+  ])
+  const whatsNewRows = historyRowsResult.rows.flatMap((row) =>
+    row.kind === 'whatsNew' ? [row] : []
+  )
+  expect(
+    whatsNewRows.map(({createdAt, scope, burstCandidate, burst}) => ({
+      createdAt,
+      scope,
+      burstCandidate,
+      burst
+    }))
+  ).toEqual([{createdAt: whatsNewEntry.createdAt, scope: null, burstCandidate: null, burst: null}])
+})
+
+test('a kind filter with no id drops it', async () => {
+  const environment = createEnvironment()
+  seedFirstPage(environment, [retroEvent, whatsNewEntry, removalFromDesign])
+  await renderHistory(environment)
+  const {rows} = historyRowsResult
+  expect(rows.map(({id}) => id)).toContain('WhatsNew:fixtureEntry')
+  for (const kind of ['organization', 'team', 'page'] as const) {
+    const keptIds = rows.filter((row) => isInScope(row, {kind, id: null})).map(({id}) => id)
+    expect(keptIds).not.toContain('WhatsNew:fixtureEntry')
+  }
+  expect(rows.filter((row) => isInScope(row, {kind: 'all'})).map(({id}) => id)).toContain(
+    'WhatsNew:fixtureEntry'
+  )
 })
