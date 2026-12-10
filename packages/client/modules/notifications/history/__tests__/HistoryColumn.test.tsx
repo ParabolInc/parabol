@@ -78,6 +78,7 @@ const renderColumn = async ({
       scope: shownScope,
       shownScope,
       isScopeLoaded,
+      isSupportOffered: false,
       newestPageOptions: [],
       refineHistory: () => {},
       clearHistoryFilters: () => {},

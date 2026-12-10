@@ -4,7 +4,6 @@ import {parseSearch} from '../../../routing/searchParams'
 import getEffectiveScopeFilter from '../scope/getEffectiveScopeFilter'
 import ScopeFilterControls from '../scope/ScopeFilterControls'
 import type {ScopeFilterValue, ScopeOption, ScopeOptionsByKind} from '../scope/ScopeFilterValue'
-import isSupportChatOn from '../support/isSupportChatOn'
 import useNotificationsSearchStr from '../useNotificationsSearchStr'
 import getHistoryPickerOptions, {type HistoryPickedOption} from './getHistoryPickerOptions'
 import getRefinedHistorySearch from './getRefinedHistorySearch'
@@ -18,6 +17,7 @@ interface Props {
   viewerTeamIds: ReadonlySet<string>
   newestPageOptions: readonly ScopeOption[]
   isScopeLoaded: boolean
+  isSupportOffered: boolean
   allPillRef: Ref<HTMLButtonElement>
   onRefineScope: (scope: ScopeFilterValue) => void
   onSearchPages: (query: string) => void
@@ -25,7 +25,7 @@ interface Props {
 
 const HistoryFilterBar = (props: Props) => {
   const {scope, scopeOptionsByKind, rows, viewerTeamIds, isScopeLoaded, allPillRef} = props
-  const {newestPageOptions, onRefineScope, onSearchPages} = props
+  const {newestPageOptions, isSupportOffered, onRefineScope, onSearchPages} = props
   const [lastPickedOption, setLastPickedOption] = useState<HistoryPickedOption | null>(null)
   const searchStr = useNotificationsSearchStr('/notifications/history')
   const shownOptionsByKind = getHistoryPickerOptions(scope, scopeOptionsByKind, {
@@ -52,7 +52,7 @@ const HistoryFilterBar = (props: Props) => {
           if (kind === 'page') onSearchPages(query)
         }}
         pickerSearchMaxLengthByKind={{page: HISTORY_PAGE_SEARCH_MAX_LENGTH}}
-        isSupportOffered={isSupportChatOn()}
+        isSupportOffered={isSupportOffered}
         allPillRef={allPillRef}
       />
       {isScopeLoaded && healedScope !== scope && (

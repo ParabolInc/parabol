@@ -52,6 +52,7 @@ let loadedRows: readonly HistoryRow[] = []
 let viewerTeamIds: ReadonlySet<string> = new Set()
 let newestPageOptions: readonly ScopeOption[] = []
 let isScopeLoaded = true
+let isSupportOffered = false
 const optionListeners = new Set<() => void>()
 
 const subscribeToOptions = (onChange: () => void) => {
@@ -70,6 +71,7 @@ const BarWithUrlFilters = () => {
       viewerTeamIds={viewerTeamIds}
       newestPageOptions={newestPageOptions}
       isScopeLoaded={isScopeLoaded}
+      isSupportOffered={isSupportOffered}
       allPillRef={allPillRef}
       onRefineScope={refineHistory}
       onSearchPages={onSearchPages}
@@ -94,6 +96,7 @@ beforeEach(() => {
   viewerTeamIds = new Set()
   newestPageOptions = []
   isScopeLoaded = true
+  isSupportOffered = false
   onSearchPages.mockClear()
   redirectMock.mockClear()
   container = document.createElement('div')
@@ -113,6 +116,7 @@ afterEach(async () => {
 
 const setSupportChat = (isChatEnabled: boolean) => {
   Object.assign(happyWindow, {__ACTION__: {SUPPORT_CHAT_ENABLED: isChatEnabled}})
+  isSupportOffered = isChatEnabled
 }
 
 const renderBar = async (initialEntry = '/notifications/history') => {

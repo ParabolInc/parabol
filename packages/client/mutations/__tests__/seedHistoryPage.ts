@@ -116,6 +116,7 @@ const seedHistoryPage = (
         organizations: [{id: 'org1', name: 'Acme', isNotificationsEnabled: true}],
         unreadNotificationCount: 0,
         historyTeams: [],
+        supportThreads: [],
         historyPages: [],
         teams: [{id: 't1'}, {id: 't2'}],
         history: {

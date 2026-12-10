@@ -20,7 +20,7 @@ interface Props {
 const HistoryColumn = (props: Props) => {
   const {historyRows, historyFilters, scopeOptionsByKind, unreadCount, selectedRowId, isWide} =
     props
-  const {scope, shownScope, isScopeLoaded, newestPageOptions} = historyFilters
+  const {scope, shownScope, isScopeLoaded, isSupportOffered, newestPageOptions} = historyFilters
   const {refineHistory, clearHistoryFilters, searchPages} = historyFilters
   const allPillRef = useRef<HTMLButtonElement>(null)
   const [statusText, setStatusText] = useState('')
@@ -40,6 +40,7 @@ const HistoryColumn = (props: Props) => {
         viewerTeamIds={historyRows.viewerTeamIds}
         newestPageOptions={newestPageOptions}
         isScopeLoaded={isScopeLoaded}
+        isSupportOffered={isSupportOffered}
         allPillRef={allPillRef}
         onRefineScope={refineHistory}
         onSearchPages={searchPages}
