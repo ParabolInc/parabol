@@ -1,5 +1,5 @@
 """
-Something in the viewer's History: a past meeting or a notification
+Something in the viewer's History: a past meeting, a notification or a What's new entry
 """
 interface HistoryItem {
   "Unique identifier"

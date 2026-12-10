@@ -210,8 +210,8 @@ const User: ReqResolvers<'User'> = {
   historyPages,
   historyTeams,
   timelineEvent: historyTimelineEvent,
-  unreadNotificationCount: (_source, _args, {authToken}) =>
-    getUnreadNotificationCount(getUserId(authToken), authToken.tms),
+  unreadNotificationCount: (_source, _args, {authToken, dataLoader}) =>
+    getUnreadNotificationCount(getUserId(authToken), authToken.tms, dataLoader),
   notification: (_source, {id}, {authToken}) =>
     getVisibleNotification(id, getUserId(authToken), authToken.tms),
   notifications: async (_source, {first, after, types}, {authToken}) => {

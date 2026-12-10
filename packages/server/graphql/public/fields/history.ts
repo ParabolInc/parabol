@@ -14,6 +14,7 @@ import {
 import {selectNotifications, selectTimelineEvent} from '../../../postgres/select'
 import type {Timelineeventenum} from '../../../postgres/types/pg'
 import {getUserId} from '../../../utils/authorization'
+import getWhatsNewHistoryRows from '../../../whatsNew/getWhatsNewHistoryRows'
 import type {UserResolvers} from '../resolverTypes'
 import type {HistoryItemSource} from '../types/HistoryItem'
 
@@ -60,7 +61,7 @@ export const history: NonNullable<UserResolvers['history']> = async (
     : 'teamIds' in scope
       ? memberTeamIds.filter((memberTeamId) => scope.teamIds.includes(memberTeamId))
       : []
-  const [timelineRows, notificationRows] = await Promise.all([
+  const [timelineRows, notificationRows, whatsNewRows] = await Promise.all([
     timelineTeamIds.length === 0
       ? []
       : selectTimelineEvent()
@@ -99,12 +100,14 @@ export const history: NonNullable<UserResolvers['history']> = async (
       .orderBy('createdAt', 'desc')
       .orderBy(keysetId(sql.ref('Notification.id')), 'desc')
       .limit(first + 1)
-      .execute()
+      .execute(),
+    scope ? [] : getWhatsNewHistoryRows(viewerId, dataLoader, afterCursor)
   ])
   const {rows, hasNextPage} = takeNewestFirst<HistoryRow>(
     [
       timelineRows.map((row) => ({...row, historySource: 'timeline' as const})),
-      notificationRows.map((row) => ({...row, historySource: 'notification' as const}))
+      notificationRows.map((row) => ({...row, historySource: 'notification' as const})),
+      whatsNewRows
     ],
     first
   )

@@ -130,6 +130,25 @@ describe('NotificationSubscription', () => {
     expect(atmosphere.getStore().getSource().get(viewerId)?.unreadNotificationCount).toBe(4)
   })
 
+  it("keeps the entry's readAt and the unread count the server sends with a What's new entry read in another tab", () => {
+    const whatsNewEntryId = 'WhatsNew:markReadEntry'
+    const atmosphere = createTestAtmosphere({
+      notificationSubscription: {
+        fieldName: 'MarkWhatsNewReadPayload',
+        MarkWhatsNewReadPayload: {
+          whatsNewEntry: {id: whatsNewEntryId, readAt: '2026-12-09T10:00:00.000'},
+          user: {id: viewerId, unreadNotificationCount: 1}
+        }
+      }
+    })
+
+    NotificationSubscription(atmosphere, {}, {navigate: jest.fn()})
+
+    const records = atmosphere.getStore().getSource()
+    expect(records.get(whatsNewEntryId)?.readAt).toBe('2026-12-09T10:00:00.000')
+    expect(records.get(viewerId)?.unreadNotificationCount).toBe(1)
+  })
+
   it('puts an added notification first in the Inbox with everything its row reads', () => {
     const paymentRejectedNotificationId = 'notification2'
     const atmosphere = createTestAtmosphere({

@@ -1,7 +1,7 @@
 """
 A What's new entry from the code, as the viewer sees it on this deployment
 """
-type WhatsNewEntry {
+type WhatsNewEntry implements HistoryItem {
   "WhatsNew:<slug>"
   id: ID!
   title: String!

@@ -3,6 +3,7 @@ import backLinkClassName from '../../ui/backLinkClassName'
 import {cn} from '../../ui/cn'
 import focusOutlineClassName from '../../ui/focusOutlineClassName'
 import {ArrowBack} from '../../ui/icons'
+import getSelectionSearch from './getSelectionSearch'
 
 interface Props {
   to: '/notifications' | '/notifications/history'
@@ -13,7 +14,7 @@ const NotificationsBackLink = ({to, label}: Props) => (
   <div className='sidebar-left:hidden px-4 pt-4'>
     <Link
       to={to}
-      search={(prev) => ({...prev, notification: undefined, meeting: undefined})}
+      search={(prev) => ({...prev, ...getSelectionSearch(null)})}
       activeOptions={{exact: true}}
       className={cn(backLinkClassName, focusOutlineClassName)}
     >

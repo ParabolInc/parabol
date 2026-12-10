@@ -112,3 +112,10 @@ test('both interfaces implement HistoryItem', () => {
   expect(interfaceInterfacesOf('Notification')).toEqual(['HistoryItem'])
   expect(interfaceInterfacesOf('TimelineEvent')).toEqual(['HistoryItem'])
 })
+
+test("a What's new history row resolves to WhatsNewEntry, a HistoryItem", async () => {
+  expect(await resolve({id: 'historyItemEntry', readAt: null, historySource: 'whatsNew'})).toBe(
+    'WhatsNewEntry'
+  )
+  expect(interfacesOf('WhatsNewEntry')).toEqual(['HistoryItem'])
+})

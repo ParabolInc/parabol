@@ -1,5 +1,5 @@
 type HistoryEdge {
-  "The past meeting or notification. null when a field asked of it could not be resolved, so one broken item leaves the rest of the list"
+  "The past meeting, notification or What's new entry. null when a field asked of it could not be resolved, so one broken item leaves the rest of the list"
   node: HistoryItem
   "An opaque cursor, to pass as after"
   cursor: String!

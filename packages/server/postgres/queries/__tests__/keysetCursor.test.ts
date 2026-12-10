@@ -5,9 +5,11 @@ import {
   decodeKeysetCursor,
   encodeKeysetCursor,
   isBeforeKeyset,
+  isRowBeforeKeyset,
   keysetCreatedAt,
   keysetId,
-  takeNewestFirst
+  takeNewestFirst,
+  toKeysetCreatedAt
 } from '../keysetCursor'
 import {encodePageSearchCursor} from '../pageSearchCursor'
 
@@ -188,6 +190,41 @@ describe('keyset cursor against the database', () => {
       )
     }
   )
+
+  it('toKeysetCreatedAt pads milliseconds to microseconds', async () => {
+    const viewerId = await insertViewer()
+    const id = `padded-${generateUID()}`
+    const createdAt = new Date('2026-11-29T12:00:00.120Z')
+    await insertNotifications(viewerId, [{id, createdAt: createdAt.toISOString()}])
+
+    const [row] = await readPage(viewerId, 1, null)
+
+    expect(toKeysetCreatedAt(createdAt)).toBe('2026-11-29T12:00:00.120000Z')
+    expect(toKeysetCreatedAt(createdAt)).toBe(row!.cursorCreatedAt)
+  })
+
+  it('isRowBeforeKeyset matches the SQL tuple order', async () => {
+    const viewerId = await insertViewer()
+    const suffix = generateUID().toLowerCase()
+    await insertNotifications(viewerId, [
+      {id: `${suffix}-a`, createdAt: '2026-11-29T12:00:00.123457Z'},
+      {id: `${suffix}-B`, createdAt: '2026-11-29T12:00:00.123456Z'},
+      {id: `${suffix}-b`, createdAt: '2026-11-29T12:00:00.123456Z'},
+      {id: `${suffix}-A`, createdAt: '2026-11-29T12:00:00.123456Z'},
+      {id: `${suffix}-c`, createdAt: '2026-11-29T12:00:00.123455Z'}
+    ])
+    const rows = await readPage(viewerId, 10, null)
+
+    for (const cursorRow of rows) {
+      const cursor = {createdAt: cursorRow.cursorCreatedAt, id: cursorRow.id}
+      const rowsBeforeInSql = await readPage(
+        viewerId,
+        10,
+        encodeKeysetCursor(cursor.createdAt, cursor.id)
+      )
+      expect(rows.filter((row) => isRowBeforeKeyset(row, cursor))).toEqual(rowsBeforeInSql)
+    }
+  })
 })
 
 describe('merging sources', () => {

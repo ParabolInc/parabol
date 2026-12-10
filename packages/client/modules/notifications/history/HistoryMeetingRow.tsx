@@ -5,6 +5,7 @@ import type {HistoryMeetingRow_timelineEvent$key} from '../../../__generated__/H
 import MeetingTypeIconTile from '../../../components/MeetingTypeIconTile'
 import getNotificationRowElementId from '../getNotificationRowElementId'
 import getNotificationRowLinkClassName from '../getNotificationRowLinkClassName'
+import getSelectionSearch from '../getSelectionSearch'
 import getHistoryMeetingLines from './getHistoryMeetingLines'
 
 interface Props {
@@ -78,7 +79,7 @@ const HistoryMeetingRow = ({timelineEvent: timelineEventRef, isSelected, now, re
     <Link
       id={getNotificationRowElementId(id)}
       to='/notifications/history'
-      search={(prev) => ({...prev, notification: undefined, meeting: id})}
+      search={(prev) => ({...prev, ...getSelectionSearch({kind: 'meeting', id})})}
       replace={replace}
       aria-current={isSelected ? 'page' : undefined}
       className={getNotificationRowLinkClassName(isSelected)}

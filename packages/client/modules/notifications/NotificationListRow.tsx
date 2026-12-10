@@ -7,6 +7,7 @@ import relativeDate from '../../utils/date/relativeDate'
 import NotificationContentPicker from './content/NotificationContentPicker'
 import getNotificationRowElementId from './getNotificationRowElementId'
 import getNotificationRowLinkClassName from './getNotificationRowLinkClassName'
+import getSelectionSearch from './getSelectionSearch'
 import getUnreadNotificationIds from './getUnreadNotificationIds'
 import type {NotificationBurst} from './groupNotificationBursts'
 import getHistoryRowTime from './history/getHistoryRowTime'
@@ -52,7 +53,7 @@ const NotificationListRow = (props: Props) => {
         <Link
           id={getNotificationRowElementId(id)}
           to={pagePathByList[list]}
-          search={(prev) => ({...prev, notification: id, meeting: undefined})}
+          search={(prev) => ({...prev, ...getSelectionSearch({kind: 'notification', id})})}
           replace={replace}
           aria-current={isSelected ? 'page' : undefined}
           className={getNotificationRowLinkClassName(isSelected)}

@@ -359,6 +359,18 @@ test('a deep link to an older notification opens its pane without auto-selecting
   expect(getRow('n2').getAttribute('aria-current')).toBeNull()
 })
 
+test('an open What’s new entry is not a bare arrival', async () => {
+  const {router} = await renderPage({
+    isWide: true,
+    initialEntry: '/notifications?whatsNew=WhatsNew:fixtureEntry'
+  })
+  expect(router.state.location.search).toEqual({whatsNew: 'WhatsNew:fixtureEntry'})
+  expect(router.history.length).toBe(1)
+  expect(getPane()).toBeNull()
+  expect(mockPaneMounts).toEqual([])
+  expect(getRow('n2').getAttribute('aria-current')).toBeNull()
+})
+
 test('the open notification reads as not found once the viewer leaves its team', async () => {
   const {router} = await renderPage({isWide: true})
   expect(getPane()!.getAttribute('data-pane')).toBe('n2')

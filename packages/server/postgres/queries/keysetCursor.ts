@@ -20,6 +20,8 @@ type KeysetColumn = RawBuilder<unknown>
 export const keysetCreatedAt = (createdAt: KeysetColumn) =>
   sql<string>`to_char(${createdAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`
 
+export const toKeysetCreatedAt = (date: Date) => date.toISOString().replace(/Z$/, '000Z')
+
 export const keysetId = (id: KeysetColumn) => sql<string>`${id} COLLATE "C"`
 
 export const isBeforeKeyset = (createdAt: KeysetColumn, id: KeysetColumn, cursor: KeysetCursor) =>
@@ -44,6 +46,9 @@ const compareNewestFirst = (row: KeysetRow, otherRow: KeysetRow) => {
   if (row.id !== otherRow.id) return row.id < otherRow.id ? 1 : -1
   return 0
 }
+
+export const isRowBeforeKeyset = (row: KeysetRow, cursor: KeysetCursor) =>
+  compareNewestFirst(row, {cursorCreatedAt: cursor.createdAt, id: cursor.id}) > 0
 
 export const takeNewestFirst = <Row extends KeysetRow>(rowLists: Row[][], first: number) => {
   const rowsNewestFirst = rowLists.flat().sort(compareNewestFirst)

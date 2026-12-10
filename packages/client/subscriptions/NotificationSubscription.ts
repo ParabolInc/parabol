@@ -198,10 +198,7 @@ const subscription = graphql`
         }
       }
       MarkWhatsNewReadPayload {
-        whatsNewEntry {
-          id
-          readAt
-        }
+        ...useMarkWhatsNewReadMutation_notification @relay(mask: false)
       }
       CreatePagePayload {
         ...useCreatePageMutation_notification @relay(mask: false)
