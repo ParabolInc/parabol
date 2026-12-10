@@ -6,6 +6,7 @@ import {createRoot, type Root} from 'react-dom/client'
 import type {NotificationListRow_notification$key} from '../../../__generated__/NotificationListRow_notification.graphql'
 import type {NotificationsPage_viewer$key} from '../../../__generated__/NotificationsPage_viewer.graphql'
 import type {NotificationStatusEnum} from '../../../__generated__/useInboxNotifications_viewer.graphql'
+import type {SupportStartOrg} from '../../../hooks/useSupportStartOrgs'
 import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
 import backLinkClassName from '../../../ui/backLinkClassName'
@@ -40,6 +41,7 @@ const mockInbox = {
 const mockPickPrompt = {mounts: 0}
 const mockWhatsNew = {entries: [] as InboxWhatsNewEntry[]}
 const mockSupport = {threads: [] as InboxSupportThread[], unreadMessageCount: 0}
+const mockStartOrgs = {orgs: [] as SupportStartOrg[]}
 const mockExecute = jest.fn()
 const scrollIntoViewMock = jest.fn()
 const originalScrollIntoView = HTMLElement.prototype.scrollIntoView
@@ -113,6 +115,10 @@ jest.mock('../support/useInboxSupportThreads', () => ({
   __esModule: true,
   default: () => mockSupport.threads
 }))
+jest.mock('../../../hooks/useSupportStartOrgs', () => ({
+  __esModule: true,
+  default: () => mockStartOrgs.orgs
+}))
 jest.mock('../../../hooks/useBreakpoint', () => ({
   __esModule: true,
   default: () =>
@@ -158,6 +164,12 @@ jest.mock('../support/SupportThreadPaneRoot', () => ({
   __esModule: true,
   default: ({supportThreadId}: {supportThreadId: string}) => (
     <div data-support-thread-pane={supportThreadId} />
+  )
+}))
+jest.mock('../support/SupportNewThreadPane', () => ({
+  __esModule: true,
+  default: ({startOrgs}: {startOrgs: SupportStartOrg[]}) => (
+    <div data-support-new-thread-pane={startOrgs.map(({id}) => id).join(',')} />
   )
 }))
 jest.mock('../../../mutations/useSetNotificationStatusMutation', () => ({
@@ -1866,5 +1878,63 @@ describe('support conversations', () => {
     await pressLetterKey('k')
     expect(router.state.location.search).toEqual({supportThread: 'supportThread1'})
     expect(router.history.length).toBe(1)
+  })
+})
+
+describe('starting a support conversation', () => {
+  const acme: SupportStartOrg = {id: 'org-acme', name: 'Acme'}
+  const globex: SupportStartOrg = {id: 'org-globex', name: 'Globex'}
+  const newConversationEntry = '/notifications?supportThread=new'
+  const getNewThreadPane = () => container.querySelector('[data-support-new-thread-pane]')
+  const getSupportThreadPane = () => container.querySelector('[data-support-thread-pane]')
+
+  afterEach(() => {
+    mockStartOrgs.orgs = []
+  })
+
+  test('mounts the new conversation with the start orgs, and asks the server for no thread', async () => {
+    mockStartOrgs.orgs = [acme, globex]
+    const {router} = await renderPage({isWide: true, initialEntry: newConversationEntry})
+    expect(getPaneColumn().contains(getNewThreadPane())).toBe(true)
+    expect(getNewThreadPane()!.getAttribute('data-support-new-thread-pane')).toBe(
+      'org-acme,org-globex'
+    )
+    expect(getSupportThreadPane()).toBeNull()
+    expect(getPane()).toBeNull()
+    expect(router.state.location.search).toEqual({supportThread: 'new'})
+    expect(router.history.length).toBe(1)
+  })
+
+  test('draws no J and K hint, so its composer ends the pane', async () => {
+    mockStartOrgs.orgs = [acme]
+    await renderPage({isWide: true, initialEntry: newConversationEntry})
+    expect(getHotkeyHint()).toBeUndefined()
+    expect(getPaneFrame().lastElementChild).toBe(getNewThreadPane())
+  })
+
+  test('opens the detail column on a phone and goes back to the list', async () => {
+    mockStartOrgs.orgs = [acme]
+    const {router} = await renderPage({isWide: false, initialEntry: newConversationEntry})
+    expect(getPaneColumn().classList.contains('hidden')).toBe(false)
+    expect(getListColumn().classList.contains('hidden')).toBe(true)
+    await goBackWithTheBackLink()
+    expect(router.state.location.href).toBe('/notifications')
+    expect(getListColumn().classList.contains('hidden')).toBe(false)
+  })
+
+  test('arrival leaves the new conversation alone', async () => {
+    mockStartOrgs.orgs = [acme]
+    const {router} = await renderPage({isWide: true, initialEntry: newConversationEntry})
+    expect(router.state.location.search).toEqual({supportThread: 'new'})
+    expect(getPane()).toBeNull()
+    expect(mockPaneMounts).toEqual([])
+  })
+
+  test('without a start org, shows That conversation was not found.', async () => {
+    const {router} = await renderPage({isWide: true, initialEntry: newConversationEntry})
+    expect(getPaneColumn().textContent).toContain('That conversation was not found.')
+    expect(getNewThreadPane()).toBeNull()
+    expect(getSupportThreadPane()).toBeNull()
+    expect(router.state.location.search).toEqual({supportThread: 'new'})
   })
 })
