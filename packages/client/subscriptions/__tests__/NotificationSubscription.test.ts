@@ -215,13 +215,19 @@ describe('NotificationSubscription', () => {
     const supportThread = {
       id: supportThreadId,
       status: 'open',
+      threadStatus: 'open',
       subject: 'Billing',
       lastMessageAt: staffReplyAt,
       resolvedAt: null,
       resolvedBy: null,
       unreadCount: 1,
       isStaffOnline: true,
-      organization: {id: ownOrg.id, name: ownOrg.name}
+      organization: {id: ownOrg.id, name: ownOrg.name},
+      lastMessage: {
+        id: 'supportMessage:latest',
+        plaintextContent: 'Done.',
+        author: {name: 'Maya', isStaff: true}
+      }
     }
     const supportMembers = [
       {userId: viewerId, name: 'Jo', picture: null, isStaff: false},

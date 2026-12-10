@@ -9,9 +9,10 @@ interface Props {
   place: string | null
   action?: NotificationContentAction | null
   resolvedLabel?: string
+  statusLabel?: string
 }
 
-const NotificationRowMeta = ({time, place, action, resolvedLabel}: Props) => (
+const NotificationRowMeta = ({time, place, action, resolvedLabel, statusLabel}: Props) => (
   <div className='mt-0.5 flex flex-wrap items-center gap-x-2 text-[13px] text-fg-secondary leading-[18px]'>
     <span className='wrap-break-word min-w-0'>{getNotificationRowMeta(time, place)}</span>
     {resolvedLabel ? (
@@ -19,6 +20,8 @@ const NotificationRowMeta = ({time, place, action, resolvedLabel}: Props) => (
         <CheckCircle className={cn('text-base', CALLOUT_TONE_STYLES.tip.iconClass)} />
         {resolvedLabel}
       </span>
+    ) : statusLabel ? (
+      <span>{statusLabel}</span>
     ) : (
       action && (
         <span className='font-semibold text-accent-strong'>

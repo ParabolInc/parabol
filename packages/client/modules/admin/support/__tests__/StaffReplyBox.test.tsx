@@ -35,6 +35,7 @@ const addedReply = {
       id: 't',
       subject: 'Billing',
       status: 'open',
+      threadStatus: 'open',
       isStaffStarted: false,
       lastMessageAt: createdAt,
       resolvedAt: null,
@@ -43,7 +44,7 @@ const addedReply = {
       isStaffOnline: true,
       organization: {id: 'o', name: 'Acme', picture: null, tier: 'team', billingTier: 'team'},
       startedBy: {name: 'Jo'},
-      lastMessage: {id: 'm', author: {isStaff: true}},
+      lastMessage: {id: 'm', author: {name: 'Maya', isStaff: true}, plaintextContent: 'Billing'},
       members: [],
       typingAuthors: [],
       messages: [

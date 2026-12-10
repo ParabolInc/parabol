@@ -18,6 +18,7 @@ import HistoryListPaginationQuery, {
 import type {useHistoryRows_query$key} from '../../../../__generated__/useHistoryRows_query.graphql'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
 import {isInScope} from '../../filterInboxNotifications'
+import getHistorySections from '../getHistorySections'
 import useHistoryRows from '../useHistoryRows'
 
 jest.mock('babel-plugin-relay/macro', () => ({
@@ -351,4 +352,80 @@ test('a kind filter with no id drops it', async () => {
   expect(rows.filter((row) => isInScope(row, {kind: 'all'})).map(({id}) => id)).toContain(
     'WhatsNew:fixtureEntry'
   )
+})
+
+const makeSupportThread = (id: string, status: 'open' | 'resolved', lastMessageAt: string) => ({
+  __typename: 'SupportThread',
+  id,
+  status,
+  threadStatus: status,
+  subject: 'Billing question',
+  createdAt: '2026-11-20T10:00:00',
+  lastMessageAt,
+  organization: {id: 'org1', name: 'Acme'},
+  lastMessage: {
+    id: `message-${id}`,
+    plaintextContent: 'Done. Your trial is extended.',
+    author: {name: 'Maya', isStaff: true}
+  },
+  members: [{name: 'Maya', isStaff: true}]
+})
+
+const openSupportThread = makeSupportThread('supportThread:open', 'open', '2026-12-03T09:45:00')
+
+const readSupportThreadRows = () =>
+  historyRowsResult.rows.flatMap((row) => (row.kind === 'supportThread' ? [row] : []))
+
+test('a conversation row is dated by its latest message and grouped by it', async () => {
+  const environment = createEnvironment()
+  seedFirstPage(environment, [retroEvent, openSupportThread, removalFromDesign])
+  await renderHistory(environment)
+  expect(historyRowsResult.rows.map(({kind, id}) => [kind, id])).toEqual([
+    ['meeting', 'event1'],
+    ['supportThread', 'supportThread:open'],
+    ['notification', 'kicked1']
+  ])
+  const [supportThreadRow] = readSupportThreadRows()
+  expect(supportThreadRow!.createdAt).toBe(openSupportThread.lastMessageAt)
+  expect(supportThreadRow!.burstCandidate).toBeNull()
+  expect(supportThreadRow!.burst).toBeNull()
+  const sectionLabels = getHistorySections(
+    [supportThreadRow!],
+    new Date('2026-12-03T12:00:00').getTime()
+  ).map(({label}) => label)
+  expect(sectionLabels).toEqual(['Today'])
+})
+
+test('a conversation node is never read as a notification', async () => {
+  const environment = createEnvironment()
+  const resolvedSupportThread = makeSupportThread(
+    'supportThread:resolved',
+    'resolved',
+    '2026-12-02T09:00:00'
+  )
+  seedFirstPage(environment, [openSupportThread, resolvedSupportThread])
+  await renderHistory(environment)
+  expect(historyRowsResult.rows.map(({kind, id}) => [kind, id])).toEqual([
+    ['supportThread', 'supportThread:open'],
+    ['supportThread', 'supportThread:resolved']
+  ])
+  expect(readRowsByKind().notificationRows).toEqual([])
+  expect(historyRowsResult.leftTeamNotificationIds).toEqual(new Set())
+})
+
+test('the Organization scope keeps it; Team drops it', async () => {
+  const environment = createEnvironment()
+  seedFirstPage(environment, [retroEvent, openSupportThread])
+  await renderHistory(environment)
+  const [supportThreadRow] = readSupportThreadRows()
+  expect(supportThreadRow!.scope).toEqual({
+    kind: 'organization',
+    option: {id: 'org1', name: 'Acme'}
+  })
+  const keptIdsFor = (scopeFilter: Parameters<typeof isInScope>[1]) =>
+    historyRowsResult.rows.filter((row) => isInScope(row, scopeFilter)).map(({id}) => id)
+  expect(keptIdsFor({kind: 'organization', id: null})).toEqual(['supportThread:open'])
+  expect(keptIdsFor({kind: 'organization', id: 'org1'})).toEqual(['supportThread:open'])
+  expect(keptIdsFor({kind: 'organization', id: 'org2'})).toEqual([])
+  expect(keptIdsFor({kind: 'team', id: null})).toEqual(['event1'])
 })

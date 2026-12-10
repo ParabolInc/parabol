@@ -36,6 +36,7 @@ const makeThread = (id: string, lastMessageAt: string) => ({
   id,
   subject: 'Billing',
   status: 'open',
+  threadStatus: 'open',
   isStaffStarted: id === newThreadId,
   lastMessageAt,
   resolvedAt: null,
@@ -44,7 +45,11 @@ const makeThread = (id: string, lastMessageAt: string) => ({
   isStaffOnline: false,
   organization: {id: 'org1', name: 'Acme', picture: null, tier: 'starter', billingTier: 'starter'},
   startedBy: {name: 'Maya'},
-  lastMessage: {id: `${id}:message`, author: {isStaff: id === newThreadId}}
+  lastMessage: {
+    id: `${id}:message`,
+    author: {name: 'Maya', isStaff: id === newThreadId},
+    plaintextContent: 'Billing'
+  }
 })
 
 const inboxPage = {

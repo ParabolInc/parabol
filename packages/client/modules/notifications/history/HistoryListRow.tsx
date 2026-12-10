@@ -1,4 +1,5 @@
 import NotificationListRow from '../NotificationListRow'
+import SupportThreadListRow from '../support/SupportThreadListRow'
 import WhatsNewListRow from '../whatsNew/WhatsNewListRow'
 import HistoryMeetingRow from './HistoryMeetingRow'
 import type {HistoryRow} from './HistoryRow'
@@ -30,6 +31,15 @@ const HistoryListRow = (props: Props) => {
           now={now}
           replace={replace}
           list='history'
+        />
+      )
+    case 'supportThread':
+      return (
+        <SupportThreadListRow
+          thread={row.supportThreadRef}
+          isSelected={isSelected}
+          now={now}
+          replace={replace}
         />
       )
     case 'notification':

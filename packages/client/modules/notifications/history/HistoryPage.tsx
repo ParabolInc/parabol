@@ -68,6 +68,7 @@ const HistoryPage = ({queryRef, viewerRef, loadedScope}: Props) => {
       />
       <NotificationsDetailColumn
         paneRef={paneRef}
+        selectedId={selectedItem?.id ?? null}
         isOpen={!!selectedItem}
         backLink={<NotificationsBackLink to='/notifications/history' label='History' />}
         hint={<NotificationsHotkeyHint listName='History' />}

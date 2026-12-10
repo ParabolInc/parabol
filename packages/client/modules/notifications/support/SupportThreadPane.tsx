@@ -1,11 +1,17 @@
 import graphql from 'babel-plugin-relay/macro'
+import {useCallback} from 'react'
 import {useFragment} from 'react-relay'
 import type {SupportThreadPane_thread$key} from '../../../__generated__/SupportThreadPane_thread.graphql'
+import CommentingStatusText from '../../../components/CommentingStatusText'
+import getSupportScrollFollowKey from '../../support/getSupportScrollFollowKey'
 import SupportMessageList from '../../support/SupportMessageList'
+import useScrollToNewest from '../../support/useScrollToNewest'
+import notificationsDetailColumnSelector from '../notificationsDetailColumnSelector'
 import SupportThreadHeader from './SupportThreadHeader'
 import SupportThreadPeople from './SupportThreadPeople'
 import SupportThreadResolvedLine from './SupportThreadResolvedLine'
 import SupportThreadSeeLine from './SupportThreadSeeLine'
+import useMarkSupportThreadSeen from './useMarkSupportThreadSeen'
 
 interface Props {
   thread: SupportThreadPane_thread$key
@@ -30,12 +36,20 @@ const SupportThreadPane = ({thread: threadRef, viewerId}: Props) => {
       fragment SupportThreadPane_thread on SupportThread {
         id
         status
+        unreadCount
         organization {
           id
           name
         }
+        typingAuthors {
+          name
+        }
         messages {
+          id
           isInternal
+          author {
+            userId
+          }
           ...SupportMessageList_messages
         }
         ...SupportThreadHeader_thread
@@ -45,16 +59,31 @@ const SupportThreadPane = ({thread: threadRef, viewerId}: Props) => {
     `,
     threadRef
   )
-  const {status, organization, messages} = thread
+  const {id, status, unreadCount, organization, typingAuthors, messages} = thread
   const customerMessages = messages.filter(({isInternal}) => !isInternal)
+  const newestOtherMessageId =
+    customerMessages.findLast(({author}) => author?.userId !== viewerId)?.id ?? null
+  useMarkSupportThreadSeen({id, unreadCount, newestOtherMessageId})
+  const {regionRef} = useScrollToNewest(
+    id,
+    getSupportScrollFollowKey(customerMessages, typingAuthors)
+  )
+  const attachDetailColumnRegion = useCallback(
+    (messagesBlock: HTMLDivElement | null) => {
+      regionRef.current =
+        messagesBlock?.closest<HTMLDivElement>(notificationsDetailColumnSelector) ?? null
+    },
+    [regionRef]
+  )
   return (
     <>
       <SupportThreadHeader thread={thread} />
       <SupportThreadSeeLine orgName={organization.name} />
       <SupportThreadPeople thread={thread} viewerId={viewerId} />
-      <div className='mt-4 flex flex-col'>
+      <div ref={attachDetailColumnRegion} className='mt-4 flex flex-col'>
         <SupportMessageList messages={customerMessages} viewerId={viewerId} />
         {status === 'resolved' && <SupportThreadResolvedLine thread={thread} viewerId={viewerId} />}
+        <CommentingStatusText commentorNames={typingAuthors.map(({name}) => name)} />
       </div>
     </>
   )
