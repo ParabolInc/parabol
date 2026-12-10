@@ -300,3 +300,11 @@ test('Mark all read shows when a notification is unread beside a conversation', 
   await renderHeader({...makeInbox(3), unreadSupportMessageCount: 2})
   expect(getMarkAllReadButton()).toBeDefined()
 })
+
+test('Mark all read shows while a loaded notification is unread, though the counts say otherwise', async () => {
+  await renderHeader({
+    ...makeInbox(2, [makeInboxNotification('n1', 'UNREAD')]),
+    unreadSupportMessageCount: 2
+  })
+  expect(getMarkAllReadButton()).toBeDefined()
+})

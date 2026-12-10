@@ -9,6 +9,7 @@ import getSelectionSearch from '../getSelectionSearch'
 import NotificationAvatar from '../NotificationAvatar'
 import getIsSupportStaffShownOnline from './getIsSupportStaffShownOnline'
 import getSupportStaffName from './getSupportStaffName'
+import getSupportThreadTitle from './getSupportThreadTitle'
 import SupportOnlineDot from './SupportOnlineDot'
 import SupportUnreadCount from './SupportUnreadCount'
 
@@ -71,9 +72,7 @@ const SupportThreadRow = (props: Props) => {
       </span>
       <div className='min-w-0 flex-1'>
         <div className='flex items-center gap-2 text-sm leading-5'>
-          <span className='truncate font-semibold'>
-            {staffName ? `${staffName} · Parabol Support` : 'Parabol Support'}
-          </span>
+          <span className='truncate font-semibold'>{getSupportThreadTitle(staffName)}</span>
           <span className='shrink-0 text-fg-secondary'>
             {status === 'resolved' ? 'Resolved' : 'Open'}
           </span>

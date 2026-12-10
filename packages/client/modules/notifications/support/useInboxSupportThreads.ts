@@ -4,6 +4,8 @@ import {useFragment} from 'react-relay'
 import type {SupportThreadRow_thread$key} from '../../../__generated__/SupportThreadRow_thread.graphql'
 import type {useInboxSupportThreads_viewer$key} from '../../../__generated__/useInboxSupportThreads_viewer.graphql'
 import type {NotificationScope} from '../getNotificationScope'
+import getSupportStaffName from './getSupportStaffName'
+import getSupportThreadTitle from './getSupportThreadTitle'
 
 export interface InboxSupportThread {
   id: string
@@ -58,7 +60,7 @@ const useInboxSupportThreads = (viewerRef: useInboxSupportThreads_viewer$key) =>
             searchText: [
               supportThread.subject,
               supportThread.lastMessage?.plaintextContent,
-              ...supportThread.members.filter(({isStaff}) => isStaff).map(({name}) => name),
+              getSupportThreadTitle(getSupportStaffName(supportThread.members)),
               supportThread.organization.name
             ]
               .filter(Boolean)

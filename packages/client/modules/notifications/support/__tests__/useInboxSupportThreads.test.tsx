@@ -67,7 +67,8 @@ test('a conversation with unread messages is UNREAD, dated by its last message, 
       isOpen: true,
       unreadCount: 2,
       createdAt: '2026-12-08T11:58:00',
-      searchText: 'Trial extension\nDone. Your trial is extended to Dec 14.\nMaya\nAcme',
+      searchText:
+        'Trial extension\nDone. Your trial is extended to Dec 14.\nMaya · Parabol Support\nAcme',
       scope: {kind: 'organization', option: {id: 'o1', name: 'Acme'}},
       burst: null,
       supportThreadRef: trialThread
@@ -80,7 +81,16 @@ test('a resolved, seen conversation is READ and not open', async () => {
     {...trialThread, status: 'resolved', unreadCount: 0, lastMessage: null}
   ])
   expect(resolvedThread).toMatchObject({status: 'READ', isOpen: false})
-  expect(resolvedThread!.searchText).toBe('Trial extension\nMaya\nAcme')
+  expect(resolvedThread!.searchText).toBe('Trial extension\nMaya · Parabol Support\nAcme')
+})
+
+test('a conversation is found by the title its row shows', async () => {
+  const [staffedThread] = await readSupportThreads([trialThread])
+  expect(staffedThread!.searchText.split('\n')).toContain('Maya · Parabol Support')
+  const [unstaffedThread] = await readSupportThreads([
+    {...trialThread, members: [{name: 'Jordan', isStaff: false}]}
+  ])
+  expect(unstaffedThread!.searchText.split('\n')).toContain('Parabol Support')
 })
 
 test('every conversation is returned, newest message first', async () => {
