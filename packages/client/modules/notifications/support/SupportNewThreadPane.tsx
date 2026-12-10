@@ -1,9 +1,11 @@
-import {useNavigate} from '@tanstack/react-router'
+import {useNavigate, useRouter} from '@tanstack/react-router'
 import {useState} from 'react'
 import type {SupportStartOrg} from '../../../hooks/useSupportStartOrgs'
 import useCreateSupportThreadMutation from '../../../mutations/useCreateSupportThreadMutation'
 import SupportComposer from '../../support/SupportComposer'
 import getSelectionSearch from '../getSelectionSearch'
+import getSelectedSupportThreadId from './getSelectedSupportThreadId'
+import NEW_SUPPORT_THREAD_ID from './NEW_SUPPORT_THREAD_ID'
 import SupportNewThreadIntro from './SupportNewThreadIntro'
 import SupportNewThreadOrgSelect from './SupportNewThreadOrgSelect'
 import SupportPaneFoot from './SupportPaneFoot'
@@ -17,6 +19,7 @@ interface Props {
 const SupportNewThreadPane = ({startOrgs}: Props) => {
   const [pickedOrgId, setPickedOrgId] = useState<string | null>(null)
   const navigate = useNavigate()
+  const router = useRouter()
   const [createThread, isSubmitting] = useCreateSupportThreadMutation()
   const selectedOrg = startOrgs.find(({id}) => id === pickedOrgId) ?? startOrgs[0]
   if (!selectedOrg) return null
@@ -25,6 +28,8 @@ const SupportNewThreadPane = ({startOrgs}: Props) => {
       {variables: {orgId: selectedOrg.id, content}},
       {
         onSuccess: (threadId) => {
+          const selectedThreadId = getSelectedSupportThreadId(router.state.location.searchStr)
+          if (selectedThreadId !== NEW_SUPPORT_THREAD_ID) return
           clearEditor()
           navigate({
             to: '/notifications',

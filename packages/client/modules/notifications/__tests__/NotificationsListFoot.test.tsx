@@ -34,10 +34,12 @@ afterEach(async () => {
   Reflect.deleteProperty(happyWindow, '__ACTION__')
 })
 
-const renderFoot = async (startOrgs: readonly SupportStartOrg[], isMailOn: boolean) => {
-  Object.assign(happyWindow, {
-    __ACTION__: {SUPPORT_EMAIL_ENABLED: isMailOn, SUPPORT_EMAIL_ADDRESS: 'support@parabol.co'}
-  })
+const renderFoot = async (startOrgs: readonly SupportStartOrg[], isMailOn: boolean | null) => {
+  if (isMailOn !== null) {
+    Object.assign(happyWindow, {
+      __ACTION__: {SUPPORT_EMAIL_ENABLED: isMailOn, SUPPORT_EMAIL_ADDRESS: 'support@parabol.co'}
+    })
+  }
   const router = createTestRouter({
     routes: {'/notifications': <NotificationsListFoot startOrgs={startOrgs} />},
     initialEntry: '/notifications'
@@ -65,6 +67,11 @@ test.each([
     expect(container.childElementCount).toBe(entries.length === 0 ? 0 : 1)
   }
 )
+
+test('Message Parabol shows, and Email us does not, before the deployment’s settings are on the page', async () => {
+  await renderFoot([acme], null)
+  expect(getEntries()).toEqual(['Message Parabol'])
+})
 
 test('Message Parabol links to the new conversation in Inbox', async () => {
   await renderFoot([acme], true)

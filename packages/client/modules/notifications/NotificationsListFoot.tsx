@@ -15,7 +15,7 @@ const buttonClassName = cn('gap-1.5', focusOutlineClassName)
 
 const NotificationsListFoot = ({startOrgs}: Props) => {
   if (startOrgs.length === 0) return null
-  const {SUPPORT_EMAIL_ENABLED, SUPPORT_EMAIL_ADDRESS} = window.__ACTION__
+  const isEmailOn = !!window.__ACTION__?.SUPPORT_EMAIL_ENABLED
   return (
     <div className='flex shrink-0 gap-2 border-hairline border-t px-4 pt-3 pb-4'>
       <Button asChild variant='outline' size='md' className={cn(buttonClassName, 'min-w-0 flex-1')}>
@@ -27,9 +27,9 @@ const NotificationsListFoot = ({startOrgs}: Props) => {
           Message Parabol
         </Link>
       </Button>
-      {SUPPORT_EMAIL_ENABLED && (
+      {isEmailOn && (
         <Button asChild variant='outline' size='md' className={buttonClassName}>
-          <a href={`mailto:${SUPPORT_EMAIL_ADDRESS}`}>
+          <a href={`mailto:${window.__ACTION__.SUPPORT_EMAIL_ADDRESS}`}>
             <MailOutline className='size-4' />
             Email us
           </a>
