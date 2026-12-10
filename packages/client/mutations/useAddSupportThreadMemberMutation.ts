@@ -17,6 +17,7 @@ graphql`
   fragment useAddSupportThreadMemberMutation_notification on AddSupportThreadMemberPayload {
     thread {
       id
+      ...SupportThreadPane_thread
       status
       subject
       lastMessageAt

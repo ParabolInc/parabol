@@ -77,7 +77,10 @@ const createdThread = {
         billingTier: 'starter'
       },
       startedBy: {name: 'Maya'},
-      lastMessage: {id: 'message', author: {isStaff: true}}
+      lastMessage: {id: 'message', author: {isStaff: true}},
+      members: [],
+      typingAuthors: [],
+      messages: []
     },
     user: {
       id: 'viewer',

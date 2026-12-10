@@ -11,15 +11,17 @@ import formatSupportMessageTime from './formatSupportMessageTime'
 
 interface Props {
   message: SupportMessageRow_message$key
+  viewerId?: string
 }
 
-const SupportMessageRow = ({message: messageRef}: Props) => {
+const SupportMessageRow = ({message: messageRef, viewerId}: Props) => {
   const message = useFragment(
     graphql`
       fragment SupportMessageRow_message on SupportMessage {
         content
         createdAt
         author {
+          userId
           name
           picture
           isStaff
@@ -30,13 +32,16 @@ const SupportMessageRow = ({message: messageRef}: Props) => {
   )
   const {content, createdAt, author} = message
   const {editor} = useTipTapCommentEditor(content, {readOnly: true})
+  const isViewerAuthor = !!viewerId && author?.userId === viewerId
   if (!editor) return null
   return (
     <ThreadedItemWrapper isReply={false}>
       <ThreadedAvatarColumn isReply={false} picture={author?.picture ?? deletedAvatar} />
       <div className='flex min-w-0 flex-1 flex-col pr-4 pb-3'>
         <div className='flex flex-wrap items-center gap-2 pt-1 text-sm'>
-          <span className='font-semibold text-fg-primary'>{author?.name ?? DELETED_USER_NAME}</span>
+          <span className='font-semibold text-fg-primary'>
+            {isViewerAuthor ? 'You' : (author?.name ?? DELETED_USER_NAME)}
+          </span>
           {author?.isStaff && (
             <span className='rounded-sm border border-hairline px-1 text-fg-secondary text-xs'>
               Parabol

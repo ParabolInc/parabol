@@ -63,7 +63,7 @@ const inboxPage = {
 
 const createdThread = {
   createSupportThread: {
-    thread: makeThread(newThreadId, now),
+    thread: {...makeThread(newThreadId, now), members: [], typingAuthors: [], messages: []},
     user: {
       id: 'viewer',
       unreadNotificationCount: 0,
@@ -75,7 +75,7 @@ const createdThread = {
 const customerThreadId = 'supportThread:customer'
 const customerCreatedThread = {
   createSupportThread: {
-    thread: makeThread(customerThreadId, now),
+    thread: {...makeThread(customerThreadId, now), members: [], typingAuthors: [], messages: []},
     user: {id: 'viewer', unreadNotificationCount: 4, supportInbox: null}
   }
 }

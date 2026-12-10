@@ -17,8 +17,8 @@ jest.mock('babel-plugin-relay/macro', () => ({
   }
 }))
 
-const maya = {name: 'Maya', picture: 'https://parabol.test/maya.png', isStaff: true}
-const jo = {name: 'Jo', picture: 'https://parabol.test/jo.png', isStaff: false}
+const maya = {userId: null, name: 'Maya', picture: 'https://parabol.test/maya.png', isStaff: true}
+const jo = {userId: 'user-jo', name: 'Jo', picture: 'https://parabol.test/jo.png', isStaff: false}
 const threadWithANote = {
   viewer: {
     id: 'v',
@@ -50,10 +50,10 @@ const threadWithANote = {
   }
 }
 
-const ThreadMessages = () => {
+const ThreadMessages = ({viewerId}: {viewerId?: string}) => {
   const data = useLazyLoadQuery<StaffThreadViewQuery>(staffThreadViewQuery, {threadId: 't'})
   const messages = data.viewer.supportThread?.messages
-  return messages ? <SupportMessageList messages={messages} /> : null
+  return messages ? <SupportMessageList messages={messages} viewerId={viewerId} /> : null
 }
 
 let root: Root
@@ -77,11 +77,11 @@ const threadEnvironment = (data: Record<string, unknown> = threadWithANote) =>
     store: new Store(new RecordSource())
   })
 
-const renderThreadMessages = (environment: Environment) => {
+const renderThreadMessages = (environment: Environment, viewerId?: string) => {
   act(() => {
     root.render(
       <RelayEnvironmentProvider environment={environment}>
-        <ThreadMessages />
+        <ThreadMessages viewerId={viewerId} />
       </RelayEnvironmentProvider>
     )
   })
@@ -138,4 +138,29 @@ test('at midnight a day relabels without remounting its messages', () => {
   renderThreadMessages(environment)
   expect(container.textContent).toContain('Yesterday 9:05 AM')
   expect(container.contains(replyEditor)).toBe(true)
+})
+
+const authorLines = () =>
+  Array.from(container.querySelectorAll('span.font-semibold'), ({textContent}) => textContent)
+
+test('the viewer’s own messages read You', () => {
+  renderThreadMessages(threadEnvironment(), jo.userId)
+  expect(authorLines()).toEqual(['You'])
+})
+
+test('the staff view still shows names', () => {
+  renderThreadMessages(threadEnvironment())
+  expect(authorLines()).toEqual(['Jo'])
+})
+
+test('a deleted author is never You, with or without a viewer', () => {
+  const {supportThread} = threadWithANote.viewer
+  const replyByDeletedAuthor = {...supportThread.messages[0]!, author: null}
+  const environment = threadEnvironment({
+    viewer: {id: 'v', supportThread: {...supportThread, messages: [replyByDeletedAuthor]}}
+  })
+  renderThreadMessages(environment)
+  expect(authorLines()).toEqual(['Deleted User'])
+  renderThreadMessages(environment, jo.userId)
+  expect(authorLines()).toEqual(['Deleted User'])
 })

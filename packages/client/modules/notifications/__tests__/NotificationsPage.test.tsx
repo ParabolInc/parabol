@@ -145,6 +145,12 @@ jest.mock('../whatsNew/WhatsNewPaneRoot', () => ({
     return <div data-whats-new-pane={whatsNewEntryId} />
   }
 }))
+jest.mock('../support/SupportThreadPaneRoot', () => ({
+  __esModule: true,
+  default: ({supportThreadId}: {supportThreadId: string}) => (
+    <div data-support-thread-pane={supportThreadId} />
+  )
+}))
 jest.mock('../../../mutations/useSetNotificationStatusMutation', () => ({
   __esModule: true,
   default: () => [(...args: unknown[]) => mockExecute(...args), false]
@@ -280,6 +286,7 @@ const clickAndSettle = async (element: HTMLElement) => {
 
 const getListColumn = () => container.querySelector('section')!
 const getPaneColumn = () => container.querySelector('section + div')!
+const getPaneFrame = () => getPaneColumn().firstElementChild!.lastElementChild!
 const getRow = (id: string) => container.querySelector<HTMLElement>(`#notification-row-${id}`)!
 const getRowIds = () =>
   Array.from(container.querySelectorAll('[id^=notification-row-]')).map(({id}) =>
@@ -425,9 +432,10 @@ test('a selected conversation opens the detail column on a phone', async () => {
   expect(getPaneColumn().classList.contains('hidden')).toBe(true)
 })
 
-test('a selected conversation shows "That conversation was not found." in Inbox', async () => {
+test('mounts the conversation Root with the id', async () => {
   await renderPage({isWide: true, initialEntry: '/notifications?supportThread=supportThread1'})
-  expect(getPaneColumn().textContent).toContain('That conversation was not found.')
+  const supportThreadPane = getPaneColumn().querySelector('[data-support-thread-pane]')!
+  expect(supportThreadPane.getAttribute('data-support-thread-pane')).toBe('supportThread1')
   expect(getPane()).toBeNull()
   expect(mockWhatsNewPaneMounts).toEqual([])
 })
@@ -450,7 +458,7 @@ test('below 1024 px a left-team notification param takes focus on its not-found 
     leftTeamNotificationIds: new Set(['n8', 'n9']),
     initialEntry: '/notifications?notification=n8'
   })
-  const message = getPaneColumn().lastElementChild!.firstElementChild!
+  const message = getPaneFrame().firstElementChild!
   expect(message.textContent).toBe('That notification was not found.')
   expect(document.activeElement).toBe(message)
   await act(async () => getPaneColumn().querySelector('a')!.focus())
@@ -459,7 +467,7 @@ test('below 1024 px a left-team notification param takes focus on its not-found 
     await router.navigate({to: '/notifications', search: {notification: 'n9'}})
     await sleep(10)
   })
-  const nextMessage = getPaneColumn().lastElementChild!.firstElementChild!
+  const nextMessage = getPaneFrame().firstElementChild!
   expect(nextMessage.textContent).toBe('That notification was not found.')
   expect(document.activeElement).toBe(nextMessage)
 })
@@ -893,7 +901,7 @@ test('draws the pane in its frame with the J and K hint after it', async () => {
   const hint = getHotkeyHint()!
   expect(hint.textContent).toBe('Press J and K to move through notifications.')
   const frame = getPane()!.parentElement!
-  expect(frame.parentElement).toBe(getPaneColumn())
+  expect(frame).toBe(getPaneFrame())
   expect(frame.className).toBe(
     'mx-auto flex w-full max-w-180 flex-1 flex-col px-4 sidebar-left:px-8 pt-6 sidebar-left:pt-8 pb-12 sidebar-left:pb-16'
   )
