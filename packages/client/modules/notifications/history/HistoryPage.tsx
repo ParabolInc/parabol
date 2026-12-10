@@ -74,7 +74,9 @@ const HistoryPage = ({queryRef, viewerRef, loadedScope}: Props) => {
         selectedId={selectedItem?.id ?? null}
         isOpen={!!selectedItem}
         backLink={<NotificationsBackLink to='/notifications/history' label='History' />}
-        hint={<NotificationsHotkeyHint listName='History' />}
+        hint={
+          selectedItem?.kind !== 'supportThread' && <NotificationsHotkeyHint listName='History' />
+        }
         emptyState={
           isWide && <NotificationsPickPrompt message='Pick anything on the left to see it here.' />
         }

@@ -440,6 +440,14 @@ test('mounts the conversation Root with the id', async () => {
   expect(mockWhatsNewPaneMounts).toEqual([])
 })
 
+test('a selected conversation draws no J and K hint, so its reply box ends the pane', async () => {
+  await renderPage({isWide: true, initialEntry: '/notifications?supportThread=supportThread1'})
+  expect(getHotkeyHint()).toBeUndefined()
+  expect(getPaneFrame().lastElementChild!.getAttribute('data-support-thread-pane')).toBe(
+    'supportThread1'
+  )
+})
+
 test('the open notification reads as not found once the viewer leaves its team', async () => {
   const {router} = await renderPage({isWide: true})
   expect(getPane()!.getAttribute('data-pane')).toBe('n2')

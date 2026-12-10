@@ -164,3 +164,17 @@ test('typing is sent on input and stopped after send and on unmount', async () =
   await answerSentCalls()
   expect(typingCalls()).toEqual([typingStarted, typingStopped, typingStarted, typingStopped])
 })
+
+test('the reply box cancels the detail column’s bottom padding at every width', () => {
+  renderReplyBox(openThread)
+  const foot = container.firstElementChild!
+  expect(foot.classList).toContain('-mb-12')
+  expect(foot.classList).toContain('sidebar-left:-mb-16')
+  expect(foot.className).not.toContain('max-md:')
+})
+
+test('a long draft scrolls inside the composer, which never grows past 40% of the viewport', () => {
+  renderReplyBox(openThread)
+  const draftScroller = container.querySelector('.ProseMirror')!.closest('.overflow-auto')!
+  expect(draftScroller.classList).toContain('max-h-[min(15rem,40dvh)]')
+})
