@@ -134,6 +134,14 @@ test.each([
   expect(placeholder()).toBe(expectedPlaceholder)
 })
 
+test.each([
+  ['Reply to Maya…', openThread],
+  ['Write to reopen…', resolvedThread]
+])('screen readers name the reply editor %s', (accessibleName, thread) => {
+  renderReplyBox(thread)
+  expect(container.querySelector('.ProseMirror')!.getAttribute('aria-label')).toBe(accessibleName)
+})
+
 test('a resolved thread shows This conversation is resolved. Write again to reopen it.', () => {
   renderReplyBox(resolvedThread)
   expect(container.textContent).toContain(

@@ -132,6 +132,14 @@ test('after switching to Internal note, Enter sends a note', async () => {
   })
 })
 
+test('screen readers name the editor Write a reply, and Write an internal note in a note', () => {
+  renderReplyBox(neverAnswer)
+  const editorName = () => container.querySelector('.ProseMirror')!.getAttribute('aria-label')
+  expect(editorName()).toBe('Write a reply')
+  clickButton('Internal note')
+  expect(editorName()).toBe('Write an internal note')
+})
+
 test('a reply is not sent as a note', async () => {
   const {sentMessages, type, pressEnter} = renderReplyBox(neverAnswer)
   type('Hello')

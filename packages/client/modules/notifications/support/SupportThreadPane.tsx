@@ -7,6 +7,7 @@ import getSupportScrollFollowKey from '../../support/getSupportScrollFollowKey'
 import SupportMessageList from '../../support/SupportMessageList'
 import useScrollToNewest from '../../support/useScrollToNewest'
 import notificationsDetailColumnSelector from '../notificationsDetailColumnSelector'
+import getIsSupportCustomerMember from './getIsSupportCustomerMember'
 import SupportThreadHeader from './SupportThreadHeader'
 import SupportThreadPeople from './SupportThreadPeople'
 import SupportThreadReplyBox from './SupportThreadReplyBox'
@@ -45,6 +46,10 @@ const SupportThreadPane = ({thread: threadRef, viewerId}: Props) => {
         typingAuthors {
           name
         }
+        members {
+          userId
+          isStaff
+        }
         messages {
           id
           isInternal
@@ -61,7 +66,7 @@ const SupportThreadPane = ({thread: threadRef, viewerId}: Props) => {
     `,
     threadRef
   )
-  const {id, status, unreadCount, organization, typingAuthors, messages} = thread
+  const {id, status, unreadCount, organization, typingAuthors, members, messages} = thread
   const customerMessages = messages.filter(({isInternal}) => !isInternal)
   const newestOtherMessageId =
     customerMessages.findLast(({author}) => author?.userId !== viewerId)?.id ?? null
@@ -87,7 +92,9 @@ const SupportThreadPane = ({thread: threadRef, viewerId}: Props) => {
         {status === 'resolved' && <SupportThreadResolvedLine thread={thread} viewerId={viewerId} />}
         <CommentingStatusText commentorNames={typingAuthors.map(({name}) => name)} />
       </div>
-      <SupportThreadReplyBox key={id} thread={thread} onSent={scrollToNewest} />
+      {getIsSupportCustomerMember(members, viewerId) && (
+        <SupportThreadReplyBox key={id} thread={thread} onSent={scrollToNewest} />
+      )}
     </>
   )
 }

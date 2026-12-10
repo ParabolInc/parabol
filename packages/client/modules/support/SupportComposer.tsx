@@ -26,7 +26,7 @@ const SupportComposer = ({placeholder, isSubmitting, onSend, onTypingChange}: Pr
   })
   if (!editor) return null
   return (
-    <SupportComposerField editor={editor}>
+    <SupportComposerField editor={editor} label={placeholder}>
       <SendCommentButton
         commentSubmitState={isEmpty || isSubmitting ? 'idle' : 'typing'}
         onSubmit={send}

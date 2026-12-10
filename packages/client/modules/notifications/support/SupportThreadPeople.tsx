@@ -2,6 +2,7 @@ import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {SupportThreadPeople_thread$key} from '../../../__generated__/SupportThreadPeople_thread.graphql'
 import NotificationAvatar from '../NotificationAvatar'
+import getIsSupportCustomerMember from './getIsSupportCustomerMember'
 import getSupportPeopleAvatars from './getSupportPeopleAvatars'
 import getSupportPeopleLine from './getSupportPeopleLine'
 import SupportThreadAddPerson from './SupportThreadAddPerson'
@@ -43,12 +44,14 @@ const SupportThreadPeople = ({thread: threadRef, viewerId}: Props) => {
         ))}
       </span>
       <span className='min-w-40 flex-1'>{getSupportPeopleLine(members, viewerId)}</span>
-      <SupportThreadAddPerson
-        threadId={id}
-        orgId={organization.id}
-        orgName={organization.name}
-        memberUserIds={memberUserIds}
-      />
+      {getIsSupportCustomerMember(members, viewerId) && (
+        <SupportThreadAddPerson
+          threadId={id}
+          orgId={organization.id}
+          orgName={organization.name}
+          memberUserIds={memberUserIds}
+        />
+      )}
     </div>
   )
 }

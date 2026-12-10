@@ -40,7 +40,7 @@ jest.mock('../SupportThreadReplyBox', () => ({
   __esModule: true,
   default: ({onSent}: {onSent: () => void}) => {
     mockReplyBoxSent.current = onSent
-    return null
+    return <div data-support-reply-box />
   }
 }))
 
@@ -247,3 +247,27 @@ test('a sent reply scrolls to the newest message', async () => {
   act(() => mockReplyBoxSent.current())
   expect(mockScrollToNewest).toHaveBeenCalledTimes(1)
 })
+
+const addSomeoneButton = () =>
+  Array.from(container.querySelectorAll('button')).find(({textContent}) =>
+    textContent!.startsWith('Add someone from')
+  )
+
+test('a customer in the thread can reply and add someone from Acme', async () => {
+  await renderPane(openThread)
+  expect(container.querySelector('[data-support-reply-box]')).not.toBeNull()
+  expect(addSomeoneButton()!.textContent).toBe('Add someone from Acme')
+})
+
+test.each([
+  ['not in the thread', [maya]],
+  ['in the thread as staff', [{...jordan, isStaff: true}, maya]]
+])(
+  'a superuser %s who opens it by URL can read it but not reply or add someone',
+  async (_membership, members) => {
+    await renderPane({...openThread, members})
+    expect(container.textContent).toContain('Done. Your trial is extended.')
+    expect(container.querySelector('[data-support-reply-box]')).toBeNull()
+    expect(addSomeoneButton()).toBeUndefined()
+  }
+)
