@@ -42,9 +42,10 @@ const markedSeenPayload = {
       lastMessage: {
         id: 'supportMessage:m2',
         plaintextContent: 'Done.',
-        author: {name: 'Maya', isStaff: true}
+        author: {userId: null, name: 'Maya', isStaff: true}
       },
-      members: [{name: 'Maya', isStaff: true}]
+      members: [{name: 'Maya', isStaff: true}],
+      typingAuthors: []
     },
     user: {id: viewerId, unreadNotificationCount: 1}
   }

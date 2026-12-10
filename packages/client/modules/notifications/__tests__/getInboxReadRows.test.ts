@@ -4,6 +4,7 @@ import makeInboxNotification from './makeInboxNotification'
 
 test('read notifications and read entries merge newest first', () => {
   const readRows = getInboxReadRows({
+    pinned: [],
     whatsNew: [],
     unread: [],
     read: [
@@ -31,6 +32,7 @@ test('notifications keep their list order with no entry to merge', () => {
     makeInboxNotification('n2', 'READ', {createdAt: '2026-12-08T10:00:00'})
   ]
   const readRows = getInboxReadRows({
+    pinned: [],
     whatsNew: [],
     unread: [],
     read: readNotifications,

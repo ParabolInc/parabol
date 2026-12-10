@@ -29,6 +29,7 @@ const NotificationsPage = ({viewerRef, readAfter}: Props) => {
       fragment NotificationsPage_viewer on User {
         ...useInboxNotifications_viewer
         ...useInboxWhatsNew_viewer
+        ...useInboxSupportThreads_viewer
         ...useIsActivitiesEnabled_viewer
       }
     `,

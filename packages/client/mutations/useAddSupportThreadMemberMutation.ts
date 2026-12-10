@@ -19,6 +19,7 @@ graphql`
       id
       ...SupportThreadPane_thread
       ...SupportThreadListRow_thread
+      ...SupportThreadRow_thread
       status
       subject
       lastMessageAt

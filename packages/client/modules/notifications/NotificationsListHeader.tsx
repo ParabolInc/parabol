@@ -21,15 +21,19 @@ const NotificationsListHeader = (props: Props) => {
   const {
     unreadNotificationCount,
     unreadWhatsNewEntryCount,
+    unreadSupportMessageCount,
     isFiltered,
     displayedNotifications,
     newestLoadedCreatedAt,
     releaseHeldUnreadIds
   } = inbox
   const atmosphere = useAtmosphere()
-  const hasUnreadToMark = isFiltered
-    ? displayedNotifications.some(({status}) => status === 'UNREAD')
-    : unreadNotificationCount > unreadWhatsNewEntryCount
+  const hasUnreadDisplayedNotification = displayedNotifications.some(
+    ({status}) => status === 'UNREAD'
+  )
+  const hasUnreadToMark =
+    hasUnreadDisplayedNotification ||
+    (!isFiltered && unreadNotificationCount > unreadWhatsNewEntryCount + unreadSupportMessageCount)
   const isMarkAllReadShown = hasUnreadToMark && !isImpersonationSession(atmosphere)
   const [hasUsedMarkAllRead, setHasUsedMarkAllRead] = useState(false)
   const isFocusHolderShown = isMarkAllReadShown || !hasUsedMarkAllRead
