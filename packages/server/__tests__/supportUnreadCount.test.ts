@@ -2,15 +2,9 @@ import getKysely from '../postgres/getKysely'
 import doc from '../support/__tests__/doc'
 import SupportMessageId from '../support/SupportMessageId'
 import SupportThreadId from '../support/SupportThreadId'
-import {createPatBearerToken, sendPublic, subscribeToNotifications} from './common'
+import {createPatBearerToken, getSocketToken, sendPublic, subscribeToNotifications} from './common'
 import {insertNotifications, waitForNotificationPayload} from './notificationFixtures'
-import {
-  ADD,
-  allGrants,
-  getSocketToken,
-  seedForNewCustomer,
-  superUserCookie
-} from './supportTestHelpers'
+import {ADD, allGrants, seedForNewCustomer, superUserCookie} from './supportTestHelpers'
 
 afterAll(async () => {
   await getKysely().destroy()
