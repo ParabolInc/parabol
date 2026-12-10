@@ -8,6 +8,7 @@ import {setPendingArrival, takePendingArrival} from '../../tiptap/blockMove/pend
 import {happyWindow} from '../../tiptap/extensions/__tests__/installHappyDom'
 import {clearBlockArrival, showBlockArrival} from '../../tiptap/extensions/BlockArrival'
 import {findSyncedBlockPositions} from '../../tiptap/extensions/pageLinkBlock/findSyncedBlockPositions'
+import {findMentionBlockPositions} from '../../tiptap/extensions/pageUserMention/findMentionBlockPositions'
 import type {NavigateFn} from '../../types/relayMutations'
 import {isArrivalPending, useArrivalHighlight} from '../useArrivalHighlight'
 
@@ -18,11 +19,21 @@ jest.mock('../../tiptap/extensions/BlockArrival', () => ({
 jest.mock('../../tiptap/extensions/pageLinkBlock/findSyncedBlockPositions', () => ({
   findSyncedBlockPositions: jest.fn()
 }))
+jest.mock('../../tiptap/extensions/pageUserMention/findMentionBlockPositions', () => ({
+  findMentionBlockPositions: jest.fn()
+}))
 jest.mock('../../tiptap/blockMove/findMovedBlockPositions', () => ({
   findMovedBlockPositions: jest.fn(() => [42])
 }))
 
+let mockViewerId: string | null = 'user1'
+jest.mock('../useAtmosphere', () => ({
+  __esModule: true,
+  default: () => ({viewerId: mockViewerId})
+}))
+
 const mockFind = jest.mocked(findSyncedBlockPositions)
+const mockFindMention = jest.mocked(findMentionBlockPositions)
 
 let root: Root
 let container: HTMLElement
@@ -72,6 +83,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   jest.clearAllMocks()
+  mockViewerId = 'user1'
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -135,4 +147,65 @@ test('a pending move or a block hash keeps the caret out of the title', () => {
   expect(isArrivalPending('page:1', '')).toBe(true)
   takePendingArrival('page:1')
   expect(isArrivalPending('page:1', '')).toBe(false)
+})
+
+test('#mention highlights the viewer’s mention block', async () => {
+  mockFindMention.mockReturnValue([12])
+  const {editor, scrollIntoView} = makeEditor()
+  await mount(editor, '#mention')
+  expect(mockFindMention).toHaveBeenCalledWith(editor.state.doc, 'user1')
+  expect(mockFind).not.toHaveBeenCalled()
+  expect(showBlockArrival).toHaveBeenCalledWith(editor.view, [12])
+  expect(scrollIntoView).toHaveBeenCalledWith({block: 'center'})
+})
+
+test('#mention waits for the document to sync', async () => {
+  mockFindMention.mockReturnValue([])
+  const {editor, update} = makeEditor()
+  await mount(editor, '#mention')
+  expect(showBlockArrival).not.toHaveBeenCalled()
+  mockFindMention.mockReturnValue([12])
+  act(update)
+  expect(showBlockArrival).toHaveBeenCalledWith(editor.view, [12])
+})
+
+test('#mention gives up quietly when there is no mention', async () => {
+  jest.useFakeTimers({doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick']})
+  const windowSetTimeout = jest
+    .spyOn(happyWindow, 'setTimeout')
+    .mockImplementation(
+      (callback, delay) =>
+        setTimeout(callback, delay) as unknown as ReturnType<typeof happyWindow.setTimeout>
+    )
+  const windowClearTimeout = jest
+    .spyOn(happyWindow, 'clearTimeout')
+    .mockImplementation(clearTimeout)
+  try {
+    mockFindMention.mockReturnValue([])
+    const {editor, update} = makeEditor()
+    await mount(editor, '#mention')
+    act(() => jest.advanceTimersByTime(10_000))
+    mockFindMention.mockReturnValue([12])
+    act(update)
+    expect(showBlockArrival).not.toHaveBeenCalled()
+  } finally {
+    windowSetTimeout.mockRestore()
+    windowClearTimeout.mockRestore()
+    jest.useRealTimers()
+  }
+})
+
+test('#mention does nothing signed out', async () => {
+  mockViewerId = null
+  mockFindMention.mockReturnValue([12])
+  const {editor, update} = makeEditor()
+  await mount(editor, '#mention')
+  act(update)
+  expect(mockFindMention).not.toHaveBeenCalled()
+  expect(showBlockArrival).not.toHaveBeenCalled()
+})
+
+test('a mention hash keeps the caret out of the title', () => {
+  expect(isArrivalPending('page:1', '#mention')).toBe(true)
+  expect(isArrivalPending('page:1', '#other')).toBe(false)
 })

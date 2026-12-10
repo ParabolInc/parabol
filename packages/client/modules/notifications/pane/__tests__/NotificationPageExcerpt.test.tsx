@@ -7,12 +7,14 @@ import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyD
 import sleep from '../../../../utils/sleep'
 import NotificationPageExcerpt from '../NotificationPageExcerpt'
 
+type ExcerptResult = {ok: true; value: string | null} | {ok: false; errors: readonly unknown[]}
+
 interface ExcerptQueryData {
   viewer: {
     notification: {
       __typename?: string
       page?: {content: string | null}
-      excerpt?: string | null
+      excerpt?: ExcerptResult
     } | null
   }
 }
@@ -123,7 +125,9 @@ test.each(['NotifyPageAccessGranted', 'NotifyPageAccessRequested'])(
 
 test('a Page mention shows its excerpt', async () => {
   const excerpt = 'The platform lands in Now.\n\nTimeline retros: [@ id="u1" label="Jordan"] go.'
-  await renderExcerpt({viewer: {notification: {__typename: 'NotifyPageMentioned', excerpt}}})
+  await renderExcerpt({
+    viewer: {notification: {__typename: 'NotifyPageMentioned', excerpt: {ok: true, value: excerpt}}}
+  })
   expect(
     container.querySelector('[data-mention-markdown]')!.getAttribute('data-mention-markdown')
   ).toBe(excerpt)
@@ -132,8 +136,22 @@ test('a Page mention shows its excerpt', async () => {
 
 test('a Page mention whose mention was deleted says so', async () => {
   await renderExcerpt({
-    viewer: {notification: {__typename: 'NotifyPageMentioned', excerpt: null}}
+    viewer: {
+      notification: {__typename: 'NotifyPageMentioned', excerpt: {ok: true, value: null}}
+    }
   })
   expect(container.textContent).toBe('The mention was removed from this Page.')
   expect(container.querySelector('[data-mention-markdown]')).toBeNull()
+})
+
+test('a Page mention whose excerpt read was refused draws nothing', async () => {
+  await renderExcerpt({
+    viewer: {
+      notification: {
+        __typename: 'NotifyPageMentioned',
+        excerpt: {ok: false, errors: [{extensions: {code: 'FORBIDDEN'}}]}
+      }
+    }
+  })
+  expect(container.innerHTML).toBe('')
 })

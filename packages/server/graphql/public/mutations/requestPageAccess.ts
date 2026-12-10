@@ -48,6 +48,7 @@ const requestPageAccess: MutationResolvers['requestPageAccess'] = async (
   }
 
   const requestedRole: PageRoleEnum = page.isSyncedBlock ? 'viewer' : role
+  const requestNote = reason?.trim() || null
 
   await pg
     .insertInto('PageAccessRequest')
@@ -55,12 +56,14 @@ const requestPageAccess: MutationResolvers['requestPageAccess'] = async (
       pageId: dbPageId,
       userId: viewerId,
       role: requestedRole,
-      reason: reason?.trim() || null
+      reason: requestNote
     })
     .onConflict((oc) =>
-      oc
-        .columns(['userId', 'pageId'])
-        .doUpdateSet({createdAt: sql`CURRENT_TIMESTAMP`, role: requestedRole})
+      oc.columns(['userId', 'pageId']).doUpdateSet({
+        createdAt: sql`CURRENT_TIMESTAMP`,
+        role: requestedRole,
+        reason: requestNote
+      })
     )
     .execute()
 

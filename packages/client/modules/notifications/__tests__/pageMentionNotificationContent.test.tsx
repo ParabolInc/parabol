@@ -27,9 +27,10 @@ const anaMentionsYouInRoadmap = {
   }
 }
 
-const capturePageMentionContent = (pageChanges: object = {}) => {
+const capturePageMentionContent = (pageChanges: object = {}, status = 'UNREAD') => {
   mockFragmentData = {
     ...anaMentionsYouInRoadmap,
+    status,
     page: {...anaMentionsYouInRoadmap.page, ...pageChanges}
   }
   return captureNotificationContent((render) => (
@@ -102,4 +103,37 @@ test('an untitled Page reads <Untitled>', () => {
   expect(messageText).toBe('Ana Lopez mentioned you in <Untitled>')
   expect(boldTexts).toEqual(['Ana Lopez', '<Untitled>'])
   expect(content.place).toBeNull()
+})
+
+test('an access request resolves the row', () => {
+  const {content, messageText} = capturePageMentionContent({access: noAccess}, 'CLICKED')
+  expect(content.resolvedLabel).toBe('Access requested')
+  expect(content.resolvedSentence).toBe(
+    'Access requested. You can open Roadmap once an owner approves.'
+  )
+  expect(messageText).toBe('Ana Lopez mentioned you in Roadmap, a Page you can’t open yet')
+  expect(content.action).toBeNull()
+})
+
+test('an access request for an untitled synced block names it a synced block', () => {
+  const {content} = capturePageMentionContent(
+    {title: '', isSyncedBlock: true, access: noAccess},
+    'CLICKED'
+  )
+  expect(content.resolvedSentence).toBe(
+    'Access requested. You can open a synced block once an owner approves.'
+  )
+})
+
+test('a Page nobody asked for access to is not resolved', () => {
+  const {content} = capturePageMentionContent({access: noAccess}, 'READ')
+  expect(content.resolvedLabel).toBeUndefined()
+  expect(content.resolvedSentence).toBeUndefined()
+})
+
+test('once the Page opens, an old request no longer shows', () => {
+  const {content} = capturePageMentionContent({}, 'CLICKED')
+  expect(content.resolvedLabel).toBeUndefined()
+  expect(content.resolvedSentence).toBeUndefined()
+  expect(content.action).toEqual({label: 'Open the Page', href: '/pages/roadmap-7#mention'})
 })

@@ -1,5 +1,5 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
-import {act, useState} from 'react'
+import {act, useEffect, useState} from 'react'
 import type {PageMentionedPane_notification$key} from '../../../../__generated__/PageMentionedPane_notification.graphql'
 import PageMentionedPane from '../PageMentionedPane'
 import setUpPaneInRouter from './setUpPaneInRouter'
@@ -24,6 +24,10 @@ jest.mock('../../../../mutations/useSetNotificationStatusMutation', () => ({
   __esModule: true,
   default: () => [jest.fn(), false]
 }))
+jest.mock('../../useRequestPageAccessFromNotification', () => ({
+  __esModule: true,
+  default: () => [jest.fn(), false]
+}))
 jest.mock('../NotificationPageExcerptRoot', () => ({
   __esModule: true,
   default: ({notificationId}: {notificationId: string}) =>
@@ -31,7 +35,8 @@ jest.mock('../NotificationPageExcerptRoot', () => ({
 }))
 
 const frozenNow = new Date('2026-12-08T12:00:00').getTime()
-const {container, renderPaneInRouter, sectionLabels, headerMeta} = setUpPaneInRouter(frozenNow)
+const {container, renderPaneInRouter, resolvedLine, sectionLabels, headerMeta} =
+  setUpPaneInRouter(frozenNow)
 
 beforeEach(() => {
   mockBreakpoint.isWide = true
@@ -40,9 +45,15 @@ beforeEach(() => {
 const viewerAccess = {viewer: 'viewer', public: null}
 const noAccess = {viewer: null, public: null}
 
-const makeNotification = (access: object, pageChanges: object = {}) =>
+interface ShownMention {
+  access: object
+  status: string
+}
+
+const makeNotification = ({access, status}: ShownMention) =>
   ({
     id: 'notification1',
+    status,
     createdAt: '2026-12-08T10:00:00',
     mentionAuthor: {preferredName: 'Ana Lopez', picture: null},
     page: {
@@ -53,27 +64,30 @@ const makeNotification = (access: object, pageChanges: object = {}) =>
       isDatabase: false,
       team: {name: 'Alpha'},
       ancestors: [],
-      ...pageChanges,
       access
     }
   }) as unknown as PageMentionedPane_notification$key
 
-let changeShownAccess: (access: object) => void = () => {}
+let changeShownMention: (mention: ShownMention) => void = () => {}
 
-const MentionPaneWithChangingAccess = () => {
-  const [access, setAccess] = useState<object>(viewerAccess)
-  changeShownAccess = setAccess
-  return <PageMentionedPane notification={makeNotification(access)} />
+const MentionPaneThatChanges = ({firstMention}: {firstMention: ShownMention}) => {
+  const [mention, setMention] = useState(firstMention)
+  useEffect(() => {
+    changeShownMention = setMention
+  }, [])
+  return <PageMentionedPane notification={makeNotification(mention)} />
 }
 
-const renderPane = (access: object, pageChanges: object = {}) =>
-  renderPaneInRouter(<PageMentionedPane notification={makeNotification(access, pageChanges)} />)
+const renderPane = (access: object, status = 'UNREAD') =>
+  renderPaneInRouter(<PageMentionedPane notification={makeNotification({access, status})} />)
 
 const excerpt = () => container.querySelector('[data-excerpt-for]')
 const openThePageLink = () =>
   Array.from(container.querySelectorAll('a')).find(
     ({textContent}) => textContent === 'Open the Page'
   )
+const buttonLabelled = (label: string) =>
+  Array.from(container.querySelectorAll('button')).find(({textContent}) => textContent === label)
 
 test('shows who mentioned you, Open the Page and where you were mentioned', async () => {
   await renderPane(viewerAccess)
@@ -108,14 +122,77 @@ test('asks for the excerpt through the public link', async () => {
 })
 
 test('losing access swaps the excerpt for the lock', async () => {
-  await renderPaneInRouter(<MentionPaneWithChangingAccess />)
+  await renderPaneInRouter(
+    <MentionPaneThatChanges firstMention={{access: viewerAccess, status: 'UNREAD'}} />
+  )
   expect(excerpt()).not.toBeNull()
-  await act(async () => changeShownAccess(noAccess))
+  await act(async () => changeShownMention({access: noAccess, status: 'UNREAD'}))
   expect(excerpt()).toBeNull()
   expect(sectionLabels()).toEqual(['The page'])
   expect(container.querySelector('section')!.textContent).toContain(
     'Request access to read what Ana Lopez wrote.'
   )
+})
+
+test('offers Request access without access', async () => {
+  await renderPane(noAccess)
+  expect(buttonLabelled('Request access')).toBeDefined()
+  expect(openThePageLink()).toBeUndefined()
+  expect(container.querySelector('textarea')).toBeNull()
+  expect(resolvedLine()).toBeNull()
+})
+
+test('offers Open the Page, not Request access, with access', async () => {
+  await renderPane(viewerAccess)
+  expect(openThePageLink()).toBeDefined()
+  expect(buttonLabelled('Request access')).toBeUndefined()
+})
+
+test('a sent request replaces the buttons with the green line', async () => {
+  await renderPaneInRouter(
+    <MentionPaneThatChanges firstMention={{access: noAccess, status: 'UNREAD'}} />
+  )
+  await act(async () => buttonLabelled('Request access')!.click())
+  const sendButton = buttonLabelled('Send request')!
+  act(() => sendButton.focus())
+  expect(document.activeElement).toBe(sendButton)
+  await act(async () => changeShownMention({access: noAccess, status: 'CLICKED'}))
+  expect(sendButton.isConnected).toBe(false)
+  expect(buttonLabelled('Request access')).toBeUndefined()
+  expect(container.querySelector('textarea')).toBeNull()
+  expect(resolvedLine()!.textContent).toBe(
+    'Access requested. You can open Roadmap once an owner approves.'
+  )
+  expect(
+    Array.from(
+      container.querySelectorAll('[role="status"], h2'),
+      (element) => element.getAttribute('role') ?? element.tagName
+    )
+  ).toEqual(['status', 'H2'])
+  expect(document.activeElement).toBe(resolvedLine())
+})
+
+test('a request from an earlier visit shows the green line on load', async () => {
+  await renderPane(noAccess, 'CLICKED')
+  expect(resolvedLine()!.textContent).toBe(
+    'Access requested. You can open Roadmap once an owner approves.'
+  )
+  expect(buttonLabelled('Request access')).toBeUndefined()
+  expect(container.querySelector('textarea')).toBeNull()
+  expect(sectionLabels()).toEqual(['The page'])
+})
+
+test('access granted after a request shows Open the Page and the excerpt', async () => {
+  await renderPaneInRouter(
+    <MentionPaneThatChanges firstMention={{access: noAccess, status: 'CLICKED'}} />
+  )
+  expect(resolvedLine()).not.toBeNull()
+  expect(excerpt()).toBeNull()
+  await act(async () => changeShownMention({access: viewerAccess, status: 'CLICKED'}))
+  expect(resolvedLine()).toBeNull()
+  expect(openThePageLink()).toBeDefined()
+  expect(excerpt()!.getAttribute('data-excerpt-for')).toBe('notification1')
+  expect(sectionLabels()).toEqual(['Where you were mentioned'])
 })
 
 test('the heading takes focus on a phone', async () => {

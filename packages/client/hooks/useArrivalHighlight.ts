@@ -5,21 +5,28 @@ import {findMovedBlockPositions} from '../tiptap/blockMove/findMovedBlockPositio
 import {peekPendingArrival, takePendingArrival} from '../tiptap/blockMove/pendingArrivals'
 import {clearBlockArrival, showBlockArrival} from '../tiptap/extensions/BlockArrival'
 import {findSyncedBlockPositions} from '../tiptap/extensions/pageLinkBlock/findSyncedBlockPositions'
+import {findMentionBlockPositions} from '../tiptap/extensions/pageUserMention/findMentionBlockPositions'
 import {keepArrivalInView} from '../tiptap/keepArrivalInView'
+import {isPageMentionHash} from '../tiptap/pageMentionHash'
 import {parseSyncedBlockHash} from '../tiptap/syncedBlockHash'
+import useAtmosphere from './useAtmosphere'
 
 const HIGHLIGHT_MS = 1500
 const GIVE_UP_MS = 10_000
 
 export const isArrivalPending = (pageId: string, hash: string) =>
-  !!peekPendingArrival(pageId) || parseSyncedBlockHash(hash) !== null
+  !!peekPendingArrival(pageId) || parseSyncedBlockHash(hash) !== null || isPageMentionHash(hash)
 
 const getArrivalTarget = (
   editor: Editor,
   moved: ReturnType<typeof peekPendingArrival>,
-  hash: string
+  hash: string,
+  viewerId: string
 ) => {
   if (moved) return () => findMovedBlockPositions(editor, moved)
+  if (isPageMentionHash(hash)) {
+    return viewerId ? () => findMentionBlockPositions(editor.state.doc, viewerId) : null
+  }
   const syncedBlockCode = parseSyncedBlockHash(hash)
   if (syncedBlockCode === null) return null
   return () => findSyncedBlockPositions(editor.state.doc, syncedBlockCode).slice(0, 1)
@@ -27,10 +34,11 @@ const getArrivalTarget = (
 
 export const useArrivalHighlight = (editor: Editor | null, pageId: string) => {
   const hash = useLocation({select: (location) => (location.hash ? `#${location.hash}` : '')})
+  const {viewerId} = useAtmosphere()
   useEffect(() => {
     if (!editor) return
     const moved = peekPendingArrival(pageId)
-    const findPositions = getArrivalTarget(editor, moved, hash)
+    const findPositions = getArrivalTarget(editor, moved, hash, viewerId)
     if (!findPositions) return
     const settle = () => {
       if (moved) takePendingArrival(pageId)
@@ -77,5 +85,5 @@ export const useArrivalHighlight = (editor: Editor | null, pageId: string) => {
       window.clearTimeout(giveUpTimeout)
       clear()
     }
-  }, [editor, pageId, hash])
+  }, [editor, pageId, hash, viewerId])
 }
