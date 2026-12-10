@@ -29,7 +29,7 @@ const NotificationsListFoot = ({startOrgs}: Props) => {
       </Button>
       {SUPPORT_EMAIL_ENABLED && (
         <Button asChild variant='outline' size='md' className={buttonClassName}>
-          <a href={`mailto:${SUPPORT_EMAIL_ADDRESS}`} aria-label='Email Parabol Support'>
+          <a href={`mailto:${SUPPORT_EMAIL_ADDRESS}`}>
             <MailOutline className='size-4' />
             Email us
           </a>

@@ -197,9 +197,7 @@ test('with a start org the foot sits under the list, outside its scrolling panel
   expect(getPanel().contains(messageParabol)).toBe(false)
   expect(getPanel().nextElementSibling).toBe(messageParabol.parentElement)
   expect(getStatus().previousElementSibling).toBe(messageParabol.parentElement)
-  expect(container.querySelector('a[href^="mailto:"]')!.getAttribute('aria-label')).toBe(
-    'Email Parabol Support'
-  )
+  expect(container.querySelector('a[href^="mailto:"]')!.textContent).toBe('Email us')
 })
 
 test('the foot has no Email us when mail is off', async () => {

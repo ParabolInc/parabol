@@ -136,7 +136,7 @@ test('Message Parabol sits between Keyboard Shortcuts and Email Parabol Support'
   expect(rowLabels[4]).toMatch(/^Version /)
 })
 
-test('Message Parabol is a link to the new conversation, with a Send icon', async () => {
+test('Message Parabol is a link to the new conversation, with a Comment icon', async () => {
   const {menu} = await openMenu(
     {
       SUPPORT_CHAT_ENABLED: true,
@@ -150,7 +150,7 @@ test('Message Parabol is a link to the new conversation, with a Send icon', asyn
   )!
   expect(messageParabol.tagName).toBe('A')
   expect(messageParabol.getAttribute('href')).toBe('/notifications?supportThread=new')
-  expect(messageParabol.querySelector('svg')!.innerHTML).toContain('M2.01 21 23 12 2.01 3 2 10')
+  expect(messageParabol.querySelector('svg')!.innerHTML).toContain('M21.99 4c0-1.1-.89-2-1.99-2')
 })
 
 test('choosing Message Parabol opens the new conversation in Inbox', async () => {

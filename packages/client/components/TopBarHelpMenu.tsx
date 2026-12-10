@@ -1,7 +1,7 @@
 import {Link} from '@tanstack/react-router'
 import useBreakpoint from '~/hooks/useBreakpoint'
 import {Breakpoint, ExternalLinks} from '~/types/constEnums'
-import {Bookmark, Keyboard, MailOutline, Send} from '~/ui/icons'
+import {Bookmark, Comment, Keyboard, MailOutline} from '~/ui/icons'
 import useSWVersion from '../hooks/useSWVersion'
 import getSelectionSearch from '../modules/notifications/getSelectionSearch'
 import NEW_SUPPORT_THREAD_ID from '../modules/notifications/support/NEW_SUPPORT_THREAD_ID'
@@ -50,7 +50,7 @@ const TopBarHelpMenu = (props: Props) => {
             search={getSelectionSearch({kind: 'supportThread', id: NEW_SUPPORT_THREAD_ID})}
             className='hover:text-fg-primary focus:text-fg-primary'
           >
-            <Send className={iconClassName} />
+            <Comment className={iconClassName} />
             {'Message Parabol'}
           </Link>
         </MenuItem>

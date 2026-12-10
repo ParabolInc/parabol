@@ -6,8 +6,8 @@ import SupportComposer from '../../support/SupportComposer'
 import getSelectionSearch from '../getSelectionSearch'
 import SupportNewThreadIntro from './SupportNewThreadIntro'
 import SupportNewThreadOrgSelect from './SupportNewThreadOrgSelect'
+import SupportPaneFoot from './SupportPaneFoot'
 import SupportPaneHeader from './SupportPaneHeader'
-import SupportThreadFoot from './SupportThreadFoot'
 import SupportThreadSeeLine from './SupportThreadSeeLine'
 
 interface Props {
@@ -18,11 +18,11 @@ const SupportNewThreadPane = ({startOrgs}: Props) => {
   const [pickedOrgId, setPickedOrgId] = useState<string | null>(null)
   const navigate = useNavigate()
   const [createThread, isSubmitting] = useCreateSupportThreadMutation()
-  const org = startOrgs.find(({id}) => id === pickedOrgId) ?? startOrgs[0]
-  if (!org) return null
+  const selectedOrg = startOrgs.find(({id}) => id === pickedOrgId) ?? startOrgs[0]
+  if (!selectedOrg) return null
   const send = (content: string, clearEditor: () => void) => {
     createThread(
-      {variables: {orgId: org.id, content}},
+      {variables: {orgId: selectedOrg.id, content}},
       {
         onSuccess: (threadId) => {
           clearEditor()
@@ -44,13 +44,13 @@ const SupportNewThreadPane = ({startOrgs}: Props) => {
         title='New conversation'
         subtitle='Parabol Support usually replies in under 24 hours'
       />
-      <SupportThreadSeeLine orgName={org.name} />
+      <SupportThreadSeeLine orgName={selectedOrg.name} />
       <SupportNewThreadIntro />
-      <SupportThreadFoot>
+      <SupportPaneFoot>
         {startOrgs.length > 1 && (
           <SupportNewThreadOrgSelect
             startOrgs={startOrgs}
-            orgId={org.id}
+            orgId={selectedOrg.id}
             onChange={setPickedOrgId}
           />
         )}
@@ -59,7 +59,7 @@ const SupportNewThreadPane = ({startOrgs}: Props) => {
           isSubmitting={isSubmitting}
           onSend={send}
         />
-      </SupportThreadFoot>
+      </SupportPaneFoot>
     </>
   )
 }

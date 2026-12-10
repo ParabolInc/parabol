@@ -6,7 +6,7 @@ import {Info} from '../../../ui/icons'
 import SupportComposer from '../../support/SupportComposer'
 import useSupportTypingStatus from '../../support/useSupportTypingStatus'
 import getSupportStaffName from './getSupportStaffName'
-import SupportThreadFoot from './SupportThreadFoot'
+import SupportPaneFoot from './SupportPaneFoot'
 
 interface Props {
   thread: SupportThreadReplyBox_thread$key
@@ -49,7 +49,7 @@ const SupportThreadReplyBox = ({thread: threadRef, onSent}: Props) => {
     )
   }
   return (
-    <SupportThreadFoot>
+    <SupportPaneFoot>
       {isResolved && (
         <p className='m-0 mb-2 flex items-center gap-1.5 text-fg-muted text-xs'>
           <Info className='shrink-0 text-sm' />
@@ -62,7 +62,7 @@ const SupportThreadReplyBox = ({thread: threadRef, onSent}: Props) => {
         onSend={send}
         onTypingChange={onTypingChange}
       />
-    </SupportThreadFoot>
+    </SupportPaneFoot>
   )
 }
 

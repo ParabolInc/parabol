@@ -50,12 +50,10 @@ const renderFoot = async (startOrgs: readonly SupportStartOrg[], isMailOn: boole
 }
 
 const getEntries = () =>
-  Array.from(container.querySelectorAll('a')).map(
-    (anchor) => anchor.getAttribute('aria-label') ?? anchor.textContent
-  )
+  Array.from(container.querySelectorAll('a')).map(({textContent}) => textContent)
 
 test.each([
-  {startOrgs: [acme], isMailOn: true, entries: ['Message Parabol', 'Email Parabol Support']},
+  {startOrgs: [acme], isMailOn: true, entries: ['Message Parabol', 'Email us']},
   {startOrgs: [acme], isMailOn: false, entries: ['Message Parabol']},
   {startOrgs: [], isMailOn: true, entries: []},
   {startOrgs: [], isMailOn: false, entries: []}
@@ -79,7 +77,14 @@ test('Email us opens the person’s own mail client, addressed to the deployment
   await renderFoot([acme], true)
   const emailUs = container.querySelector('a[href^="mailto:"]')!
   expect(emailUs.getAttribute('href')).toBe('mailto:support@parabol.co')
-  expect(emailUs.getAttribute('aria-label')).toBe('Email Parabol Support')
+  expect(emailUs.textContent).toBe('Email us')
+})
+
+test('Email us is named by the words people see, so saying them finds it', async () => {
+  await renderFoot([acme], true)
+  const emailUs = container.querySelector('a[href^="mailto:"]')!
+  expect(emailUs.hasAttribute('aria-label')).toBe(false)
+  expect(emailUs.hasAttribute('aria-labelledby')).toBe(false)
   expect(emailUs.textContent).toBe('Email us')
 })
 
