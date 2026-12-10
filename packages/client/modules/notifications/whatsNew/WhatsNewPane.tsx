@@ -19,6 +19,7 @@ graphql`
     viewer {
       id
       unreadNotificationCount
+      ...useInboxWhatsNew_viewer
       whatsNew {
         id
         ...WhatsNewPane_whatsNewEntry

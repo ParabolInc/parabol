@@ -20,6 +20,7 @@ const NotificationsListHeader = (props: Props) => {
   const {inbox, isFilterPanelOpen, filterPanelId, filterToggleRef, onToggleFilterPanel} = props
   const {
     unreadNotificationCount,
+    unreadWhatsNewEntryCount,
     isFiltered,
     displayedNotifications,
     newestLoadedCreatedAt,
@@ -28,7 +29,7 @@ const NotificationsListHeader = (props: Props) => {
   const atmosphere = useAtmosphere()
   const hasUnreadToMark = isFiltered
     ? displayedNotifications.some(({status}) => status === 'UNREAD')
-    : unreadNotificationCount > 0
+    : unreadNotificationCount > unreadWhatsNewEntryCount
   const isMarkAllReadShown = hasUnreadToMark && !isImpersonationSession(atmosphere)
   const [hasUsedMarkAllRead, setHasUsedMarkAllRead] = useState(false)
   const isFocusHolderShown = isMarkAllReadShown || !hasUsedMarkAllRead

@@ -1,14 +1,15 @@
 import useRefreshInterval from '../../hooks/useRefreshInterval'
 import {MIN} from '../../utils/date/relativeDate'
+import getInboxReadRows, {type InboxRow} from './getInboxReadRows'
 import getInboxResultsLabel from './getInboxResultsLabel'
 import type {InboxSections} from './getInboxSections'
 import getNotificationRowKey from './getNotificationRowKey'
+import InboxListRow from './InboxListRow'
 import {INBOX_FIRST} from './inboxQueryVariables'
-import NotificationListRow from './NotificationListRow'
 import NotificationsListSection from './NotificationsListSection'
 import NotificationsNoMatch from './NotificationsNoMatch'
 import OlderItemsInHistoryLink from './OlderItemsInHistoryLink'
-import type {InboxNotification} from './useInboxNotifications'
+import WhatsNewCard from './whatsNew/WhatsNewCard'
 
 interface Props {
   sections: InboxSections
@@ -25,17 +26,12 @@ const NotificationsList = (props: Props) => {
   useRefreshInterval(MIN)
   const now = Date.now()
   const unreadCount = sections.unread.filter(({status}) => status === 'UNREAD').length
-  const shownCount = sections.unread.length + sections.read.length
-  const renderRows = (notifications: readonly InboxNotification[]) =>
-    notifications.map((notification) => (
-      <li key={getNotificationRowKey(notification)}>
-        <NotificationListRow
-          notification={notification.notificationRef}
-          isSelected={notification.id === selectedId}
-          now={now}
-          replace={isWide}
-          burst={notification.burst}
-        />
+  const readRows = getInboxReadRows(sections)
+  const shownCount = sections.whatsNew.length + sections.unread.length + readRows.length
+  const renderRows = (rows: readonly InboxRow[]) =>
+    rows.map((inboxRow) => (
+      <li key={getNotificationRowKey(inboxRow.row)}>
+        <InboxListRow inboxRow={inboxRow} selectedId={selectedId} now={now} replace={isWide} />
       </li>
     ))
   return (
@@ -57,12 +53,27 @@ const NotificationsList = (props: Props) => {
         ) : (
           <p className='break-words p-6 text-center text-fg-secondary text-sm'>Nothing here yet</p>
         ))}
+      {sections.whatsNew.length > 0 && (
+        <ul className='m-0 list-none p-0'>
+          {sections.whatsNew.map((whatsNewEntry) => (
+            <li key={whatsNewEntry.id}>
+              <WhatsNewCard
+                whatsNewEntry={whatsNewEntry.whatsNewEntryRef}
+                isSelected={whatsNewEntry.id === selectedId}
+                isHeldRead={whatsNewEntry.status === 'READ'}
+                now={now}
+                replace={isWide}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
       {sections.unread.length > 0 && (
         <NotificationsListSection heading={unreadCount > 0 ? `Unread · ${unreadCount}` : 'Unread'}>
-          {renderRows(sections.unread)}
+          {renderRows(sections.unread.map((row) => ({kind: 'notification', row})))}
         </NotificationsListSection>
       )}
-      {sections.read.length > 0 && (
+      {readRows.length > 0 && (
         <NotificationsListSection
           heading='Read · last 30 days'
           headingAction={
@@ -71,7 +82,7 @@ const NotificationsList = (props: Props) => {
             </span>
           }
         >
-          {renderRows(sections.read)}
+          {renderRows(readRows)}
         </NotificationsListSection>
       )}
       {hasMoreThanCap && (

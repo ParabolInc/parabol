@@ -27,6 +27,7 @@ const source: UserWhatsNewEntry = {
     title: 'Title value',
     body: ['First paragraph', 'Second paragraph'],
     image: {src: '/images/image-value.png', alt: 'Image alt value'},
+    thumbnail: {src: '/images/thumbnail-value.png'},
     action: {label: 'Label value', path: '/path-value'}
   },
   deliveredAt,
@@ -42,6 +43,7 @@ const fieldsOfEntryWithoutMedia: [WhatsNewEntryField, unknown][] = [
   ['body', ['First paragraph', 'Second paragraph']],
   ['imageUrl', '/images/image-value.png'],
   ['imageAlt', 'Image alt value'],
+  ['thumbnailUrl', '/images/thumbnail-value.png'],
   ['media', null],
   ['actionLabel', 'Label value'],
   ['actionPath', '/path-value'],
@@ -63,6 +65,13 @@ describe('WhatsNewEntry', () => {
 
   it('resolves media to the entry media when it has some', async () => {
     expect(await resolveField('media', sourceWithMedia)).toEqual(media)
+  })
+
+  it('resolves thumbnailUrl to the image when the entry has no thumbnail', async () => {
+    const {thumbnail: _thumbnail, ...entryWithoutThumbnail} = source.entry
+    expect(await resolveField('thumbnailUrl', {...source, entry: entryWithoutThumbnail})).toBe(
+      '/images/image-value.png'
+    )
   })
 
   it('leaves readAt null for an entry nobody opened', async () => {

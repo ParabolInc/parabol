@@ -20,6 +20,8 @@ import keepNotificationsArrival from '../keepNotificationsArrival'
 import NotificationsPage from '../NotificationsPage'
 import useMarkReadAfterDwell, {READ_DWELL_MS} from '../pane/useMarkReadAfterDwell'
 import type {InboxNotification} from '../useInboxNotifications'
+import makeInboxWhatsNewEntry from '../whatsNew/__tests__/makeInboxWhatsNewEntry'
+import type {InboxWhatsNewEntry} from '../whatsNew/useInboxWhatsNew'
 import makeInboxNotification from './makeInboxNotification'
 import pressLetterKey from './pressLetterKey'
 
@@ -34,6 +36,7 @@ const mockInbox = {
   listeners: new Set<() => void>()
 }
 const mockPickPrompt = {mounts: 0}
+const mockWhatsNew = {entries: [] as InboxWhatsNewEntry[]}
 const mockExecute = jest.fn()
 const scrollIntoViewMock = jest.fn()
 const originalScrollIntoView = HTMLElement.prototype.scrollIntoView
@@ -97,6 +100,10 @@ jest.mock('../useInboxNotifications', () => ({
     }
   }
 }))
+jest.mock('../whatsNew/useInboxWhatsNew', () => ({
+  __esModule: true,
+  default: () => mockWhatsNew.entries
+}))
 jest.mock('../../../hooks/useBreakpoint', () => ({
   __esModule: true,
   default: () =>
@@ -149,6 +156,7 @@ jest.mock('../NotificationsPickPrompt', () => ({
 
 const twoHoursAgo = '2026-12-03T10:00:00.000Z'
 const viewerRef = {} as unknown as NotificationsPage_viewer$key
+const readAfter = '2026-11-03T00:00:00.000Z'
 
 let root: Root
 let container: HTMLElement
@@ -221,7 +229,7 @@ const renderPage = async ({
   mockInbox.leftTeamNotificationIds = leftTeamNotificationIds
   const router = createTestRouter({
     routes: {
-      '/notifications': <NotificationsPage viewerRef={viewerRef} />,
+      '/notifications': <NotificationsPage viewerRef={viewerRef} readAfter={readAfter} />,
       '/meetings': <div />,
       '/team/$teamId': <div />,
       '/organization-join-request/$requestId': <div />
@@ -545,7 +553,7 @@ test('selects nothing while the router has settled on another page', async () =>
     routes: {'/notifications': null, '/meetings': null},
     rootComponent: () => (
       <>
-        <NotificationsPage viewerRef={viewerRef} />
+        <NotificationsPage viewerRef={viewerRef} readAfter={readAfter} />
         <Outlet />
       </>
     ),
@@ -1665,4 +1673,59 @@ test('browser Back from one burst to another leaves focus on the row it was on',
   await goBackWithBrowserBack(router)
   expect(getRow('m1').getAttribute('aria-current')).toBe('page')
   expect(document.activeElement === getRow('k1')).toBe(true)
+})
+
+describe('What’s new entries', () => {
+  const unreadEntry = makeInboxWhatsNewEntry('WhatsNew:fixtureEntry', 'UNREAD')
+  const olderReadEntry = makeInboxWhatsNewEntry('WhatsNew:olderEntry', 'READ', {
+    createdAt: '2026-11-20T10:00:00'
+  })
+
+  afterEach(() => {
+    mockWhatsNew.entries = []
+  })
+
+  test('J moves from a What’s new entry into the notifications and writes the right param', async () => {
+    mockWhatsNew.entries = [unreadEntry, olderReadEntry]
+    const {router} = await renderPage({
+      isWide: false,
+      initialEntry: '/notifications?whatsNew=WhatsNew:fixtureEntry'
+    })
+    await pressLetterKey('j')
+    expect(router.state.location.search).toEqual({notification: 'n2'})
+    expect(router.history.length).toBe(1)
+    expect(getPane()!.getAttribute('data-pane')).toBe('n2')
+  })
+
+  test('J and K from an entry under Read start from its place', async () => {
+    mockWhatsNew.entries = [unreadEntry, olderReadEntry]
+    const {router} = await renderPage({
+      isWide: false,
+      initialEntry: '/notifications?whatsNew=WhatsNew:olderEntry'
+    })
+    await pressLetterKey('k')
+    expect(router.state.location.search).toEqual({notification: 'n1'})
+    await pressLetterKey('j')
+    expect(router.state.location.href).toBe('/notifications?whatsNew=WhatsNew%3AolderEntry')
+    expect(router.state.location.search).toEqual({whatsNew: 'WhatsNew:olderEntry'})
+    expect(router.history.length).toBe(1)
+    expect(mockWhatsNewPaneMounts).toEqual(['WhatsNew:olderEntry', 'WhatsNew:olderEntry'])
+  })
+
+  test('an unread entry shows the pick prompt, not caught up', async () => {
+    mockWhatsNew.entries = [unreadEntry]
+    const {router} = await renderPage({isWide: true, notifications: readNotifications})
+    expect(router.state.location.href).toBe('/notifications')
+    expect(getPaneColumn().contains(getPickPrompt())).toBe(true)
+    expect(getCaughtUpHeading()).toBeUndefined()
+  })
+
+  test('arrival never selects an entry', async () => {
+    mockWhatsNew.entries = [unreadEntry]
+    const {router} = await renderPage({isWide: true, notifications: readNotifications})
+    expect(router.state.location.href).toBe('/notifications')
+    expect(router.history.length).toBe(1)
+    expect(mockWhatsNewPaneMounts).toEqual([])
+    expect(getPane()).toBeNull()
+  })
 })

@@ -7,8 +7,10 @@ import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/t
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
 import {MIN} from '../../../utils/date/relativeDate'
 import sleep from '../../../utils/sleep'
+import getInboxRowIds from '../getInboxRowIds'
 import type {InboxSections} from '../getInboxSections'
 import NotificationsList from '../NotificationsList'
+import makeInboxWhatsNewEntry from '../whatsNew/__tests__/makeInboxWhatsNewEntry'
 import makeInboxNotification from './makeInboxNotification'
 
 interface RowProps {
@@ -30,6 +32,38 @@ jest.mock('../NotificationListRow', () => ({
       data-replace={String(replace)}
       data-burst={burst?.notificationIds.join(' ') ?? ''}
     />
+  )
+}))
+
+interface WhatsNewCardProps {
+  whatsNewEntry: {id: string}
+  isSelected: boolean
+  isHeldRead: boolean
+  replace: boolean
+}
+
+jest.mock('../whatsNew/WhatsNewCard', () => ({
+  __esModule: true,
+  default: ({whatsNewEntry, isSelected, isHeldRead, replace}: WhatsNewCardProps) => (
+    <div
+      data-row={whatsNewEntry.id}
+      data-kind='card'
+      data-selected={String(isSelected)}
+      data-held-read={String(isHeldRead)}
+      data-replace={String(replace)}
+    />
+  )
+}))
+
+interface WhatsNewListRowProps {
+  whatsNewEntry: {id: string}
+  isSelected: boolean
+}
+
+jest.mock('../whatsNew/WhatsNewListRow', () => ({
+  __esModule: true,
+  default: ({whatsNewEntry, isSelected}: WhatsNewListRowProps) => (
+    <div data-row={whatsNewEntry.id} data-kind='entryRow' data-selected={String(isSelected)} />
   )
 }))
 
@@ -90,7 +124,7 @@ afterEach(async () => {
 })
 
 interface RenderOptions {
-  sections: InboxSections
+  sections: Partial<InboxSections>
   selectedId?: string | null
   isWide?: boolean
   hasMoreThanCap?: boolean
@@ -111,7 +145,7 @@ const renderList = async ({
   initialEntry = '/notifications'
 }: RenderOptions) => {
   listProps = {
-    sections,
+    sections: {whatsNew: [], unread: [], read: [], readWhatsNew: [], ...sections},
     selectedId,
     isWide,
     hasMoreThanCap,
@@ -142,7 +176,7 @@ const getHeadings = () => Array.from(container.querySelectorAll('h2'))
 const getHeadingTexts = () => getHeadings().map(({textContent}) => textContent)
 const getLists = () => Array.from(container.querySelectorAll('ul'))
 
-const unreadAndReadSections: InboxSections = {
+const unreadAndReadSections: Partial<InboxSections> = {
   unread: [makeInboxNotification('n1'), makeInboxNotification('n2')],
   read: [makeInboxNotification('n3', 'READ')]
 }
@@ -389,4 +423,86 @@ test('hands each row its burst', async () => {
     }
   })
   expect(rows.map((row) => row.dataset.burst)).toEqual(['k1 k2', ''])
+})
+
+const getRowIds = (rows: readonly HTMLElement[]) => rows.map((row) => row.dataset.row)
+
+const mergedReadSections: Partial<InboxSections> = {
+  whatsNew: [makeInboxWhatsNewEntry('WhatsNew:unreadEntry')],
+  unread: [makeInboxNotification('u1', 'UNREAD', {createdAt: '2026-12-08T11:00:00'})],
+  read: [
+    makeInboxNotification('r1', 'READ', {createdAt: '2026-12-08T10:00:00'}),
+    makeInboxNotification('r2', 'READ', {createdAt: '2026-12-02T10:00:00'})
+  ],
+  readWhatsNew: [
+    makeInboxWhatsNewEntry('WhatsNew:readEntry', 'READ', {createdAt: '2026-12-05T10:00:00'})
+  ]
+}
+
+test('What’s new cards come before Unread', async () => {
+  const rows = await renderList({
+    sections: {
+      ...unreadAndReadSections,
+      whatsNew: [
+        makeInboxWhatsNewEntry('WhatsNew:unreadEntry'),
+        makeInboxWhatsNewEntry('WhatsNew:heldEntry', 'READ')
+      ]
+    },
+    selectedId: 'WhatsNew:heldEntry',
+    isWide: true
+  })
+  expect(getRowIds(rows)).toEqual(['WhatsNew:unreadEntry', 'WhatsNew:heldEntry', 'n1', 'n2', 'n3'])
+  const [unreadCard, heldCard] = rows
+  expect([unreadCard, heldCard].map((card) => card!.dataset.kind)).toEqual(['card', 'card'])
+  expect([unreadCard, heldCard].map((card) => card!.dataset.heldRead)).toEqual(['false', 'true'])
+  expect([unreadCard, heldCard].map((card) => card!.dataset.selected)).toEqual(['false', 'true'])
+  expect(heldCard!.dataset.replace).toBe('true')
+  expect(getHeadingTexts()).toEqual(['Unread · 2', 'Read · last 30 days'])
+  expect(heldCard!.compareDocumentPosition(getHeadings()[0]!)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING
+  )
+})
+
+test('a read entry sits in Read by its date', async () => {
+  const rows = await renderList({sections: mergedReadSections, selectedId: 'WhatsNew:readEntry'})
+  const readList = getLists().at(-1)!
+  const readRows = rows.filter((row) => readList.contains(row))
+  expect(getRowIds(readRows)).toEqual(['r1', 'WhatsNew:readEntry', 'r2'])
+  expect(readRows.map((row) => row.dataset.kind)).toEqual([undefined, 'entryRow', undefined])
+  expect(readRows.map((row) => row.dataset.selected)).toEqual(['false', 'true', 'false'])
+  expect(readRows.every((row) => row.parentElement!.tagName === 'LI')).toBe(true)
+})
+
+test('the rows appear in the J/K order', async () => {
+  const rows = await renderList({sections: mergedReadSections})
+  expect(getRowIds(rows)).toEqual(
+    getInboxRowIds({whatsNew: [], unread: [], read: [], readWhatsNew: [], ...mergedReadSections})
+  )
+})
+
+test('an Inbox with only an entry is not empty', async () => {
+  const cardRows = await renderList({
+    sections: {whatsNew: [makeInboxWhatsNewEntry('WhatsNew:unreadEntry')]}
+  })
+  expect(getRowIds(cardRows)).toEqual(['WhatsNew:unreadEntry'])
+  expect(container.textContent).not.toContain('Nothing here yet')
+  const readEntryRows = await renderList({
+    sections: {readWhatsNew: [makeInboxWhatsNewEntry('WhatsNew:readEntry', 'READ')]}
+  })
+  expect(getRowIds(readEntryRows)).toEqual(['WhatsNew:readEntry'])
+  expect(getHeadingTexts()).toEqual(['Read · last 30 days'])
+  expect(container.textContent).not.toContain('Nothing here yet')
+})
+
+test('the results label counts a matching entry', async () => {
+  await renderList({
+    sections: {
+      whatsNew: [makeInboxWhatsNewEntry('WhatsNew:unreadEntry')],
+      read: [makeInboxNotification('n3', 'READ')],
+      readWhatsNew: [makeInboxWhatsNewEntry('WhatsNew:readEntry', 'READ')]
+    },
+    query: 'Embed'
+  })
+  expect(getResultsStatus().textContent).toBe('3 results for “Embed”')
+  expect(container.textContent).not.toContain('Nothing in Inbox matches')
 })

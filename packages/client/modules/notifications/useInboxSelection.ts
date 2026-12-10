@@ -1,13 +1,10 @@
 import {useNavigate} from '@tanstack/react-router'
-import {type RefObject, useMemo} from 'react'
-import getSelectedNotificationId from './getSelectedNotificationId'
-import getSelectedWhatsNewEntryId from './getSelectedWhatsNewEntryId'
+import type {RefObject} from 'react'
 import getSelectionSearch from './getSelectionSearch'
 import useFocusBurstRowOnRegroup from './useFocusBurstRowOnRegroup'
 import useFocusOpenedRowOnReturn from './useFocusOpenedRowOnReturn'
 import type {InboxView} from './useInbox'
 import useNotificationHotkeys from './useNotificationHotkeys'
-import useNotificationsSearchStr from './useNotificationsSearchStr'
 
 interface Input {
   inbox: InboxView
@@ -16,32 +13,23 @@ interface Input {
 }
 
 const useInboxSelection = ({inbox, isWide, paneRef}: Input) => {
-  const searchStr = useNotificationsSearchStr()
-  const {displayedNotifications, selectedRowId, selectedBurst} = inbox
-  const notificationIds = useMemo(
-    () => displayedNotifications.map(({id}) => id),
-    [displayedNotifications]
-  )
+  const {rowIds, whatsNewEntryIds, selectedRowId, selectedBurst} = inbox
   const navigate = useNavigate()
   const selectRow = (rowId: string, replace: boolean) =>
     navigate({
       to: '/notifications',
-      search: (prev) => ({...prev, ...getSelectionSearch({kind: 'notification', id: rowId})}),
+      search: (prev) => ({
+        ...prev,
+        ...getSelectionSearch({
+          kind: whatsNewEntryIds.has(rowId) ? 'whatsNew' : 'notification',
+          id: rowId
+        })
+      }),
       replace
     })
-  useNotificationHotkeys({
-    rowIds: notificationIds,
-    selectedId: selectedRowId,
-    isWide,
-    paneRef,
-    selectRow
-  })
+  useNotificationHotkeys({rowIds, selectedId: selectedRowId, isWide, paneRef, selectRow})
   useFocusOpenedRowOnReturn(selectedRowId, isWide)
   useFocusBurstRowOnRegroup(selectedRowId, selectedBurst)
-  return {
-    selectedId: getSelectedNotificationId(searchStr),
-    selectedWhatsNewEntryId: getSelectedWhatsNewEntryId(searchStr)
-  }
 }
 
 export default useInboxSelection

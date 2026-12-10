@@ -20,11 +20,13 @@ const makeEntry = (id: string) => ({
   title: `Title of ${id}`,
   body: [`A paragraph of ${id}`],
   imageUrl: `/static/${id}.png`,
+  thumbnailUrl: `/static/${id}-thumbnail.png`,
   imageAlt: `An image of ${id}`,
   media: null,
   actionLabel: 'Try it',
   actionPath: '/pages',
   createdAt: '2026-11-23T09:00:00.000Z',
+  expiresAt: '2026-12-23T09:00:00.000Z',
   readAt: null
 })
 const embedBlocksEntry = makeEntry('WhatsNew:embedBlocks')
@@ -90,7 +92,7 @@ test('an entry not in the viewer’s list is not found', async () => {
   await renderRoot('WhatsNew:fromAnOldLink')
   await answerAndSettle(viewerAnswer(2, [embedBlocksEntry, darkModeEntry]))
   expect(shownEntryId()).toBeNull()
-  expect(document.body.textContent).toBe('That notification was not found.')
+  expect(document.body.textContent).toBe('That update isn’t available anymore.')
 })
 
 test('a refresh updates the unread count', async () => {
@@ -103,5 +105,13 @@ test('a refresh updates the unread count', async () => {
   await answerAndSettle(viewerAnswer(2, []))
   expect(unreadCountInStore()).toBe(2)
   expect(shownEntryId()).toBeNull()
-  expect(document.body.textContent).toBe('That notification was not found.')
+  expect(document.body.textContent).toBe('That update isn’t available anymore.')
+})
+
+test('a refresh stores the expiry the Inbox reads for an entry', async () => {
+  await renderRoot(darkModeEntry.id)
+  await answerAndSettle(viewerAnswer(2, [embedBlocksEntry, darkModeEntry]))
+  expect(environment.getStore().getSource().get(embedBlocksEntry.id)?.expiresAt).toBe(
+    '2026-12-23T09:00:00.000Z'
+  )
 })
