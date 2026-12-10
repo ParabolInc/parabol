@@ -5,8 +5,6 @@ import type {NotificationsPage_viewer$key} from '../../__generated__/Notificatio
 import useBreakpoint from '../../hooks/useBreakpoint'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
 import {Breakpoint} from '../../types/constEnums'
-import getSelectedNotificationId from './getSelectedNotificationId'
-import getSelectedWhatsNewEntryId from './getSelectedWhatsNewEntryId'
 import InboxDetailPane from './InboxDetailPane'
 import NotificationsBackLink from './NotificationsBackLink'
 import NotificationsCaughtUp from './NotificationsCaughtUp'
@@ -14,6 +12,7 @@ import NotificationsDetailColumn from './NotificationsDetailColumn'
 import NotificationsHotkeyHint from './NotificationsHotkeyHint'
 import NotificationsInboxColumn from './NotificationsInboxColumn'
 import NotificationsPickPrompt from './NotificationsPickPrompt'
+import getInboxSelection from './support/getInboxSelection'
 import useInbox from './useInbox'
 import useInboxSelection from './useInboxSelection'
 import useNotificationsSearchStr from './useNotificationsSearchStr'
@@ -36,10 +35,8 @@ const NotificationsPage = ({viewerRef, readAfter}: Props) => {
     viewerRef
   )
   const isWide = useBreakpoint(Breakpoint.SIDEBAR_LEFT)
-  const searchStr = useNotificationsSearchStr()
-  const selectedNotificationId = getSelectedNotificationId(searchStr)
-  const selectedWhatsNewEntryId = getSelectedWhatsNewEntryId(searchStr)
-  const inbox = useInbox(viewer, selectedNotificationId ?? selectedWhatsNewEntryId, readAfter)
+  const selection = getInboxSelection(useNotificationsSearchStr())
+  const inbox = useInbox(viewer, selection.selectedId, readAfter)
   const {displayedNotifications, hasUnread, leftTeamNotificationIds, selectedRowId, selectedBurst} =
     inbox
   const isArrivalPending = useSelectNewestUnreadOnArrival({
@@ -57,7 +54,7 @@ const NotificationsPage = ({viewerRef, readAfter}: Props) => {
       <NotificationsInboxColumn inbox={inbox} selectedId={selectedRowId} isWide={isWide} />
       <NotificationsDetailColumn
         paneRef={paneRef}
-        isOpen={!!(selectedNotificationId || selectedWhatsNewEntryId)}
+        isOpen={selection.selectedId !== null}
         backLink={<NotificationsBackLink to='/notifications' label='Notifications' />}
         hint={<NotificationsHotkeyHint listName='notifications' />}
         emptyState={
@@ -69,8 +66,7 @@ const NotificationsPage = ({viewerRef, readAfter}: Props) => {
         }
       >
         <InboxDetailPane
-          selectedNotificationId={selectedNotificationId}
-          selectedWhatsNewEntryId={selectedWhatsNewEntryId}
+          selection={selection}
           selectedBurst={selectedBurst}
           leftTeamNotificationIds={leftTeamNotificationIds}
         />

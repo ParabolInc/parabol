@@ -47,3 +47,28 @@ test('meeting wins over whatsNew', () => {
     id: 'e1'
   })
 })
+
+test('a conversation is selected by supportThread', () => {
+  expect(getSelectedHistoryItem('?supportThread=supportThread1')).toEqual({
+    kind: 'supportThread',
+    id: 'supportThread1'
+  })
+  expect(getSelectedHistoryItem('?supportThread=')).toBeNull()
+})
+
+test('supportThread comes after notification, meeting and whatsNew', () => {
+  expect(getSelectedHistoryItem('?supportThread=supportThread1&notification=n1')).toEqual({
+    kind: 'notification',
+    id: 'n1'
+  })
+  expect(getSelectedHistoryItem('?supportThread=supportThread1&meeting=e1')).toEqual({
+    kind: 'meeting',
+    id: 'e1'
+  })
+  expect(
+    getSelectedHistoryItem('?supportThread=supportThread1&whatsNew=WhatsNew:embedBlocks')
+  ).toEqual({
+    kind: 'whatsNew',
+    id: 'WhatsNew:embedBlocks'
+  })
+})

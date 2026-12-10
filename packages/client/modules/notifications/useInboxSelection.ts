@@ -13,17 +13,14 @@ interface Input {
 }
 
 const useInboxSelection = ({inbox, isWide, paneRef}: Input) => {
-  const {rowIds, whatsNewEntryIds, selectedRowId, selectedBurst} = inbox
+  const {rowIds, rowKindById, selectedRowId, selectedBurst} = inbox
   const navigate = useNavigate()
   const selectRow = (rowId: string, replace: boolean) =>
     navigate({
       to: '/notifications',
       search: (prev) => ({
         ...prev,
-        ...getSelectionSearch({
-          kind: whatsNewEntryIds.has(rowId) ? 'whatsNew' : 'notification',
-          id: rowId
-        })
+        ...getSelectionSearch({kind: rowKindById.get(rowId) ?? 'notification', id: rowId})
       }),
       replace
     })

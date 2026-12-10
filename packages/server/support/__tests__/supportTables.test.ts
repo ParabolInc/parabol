@@ -187,6 +187,15 @@ test('a person’s threads list newest message first', async () => {
   ])
 })
 
+test('a person’s threads leave out the ones they only staff', async () => {
+  const {staffId, starterId, threadId} = await seedThread()
+  const loader = getLoader()
+  expect(await loader.get('supportThreadsByUserId').load(staffId)).toEqual([])
+  expect((await loader.get('supportThreadsByUserId').load(starterId)).map(({id}) => id)).toEqual([
+    threadId
+  ])
+})
+
 test('clearing the two primary loaders clears all six support loaders', async () => {
   const {threadId, starterId} = await seedThread()
   const loader = getLoader()

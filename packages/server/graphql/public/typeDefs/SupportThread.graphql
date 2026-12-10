@@ -1,7 +1,7 @@
 """
 A conversation between people in an organization and Parabol Support
 """
-type SupportThread {
+type SupportThread implements HistoryItem {
   "supportThread:<code>"
   id: ID!
   "The organization the conversation is about"

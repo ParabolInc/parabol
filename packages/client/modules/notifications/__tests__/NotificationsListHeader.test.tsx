@@ -72,7 +72,7 @@ const makeInbox = (
   sections: {whatsNew: [], unread: displayedNotifications, read: [], readWhatsNew: []},
   displayedNotifications,
   rowIds: displayedNotifications.map(({id}) => id),
-  whatsNewEntryIds: new Set(),
+  rowKindById: new Map(),
   unreadWhatsNewEntryCount: 0,
   hasUnread: unreadNotificationCount > 0,
   leftTeamNotificationIds: new Set(),

@@ -1,7 +1,8 @@
 import getSelectedWhatsNewEntryId from '../getSelectedWhatsNewEntryId'
+import getSelectedSupportThreadId from '../support/getSelectedSupportThreadId'
 
 export interface SelectedHistoryItem {
-  kind: 'notification' | 'meeting' | 'whatsNew'
+  kind: 'notification' | 'meeting' | 'whatsNew' | 'supportThread'
   id: string
 }
 
@@ -13,6 +14,8 @@ const getSelectedHistoryItem = (searchStr: string): SelectedHistoryItem | null =
   if (meetingId) return {kind: 'meeting', id: meetingId}
   const whatsNewEntryId = getSelectedWhatsNewEntryId(searchStr)
   if (whatsNewEntryId) return {kind: 'whatsNew', id: whatsNewEntryId}
+  const supportThreadId = getSelectedSupportThreadId(searchStr)
+  if (supportThreadId) return {kind: 'supportThread', id: supportThreadId}
   return null
 }
 

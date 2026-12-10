@@ -6,6 +6,7 @@ import getSelectedNotificationId from './getSelectedNotificationId'
 import getSelectedWhatsNewEntryId from './getSelectedWhatsNewEntryId'
 import getSelectionSearch from './getSelectionSearch'
 import isNotificationsPageLocation from './isNotificationsPageLocation'
+import getSelectedSupportThreadId from './support/getSelectedSupportThreadId'
 import type {InboxNotification} from './useInboxNotifications'
 
 interface Input {
@@ -20,6 +21,7 @@ const getBarePageLocationKey = (location: ParsedLocation | undefined) => {
   if (!isNotificationsPageLocation(location)) return undefined
   if (getSelectedNotificationId(location.searchStr) !== null) return undefined
   if (getSelectedWhatsNewEntryId(location.searchStr) !== null) return undefined
+  if (getSelectedSupportThreadId(location.searchStr) !== null) return undefined
   return getNotificationsArrivalKey(location.state) ?? null
 }
 

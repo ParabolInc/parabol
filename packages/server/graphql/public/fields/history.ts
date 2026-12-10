@@ -13,6 +13,7 @@ import {
 } from '../../../postgres/queries/keysetCursor'
 import {selectNotifications, selectTimelineEvent} from '../../../postgres/select'
 import type {Timelineeventenum} from '../../../postgres/types/pg'
+import getSupportHistoryRows, {type SupportHistoryRow} from '../../../support/getSupportHistoryRows'
 import {getUserId} from '../../../utils/authorization'
 import getWhatsNewHistoryRows from '../../../whatsNew/getWhatsNewHistoryRows'
 import type {UserResolvers} from '../resolverTypes'
@@ -28,7 +29,13 @@ export const HISTORY_MEETING_EVENT_TYPES = [
   'TEAM_HEALTH_COMPLETE'
 ] as const satisfies Timelineeventenum[]
 
-type HistoryRow = HistoryItemSource & KeysetRow
+type HistoryRow = Exclude<HistoryItemSource, {historySource: 'supportThread'}> & KeysetRow
+type HistoryKeysetRow = HistoryRow | SupportHistoryRow
+
+const toHistoryItem = (row: HistoryKeysetRow): HistoryItemSource =>
+  row.historySource === 'supportThread'
+    ? {...row.supportThread, historySource: 'supportThread'}
+    : row
 
 const decodeAfter = (after: string | null | undefined) => {
   if (after === null || after === undefined) return null
@@ -61,7 +68,7 @@ export const history: NonNullable<UserResolvers['history']> = async (
     : 'teamIds' in scope
       ? memberTeamIds.filter((memberTeamId) => scope.teamIds.includes(memberTeamId))
       : []
-  const [timelineRows, notificationRows, whatsNewRows] = await Promise.all([
+  const [timelineRows, notificationRows, whatsNewRows, supportRows] = await Promise.all([
     timelineTeamIds.length === 0
       ? []
       : selectTimelineEvent()
@@ -101,18 +108,20 @@ export const history: NonNullable<UserResolvers['history']> = async (
       .orderBy(keysetId(sql.ref('Notification.id')), 'desc')
       .limit(first + 1)
       .execute(),
-    scope ? [] : getWhatsNewHistoryRows(viewerId, dataLoader, afterCursor)
+    scope ? [] : getWhatsNewHistoryRows(viewerId, dataLoader, afterCursor),
+    getSupportHistoryRows(viewerId, dataLoader, scope, afterCursor)
   ])
-  const {rows, hasNextPage} = takeNewestFirst<HistoryRow>(
+  const {rows, hasNextPage} = takeNewestFirst<HistoryKeysetRow>(
     [
       timelineRows.map((row) => ({...row, historySource: 'timeline' as const})),
       notificationRows.map((row) => ({...row, historySource: 'notification' as const})),
-      whatsNewRows
+      whatsNewRows,
+      supportRows
     ],
     first
   )
   const edges = rows.map((row) => ({
-    node: row,
+    node: toHistoryItem(row),
     cursor: encodeKeysetCursor(row.cursorCreatedAt, row.id)
   }))
   return {

@@ -325,8 +325,14 @@ describe('What’s new entries', () => {
       'n1',
       'WhatsNew:readEntry'
     ])
-    expect(inboxView.whatsNewEntryIds).toEqual(
-      new Set(['WhatsNew:unreadEntry', 'WhatsNew:readEntry'])
+    expect(inboxView.rowKindById).toEqual(
+      new Map([
+        ['WhatsNew:unreadEntry', 'whatsNew'],
+        ['n2', 'notification'],
+        ['n3', 'notification'],
+        ['n1', 'notification'],
+        ['WhatsNew:readEntry', 'whatsNew']
+      ])
     )
   })
 

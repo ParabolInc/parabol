@@ -32,7 +32,7 @@ import {
   selectTasks
 } from '../../../postgres/select'
 import type {Oauthscopeenum} from '../../../postgres/types/pg'
-import getSupportThreadMember from '../../../support/getSupportThreadMember'
+import getViewerSupportThreads from '../../../support/getViewerSupportThreads'
 import SupportThreadId from '../../../support/SupportThreadId'
 import {getUserId, isSuperUser, isTeamMember} from '../../../utils/authorization'
 import type {FeatureFlagName} from '../../../utils/featureFlags'
@@ -916,12 +916,11 @@ const User: ReqResolvers<'User'> = {
     const {provider, scopes} = authorization
     return {name: provider.name, scopes, redirectUri: request.redirectUri}
   },
-  supportThreads: async ({id: userId}, {status}, {authToken, dataLoader}) => {
-    const threads = await dataLoader.get('supportThreadsByUserId').load(userId)
-    const members = await Promise.all(
-      threads.map(({id}) => getSupportThreadMember(id, userId, authToken, dataLoader))
-    )
-    return threads.filter((thread, idx) => members[idx] && (!status || thread.status === status))
+  supportThreads: async (_source, {status}, {authToken, dataLoader}) => {
+    const viewerThreads = await getViewerSupportThreads(getUserId(authToken), dataLoader)
+    return viewerThreads
+      .map(({thread}) => thread)
+      .filter((thread) => !status || thread.status === status)
   },
   supportThread: async (_source, {id}, {dataLoader}) => {
     const threadId = SupportThreadId.split(id)
