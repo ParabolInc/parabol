@@ -48,6 +48,8 @@ const NotificationsPage = ({viewerRef, readAfter}: Props) => {
   useDocumentTitle('Notifications | Parabol', 'Notifications')
   const isCaughtUp = isWide && !hasUnread
   const isPickPromptShown = isWide && hasUnread && !isArrivalPending
+  const isSupportThreadShown =
+    selection.supportThreadId !== null && selection.selectedId === selection.supportThreadId
   return (
     <div className='flex h-full min-h-0'>
       <h1 className='sr-only'>Notifications</h1>
@@ -57,7 +59,7 @@ const NotificationsPage = ({viewerRef, readAfter}: Props) => {
         selectedId={selection.selectedId}
         isOpen={selection.selectedId !== null}
         backLink={<NotificationsBackLink to='/notifications' label='Notifications' />}
-        hint={<NotificationsHotkeyHint listName='notifications' />}
+        hint={!isSupportThreadShown && <NotificationsHotkeyHint listName='notifications' />}
         emptyState={
           isCaughtUp ? (
             <NotificationsCaughtUp viewerRef={viewer} />

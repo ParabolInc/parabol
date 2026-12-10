@@ -542,6 +542,15 @@ test.each([
   ])
 })
 
+test('with a conversation open there is no hint, so its reply box ends the pane', async () => {
+  mockHistory.shownHistory = historyWithEverything()
+  await renderAt('/notifications/history?supportThread=supportThread1')
+  expect(container.querySelector('kbd')).toBeNull()
+  expect(getPaneFrame().lastElementChild!.getAttribute('data-support-thread-pane')).toBe(
+    'supportThread1'
+  )
+})
+
 test('with nothing picked there is no hint', async () => {
   mockHistory.shownHistory = historyWithEverything()
   await renderAt('/notifications/history')

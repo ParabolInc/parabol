@@ -16,7 +16,7 @@ const SupportComposerField = ({editor, label, children}: Props) => {
     <div className='flex items-end rounded-md border border-hairline-field bg-surface-input'>
       <TipTapEditor
         editor={editor}
-        className='max-h-60 min-w-0 grow overflow-auto px-3 py-3 text-fg-primary'
+        className='max-h-[min(15rem,40dvh)] min-w-0 grow overflow-auto px-3 py-3 text-fg-primary'
       />
       {children}
     </div>
