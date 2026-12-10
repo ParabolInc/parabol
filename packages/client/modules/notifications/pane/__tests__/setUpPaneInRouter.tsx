@@ -38,15 +38,13 @@ const setUpPaneInRouter = (frozenNow: number) => {
     destroyTestRouters()
     container.remove()
   })
-  const renderPaneInRouter = async (element: ReactNode) => {
-    const router = createTestRouter({
-      routes: {'/notifications': element},
-      initialEntry: '/notifications'
-    })
+  const renderPaneInRouter = async (element: ReactNode, initialEntry = '/notifications') => {
+    const router = createTestRouter({routes: {'/notifications': element}, initialEntry})
     await act(async () => {
       root.render(<RouterProvider router={router} />)
       await sleep(10)
     })
+    return router
   }
   const resolvedLine = () => container.querySelector('[role="status"]')
   const sectionLabels = () =>

@@ -4,11 +4,10 @@ import type {SupportThreadHeader_thread$key} from '../../../__generated__/Suppor
 import {Check} from '../../../ui/icons'
 import SupportThreadStatusButton from '../../admin/support/SupportThreadStatusButton'
 import formatSupportDate from '../../support/formatSupportDate'
-import NotificationAvatar from '../NotificationAvatar'
-import useFocusOnNarrowMount from '../useFocusOnNarrowMount'
 import getIsSupportStaffShownOnline from './getIsSupportStaffShownOnline'
 import getSupportStaffName from './getSupportStaffName'
 import SupportOnlineDot from './SupportOnlineDot'
+import SupportPaneHeader from './SupportPaneHeader'
 
 interface Props {
   thread: SupportThreadHeader_thread$key
@@ -35,7 +34,6 @@ const SupportThreadHeader = ({thread: threadRef}: Props) => {
     threadRef
   )
   const {id, status, subject, resolvedAt, isStaffOnline, members, typingAuthors} = thread
-  const headingRef = useFocusOnNarrowMount<HTMLHeadingElement>()
   const isResolved = status === 'resolved'
   const staffName = getSupportStaffName(members)
   const isStaffShownOnline = getIsSupportStaffShownOnline(isStaffOnline, typingAuthors, staffName)
@@ -43,29 +41,21 @@ const SupportThreadHeader = ({thread: threadRef}: Props) => {
     ? ` · resolved ${formatSupportDate(new Date(resolvedAt), new Date())}`
     : ''
   return (
-    <header className='-mt-6 sidebar-left:-mt-8 sticky top-0 z-10 mb-4 ml-[calc(50%-50cqw)] flex w-[100cqw] items-center gap-3 border-hairline border-b bg-surface-card px-4 sidebar-left:px-6 py-3'>
-      <NotificationAvatar source={{kind: 'parabol'}} className='size-9 shrink-0' />
-      <div className='min-w-0 flex-1'>
-        <h2
-          ref={headingRef}
-          tabIndex={-1}
-          className='m-0 truncate font-semibold text-base text-fg-primary leading-[22px] outline-none'
-        >
-          {isResolved ? subject : 'Parabol Support'}
-        </h2>
-        <p className='m-0 flex items-center gap-1.5 text-fg-secondary text-xs leading-4'>
-          {isResolved ? (
-            `With Parabol Support${resolvedDate}`
-          ) : isStaffShownOnline ? (
-            <>
-              <SupportOnlineDot />
-              {`${staffName} is online · usually replies in a few minutes`}
-            </>
-          ) : (
-            'Parabol Support usually replies in under 24 hours'
-          )}
-        </p>
-      </div>
+    <SupportPaneHeader
+      title={isResolved ? subject : 'Parabol Support'}
+      subtitle={
+        isResolved ? (
+          `With Parabol Support${resolvedDate}`
+        ) : isStaffShownOnline ? (
+          <>
+            <SupportOnlineDot />
+            {`${staffName} is online · usually replies in a few minutes`}
+          </>
+        ) : (
+          'Parabol Support usually replies in under 24 hours'
+        )
+      }
+    >
       {isResolved ? (
         <span className='flex shrink-0 items-center gap-1 text-fg-secondary text-sm'>
           <Check className='text-base' />
@@ -77,7 +67,7 @@ const SupportThreadHeader = ({thread: threadRef}: Props) => {
           <SupportThreadStatusButton threadId={id} status={status} />
         </div>
       )}
-    </header>
+    </SupportPaneHeader>
   )
 }
 

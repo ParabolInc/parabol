@@ -53,6 +53,15 @@ export const FEATURE_FLAGS = {
     createdAt: new Date('2026-12-03T00:00:00+00:00'),
     updatedAt: new Date('2026-12-03T00:00:00+00:00'),
     isPublic: false
+  },
+  SupportRollout: {
+    featureName: 'SupportRollout',
+    scope: 'Organization',
+    description: 'People can start a support conversation from the app',
+    expiresAt: new Date('2027-06-30T00:00:00+00:00'),
+    createdAt: new Date('2026-12-09T00:00:00+00:00'),
+    updatedAt: new Date('2026-12-09T00:00:00+00:00'),
+    isPublic: false
   }
 } as const satisfies Record<string, FeatureFlag>
 

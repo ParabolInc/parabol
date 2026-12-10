@@ -4,6 +4,7 @@ import {useFragment} from 'react-relay'
 import type {NotificationsPage_viewer$key} from '../../__generated__/NotificationsPage_viewer.graphql'
 import useBreakpoint from '../../hooks/useBreakpoint'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
+import useSupportStartOrgs from '../../hooks/useSupportStartOrgs'
 import {Breakpoint} from '../../types/constEnums'
 import InboxDetailPane from './InboxDetailPane'
 import NotificationsBackLink from './NotificationsBackLink'
@@ -31,12 +32,14 @@ const NotificationsPage = ({viewerRef, readAfter}: Props) => {
         ...useInboxWhatsNew_viewer
         ...useInboxSupportThreads_viewer
         ...useIsActivitiesEnabled_viewer
+        ...useSupportStartOrgs_viewer
       }
     `,
     viewerRef
   )
   const isWide = useBreakpoint(Breakpoint.SIDEBAR_LEFT)
   const selection = getInboxSelection(useNotificationsSearchStr())
+  const startOrgs = useSupportStartOrgs(viewer)
   const inbox = useInbox(viewer, selection.selectedId, readAfter)
   const {displayedNotifications, hasUnread, leftTeamNotificationIds, selectedRowId, selectedBurst} =
     inbox
@@ -54,7 +57,12 @@ const NotificationsPage = ({viewerRef, readAfter}: Props) => {
   return (
     <div className='flex h-full min-h-0'>
       <h1 className='sr-only'>Notifications</h1>
-      <NotificationsInboxColumn inbox={inbox} selectedId={selectedRowId} isWide={isWide} />
+      <NotificationsInboxColumn
+        inbox={inbox}
+        selectedId={selectedRowId}
+        isWide={isWide}
+        startOrgs={startOrgs}
+      />
       <NotificationsDetailColumn
         paneRef={paneRef}
         selectedId={selection.selectedId}
@@ -73,6 +81,7 @@ const NotificationsPage = ({viewerRef, readAfter}: Props) => {
           selection={selection}
           selectedBurst={selectedBurst}
           leftTeamNotificationIds={leftTeamNotificationIds}
+          startOrgs={startOrgs}
         />
       </NotificationsDetailColumn>
     </div>

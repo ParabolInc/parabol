@@ -6,6 +6,7 @@ import {Info} from '../../../ui/icons'
 import SupportComposer from '../../support/SupportComposer'
 import useSupportTypingStatus from '../../support/useSupportTypingStatus'
 import getSupportStaffName from './getSupportStaffName'
+import SupportPaneFoot from './SupportPaneFoot'
 
 interface Props {
   thread: SupportThreadReplyBox_thread$key
@@ -48,22 +49,20 @@ const SupportThreadReplyBox = ({thread: threadRef, onSent}: Props) => {
     )
   }
   return (
-    <div className='-mb-12 sidebar-left:-mb-16 sticky bottom-0 z-10 mt-4 ml-[calc(50%-50cqw)] w-[100cqw] border-hairline border-t bg-surface-card pt-3 pb-4'>
-      <div className='mx-auto w-full max-w-180 px-4 sidebar-left:px-8'>
-        {isResolved && (
-          <p className='m-0 mb-2 flex items-center gap-1.5 text-fg-muted text-xs'>
-            <Info className='shrink-0 text-sm' />
-            This conversation is resolved. Write again to reopen it.
-          </p>
-        )}
-        <SupportComposer
-          placeholder={placeholder}
-          isSubmitting={submitting}
-          onSend={send}
-          onTypingChange={onTypingChange}
-        />
-      </div>
-    </div>
+    <SupportPaneFoot>
+      {isResolved && (
+        <p className='m-0 mb-2 flex items-center gap-1.5 text-fg-muted text-xs'>
+          <Info className='shrink-0 text-sm' />
+          This conversation is resolved. Write again to reopen it.
+        </p>
+      )}
+      <SupportComposer
+        placeholder={placeholder}
+        isSubmitting={submitting}
+        onSend={send}
+        onTypingChange={onTypingChange}
+      />
+    </SupportPaneFoot>
   )
 }
 

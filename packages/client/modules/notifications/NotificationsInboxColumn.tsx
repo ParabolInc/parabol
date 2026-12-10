@@ -1,7 +1,9 @@
 import {useEffect, useId, useRef, useState} from 'react'
+import type {SupportStartOrg} from '../../hooks/useSupportStartOrgs'
 import InboxFilteredBy from './InboxFilteredBy'
 import InboxFilterPanel from './InboxFilterPanel'
 import NotificationsList from './NotificationsList'
+import NotificationsListFoot from './NotificationsListFoot'
 import NotificationsListHeader from './NotificationsListHeader'
 import {INBOX_PANEL_ID, INBOX_TAB_ID} from './NotificationsTabs'
 import notificationsListColumnClassName from './notificationsListColumnClassName'
@@ -11,9 +13,10 @@ interface Props {
   inbox: InboxView
   selectedId: string | null
   isWide: boolean
+  startOrgs: readonly SupportStartOrg[]
 }
 
-const NotificationsInboxColumn = ({inbox, selectedId, isWide}: Props) => {
+const NotificationsInboxColumn = ({inbox, selectedId, isWide, startOrgs}: Props) => {
   const {filters, isFiltered, filteredByLabel, clearInboxFilters} = inbox
   const [isFilterPanelOpen, setIsFilterPanelOpen] = useState(false)
   const filterPanelId = useId()
@@ -64,6 +67,7 @@ const NotificationsInboxColumn = ({inbox, selectedId, isWide}: Props) => {
           onClearFilters={clearFilters}
         />
       </div>
+      <NotificationsListFoot startOrgs={startOrgs} />
     </section>
   )
 }

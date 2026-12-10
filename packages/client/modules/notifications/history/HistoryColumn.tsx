@@ -1,5 +1,7 @@
 import {useRef, useState} from 'react'
+import type {SupportStartOrg} from '../../../hooks/useSupportStartOrgs'
 import {cn} from '../../../ui/cn'
+import NotificationsListFoot from '../NotificationsListFoot'
 import NotificationsTabs, {HISTORY_PANEL_ID, HISTORY_TAB_ID} from '../NotificationsTabs'
 import notificationsListColumnClassName from '../notificationsListColumnClassName'
 import notificationsListHeaderClassName from '../notificationsListHeaderClassName'
@@ -15,11 +17,13 @@ interface Props {
   unreadCount: number
   selectedRowId: string | null
   isWide: boolean
+  startOrgs: readonly SupportStartOrg[]
 }
 
 const HistoryColumn = (props: Props) => {
   const {historyRows, historyFilters, scopeOptionsByKind, unreadCount, selectedRowId, isWide} =
     props
+  const {startOrgs} = props
   const {scope, shownScope, isScopeLoaded, isSupportOffered, newestPageOptions} = historyFilters
   const {refineHistory, clearHistoryFilters, searchPages} = historyFilters
   const allPillRef = useRef<HTMLButtonElement>(null)
@@ -69,6 +73,7 @@ const HistoryColumn = (props: Props) => {
           />
         </div>
       </div>
+      <NotificationsListFoot startOrgs={startOrgs} />
       <div role='status' className='sr-only'>
         {statusText}
       </div>

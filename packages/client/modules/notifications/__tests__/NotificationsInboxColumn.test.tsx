@@ -3,6 +3,7 @@ import * as RadixTooltip from '@radix-ui/react-tooltip'
 import {RouterProvider} from '@tanstack/react-router'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
+import type {SupportStartOrg} from '../../../hooks/useSupportStartOrgs'
 import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
 import sleep from '../../../utils/sleep'
@@ -52,6 +53,7 @@ afterEach(async () => {
   await act(async () => root.unmount())
   destroyTestRouters()
   container.remove()
+  Reflect.deleteProperty(happyWindow, '__ACTION__')
 })
 
 const makeInbox = (
@@ -85,7 +87,8 @@ const makeInbox = (
 const renderColumn = async (
   query: string,
   unread = [makeInboxNotification('n2', 'UNREAD')],
-  inboxOverrides: Partial<InboxView> = {}
+  inboxOverrides: Partial<InboxView> = {},
+  startOrgs: readonly SupportStartOrg[] = []
 ) => {
   const router = createTestRouter({
     routes: {
@@ -94,6 +97,7 @@ const renderColumn = async (
           inbox={makeInbox(query, unread, inboxOverrides)}
           selectedId={null}
           isWide={false}
+          startOrgs={startOrgs}
         />
       )
     },
@@ -107,6 +111,7 @@ const renderColumn = async (
     )
     await sleep(10)
   })
+  return router
 }
 
 const getFilterToggle = () =>
@@ -229,4 +234,46 @@ test('hands the panel the inbox’s scope, options and writer, and shows its Fil
   await act(async () => getButtonByText('All').click())
   expect(refineInbox).toHaveBeenCalledTimes(1)
   expect(refineInbox).toHaveBeenCalledWith({scope: {kind: 'all'}})
+})
+
+const acme: SupportStartOrg = {id: 'org-acme', name: 'Acme'}
+
+const renderColumnWithFoot = (isMailOn: boolean, startOrgs = [acme]) => {
+  Object.assign(happyWindow, {
+    __ACTION__: {SUPPORT_EMAIL_ENABLED: isMailOn, SUPPORT_EMAIL_ADDRESS: 'support@parabol.co'}
+  })
+  return renderColumn('', [makeInboxNotification('n2', 'UNREAD')], {}, startOrgs)
+}
+
+const getMessageParabol = () =>
+  Array.from(container.querySelectorAll('a')).find(
+    ({textContent}) => textContent === 'Message Parabol'
+  )!
+
+test('with a start org the foot sits under the list, outside its scrolling panel', async () => {
+  await renderColumnWithFoot(true)
+  const tabPanel = container.querySelector('[role=tabpanel]')!
+  const messageParabol = getMessageParabol()
+  expect(tabPanel.contains(messageParabol)).toBe(false)
+  expect(tabPanel.compareDocumentPosition(messageParabol)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  expect(tabPanel.nextElementSibling).toBe(messageParabol.parentElement)
+  expect(container.querySelector('a[href^="mailto:"]')).not.toBeNull()
+})
+
+test('without a start org there is no foot, whatever mail says', async () => {
+  await renderColumnWithFoot(true, [])
+  expect(getMessageParabol()).toBeUndefined()
+  expect(container.querySelector('a[href^="mailto:"]')).toBeNull()
+  expect(container.querySelector('[role=tabpanel]')!.nextElementSibling).toBeNull()
+})
+
+test('Message Parabol opens the new conversation in Inbox, from Inbox', async () => {
+  const router = await renderColumnWithFoot(false)
+  expect(container.querySelector('a[href^="mailto:"]')).toBeNull()
+  await act(async () => {
+    getMessageParabol().click()
+    await sleep(10)
+  })
+  expect(router.state.location.pathname).toBe('/notifications')
+  expect(router.state.location.searchStr).toBe('?supportThread=new')
 })

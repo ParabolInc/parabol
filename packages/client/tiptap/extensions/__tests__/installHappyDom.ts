@@ -24,6 +24,7 @@ for (const key of [
   'SVGElement',
   'MutationObserver',
   'ResizeObserver',
+  'DocumentFragment',
   'DOMParser',
   'DOMRect',
   'MouseEvent',

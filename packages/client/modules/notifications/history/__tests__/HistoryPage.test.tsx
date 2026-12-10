@@ -8,6 +8,7 @@ import type {NotificationScopeInput} from '../../../../__generated__/HistoryRout
 import type {useHistoryPageSearch_query$key} from '../../../../__generated__/useHistoryPageSearch_query.graphql'
 import type {useHistoryRows_query$key} from '../../../../__generated__/useHistoryRows_query.graphql'
 import useDocumentTitle from '../../../../hooks/useDocumentTitle'
+import type {SupportStartOrg} from '../../../../hooks/useSupportStartOrgs'
 import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
 import typeIntoInput from '../../../../utils/__tests__/typeIntoInput'
@@ -49,6 +50,7 @@ const mockHistory: {
   listeners: new Set()
 }
 const mockSearchPages = jest.fn()
+const mockSupportStartOrgs: {startOrgs: SupportStartOrg[]} = {startOrgs: []}
 const mockMeetingPaneMounts: string[] = []
 const scrollIntoViewMock = jest.fn()
 const originalScrollIntoView = HTMLElement.prototype.scrollIntoView
@@ -63,6 +65,10 @@ jest.mock('../../../../hooks/useBreakpoint', () => ({
   default: () => mockBreakpoint.isWide
 }))
 jest.mock('../../../../hooks/useDocumentTitle', () => ({__esModule: true, default: jest.fn()}))
+jest.mock('../../../../hooks/useSupportStartOrgs', () => ({
+  __esModule: true,
+  default: () => mockSupportStartOrgs.startOrgs
+}))
 jest.mock('../useHistoryRows', () => ({
   __esModule: true,
   default: () => {
@@ -287,6 +293,7 @@ beforeEach(() => {
   mockSearchPages.mockClear()
   mockMeetingPaneMounts.length = 0
   viewer.supportThreads = []
+  mockSupportStartOrgs.startOrgs = []
   Reflect.deleteProperty(happyWindow, '__ACTION__')
   container = document.createElement('div')
   document.body.appendChild(container)
@@ -1187,4 +1194,44 @@ test('below the wide layout, Back from a meeting the list never had focuses the 
   await renderAt('/notifications/history?meeting=event3')
   await goBackWithTheBackLink()
   expect(document.activeElement).toBe(getRow('event1'))
+})
+
+describe('Message Parabol at the foot of the list', () => {
+  const getMessageParabol = () =>
+    Array.from(container.querySelectorAll<HTMLAnchorElement>('a')).find(
+      ({textContent}) => textContent === 'Message Parabol'
+    )
+
+  test('the page hands the column the start orgs its viewer has, so the foot shows', async () => {
+    mockSupportStartOrgs.startOrgs = [{id: 'o1', name: 'Acme'}]
+    Object.assign(happyWindow, {
+      __ACTION__: {SUPPORT_EMAIL_ENABLED: true, SUPPORT_EMAIL_ADDRESS: 'support@parabol.co'}
+    })
+    await renderAt('/notifications/history')
+    expect(getMessageParabol()).toBeDefined()
+    expect(container.querySelector('a[href^="mailto:"]')).not.toBeNull()
+    expect(getListColumn().contains(getMessageParabol()!)).toBe(true)
+    expect(container.querySelector('[role=tabpanel]')!.textContent).toBe('History rows')
+  })
+
+  test('without a start org the list ends at its last row', async () => {
+    await renderAt('/notifications/history')
+    expect(getMessageParabol()).toBeUndefined()
+    expect(container.querySelector('a[href^="mailto:"]')).toBeNull()
+  })
+
+  test('Message Parabol opens the new conversation in Inbox, from History', async () => {
+    mockSupportStartOrgs.startOrgs = [{id: 'o1', name: 'Acme'}]
+    Object.assign(happyWindow, {
+      __ACTION__: {SUPPORT_EMAIL_ENABLED: false, SUPPORT_EMAIL_ADDRESS: 'support@parabol.co'}
+    })
+    mockHistory.shownHistory = loadedHistory([makeMeetingRow('event1')])
+    const {router} = await renderAt('/notifications/history?meeting=event1')
+    await act(async () => {
+      getMessageParabol()!.click()
+      await sleep(10)
+    })
+    expect(router.state.location.pathname).toBe('/notifications')
+    expect(router.state.location.searchStr).toBe('?supportThread=new')
+  })
 })

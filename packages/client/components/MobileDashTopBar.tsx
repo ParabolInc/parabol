@@ -4,6 +4,7 @@ import {Menu} from '~/ui/icons'
 import type {MobileDashTopBar_query$key} from '../__generated__/MobileDashTopBar_query.graphql'
 import useFeatureLaunch from '../hooks/useFeatureLaunch'
 import useIsNotificationsEnabled from '../hooks/useIsNotificationsEnabled'
+import useSupportStartOrgs from '../hooks/useSupportStartOrgs'
 import LaunchMenuGlow from './LaunchMenuGlow'
 import OpenNotifsRedirect from './OpenNotifsRedirect'
 import PlainButton from './PlainButton/PlainButton'
@@ -24,6 +25,7 @@ const MobileDashTopBar = (props: Props) => {
         ...TopBarNotifications_query
         viewer {
           ...useIsNotificationsEnabled_viewer
+          ...useSupportStartOrgs_viewer
           pageName
           lastMetAt
         }
@@ -35,6 +37,7 @@ const MobileDashTopBar = (props: Props) => {
   const pageName = viewer?.pageName ?? 'Parabol'
   const [reportsLaunch] = useFeatureLaunch('reports', !!viewer?.lastMetAt)
   const isNotificationsEnabled = useIsNotificationsEnabled(viewer)
+  const startOrgs = useSupportStartOrgs(viewer)
   return (
     <div className='flex h-14 max-w-full bg-surface-topbar print:hidden'>
       <div className='flex min-w-0 flex-1 items-center text-fg-topbar'>
@@ -57,7 +60,7 @@ const MobileDashTopBar = (props: Props) => {
       <div className='flex max-w-[560px] items-center justify-end pr-4 text-fg-topbar'>
         {/* Disable search in mobile for now
             <TopBarIcon icon={'search'} ariaLabel={'Search'} /> */}
-        <TopBarHelp />
+        <TopBarHelp isMessageParabolShown={isNotificationsEnabled && startOrgs.length > 0} />
         {!isNotificationsEnabled &&
           (data ? (
             <TopBarNotifications queryRef={data} />
