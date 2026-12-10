@@ -1,7 +1,11 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
+import {RouterProvider} from '@tanstack/react-router'
 import {act, type ComponentProps} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
+import type {SupportStartOrg} from '../../../../hooks/useSupportStartOrgs'
+import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
+import sleep from '../../../../utils/sleep'
 import makeInboxNotification from '../../__tests__/makeInboxNotification'
 import type {ScopeFilterValue} from '../../scope/ScopeFilterValue'
 import HistoryColumn from '../HistoryColumn'
@@ -35,6 +39,7 @@ interface ColumnState {
   hasNext?: boolean
   shownScope?: ScopeFilterValue
   isScopeLoaded?: boolean
+  startOrgs?: readonly SupportStartOrg[]
 }
 
 let root: Root
@@ -56,14 +61,17 @@ beforeEach(() => {
 
 afterEach(async () => {
   await act(async () => root.unmount())
+  destroyTestRouters()
   container.remove()
+  Reflect.deleteProperty(happyWindow, '__ACTION__')
 })
 
-const renderColumn = async ({
+const makeColumnProps = ({
   rows = [],
   hasNext = false,
   shownScope = {kind: 'team', id: 't1'},
-  isScopeLoaded = true
+  isScopeLoaded = true,
+  startOrgs = []
 }: ColumnState = {}) => {
   const props: ComponentProps<typeof HistoryColumn> = {
     historyRows: {
@@ -87,9 +95,32 @@ const renderColumn = async ({
     scopeOptionsByKind: {organization: [], team: [], page: []},
     unreadCount: 0,
     selectedRowId: null,
-    isWide: true
+    isWide: true,
+    startOrgs
   }
-  await act(async () => root.render(<HistoryColumn {...props} />))
+  return props
+}
+
+const renderColumn = async (columnState: ColumnState = {}) => {
+  await act(async () => root.render(<HistoryColumn {...makeColumnProps(columnState)} />))
+}
+
+const renderColumnInRouter = async (columnState: ColumnState, isMailOn: boolean) => {
+  Object.assign(happyWindow, {
+    __ACTION__: {SUPPORT_EMAIL_ENABLED: isMailOn, SUPPORT_EMAIL_ADDRESS: 'support@parabol.co'}
+  })
+  const router = createTestRouter({
+    routes: {
+      '/notifications/history': <HistoryColumn {...makeColumnProps(columnState)} />,
+      '/notifications': <div>Inbox</div>
+    },
+    initialEntry: '/notifications/history?about=team&teamId=t1&meeting=event1'
+  })
+  await act(async () => {
+    root.render(<RouterProvider router={router} />)
+    await sleep(10)
+  })
+  return router
 }
 
 const getStatus = () => container.querySelector('[role=status]')!
@@ -151,4 +182,44 @@ test('the stale rows are inert while the scope loads, and the status region and 
   expect(getPanel().hasAttribute('inert')).toBe(false)
   await renderColumn({rows: [makeRow('n1')], isScopeLoaded: true})
   expect(container.querySelector('[data-row="n1"]')!.closest('[inert]')).toBeNull()
+})
+
+const acme: SupportStartOrg = {id: 'org-acme', name: 'Acme'}
+
+const getMessageParabol = () =>
+  Array.from(container.querySelectorAll('a')).find(
+    ({textContent}) => textContent === 'Message Parabol'
+  )
+
+test('with a start org the foot sits under the list, outside its scrolling panel, whatever the scope', async () => {
+  await renderColumnInRouter({startOrgs: [acme], rows: [makeRow('n1')]}, true)
+  const messageParabol = getMessageParabol()!
+  expect(getPanel().contains(messageParabol)).toBe(false)
+  expect(getPanel().nextElementSibling).toBe(messageParabol.parentElement)
+  expect(getStatus().previousElementSibling).toBe(messageParabol.parentElement)
+  expect(container.querySelector('a[href^="mailto:"]')!.getAttribute('aria-label')).toBe(
+    'Email Parabol Support'
+  )
+})
+
+test('the foot has no Email us when mail is off', async () => {
+  await renderColumnInRouter({startOrgs: [acme]}, false)
+  expect(getMessageParabol()).toBeDefined()
+  expect(container.querySelector('a[href^="mailto:"]')).toBeNull()
+})
+
+test('without a start org there is no foot, whatever mail says', async () => {
+  await renderColumnInRouter({startOrgs: []}, true)
+  expect(getMessageParabol()).toBeUndefined()
+  expect(container.querySelector('a[href^="mailto:"]')).toBeNull()
+})
+
+test('Message Parabol opens the new conversation in Inbox, from History', async () => {
+  const router = await renderColumnInRouter({startOrgs: [acme]}, false)
+  await act(async () => {
+    getMessageParabol()!.click()
+    await sleep(10)
+  })
+  expect(router.state.location.pathname).toBe('/notifications')
+  expect(router.state.location.searchStr).toBe('?supportThread=new')
 })

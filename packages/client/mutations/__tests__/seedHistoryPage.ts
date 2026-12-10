@@ -113,7 +113,14 @@ const seedHistoryPage = (
     {
       viewer: {
         id: historyViewerId,
-        organizations: [{id: 'org1', name: 'Acme', isNotificationsEnabled: true}],
+        organizations: [
+          {
+            id: 'org1',
+            name: 'Acme',
+            isNotificationsEnabled: true,
+            isSupportRolloutEnabled: false
+          }
+        ],
         unreadNotificationCount: 0,
         historyTeams: [],
         supportThreads: [],

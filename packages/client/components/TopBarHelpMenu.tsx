@@ -1,7 +1,10 @@
+import {Link} from '@tanstack/react-router'
 import useBreakpoint from '~/hooks/useBreakpoint'
 import {Breakpoint, ExternalLinks} from '~/types/constEnums'
-import {Bookmark, Keyboard, MailOutline} from '~/ui/icons'
+import {Bookmark, Keyboard, MailOutline, Send} from '~/ui/icons'
 import useSWVersion from '../hooks/useSWVersion'
+import getSelectionSearch from '../modules/notifications/getSelectionSearch'
+import NEW_SUPPORT_THREAD_ID from '../modules/notifications/support/NEW_SUPPORT_THREAD_ID'
 import {MenuContent} from '../ui/Menu/MenuContent'
 import {MenuItem} from '../ui/Menu/MenuItem'
 
@@ -10,10 +13,11 @@ const iconClassName = 'size-[18px] text-[18px] text-fg-secondary'
 
 interface Props {
   toggleShortcuts(): void
+  isMessageParabolShown: boolean
 }
 
 const TopBarHelpMenu = (props: Props) => {
-  const {toggleShortcuts} = props
+  const {toggleShortcuts, isMessageParabolShown} = props
   const swVersion = useSWVersion()
   const isDesktop = useBreakpoint(Breakpoint.SIDEBAR_LEFT)
   const {SUPPORT_EMAIL_ENABLED, SUPPORT_EMAIL_ADDRESS} = window.__ACTION__
@@ -37,6 +41,18 @@ const TopBarHelpMenu = (props: Props) => {
         <MenuItem className={itemClassName} onSelect={toggleShortcuts}>
           <Keyboard className={iconClassName} />
           {'Keyboard Shortcuts'}
+        </MenuItem>
+      )}
+      {isMessageParabolShown && (
+        <MenuItem asChild className={itemClassName}>
+          <Link
+            to='/notifications'
+            search={getSelectionSearch({kind: 'supportThread', id: NEW_SUPPORT_THREAD_ID})}
+            className='hover:text-fg-primary focus:text-fg-primary'
+          >
+            <Send className={iconClassName} />
+            {'Message Parabol'}
+          </Link>
         </MenuItem>
       )}
       {SUPPORT_EMAIL_ENABLED && (

@@ -17,7 +17,11 @@ const EditorHelpModal = lazy(
   () => import(/* webpackChunkName: 'EditorHelpModal' */ './EditorHelpModal/EditorHelpModal')
 )
 
-const TopBarHelp = () => {
+interface Props {
+  isMessageParabolShown: boolean
+}
+
+const TopBarHelp = ({isMessageParabolShown}: Props) => {
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false)
   return (
     <>
@@ -31,7 +35,10 @@ const TopBarHelp = () => {
         }
       >
         <Suspense fallback={null}>
-          <TopBarHelpMenu toggleShortcuts={() => setIsShortcutsOpen((v) => !v)} />
+          <TopBarHelpMenu
+            toggleShortcuts={() => setIsShortcutsOpen((v) => !v)}
+            isMessageParabolShown={isMessageParabolShown}
+          />
         </Suspense>
       </Menu>
       <Dialog isOpen={isShortcutsOpen} onClose={() => setIsShortcutsOpen(false)}>

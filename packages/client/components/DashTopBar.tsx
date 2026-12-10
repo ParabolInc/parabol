@@ -4,6 +4,7 @@ import {useFragment} from 'react-relay'
 import type {DashTopBar_query$key} from '~/__generated__/DashTopBar_query.graphql'
 import useFeatureLaunch from '~/hooks/useFeatureLaunch'
 import useIsNotificationsEnabled from '~/hooks/useIsNotificationsEnabled'
+import useSupportStartOrgs from '~/hooks/useSupportStartOrgs'
 import {Menu} from '~/ui/icons'
 import parabolLogo from '../styles/theme/images/brand/lockup_color_mark_white_type.svg'
 import LaunchMenuGlow from './LaunchMenuGlow'
@@ -33,6 +34,7 @@ const DashTopBar = (props: Props) => {
           ...TopBarAvatar_viewer
           ...TopBarSearch_viewer
           ...useIsNotificationsEnabled_viewer
+          ...useSupportStartOrgs_viewer
           picture
           lastMetAt
         }
@@ -42,6 +44,7 @@ const DashTopBar = (props: Props) => {
   )
   const [reportsLaunch] = useFeatureLaunch('reports', !!data?.viewer?.lastMetAt)
   const isNotificationsEnabled = useIsNotificationsEnabled(data?.viewer)
+  const startOrgs = useSupportStartOrgs(data?.viewer)
   const menuLaunch = isSidebarOpen ? 'off' : reportsLaunch
   const navigate = useNavigate()
   const gotoHome = () => {
@@ -71,7 +74,7 @@ const DashTopBar = (props: Props) => {
       <div className='dashboard-widest:mx-auto flex h-14 w-full dashboard-widest:max-w-[1360px] flex-1 items-center justify-between'>
         <TopBarSearch viewer={data?.viewer ?? null} />
         <div className='flex max-w-[560px] items-center justify-end pr-4 text-fg-topbar'>
-          <TopBarHelp />
+          <TopBarHelp isMessageParabolShown={isNotificationsEnabled && startOrgs.length > 0} />
           {!isNotificationsEnabled &&
             (data ? (
               <TopBarNotifications queryRef={data} />

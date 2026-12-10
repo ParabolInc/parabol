@@ -57,7 +57,12 @@ const NotificationsPage = ({viewerRef, readAfter}: Props) => {
   return (
     <div className='flex h-full min-h-0'>
       <h1 className='sr-only'>Notifications</h1>
-      <NotificationsInboxColumn inbox={inbox} selectedId={selectedRowId} isWide={isWide} />
+      <NotificationsInboxColumn
+        inbox={inbox}
+        selectedId={selectedRowId}
+        isWide={isWide}
+        startOrgs={startOrgs}
+      />
       <NotificationsDetailColumn
         paneRef={paneRef}
         selectedId={selection.selectedId}

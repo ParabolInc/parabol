@@ -1888,8 +1888,32 @@ describe('starting a support conversation', () => {
   const getNewThreadPane = () => container.querySelector('[data-support-new-thread-pane]')
   const getSupportThreadPane = () => container.querySelector('[data-support-thread-pane]')
 
+  beforeEach(() => {
+    Object.assign(happyWindow, {
+      __ACTION__: {SUPPORT_EMAIL_ENABLED: false, SUPPORT_EMAIL_ADDRESS: 'support@parabol.co'}
+    })
+  })
+
   afterEach(() => {
     mockStartOrgs.orgs = []
+    Reflect.deleteProperty(happyWindow, '__ACTION__')
+  })
+
+  const getMessageParabol = () =>
+    Array.from(getListColumn().querySelectorAll('a')).find(
+      ({textContent}) => textContent === 'Message Parabol'
+    )
+
+  test('the list column ends with Message Parabol, for the start orgs the page found', async () => {
+    mockStartOrgs.orgs = [acme]
+    await renderPage({isWide: true})
+    expect(getMessageParabol()).toBeDefined()
+    expect(getListColumn().lastElementChild).toBe(getMessageParabol()!.parentElement)
+  })
+
+  test('without a start org the list column has no foot', async () => {
+    await renderPage({isWide: true})
+    expect(getMessageParabol()).toBeUndefined()
   })
 
   test('mounts the new conversation with the start orgs, and asks the server for no thread', async () => {

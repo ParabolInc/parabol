@@ -6,6 +6,7 @@ import type {useHistoryPageSearch_query$key} from '../../../__generated__/useHis
 import type {useHistoryRows_query$key} from '../../../__generated__/useHistoryRows_query.graphql'
 import useBreakpoint from '../../../hooks/useBreakpoint'
 import useDocumentTitle from '../../../hooks/useDocumentTitle'
+import useSupportStartOrgs from '../../../hooks/useSupportStartOrgs'
 import {Breakpoint} from '../../../types/constEnums'
 import NotificationsBackLink from '../NotificationsBackLink'
 import NotificationsDetailColumn from '../NotificationsDetailColumn'
@@ -40,10 +41,12 @@ const HistoryPage = ({queryRef, viewerRef, loadedScope}: Props) => {
         supportThreads {
           id
         }
+        ...useSupportStartOrgs_viewer
       }
     `,
     viewerRef
   )
+  const startOrgs = useSupportStartOrgs(viewer)
   const {historyRows, historyFilters, scopeOptionsByKind} = useShownHistory(
     queryRef,
     viewer,
@@ -68,6 +71,7 @@ const HistoryPage = ({queryRef, viewerRef, loadedScope}: Props) => {
         unreadCount={viewer.unreadNotificationCount}
         selectedRowId={selectedRowId}
         isWide={isWide}
+        startOrgs={startOrgs}
       />
       <NotificationsDetailColumn
         paneRef={paneRef}
