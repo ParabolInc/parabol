@@ -47,7 +47,11 @@ const addedNote = {
       isStaffOnline: true,
       organization: {id: 'o', name: 'Acme', picture: null, tier: 'team', billingTier: 'team'},
       startedBy: {name: 'Jo'},
-      lastMessage: {id: 'm0', author: {name: 'Ana', isStaff: false}, plaintextContent: 'Billing'},
+      lastMessage: {
+        id: 'm0',
+        author: {userId: 'user2', name: 'Ana', isStaff: false},
+        plaintextContent: 'Billing'
+      },
       members: [],
       typingAuthors: [],
       messages: [{id: 'm', isInternal: true, createdAt, content: '{}', author: staffAuthor}]

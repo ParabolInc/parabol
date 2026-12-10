@@ -14,6 +14,10 @@ jest.mock('react-relay', () => ({
   ...jest.requireActual('react-relay'),
   useFragment: (_fragment: unknown, fragmentRef: unknown) => fragmentRef
 }))
+jest.mock('../../../../hooks/useAtmosphere', () => ({
+  __esModule: true,
+  default: () => ({viewerId: 'user1'})
+}))
 
 const now = new Date('2026-12-08T12:00:00').getTime()
 const supportThreadId = 'supportThread:open'
@@ -26,7 +30,10 @@ const openThread = {
   lastMessageAt: '2026-12-08T11:58:00',
   unreadCount: 2,
   isStaffOnline: false,
-  lastMessage: {plaintextContent: 'Done. Your trial is extended to Dec 14.'},
+  lastMessage: {
+    plaintextContent: 'Done. Your trial is extended to Dec 14.',
+    author: {userId: null, name: 'Maya', isStaff: true}
+  },
   members: [jordan, maya],
   typingAuthors: []
 }
@@ -110,6 +117,33 @@ test('reads Maya · Parabol Support, Open, the last message, the time and 2 with
   )
 })
 
+test('starts the last message with You: when the viewer wrote it', async () => {
+  const {snippet} = await renderRow({
+    ...openThread,
+    lastMessage: {
+      plaintextContent: 'Thanks, that works.',
+      author: {userId: 'user1', name: 'Jordan', isStaff: false}
+    }
+  })
+  expect(snippet!.textContent).toBe('You: Thanks, that works.')
+})
+
+test('starts the last message with a teammate’s name when they wrote it', async () => {
+  const {snippet} = await renderRow({
+    ...openThread,
+    lastMessage: {
+      plaintextContent: 'Can we get 2 more weeks?',
+      author: {userId: 'user2', name: 'Ana Lopez', isStaff: false}
+    }
+  })
+  expect(snippet!.textContent).toBe('Ana Lopez: Can we get 2 more weeks?')
+})
+
+test('leaves a staff message without a prefix', async () => {
+  const {snippet} = await renderRow(openThread)
+  expect(snippet!.textContent).toBe('Done. Your trial is extended to Dec 14.')
+})
+
 test('one unread message reads 1 unread message, and none shows no count', async () => {
   const {side} = await renderRow({...openThread, unreadCount: 1})
   expect(side.querySelector('.sr-only')!.textContent).toBe('1 unread message')
@@ -123,7 +157,10 @@ test('Parabol Support with no staff yet', async () => {
   const {topLine} = await renderRow({
     ...openThread,
     members: [jordan],
-    lastMessage: {plaintextContent: 'Can we get 2 more weeks?'}
+    lastMessage: {
+      plaintextContent: 'Can we get 2 more weeks?',
+      author: {userId: 'user2', name: 'Ana Lopez', isStaff: false}
+    }
   })
   expect(topLine.firstElementChild!.textContent).toBe('Parabol Support')
 })

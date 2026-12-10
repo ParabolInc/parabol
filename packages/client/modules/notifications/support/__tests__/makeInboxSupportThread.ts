@@ -16,7 +16,10 @@ const makeInboxSupportThread = (
     lastMessageAt: createdAt,
     unreadCount,
     isStaffOnline: false,
-    lastMessage: {plaintextContent: 'Done. Your trial is extended to Dec 14.'},
+    lastMessage: {
+      plaintextContent: 'Done. Your trial is extended to Dec 14.',
+      author: {userId: null, name: 'Maya', isStaff: true}
+    },
     members: [
       {name: 'Jordan', isStaff: false},
       {name: 'Maya', isStaff: true}

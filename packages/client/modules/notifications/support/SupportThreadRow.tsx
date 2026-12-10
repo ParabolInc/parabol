@@ -2,12 +2,14 @@ import {Link} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {SupportThreadRow_thread$key} from '../../../__generated__/SupportThreadRow_thread.graphql'
+import useAtmosphere from '../../../hooks/useAtmosphere'
 import relativeDate from '../../../utils/date/relativeDate'
 import getNotificationRowElementId from '../getNotificationRowElementId'
 import getNotificationRowLinkClassName from '../getNotificationRowLinkClassName'
 import getSelectionSearch from '../getSelectionSearch'
 import NotificationAvatar from '../NotificationAvatar'
 import getIsSupportStaffShownOnline from './getIsSupportStaffShownOnline'
+import getSupportLastMessageLine from './getSupportLastMessageLine'
 import getSupportStaffName from './getSupportStaffName'
 import getSupportThreadTitle from './getSupportThreadTitle'
 import SupportOnlineDot from './SupportOnlineDot'
@@ -32,6 +34,11 @@ const SupportThreadRow = (props: Props) => {
         isStaffOnline
         lastMessage {
           plaintextContent
+          author {
+            userId
+            name
+            isStaff
+          }
         }
         members {
           name
@@ -51,7 +58,8 @@ const SupportThreadRow = (props: Props) => {
     thread.typingAuthors,
     staffName
   )
-  const snippet = lastMessage?.plaintextContent
+  const {viewerId} = useAtmosphere()
+  const snippet = getSupportLastMessageLine(lastMessage, viewerId)
   return (
     <Link
       id={getNotificationRowElementId(id)}

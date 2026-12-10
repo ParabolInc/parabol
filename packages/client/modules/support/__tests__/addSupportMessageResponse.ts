@@ -15,7 +15,11 @@ const addSupportMessageResponse = {
       isStaffOnline: true,
       organization: {id: 'o', name: 'Acme', picture: null, tier: 'team', billingTier: 'team'},
       startedBy: {name: 'Jo'},
-      lastMessage: {id: 'm', author: {name: 'Maya', isStaff: true}, plaintextContent: 'Billing'},
+      lastMessage: {
+        id: 'm',
+        author: {userId: null, name: 'Maya', isStaff: true},
+        plaintextContent: 'Billing'
+      },
       members: [],
       typingAuthors: [],
       messages: [
