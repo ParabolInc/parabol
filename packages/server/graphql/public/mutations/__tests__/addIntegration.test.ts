@@ -7,7 +7,7 @@ import waitUntilBlocking from '../../../../postgres/__tests__/waitUntilBlocking'
 import getKysely from '../../../../postgres/getKysely'
 import upsertIntegrationProvider from '../../../../postgres/queries/upsertIntegrationProvider'
 import type {GQLContext} from '../../../graphql'
-import addTeamMemberIntegrationAuth from '../addTeamMemberIntegrationAuth'
+import addIntegration from '../addIntegration'
 
 const mockAuthorize = jest.fn()
 jest.mock('../../../../integrations/platform/createOAuth2Manager', () => ({
@@ -37,11 +37,11 @@ const provider = {
 const newServerBaseUrl = 'https://gitlab-new.example.com'
 let providerId: number
 
-const resolve = addTeamMemberIntegrationAuth
+const resolve = addIntegration
 if (typeof resolve !== 'function') throw new Error('resolver must be a function')
 
 const connect = async () => {
-  const dataLoader = getNewDataLoader('addTeamMemberIntegrationAuth.test')
+  const dataLoader = getNewDataLoader('addIntegration.test')
   const authToken = new AuthToken({sub: userId, tms: [teamId]})
   const context = {authToken, dataLoader, socketId: 'socket1'} as GQLContext
   const args = {

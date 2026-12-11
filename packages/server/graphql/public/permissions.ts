@@ -179,8 +179,10 @@ const permissionMap: PermissionMap<Resolvers> = {
       'args.templateId',
       'meetingTemplates'
     ),
-    addTeamMemberIntegrationAuth:
-      isTeamMember<'Mutation.addTeamMemberIntegrationAuth'>('args.teamId'),
+    addIntegration: or(
+      isNull<'Mutation.addIntegration'>('args.teamId'),
+      isTeamMember<'Mutation.addIntegration'>('args.teamId')
+    ),
     addTranscriptionBot: isTeamMemberOfMeeting<'Mutation.addTranscriptionBot'>('args.meetingId'),
     archiveOrganization: or(
       isSuperUser,
@@ -378,6 +380,10 @@ const permissionMap: PermissionMap<Resolvers> = {
       isSuperUser,
       isViewerBillingLeader<'Mutation.removeApprovedOrganizationDomains'>('args.orgId')
     ),
+    removeIntegration: isUserViewer<'Mutation.removeIntegration'>(
+      'args.integrationId',
+      'integrations'
+    ),
     removeIntegrationSearchQuery: and(
       isUserViewer<'Mutation.removeIntegrationSearchQuery'>('args.id', 'integrationSearchQueries'),
       isTeamMember<'Mutation.removeIntegrationSearchQuery'>('args.teamId')
@@ -553,6 +559,10 @@ const permissionMap: PermissionMap<Resolvers> = {
     updateDragLocation: isTeamMember<'Mutation.updateDragLocation'>('args.input.teamId'),
     updateFacilitatorRotation:
       isTeamMemberOfMeeting<'Mutation.updateFacilitatorRotation'>('args.meetingId'),
+    updateIntegration: isUserViewer<'Mutation.updateIntegration'>(
+      'args.integrationId',
+      'integrations'
+    ),
     updateIntegrationRepoAccess:
       isTeamMember<'Mutation.updateIntegrationRepoAccess'>('args.teamId'),
     updateIntegrationDimensionField: isTeamMember<'Mutation.updateIntegrationDimensionField'>(
@@ -910,6 +920,8 @@ const permissionMap: PermissionMap<Resolvers> = {
     freeCustomStandupTemplatesRemaining: isUserSelf,
     id: allow,
     inactive: isOnUserOrg,
+    integrations: isUserSelf,
+    integrationProviders: isUserSelf,
     isConnected: isOnUserOrg,
     lastSeenAt: isOnUserOrg,
     meeting: and(isUserSelf, isTeamMemberOfMeeting<'User.meeting'>('args.meetingId')),

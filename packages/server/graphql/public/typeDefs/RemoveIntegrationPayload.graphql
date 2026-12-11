@@ -1,0 +1,6 @@
+type RemoveIntegrationPayload {
+  """
+  The viewer, without the removed login
+  """
+  user: User!
+}

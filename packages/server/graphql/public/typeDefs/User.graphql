@@ -14,6 +14,15 @@ type User {
   The optional pseudoId for the user
   """
   pseudoId: String
+  """
+  The viewer's logins to external services, apart from webhooks, which belong to a team
+  """
+  integrations: [Integration!]!
+
+  """
+  The providers the viewer can connect a login to from their own settings: the global ones, and those of their organizations and teams
+  """
+  integrationProviders: [IntegrationProvider!]!
   archivedTasks(
     first: Int!
 

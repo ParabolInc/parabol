@@ -31,7 +31,7 @@ import {
   selectPersonalAccessToken,
   selectTasks
 } from '../../../postgres/select'
-import type {Oauthscopeenum} from '../../../postgres/types/pg'
+import type {Integrationproviderserviceenum, Oauthscopeenum} from '../../../postgres/types/pg'
 import getViewerSupportThreads from '../../../support/getViewerSupportThreads'
 import SupportThreadId from '../../../support/SupportThreadId'
 import {getUserId, isSuperUser, isTeamMember} from '../../../utils/authorization'
@@ -92,6 +92,23 @@ const filterGrantedOrgIds = async (orgIds: string[], resourceGrants?: ResourceGr
   const isOrgGranted = await Promise.all(orgIds.map((orgId) => resourceGrants.hasOrg(orgId)))
   return orgIds.filter((_, idx) => isOrgGranted[idx])
 }
+
+// Mattermost and Microsoft Teams connect by webhook, which a team sets up for itself
+const LOGIN_SERVICES = Object.keys({
+  azureDevOps: true,
+  clickup: true,
+  gcal: true,
+  github: true,
+  gitlab: true,
+  gmeet: true,
+  jira: true,
+  jiraServer: true,
+  linear: true,
+  zoom: true
+} satisfies Record<
+  Exclude<Integrationproviderserviceenum, 'mattermost' | 'msTeams'>,
+  true
+>) as Exclude<Integrationproviderserviceenum, 'mattermost' | 'msTeams'>[]
 
 const User: ReqResolvers<'User'> = {
   organization: async (_source, {orgId}, {dataLoader}) => {
@@ -310,6 +327,21 @@ const User: ReqResolvers<'User'> = {
     )
   },
 
+  integrations: ({id: userId}, _args, {dataLoader}) => {
+    return dataLoader.get('integrationsByUserId').load(userId)
+  },
+  integrationProviders: async ({id: userId}, _args, {authToken, dataLoader}) => {
+    const organizationUsers = await dataLoader.get('organizationUsersByUserId').load(userId)
+    const orgIds = organizationUsers.map(({orgId}) => orgId)
+    const providersByService = await Promise.all(
+      LOGIN_SERVICES.map((service) =>
+        dataLoader.get('sharedIntegrationProviders').load({service, orgIds, teamIds: authToken.tms})
+      )
+    )
+    return providersByService
+      .flat()
+      .filter(({authStrategy}) => authStrategy !== 'webhook' && authStrategy !== 'sharedSecret')
+  },
   isConnected: async ({id: userId, isConnected}: {isConnected?: boolean; id: string}) => {
     // isConnected is provided when the socket connects/disconnects
     if (typeof isConnected === 'boolean') return isConnected

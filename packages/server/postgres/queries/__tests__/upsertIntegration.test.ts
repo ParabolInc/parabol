@@ -14,7 +14,7 @@ const teamOwnedProviderIds: number[] = []
 type Login = Parameters<typeof upsertIntegration>[1]
 type Provider = Login['provider']
 
-const PROVIDER_COLUMNS = ['id', 'service', 'scope', 'authStrategy', 'orgId'] as const
+const PROVIDER_COLUMNS = ['id', 'service', 'scope', 'authStrategy', 'orgId', 'teamId'] as const
 
 // no real global provider uses this pair, so the row saved here is only this suite's
 let globalProvider: Provider

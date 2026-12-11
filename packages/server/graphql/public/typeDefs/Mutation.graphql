@@ -1770,14 +1770,19 @@ type Mutation {
   ): AddReactjiToReactablePayload! @scope(name: MEETINGS_WRITE)
 
   """
-  Add an integration authorization for a specific team member
+  Save the viewer's login to an external service. Their first login for a service becomes their default,
+  which works on every team. Any other login is used on the team it was connected from
   """
-  addTeamMemberIntegrationAuth(
+  addIntegration(
     """
     The provider to connect. Services with a single global provider (jira, github) expose it as IntegrationService.cloudProvider
     """
     providerId: ID!
-    teamId: ID!
+
+    """
+    The team the viewer is connecting from. Null when they connect from their own settings. Required to turn on a webhook
+    """
+    teamId: ID
 
     """
     The OAuth2 code or personal access token. Null for webhook auth
@@ -1788,7 +1793,7 @@ type Mutation {
     OAuth1 token verifier
     """
     oauthVerifier: ID
-  ): AddTeamMemberIntegrationAuthPayload! @scope(name: TEAMS_WRITE)
+  ): AddIntegrationPayload! @scope(name: TEAMS_WRITE)
 
   """
   Link a Mattermost channel to a team to receive meeting notifications
@@ -1974,6 +1979,11 @@ type Mutation {
     id: ID!
     teamId: ID!
   ): RemoveIntegrationSearchQueryPayload! @scope(name: TEAMS_WRITE)
+
+  """
+  Disconnect one of the viewer's logins everywhere it is used
+  """
+  removeIntegration(integrationId: ID!): RemoveIntegrationPayload! @scope(name: TEAMS_WRITE)
 
   """
   Remove the integrated auth for a given team member
@@ -2381,6 +2391,29 @@ type Mutation {
     dimensionName: String!
     fieldId: String!
   ): UpdateIntegrationDimensionFieldPayload! @scope(name: MEETINGS_WRITE)
+
+  """
+  Change where one of the viewer's logins is used. With isDefault it becomes the default, and the previous default
+  keeps the organizations it was serving. Otherwise it is used in exactly the organizations and teams given
+  """
+  updateIntegration(
+    integrationId: ID!
+
+    """
+    true to use this login everywhere that no other login is assigned
+    """
+    isDefault: Boolean
+
+    """
+    The organizations where every team uses this login
+    """
+    orgIds: [ID!]
+
+    """
+    The teams that use this login one by one
+    """
+    teamIds: [ID!]
+  ): UpdateIntegrationPayload! @scope(name: TEAMS_WRITE)
 
   """
   Choose which of the viewer's repos/projects the team can reach through their connection to a

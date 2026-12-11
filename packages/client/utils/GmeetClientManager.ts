@@ -1,6 +1,6 @@
 import type Atmosphere from '../Atmosphere'
 import type {MenuMutationProps} from '../hooks/useMutationProps'
-import AddTeamMemberIntegrationAuthMutation from '../mutations/AddTeamMemberIntegrationAuthMutation'
+import AddIntegrationMutation from '../mutations/AddIntegrationMutation'
 import getOAuthPopupFeatures from './getOAuthPopupFeatures'
 import makeHref from './makeHref'
 
@@ -31,13 +31,13 @@ class GmeetClientManager {
       const {code, state} = event.data
       if (state !== providerState || typeof code !== 'string') return
       submitMutation()
-      AddTeamMemberIntegrationAuthMutation(
+      AddIntegrationMutation(
         atmosphere,
         {providerId, oauthCodeOrPat: code, teamId},
         {
           onError,
           onCompleted: (res, errors) => {
-            if (errors || (res as any)?.addTeamMemberIntegrationAuth?.error) {
+            if (errors || (res as any)?.addIntegration?.error) {
               onError(errors?.[0] ?? new Error('Failed to connect Google Meet'))
               return
             }

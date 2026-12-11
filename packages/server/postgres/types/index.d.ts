@@ -35,6 +35,7 @@ import {
   type selectTaskEstimate,
   type selectTasks,
   type selectTeamInvitations,
+  type selectIntegration,
   type selectTeamMemberIntegrationAuth,
   type selectTeamHealthCategories,
   type selectTeamHealthCategorySummaries,
@@ -129,6 +130,8 @@ export type SuggestedAction = ExtractTypeFromQueryBuilderSelect<typeof selectSug
 export interface Team extends ExtractTypeFromQueryBuilderSelect<typeof selectTeams> {}
 
 export type TeamMember = Selectable<TeamMemberPG>
+export type Integration = ExtractTypeFromQueryBuilderSelect<typeof selectIntegration>
+
 export type TeamMemberIntegrationAuth = ExtractTypeFromQueryBuilderSelect<
   typeof selectTeamMemberIntegrationAuth
 >

@@ -161,7 +161,7 @@ export const yoga = createYoga<ServerContext, UserContext>({
         'addApprovedOrganizationDomains',
         'addIntegrationProvider',
         'addSlackAuth',
-        'addTeamMemberIntegrationAuth',
+        'addIntegration',
         'archiveOrganization',
         'archiveTeam',
         'assignSAMLIdToOrg',

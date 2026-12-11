@@ -4,9 +4,12 @@ import type {DB, JsonObject} from '../types/pg'
 
 interface IntegrationLogin {
   userId: string
-  provider: Pick<TIntegrationProvider, 'id' | 'service' | 'scope' | 'authStrategy' | 'orgId'>
-  /** The team the user connected from. A webhook is only ever turned on for this team */
-  teamId: string
+  provider: Pick<
+    TIntegrationProvider,
+    'id' | 'service' | 'scope' | 'authStrategy' | 'orgId' | 'teamId'
+  >
+  /** The team the user connected from, null when they connected from their own settings. A webhook is only ever turned on for this team */
+  teamId: string | null
   providerUserId: string | null
   meta: JsonObject | null
   tokens?: {
@@ -18,7 +21,7 @@ interface IntegrationLogin {
   }
 }
 
-// A call's transcript is matched to a meeting by time alone, so these go to work only on the team they were connected from
+// A call's transcript is matched to a meeting by time alone, so a login connected from a team goes to work on that team only
 const SERVICES_USED_WHERE_CONNECTED: ReadonlySet<string> = new Set(['gmeet', 'zoom'])
 
 /**
@@ -52,7 +55,10 @@ const upsertIntegration = async (trx: Transaction<DB>, login: IntegrationLogin) 
     .$if(!!savedIntegration, (qb) => qb.where('id', '!=', savedIntegration!.id))
     .executeTakeFirst()
   const canBeDefault =
-    scope === 'global' && !isWebhook && !SERVICES_USED_WHERE_CONNECTED.has(service) && !otherDefault
+    scope === 'global' &&
+    !isWebhook &&
+    !(teamId && SERVICES_USED_WHERE_CONNECTED.has(service)) &&
+    !otherDefault
   // a login the user removed starts over, while one that is connected or expired keeps the role it had
   const hasRole = savedIntegration && (savedIntegration.isActive || savedIntegration.expiredAt)
   const isDefault = hasRole ? savedIntegration.isDefault && canBeDefault : canBeDefault
@@ -82,13 +88,15 @@ const upsertIntegration = async (trx: Transaction<DB>, login: IntegrationLogin) 
         .executeTakeFirstOrThrow()
   if (isDefault) return integration.id
   const isOrgWide = scope === 'org' && !isWebhook
+  const assignedTeamId = teamId ?? provider.teamId
+  if (!isOrgWide && !assignedTeamId) return integration.id
   await trx
     .insertInto('IntegrationAssignment')
     .values({
       integrationId: integration.id,
       userId,
       service,
-      ...(isOrgWide ? {orgId: provider.orgId} : {teamId})
+      ...(isOrgWide ? {orgId: provider.orgId} : {teamId: assignedTeamId})
     })
     .onConflict((oc) =>
       oc

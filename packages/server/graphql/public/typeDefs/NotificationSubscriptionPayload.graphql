@@ -4,7 +4,7 @@ type NotificationSubscriptionPayload {
   AddNewFeaturePayload: AddNewFeaturePayload
   AddOrgPayload: AddOrgPayload
   AddTeamPayload: AddTeamPayload
-  AddTeamMemberIntegrationAuthPayload: AddTeamMemberIntegrationAuthPayload
+  AddIntegrationPayload: AddIntegrationPayload
   ArchiveTimelineEventPayload: ArchiveTimelineEventPayload
   SetNotificationStatusPayload: SetNotificationStatusPayload
   CreateTaskPayload: CreateTaskPayload

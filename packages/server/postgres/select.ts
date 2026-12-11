@@ -55,7 +55,22 @@ type TeamMemberIntegrationAuthByService = {
 }[Integrationproviderserviceenum]
 
 export const selectIntegration = () => {
-  return getKysely().selectFrom('Integration').selectAll()
+  return getKysely()
+    .selectFrom('Integration')
+    .select([
+      'id',
+      'createdAt',
+      'updatedAt',
+      'userId',
+      'providerId',
+      'service',
+      'providerUserId',
+      'accountName',
+      'isDefault',
+      'isActive',
+      'scopes',
+      'expiredAt'
+    ])
 }
 
 /** The login each user works with on each team: the one they assigned to the team, else to its organization, else their default.

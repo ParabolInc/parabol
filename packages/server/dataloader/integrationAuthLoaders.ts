@@ -4,11 +4,17 @@ import errorFilter from '../graphql/errorFilter'
 import isValid from '../graphql/isValid'
 import getKysely from '../postgres/getKysely'
 import {
+  selectIntegration,
   selectIntegrationProvider,
   selectSlackNotifications,
   selectTeamMemberIntegrationAuth
 } from '../postgres/select'
-import type {SlackAuth, SlackNotification, TeamMemberIntegrationAuth} from '../postgres/types'
+import type {
+  Integration,
+  SlackAuth,
+  SlackNotification,
+  TeamMemberIntegrationAuth
+} from '../postgres/types'
 import type {TIntegrationProvider} from '../postgres/types/IntegrationProvider'
 import type {Integrationproviderserviceenum, TeamNotificationSettings} from '../postgres/types/pg'
 import NullableDataLoader from './NullableDataLoader'
@@ -149,6 +155,53 @@ export const integrationAuthExpiredAtByServiceTeamAndUserId = (
       ...parent.dataLoaderOptions,
       cacheKeyFn: teamMemberIntegrationAuthCacheKeyFn
     }
+  )
+}
+
+/** A user's logins that work or are waiting to be connected again. Webhooks are left out: they belong to a team */
+export const integrationsByUserId = (parent: RootDataLoader, dependsOn: RegisterDependsOn) => {
+  dependsOn('integrations')
+  return new DataLoader<string, Integration[], string>(
+    async (userIds) => {
+      const integrations = await selectIntegration()
+        .where('userId', 'in', userIds)
+        .where(({eb, or}) => or([eb('isActive', '=', true), eb('expiredAt', 'is not', null)]))
+        .where('providerId', 'in', (qb) =>
+          qb
+            .selectFrom('IntegrationProvider')
+            .select('IntegrationProvider.id')
+            .where('IntegrationProvider.isActive', '=', true)
+            .where('IntegrationProvider.authStrategy', 'not in', ['webhook', 'sharedSecret'])
+        )
+        .orderBy('service')
+        .orderBy('isDefault', 'desc')
+        .orderBy('id')
+        .execute()
+      return userIds.map((userId) =>
+        integrations.filter((integration) => integration.userId === userId)
+      )
+    },
+    {...parent.dataLoaderOptions}
+  )
+}
+
+export const integrationAssignmentsByIntegrationId = (
+  parent: RootDataLoader,
+  dependsOn: RegisterDependsOn
+) => {
+  dependsOn('integrations')
+  return new DataLoader<number, {orgId: string | null; teamId: string | null}[], string>(
+    async (integrationIds) => {
+      const assignments = await getKysely()
+        .selectFrom('IntegrationAssignment')
+        .select(['integrationId', 'orgId', 'teamId'])
+        .where('integrationId', 'in', integrationIds)
+        .execute()
+      return integrationIds.map((integrationId) =>
+        assignments.filter((assignment) => assignment.integrationId === integrationId)
+      )
+    },
+    {...parent.dataLoaderOptions}
   )
 }
 

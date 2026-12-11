@@ -1,6 +1,6 @@
 import type Atmosphere from '../../Atmosphere'
 import type {MenuMutationProps} from '../../hooks/useMutationProps'
-import AddTeamMemberIntegrationAuthMutation from '../../mutations/AddTeamMemberIntegrationAuthMutation'
+import AddIntegrationMutation from '../../mutations/AddIntegrationMutation'
 import {Providers} from '../../types/constEnums'
 import getOAuthPopupFeatures from '../../utils/getOAuthPopupFeatures'
 import {ERROR_POPUP_BLOCKED} from '../../utils/oauthPopupError'
@@ -44,7 +44,7 @@ class GitHubClientManager {
       const {code, state} = event.data
       if (state !== providerState || typeof code !== 'string') return
       submitMutation()
-      AddTeamMemberIntegrationAuthMutation(
+      AddIntegrationMutation(
         atmosphere,
         {providerId: provider.id, oauthCodeOrPat: code, teamId},
         {onError, onCompleted}

@@ -14,8 +14,8 @@ import LabelHeading from '../../../../components/LabelHeading/LabelHeading'
 import StyledError from '../../../../components/StyledError'
 import useAtmosphere from '../../../../hooks/useAtmosphere'
 import useMutationProps from '../../../../hooks/useMutationProps'
+import AddIntegrationMutation from '../../../../mutations/AddIntegrationMutation'
 import AddIntegrationProviderMutation from '../../../../mutations/AddIntegrationProviderMutation'
-import AddTeamMemberIntegrationAuthMutation from '../../../../mutations/AddTeamMemberIntegrationAuthMutation'
 import UpdateIntegrationProviderMutation from '../../../../mutations/UpdateIntegrationProviderMutation'
 import {Button} from '../../../../ui/Button/Button'
 import Legitity from '../../../../validation/Legitity'
@@ -119,11 +119,7 @@ const MSTeamsPanel = (props: Props) => {
           addIntegrationProvider.AddIntegrationProviderMutation_organization?.provider
         if (!provider) return
         const {id: providerId} = provider
-        AddTeamMemberIntegrationAuthMutation(
-          atmosphere,
-          {providerId, teamId},
-          {onError, onCompleted}
-        )
+        AddIntegrationMutation(atmosphere, {providerId, teamId}, {onError, onCompleted})
       }
 
       AddIntegrationProviderMutation(

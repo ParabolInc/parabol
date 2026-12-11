@@ -1,6 +1,6 @@
 import type Atmosphere from '../../Atmosphere'
 import type {MenuMutationProps} from '../../hooks/useMutationProps'
-import AddTeamMemberIntegrationAuthMutation from '../../mutations/AddTeamMemberIntegrationAuthMutation'
+import AddIntegrationMutation from '../../mutations/AddIntegrationMutation'
 import AtlassianManager, {
   type AtlassianPermissionScope,
   unionAtlassianScopes
@@ -61,7 +61,7 @@ class AtlassianClientManager extends AtlassianManager {
       if (state !== providerState || typeof code !== 'string') return
       window.clearInterval(closeCheckerId)
       submitMutation()
-      AddTeamMemberIntegrationAuthMutation(
+      AddIntegrationMutation(
         atmosphere,
         {providerId: provider.id, oauthCodeOrPat: code, teamId},
         {onError, onCompleted}

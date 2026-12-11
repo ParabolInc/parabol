@@ -1,0 +1,44 @@
+"""
+A user's login to an external service. It works on every team that can use its provider
+"""
+type Integration {
+  """
+  An opaque id for this login
+  """
+  id: ID!
+
+  """
+  The service this login signs in to
+  """
+  service: IntegrationProviderServiceEnum!
+
+  """
+  The provider this login was made with
+  """
+  provider: IntegrationProvider!
+
+  """
+  What the service calls the account, such as a username or an email. Null when the service has not said
+  """
+  accountName: String
+
+  """
+  true if this is the login used everywhere that no other login of the same service is assigned
+  """
+  isDefault: Boolean!
+
+  """
+  When the service stopped accepting this login. Null while it works. An expired login must be connected again
+  """
+  expiredAt: DateTime
+
+  """
+  The organizations where every team uses this login, unless a team has another one assigned
+  """
+  organizations: [Organization!]!
+
+  """
+  The teams assigned to this login one by one
+  """
+  teams: [Team!]!
+}

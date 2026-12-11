@@ -30,7 +30,7 @@ const toOAuth2Auth = (authResponse: OAuth2TokenResponse | Error): OAuth2Auth | E
   return {...tokens, expiresAt: toExpiresAt(expiresIn)}
 }
 
-const addTeamMemberIntegrationAuth: MutationResolvers['addTeamMemberIntegrationAuth'] = async (
+const addIntegration: MutationResolvers['addIntegration'] = async (
   _source,
   {providerId, oauthCodeOrPat, oauthVerifier, teamId},
   context
@@ -57,16 +57,27 @@ const addTeamMemberIntegrationAuth: MutationResolvers['addTeamMemberIntegrationA
   // VALIDATION
   const {authStrategy, service: providerService, scope} = integrationProvider
   if (scope === 'team') {
-    if (teamId !== integrationProvider.teamId) {
+    const {teamId: providerTeamId} = integrationProvider
+    const isOnProviderTeam = !!providerTeamId && authToken.tms.includes(providerTeamId)
+    if (teamId ? teamId !== providerTeamId : !isOnProviderTeam) {
       throw new GraphQLError('teamId mismatch', {extensions: {code: 'BAD_USER_INPUT'}})
     }
-  } else if (scope === 'org' && teamId !== integrationProvider.teamId) {
-    const authTeam = await dataLoader.get('teams').loadNonNull(teamId)
-    if (integrationProvider.orgId !== authTeam.orgId) {
+  } else if (scope === 'org') {
+    const {orgId} = integrationProvider
+    const isProviderAvailable = teamId
+      ? (await dataLoader.get('teams').loadNonNull(teamId)).orgId === orgId
+      : !!orgId &&
+        !!(await dataLoader.get('organizationUsersByUserIdOrgId').load({orgId, userId: viewerId}))
+    if (!isProviderAvailable) {
       throw new GraphQLError('provider not available for this team', {
         extensions: {code: 'BAD_USER_INPUT'}
       })
     }
+  }
+  if (!teamId && (authStrategy === 'webhook' || authStrategy === 'sharedSecret')) {
+    throw new GraphQLError('A webhook is turned on for one team at a time', {
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
   }
 
   let tokenMetadata: OAuth2Auth | OAuth1Auth | Error | undefined
@@ -118,7 +129,7 @@ const addTeamMemberIntegrationAuth: MutationResolvers['addTeamMemberIntegrationA
   }
 
   // RESOLUTION
-  await pg.transaction().execute(async (trx) => {
+  const integrationId = await pg.transaction().execute(async (trx) => {
     // the lock lasts until the login is saved, so a server change either fails this check or deactivates the login
     const currentProvider = await trx
       .selectFrom('IntegrationProvider')
@@ -134,14 +145,14 @@ const addTeamMemberIntegrationAuth: MutationResolvers['addTeamMemberIntegrationA
     return upsertIntegration(trx, {
       userId: viewerId,
       provider: integrationProvider,
-      teamId,
+      teamId: teamId ?? null,
       providerUserId,
       meta,
       tokens: tokenMetadata
     })
   })
 
-  if (providerService === 'msTeams' || providerService === 'mattermost') {
+  if (teamId && (providerService === 'msTeams' || providerService === 'mattermost')) {
     await pg
       .insertInto('TeamNotificationSettings')
       .columns(['providerId', 'teamId', 'events'])
@@ -160,15 +171,9 @@ const addTeamMemberIntegrationAuth: MutationResolvers['addTeamMemberIntegrationA
     )
   )
 
-  const data = {userId: viewerId, teamId, service: providerService}
-  publish(
-    SubscriptionChannel.NOTIFICATION,
-    viewerId,
-    'AddTeamMemberIntegrationAuthPayload',
-    data,
-    subOptions
-  )
+  const data = {integrationId, userId: viewerId, teamId: teamId ?? null, service: providerService}
+  publish(SubscriptionChannel.NOTIFICATION, viewerId, 'AddIntegrationPayload', data, subOptions)
   return data
 }
 
-export default addTeamMemberIntegrationAuth
+export default addIntegration

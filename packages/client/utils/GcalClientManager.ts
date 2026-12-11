@@ -1,6 +1,6 @@
 import type Atmosphere from '../Atmosphere'
 import type {MenuMutationProps} from '../hooks/useMutationProps'
-import AddTeamMemberIntegrationAuthMutation from '../mutations/AddTeamMemberIntegrationAuthMutation'
+import AddIntegrationMutation from '../mutations/AddIntegrationMutation'
 import getOAuthPopupFeatures from './getOAuthPopupFeatures'
 import makeHref from './makeHref'
 
@@ -30,7 +30,7 @@ class GcalClientManager {
       const {code, state} = event.data
       if (state !== providerState || typeof code !== 'string') return
       submitMutation()
-      AddTeamMemberIntegrationAuthMutation(
+      AddIntegrationMutation(
         atmosphere,
         {providerId, oauthCodeOrPat: code, teamId},
         {onError, onCompleted}

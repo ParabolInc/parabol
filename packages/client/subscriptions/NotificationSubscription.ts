@@ -11,8 +11,8 @@ import type {
   NotificationSubscription as TNotificationSubscription
 } from '../__generated__/NotificationSubscription.graphql'
 import {acceptTeamInvitationNotificationUpdater} from '../mutations/AcceptTeamInvitationMutation'
+import {addIntegrationNotificationUpdater} from '../mutations/AddIntegrationMutation'
 import {addOrgMutationNotificationUpdater} from '../mutations/AddOrgMutation'
-import {addTeamMemberIntegrationAuthNotificationUpdater} from '../mutations/AddTeamMemberIntegrationAuthMutation'
 import {addTeamMutationNotificationUpdater} from '../mutations/AddTeamMutation'
 import {
   createTaskNotificationOnNext,
@@ -107,8 +107,8 @@ const subscription = graphql`
       AddTeamPayload {
         ...AddTeamMutation_notification @relay(mask: false)
       }
-      AddTeamMemberIntegrationAuthPayload {
-        ...AddTeamMemberIntegrationAuthMutation_notification @relay(mask: false)
+      AddIntegrationPayload {
+        ...AddIntegrationMutation_notification @relay(mask: false)
       }
       ArchiveTimelineEventPayload {
         ...ArchiveTimelineEventMutation_notification @relay(mask: false)
@@ -373,7 +373,7 @@ const updateHandlers = {
   AcceptTeamInvitationPayload: acceptTeamInvitationNotificationUpdater,
   AddNewFeaturePayload: addNewFeatureNotificationUpdater,
   AddOrgPayload: addOrgMutationNotificationUpdater,
-  AddTeamMemberIntegrationAuthPayload: addTeamMemberIntegrationAuthNotificationUpdater,
+  AddIntegrationPayload: addIntegrationNotificationUpdater,
   AddTeamPayload: addTeamMutationNotificationUpdater,
   AddedNotification: addedNotificationUpdater,
   ArchivePagePayload: archivePageNotificationUpdater,
