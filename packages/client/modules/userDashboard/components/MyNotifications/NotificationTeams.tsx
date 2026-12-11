@@ -2,6 +2,7 @@ import {Fragment} from 'react'
 import type {ChatChannels} from './chatChannelOptions'
 import NotificationOrganizationHeading from './NotificationOrganizationHeading'
 import NotificationTeamRow from './NotificationTeamRow'
+import NotificationTeamsHeader from './NotificationTeamsHeader'
 import type {NotificationSettings} from './notificationSettingsTypes'
 
 interface Props {
@@ -16,6 +17,7 @@ const NotificationTeams = ({settings, chatChannels}: Props) => {
   )
   return (
     <div className='rounded-lg border border-hairline bg-surface-card'>
+      <NotificationTeamsHeader />
       {organizationsWithTeams.map((organizationDefault) => {
         const organizationTeams = teams.filter(
           ({team}) => team.orgId === organizationDefault.organization.id

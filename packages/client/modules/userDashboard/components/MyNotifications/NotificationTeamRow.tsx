@@ -6,12 +6,15 @@ import type {ChatChannels} from './chatChannelOptions'
 import getTeamChannels from './getTeamChannels'
 import getTeamNotificationSummary from './getTeamNotificationSummary'
 import NotificationChannelLabel from './NotificationChannelLabel'
-import {notificationRowActionClassName} from './NotificationOrganizationHeading'
 import type {
   NotificationSettings,
   OrganizationNotificationDefault,
   TeamNotificationPreference
 } from './notificationSettingsTypes'
+import {
+  notificationRowActionClassName,
+  notificationTeamColumnClassName
+} from './notificationTeamColumns'
 import TeamNotificationDialog from './TeamNotificationDialog'
 
 interface Props {
@@ -43,20 +46,26 @@ const NotificationTeamRow = (props: Props) => {
             emptyLabel='No channel'
           />
         </div>
-        <Button
-          variant='flat'
-          className={notificationRowActionClassName}
-          aria-label={`${action} what ${team.name} sends and where`}
-          onClick={() => setIsDialogOpen(true)}
-        >
-          {action}
-        </Button>
-        <Switch
-          isChecked={!isMuted}
-          disabled={submitting}
-          aria-label={`Notifications from ${team.name}`}
-          onChange={(isOn) => updateTeamPreference({variables: {teamId: team.id, isMuted: !isOn}})}
-        />
+        <div className={notificationTeamColumnClassName}>
+          <Button
+            variant='flat'
+            className={notificationRowActionClassName}
+            aria-label={`${action} what ${team.name} sends and where`}
+            onClick={() => setIsDialogOpen(true)}
+          >
+            {action}
+          </Button>
+        </div>
+        <div className={notificationTeamColumnClassName}>
+          <Switch
+            isChecked={!isMuted}
+            disabled={submitting}
+            aria-label={`Notify me about ${team.name}`}
+            onChange={(isOn) =>
+              updateTeamPreference({variables: {teamId: team.id, isMuted: !isOn}})
+            }
+          />
+        </div>
       </div>
       <div className='pt-0.5 text-[13px] text-fg-secondary leading-5'>
         {getTeamNotificationSummary(teamPreference, settings.events)}
