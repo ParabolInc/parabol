@@ -180,9 +180,12 @@ const permissionMap: PermissionMap<Resolvers> = {
       'meetingTemplates'
     ),
     addPushSubscription: and(isAuthenticated, hasTokenAudience(['action'])),
-    addIntegration: or(
-      isNull<'Mutation.addIntegration'>('args.teamId'),
-      isTeamMember<'Mutation.addIntegration'>('args.teamId')
+    addIntegration: and(
+      hasTokenAudience(['action']),
+      or(
+        isNull<'Mutation.addIntegration'>('args.teamId'),
+        isTeamMember<'Mutation.addIntegration'>('args.teamId')
+      )
     ),
     addTranscriptionBot: isTeamMemberOfMeeting<'Mutation.addTranscriptionBot'>('args.meetingId'),
     archiveOrganization: or(
@@ -382,9 +385,9 @@ const permissionMap: PermissionMap<Resolvers> = {
       isViewerBillingLeader<'Mutation.removeApprovedOrganizationDomains'>('args.orgId')
     ),
     removePushSubscription: and(isAuthenticated, hasTokenAudience(['action'])),
-    removeIntegration: isUserViewer<'Mutation.removeIntegration'>(
-      'args.integrationId',
-      'integrations'
+    removeIntegration: and(
+      hasTokenAudience(['action']),
+      isUserViewer<'Mutation.removeIntegration'>('args.integrationId', 'integrations')
     ),
     removeIntegrationSearchQuery: and(
       isUserViewer<'Mutation.removeIntegrationSearchQuery'>('args.id', 'integrationSearchQueries'),
@@ -476,15 +479,18 @@ const permissionMap: PermissionMap<Resolvers> = {
       'args.settingsId',
       'meetingSettings'
     ),
-    setNotificationChannel: or(
-      and(
-        isSet<'Mutation.setNotificationChannel'>('args.teamId'),
-        isNull<'Mutation.setNotificationChannel'>('args.orgId'),
-        isTeamMember<'Mutation.setNotificationChannel'>('args.teamId')
-      ),
-      and(
-        isNull<'Mutation.setNotificationChannel'>('args.teamId'),
-        isViewerOnOrg<'Mutation.setNotificationChannel'>('args.orgId')
+    setNotificationChannel: and(
+      hasTokenAudience(['action']),
+      or(
+        and(
+          isSet<'Mutation.setNotificationChannel'>('args.teamId'),
+          isNull<'Mutation.setNotificationChannel'>('args.orgId'),
+          isTeamMember<'Mutation.setNotificationChannel'>('args.teamId')
+        ),
+        and(
+          isNull<'Mutation.setNotificationChannel'>('args.teamId'),
+          isViewerOnOrg<'Mutation.setNotificationChannel'>('args.orgId')
+        )
       )
     ),
     setNotificationStatus: and(
@@ -496,9 +502,12 @@ const permissionMap: PermissionMap<Resolvers> = {
         isNotificationOwner<'Mutation.setNotificationStatus'>('args.notificationId')
       )
     ),
-    setNotificationWay: or(
-      isNull<'Mutation.setNotificationWay'>('args.teamId'),
-      isTeamMember<'Mutation.setNotificationWay'>('args.teamId')
+    setNotificationWay: and(
+      hasTokenAudience(['action']),
+      or(
+        isNull<'Mutation.setNotificationWay'>('args.teamId'),
+        isTeamMember<'Mutation.setNotificationWay'>('args.teamId')
+      )
     ),
     setOrgUserRole: or(isSuperUser, isViewerBillingLeader<'Mutation.setOrgUserRole'>('args.orgId')),
     setPhaseFocus: isMeetingFacilitator<'Mutation.setPhaseFocus'>('args.meetingId'),
@@ -575,9 +584,9 @@ const permissionMap: PermissionMap<Resolvers> = {
     updateDragLocation: isTeamMember<'Mutation.updateDragLocation'>('args.input.teamId'),
     updateFacilitatorRotation:
       isTeamMemberOfMeeting<'Mutation.updateFacilitatorRotation'>('args.meetingId'),
-    updateIntegration: isUserViewer<'Mutation.updateIntegration'>(
-      'args.integrationId',
-      'integrations'
+    updateIntegration: and(
+      hasTokenAudience(['action']),
+      isUserViewer<'Mutation.updateIntegration'>('args.integrationId', 'integrations')
     ),
     updateIntegrationRepoAccess:
       isTeamMember<'Mutation.updateIntegrationRepoAccess'>('args.teamId'),
@@ -686,8 +695,10 @@ const permissionMap: PermissionMap<Resolvers> = {
     updateTask: isTeamMember<'Mutation.updateTask'>('args.updatedTask.id', 'tasks'),
     updateTaskDueDate: isTeamMember<'Mutation.updateTaskDueDate'>('args.taskId', 'tasks'),
     updateTeamName: isTeamMember<'Mutation.updateTeamName'>('args.updatedTeam.id'),
-    updateTeamNotificationPreference:
-      isTeamMember<'Mutation.updateTeamNotificationPreference'>('args.teamId'),
+    updateTeamNotificationPreference: and(
+      hasTokenAudience(['action']),
+      isTeamMember<'Mutation.updateTeamNotificationPreference'>('args.teamId')
+    ),
     updateTeamSortOrder: isTeamMember<'Mutation.updateTeamSortOrder'>('args.teamId'),
     updateTemplateCategory: isTeamMember<'Mutation.updateTemplateCategory'>(
       'args.templateId',
@@ -938,9 +949,9 @@ const permissionMap: PermissionMap<Resolvers> = {
     freeCustomStandupTemplatesRemaining: isUserSelf,
     id: allow,
     inactive: isOnUserOrg,
-    integrations: isUserSelf,
-    integrationProviders: isUserSelf,
-    notificationSettings: isUserSelf,
+    integrations: and(isUserSelf, hasTokenAudience(['action'])),
+    integrationProviders: and(isUserSelf, hasTokenAudience(['action'])),
+    notificationSettings: and(isUserSelf, hasTokenAudience(['action'])),
     isConnected: isOnUserOrg,
     lastSeenAt: isOnUserOrg,
     meeting: and(isUserSelf, isTeamMemberOfMeeting<'User.meeting'>('args.meetingId')),

@@ -9,7 +9,7 @@ import notificationEventWays, {
   notificationEvents
 } from '../notifications/notificationEventWays'
 import getKysely from '../postgres/getKysely'
-import {addTeammate, sendPublic, signUp} from './common'
+import {addTeammate, createPatBearerToken, sendPublic, signUp} from './common'
 
 const SETTINGS_FIELDS = `
   notificationSettings {
@@ -611,4 +611,27 @@ test('a push address that is not a push service is refused', async () => {
   })
 
   expectRefusal(added, isDeliverable('MENTIONED', 'push') ? 'BAD_USER_INPUT' : 'NOT_IMPLEMENTED')
+})
+
+test('a personal access token with every scope cannot read the settings, their Slack token, or change them', async () => {
+  const {userId, teamId, cookie} = await signUp()
+  const slackTeamId = await connectSlack(userId, teamId)
+  const bearerToken = await createPatBearerToken(
+    cookie,
+    ['USERS_READ', 'USERS_WRITE', 'TEAMS_READ', 'TEAMS_WRITE', 'ORGS_READ', 'ORGS_WRITE'],
+    {grantedOrgIds: null, grantedTeamIds: null, grantedPageIds: null}
+  )
+
+  const settings = await sendPublic({query: VIEWER_SETTINGS, bearerToken})
+  expect(settings.errors?.[0]?.message).toBe('This kind of access token cannot do this')
+  expect(JSON.stringify(settings)).not.toContain(`xoxb-${slackTeamId}`)
+
+  const changed = await sendPublic({
+    query: SET_WAY,
+    variables: {way: 'slack', events: []},
+    bearerToken
+  })
+  expect(changed.errors?.[0]?.message).toBe('This kind of access token cannot do this')
+  const settingsAfter = await readSettings({cookie})
+  expect(eventsWith(settingsAfter.events, 'slack').length).toBeGreaterThan(0)
 })

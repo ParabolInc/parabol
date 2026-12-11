@@ -1,7 +1,7 @@
 import IntegrationProviderId from '../../client/shared/gqlIds/IntegrationProviderId'
 import getKysely from '../postgres/getKysely'
 import expireIntegration from '../postgres/queries/expireIntegration'
-import {addTeammate, sendPublic, signUp} from './common'
+import {addTeammate, createPatBearerToken, sendPublic, signUp} from './common'
 
 const VIEWER_INTEGRATIONS = `
   query ViewerIntegrations {
@@ -611,4 +611,23 @@ test('a login cannot be added from a team the viewer is not on', async () => {
     .where('teamId', '=', stranger.teamId)
     .execute()
   expect(strangerTeamAssignments).toEqual([])
+})
+
+test('a personal access token with every scope cannot list, move or remove the viewer’s logins', async () => {
+  const {cookie} = await signUp()
+  const bearerToken = await createPatBearerToken(
+    cookie,
+    ['USERS_READ', 'USERS_WRITE', 'TEAMS_READ', 'TEAMS_WRITE', 'ORGS_READ', 'ORGS_WRITE'],
+    {grantedOrgIds: null, grantedTeamIds: null, grantedPageIds: null}
+  )
+
+  const listed = await sendPublic({query: VIEWER_INTEGRATIONS, bearerToken})
+  expect(listed.errors?.[0]?.message).toBe('This kind of access token cannot do this')
+
+  const removed = await sendPublic({
+    query: REMOVE_INTEGRATION,
+    variables: {integrationId: 'integration:1'},
+    bearerToken
+  })
+  expect(removed.errors?.[0]?.message).toBe('This kind of access token cannot do this')
 })
