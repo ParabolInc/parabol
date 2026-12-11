@@ -37,12 +37,12 @@ import traceOutboundHttp from './tracing/traceOutboundHttp'
 import getReqAuth, {getReqCredential} from './utils/getReqAuth'
 import {Logger, setAccountLogContextLoader} from './utils/Logger'
 import loadAccountLogContext from './utils/loadAccountLogContext'
+import logLibraryWarnings from './utils/logLibraryWarnings'
 import logProcessWarnings from './utils/logProcessWarnings'
 import parseSessionId from './utils/parseSessionId'
 import registerFatalErrorHandlers from './utils/registerFatalErrorHandlers'
 import rejectCrossOriginRequest from './utils/rejectCrossOriginRequest'
 import SAMLHandler from './utils/SAMLHandler'
-import logHocuspocusWarnings from './utils/tiptap/logHocuspocusWarnings'
 import uwsGetIP from './utils/uwsGetIP'
 import {wsHandler} from './wsHandler'
 import {yoga} from './yoga'
@@ -68,7 +68,7 @@ traceOutboundHttp()
 setAccountLogContextLoader(loadAccountLogContext)
 logProcessWarnings()
 requireInstanceLicense()
-logHocuspocusWarnings()
+logLibraryWarnings()
 
 process.on('SIGTERM', async (signal) => {
   Logger.log(
