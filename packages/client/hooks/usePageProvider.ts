@@ -100,6 +100,25 @@ export const usePageProvider = (pageId: string) => {
 
   const isSynced = syncedProvider === provider
 
+  // The server denies a page the session can't open, like after the browser signed in as someone else
+  const [deniedProvider, setDeniedProvider] = useState<HocuspocusProvider | null>(null)
+  useEffect(() => {
+    if (providerManager.getAuthenticationFailure(pageId) === 'Unauthorized') {
+      setDeniedProvider(provider)
+    }
+    const handleAuthenticationFailed = ({reason}: {reason: string}) => {
+      if (reason === 'Unauthorized') setDeniedProvider(provider)
+    }
+    const handleAuthenticated = () => setDeniedProvider(null)
+    provider.on('authenticationFailed', handleAuthenticationFailed)
+    provider.on('authenticated', handleAuthenticated)
+    return () => {
+      provider.off('authenticationFailed', handleAuthenticationFailed)
+      provider.off('authenticated', handleAuthenticated)
+    }
+  }, [provider, pageId])
+  const isDenied = deniedProvider === provider
+
   // Register the fragment observer in useEffect so it gets cleaned up properly
   useEffect(() => {
     const frag = provider.document.getXmlFragment('default')
@@ -125,5 +144,5 @@ export const usePageProvider = (pageId: string) => {
       }
     }
   }, [provider])
-  return {provider, synced: isSynced}
+  return {provider, synced: isSynced, isDenied}
 }

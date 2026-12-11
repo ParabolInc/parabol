@@ -13,9 +13,27 @@ jest.mock('@hocuspocus/provider', () => {
     synced = false
     awareness = null
     document: unknown
+    isAttached = false
     listeners: Record<string, Set<Listener>> = {}
-    constructor({document}: {document: unknown}) {
+    configuration = {websocketProvider: {configuration: {providerMap: new Map()}}}
+    effectiveName: string
+    onAuthenticationFailed: (payload: {reason: string}) => void
+    constructor({
+      name,
+      document,
+      onAuthenticationFailed
+    }: {
+      name: string
+      document: unknown
+      onAuthenticationFailed: (payload: {reason: string}) => void
+    }) {
+      this.effectiveName = name
       this.document = document
+      this.onAuthenticationFailed = onAuthenticationFailed
+    }
+    failAuthentication(reason: string) {
+      this.onAuthenticationFailed({reason})
+      this.emit('authenticationFailed', {reason})
     }
     on(eventName: string, listener: Listener) {
       this.listeners[eventName] ??= new Set()
@@ -27,7 +45,12 @@ jest.mock('@hocuspocus/provider', () => {
     emit(eventName: string, payload?: unknown) {
       this.listeners[eventName]?.forEach((listener) => listener(payload))
     }
-    attach() {}
+    attach() {
+      this.isAttached = true
+    }
+    detach() {
+      this.isAttached = false
+    }
     destroy() {
       this.listeners = {}
     }
@@ -139,6 +162,50 @@ test('withDoc releases its provider when the doc is denied', async () => {
   await tick()
   expect(callback).not.toHaveBeenCalled()
   expect(getCount('page:3')).toBe(0)
+})
+
+const renderDeniedProbe = async (documentName: string) => {
+  const DeniedProbe = () => {
+    const {isDenied} = usePageProvider(documentName)
+    return <main>{isDenied ? 'denied' : 'open'}</main>
+  }
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
+  const router = createTestRouter({
+    initialEntry: '/',
+    rootComponent: Outlet,
+    routes: {'/': <DeniedProbe />}
+  })
+  root.render(<RouterProvider router={router} />)
+  await waitUntil(() => container.textContent === 'open' && getCount(documentName) > 0)
+  return {container, root}
+}
+const failAuthentication = (documentName: string, reason: string) => {
+  const {provider} = providerManager.providers[documentName]!
+  ;(provider as unknown as {failAuthentication: (reason: string) => void}).failAuthentication(
+    reason
+  )
+}
+
+test('a page the server denies says so, and stops asking until it opens again', async () => {
+  const {container, root} = await renderDeniedProbe('page:4')
+  failAuthentication('page:4', 'Unauthorized')
+  await waitUntil(() => container.textContent === 'denied')
+  expect(container.textContent).toBe('denied')
+  expect(providerManager.providers['page:4']!.provider.isAttached).toBe(false)
+  root.unmount()
+})
+
+test('a denied page that is granted again opens', async () => {
+  const {container, root} = await renderDeniedProbe('page:5')
+  failAuthentication('page:5', 'Unauthorized')
+  await waitUntil(() => container.textContent === 'denied')
+  providerManager.reauthenticate('page:5')
+  emitProviderEvent('page:5', 'authenticated', {scope: 'readonly'})
+  await waitUntil(() => container.textContent === 'open')
+  expect(container.textContent).toBe('open')
+  root.unmount()
 })
 
 const rewriteSlugFrom = async (url: string) => {
