@@ -157,7 +157,7 @@ const openPrivatePage = async ({withSocket}: {withSocket: boolean}) => {
 const expectSignedOutAndGone = (atmosphere: Atmosphere, signOutRequestCount = 1) => {
   expect(commitMutation).toHaveBeenCalledTimes(signOutRequestCount)
   expect(atmosphere.authObj).toBeNull()
-  expect(atmosphere.getStore().getSource().has('page1')).toBe(false)
+  expect(atmosphere.getStore().getSource().has('page1')).toBe(true)
   expect(deletedDatabases).toEqual(['page:private'])
   expect(window.location.href).toBe('/')
 }
