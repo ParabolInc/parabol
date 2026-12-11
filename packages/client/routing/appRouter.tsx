@@ -4,7 +4,7 @@ import type {TeamInviteeResult} from '../hooks/useTeamInviteeDrafts'
 import type {IdleEndResult} from '../modules/activities/idleEndRun'
 import type {NavigateFn} from '../types/relayMutations'
 import matchReportedRoute from '../utils/matchReportedRoute'
-import {startNavigation} from '../utils/navigationTimings'
+import {noteRouteResolved, startNavigation} from '../utils/navigationTimings'
 import appAtmosphere from './appAtmosphere'
 import {createQueryRefs} from './queryRefs'
 import RethrowRouteError from './RethrowRouteError'
@@ -58,6 +58,8 @@ appRouter.subscribe('onBeforeNavigate', ({toLocation}) => {
   reportedRouteKey = key
   startNavigation(route)
 })
+// and it lasts at least until the router has rendered the route
+appRouter.subscribe('onResolved', noteRouteResolved)
 
 declare module '@tanstack/react-router' {
   interface Register {

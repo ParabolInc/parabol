@@ -1,10 +1,14 @@
+import {SprintPokerDefaults} from 'parabol-client/types/constEnums'
 import connectionFromTemplateArray from '../../queries/helpers/connectionFromTemplateArray'
-import resolveSelectedTemplate from '../../queries/helpers/resolveSelectedTemplate'
+import resolveSelectedTemplate, {
+  resolveSelectedTemplateId
+} from '../../queries/helpers/resolveSelectedTemplate'
 import type {PokerMeetingSettingsResolvers} from '../resolverTypes'
 
 const PokerMeetingSettings: PokerMeetingSettingsResolvers = {
   __isTypeOf: ({meetingType}) => meetingType === 'poker',
-  selectedTemplate: resolveSelectedTemplate<'poker'>('estimatedEffortTemplate'),
+  selectedTemplateId: resolveSelectedTemplateId(SprintPokerDefaults.DEFAULT_TEMPLATE_ID),
+  selectedTemplate: resolveSelectedTemplate<'poker'>(SprintPokerDefaults.DEFAULT_TEMPLATE_ID),
 
   teamTemplates: async ({teamId}, _args, {dataLoader}) => {
     const templates = await dataLoader

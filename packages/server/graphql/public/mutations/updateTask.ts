@@ -57,8 +57,8 @@ const updateTask: MutationResolvers['updateTask'] = async (
     })
     .where('id', '=', taskId)
     .executeTakeFirst()
-  if (Number(updateRes.numChangedRows) === 0) {
-    throw new GraphQLError('Already updated task', {extensions: {code: 'CONFLICT'}})
+  if (Number(updateRes.numUpdatedRows) === 0) {
+    throw new GraphQLError('Task not found', {extensions: {code: 'NOT_FOUND'}})
   }
   // If the task has a Jira integration and content was updated, sync the description to Jira
   if (content && task.integration?.service === 'jira') {

@@ -107,6 +107,8 @@ function transformInlineContent(nodes?: AdfNode[]): TipTapTextNode[] {
         return [{type: 'text', text: '\n'}]
       case 'emoji':
         return [{type: 'text', text: (n.attrs?.text || n.attrs?.shortName || '') as string}]
+      case 'status':
+        return [{type: 'text', text: String(n.attrs?.text ?? '')}]
       case 'mention':
         // Render mention as plain @-text; swap for a mention extension if you add one.
         return [
@@ -156,7 +158,10 @@ function transformNode(
     }
 
     // -------------------------------------------------------------------------
+    // A decisionList isn't a taskList, which a poker edit would save back to Jira as action items
     case 'bulletList':
+    case 'decisionList':
+      if (!node.content?.length) return null
       return {
         type: 'bulletList',
         attrs: {tight: false},
@@ -258,6 +263,10 @@ function transformNode(
         content: transformChildren(node.content, unsupportedTypes)
       }
 
+    case 'layoutSection':
+    case 'layoutColumn':
+      return transformChildren(node.content, unsupportedTypes)
+
     // -------------------------------------------------------------------------
     // Inline nodes at block level (technically invalid ADF, but happens in the
     // wild) — wrap in a paragraph so the doc stays valid.
@@ -315,8 +324,22 @@ function transformChildren(
   })
 }
 
+const ADF_INLINE_NODE_TYPES = new Set([
+  'date',
+  'emoji',
+  'hardBreak',
+  'inlineCard',
+  'inlineExtension',
+  'mediaInline',
+  'mention',
+  'placeholder',
+  'status',
+  'text'
+])
+
 /**
  * ADF listItem content can be paragraphs, nested lists, codeBlocks, etc.
+ * taskItem and decisionItem content is inline, so each run of it becomes one paragraph.
  * Your listItem schema only allows TipTapParagraphNode[], so we coerce
  * everything to paragraphs to stay schema-valid.
  */
@@ -326,8 +349,19 @@ function transformListItemContent(
   if (!nodes) return [{type: 'paragraph', content: []}]
 
   const result: {type: 'paragraph'; content: TipTapTextNode[]}[] = []
+  let inlineRun: AdfNode[] = []
+  const flushInlineRun = () => {
+    if (inlineRun.length === 0) return
+    result.push({type: 'paragraph', content: transformInlineContent(inlineRun)})
+    inlineRun = []
+  }
 
   for (const node of nodes) {
+    if (ADF_INLINE_NODE_TYPES.has(node.type)) {
+      inlineRun.push(node)
+      continue
+    }
+    flushInlineRun()
     if (node.type === 'paragraph') {
       result.push({type: 'paragraph', content: transformInlineContent(node.content)})
     } else if (
@@ -353,6 +387,7 @@ function transformListItemContent(
       if (text) result.push({type: 'paragraph', content: [{type: 'text', text}]})
     }
   }
+  flushInlineRun()
 
   return result.length > 0 ? result : [{type: 'paragraph', content: []}]
 }

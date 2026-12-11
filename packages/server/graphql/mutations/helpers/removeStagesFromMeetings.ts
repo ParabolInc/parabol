@@ -33,12 +33,14 @@ const removeStagesFromMeeting = async (
         for (let i = stages.length - 1; i >= 0; i--) {
           const stage = stages[i]!
           if (filterFn(stage)) {
-            const nextStage = getNextFacilitatorStageAfterStageRemoved(
-              facilitatorStageId,
-              stage.id,
-              phases
-            )
-            if (nextStage.id !== facilitatorStageId) {
+            if (stage.id === facilitatorStageId) {
+              const nextStage = getNextFacilitatorStageAfterStageRemoved(
+                facilitatorStageId,
+                stage.id,
+                phases
+              )
+              // the meeting's last stage stays, so facilitatorStageId always points at a stage
+              if (!nextStage) continue
               facilitatorStageId = nextStage.id
               nextStage.startAt = now
               nextStage.viewCount = nextStage.viewCount ? nextStage.viewCount + 1 : 1

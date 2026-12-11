@@ -635,9 +635,9 @@ const User: ReqResolvers<'User'> = {
     return teams
   },
 
-  teamMember: ({id}, {teamId, userId}, {dataLoader}) => {
+  teamMember: async ({id}, {teamId, userId}, {dataLoader}) => {
     const teamMemberId = toTeamMemberId(teamId, userId || id)
-    return dataLoader.get('teamMembers').loadNonNull(teamMemberId)
+    return (await dataLoader.get('teamMembers').load(teamMemberId)) ?? null
   },
 
   tms: async ({id: userId}, _args, {authToken, dataLoader, resourceGrants}) => {

@@ -4,14 +4,10 @@ import {commitLocalUpdate, useFragment} from 'react-relay'
 import type {TeamPromptMobileMenu_meeting$key} from '~/__generated__/TeamPromptMobileMenu_meeting.graphql'
 import useAtmosphere from '~/hooks/useAtmosphere'
 import {KeyboardArrowLeft, KeyboardArrowRight, Notes, PersonAdd} from '~/ui/icons'
-import lazyPreload from '../../../utils/lazyPreload'
+import AddTeamMemberModal from '../../AddTeamMemberModal'
 import useTeamPromptOptionItems from '../useTeamPromptOptionItems'
 import TeamPromptMobileMenuRow from './TeamPromptMobileMenuRow'
 import TeamPromptMobileSheet from './TeamPromptMobileSheet'
-
-const AddTeamMemberModal = lazyPreload(
-  () => import(/* webpackChunkName: 'AddTeamMemberModal' */ '../../AddTeamMemberModal')
-)
 
 interface Props {
   meetingRef: TeamPromptMobileMenu_meeting$key

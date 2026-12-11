@@ -50,8 +50,18 @@ To rebase:
 
 ### SSL
 
-1. Pick a directory on the local filesystem to store the keys. Store the absolute path in the env var `POSTGRES_SSL_DIR`
-2. Add `root.crt` (CA), `postgresql.key`, and `postgresql.crt` to that directory.
+To connect to Postgres over TLS, set `POSTGRES_SSL_DIR` to the absolute path of a directory holding:
+
+- `root.crt`: the CA that signed the server's certificate. It may be a bundle of several certificates, such as RDS's `global-bundle.pem`. Hosted Postgres (RDS, Cloud SQL, Azure) needs only this file.
+- `postgresql.key` and `postgresql.crt`: a client certificate, only if the server asks for one. Both are used when both are present.
+
+The server must present a certificate that chains to `root.crt` and matches `POSTGRES_HOST`. `POSTGRES_SSL_REJECT_UNAUTHORIZED=false` skips both checks but keeps the connection encrypted.
+The server fails to start if `POSTGRES_SSL_DIR` is set and `root.crt` can't be read.
+
+Without `POSTGRES_SSL_DIR`, node-pg's `PGSSLMODE` env var applies instead; with it, `PGSSLMODE` is ignored. node-pg's modes differ from libpq's:
+
+- `PGSSLMODE=no-verify` encrypts without checking the server's certificate.
+- `PGSSLMODE=verify-full` (and `require`, `prefer`, `verify-ca`) encrypts and checks the certificate against Node's trusted CAs. For a private CA, also set `NODE_EXTRA_CA_CERTS` to its file. Node reads that only at launch, so set it in the container's environment, not in `.env`.
 
 ### Gotchas
 

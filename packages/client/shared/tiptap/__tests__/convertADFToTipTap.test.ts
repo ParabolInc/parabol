@@ -133,36 +133,98 @@ describe('convertADFToTipTap', () => {
     })
   })
 
+  const inlineRun: AdfNode[] = [
+    {type: 'text', text: 'Ship '},
+    {type: 'text', text: 'it', marks: [{type: 'strong'}]},
+    {type: 'hardBreak'},
+    {type: 'status', attrs: {text: 'Approved', color: 'green'}}
+  ]
+  const paragraphOfInlineRun = {
+    type: 'paragraph',
+    content: [
+      {type: 'text', text: 'Ship '},
+      {type: 'text', text: 'it', marks: [{type: 'bold'}]},
+      {type: 'text', text: '\n'},
+      {type: 'text', text: 'Approved'}
+    ]
+  }
+
+  test('imports a decisionList as a bulletList whose items keep their inline content', () => {
+    const decisionList = {
+      type: 'decisionList',
+      attrs: {localId: 'made-up-list-id'},
+      content: [
+        {
+          type: 'decisionItem',
+          attrs: {localId: 'made-up-item-id', state: 'DECIDED'},
+          content: inlineRun
+        },
+        {
+          type: 'decisionItem',
+          attrs: {localId: 'other-made-up-item-id', state: 'DECIDED'},
+          content: [paragraph('Wrapped')]
+        }
+      ]
+    }
+    const tipTapDoc = convertADFToTipTap(doc([decisionList]), 'Title')
+    expect(tipTapDoc.content[1]).toEqual({
+      type: 'bulletList',
+      attrs: {tight: false},
+      content: [
+        {type: 'listItem', content: [paragraphOfInlineRun]},
+        {type: 'listItem', content: [paragraph('Wrapped')]}
+      ]
+    })
+    expect(() => getSchema(serverTipTapExtensions).nodeFromJSON(tipTapDoc).check()).not.toThrow()
+  })
+
+  test('keeps the inline content of a taskItem in one paragraph', () => {
+    const taskList = {
+      type: 'taskList',
+      attrs: {localId: 'made-up-list-id'},
+      content: [
+        {type: 'taskItem', attrs: {localId: 'made-up-item-id', state: 'TODO'}, content: inlineRun}
+      ]
+    }
+    const tipTapDoc = convertADFToTipTap(doc([taskList]), 'Title')
+    expect(tipTapDoc.content[1]).toEqual({
+      type: 'taskList',
+      content: [{type: 'taskItem', attrs: {checked: false}, content: [paragraphOfInlineRun]}]
+    })
+    expect(() => getSchema(serverTipTapExtensions).nodeFromJSON(tipTapDoc).check()).not.toThrow()
+  })
+
+  test('drops a decisionList with no items', () => {
+    const tipTapDoc = convertADFToTipTap(
+      doc([{type: 'decisionList', content: []}, paragraph('after')]),
+      'Title'
+    )
+    expect(tipTapDoc.content.slice(1)).toEqual([paragraph('after')])
+  })
+
+  test('stacks the columns of a layoutSection', () => {
+    const layoutSection = {
+      type: 'layoutSection',
+      content: [
+        {type: 'layoutColumn', attrs: {width: 50}, content: [paragraph('left')]},
+        {type: 'layoutColumn', attrs: {width: 50}, content: [paragraph('right')]}
+      ]
+    }
+    const tipTapDoc = convertADFToTipTap(doc([layoutSection]), 'Title')
+    expect(tipTapDoc.content.slice(1)).toEqual([paragraph('left'), paragraph('right')])
+  })
+
   test.each<[string, AdfNode, string, string[]]>([
     [
-      'layoutSection',
+      'bodiedExtension',
       {
-        type: 'layoutSection',
-        content: [
-          {type: 'layoutColumn', attrs: {width: 50}, content: [paragraph('left')]},
-          {type: 'layoutColumn', attrs: {width: 50}, content: [paragraph('right')]}
-        ]
+        type: 'bodiedExtension',
+        attrs: {extensionKey: 'macro'},
+        content: [paragraph('inside')]
       },
-      'left\n\nright',
-      ['layoutSection', 'layoutColumn']
+      'inside',
+      ['bodiedExtension']
     ],
-    [
-      'decisionList',
-      {
-        type: 'decisionList',
-        attrs: {localId: 'list'},
-        content: [
-          {
-            type: 'decisionItem',
-            attrs: {localId: 'item', state: 'DECIDED'},
-            content: [{type: 'text', text: 'Ship it', marks: [{type: 'strong'}]}]
-          }
-        ]
-      },
-      'Ship it',
-      ['decisionList', 'decisionItem']
-    ],
-    ['status', {type: 'status', attrs: {text: 'DONE', color: 'green'}}, '', ['status']],
     ['extension', {type: 'extension', attrs: {extensionKey: 'macro'}}, '', ['extension']]
   ])(
     'keeps the text of an unsupported %s node and reports its type once',
@@ -190,7 +252,12 @@ describe('convertADFToTipTap', () => {
         {type: 'mediaSingle', content: [media]},
         {type: 'blockCard', attrs: {url: 'https://example.com'}},
         panel('info', [paragraph('inside')]),
-        {type: 'rule'}
+        {type: 'rule'},
+        {
+          type: 'decisionList',
+          content: [{type: 'decisionItem', attrs: {state: 'DECIDED'}, content: inlineRun}]
+        },
+        {type: 'layoutSection', content: [{type: 'layoutColumn', content: [paragraph('column')]}]}
       ]),
       'Title',
       onUnsupportedNodeType
