@@ -12,8 +12,6 @@ declare const __PRECACHE_MANIFEST__: string[]
 // The URL identifies the content, so an entry is never stale & every build shares this 1 cache
 const BUILD_CACHE = 'parabol-build'
 const UPLOAD_CACHE = 'parabol-uploads'
-// The previous worker kept 2 caches per app version
-const LEGACY_CACHE = /^parabol-(static|dynamic)-/
 
 const PUBLIC_PATH = new URL(__PUBLIC_PATH__, self.location.href).href
 const PRECACHE_URLS = new Set(__PRECACHE_MANIFEST__.map((filename) => PUBLIC_PATH + filename))
@@ -28,11 +26,8 @@ const PRECACHE_CONCURRENCY = 6
 // Files of other builds & files that are not precached. Pages of the previous build may still need theirs
 const MAX_UNLISTED_BUILD_FILES = 100
 const MAX_UPLOADS = 500
-const LEGACY_PAGE_LOAD_GRACE = 15_000
 
 let isUploadStorageReadable = true
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 // An <img> can leave a copy without CORS headers in the HTTP cache
 // That copy fails every CORS request for the same URL until the HTTP cache is bypassed
@@ -88,15 +83,7 @@ const precache = async () => {
 }
 
 const install = async () => {
-  const cacheNames = await caches.keys()
-  const isReplacingLegacyWorker = cacheNames.some((name) => LEGACY_CACHE.test(name))
   await precache()
-  if (!isReplacingLegacyWorker) return
-  // A worker waits until a page of its own build asks it to take over (see useServiceWorkerUpdater)
-  // Pages from before that hook never ask. They only reload after their controller changes
-  // Taking over is delayed, because Safari has killed the old worker while a page was loading through it
-  await sleep(LEGACY_PAGE_LOAD_GRACE)
-  await self.skipWaiting()
 }
 
 const activate = async () => {
