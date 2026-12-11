@@ -91,6 +91,11 @@ export const isAzureDevOpsInstanceId = (instanceId: string) => INSTANCE_ID_PATTE
 export const NOT_SHARED_MESSAGE =
   'That Azure DevOps project is not shared with this team. Choose projects in Team Settings > Integrations.'
 
+/** Azure DevOps refused the user, e.g. an organization whose policy blocks third-party apps */
+export class AzureDevOpsNoAccessResponseError extends Error {}
+
+const deniesAccess = (status: number) => status === 401 || status === 403
+
 class AzureDevOpsServerManager implements TaskIntegrationManager {
   fetch = fetch
   public title = 'AzureDevOps'
@@ -181,8 +186,12 @@ class AzureDevOpsServerManager implements TaskIntegrationManager {
       }
       const json = (await res.json()) as T | {message?: string}
       if (!res.ok) {
-        const message = json && typeof json === 'object' && 'message' in json && json.message
-        return new Error(message || `Azure DevOps request failed (${res.status})`)
+        const message =
+          (json && typeof json === 'object' && 'message' in json && json.message) ||
+          `Azure DevOps request failed (${res.status})`
+        return deniesAccess(res.status)
+          ? new AzureDevOpsNoAccessResponseError(message)
+          : new Error(message)
       }
       return {json: json as T, continuationToken: res.headers.get('x-ms-continuationtoken')}
     } catch (e) {
