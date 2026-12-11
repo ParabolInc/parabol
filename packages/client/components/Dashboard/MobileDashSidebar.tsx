@@ -8,6 +8,7 @@ import {
   ArrowBack as ArrowBackIcon,
   CreditScore as CreditScoreIcon,
   ExitToApp as ExitToAppIcon,
+  Extension as ExtensionIcon,
   Forum as ForumIcon,
   Group as GroupIcon,
   Groups as GroupsIcon,
@@ -107,6 +108,12 @@ const MobileDashSidebar = (props: Props) => {
               />
               <LeftDashNavItem
                 onClick={handleMenuClick}
+                Icon={ExtensionIcon}
+                href={'/me/integrations'}
+                label={'Integrations'}
+              />
+              <LeftDashNavItem
+                onClick={handleMenuClick}
                 Icon={ExitToAppIcon}
                 href={'/signout'}
                 label={'Sign Out'}
@@ -187,6 +194,12 @@ const MobileDashSidebar = (props: Props) => {
               Icon={AccountBoxIcon}
               href={'/me/profile'}
               label={'My Settings'}
+            />
+            <LeftDashNavItem
+              onClick={handleMenuClick}
+              Icon={ExtensionIcon}
+              href={'/me/integrations'}
+              label={'Integrations'}
             />
             <LeftDashNavItem
               onClick={handleMenuClick}

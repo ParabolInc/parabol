@@ -14,7 +14,7 @@ class LinearClientManager {
 
   static async openOAuth(
     atmosphere: Atmosphere,
-    teamId: string,
+    teamId: string | null,
     provider: {id: string; clientId: string; serverBaseUrl: string},
     mutationProps: MenuMutationProps
   ) {

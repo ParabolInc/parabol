@@ -11,6 +11,8 @@ interface IntegrationLogin {
   /** The team the user connected from, null when they connected from their own settings. A webhook is only ever turned on for this team */
   teamId: string | null
   providerUserId: string | null
+  /** Kept as it was when the provider gives none this time */
+  accountName?: string | null
   meta: JsonObject | null
   tokens?: {
     accessToken: string
@@ -30,7 +32,7 @@ const SERVICES_USED_WHERE_CONNECTED: ReadonlySet<string> = new Set(['gmeet', 'zo
  * organization, else the team the user connected from. An expired login that is connected again gets its places back
  */
 const upsertIntegration = async (trx: Transaction<DB>, login: IntegrationLogin) => {
-  const {userId, provider, teamId, providerUserId, meta, tokens} = login
+  const {userId, provider, teamId, providerUserId, accountName, meta, tokens} = login
   const {id: providerId, service, scope, authStrategy} = provider
   const isWebhook = authStrategy === 'webhook' || authStrategy === 'sharedSecret'
   // a login saved before its account id was recorded can only be this account
@@ -72,6 +74,7 @@ const upsertIntegration = async (trx: Transaction<DB>, login: IntegrationLogin) 
     ...tokens,
     providerUserId,
     isDefault,
+    ...(accountName && {accountName}),
     ...(meta !== null && {meta})
   }
   const integration = savedIntegration

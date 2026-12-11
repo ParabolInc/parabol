@@ -33,7 +33,7 @@ class AzureDevOpsClientManager {
 
   static async openOAuth(
     atmosphere: Atmosphere,
-    teamId: string,
+    teamId: string | null,
     provider: {
       id: string
       tenantId: string | null | undefined

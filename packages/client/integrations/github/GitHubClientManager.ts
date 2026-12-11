@@ -12,7 +12,7 @@ class GitHubClientManager {
   fetch = window.fetch.bind(window)
   static openOAuth(
     atmosphere: Atmosphere,
-    teamId: string,
+    teamId: string | null,
     provider: Pick<ConnectProvider, 'id' | 'clientId'>,
     mutationProps: MenuMutationProps
   ) {

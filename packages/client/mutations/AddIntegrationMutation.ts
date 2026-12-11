@@ -7,6 +7,9 @@ import type {SharedUpdater, StandardMutation} from '../types/relayMutations'
 graphql`
   fragment AddIntegrationMutation_notification on AddIntegrationPayload {
     service
+    user {
+      ...MyIntegrations_viewer
+    }
     teamMember {
       ...useIsIntegrated_teamMember
       services {
@@ -65,7 +68,7 @@ const mutation = graphql`
     $providerId: ID!
     $oauthCodeOrPat: ID
     $oauthVerifier: ID
-    $teamId: ID!
+    $teamId: ID
   ) {
     addIntegration(
       providerId: $providerId
@@ -81,11 +84,16 @@ const mutation = graphql`
 // What the service returned while disconnected (empty project lists, null APIs) stays in the store,
 // so the service's records are marked stale and the next query that reads them fetches them again.
 // TeamMemberIntegrations names each field after its service, except Jira's, which is atlassian.
+// A login added from the viewer's own settings works on every team, so the whole store is stale
 export const addIntegrationNotificationUpdater: SharedUpdater<
   AddIntegrationMutation_notification$data
-> = (payload) => {
+> = (payload, {store}) => {
   const service = payload.getValue('service')
   const teamMember = payload.getLinkedRecord('teamMember')
+  if (!teamMember) {
+    store.invalidateStore()
+    return
+  }
   const integrationField = service === 'jira' ? 'atlassian' : service
   teamMember.getLinkedRecord('integrations').getLinkedRecord(integrationField)?.invalidateRecord()
   teamMember

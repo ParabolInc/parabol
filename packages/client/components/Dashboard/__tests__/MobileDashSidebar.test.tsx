@@ -91,6 +91,7 @@ test('flagged people get Notifications after Activities, with the count the serv
   const links = await renderSidebar(true, jest.fn(), 7)
   expect(links.map((link) => getAccessibleText(link))).toEqual([
     'My Settings',
+    'Integrations',
     'Sign Out',
     'Activities',
     'Notifications 7 unread',
@@ -104,6 +105,7 @@ test('while the viewer loads, flagged people get Notifications without a count',
   const links = await renderSidebar(true, jest.fn(), null)
   expect(links.map((link) => getAccessibleText(link))).toEqual([
     'My Settings',
+    'Integrations',
     'Sign Out',
     'Activities',
     'Notifications',
@@ -127,6 +129,7 @@ test('unflagged people see today’s nav', async () => {
   const links = await renderSidebar(false, jest.fn(), 7)
   expect(links.map((link) => getAccessibleText(link))).toEqual([
     'My Settings',
+    'Integrations',
     'Sign Out',
     'Activities',
     'History',

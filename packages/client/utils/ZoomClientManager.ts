@@ -11,7 +11,7 @@ class ZoomClientManager {
     atmosphere: Atmosphere,
     providerId: string,
     clientId: string,
-    teamId: string,
+    teamId: string | null,
     mutationProps: MenuMutationProps
   ) {
     const {submitting, onError, onCompleted, submitMutation} = mutationProps

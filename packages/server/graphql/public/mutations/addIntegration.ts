@@ -82,6 +82,7 @@ const addIntegration: MutationResolvers['addIntegration'] = async (
 
   let tokenMetadata: OAuth2Auth | OAuth1Auth | Error | undefined
   let providerUserId: string | null = null
+  let accountName: string | null = null
   let meta: JsonObject | null = null
   if (authStrategy === 'oauth2') {
     if (!oauthCodeOrPat)
@@ -96,9 +97,15 @@ const addIntegration: MutationResolvers['addIntegration'] = async (
       const authRes = await manager.authorize(oauthCodeOrPat, oauthVerifier)
       if (authRes instanceof Error)
         throw new GraphQLError(authRes.message, {extensions: {code: 'BAD_USER_INPUT'}})
-      const {providerUserId: authProviderUserId, meta: authMeta, ...tokens} = authRes
+      const {
+        providerUserId: authProviderUserId,
+        accountName: authAccountName,
+        meta: authMeta,
+        ...tokens
+      } = authRes
       tokenMetadata = toOAuth2Auth(tokens)
       providerUserId = authProviderUserId
+      accountName = authAccountName ?? null
       meta = authMeta ?? null
     }
     const manager = createOAuth2Manager(integrationProvider)
@@ -106,9 +113,15 @@ const addIntegration: MutationResolvers['addIntegration'] = async (
       const authRes = await manager.authorize(oauthCodeOrPat)
       if (authRes instanceof Error)
         throw new GraphQLError(authRes.message, {extensions: {code: 'BAD_USER_INPUT'}})
-      const {providerUserId: authProviderUserId, meta: authMeta, ...tokens} = authRes
+      const {
+        providerUserId: authProviderUserId,
+        accountName: authAccountName,
+        meta: authMeta,
+        ...tokens
+      } = authRes
       tokenMetadata = toOAuth2Auth(tokens)
       providerUserId = authProviderUserId
+      accountName = authAccountName ?? null
       meta = authMeta ?? null
     }
   }
@@ -147,6 +160,7 @@ const addIntegration: MutationResolvers['addIntegration'] = async (
       provider: integrationProvider,
       teamId: teamId ?? null,
       providerUserId,
+      accountName,
       meta,
       tokens: tokenMetadata
     })

@@ -13,7 +13,7 @@ class GitLabClientManager {
     providerId: string,
     clientId: string,
     serverBaseUrl: string,
-    teamId: string,
+    teamId: string | null,
     mutationProps: MenuMutationProps
   ) {
     const {submitting, onError, onCompleted, submitMutation} = mutationProps

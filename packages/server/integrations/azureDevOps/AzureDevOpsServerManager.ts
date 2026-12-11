@@ -126,7 +126,11 @@ class AzureDevOpsServerManager implements TaskIntegrationManager {
     if (auth instanceof Error) return auth
     const profile = await this.getProfile()
     if (profile instanceof Error) return profile
-    return {...auth, providerUserId: profile.id}
+    return {
+      ...auth,
+      providerUserId: profile.id,
+      accountName: profile.emailAddress || profile.displayName || null
+    }
   }
 
   async refresh(refreshToken: string) {

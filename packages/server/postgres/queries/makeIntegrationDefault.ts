@@ -13,14 +13,16 @@ const makeIntegrationDefault = async (
   await getKysely()
     .transaction()
     .execute(async (trx) => {
+      // an expired default still holds its places, so it is treated like a working one
       const previousDefault = await trx
         .selectFrom('Integration')
         .select('id')
         .where('userId', '=', userId)
         .where('service', '=', service)
         .where('isDefault', '=', true)
-        .where('isActive', '=', true)
+        .where(({eb, or}) => or([eb('isActive', '=', true), eb('expiredAt', 'is not', null)]))
         .where('id', '!=', integrationId)
+        .orderBy('isActive', 'desc')
         .forUpdate()
         .executeTakeFirst()
       if (previousDefault) {
@@ -36,7 +38,11 @@ const makeIntegrationDefault = async (
         await trx
           .updateTable('Integration')
           .set({isDefault: false})
-          .where('id', '=', previousDefault.id)
+          .where('userId', '=', userId)
+          .where('service', '=', service)
+          .where('isDefault', '=', true)
+          .where(({eb, or}) => or([eb('isActive', '=', true), eb('expiredAt', 'is not', null)]))
+          .where('id', '!=', integrationId)
           .execute()
       }
       await trx

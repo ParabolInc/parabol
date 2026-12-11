@@ -14,7 +14,7 @@ class AtlassianClientManager extends AtlassianManager {
 
   static openOAuth(
     atmosphere: Atmosphere,
-    teamId: string,
+    teamId: string | null,
     provider: Pick<ConnectProvider, 'id' | 'clientId'>,
     mutationProps: MenuMutationProps,
     requestedScopes: AtlassianPermissionScope[] = AtlassianManager.JIRA_SCOPE,

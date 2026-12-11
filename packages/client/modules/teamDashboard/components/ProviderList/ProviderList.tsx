@@ -1,4 +1,4 @@
-import {useLocation} from '@tanstack/react-router'
+import {Link, useLocation} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
 import {useEffect, useState} from 'react'
 import {type PreloadedQuery, usePreloadedQuery} from 'react-relay'
@@ -9,6 +9,7 @@ import {
   isRegisteredClientIntegration
 } from '../../../../integrations/platform/registry'
 import {Providers} from '../../../../types/constEnums'
+import accentTextLinkClassName from '../../../../ui/accentTextLinkClassName'
 import {hasConfluenceScopes} from '../../../../utils/atlassianScopes'
 import ConfluenceProviderRow from '../ProviderRow/ConfluenceProviderRow'
 import IntegrationServiceProviderRow from '../ProviderRow/IntegrationServiceProviderRow'
@@ -138,8 +139,10 @@ const ProviderList = (props: Props) => {
     <div className='block'>
       <SettingsWrapper>
         <div className='pt-7 pb-6 text-sm'>
-          Each team member must add the integrations they want to use. Integrations are scoped to
-          the team where you add them.
+          Your logins work on every team you are on.{' '}
+          <Link to='/me/integrations' className={accentTextLinkClassName}>
+            Manage them in My Settings
+          </Link>
         </div>
 
         {connectedIntegrations.length > 0 && (

@@ -26,7 +26,8 @@ const updateIntegration: MutationResolvers['updateIntegration'] = async (
     })
   }
   const provider = await dataLoader.get('integrationProviders').load(integration.providerId)
-  if (provider?.scope !== 'global' || provider.authStrategy === 'webhook') {
+  const isLogin = provider?.authStrategy !== 'webhook' && provider?.authStrategy !== 'sharedSecret'
+  if (provider?.scope !== 'global' || !isLogin) {
     throw new GraphQLError('This login only works where its provider was set up', {
       extensions: {code: 'CONFLICT'}
     })

@@ -333,3 +333,47 @@ test.each(['gmeet', 'zoom'] as const)(
     expect(await readPlaces(integrationId)).toEqual([{orgId: null, teamId}])
   }
 )
+
+test.each(['gmeet', 'zoom'] as const)(
+  'a first %s login connected from the user’s own settings is their default',
+  async (service) => {
+    const integrationId = await connect({provider: {...globalProvider, service}, teamId: null})
+
+    expect(await readLogin(integrationId)).toMatchObject({isDefault: true, isActive: true})
+    expect(await readPlaces(integrationId)).toEqual([])
+  }
+)
+
+test('a second account connected from the user’s own settings is used nowhere until they choose', async () => {
+  const defaultIntegrationId = await connect({teamId: null})
+
+  const secondIntegrationId = await connect({providerUserId: 'account2', teamId: null})
+
+  expect(await readLogin(defaultIntegrationId)).toMatchObject({isDefault: true})
+  expect(await readLogin(secondIntegrationId)).toMatchObject({isDefault: false, isActive: true})
+  expect(await readPlaces(secondIntegrationId)).toEqual([])
+})
+
+test('a login to a team’s own provider connected from the user’s own settings is put to use on that team', async () => {
+  const teamProvider = await saveOwnedProvider(
+    {scope: 'team', teamId: otherTeamId},
+    {service: 'gitlab', authStrategy: 'oauth2'}
+  )
+
+  const integrationId = await connect({provider: teamProvider, teamId: null})
+
+  expect(await readLogin(integrationId)).toMatchObject({isDefault: false, isActive: true})
+  expect(await readPlaces(integrationId)).toEqual([{orgId: null, teamId: otherTeamId}])
+})
+
+test('a login to an organization’s own provider connected from the user’s own settings is put to use across it', async () => {
+  const orgProvider = await saveOwnedProvider(
+    {scope: 'org', orgId},
+    {service: 'gitlab', authStrategy: 'oauth2'}
+  )
+
+  const integrationId = await connect({provider: orgProvider, teamId: null})
+
+  expect(await readLogin(integrationId)).toMatchObject({isDefault: false, isActive: true})
+  expect(await readPlaces(integrationId)).toEqual([{orgId, teamId: null}])
+})

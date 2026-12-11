@@ -3,7 +3,7 @@ import {Link} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import hrefOptions from '~/routing/hrefOptions'
-import {AccountBalance, AccountBox, ExitToApp, Star} from '~/ui/icons'
+import {AccountBalance, AccountBox, ExitToApp, Extension, Star} from '~/ui/icons'
 import type {StandardHubUserMenu_viewer$key} from '../__generated__/StandardHubUserMenu_viewer.graphql'
 import {cn} from '../ui/cn'
 import {MenuContent} from '../ui/Menu/MenuContent'
@@ -50,6 +50,12 @@ const StandardHubUserMenu = (props: Props) => {
         <Link to='/me/profile' className={linkClassName}>
           <AccountBox className={iconClassName} />
           {'My Settings'}
+        </Link>
+      </MenuItem>
+      <MenuItem asChild>
+        <Link to='/me/integrations' className={linkClassName}>
+          <Extension className={iconClassName} />
+          {'Integrations'}
         </Link>
       </MenuItem>
       <MenuItem asChild>

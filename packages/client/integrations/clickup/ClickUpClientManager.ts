@@ -14,7 +14,7 @@ const POPUP_LIFETIME = 2 * 60 * 1000
 const ClickUpClientManager = {
   openOAuth(
     atmosphere: Atmosphere,
-    teamId: string,
+    teamId: string | null,
     provider: {id: string; clientId: string},
     mutationProps: MenuMutationProps
   ) {
