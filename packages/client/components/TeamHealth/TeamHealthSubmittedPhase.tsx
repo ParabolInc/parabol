@@ -31,7 +31,7 @@ const TeamHealthSubmittedPhase = (props: Props) => {
           ownerUserId
         }
         team {
-          teamMembers {
+          teamMembers(sortBy: "preferredName") {
             userId
             isLead
             isOrgAdmin

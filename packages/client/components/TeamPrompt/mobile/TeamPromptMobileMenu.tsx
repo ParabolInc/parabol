@@ -27,7 +27,7 @@ const TeamPromptMobileMenu = (props: Props) => {
         id
         team {
           id
-          teamMembers {
+          teamMembers(sortBy: "preferredName") {
             ...AddTeamMemberModal_teamMembers
           }
         }
