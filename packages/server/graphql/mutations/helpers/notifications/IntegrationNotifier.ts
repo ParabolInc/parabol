@@ -1,9 +1,10 @@
 import {MattermostNotifier} from './MattermostNotifier'
 import {MSTeamsNotifier} from './MSTeamsNotifier'
 import type {Notifier} from './Notifier'
+import {PushNotifier} from './PushNotifier'
 import {SlackNotifier} from './SlackNotifier'
 
-const notifiers = [MattermostNotifier, SlackNotifier, MSTeamsNotifier]
+const notifiers = [MattermostNotifier, SlackNotifier, MSTeamsNotifier, PushNotifier]
 
 export const IntegrationNotifier: Notifier = {
   async startMeeting(dataLoader, meetingId, teamId) {
@@ -52,10 +53,10 @@ export const IntegrationNotifier: Notifier = {
       )
     )
   },
-  async sendNotificationToUser(dataLoader, notificationId, userId) {
+  async sendNotificationToUser(dataLoader, notification, userId) {
     await Promise.allSettled(
       notifiers.map(async (notifier) =>
-        notifier.sendNotificationToUser?.(dataLoader, notificationId, userId)
+        notifier.sendNotificationToUser?.(dataLoader, notification, userId)
       )
     )
   }

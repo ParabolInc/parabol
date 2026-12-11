@@ -10,11 +10,12 @@ const removeSlackAuths = async (
     return {authIds: null, error: 'No teams provided'}
   }
   const inactiveAuths = await getKysely()
-    .with('RemoveNotifications', (qb) =>
+    .with('RemoveChannels', (qb) =>
       qb
-        .deleteFrom('SlackNotification')
+        .deleteFrom('NotificationChannel')
         .where('userId', '=', userId)
         .where('teamId', 'in', teamIdsArr)
+        .where('service', '=', 'slack')
     )
     .updateTable('SlackAuth')
     .set({botAccessToken: removeToken ? null : undefined, isActive: false})

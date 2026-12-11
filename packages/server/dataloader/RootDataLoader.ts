@@ -14,6 +14,7 @@ import * as integrationIssueLoaders from './integrationIssueLoaders'
 import * as integrationSearchQueryLoaders from './integrationSearchQueryLoaders'
 import * as integrationUsageLoaders from './integrationUsageLoaders'
 import * as jiraServerLoaders from './jiraServerLoaders'
+import * as notificationSettingLoaders from './notificationSettingLoaders'
 import * as pageLoaderMakers from './pageLoaderMakers'
 import * as pollLoaders from './pollsLoaders'
 import * as primaryKeyLoaderMakers from './primaryKeyLoaderMakers'
@@ -42,6 +43,7 @@ const loaderMakers = {
   ...integrationIssueLoaders,
   ...integrationSearchQueryLoaders,
   ...integrationUsageLoaders,
+  ...notificationSettingLoaders,
   ...pollLoaders,
   ...azureDevOpsLoaders,
   ...clickUpLoaders,

@@ -32,6 +32,7 @@ interface Props {
   appOrigin: string
   preferredName: string
   notificationCount: number
+  notificationIds: string[]
   environment: ServerEnvironment
 }
 

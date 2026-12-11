@@ -1,18 +1,16 @@
 import getKysely from '../../../postgres/getKysely'
+import removeIntegrations from '../../../postgres/queries/removeIntegrations'
 import getDeletedEmail from '../../../utils/getDeletedEmail'
 import {revalidateYjsConnections} from '../../../utils/tiptap/revalidateYjsConnections'
 import type {DataLoaderWorker} from '../../graphql'
 import removeFromOrg from './removeFromOrg'
 import removeSlackAuths from './removeSlackAuths'
 
-const removeIntegrationAuths = async (userId: string, teamIds: string[]) => {
-  if (teamIds.length === 0) return
-  await getKysely()
-    .updateTable('TeamMemberIntegrationAuth')
-    .set({isActive: false})
+const removeUserIntegrations = async (userId: string) => {
+  const integrations = await getKysely()
+    .selectFrom('Integration')
+    .select('id')
     .where('userId', '=', userId)
-    .where('teamId', 'in', teamIds)
-    .where('isActive', '=', true)
     // team-level webhook/sharedSecret rows (Mattermost, MS Teams) outlive the member who connected them
     .where('providerId', 'not in', (eb) =>
       eb
@@ -21,6 +19,7 @@ const removeIntegrationAuths = async (userId: string, teamIds: string[]) => {
         .where('authStrategy', 'in', ['webhook', 'sharedSecret'])
     )
     .execute()
+  await removeIntegrations(integrations.map(({id}) => id))
 }
 
 const removePageAcces = async (userId: string) => {
@@ -50,7 +49,7 @@ const softDeleteUser = async (userIdToDelete: string, dataLoader: DataLoaderWork
   const teamIds = teamMembers.map(({teamId}) => teamId)
 
   await Promise.all([
-    removeIntegrationAuths(userIdToDelete, teamIds),
+    removeUserIntegrations(userIdToDelete),
     removeSlackAuths(userIdToDelete, teamIds, true),
     removePageAcces(userIdToDelete)
   ])

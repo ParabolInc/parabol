@@ -72,7 +72,7 @@ export class JiraServerClientIntegration extends ClientIntegrationDefinition {
   }
   readonly contactUs = {url: ExternalLinks.INTEGRATIONS_JIRASERVER}
   connect(atmosphere: Atmosphere, {teamId, mutationProps, provider}: ConnectParams) {
-    if (!provider) return false
+    if (!provider || !teamId) return false
     JiraServerClientManager.openOAuth(atmosphere, provider.id, teamId, mutationProps)
     return true
   }

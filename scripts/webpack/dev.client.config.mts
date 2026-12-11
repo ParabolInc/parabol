@@ -16,6 +16,7 @@ import ServiceWorkerPlugin from './utils/ServiceWorkerPlugin.js'
 
 type OAuth2RedirectModule = {makeOAuth2Redirect: () => string}
 type DocumentHeadersModule = {default: (path: string) => Record<string, string>}
+type VapidPrivateKeyModule = {default: (privateKeyText: string) => {publicKey: string} | null}
 
 const require = createRequire(import.meta.url)
 // node cannot run the app's TypeScript by itself (its imports have no extensions), so sucrase loads it
@@ -26,6 +27,9 @@ const {
 const {
   default: getDocumentHeaders
 }: DocumentHeadersModule = require('../../packages/server/utils/getDocumentHeaders')
+const {
+  default: parseVapidPrivateKey
+}: VapidPrivateKeyModule = require('../../packages/server/notifications/parseVapidPrivateKey')
 
 const PROJECT_ROOT = getProjectRoot()
 const CLIENT_ROOT = path.join(PROJECT_ROOT, 'packages', 'client')
@@ -214,7 +218,10 @@ const devClientConfig: Configuration = {
         IS_SINGLE_ORG: process.env.IS_SINGLE_ORG === 'true' && process.env.IS_ENTERPRISE === 'true',
         SUPPORT_CHAT_ENABLED: process.env.SUPPORT_CHAT_ENABLED === 'true',
         SUPPORT_EMAIL_ENABLED: process.env.SUPPORT_EMAIL_ENABLED !== 'false',
-        SUPPORT_EMAIL_ADDRESS: process.env.SUPPORT_EMAIL_ADDRESS || 'support@parabol.co'
+        SUPPORT_EMAIL_ADDRESS: process.env.SUPPORT_EMAIL_ADDRESS || 'support@parabol.co',
+        vapidPublicKey: process.env.VAPID_PRIVATE_KEY
+          ? parseVapidPrivateKey(process.env.VAPID_PRIVATE_KEY)?.publicKey
+          : undefined
       })
     }),
     new ReactRefreshRspackPlugin(),

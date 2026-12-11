@@ -30,7 +30,8 @@ export interface ConnectProviderRef {
 }
 
 export interface ConnectParams {
-  teamId: string
+  /** The team the viewer is connecting from, null from their own settings */
+  teamId: string | null
   mutationProps: MenuMutationProps
   provider?: ConnectProviderRef
   /** Scopes the viewer already holds on this provider; services with incremental consent (Jira today) request the union */
@@ -135,6 +136,6 @@ export abstract class ClientIntegrationDefinition {
    * and points the Contact Us button at url
    */
   readonly contactUs?: {url: string}
-  /** Opens the service's sign-in; false when the provider lacks what that sign-in needs */
+  /** Opens the service's sign-in; false when the provider lacks what that sign-in needs, or the sign-in needs a team and has none */
   abstract connect(atmosphere: Atmosphere, params: ConnectParams): boolean
 }

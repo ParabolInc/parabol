@@ -1,20 +1,16 @@
 import type {DataLoaderWorker} from '../../../graphql/graphql'
+import upsertIntegrationRepoAccess from '../../../postgres/queries/upsertIntegrationRepoAccess'
 import type {TeamMemberIntegrationAuth} from '../../../postgres/types'
 import invalidateRepoIntegrationsCache from '../../invalidateRepoIntegrationsCache'
 import refreshRepoAccessNames from '../refreshRepoAccessNames'
 
-jest.mock('../../../postgres/getKysely', () => {
-  const where = jest.fn(() => ({execute: async () => undefined}))
-  const set = jest.fn(() => ({where}))
-  const updateTable = jest.fn(() => ({set}))
-  return {__esModule: true, default: () => ({updateTable}), set, where}
-})
+jest.mock('../../../postgres/queries/upsertIntegrationRepoAccess', () => ({
+  __esModule: true,
+  default: jest.fn()
+}))
 jest.mock('../../invalidateRepoIntegrationsCache', () => ({__esModule: true, default: jest.fn()}))
 
-const {set: setColumns, where: whereRow} = jest.requireMock('../../../postgres/getKysely') as {
-  set: jest.Mock<unknown, [{meta: string}]>
-  where: jest.Mock
-}
+const mockUpsertIntegrationRepoAccess = jest.mocked(upsertIntegrationRepoAccess)
 
 const WEB_ID = 'dev.azure.com/acme:a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d'
 const API_ID = 'dev.azure.com/acme:b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e'
@@ -50,15 +46,18 @@ describe('refreshRepoAccessNames', () => {
       [{id: WEB_ID.toUpperCase(), name: 'Website'}],
       dataLoader
     )
-    expect(JSON.parse(setColumns.mock.calls[0]![0].meta)).toEqual({
+    expect(mockUpsertIntegrationRepoAccess).toHaveBeenCalledTimes(1)
+    const [integrationId, teamId, access] = mockUpsertIntegrationRepoAccess.mock.calls[0]!
+    expect(integrationId).toBe(7)
+    expect(teamId).toBe('team1')
+    expect(access.toMeta()).toEqual({
       repoAccess: 'selected',
       repos: [
         {id: WEB_ID, name: 'Website'},
         {id: API_ID, name: 'Api'}
       ]
     })
-    expect(whereRow).toHaveBeenCalledWith('id', '=', 7)
-    expect(clearAll).toHaveBeenCalledWith('teamMemberIntegrationAuths')
+    expect(clearAll).toHaveBeenCalledWith('integrations')
     expect(invalidateRepoIntegrationsCache).toHaveBeenCalledWith(
       'team1',
       'user1',
@@ -73,7 +72,7 @@ describe('refreshRepoAccessNames', () => {
     ['the connection shares everything', authWith({repoAccess: 'all'}), [{id: WEB_ID, name: 'X'}]]
   ])('writes nothing when %s', async (_label, auth, listedRepos) => {
     await refreshRepoAccessNames(auth, listedRepos, dataLoader)
-    expect(setColumns).not.toHaveBeenCalled()
+    expect(mockUpsertIntegrationRepoAccess).not.toHaveBeenCalled()
     expect(invalidateRepoIntegrationsCache).not.toHaveBeenCalled()
   })
 })

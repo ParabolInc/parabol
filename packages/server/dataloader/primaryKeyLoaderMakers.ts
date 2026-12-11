@@ -6,6 +6,7 @@ import {
   selectAgendaItems,
   selectComments,
   selectDiscussion,
+  selectIntegration,
   selectIntegrationSearchQuery,
   selectMassInvitations,
   selectMeetingMembers,
@@ -22,7 +23,6 @@ import {
   selectPersonalAccessToken,
   selectRetroReflections,
   selectSlackAuths,
-  selectSlackNotifications,
   selectSuggestedAction,
   selectSupportMessages,
   selectSupportThreads,
@@ -162,10 +162,6 @@ export const slackAuths = primaryKeyLoaderMaker((ids: readonly string[]) => {
   return selectSlackAuths().where('id', 'in', ids).execute()
 })
 
-export const slackNotifications = primaryKeyLoaderMaker((ids: readonly string[]) => {
-  return selectSlackNotifications().where('id', 'in', ids).execute()
-})
-
 export const comments = primaryKeyLoaderMaker((ids: readonly string[]) => {
   return selectComments().where('id', 'in', ids).execute()
 })
@@ -210,12 +206,8 @@ export const notifications = primaryKeyLoaderMaker((ids: readonly string[]) => {
   return selectNotifications().where('id', 'in', ids).execute()
 })
 
-export const teamMemberIntegrationAuths = primaryKeyLoaderMaker((ids: readonly number[]) => {
-  return getKysely()
-    .selectFrom('TeamMemberIntegrationAuth')
-    .selectAll()
-    .where('id', 'in', ids)
-    .execute()
+export const integrations = primaryKeyLoaderMaker((ids: readonly number[]) => {
+  return selectIntegration().where('id', 'in', ids).execute()
 })
 
 export const teamNotificationSettings = primaryKeyLoaderMaker((ids: readonly number[]) => {

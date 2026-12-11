@@ -23,9 +23,6 @@ graphql`
           id
         }
       }
-      teamNotificationSettings {
-        ...NotificationSettings_settings
-      }
     }
   }
 `

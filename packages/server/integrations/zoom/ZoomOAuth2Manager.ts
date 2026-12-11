@@ -24,8 +24,8 @@ export default class ZoomOAuth2Manager extends OAuth2Manager {
     const res = await fetch('https://api.zoom.us/v2/users/me', {
       headers: {Authorization: `Bearer ${auth.accessToken}`}
     })
-    const providerUserId = res.ok ? (((await res.json()) as {id?: string}).id ?? null) : null
-    return {...auth, providerUserId}
+    const zoomUser = res.ok ? ((await res.json()) as {id?: string; email?: string}) : null
+    return {...auth, providerUserId: zoomUser?.id ?? null, accountName: zoomUser?.email ?? null}
   }
 
   async refresh(refreshToken: string) {

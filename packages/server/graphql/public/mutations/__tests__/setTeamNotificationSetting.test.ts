@@ -16,7 +16,12 @@ const publish = jest.requireMock('../../../../utils/publish').default as jest.Mo
 
 const teamId = 'team1'
 const settingId = 42
-const setting = {id: settingId, teamId, events: ['MEETING_STAGE_TIME_LIMIT_END']}
+const setting = {
+  id: settingId,
+  teamId,
+  channelId: 'linkedChannel',
+  events: ['MEETING_STAGE_TIME_LIMIT_END']
+}
 const context = {
   authToken: {sub: 'viewer1', tms: [teamId]},
   socketId: 'socket1',

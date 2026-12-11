@@ -1,22 +1,24 @@
-import isValid from '../../isValid'
+import type {ChatNotificationEvent} from '../../mutations/helpers/notifications/Notifier'
+import loadSlackNotifications from '../mutations/helpers/loadSlackNotifications'
 import type {SetSlackNotificationPayloadResolvers} from '../resolverTypes'
 
 export type SetSlackNotificationPayloadSource = {
-  slackNotificationIds: string[]
+  events: ChatNotificationEvent[]
+  teamId: string
   userId: string
 }
 
 const SetSlackNotificationPayload: SetSlackNotificationPayloadResolvers = {
-  slackNotifications: async (source, _args, {dataLoader}) => {
-    return 'slackNotificationIds' in source
-      ? (await dataLoader.get('slackNotifications').loadMany(source.slackNotificationIds)).filter(
-          isValid
-        )
-      : null
+  slackNotifications: async ({events, teamId, userId}, _args, {dataLoader}) => {
+    const slackAuths = await dataLoader.get('slackAuthByUserId').load(userId)
+    const slackAuth = slackAuths.find((auth) => auth.teamId === teamId)
+    if (!slackAuth) return null
+    const slackNotifications = await loadSlackNotifications(dataLoader, slackAuth)
+    return slackNotifications.filter(({event}) => events.some((changed) => changed === event))
   },
 
-  user: (source, _args, {dataLoader}) => {
-    return 'userId' in source ? dataLoader.get('users').loadNonNull(source.userId) : null
+  user: ({userId}, _args, {dataLoader}) => {
+    return dataLoader.get('users').loadNonNull(userId)
   }
 }
 

@@ -1048,12 +1048,6 @@ type Mutation {
     @scope(name: TEAMS_WRITE)
 
   """
-  Update the default Slack channel where notifications are sent
-  """
-  setDefaultSlackChannel(slackChannelId: ID!, teamId: ID!): SetDefaultSlackChannelPayload!
-    @scope(name: TEAMS_WRITE)
-
-  """
   Focus a specific reflection prompt so all participants see it highlighted. Pass null to unfocus.
   """
   setPhaseFocus(
@@ -1770,14 +1764,39 @@ type Mutation {
   ): AddReactjiToReactablePayload! @scope(name: MEETINGS_WRITE)
 
   """
-  Add an integration authorization for a specific team member
+  Let this browser show the viewer's notifications. The values come from the browser's own push subscription
   """
-  addTeamMemberIntegrationAuth(
+  addPushSubscription(
+    """
+    The address at the browser's push service that reaches this browser
+    """
+    endpoint: String!
+
+    """
+    The browser's public key for this subscription, base64url
+    """
+    p256dh: String!
+
+    """
+    The browser's authentication secret for this subscription, base64url
+    """
+    auth: String!
+  ): AddPushSubscriptionPayload! @scope(name: USERS_WRITE)
+
+  """
+  Save the viewer's login to an external service. Their first login for a service becomes their default,
+  which works on every team. Any other login is used on the team it was connected from
+  """
+  addIntegration(
     """
     The provider to connect. Services with a single global provider (jira, github) expose it as IntegrationService.cloudProvider
     """
     providerId: ID!
-    teamId: ID!
+
+    """
+    The team the viewer is connecting from. Null when they connect from their own settings. Required to turn on a webhook
+    """
+    teamId: ID
 
     """
     The OAuth2 code or personal access token. Null for webhook auth
@@ -1788,7 +1807,7 @@ type Mutation {
     OAuth1 token verifier
     """
     oauthVerifier: ID
-  ): AddTeamMemberIntegrationAuthPayload! @scope(name: TEAMS_WRITE)
+  ): AddIntegrationPayload! @scope(name: TEAMS_WRITE)
 
   """
   Link a Mattermost channel to a team to receive meeting notifications
@@ -1974,6 +1993,17 @@ type Mutation {
     id: ID!
     teamId: ID!
   ): RemoveIntegrationSearchQueryPayload! @scope(name: TEAMS_WRITE)
+
+  """
+  Stop showing notifications in the browser that has this push service address
+  """
+  removePushSubscription(endpoint: String!): RemovePushSubscriptionPayload!
+    @scope(name: USERS_WRITE)
+
+  """
+  Disconnect one of the viewer's logins everywhere it is used
+  """
+  removeIntegration(integrationId: ID!): RemoveIntegrationPayload! @scope(name: TEAMS_WRITE)
 
   """
   Remove the integrated auth for a given team member
@@ -2331,16 +2361,6 @@ type Mutation {
   ): ToggleFavoriteTemplatePayload! @scope(name: TEMPLATES_WRITE)
 
   """
-  Toggles the sendSummaryEmail value on the User object which determines whether summary emails are sent to the user
-  """
-  toggleSummaryEmail: ToggleSummaryEmailPayload! @scope(name: USERS_WRITE)
-
-  """
-  Toggles the sendPageInvitationEmail value on the User object which determines whether page invitation emails are sent to the user
-  """
-  togglePageInvitationEmail: TogglePageInvitationEmailPayload! @scope(name: USERS_WRITE)
-
-  """
   Update the autoJoin value for a set of teams
   """
   updateAutoJoin(
@@ -2381,6 +2401,83 @@ type Mutation {
     dimensionName: String!
     fieldId: String!
   ): UpdateIntegrationDimensionFieldPayload! @scope(name: MEETINGS_WRITE)
+
+  """
+  Turn one way of being notified on for exactly these events and off for every other event it can deliver
+  """
+  setNotificationWay(
+    way: NotificationWayEnum!
+
+    """
+    The events the viewer wants this way. An empty list turns the way off everywhere
+    """
+    events: [NotificationEventEnum!]!
+
+    """
+    Change this team's own choices. Null changes the viewer's choices for all teams
+    """
+    teamId: ID
+  ): SetNotificationWayPayload! @scope(name: TEAMS_WRITE)
+
+  """
+  Choose where the viewer's chat tool posts for a team, or by default for an organization's teams.
+  Pass exactly one of teamId and orgId. Without a channel, a team posts to its organization's default
+  and an organization has no default
+  """
+  setNotificationChannel(
+    teamId: ID
+    orgId: ID
+
+    """
+    The channel to post to. It replaces every channel the place had
+    """
+    channel: NotificationChannelInput
+
+    """
+    true if the team posts nowhere, whatever its organization's default is. Only for a team
+    """
+    hasNoChannel: Boolean
+  ): SetNotificationChannelPayload! @scope(name: TEAMS_WRITE)
+
+  """
+  Mute a team, or switch it between the viewer's choices for all teams and choices of its own
+  """
+  updateTeamNotificationPreference(
+    teamId: ID!
+
+    """
+    true if the viewer wants nothing from this team
+    """
+    isMuted: Boolean
+
+    """
+    true to drop the team's own choices. false to give it its own, starting as what it sends today
+    """
+    followsAllTeams: Boolean
+  ): UpdateTeamNotificationPreferencePayload! @scope(name: TEAMS_WRITE)
+
+  """
+  Change where one of the viewer's logins is used. With isDefault it becomes the default, and the previous default
+  keeps the organizations it was serving. Otherwise it is used in exactly the organizations and teams given
+  """
+  updateIntegration(
+    integrationId: ID!
+
+    """
+    true to use this login everywhere that no other login is assigned
+    """
+    isDefault: Boolean
+
+    """
+    The organizations where every team uses this login
+    """
+    orgIds: [ID!]
+
+    """
+    The teams that use this login one by one
+    """
+    teamIds: [ID!]
+  ): UpdateIntegrationPayload! @scope(name: TEAMS_WRITE)
 
   """
   Choose which of the viewer's repos/projects the team can reach through their connection to a

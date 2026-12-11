@@ -2,7 +2,7 @@ jest.mock('@whatwg-node/fetch', () => ({
   ...jest.requireActual<typeof import('@whatwg-node/fetch')>('@whatwg-node/fetch'),
   fetch: jest.fn()
 }))
-jest.mock('../../../postgres/queries/deactivateTeamMemberIntegrationAuthFamily', () => ({
+jest.mock('../../../postgres/queries/expireIntegration', () => ({
   __esModule: true,
   default: jest.fn()
 }))
@@ -29,7 +29,8 @@ test('ClickUpOAuth2Manager.authorize posts JSON {client_id, client_secret, code}
     accessToken: 't',
     refreshToken: undefined,
     scopes: '',
-    providerUserId: '42'
+    providerUserId: '42',
+    accountName: null
   })
   const [tokenUrl, tokenInit] = mockFetch.mock.calls[0]!
   expect(String(tokenUrl)).toBe('https://api.clickup.com/api/v2/oauth/token')

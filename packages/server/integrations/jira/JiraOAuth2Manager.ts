@@ -48,16 +48,13 @@ export default class JiraOAuth2Manager extends OAuth2Manager {
       scopes ?? [...new Set([...sites.flatMap((site) => site.scopes), 'offline_access'])].join(' ')
     // getMyself is a Jira API call — a Confluence-only grant 401s on it. The account id
     // is also the sub claim of the OAuth access token (a JWT), which needs no scopes.
-    const accountId = hasJiraScopes(scopesToStore)
-      ? await manager
-          .getMyself(cloudId)
-          .then((self) =>
-            'accountId' in self ? self.accountId : new Error(`Jira: ${self.message}`)
-          )
-      : accountIdFromJwt(accessToken)
+    const jiraUser = hasJiraScopes(scopesToStore) ? await manager.getMyself(cloudId) : null
+    if (jiraUser && !('accountId' in jiraUser)) return new Error(`Jira: ${jiraUser.message}`)
+    const accountId = jiraUser ? jiraUser.accountId : accountIdFromJwt(accessToken)
     if (accountId instanceof Error) return accountId
+    const accountName = jiraUser?.emailAddress || jiraUser?.displayName || null
     const meta: JiraAuthMeta = {cloudIds}
-    return {...auth, scopes: scopesToStore, providerUserId: accountId, meta}
+    return {...auth, scopes: scopesToStore, providerUserId: accountId, accountName, meta}
   }
 
   async refresh(refreshToken: string) {

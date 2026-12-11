@@ -9,12 +9,9 @@ const hasAtlassianSiteAccess = async (auth: AtlassianAuth, cloudId: string): Pro
   const sites = await new AtlassianServerManager(auth.accessToken).getAccessibleResources()
   if (!Array.isArray(sites) || !sites.some(({id}) => id === cloudId)) return false
   await getKysely()
-    .updateTable('TeamMemberIntegrationAuth')
+    .updateTable('Integration')
     .set({meta: JSON.stringify({cloudIds: sites.map(({id}) => id)})})
-    .where('userId', '=', auth.userId)
-    .where('providerId', '=', auth.providerId)
-    .where('providerUserId', '=', auth.providerUserId)
-    .where('isActive', '=', true)
+    .where('id', '=', auth.id)
     .execute()
   return true
 }

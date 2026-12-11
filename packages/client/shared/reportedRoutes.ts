@@ -10,6 +10,8 @@ export const REPORTED_ROUTES = [
   '/me',
   '/me/tasks',
   '/me/profile',
+  '/me/integrations',
+  '/me/notifications',
   '/me/organizations',
   '/me/organizations/:orgId',
   '/me/organizations/:orgId/billing',

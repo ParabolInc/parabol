@@ -156,6 +156,57 @@ self.addEventListener('fetch', (event) => {
   }
 })
 
+// What the server sends in a push: see PushMessage in sendPushNotifications.ts
+interface PushMessage {
+  title: string
+  body?: string
+  url: string
+  tag: string
+}
+
+// A push is only ever a pointer into this app, so a URL that leads elsewhere is dropped
+const toAppUrl = (url: unknown) => {
+  try {
+    const appUrl = new URL(typeof url === 'string' ? url : '/', self.location.origin)
+    return appUrl.origin === self.location.origin ? appUrl.href : self.location.origin
+  } catch {
+    return self.location.origin
+  }
+}
+
+// A push this worker cannot read still says that something happened, and its click opens the app
+const readPush = (data: PushMessageData): Partial<PushMessage> => {
+  try {
+    const message: unknown = data.json()
+    return typeof message === 'object' && message !== null ? message : {}
+  } catch {
+    return {}
+  }
+}
+
+const showPush = async (data: PushMessageData) => {
+  const {title, body, url, tag} = readPush(data)
+  await self.registration.showNotification(typeof title === 'string' ? title : 'Parabol', {
+    body,
+    tag,
+    data: {url}
+  })
+}
+
+// A tab is never reused. Its url here is where it was loaded, not where the app has gone since without
+// a page load, so a tab that looks free may be in a meeting & a tab that looks right may be elsewhere
+const openFromPush = (url: string) => self.clients.openWindow(url)
+
+self.addEventListener('push', (event) => {
+  if (!event.data) return
+  event.waitUntil(showPush(event.data))
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  event.waitUntil(openFromPush(toAppUrl(event.notification.data?.url)))
+})
+
 self.addEventListener('message', (event) => {
   const {type} = event.data ?? {}
   if (type === 'getVersion') {

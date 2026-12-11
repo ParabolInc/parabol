@@ -35,6 +35,9 @@ import {
   type selectTaskEstimate,
   type selectTasks,
   type selectTeamInvitations,
+  type selectIntegration,
+  type selectNotificationChannels,
+  type selectNotificationPreferences,
   type selectTeamMemberIntegrationAuth,
   type selectTeamHealthCategories,
   type selectTeamHealthCategorySummaries,
@@ -129,6 +132,16 @@ export type SuggestedAction = ExtractTypeFromQueryBuilderSelect<typeof selectSug
 export interface Team extends ExtractTypeFromQueryBuilderSelect<typeof selectTeams> {}
 
 export type TeamMember = Selectable<TeamMemberPG>
+export type Integration = ExtractTypeFromQueryBuilderSelect<typeof selectIntegration>
+
+export type NotificationPreference = ExtractTypeFromQueryBuilderSelect<
+  typeof selectNotificationPreferences
+>
+
+export type NotificationChannel = ExtractTypeFromQueryBuilderSelect<
+  typeof selectNotificationChannels
+>
+
 export type TeamMemberIntegrationAuth = ExtractTypeFromQueryBuilderSelect<
   typeof selectTeamMemberIntegrationAuth
 >
@@ -242,7 +255,7 @@ export type IntegrationSearchQuery = ExtractTypeFromQueryBuilderSelect<
 
 export type JiraAuthMeta = {cloudIds: string[]}
 
-/** Services that persist something in TeamMemberIntegrationAuth.meta and its shape; services absent here have meta: null.
+/** What a service's login carries as meta on a team, from Integration.meta or the team's IntegrationRepoAccess.meta; services absent here have meta: null.
  * This map is the only place to extend when a new integration stores auth meta. */
 export type IntegrationAuthMetaByService = {
   jira: JiraAuthMeta

@@ -24,7 +24,8 @@ const TABLES = [
   'MeetingMember',
   'Discussion',
   'Task',
-  'TeamMemberIntegrationAuth',
+  'Integration',
+  'IntegrationAssignment',
   'SlackAuth',
   'User',
   'MeetingTemplate',
@@ -283,23 +284,23 @@ const seedOrg = async () => {
     .execute()
 
   await pg
-    .insertInto('TeamMemberIntegrationAuth')
+    .insertInto('Integration')
     .values([
       {
-        teamId: APOLLO,
         userId: LEADER,
         providerId: 1,
         service: 'jira',
         isActive: true,
+        isDefault: true,
         createdAt: daysAgo(10),
         updatedAt: daysAgo(10)
       },
       {
-        teamId: APOLLO,
         userId: ALEX,
         providerId: 2,
         service: 'github',
         isActive: false,
+        isDefault: true,
         createdAt: daysAgo(10),
         updatedAt: daysAgo(2)
       }

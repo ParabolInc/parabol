@@ -26,9 +26,9 @@ export default class GitLabOAuth2Manager extends OAuth2Manager {
       headers: {Authorization: `Bearer ${auth.accessToken}`}
     })
     if (!res.ok) return new Error(`GitLab: could not read the authorized user (${res.status})`)
-    const {id} = (await res.json()) as {id?: number}
+    const {id, username} = (await res.json()) as {id?: number; username?: string}
     if (!id) return new Error('GitLab: user has no id')
-    return {...auth, providerUserId: String(id)}
+    return {...auth, providerUserId: String(id), accountName: username ?? null}
   }
 
   async refresh(refreshToken: string) {

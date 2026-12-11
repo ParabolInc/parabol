@@ -6,7 +6,7 @@ import type {StandardMutation} from '../types/relayMutations'
 graphql`
   fragment AddSlackAuthMutation_team on AddSlackAuthPayload {
     user {
-      ...SlackNotificationList_viewer
+      ...MyNotifications_viewer
       ...SlackProviderRow_viewer
       teamMember(teamId: $teamId) {
         ...StageTimerModalEndTimeSlackToggle_teamMember

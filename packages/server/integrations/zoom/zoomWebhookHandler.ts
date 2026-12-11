@@ -7,6 +7,7 @@ import type {TipTapSerializedPageContent} from 'parabol-client/shared/tiptap/Tip
 import uWSAsyncHandler from '../../graphql/uWSAsyncHandler'
 import parseBody from '../../parseBody'
 import getKysely from '../../postgres/getKysely'
+import {selectTeamMemberIntegrationAuth} from '../../postgres/select'
 import getRedis from '../../utils/getRedis'
 import {Logger} from '../../utils/Logger'
 import {attachTranscriptToSummaryPage} from '../gmeet/attachTranscriptToSummaryPage'
@@ -160,13 +161,27 @@ const claimHostMeeting = async (
   externalId: string
 ) => {
   const pg = getKysely()
-  const hostAuths = await pg
-    .selectFrom('TeamMemberIntegrationAuth')
-    .select(['userId', 'teamId'])
-    .where('providerUserId', '=', hostId)
-    .where('service', '=', 'zoom')
-    .where('isActive', '=', true)
+  const hostTeamMembers = await pg
+    .selectFrom('Integration')
+    .innerJoin('TeamMember', 'TeamMember.userId', 'Integration.userId')
+    .select(['Integration.userId', 'TeamMember.teamId'])
+    .where('Integration.providerUserId', '=', hostId)
+    .where('Integration.service', '=', 'zoom')
+    .where('Integration.isActive', '=', true)
+    .where('TeamMember.isNotRemoved', '=', true)
     .execute()
+  const hostAuths =
+    hostTeamMembers.length === 0
+      ? []
+      : await selectTeamMemberIntegrationAuth(
+          hostTeamMembers.map(({teamId}) => teamId),
+          hostTeamMembers.map(({userId}) => userId)
+        )
+          .select(['userId', 'teamId'])
+          .where('service', '=', 'zoom')
+          .where('isActive', '=', true)
+          .where('providerUserId', '=', hostId)
+          .execute()
   if (hostAuths.length === 0) {
     Logger.log(`${externalId}: host ${hostId} has no active Zoom auth`)
     return null
@@ -291,14 +306,14 @@ const processSummaryCompleted = async (payload: ZoomSummaryCompletedPayload) => 
 export const attachHeldZoomEvents = async (teamId: string) => {
   const hosts = await getKysely()
     .selectFrom('TeamMember')
-    .innerJoin('TeamMemberIntegrationAuth', 'TeamMemberIntegrationAuth.userId', 'TeamMember.userId')
-    .select('TeamMemberIntegrationAuth.providerUserId')
+    .innerJoin('Integration', 'Integration.userId', 'TeamMember.userId')
+    .select('Integration.providerUserId')
     .distinct()
     .where('TeamMember.teamId', '=', teamId)
     .where('TeamMember.isNotRemoved', '=', true)
-    .where('TeamMemberIntegrationAuth.service', '=', 'zoom')
-    .where('TeamMemberIntegrationAuth.isActive', '=', true)
-    .where('TeamMemberIntegrationAuth.providerUserId', 'is not', null)
+    .where('Integration.service', '=', 'zoom')
+    .where('Integration.isActive', '=', true)
+    .where('Integration.providerUserId', 'is not', null)
     .$narrowType<{providerUserId: string}>()
     .execute()
   for (const {providerUserId} of hosts) {

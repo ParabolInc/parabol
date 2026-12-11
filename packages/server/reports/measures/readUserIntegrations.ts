@@ -3,18 +3,38 @@ import getKysely from '../../postgres/getKysely'
 import type {ReportMeasureQuery} from '../reportMeasureTypes'
 import {isAnyOf, readingSteps, readReportRows} from '../reportQueries'
 
+// A default login counts on each of its user's teams and any other login where it is assigned.
 // Slack keeps its own table. A disconnected integration is dated by its last update
 const selectConnections = () =>
   getKysely()
-    .selectFrom('TeamMemberIntegrationAuth')
+    .selectFrom('Integration')
+    .innerJoin('TeamMember', 'TeamMember.userId', 'Integration.userId')
+    .innerJoin('Team', 'Team.id', 'TeamMember.teamId')
     .select(({cast}) => [
-      'userId',
-      'teamId',
-      cast<string>('service', 'text').as('service'),
-      'createdAt',
-      'isActive',
-      'updatedAt'
+      'Integration.userId',
+      'TeamMember.teamId',
+      cast<string>('Integration.service', 'text').as('service'),
+      'Integration.createdAt',
+      'Integration.isActive',
+      'Integration.updatedAt'
     ])
+    .where('TeamMember.isNotRemoved', '=', true)
+    .where(({eb, or, exists, selectFrom}) =>
+      or([
+        eb('Integration.isDefault', '=', true),
+        exists(
+          selectFrom('IntegrationAssignment')
+            .select('IntegrationAssignment.id')
+            .whereRef('IntegrationAssignment.integrationId', '=', 'Integration.id')
+            .where(({eb, or, ref}) =>
+              or([
+                eb('IntegrationAssignment.teamId', '=', ref('Team.id')),
+                eb('IntegrationAssignment.orgId', '=', ref('Team.orgId'))
+              ])
+            )
+        )
+      ])
+    )
     .unionAll(
       getKysely()
         .selectFrom('SlackAuth')

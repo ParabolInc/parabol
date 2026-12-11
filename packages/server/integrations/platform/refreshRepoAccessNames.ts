@@ -1,5 +1,5 @@
 import type {DataLoaderWorker} from '../../graphql/graphql'
-import getKysely from '../../postgres/getKysely'
+import upsertIntegrationRepoAccess from '../../postgres/queries/upsertIntegrationRepoAccess'
 import type {TeamMemberIntegrationAuth} from '../../postgres/types'
 import type {RepoAccessGrant} from '../../postgres/types/RepoAccessMeta'
 import invalidateRepoIntegrationsCache from '../invalidateRepoIntegrationsCache'
@@ -14,7 +14,7 @@ const refreshRepoAccessNames = async (
   listedRepos: readonly RepoAccessGrant[],
   dataLoader: DataLoaderWorker
 ) => {
-  const {id: authId, teamId, userId, service} = auth
+  const {id: integrationId, teamId, userId, service} = auth
   const grants = RepoAccess.fromMeta(auth.meta).repos
   const listedNames = new Map(listedRepos.map(({id, name}) => [id.toLowerCase(), name]))
   const renamedGrants = grants.map((grant) => ({
@@ -22,12 +22,12 @@ const refreshRepoAccessNames = async (
     name: listedNames.get(grant.id.toLowerCase()) ?? grant.name
   }))
   if (renamedGrants.every(({name}, idx) => name === grants[idx]!.name)) return
-  await getKysely()
-    .updateTable('TeamMemberIntegrationAuth')
-    .set({meta: JSON.stringify(new RepoAccess('selected', renamedGrants).toMeta())})
-    .where('id', '=', authId)
-    .execute()
-  dataLoader.clearAll('teamMemberIntegrationAuths')
+  await upsertIntegrationRepoAccess(
+    integrationId,
+    teamId,
+    new RepoAccess('selected', renamedGrants)
+  )
+  dataLoader.clearAll('integrations')
   await invalidateRepoIntegrationsCache(teamId, userId, service, 'added')
 }
 

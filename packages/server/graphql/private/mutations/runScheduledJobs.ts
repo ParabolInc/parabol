@@ -36,6 +36,7 @@ const processMeetingStageTimeLimits = async (
       userId: facilitatorUserId!
     }
   ])
+  if (!notification) return
   publish(SubscriptionChannel.NOTIFICATION, facilitatorUserId!, 'MeetingStageTimeLimitPayload', {
     notification
   })

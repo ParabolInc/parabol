@@ -1,0 +1,26 @@
+"""
+What a user receives from one of their teams
+"""
+type TeamNotificationPreference {
+  team: Team!
+
+  """
+  true if the user receives nothing from this team
+  """
+  isMuted: Boolean!
+
+  """
+  The team's own channels. Empty when it posts to its organization's default, or nowhere
+  """
+  channels: [NotificationChannel!]!
+
+  """
+  true if the user chose that this team posts nowhere, whatever its organization's default is
+  """
+  hasNoChannel: Boolean!
+
+  """
+  The team's own choices, one per event. Null while it follows the user's choices for all teams
+  """
+  events: [NotificationEventSetting!]
+}

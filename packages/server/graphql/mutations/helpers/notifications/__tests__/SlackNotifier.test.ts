@@ -1,5 +1,4 @@
 import type SlackAuth from '../../../../../database/types/SlackAuth'
-import type {SlackNotificationAuth} from '../../../../../dataloader/integrationAuthLoaders'
 import generateUID from '../../../../../generateUID'
 import getKysely from '../../../../../postgres/getKysely'
 import type {Team, User} from '../../../../../postgres/types'
@@ -46,9 +45,8 @@ jest.mocked(getKysely).mockReturnValue({
 
 const notificationChannel = {
   channelId: 'C0000000001',
-  teamId: 'team1',
   auth: {id: 'auth1', botAccessToken: 'xoxb-token', userId: 'user1', teamId: 'team1'} as SlackAuth
-} as SlackNotificationAuth
+}
 const team = {id: 'team1', name: 'Team One'} as Team
 const meeting = {
   id: 'meeting1',
@@ -70,8 +68,9 @@ describe('SlackSingleChannelNotifier', () => {
       user
     )
     expect(res).toEqual({error: new Error('is_archived')})
-    expect(mockUpdateTable).toHaveBeenCalledWith('SlackNotification')
+    expect(mockUpdateTable).toHaveBeenCalledWith('NotificationChannel')
     expect(mockSet).toHaveBeenCalledWith({channelId: null})
+    expect(mockSet).toHaveBeenCalledWith({directChannelId: null})
     expect(logError).not.toHaveBeenCalled()
   })
 
@@ -117,9 +116,9 @@ describe('SlackSingleChannelNotifier', () => {
 })
 
 describe('SlackSingleChannelNotifier on a renamed meeting', () => {
-  const dmChannel = {...notificationChannel, channelId: 'U0000000001'} as SlackNotificationAuth
+  const dmChannel = {...notificationChannel, channelId: 'U0000000001'}
   const startedMeetingIds: string[] = []
-  const startMeetingIn = async (channels: {channel: SlackNotificationAuth; ts: string}[]) => {
+  const startMeetingIn = async (channels: {channel: typeof notificationChannel; ts: string}[]) => {
     const startedMeeting = {...meeting, id: generateUID()} as AnyMeeting
     startedMeetingIds.push(startedMeeting.id)
     for (const {channel, ts} of channels) {
@@ -201,25 +200,21 @@ describe('SlackNotifier.sendNotificationToUser', () => {
     jest.clearAllMocks()
   })
 
-  it('sends nothing for a MENTIONED notification, which nothing creates any more', async () => {
+  it('sends nothing to someone who turned Slack off for mentions', async () => {
     mockPostMessage.mockResolvedValue({ok: true})
-    const loaderNamesRequested: string[] = []
     const dataLoader = {
-      get: (loaderName: string) => {
-        loaderNamesRequested.push(loaderName)
-        return {
-          loadNonNull: async () =>
-            loaderName === 'notifications'
-              ? {id: 'mentioned1', type: 'MENTIONED', userId: 'user1', meetingId: 'meeting1'}
-              : {...meeting, teamId: team.id},
-          load: async () => (loaderName === 'slackAuthByUserId' ? [notificationChannel.auth] : [])
-        }
-      }
+      get: (loaderName: string) => ({
+        loadNonNull: async () => ({...meeting, teamId: team.id}),
+        load: async () => (loaderName === 'notificationWays' ? ['app'] : [notificationChannel.auth])
+      })
     } as unknown as DataLoaderWorker
 
-    await SlackNotifier.sendNotificationToUser(dataLoader, 'mentioned1', 'user1')
+    await SlackNotifier.sendNotificationToUser(
+      dataLoader,
+      {type: 'RESPONSE_MENTIONED', meetingId: meeting.id, responseId: 1},
+      'user1'
+    )
 
     expect(mockPostMessage).not.toHaveBeenCalled()
-    expect(loaderNamesRequested).toEqual(['notifications'])
   })
 })

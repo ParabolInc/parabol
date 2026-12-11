@@ -93,8 +93,8 @@ const startSprintPoker = async (owner: Member) => {
   return started.data.startSprintPoker.meetingId as string
 }
 
-const connectGmeet = (userId: string, teamId: string) =>
-  connectIntegration(userId, teamId, {
+const connectGmeet = (userId: string) =>
+  connectIntegration(userId, {
     service: 'gmeet',
     serverBaseUrl: 'https://oauth2.googleapis.com'
   })
@@ -136,7 +136,7 @@ const waitForTranscriptJob = async (meetingId: string) => {
 
 test('a meeting a person ends 8 days after its last update schedules no Meet transcript; one ended 6 days after still does', async () => {
   const owner = await signUp()
-  await connectGmeet(owner.userId, owner.teamId)
+  await connectGmeet(owner.userId)
   const idleMeetingId = await startRetrospective(owner)
   const recentMeetingId = await startSprintPoker(owner)
   await setLastActivity(idleMeetingId, 8)
@@ -165,7 +165,7 @@ test('a meeting a person ends 8 days after its last update schedules no Meet tra
 
 test('a meeting the recurrence job ends 8 days after its last update still looks for a Meet transcript', async () => {
   const owner = await signUp()
-  await connectGmeet(owner.userId, owner.teamId)
+  await connectGmeet(owner.userId)
   const meetingId = await startRetrospective(owner)
   await setLastActivity(meetingId, 8, new Date(Date.now() - ms('5m')))
   expect((await processRecurrence()).errors).toBeUndefined()
@@ -175,7 +175,7 @@ test('a meeting the recurrence job ends 8 days after its last update still looks
 
 test('a meeting Start now ends 8 days after its last update still looks for a Meet transcript', async () => {
   const owner = await signUp()
-  await connectGmeet(owner.userId, owner.teamId)
+  await connectGmeet(owner.userId)
   const started = await sendPublic({
     query: START_RETRO,
     variables: {teamId: owner.teamId, rrule: immediateRrule()},

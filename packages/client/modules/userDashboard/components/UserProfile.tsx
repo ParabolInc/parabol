@@ -1,12 +1,13 @@
+import {Link} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
 import {type PreloadedQuery, usePreloadedQuery} from 'react-relay'
 import type {UserProfileQuery} from '../../../__generated__/UserProfileQuery.graphql'
 import DeleteAccount from '../../../components/DeleteAccount'
-import EmailNotifications from '../../../components/EmailNotifications'
 import Panel from '../../../components/Panel/Panel'
 import PasswordResetLink from '../../../components/PasswordResetLink'
 import useDocumentTitle from '../../../hooks/useDocumentTitle'
 import {AuthIdentityTypeEnum} from '../../../types/constEnums'
+import accentTextLinkClassName from '../../../ui/accentTextLinkClassName'
 import AppearancePanel from './AppearancePanel'
 import ConnectedApps from './ConnectedApps'
 import PersonalAccessTokens from './PersonalAccessTokens'
@@ -21,7 +22,6 @@ const query = graphql`
   query UserProfileQuery {
     viewer {
       ...PasswordResetLink_viewer
-      ...EmailNotifications_viewer
       ...DeleteAccount_viewer
       ...PersonalAccessTokens_viewer
       ...ConnectedApps_viewer
@@ -54,9 +54,11 @@ const UserProfile = ({queryRef}: Props) => {
             </div>
           </Panel>
         )}
-        <Panel label='Email Notifications' casing={'capitalize'}>
+        <Panel label='Notifications' casing={'capitalize'}>
           <div className='border-hairline border-t p-4 text-center'>
-            <EmailNotifications viewerRef={viewer} />
+            <Link to='/me/notifications' className={accentTextLinkClassName}>
+              Choose how you hear about meetings, mentions and shared pages
+            </Link>
           </div>
         </Panel>
         {true && <PersonalAccessTokens viewerRef={viewer} />}

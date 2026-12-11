@@ -1,4 +1,5 @@
 jest.mock('../../../postgres/getKysely', () => ({__esModule: true, default: jest.fn()}))
+jest.mock('../../../postgres/select', () => ({selectTeamMemberIntegrationAuth: jest.fn()}))
 jest.mock('../../../utils/getReqAuth', () => ({__esModule: true, default: () => null}))
 jest.mock('../../gmeet/attachTranscriptToSummaryPage', () => ({
   attachTranscriptToSummaryPage: jest.fn()
@@ -29,6 +30,7 @@ import type {HttpRequest, HttpResponse} from 'uWebSockets.js'
 import {fetch} from '@whatwg-node/fetch'
 import {createHmac} from 'crypto'
 import getKysely from '../../../postgres/getKysely'
+import {selectTeamMemberIntegrationAuth} from '../../../postgres/select'
 import {attachTranscriptToSummaryPage} from '../../gmeet/attachTranscriptToSummaryPage'
 import {matchExternalMeetingToMeeting} from '../../matchExternalMeetingToMeeting'
 import zoomWebhookHandler, {attachHeldZoomEvents} from '../zoomWebhookHandler'
@@ -178,6 +180,7 @@ describe('zoomWebhookHandler', () => {
   describe('transcript download_url', () => {
     const pg = {
       selectFrom: jest.fn().mockReturnThis(),
+      innerJoin: jest.fn().mockReturnThis(),
       select: jest.fn().mockReturnThis(),
       where: jest.fn().mockReturnThis(),
       execute: jest.fn().mockResolvedValue([])
@@ -207,7 +210,7 @@ describe('zoomWebhookHandler', () => {
       const reply = await send(signedHeaders(body), [body])
       await waitForDispatch()
       expect(reply.status).toBe('200 OK')
-      expect(pg.selectFrom).toHaveBeenCalledWith('TeamMemberIntegrationAuth')
+      expect(pg.selectFrom).toHaveBeenCalledWith('Integration')
     })
   })
 
@@ -236,8 +239,19 @@ describe('zoomWebhookHandler', () => {
       await waitForDispatch()
     }
 
+    const teamAuthQuery = {
+      select: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      execute: jest.fn().mockResolvedValue(hostZoomAuths)
+    }
+
     beforeAll(() => {
       mockedGetKysely.mockReturnValue(pg as unknown as ReturnType<typeof getKysely>)
+      jest
+        .mocked(selectTeamMemberIntegrationAuth)
+        .mockReturnValue(
+          teamAuthQuery as unknown as ReturnType<typeof selectTeamMemberIntegrationAuth>
+        )
       jest.spyOn(console, 'info').mockImplementation(() => {})
     })
 

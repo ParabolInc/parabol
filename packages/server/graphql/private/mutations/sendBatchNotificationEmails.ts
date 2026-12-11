@@ -4,6 +4,7 @@ import AuthToken from '../../../database/types/AuthToken'
 import getMailManager from '../../../email/getMailManager'
 import notificationSummaryCreator from '../../../email/notificationSummaryCreator'
 import ServerEnvironment from '../../../email/ServerEnvironment'
+import filterNotificationsByWay from '../../../notifications/filterNotificationsByWay'
 import getKysely from '../../../postgres/getKysely'
 import isNotificationVisible from '../../../postgres/isNotificationVisible'
 import {Logger} from '../../../utils/Logger'
@@ -49,16 +50,21 @@ const sendBatchNotificationEmails: MutationResolvers['sendBatchNotificationEmail
       try {
         const {email, preferredName} = user
         const tms = await dataLoader.get('teamIdsByUserId').load(user.id)
-        const {visibleUnreadCount} = await pg
+        const visibleUnreadNotifications = await pg
           .selectFrom('Notification')
-          .select(({fn}) => fn.countAll().as('visibleUnreadCount'))
+          .select(['id', 'type', 'involvement', 'userId', 'teamId', 'meetingId'])
           .where('userId', '=', user.id)
           .where('createdAt', '>', yesterday)
           .where('status', '=', 'UNREAD')
           .where('type', '!=', 'PAGE_MENTIONED')
           .where(isNotificationVisible(tms))
-          .executeTakeFirstOrThrow()
-        const notificationCount = Number(visibleUnreadCount)
+          .execute()
+        const emailedNotifications = await filterNotificationsByWay(
+          visibleUnreadNotifications,
+          'email',
+          dataLoader
+        )
+        const notificationCount = emailedNotifications.length
         if (notificationCount === 0) return null
         const authToken = new AuthToken({
           sub: user.id,
@@ -69,6 +75,7 @@ const sendBatchNotificationEmails: MutationResolvers['sendBatchNotificationEmail
         const {subject, html, body} = await notificationSummaryCreator({
           preferredName,
           notificationCount,
+          notificationIds: emailedNotifications.map(({id}) => id),
           appOrigin,
           environment
         })

@@ -8,12 +8,11 @@ import TeamPromptResponseId from '../../../../../client/shared/gqlIds/TeamPrompt
 import type {ErrorResponse, PostMessageResponse} from '../../../../../client/utils/SlackManager'
 import appOrigin from '../../../../appOrigin'
 import type SlackAuth from '../../../../database/types/SlackAuth'
-import type {SlackNotificationAuth} from '../../../../dataloader/integrationAuthLoaders'
 import {chatNotificationsSent} from '../../../../metricsHandler'
+import loadSlackPostChannels from '../../../../notifications/loadSlackPostChannels'
 import getKysely from '../../../../postgres/getKysely'
 import type {SlackNotification, Team, User} from '../../../../postgres/types'
 import type {AnyMeeting, MeetingTypeEnum} from '../../../../postgres/types/Meeting'
-import type {AnyNotification} from '../../../../postgres/types/Notification'
 import {toEpochSeconds} from '../../../../utils/epochTime'
 import getRedis from '../../../../utils/getRedis'
 import logError from '../../../../utils/logError'
@@ -27,7 +26,11 @@ import getSummaryText from './getSummaryText'
 import {getTeamHealthQuestionCount} from './getTeamHealthQuestionCount'
 import {makeButtons, makeHeader, makeSection, makeSections} from './makeSlackBlocks'
 import type {NotificationIntegrationHelper} from './NotificationIntegrationHelper'
-import {createNotifier} from './Notifier'
+import {
+  type ChatNotificationEvent,
+  createNotifier,
+  type DirectMessageNotification
+} from './Notifier'
 
 type SlackNotificationMessage = {
   title: string
@@ -56,12 +59,27 @@ const handleError = async (
   if ('error' in res) {
     const {error} = res
     if (error === 'channel_not_found' || error === 'not_in_channel' || error === 'is_archived') {
-      await getKysely()
-        .updateTable('SlackNotification')
-        .set({channelId: null})
-        .where('teamId', '=', teamId)
-        .where('channelId', '=', channelId)
-        .execute()
+      const pg = getKysely()
+      await Promise.all([
+        pg
+          .updateTable('NotificationChannel')
+          .set({channelId: null})
+          .where('service', '=', 'slack')
+          .where('channelId', '=', channelId)
+          .where(({eb, or, selectFrom}) =>
+            or([
+              eb('teamId', '=', teamId),
+              eb('orgId', '=', selectFrom('Team').select('orgId').where('id', '=', teamId))
+            ])
+          )
+          .execute(),
+        pg
+          .updateTable('NotificationChannel')
+          .set({directChannelId: null})
+          .where('teamId', '=', teamId)
+          .where('directChannelId', '=', channelId)
+          .execute()
+      ])
       return {
         error: new Error(error)
       }
@@ -303,7 +321,7 @@ const addStandupResponsesToThread = async (
 
 const getSlackMessageForNotification = async (
   dataLoader: DataLoaderWorker,
-  notification: AnyNotification,
+  notification: DirectMessageNotification,
   meeting: AnyMeeting,
   userId: string
 ) => {
@@ -379,7 +397,7 @@ const getSlackMessageForNotification = async (
   return null
 }
 
-export const SlackSingleChannelNotifier: NotificationIntegrationHelper<SlackNotificationAuth> = (
+export const SlackSingleChannelNotifier: NotificationIntegrationHelper<NotificationChannel> = (
   notificationChannel
 ) => ({
   async startMeeting(meeting, team) {
@@ -586,15 +604,10 @@ async function getSlack(
   dataLoader: DataLoaderWorker,
   teamId: string,
   _userId: string,
-  event: SlackNotification['event']
+  event: ChatNotificationEvent
 ) {
-  // TEAM_HEALTH_RESPONSE_DUE rows are each member's DM toggle (see sendNotificationToUser), so the
-  // channel post for the reminder follows the meetingStart subscription instead
-  const channelEvent = event === 'TEAM_HEALTH_RESPONSE_DUE' ? 'meetingStart' : event
-  const notifications = await dataLoader
-    .get('slackNotificationsByTeamIdAndEvent')
-    .load({event: channelEvent, teamId})
-  return notifications.map(SlackSingleChannelNotifier)
+  const postChannels = await loadSlackPostChannels(dataLoader, teamId, event)
+  return postChannels.map(SlackSingleChannelNotifier)
 }
 
 const getDmSlackForMeeting = async (
@@ -704,33 +717,17 @@ export const SlackNotifier = {
 
   async sendNotificationToUser(
     dataLoader: DataLoaderWorker,
-    notificationId: string,
+    notification: DirectMessageNotification,
     userId: string
   ) {
-    const notification = await dataLoader.get('notifications').loadNonNull(notificationId)
-    if (
-      notification.type !== 'RESPONSE_MENTIONED' &&
-      notification.type !== 'RESPONSE_REPLIED' &&
-      notification.type !== 'TEAM_HEALTH_RESPONSE_DUE'
-    ) {
-      return
-    }
-
     const meeting = await dataLoader.get('newMeetings').loadNonNull(notification.meetingId)
 
-    if (notification.type === 'TEAM_HEALTH_RESPONSE_DUE') {
-      const teamNotifications = await dataLoader
-        .get('slackNotificationsByTeamId')
-        .load(meeting.teamId)
-      const setting = teamNotifications.find(
-        (slackNotification) =>
-          slackNotification.userId === userId &&
-          slackNotification.event === 'TEAM_HEALTH_RESPONSE_DUE'
-      )
-      if (setting && !setting.channelId) {
-        return
-      }
-    }
+    const ways = await dataLoader.get('notificationWays').load({
+      userId,
+      teamId: meeting.teamId,
+      event: notification.type === 'TEAM_HEALTH_RESPONSE_DUE' ? notification.type : 'MENTIONED'
+    })
+    if (!ways.includes('slack')) return
 
     const userSlackAuth = await getDmSlackForMeeting(dataLoader, meeting, userId)
     if (!userSlackAuth) {
@@ -766,7 +763,10 @@ export const SlackNotifier = {
       if (isRevokedTokenError(res.error)) {
         await removeSlackAuths(userSlackAuth.userId, userSlackAuth.teamId, true)
       } else {
-        logError(new Error(res.error), {userId, tags: {notificationId, type: notification.type}})
+        logError(new Error(res.error), {
+          userId,
+          tags: {meetingId: notification.meetingId, type: notification.type}
+        })
       }
     }
   }

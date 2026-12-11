@@ -1,4 +1,10 @@
+import type {NotificationEvent} from '../../../../notifications/notificationEventWays'
 import type {SlackNotification} from '../../../../postgres/types'
+import type {
+  ResponseMentionedNotification,
+  ResponseRepliedNotification,
+  TeamHealthResponseDueNotification
+} from '../../../../postgres/types/Notification'
 import logError from '../../../../utils/logError'
 import type {DataLoaderWorker} from '../../../graphql'
 import type {
@@ -6,6 +12,12 @@ import type {
   NotifyResponse,
   TeamHealthProgress
 } from './NotificationIntegrationHelper'
+
+/** What a direct message is written from. It need not be saved: a user can turn a notification off in the app and keep the message */
+export type DirectMessageNotification =
+  | Pick<ResponseMentionedNotification, 'type' | 'meetingId' | 'responseId'>
+  | Pick<ResponseRepliedNotification, 'type' | 'meetingId' | 'authorId' | 'commentId'>
+  | Pick<TeamHealthResponseDueNotification, 'type' | 'meetingId'>
 
 export type Notifier = {
   startMeeting(dataLoader: DataLoaderWorker, meetingId: string, teamId: string): Promise<void>
@@ -36,7 +48,7 @@ export type Notifier = {
   ): Promise<NotifyResponse>
   sendNotificationToUser?(
     dataLoader: DataLoaderWorker,
-    notificationId: string,
+    notification: DirectMessageNotification,
     userId: string
   ): Promise<void>
   standupResponseSubmitted(
@@ -47,11 +59,13 @@ export type Notifier = {
   ): Promise<void>
 }
 
+export type ChatNotificationEvent = Extract<SlackNotification['event'], NotificationEvent>
+
 export type NotificationIntegrationLoader = (
   dataLoader: DataLoaderWorker,
   teamId: string,
   userId: string,
-  event: SlackNotification['event']
+  event: ChatNotificationEvent
 ) => Promise<NotificationIntegration[]>
 
 async function loadMeetingTeam(dataLoader: DataLoaderWorker, meetingId: string, teamId: string) {

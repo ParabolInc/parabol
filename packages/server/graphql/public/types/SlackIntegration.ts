@@ -1,4 +1,5 @@
 import {getUserId} from '../../../utils/authorization'
+import loadSlackNotifications from '../mutations/helpers/loadSlackNotifications'
 import type {SlackIntegrationResolvers} from '../resolverTypes'
 
 const SlackIntegration: SlackIntegrationResolvers = {
@@ -9,9 +10,16 @@ const SlackIntegration: SlackIntegrationResolvers = {
     return viewerId === userId ? botAccessToken : null
   },
 
-  notifications: async ({userId, teamId}, _args, {dataLoader}) => {
-    const slackNotifications = await dataLoader.get('slackNotificationsByTeamId').load(teamId)
-    return slackNotifications.filter((notification) => notification.userId === userId)
+  defaultTeamChannelId: async ({userId, teamId, defaultTeamChannelId}, _args, {dataLoader}) => {
+    const teamChannels = await dataLoader.get('notificationChannelsByTeamId').load(teamId)
+    const slackChannel = teamChannels.find(
+      (channel) => channel.userId === userId && channel.service === 'slack'
+    )
+    return slackChannel?.channelId ?? defaultTeamChannelId
+  },
+
+  notifications: (slackAuth, _args, {dataLoader}) => {
+    return loadSlackNotifications(dataLoader, slackAuth)
   }
 }
 

@@ -8,6 +8,7 @@ import {
   ArrowBack as ArrowBackIcon,
   CreditScore as CreditScoreIcon,
   ExitToApp as ExitToAppIcon,
+  Extension as ExtensionIcon,
   Forum as ForumIcon,
   Group as GroupIcon,
   Groups as GroupsIcon,
@@ -16,6 +17,7 @@ import {
   PlaylistAddCheck as PlaylistAddCheckIcon,
   PollOutlined as PollOutlinedIcon,
   Timeline as TimelineIcon,
+  Tune as TuneIcon,
   Work as WorkIcon
 } from '~/ui/icons'
 import type {MobileDashSidebar_viewer$key} from '../../__generated__/MobileDashSidebar_viewer.graphql'
@@ -107,6 +109,18 @@ const MobileDashSidebar = (props: Props) => {
               />
               <LeftDashNavItem
                 onClick={handleMenuClick}
+                Icon={ExtensionIcon}
+                href={'/me/integrations'}
+                label={'Integrations'}
+              />
+              <LeftDashNavItem
+                onClick={handleMenuClick}
+                Icon={TuneIcon}
+                href={'/me/notifications'}
+                label={'Notification Settings'}
+              />
+              <LeftDashNavItem
+                onClick={handleMenuClick}
                 Icon={ExitToAppIcon}
                 href={'/signout'}
                 label={'Sign Out'}
@@ -187,6 +201,18 @@ const MobileDashSidebar = (props: Props) => {
               Icon={AccountBoxIcon}
               href={'/me/profile'}
               label={'My Settings'}
+            />
+            <LeftDashNavItem
+              onClick={handleMenuClick}
+              Icon={ExtensionIcon}
+              href={'/me/integrations'}
+              label={'Integrations'}
+            />
+            <LeftDashNavItem
+              onClick={handleMenuClick}
+              Icon={TuneIcon}
+              href={'/me/notifications'}
+              label={'Notification Settings'}
             />
             <LeftDashNavItem
               onClick={handleMenuClick}

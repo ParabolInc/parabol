@@ -73,6 +73,7 @@ interface Window {
     SUPPORT_CHAT_ENABLED: boolean
     SUPPORT_EMAIL_ENABLED: boolean
     SUPPORT_EMAIL_ADDRESS: string
+    vapidPublicKey: string | undefined
   }
 }
 declare type Json = null | boolean | number | string | Json[] | {[key: string]: Json}

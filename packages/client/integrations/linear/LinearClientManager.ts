@@ -1,7 +1,7 @@
 import type Atmosphere from '../../Atmosphere'
 import {OAUTH_LOCAL_STORAGE_KEY} from '../../components/AuthProvider'
 import type {MenuMutationProps} from '../../hooks/useMutationProps'
-import AddTeamMemberIntegrationAuthMutation from '../../mutations/AddTeamMemberIntegrationAuthMutation'
+import AddIntegrationMutation from '../../mutations/AddIntegrationMutation'
 import getOAuthPopupFeatures from '../../utils/getOAuthPopupFeatures'
 import makeHref from '../../utils/makeHref'
 import {ERROR_POPUP_BLOCKED} from '../../utils/oauthPopupError'
@@ -14,7 +14,7 @@ class LinearClientManager {
 
   static async openOAuth(
     atmosphere: Atmosphere,
-    teamId: string,
+    teamId: string | null,
     provider: {id: string; clientId: string; serverBaseUrl: string},
     mutationProps: MenuMutationProps
   ) {
@@ -61,7 +61,7 @@ class LinearClientManager {
       localStorage.removeItem(OAUTH_LOCAL_STORAGE_KEY)
 
       submitMutation()
-      AddTeamMemberIntegrationAuthMutation(
+      AddIntegrationMutation(
         atmosphere,
         {
           providerId,

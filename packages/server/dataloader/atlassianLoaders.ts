@@ -22,6 +22,7 @@ import publish from '../utils/publish'
 import {redisStoreAndNetwork} from '../utils/redisStoreAndNetwork'
 import {redisStoreOrNetwork} from '../utils/redisStoreOrNetwork'
 import type RootDataLoader from './RootDataLoader'
+import type {RegisterDependsOn} from './RootDataLoader'
 import settleOrLogRejection from './settleOrLogRejection'
 
 type TeamUserKey = {
@@ -53,17 +54,15 @@ const isAccessTokenFresh = (accessToken: string, inAMinute: number) => {
 
 /** The stored Atlassian row, never refreshed — safe for any surface that only reports on the connection */
 export const atlassianAuth = (
-  parent: RootDataLoader
+  parent: RootDataLoader,
+  dependsOn: RegisterDependsOn
 ): DataLoader<TeamUserKey, AtlassianAuth | null, string> => {
+  dependsOn('integrations')
   return new DataLoader<TeamUserKey, AtlassianAuth | null, string>(
     async (keys) => {
       const results = await Promise.allSettled(
         keys.map(async ({userId, teamId}) => {
-          const auth = await selectAtlassianAuth()
-            .where('userId', '=', userId)
-            .where('teamId', '=', teamId)
-            .where('isActive', '=', true)
-            .executeTakeFirst()
+          const auth = await selectAtlassianAuth([teamId], [userId]).executeTakeFirst()
           return auth ?? null
         })
       )
@@ -74,8 +73,10 @@ export const atlassianAuth = (
 }
 
 export const freshAtlassianAuth = (
-  parent: RootDataLoader
+  parent: RootDataLoader,
+  dependsOn: RegisterDependsOn
 ): DataLoader<TeamUserKey, AtlassianAuth | null, string> => {
+  dependsOn('integrations')
   return new DataLoader<TeamUserKey, AtlassianAuth | null, string>(
     async (keys) => {
       const results = await Promise.allSettled(
