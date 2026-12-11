@@ -5,6 +5,52 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 This CHANGELOG follows conventions [outlined here](http://keepachangelog.com/).
 
+## [16.20.0](https://github.com/ParabolInc/parabol/compare/v16.19.0...v16.20.0) (2026-12-11)
+
+
+### Added
+
+* **notifications:** ask for access to a Page you were mentioned in ([#14628](https://github.com/ParabolInc/parabol/issues/14628)) ([38f44e9](https://github.com/ParabolInc/parabol/commit/38f44e94f1bb937d4afa31478481209300b49412))
+* **notifications:** filter History to support conversations ([#14644](https://github.com/ParabolInc/parabol/issues/14644)) ([24cd41e](https://github.com/ParabolInc/parabol/commit/24cd41eb44e6f684ae178bc5af99c12d37088adb))
+* **notifications:** show Page mentions in Notifications ([#14626](https://github.com/ParabolInc/parabol/issues/14626)) ([492bb7b](https://github.com/ParabolInc/parabol/commit/492bb7b4b9ae09101332958472e6d91c2563caeb))
+* **pages:** notify people mentioned in a Page ([#14629](https://github.com/ParabolInc/parabol/issues/14629)) ([8d4374b](https://github.com/ParabolInc/parabol/commit/8d4374b71a64e9554a8573daf78c7de4e2ecd568))
+* **support:** keep support conversations current live for customers ([#14639](https://github.com/ParabolInc/parabol/issues/14639)) ([d425231](https://github.com/ParabolInc/parabol/commit/d4252313ea8313555f5a45791a9b1f15bcbe6c8c))
+* **support:** list support conversations in History, off by default ([#14636](https://github.com/ParabolInc/parabol/issues/14636)) ([016d341](https://github.com/ParabolInc/parabol/commit/016d341c0976accecee6f49424951c4bc314ab39))
+* **support:** list support conversations in History, with typing and seen ([#14643](https://github.com/ParabolInc/parabol/issues/14643)) ([43b100d](https://github.com/ParabolInc/parabol/commit/43b100da8b988fe340f753fca29bbd32d380e1d7))
+* **support:** pin open support conversations in Inbox and count their unread replies ([#14646](https://github.com/ParabolInc/parabol/issues/14646)) ([08dda74](https://github.com/ParabolInc/parabol/commit/08dda74d6419d024d0f286916c6ee345ad5da6f1))
+* **support:** read support conversations in Notifications, off by default ([#14641](https://github.com/ParabolInc/parabol/issues/14641)) ([e6e1dd6](https://github.com/ParabolInc/parabol/commit/e6e1dd6995976df4eef8535e1098bf3d0f25e5c6))
+* **support:** reply to Parabol Support from Notifications, off by default ([#14645](https://github.com/ParabolInc/parabol/issues/14645)) ([7828958](https://github.com/ParabolInc/parabol/commit/7828958d33842dd37a81a4e983f8e7d8f1793e44))
+* **support:** start support conversations from Notifications, off by default ([#14648](https://github.com/ParabolInc/parabol/issues/14648)) ([1a5a026](https://github.com/ParabolInc/parabol/commit/1a5a02664451675abbef4d710b225127e86c731f))
+* **whats-new:** count What's new entries and add them to History's feed ([#14632](https://github.com/ParabolInc/parabol/issues/14632)) ([3a65f92](https://github.com/ParabolInc/parabol/commit/3a65f92134ba9e0ea89d1de907da09c4e03e31ca))
+* **whats-new:** list What's new entries in History ([#14634](https://github.com/ParabolInc/parabol/issues/14634)) ([d76c5b9](https://github.com/ParabolInc/parabol/commit/d76c5b9355d4acae321934a2eb6f276ee1d89bce))
+* **whats-new:** open a What's new entry in its own pane ([#14633](https://github.com/ParabolInc/parabol/issues/14633)) ([81a4997](https://github.com/ParabolInc/parabol/commit/81a499700f345320a63f4f8ee3f2af29878d5d06))
+* **whats-new:** show What's new in Inbox ([#14635](https://github.com/ParabolInc/parabol/issues/14635)) ([7c62073](https://github.com/ParabolInc/parabol/commit/7c6207369a27ff9d2c9205683356d1783c2cf2b9))
+
+
+### Fixed
+
+* **auth:** give a socket that connects while its person joins a team that team, and stop the invitation page from bouncing ([#14666](https://github.com/ParabolInc/parabol/issues/14666)) ([0cd7c6e](https://github.com/ParabolInc/parabol/commit/0cd7c6e81e92102edddaaa4847d6a9664adb498a))
+* **azure-devops:** stop logging an organization that refuses the user as a server error ([#14657](https://github.com/ParabolInc/parabol/issues/14657)) ([b0524de](https://github.com/ParabolInc/parabol/commit/b0524deabcecdf5445d8073b7508eed6e5e8b122))
+* **client:** end a navigation's RUM timing only once its route has rendered ([#14654](https://github.com/ParabolInc/parabol/issues/14654)) ([29ecbc4](https://github.com/ParabolInc/parabol/commit/29ecbc401600a678838c6cadd6dd78d86523d614))
+* **client:** give a team joined from a public team list the members the task dashboard reads ([#14661](https://github.com/ParabolInc/parabol/issues/14661)) ([2e4756a](https://github.com/ParabolInc/parabol/commit/2e4756af328b9325a9e82d92f5d20dc5e0f6c284))
+* **client:** keep the Relay store until a signed-out tab leaves, so its page doesn't crash remounting ([#14660](https://github.com/ParabolInc/parabol/issues/14660)) ([79d31a0](https://github.com/ParabolInc/parabol/commit/79d31a0eb7cd592ff8ce64a70607c96d89acf0f6))
+* **client:** load AnalyticsPage's code at startup, so mounting it doesn't hold the page's reveals for 300ms ([#14650](https://github.com/ParabolInc/parabol/issues/14650)) ([4fbeb70](https://github.com/ParabolInc/parabol/commit/4fbeb708890b20e33b3f2c55b7a1484d245e4474))
+* **client:** load the standup mobile menu's invite modal with the menu, so a phone's standup doesn't blank for 300ms ([#14651](https://github.com/ParabolInc/parabol/issues/14651)) ([77bbcd9](https://github.com/ParabolInc/parabol/commit/77bbcd903570341755119a38a74ad164fc14e26a))
+* **client:** load the timeline's cards with the timeline, so it doesn't blank the first time it shows ([#14647](https://github.com/ParabolInc/parabol/issues/14647)) ([4cdb2f3](https://github.com/ParabolInc/parabol/commit/4cdb2f3c1832a91fd783ed9bb33b5ccff29058bb))
+* **client:** treat a rate-limited page load as expected, and ask the viewer to wait instead of reporting a crash ([#14653](https://github.com/ParabolInc/parabol/issues/14653)) ([6efc838](https://github.com/ParabolInc/parabol/commit/6efc838d74b38c46f949fda0989fbf125f330497))
+* **jira:** import Jira decision lists as bullet lists instead of logging them as unsupported ([#14656](https://github.com/ParabolInc/parabol/issues/14656)) ([b9371a3](https://github.com/ParabolInc/parabol/commit/b9371a3a3f3b387ff01da93a1ea94059c1ce0716))
+* **server:** a member can't join their team twice, and every leaderless team gets a lead ([#14655](https://github.com/ParabolInc/parabol/issues/14655)) ([8e5de4f](https://github.com/ParabolInc/parabol/commit/8e5de4f02009c26c2c0157171beb4349a9215732))
+* **server:** check a team is public before answering a member who joins it again ([#14665](https://github.com/ParabolInc/parabol/issues/14665)) ([56a23b1](https://github.com/ParabolInc/parabol/commit/56a23b11b79ce0ee1d9678f704def4855ec97e9a))
+* **server:** connect to Postgres over TLS with only a CA certificate ([#14668](https://github.com/ParabolInc/parabol/issues/14668)) ([cb9f1be](https://github.com/ParabolInc/parabol/commit/cb9f1be779b9d5e84598cd55c16d688cd38f4a73))
+* **server:** keep a standup's last stage when its member leaves, so removing them from an org no longer fails ([#14658](https://github.com/ParabolInc/parabol/issues/14658)) ([0d902b7](https://github.com/ParabolInc/parabol/commit/0d902b7a15b611e571ed40bbca8f6e003057f6ee))
+* **server:** resolve a team's selectedTemplateId with the same fallback as its selectedTemplate ([#14659](https://github.com/ParabolInc/parabol/issues/14659)) ([ec0b243](https://github.com/ParabolInc/parabol/commit/ec0b243183c62ea8e43d61db7d99e686cb288814))
+* **server:** stop throwing uncoded errors from User.teamMember and updateTask when the record is gone ([#14663](https://github.com/ParabolInc/parabol/issues/14663)) ([48e5109](https://github.com/ParabolInc/parabol/commit/48e5109ee3f6b105531c8689aff73c47073e23a9))
+
+
+### Changed
+
+* **client:** remove the service worker's migration from the old worker ([#14670](https://github.com/ParabolInc/parabol/issues/14670)) ([1bca8a0](https://github.com/ParabolInc/parabol/commit/1bca8a09fc0a7b376c63681c4355e7846432d724))
+
 ## [16.19.0](https://github.com/ParabolInc/parabol/compare/v16.18.0...v16.19.0) (2026-12-09)
 
 
