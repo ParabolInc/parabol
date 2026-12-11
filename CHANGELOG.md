@@ -5,6 +5,20 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 This CHANGELOG follows conventions [outlined here](http://keepachangelog.com/).
 
+## [16.21.0](https://github.com/ParabolInc/parabol/compare/v16.20.0...v16.21.0) (2026-12-11)
+
+
+### Added
+
+* **notifications:** choose how and where you are notified in My Settings ([#14667](https://github.com/ParabolInc/parabol/issues/14667)) ([4d1343c](https://github.com/ParabolInc/parabol/commit/4d1343c55afafa404b02aa10d42d971a52aa2d84))
+* **settings:** give My Settings its own left nav and a Security page ([#14674](https://github.com/ParabolInc/parabol/issues/14674)) ([995f093](https://github.com/ParabolInc/parabol/commit/995f09382cd6f9c2ccdba9ca3a3888adb4354a0f))
+
+
+### Fixed
+
+* **client:** open a page's doc as soon as its query says the viewer can see it, so its text doesn't wait for the page to render ([#14672](https://github.com/ParabolInc/parabol/issues/14672)) ([55afd08](https://github.com/ParabolInc/parabol/commit/55afd08cc6748cb066444ced6633856b49d2802b))
+* **server:** build the MCP handler once, so its json-mode warning stops filling the error logs ([#14671](https://github.com/ParabolInc/parabol/issues/14671)) ([05192d1](https://github.com/ParabolInc/parabol/commit/05192d13aacf04ab992b57e163a65f797aac7299))
+
 ## [16.20.0](https://github.com/ParabolInc/parabol/compare/v16.19.0...v16.20.0) (2026-12-11)
 
 
