@@ -95,7 +95,20 @@ const acceptTeamInvitation = async (
           openDrawer: 'manageTeam',
           isLead
         })
-        .onConflict((oc) => oc.column('id').doUpdateSet({isNotRemoved: true, isLead}))
+        .onConflict((oc) =>
+          // a lead who joins their own team again stays its lead
+          oc
+            .column('id')
+            .doUpdateSet((eb) => ({
+              isNotRemoved: true,
+              isLead: eb
+                .or([
+                  eb.val(isLead),
+                  eb.and([eb.ref('TeamMember.isLead'), eb.ref('TeamMember.isNotRemoved')])
+                ])
+                .$castTo<boolean>()
+            }))
+        )
     )
     .with('TeamInvitationUpdate', (qb) =>
       // redeem all invitations, otherwise if they have 2 someone could join after they've been kicked out
