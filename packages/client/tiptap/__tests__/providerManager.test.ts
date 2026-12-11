@@ -64,7 +64,20 @@ jest.mock('@hocuspocus/provider', () => {
       this.listeners = {}
     }
   }
-  class HocuspocusProviderWebsocket {}
+  class HocuspocusProviderWebsocket {
+    listeners: Record<string, Set<Listener>> = {}
+    webSocket = {close: jest.fn()}
+    on(eventName: string, listener: Listener) {
+      this.listeners[eventName] ??= new Set()
+      this.listeners[eventName].add(listener)
+    }
+    off(eventName: string, listener: Listener) {
+      this.listeners[eventName]?.delete(listener)
+    }
+    emit(eventName: string, payload?: unknown) {
+      this.listeners[eventName]?.forEach((listener) => listener(payload))
+    }
+  }
   return {HocuspocusProvider, HocuspocusProviderWebsocket, WebSocketStatus}
 })
 jest.mock('../../Atmosphere', () => ({
@@ -83,6 +96,13 @@ type FakeProvider = {
   configuration: {websocketProvider: {status: string; sentCloses: string[]}}
 }
 
+type FakeSocket = {
+  listeners: Record<string, Set<unknown>>
+  webSocket: {close: jest.Mock}
+  emit: (eventName: string, payload?: unknown) => void
+}
+const getSocket = () => providerManager.getSocket() as unknown as FakeSocket
+
 const flushPromises = () => new Promise((resolve) => setImmediate(resolve))
 const closeWith = (provider: FakeProvider, reason: string) =>
   provider.emit('close', {event: {code: 1000, reason}})
@@ -98,6 +118,9 @@ afterEach(() => {
   Object.keys(providerManager.providers).forEach((documentName) => {
     providerManager.destroy(documentName)
   })
+  getSocket().listeners = {}
+  getSocket().webSocket.close.mockClear()
+  providerManager.socketViewerId = null
   jest.useRealTimers()
 })
 
@@ -180,6 +203,48 @@ test('a denied meeting stays detached when its card registers it again', () => {
   providerManager.unregister('meeting:3')
   providerManager.register('meeting:3')
   expect(provider.attach).toHaveBeenCalledTimes(1)
+  expect(provider.isAttached).toBe(false)
+})
+
+test('signing in reconnects the socket and gives each doc it denied one more try', () => {
+  const page = providerManager.register('page:7') as unknown as FakeProvider
+  const meeting = providerManager.register('meeting:3') as unknown as FakeProvider
+  page.failAuthentication('Unauthorized')
+  meeting.failAuthentication('Unauthorized')
+  providerManager.followViewer('user1')
+  expect(getSocket().webSocket.close).toHaveBeenCalledTimes(1)
+  expect(page.isAttached).toBe(false)
+  getSocket().emit('open')
+  expect(page.isAttached).toBe(true)
+  expect(meeting.isAttached).toBe(true)
+  expect(providerManager.getAuthenticationFailure('page:7')).toBeUndefined()
+})
+
+test('signing in as someone else reconnects the socket', () => {
+  providerManager.socketViewerId = 'user1'
+  providerManager.register('page:7')
+  providerManager.followViewer('user2')
+  expect(getSocket().webSocket.close).toHaveBeenCalledTimes(1)
+})
+
+test('a refreshed session for the same person keeps the socket', () => {
+  providerManager.socketViewerId = 'user1'
+  providerManager.register('page:7')
+  providerManager.followViewer('user1')
+  expect(getSocket().webSocket.close).not.toHaveBeenCalled()
+})
+
+test('signing out leaves the socket for the tab to tear down', () => {
+  providerManager.socketViewerId = 'user1'
+  providerManager.register('page:7')
+  providerManager.followViewer(null)
+  expect(getSocket().webSocket.close).not.toHaveBeenCalled()
+})
+
+test('an ordinary reconnect leaves a denied page alone', () => {
+  const provider = providerManager.register('page:7') as unknown as FakeProvider
+  provider.failAuthentication('Unauthorized')
+  getSocket().emit('open')
   expect(provider.isAttached).toBe(false)
 })
 

@@ -17,6 +17,8 @@ const detachDeniedDoc = (provider: HocuspocusProvider) => {
 
 class ProviderManager {
   socket: HocuspocusProviderWebsocket | undefined = undefined
+  // The socket signs its docs in as whoever the browser was signed in as when it connected
+  socketViewerId: string | null = Atmosphere.current?.authObj?.sub ?? null
   providers: Record<
     string,
     {
@@ -190,6 +192,23 @@ class ProviderManager {
     })
   }
 
+  // A sign-in, or a sign-in as someone else, reconnects the socket so its docs sign in as the new account,
+  // and each doc the old account was denied gets one more try. An ordinary reconnect retries none of them
+  followViewer(viewerId: string | null) {
+    if (viewerId === this.socketViewerId) return
+    this.socketViewerId = viewerId
+    const {socket} = this
+    if (!viewerId || !socket) return
+    const retryDeniedDocs = () => {
+      socket.off('open', retryDeniedDocs)
+      Object.entries(this.providers).forEach(([documentName, {provider}]) => {
+        if (!provider.isAttached) this.retryDeniedDoc(documentName)
+      })
+    }
+    socket.on('open', retryDeniedDocs)
+    socket.webSocket?.close()
+  }
+
   destroy(documentName: string) {
     const prevProviderEntry = this.providers[documentName!]
     if (!prevProviderEntry) return
@@ -211,3 +230,6 @@ class ProviderManager {
 
 export const providerManager = new ProviderManager()
 Atmosphere.closeHandlers.add(() => providerManager.close())
+Atmosphere.current?.eventEmitter.on('authChanged', () => {
+  providerManager.followViewer(Atmosphere.current?.authObj?.sub ?? null)
+})
