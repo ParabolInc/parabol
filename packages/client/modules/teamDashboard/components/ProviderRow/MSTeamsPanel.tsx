@@ -19,7 +19,7 @@ import AddIntegrationProviderMutation from '../../../../mutations/AddIntegration
 import UpdateIntegrationProviderMutation from '../../../../mutations/UpdateIntegrationProviderMutation'
 import {Button} from '../../../../ui/Button/Button'
 import Legitity from '../../../../validation/Legitity'
-import NotificationSettings from './NotificationSettings'
+import NotificationSettingsLink from './NotificationSettingsLink'
 
 interface Props {
   viewerRef: MSTeamsPanel_viewer$key
@@ -40,9 +40,6 @@ const MSTeamsPanel = (props: Props) => {
                   webhookUrl
                 }
               }
-              teamNotificationSettings {
-                ...NotificationSettings_settings
-              }
             }
           }
         }
@@ -53,7 +50,7 @@ const MSTeamsPanel = (props: Props) => {
   const {teamMember} = viewer
   const {integrations} = teamMember!
   const {msTeams} = integrations
-  const {teamNotificationSettings, auth} = msTeams
+  const {auth} = msTeams
   const activeProvider = auth?.provider
   const atmosphere = useAtmosphere()
 
@@ -175,7 +172,7 @@ const MSTeamsPanel = (props: Props) => {
         {fieldError && <StyledError>{fieldError}</StyledError>}
         {!fieldError && mutationError && <StyledError>{mutationError.message}</StyledError>}
       </form>
-      {teamNotificationSettings && <NotificationSettings settings={teamNotificationSettings} />}
+      {auth && <NotificationSettingsLink />}
     </div>
   )
 }

@@ -92,6 +92,7 @@ test('flagged people get Notifications after Activities, with the count the serv
   expect(links.map((link) => getAccessibleText(link))).toEqual([
     'My Settings',
     'Integrations',
+    'Notification Settings',
     'Sign Out',
     'Activities',
     'Notifications 7 unread',
@@ -106,6 +107,7 @@ test('while the viewer loads, flagged people get Notifications without a count',
   expect(links.map((link) => getAccessibleText(link))).toEqual([
     'My Settings',
     'Integrations',
+    'Notification Settings',
     'Sign Out',
     'Activities',
     'Notifications',
@@ -130,6 +132,7 @@ test('unflagged people see today’s nav', async () => {
   expect(links.map((link) => getAccessibleText(link))).toEqual([
     'My Settings',
     'Integrations',
+    'Notification Settings',
     'Sign Out',
     'Activities',
     'History',

@@ -5,6 +5,7 @@ import type {MyIntegrationsQuery} from '../../../../__generated__/MyIntegrations
 import useDocumentTitle from '../../../../hooks/useDocumentTitle'
 import UserSettingsWrapper from '../UserSettingsWrapper/UserSettingsWrapper'
 import AddIntegrationList from './AddIntegrationList'
+import ChatConnectionCards from './ChatConnectionCards'
 import {LOGIN_SERVICES} from './getLoginService'
 import IntegrationServiceCard from './IntegrationServiceCard'
 
@@ -76,6 +77,14 @@ const MyIntegrations = ({queryRef}: Props) => {
           name
           orgId
         }
+        notificationSettings {
+          connections {
+            service
+            connectionId
+            name
+            accountName
+          }
+        }
       }
     `,
     data.viewer
@@ -101,6 +110,7 @@ const MyIntegrations = ({queryRef}: Props) => {
             viewer={viewer}
           />
         ))}
+        <ChatConnectionCards connections={viewer.notificationSettings.connections} />
         <AddIntegrationList providers={unconnectedProviders} viewerTeams={viewer.teams} />
       </div>
     </UserSettingsWrapper>

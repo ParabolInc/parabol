@@ -19,7 +19,7 @@ import AddIntegrationMutation from '../../../../mutations/AddIntegrationMutation
 import AddIntegrationProviderMutation from '../../../../mutations/AddIntegrationProviderMutation'
 import UpdateIntegrationProviderMutation from '../../../../mutations/UpdateIntegrationProviderMutation'
 import Legitity from '../../../../validation/Legitity'
-import NotificationSettings from './NotificationSettings'
+import NotificationSettingsLink from './NotificationSettingsLink'
 
 interface Props {
   viewerRef: MattermostPanel_viewer$key
@@ -40,9 +40,6 @@ const MattermostPanel = (props: Props) => {
                   webhookUrl
                 }
               }
-              teamNotificationSettings {
-                ...NotificationSettings_settings
-              }
             }
           }
         }
@@ -53,7 +50,7 @@ const MattermostPanel = (props: Props) => {
   const {teamMember} = viewer
   const {integrations} = teamMember!
   const {mattermost} = integrations
-  const {teamNotificationSettings, auth} = mattermost
+  const {auth} = mattermost
   const activeProvider = auth?.provider
   const atmosphere = useAtmosphere()
 
@@ -178,7 +175,7 @@ const MattermostPanel = (props: Props) => {
         {fieldError && <StyledError>{fieldError}</StyledError>}
         {!fieldError && mutationError && <StyledError>{mutationError.message}</StyledError>}
       </form>
-      {teamNotificationSettings && <NotificationSettings settings={teamNotificationSettings} />}
+      {auth && <NotificationSettingsLink />}
     </div>
   )
 }

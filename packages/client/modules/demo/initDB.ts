@@ -1,4 +1,4 @@
-import type {SlackNotificationEventEnum} from '~/__generated__/SlackNotificationList_viewer.graphql'
+import type {SlackNotificationEventEnum} from '~/__generated__/SetSlackNotificationMutation.graphql'
 import {githubIntegrationMeta} from '../../integrations/github/shared/githubIntegrationMeta'
 import {gitlabIntegrationMeta} from '../../integrations/gitlab/shared/gitlabIntegrationMeta'
 import JiraProjectId from '../../integrations/jira/shared/JiraProjectId'

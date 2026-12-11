@@ -362,16 +362,6 @@ type User {
   overLimitCopy: String
 
   """
-  Whether the user should receive a meeting summary email
-  """
-  sendSummaryEmail: Boolean!
-
-  """
-  Whether the user should receive page invitation emails
-  """
-  sendPageInvitationEmail: Boolean!
-
-  """
   The user's preferred UI appearance (light, dark, or follow the OS)
   """
   theme: UserThemeEnum!

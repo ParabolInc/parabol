@@ -327,18 +327,6 @@ const User: ReqResolvers<'User'> = {
     )
   },
 
-  sendSummaryEmail: async ({id: userId}, _args, {dataLoader}) => {
-    const ways = await dataLoader
-      .get('notificationWays')
-      .load({userId, teamId: null, event: 'meetingEnd'})
-    return ways.includes('email')
-  },
-  sendPageInvitationEmail: async ({id: userId}, _args, {dataLoader}) => {
-    const ways = await dataLoader
-      .get('notificationWays')
-      .load({userId, teamId: null, event: 'PAGE_SHARED'})
-    return ways.includes('email')
-  },
   integrations: ({id: userId}, _args, {dataLoader}) => {
     return dataLoader.get('integrationsByUserId').load(userId)
   },

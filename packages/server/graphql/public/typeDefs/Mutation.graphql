@@ -1048,12 +1048,6 @@ type Mutation {
     @scope(name: TEAMS_WRITE)
 
   """
-  Update the default Slack channel where notifications are sent
-  """
-  setDefaultSlackChannel(slackChannelId: ID!, teamId: ID!): SetDefaultSlackChannelPayload!
-    @scope(name: TEAMS_WRITE)
-
-  """
   Focus a specific reflection prompt so all participants see it highlighted. Pass null to unfocus.
   """
   setPhaseFocus(
@@ -2339,16 +2333,6 @@ type Mutation {
     """
     templateId: ID!
   ): ToggleFavoriteTemplatePayload! @scope(name: TEMPLATES_WRITE)
-
-  """
-  Toggles the sendSummaryEmail value on the User object which determines whether summary emails are sent to the user
-  """
-  toggleSummaryEmail: ToggleSummaryEmailPayload! @scope(name: USERS_WRITE)
-
-  """
-  Toggles the sendPageInvitationEmail value on the User object which determines whether page invitation emails are sent to the user
-  """
-  togglePageInvitationEmail: TogglePageInvitationEmailPayload! @scope(name: USERS_WRITE)
 
   """
   Update the autoJoin value for a set of teams

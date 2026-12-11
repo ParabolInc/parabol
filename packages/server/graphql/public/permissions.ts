@@ -468,7 +468,6 @@ const permissionMap: PermissionMap<Resolvers> = {
       isUserViewer<'Mutation.revokeOAuthAPIGrant'>('args.grantId', 'oauthAPIGrants')
     ),
     selectTemplate: isTeamMember<'Mutation.selectTemplate'>('args.teamId'),
-    setDefaultSlackChannel: isTeamMember<'Mutation.setDefaultSlackChannel'>('args.teamId'),
     setJiraDisplayFieldIds: isTeamMember<'Mutation.setJiraDisplayFieldIds'>('args.teamId'),
     setMeetingMusic: isMeetingFacilitator<'Mutation.setMeetingMusic'>('args.meetingId'),
     setMeetingSettings: isTeamMember<'Mutation.setMeetingSettings'>(

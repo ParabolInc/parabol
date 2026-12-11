@@ -7,8 +7,8 @@ import useAtmosphere from '../../../../hooks/useAtmosphere'
 import useMutationProps, {type MenuMutationProps} from '../../../../hooks/useMutationProps'
 import {Providers} from '../../../../types/constEnums'
 import SlackClientManager from '../../../../utils/SlackClientManager'
+import NotificationSettingsLink from './NotificationSettingsLink'
 import ProviderRow from './ProviderRow'
-import SlackNotificationList from './SlackNotificationList'
 
 interface Props {
   teamId: string
@@ -53,14 +53,17 @@ const SlackProviderRow = (props: Props) => {
       providerDescription={Providers.SLACK_DESC}
       providerLogo={<SlackProviderLogo />}
     >
-      {isActive && <SlackNotificationList teamId={teamId} viewer={viewer} />}
+      {isActive && (
+        <div className='border-hairline border-t p-4'>
+          <NotificationSettingsLink />
+        </div>
+      )}
     </ProviderRow>
   )
 }
 
 graphql`
   fragment SlackProviderRowViewer on User {
-    ...SlackNotificationList_viewer
     teamMember(teamId: $teamId) {
       integrations {
         slack {

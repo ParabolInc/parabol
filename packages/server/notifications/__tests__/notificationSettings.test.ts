@@ -4,7 +4,6 @@ import getKysely from '../../postgres/getKysely'
 import {selectNotificationPreferences} from '../../postgres/select'
 import notificationEventWays from '../notificationEventWays'
 import setNotificationWay from '../setNotificationWay'
-import setNotificationWayOnEveryTeam from '../setNotificationWayOnEveryTeam'
 import upsertTeamNotificationChannel from '../upsertTeamNotificationChannel'
 
 const pg = getKysely()
@@ -99,18 +98,6 @@ test('a choice that matches what it would inherit is not stored', async () => {
 
   await setNotificationWay({userId, teamId: null, event: 'meetingStart', way: 'slack', isOn: true})
   expect(await readStoredPreferences()).toEqual([])
-})
-
-test('a switch that has no team also changes each team that has its own choice', async () => {
-  await setNotificationWay({userId, teamId, event: 'meetingEnd', way: 'slack', isOn: false})
-
-  await setNotificationWayOnEveryTeam(userId, 'meetingEnd', 'email', false)
-
-  expect(await readWays(null, 'meetingEnd')).not.toContain('email')
-  expect(await readWays(otherTeamId, 'meetingEnd')).not.toContain('email')
-  expect(await readWays(teamId, 'meetingEnd')).toEqual(
-    defaultMeetingEndWays.filter((way) => way !== 'email' && way !== 'slack')
-  )
 })
 
 test('a muted team sends nothing, while the user’s other teams are untouched', async () => {

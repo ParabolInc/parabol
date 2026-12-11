@@ -8,6 +8,9 @@ import myDashboardTimelineQuery, {
 import myIntegrationsQuery, {
   type MyIntegrationsQuery
 } from '../../__generated__/MyIntegrationsQuery.graphql'
+import myNotificationsQuery, {
+  type MyNotificationsQuery
+} from '../../__generated__/MyNotificationsQuery.graphql'
 import orgAuthenticationQuery, {
   type OrgAuthenticationQuery
 } from '../../__generated__/OrgAuthenticationQuery.graphql'
@@ -70,6 +73,19 @@ export const myIntegrationsRoute = createRoute({
     () =>
       import(
         /* webpackChunkName: 'MyIntegrationsRoute' */ '../../modules/userDashboard/components/MyIntegrations/MyIntegrationsRoute'
+      )
+  )
+})
+export const myNotificationsRoute = createRoute({
+  getParentRoute: () => meRoute,
+  path: 'notifications',
+  loader: async ({context: {queryRefs}}) => ({
+    queryRef: await queryRefs.load<MyNotificationsQuery>(myNotificationsQuery, {})
+  }),
+  component: lazyRouteComponent(
+    () =>
+      import(
+        /* webpackChunkName: 'MyNotificationsRoute' */ '../../modules/userDashboard/components/MyNotifications/MyNotificationsRoute'
       )
   )
 })

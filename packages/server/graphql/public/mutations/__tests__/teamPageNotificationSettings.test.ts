@@ -7,7 +7,6 @@ import TeamNotificationSettings from '../../types/TeamNotificationSettings'
 import loadSlackNotifications from '../helpers/loadSlackNotifications'
 import setWebhookNotificationEvent from '../helpers/setWebhookNotificationEvent'
 import setSlackNotification from '../setSlackNotification'
-import toggleSummaryEmail from '../toggleSummaryEmail'
 
 /* The team's Integrations page and the profile's email switch still work, now on the new notification store */
 const pg = getKysely()
@@ -176,23 +175,4 @@ test('a webhook’s event is turned off for everyone who turned the webhook on, 
   const webhookEvents = await readWebhookEvents()
   expect(webhookEvents).not.toContain('meetingEnd')
   expect(webhookEvents).toContain('meetingStart')
-})
-
-test('the summary email switch turns the email off and on for every team', async () => {
-  if (typeof toggleSummaryEmail !== 'function') throw new Error('resolver must be a function')
-  const readsSummaryEmail = async () => {
-    const {dataLoader} = makeContext()
-    const ways = await dataLoader
-      .get('notificationWays')
-      .load({userId, teamId, event: 'meetingEnd'})
-    dataLoader.dispose()
-    return ways.includes('email')
-  }
-  expect(await readsSummaryEmail()).toBe(true)
-
-  await toggleSummaryEmail({}, {}, makeContext(), info)
-  expect(await readsSummaryEmail()).toBe(false)
-
-  await toggleSummaryEmail({}, {}, makeContext(), info)
-  expect(await readsSummaryEmail()).toBe(true)
 })
