@@ -22,16 +22,16 @@ const joinTeam: MutationResolvers['joinTeam'] = async (_source, {teamId}, contex
     throw new GraphQLError('Team not found', {extensions: {code: 'NOT_FOUND'}})
   }
 
+  if (!team.isPublic) {
+    throw new GraphQLError('This team is not public', {extensions: {code: 'FORBIDDEN'}})
+  }
+
   const data = {teamId, teamMemberId}
 
   // a socket whose token predates the team offers to join it, so a member gets the team instead of joining twice
   if (teamMember?.isNotRemoved) {
     await addTeamToAuthToken(context, teamId)
     return data
-  }
-
-  if (!team.isPublic) {
-    throw new GraphQLError('This team is not public', {extensions: {code: 'FORBIDDEN'}})
   }
 
   await acceptTeamInvitationSafe(team, viewerId, dataLoader)

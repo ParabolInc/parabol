@@ -36,9 +36,7 @@ const toCookieHeader = (setCookie: string) => {
   return `__Host-Http-authToken=${token}`
 }
 
-test('Joining a public team over HTTP sets a cookie that is on the team', async () => {
-  const [owner, joiner] = await Promise.all([signUp(), signUp()])
-
+const addPublicTeam = async (owner: {cookie: string; orgId: string}): Promise<string> => {
   const publicTeam = await sendPublic({
     query: `
       mutation AddTeam($newTeam: NewTeamInput!) {
@@ -53,7 +51,23 @@ test('Joining a public team over HTTP sets a cookie that is on the team', async 
     cookie: owner.cookie
   })
   expect(publicTeam.errors).toBeUndefined()
-  const publicTeamId = publicTeam.data.addTeam.team.id
+  return publicTeam.data.addTeam.team.id
+}
+
+type TeamEventMessage = {
+  payload?: {data?: {teamSubscription?: {JoinTeamPayload?: {teamMember?: {userId: string}}}}}
+}
+
+const openStaleSocket = (cookie: string) =>
+  subscribeToNotifications(
+    getSocketToken(cookie),
+    'subscription JoinTeamNotifications { notificationSubscription { fieldName } }'
+  )
+
+test('Joining a public team over HTTP sets a cookie that is on the team', async () => {
+  const [owner, joiner] = await Promise.all([signUp(), signUp()])
+
+  const publicTeamId = await addPublicTeam(owner)
 
   const invited = await sendPublic({
     query: `
@@ -130,25 +144,8 @@ test('Nobody can join an archived public team', async () => {
 
 test('A lead who joins their team from a socket opened before they made it stays its lead', async () => {
   const owner = await signUp()
-  const notifications = await subscribeToNotifications(
-    getSocketToken(owner.cookie),
-    'subscription JoinTeamNotifications { notificationSubscription { fieldName } }'
-  )
-  const publicTeam = await sendPublic({
-    query: `
-      mutation AddTeam($newTeam: NewTeamInput!) {
-        addTeam(newTeam: $newTeam) {
-          team {
-            id
-          }
-        }
-      }
-    `,
-    variables: {newTeam: {name: 'Public team', orgId: owner.orgId, isPublic: true}},
-    cookie: owner.cookie
-  })
-  expect(publicTeam.errors).toBeUndefined()
-  const publicTeamId = publicTeam.data.addTeam.team.id
+  const notifications = await openStaleSocket(owner.cookie)
+  const publicTeamId = await addPublicTeam(owner)
 
   const joinResponse = await sendOverSocket(notifications, JOIN_TEAM_MUTATION, {
     teamId: publicTeamId
@@ -163,4 +160,42 @@ test('A lead who joins their team from a socket opened before they made it stays
     .where('id', '=', TeamMemberId.join(publicTeamId, owner.userId))
     .executeTakeFirstOrThrow()
   expect(ownerMembership).toEqual({isLead: true, isNotRemoved: true})
+})
+
+test('A lead who joins their team again from a stale socket tells no teammate they joined', async () => {
+  const [owner, teammate, latecomer] = await Promise.all([signUp(), signUp(), signUp()])
+  const ownerSocket = await openStaleSocket(owner.cookie)
+  const publicTeamId = await addPublicTeam(owner)
+  await getKysely()
+    .insertInto('OrganizationUser')
+    .values(
+      [teammate, latecomer].map(({userId}) => ({id: generateUID(), orgId: owner.orgId, userId}))
+    )
+    .execute()
+  const teammateJoin = await sendPublic({
+    query: JOIN_TEAM_MUTATION,
+    variables: {teamId: publicTeamId},
+    cookie: teammate.cookie
+  })
+  expect(teammateJoin.errors).toBeUndefined()
+  const teammateSocket = await subscribeToNotifications(
+    getSocketToken(teammateJoin.cookie),
+    'subscription JoinTeamEvents { teamSubscription { fieldName JoinTeamPayload { teamMember { userId } } } }'
+  )
+  const joinedUserIdOf = (message: TeamEventMessage) =>
+    message.payload?.data?.teamSubscription?.JoinTeamPayload?.teamMember?.userId
+
+  const ownerJoin = await sendOverSocket(ownerSocket, JOIN_TEAM_MUTATION, {teamId: publicTeamId})
+  ownerSocket.socket.close()
+  expect(ownerJoin.errors).toBeUndefined()
+  const latecomerJoin = await sendPublic({
+    query: JOIN_TEAM_MUTATION,
+    variables: {teamId: publicTeamId},
+    cookie: latecomer.cookie
+  })
+  expect(latecomerJoin.errors).toBeUndefined()
+  await teammateSocket.waitFor((message) => joinedUserIdOf(message) === latecomer.userId)
+  teammateSocket.socket.close()
+
+  expect(teammateSocket.messages.map(joinedUserIdOf).filter(Boolean)).toEqual([latecomer.userId])
 })
