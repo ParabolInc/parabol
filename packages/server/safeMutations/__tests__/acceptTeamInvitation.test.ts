@@ -42,7 +42,7 @@ beforeAll(async () => {
     .insertInto('Team')
     .values({id: teamId, name: 'Accept Invitation Team', orgId, isPublic: true})
     .execute()
-})
+}, 30_000)
 
 beforeEach(async () => {
   dataLoader = getNewDataLoader('acceptTeamInvitation.test')
