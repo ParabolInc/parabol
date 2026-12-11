@@ -1,25 +1,35 @@
 import invalidateRepoIntegrationsCache from '../../../integrations/invalidateRepoIntegrationsCache'
-import getKysely from '../../../postgres/getKysely'
+import removeIntegrations from '../../../postgres/queries/removeIntegrations'
+import {selectTeamMemberIntegrationAuth} from '../../../postgres/select'
 import type {Integrationproviderserviceenum} from '../../../postgres/types/pg'
 import {getUserId} from '../../../utils/authorization'
 import type {MutationResolvers} from '../resolverTypes'
 
 const removeTeamMemberIntegrationAuth: MutationResolvers['removeTeamMemberIntegrationAuth'] =
-  async (_source, {service, teamId}, context) => {
-    const {authToken} = context
+  async (_source, args, context) => {
+    const {teamId} = args
+    const service = args.service as Integrationproviderserviceenum
+    const {authToken, dataLoader} = context
     const viewerId = getUserId(authToken)
 
-    const pg = getKysely()
     // RESOLUTION
-    await pg
-      .updateTable('TeamMemberIntegrationAuth')
-      .set({isActive: false, meta: null, expiredAt: null})
-      .where('userId', '=', viewerId)
-      .where('teamId', '=', teamId)
-      .where('service', '=', service as Integrationproviderserviceenum)
-      .where('isActive', '=', true)
-      .execute()
-    await invalidateRepoIntegrationsCache(teamId, viewerId, service, 'removed')
+    const auth = await selectTeamMemberIntegrationAuth([teamId], [viewerId])
+      .where('service', '=', service)
+      .executeTakeFirst()
+    if (auth) {
+      await removeIntegrations([auth.id])
+      dataLoader.clearAll('integrations')
+    }
+    await Promise.all(
+      authToken.tms.map((viewerTeamId) =>
+        invalidateRepoIntegrationsCache(
+          viewerTeamId,
+          viewerId,
+          service,
+          viewerTeamId === teamId ? 'removed' : 'added'
+        )
+      )
+    )
 
     const data = {userId: viewerId, teamId, service}
     return data

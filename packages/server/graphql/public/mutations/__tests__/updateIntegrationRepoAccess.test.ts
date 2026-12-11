@@ -2,6 +2,7 @@ import type {GraphQLResolveInfo} from 'graphql'
 import type {AzureDevOpsProject} from '../../../../integrations/azureDevOps/fetchAvailableAzureDevOpsProjects'
 import invalidateRepoIntegrationsCache from '../../../../integrations/invalidateRepoIntegrationsCache'
 import pruneUnsharedPrevUsedRepoIntegrations from '../../../../integrations/pruneUnsharedPrevUsedRepoIntegrations'
+import upsertIntegrationRepoAccess from '../../../../postgres/queries/upsertIntegrationRepoAccess'
 import publish from '../../../../utils/publish'
 import type {GQLContext} from '../../../graphql'
 import type {IntegrationProviderServiceEnum} from '../../resolverTypes'
@@ -28,12 +29,10 @@ jest.mock('../../../../integrations/platform/registry', () => ({
   getServerIntegration: (service: string) => definitionsByService[service] ?? null
 }))
 
-jest.mock('../../../../postgres/getKysely', () => {
-  const where = jest.fn(() => ({execute: async () => undefined}))
-  const set = jest.fn(() => ({where}))
-  const updateTable = jest.fn(() => ({set}))
-  return {__esModule: true, default: () => ({updateTable}), updateTable, set, where}
-})
+jest.mock('../../../../postgres/queries/upsertIntegrationRepoAccess', () => ({
+  __esModule: true,
+  default: jest.fn()
+}))
 
 jest.mock('../../../../integrations/invalidateRepoIntegrationsCache', () => ({
   __esModule: true,
@@ -45,15 +44,7 @@ jest.mock('../../../../integrations/pruneUnsharedPrevUsedRepoIntegrations', () =
 }))
 jest.mock('../../../../utils/publish', () => ({__esModule: true, default: jest.fn()}))
 
-const {
-  updateTable,
-  set: setColumns,
-  where: whereRow
-} = jest.requireMock('../../../../postgres/getKysely') as {
-  updateTable: jest.Mock
-  set: jest.Mock<unknown, [{meta: string}]>
-  where: jest.Mock
-}
+const mockUpsertIntegrationRepoAccess = jest.mocked(upsertIntegrationRepoAccess)
 
 const ACME = 'dev.azure.com/acme'
 const WEB_PROJECT_ID = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d'
@@ -98,8 +89,8 @@ const shareEverything = (integrationRepoIds: string[] = []) =>
   run(integrationRepoIds, 'azureDevOps', 'all')
 
 const storedMeta = () => {
-  expect(setColumns).toHaveBeenCalledTimes(1)
-  return JSON.parse(setColumns.mock.calls[0]![0].meta)
+  expect(mockUpsertIntegrationRepoAccess).toHaveBeenCalledTimes(1)
+  return mockUpsertIntegrationRepoAccess.mock.calls[0]![2].toMeta()
 }
 
 describe('updateIntegrationRepoAccess', () => {
@@ -119,7 +110,7 @@ describe('updateIntegrationRepoAccess', () => {
       `${service} does not support choosing what to share`
     )
     expect(getAuthRow).not.toHaveBeenCalled()
-    expect(updateTable).not.toHaveBeenCalled()
+    expect(mockUpsertIntegrationRepoAccess).not.toHaveBeenCalled()
   })
 
   it('throws when the viewer has not connected the service on this team', async () => {
@@ -127,15 +118,14 @@ describe('updateIntegrationRepoAccess', () => {
     await expect(run([WEB_ID])).rejects.toThrow('Azure DevOps is not connected')
     expect(getAuthRow).toHaveBeenCalledWith(expect.objectContaining({teamId, userId: viewerId}))
     expect(fetchAvailableRepos).not.toHaveBeenCalled()
-    expect(updateTable).not.toHaveBeenCalled()
+    expect(mockUpsertIntegrationRepoAccess).not.toHaveBeenCalled()
   })
 
-  it('stores {repoAccess: all} when sharing everything, without asking the service', async () => {
+  it('stores {repoAccess: all} for this team when sharing everything, without asking the service', async () => {
     const res = await shareEverything()
 
     expect(storedMeta()).toEqual({repoAccess: 'all'})
-    expect(updateTable).toHaveBeenCalledWith('TeamMemberIntegrationAuth')
-    expect(whereRow).toHaveBeenCalledWith('id', '=', 7)
+    expect(mockUpsertIntegrationRepoAccess).toHaveBeenCalledWith(7, teamId, expect.anything())
     expect(fetchAvailableRepos).not.toHaveBeenCalled()
     expect(res).toEqual({
       integrationService: {
@@ -152,7 +142,7 @@ describe('updateIntegrationRepoAccess', () => {
     await expect(shareEverything([WEB_ID])).rejects.toThrow(
       'integrationRepoIds must be empty when sharing everything'
     )
-    expect(updateTable).not.toHaveBeenCalled()
+    expect(mockUpsertIntegrationRepoAccess).not.toHaveBeenCalled()
   })
 
   it('stores an empty selection for no ids, without asking the service', async () => {
@@ -184,7 +174,7 @@ describe('updateIntegrationRepoAccess', () => {
     await expect(run([WEB_ID, BILLING_ID])).rejects.toThrow(
       'Your Azure DevOps account cannot see everything you picked'
     )
-    expect(updateTable).not.toHaveBeenCalled()
+    expect(mockUpsertIntegrationRepoAccess).not.toHaveBeenCalled()
     expect(clearAuthLoader).not.toHaveBeenCalled()
     expect(invalidateRepoIntegrationsCache).not.toHaveBeenCalled()
     expect(publish).not.toHaveBeenCalled()
@@ -251,7 +241,7 @@ describe('updateIntegrationRepoAccess', () => {
       await expect(run([WEB_ID, API_ID])).rejects.toThrow(
         'Could not reach Azure DevOps: Azure DevOps took too long to respond'
       )
-      expect(updateTable).not.toHaveBeenCalled()
+      expect(mockUpsertIntegrationRepoAccess).not.toHaveBeenCalled()
       expect(publish).not.toHaveBeenCalled()
     }
   )
@@ -260,12 +250,12 @@ describe('updateIntegrationRepoAccess', () => {
     const tooManyIds = Array.from({length: 501}, (_, index) => `${ACME}:project-${index}`)
     await expect(run(tooManyIds)).rejects.toThrow('Share at most 500 at a time')
     expect(fetchAvailableRepos).not.toHaveBeenCalled()
-    expect(updateTable).not.toHaveBeenCalled()
+    expect(mockUpsertIntegrationRepoAccess).not.toHaveBeenCalled()
   })
 
   it('drops the cached auth row and repo list, then publishes the service to the viewer', async () => {
     await run([WEB_ID])
-    expect(clearAuthLoader).toHaveBeenCalledWith('teamMemberIntegrationAuths')
+    expect(clearAuthLoader).toHaveBeenCalledWith('integrations')
     expect(invalidateRepoIntegrationsCache).toHaveBeenCalledWith(
       teamId,
       viewerId,

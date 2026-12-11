@@ -2,7 +2,7 @@ jest.mock('@whatwg-node/fetch', () => ({
   ...jest.requireActual<typeof import('@whatwg-node/fetch')>('@whatwg-node/fetch'),
   fetch: jest.fn()
 }))
-jest.mock('../../../postgres/queries/deactivateTeamMemberIntegrationAuthFamily', () => ({
+jest.mock('../../../postgres/queries/expireIntegration', () => ({
   __esModule: true,
   default: jest.fn()
 }))

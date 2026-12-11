@@ -3,18 +3,20 @@ import getKysely from '../../postgres/getKysely'
 import type {ReportMeasureQuery} from '../reportMeasureTypes'
 import {isAnyOf, readingSteps, readReportRows} from '../reportQueries'
 
-// Slack keeps its own table. A disconnected integration is dated by its last update
+// A login counts on each of its user's teams. Slack keeps its own table. A disconnected integration is dated by its last update
 const selectConnections = () =>
   getKysely()
-    .selectFrom('TeamMemberIntegrationAuth')
+    .selectFrom('Integration')
+    .innerJoin('TeamMember', 'TeamMember.userId', 'Integration.userId')
     .select(({cast}) => [
-      'userId',
-      'teamId',
-      cast<string>('service', 'text').as('service'),
-      'createdAt',
-      'isActive',
-      'updatedAt'
+      'Integration.userId',
+      'TeamMember.teamId',
+      cast<string>('Integration.service', 'text').as('service'),
+      'Integration.createdAt',
+      'Integration.isActive',
+      'Integration.updatedAt'
     ])
+    .where('TeamMember.isNotRemoved', '=', true)
     .unionAll(
       getKysely()
         .selectFrom('SlackAuth')

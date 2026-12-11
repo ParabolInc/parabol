@@ -77,7 +77,7 @@ export interface RepoListCapability<TRepo extends ServiceRepo> {
 
 /**
  * The viewer limits which of their repos/projects a team reaches through their connection.
- * The choice lives in TeamMemberIntegrationAuth.meta as a RepoAccessMeta, and every capability of the service must honor it
+ * The choice lives in IntegrationRepoAccess.meta as a RepoAccessMeta, one per login and team, and every capability of the service must honor it
  */
 export interface RepoAccessCapability<TRepo extends ServiceRepo> {
   /** Every repo/project the viewer's account can see, shared or not. Only the access picker may show these */

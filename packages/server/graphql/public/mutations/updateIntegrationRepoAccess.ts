@@ -5,7 +5,7 @@ import RepoAccess from '../../../integrations/platform/RepoAccess'
 import {getServerIntegration} from '../../../integrations/platform/registry'
 import type {ServerIntegrationDefinition} from '../../../integrations/platform/ServerIntegrationDefinition'
 import pruneUnsharedPrevUsedRepoIntegrations from '../../../integrations/pruneUnsharedPrevUsedRepoIntegrations'
-import getKysely from '../../../postgres/getKysely'
+import upsertIntegrationRepoAccess from '../../../postgres/queries/upsertIntegrationRepoAccess'
 import {getUserId} from '../../../utils/authorization'
 import publish from '../../../utils/publish'
 import type {MutationResolvers} from '../resolverTypes'
@@ -74,12 +74,8 @@ const updateIntegrationRepoAccess: MutationResolvers['updateIntegrationRepoAcces
   const access = await getAccess()
 
   // RESOLUTION
-  await getKysely()
-    .updateTable('TeamMemberIntegrationAuth')
-    .set({meta: JSON.stringify(access.toMeta())})
-    .where('id', '=', auth.id)
-    .execute()
-  dataLoader.clearAll('teamMemberIntegrationAuths')
+  await upsertIntegrationRepoAccess(auth.id, teamId, access)
+  dataLoader.clearAll('integrations')
   await invalidateRepoIntegrationsCache(teamId, viewerId, definition.service, 'added')
   await pruneUnsharedPrevUsedRepoIntegrations(teamId, viewerId, definition.service, access)
 

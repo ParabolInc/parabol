@@ -1,0 +1,103 @@
+import type {Transaction} from 'kysely'
+import type {TIntegrationProvider} from '../types/IntegrationProvider'
+import type {DB, JsonObject} from '../types/pg'
+
+interface IntegrationLogin {
+  userId: string
+  provider: Pick<TIntegrationProvider, 'id' | 'service' | 'scope' | 'authStrategy' | 'orgId'>
+  /** The team the user connected from. A webhook is only ever turned on for this team */
+  teamId: string
+  providerUserId: string | null
+  meta: JsonObject | null
+  tokens?: {
+    accessToken: string
+    refreshToken?: string | null
+    accessTokenSecret?: string
+    scopes?: string
+    expiresAt?: Date | null
+  }
+}
+
+/**
+ * Saves a login once per user and provider account. A user's first login for a service becomes their default,
+ * which works on every team. Any other login is put to use where it was connected: the provider's own team or
+ * organization, else the team the user connected from. An expired login that is connected again gets its places back
+ */
+const upsertIntegration = async (trx: Transaction<DB>, login: IntegrationLogin) => {
+  const {userId, provider, teamId, providerUserId, meta, tokens} = login
+  const {id: providerId, service, scope, authStrategy} = provider
+  const isWebhook = authStrategy === 'webhook' || authStrategy === 'sharedSecret'
+  // a login saved before its account id was recorded can only be this account
+  const savedIntegration = await trx
+    .selectFrom('Integration')
+    .select(['id', 'isDefault', 'isActive', 'expiredAt'])
+    .where('userId', '=', userId)
+    .where('providerId', '=', providerId)
+    .where(({eb, or}) =>
+      or([eb('providerUserId', 'is', null), eb('providerUserId', '=', providerUserId)])
+    )
+    .orderBy('providerUserId', (ob) => ob.asc().nullsLast())
+    .forUpdate()
+    .executeTakeFirst()
+  const otherDefault = await trx
+    .selectFrom('Integration')
+    .select('id')
+    .where('userId', '=', userId)
+    .where('service', '=', service)
+    .where('isActive', '=', true)
+    .where('isDefault', '=', true)
+    .$if(!!savedIntegration, (qb) => qb.where('id', '!=', savedIntegration!.id))
+    .executeTakeFirst()
+  const canBeDefault = scope === 'global' && !isWebhook && !otherDefault
+  // a login the user removed starts over, while one that is connected or expired keeps the role it had
+  const hasRole = savedIntegration && (savedIntegration.isActive || savedIntegration.expiredAt)
+  const isDefault = hasRole ? savedIntegration.isDefault && canBeDefault : canBeDefault
+  const connection = {
+    ...tokens,
+    providerUserId,
+    isDefault,
+    ...(meta !== null && {meta})
+  }
+  const integration = savedIntegration
+    ? await trx
+        .updateTable('Integration')
+        .set({...connection, isActive: true, expiredAt: null})
+        .where('id', '=', savedIntegration.id)
+        .returning('id')
+        .executeTakeFirstOrThrow()
+    : await trx
+        .insertInto('Integration')
+        .values({...connection, userId, providerId, service})
+        .returning('id')
+        .executeTakeFirstOrThrow()
+  if (isDefault) {
+    // an expired login that was the default gives the role up for good
+    await trx
+      .updateTable('Integration')
+      .set({isDefault: false})
+      .where('userId', '=', userId)
+      .where('service', '=', service)
+      .where('isDefault', '=', true)
+      .where('id', '!=', integration.id)
+      .execute()
+    return integration.id
+  }
+  const isOrgWide = scope === 'org' && !isWebhook
+  await trx
+    .insertInto('IntegrationAssignment')
+    .values({
+      integrationId: integration.id,
+      userId,
+      service,
+      ...(isOrgWide ? {orgId: provider.orgId} : {teamId})
+    })
+    .onConflict((oc) =>
+      oc
+        .columns(['userId', 'service', isOrgWide ? 'orgId' : 'teamId'])
+        .doUpdateSet({integrationId: integration.id})
+    )
+    .execute()
+  return integration.id
+}
+
+export default upsertIntegration

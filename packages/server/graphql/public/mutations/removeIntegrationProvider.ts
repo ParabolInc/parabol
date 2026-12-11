@@ -62,7 +62,7 @@ const removeIntegrationProvider: MutationResolvers['removeIntegrationProvider'] 
   await getKysely()
     .with('removedTokens', (eb) =>
       eb
-        .updateTable('TeamMemberIntegrationAuth')
+        .updateTable('Integration')
         .set({isActive: false})
         .where('providerId', '=', providerDbId)
         .where('isActive', '=', true)

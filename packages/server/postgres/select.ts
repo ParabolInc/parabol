@@ -54,22 +54,96 @@ type TeamMemberIntegrationAuthByService = {
   }
 }[Integrationproviderserviceenum]
 
-export const selectTeamMemberIntegrationAuth = () => {
+export const selectIntegration = () => {
+  return getKysely().selectFrom('Integration').selectAll()
+}
+
+/** The login each user works with on each team: the one they assigned to the team, else to its organization, else their default.
+ * A team's own or its organization's provider only serves that team or organization. A login whose grant expired keeps its
+ * places, so a team stays without a login until it is reconnected, where meta is the team's repo choice when the service has one */
+export const selectTeamMemberIntegrationAuth = (
+  teamIds: readonly string[],
+  userIds: readonly string[]
+) => {
   return getKysely()
-    .selectFrom('TeamMemberIntegrationAuth')
+    .selectFrom((qb) =>
+      qb
+        .selectFrom('Integration')
+        .innerJoin('Team', (join) => join.on('Team.id', 'in', teamIds))
+        .innerJoin('IntegrationProvider', 'IntegrationProvider.id', 'Integration.providerId')
+        .leftJoin('IntegrationAssignment', (join) =>
+          join
+            .onRef('IntegrationAssignment.integrationId', '=', 'Integration.id')
+            .on(({eb, or, ref}) =>
+              or([
+                eb('IntegrationAssignment.teamId', '=', ref('Team.id')),
+                eb('IntegrationAssignment.orgId', '=', ref('Team.orgId'))
+              ])
+            )
+        )
+        .leftJoin('IntegrationRepoAccess', (join) =>
+          join
+            .onRef('IntegrationRepoAccess.integrationId', '=', 'Integration.id')
+            .onRef('IntegrationRepoAccess.teamId', '=', 'Team.id')
+        )
+        .distinctOn(['Integration.userId', 'Integration.service', 'Team.id'])
+        .select(({fn}) => [
+          'Integration.id',
+          'Integration.createdAt',
+          'Integration.updatedAt',
+          'Integration.userId',
+          'Team.id as teamId',
+          'Integration.providerId',
+          'Integration.service',
+          'Integration.providerUserId',
+          'Integration.accountName',
+          'Integration.isDefault',
+          'Integration.isActive',
+          'Integration.accessToken',
+          'Integration.refreshToken',
+          'Integration.accessTokenSecret',
+          'Integration.scopes',
+          'Integration.expiresAt',
+          'Integration.expiredAt',
+          fn.coalesce('IntegrationRepoAccess.meta', 'Integration.meta').as('meta')
+        ])
+        .where('Integration.userId', 'in', userIds)
+        .where(({eb, or}) =>
+          or([eb('Integration.isActive', '=', true), eb('Integration.expiredAt', 'is not', null)])
+        )
+        .where(({eb, or, ref}) =>
+          or([
+            eb('IntegrationProvider.scope', '=', 'global'),
+            eb('IntegrationProvider.orgId', '=', ref('Team.orgId')),
+            eb('IntegrationProvider.teamId', '=', ref('Team.id'))
+          ])
+        )
+        .where(({eb, or}) =>
+          or([
+            eb('Integration.isDefault', '=', true),
+            eb('IntegrationAssignment.integrationId', 'is not', null)
+          ])
+        )
+        .orderBy('Integration.userId')
+        .orderBy('Integration.service')
+        .orderBy('Team.id')
+        .orderBy('IntegrationAssignment.teamId', (ob) => ob.asc().nullsLast())
+        .orderBy('IntegrationAssignment.orgId', (ob) => ob.asc().nullsLast())
+        .orderBy('Integration.isActive', 'desc')
+        .as('TeamMemberIntegrationAuth')
+    )
     .selectAll()
     .$narrowType<TeamMemberIntegrationAuthByService>()
 }
 
-export const selectAtlassianAuth = () => {
-  return getKysely()
-    .selectFrom('TeamMemberIntegrationAuth')
-    .selectAll()
+export const selectAtlassianAuth = (teamIds: readonly string[], userIds: readonly string[]) => {
+  return selectTeamMemberIntegrationAuth(teamIds, userIds)
     .select([
       sql<string>`coalesce("scopes", '')`.as('scope'),
       sql<string[]>`coalesce("meta" -> 'cloudIds', '[]'::jsonb)`.as('cloudIds')
     ])
     .where('service', '=', 'jira')
+    .where('isActive', '=', true)
     .where('accessToken', 'is not', null)
     .where('refreshToken', 'is not', null)
     .where('providerUserId', 'is not', null)
@@ -82,15 +156,14 @@ export const selectAtlassianAuth = () => {
     }>()
 }
 
-export const selectGitHubAuth = () => {
-  return getKysely()
-    .selectFrom('TeamMemberIntegrationAuth')
-    .selectAll()
+export const selectGitHubAuth = (teamIds: readonly string[], userIds: readonly string[]) => {
+  return selectTeamMemberIntegrationAuth(teamIds, userIds)
     .select(({ref}) => [
       ref('providerUserId').as('login'),
       sql<string>`coalesce("scopes", '')`.as('scope')
     ])
     .where('service', '=', 'github')
+    .where('isActive', '=', true)
     .where('accessToken', 'is not', null)
     .where('providerUserId', 'is not', null)
     .$narrowType<{

@@ -6,6 +6,7 @@ import {
   selectAgendaItems,
   selectComments,
   selectDiscussion,
+  selectIntegration,
   selectIntegrationSearchQuery,
   selectMassInvitations,
   selectMeetingMembers,
@@ -210,12 +211,8 @@ export const notifications = primaryKeyLoaderMaker((ids: readonly string[]) => {
   return selectNotifications().where('id', 'in', ids).execute()
 })
 
-export const teamMemberIntegrationAuths = primaryKeyLoaderMaker((ids: readonly number[]) => {
-  return getKysely()
-    .selectFrom('TeamMemberIntegrationAuth')
-    .selectAll()
-    .where('id', 'in', ids)
-    .execute()
+export const integrations = primaryKeyLoaderMaker((ids: readonly number[]) => {
+  return selectIntegration().where('id', 'in', ids).execute()
 })
 
 export const teamNotificationSettings = primaryKeyLoaderMaker((ids: readonly number[]) => {

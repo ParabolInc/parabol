@@ -100,8 +100,8 @@ const saveProviderAndLogin = async (provider: Provider) => {
   const providerId = await saveProvider(provider)
   const {service} = provider
   await pg
-    .insertInto('TeamMemberIntegrationAuth')
-    .values({userId: memberId, teamId, providerId, service, accessToken: 'token'})
+    .insertInto('Integration')
+    .values({userId: memberId, providerId, service, accessToken: 'token'})
     .execute()
   return providerId
 }
@@ -115,7 +115,7 @@ const readProvider = (providerId: number) =>
 
 const readLogins = (providerId: number) =>
   pg
-    .selectFrom('TeamMemberIntegrationAuth')
+    .selectFrom('Integration')
     .select(['isActive', 'expiredAt'])
     .where('providerId', '=', providerId)
     .execute()
@@ -239,14 +239,8 @@ describe('changing the server', () => {
         .forShare()
         .execute()
       await trx
-        .insertInto('TeamMemberIntegrationAuth')
-        .values({
-          userId: memberId,
-          teamId,
-          providerId,
-          service: 'gitlab',
-          accessToken: 'token'
-        })
+        .insertInto('Integration')
+        .values({userId: memberId, providerId, service: 'gitlab', accessToken: 'token'})
         .execute()
       serverChange = update(member, providerId, {oAuth2ProviderMetadataInput: newServer})
       await waitUntilBlocking(trx)

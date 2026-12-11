@@ -11,7 +11,7 @@ import type {OAuth2TokenResponse} from '../../../integrations/OAuth2Manager'
 import createOAuth2Manager from '../../../integrations/platform/createOAuth2Manager'
 import toExpiresAt from '../../../integrations/platform/toExpiresAt'
 import getKysely from '../../../postgres/getKysely'
-import syncTeamMemberIntegrationAuthTokens from '../../../postgres/queries/syncTeamMemberIntegrationAuthTokens'
+import upsertIntegration from '../../../postgres/queries/upsertIntegration'
 import type {JsonObject} from '../../../postgres/types/pg'
 import {getUserId} from '../../../utils/authorization'
 import publish from '../../../utils/publish'
@@ -118,7 +118,7 @@ const addTeamMemberIntegrationAuth: MutationResolvers['addTeamMemberIntegrationA
   }
 
   // RESOLUTION
-  const auth = await pg.transaction().execute(async (trx) => {
+  await pg.transaction().execute(async (trx) => {
     // the lock lasts until the login is saved, so a server change either fails this check or deactivates the login
     const currentProvider = await trx
       .selectFrom('IntegrationProvider')
@@ -131,50 +131,15 @@ const addTeamMemberIntegrationAuth: MutationResolvers['addTeamMemberIntegrationA
         extensions: {code: 'CONFLICT'}
       })
     }
-    return trx
-      .insertInto('TeamMemberIntegrationAuth')
-      .values({
-        ...tokenMetadata,
-        providerId: providerDbId,
-        service: providerService,
-        teamId,
-        userId: viewerId,
-        ...(providerUserId !== null && {providerUserId}),
-        ...(meta !== null && {meta})
-      })
-      .onConflict((oc) =>
-        oc.columns(['userId', 'teamId', 'service']).doUpdateSet({
-          ...tokenMetadata,
-          providerId: providerDbId,
-          isActive: true,
-          expiredAt: null,
-          ...(providerUserId !== null && {providerUserId}),
-          ...(meta !== null && {meta})
-        })
-      )
-      .returning('id')
-      .executeTakeFirst()
-  })
-  const authId = auth?.id
-  if (!authId) {
-    throw new GraphQLError('Failed to insert TeamMemberIntegrationAuth', {
-      extensions: {code: 'INTERNAL_SERVER_ERROR'}
-    })
-  }
-
-  if (providerUserId !== null && tokenMetadata && 'refreshToken' in tokenMetadata) {
-    const {accessToken, refreshToken, scopes, expiresAt} = tokenMetadata
-    await syncTeamMemberIntegrationAuthTokens({
+    return upsertIntegration(trx, {
       userId: viewerId,
+      provider: integrationProvider,
       teamId,
-      providerId: providerDbId,
       providerUserId,
-      accessToken,
-      refreshToken: refreshToken ?? null,
-      scopes,
-      expiresAt: expiresAt ?? null
+      meta,
+      tokens: tokenMetadata
     })
-  }
+  })
 
   if (providerService === 'msTeams' || providerService === 'mattermost') {
     await pg
@@ -189,7 +154,11 @@ const addTeamMemberIntegrationAuth: MutationResolvers['addTeamMemberIntegrationA
       .execute()
   }
 
-  await invalidateRepoIntegrationsCache(teamId, viewerId, providerService, 'added')
+  await Promise.all(
+    authToken.tms.map((viewerTeamId) =>
+      invalidateRepoIntegrationsCache(viewerTeamId, viewerId, providerService, 'added')
+    )
+  )
 
   const data = {userId: viewerId, teamId, service: providerService}
   publish(

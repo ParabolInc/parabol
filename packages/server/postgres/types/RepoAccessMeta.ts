@@ -5,7 +5,7 @@ export interface RepoAccessGrant {
   name: string
 }
 
-/** What a service with the repoAccess capability stores in TeamMemberIntegrationAuth.meta. A null meta is a connection that has not chosen yet, and reaches nothing */
+/** What a service with the repoAccess capability stores in IntegrationRepoAccess.meta for each team. A team without one has not chosen yet, and reaches nothing */
 export type RepoAccessMeta =
   | {repoAccess: 'all'}
   | {repoAccess: 'selected'; repos: RepoAccessGrant[]}

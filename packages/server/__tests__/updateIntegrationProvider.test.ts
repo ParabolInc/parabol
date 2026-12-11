@@ -142,15 +142,19 @@ test('Updating a removed provider is refused and leaves it untouched', async () 
 test('Changing the server disconnects a connected user without asking them to reconnect', async () => {
   const {userId, teamId, cookie} = await signUp()
   const providerId = await addGitLabProvider(teamId, cookie)
-  await getKysely()
-    .insertInto('TeamMemberIntegrationAuth')
+  const {id: integrationId} = await getKysely()
+    .insertInto('Integration')
     .values({
       userId,
-      teamId,
       providerId: IntegrationProviderId.split(providerId),
       service: 'gitlab',
       accessToken: 'test-token'
     })
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  await getKysely()
+    .insertInto('IntegrationAssignment')
+    .values({integrationId, userId, service: 'gitlab', teamId})
     .execute()
   const loadGitLabService = async () => {
     const res = await sendPublic({

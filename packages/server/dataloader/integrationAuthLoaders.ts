@@ -95,21 +95,17 @@ export const teamMemberIntegrationAuthsByServiceTeamAndUserId = (
   parent: RootDataLoader,
   dependsOn: RegisterDependsOn
 ) => {
-  dependsOn('teamMemberIntegrationAuths')
+  dependsOn('integrations')
   return new DataLoader<
     TeamMemberIntegrationAuthServiceTeamUserKey,
     TeamMemberIntegrationAuth | null,
     string
   >(
     async (keys) => {
-      const results = await selectTeamMemberIntegrationAuth()
-        .where(({eb, refTuple, tuple}) =>
-          eb(
-            refTuple('teamId', 'userId', 'service'),
-            'in',
-            keys.map((key) => tuple(key.teamId, key.userId, key.service))
-          )
-        )
+      const results = await selectTeamMemberIntegrationAuth(
+        keys.map(({teamId}) => teamId),
+        keys.map(({userId}) => userId)
+      )
         .where('isActive', '=', true)
         .execute()
       return keys.map(
@@ -127,25 +123,19 @@ export const teamMemberIntegrationAuthsByServiceTeamAndUserId = (
   )
 }
 
+/** When the login a user works with on a team lost its grant, or null while it works or they have none */
 export const integrationAuthExpiredAtByServiceTeamAndUserId = (
   parent: RootDataLoader,
   dependsOn: RegisterDependsOn
 ) => {
-  dependsOn('teamMemberIntegrationAuths')
+  dependsOn('integrations')
   return new DataLoader<TeamMemberIntegrationAuthServiceTeamUserKey, Date | null, string>(
     async (keys) => {
-      const results = await getKysely()
-        .selectFrom('TeamMemberIntegrationAuth')
-        .select(['teamId', 'userId', 'service', 'expiredAt'])
-        .where(({eb, refTuple, tuple}) =>
-          eb(
-            refTuple('teamId', 'userId', 'service'),
-            'in',
-            keys.map((key) => tuple(key.teamId, key.userId, key.service))
-          )
-        )
+      const results = await selectTeamMemberIntegrationAuth(
+        keys.map(({teamId}) => teamId),
+        keys.map(({userId}) => userId)
+      )
         .where('isActive', '=', false)
-        .where('expiredAt', 'is not', null)
         .execute()
       return keys.map(
         (key) =>
@@ -209,29 +199,37 @@ export const slackNotificationsByTeamIdAndEvent = (parent: RootDataLoader) => {
   })
 }
 
+/** The logins assigned to a team itself, which is how a webhook is turned on for one team */
 export const teamMemberIntegrationAuthsByTeamIdAndService = (parent: RootDataLoader) => {
   return new DataLoader<
     {teamId: string; service: Integrationproviderserviceenum},
-    TeamMemberIntegrationAuth[],
+    {providerId: number; userId: string}[],
     string
   >(
     async (keys) => {
-      const pg = getKysely()
-      const res = (await pg
-        .selectFrom('TeamMemberIntegrationAuth')
-        .selectAll()
+      const assignedIntegrations = await getKysely()
+        .selectFrom('IntegrationAssignment')
+        .innerJoin('Integration', 'Integration.id', 'IntegrationAssignment.integrationId')
+        .select([
+          'IntegrationAssignment.teamId',
+          'Integration.service',
+          'Integration.providerId',
+          'Integration.userId'
+        ])
         .where(({eb, refTuple, tuple}) =>
           eb(
-            refTuple('teamId', 'service'),
+            refTuple('IntegrationAssignment.teamId', 'Integration.service'),
             'in',
             keys.map(({teamId, service}) => tuple(teamId, service))
           )
         )
-        .where('isActive', '=', true)
-        .execute()) as unknown as TeamMemberIntegrationAuth[]
+        .where('Integration.isActive', '=', true)
+        .execute()
 
       return keys.map((key) =>
-        res.filter(({teamId, service}) => teamId === key.teamId && service === key.service)
+        assignedIntegrations.filter(
+          ({teamId, service}) => teamId === key.teamId && service === key.service
+        )
       )
     },
     {

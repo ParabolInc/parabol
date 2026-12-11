@@ -4,7 +4,7 @@ import type {TeamMemberIntegrationAuthOAuth2Resolvers} from '../resolverTypes'
 
 const TeamMemberIntegrationAuthOAuth2: TeamMemberIntegrationAuthOAuth2Resolvers = {
   __isTypeOf: ({accessToken, accessTokenSecret}) => !!accessToken && !accessTokenSecret,
-  id: ({id}) => TeamMemberIntegrationAuthId.join(id),
+  id: ({id, teamId}) => TeamMemberIntegrationAuthId.join(id, teamId),
   providerId: ({providerId}) => IntegrationProviderId.join(providerId),
   provider: async ({providerId}, _args, {dataLoader}) => {
     return dataLoader.get('integrationProviders').loadNonNull(providerId)

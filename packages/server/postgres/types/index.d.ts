@@ -242,7 +242,7 @@ export type IntegrationSearchQuery = ExtractTypeFromQueryBuilderSelect<
 
 export type JiraAuthMeta = {cloudIds: string[]}
 
-/** Services that persist something in TeamMemberIntegrationAuth.meta and its shape; services absent here have meta: null.
+/** What a service's login carries as meta on a team, from Integration.meta or the team's IntegrationRepoAccess.meta; services absent here have meta: null.
  * This map is the only place to extend when a new integration stores auth meta. */
 export type IntegrationAuthMetaByService = {
   jira: JiraAuthMeta

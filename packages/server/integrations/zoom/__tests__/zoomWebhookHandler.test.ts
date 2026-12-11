@@ -178,6 +178,7 @@ describe('zoomWebhookHandler', () => {
   describe('transcript download_url', () => {
     const pg = {
       selectFrom: jest.fn().mockReturnThis(),
+      innerJoin: jest.fn().mockReturnThis(),
       select: jest.fn().mockReturnThis(),
       where: jest.fn().mockReturnThis(),
       execute: jest.fn().mockResolvedValue([])
@@ -207,7 +208,7 @@ describe('zoomWebhookHandler', () => {
       const reply = await send(signedHeaders(body), [body])
       await waitForDispatch()
       expect(reply.status).toBe('200 OK')
-      expect(pg.selectFrom).toHaveBeenCalledWith('TeamMemberIntegrationAuth')
+      expect(pg.selectFrom).toHaveBeenCalledWith('Integration')
     })
   })
 

@@ -7,11 +7,13 @@ const FIRST_CHECK_DELAY = ms('2m')
 export const scheduleMeetTranscriptJob = async (meetingId: string, teamId: string) => {
   const pg = getKysely()
   const isConnected = await pg
-    .selectFrom('TeamMemberIntegrationAuth')
-    .select('userId')
-    .where('service', '=', 'gmeet')
-    .where('teamId', '=', teamId)
-    .where('isActive', '=', true)
+    .selectFrom('Integration')
+    .innerJoin('TeamMember', 'TeamMember.userId', 'Integration.userId')
+    .select('Integration.userId')
+    .where('Integration.service', '=', 'gmeet')
+    .where('Integration.isActive', '=', true)
+    .where('TeamMember.teamId', '=', teamId)
+    .where('TeamMember.isNotRemoved', '=', true)
     .limit(1)
     .executeTakeFirst()
   if (!isConnected) return

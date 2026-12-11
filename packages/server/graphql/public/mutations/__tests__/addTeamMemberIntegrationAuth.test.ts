@@ -59,10 +59,20 @@ const connect = async () => {
 
 const readLogins = () =>
   pg
-    .selectFrom('TeamMemberIntegrationAuth')
+    .selectFrom('Integration')
     .select(['userId', 'accessToken', 'isActive'])
     .where('providerId', '=', providerId)
     .execute()
+
+const readAssignedTeamIds = async () => {
+  const assignments = await pg
+    .selectFrom('IntegrationAssignment')
+    .innerJoin('Integration', 'Integration.id', 'IntegrationAssignment.integrationId')
+    .select('IntegrationAssignment.teamId')
+    .where('Integration.providerId', '=', providerId)
+    .execute()
+  return assignments.map((assignment) => assignment.teamId)
+}
 
 const serverChangedError = expect.objectContaining({
   message: 'The server for this integration changed. Please connect again',
@@ -103,12 +113,14 @@ test('connecting saves the login, and connecting again after a sign-out reactiva
   const activeLogins = [{userId, accessToken: 'token', isActive: true}]
   await connect()
   expect(await readLogins()).toEqual(activeLogins)
+  expect(await readAssignedTeamIds()).toEqual([teamId])
 
   await upsertIntegrationProvider({...provider, serverBaseUrl: newServerBaseUrl})
   expect(await readLogins()).toEqual([{userId, accessToken: 'token', isActive: false}])
 
   await connect()
   expect(await readLogins()).toEqual(activeLogins)
+  expect(await readAssignedTeamIds()).toEqual([teamId])
 })
 
 test.each(['mattermost', 'msTeams'] as const)(
@@ -125,6 +137,7 @@ test.each(['mattermost', 'msTeams'] as const)(
     await connect()
 
     expect(await readLogins()).toEqual([{userId, accessToken: null, isActive: true}])
+    expect(await readAssignedTeamIds()).toEqual([teamId])
   }
 )
 

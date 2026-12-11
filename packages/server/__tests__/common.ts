@@ -532,7 +532,6 @@ export const addTeammate = async (teamId: string) => {
 
 export const connectIntegration = async (
   userId: string,
-  teamId: string,
   provider: {service: Integrationproviderserviceenum; serverBaseUrl: string}
 ) => {
   const {service, serverBaseUrl} = provider
@@ -560,13 +559,12 @@ export const connectIntegration = async (
         .executeTakeFirstOrThrow()
     ).id
   await pg
-    .insertInto('TeamMemberIntegrationAuth')
+    .insertInto('Integration')
     .values({
       userId,
-      teamId,
       providerId,
       service,
-      isActive: true,
+      isDefault: true,
       accessToken: 'test-token',
       providerUserId: `${service}-${userId}`
     })
