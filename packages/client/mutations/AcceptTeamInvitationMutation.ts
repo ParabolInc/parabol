@@ -44,8 +44,7 @@ graphql`
   fragment AcceptTeamInvitationMutation_notification on AcceptTeamInvitationPayload {
     # this is just for the user that accepted the invitation
     team {
-      ...DashNavListTeam
-      ...MeetingsDashActiveMeetings
+      ...ViewerTeamsFrag_team
       id
       name
       activeMeetings {
@@ -63,15 +62,6 @@ graphql`
         picture
         tier
         billingTier
-      }
-      ...PublicTeamsFrag_team
-      membersByName: teamMembers(sortBy: "preferredName") {
-        id
-        userId
-        user {
-          id
-          preferredName
-        }
       }
     }
     meeting {

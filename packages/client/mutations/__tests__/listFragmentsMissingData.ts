@@ -1,4 +1,4 @@
-import {type Environment, getSelector, type ReaderFragment} from 'relay-runtime'
+import {type Environment, getSingularSelector, type ReaderFragment} from 'relay-runtime'
 
 const loadFragment = (fragmentName: string): ReaderFragment =>
   jest.requireActual(`../../__generated__/${fragmentName}.graphql`).default
@@ -15,8 +15,8 @@ const listFragmentsMissingData = (environment: Environment, readData: unknown): 
   const fromSpreads = Object.keys(readData.__fragments).flatMap((fragmentName) => {
     const fragment = loadFragment(fragmentName)
     if (fragment.kind !== 'Fragment') return []
-    const selector = getSelector(fragment, readData)
-    if (selector?.kind !== 'SingularReaderSelector') return []
+    const selector = getSingularSelector(fragment, readData)
+    if (!selector) return []
     const {data, isMissingData} = environment.lookup(selector)
     const missingHere = isMissingData ? [`${fragmentName} on ${selector.dataID}`] : []
     return [...missingHere, ...listFragmentsMissingData(environment, data)]

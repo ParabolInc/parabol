@@ -4,6 +4,7 @@ const acceptTeamInvitationPayload = {
     team: {
       id: 'team1',
       name: 'Gamma',
+      orgId: 'org1',
       isViewerOnTeam: true,
       tier: 'starter',
       activeMeetings: [],
