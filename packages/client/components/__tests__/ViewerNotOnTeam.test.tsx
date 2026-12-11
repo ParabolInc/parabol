@@ -146,16 +146,19 @@ test('a teammate sent back here again reloads the team page once, and after that
   replace.mockRestore()
 })
 
-test.each(['https://elsewhere.test/team/team1', 'javascript:alert(1)'])(
-  'a teammate sent back here again with a redirect to %s stays',
-  async (redirectTo) => {
-    const replace = jest.spyOn(happyWindow.location, 'replace').mockImplementation(() => {})
-    const firstLanding = await landHere(redirectTo)
-    expect(firstLanding.refreshSession).toHaveBeenCalledTimes(1)
+test.each([
+  ['https://elsewhere.test/team/team1', '/meetings'],
+  ['javascript:alert(1)', '/meetings'],
+  ['https://parabol.test//elsewhere.test/team/team1', '/elsewhere.test/team/team1']
+])('a teammate sent here with a redirect to %s goes to %s instead', async (redirectTo, path) => {
+  const replace = jest.spyOn(happyWindow.location, 'replace').mockImplementation(() => {})
+  const firstLanding = await landHere(redirectTo)
+  firstLanding.refreshSession.mock.calls[0]![0]()
+  await tick()
+  expect(happyWindow.location.pathname).toBe(path)
 
-    const secondLanding = await landHere(redirectTo)
-    expect(secondLanding.refreshSession).not.toHaveBeenCalled()
-    expect(replace).not.toHaveBeenCalled()
-    replace.mockRestore()
-  }
-)
+  await landHere(redirectTo)
+  expect(replace).toHaveBeenCalledTimes(1)
+  expect(replace).toHaveBeenCalledWith(path)
+  replace.mockRestore()
+})

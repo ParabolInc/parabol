@@ -29,8 +29,8 @@ interface Props {
 const RETURN_WINDOW = ms('1m')
 
 // null when the tab can't keep count, since without one nothing would stop a loop
-const countRecentReturns = (redirectTo: string) => {
-  const storageKey = `parabol:invitationRequiredReturns:${redirectTo}`
+const countRecentReturns = (redirectPath: string) => {
+  const storageKey = `parabol:invitationRequiredReturns:${redirectPath}`
   try {
     const [count = 0, at = 0] = (window.sessionStorage.getItem(storageKey) ?? '')
       .split(':')
@@ -44,9 +44,17 @@ const countRecentReturns = (redirectTo: string) => {
   }
 }
 
-const isSameOrigin = (url: string) =>
-  URL.canParse(url, window.location.href) &&
-  new URL(url, window.location.href).origin === window.location.origin
+// The redirect comes from the URL, and the router reloads the page for an href with a scheme, so it may only name a page here
+const getRedirectPath = () => {
+  const redirectTo = getValidRedirectParam()
+  const redirectURL =
+    redirectTo && URL.canParse(redirectTo, window.location.href)
+      ? new URL(redirectTo, window.location.href)
+      : null
+  if (!redirectURL || redirectURL.origin !== window.location.origin) return '/meetings'
+  // a path that starts with // would name another host
+  return `${redirectURL.pathname.replace(/^\/+/, '/')}${redirectURL.search}${redirectURL.hash}`
+}
 
 const query = graphql`
   query ViewerNotOnTeamQuery($teamId: ID, $meetingId: ID) {
@@ -78,18 +86,18 @@ const ViewerNotOnTeam = (props: Props) => {
     if (requestSentRef.current) return
     requestSentRef.current = true
     if (isOnTeam) {
-      const redirectTo = getValidRedirectParam() || '/meetings'
-      const returnCount = countRecentReturns(redirectTo)
+      const redirectPath = getRedirectPath()
+      const returnCount = countRecentReturns(redirectPath)
       if (returnCount === 1) {
         // the page that sent the viewer here checked the teams in their auth token, which can be older than their team
         atmosphere.refreshSession(() => {
           commitLocalUpdate(atmosphere, (store) => {
             store.getRoot().getLinkedRecord('viewer')?.invalidateRecord()
           })
-          navigate({href: redirectTo, replace: true})
+          navigate({href: redirectPath, replace: true})
         })
-      } else if (returnCount === 2 && isSameOrigin(redirectTo)) {
-        window.location.replace(redirectTo)
+      } else if (returnCount === 2) {
+        navigate({href: redirectPath, replace: true, reloadDocument: true})
       }
     } else if (teamInvitation) {
       AcceptTeamInvitationMutation(
