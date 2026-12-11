@@ -192,7 +192,16 @@ export const pageRoute = createRoute({
     // The slug ends in the page's code, after a readable title
     const pageId = GQLID.toKey(pageSlug.slice(pageSlug.lastIndexOf('-') + 1), 'page')
     const variables = {pageId, isSignedIn: !!atmosphere.authObj}
-    return {pageId, queryRef: await queryRefs.load<PageEntryQuery>(pageEntryQuery, variables)}
+    const pendingQueryRef = queryRefs.load<PageEntryQuery>(pageEntryQuery, variables)
+    // Yjs is too big for the entry bundle, so its code loads alongside the page's query, and the page's doc opens as
+    // soon as that query says the viewer can see it. A warm-up that fails leaves the doc to the page
+    import(/* webpackChunkName: 'warmPageDoc' */ '../warmPageDoc')
+      .then(async ({default: warmPageDoc}) => {
+        await pendingQueryRef
+        warmPageDoc(atmosphere, pageId)
+      })
+      .catch(() => {})
+    return {pageId, queryRef: await pendingQueryRef}
   },
   component: lazyRouteComponent(
     () => import(/* webpackChunkName: 'PageRoute' */ '../../modules/pages/PageRoute')
