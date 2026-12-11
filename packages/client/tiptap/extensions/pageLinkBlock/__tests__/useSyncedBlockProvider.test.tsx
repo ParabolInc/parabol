@@ -44,7 +44,15 @@ jest.mock('@hocuspocus/provider', () => {
     emit(eventName: string, payload?: unknown) {
       this.listeners[eventName]?.forEach((listener) => listener(payload))
     }
-    attach() {}
+    isAttached = false
+    configuration = {websocketProvider: {configuration: {providerMap: new Map()}}}
+    effectiveName = ''
+    attach() {
+      this.isAttached = true
+    }
+    detach() {
+      this.isAttached = false
+    }
     destroy() {
       this.listeners = {}
     }

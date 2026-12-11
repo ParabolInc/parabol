@@ -18,6 +18,8 @@ jest.mock('@hocuspocus/provider', () => {
     awareness = null
     isAttached = false
     listeners: Record<string, Set<Listener>> = {}
+    configuration = {websocketProvider: {configuration: {providerMap: new Map()}}}
+    effectiveName = ''
     constructor({onAuthenticationFailed}: {onAuthenticationFailed?: Listener}) {
       if (onAuthenticationFailed) this.on('authenticationFailed', onAuthenticationFailed)
     }
@@ -177,7 +179,7 @@ test('scrolling opens the docs of the cards that stay in view and releases the o
   })
 })
 
-test('a meeting doc the server denies stops sending, but a denied page keeps its place on the socket', () => {
+test('a meeting or page doc the server denies stops sending on the socket', () => {
   const meetingProvider = providerManager.register('meeting:denied')
   const pageProvider = providerManager.register('page:9')
   expect(meetingProvider.isAttached).toBe(true)
@@ -191,5 +193,5 @@ test('a meeting doc the server denies stops sending, but a denied page keeps its
   deny(meetingProvider)
   deny(pageProvider)
   expect(meetingProvider.isAttached).toBe(false)
-  expect(pageProvider.isAttached).toBe(true)
+  expect(pageProvider.isAttached).toBe(false)
 })
