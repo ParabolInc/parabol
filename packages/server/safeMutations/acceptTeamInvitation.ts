@@ -96,18 +96,11 @@ const acceptTeamInvitation = async (
           isLead
         })
         .onConflict((oc) =>
-          // a lead who joins their own team again stays its lead
+          // only a removed member comes back; an active member's row, lead flag included, stays as it is
           oc
             .column('id')
-            .doUpdateSet((eb) => ({
-              isNotRemoved: true,
-              isLead: eb
-                .or([
-                  eb.val(isLead),
-                  eb.and([eb.ref('TeamMember.isLead'), eb.ref('TeamMember.isNotRemoved')])
-                ])
-                .$castTo<boolean>()
-            }))
+            .doUpdateSet({isNotRemoved: true, isLead})
+            .where('TeamMember.isNotRemoved', '=', false)
         )
     )
     .with('TeamInvitationUpdate', (qb) =>

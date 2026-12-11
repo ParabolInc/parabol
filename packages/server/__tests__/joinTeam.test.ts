@@ -1,6 +1,14 @@
+import TeamMemberId from 'parabol-client/shared/gqlIds/TeamMemberId'
 import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
-import {getOrgMembership, sendPublic, signUp} from './common'
+import {
+  getOrgMembership,
+  getSocketToken,
+  sendOverSocket,
+  sendPublic,
+  signUp,
+  subscribeToNotifications
+} from './common'
 
 const VIEWER_TEAMS_QUERY = `
   query ViewerTeams {
@@ -118,4 +126,41 @@ test('Nobody can join an archived public team', async () => {
     errors: [{message: 'Team not found', extensions: {code: 'NOT_FOUND'}}]
   })
   expect(await getOrgMembership(userId, orgId)).toEqual({isOnOrg: true, teamIds: []})
+})
+
+test('A lead who joins their team from a socket opened before they made it stays its lead', async () => {
+  const owner = await signUp()
+  const notifications = await subscribeToNotifications(
+    getSocketToken(owner.cookie),
+    'subscription JoinTeamNotifications { notificationSubscription { fieldName } }'
+  )
+  const publicTeam = await sendPublic({
+    query: `
+      mutation AddTeam($newTeam: NewTeamInput!) {
+        addTeam(newTeam: $newTeam) {
+          team {
+            id
+          }
+        }
+      }
+    `,
+    variables: {newTeam: {name: 'Public team', orgId: owner.orgId, isPublic: true}},
+    cookie: owner.cookie
+  })
+  expect(publicTeam.errors).toBeUndefined()
+  const publicTeamId = publicTeam.data.addTeam.team.id
+
+  const joinResponse = await sendOverSocket(notifications, JOIN_TEAM_MUTATION, {
+    teamId: publicTeamId
+  })
+  notifications.socket.close()
+
+  expect(joinResponse.errors).toBeUndefined()
+  expect(joinResponse.data.joinTeam.team.id).toBe(publicTeamId)
+  const ownerMembership = await getKysely()
+    .selectFrom('TeamMember')
+    .select(['isLead', 'isNotRemoved'])
+    .where('id', '=', TeamMemberId.join(publicTeamId, owner.userId))
+    .executeTakeFirstOrThrow()
+  expect(ownerMembership).toEqual({isLead: true, isNotRemoved: true})
 })
