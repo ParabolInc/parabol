@@ -5,6 +5,13 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 This CHANGELOG follows conventions [outlined here](http://keepachangelog.com/).
 
+## [16.22.0](https://github.com/ParabolInc/parabol/compare/v16.21.0...v16.22.0) (2026-12-11)
+
+
+### Added
+
+* **meeting:** ring the invite button while the viewer is alone on the team ([#14675](https://github.com/ParabolInc/parabol/issues/14675)) ([235c4ae](https://github.com/ParabolInc/parabol/commit/235c4ae64cc451520c6b0023a103a6c8d7a864a8))
+
 ## [16.21.0](https://github.com/ParabolInc/parabol/compare/v16.20.0...v16.21.0) (2026-12-11)
 
 
