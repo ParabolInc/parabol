@@ -60,7 +60,8 @@ afterEach(async () => {
 const renderSidebar = async (
   isNotificationsEnabled: boolean,
   handleMenuClick: () => void = jest.fn(),
-  unreadNotificationCount: number | null = 0
+  unreadNotificationCount: number | null = 0,
+  path = '/meetings'
 ) => {
   mockIsNotificationsEnabled = isNotificationsEnabled
   mockViewer =
@@ -69,16 +70,17 @@ const renderSidebar = async (
       : {unreadNotificationCount, lastMetAt: null, organizations: []}
   const router = createTestRouter({
     routes: {
-      '/meetings': (
+      [path]: (
         <MobileDashSidebar
           handleMenuClick={handleMenuClick}
           viewerRef={{} as unknown as MobileDashSidebar_viewer$key}
         />
       ),
       '/notifications': null,
-      '/me': null
+      '/me': null,
+      '/me/security': null
     },
-    initialEntry: '/meetings'
+    initialEntry: path
   })
   await act(async () => {
     root.render(<RouterProvider router={router} />)
@@ -91,8 +93,7 @@ test('flagged people get Notifications after Activities, with the count the serv
   const links = await renderSidebar(true, jest.fn(), 7)
   expect(links.map((link) => getAccessibleText(link))).toEqual([
     'My Settings',
-    'Integrations',
-    'Notification Settings',
+    'Organizations',
     'Sign Out',
     'Activities',
     'Notifications 7 unread',
@@ -106,8 +107,7 @@ test('while the viewer loads, flagged people get Notifications without a count',
   const links = await renderSidebar(true, jest.fn(), null)
   expect(links.map((link) => getAccessibleText(link))).toEqual([
     'My Settings',
-    'Integrations',
-    'Notification Settings',
+    'Organizations',
     'Sign Out',
     'Activities',
     'Notifications',
@@ -131,8 +131,7 @@ test('unflagged people see today’s nav', async () => {
   const links = await renderSidebar(false, jest.fn(), 7)
   expect(links.map((link) => getAccessibleText(link))).toEqual([
     'My Settings',
-    'Integrations',
-    'Notification Settings',
+    'Organizations',
     'Sign Out',
     'Activities',
     'History',
@@ -157,4 +156,34 @@ test('flagged people have no History item', async () => {
   const links = await renderSidebar(true)
   expect(links.map((link) => getAccessibleText(link))).not.toContain('History')
   expect(links.map((link) => link.getAttribute('href'))).not.toContain('/me')
+})
+
+test('on a My Settings page the drawer lists its areas, and picking one closes it', async () => {
+  const handleMenuClick = jest.fn()
+  const links = await renderSidebar(true, handleMenuClick, 0, '/me/integrations')
+  expect(links.map((link) => getAccessibleText(link))).toEqual([
+    'My Settings',
+    'Organizations',
+    'Sign Out',
+    'Dashboard',
+    'Profile',
+    'Integrations',
+    'Notifications',
+    'Security'
+  ])
+  const securityLink = links.find((link) => getAccessibleText(link) === 'Security')!
+  expect(securityLink.getAttribute('href')).toBe('/me/security')
+  await act(async () => {
+    securityLink.click()
+  })
+  expect(handleMenuClick).toHaveBeenCalledTimes(1)
+})
+
+test.each([
+  ['/me/profile', 'Profile'],
+  ['/me/organizations/$orgId/billing', 'Plans & Billing']
+])('on %s the account links stay unmarked, so only %s is marked', async (path, markedLabel) => {
+  const links = await renderSidebar(true, jest.fn(), 0, path)
+  const markedLinks = links.filter((link) => link.parentElement?.hasAttribute('data-highlighted'))
+  expect(markedLinks.map((link) => getAccessibleText(link))).toEqual([markedLabel])
 })

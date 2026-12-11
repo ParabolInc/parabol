@@ -60,7 +60,8 @@ afterEach(async () => {
 
 const renderNavLinks = async (
   isNotificationsEnabled: boolean,
-  unreadNotificationCount: number | null = 0
+  unreadNotificationCount: number | null = 0,
+  path = '/meetings'
 ) => {
   mockIsNotificationsEnabled = isNotificationsEnabled
   mockViewer =
@@ -69,9 +70,9 @@ const renderNavLinks = async (
       : {unreadNotificationCount, lastMetAt: null, organizations: []}
   const router = createTestRouter({
     routes: {
-      '/meetings': <DashSidebar isOpen viewerRef={{} as unknown as DashSidebar_viewer$key} />
+      [path]: <DashSidebar isOpen viewerRef={{} as unknown as DashSidebar_viewer$key} />
     },
-    initialEntry: '/meetings'
+    initialEntry: path
   })
   await act(async () => {
     root.render(<RouterProvider router={router} />)
@@ -142,4 +143,17 @@ test('flagged people have no History item', async () => {
   const links = await renderNavLinks(true)
   expect(links.map((link) => getAccessibleText(link))).not.toContain('History')
   expect(links.map((link) => link.getAttribute('href'))).not.toContain('/me')
+})
+
+test('on a My Settings page the nav lists its areas and marks the open one', async () => {
+  const links = await renderNavLinks(true, 0, '/me/notifications')
+  expect(links.map((link) => getAccessibleText(link))).toEqual([
+    'Dashboard',
+    'Profile',
+    'Integrations',
+    'Notifications',
+    'Security'
+  ])
+  const openLinks = links.filter((link) => link.parentElement?.hasAttribute('data-highlighted'))
+  expect(openLinks.map((link) => link.getAttribute('href'))).toEqual(['/me/notifications'])
 })

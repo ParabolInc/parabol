@@ -11,6 +11,7 @@ import myIntegrationsQuery, {
 import myNotificationsQuery, {
   type MyNotificationsQuery
 } from '../../__generated__/MyNotificationsQuery.graphql'
+import mySecurityQuery, {type MySecurityQuery} from '../../__generated__/MySecurityQuery.graphql'
 import orgAuthenticationQuery, {
   type OrgAuthenticationQuery
 } from '../../__generated__/OrgAuthenticationQuery.graphql'
@@ -86,6 +87,19 @@ export const myNotificationsRoute = createRoute({
     () =>
       import(
         /* webpackChunkName: 'MyNotificationsRoute' */ '../../modules/userDashboard/components/MyNotifications/MyNotificationsRoute'
+      )
+  )
+})
+export const mySecurityRoute = createRoute({
+  getParentRoute: () => meRoute,
+  path: 'security',
+  loader: async ({context: {queryRefs}}) => ({
+    queryRef: await queryRefs.load<MySecurityQuery>(mySecurityQuery, {})
+  }),
+  component: lazyRouteComponent(
+    () =>
+      import(
+        /* webpackChunkName: 'MySecurityRoute' */ '../../modules/userDashboard/components/MySecurity/MySecurityRoute'
       )
   )
 })

@@ -97,7 +97,7 @@ const Brand = () => {
 }
 
 const UnsubscribeFooter = () => {
-  const unsubscribeURL = makeAppURL(appOrigin, '/me/profile')
+  const unsubscribeURL = makeAppURL(appOrigin, '/me/notifications')
   return (
     <Section>
       <Text style={{fontSize: '12px', marginBottom: '0px'}}>{'Team & Page Invites'}</Text>

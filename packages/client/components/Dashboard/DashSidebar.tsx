@@ -36,6 +36,8 @@ import DashNavList from '../DashNavList/DashNavList'
 import SideBarStartMeetingButton from '../SideBarStartMeetingButton'
 import LaunchNavGlow from './LaunchNavGlow'
 import LeftDashNavItem from './LeftDashNavItem'
+import MySettingsNav from './MySettingsNav'
+import mySettingsNavItems from './mySettingsNavItems'
 
 const navClassName = (isOpen: boolean) =>
   cn(
@@ -53,6 +55,7 @@ const DashSidebar = (props: Props) => {
   const {isOpen, viewerRef} = props
   const matchRoute = useMatchRoute()
   const match = matchRoute({to: '/me/organizations/$orgId', fuzzy: true})
+  const isMySettings = mySettingsNavItems.some(({href}) => matchRoute({to: href}))
 
   const viewer = useFragment(
     graphql`
@@ -126,6 +129,23 @@ const DashSidebar = (props: Props) => {
                   href={`/me/organizations/${orgId}/${AUTHENTICATION_PAGE}`}
                   label={'Authentication'}
                 />
+              </div>
+            </div>
+          </div>
+        </nav>
+      </div>
+    )
+  }
+
+  if (isMySettings) {
+    return (
+      <div className='flex flex-col bg-surface-app print:hidden'>
+        <SideBarStartMeetingButton isOpen={isOpen} />
+        <nav className={navClassName(isOpen)}>
+          <div className='flex h-full w-64 flex-col p-0'>
+            <div className='px-3'>
+              <div className='pr-2'>
+                <MySettingsNav />
               </div>
             </div>
           </div>

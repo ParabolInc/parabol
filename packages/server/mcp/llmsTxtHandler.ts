@@ -13,7 +13,7 @@ The MCP server is at ${appOrigin}/mcp. It speaks Streamable HTTP and is stateles
 - [Protected resource metadata](${appOrigin}/.well-known/oauth-protected-resource/mcp): where a client starts OAuth discovery
 - [Authorization server metadata](${appOrigin}/.well-known/oauth-authorization-server): OAuth 2.1 for public clients, with PKCE (S256) and refresh tokens
 - [Client registration](${appOrigin}/oauth/register): dynamic client registration, so a client needs no setup
-- [Personal access tokens](${appOrigin}/me/profile): made on your profile, they also work as a bearer token
+- [Personal access tokens](${appOrigin}/me/security): made under Security in My Settings, they also work as a bearer token
 
 ## Access
 

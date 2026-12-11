@@ -35,7 +35,7 @@ interface Props {
 
 const LogoFooter = (props: Props) => {
   const {appOrigin, corsOptions} = props
-  const profileUrl = makeAppURL(appOrigin, `me/profile`)
+  const notificationSettingsUrl = makeAppURL(appOrigin, `me/notifications`)
   return (
     <>
       <tr>
@@ -56,7 +56,7 @@ const LogoFooter = (props: Props) => {
       <tr>
         <td align='center' style={linkWrapperStyle}>
           <a
-            href={profileUrl}
+            href={notificationSettingsUrl}
             style={linkStyle}
             rel='noopener noreferrer'
             target='_blank'
