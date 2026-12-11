@@ -1,10 +1,12 @@
 import generateUID from '../../../generateUID'
 import getKysely from '../../getKysely'
+import removeIntegrationFromTeam from '../removeIntegrationFromTeam'
 import removeIntegrations from '../removeIntegrations'
 
 const pg = getKysely()
 const orgId = `removeIntegrationsOrg|${generateUID()}`
 const teamId = `removeIntegrationsTeam|${generateUID()}`
+const otherTeamId = `removeIntegrationsTeam|${generateUID()}`
 const userId = `removeIntegrationsUser|${generateUID()}`
 let providerId: number
 
@@ -83,7 +85,10 @@ beforeAll(async () => {
   await pg.insertInto('Organization').values({id: orgId, name: 'Remove Integrations Org'}).execute()
   await pg
     .insertInto('Team')
-    .values({id: teamId, name: 'Remove Integrations Team', orgId})
+    .values([
+      {id: teamId, name: 'Remove Integrations Team', orgId},
+      {id: otherTeamId, name: 'Other Remove Integrations Team', orgId}
+    ])
     .execute()
   const provider = await pg
     .insertInto('IntegrationProvider')
@@ -106,20 +111,20 @@ afterEach(async () => {
 })
 
 afterAll(async () => {
-  await pg.deleteFrom('Team').where('id', '=', teamId).execute()
+  await pg.deleteFrom('Team').where('id', 'in', [teamId, otherTeamId]).execute()
   await pg.deleteFrom('Organization').where('id', '=', orgId).execute()
   await pg.deleteFrom('User').where('id', '=', userId).execute()
   await pg.destroy()
 })
 
-test('a removed login loses its tokens and places, and its row stays for reports', async () => {
+test('a removed login loses its tokens and repo choices, and keeps its row and places for reports', async () => {
   const removedIntegrationId = await saveLogin('removedAccount', {orgId}, true)
 
   await removeIntegrations([removedIntegrationId])
 
   expect(await readLogin(removedIntegrationId)).toEqual({
     isActive: false,
-    isDefault: false,
+    isDefault: true,
     accessToken: null,
     refreshToken: null,
     accessTokenSecret: null,
@@ -127,7 +132,7 @@ test('a removed login loses its tokens and places, and its row stays for reports
     expiredAt: null,
     providerUserId: 'removedAccount'
   })
-  expect(await countPlaces(removedIntegrationId)).toEqual({assignmentCount: 0, repoAccessCount: 0})
+  expect(await countPlaces(removedIntegrationId)).toEqual({assignmentCount: 1, repoAccessCount: 0})
 })
 
 test('a removed login that had expired is no longer reported as expired', async () => {
@@ -165,4 +170,26 @@ test('removing no logins changes nothing', async () => {
   await removeIntegrations([])
 
   expect(await readLogin(keptIntegrationId)).toMatchObject({isActive: true, accessToken: 'token'})
+})
+
+test('a webhook turned off for one team stays on for the other teams that use it', async () => {
+  const webhookIntegrationId = await saveLogin('webhook', {teamId})
+  await pg
+    .insertInto('IntegrationAssignment')
+    .values({
+      integrationId: webhookIntegrationId,
+      userId,
+      service: 'azureDevOps',
+      teamId: otherTeamId
+    })
+    .execute()
+
+  await removeIntegrationFromTeam(webhookIntegrationId, teamId)
+
+  expect(await readLogin(webhookIntegrationId)).toMatchObject({isActive: true})
+  expect(await countPlaces(webhookIntegrationId)).toMatchObject({assignmentCount: 1})
+
+  await removeIntegrationFromTeam(webhookIntegrationId, otherTeamId)
+
+  expect(await readLogin(webhookIntegrationId)).toMatchObject({isActive: false, accessToken: null})
 })

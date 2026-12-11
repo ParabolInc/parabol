@@ -4,23 +4,14 @@ import getKysely from '../../postgres/getKysely'
 import {Logger} from '../../utils/Logger'
 import {attachTranscriptToSummaryPage} from './attachTranscriptToSummaryPage'
 import {fetchMeetTranscript} from './fetchMeetTranscript'
+import getMeetConnectedUserIds from './getMeetConnectedUserIds'
 
 // How long a call may run past the Parabol meeting before we stop waiting for its transcript
 const TRANSCRIPT_DEADLINE = ms('4h')
 const RETRY_INTERVAL = ms('5m')
 
 const getConnectedUserIds = async (teamId: string, facilitatorUserId: string | null) => {
-  const auths = await getKysely()
-    .selectFrom('Integration')
-    .innerJoin('TeamMember', 'TeamMember.userId', 'Integration.userId')
-    .select('Integration.userId')
-    .distinct()
-    .where('Integration.service', '=', 'gmeet')
-    .where('Integration.isActive', '=', true)
-    .where('TeamMember.teamId', '=', teamId)
-    .where('TeamMember.isNotRemoved', '=', true)
-    .execute()
-  const userIds = auths.map(({userId}) => userId)
+  const userIds = await getMeetConnectedUserIds(teamId)
   // the facilitator is the likeliest host, so their conference list is the likeliest to match
   return userIds
     .filter((id) => id === facilitatorUserId)

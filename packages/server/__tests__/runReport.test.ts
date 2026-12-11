@@ -25,6 +25,7 @@ const TABLES = [
   'Discussion',
   'Task',
   'Integration',
+  'IntegrationAssignment',
   'SlackAuth',
   'User',
   'MeetingTemplate',
@@ -290,6 +291,7 @@ const seedOrg = async () => {
         providerId: 1,
         service: 'jira',
         isActive: true,
+        isDefault: true,
         createdAt: daysAgo(10),
         updatedAt: daysAgo(10)
       },
@@ -298,6 +300,7 @@ const seedOrg = async () => {
         providerId: 2,
         service: 'github',
         isActive: false,
+        isDefault: true,
         createdAt: daysAgo(10),
         updatedAt: daysAgo(2)
       }

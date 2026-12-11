@@ -18,6 +18,9 @@ interface IntegrationLogin {
   }
 }
 
+// A call's transcript is matched to a meeting by time alone, so these go to work only on the team they were connected from
+const SERVICES_USED_WHERE_CONNECTED: ReadonlySet<string> = new Set(['gmeet', 'zoom'])
+
 /**
  * Saves a login once per user and provider account. A user's first login for a service becomes their default,
  * which works on every team. Any other login is put to use where it was connected: the provider's own team or
@@ -48,10 +51,17 @@ const upsertIntegration = async (trx: Transaction<DB>, login: IntegrationLogin) 
     .where('isDefault', '=', true)
     .$if(!!savedIntegration, (qb) => qb.where('id', '!=', savedIntegration!.id))
     .executeTakeFirst()
-  const canBeDefault = scope === 'global' && !isWebhook && !otherDefault
+  const canBeDefault =
+    scope === 'global' && !isWebhook && !SERVICES_USED_WHERE_CONNECTED.has(service) && !otherDefault
   // a login the user removed starts over, while one that is connected or expired keeps the role it had
   const hasRole = savedIntegration && (savedIntegration.isActive || savedIntegration.expiredAt)
   const isDefault = hasRole ? savedIntegration.isDefault && canBeDefault : canBeDefault
+  if (savedIntegration && !hasRole) {
+    await trx
+      .deleteFrom('IntegrationAssignment')
+      .where('integrationId', '=', savedIntegration.id)
+      .execute()
+  }
   const connection = {
     ...tokens,
     providerUserId,
@@ -70,18 +80,7 @@ const upsertIntegration = async (trx: Transaction<DB>, login: IntegrationLogin) 
         .values({...connection, userId, providerId, service})
         .returning('id')
         .executeTakeFirstOrThrow()
-  if (isDefault) {
-    // an expired login that was the default gives the role up for good
-    await trx
-      .updateTable('Integration')
-      .set({isDefault: false})
-      .where('userId', '=', userId)
-      .where('service', '=', service)
-      .where('isDefault', '=', true)
-      .where('id', '!=', integration.id)
-      .execute()
-    return integration.id
-  }
+  if (isDefault) return integration.id
   const isOrgWide = scope === 'org' && !isWebhook
   await trx
     .insertInto('IntegrationAssignment')

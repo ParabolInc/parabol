@@ -1,4 +1,5 @@
 import invalidateRepoIntegrationsCache from '../../../integrations/invalidateRepoIntegrationsCache'
+import removeIntegrationFromTeam from '../../../postgres/queries/removeIntegrationFromTeam'
 import removeIntegrations from '../../../postgres/queries/removeIntegrations'
 import {selectTeamMemberIntegrationAuth} from '../../../postgres/select'
 import type {Integrationproviderserviceenum} from '../../../postgres/types/pg'
@@ -17,7 +18,10 @@ const removeTeamMemberIntegrationAuth: MutationResolvers['removeTeamMemberIntegr
       .where('service', '=', service)
       .executeTakeFirst()
     if (auth) {
-      await removeIntegrations([auth.id])
+      const provider = await dataLoader.get('integrationProviders').load(auth.providerId)
+      const isWebhook =
+        provider?.authStrategy === 'webhook' || provider?.authStrategy === 'sharedSecret'
+      await (isWebhook ? removeIntegrationFromTeam(auth.id, teamId) : removeIntegrations([auth.id]))
       dataLoader.clearAll('integrations')
     }
     await Promise.all(

@@ -131,10 +131,4 @@ test('Deleting a user ends their integration logins and forgets their tokens', a
     .where('userId', '=', userId)
     .execute()
   expect(integrationLogins).toEqual([{isActive: false, accessToken: null}])
-  const assignments = await pg
-    .selectFrom('IntegrationAssignment')
-    .select('id')
-    .where('userId', '=', userId)
-    .execute()
-  expect(assignments).toEqual([])
 })

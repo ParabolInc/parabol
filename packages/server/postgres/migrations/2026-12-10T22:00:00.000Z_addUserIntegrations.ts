@@ -96,8 +96,9 @@ export async function up(db: Kysely<any>): Promise<void> {
     ON CONFLICT DO NOTHING
   `.execute(db)
 
-  // The default is the login a user has on the most teams. A webhook is a team's choice and a login to an
-  // organization's or team's own provider only works there, so neither can be a default
+  // The default is the login a user has on the most teams. A webhook is a team's choice, a login to an organization's
+  // or team's own provider only works there, and Meet and Zoom match a call's transcript to a meeting by time alone,
+  // so none of those can be a default: they stay on the teams they were connected from
   await sql`
     UPDATE "Integration" SET "isDefault" = TRUE WHERE "id" IN (
       SELECT DISTINCT ON ("Integration"."userId", "Integration"."service") "Integration"."id"
@@ -108,22 +109,25 @@ export async function up(db: Kysely<any>): Promise<void> {
         AND "auth"."providerId" = "Integration"."providerId"
         AND "auth"."loginProviderUserId" IS NOT DISTINCT FROM "Integration"."providerUserId"
         AND "auth"."isConnected"
-      WHERE "IntegrationProvider"."scope" = 'global' AND "IntegrationProvider"."authStrategy" IN ('oauth1', 'oauth2', 'pat')
+      WHERE "IntegrationProvider"."scope" = 'global'
+        AND "IntegrationProvider"."authStrategy" IN ('oauth1', 'oauth2', 'pat')
+        AND "Integration"."service" NOT IN ('gmeet', 'zoom')
       GROUP BY "Integration"."id"
       ORDER BY "Integration"."userId", "Integration"."service", "Integration"."isActive" DESC, count(*) DESC, "Integration"."updatedAt" DESC, "Integration"."id" DESC
     )
   `.execute(db)
 
-  // Every other login stays on exactly the teams it was on
+  // Every other login stays on exactly the teams it was on. A disconnected login keeps its teams for the reports
   await sql`
     INSERT INTO "IntegrationAssignment" ("integrationId", "userId", "service", "teamId")
-    SELECT "Integration"."id", "auth"."userId", "auth"."service", "auth"."teamId"
+    SELECT "Integration"."id", "Integration"."userId", "Integration"."service", "auth"."teamId"
     FROM "TeamMemberIntegrationAuthLogin" "auth"
     JOIN "Integration"
       ON "Integration"."userId" = "auth"."userId"
       AND "Integration"."providerId" = "auth"."providerId"
       AND "Integration"."providerUserId" IS NOT DISTINCT FROM "auth"."loginProviderUserId"
-    WHERE "auth"."isConnected" AND NOT "Integration"."isDefault"
+    WHERE NOT "Integration"."isDefault"
+      AND ("auth"."isConnected" OR NOT ("Integration"."isActive" OR "Integration"."expiredAt" IS NOT NULL))
     ON CONFLICT DO NOTHING
   `.execute(db)
 

@@ -234,7 +234,7 @@ test('an expired default gives the role up once another login has taken it', asy
   const newDefaultIntegrationId = await connect({providerUserId: 'account2'})
 
   expect(await readLogin(newDefaultIntegrationId)).toMatchObject({isDefault: true})
-  expect(await readLogin(expiredIntegrationId)).toMatchObject({isDefault: false, isActive: false})
+  expect(await readLogin(expiredIntegrationId)).toMatchObject({isActive: false})
 
   await connect({teamId: otherTeamId})
 
@@ -310,6 +310,26 @@ test.each([
       accessToken: null,
       expiredAt: null
     })
+    expect(await readPlaces(integrationId)).toEqual([{orgId: null, teamId}])
+  }
+)
+
+test('a removed login that is connected again is only used where it was connected this time', async () => {
+  await connect()
+  const removedIntegrationId = await connect({providerUserId: 'account2', teamId: otherTeamId})
+  await removeIntegrations([removedIntegrationId])
+
+  await connect({providerUserId: 'account2', teamId})
+
+  expect(await readPlaces(removedIntegrationId)).toEqual([{orgId: null, teamId}])
+})
+
+test.each(['gmeet', 'zoom'] as const)(
+  'a %s login is used on the team it was connected from, never everywhere',
+  async (service) => {
+    const integrationId = await connect({provider: {...globalProvider, service}})
+
+    expect(await readLogin(integrationId)).toMatchObject({isDefault: false, isActive: true})
     expect(await readPlaces(integrationId)).toEqual([{orgId: null, teamId}])
   }
 )

@@ -7,6 +7,7 @@ import type {TipTapSerializedPageContent} from 'parabol-client/shared/tiptap/Tip
 import uWSAsyncHandler from '../../graphql/uWSAsyncHandler'
 import parseBody from '../../parseBody'
 import getKysely from '../../postgres/getKysely'
+import {selectTeamMemberIntegrationAuth} from '../../postgres/select'
 import getRedis from '../../utils/getRedis'
 import {Logger} from '../../utils/Logger'
 import {attachTranscriptToSummaryPage} from '../gmeet/attachTranscriptToSummaryPage'
@@ -160,7 +161,7 @@ const claimHostMeeting = async (
   externalId: string
 ) => {
   const pg = getKysely()
-  const hostAuths = await pg
+  const hostTeamMembers = await pg
     .selectFrom('Integration')
     .innerJoin('TeamMember', 'TeamMember.userId', 'Integration.userId')
     .select(['Integration.userId', 'TeamMember.teamId'])
@@ -169,6 +170,18 @@ const claimHostMeeting = async (
     .where('Integration.isActive', '=', true)
     .where('TeamMember.isNotRemoved', '=', true)
     .execute()
+  const hostAuths =
+    hostTeamMembers.length === 0
+      ? []
+      : await selectTeamMemberIntegrationAuth(
+          hostTeamMembers.map(({teamId}) => teamId),
+          hostTeamMembers.map(({userId}) => userId)
+        )
+          .select(['userId', 'teamId'])
+          .where('service', '=', 'zoom')
+          .where('isActive', '=', true)
+          .where('providerUserId', '=', hostId)
+          .execute()
   if (hostAuths.length === 0) {
     Logger.log(`${externalId}: host ${hostId} has no active Zoom auth`)
     return null
