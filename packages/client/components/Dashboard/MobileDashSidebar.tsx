@@ -2,13 +2,10 @@ import {useMatchRoute} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import {
-  AccountBox as AccountBoxIcon,
   Add as AddIcon,
   AppRegistration as AppRegistrationIcon,
   ArrowBack as ArrowBackIcon,
   CreditScore as CreditScoreIcon,
-  ExitToApp as ExitToAppIcon,
-  Extension as ExtensionIcon,
   Forum as ForumIcon,
   Group as GroupIcon,
   Groups as GroupsIcon,
@@ -17,7 +14,6 @@ import {
   PlaylistAddCheck as PlaylistAddCheckIcon,
   PollOutlined as PollOutlinedIcon,
   Timeline as TimelineIcon,
-  Tune as TuneIcon,
   Work as WorkIcon
 } from '~/ui/icons'
 import type {MobileDashSidebar_viewer$key} from '../../__generated__/MobileDashSidebar_viewer.graphql'
@@ -40,6 +36,9 @@ import StandardHub from '../StandardHub/StandardHub'
 import LaunchNavGlow from './LaunchNavGlow'
 import LeftDashNavItem from './LeftDashNavItem'
 import LeftDashParabol from './LeftDashNavParabol'
+import MobileUserMenuLinks from './MobileUserMenuLinks'
+import MySettingsNav from './MySettingsNav'
+import mySettingsNavItems from './mySettingsNavItems'
 
 const isGlobalBannerEnabled = window.__ACTION__.GLOBAL_BANNER_ENABLED
 
@@ -60,8 +59,6 @@ const navBlockClassName = 'relative flex-1 overflow-y-auto p-2'
 
 const navClassName = 'absolute top-0 left-0 flex h-full max-h-full w-full flex-col p-0'
 
-const topNavItemsWrapClassName = 'px-3 py-2.5'
-
 const navItemsWrapClassName = 'px-3 pt-2.5 pb-0'
 
 // safari flexbox bug: https://stackoverflow.com/a/58720054/3155110
@@ -71,6 +68,7 @@ const MobileDashSidebar = (props: Props) => {
   const {handleMenuClick, viewerRef} = props
   const matchRoute = useMatchRoute()
   const match = matchRoute({to: '/me/organizations/$orgId', fuzzy: true})
+  const isMySettings = mySettingsNavItems.some(({href}) => matchRoute({to: href}))
 
   const viewer = useFragment(
     graphql`
@@ -100,33 +98,7 @@ const MobileDashSidebar = (props: Props) => {
         <StandardHub handleMenuClick={handleMenuClick} viewer={viewer ?? null} />
         <div className={navBlockClassName}>
           <nav className={navClassName}>
-            <div className={topNavItemsWrapClassName}>
-              <LeftDashNavItem
-                onClick={handleMenuClick}
-                Icon={AccountBoxIcon}
-                href={'/me/profile'}
-                label={'My Settings'}
-              />
-              <LeftDashNavItem
-                onClick={handleMenuClick}
-                Icon={ExtensionIcon}
-                href={'/me/integrations'}
-                label={'Integrations'}
-              />
-              <LeftDashNavItem
-                onClick={handleMenuClick}
-                Icon={TuneIcon}
-                href={'/me/notifications'}
-                label={'Notification Settings'}
-              />
-              <LeftDashNavItem
-                onClick={handleMenuClick}
-                Icon={ExitToAppIcon}
-                href={'/signout'}
-                label={'Sign Out'}
-                exact
-              />
-            </div>
+            <MobileUserMenuLinks handleMenuClick={handleMenuClick} />
             <div className={dashHRClassName} />
             <div className={navItemsWrapClassName}>
               <LeftDashNavItem
@@ -190,38 +162,35 @@ const MobileDashSidebar = (props: Props) => {
     )
   }
 
+  if (isMySettings) {
+    return (
+      <div className={dashSidebarClassName}>
+        <StandardHub handleMenuClick={handleMenuClick} viewer={viewer ?? null} />
+        <div className={navBlockClassName}>
+          <nav className={navClassName}>
+            <MobileUserMenuLinks handleMenuClick={handleMenuClick} />
+            <div className={dashHRClassName} />
+            <div className={navItemsWrapClassName}>
+              <MySettingsNav onClick={handleMenuClick} />
+            </div>
+          </nav>
+        </div>
+        <div className={dashHRClassName} />
+        <div className={footerClassName}>
+          <div>
+            <LeftDashParabol />
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className={dashSidebarClassName}>
       <StandardHub handleMenuClick={handleMenuClick} viewer={viewer ?? null} />
       <div className={navBlockClassName}>
         <nav className={navClassName}>
-          <div className={topNavItemsWrapClassName}>
-            <LeftDashNavItem
-              onClick={handleMenuClick}
-              Icon={AccountBoxIcon}
-              href={'/me/profile'}
-              label={'My Settings'}
-            />
-            <LeftDashNavItem
-              onClick={handleMenuClick}
-              Icon={ExtensionIcon}
-              href={'/me/integrations'}
-              label={'Integrations'}
-            />
-            <LeftDashNavItem
-              onClick={handleMenuClick}
-              Icon={TuneIcon}
-              href={'/me/notifications'}
-              label={'Notification Settings'}
-            />
-            <LeftDashNavItem
-              onClick={handleMenuClick}
-              Icon={ExitToAppIcon}
-              href={'/signout'}
-              label={'Sign Out'}
-              exact
-            />
-          </div>
+          <MobileUserMenuLinks handleMenuClick={handleMenuClick} />
           <div className={dashHRClassName} />
           <div className={navItemsWrapClassName}>
             <LeftDashNavItem
