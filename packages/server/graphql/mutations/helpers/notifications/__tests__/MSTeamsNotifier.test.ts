@@ -17,12 +17,12 @@ const provider = {
   webhookUrl: 'https://teams.microsoft.com/v2/'
 } as IntegrationProviderMSTeams
 const loaders = {
-  teamMemberIntegrationAuthsByTeamIdAndService: {load: async () => [{providerId: provider.id}]},
+  notificationChannelsByTeamId: {
+    load: async () => [{userId: user.id, service: 'msTeams', connectionId: String(provider.id)}]
+  },
+  notificationWays: {load: async () => ['msTeams']},
   users: {load: async () => user, loadNonNull: async () => user},
-  integrationProviders: {loadNonNull: async () => provider},
-  teamNotificationSettingsByProviderIdAndTeamId: {
-    load: async () => [{channelId: null, events: ['meetingEnd']}]
-  }
+  integrationProviders: {load: async () => provider}
 }
 const dataLoader = {
   get: (name: keyof typeof loaders) => loaders[name]

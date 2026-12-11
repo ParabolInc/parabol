@@ -13,7 +13,16 @@ const messageAllSlackUsers: MutationResolvers['messageAllSlackUsers'] = async (
   {message}
 ) => {
   // RESOLUTION
-  const allSlackAuths = await selectSlackAuths().where('isActive', '=', true).execute()
+  const allSlackAuths = await selectSlackAuths()
+    .leftJoin('NotificationChannel', (join) =>
+      join
+        .onRef('NotificationChannel.userId', '=', 'SlackAuth.userId')
+        .onRef('NotificationChannel.teamId', '=', 'SlackAuth.teamId')
+        .on('NotificationChannel.service', '=', 'slack')
+    )
+    .select('NotificationChannel.channelId as teamChannelId')
+    .where('isActive', '=', true)
+    .execute()
   if (!allSlackAuths.length) {
     throw new GraphQLError('No authorised Slack users', {extensions: {code: 'CONFLICT'}})
   }
@@ -22,7 +31,8 @@ const messageAllSlackUsers: MutationResolvers['messageAllSlackUsers'] = async (
   const messagedTeamChannelIds = new Set<string>()
   const errors = [] as MessageSlackUserError[]
   for (const slackAuth of allSlackAuths) {
-    const {botAccessToken, defaultTeamChannelId, userId} = slackAuth
+    const {botAccessToken, userId} = slackAuth
+    const teamChannelId = slackAuth.teamChannelId ?? slackAuth.defaultTeamChannelId
     if (!botAccessToken) {
       errors.push({
         userId,
@@ -31,9 +41,9 @@ const messageAllSlackUsers: MutationResolvers['messageAllSlackUsers'] = async (
       continue
     }
     const manager = new SlackServerManager(botAccessToken)
-    if (!messagedTeamChannelIds.has(defaultTeamChannelId)) {
-      const postMessageRes = await manager.postMessage(defaultTeamChannelId, message)
-      messagedTeamChannelIds.add(defaultTeamChannelId)
+    if (!messagedTeamChannelIds.has(teamChannelId)) {
+      const postMessageRes = await manager.postMessage(teamChannelId, message)
+      messagedTeamChannelIds.add(teamChannelId)
       if (!postMessageRes.ok) {
         errors.push({
           userId,

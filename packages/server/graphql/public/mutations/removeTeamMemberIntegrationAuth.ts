@@ -1,4 +1,5 @@
 import invalidateRepoIntegrationsCache from '../../../integrations/invalidateRepoIntegrationsCache'
+import getKysely from '../../../postgres/getKysely'
 import removeIntegrationFromTeam from '../../../postgres/queries/removeIntegrationFromTeam'
 import removeIntegrations from '../../../postgres/queries/removeIntegrations'
 import {selectTeamMemberIntegrationAuth} from '../../../postgres/select'
@@ -21,7 +22,19 @@ const removeTeamMemberIntegrationAuth: MutationResolvers['removeTeamMemberIntegr
       const provider = await dataLoader.get('integrationProviders').load(auth.providerId)
       const isWebhook =
         provider?.authStrategy === 'webhook' || provider?.authStrategy === 'sharedSecret'
-      await (isWebhook ? removeIntegrationFromTeam(auth.id, teamId) : removeIntegrations([auth.id]))
+      if (isWebhook) {
+        await removeIntegrationFromTeam(auth.id, teamId)
+        await getKysely()
+          .deleteFrom('NotificationChannel')
+          .where('userId', '=', viewerId)
+          .where('teamId', '=', teamId)
+          .where('connectionId', '=', String(auth.providerId))
+          .where('service', 'in', ['mattermost', 'msTeams'])
+          .execute()
+        dataLoader.get('notificationChannelsByTeamId').clear(teamId)
+      } else {
+        await removeIntegrations([auth.id])
+      }
       dataLoader.clearAll('integrations')
     }
     await Promise.all(

@@ -1,3 +1,4 @@
+import type {NotificationEvent} from '../../../../notifications/notificationEventWays'
 import type {SlackNotification} from '../../../../postgres/types'
 import logError from '../../../../utils/logError'
 import type {DataLoaderWorker} from '../../../graphql'
@@ -47,11 +48,13 @@ export type Notifier = {
   ): Promise<void>
 }
 
+export type ChatNotificationEvent = Extract<SlackNotification['event'], NotificationEvent>
+
 export type NotificationIntegrationLoader = (
   dataLoader: DataLoaderWorker,
   teamId: string,
   userId: string,
-  event: SlackNotification['event']
+  event: ChatNotificationEvent
 ) => Promise<NotificationIntegration[]>
 
 async function loadMeetingTeam(dataLoader: DataLoaderWorker, meetingId: string, teamId: string) {

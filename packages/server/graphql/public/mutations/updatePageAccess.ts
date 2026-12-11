@@ -336,8 +336,12 @@ const updatePageAccess: MutationResolvers['updatePageAccess'] = async (
   if (role) {
     let invitationEmail = newUser ? nextSubjectId : null
     if (nextSubjectType === 'user') {
-      const [user] = await Promise.all([
+      const [user, ways] = await Promise.all([
         dataLoader.get('users').load(nextSubjectId),
+        // a page belongs to no team, so only the choice for all teams applies
+        dataLoader
+          .get('notificationWays')
+          .load({userId: nextSubjectId, teamId: null, event: 'PAGE_SHARED'}),
         insertAndPublishNotifications(
           [
             {
@@ -352,7 +356,7 @@ const updatePageAccess: MutationResolvers['updatePageAccess'] = async (
           mutatorId
         )
       ])
-      if (user?.sendPageInvitationEmail) {
+      if (user && ways.includes('email')) {
         invitationEmail = user.email
       }
     }

@@ -1,5 +1,4 @@
 import type SlackAuth from '../../../../../database/types/SlackAuth'
-import type {SlackNotificationAuth} from '../../../../../dataloader/integrationAuthLoaders'
 import generateUID from '../../../../../generateUID'
 import getKysely from '../../../../../postgres/getKysely'
 import type {Team, User} from '../../../../../postgres/types'
@@ -46,9 +45,8 @@ jest.mocked(getKysely).mockReturnValue({
 
 const notificationChannel = {
   channelId: 'C0000000001',
-  teamId: 'team1',
   auth: {id: 'auth1', botAccessToken: 'xoxb-token', userId: 'user1', teamId: 'team1'} as SlackAuth
-} as SlackNotificationAuth
+}
 const team = {id: 'team1', name: 'Team One'} as Team
 const meeting = {
   id: 'meeting1',
@@ -70,8 +68,9 @@ describe('SlackSingleChannelNotifier', () => {
       user
     )
     expect(res).toEqual({error: new Error('is_archived')})
-    expect(mockUpdateTable).toHaveBeenCalledWith('SlackNotification')
+    expect(mockUpdateTable).toHaveBeenCalledWith('NotificationChannel')
     expect(mockSet).toHaveBeenCalledWith({channelId: null})
+    expect(mockSet).toHaveBeenCalledWith({directChannelId: null})
     expect(logError).not.toHaveBeenCalled()
   })
 
@@ -117,9 +116,9 @@ describe('SlackSingleChannelNotifier', () => {
 })
 
 describe('SlackSingleChannelNotifier on a renamed meeting', () => {
-  const dmChannel = {...notificationChannel, channelId: 'U0000000001'} as SlackNotificationAuth
+  const dmChannel = {...notificationChannel, channelId: 'U0000000001'}
   const startedMeetingIds: string[] = []
-  const startMeetingIn = async (channels: {channel: SlackNotificationAuth; ts: string}[]) => {
+  const startMeetingIn = async (channels: {channel: typeof notificationChannel; ts: string}[]) => {
     const startedMeeting = {...meeting, id: generateUID()} as AnyMeeting
     startedMeetingIds.push(startedMeeting.id)
     for (const {channel, ts} of channels) {

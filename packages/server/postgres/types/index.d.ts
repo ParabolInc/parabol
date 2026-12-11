@@ -36,6 +36,8 @@ import {
   type selectTasks,
   type selectTeamInvitations,
   type selectIntegration,
+  type selectNotificationChannels,
+  type selectNotificationPreferences,
   type selectTeamMemberIntegrationAuth,
   type selectTeamHealthCategories,
   type selectTeamHealthCategorySummaries,
@@ -131,6 +133,14 @@ export interface Team extends ExtractTypeFromQueryBuilderSelect<typeof selectTea
 
 export type TeamMember = Selectable<TeamMemberPG>
 export type Integration = ExtractTypeFromQueryBuilderSelect<typeof selectIntegration>
+
+export type NotificationPreference = ExtractTypeFromQueryBuilderSelect<
+  typeof selectNotificationPreferences
+>
+
+export type NotificationChannel = ExtractTypeFromQueryBuilderSelect<
+  typeof selectNotificationChannels
+>
 
 export type TeamMemberIntegrationAuth = ExtractTypeFromQueryBuilderSelect<
   typeof selectTeamMemberIntegrationAuth

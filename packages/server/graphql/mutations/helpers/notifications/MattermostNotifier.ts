@@ -6,6 +6,7 @@ import findStageById from 'parabol-client/utils/meetings/findStageById'
 import {phaseLabelLookup} from 'parabol-client/utils/meetings/lookups'
 import appOrigin from '../../../../appOrigin'
 import {chatNotificationsSent} from '../../../../metricsHandler'
+import loadWebhookProviders from '../../../../notifications/loadWebhookProviders'
 import type {SlackNotification, Team, User} from '../../../../postgres/types'
 import type {IntegrationProviderMattermost} from '../../../../postgres/types/IntegrationProvider'
 import type {AnyMeeting, MeetingTypeEnum} from '../../../../postgres/types/Meeting'
@@ -13,8 +14,6 @@ import {toEpochSeconds} from '../../../../utils/epochTime'
 import MattermostServerManager from '../../../../utils/MattermostServerManager'
 import {logWebhookError} from '../../../../utils/postWebhook'
 import type {DataLoaderWorker} from '../../../graphql'
-import isValid from '../../../isValid'
-import type {SlackNotificationEventEnum} from '../../../public/resolverTypes'
 import getSummaryText from './getSummaryText'
 import {getTeamHealthQuestionCount} from './getTeamHealthQuestionCount'
 import {
@@ -24,7 +23,7 @@ import {
   makeHackedFieldButtonValue
 } from './makeMattermostAttachments'
 import type {NotificationIntegrationHelper} from './NotificationIntegrationHelper'
-import {createNotifier} from './Notifier'
+import {type ChatNotificationEvent, createNotifier} from './Notifier'
 
 const WEBHOOK_INTEGRATION_DISABLED = process.env.MATTERMOST_WEBHOOK_INTEGRATION_DISABLED === 'true'
 
@@ -486,7 +485,7 @@ async function getMattermostPluginNotificationHelpers(
   dataLoader: DataLoaderWorker,
   teamId: string,
   userId: string,
-  event: SlackNotificationEventEnum
+  event: ChatNotificationEvent
 ) {
   const [mattermostProvider] = await dataLoader
     .get('sharedIntegrationProviders')
@@ -516,31 +515,15 @@ async function getMattermostWebhookNotificationHelpers(
   dataLoader: DataLoaderWorker,
   teamId: string,
   userId: string,
-  event: SlackNotificationEventEnum
+  event: ChatNotificationEvent
 ) {
   if (WEBHOOK_INTEGRATION_DISABLED) return []
-  const auths = await dataLoader
-    .get('teamMemberIntegrationAuthsByTeamIdAndService')
-    .load({service: 'mattermost', teamId})
-
-  const providers = (
-    await Promise.all(
-      auths.map(async (auth) => {
-        const {providerId} = auth
-        const [provider, settings] = await Promise.all([
-          dataLoader
-            .get('integrationProviders')
-            .loadNonNull(providerId) as Promise<IntegrationProviderMattermost>,
-          dataLoader.get('teamNotificationSettingsByProviderIdAndTeamId').load({providerId, teamId})
-        ])
-        const activeSettings = settings.find(({channelId}) => channelId === null)
-        if (activeSettings?.events.includes(event)) {
-          return provider
-        }
-        return null
-      })
-    )
-  ).filter(isValid)
+  const providers = (await loadWebhookProviders(
+    dataLoader,
+    teamId,
+    'mattermost',
+    event
+  )) as IntegrationProviderMattermost[]
 
   return providers.map((provider) =>
     MattermostNotificationHelper({
@@ -556,7 +539,7 @@ async function getMattermost(
   dataLoader: DataLoaderWorker,
   teamId: string,
   userId: string,
-  event: SlackNotificationEventEnum
+  event: ChatNotificationEvent
 ) {
   const [pluginHelpers, webhookHelpers] = await Promise.all([
     getMattermostPluginNotificationHelpers(dataLoader, teamId, userId, event),

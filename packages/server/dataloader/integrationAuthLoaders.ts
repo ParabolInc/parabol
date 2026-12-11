@@ -1,20 +1,12 @@
 import DataLoader from 'dataloader'
 import {type Selectable, sql} from 'kysely'
-import errorFilter from '../graphql/errorFilter'
-import isValid from '../graphql/isValid'
 import getKysely from '../postgres/getKysely'
 import {
   selectIntegration,
   selectIntegrationProvider,
-  selectSlackNotifications,
   selectTeamMemberIntegrationAuth
 } from '../postgres/select'
-import type {
-  Integration,
-  SlackAuth,
-  SlackNotification,
-  TeamMemberIntegrationAuth
-} from '../postgres/types'
+import type {Integration, TeamMemberIntegrationAuth} from '../postgres/types'
 import type {TIntegrationProvider} from '../postgres/types/IntegrationProvider'
 import type {Integrationproviderserviceenum, TeamNotificationSettings} from '../postgres/types/pg'
 import NullableDataLoader from './NullableDataLoader'
@@ -203,53 +195,6 @@ export const integrationAssignmentsByIntegrationId = (
     },
     {...parent.dataLoaderOptions}
   )
-}
-
-interface TeamNotificationEvent {
-  teamId: string
-  event: SlackNotification['event']
-}
-
-export type SlackNotificationAuth = SlackNotification & {auth: SlackAuth}
-
-export const slackNotificationsByTeamIdAndEvent = (parent: RootDataLoader) => {
-  return new DataLoader<TeamNotificationEvent, SlackNotificationAuth[], string>(async (keys) => {
-    const res = await selectSlackNotifications()
-      .where(({eb, refTuple, tuple}) =>
-        eb(
-          refTuple('teamId', 'event'),
-          'in',
-          keys.map((key) => tuple(key.teamId, key.event))
-        )
-      )
-      .execute()
-    const userIds = [...new Set(res.map(({userId}) => userId))]
-    const userSlackAuths = (await parent.get('slackAuthByUserId').loadMany(userIds))
-      .filter(errorFilter)
-      .flat()
-
-    return keys.map((key) => {
-      const usedChannelIds = new Set<string>()
-      return res
-        .filter((doc) => doc.teamId === key.teamId && doc.event === key.event)
-        .map((notification) => {
-          const auth = userSlackAuths.find(
-            (auth) => auth.userId === notification.userId && auth.teamId === notification.teamId
-          )
-          if (!auth) return null
-          return {
-            ...notification,
-            auth
-          }
-        })
-        .filter(isValid)
-        .filter(({channelId}) => {
-          if (!channelId || usedChannelIds.has(channelId)) return false
-          usedChannelIds.add(channelId)
-          return true
-        })
-    })
-  })
 }
 
 /** The logins assigned to a team itself, which is how a webhook is turned on for one team */

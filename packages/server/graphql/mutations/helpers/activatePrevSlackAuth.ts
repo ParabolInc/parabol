@@ -1,8 +1,8 @@
 import ms from 'ms'
 import type {DataLoaderInstance} from '../../../dataloader/RootDataLoader'
+import upsertTeamNotificationChannel from '../../../notifications/upsertTeamNotificationChannel'
 import getKysely from '../../../postgres/getKysely'
 import SlackServerManager from '../../../utils/SlackServerManager'
-import {upsertNotifications} from '../../public/mutations/addSlackAuth'
 
 const activatePrevSlackAuth = async (
   userId: string,
@@ -18,7 +18,7 @@ const activatePrevSlackAuth = async (
     botAccessToken,
     isActive,
     defaultTeamChannelId,
-    slackUserId,
+    slackTeamId,
     updatedAt
   } = previousAuth
   // re-adding a Slack auth from a team they left 1y+ ago might feel creepy
@@ -35,7 +35,15 @@ const activatePrevSlackAuth = async (
       .where('id', '=', authId)
       .execute()
     dataLoader.clearAll('slackAuths')
-    await upsertNotifications(userId, teamId, defaultTeamChannelId, slackUserId)
+    await upsertTeamNotificationChannel({
+      userId,
+      teamId,
+      service: 'slack',
+      connectionId: slackTeamId,
+      channelId: defaultTeamChannelId,
+      directChannelId: null
+    })
+    dataLoader.get('notificationChannelsByTeamId').clear(teamId)
   }
 }
 

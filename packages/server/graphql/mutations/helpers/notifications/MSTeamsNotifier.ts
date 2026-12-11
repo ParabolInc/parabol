@@ -4,18 +4,17 @@ import findStageById from 'parabol-client/utils/meetings/findStageById'
 import {phaseLabelLookup} from 'parabol-client/utils/meetings/lookups'
 import appOrigin from '../../../../appOrigin'
 import {chatNotificationsSent} from '../../../../metricsHandler'
+import loadWebhookProviders from '../../../../notifications/loadWebhookProviders'
 import type {SlackNotification, Team, User} from '../../../../postgres/types'
 import type {IntegrationProviderMSTeams as IIntegrationProviderMSTeams} from '../../../../postgres/types/IntegrationProvider'
 import type {AnyMeeting, MeetingTypeEnum} from '../../../../postgres/types/Meeting'
 import MSTeamsServerManager from '../../../../utils/MSTeamsServerManager'
 import {logWebhookError} from '../../../../utils/postWebhook'
 import type {DataLoaderWorker} from '../../../graphql'
-import isValid from '../../../isValid'
-import type {SlackNotificationEventEnum} from '../../../public/resolverTypes'
 import getSummaryText from './getSummaryText'
 import {getTeamHealthQuestionCount} from './getTeamHealthQuestionCount'
 import type {NotificationIntegrationHelper} from './NotificationIntegrationHelper'
-import {createNotifier} from './Notifier'
+import {type ChatNotificationEvent, createNotifier} from './Notifier'
 
 const WEBHOOK_INTEGRATION_DISABLED = process.env.MSTEAMS_WEBHOOK_INTEGRATION_DISABLED === 'true'
 
@@ -423,34 +422,13 @@ async function getMSTeams(
   dataLoader: DataLoaderWorker,
   teamId: string,
   userId: string,
-  event: SlackNotificationEventEnum
+  event: ChatNotificationEvent
 ) {
   if (WEBHOOK_INTEGRATION_DISABLED) return []
-  const [auths, user] = await Promise.all([
-    dataLoader
-      .get('teamMemberIntegrationAuthsByTeamIdAndService')
-      .load({service: 'msTeams', teamId}),
+  const [providers, user] = await Promise.all([
+    loadWebhookProviders(dataLoader, teamId, 'msTeams', event),
     dataLoader.get('users').loadNonNull(userId)
   ])
-
-  const providers = (
-    await Promise.all(
-      auths.map(async (auth) => {
-        const {providerId} = auth
-        const [provider, settings] = await Promise.all([
-          dataLoader
-            .get('integrationProviders')
-            .loadNonNull(providerId) as Promise<IntegrationProviderMSTeams>,
-          dataLoader.get('teamNotificationSettingsByProviderIdAndTeamId').load({providerId, teamId})
-        ])
-        const activeSettings = settings.find(({channelId}) => channelId === null)
-        if (activeSettings?.events.includes(event)) {
-          return provider
-        }
-        return null
-      })
-    )
-  ).filter(isValid)
   if (providers.length === 0) return []
 
   AdaptiveCards ??= await import(/* webpackMode: "eager" */ 'adaptivecards')

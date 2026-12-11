@@ -1,40 +1,11 @@
 import {GraphQLError} from 'graphql'
 import generateUID from '../../../generateUID'
+import upsertTeamNotificationChannel from '../../../notifications/upsertTeamNotificationChannel'
 import getKysely from '../../../postgres/getKysely'
 import {getUserId} from '../../../utils/authorization'
 import SlackServerManager from '../../../utils/SlackServerManager'
 import joinSlackChannel from '../../mutations/helpers/joinSlackChannel'
 import type {MutationResolvers} from '../resolverTypes'
-import {slackNotificationEventTypeLookup} from '../types/SlackNotification'
-
-export const upsertNotifications = async (
-  viewerId: string,
-  teamId: string,
-  teamChannelId: string,
-  channelId: string
-) => {
-  const pg = getKysely()
-  const upsertableNotifications = Object.keys(slackNotificationEventTypeLookup).map((event) => {
-    const type =
-      slackNotificationEventTypeLookup[event as keyof typeof slackNotificationEventTypeLookup]
-    return {
-      id: generateUID(),
-      event: event as keyof typeof slackNotificationEventTypeLookup,
-      teamId,
-      userId: viewerId,
-      channelId: type === 'team' ? teamChannelId : channelId
-    }
-  })
-  await pg
-    .insertInto('SlackNotification')
-    .values(upsertableNotifications)
-    .onConflict((oc) =>
-      oc.columns(['teamId', 'userId', 'event']).doUpdateSet((eb) => ({
-        channelId: eb.ref('excluded.channelId')
-      }))
-    )
-    .execute()
-}
 
 const upsertAuth = async (
   viewerId: string,
@@ -79,7 +50,7 @@ const upsertAuth = async (
 const addSlackAuth: MutationResolvers['addSlackAuth'] = async (
   _source,
   {code, teamId},
-  {authToken}
+  {authToken, dataLoader}
 ) => {
   const viewerId = getUserId(authToken)
 
@@ -99,10 +70,19 @@ const addSlackAuth: MutationResolvers['addSlackAuth'] = async (
   // If the bot can't post to the chosen channel (e.g. a private channel it wasn't invited to), DM the user from @Parabol instead
   const teamChannelId = joinRes.ok ? joinRes.channelId : slackUserId
 
+  // only this team gets the channel picked in the handshake, and the member's own alerts go to them directly
   const [, slackAuthId] = await Promise.all([
-    upsertNotifications(viewerId, teamId, teamChannelId, defaultChannelId),
+    upsertTeamNotificationChannel({
+      userId: viewerId,
+      teamId,
+      service: 'slack',
+      connectionId: response.team.id,
+      channelId: teamChannelId,
+      directChannelId: null
+    }),
     upsertAuth(viewerId, teamId, teamChannelId, userInfoRes.user.profile.display_name, response)
   ])
+  dataLoader.get('notificationChannelsByTeamId').clear(teamId)
   return {slackAuthId, userId: viewerId}
 }
 

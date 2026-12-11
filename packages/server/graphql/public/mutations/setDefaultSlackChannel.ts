@@ -1,4 +1,5 @@
 import {GraphQLError} from 'graphql'
+import upsertTeamNotificationChannel from '../../../notifications/upsertTeamNotificationChannel'
 import getKysely from '../../../postgres/getKysely'
 import {getUserId} from '../../../utils/authorization'
 import SlackServerManager from '../../../utils/SlackServerManager'
@@ -18,7 +19,13 @@ const setDefaultSlackChannel: MutationResolvers['setDefaultSlackChannel'] = asyn
   if (!slackAuth) {
     throw new GraphQLError('Slack authentication not found', {extensions: {code: 'NOT_FOUND'}})
   }
-  const {id: slackAuthId, botAccessToken, defaultTeamChannelId, slackUserId} = slackAuth
+  const {
+    id: slackAuthId,
+    botAccessToken,
+    defaultTeamChannelId,
+    slackTeamId,
+    slackUserId
+  } = slackAuth
 
   // should either be a public / private channel or the slackUserId if messaging from @Parabol
   if (slackChannelId !== slackUserId) {
@@ -39,6 +46,14 @@ const setDefaultSlackChannel: MutationResolvers['setDefaultSlackChannel'] = asyn
       .where('id', '=', slackAuthId)
       .execute()
   }
+  await upsertTeamNotificationChannel({
+    userId: viewerId,
+    teamId,
+    service: 'slack',
+    connectionId: slackTeamId,
+    channelId: slackChannelId
+  })
+  dataLoader.get('notificationChannelsByTeamId').clear(teamId)
   const data = {slackChannelId, teamId, userId: viewerId}
   return data
 }

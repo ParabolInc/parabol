@@ -16,7 +16,12 @@ import type {
 import type {TIntegrationProvider} from './types/IntegrationProvider'
 import type {AnyMeeting, AnyMeetingMember} from './types/Meeting'
 import type {AnyNotification} from './types/Notification'
-import type {DB, Integrationproviderserviceenum, Newmeetingphasetypeenum} from './types/pg'
+import type {
+  DB,
+  Integrationproviderserviceenum,
+  Newmeetingphasetypeenum,
+  Notificationwayenum
+} from './types/pg'
 
 // This type is to allow us to perform a selectAll & then overwrite any column with another type
 // e.g. a column might be of type string[] but when calling to_json it will be {id: string}[]
@@ -369,6 +374,29 @@ export const selectSlackAuths = () => getKysely().selectFrom('SlackAuth').select
 
 export const selectSlackNotifications = () =>
   getKysely().selectFrom('SlackNotification').selectAll()
+
+export const selectNotificationPreferences = () =>
+  getKysely()
+    .selectFrom('NotificationPreference')
+    .select(['id', 'userId', 'teamId', 'event'])
+    // cast to text[] as kysely would otherwise not parse the array of enums
+    .select(sql<Notificationwayenum[]>`ways::text[]`.as('ways'))
+
+export const selectNotificationChannels = () =>
+  getKysely()
+    .selectFrom('NotificationChannel')
+    .select([
+      'NotificationChannel.id',
+      'NotificationChannel.userId',
+      'NotificationChannel.orgId',
+      'NotificationChannel.teamId',
+      'NotificationChannel.service',
+      'NotificationChannel.connectionId',
+      'NotificationChannel.channelId',
+      'NotificationChannel.directChannelId',
+      'NotificationChannel.channelName'
+    ])
+    .$narrowType<{service: 'slack' | 'mattermost' | 'msTeams' | null}>()
 
 export const selectComments = () => {
   const query = getKysely()

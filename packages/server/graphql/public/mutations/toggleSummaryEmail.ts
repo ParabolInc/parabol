@@ -1,26 +1,21 @@
-import {GraphQLError} from 'graphql'
-import getKysely from '../../../postgres/getKysely'
-import {getUserById} from '../../../postgres/queries/getUsersByIds'
+import setNotificationWayOnEveryTeam from '../../../notifications/setNotificationWayOnEveryTeam'
 import {getUserId} from '../../../utils/authorization'
 import type {MutationResolvers} from '../resolverTypes'
 
 const toggleSummaryEmail: MutationResolvers['toggleSummaryEmail'] = async (
   _source,
   _args,
-  {authToken}
+  {authToken, dataLoader}
 ) => {
   const viewerId = getUserId(authToken)
-  const viewer = await getUserById(viewerId)
-  if (!viewer) throw new GraphQLError('User not found', {extensions: {code: 'NOT_FOUND'}})
 
   // RESOLUTION
-  const {sendSummaryEmail} = viewer
-  const pg = getKysely()
-  await pg
-    .updateTable('User')
-    .set({sendSummaryEmail: !sendSummaryEmail})
-    .where('id', '=', viewerId)
-    .execute()
+  const ways = await dataLoader
+    .get('notificationWays')
+    .load({userId: viewerId, teamId: null, event: 'meetingEnd'})
+  await setNotificationWayOnEveryTeam(viewerId, 'meetingEnd', 'email', !ways.includes('email'))
+  dataLoader.get('notificationPreferencesByUserId').clear(viewerId)
+  dataLoader.get('notificationWays').clearAll()
 
   return true as const
 }

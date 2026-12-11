@@ -23,7 +23,6 @@ import {
   selectPersonalAccessToken,
   selectRetroReflections,
   selectSlackAuths,
-  selectSlackNotifications,
   selectSuggestedAction,
   selectSupportMessages,
   selectSupportThreads,
@@ -161,10 +160,6 @@ export const agendaItems = primaryKeyLoaderMaker((ids: readonly string[]) => {
 
 export const slackAuths = primaryKeyLoaderMaker((ids: readonly string[]) => {
   return selectSlackAuths().where('id', 'in', ids).execute()
-})
-
-export const slackNotifications = primaryKeyLoaderMaker((ids: readonly string[]) => {
-  return selectSlackNotifications().where('id', 'in', ids).execute()
 })
 
 export const comments = primaryKeyLoaderMaker((ids: readonly string[]) => {
