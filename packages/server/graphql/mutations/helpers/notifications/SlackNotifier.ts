@@ -13,7 +13,6 @@ import loadSlackPostChannels from '../../../../notifications/loadSlackPostChanne
 import getKysely from '../../../../postgres/getKysely'
 import type {SlackNotification, Team, User} from '../../../../postgres/types'
 import type {AnyMeeting, MeetingTypeEnum} from '../../../../postgres/types/Meeting'
-import type {AnyNotification} from '../../../../postgres/types/Notification'
 import {toEpochSeconds} from '../../../../utils/epochTime'
 import getRedis from '../../../../utils/getRedis'
 import logError from '../../../../utils/logError'
@@ -27,7 +26,11 @@ import getSummaryText from './getSummaryText'
 import {getTeamHealthQuestionCount} from './getTeamHealthQuestionCount'
 import {makeButtons, makeHeader, makeSection, makeSections} from './makeSlackBlocks'
 import type {NotificationIntegrationHelper} from './NotificationIntegrationHelper'
-import {type ChatNotificationEvent, createNotifier} from './Notifier'
+import {
+  type ChatNotificationEvent,
+  createNotifier,
+  type DirectMessageNotification
+} from './Notifier'
 
 type SlackNotificationMessage = {
   title: string
@@ -318,7 +321,7 @@ const addStandupResponsesToThread = async (
 
 const getSlackMessageForNotification = async (
   dataLoader: DataLoaderWorker,
-  notification: AnyNotification,
+  notification: DirectMessageNotification,
   meeting: AnyMeeting,
   userId: string
 ) => {
@@ -714,18 +717,9 @@ export const SlackNotifier = {
 
   async sendNotificationToUser(
     dataLoader: DataLoaderWorker,
-    notificationId: string,
+    notification: DirectMessageNotification,
     userId: string
   ) {
-    const notification = await dataLoader.get('notifications').loadNonNull(notificationId)
-    if (
-      notification.type !== 'RESPONSE_MENTIONED' &&
-      notification.type !== 'RESPONSE_REPLIED' &&
-      notification.type !== 'TEAM_HEALTH_RESPONSE_DUE'
-    ) {
-      return
-    }
-
     const meeting = await dataLoader.get('newMeetings').loadNonNull(notification.meetingId)
 
     const ways = await dataLoader.get('notificationWays').load({
@@ -769,7 +763,10 @@ export const SlackNotifier = {
       if (isRevokedTokenError(res.error)) {
         await removeSlackAuths(userSlackAuth.userId, userSlackAuth.teamId, true)
       } else {
-        logError(new Error(res.error), {userId, tags: {notificationId, type: notification.type}})
+        logError(new Error(res.error), {
+          userId,
+          tags: {meetingId: notification.meetingId, type: notification.type}
+        })
       }
     }
   }

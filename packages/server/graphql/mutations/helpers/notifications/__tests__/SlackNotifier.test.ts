@@ -200,25 +200,21 @@ describe('SlackNotifier.sendNotificationToUser', () => {
     jest.clearAllMocks()
   })
 
-  it('sends nothing for a MENTIONED notification, which nothing creates any more', async () => {
+  it('sends nothing to someone who turned Slack off for mentions', async () => {
     mockPostMessage.mockResolvedValue({ok: true})
-    const loaderNamesRequested: string[] = []
     const dataLoader = {
-      get: (loaderName: string) => {
-        loaderNamesRequested.push(loaderName)
-        return {
-          loadNonNull: async () =>
-            loaderName === 'notifications'
-              ? {id: 'mentioned1', type: 'MENTIONED', userId: 'user1', meetingId: 'meeting1'}
-              : {...meeting, teamId: team.id},
-          load: async () => (loaderName === 'slackAuthByUserId' ? [notificationChannel.auth] : [])
-        }
-      }
+      get: (loaderName: string) => ({
+        loadNonNull: async () => ({...meeting, teamId: team.id}),
+        load: async () => (loaderName === 'notificationWays' ? ['app'] : [notificationChannel.auth])
+      })
     } as unknown as DataLoaderWorker
 
-    await SlackNotifier.sendNotificationToUser(dataLoader, 'mentioned1', 'user1')
+    await SlackNotifier.sendNotificationToUser(
+      dataLoader,
+      {type: 'RESPONSE_MENTIONED', meetingId: meeting.id, responseId: 1},
+      'user1'
+    )
 
     expect(mockPostMessage).not.toHaveBeenCalled()
-    expect(loaderNamesRequested).toEqual(['notifications'])
   })
 })

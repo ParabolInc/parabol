@@ -20,12 +20,30 @@ jest.mock('../../../../utils/Logger', () => ({
   Logger: {error: (...args: unknown[]) => mockLoggerError(...args)}
 }))
 let mockUserIdsWithRecentUnread: string[] = []
+type UnreadNotification = {
+  id: string
+  type: string
+  userId: string
+  involvement: null
+  teamId: null
+  meetingId: string | null
+}
+const teamInvitation = (id: string, userId: string): UnreadNotification => ({
+  id,
+  type: 'TEAM_INVITATION',
+  userId,
+  involvement: null,
+  teamId: null,
+  meetingId: null
+})
+const mention = (id: string, userId: string): UnreadNotification => ({
+  ...teamInvitation(id, userId),
+  type: 'RESPONSE_MENTIONED',
+  meetingId: 'meeting1'
+})
+let mockVisibleUnread: Record<string, UnreadNotification[]> = {}
+let mockWaysForMentions: string[] = []
 jest.mock('../../../../postgres/getKysely', () => {
-  const visibleUnreadCounts: Record<string, string> = {
-    activeUser: '2',
-    otherActiveUser: '1',
-    leftTeamUser: '0'
-  }
   const createBuilder = () => {
     let userId = ''
     const builder = {
@@ -36,8 +54,10 @@ jest.mock('../../../../postgres/getKysely', () => {
         return builder
       },
       groupBy: () => builder,
-      execute: async () => mockUserIdsWithRecentUnread.map((userId) => ({userId})),
-      executeTakeFirstOrThrow: async () => ({visibleUnreadCount: visibleUnreadCounts[userId]})
+      execute: async () =>
+        userId
+          ? (mockVisibleUnread[userId] ?? [])
+          : mockUserIdsWithRecentUnread.map((unreadUserId) => ({userId: unreadUserId}))
     }
     return builder
   }
@@ -60,7 +80,9 @@ const context = {
     get: (loaderName: string) =>
       loaderName === 'users'
         ? {loadMany: async (ids: string[]) => users.filter(({id}) => ids.includes(id))}
-        : {load: async () => []}
+        : loaderName === 'newMeetings'
+          ? {load: async () => ({teamId: 'team1'})}
+          : {load: async () => (loaderName === 'notificationWays' ? mockWaysForMentions : [])}
   }
 } as unknown as GQLContext
 
@@ -68,7 +90,17 @@ const resolve = sendBatchNotificationEmails
 if (typeof resolve !== 'function') throw new Error('resolver must be a function')
 
 beforeEach(() => {
+  jest.clearAllMocks()
   mockUserIdsWithRecentUnread = ['activeUser', 'deletedUser', 'leftTeamUser']
+  mockVisibleUnread = {
+    activeUser: [
+      teamInvitation('invitation1', 'activeUser'),
+      teamInvitation('invitation2', 'activeUser')
+    ],
+    otherActiveUser: [teamInvitation('invitation3', 'otherActiveUser')],
+    leftTeamUser: []
+  }
+  mockWaysForMentions = ['app', 'email']
   mockSendEmail.mockImplementation(async () => true)
   mockSummaryCreator.mockImplementation(async () => summaryEmail)
 })
@@ -134,4 +166,40 @@ test.each([
   expect(mockLoggerError).toHaveBeenCalledWith(expect.any(String), expect.any(Error), {
     userId: 'activeUser'
   })
+})
+
+test('counts a mention while the user takes mentions by email', async () => {
+  mockVisibleUnread.activeUser = [mention('mention1', 'activeUser')]
+
+  const sentTo = await resolve({}, {}, context, {} as GraphQLResolveInfo)
+
+  expect(sentTo).toEqual(['active@example.com'])
+  expect(mockSummaryCreator).toHaveBeenCalledWith(
+    expect.objectContaining({notificationCount: 1, notificationIds: ['mention1']})
+  )
+})
+
+test('leaves out what the user turned email off for, and still sends the rest', async () => {
+  mockWaysForMentions = ['app']
+  mockVisibleUnread.activeUser = [
+    mention('mention1', 'activeUser'),
+    teamInvitation('invitation1', 'activeUser')
+  ]
+
+  const sentTo = await resolve({}, {}, context, {} as GraphQLResolveInfo)
+
+  expect(sentTo).toEqual(['active@example.com'])
+  expect(mockSummaryCreator).toHaveBeenCalledWith(
+    expect.objectContaining({notificationCount: 1, notificationIds: ['invitation1']})
+  )
+})
+
+test('sends no summary when everything new is something the user turned email off for', async () => {
+  mockWaysForMentions = ['app']
+  mockVisibleUnread.activeUser = [mention('mention1', 'activeUser')]
+
+  const sentTo = await resolve({}, {}, context, {} as GraphQLResolveInfo)
+
+  expect(sentTo).toEqual([])
+  expect(mockSendEmail).not.toHaveBeenCalled()
 })

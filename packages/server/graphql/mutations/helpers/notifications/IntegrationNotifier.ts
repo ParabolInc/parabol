@@ -52,10 +52,10 @@ export const IntegrationNotifier: Notifier = {
       )
     )
   },
-  async sendNotificationToUser(dataLoader, notificationId, userId) {
+  async sendNotificationToUser(dataLoader, notification, userId) {
     await Promise.allSettled(
       notifiers.map(async (notifier) =>
-        notifier.sendNotificationToUser?.(dataLoader, notificationId, userId)
+        notifier.sendNotificationToUser?.(dataLoader, notification, userId)
       )
     )
   }

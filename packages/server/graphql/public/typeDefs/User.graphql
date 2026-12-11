@@ -23,6 +23,11 @@ type User {
   The providers the viewer can connect a login to from their own settings: the global ones, and those of their organizations and teams
   """
   integrationProviders: [IntegrationProvider!]!
+
+  """
+  How and where the viewer is notified: their choices for all teams, each team's own, and their chat connections
+  """
+  notificationSettings: NotificationSettings!
   archivedTasks(
     first: Int!
 

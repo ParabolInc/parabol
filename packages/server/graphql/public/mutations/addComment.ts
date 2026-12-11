@@ -107,7 +107,7 @@ const addComment: MutationResolvers['addComment'] = async (
 
       await insertAndPublishNotifications([notification], mutatorId)
 
-      IntegrationNotifier.sendNotificationToUser?.(dataLoader, notification.id, notification.userId)
+      IntegrationNotifier.sendNotificationToUser?.(dataLoader, notification, notification.userId)
     }
   }
 

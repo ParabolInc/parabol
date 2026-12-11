@@ -342,6 +342,7 @@ const User: ReqResolvers<'User'> = {
   integrations: ({id: userId}, _args, {dataLoader}) => {
     return dataLoader.get('integrationsByUserId').load(userId)
   },
+  notificationSettings: ({id: userId}) => ({userId}),
   integrationProviders: async ({id: userId}, _args, {authToken, dataLoader}) => {
     const organizationUsers = await dataLoader.get('organizationUsersByUserId').load(userId)
     const orgIds = organizationUsers.map(({orgId}) => orgId)

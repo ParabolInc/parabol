@@ -475,6 +475,17 @@ const permissionMap: PermissionMap<Resolvers> = {
       'args.settingsId',
       'meetingSettings'
     ),
+    setNotificationChannel: or(
+      and(
+        isSet<'Mutation.setNotificationChannel'>('args.teamId'),
+        isNull<'Mutation.setNotificationChannel'>('args.orgId'),
+        isTeamMember<'Mutation.setNotificationChannel'>('args.teamId')
+      ),
+      and(
+        isNull<'Mutation.setNotificationChannel'>('args.teamId'),
+        isViewerOnOrg<'Mutation.setNotificationChannel'>('args.orgId')
+      )
+    ),
     setNotificationStatus: and(
       isAuthenticated,
       hasUnrestrictedGrant,
@@ -483,6 +494,10 @@ const permissionMap: PermissionMap<Resolvers> = {
         isNull<'Mutation.setNotificationStatus'>('args.notificationId'),
         isNotificationOwner<'Mutation.setNotificationStatus'>('args.notificationId')
       )
+    ),
+    setNotificationWay: or(
+      isNull<'Mutation.setNotificationWay'>('args.teamId'),
+      isTeamMember<'Mutation.setNotificationWay'>('args.teamId')
     ),
     setOrgUserRole: or(isSuperUser, isViewerBillingLeader<'Mutation.setOrgUserRole'>('args.orgId')),
     setPhaseFocus: isMeetingFacilitator<'Mutation.setPhaseFocus'>('args.meetingId'),
@@ -670,6 +685,8 @@ const permissionMap: PermissionMap<Resolvers> = {
     updateTask: isTeamMember<'Mutation.updateTask'>('args.updatedTask.id', 'tasks'),
     updateTaskDueDate: isTeamMember<'Mutation.updateTaskDueDate'>('args.taskId', 'tasks'),
     updateTeamName: isTeamMember<'Mutation.updateTeamName'>('args.updatedTeam.id'),
+    updateTeamNotificationPreference:
+      isTeamMember<'Mutation.updateTeamNotificationPreference'>('args.teamId'),
     updateTeamSortOrder: isTeamMember<'Mutation.updateTeamSortOrder'>('args.teamId'),
     updateTemplateCategory: isTeamMember<'Mutation.updateTemplateCategory'>(
       'args.templateId',
@@ -922,6 +939,7 @@ const permissionMap: PermissionMap<Resolvers> = {
     inactive: isOnUserOrg,
     integrations: isUserSelf,
     integrationProviders: isUserSelf,
+    notificationSettings: isUserSelf,
     isConnected: isOnUserOrg,
     lastSeenAt: isOnUserOrg,
     meeting: and(isUserSelf, isTeamMemberOfMeeting<'User.meeting'>('args.meetingId')),

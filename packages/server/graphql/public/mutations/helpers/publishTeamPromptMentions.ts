@@ -48,7 +48,8 @@ const createTeamPromptMentionNotifications = async (
     meetingId: newResponse.meetingId
   }))
 
-  return insertAndPublishNotifications(notificationsToAdd, mutatorId)
+  await insertAndPublishNotifications(notificationsToAdd, mutatorId)
+  return notificationsToAdd
 }
 
 export default createTeamPromptMentionNotifications

@@ -1,0 +1,34 @@
+"""
+A chat tool a user connected: a Slack workspace, or a Mattermost or Microsoft Teams webhook
+"""
+type ChatConnection {
+  """
+  The chat tool: slack, mattermost or msTeams
+  """
+  service: NotificationWayEnum!
+
+  """
+  The Slack workspace's id, or the webhook's provider id
+  """
+  connectionId: ID!
+
+  """
+  The Slack workspace's name, or the host the webhook posts to
+  """
+  name: String!
+
+  """
+  The viewer's name in the Slack workspace. Null for a webhook
+  """
+  accountName: String
+
+  """
+  The viewer's id in the Slack workspace, which is also the channel of their direct messages. Null for a webhook
+  """
+  slackUserId: ID
+
+  """
+  Parabol's bot token for the Slack workspace, which lists its channels. Null for a webhook
+  """
+  botAccessToken: ID
+}

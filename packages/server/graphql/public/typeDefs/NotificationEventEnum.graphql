@@ -1,0 +1,23 @@
+"""
+Something a user can choose how to hear about
+"""
+enum NotificationEventEnum {
+  "A meeting starts on one of the user's teams"
+  meetingStart
+  "A meeting ends on one of the user's teams"
+  meetingEnd
+  "A timer starts in a meeting"
+  MEETING_STAGE_TIME_LIMIT_START
+  "Someone posts a standup response"
+  STANDUP_RESPONSE_SUBMITTED
+  "Someone mentions the user or replies to them"
+  MENTIONED
+  "A task is assigned to the user"
+  TASK_ASSIGNED
+  "A timer runs out in a meeting"
+  MEETING_STAGE_TIME_LIMIT_END
+  "A Team Health check the user has not answered is about to close"
+  TEAM_HEALTH_RESPONSE_DUE
+  "A page is shared with the user"
+  PAGE_SHARED
+}

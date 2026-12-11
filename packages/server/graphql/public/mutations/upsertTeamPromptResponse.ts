@@ -71,7 +71,7 @@ const upsertTeamPromptResponse: MutationResolvers['upsertTeamPromptResponse'] = 
       mutatorId
     })
     notifications.forEach((notification) => {
-      IntegrationNotifier.sendNotificationToUser?.(dataLoader, notification.id, notification.userId)
+      IntegrationNotifier.sendNotificationToUser?.(dataLoader, notification, notification.userId)
     })
   }
 

@@ -8,10 +8,10 @@ const DEFAULT_WAYS: Record<string, NotificationWay[]> = {
   meetingEnd: ['email', 'slack', 'mattermost', 'msTeams'],
   MEETING_STAGE_TIME_LIMIT_START: ['slack', 'mattermost', 'msTeams'],
   STANDUP_RESPONSE_SUBMITTED: ['slack'],
-  MENTIONED: ['app', 'push', 'slack'],
-  TASK_ASSIGNED: ['app'],
+  MENTIONED: ['app', 'email', 'push', 'slack'],
+  TASK_ASSIGNED: ['app', 'email'],
   MEETING_STAGE_TIME_LIMIT_END: ['app', 'push', 'slack', 'mattermost', 'msTeams'],
-  TEAM_HEALTH_RESPONSE_DUE: ['app', 'push', 'slack', 'mattermost', 'msTeams'],
+  TEAM_HEALTH_RESPONSE_DUE: ['app', 'email', 'push', 'slack', 'mattermost', 'msTeams'],
   PAGE_SHARED: ['app', 'email']
 }
 const SLACK_TEAM_EVENTS = [

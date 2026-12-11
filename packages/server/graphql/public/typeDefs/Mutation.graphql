@@ -2393,6 +2393,60 @@ type Mutation {
   ): UpdateIntegrationDimensionFieldPayload! @scope(name: MEETINGS_WRITE)
 
   """
+  Turn one way of being notified on for exactly these events and off for every other event it can deliver
+  """
+  setNotificationWay(
+    way: NotificationWayEnum!
+
+    """
+    The events the viewer wants this way. An empty list turns the way off everywhere
+    """
+    events: [NotificationEventEnum!]!
+
+    """
+    Change this team's own choices. Null changes the viewer's choices for all teams
+    """
+    teamId: ID
+  ): SetNotificationWayPayload! @scope(name: TEAMS_WRITE)
+
+  """
+  Choose where the viewer's chat tool posts for a team, or by default for an organization's teams.
+  Pass exactly one of teamId and orgId. Without a channel, a team posts to its organization's default
+  and an organization has no default
+  """
+  setNotificationChannel(
+    teamId: ID
+    orgId: ID
+
+    """
+    The channel to post to. It replaces every channel the place had
+    """
+    channel: NotificationChannelInput
+
+    """
+    true if the team posts nowhere, whatever its organization's default is. Only for a team
+    """
+    hasNoChannel: Boolean
+  ): SetNotificationChannelPayload! @scope(name: TEAMS_WRITE)
+
+  """
+  Mute a team, or switch it between the viewer's choices for all teams and choices of its own
+  """
+  updateTeamNotificationPreference(
+    teamId: ID!
+
+    """
+    true if the viewer wants nothing from this team
+    """
+    isMuted: Boolean
+
+    """
+    true to drop the team's own choices. false to give it its own, starting as what it sends today
+    """
+    followsAllTeams: Boolean
+  ): UpdateTeamNotificationPreferencePayload! @scope(name: TEAMS_WRITE)
+
+  """
   Change where one of the viewer's logins is used. With isDefault it becomes the default, and the previous default
   keeps the organizations it was serving. Otherwise it is used in exactly the organizations and teams given
   """

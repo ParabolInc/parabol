@@ -1,0 +1,13 @@
+"""
+A way a notification reaches a user
+"""
+enum NotificationWayEnum {
+  "In the app's own notification list"
+  app
+  email
+  "A browser push notification"
+  push
+  slack
+  mattermost
+  msTeams
+}

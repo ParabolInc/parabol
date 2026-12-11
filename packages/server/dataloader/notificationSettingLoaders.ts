@@ -1,4 +1,5 @@
 import DataLoader from 'dataloader'
+import isValid from '../graphql/isValid'
 import type {
   ChatService,
   NotificationEvent,
@@ -7,7 +8,8 @@ import type {
 import resolveNotificationWays from '../notifications/resolveNotificationWays'
 import getKysely from '../postgres/getKysely'
 import {selectNotificationChannels, selectNotificationPreferences} from '../postgres/select'
-import type {NotificationPreference} from '../postgres/types'
+import type {NotificationChannel, NotificationPreference} from '../postgres/types'
+import type {TIntegrationProvider} from '../postgres/types/IntegrationProvider'
 import type RootDataLoader from './RootDataLoader'
 
 interface NotificationWaysKey {
@@ -113,6 +115,51 @@ export const notificationChannelsByTeamId = (parent: RootDataLoader) => {
           service ? {userId, service, connectionId, channelId, directChannelId, isDefault} : []
         )
       })
+    },
+    {...parent.dataLoaderOptions}
+  )
+}
+
+/** Every channel a user set, for a team or as an organization's default, and each team's "No channel" */
+export const notificationChannelsByUserId = (parent: RootDataLoader) => {
+  return new DataLoader<string, NotificationChannel[], string>(
+    async (userIds) => {
+      const channels = await selectNotificationChannels()
+        .where('NotificationChannel.userId', 'in', userIds)
+        .orderBy('NotificationChannel.id')
+        .execute()
+      return userIds.map((userId) => channels.filter((channel) => channel.userId === userId))
+    },
+    {...parent.dataLoaderOptions}
+  )
+}
+
+/** The webhooks a user turned on, whichever team that was for */
+export const webhookProvidersByUserId = (parent: RootDataLoader) => {
+  return new DataLoader<string, TIntegrationProvider[], string>(
+    async (userIds) => {
+      const webhookLogins = await getKysely()
+        .selectFrom('Integration')
+        .innerJoin('IntegrationProvider', 'IntegrationProvider.id', 'Integration.providerId')
+        .select(['Integration.userId', 'Integration.providerId'])
+        .distinct()
+        .where('Integration.userId', 'in', userIds)
+        .where('Integration.isActive', '=', true)
+        .where('IntegrationProvider.authStrategy', '=', 'webhook')
+        .orderBy('Integration.providerId')
+        .execute()
+      return Promise.all(
+        userIds.map(async (userId) => {
+          const providers = await parent
+            .get('integrationProviders')
+            .loadMany(
+              webhookLogins
+                .filter((login) => login.userId === userId)
+                .map((login) => login.providerId)
+            )
+          return providers.filter(isValid)
+        })
+      )
     },
     {...parent.dataLoaderOptions}
   )

@@ -1,0 +1,31 @@
+"""
+Where a chat tool posts for a team, or by default for an organization's teams
+"""
+type NotificationChannel {
+  id: ID!
+
+  """
+  The chat tool: slack, mattermost or msTeams
+  """
+  service: NotificationWayEnum!
+
+  """
+  The chat connection the channel belongs to. Matches ChatConnection.connectionId
+  """
+  connectionId: ID!
+
+  """
+  The Slack workspace's name, or the host a webhook posts to
+  """
+  connectionName: String!
+
+  """
+  The channel in the chat tool. Null for a webhook, which only posts to the channel it was made for
+  """
+  channelId: String
+
+  """
+  The channel's name when it was chosen. Null when it was never recorded
+  """
+  channelName: String
+}

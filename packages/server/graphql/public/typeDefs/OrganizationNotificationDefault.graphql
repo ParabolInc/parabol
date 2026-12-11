@@ -1,0 +1,11 @@
+"""
+Where a user's chat tools post for the teams of an organization that have no channel of their own
+"""
+type OrganizationNotificationDefault {
+  organization: Organization!
+
+  """
+  The default channels. Empty when the organization has none
+  """
+  channels: [NotificationChannel!]!
+}

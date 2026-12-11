@@ -29,25 +29,31 @@ const notificationEventWays = {
     deliverableWays: ['push', 'slack']
   },
   MENTIONED: {
-    defaultWays: ['app', 'push', 'slack'],
-    deliverableWays: ['app', 'push', 'slack']
+    defaultWays: ['app', 'email', 'push', 'slack'],
+    deliverableWays: ['app', 'email', 'push', 'slack']
   },
   TASK_ASSIGNED: {
-    defaultWays: ['app'],
-    deliverableWays: ['app', 'push']
+    defaultWays: ['app', 'email'],
+    deliverableWays: ['app', 'email', 'push']
   },
   MEETING_STAGE_TIME_LIMIT_END: {
     defaultWays: ['app', 'push', 'slack', 'mattermost', 'msTeams'],
     deliverableWays: ['app', 'push', 'slack', 'mattermost', 'msTeams']
   },
   TEAM_HEALTH_RESPONSE_DUE: {
-    defaultWays: ['app', 'push', 'slack', 'mattermost', 'msTeams'],
-    deliverableWays: ['app', 'push', 'slack', 'mattermost', 'msTeams']
+    defaultWays: ['app', 'email', 'push', 'slack', 'mattermost', 'msTeams'],
+    deliverableWays: ['app', 'email', 'push', 'slack', 'mattermost', 'msTeams']
   },
   PAGE_SHARED: {
     defaultWays: ['app', 'email'],
     deliverableWays: ['app', 'email', 'push']
   }
 } as const satisfies Record<NotificationEvent, EventWays>
+
+/** In the order the settings list them: what a team's meetings send, then what is about the user */
+export const notificationEvents = Object.keys(notificationEventWays) as NotificationEvent[]
+
+export const isDeliverable = (event: NotificationEvent, way: NotificationWay) =>
+  (notificationEventWays[event].deliverableWays as readonly NotificationWay[]).includes(way)
 
 export default notificationEventWays

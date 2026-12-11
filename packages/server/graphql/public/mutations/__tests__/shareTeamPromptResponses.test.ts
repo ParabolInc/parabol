@@ -1,6 +1,4 @@
 import type {GraphQLResolveInfo} from 'graphql'
-import type {Selectable} from 'kysely'
-import type {Notification} from '../../../../postgres/types/pg'
 import type {GQLContext} from '../../../graphql'
 import {IntegrationNotifier} from '../../../mutations/helpers/notifications/IntegrationNotifier'
 import createTeamPromptMentionNotifications from '../helpers/publishTeamPromptMentions'
@@ -113,11 +111,11 @@ describe('shareTeamPromptResponses', () => {
     updateResult.rows = [{id: 1}, {id: 2}]
     const mentionRow = {
       id: 'notification1',
-      type: 'RESPONSE_MENTIONED',
+      type: 'RESPONSE_MENTIONED' as const,
       userId: 'teammate1',
       responseId: 1,
       meetingId
-    } as Selectable<Notification>
+    }
     createMentions.mockResolvedValueOnce([mentionRow])
     const res = await run([
       {id: 1, content: filledDoc, sharedAt: null},
