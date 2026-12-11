@@ -5,10 +5,8 @@ const AVATAR_COLOR_CLASS_NAMES = ['bg-sky-600', 'bg-grape-600', 'bg-jade-700', '
 const LONE_LOGIN_COLOR_CLASS_NAME = 'bg-slate-700'
 
 interface Props {
-  /** Null when the service has not said what the account is called */
   name: string | null
   viewerInitials: string
-  /** The login's place among the service's logins; absent for a service's only login */
   loginIndex?: number
   className?: string
 }

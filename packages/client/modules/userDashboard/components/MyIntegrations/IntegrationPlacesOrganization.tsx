@@ -14,13 +14,11 @@ import {
 
 interface Props {
   organization: ViewerOrganization
-  /** The viewer's teams in this organization */
   teams: readonly ViewerTeam[]
   orgUse: IntegrationOrgUse
   onOrgUseChange: (orgUse: IntegrationOrgUse) => void
   selectedTeamIds: ReadonlySet<string>
   onTeamToggle: (teamId: string) => void
-  /** The other login that has each organization or team today */
   holderNameByPlaceId: Record<string, string>
   isDisabled: boolean
 }

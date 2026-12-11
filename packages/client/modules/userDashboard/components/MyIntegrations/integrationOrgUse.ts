@@ -1,6 +1,5 @@
 import type {IntegrationLogin, ViewerOrganization} from './integrationLoginTypes'
 
-/** How much of an organization a login is used in */
 export type IntegrationOrgUse = 'none' | 'all' | 'some'
 
 export const INTEGRATION_ORG_USE_LABELS: Record<IntegrationOrgUse, string> = {

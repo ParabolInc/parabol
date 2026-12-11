@@ -5,7 +5,6 @@ import type {LoginProvider, ViewerTeam} from './integrationLoginTypes'
 import useConnectIntegration from './useConnectIntegration'
 
 interface Props {
-  /** The providers of every service the viewer has no login for */
   providers: readonly LoginProvider[]
   viewerTeams: readonly ViewerTeam[]
 }

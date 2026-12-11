@@ -13,10 +13,8 @@ import type {IntegrationLogin, LoginProvider} from './integrationLoginTypes'
 interface Props {
   login: IntegrationLogin
   loginIndex: number | undefined
-  /** Every login the viewer has for this service, this one included */
   serviceLogins: readonly IntegrationLogin[]
   serviceTitle: string
-  /** The login's provider when the viewer can still sign in to it */
   reconnectProvider: LoginProvider | undefined
   onReconnect: (provider: LoginProvider) => void
   viewer: MyIntegrations_viewer$data
@@ -29,7 +27,6 @@ const IntegrationLoginRow = (props: Props) => {
   const [isDisconnectOpen, setIsDisconnectOpen] = useState(false)
   const name = getIntegrationLoginName(login)
   const {isDefault, expiredAt, provider} = login
-  // a login to an organization's or team's own provider only ever works there
   const canChangePlaces = !isDefault && !expiredAt && provider.scope === 'global'
   return (
     <div className='py-1.5 pr-3 pl-4 sm:pl-16'>

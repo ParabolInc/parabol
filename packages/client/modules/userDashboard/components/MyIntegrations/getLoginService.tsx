@@ -14,7 +14,6 @@ import ZoomClientManager from '../../../../utils/ZoomClientManager'
 export interface LoginService {
   title: string
   logo: ReactNode
-  /** Opens the service's sign-in; false when the provider lacks what that sign-in needs */
   connect(atmosphere: Atmosphere, params: ConnectParams): boolean
 }
 
@@ -50,7 +49,6 @@ const callServices: Record<string, LoginService> = {
   }
 }
 
-/** Every service a user signs in to, most used first */
 export const LOGIN_SERVICES: readonly string[] = [
   ...clientIntegrationsByPopularity,
   ...Object.keys(callServices)

@@ -335,11 +335,11 @@ test.each(['gmeet', 'zoom'] as const)(
 )
 
 test.each(['gmeet', 'zoom'] as const)(
-  'a first %s login connected from the user’s own settings is their default',
+  'a %s login connected from the user’s own settings is used nowhere until they choose',
   async (service) => {
     const integrationId = await connect({provider: {...globalProvider, service}, teamId: null})
 
-    expect(await readLogin(integrationId)).toMatchObject({isDefault: true, isActive: true})
+    expect(await readLogin(integrationId)).toMatchObject({isDefault: false, isActive: true})
     expect(await readPlaces(integrationId)).toEqual([])
   }
 )

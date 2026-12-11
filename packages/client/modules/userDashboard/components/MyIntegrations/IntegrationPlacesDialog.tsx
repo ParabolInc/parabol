@@ -8,7 +8,6 @@ interface Props {
   isOpen: boolean
   onClose: () => void
   login: IntegrationLogin
-  /** Every login the viewer has for this service, this one included */
   serviceLogins: readonly IntegrationLogin[]
   serviceTitle: string
   viewer: MyIntegrations_viewer$data

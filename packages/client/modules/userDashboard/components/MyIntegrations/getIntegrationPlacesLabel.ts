@@ -1,6 +1,5 @@
 import type {IntegrationLogin, ViewerOrganization} from './integrationLoginTypes'
 
-/** Where a login is used, e.g. "Halden Logistics · Northwind Labs: Growth, Platform", in the order the viewer's organizations are listed */
 const getIntegrationPlacesLabel = (
   login: Pick<IntegrationLogin, 'organizations' | 'teams'>,
   viewerOrganizations: readonly ViewerOrganization[]

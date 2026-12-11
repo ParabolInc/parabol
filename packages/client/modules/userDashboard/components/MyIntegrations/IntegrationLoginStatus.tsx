@@ -7,7 +7,6 @@ interface Props {
   login: IntegrationLogin
   hasOtherLogins: boolean
   viewerOrganizations: readonly ViewerOrganization[]
-  /** Absent when the viewer can no longer sign in to the login's provider */
   onReconnect: (() => void) | undefined
 }
 
@@ -33,7 +32,6 @@ const IntegrationLoginStatus = ({
       </div>
     )
   }
-  // a lone default is used everywhere, which needs no saying
   if (isDefault && !hasOtherLogins) return null
   return (
     <div className='pr-2 pl-8 text-[13px] text-fg-secondary leading-5'>

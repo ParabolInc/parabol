@@ -23,7 +23,8 @@ interface IntegrationLogin {
   }
 }
 
-// A call's transcript is matched to a meeting by time alone, so a login connected from a team goes to work on that team only
+// A call's transcript is matched to a meeting by time alone, so these are never a default on their own:
+// they go to work on the team they were connected from, or nowhere until the user chooses
 const SERVICES_USED_WHERE_CONNECTED: ReadonlySet<string> = new Set(['gmeet', 'zoom'])
 
 /**
@@ -57,10 +58,7 @@ const upsertIntegration = async (trx: Transaction<DB>, login: IntegrationLogin) 
     .$if(!!savedIntegration, (qb) => qb.where('id', '!=', savedIntegration!.id))
     .executeTakeFirst()
   const canBeDefault =
-    scope === 'global' &&
-    !isWebhook &&
-    !(teamId && SERVICES_USED_WHERE_CONNECTED.has(service)) &&
-    !otherDefault
+    scope === 'global' && !isWebhook && !SERVICES_USED_WHERE_CONNECTED.has(service) && !otherDefault
   // a login the user removed starts over, while one that is connected or expired keeps the role it had
   const hasRole = savedIntegration && (savedIntegration.isActive || savedIntegration.expiredAt)
   const isDefault = hasRole ? savedIntegration.isDefault && canBeDefault : canBeDefault

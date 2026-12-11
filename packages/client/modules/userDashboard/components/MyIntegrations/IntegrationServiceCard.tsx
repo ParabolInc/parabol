@@ -14,7 +14,6 @@ import useConnectIntegration from './useConnectIntegration'
 interface Props {
   service: string
   logins: readonly IntegrationLogin[]
-  /** The providers of this service the viewer can sign in to */
   providers: readonly LoginProvider[]
   viewer: MyIntegrations_viewer$data
 }
@@ -27,7 +26,6 @@ const IntegrationServiceCard = ({service, logins, providers, viewer}: Props) => 
   if (!loginService || !firstLogin) return null
   const {title, logo} = loginService
   const viewerInitials = initials(viewer.preferredName)
-  // a lone default login that works needs no second line, so it sits in the header
   const headerLogin =
     logins.length === 1 && firstLogin.isDefault && !firstLogin.expiredAt ? firstLogin : null
   // a login keeps its avatar color when the list reorders, e.g. after it becomes the default
