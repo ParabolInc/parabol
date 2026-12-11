@@ -1,14 +1,12 @@
-import {createDecipheriv, createECDH, hkdfSync, randomBytes} from 'crypto'
+import {createDecipheriv, createECDH, generateKeyPairSync, hkdfSync, randomBytes} from 'crypto'
 
-const VAPID_ENV_KEYS = ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT'] as const
+const VAPID_ENV_KEYS = ['VAPID_PRIVATE_KEY', 'VAPID_SUBJECT'] as const
 
-/** Gives this process a server key pair, as a deployment's env would, and returns how to take it away again */
+/** Gives this process a server key, as a deployment's env would, and returns how to take it away again */
 export const setVapidEnv = () => {
   const savedEnv = VAPID_ENV_KEYS.map((key) => [key, process.env[key]] as const)
-  const serverKeys = createECDH('prime256v1')
-  serverKeys.generateKeys()
-  process.env.VAPID_PUBLIC_KEY = serverKeys.getPublicKey('base64url')
-  process.env.VAPID_PRIVATE_KEY = serverKeys.getPrivateKey('base64url')
+  const {privateKey} = generateKeyPairSync('ec', {namedCurve: 'P-256'})
+  process.env.VAPID_PRIVATE_KEY = privateKey.export({format: 'jwk'}).d
   process.env.VAPID_SUBJECT = 'mailto:push@example.com'
   return () => {
     savedEnv.forEach(([key, value]) => {

@@ -5,6 +5,7 @@ import logo192 from '../../../static/images/brand/mark-cropped-192.png'
 import logo512 from '../../../static/images/brand/mark-cropped-512.png'
 import socialCard from '../../../static/images/brand/social-card.jpg'
 import appOrigin from '../appOrigin'
+import getVapidKeys from '../notifications/getVapidKeys'
 import {makeOAuth2Redirect} from './makeOAuth2Redirect'
 
 const PROJECT_ROOT = getProjectRoot()
@@ -83,7 +84,7 @@ const rewriteIndexHTML = () => {
     SUPPORT_CHAT_ENABLED: process.env.SUPPORT_CHAT_ENABLED === 'true',
     SUPPORT_EMAIL_ENABLED: process.env.SUPPORT_EMAIL_ENABLED !== 'false',
     SUPPORT_EMAIL_ADDRESS: process.env.SUPPORT_EMAIL_ADDRESS || 'support@parabol.co',
-    vapidPublicKey: process.env.VAPID_PRIVATE_KEY ? process.env.VAPID_PUBLIC_KEY : undefined
+    vapidPublicKey: getVapidKeys()?.publicKey
   }
 
   const skeleton = fs.readFileSync(path.join(clientDir, 'skeleton.html'), 'utf8')

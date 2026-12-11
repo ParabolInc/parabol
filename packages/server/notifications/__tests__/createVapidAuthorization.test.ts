@@ -1,4 +1,4 @@
-import {createPublicKey, verify} from 'crypto'
+import {createECDH, createPublicKey, generateKeyPairSync, verify} from 'crypto'
 import createVapidAuthorization from '../createVapidAuthorization'
 import getVapidKeys from '../getVapidKeys'
 import {setVapidEnv} from './webPushTestKeys'
@@ -28,7 +28,9 @@ const parseAuthorization = (authorization: string) => {
 test('signs an ES256 token for the push service’s origin that verifies with the public key', () => {
   const authorization = createVapidAuthorization('https://fcm.googleapis.com/fcm/send/abc123')
   const {key, signedPart, signature, header, claims} = parseAuthorization(authorization!)
-  const publicPoint = Buffer.from(process.env.VAPID_PUBLIC_KEY!, 'base64url')
+  const keyAgreement = createECDH('prime256v1')
+  keyAgreement.setPrivateKey(Buffer.from(process.env.VAPID_PRIVATE_KEY!, 'base64url'))
+  const publicPoint = keyAgreement.getPublicKey()
   const publicKeyObject = createPublicKey({
     format: 'jwk',
     key: {
@@ -39,7 +41,7 @@ test('signs an ES256 token for the push service’s origin that verifies with th
     }
   })
 
-  expect(key).toBe(process.env.VAPID_PUBLIC_KEY)
+  expect(key).toBe(publicPoint.toString('base64url'))
   expect(header).toEqual({typ: 'JWT', alg: 'ES256'})
   expect(claims.aud).toBe('https://fcm.googleapis.com')
   expect(claims.sub).toBe('mailto:push@example.com')
@@ -63,12 +65,36 @@ test('a server without keys cannot send push', () => {
   expect(createVapidAuthorization('https://fcm.googleapis.com/fcm/send/abc123')).toBeNull()
 })
 
-test('keys that are not a P-256 pair are treated as no keys, without throwing', () => {
+test('a PEM private key, with real or escaped line breaks, gives the same keys as its raw form', () => {
+  const {privateKey} = generateKeyPairSync('ec', {namedCurve: 'P-256'})
+  process.env.VAPID_PRIVATE_KEY = privateKey.export({format: 'jwk'}).d
+  const rawPublicKey = getVapidKeys()?.publicKey
+
+  expect(Buffer.from(rawPublicKey!, 'base64url')).toHaveLength(65)
+
+  process.env.VAPID_PRIVATE_KEY = privateKey.export({format: 'pem', type: 'sec1'}).toString()
+
+  expect(getVapidKeys()?.publicKey).toBe(rawPublicKey)
+
+  process.env.VAPID_PRIVATE_KEY = privateKey
+    .export({format: 'pem', type: 'pkcs8'})
+    .toString()
+    .replace(/\n/g, '\\n')
+
+  expect(getVapidKeys()?.publicKey).toBe(rawPublicKey)
+})
+
+test('a private key that is not on P-256 is treated as no key, without throwing', () => {
   process.env.VAPID_PRIVATE_KEY = 'not-a-key'
 
   expect(getVapidKeys()).toBeNull()
 
   process.env.VAPID_PRIVATE_KEY = Buffer.alloc(32).toString('base64url')
+
+  expect(getVapidKeys()).toBeNull()
+
+  const {privateKey} = generateKeyPairSync('ec', {namedCurve: 'P-384'})
+  process.env.VAPID_PRIVATE_KEY = privateKey.export({format: 'pem', type: 'pkcs8'}).toString()
 
   expect(getVapidKeys()).toBeNull()
 })
