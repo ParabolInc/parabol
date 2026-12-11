@@ -1,7 +1,7 @@
 import getKysely from '../getKysely'
 import removeIntegrations from './removeIntegrations'
 
-/** Turns a webhook off for one team. The login goes with the last team that used it */
+/** Stops a login being used on one team it was assigned to. The login goes with its last place, unless it is the default */
 const removeIntegrationFromTeam = async (integrationId: number, teamId: string) => {
   const pg = getKysely()
   await pg
@@ -9,13 +9,22 @@ const removeIntegrationFromTeam = async (integrationId: number, teamId: string) 
     .where('integrationId', '=', integrationId)
     .where('teamId', '=', teamId)
     .execute()
-  const otherAssignment = await pg
-    .selectFrom('IntegrationAssignment')
+  const usedElsewhere = await pg
+    .selectFrom('Integration')
     .select('id')
-    .where('integrationId', '=', integrationId)
-    .limit(1)
+    .where('id', '=', integrationId)
+    .where(({eb, or, exists, selectFrom}) =>
+      or([
+        eb('isDefault', '=', true),
+        exists(
+          selectFrom('IntegrationAssignment')
+            .select('IntegrationAssignment.id')
+            .where('IntegrationAssignment.integrationId', '=', integrationId)
+        )
+      ])
+    )
     .executeTakeFirst()
-  if (!otherAssignment) await removeIntegrations([integrationId])
+  if (!usedElsewhere) await removeIntegrations([integrationId])
 }
 
 export default removeIntegrationFromTeam

@@ -2,6 +2,8 @@
 const PUSH_SERVICE_HOSTS = [
   // Chrome, Edge on Android, and other Chromium browsers
   /^fcm\.googleapis\.com$/,
+  // Chrome's pre-release channels and Chrome for Testing
+  /^jmt17\.google\.com$/,
   /^[a-z0-9-]+\.push\.services\.mozilla\.com$/,
   /^[a-z0-9-]+\.notify\.windows\.com$/,
   // Safari and installed web apps on iOS

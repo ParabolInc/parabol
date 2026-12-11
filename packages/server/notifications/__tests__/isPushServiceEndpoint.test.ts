@@ -2,6 +2,7 @@ import isPushServiceEndpoint from '../isPushServiceEndpoint'
 
 test.each([
   'https://fcm.googleapis.com/fcm/send/abc:def',
+  'https://jmt17.google.com/fcm/send/abc:def',
   'https://updates.push.services.mozilla.com/wpush/v2/gAAAA',
   'https://wns2-by3p.notify.windows.com/w/?token=abc',
   'https://web.push.apple.com/QGuK2abc'

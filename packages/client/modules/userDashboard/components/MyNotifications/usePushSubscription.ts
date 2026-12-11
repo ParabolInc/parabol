@@ -49,24 +49,33 @@ const usePushSubscription = (savedEndpoints: readonly string[]) => {
     })
     const {endpoint, keys} = subscription.toJSON()
     if (!endpoint || !keys?.p256dh || !keys.auth) throw new Error('The browser gave no push keys')
+    // a subscription the server refused must not stay behind in the browser, or it would look on and deliver nothing
+    const forgetSubscription = () => {
+      subscription.unsubscribe().catch(() => {})
+      showSubscribeError()
+    }
     addPushSubscription({
       variables: {endpoint, p256dh: keys.p256dh, auth: keys.auth},
       onCompleted: (_res, errors) => {
-        if (!errors?.length) setBrowserEndpoint(endpoint)
-      }
+        if (errors?.length) forgetSubscription()
+        else setBrowserEndpoint(endpoint)
+      },
+      onError: forgetSubscription
+    })
+  }
+
+  const showSubscribeError = () => {
+    atmosphere.eventEmitter.emit('addSnackbar', {
+      key: 'pushSubscribeError',
+      message: 'This browser could not turn on notifications',
+      autoDismiss: 5
     })
   }
 
   const turnOn = () => {
     setIsSubscribing(true)
     subscribe()
-      .catch(() => {
-        atmosphere.eventEmitter.emit('addSnackbar', {
-          key: 'pushSubscribeError',
-          message: 'This browser could not turn on notifications',
-          autoDismiss: 5
-        })
-      })
+      .catch(showSubscribeError)
       .finally(() => setIsSubscribing(false))
   }
 

@@ -1,11 +1,10 @@
+import {useNavigate} from '@tanstack/react-router'
 import useAtmosphere from '../hooks/useAtmosphere'
 import type {MenuMutationProps} from '../hooks/useMutationProps'
 import AtlassianClientManager from '../integrations/jira/AtlassianClientManager'
 import type {ConnectProvider} from '../integrations/platform/ClientIntegrationDefinition'
-import RemoveTeamMemberIntegrationAuthMutation from '../mutations/RemoveTeamMemberIntegrationAuthMutation'
 import {MenuContent} from '../ui/Menu/MenuContent'
 import {MenuItem} from '../ui/Menu/MenuItem'
-import {describeAtlassianDisconnect} from '../utils/atlassianScopes'
 
 interface Props {
   mutationProps: MenuMutationProps
@@ -16,9 +15,8 @@ interface Props {
 
 const AtlassianConfigMenu = (props: Props) => {
   const {mutationProps, teamId, provider, heldScopes} = props
-  const {onError, onCompleted, submitMutation, submitting} = mutationProps
   const atmosphere = useAtmosphere()
-  const removeSubline = describeAtlassianDisconnect(heldScopes)
+  const navigate = useNavigate()
   const refreshToken = () => {
     AtlassianClientManager.openOAuth(
       atmosphere,
@@ -30,24 +28,10 @@ const AtlassianConfigMenu = (props: Props) => {
     )
   }
 
-  const removeAtlassian = () => {
-    if (submitting) return
-    submitMutation()
-    RemoveTeamMemberIntegrationAuthMutation(
-      atmosphere,
-      {service: 'jira', teamId},
-      {onError, onCompleted}
-    )
-  }
   return (
     <MenuContent>
       <MenuItem onClick={refreshToken}>Refresh token</MenuItem>
-      <MenuItem onClick={removeAtlassian}>
-        <div className='py-1'>
-          <div>{'Remove Atlassian connection'}</div>
-          <div className='text-fg-muted text-xs'>{removeSubline}</div>
-        </div>
-      </MenuItem>
+      <MenuItem onClick={() => navigate({to: '/me/integrations'})}>Manage in My Settings</MenuItem>
     </MenuContent>
   )
 }

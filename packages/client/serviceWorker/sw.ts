@@ -194,32 +194,28 @@ const toAppUrl = (url: unknown) => {
   }
 }
 
-const showPush = async (data: PushMessageData) => {
-  const {title, body, url, tag} = data.json() as PushMessage
-  await self.registration.showNotification(title, {body, tag, data: {url}})
+// A push this worker cannot read still says that something happened, and its click opens the app
+const readPush = (data: PushMessageData): Partial<PushMessage> => {
+  try {
+    const message: unknown = data.json()
+    return typeof message === 'object' && message !== null ? message : {}
+  } catch {
+    return {}
+  }
 }
 
-const openFromPush = async (url: string) => {
-  const windowClients = await self.clients.matchAll({type: 'window', includeUncontrolled: true})
-  const appClients = windowClients.filter(
-    (client) => new URL(client.url).origin === self.location.origin
-  )
-  const openClient = appClients.find((client) => client.url === url)
-  if (openClient) {
-    await openClient.focus()
-    return
-  }
-  // a tab in a meeting stays there: leaving would drop the person out of it
-  const freeClient = appClients.find((client) => !new URL(client.url).pathname.startsWith('/meet/'))
-  // navigate throws for a tab this worker does not control, which gets its own window instead
-  try {
-    if (!freeClient) throw new Error('No tab to reuse')
-    const focusedClient = await freeClient.focus()
-    await focusedClient.navigate(url)
-  } catch {
-    await self.clients.openWindow(url)
-  }
+const showPush = async (data: PushMessageData) => {
+  const {title, body, url, tag} = readPush(data)
+  await self.registration.showNotification(typeof title === 'string' ? title : 'Parabol', {
+    body,
+    tag,
+    data: {url}
+  })
 }
+
+// A tab is never reused. Its url here is where it was loaded, not where the app has gone since without
+// a page load, so a tab that looks free may be in a meeting & a tab that looks right may be elsewhere
+const openFromPush = (url: string) => self.clients.openWindow(url)
 
 self.addEventListener('push', (event) => {
   if (!event.data) return

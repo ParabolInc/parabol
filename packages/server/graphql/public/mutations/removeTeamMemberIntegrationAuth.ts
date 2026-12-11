@@ -19,10 +19,14 @@ const removeTeamMemberIntegrationAuth: MutationResolvers['removeTeamMemberIntegr
       .where('service', '=', service)
       .executeTakeFirst()
     if (auth) {
-      const provider = await dataLoader.get('integrationProviders').load(auth.providerId)
-      const isWebhook =
-        provider?.authStrategy === 'webhook' || provider?.authStrategy === 'sharedSecret'
-      if (isWebhook) {
+      // a login assigned to this team leaves just this team; a default or organization-wide one has no place to leave
+      const teamAssignment = await getKysely()
+        .selectFrom('IntegrationAssignment')
+        .select('id')
+        .where('integrationId', '=', auth.id)
+        .where('teamId', '=', teamId)
+        .executeTakeFirst()
+      if (teamAssignment) {
         await removeIntegrationFromTeam(auth.id, teamId)
         await getKysely()
           .deleteFrom('NotificationChannel')

@@ -193,3 +193,12 @@ test('a webhook turned off for one team stays on for the other teams that use it
 
   expect(await readLogin(webhookIntegrationId)).toMatchObject({isActive: false, accessToken: null})
 })
+
+test('a default login that leaves the one team it was also assigned to stays connected', async () => {
+  const defaultIntegrationId = await saveLogin('defaultAccount', {teamId}, true)
+
+  await removeIntegrationFromTeam(defaultIntegrationId, teamId)
+
+  expect(await readLogin(defaultIntegrationId)).toMatchObject({isActive: true, isDefault: true})
+  expect(await countPlaces(defaultIntegrationId)).toMatchObject({assignmentCount: 0})
+})
