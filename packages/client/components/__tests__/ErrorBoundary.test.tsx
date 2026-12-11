@@ -87,3 +87,24 @@ test('any other error a boundary catches still goes out as an error, without sig
     expect.objectContaining({level: 'error', name: 'TypeError', message: 'broken render'})
   ])
 })
+
+test('a page a rate limit refused goes out as a warning and asks the viewer to wait', async () => {
+  const {default: GraphQLServerError} = await import('../../utils/relay/GraphQLServerError')
+  const message = 'Too Many Requests. Contact support to increase rate limit'
+  renderInBoundary(
+    <Throws
+      error={
+        new GraphQLServerError([
+          {name: 'GraphQLError', message, extensions: {code: 'TOO_MANY_REQUESTS'}}
+        ])
+      }
+    />
+  )
+  await tick()
+  flushClientErrors()
+  expect(await readSentReports()).toEqual([
+    expect.objectContaining({level: 'warn', name: 'GraphQLServerError', message})
+  ])
+  expect(document.body.textContent).toContain('Wait a minute, then refresh the page.')
+  expect(document.body.textContent).not.toContain('Report Feedback')
+})
