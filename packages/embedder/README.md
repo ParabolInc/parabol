@@ -55,7 +55,8 @@ prompts, and its cut-offs for page search, template search, Related
 Discussions and Similar Wording. A cut-off only means something for the model it
 was tuned on, so a new model brings its own.
 
-A model's id is the Hugging Face id of the weights its TEI serves. To rename one,
+A model's id identifies its weights and vector settings, independently of the API route
+used to reach it. For TEI it is the Hugging Face id of the weights. To rename one,
 keep its old id in `formerModelIds`, since an instance's `AI_EMBEDDING_MODELS` and
 the jobs already queued may still use it, and rename it in the queue with a
 migration.
@@ -64,10 +65,56 @@ The first entry in `AI_EMBEDDING_MODELS` is the active model. Searches read its
 vectors. New content is queued for every listed model, the later ones behind live work,
 so each keeps up while it fills and after a swap.
 
-Every model's tables have the same columns, so the generated types only need one
-model's. While a second model is listed, leave its tables out of `pnpm pg:generate`
-and `pnpm dev` with kysely-codegen's `--exclude-pattern`, and move the pattern to the
-old model when CI's env moves to the new one.
+The vector tables share a schema. Type generation uses Harrier's tables when
+Harrier is configured and OpenAI's when it is the only model. Use the default
+Harrier configuration to reproduce CI's generated types.
+
+### OpenAI-compatible endpoints
+
+The `openai` embedding provider supports `text-embedding-3-small` with 1536 float32
+dimensions and the local `cl100k_base` tokenizer. Set `maxTokens` to 8192. The
+gateway must support the model’s full input window because page indexing sizes
+sections independently of this setting. It needs no `/tokenize` or readiness endpoint.
+
+For the native OpenAI API, configure:
+
+```sh
+AI_EMBEDDING_MODELS='[{"model":"openai:text-embedding-3-small","url":"","maxTokens":8192}]'
+```
+
+Set `OPEN_AI_API_KEY` (the existing Parabol key), or `OPENAI_API_KEY` as a fallback.
+An empty `url` uses `OPENAI_BASE_URL` if set, otherwise `https://api.openai.com/v1`.
+An explicit `url` takes precedence. Include any API path prefix, such as `/v1`.
+Use HTTPS for remote endpoints; HTTP is accepted for trusted local deployments.
+URLs with credentials, a query or a fragment are rejected, and redirects are not
+followed. Keys and provider error bodies are not logged by this adapter.
+
+For LiteLLM or another compatible gateway, an optional `apiModel` sets the route
+name sent to its API:
+
+```sh
+AI_EMBEDDING_MODELS='[{"model":"openai:text-embedding-3-small","apiModel":"openai/text-embedding-3-small","url":"http://localhost:4000/v1","maxTokens":8192}]'
+```
+
+The route must serve the same underlying `text-embedding-3-small` model at 1536
+dimensions. `apiModel` does not change the canonical model id, vector tables or
+queued jobs. It cannot select arbitrary weights or dimensions. Configure each
+canonical model only once, including aliases of renamed models.
+
+Requests make at most three attempts for connection failures, 408, 409, 429 and
+5xx responses, within one 25-second deadline that also covers reading the response
+body and waiting for `Retry-After`. Invalid inputs and vectors fail without retrying.
+
+Harrier remains the default. The OpenAI profile and its retrieval thresholds are
+experimental. In two synthetic boards, Similar Wording at 0.81 missed all seven
+expected same-column links and grouped one pair with opposite meanings. Lowering
+the threshold to 0.42 recovered the seven links but added six false links. These
+boards do not establish a general default. Related Discussions has not been
+validated on the current candidate-selection and ranking path.
+
+Adding this provider does not restrict which content is embedded: the normal fill described
+below still applies. Check which content may be sent to the configured provider
+before enabling it, including when it is not the active model.
 
 ### Moving to a new model
 

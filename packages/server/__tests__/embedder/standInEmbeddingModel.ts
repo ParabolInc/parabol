@@ -1,6 +1,6 @@
 import type {ModelId} from '../../../embedder/ai_models/modelIdDefinitions'
 
-// Harrier is the only model, so a test of a second model, such as one filling, lists this one
+// Tests use this second model to exercise a fill without depending on an optional provider.
 export const STAND_IN_MODEL_ID = 'Parabol/stand-in-embeddings' as string as ModelId
 
 export const mockModelIdDefinitionsWithStandIn = () => {

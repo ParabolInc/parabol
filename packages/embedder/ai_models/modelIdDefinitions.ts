@@ -110,6 +110,23 @@ export const modelIdDefinitions = {
     similarWordingThreshold: 0.78,
     templateSearchFloor: 0.35,
     templateSearchGap: 0.05
+  },
+  // Experimental retrieval thresholds for the optional OpenAI profile.
+  'text-embedding-3-small': {
+    embeddingDimensions: 1536,
+    precision: 32,
+    tableSuffix: 'openai_te3_small',
+    languages: embeddingLanguages,
+    pageVectorFloor: 0.4,
+    pageAlpha: 0.01,
+    searchPrompt: '',
+    relatedDiscussionPrompt: '',
+    relatedDiscussionFloor: 0.67,
+    relatedDiscussionCandidateFloor: 0.67,
+    reflectionPrompt: '',
+    similarWordingThreshold: 0.81,
+    templateSearchFloor: 0.5,
+    templateSearchGap: 0.05
   }
 } satisfies Record<string, EmbeddingModelParams>
 

@@ -145,8 +145,12 @@ export abstract class AbstractEmbeddingsModel extends AbstractModel {
           }
           chunks.push(section)
         } else {
-          const nextDelimiter = delimiters[delimiters.indexOf(delimiter) + 1]!
-          splitOnDelimiter(section, nextDelimiter)
+          const nextDelimiter = delimiters[delimiters.indexOf(delimiter) + 1]
+          if (nextDelimiter) {
+            splitOnDelimiter(section, nextDelimiter)
+          } else {
+            chunks.push(section)
+          }
         }
       }
     }
