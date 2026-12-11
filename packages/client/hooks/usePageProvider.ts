@@ -70,10 +70,13 @@ export const usePageProvider = (pageId: string) => {
   const atmosphere = useAtmosphere()
   const navigate = useNavigate()
   const pageCode = Number(pageId.split(':')[1])
-  const [syncedProvider, setSyncedProvider] = useState<HocuspocusProvider | null>(null)
   const headerBlockObserverRef = useRef<(() => void) | null>(null)
   const currentHeaderBlockRef = useRef<Y.XmlElement | null>(null)
   const provider = useMemo(() => providerManager.get(pageId), [pageId])
+  // the page's route opens its doc early, so the doc can be synced before the page first renders
+  const [syncedProvider, setSyncedProvider] = useState<HocuspocusProvider | null>(() =>
+    provider.synced ? provider : null
+  )
   // registering in an effect keeps renders React throws away from holding the provider open
   useEffect(() => {
     providerManager.register(pageId)

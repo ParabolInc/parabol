@@ -121,6 +121,25 @@ test('a page whose first render is thrown away by a suspending sibling releases 
   expect(getCount('page:1')).toBe(0)
 })
 
+test('a doc its route synced before the page rendered shows the editor on the first render', async () => {
+  const provider = providerManager.get('page:2')
+  ;(provider as unknown as {synced: boolean}).synced = true
+  const syncedByRender: boolean[] = []
+  const PageProviderUser = () => {
+    const {synced} = usePageProvider('page:2')
+    syncedByRender.push(synced)
+    return <main>Page</main>
+  }
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
+  const router = createTestRouter({initialEntry: '/', routes: {'/': <PageProviderUser />}})
+  root.render(<RouterProvider router={router} />)
+  await waitUntil(() => container.textContent === 'Page')
+  expect(syncedByRender[0]).toBe(true)
+  root.unmount()
+})
+
 test('withDoc runs once and releases its provider even when the doc syncs again after a reconnect', async () => {
   const callback = jest.fn()
   providerManager.withDoc('page:2', callback)
