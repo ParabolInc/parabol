@@ -1,4 +1,5 @@
 import type {Notificationeventenum, Notificationwayenum} from '../postgres/types/pg'
+import getVapidKeys from './getVapidKeys'
 
 export type NotificationEvent = Notificationeventenum
 export type NotificationWay = Notificationwayenum
@@ -53,7 +54,9 @@ const notificationEventWays = {
 /** In the order the settings list them: what a team's meetings send, then what is about the user */
 export const notificationEvents = Object.keys(notificationEventWays) as NotificationEvent[]
 
+/** Push is only deliverable on a server that has the keys to sign it */
 export const isDeliverable = (event: NotificationEvent, way: NotificationWay) =>
-  (notificationEventWays[event].deliverableWays as readonly NotificationWay[]).includes(way)
+  (notificationEventWays[event].deliverableWays as readonly NotificationWay[]).includes(way) &&
+  (way !== 'push' || !!getVapidKeys())
 
 export default notificationEventWays

@@ -214,7 +214,8 @@ const devClientConfig: Configuration = {
         IS_SINGLE_ORG: process.env.IS_SINGLE_ORG === 'true' && process.env.IS_ENTERPRISE === 'true',
         SUPPORT_CHAT_ENABLED: process.env.SUPPORT_CHAT_ENABLED === 'true',
         SUPPORT_EMAIL_ENABLED: process.env.SUPPORT_EMAIL_ENABLED !== 'false',
-        SUPPORT_EMAIL_ADDRESS: process.env.SUPPORT_EMAIL_ADDRESS || 'support@parabol.co'
+        SUPPORT_EMAIL_ADDRESS: process.env.SUPPORT_EMAIL_ADDRESS || 'support@parabol.co',
+        vapidPublicKey: process.env.VAPID_PRIVATE_KEY ? process.env.VAPID_PUBLIC_KEY : undefined
       })
     }),
     new ReactRefreshRspackPlugin(),

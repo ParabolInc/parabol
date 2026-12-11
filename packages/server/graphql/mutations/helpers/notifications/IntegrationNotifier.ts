@@ -1,9 +1,10 @@
 import {MattermostNotifier} from './MattermostNotifier'
 import {MSTeamsNotifier} from './MSTeamsNotifier'
 import type {Notifier} from './Notifier'
+import {PushNotifier} from './PushNotifier'
 import {SlackNotifier} from './SlackNotifier'
 
-const notifiers = [MattermostNotifier, SlackNotifier, MSTeamsNotifier]
+const notifiers = [MattermostNotifier, SlackNotifier, MSTeamsNotifier, PushNotifier]
 
 export const IntegrationNotifier: Notifier = {
   async startMeeting(dataLoader, meetingId, teamId) {

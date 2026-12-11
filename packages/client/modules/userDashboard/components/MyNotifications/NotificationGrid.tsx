@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {type ReactNode, useState} from 'react'
 import getChatDestinationNotes from './getChatDestinationNotes'
 import NotificationGridGroup from './NotificationGridGroup'
 import NotificationGridHeader from './NotificationGridHeader'
@@ -16,11 +16,12 @@ interface Props {
   ways: readonly NotificationWay[]
   isDisabled?: boolean
   hidesChatNotes?: boolean
+  pushStatus?: ReactNode
   onWayChange: (way: NotificationWay, events: NotificationEvent[]) => void
 }
 
 const NotificationGrid = (props: Props) => {
-  const {eventSettings, ways, isDisabled = false, hidesChatNotes, onWayChange} = props
+  const {eventSettings, ways, isDisabled = false, hidesChatNotes, pushStatus, onWayChange} = props
   const [eventsBeforeColumnOff, setEventsBeforeColumnOff] = useState<
     Partial<Record<NotificationWay, NotificationEvent[]>>
   >({})
@@ -59,9 +60,11 @@ const NotificationGrid = (props: Props) => {
             key={way}
             way={way}
             isDisabled={isDisabled}
+            status={way === 'push' ? pushStatus : undefined}
             onToggle={() => toggleColumn(way)}
           />
         ))}
+        hasHeaderStatus={!!pushStatus && ways.includes('push')}
         {...groupProps}
       />
       <NotificationGridGroup

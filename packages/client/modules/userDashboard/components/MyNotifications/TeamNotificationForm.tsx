@@ -37,7 +37,7 @@ const TeamNotificationForm = (props: Props) => {
   )
   const [ownEventSettings, setOwnEventSettings] = useState(savedEventSettings)
   const [save, isSaving] = useSaveTeamNotifications()
-  const ways = getNotificationWays(connections)
+  const ways = getNotificationWays(connections, settings.events)
   const submit = () => {
     const listedOptions = Object.values(chatChannels.optionsByConnectionId).flat()
     const changedWays = hasOwnChoices

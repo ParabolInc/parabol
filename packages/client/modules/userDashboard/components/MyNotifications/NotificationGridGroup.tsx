@@ -1,4 +1,5 @@
 import type {ReactNode} from 'react'
+import {cn} from '../../../../ui/cn'
 import NotificationWayCell from './NotificationWayCell'
 import {notificationEventCopy} from './notificationEvents'
 import type {
@@ -11,6 +12,7 @@ interface Props {
   label: string
   note: string | null
   headers?: ReactNode
+  hasHeaderStatus?: boolean
   eventSettings: readonly NotificationEventSetting[]
   ways: readonly NotificationWay[]
   isDisabled: boolean
@@ -18,12 +20,17 @@ interface Props {
 }
 
 const NotificationGridGroup = (props: Props) => {
-  const {label, note, headers, eventSettings, ways, isDisabled, onToggle} = props
+  const {label, note, headers, hasHeaderStatus, eventSettings, ways, isDisabled, onToggle} = props
   return (
     <div className='border-hairline border-t first:border-t-0'>
       <div className='py-2 pr-2 pl-4 sm:pr-3'>
-        <div className='flex min-h-5 items-center'>
-          <h3 className='m-0 min-w-0 flex-1 truncate font-semibold text-fg-secondary text-xs uppercase leading-4 tracking-[0.04em]'>
+        <div className={cn('flex min-h-5', hasHeaderStatus ? 'items-start' : 'items-center')}>
+          <h3
+            className={cn(
+              'm-0 min-w-0 flex-1 truncate font-semibold text-fg-secondary text-xs uppercase leading-4 tracking-[0.04em]',
+              hasHeaderStatus && 'py-2'
+            )}
+          >
             {label}
           </h3>
           {headers}

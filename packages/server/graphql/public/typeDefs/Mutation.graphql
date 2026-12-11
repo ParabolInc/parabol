@@ -1764,6 +1764,26 @@ type Mutation {
   ): AddReactjiToReactablePayload! @scope(name: MEETINGS_WRITE)
 
   """
+  Let this browser show the viewer's notifications. The values come from the browser's own push subscription
+  """
+  addPushSubscription(
+    """
+    The address at the browser's push service that reaches this browser
+    """
+    endpoint: String!
+
+    """
+    The browser's public key for this subscription, base64url
+    """
+    p256dh: String!
+
+    """
+    The browser's authentication secret for this subscription, base64url
+    """
+    auth: String!
+  ): AddPushSubscriptionPayload! @scope(name: USERS_WRITE)
+
+  """
   Save the viewer's login to an external service. Their first login for a service becomes their default,
   which works on every team. Any other login is used on the team it was connected from
   """
@@ -1973,6 +1993,12 @@ type Mutation {
     id: ID!
     teamId: ID!
   ): RemoveIntegrationSearchQueryPayload! @scope(name: TEAMS_WRITE)
+
+  """
+  Stop showing notifications in the browser that has this push service address
+  """
+  removePushSubscription(endpoint: String!): RemovePushSubscriptionPayload!
+    @scope(name: USERS_WRITE)
 
   """
   Disconnect one of the viewer's logins everywhere it is used

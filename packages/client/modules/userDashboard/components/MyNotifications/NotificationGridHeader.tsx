@@ -1,3 +1,4 @@
+import type {ReactNode} from 'react'
 import {cn} from '../../../../ui/cn'
 import focusOutlineClassName from '../../../../ui/focusOutlineClassName'
 import {notificationColumnClassName, notificationWideColumnClassName} from './NotificationWayCell'
@@ -8,17 +9,19 @@ import {notificationWayNames} from './notificationWays'
 interface Props {
   way: NotificationWay
   isDisabled: boolean
+  status?: ReactNode
   onToggle: () => void
 }
 
 const headerNames: Record<NotificationWay, string> = {...notificationWayNames, msTeams: 'Teams'}
 
-const NotificationGridHeader = ({way, isDisabled, onToggle}: Props) => {
+const NotificationGridHeader = ({way, isDisabled, status, onToggle}: Props) => {
   const name = notificationWayNames[way]
   return (
     <div
       className={cn(
         notificationColumnClassName,
+        'flex-col items-center',
         (way === 'mattermost' || way === 'msTeams') && notificationWideColumnClassName
       )}
     >
@@ -36,6 +39,7 @@ const NotificationGridHeader = ({way, isDisabled, onToggle}: Props) => {
         <NotificationWayIcon way={way} isOn className='text-[20px] sm:hidden' />
         <span className='hidden whitespace-nowrap sm:inline'>{headerNames[way]}</span>
       </button>
+      {status}
     </div>
   )
 }

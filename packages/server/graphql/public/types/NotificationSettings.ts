@@ -27,7 +27,11 @@ const NotificationSettings: NotificationSettingsResolvers = {
     const organizationUsers = await dataLoader.get('organizationUsersByUserId').load(userId)
     return organizationUsers.map(({orgId}) => ({userId, orgId}))
   },
-  connections: ({userId}, _args, {dataLoader}) => loadChatConnections(dataLoader, userId)
+  connections: ({userId}, _args, {dataLoader}) => loadChatConnections(dataLoader, userId),
+  pushSubscriptionEndpoints: async ({userId}, _args, {dataLoader}) => {
+    const pushSubscriptions = await dataLoader.get('pushSubscriptionsByUserId').load(userId)
+    return pushSubscriptions.map(({endpoint}) => endpoint)
+  }
 }
 
 export default NotificationSettings

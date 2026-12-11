@@ -176,6 +176,61 @@ self.addEventListener('fetch', (event) => {
   }
 })
 
+// What the server sends in a push: see PushMessage in sendPushNotifications.ts
+interface PushMessage {
+  title: string
+  body?: string
+  url: string
+  tag: string
+}
+
+// A push is only ever a pointer into this app, so a URL that leads elsewhere is dropped
+const toAppUrl = (url: unknown) => {
+  try {
+    const appUrl = new URL(typeof url === 'string' ? url : '/', self.location.origin)
+    return appUrl.origin === self.location.origin ? appUrl.href : self.location.origin
+  } catch {
+    return self.location.origin
+  }
+}
+
+const showPush = async (data: PushMessageData) => {
+  const {title, body, url, tag} = data.json() as PushMessage
+  await self.registration.showNotification(title, {body, tag, data: {url}})
+}
+
+const openFromPush = async (url: string) => {
+  const windowClients = await self.clients.matchAll({type: 'window', includeUncontrolled: true})
+  const appClients = windowClients.filter(
+    (client) => new URL(client.url).origin === self.location.origin
+  )
+  const openClient = appClients.find((client) => client.url === url)
+  if (openClient) {
+    await openClient.focus()
+    return
+  }
+  // a tab in a meeting stays there: leaving would drop the person out of it
+  const freeClient = appClients.find((client) => !new URL(client.url).pathname.startsWith('/meet/'))
+  // navigate throws for a tab this worker does not control, which gets its own window instead
+  try {
+    if (!freeClient) throw new Error('No tab to reuse')
+    const focusedClient = await freeClient.focus()
+    await focusedClient.navigate(url)
+  } catch {
+    await self.clients.openWindow(url)
+  }
+}
+
+self.addEventListener('push', (event) => {
+  if (!event.data) return
+  event.waitUntil(showPush(event.data))
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  event.waitUntil(openFromPush(toAppUrl(event.notification.data?.url)))
+})
+
 self.addEventListener('message', (event) => {
   const {type} = event.data ?? {}
   if (type === 'getVersion') {

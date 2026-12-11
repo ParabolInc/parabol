@@ -1,7 +1,13 @@
 import IntegrationProviderId from '../../client/shared/gqlIds/IntegrationProviderId'
 import {getNewDataLoader} from '../dataloader/getNewDataLoader'
 import generateUID from '../generateUID'
-import notificationEventWays, {notificationEvents} from '../notifications/notificationEventWays'
+import {makeBrowserKeys} from '../notifications/__tests__/webPushTestKeys'
+import notificationEventWays, {
+  isDeliverable,
+  type NotificationEvent,
+  type NotificationWay,
+  notificationEvents
+} from '../notifications/notificationEventWays'
 import getKysely from '../postgres/getKysely'
 import {addTeammate, sendPublic, signUp} from './common'
 
@@ -244,6 +250,44 @@ const defaultEventsWith = (way: string) =>
     (notificationEventWays[event].defaultWays as readonly string[]).includes(way)
   )
 
+// the server under test reads the same env as this process, so both agree on whether it can send push
+const offeredWays = (event: NotificationEvent, ways: readonly NotificationWay[]) =>
+  ways.filter((way) => isDeliverable(event, way))
+
+const PUSH_SUBSCRIPTIONS = `
+  query PushSubscriptions {
+    viewer {
+      notificationSettings {
+        pushSubscriptionEndpoints
+      }
+    }
+  }
+`
+
+const ADD_PUSH_SUBSCRIPTION = `
+  mutation AddPushSubscription($endpoint: String!, $p256dh: String!, $auth: String!) {
+    addPushSubscription(endpoint: $endpoint, p256dh: $p256dh, auth: $auth) {
+      user {
+        notificationSettings {
+          pushSubscriptionEndpoints
+        }
+      }
+    }
+  }
+`
+
+const REMOVE_PUSH_SUBSCRIPTION = `
+  mutation RemovePushSubscription($endpoint: String!) {
+    removePushSubscription(endpoint: $endpoint) {
+      user {
+        notificationSettings {
+          pushSubscriptionEndpoints
+        }
+      }
+    }
+  }
+`
+
 const expectRefusal = (res: {errors?: unknown; data?: unknown}, code: string) => {
   expect(res.errors).toEqual([
     expect.objectContaining({extensions: expect.objectContaining({code})})
@@ -259,12 +303,14 @@ test('the viewer reads their choices, teams, organizations and chat connections'
   expect(settings.events).toEqual(
     notificationEvents.map((event) => ({
       event,
-      ways: expect.arrayContaining([...notificationEventWays[event].defaultWays]),
-      deliverableWays: [...notificationEventWays[event].deliverableWays]
+      ways: expect.arrayContaining(offeredWays(event, notificationEventWays[event].defaultWays)),
+      deliverableWays: offeredWays(event, notificationEventWays[event].deliverableWays)
     }))
   )
   expect(settings.events.map(({ways}) => ways.length)).toEqual(
-    notificationEvents.map((event) => notificationEventWays[event].defaultWays.length)
+    notificationEvents.map(
+      (event) => offeredWays(event, notificationEventWays[event].defaultWays).length
+    )
   )
   expect(settings.teams).toEqual([
     {team: {id: teamId}, isMuted: false, hasNoChannel: false, channels: [], events: null}
@@ -518,4 +564,51 @@ test('someone who turned the app off for assigned tasks gets no notification, an
     .where('userId', 'in', [quietTeammate.userId, teammate.userId])
     .execute()
   expect(taskNotifications).toEqual([{userId: teammate.userId, involvement: 'ASSIGNEE'}])
+})
+
+test('a browser is saved for push only on a server that can send it, and only for its own user', async () => {
+  const {cookie} = await signUp()
+  const {cookie: otherCookie} = await signUp()
+  const {decrypt: _decrypt, ...browserKeys} = makeBrowserKeys()
+  const endpoint = `https://fcm.googleapis.com/fcm/send/${generateUID()}`
+
+  const added = await sendPublic({
+    query: ADD_PUSH_SUBSCRIPTION,
+    variables: {endpoint, ...browserKeys},
+    cookie
+  })
+
+  if (!isDeliverable('MENTIONED', 'push')) {
+    expectRefusal(added, 'NOT_IMPLEMENTED')
+    const settings = await sendPublic({query: PUSH_SUBSCRIPTIONS, cookie})
+    expect(settings.data.viewer.notificationSettings.pushSubscriptionEndpoints).toEqual([])
+    return
+  }
+  expect(
+    added.data.addPushSubscription.user.notificationSettings.pushSubscriptionEndpoints
+  ).toEqual([endpoint])
+  const otherSettings = await sendPublic({query: PUSH_SUBSCRIPTIONS, cookie: otherCookie})
+  expect(otherSettings.data.viewer.notificationSettings.pushSubscriptionEndpoints).toEqual([])
+  await sendPublic({query: REMOVE_PUSH_SUBSCRIPTION, variables: {endpoint}, cookie: otherCookie})
+  const removed = await sendPublic({
+    query: REMOVE_PUSH_SUBSCRIPTION,
+    variables: {endpoint: 'https://fcm.googleapis.com/fcm/send/not-mine'},
+    cookie
+  })
+  expect(
+    removed.data.removePushSubscription.user.notificationSettings.pushSubscriptionEndpoints
+  ).toEqual([endpoint])
+})
+
+test('a push address that is not a push service is refused', async () => {
+  const {cookie} = await signUp()
+  const {decrypt: _decrypt, ...browserKeys} = makeBrowserKeys()
+
+  const added = await sendPublic({
+    query: ADD_PUSH_SUBSCRIPTION,
+    variables: {endpoint: 'https://attacker.example/collect', ...browserKeys},
+    cookie
+  })
+
+  expectRefusal(added, isDeliverable('MENTIONED', 'push') ? 'BAD_USER_INPUT' : 'NOT_IMPLEMENTED')
 })

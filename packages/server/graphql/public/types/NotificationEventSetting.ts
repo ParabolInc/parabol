@@ -12,7 +12,8 @@ export type NotificationEventSettingSource = {
 
 const NotificationEventSetting: NotificationEventSettingResolvers = {
   ways: ({event, ways}) => ways.filter((way) => isDeliverable(event, way)),
-  deliverableWays: ({event}) => [...notificationEventWays[event].deliverableWays]
+  deliverableWays: ({event}) =>
+    notificationEventWays[event].deliverableWays.filter((way) => isDeliverable(event, way))
 }
 
 export default NotificationEventSetting

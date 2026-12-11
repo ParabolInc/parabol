@@ -164,3 +164,21 @@ export const webhookProvidersByUserId = (parent: RootDataLoader) => {
     {...parent.dataLoaderOptions}
   )
 }
+
+/** The browsers a user allowed to show notifications */
+export const pushSubscriptionsByUserId = (parent: RootDataLoader) => {
+  return new DataLoader<string, {userId: string; endpoint: string}[], string>(
+    async (userIds) => {
+      const pushSubscriptions = await getKysely()
+        .selectFrom('PushSubscription')
+        .select(['userId', 'endpoint'])
+        .where('userId', 'in', userIds)
+        .orderBy('id')
+        .execute()
+      return userIds.map((userId) =>
+        pushSubscriptions.filter((pushSubscription) => pushSubscription.userId === userId)
+      )
+    },
+    {...parent.dataLoaderOptions}
+  )
+}

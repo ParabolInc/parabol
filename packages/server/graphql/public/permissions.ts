@@ -179,6 +179,7 @@ const permissionMap: PermissionMap<Resolvers> = {
       'args.templateId',
       'meetingTemplates'
     ),
+    addPushSubscription: and(isAuthenticated, hasTokenAudience(['action'])),
     addIntegration: or(
       isNull<'Mutation.addIntegration'>('args.teamId'),
       isTeamMember<'Mutation.addIntegration'>('args.teamId')
@@ -380,6 +381,7 @@ const permissionMap: PermissionMap<Resolvers> = {
       isSuperUser,
       isViewerBillingLeader<'Mutation.removeApprovedOrganizationDomains'>('args.orgId')
     ),
+    removePushSubscription: and(isAuthenticated, hasTokenAudience(['action'])),
     removeIntegration: isUserViewer<'Mutation.removeIntegration'>(
       'args.integrationId',
       'integrations'

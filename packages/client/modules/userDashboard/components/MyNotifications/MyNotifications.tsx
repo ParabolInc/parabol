@@ -69,6 +69,7 @@ const MyNotifications = ({queryRef}: Props) => {
             slackUserId
             botAccessToken
           }
+          pushSubscriptionEndpoints
         }
       }
     `,
@@ -87,7 +88,8 @@ const MyNotifications = ({queryRef}: Props) => {
         </p>
         <AllTeamsNotificationGrid
           eventSettings={notificationSettings.events}
-          ways={getNotificationWays(notificationSettings.connections)}
+          ways={getNotificationWays(notificationSettings.connections, notificationSettings.events)}
+          pushSubscriptionEndpoints={notificationSettings.pushSubscriptionEndpoints}
         />
         <p className='m-0 mt-2 mb-8 text-[13px] text-fg-secondary'>
           Invitations, billing notices, access requests and team removals always arrive in-app.

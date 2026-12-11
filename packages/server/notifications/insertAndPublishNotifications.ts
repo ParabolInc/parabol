@@ -4,6 +4,7 @@ import publishNotification from '../graphql/public/mutations/helpers/publishNoti
 import getKysely from '../postgres/getKysely'
 import type {Notification} from '../postgres/types/pg'
 import filterNotificationsByWay from './filterNotificationsByWay'
+import sendNotificationPushes from './sendNotificationPushes'
 
 /**
  * Saves and publishes the notifications whose recipient takes that event in the app, and returns those.
@@ -14,6 +15,7 @@ export default async function insertAndPublishNotifications(
   mutatorId?: string
 ): Promise<Selectable<Notification>[]> {
   if (notifications.length === 0) return []
+  sendNotificationPushes(notifications)
   // its own loader, so a choice the caller's loader read before the user changed it can't leak in
   const dataLoader = getNewDataLoader('insertAndPublishNotifications')
   const appNotifications = await filterNotificationsByWay(notifications, 'app', dataLoader).finally(
