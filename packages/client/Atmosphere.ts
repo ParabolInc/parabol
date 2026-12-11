@@ -689,14 +689,13 @@ export default class Atmosphere extends Environment {
       onCompleted
     })
   }
+  // the store keeps its records, since a page still on screen reads them until the tab leaves
   close() {
     this.retainedSubscriptions.forEach(({disposable, releaseTimer}) => {
       window.clearTimeout(releaseTimer)
       disposable.dispose()
     })
     this.retainedSubscriptions.clear()
-    // remove all records
-    ;(this.getStore().getSource() as any).clear()
     this.authObj = null
     this.viewerId = null!
     // disposing a socket that never finished connecting rejects, and it is closing either way
