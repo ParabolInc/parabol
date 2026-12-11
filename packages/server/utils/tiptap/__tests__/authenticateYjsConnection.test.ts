@@ -154,6 +154,47 @@ test('gives team members read-only meeting awareness and denies everyone else as
   ).rejects.toMatchObject({reason: 'Unauthorized'})
 })
 
+const askAsTab = (documentName: string, tab: {sessionId: string; retriesDeniedDocs: boolean}) =>
+  authenticateYjsConnection({
+    documentName,
+    context: {connectedAt: Date.now(), ...tab},
+    connectionConfig: {readOnly: false, isAuthenticated: false}
+  })
+
+test('sends home a tab on old code that keeps asking for a page it cannot open', async () => {
+  const documentName = CipherId.toClient(pageId, 'page')
+  const tab = {sessionId: generateUID(), retriesDeniedDocs: true}
+  await expect(askAsTab(documentName, tab)).rejects.toMatchObject({reason: 'Unauthorized'})
+  await expect(askAsTab(documentName, tab)).rejects.toMatchObject({reason: 'Unauthorized'})
+  await expect(askAsTab(documentName, tab)).rejects.toMatchObject({reason: 'InvalidDocument'})
+})
+
+test('keeps refusing a tab that stops asking for a denied page as Unauthorized', async () => {
+  const documentName = CipherId.toClient(pageId, 'page')
+  const tab = {sessionId: generateUID(), retriesDeniedDocs: false}
+  for (let attempt = 0; attempt < 4; attempt++) {
+    await expect(askAsTab(documentName, tab)).rejects.toMatchObject({reason: 'Unauthorized'})
+  }
+})
+
+test('counts the denials of each tab apart', async () => {
+  const documentName = CipherId.toClient(pageId, 'page')
+  const loopingTab = {sessionId: generateUID(), retriesDeniedDocs: true}
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await askAsTab(documentName, loopingTab).catch(() => {})
+  }
+  const otherTab = {sessionId: generateUID(), retriesDeniedDocs: true}
+  await expect(askAsTab(documentName, otherTab)).rejects.toMatchObject({reason: 'Unauthorized'})
+})
+
+test('never sends a tab home over a meeting it cannot open', async () => {
+  const documentName = `meeting:${meetingId}`
+  const tab = {sessionId: generateUID(), retriesDeniedDocs: true}
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await expect(askAsTab(documentName, tab)).rejects.toMatchObject({reason: 'Unauthorized'})
+  }
+})
+
 test('rejects a session that was invalidated after the socket opened', async () => {
   await blacklistJWT(viewerId, toEpochSeconds(new Date()) + 1)
   await expect(authenticate(CipherId.toClient(pageId, 'page'), viewerId)).rejects.toMatchObject({

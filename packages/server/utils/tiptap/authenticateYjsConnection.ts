@@ -7,6 +7,7 @@ import logError from '../logError'
 import {redisStoreOrNetwork} from '../redisStoreOrNetwork'
 import {getPageConnectionAccess} from './getPageConnectionAccess'
 import {isYjsSessionLive} from './isYjsSessionLive'
+import {shouldSendOldTabHome} from './shouldSendOldTabHome'
 
 export type YjsContext = {
   userId?: string
@@ -16,6 +17,8 @@ export type YjsContext = {
   jti?: string
   connectedAt?: number
   isUnauthenticated?: boolean
+  sessionId?: string
+  retriesDeniedDocs?: boolean
 }
 
 const rejectConnection = (message: string, reason: string) =>
@@ -92,11 +95,22 @@ export const authenticateYjsConnection = async ({
   }
   const access = await getPageConnectionAccess(dbId, userId)
   if (!access) {
+    const {sessionId, retriesDeniedDocs} = context
+    const isSentHome =
+      !!retriesDeniedDocs &&
+      !!sessionId &&
+      (await shouldSendOldTabHome(sessionId, documentName).catch(() => false))
     const error = rejectConnection(
       `Document does not exist or user is not authorized: ${documentName}`,
-      'Unauthorized'
+      isSentHome ? 'InvalidDocument' : 'Unauthorized'
     )
     Logger.warn(error, {userId, extras: {dbId}})
+    if (isSentHome) {
+      Logger.warn(`Yjs: sending home a tab on old code that keeps asking for ${documentName}`, {
+        userId,
+        tags: {sessionId}
+      })
+    }
     throw error
   }
   connectionConfig.readOnly = access.readOnly

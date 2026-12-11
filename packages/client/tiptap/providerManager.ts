@@ -35,7 +35,8 @@ class ProviderManager {
   getSocket() {
     if (!this.socket) {
       const wsProtocol = window.location.protocol.replace('http', 'ws')
-      const url = `${wsProtocol}//${window.location.host}/yjs?sessionId=${getTabSessionId()}`
+      // detachesDeniedDocs tells the server this tab stops asking for a doc once it is denied
+      const url = `${wsProtocol}//${window.location.host}/yjs?sessionId=${getTabSessionId()}&detachesDeniedDocs`
       this.socket = new HocuspocusProviderWebsocket({
         url
       })
