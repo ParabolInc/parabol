@@ -5,6 +5,7 @@ export type StaffReplyMode = 'reply' | 'note'
 interface Props {
   mode: StaffReplyMode
   onChange: (mode: StaffReplyMode) => void
+  disabled?: boolean
 }
 
 const modeOptions: {mode: StaffReplyMode; label: string}[] = [
@@ -13,9 +14,9 @@ const modeOptions: {mode: StaffReplyMode; label: string}[] = [
 ]
 
 const tabClass =
-  'inline-flex h-9 items-center border-transparent border-b-2 font-semibold text-[13px] text-fg-secondary leading-4 hover:text-fg-primary aria-selected:border-accent-active aria-selected:text-fg-primary'
+  'inline-flex h-9 items-center border-transparent border-b-2 font-semibold text-[13px] text-fg-secondary leading-4 hover:text-fg-primary aria-selected:border-accent-active aria-selected:text-fg-primary disabled:opacity-50 disabled:hover:text-fg-secondary'
 
-const StaffReplyModeToggle = ({mode: selectedMode, onChange}: Props) => {
+const StaffReplyModeToggle = ({mode: selectedMode, onChange, disabled = false}: Props) => {
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
     e.preventDefault()
@@ -40,6 +41,7 @@ const StaffReplyModeToggle = ({mode: selectedMode, onChange}: Props) => {
             data-mode={mode}
             aria-selected={isSelected}
             tabIndex={isSelected ? 0 : -1}
+            disabled={disabled}
             onClick={() => onChange(mode)}
             className={tabClass}
           >

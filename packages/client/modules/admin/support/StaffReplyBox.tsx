@@ -17,6 +17,7 @@ interface Props {
 
 const StaffReplyBox = ({threadId, highestTier, author, onSent}: Props) => {
   const [mode, setMode] = useState<StaffReplyMode>('reply')
+  const [isSendWaiting, setIsSendWaiting] = useState(false)
   const [execute, submitting] = useAddSupportMessageMutation()
   const isNote = mode === 'note'
   const onTypingChange = useSupportTypingStatus(threadId, isNote)
@@ -37,7 +38,7 @@ const StaffReplyBox = ({threadId, highestTier, author, onSent}: Props) => {
   }
   return (
     <div className='flex shrink-0 flex-col gap-2 border-hairline border-t px-4 pt-2 pb-4'>
-      <StaffReplyModeToggle mode={mode} onChange={setMode} />
+      <StaffReplyModeToggle mode={mode} onChange={setMode} disabled={isSendWaiting} />
       <div
         role='tabpanel'
         aria-label={isNote ? 'Internal note' : 'Reply'}
@@ -48,6 +49,7 @@ const StaffReplyBox = ({threadId, highestTier, author, onSent}: Props) => {
           isSubmitting={submitting}
           onSend={send}
           onTypingChange={onTypingChange}
+          onSendWaitingChange={setIsSendWaiting}
           attachments={{
             assetScope: 'Support',
             scopeKey: threadId,

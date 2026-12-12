@@ -9,6 +9,7 @@ import SupportAddImageButton from './SupportAddImageButton'
 import SupportComposerField from './SupportComposerField'
 import SupportComposerHint from './SupportComposerHint'
 import useComposerAttachmentState from './useComposerAttachmentState'
+import useLockWhileInserting from './useLockWhileInserting'
 import useSupportComposerEditor from './useSupportComposerEditor'
 import useSupportComposerQueue, {
   type SupportComposerQueueOptions,
@@ -27,17 +28,17 @@ interface Props {
   attachments?: CommentAttachmentsConfig
   showImageButton?: boolean
   sendQueue?: SupportComposerQueueOptions
+  onSendWaitingChange?: (isWaiting: boolean) => void
 }
 
 const SupportComposer = (props: Props) => {
   const {placeholder, isSubmitting, onSend, onTypingChange, attachments, sendQueue} = props
-  const {showImageButton = false} = props
+  const {showImageButton = false, onSendWaitingChange} = props
   const sendAs = useEventCallback((sendTarget: SupportSendTarget | undefined) => {
     if (!editor || editor.isDestroyed || isSubmitting || isCopyBlockingSend) return
     const pendingInserts = getPendingAttachmentInserts(editor)
     if (pendingInserts) {
-      const sendWhenInserted = () => sendAs(sendTarget)
-      pendingInserts.then(sendWhenInserted, sendWhenInserted)
+      lockUntil(pendingInserts, () => sendAs(sendTarget))
       return
     }
     removeFileUploadNodes(editor)
@@ -49,9 +50,12 @@ const SupportComposer = (props: Props) => {
     }
     onSend(sentContent, clearEditor, sendTarget)
   })
-  const send = () =>
+  const send = () => {
+    if (isLocked) return
     sendAs(sendQueue && {threadId: sendQueue.threadId, isInternal: sendQueue.isInternal})
+  }
   const {editor, isEmpty} = useSupportComposerEditor(placeholder, send, attachments)
+  const {isLocked, lockUntil} = useLockWhileInserting(editor, onSendWaitingChange)
   const queueSend = useSupportComposerQueue(editor, sendQueue)
   const attachmentState = useComposerAttachmentState(editor)
   const isCopyBlockingSend =
@@ -67,7 +71,9 @@ const SupportComposer = (props: Props) => {
       <SupportComposerField editor={editor} label={placeholder} attachments={attachments}>
         {attachments && showImageButton && <SupportAddImageButton editor={editor} />}
         <SendCommentButton
-          commentSubmitState={isEmpty || isSubmitting || isCopyBlockingSend ? 'idle' : 'typing'}
+          commentSubmitState={
+            isEmpty || isSubmitting || isCopyBlockingSend || isLocked ? 'idle' : 'typing'
+          }
           onSubmit={send}
         />
       </SupportComposerField>

@@ -353,4 +353,42 @@ describe('a message that waits for its image', () => {
     expect(panelLabel()).toBe('Internal note')
     expect(editor.getText()).toContain('Card expired')
   })
+
+  test('a reply waiting for its image locks the box and the switch until it is sent', async () => {
+    const {editor, type, pressEnter} = renderReplyBox(neverAnswer)
+    const screenshot = beginUpload()
+    let landImage = () => {}
+    editor.storage.fileUpload.onUpload = async (_file, uploadEditor, _targetType, pos) => {
+      await new Promise<void>((resolve) => {
+        landImage = resolve
+      })
+      uploadEditor.commands.setImageBlock({src: screenshot.localSrc, pos})
+      await new Promise(() => {})
+    }
+    type('Here is the fix for you')
+    uploadCommentAttachmentFiles(
+      editor,
+      [new File(['png'], 'shot.png', {type: 'image/png'})],
+      false
+    )
+    await act(async () => pressEnter())
+    const noteTab = Array.from(container.querySelectorAll('button')).find(
+      ({textContent}) => textContent === 'Internal note'
+    )!
+    expect(noteTab.disabled).toBe(true)
+    clickButton('Internal note')
+    expect(panelLabel()).toBe('Reply')
+    expect(container.querySelector('.ProseMirror')!.getAttribute('contenteditable')).toBe('false')
+    await act(async () => landImage())
+    await screenshot.finish()
+    const [sentMessage] = queuedCommits('useAddSupportMessageMutation')
+    expect(sentMessage!.variables.isInternal).toBe(false)
+    const sentContent = JSON.parse(sentMessage!.variables.content)
+    expect(sentContent.content[0]).toEqual({
+      type: 'paragraph',
+      content: [{type: 'text', text: 'Here is the fix for you'}]
+    })
+    expect(noteTab.disabled).toBe(false)
+    expect(editor.isEditable).toBe(true)
+  })
 })
