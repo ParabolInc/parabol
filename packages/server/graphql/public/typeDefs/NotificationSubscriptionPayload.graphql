@@ -37,6 +37,7 @@ type NotificationSubscriptionPayload {
   AddSupportThreadMemberPayload: AddSupportThreadMemberPayload
   CreateSupportThreadPayload: CreateSupportThreadPayload
   AddSupportMessagePayload: AddSupportMessagePayload
+  UpdateSupportMessagePayload: UpdateSupportMessagePayload
   SetSupportThreadStatusPayload: SetSupportThreadStatusPayload
   SetSupportThreadSeenPayload: SetSupportThreadSeenPayload
   SetSupportTypingPayload: SetSupportTypingPayload

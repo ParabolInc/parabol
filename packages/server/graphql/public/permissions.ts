@@ -18,6 +18,7 @@ import {isNotImpersonating} from './rules/isNotImpersonating'
 import {isNotificationOwner} from './rules/isNotificationOwner'
 import {isNull} from './rules/isNull'
 import {isOrgTier} from './rules/isOrgTier'
+import {isOwnStaffSupportMessage} from './rules/isOwnStaffSupportMessage'
 import {isReactableInMeeting} from './rules/isReactableInMeeting'
 import {isReportTeamHealthCheck} from './rules/isReportTeamHealthCheck'
 import {isRestoringOwnTrashedPage} from './rules/isRestoringOwnTrashedPage'
@@ -626,6 +627,12 @@ const permissionMap: PermissionMap<Resolvers> = {
       canWriteSupportThreads,
       or(isSupportThreadMember<'Mutation.addSupportMessage'>('args.threadId'), isSuperUser),
       or(not(isTrue<'Mutation.addSupportMessage'>('args.isInternal')), isSuperUser),
+      rateLimit({perMinute: 30, perHour: 300})
+    ),
+    updateSupportMessage: and(
+      canWriteSupportThreads,
+      isSuperUser,
+      isOwnStaffSupportMessage<'Mutation.updateSupportMessage'>('args.messageId'),
       rateLimit({perMinute: 30, perHour: 300})
     ),
     setSupportThreadStatus: and(

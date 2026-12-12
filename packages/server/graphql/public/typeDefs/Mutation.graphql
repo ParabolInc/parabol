@@ -185,6 +185,21 @@ type Mutation {
   ): AddSupportMessagePayload! @scope(name: USERS_WRITE)
 
   """
+  Edit a reply or internal note the viewer wrote as Parabol staff. The conversation keeps its status, its place and its unread counts
+  """
+  updateSupportMessage(
+    """
+    supportMessage:<code>
+    """
+    messageId: ID!
+
+    """
+    The new message, as stringified TipTap JSON
+    """
+    content: String!
+  ): UpdateSupportMessagePayload! @scope(name: USERS_WRITE)
+
+  """
   Mark a support conversation resolved, or open it again
   """
   setSupportThreadStatus(
