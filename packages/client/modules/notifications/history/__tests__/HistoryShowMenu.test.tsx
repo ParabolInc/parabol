@@ -36,8 +36,9 @@ afterEach(async () => {
 })
 
 const renderMenu = async (kind: HistoryShowKind, initialEntry: string) => {
+  const scopeId = kind === 'team' ? 't1' : 'o1'
   const router = createTestRouter({
-    routes: {'/notifications/history': <HistoryShowMenu kind={kind} />},
+    routes: {'/notifications/history': <HistoryShowMenu kind={kind} scopeId={scopeId} />},
     initialEntry
   })
   const navigations: string[] = []

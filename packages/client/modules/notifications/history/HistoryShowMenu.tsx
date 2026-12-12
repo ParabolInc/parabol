@@ -13,10 +13,11 @@ import useHistoryShow from './useHistoryShow'
 
 interface Props {
   kind: HistoryShowKind
+  scopeId: string
 }
 
-const HistoryShowMenu = ({kind}: Props) => {
-  const {values, toggle} = useHistoryShow(kind)
+const HistoryShowMenu = ({kind, scopeId}: Props) => {
+  const {values, toggle} = useHistoryShow(kind, scopeId)
   const isLastPick = values.length === 1
   return (
     <Menu
