@@ -1,22 +1,9 @@
-import {isDeepStrictEqual} from 'node:util'
 import {GraphQLError} from 'graphql'
-import {sql} from 'kysely'
 import type {NonEmptyArray} from 'parabol-client/types/generics'
-import getKysely from '../../../postgres/getKysely'
-import copySupportDraftAttachments, {
-  toSupportThreadContent
-} from '../../../support/copySupportDraftAttachments'
-import getSupportAttachmentFolders from '../../../support/getSupportAttachmentFolders'
-import getSupportThreadSubject from '../../../support/getSupportThreadSubject'
-import insertSupportMessage, {
-  SUPPORT_PLAINTEXT_CONTENT_LIMIT,
-  SUPPORT_REPLAY_WINDOW
-} from '../../../support/insertSupportMessage'
-import insertSupportThreadMembers, {
-  type NewSupportThreadMember
-} from '../../../support/insertSupportThreadMembers'
+import type {NewSupportThreadMember} from '../../../support/insertSupportThreadMembers'
 import parseSupportMessageContent from '../../../support/parseSupportMessageContent'
 import publishSupportThreadEvent from '../../../support/publishSupportThreadEvent'
+import startSupportThread from '../../../support/startSupportThread'
 import {getUserId} from '../../../utils/authorization'
 import type {DataLoaderWorker} from '../../graphql'
 import type {MutationResolvers} from '../resolverTypes'
@@ -57,78 +44,13 @@ const createSupportThread: MutationResolvers['createSupportThread'] = async (
   const newMembers: NonEmptyArray<NewSupportThreadMember> = isStaffStart
     ? await getStaffStartMembers(orgId, viewerId, dataLoader)
     : [{userId: viewerId, isStaff: false}]
-  const pg = getKysely()
-  const {threadId, isReplay} = await pg.transaction().execute(async (trx) => {
-    await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`createSupportThread:${viewerId}`}, 0))`.execute(
-      trx
-    )
-
-    const candidateThreads = await trx
-      .selectFrom('SupportThread')
-      .innerJoin('SupportThreadMember', 'SupportThreadMember.threadId', 'SupportThread.id')
-      .innerJoinLateral(
-        (eb) =>
-          eb
-            .selectFrom('SupportMessage')
-            .select(['SupportMessage.content', 'SupportMessage.plaintextContent'])
-            .whereRef('SupportMessage.threadId', '=', 'SupportThread.id')
-            .orderBy('SupportMessage.createdAt')
-            .orderBy('SupportMessage.id')
-            .limit(1)
-            .as('FirstMessage'),
-        (join) => join.onTrue()
-      )
-      .select(['SupportThread.id', 'FirstMessage.content'])
-      .where('SupportThreadMember.userId', '=', viewerId)
-      .where('SupportThread.startedBy', '=', viewerId)
-      .where('SupportThread.orgId', '=', orgId)
-      .where('SupportThread.isStaffStarted', '=', isStaffStart)
-      .where(
-        'SupportThread.createdAt',
-        '>',
-        sql<Date>`now() - make_interval(secs => ${SUPPORT_REPLAY_WINDOW / 1000})`
-      )
-      .where(
-        'FirstMessage.plaintextContent',
-        '=',
-        draftMessage.plaintextContent.slice(0, SUPPORT_PLAINTEXT_CONTENT_LIMIT)
-      )
-      .execute()
-    const replayedThread = candidateThreads.find((candidate) =>
-      isDeepStrictEqual(
-        candidate.content,
-        toSupportThreadContent(draftMessage.content, candidate.id)
-      )
-    )
-    if (replayedThread) return {threadId: replayedThread.id, isReplay: true}
-
-    const {id} = await trx
-      .insertInto('SupportThread')
-      .values({
-        orgId,
-        subject: getSupportThreadSubject(draftMessage.plaintextContent),
-        startedBy: viewerId,
-        isStaffStarted: isStaffStart
-      })
-      .returning('id')
-      .executeTakeFirstOrThrow()
-    await insertSupportThreadMembers(trx, id, newMembers)
-    const threadContent = await copySupportDraftAttachments(draftMessage.content, id, {
-      authToken,
-      dataLoader
-    })
-    const message = parseSupportMessageContent(
-      JSON.stringify(threadContent),
-      getSupportAttachmentFolders(id, false)
-    )
-    await insertSupportMessage(trx, {
-      ...message,
-      threadId: id,
-      authorId: viewerId,
-      isStaffAuthor: isStaffStart,
-      isInternal: false
-    })
-    return {threadId: id, isReplay: false}
+  const {threadId, isReplay} = await startSupportThread({
+    orgId,
+    isStaffStart,
+    draftMessage,
+    newMembers,
+    authToken,
+    dataLoader
   })
   dataLoader.clearAll(['supportThreads', 'supportMessages'])
   const data = {threadId}

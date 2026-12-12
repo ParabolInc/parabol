@@ -659,6 +659,21 @@ describe('a new thread’s first message', () => {
     })
   })
 
+  test('the same start sent twice at once makes one thread', async () => {
+    const customer = await signUp()
+    const imageSrc = await uploadDraft(customer.cookie, customer.userId, pngFile())
+    const content = docOf(textParagraph('At once'), imageNode(imageSrc))
+    const starts = await Promise.all([
+      startThread(customer.cookie, customer.orgId, content),
+      startThread(customer.cookie, customer.orgId, content)
+    ])
+    starts.forEach((start) => expect(start.errors).toBeUndefined())
+    expect(starts[1].data.createSupportThread.thread.id).toBe(
+      starts[0].data.createSupportThread.thread.id
+    )
+    expect(await countOrgThreads(customer.orgId)).toBe(1)
+  })
+
   test('the same start sent twice makes one thread', async () => {
     const customer = await signUp()
     const imageSrc = await uploadDraft(customer.cookie, customer.userId, pngFile())
@@ -715,6 +730,31 @@ describe('a new thread’s first message', () => {
       customer.cookie,
       customer.orgId,
       docOf(textParagraph('Lost'), imageNode(missingSrc))
+    )
+    expect(res.errors?.[0]?.extensions?.code).toBe('SERVICE_UNAVAILABLE')
+    expect(await countOrgThreads(customer.orgId)).toBe(0)
+  })
+
+  test('a copy that fails after others landed leaves no thread', async () => {
+    const customer = await signUp()
+    const fileSrcs = await Promise.all(
+      ['one', 'two', 'three', 'four'].map((name) =>
+        uploadDraft(
+          customer.cookie,
+          customer.userId,
+          new File([name], `${name}.txt`, {type: 'text/plain'})
+        )
+      )
+    )
+    const missingSrc = `${PROTOCOL}://${HOST}/assets/User/${customer.userId}/assets/missing.avif`
+    const res = await startThread(
+      customer.cookie,
+      customer.orgId,
+      docOf(
+        textParagraph('Part way'),
+        ...fileSrcs.map((src, index) => fileNode(src, `${index}.txt`)),
+        imageNode(missingSrc)
+      )
     )
     expect(res.errors?.[0]?.extensions?.code).toBe('SERVICE_UNAVAILABLE')
     expect(await countOrgThreads(customer.orgId)).toBe(0)
