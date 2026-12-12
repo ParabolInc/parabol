@@ -11,7 +11,7 @@ import {
   sendPublic,
   signUp
 } from './common'
-import {createClient, createCode, createPKCEPair} from './oauthClient'
+import {getOAuthAccessToken} from './oauthClient'
 
 const CREATE_PERSONAL_ACCESS_TOKEN = `
   mutation CreatePersonalAccessToken(
@@ -361,28 +361,6 @@ test('a PAT limited to org A reads org A team assets, not org B team assets', as
   expect((await fetchAsset(firstTeamPath, {authorization})).status).toBe(307)
   expect((await fetchAsset(secondTeamPath, {authorization})).status).toBe(403)
 })
-
-const getOAuthAccessToken = async (cookie: string, scope: string) => {
-  const {clientId, redirectUri} = await createClient()
-  const {codeVerifier, codeChallenge} = createPKCEPair()
-  const approved = await createCode({clientId, redirectUri, scope, codeChallenge}, cookie)
-  expect(approved.errors).toBeUndefined()
-  const code = new URL(approved.data.createOAuthAPICode.redirectUri).searchParams.get('code')!
-  const tokenResponse = await fetch(`${PROTOCOL}://${HOST}/oauth/token`, {
-    method: 'POST',
-    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-    body: new URLSearchParams({
-      grant_type: 'authorization_code',
-      code,
-      redirect_uri: redirectUri,
-      client_id: clientId,
-      code_verifier: codeVerifier
-    })
-  })
-  expect(tokenResponse.status).toBe(200)
-  const {access_token} = await tokenResponse.json()
-  return access_token as string
-}
 
 test('an OAuth access token fetches an org asset only when it holds orgs:read', async () => {
   const {orgId, cookie} = await createOrgAdmin(getTestEmail())

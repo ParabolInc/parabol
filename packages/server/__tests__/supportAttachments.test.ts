@@ -1,8 +1,8 @@
 import OAuthScopeEnum from '../graphql/public/types/OAuthScopeEnum'
 import getKysely from '../postgres/getKysely'
 import SupportThreadId from '../support/SupportThreadId'
-import {createPatBearerToken, HOST, PROTOCOL, sendPublic} from './common'
-import {createClient, createCode, createPKCEPair} from './oauthClient'
+import {createPatBearerToken, sendPublic} from './common'
+import {getOAuthAccessToken} from './oauthClient'
 import {allGrants, seedForNewCustomer} from './supportTestHelpers'
 
 const pg = getKysely()
@@ -29,31 +29,6 @@ const EMBED_USER_ASSET = `
 
 const REFUSED_MESSAGE = "Access tokens can't use support attachments"
 const EVERY_SCOPE = Object.values(OAuthScopeEnum).join(' ')
-
-const getOAuthAccessToken = async (cookie: string) => {
-  const {clientId, redirectUri} = await createClient()
-  const {codeVerifier, codeChallenge} = createPKCEPair()
-  const approved = await createCode(
-    {clientId, redirectUri, scope: EVERY_SCOPE, codeChallenge},
-    cookie
-  )
-  expect(approved.errors).toBeUndefined()
-  const code = new URL(approved.data.createOAuthAPICode.redirectUri).searchParams.get('code')!
-  const tokenResponse = await fetch(`${PROTOCOL}://${HOST}/oauth/token`, {
-    method: 'POST',
-    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-    body: new URLSearchParams({
-      grant_type: 'authorization_code',
-      code,
-      redirect_uri: redirectUri,
-      client_id: clientId,
-      code_verifier: codeVerifier
-    })
-  })
-  expect(tokenResponse.status).toBe(200)
-  const {access_token} = await tokenResponse.json()
-  return access_token as string
-}
 
 const getPat = (cookie: string) =>
   createPatBearerToken(cookie, Object.keys(OAuthScopeEnum), allGrants)
@@ -91,7 +66,7 @@ test('a PAT holding every scope cannot upload to a support thread', async () => 
 test('an OAuth access token holding every scope cannot upload to a support thread', async () => {
   const {customer, threadId} = await seedForNewCustomer()
   const res = await uploadToSupport(
-    await getOAuthAccessToken(customer.cookie),
+    await getOAuthAccessToken(customer.cookie, EVERY_SCOPE),
     'Support',
     SupportThreadId.join(threadId)
   )
@@ -101,7 +76,10 @@ test('an OAuth access token holding every scope cannot upload to a support threa
 test('a PAT and an OAuth access token cannot embed into a support thread', async () => {
   const {customer, threadId} = await seedForNewCustomer()
   const scopeKey = SupportThreadId.join(threadId)
-  const tokens = [await getPat(customer.cookie), await getOAuthAccessToken(customer.cookie)]
+  const tokens = [
+    await getPat(customer.cookie),
+    await getOAuthAccessToken(customer.cookie, EVERY_SCOPE)
+  ]
   for (const token of tokens) {
     for (const scope of ['Support', 'SupportNote']) {
       expectRefused(await embedIntoSupport(token, scope, scopeKey))
