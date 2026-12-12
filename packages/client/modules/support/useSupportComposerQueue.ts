@@ -11,10 +11,14 @@ import {
   registerSupportDraftBox
 } from './supportSendQueue'
 
-export interface SupportComposerQueueOptions {
+export interface SupportSendTarget {
   threadId: string
   isInternal: boolean
+}
+
+export interface SupportComposerQueueOptions extends SupportSendTarget {
   author: PendingSupportAuthor
+  canWriteNotes?: boolean
   onQueued: () => void
   onDraftRestored?: (message: PendingSupportMessage) => void
 }
@@ -25,6 +29,7 @@ const useSupportComposerQueue = (
 ) => {
   const atmosphere = useAtmosphere()
   const threadId = sendQueue?.threadId
+  const canWriteNotes = !!sendQueue?.canWriteNotes
   const restoreDraft = useEventCallback((message: PendingSupportMessage) => {
     sendQueue?.onDraftRestored?.(message)
     editor?.commands.setContent(message.contentJSON)
@@ -32,25 +37,26 @@ const useSupportComposerQueue = (
   useEffect(() => {
     if (!editor || !threadId) return
     return registerSupportDraftBox(threadId, {
-      isEmpty: () => editor.isDestroyed || editor.isEmpty,
+      isEmpty: () => !editor.isDestroyed && editor.isEmpty,
+      canWriteNotes,
       restore: restoreDraft,
       focus: () => editor.commands.focus()
     })
-  }, [editor, threadId])
-  return (composerEditor: Editor) => {
-    if (!sendQueue) return false
-    const {isInternal, author, onQueued} = sendQueue
+  }, [editor, threadId, canWriteNotes])
+  return (composerEditor: Editor, sendTarget: SupportSendTarget | undefined) => {
+    if (!sendQueue || !sendTarget) return false
+    const {author, onQueued} = sendQueue
     const contentJSON = composerEditor.getJSON()
     const localSrcs = getLocalAttachmentSrcs(contentJSON)
-    if (localSrcs.length === 0 && getPendingMessages(sendQueue.threadId).length === 0) return false
+    if (localSrcs.length === 0 && getPendingMessages(sendTarget.threadId).length === 0) return false
     enqueueSupportMessage(atmosphere, {
-      threadId: sendQueue.threadId,
-      isInternal,
+      threadId: sendTarget.threadId,
+      isInternal: sendTarget.isInternal,
       contentJSON,
       localSrcs,
       author
     })
-    composerEditor.commands.clearOnSubmit()
+    composerEditor.chain().setMeta('addToHistory', false).clearOnSubmit().run()
     onQueued()
     return true
   }

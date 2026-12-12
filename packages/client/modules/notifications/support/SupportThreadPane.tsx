@@ -75,7 +75,7 @@ const SupportThreadPane = ({thread: threadRef, viewerId, viewer}: Props) => {
   const newestOtherMessageId =
     customerMessages.findLast(({author}) => author?.userId !== viewerId)?.id ?? null
   useMarkSupportThreadSeen({id, unreadCount, newestOtherMessageId})
-  const pendingMessages = useSupportSendQueue(id)
+  const pendingMessages = useSupportSendQueue(id, false)
   const {regionRef, scrollToNewest} = useScrollToNewest(
     id,
     getSupportScrollFollowKey([...customerMessages, ...pendingMessages], typingAuthors)

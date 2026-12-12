@@ -1,6 +1,7 @@
 import '../../../tiptap/extensions/__tests__/installHappyDom'
 import {Provider as TooltipProvider} from '@radix-ui/react-tooltip'
 import type {Editor} from '@tiptap/core'
+import {closeHistory} from '@tiptap/pm/history'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {commitMutation as commitMutationReal, RelayEnvironmentProvider} from 'react-relay'
@@ -533,6 +534,27 @@ describe('sending through the queue', () => {
     expect(queuedMessage!.localSrcs).toEqual(
       ['one.png', 'two.png', 'three.png'].map((name) => `blob:https://parabol.test/${name}`)
     )
+  })
+
+  test('undo after a queued send leaves the box empty, and the message still posts', async () => {
+    const {editor, pressEnter} = renderComposer({attachments: ATTACHMENTS, sendQueue})
+    const screenshot = beginUpload()
+    await insert(editor, 'Look')
+    await insert(editor, {type: 'imageBlock', attrs: {src: screenshot.localSrc}})
+    await act(async () => {
+      editor.view.dispatch(closeHistory(editor.state.tr))
+    })
+    await pressEnter()
+    await act(async () => {
+      editor.commands.undo()
+    })
+    expect(findImagePos(editor)).toBe(-1)
+    await screenshot.finish()
+    const [sentMessage] = commitsOf('useAddSupportMessageMutation')
+    expect(JSON.parse(sentMessage!.variables.content).content).toContainEqual({
+      type: 'imageBlock',
+      attrs: expect.objectContaining({src: HOSTED_SRC})
+    })
   })
 
   test('a refused send puts the draft back in the empty box', async () => {

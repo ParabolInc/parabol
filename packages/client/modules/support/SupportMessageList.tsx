@@ -14,14 +14,17 @@ interface Props {
   threadId: string
   viewerId?: string
   editableAuthorId?: string
+  canSeeInternalNotes?: boolean
 }
 
-const SupportMessageList = ({
-  messages: messagesRef,
-  threadId,
-  viewerId,
-  editableAuthorId
-}: Props) => {
+const SupportMessageList = (props: Props) => {
+  const {
+    messages: messagesRef,
+    threadId,
+    viewerId,
+    editableAuthorId,
+    canSeeInternalNotes = false
+  } = props
   const messages = useFragment(
     graphql`
       fragment SupportMessageList_messages on SupportMessage @relay(plural: true) {
@@ -35,7 +38,7 @@ const SupportMessageList = ({
     messagesRef
   )
   const messagesByDay = groupSupportMessagesByDay(messages, new Date())
-  const pendingMessages = useSupportSendQueue(threadId)
+  const pendingMessages = useSupportSendQueue(threadId, canSeeInternalNotes)
   return (
     <div className='flex flex-col'>
       {messagesByDay.map(({dayKey, label, messages: dayMessages}) => (

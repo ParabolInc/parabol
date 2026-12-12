@@ -7,7 +7,7 @@ import {checkFileMimeType} from '../../../shared/utils/checkFileMimeType'
 import {MAX_FILE_SIZE_FREE, MAX_FILE_SIZE_PAID, MAX_IMAGE_SIZE} from '../../../utils/constants'
 import jpgWithoutEXIF from '../../../utils/jpgWithoutEXIF'
 import getMutationError from '../../../utils/relay/getMutationError'
-import {forgetUpload, startUpload} from './uploadRegistry'
+import {forgetUploadBySrc, startUpload} from './uploadRegistry'
 
 export const fileUploadSettledMeta = 'fileUploadSettled'
 
@@ -115,7 +115,7 @@ export const onUploadTipTapFile =
         scopeKey
       })
       if (upload.status === 'done' && upload.hostedUrl) {
-        if (setHostedSrc(editor, nodeType, localSrc, upload.hostedUrl)) forgetUpload(localSrc)
+        if (setHostedSrc(editor, nodeType, localSrc, upload.hostedUrl)) forgetUploadBySrc(localSrc)
       } else if (upload.status === 'failed' && removeUploadNode(editor, nodeType, localSrc)) {
         snackUploadError(atmosphere, upload.errorMessage ?? 'Upload failed')
       }

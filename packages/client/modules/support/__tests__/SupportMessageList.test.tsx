@@ -8,9 +8,11 @@ import {Environment, Network, RecordSource, Store} from 'relay-runtime'
 import staffThreadViewQuery, {
   type StaffThreadViewQuery
 } from '../../../__generated__/StaffThreadViewQuery.graphql'
+import type Atmosphere from '../../../Atmosphere'
 import {useTipTapCommentEditor} from '../../../hooks/useTipTapCommentEditor'
 import {plaintextToTipTap} from '../../../shared/tiptap/plaintextToTipTap'
 import SupportMessageList from '../SupportMessageList'
+import {discardPendingMessage, enqueueSupportMessage, getPendingMessages} from '../supportSendQueue'
 
 jest.mock('babel-plugin-relay/macro', () => ({
   __esModule: true,
@@ -72,10 +74,12 @@ const threadWithANote = {
 
 const ThreadMessages = ({
   viewerId,
-  editableAuthorId
+  editableAuthorId,
+  canSeeInternalNotes
 }: {
   viewerId?: string
   editableAuthorId?: string
+  canSeeInternalNotes?: boolean
 }) => {
   const data = useLazyLoadQuery<StaffThreadViewQuery>(staffThreadViewQuery, {threadId: 't'})
   const messages = data.viewer.supportThread?.messages
@@ -85,6 +89,7 @@ const ThreadMessages = ({
       threadId='t'
       viewerId={viewerId}
       editableAuthorId={editableAuthorId}
+      canSeeInternalNotes={canSeeInternalNotes}
     />
   ) : null
 }
@@ -593,4 +598,40 @@ test('a reply’s attachments are scoped to Support and a note’s to SupportNot
     {assetScope: 'Support', scopeKey: 't', highestTier: 'starter', acceptsFiles: true},
     {assetScope: 'SupportNote', scopeKey: 't', highestTier: 'starter', acceptsFiles: true}
   ])
+})
+
+test('a note waiting to post shows in the staff view and never in the customer view', async () => {
+  const environment = threadEnvironment()
+  act(() =>
+    enqueueSupportMessage({} as Atmosphere, {
+      threadId: 't',
+      isInternal: true,
+      contentJSON: {
+        type: 'doc',
+        content: [
+          {type: 'paragraph', content: [{type: 'text', text: 'Waiting staff note'}]},
+          {type: 'imageBlock', attrs: {src: 'blob:https://parabol.test/never-uploaded'}}
+        ]
+      },
+      localSrcs: ['blob:https://parabol.test/never-uploaded'],
+      author: {name: 'Maya', picture: 'https://parabol.test/maya.png'}
+    })
+  )
+  await act(async () => {
+    root.render(
+      <RelayEnvironmentProvider environment={environment}>
+        <ThreadMessages viewerId='user-jo' />
+      </RelayEnvironmentProvider>
+    )
+  })
+  expect(container.textContent).not.toContain('Waiting staff note')
+  await act(async () => {
+    root.render(
+      <RelayEnvironmentProvider environment={environment}>
+        <ThreadMessages canSeeInternalNotes />
+      </RelayEnvironmentProvider>
+    )
+  })
+  expect(container.textContent).toContain('Waiting staff note')
+  getPendingMessages('t').forEach(({id}) => act(() => discardPendingMessage(id)))
 })

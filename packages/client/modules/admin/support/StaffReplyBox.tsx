@@ -4,6 +4,7 @@ import useAddSupportMessageMutation from '../../../mutations/useAddSupportMessag
 import {cn} from '../../../ui/cn'
 import SupportComposer from '../../support/SupportComposer'
 import type {PendingSupportAuthor} from '../../support/supportSendQueue'
+import type {SupportSendTarget} from '../../support/useSupportComposerQueue'
 import useSupportTypingStatus from '../../support/useSupportTypingStatus'
 import StaffReplyModeToggle, {type StaffReplyMode} from './StaffReplyModeToggle'
 
@@ -19,9 +20,13 @@ const StaffReplyBox = ({threadId, highestTier, author, onSent}: Props) => {
   const [execute, submitting] = useAddSupportMessageMutation()
   const isNote = mode === 'note'
   const onTypingChange = useSupportTypingStatus(threadId, isNote)
-  const send = (content: string, clearEditor: () => void) => {
+  const send = (
+    content: string,
+    clearEditor: () => void,
+    sendTarget: SupportSendTarget = {threadId, isInternal: isNote}
+  ) => {
     execute(
-      {variables: {threadId, content, isInternal: isNote}},
+      {variables: {threadId: sendTarget.threadId, content, isInternal: sendTarget.isInternal}},
       {
         onSuccess: () => {
           clearEditor()
@@ -53,6 +58,7 @@ const StaffReplyBox = ({threadId, highestTier, author, onSent}: Props) => {
             threadId,
             isInternal: isNote,
             author,
+            canWriteNotes: true,
             onQueued: onSent,
             onDraftRestored: ({isInternal}) => setMode(isInternal ? 'note' : 'reply')
           }}

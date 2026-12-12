@@ -5,9 +5,9 @@ import addSupportMessageMutation from '../../__generated__/useAddSupportMessageM
 import type Atmosphere from '../../Atmosphere'
 import {snackOnError} from '../../mutations/handlers/snackOnError'
 import {
-  forgetUpload,
   getUpload,
   holdUploads,
+  releaseUploads,
   retryUpload,
   subscribeToUploads
 } from '../../tiptap/extensions/fileUpload/uploadRegistry'
@@ -33,6 +33,7 @@ export interface PendingSupportMessage {
 
 interface SupportDraftBox {
   isEmpty: () => boolean
+  canWriteNotes: boolean
   restore: (message: PendingSupportMessage) => void
   focus: () => void
 }
@@ -97,7 +98,7 @@ const finishSend = (id: string) => {
   const message = findMessage(id)
   if (message) {
     removeMessage(id)
-    message.localSrcs.forEach(forgetUpload)
+    releaseUploads(message.localSrcs)
   }
   processQueue()
 }
@@ -109,9 +110,10 @@ const failSend = (id: string, hostedContent: JSONContent, error: MutationError) 
   snackOnError(atmosphere, 'addSupportMessageError')(error)
   const draftBox = draftBoxesByThreadId.get(message.threadId)
   const isAloneInThread = getPendingMessages(message.threadId).length === 1
-  if (draftBox && isAloneInThread && draftBox.isEmpty()) {
+  const isVisibilityKept = !message.isInternal || draftBox?.canWriteNotes
+  if (draftBox && isVisibilityKept && isAloneInThread && draftBox.isEmpty()) {
     removeMessage(id)
-    message.localSrcs.forEach(forgetUpload)
+    releaseUploads(message.localSrcs)
     draftBox.restore({...message, contentJSON: hostedContent})
     return
   }
@@ -203,7 +205,14 @@ export const retryPendingMessage = (atmosphere: Atmosphere, id: string) => {
     message.localSrcs
       .filter((localSrc) => getPendingUploadStatus(localSrc) === 'failed')
       .forEach((localSrc) => {
-        retryUpload(atmosphere, localSrc).catch(() => {})
+        retryUpload(atmosphere, localSrc).catch(() => {
+          snackOnError(
+            atmosphere,
+            'supportRetryUploadError'
+          )({
+            message: "That attachment can't be uploaded again. Post without it, or Discard."
+          })
+        })
       })
   }
   processQueue()
@@ -228,7 +237,7 @@ export const postPendingMessageWithout = (atmosphere: Atmosphere, id: string) =>
     localSrcs: message.localSrcs.filter((localSrc) => !failedSrcs.includes(localSrc)),
     status: 'waiting'
   })
-  failedSrcs.forEach(forgetUpload)
+  releaseUploads(failedSrcs)
   processQueue()
 }
 
@@ -236,6 +245,6 @@ export const discardPendingMessage = (id: string) => {
   const message = findMessage(id)
   if (!message) return
   removeMessage(id)
-  message.localSrcs.forEach(forgetUpload)
+  releaseUploads(message.localSrcs)
   processQueue()
 }

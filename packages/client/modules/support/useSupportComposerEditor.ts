@@ -17,7 +17,7 @@ const useSupportComposerEditor = (
     attachments
   })
   const isEmpty = useEditorState({editor, selector: ({editor}) => editor?.isEmpty ?? true})
-  return {editor, isEmpty, onEnter: stableEnter}
+  return {editor, isEmpty}
 }
 
 export default useSupportComposerEditor

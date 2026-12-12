@@ -4,7 +4,11 @@ import {act, createElement} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {commitMutation as commitMutationReal} from 'react-relay'
 import type Atmosphere from '../../../Atmosphere'
-import {getUpload, startUpload} from '../../../tiptap/extensions/fileUpload/uploadRegistry'
+import {
+  forgetUpload,
+  getUpload,
+  startUpload
+} from '../../../tiptap/extensions/fileUpload/uploadRegistry'
 import getPendingMessageAttachments from '../getPendingMessageAttachments'
 import getPendingMessageCopy from '../getPendingMessageCopy'
 import {
@@ -175,7 +179,7 @@ test('a text message sent behind a waiting one waits for it', () => {
 test('switching threads still posts the message, and its row is back on return', () => {
   const threadId = nextThreadId()
   const screenshot = beginUpload('screenshot')
-  const firstVisit = renderHook(() => useSupportSendQueue(threadId))
+  const firstVisit = renderHook(() => useSupportSendQueue(threadId, false))
   enqueue({
     threadId,
     contentJSON: doc(image(screenshot.localSrc)),
@@ -187,7 +191,7 @@ test('switching threads still posts the message, and its row is back on return',
   screenshot.finish()
   expect(sentContents().map(getSrcs)).toEqual([[hostedUrlFor('screenshot')]])
 
-  const secondVisit = renderHook(() => useSupportSendQueue(threadId))
+  const secondVisit = renderHook(() => useSupportSendQueue(threadId, false))
   expect(secondVisit.result.current.map(({status}) => status)).toEqual(['sending'])
   postSent()
   expect(secondVisit.result.current).toEqual([])
@@ -294,6 +298,7 @@ test('a send failure with an empty box puts the draft back', () => {
   const restore = jest.fn()
   const unregister = registerSupportDraftBox(threadId, {
     isEmpty: () => true,
+    canWriteNotes: false,
     restore,
     focus: jest.fn()
   })
@@ -321,6 +326,7 @@ test('a send failure with a draft in the box keeps the row, Not posted', () => {
   const restore = jest.fn()
   const unregister = registerSupportDraftBox(threadId, {
     isEmpty: () => false,
+    canWriteNotes: false,
     restore,
     focus: jest.fn()
   })
@@ -333,6 +339,72 @@ test('a send failure with a draft in the box keeps the row, Not posted', () => {
   unregister()
 })
 
+test('a failed internal note is not put in a box that cannot write notes', () => {
+  const threadId = nextThreadId()
+  const restore = jest.fn()
+  const unregister = registerSupportDraftBox(threadId, {
+    isEmpty: () => true,
+    canWriteNotes: false,
+    restore,
+    focus: jest.fn()
+  })
+  enqueue({threadId, isInternal: true, contentJSON: doc(text('Customer is on the old plan'))})
+  refuseSent('This message is too long')
+  expect(restore).not.toHaveBeenCalled()
+  expect(getPendingMessages(threadId).map(({status}) => status)).toEqual(['sendFailed'])
+  unregister()
+})
+
+test('a failed internal note goes back in a box that can write notes', () => {
+  const threadId = nextThreadId()
+  const restore = jest.fn()
+  const unregister = registerSupportDraftBox(threadId, {
+    isEmpty: () => true,
+    canWriteNotes: true,
+    restore,
+    focus: jest.fn()
+  })
+  enqueue({threadId, isInternal: true, contentJSON: doc(text('Customer is on the old plan'))})
+  refuseSent('This message is too long')
+  expect(restore).toHaveBeenCalledWith(expect.objectContaining({isInternal: true}))
+  unregister()
+})
+
+test('two messages that share one upload both post with it', () => {
+  const threadId = nextThreadId()
+  const screenshot = beginUpload('screenshot')
+  const sharedContent = doc(image(screenshot.localSrc))
+  enqueue({threadId, contentJSON: sharedContent, localSrcs: [screenshot.localSrc]})
+  enqueue({threadId, contentJSON: sharedContent, localSrcs: [screenshot.localSrc]})
+  screenshot.finish()
+  postSent()
+  expect(getPendingMessages(threadId).map(({status}) => status)).toEqual(['sending'])
+  expect(sentContents().map(getSrcs)).toEqual([
+    [hostedUrlFor('screenshot')],
+    [hostedUrlFor('screenshot')]
+  ])
+  postSent()
+  expect(getUpload(screenshot.localSrc)).toBeUndefined()
+})
+
+test('Try again on an upload that is gone says so and keeps the row failed', () => {
+  const screenshot = beginUpload('screenshot')
+  const message = enqueue({
+    contentJSON: doc(text('Look'), image(screenshot.localSrc)),
+    localSrcs: [screenshot.localSrc]
+  })
+  screenshot.refuse("Parabol can't read that image")
+  act(() => forgetUpload(screenshot.localSrc))
+  act(() => retryPendingMessage(atmosphere, message!.id))
+  return Promise.resolve().then(() => {
+    expect(getPendingMessages(message!.threadId).map(({status}) => status)).toEqual(['failed'])
+    expect(emit).toHaveBeenCalledWith(
+      'addSnackbar',
+      expect.objectContaining({message: expect.stringContaining('Post without it')})
+    )
+  })
+})
+
 test('the browser asks before leaving while a message is queued, and not after', () => {
   const screenshot = beginUpload('screenshot')
   const waitingMessage = {
@@ -342,7 +414,7 @@ test('the browser asks before leaving while a message is queued, and not after',
     localSrcs: [screenshot.localSrc],
     author
   }
-  const {result} = renderHook(() => useSupportSendQueue(waitingMessage.threadId))
+  const {result} = renderHook(() => useSupportSendQueue(waitingMessage.threadId, false))
   act(() => enqueueSupportMessage(atmosphere, waitingMessage))
   const whileQueued = new Event('beforeunload', {cancelable: true})
   window.dispatchEvent(whileQueued)

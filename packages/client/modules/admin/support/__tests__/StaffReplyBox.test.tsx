@@ -3,7 +3,7 @@ import {Provider as TooltipProvider} from '@radix-ui/react-tooltip'
 import type {Editor} from '@tiptap/core'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
-import {RelayEnvironmentProvider} from 'react-relay'
+import {commitMutation as commitMutationReal, RelayEnvironmentProvider} from 'react-relay'
 import {
   Environment,
   type GraphQLResponse,
@@ -13,7 +13,11 @@ import {
   Store,
   type Variables
 } from 'relay-runtime'
+import type Atmosphere from '../../../../Atmosphere'
+import uploadCommentAttachmentFiles from '../../../../tiptap/extensions/attachments/uploadCommentAttachmentFiles'
+import {startUpload} from '../../../../tiptap/extensions/fileUpload/uploadRegistry'
 import addedReply from '../../../support/__tests__/addSupportMessageResponse'
+import {discardPendingMessage, getPendingMessages} from '../../../support/supportSendQueue'
 import StaffReplyBox from '../StaffReplyBox'
 
 jest.mock('babel-plugin-relay/macro', () => ({
@@ -22,6 +26,10 @@ jest.mock('babel-plugin-relay/macro', () => ({
     const [, name] = strings.join('').match(/(?:fragment|query|mutation|subscription)\s+(\w+)/)!
     return jest.requireActual(`../../../../__generated__/${name}.graphql`).default
   }
+}))
+jest.mock('react-relay', () => ({
+  ...jest.requireActual('react-relay'),
+  commitMutation: jest.fn(() => ({dispose: () => {}}))
 }))
 const mockEmit = jest.fn()
 jest.mock('../../../../hooks/useAtmosphere', () => ({
@@ -64,6 +72,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  getPendingMessages('t').forEach(({id}) => act(() => discardPendingMessage(id)))
   act(() => root.unmount())
   container.remove()
   jest.useRealTimers()
@@ -267,4 +276,81 @@ test('typing for minutes on end renews the typing before the server lets it laps
   await act(async () => pressEnter())
   await act(async () => jest.advanceTimersByTime(10 * 60_000))
   expect(typingCalls()).toEqual([typingReply, typingReply, typingStopped])
+})
+
+describe('a message that waits for its image', () => {
+  const commitMutation = jest.mocked(commitMutationReal)
+  const queuedCommits = (operationName: string) =>
+    commitMutation.mock.calls
+      .map(([, config]) => config as unknown as {mutation: {params: {name: string}}})
+      .filter(({mutation}) => mutation.params.name === operationName) as unknown as {
+      variables: {content: string; isInternal: boolean}
+      onCompleted: (response: unknown, errors: unknown) => void
+    }[]
+  const hostedSrc = 'https://parabol.test/assets/Support/t/assets/shot.avif'
+  let uploadCount = 0
+  const beginUpload = () => {
+    const localSrc = `blob:https://parabol.test/staff-${++uploadCount}`
+    const file = new File(['png'], 'shot.png', {type: 'image/png'})
+    startUpload({} as Atmosphere, {
+      localSrc,
+      file,
+      targetType: 'image',
+      assetScope: 'Support',
+      scopeKey: 't'
+    })
+    const uploadCommit = queuedCommits('useUploadUserAssetMutation').at(-1)!
+    return {
+      localSrc,
+      finish: () =>
+        act(async () => uploadCommit.onCompleted({uploadUserAsset: {url: hostedSrc}}, null))
+    }
+  }
+  const panelLabel = () => container.querySelector('[role="tabpanel"]')!.getAttribute('aria-label')
+
+  beforeEach(() => commitMutation.mockClear())
+
+  test('a note sent while its image lands still posts as a note after switching to Reply', async () => {
+    const {editor, type, pressEnter} = renderReplyBox(neverAnswer)
+    clickButton('Internal note')
+    const screenshot = beginUpload()
+    let landImage = () => {}
+    editor.storage.fileUpload.onUpload = async (_file, uploadEditor, _targetType, pos) => {
+      await new Promise<void>((resolve) => {
+        landImage = resolve
+      })
+      uploadEditor.commands.setImageBlock({src: screenshot.localSrc, pos})
+      await new Promise(() => {})
+    }
+    type('Card expired, do not refund')
+    uploadCommentAttachmentFiles(
+      editor,
+      [new File(['png'], 'shot.png', {type: 'image/png'})],
+      false
+    )
+    await act(async () => pressEnter())
+    clickButton('Reply')
+    await act(async () => landImage())
+    await screenshot.finish()
+    const [sentMessage] = queuedCommits('useAddSupportMessageMutation')
+    expect(sentMessage!.variables.isInternal).toBe(true)
+  })
+
+  test('a note the server refuses goes back in the box as a note', async () => {
+    const {editor, type, pressEnter} = renderReplyBox(neverAnswer)
+    clickButton('Internal note')
+    const screenshot = beginUpload()
+    type('Card expired')
+    await act(async () => {
+      editor.commands.insertContent({type: 'imageBlock', attrs: {src: screenshot.localSrc}})
+    })
+    await act(async () => pressEnter())
+    clickButton('Reply')
+    expect(panelLabel()).toBe('Reply')
+    await screenshot.finish()
+    const [sentMessage] = queuedCommits('useAddSupportMessageMutation')
+    await act(async () => sentMessage!.onCompleted(null, [{message: 'This message is too long'}]))
+    expect(panelLabel()).toBe('Internal note')
+    expect(editor.getText()).toContain('Card expired')
+  })
 })

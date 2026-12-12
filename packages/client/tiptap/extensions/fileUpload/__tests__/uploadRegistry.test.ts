@@ -15,6 +15,7 @@ import {
   forgetUploadBySrc,
   getUpload,
   holdUploads,
+  releaseUploads,
   retryUpload,
   startUpload,
   subscribeToUploads
@@ -199,6 +200,25 @@ test('a held upload is kept when another box removes the same hosted image', asy
   expect(getUpload(localSrc)).toBeUndefined()
 })
 
+test('an upload held by two messages is kept until both release it', async () => {
+  const localSrc = nextLocalSrc()
+  const upload = startUpload(atmosphere, {
+    localSrc,
+    file: makeFile(),
+    targetType: 'image',
+    assetScope: 'Support',
+    scopeKey
+  })
+  holdUploads([localSrc])
+  holdUploads([localSrc])
+  completeWith(hostedUrl)
+  await upload
+  releaseUploads([localSrc])
+  expect(getUpload(localSrc)?.status).toBe('done')
+  releaseUploads([localSrc])
+  expect(getUpload(localSrc)).toBeUndefined()
+})
+
 describe('a comment editor', () => {
   const makeEditor = () =>
     new Editor({
@@ -250,6 +270,22 @@ describe('a comment editor', () => {
     completeWith(hostedUrl)
     await upload
 
+    expect(getUpload(localSrc!)).toBeUndefined()
+    editor.destroy()
+  })
+
+  test('keeps a held upload when its hosted link lands in the box', async () => {
+    const editor = makeEditor()
+    const upload = editor.storage.fileUpload.onUpload(makeFile(), editor, 'image')
+    await act(async () => {})
+    const [localSrc] = getImageSrcs(editor)
+    holdUploads([localSrc!])
+    completeWith(hostedUrl)
+    await upload
+
+    expect(getImageSrcs(editor)).toEqual([hostedUrl])
+    expect(getUpload(localSrc!)).toMatchObject({status: 'done', hostedUrl})
+    releaseUploads([localSrc!])
     expect(getUpload(localSrc!)).toBeUndefined()
     editor.destroy()
   })

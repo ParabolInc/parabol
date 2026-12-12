@@ -137,6 +137,7 @@ test('Discard drops the row and puts the caret back in the reply box', async () 
   const focus = jest.fn()
   const unregister = registerSupportDraftBox(threadId, {
     isEmpty: () => true,
+    canWriteNotes: false,
     restore: jest.fn(),
     focus
   })

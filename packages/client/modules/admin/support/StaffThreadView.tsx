@@ -44,7 +44,7 @@ const StaffThreadView = ({queryRef}: Props) => {
   const data = usePreloadedQuery<StaffThreadViewQuery>(query, queryRef)
   const {highestTier, preferredName, picture, supportThread} = data.viewer
   const threadId = supportThread?.id
-  const pendingMessages = useSupportSendQueue(threadId ?? '')
+  const pendingMessages = useSupportSendQueue(threadId ?? '', true)
   const threadViewRef = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const threadView = threadViewRef.current
@@ -81,6 +81,7 @@ const StaffThreadView = ({queryRef}: Props) => {
             messages={supportThread.messages}
             threadId={supportThread.id}
             editableAuthorId={data.viewer.id}
+            canSeeInternalNotes
           />
           <CommentingStatusText
             commentorNames={supportThread.typingAuthors.map(({name}) => name)}
