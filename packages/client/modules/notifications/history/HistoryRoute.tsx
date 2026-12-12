@@ -17,6 +17,8 @@ const HistoryRoute = () => {
         $first: Int!
         $after: String
         $scope: NotificationScopeInput
+        $meetingTypes: [MeetingTypeEnum!]
+        $includeNotifications: Boolean
         $pageSearch: String
       ) {
         ...useHistoryRows_query

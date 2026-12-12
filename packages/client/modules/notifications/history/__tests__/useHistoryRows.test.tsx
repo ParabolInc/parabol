@@ -274,7 +274,13 @@ test('asks for the next page after the last cursor and keeps the list’s order'
   expect(requestsSent).toEqual([
     {
       name: 'HistoryListPaginationQuery',
-      variables: {first: 50, after: lastCursorOnFirstPage, scope: null}
+      variables: {
+        first: 50,
+        after: lastCursorOnFirstPage,
+        scope: null,
+        meetingTypes: null,
+        includeNotifications: null
+      }
     }
   ])
   expect(historyRowsResult.rows.map(({id}) => id)).toEqual(['event1', 'kicked1', 'kicked3'])
@@ -296,13 +302,45 @@ test('a load scoped to a team and a bare load keep separate lists, and the next 
   expect(requestsSent).toEqual([
     {
       name: 'HistoryListPaginationQuery',
-      variables: {first: 50, after: 'cursor1', scope: {teamIds: ['team1']}}
+      variables: {
+        first: 50,
+        after: 'cursor1',
+        scope: {teamIds: ['team1']},
+        meetingTypes: null,
+        includeNotifications: null
+      }
     }
   ])
   expect(historyRowsResult.rows.map(({id}) => id)).toEqual(['event1', 'kicked3'])
   await renderHistory(environment)
   expect(historyRowsResult.rows.map(({id}) => id)).toEqual(['event1', 'kicked1'])
   expect(historyRowsResult.hasNext).toBe(true)
+})
+
+test('a team’s picked show keeps its own list, and the next page keeps the show', async () => {
+  const environment = createEnvironment()
+  seedFirstPage(environment)
+  const pickedShowVariables = {
+    first: 20,
+    scope: {teamIds: ['team1']},
+    meetingTypes: ['retrospective' as const],
+    includeNotifications: false
+  }
+  environment.commitPayload(
+    createOperationDescriptor(HistoryListPaginationQuery, pickedShowVariables),
+    makeHistoryPage([retroEvent], 1, true)
+  )
+  await renderHistory(environment, pickedShowVariables)
+  expect(historyRowsResult.rows.map(({id}) => id)).toEqual(['event1'])
+  await act(async () => historyRowsResult.loadNext(50))
+  expect(requestsSent).toEqual([
+    {
+      name: 'HistoryListPaginationQuery',
+      variables: {...pickedShowVariables, first: 50, after: 'cursor1'}
+    }
+  ])
+  await renderHistory(environment)
+  expect(historyRowsResult.rows.map(({id}) => id)).toEqual(['event1', 'kicked1'])
 })
 
 test('keeps a meeting whose team did not resolve, with no scope option', async () => {

@@ -11,7 +11,9 @@ type HistoryRouteLoaderDeps = RouteFunction<typeof notificationsHistoryRoute.opt
 
 const loadedQueryRef = {}
 
-const runLoader = (flagRead: unknown, deps: unknown = {scope: null}) => {
+const NO_SHOW_VARIABLES = {meetingTypes: null, includeNotifications: null}
+
+const runLoader = (flagRead: unknown, deps: unknown = {scope: null, ...NO_SHOW_VARIABLES}) => {
   const load = jest.fn(async () => loadedQueryRef)
   const fetchQuery = jest.fn(async () => flagRead)
   const {loader} = notificationsHistoryRoute.options
@@ -45,13 +47,14 @@ test('starts its query in its route loader', async () => {
   expect(load).toHaveBeenCalledTimes(1)
   expect(load).toHaveBeenCalledWith(
     historyRouteQuery,
-    {first: 50, scope: null, pageSearch: null},
+    {first: 50, scope: null, pageSearch: null, ...NO_SHOW_VARIABLES},
     {fetchPolicy: 'network-only'}
   )
   expect(fetchQuery).toHaveBeenCalledWith(historyRouteQuery, {
     first: 50,
     scope: null,
-    pageSearch: null
+    pageSearch: null,
+    ...NO_SHOW_VARIABLES
   })
 })
 
@@ -98,16 +101,59 @@ test("picking a kind with no id doesn't reload", () => {
 
 test('a picked team reloads with that team only', () => {
   expect(loaderDepsOf({about: 'team', teamId: 't1', orgId: 'o1'})).toEqual({
-    scope: {teamIds: ['t1']}
+    scope: {teamIds: ['t1']},
+    ...NO_SHOW_VARIABLES
   })
-  expect(loaderDepsOf({about: 'organization', orgId: 'o1'})).toEqual({scope: {orgIds: ['o1']}})
-  expect(loaderDepsOf({about: 'page', pageId: 'p1'})).toEqual({scope: {pageIds: ['p1']}})
-  expect(loaderDepsOf({about: 'team'})).toEqual({scope: null})
+  expect(loaderDepsOf({about: 'organization', orgId: 'o1'})).toEqual({
+    scope: {orgIds: ['o1']},
+    ...NO_SHOW_VARIABLES
+  })
+  expect(loaderDepsOf({about: 'page', pageId: 'p1'})).toEqual({
+    scope: {pageIds: ['p1']},
+    ...NO_SHOW_VARIABLES
+  })
+  expect(loaderDepsOf({about: 'team'})).toEqual({scope: null, ...NO_SHOW_VARIABLES})
   const {load} = runLoader(flagsOf(true), loaderDepsOf({about: 'team', teamId: 't1'}))
   expect(load).toHaveBeenCalledWith(
     historyRouteQuery,
-    {first: 50, scope: {teamIds: ['t1']}, pageSearch: null},
+    {first: 50, scope: {teamIds: ['t1']}, pageSearch: null, ...NO_SHOW_VARIABLES},
     {fetchPolicy: 'network-only'}
+  )
+})
+
+test('the loader passes meetingTypes and includeNotifications from the URL', async () => {
+  const deps = loaderDepsOf({about: 'team', teamId: 't1', show: 'poker,notifications'})
+  const {load, fetchQuery, loaderResult} = runLoader(flagsOf(true), deps)
+  await loaderResult
+  const variables = {
+    first: 50,
+    scope: {teamIds: ['t1']},
+    pageSearch: null,
+    meetingTypes: ['poker'],
+    includeNotifications: true
+  }
+  expect(load).toHaveBeenCalledWith(historyRouteQuery, variables, {fetchPolicy: 'network-only'})
+  expect(fetchQuery).toHaveBeenCalledWith(historyRouteQuery, variables)
+})
+
+test('a changed show reloads the list, and a selection or the default does not', () => {
+  const team = {about: 'team', teamId: 't1'}
+  expect(loaderDepsOf({...team, show: 'poker'})).not.toEqual(loaderDepsOf(team))
+  expect(loaderDepsOf({...team, show: 'poker'})).not.toEqual(
+    loaderDepsOf({...team, show: 'action'})
+  )
+  expect(loaderDepsOf({...team, show: 'poker,notifications'})).not.toEqual(
+    loaderDepsOf({...team, show: 'poker'})
+  )
+  expect(loaderDepsOf({...team, show: 'poker', meeting: 'e1', notification: 'n1'})).toEqual(
+    loaderDepsOf({...team, show: 'poker'})
+  )
+  expect(loaderDepsOf({...team, show: 'poker,action'})).toEqual(
+    loaderDepsOf({...team, show: 'action,poker'})
+  )
+  expect(loaderDepsOf({...team, show: 'bogus'})).toEqual(loaderDepsOf(team))
+  expect(loaderDepsOf({...team, show: 'notifications,notifications'})).toEqual(
+    loaderDepsOf({...team, show: 'notifications'})
   )
 })
 
