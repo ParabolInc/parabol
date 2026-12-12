@@ -1,83 +1,96 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
-import {RouterProvider} from '@tanstack/react-router'
-import {act} from 'react'
-import {createRoot, type Root} from 'react-dom/client'
-import type {PaymentRejectedPane_notification$key} from '../../../../__generated__/PaymentRejectedPane_notification.graphql'
-import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
-import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
-import {HOUR} from '../../../../utils/date/relativeDate'
-import sleep from '../../../../utils/sleep'
-import type {NotificationContent} from '../../content/NotificationContent'
-import PaymentRejectedPane from '../PaymentRejectedPane'
+import renderNotificationPaneAnswered from './renderNotificationPaneAnswered'
+import setUpPaneInRouter from './setUpPaneInRouter'
 
-jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
-jest.mock('react-relay', () => ({
-  ...jest.requireActual('react-relay'),
-  useFragment: (_fragment: unknown, fragmentRef: unknown) => fragmentRef
-}))
-jest.mock('../../content/NotificationContentPicker', () => ({
+const mockCardEditor = {failure: null as Error | null}
+const mockReportClientError = jest.fn()
+
+jest.mock('babel-plugin-relay/macro', () => ({
   __esModule: true,
-  default: ({children}: {children: (content: NotificationContent) => unknown}) =>
-    children(mockRejectedPaymentContent)
+  default: (template: TemplateStringsArray) => {
+    const [, artifactName] =
+      template.join('').match(/(?:query|fragment|mutation|subscription)\s+(\w+)/) ?? []
+    return jest.requireActual(`../../../../__generated__/${artifactName}.graphql`).default
+  }
 }))
 jest.mock('../../../../mutations/useSetNotificationStatusMutation', () => ({
   __esModule: true,
   default: () => [jest.fn(), false]
 }))
-jest.mock('../CardOnFileRoot', () => ({
+jest.mock('../../../userDashboard/components/OrgBilling/OrgBillingCreditCardInfo', () => ({
   __esModule: true,
-  default: ({orgId}: {orgId: string}) =>
-    jest.requireActual('react').createElement('div', {'data-org-id': orgId}, 'Card slot')
+  default: ({organizationRef}: {organizationRef: unknown}) => {
+    if (mockCardEditor.failure) throw mockCardEditor.failure
+    const {creditCard} = jest
+      .requireActual('react-relay')
+      .useFragment(
+        jest.requireActual(
+          '../../../../__generated__/OrgBillingCreditCardInfo_organization.graphql'
+        ).default,
+        organizationRef
+      )
+    return jest
+      .requireActual('react')
+      .createElement(
+        'div',
+        null,
+        `${creditCard.brand} ${creditCard.last4} expires ${creditCard.expiry}`
+      )
+  }
+}))
+jest.mock('../../../../utils/reportClientError', () => ({
+  ...jest.requireActual('../../../../utils/reportClientError'),
+  __esModule: true,
+  default: (...args: unknown[]) => mockReportClientError(...args)
 }))
 
-const mockRejectedPaymentContent: NotificationContent = {
-  avatar: {kind: 'parabol'},
-  message: 'Your Visa card ending in 0042 was rejected',
-  place: 'Acme',
-  action: {label: 'Update payment method', href: '/me/organizations/org1'}
-}
+const frozenNow = new Date('2026-12-11T12:00:00').getTime()
+const {container, renderPaneInRouter} = setUpPaneInRouter(frozenNow)
 
-let root: Root
-let container: HTMLElement
-
-beforeAll(() => {
-  Object.assign(globalThis, {self: happyWindow})
-})
-
-afterAll(async () => {
-  await happyWindow.happyDOM.close()
-})
+let consoleError: jest.SpyInstance
 
 beforeEach(() => {
-  container = document.createElement('div')
-  document.body.appendChild(container)
-  root = createRoot(container)
+  mockCardEditor.failure = null
+  mockReportClientError.mockClear()
+  consoleError = jest.spyOn(console, 'error')
 })
 
-afterEach(async () => {
-  await act(async () => root.unmount())
-  destroyTestRouters()
-  container.remove()
+afterEach(() => {
+  expect(consoleError).not.toHaveBeenCalled()
+  consoleError.mockRestore()
 })
 
-const renderPane = async () => {
-  const notification = {
-    id: 'notification1',
-    createdAt: new Date(Date.now() - 2 * HOUR).toISOString(),
-    organization: {id: 'org1'}
-  } as unknown as PaymentRejectedPane_notification$key
-  const router = createTestRouter({
-    routes: {'/notifications': <PaymentRejectedPane notification={notification} />},
-    initialEntry: '/notifications'
-  })
-  await act(async () => {
-    root.render(<RouterProvider router={router} />)
-    await sleep(10)
-  })
+const visaOnTeamPlan = {
+  id: 'org1',
+  isBillingLeader: true,
+  billingTier: 'team',
+  creditCard: {brand: 'Visa', expiry: '12/27', last4: '0042'}
 }
 
-test('keeps the organization under the sentence and offers Update payment method', async () => {
-  await renderPane()
+const makeResponse = (viewerOrganizationUser: object | null) => ({
+  data: {
+    viewer: {
+      id: 'user1',
+      picture: null,
+      preferredName: 'Jordan',
+      organizations: [],
+      notification: {
+        __typename: 'NotifyPaymentRejected',
+        id: 'notification1',
+        status: 'UNREAD',
+        type: 'PAYMENT_REJECTED',
+        createdAt: '2026-12-11T10:00:00',
+        brand: 'Visa',
+        last4: '0042',
+        organization: {id: 'org1', name: 'Acme', viewerOrganizationUser}
+      }
+    }
+  }
+})
+
+const memberOf = (organization: object) => ({id: 'org1::user1', organization})
+
+const expectPaymentHeaderAndLink = () => {
   expect(container.querySelector('h2')!.textContent).toBe(
     'Your Visa card ending in 0042 was rejected'
   )
@@ -86,9 +99,47 @@ test('keeps the organization under the sentence and offers Update payment method
   expect(updatePaymentLink.textContent).toBe('Update payment method')
   expect(updatePaymentLink.getAttribute('href')).toBe('/me/organizations/org1')
   expect(updatePaymentLink.parentElement!.children).toHaveLength(1)
-  const cardOnFile = container.querySelector('[data-org-id]')!
-  expect(cardOnFile.getAttribute('data-org-id')).toBe('org1')
-  expect(cardOnFile.previousElementSibling).toBe(updatePaymentLink.parentElement)
-  expect(cardOnFile.textContent).toBe('Card slot')
+  return updatePaymentLink
+}
+
+test('the card on file comes with the notification in one request', async () => {
+  const sentVariables = await renderNotificationPaneAnswered(
+    renderPaneInRouter,
+    container,
+    makeResponse(memberOf(visaOnTeamPlan))
+  )
+  expect(sentVariables).toEqual([{notificationId: 'notification1'}])
+  const updatePaymentLink = expectPaymentHeaderAndLink()
+  const cardOnFile = updatePaymentLink.parentElement!.nextElementSibling!
+  expect(cardOnFile.textContent).toBe('Visa 0042 expires 12/27')
+  expect(cardOnFile.nextElementSibling).toBeNull()
   expect(container.textContent).not.toMatch(/Message Parabol|What happens next|Card on file/i)
+})
+
+test('someone no longer in the org sees the notification and no card', async () => {
+  const sentVariables = await renderNotificationPaneAnswered(
+    renderPaneInRouter,
+    container,
+    makeResponse(null)
+  )
+  expect(sentVariables).toEqual([{notificationId: 'notification1'}])
+  const updatePaymentLink = expectPaymentHeaderAndLink()
+  expect(updatePaymentLink.parentElement!.nextElementSibling).toBeNull()
+})
+
+test('a card editor that fails to render leaves the header and the link', async () => {
+  const failure = new Error('Failed to fetch dynamically imported module')
+  mockCardEditor.failure = failure
+  consoleError.mockImplementation(() => {})
+  await renderNotificationPaneAnswered(
+    renderPaneInRouter,
+    container,
+    makeResponse(memberOf(visaOnTeamPlan))
+  )
+  const updatePaymentLink = expectPaymentHeaderAndLink()
+  expect(updatePaymentLink.parentElement!.nextElementSibling).toBeNull()
+  expect(mockReportClientError).toHaveBeenCalledWith(failure, expect.anything())
+  expect(consoleError).toHaveBeenCalled()
+  for (const [, loggedError] of consoleError.mock.calls) expect(loggedError).toBe(failure)
+  consoleError.mockClear()
 })

@@ -1,8 +1,7 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
-import type {PreloadedQuery} from 'react-relay'
-import type {BillingLeaderOrganizationQuery} from '../../../../__generated__/BillingLeaderOrganizationQuery.graphql'
+import type {BillingLeaderOrganization_organization$key} from '../../../../__generated__/BillingLeaderOrganization_organization.graphql'
 import type {TierEnum} from '../../../../__generated__/OrganizationSubscription.graphql'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
 import BillingLeaderOrganization from '../BillingLeaderOrganization'
@@ -15,13 +14,17 @@ interface PaneOrganization {
   isBillingLeader: boolean
 }
 
-let mockData: {viewer: {organization: PaneOrganization | null}}
+interface ViewerMembership {
+  viewerOrganizationUser: {organization: PaneOrganization} | null
+}
+
+let mockMembership: ViewerMembership
 let mockUsageOrganization: unknown
 
 jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
 jest.mock('react-relay', () => ({
   ...jest.requireActual('react-relay'),
-  usePreloadedQuery: () => mockData
+  useFragment: () => mockMembership
 }))
 jest.mock('../../../userDashboard/components/OrgBilling/OrgUsage', () => ({
   __esModule: true,
@@ -39,7 +42,7 @@ const acmeOnTeam: PaneOrganization = {
   isBillingLeader: true
 }
 
-const queryRef = {} as PreloadedQuery<BillingLeaderOrganizationQuery>
+const organizationRef = {} as BillingLeaderOrganization_organization$key
 
 let root: Root
 let container: HTMLElement
@@ -65,8 +68,8 @@ afterEach(() => {
 })
 
 const renderOrganization = (organization: PaneOrganization | null) => {
-  mockData = {viewer: {organization}}
-  act(() => root.render(<BillingLeaderOrganization queryRef={queryRef} />))
+  mockMembership = {viewerOrganizationUser: organization && {organization}}
+  act(() => root.render(<BillingLeaderOrganization organization={organizationRef} />))
 }
 
 const organizationSection = () => container.querySelector('section')!
@@ -108,7 +111,7 @@ test('the note only while the viewer is a billing leader', () => {
   expect(billingNote()).toBeNull()
 })
 
-test('draws nothing when the viewer is not on the organization', () => {
+test('draws nothing when the viewer is no longer on the organization', () => {
   renderOrganization(null)
   expect(container.innerHTML).toBe('')
 })
