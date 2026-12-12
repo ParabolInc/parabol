@@ -12,6 +12,7 @@ import setUpPaneInRouter from '../../pane/__tests__/setUpPaneInRouter'
 import SupportNewThreadPane from '../SupportNewThreadPane'
 
 const mockCreateThread = {execute: jest.fn(), isSubmitting: false}
+const mockEmit = jest.fn()
 
 jest.mock('babel-plugin-relay/macro', () => ({
   __esModule: true,
@@ -22,7 +23,7 @@ jest.mock('babel-plugin-relay/macro', () => ({
 }))
 jest.mock('../../../../hooks/useAtmosphere', () => ({
   __esModule: true,
-  default: () => ({eventEmitter: {emit: jest.fn()}})
+  default: () => ({eventEmitter: {emit: mockEmit}})
 }))
 jest.mock('react-relay', () => ({
   ...jest.requireActual('react-relay'),
@@ -45,6 +46,7 @@ const globex: SupportStartOrg = {id: 'org-globex', name: 'Globex'}
 const createdThreadId = 'supportThread:created'
 
 beforeEach(() => {
+  mockEmit.mockClear()
   mockCreateThread.execute.mockReset()
   mockCreateThread.execute.mockImplementation(
     (_config: unknown, handlers: {onSuccess: (threadId: string) => void}) =>
@@ -485,17 +487,65 @@ describe('attachments in a new conversation', () => {
     expect(mockCreateThread.execute.mock.calls[0]![0].variables.orgId).toBe('org-globex')
   })
 
-  test('leaving the new conversation while it waits starts nothing and forgets the upload', async () => {
+  const isLeaveSitePromptOn = () => {
+    const leaving = new Event('beforeunload', {cancelable: true})
+    window.dispatchEvent(leaving)
+    return leaving.defaultPrevented
+  }
+  const notStartedSnack = {
+    key: 'supportNewThreadNotStarted',
+    message: "Your support conversation wasn't started: an attachment didn't upload",
+    autoDismiss: 5
+  }
+
+  test('leaving the new conversation while it waits still starts it once, with the hosted image, when the upload finishes', async () => {
+    const router = await renderNewThreadPane([acme])
+    const screenshot = beginUpload()
+    await setDraft([paragraph('Hello'), image(screenshot.localSrc)])
+    await pressEnter()
+    await act(async () => leavePane())
+    expect(editorElement()).toBeNull()
+    expect(getUpload(screenshot.localSrc)).toBeDefined()
+    expect(isLeaveSitePromptOn()).toBe(true)
+    expect(mockCreateThread.execute).not.toHaveBeenCalled()
+    await screenshot.finish()
+    expect(mockCreateThread.execute).toHaveBeenCalledTimes(1)
+    const content = JSON.stringify(sentContent())
+    expect(content).toContain('Hello')
+    expect(content).toContain(screenshot.hostedSrc)
+    expect(content).not.toContain('blob:')
+    expect(getUpload(screenshot.localSrc)).toBeUndefined()
+    expect(isLeaveSitePromptOn()).toBe(false)
+    expect(router.state.location.search).toEqual({supportThread: createdThreadId})
+    expect(mockEmit).not.toHaveBeenCalled()
+  })
+
+  test('an upload that fails after the person left starts nothing and says the conversation wasn’t started', async () => {
     await renderNewThreadPane([acme])
     const screenshot = beginUpload()
     await setDraft([paragraph('Hello'), image(screenshot.localSrc)])
     await pressEnter()
     await act(async () => leavePane())
-    await screenshot.finish()
+    expect(mockEmit).not.toHaveBeenCalled()
+    await screenshot.refuse()
+    expect(mockEmit).toHaveBeenCalledTimes(1)
+    expect(mockEmit).toHaveBeenCalledWith('addSnackbar', notStartedSnack)
     expect(mockCreateThread.execute).not.toHaveBeenCalled()
     expect(getUpload(screenshot.localSrc)).toBeUndefined()
-    const afterLeaving = new Event('beforeunload', {cancelable: true})
-    window.dispatchEvent(afterLeaving)
-    expect(afterLeaving.defaultPrevented).toBe(false)
+    expect(isLeaveSitePromptOn()).toBe(false)
+  })
+
+  test('leaving while the failed line shows starts nothing and says the conversation wasn’t started', async () => {
+    await renderNewThreadPane([acme])
+    const screenshot = beginUpload()
+    await setDraft([paragraph('Hello'), image(screenshot.localSrc)])
+    await pressEnter()
+    await screenshot.refuse()
+    expect(mockEmit).not.toHaveBeenCalled()
+    await act(async () => leavePane())
+    expect(mockEmit).toHaveBeenCalledWith('addSnackbar', notStartedSnack)
+    expect(mockCreateThread.execute).not.toHaveBeenCalled()
+    expect(getUpload(screenshot.localSrc)).toBeUndefined()
+    expect(isLeaveSitePromptOn()).toBe(false)
   })
 })

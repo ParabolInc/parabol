@@ -15,6 +15,7 @@ import {
   type Variables
 } from 'relay-runtime'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
+import uploadCommentAttachmentFiles from '../../../../tiptap/extensions/attachments/uploadCommentAttachmentFiles'
 import GraphQLServerError from '../../../../utils/relay/GraphQLServerError'
 import NewSupportThreadDialog from '../NewSupportThreadDialog'
 
@@ -401,4 +402,42 @@ test('a file that was the whole message offers Discard after a failed upload', a
   expect(editor().isEmpty).toBe(true)
   expect(failedLine()).toBeNull()
   expect(createCalls(fetchFn)).toHaveLength(0)
+})
+
+test('Cancel while Try again is still uploading the file drops that file from the box and keeps the text', async () => {
+  const {fetchFn, onClose} = renderDialog([['ana', 'Ana']], [])
+  await searchFor('acme')
+  await pickAcme()
+  act(() => editor().commands.insertContent('Your invoice'))
+  await pickFile(logsZip())
+  await act(async () => findButton('Send').click())
+  await replyToUpload({errors: [{name: 'GraphQLError', message: 'Upload failed'}]})
+  await act(async () => findButton('Try again').click())
+  await settleUploads()
+  expect(uploadReplies).toHaveLength(1)
+  await act(async () => findButton('Cancel').click())
+  expect(onClose).toHaveBeenCalledTimes(1)
+  expect(editor().isEditable).toBe(true)
+  expect(editor().getText()).toContain('Your invoice')
+  expect(JSON.stringify(editor().getJSON())).not.toContain('fileBlock')
+  await replyToUpload({data: {uploadUserAsset: {url: hostedLogsSrc}}})
+  expect(JSON.stringify(editor().getJSON())).not.toContain('fileBlock')
+  expect(createCalls(fetchFn)).toHaveLength(0)
+})
+
+test('the organization can’t be changed while Send waits for a file to land in the box', async () => {
+  renderDialog([['ana', 'Ana']], [])
+  await searchFor('acme')
+  await pickAcme()
+  act(() => editor().commands.insertContent('Your invoice'))
+  editor().storage.fileUpload.onUpload = () => new Promise<void>(() => {})
+  act(() => {
+    uploadCommentAttachmentFiles(editor(), [logsZip()], true)
+  })
+  const orgFieldset = () =>
+    document.body.querySelector('input[type="search"]')!.closest('fieldset')!
+  expect(orgFieldset().disabled).toBe(false)
+  await act(async () => findButton('Send').click())
+  expect(findButton('Send').disabled).toBe(true)
+  expect(orgFieldset().disabled).toBe(true)
 })

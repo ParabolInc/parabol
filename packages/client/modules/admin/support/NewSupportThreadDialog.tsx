@@ -51,7 +51,7 @@ const NewSupportThreadDialog = ({isOpen, onClose, viewerId, highestTier}: Props)
         {variables: {orgId, content, isStaffStarted: true}},
         {
           onSuccess: (threadId) => {
-            onSettled(true)
+            if (!onSettled(true)) return
             setSearchInput('')
             setPickedOrgId(null)
             onClose()
@@ -84,10 +84,7 @@ const NewSupportThreadDialog = ({isOpen, onClose, viewerId, highestTier}: Props)
       <DialogContent>
         <DialogTitle className='mb-4'>New thread</DialogTitle>
         <div className='flex flex-col gap-4'>
-          <fieldset
-            disabled={heldSend.isHolding}
-            className='m-0 flex min-w-0 flex-col gap-4 border-0 p-0'
-          >
+          <fieldset disabled={isBoxLocked} className='m-0 flex min-w-0 flex-col gap-4 border-0 p-0'>
             <NewSupportThreadOrgField
               search={searchInput}
               onSearchChange={(search) => {
