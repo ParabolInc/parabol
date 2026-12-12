@@ -289,6 +289,16 @@ type User {
     Only notifications about these teams, organizations or Pages, or only support conversations. Scoped to teams, History also keeps those teams' past meetings. A scope leaves What's new entries out. An organization scope keeps that organization's support conversations; team and Page scopes leave them out. Leave it out for everything
     """
     scope: NotificationScopeInput
+
+    """
+    With a team or organization scope only: the kinds of past meeting to show, from the viewer's teams in that scope; for a team, a notification about a meeting shows only when its kind is listed. Leave it out for the scope's default: every kind for a team, none for an organization
+    """
+    meetingTypes: [MeetingTypeEnum!]
+
+    """
+    With a team or organization scope only: false leaves out the notifications that belong to no meeting, and an organization's support conversations. Leave it out to keep them
+    """
+    includeNotifications: Boolean
   ): HistoryConnection!
 
   """
