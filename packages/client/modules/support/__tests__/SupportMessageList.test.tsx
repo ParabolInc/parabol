@@ -417,6 +417,20 @@ test('a refused save shows its error and keeps the editor open', async () => {
   expect(editorElement.getAttribute('contenteditable')).toBe('true')
 })
 
+test('typing after a refused save clears its error', async () => {
+  const {row, editorElement, editor, typeAtEnd} = await startEditing('We refunded it')
+  act(() => {
+    editor.commands.clearContent()
+  })
+  pressKey(editorElement, 'Enter')
+  const [{onError}] = mockExecute.mock.calls[0]
+  act(() => onError(new Error('A message needs some text')))
+  expect(row.querySelector('[role="alert"]')).not.toBeNull()
+  typeAtEnd('W')
+  expect(row.querySelector('[role="alert"]')).toBeNull()
+  expect(row.textContent).toContain('Enter to save · Esc to cancel')
+})
+
 test('Enter and Esc do nothing while a message is not being edited', () => {
   renderThreadMessages(threadEnvironment(threadWithStaffMessages), undefined, staffViewerId)
   const editorElement = editorIn(rowOf('We refunded it'))

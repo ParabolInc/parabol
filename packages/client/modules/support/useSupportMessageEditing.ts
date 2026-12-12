@@ -61,6 +61,14 @@ const useSupportMessageEditing = ({
     setError(null)
   }
   useEffect(() => {
+    if (!editor || !error) return
+    const clearError = () => setError(null)
+    editor.on('update', clearError)
+    return () => {
+      editor.off('update', clearError)
+    }
+  }, [editor, error])
+  useEffect(() => {
     if (isEditing || !isReturningFocusRef.current) return
     isReturningFocusRef.current = false
     actionsTriggerRef.current?.focus()

@@ -29,7 +29,7 @@ const SupportMessageActions = ({onEdit, triggerRef, className}: Props) => {
           aria-label='Message actions'
           className={cn(
             focusOutlineClassName,
-            'h-7 text-fg-secondary opacity-0 focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100',
+            'h-7 text-fg-secondary no-hover:opacity-100 opacity-0 focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100',
             className
           )}
         >
