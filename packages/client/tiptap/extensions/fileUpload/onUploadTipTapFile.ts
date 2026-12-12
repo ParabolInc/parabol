@@ -84,7 +84,11 @@ export const onUploadTipTapFile =
       file = (await jpgWithoutEXIF(file)) as File
     }
     const bytes = await file.bytes()
-    if (file.type !== '') {
+    const {scopeKey, assetScope} = editor.extensionStorage.fileUpload
+    const isSupportScope = assetScope === 'Support' || assetScope === 'SupportNote'
+    const hasUnknownType =
+      file.type === '' || (isSupportScope && file.type === 'application/octet-stream')
+    if (!hasUnknownType) {
       const mimeError = checkFileMimeType(bytes, file.type)
       if (mimeError) {
         atmosphere.eventEmitter.emit('addSnackbar', {
@@ -98,7 +102,6 @@ export const onUploadTipTapFile =
     const fileType = file.type ?? ''
     const nodeType = targetType === 'file' ? 'fileBlock' : 'imageBlock'
     const localSrc = URL.createObjectURL(file)
-    const {scopeKey, assetScope} = editor.extensionStorage.fileUpload
     if (targetType === 'file') {
       editor.commands.setFileBlock({src: localSrc, name: file.name, size: file.size, fileType, pos})
     } else if (targetType === 'image') {

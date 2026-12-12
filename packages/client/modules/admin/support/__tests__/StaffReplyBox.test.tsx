@@ -493,6 +493,25 @@ describe('a message that waits for its image', () => {
     })
   })
 
+  test('a file attached in a note uploads where only staff can read it, and locks the switch', async () => {
+    renderReplyBox(neverAnswer)
+    clickButton('Internal note')
+    expect(container.querySelector('button[aria-label="Add an image"]')).toBeNull()
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!
+    Object.defineProperty(input, 'files', {
+      value: [new File(['zip'], 'logs.zip', {type: 'application/zip'})]
+    })
+    await act(async () => {
+      input.dispatchEvent(new Event('change', {bubbles: true}))
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    })
+    expect(commitVariables('useUploadUserAssetMutation')).toEqual([
+      expect.objectContaining({scope: 'SupportNote', scopeKey: 't'})
+    ])
+    expect(container.querySelector('.ProseMirror')!.textContent).toContain('logs.zip')
+    expect(tabs()).toEqual(lockedTabs)
+  })
+
   test('switching to Internal note keeps the draft and moves its uploads to the staff-only folder', () => {
     const {editor, type} = renderReplyBox(neverAnswer)
     type('Hello')

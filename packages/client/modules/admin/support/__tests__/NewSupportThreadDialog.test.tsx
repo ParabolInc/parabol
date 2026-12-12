@@ -129,6 +129,7 @@ const renderDialog = (
   const fetchFn = jest.fn(async ({name}: RequestParameters, _variables: Variables) => {
     if (name === 'NewSupportThreadOrgSearchQuery') return getSearchResponse()
     if (name === 'NewSupportThreadOrgPreviewQuery') return {data: acmePreview(billingLeaders)}
+    if (name === 'useUploadUserAssetMutation') return new Promise<GraphQLResponse>(() => {})
     return sendResults.shift()!()
   })
   const environment = new Environment({
@@ -141,7 +142,12 @@ const renderDialog = (
     root.render(
       <RelayEnvironmentProvider environment={environment}>
         <TooltipProvider>
-          <NewSupportThreadDialog isOpen onClose={onClose} />
+          <NewSupportThreadDialog
+            isOpen
+            onClose={onClose}
+            viewerId='viewer'
+            highestTier='starter'
+          />
         </TooltipProvider>
       </RelayEnvironmentProvider>
     )
@@ -264,4 +270,41 @@ test('a result found by name falls back to its own domain line', async () => {
   renderDialog([], [], () => getAcmeSearchResponse([]))
   await searchFor('acme')
   expect(findButton('Acmeacme.co · org1')).toBeDefined()
+})
+
+test('the dialog offers Attach a file and no Add an image, and says what dropping does', async () => {
+  renderDialog([['ana', 'Ana']], [])
+  const attachFileButton = document.body.querySelector('button[aria-label="Attach a file"]')
+  expect(attachFileButton).not.toBeNull()
+  expect(document.body.querySelector('button[aria-label="Add an image"]')).toBeNull()
+  const field = document.body.querySelector('.ProseMirror')!.parentElement!
+  const dragEvent = new Event('dragenter', {bubbles: true, cancelable: true})
+  Object.defineProperty(dragEvent, 'dataTransfer', {
+    value: {types: ['Files'], items: [{kind: 'file', type: 'application/zip'}], files: []}
+  })
+  await act(async () => {
+    field.dispatchEvent(dragEvent)
+  })
+  expect(document.body.textContent).toContain('Drop to attach')
+  expect(document.body.textContent).toContain('Images up to 8 MB, other files up to 8 MB')
+})
+
+test('a file picked in the dialog uploads to the staff member’s own folder and shows the uploading hint', async () => {
+  const {fetchFn} = renderDialog([['ana', 'Ana']], [])
+  const input = document.body.querySelector<HTMLInputElement>('input[type="file"]')!
+  Object.defineProperty(input, 'files', {
+    value: [new File(['zip'], 'logs.zip', {type: 'application/zip'})]
+  })
+  await act(async () => {
+    input.dispatchEvent(new Event('change', {bubbles: true}))
+  })
+  for (let tick = 0; tick < 5; tick++) {
+    await act(() => new Promise((resolve) => setImmediate(resolve)))
+  }
+  expect(document.body.querySelector('.ProseMirror')!.textContent).toContain('logs.zip')
+  const uploadCalls = fetchFn.mock.calls.filter(([{name}]) => name === 'useUploadUserAssetMutation')
+  expect(uploadCalls.map(([, variables]) => variables)).toEqual([
+    expect.objectContaining({scope: 'User', scopeKey: 'viewer'})
+  ])
+  expect(document.body.textContent).toContain('Uploading 1 file · You can send now')
 })

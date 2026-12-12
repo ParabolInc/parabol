@@ -23,6 +23,8 @@ const query = graphql`
   ) {
     ...SupportInboxList_query
     viewer {
+      id
+      highestTier
       supportInbox {
         ...SupportInboxTabs_inbox
       }
@@ -32,7 +34,7 @@ const query = graphql`
 
 const SupportInboxPage = ({queryRef}: Props) => {
   const data = usePreloadedQuery<SupportInboxPageQuery>(query, queryRef)
-  const {supportInbox} = data.viewer
+  const {id: viewerId, highestTier, supportInbox} = data.viewer
   const {filter, search} = queryRef.variables
   const matchRoute = useMatchRoute()
   const isThreadOpen = !!matchRoute({to: '/admin/support/$threadId'})
@@ -74,7 +76,12 @@ const SupportInboxPage = ({queryRef}: Props) => {
           <Outlet />
         </div>
       </div>
-      <NewSupportThreadDialog isOpen={newThreadDialog.isOpen} onClose={newThreadDialog.close} />
+      <NewSupportThreadDialog
+        isOpen={newThreadDialog.isOpen}
+        onClose={newThreadDialog.close}
+        viewerId={viewerId}
+        highestTier={highestTier}
+      />
     </div>
   )
 }

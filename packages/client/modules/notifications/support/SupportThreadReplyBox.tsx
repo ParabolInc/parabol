@@ -72,7 +72,7 @@ const SupportThreadReplyBox = ({thread: threadRef, viewer: viewerRef, onSent}: P
         isSubmitting={submitting}
         onSend={send}
         onTypingChange={onTypingChange}
-        attachments={{assetScope: 'Support', scopeKey: threadId, highestTier, acceptsFiles: false}}
+        attachments={{assetScope: 'Support', scopeKey: threadId, highestTier, acceptsFiles: true}}
         showImageButton
         sendQueue={{
           threadId,

@@ -7,6 +7,7 @@ import {getPendingAttachmentInserts} from '../../tiptap/extensions/attachments/u
 import getSupportAttachmentHint from './getSupportAttachmentHint'
 import removeFileUploadNodes from './removeFileUploadNodes'
 import SupportAddImageButton from './SupportAddImageButton'
+import SupportAttachFileButton from './SupportAttachFileButton'
 import SupportComposerField from './SupportComposerField'
 import SupportComposerHint from './SupportComposerHint'
 import useComposerAttachmentState from './useComposerAttachmentState'
@@ -87,6 +88,9 @@ const SupportComposer = (props: Props) => {
       >
         {attachments && showImageButton && (
           <SupportAddImageButton editor={editor} disabled={isLocked} />
+        )}
+        {attachments?.acceptsFiles && (
+          <SupportAttachFileButton editor={editor} disabled={isLocked} />
         )}
         <SendCommentButton
           commentSubmitState={

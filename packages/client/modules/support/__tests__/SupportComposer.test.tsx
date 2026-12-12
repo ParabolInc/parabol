@@ -658,6 +658,209 @@ test('in the picker, Left and Right move between its tabs', async () => {
   expect(document.activeElement).toBe(getTab('Upload'))
 })
 
+const FILE_ATTACHMENTS: CommentAttachmentsConfig = {...ATTACHMENTS, acceptsFiles: true}
+const HOSTED_FILE_SRC = `https://parabol.test/assets/Support/${THREAD_CODE}/assets/plans.pdf`
+
+const attachFileButton = () =>
+  container.querySelector<HTMLButtonElement>('button[aria-label="Attach a file"]')
+
+const pickFiles = async (files: File[], target: ParentNode = container) => {
+  const input = target.querySelector<HTMLInputElement>('input[type="file"]')!
+  Object.defineProperty(input, 'files', {value: files, configurable: true})
+  await act(async () => {
+    input.dispatchEvent(new Event('change', {bubbles: true}))
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  })
+}
+
+const getAttachmentList = (editor: Editor) => {
+  const attachmentList: string[] = []
+  editor.state.doc.descendants((node) => {
+    if (node.type.name === 'imageBlock') attachmentList.push(`image ${node.attrs.src}`)
+    if (node.type.name === 'fileBlock') attachmentList.push(`file ${node.attrs.name}`)
+  })
+  return attachmentList
+}
+
+const insertAttachmentsWithoutUploading = (editor: Editor) => {
+  editor.storage.fileUpload.onUpload = async (file, uploadEditor, targetType, pos) => {
+    const src = `blob:https://parabol.test/${file.name}`
+    if (targetType === 'image') uploadEditor.commands.setImageBlock({src, pos})
+    else {
+      uploadEditor.commands.setFileBlock({
+        src,
+        name: file.name,
+        size: file.size,
+        fileType: file.type,
+        pos
+      })
+    }
+  }
+}
+
+const uploadCommits = () =>
+  jest
+    .mocked(commitMutationReal)
+    .mock.calls.map(
+      ([, config]) =>
+        config as unknown as {
+          mutation: {params: {name: string}}
+          variables: {scope: string; scopeKey: string}
+          uploadables: {file: File}
+        }
+    )
+    .filter(({mutation}) => mutation.params.name === 'useUploadUserAssetMutation')
+
+const dragOver = async (field: Element, itemTypes: string[]) => {
+  const dragEvent = new Event('dragenter', {bubbles: true, cancelable: true})
+  Object.defineProperty(dragEvent, 'dataTransfer', {
+    value: {
+      types: ['Files'],
+      items: itemTypes.map((type) => ({kind: 'file', type})),
+      files: [],
+      dropEffect: 'copy'
+    }
+  })
+  await act(async () => {
+    field.dispatchEvent(dragEvent)
+  })
+}
+
+test('the customer box offers Add an image, then Attach a file, then Send', () => {
+  renderComposer({attachments: FILE_ATTACHMENTS, showImageButton: true})
+  const buttonLabels = Array.from(container.querySelectorAll('button')).map((button) =>
+    button.getAttribute('aria-label')
+  )
+  expect(buttonLabels).toEqual(['Add an image', 'Attach a file', 'Send comment'])
+})
+
+test('the staff box offers Attach a file and no Add an image', () => {
+  renderComposer({attachments: FILE_ATTACHMENTS})
+  expect(attachFileButton()).not.toBeNull()
+  expect(container.querySelector('button[aria-label="Add an image"]')).toBeNull()
+})
+
+test('a box that takes only images has no Attach a file', () => {
+  renderComposer({attachments: ATTACHMENTS, showImageButton: true})
+  expect(attachFileButton()).toBeNull()
+  expect(container.querySelector('input[type="file"]')).toBeNull()
+})
+
+test('Attach a file adds a picked PDF as a file row with its name and uploads it to the thread', async () => {
+  jest.mocked(commitMutationReal).mockClear()
+  const {editor} = renderComposer({attachments: FILE_ATTACHMENTS})
+  const input = container.querySelector<HTMLInputElement>('input[type="file"]')!
+  expect(input.multiple).toBe(true)
+  expect(input.accept).toBe('')
+  await pickFiles([new File(['%PDF-1.4'], 'Plans-Acme.pdf', {type: 'application/pdf'})])
+  expect(getAttachmentList(editor)).toEqual(['file Plans-Acme.pdf'])
+  expect(container.textContent).toContain('Uploading 1 file · You can send now')
+  expect(uploadCommits().map(({variables}) => variables)).toEqual([
+    expect.objectContaining({scope: 'Support', scopeKey: ATTACHMENTS.scopeKey})
+  ])
+})
+
+test('a PNG picked through Attach a file is added as an image', async () => {
+  const {editor} = renderComposer({attachments: FILE_ATTACHMENTS})
+  await pickFiles([new File(['png'], 'shot.png', {type: 'image/png'})])
+  const [attachment] = getAttachmentList(editor)
+  expect(attachment).toMatch(/^image blob:/)
+})
+
+test('a file the browser gives no type is added as a file row and still uploads to the thread', async () => {
+  jest.mocked(commitMutationReal).mockClear()
+  const {editor} = renderComposer({attachments: FILE_ATTACHMENTS})
+  const harFile = new File(['{}'], 'session.har', {type: ''})
+  await pickFiles([harFile])
+  expect(getAttachmentList(editor)).toEqual(['file session.har'])
+  const [upload] = uploadCommits()
+  expect(upload!.variables).toMatchObject({scope: 'Support', scopeKey: ATTACHMENTS.scopeKey})
+  expect(upload!.uploadables.file.name).toBe('session.har')
+})
+
+test('a PNG and a ZIP dropped together are both added, in drop order', async () => {
+  const {editor} = renderComposer({attachments: FILE_ATTACHMENTS})
+  insertAttachmentsWithoutUploading(editor)
+  const dropEvent = new Event('drop', {bubbles: true, cancelable: true})
+  Object.defineProperty(dropEvent, 'dataTransfer', {
+    value: {
+      files: [
+        new File(['png'], 'shot.png', {type: 'image/png'}),
+        new File(['zip'], 'logs.zip', {type: 'application/zip'})
+      ],
+      types: ['Files'],
+      items: []
+    }
+  })
+  await act(async () => {
+    container.querySelector('.ProseMirror')!.parentElement!.dispatchEvent(dropEvent)
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  })
+  expect(getAttachmentList(editor)).toEqual([
+    'image blob:https://parabol.test/shot.png',
+    'file logs.zip'
+  ])
+})
+
+test('dragging files over the box offers to attach them, with the limit for the plan', async () => {
+  renderComposer({attachments: FILE_ATTACHMENTS})
+  const field = container.querySelector('.ProseMirror')!.parentElement!
+  await dragOver(field, ['image/png', 'application/zip'])
+  expect(container.textContent).toContain('Drop to attach')
+  expect(container.textContent).toContain('Images up to 8 MB, other files up to 8 MB')
+  act(() => root.unmount())
+  root = createRoot(container)
+  renderComposer({attachments: {...FILE_ATTACHMENTS, highestTier: 'team'}})
+  await dragOver(container.querySelector('.ProseMirror')!.parentElement!, [''])
+  expect(container.textContent).toContain('Drop to attach')
+  expect(container.textContent).toContain('Images up to 8 MB, other files up to 64 MB')
+})
+
+test('dragging only images over a box that takes files still offers to add the image', async () => {
+  renderComposer({attachments: FILE_ATTACHMENTS})
+  await dragOver(container.querySelector('.ProseMirror')!.parentElement!, ['image/png'])
+  expect(container.textContent).toContain('Drop to add the image')
+  expect(container.textContent).not.toContain('other files')
+})
+
+test('a box that takes only images offers nothing for a dragged ZIP', async () => {
+  renderComposer({attachments: ATTACHMENTS})
+  await dragOver(container.querySelector('.ProseMirror')!.parentElement!, ['application/zip'])
+  expect(container.textContent).not.toContain('Drop to')
+})
+
+test('the box counts a file row as an attachment', async () => {
+  const onAttachmentCountChange = jest.fn()
+  const {editor} = renderComposer({attachments: FILE_ATTACHMENTS, onAttachmentCountChange})
+  const fileRow = {
+    type: 'fileBlock',
+    attrs: {src: HOSTED_FILE_SRC, name: 'plans.pdf', size: 10, fileType: 'application/pdf'}
+  }
+  await setDoc(editor, [fileRow, paragraph('See above')])
+  expect(onAttachmentCountChange).toHaveBeenLastCalledWith(1)
+  await setDoc(editor, [paragraph('See above')])
+  expect(onAttachmentCountChange).toHaveBeenLastCalledWith(0)
+})
+
+test('removing a file row from the box forgets its upload', async () => {
+  const {editor} = renderComposer({attachments: FILE_ATTACHMENTS})
+  const localSrc = 'blob:https://parabol.test/file-still-uploading'
+  startUpload({} as Atmosphere, {
+    localSrc,
+    file: new File(['zip'], 'logs.zip', {type: 'application/zip'}),
+    targetType: 'file',
+    assetScope: 'Support',
+    scopeKey: ATTACHMENTS.scopeKey
+  })
+  await setDoc(editor, [
+    {type: 'fileBlock', attrs: {src: localSrc, name: 'logs.zip', size: 3, fileType: ''}},
+    paragraph('Logs')
+  ])
+  expect(getUpload(localSrc)?.status).toBe('uploading')
+  await setDoc(editor, [paragraph('Logs')])
+  expect(getUpload(localSrc)).toBeUndefined()
+})
+
 describe('sending through the queue', () => {
   const commitMutation = jest.mocked(commitMutationReal)
   const atmosphere = {} as Atmosphere
@@ -676,13 +879,15 @@ describe('sending through the queue', () => {
     onQueued: jest.fn()
   })
   let uploadCount = 0
-  const beginUpload = () => {
+  const beginUpload = (
+    file = new File(['png'], 'shot.png', {type: 'image/png'}),
+    hostedUrl = HOSTED_SRC
+  ) => {
     const localSrc = `blob:https://parabol.test/queued-${++uploadCount}`
-    const file = new File(['png'], 'shot.png', {type: 'image/png'})
     startUpload(atmosphere, {
       localSrc,
       file,
-      targetType: 'image',
+      targetType: file.type.startsWith('image/') ? 'image' : 'file',
       assetScope: 'Support',
       scopeKey: ATTACHMENTS.scopeKey
     })
@@ -690,7 +895,7 @@ describe('sending through the queue', () => {
     return {
       localSrc,
       finish: () =>
-        act(async () => uploadCommit.onCompleted({uploadUserAsset: {url: HOSTED_SRC}}, null))
+        act(async () => uploadCommit.onCompleted({uploadUserAsset: {url: hostedUrl}}, null))
     }
   }
   let sendQueue = makeSendQueue()
@@ -859,6 +1064,49 @@ describe('sending through the queue', () => {
     await dragFile('dragenter')
     expect(await dragFile('dragover')).toEqual({isPrevented: true, dropEffect: 'none'})
     expect(container.textContent).not.toContain('Drop to add')
+  })
+
+  test('a reply sent while its file uploads waits, then posts the file row with its hosted link', async () => {
+    const {editor, pressEnter, onSend} = renderComposer({
+      attachments: FILE_ATTACHMENTS,
+      sendQueue
+    })
+    const plans = beginUpload(
+      new File(['%PDF-1.4'], 'plans.pdf', {type: 'application/pdf'}),
+      HOSTED_FILE_SRC
+    )
+    await setDoc(editor, [
+      paragraph('The plans'),
+      {
+        type: 'fileBlock',
+        attrs: {src: plans.localSrc, name: 'plans.pdf', size: 8, fileType: 'application/pdf'}
+      }
+    ])
+    await pressEnter()
+    expect(onSend).not.toHaveBeenCalled()
+    expect(editor.isEmpty).toBe(true)
+    expect(getPendingMessages(sendQueue.threadId)[0]!.localSrcs).toEqual([plans.localSrc])
+    await plans.finish()
+    const [sentMessage] = commitsOf('useAddSupportMessageMutation')
+    expect(JSON.parse(sentMessage!.variables.content).content).toContainEqual({
+      type: 'fileBlock',
+      attrs: expect.objectContaining({src: HOSTED_FILE_SRC, name: 'plans.pdf'})
+    })
+  })
+
+  test('while a send waits for a file to land, Attach a file is off', async () => {
+    const {editor, pressEnter} = renderComposer({attachments: FILE_ATTACHMENTS, sendQueue})
+    editor.storage.fileUpload.onUpload = async () => {
+      await new Promise(() => {})
+    }
+    expect(attachFileButton()!.disabled).toBe(false)
+    uploadCommentAttachmentFiles(
+      editor,
+      [new File(['zip'], 'logs.zip', {type: 'application/zip'})],
+      true
+    )
+    await pressEnter()
+    expect(attachFileButton()!.disabled).toBe(true)
   })
 
   test('a refused send puts the draft back in the empty box', async () => {

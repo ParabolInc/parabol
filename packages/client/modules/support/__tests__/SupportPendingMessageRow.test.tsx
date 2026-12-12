@@ -50,12 +50,14 @@ afterEach(() => {
   container.remove()
 })
 
-const queueImageMessage = (caption: string | null = 'Look') => {
+const queueAttachmentMessage = (caption: string | null = 'Look', isFile = false) => {
   const localSrc = `blob:https://parabol.test/pending-row-shot-${++uploadCount}`
   startUpload(atmosphere, {
     localSrc,
-    file: new File(['png'], 'shot.png', {type: 'image/png'}),
-    targetType: 'image',
+    file: isFile
+      ? new File(['zip'], 'logs.zip', {type: 'application/zip'})
+      : new File(['png'], 'shot.png', {type: 'image/png'}),
+    targetType: isFile ? 'file' : 'image',
     assetScope: 'Support',
     scopeKey: threadId
   })
@@ -68,7 +70,12 @@ const queueImageMessage = (caption: string | null = 'Look') => {
         type: 'doc',
         content: [
           ...(caption ? [{type: 'paragraph', content: [{type: 'text', text: caption}]}] : []),
-          {type: 'imageBlock', attrs: {src: localSrc}}
+          isFile
+            ? {
+                type: 'fileBlock',
+                attrs: {src: localSrc, name: 'logs.zip', size: 3, fileType: 'application/zip'}
+              }
+            : {type: 'imageBlock', attrs: {src: localSrc}}
         ]
       },
       localSrcs: [localSrc],
@@ -87,7 +94,7 @@ const renderRow = async (message: PendingSupportMessage, isBehindEarlierMessage 
 }
 
 test('a waiting row shows who wrote it, no time, and says it posts when the image is up', async () => {
-  queueImageMessage()
+  queueAttachmentMessage()
   await renderRow(getPendingMessages(threadId)[0]!)
   expect(container.textContent).toContain('You')
   expect(container.textContent).toContain('Look')
@@ -118,7 +125,7 @@ test('a row behind another says it waits for it', async () => {
 })
 
 test('a failed upload fades the image, stops its shimmer and offers Try again and Post without it', async () => {
-  const uploadConfig = queueImageMessage()
+  const uploadConfig = queueAttachmentMessage()
   act(() =>
     uploadConfig.onCompleted?.(null as never, [{message: "Parabol can't read that image"}] as never)
   )
@@ -141,7 +148,7 @@ test('Discard drops the row and puts the caret back in the reply box', async () 
     restore: jest.fn(() => true),
     focus
   })
-  const uploadConfig = queueImageMessage(null)
+  const uploadConfig = queueAttachmentMessage(null)
   act(() =>
     uploadConfig.onCompleted?.(null as never, [{message: "Parabol can't read that image"}] as never)
   )
@@ -155,4 +162,30 @@ test('Discard drops the row and puts the caret back in the reply box', async () 
   expect(getPendingMessages(threadId)).toEqual([])
   expect(focus).toHaveBeenCalledTimes(1)
   unregister()
+})
+
+test('a row waiting for a file says it posts when the file is up, with the file row shimmering', async () => {
+  queueAttachmentMessage('Logs attached', true)
+  await renderRow(getPendingMessages(threadId)[0]!)
+  expect(container.querySelector('[role="status"]')?.textContent).toBe(
+    'Posting when the file finishes uploading'
+  )
+  const fileRow = container.querySelector('[data-uploading]')
+  expect(fileRow?.textContent).toContain('logs.zip')
+})
+
+test('a failed file fades and offers Try again and Post without it', async () => {
+  const uploadConfig = queueAttachmentMessage('Logs attached', true)
+  act(() => uploadConfig.onCompleted?.(null as never, [{message: 'Upload failed'}] as never))
+  await renderRow(getPendingMessages(threadId)[0]!)
+  const alert = container.querySelector('[role="alert"]')!
+  expect(alert.textContent).toContain("Not posted: the file didn't upload")
+  const buttons = Array.from(alert.querySelectorAll('button')).map(({textContent}) => textContent)
+  expect(buttons).toEqual(['Try again', 'Post without it'])
+  expect(container.querySelector('[data-uploading]')).toBeNull()
+  expect(
+    Array.from(container.querySelectorAll('.opacity-45')).some(({textContent}) =>
+      textContent?.includes('logs.zip')
+    )
+  ).toBe(true)
 })

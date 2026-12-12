@@ -1,12 +1,18 @@
 import {useNavigate} from '@tanstack/react-router'
 import {useState} from 'react'
+import type {TierEnum} from '../../../__generated__/SupportInboxPageQuery.graphql'
 import useCreateSupportThreadMutation from '../../../mutations/useCreateSupportThreadMutation'
+import type {CommentAttachmentsConfig} from '../../../tiptap/extensions/attachments/getCommentAttachmentExtensions'
 import {Button} from '../../../ui/Button/Button'
 import {Dialog} from '../../../ui/Dialog/Dialog'
 import {DialogActions} from '../../../ui/Dialog/DialogActions'
 import {DialogContent} from '../../../ui/Dialog/DialogContent'
 import {DialogTitle} from '../../../ui/Dialog/DialogTitle'
+import getSupportAttachmentHint from '../../support/getSupportAttachmentHint'
+import SupportAttachFileButton from '../../support/SupportAttachFileButton'
 import SupportComposerField from '../../support/SupportComposerField'
+import SupportComposerHint from '../../support/SupportComposerHint'
+import useComposerAttachmentState from '../../support/useComposerAttachmentState'
 import useSupportComposerEditor from '../../support/useSupportComposerEditor'
 import NewSupportThreadOrgField from './NewSupportThreadOrgField'
 import NewSupportThreadOrgPreviewRoot from './NewSupportThreadOrgPreviewRoot'
@@ -14,9 +20,11 @@ import NewSupportThreadOrgPreviewRoot from './NewSupportThreadOrgPreviewRoot'
 interface Props {
   isOpen: boolean
   onClose: () => void
+  viewerId: string
+  highestTier: TierEnum
 }
 
-const NewSupportThreadDialog = ({isOpen, onClose}: Props) => {
+const NewSupportThreadDialog = ({isOpen, onClose, viewerId, highestTier}: Props) => {
   const [searchInput, setSearchInput] = useState('')
   const [pickedOrgId, setPickedOrgId] = useState<string | null>(null)
   const [readyOrgId, setReadyOrgId] = useState<string | null>(null)
@@ -39,7 +47,14 @@ const NewSupportThreadDialog = ({isOpen, onClose}: Props) => {
       }
     )
   }
-  const {editor, isEmpty} = useSupportComposerEditor('Write a message', send)
+  const attachments: CommentAttachmentsConfig = {
+    assetScope: 'User',
+    scopeKey: viewerId,
+    highestTier,
+    acceptsFiles: true
+  }
+  const {editor, isEmpty} = useSupportComposerEditor('Write a message', send, attachments)
+  const attachmentState = useComposerAttachmentState(editor)
   return (
     <Dialog isOpen={isOpen} onClose={onClose}>
       <DialogContent>
@@ -61,7 +76,14 @@ const NewSupportThreadDialog = ({isOpen, onClose}: Props) => {
               onReadyChange={(isReady) => setReadyOrgId(isReady ? pickedOrgId : null)}
             />
           )}
-          {editor && <SupportComposerField editor={editor} label='Message' />}
+          {editor && (
+            <div className='flex flex-col'>
+              <SupportComposerField editor={editor} label='Message' attachments={attachments}>
+                <SupportAttachFileButton editor={editor} />
+              </SupportComposerField>
+              <SupportComposerHint hint={getSupportAttachmentHint(attachmentState)} />
+            </div>
+          )}
         </div>
         <DialogActions>
           <Button variant='outline' size='md' onClick={onClose}>

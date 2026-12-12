@@ -62,7 +62,7 @@ const StaffReplyBox = ({threadId, highestTier, author, onSent}: Props) => {
             assetScope: getSupportAssetScope(isNote),
             scopeKey: threadId,
             highestTier,
-            acceptsFiles: false
+            acceptsFiles: true
           }}
           sendQueue={{
             threadId,
