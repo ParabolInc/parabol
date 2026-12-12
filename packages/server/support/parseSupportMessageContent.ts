@@ -2,10 +2,10 @@ import {generateText, type JSONContent} from '@tiptap/core'
 import {GraphQLError} from 'graphql'
 import SUPPORT_MESSAGE_NODE_TYPES from 'parabol-client/shared/tiptap/SUPPORT_MESSAGE_NODE_TYPES'
 import {serverTipTapExtensions} from 'parabol-client/shared/tiptap/serverTipTapExtensions'
-import appOrigin from '../appOrigin'
 import {convertToTipTap} from '../utils/convertToTipTap'
 import type {SupportAssetFolder} from './getSupportAttachmentFolders'
 import getSupportAttachmentNodes from './getSupportAttachmentNodes'
+import parseSupportAssetSrc from './parseSupportAssetSrc'
 
 export const SUPPORT_MESSAGE_CONTENT_LIMIT = 100_000
 
@@ -53,9 +53,6 @@ const removeNulBeforeValidation = (content: string) => {
   return JSON.stringify(withoutNul(parsed))
 }
 
-const SUPPORT_ASSET_PATH =
-  /^\/assets\/(Support|SupportNote|User)\/([^/]+)\/assets\/([\w-]+\.[\w-]+)$/
-
 const assertSupportNodeTypes = (node: JSONContent) => {
   if (node.type === 'fileUpload') {
     throw refuse("This message has an attachment that hasn't finished uploading")
@@ -67,13 +64,10 @@ const assertSupportNodeTypes = (node: JSONContent) => {
 }
 
 const isInAttachmentFolder = (src: unknown, attachmentFolders: SupportAssetFolder[]) => {
-  if (typeof src !== 'string' || !URL.canParse(src)) return false
-  const url = new URL(src)
-  if (url.origin !== appOrigin || src !== `${appOrigin}${url.pathname}`) return false
-  const [, scope, scopeCode, name] = url.pathname.match(SUPPORT_ASSET_PATH) ?? []
-  if (!name) return false
+  const asset = parseSupportAssetSrc(src)
+  if (!asset) return false
   return attachmentFolders.some(
-    (folder) => folder.scope === scope && folder.scopeCode === scopeCode
+    (folder) => folder.scope === asset.scope && folder.scopeCode === asset.scopeCode
   )
 }
 

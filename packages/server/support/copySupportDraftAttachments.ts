@@ -8,10 +8,10 @@ import {hostUserAsset} from '../graphql/public/mutations/helpers/hostUserAsset'
 import {getUserId} from '../utils/authorization'
 import {mapInBatches} from '../utils/mapInBatches'
 import getSupportAttachmentNodes from './getSupportAttachmentNodes'
+import parseSupportAssetSrc from './parseSupportAssetSrc'
 import SupportThreadId from './SupportThreadId'
 
 const COPIES_AT_A_TIME = 3
-const DRAFT_ASSET_PATH = /^\/assets\/User\/([^/]+)\/assets\/([\w-]+\.[\w-]+)$/
 
 const notInOwnFolder = () =>
   new GraphQLError('An attachment is not in the sender’s own folder', {
@@ -19,10 +19,9 @@ const notInOwnFolder = () =>
   })
 
 const parseDraftSrc = (draftSrc: string) => {
-  const url = new URL(draftSrc)
-  const [, ownerId, name] = url.pathname.match(DRAFT_ASSET_PATH) ?? []
-  if (!ownerId || !name || draftSrc !== `${appOrigin}${url.pathname}`) throw notInOwnFolder()
-  return {ownerId, name}
+  const draftAsset = parseSupportAssetSrc(draftSrc)
+  if (draftAsset?.scope !== 'User') throw notInOwnFolder()
+  return {ownerId: draftAsset.scopeCode, name: draftAsset.name}
 }
 
 const getDraftSrcs = (content: JSONContent) => [
