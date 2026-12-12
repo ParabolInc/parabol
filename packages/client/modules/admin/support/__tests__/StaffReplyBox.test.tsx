@@ -100,7 +100,7 @@ const renderReplyBox = (
     root.render(
       <RelayEnvironmentProvider environment={environment}>
         <TooltipProvider>
-          <StaffReplyBox threadId='t' onSent={onSent} />
+          <StaffReplyBox threadId='t' highestTier='starter' onSent={onSent} />
         </TooltipProvider>
       </RelayEnvironmentProvider>
     )

@@ -1,6 +1,12 @@
 import SendCommentButton from '../../components/SendCommentButton'
 import useIsEditing from '../../hooks/useIsEditing'
+import type {CommentAttachmentsConfig} from '../../tiptap/extensions/attachments/getCommentAttachmentExtensions'
+import getSupportAttachmentHint from './getSupportAttachmentHint'
+import removeFileUploadNodes from './removeFileUploadNodes'
+import SupportAddImageButton from './SupportAddImageButton'
 import SupportComposerField from './SupportComposerField'
+import SupportComposerHint from './SupportComposerHint'
+import useComposerAttachmentState from './useComposerAttachmentState'
 import useSupportComposerEditor from './useSupportComposerEditor'
 
 interface Props {
@@ -8,17 +14,25 @@ interface Props {
   isSubmitting: boolean
   onSend: (content: string, clearEditor: () => void) => void
   onTypingChange?: (isTyping: boolean) => void
+  attachments?: CommentAttachmentsConfig
+  showImageButton?: boolean
 }
 
-const SupportComposer = ({placeholder, isSubmitting, onSend, onTypingChange}: Props) => {
+const SupportComposer = (props: Props) => {
+  const {placeholder, isSubmitting, onSend, onTypingChange, attachments} = props
+  const {showImageButton = false} = props
   const send = () => {
-    if (!editor || editor.isEmpty || isSubmitting) return
+    if (!editor || isSubmitting || isCopying) return
+    removeFileUploadNodes(editor)
+    if (editor.isEmpty) return
     const sentContent = JSON.stringify(editor.getJSON())
     onSend(sentContent, () => {
       if (JSON.stringify(editor.getJSON()) === sentContent) editor.commands.clearOnSubmit()
     })
   }
-  const {editor, isEmpty} = useSupportComposerEditor(placeholder, send)
+  const {editor, isEmpty} = useSupportComposerEditor(placeholder, send, attachments)
+  const attachmentState = useComposerAttachmentState(editor)
+  const isCopying = attachmentState.copyingImageCount > 0
   useIsEditing({
     editor,
     onStartEditing: () => onTypingChange?.(true),
@@ -26,12 +40,16 @@ const SupportComposer = ({placeholder, isSubmitting, onSend, onTypingChange}: Pr
   })
   if (!editor) return null
   return (
-    <SupportComposerField editor={editor} label={placeholder}>
-      <SendCommentButton
-        commentSubmitState={isEmpty || isSubmitting ? 'idle' : 'typing'}
-        onSubmit={send}
-      />
-    </SupportComposerField>
+    <div className='flex flex-col'>
+      <SupportComposerField editor={editor} label={placeholder} attachments={attachments}>
+        {attachments && showImageButton && <SupportAddImageButton editor={editor} />}
+        <SendCommentButton
+          commentSubmitState={isEmpty || isSubmitting || isCopying ? 'idle' : 'typing'}
+          onSubmit={send}
+        />
+      </SupportComposerField>
+      {attachments && <SupportComposerHint hint={getSupportAttachmentHint(attachmentState)} />}
+    </div>
   )
 }
 

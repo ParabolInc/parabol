@@ -14,6 +14,7 @@ import {
   type Variables
 } from 'relay-runtime'
 import type {SupportThreadReplyBox_thread$key} from '../../../../__generated__/SupportThreadReplyBox_thread.graphql'
+import type {SupportThreadReplyBox_viewer$key} from '../../../../__generated__/SupportThreadReplyBox_viewer.graphql'
 import addSupportMessageResponse from '../../../support/__tests__/addSupportMessageResponse'
 import SupportThreadReplyBox from '../SupportThreadReplyBox'
 
@@ -38,6 +39,7 @@ const jordan = {name: 'Jordan', isStaff: false}
 const openThread = {id: 'supportThread:open', status: 'open', members: [jordan, maya]}
 const unansweredThread = {...openThread, members: [jordan]}
 const resolvedThread = {...openThread, status: 'resolved'}
+const viewer = {highestTier: 'starter'}
 
 const typingStarted = {threadId: 'supportThread:open', isTyping: true, isInternal: false}
 const typingStopped = {threadId: 'supportThread:open', isTyping: false, isInternal: false}
@@ -81,6 +83,7 @@ const renderReplyBox = (
         <TooltipProvider>
           <SupportThreadReplyBox
             thread={thread as unknown as SupportThreadReplyBox_thread$key}
+            viewer={viewer as unknown as SupportThreadReplyBox_viewer$key}
             onSent={onSent}
           />
         </TooltipProvider>

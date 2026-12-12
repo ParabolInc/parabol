@@ -20,6 +20,7 @@ const query = graphql`
   query StaffThreadViewQuery($threadId: ID!) {
     viewer {
       id
+      highestTier
       supportThread(id: $threadId) {
         id
         ...StaffThreadHeader_thread
@@ -38,7 +39,7 @@ const query = graphql`
 
 const StaffThreadView = ({queryRef}: Props) => {
   const data = usePreloadedQuery<StaffThreadViewQuery>(query, queryRef)
-  const {supportThread} = data.viewer
+  const {highestTier, supportThread} = data.viewer
   const threadId = supportThread?.id
   const threadViewRef = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -78,7 +79,12 @@ const StaffThreadView = ({queryRef}: Props) => {
             commentorNames={supportThread.typingAuthors.map(({name}) => name)}
           />
         </div>
-        <StaffReplyBox key={supportThread.id} threadId={supportThread.id} onSent={scrollToNewest} />
+        <StaffReplyBox
+          key={supportThread.id}
+          threadId={supportThread.id}
+          highestTier={highestTier}
+          onSent={scrollToNewest}
+        />
       </div>
       <OrgContextPanel thread={supportThread} />
     </div>

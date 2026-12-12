@@ -90,7 +90,8 @@ export const useTipTapCommentEditor = (
         ...(attachments
           ? getCommentAttachmentExtensions(attachments, {
               atmosphere: contextAtmosphere,
-              isEditable: !readOnly
+              isEditable: !readOnly,
+              onSubmit: onEnter
             })
           : [])
       ].filter(isValid),

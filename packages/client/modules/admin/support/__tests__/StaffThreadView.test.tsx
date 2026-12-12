@@ -31,6 +31,7 @@ const mockMountedReplyBoxThreadIds: string[] = []
 const threadTypedInBy = (threadId: string, typingAuthors: {name: string}[]) => ({
   viewer: {
     id: 'v',
+    highestTier: 'starter',
     supportThread: {
       id: threadId,
       status: 'open',

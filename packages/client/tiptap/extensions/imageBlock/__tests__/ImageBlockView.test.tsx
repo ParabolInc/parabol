@@ -49,10 +49,14 @@ const makeDocWithImage = (src: string, isRemote: boolean) =>
 interface RenderOptions {
   isEditable?: boolean
   compact?: boolean
+  selected?: boolean
   attrs?: Record<string, unknown>
 }
 
-const renderImage = (src: string, {isEditable = false, compact, attrs}: RenderOptions = {}) => {
+const renderImage = (
+  src: string,
+  {isEditable = false, compact, selected = false, attrs}: RenderOptions = {}
+) => {
   const editor = {
     isEditable,
     extensionStorage: {fileUpload: {scopeKey: 'page:10', assetScope: 'Page'}},
@@ -64,7 +68,7 @@ const renderImage = (src: string, {isEditable = false, compact, attrs}: RenderOp
     node: {attrs: {src, align: 'center', isFullWidth: false, ...attrs}},
     getPos: () => 1,
     updateAttributes: () => {},
-    selected: false
+    selected
   } as unknown as NodeViewProps
   return renderToStaticMarkup(<ImageBlockView {...props} />)
 }
@@ -187,6 +191,37 @@ describe('compact images', () => {
   test('leave a gap below, so a run of images and files does not touch', () => {
     expect(renderImage(PAGE_ASSET_SRC, {compact: true})).toContain('mb-1')
     expect(renderImage(PAGE_ASSET_SRC)).not.toContain('mb-1')
+  })
+
+  test('a selected image in a composer has a 2px accent outline, and only then', () => {
+    const renderCompactEditableImage = ({selected}: {selected: boolean}) =>
+      renderImage(PAGE_ASSET_SRC, {isEditable: true, compact: true, selected})
+    expect(renderCompactEditableImage({selected: true})).toContain('border-accent')
+    expect(renderCompactEditableImage({selected: true})).toContain('border-2')
+    expect(renderCompactEditableImage({selected: false})).not.toContain('border-accent')
+    expect(renderImage(PAGE_ASSET_SRC, {compact: true, selected: true})).not.toContain(
+      'border-accent'
+    )
+    expect(renderImage(PAGE_ASSET_SRC, {isEditable: true, selected: true})).not.toContain(
+      'border-accent'
+    )
+  })
+
+  test('the outline sits outside the image, so selecting it does not move anything', () => {
+    const html = renderImage(PAGE_ASSET_SRC, {isEditable: true, compact: true, selected: true})
+    const outlineClass = html.match(/class="([^"]*border-accent[^"]*)"/)![1]!.split(' ')
+    expect(outlineClass).toEqual(
+      expect.arrayContaining(['-inset-0.5', 'pointer-events-none', 'absolute', 'rounded-lg'])
+    )
+  })
+
+  test('a placeholder leaves the same gap below as an image', () => {
+    const src = makeExternalSrc()
+    makeDocWithImage(src, true)
+    const html = renderImage(src, {compact: true})
+    expect(html).toContain('External image')
+    expect(html).toContain('mb-1')
+    expect(renderImage(src)).not.toContain('mb-1')
   })
 
   test('keep their proportions by leaving out any saved width and height', () => {

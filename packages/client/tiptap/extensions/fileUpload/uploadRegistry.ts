@@ -105,3 +105,10 @@ export const forgetUpload = (localSrc: string) => {
   uploadInputsByLocalSrc.delete(localSrc)
   if (uploadsByLocalSrc.delete(localSrc)) listeners.forEach((listener) => listener())
 }
+
+export const forgetUploadBySrc = (src: string) => {
+  const forgottenLocalSrcs = [...uploadsByLocalSrc.values()]
+    .filter(({localSrc, hostedUrl}) => localSrc === src || hostedUrl === src)
+    .map(({localSrc}) => localSrc)
+  forgottenLocalSrcs.forEach(forgetUpload)
+}

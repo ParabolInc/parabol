@@ -37,6 +37,7 @@ const jo = {userId: 'user-jo', name: 'Jo', picture: 'https://parabol.test/jo.png
 const threadWithANote = {
   viewer: {
     id: 'v',
+    highestTier: 'starter',
     supportThread: {
       id: 't',
       status: 'open',
@@ -151,7 +152,11 @@ test('a note from a deleted account is signed Deleted User, as the app names one
   const noteByDeletedAuthor = {...supportThread.messages[1]!, author: null}
   renderThreadMessages(
     threadEnvironment({
-      viewer: {id: 'v', supportThread: {...supportThread, messages: [noteByDeletedAuthor]}}
+      viewer: {
+        id: 'v',
+        highestTier: 'starter',
+        supportThread: {...supportThread, messages: [noteByDeletedAuthor]}
+      }
     })
   )
   expect(container.textContent).toContain('Deleted User · 9:12 AM')
@@ -204,7 +209,11 @@ test('a deleted author is never You, with or without a viewer', () => {
   const {supportThread} = threadWithANote.viewer
   const replyByDeletedAuthor = {...supportThread.messages[0]!, author: null}
   const environment = threadEnvironment({
-    viewer: {id: 'v', supportThread: {...supportThread, messages: [replyByDeletedAuthor]}}
+    viewer: {
+      id: 'v',
+      highestTier: 'starter',
+      supportThread: {...supportThread, messages: [replyByDeletedAuthor]}
+    }
   })
   renderThreadMessages(environment)
   expect(authorLines()).toEqual(['Deleted User'])
@@ -537,7 +546,11 @@ test('a message with an image and a file shows its text, the image and the file 
   const replyWithAttachments = {...supportThread.messages[0]!, content: attachmentContent}
   await renderThreadMessagesWithNodeViews(
     threadEnvironment({
-      viewer: {id: 'v', supportThread: {...supportThread, messages: [replyWithAttachments]}}
+      viewer: {
+        id: 'v',
+        highestTier: 'starter',
+        supportThread: {...supportThread, messages: [replyWithAttachments]}
+      }
     })
   )
   expect(container.textContent).toContain('Here it is')
@@ -550,7 +563,11 @@ test('an internal note shows its attachments too', async () => {
   const noteWithAttachments = {...supportThread.messages[1]!, content: attachmentContent}
   await renderThreadMessagesWithNodeViews(
     threadEnvironment({
-      viewer: {id: 'v', supportThread: {...supportThread, messages: [noteWithAttachments]}}
+      viewer: {
+        id: 'v',
+        highestTier: 'starter',
+        supportThread: {...supportThread, messages: [noteWithAttachments]}
+      }
     })
   )
   expect(container.querySelector('img[src$="/assets/Support/1/assets/a.avif"]')).not.toBeNull()

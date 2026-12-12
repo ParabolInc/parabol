@@ -1,4 +1,5 @@
 import {useState} from 'react'
+import type {TierEnum} from '../../../__generated__/StaffThreadViewQuery.graphql'
 import useAddSupportMessageMutation from '../../../mutations/useAddSupportMessageMutation'
 import {cn} from '../../../ui/cn'
 import SupportComposer from '../../support/SupportComposer'
@@ -7,10 +8,11 @@ import StaffReplyModeToggle, {type StaffReplyMode} from './StaffReplyModeToggle'
 
 interface Props {
   threadId: string
+  highestTier: TierEnum
   onSent: () => void
 }
 
-const StaffReplyBox = ({threadId, onSent}: Props) => {
+const StaffReplyBox = ({threadId, highestTier, onSent}: Props) => {
   const [mode, setMode] = useState<StaffReplyMode>('reply')
   const [execute, submitting] = useAddSupportMessageMutation()
   const isNote = mode === 'note'
@@ -39,6 +41,12 @@ const StaffReplyBox = ({threadId, onSent}: Props) => {
           isSubmitting={submitting}
           onSend={send}
           onTypingChange={onTypingChange}
+          attachments={{
+            assetScope: 'Support',
+            scopeKey: threadId,
+            highestTier,
+            acceptsFiles: false
+          }}
         />
         {isNote && (
           <p className='m-0 text-fg-secondary text-xs'>Only Parabol staff see internal notes.</p>

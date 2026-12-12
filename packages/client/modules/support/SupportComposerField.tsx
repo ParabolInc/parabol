@@ -1,24 +1,61 @@
 import type {Editor} from '@tiptap/react'
-import {type ReactNode, useEffect} from 'react'
+import {type DragEvent, type ReactNode, useEffect, useRef, useState} from 'react'
 import {TipTapEditor} from '../../components/TipTapEditor/TipTapEditor'
+import type {CommentAttachmentsConfig} from '../../tiptap/extensions/attachments/getCommentAttachmentExtensions'
+import uploadCommentAttachmentFiles from '../../tiptap/extensions/attachments/uploadCommentAttachmentFiles'
+import SupportComposerDropPanel from './SupportComposerDropPanel'
 
 interface Props {
   editor: Editor
   label?: string
+  attachments?: CommentAttachmentsConfig
   children?: ReactNode
 }
 
-const SupportComposerField = ({editor, label, children}: Props) => {
+const getDraggedImageCount = ({items}: DataTransfer) =>
+  Array.from(items).filter(({kind, type}) => kind === 'file' && /^(image\/|$)/.test(type)).length
+
+const SupportComposerField = ({editor, label, attachments, children}: Props) => {
+  const [draggedImageCount, setDraggedImageCount] = useState(0)
+  const dragDepthRef = useRef(0)
   useEffect(() => {
     if (label) editor.setOptions({editorProps: {attributes: {'aria-label': label}}})
   }, [editor, label])
+  const isFileDrag = (e: DragEvent) => !!attachments && e.dataTransfer.types.includes('Files')
+  const endDrag = () => {
+    dragDepthRef.current = 0
+    setDraggedImageCount(0)
+  }
+  const onDrop = (e: DragEvent) => {
+    if (!attachments || e.defaultPrevented || !e.dataTransfer.files.length) return
+    e.preventDefault()
+    uploadCommentAttachmentFiles(editor, Array.from(e.dataTransfer.files), attachments.acceptsFiles)
+  }
   return (
-    <div className='flex items-end rounded-md border border-hairline-field bg-surface-input'>
+    <div
+      className='relative flex items-end rounded-md border border-hairline-field bg-surface-input'
+      onDragEnter={(e) => {
+        if (!isFileDrag(e)) return
+        dragDepthRef.current++
+        setDraggedImageCount(getDraggedImageCount(e.dataTransfer))
+      }}
+      onDragLeave={() => {
+        if (dragDepthRef.current === 0) return
+        dragDepthRef.current--
+        if (dragDepthRef.current <= 0) endDrag()
+      }}
+      onDragOver={(e) => {
+        if (isFileDrag(e)) e.preventDefault()
+      }}
+      onDropCapture={endDrag}
+      onDrop={onDrop}
+    >
       <TipTapEditor
         editor={editor}
         className='max-h-[min(15rem,40dvh)] min-w-0 grow overflow-auto px-3 py-3 text-fg-primary'
       />
       {children}
+      {draggedImageCount > 0 && <SupportComposerDropPanel imageCount={draggedImageCount} />}
     </div>
   )
 }

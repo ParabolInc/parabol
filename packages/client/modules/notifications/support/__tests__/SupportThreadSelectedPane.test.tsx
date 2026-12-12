@@ -75,13 +75,17 @@ afterEach(async () => {
 
 test('shows the loaded conversation to the viewer', async () => {
   await renderPane('supportThread:open')
-  await act(async () => answer({data: {viewer: {id: viewerId, supportThread: openThread}}}))
+  await act(async () =>
+    answer({data: {viewer: {id: viewerId, highestTier: 'starter', supportThread: openThread}}})
+  )
   expect(shownPaneViewerId()).toBe(viewerId)
 })
 
 test('a stale id shows That conversation was not found.', async () => {
   await renderPane('supportThread:fromAnOldLink')
-  await act(async () => answer({data: {viewer: {id: viewerId, supportThread: null}}}))
+  await act(async () =>
+    answer({data: {viewer: {id: viewerId, highestTier: 'starter', supportThread: null}}})
+  )
   expect(shownPaneViewerId()).toBeNull()
   expect(document.body.textContent).toBe('That conversation was not found.')
 })

@@ -1,0 +1,313 @@
+import '../../../tiptap/extensions/__tests__/installHappyDom'
+import {Provider as TooltipProvider} from '@radix-ui/react-tooltip'
+import type {Editor} from '@tiptap/core'
+import {act} from 'react'
+import {createRoot, type Root} from 'react-dom/client'
+import {commitMutation as commitMutationReal} from 'react-relay'
+import type Atmosphere from '../../../Atmosphere'
+import type {CommentAttachmentsConfig} from '../../../tiptap/extensions/attachments/getCommentAttachmentExtensions'
+import uploadCommentAttachmentFiles from '../../../tiptap/extensions/attachments/uploadCommentAttachmentFiles'
+import {getUpload, startUpload} from '../../../tiptap/extensions/fileUpload/uploadRegistry'
+import SupportComposer from '../SupportComposer'
+
+jest.mock('babel-plugin-relay/macro', () => ({
+  __esModule: true,
+  default: (strings: TemplateStringsArray) => {
+    const [, name] = strings.join('').match(/(?:fragment|query|mutation|subscription)\s+(\w+)/)!
+    return jest.requireActual(`../../../__generated__/${name}.graphql`).default
+  }
+}))
+jest.mock('react-relay', () => ({
+  ...jest.requireActual('react-relay'),
+  commitMutation: jest.fn(() => ({dispose: () => {}}))
+}))
+jest.mock('../../../hooks/useAtmosphere', () => ({
+  __esModule: true,
+  default: () => ({eventEmitter: {emit: jest.fn()}, authObj: {sub: 'user-1'}})
+}))
+jest.mock('../../../hooks/useSignInAndReturn', () => ({useSignInAndReturn: () => () => {}}))
+jest.mock('../../../tiptap/extensions/fileUpload/FileUploadView', () => ({
+  FileUploadView: () => null
+}))
+
+const THREAD_CODE = 'abc123'
+const ATTACHMENTS: CommentAttachmentsConfig = {
+  assetScope: 'Support',
+  scopeKey: `supportThread:${THREAD_CODE}`,
+  highestTier: 'starter',
+  acceptsFiles: false
+}
+const HOSTED_SRC = `https://parabol.test/assets/Support/${THREAD_CODE}/assets/screenshot.avif`
+
+let root: Root
+let container: HTMLElement
+
+beforeEach(() => {
+  container = document.createElement('div')
+  document.body.appendChild(container)
+  root = createRoot(container)
+})
+
+afterEach(() => {
+  act(() => root.unmount())
+  container.remove()
+  document.body.innerHTML = ''
+})
+
+interface RenderOptions {
+  attachments?: CommentAttachmentsConfig
+  showImageButton?: boolean
+}
+
+const renderComposer = ({attachments, showImageButton}: RenderOptions = {}) => {
+  const onSend = jest.fn()
+  act(() => {
+    root.render(
+      <TooltipProvider>
+        <SupportComposer
+          placeholder='Write a reply'
+          isSubmitting={false}
+          onSend={onSend}
+          attachments={attachments}
+          showImageButton={showImageButton}
+        />
+      </TooltipProvider>
+    )
+  })
+  const editorElement = container.querySelector('.ProseMirror') as HTMLElement & {editor: Editor}
+  const {editor} = editorElement
+  const isMac = /Mac/.test(navigator.platform)
+  const pressKey = (init: KeyboardEventInit) =>
+    act(async () => {
+      editorElement.dispatchEvent(new KeyboardEvent('keydown', {bubbles: true, ...init}))
+    })
+  return {
+    editor,
+    onSend,
+    sendButton: () =>
+      container.querySelector<HTMLButtonElement>('button[aria-label="Send comment"]')!,
+    pressEnter: () => pressKey({key: 'Enter'}),
+    pressModEnter: () => pressKey({key: 'Enter', metaKey: isMac, ctrlKey: !isMac}),
+    sentDocs: () => onSend.mock.calls.map(([content]) => JSON.parse(content as string))
+  }
+}
+
+const insert = (editor: Editor, content: object | string) =>
+  act(async () => {
+    editor.commands.insertContent(content)
+  })
+
+const setDoc = (editor: Editor, content: object[]) =>
+  act(async () => {
+    editor.commands.setContent({type: 'doc', content})
+  })
+
+const paragraph = (text: string) => ({type: 'paragraph', content: [{type: 'text', text}]})
+
+const findImagePos = (editor: Editor) => {
+  let imagePos = -1
+  editor.state.doc.descendants((node, pos) => {
+    if (node.type.name === 'imageBlock') imagePos = pos
+  })
+  return imagePos
+}
+
+test('with showImageButton, Add an image opens a picker with Upload and Embed link', async () => {
+  renderComposer({attachments: ATTACHMENTS, showImageButton: true})
+  const button = container.querySelector<HTMLButtonElement>('button[aria-label="Add an image"]')!
+  act(() => {
+    button.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, button: 0}))
+    button.click()
+  })
+  const dialog = document.querySelector('[role="dialog"][aria-label="Add an image"]')
+  expect(dialog).not.toBeNull()
+  const tabs = Array.from(dialog!.querySelectorAll('[role="tab"]')).map(
+    ({textContent}) => textContent
+  )
+  expect(tabs).toEqual(expect.arrayContaining(['Upload', 'Embed link']))
+})
+
+test('a composer given neither attachments nor showImageButton has no Add an image button', async () => {
+  renderComposer()
+  expect(container.querySelector('button[aria-label="Add an image"]')).toBeNull()
+})
+
+test('staff get paste and drop but no Add an image button', async () => {
+  renderComposer({attachments: ATTACHMENTS})
+  expect(container.querySelector('button[aria-label="Add an image"]')).toBeNull()
+})
+
+test('Send is disabled while an outside image is being copied', async () => {
+  const {editor, sendButton, pressEnter, onSend} = renderComposer({attachments: ATTACHMENTS})
+  await insert(editor, 'Look at this')
+  expect(sendButton().disabled).toBe(false)
+  await insert(editor, {type: 'imageBlock', attrs: {src: 'https://elsewhere.example/cat.png'}})
+  expect(sendButton().disabled).toBe(true)
+  expect(container.textContent).toContain('Copying 1 image…')
+  await act(async () => {
+    editor.commands.focus('end')
+  })
+  await pressEnter()
+  expect(onSend).not.toHaveBeenCalled()
+})
+
+test('Enter still sends while an image is uploading, and the hint says so', async () => {
+  const {editor, sendButton, pressEnter, sentDocs} = renderComposer({attachments: ATTACHMENTS})
+  await setDoc(editor, [
+    {type: 'imageBlock', attrs: {src: 'blob:https://parabol.test/upload-1'}},
+    {type: 'paragraph', content: [{type: 'text', text: 'Here it is'}]}
+  ])
+  expect(container.textContent).toContain('Uploading 1 image · You can send now')
+  expect(sendButton().disabled).toBe(false)
+  await act(async () => {
+    editor.commands.focus('end')
+  })
+  await pressEnter()
+  expect(sentDocs()).toHaveLength(1)
+})
+
+test('a sent message never holds an empty upload card', async () => {
+  const {editor, sendButton, sentDocs} = renderComposer({attachments: ATTACHMENTS})
+  await setDoc(editor, [
+    {type: 'paragraph', content: [{type: 'text', text: 'Before'}]},
+    {type: 'fileUpload', attrs: {targetType: 'image'}},
+    {type: 'paragraph', content: [{type: 'text', text: 'After'}]}
+  ])
+  expect(JSON.stringify(editor.getJSON())).toContain('fileUpload')
+  await act(async () => sendButton().click())
+  const [sentDoc] = sentDocs()
+  expect(JSON.stringify(sentDoc)).not.toContain('fileUpload')
+  expect(JSON.stringify(sentDoc)).toContain('Before')
+})
+
+test('with an image selected, Enter adds a line below it instead of sending', async () => {
+  const {editor, pressEnter, onSend} = renderComposer({attachments: ATTACHMENTS})
+  await setDoc(editor, [{type: 'imageBlock', attrs: {src: HOSTED_SRC}}, paragraph('Below')])
+  await act(async () => {
+    editor.commands.setNodeSelection(findImagePos(editor))
+  })
+  await pressEnter()
+  expect(onSend).not.toHaveBeenCalled()
+  const {doc, selection} = editor.state
+  expect(doc.childCount).toBe(3)
+  expect(doc.child(0).type.name).toBe('imageBlock')
+  expect(doc.child(1).textContent).toBe('')
+  expect(selection.$from.parent).toBe(doc.child(1))
+  expect(doc.child(2).textContent).toBe('Below')
+})
+
+test('with the last image selected, Enter moves to the empty line already below it', async () => {
+  const {editor, pressEnter, onSend} = renderComposer({attachments: ATTACHMENTS})
+  await setDoc(editor, [{type: 'imageBlock', attrs: {src: HOSTED_SRC}}])
+  const childCount = editor.state.doc.childCount
+  await act(async () => {
+    editor.commands.setNodeSelection(findImagePos(editor))
+  })
+  await pressEnter()
+  expect(onSend).not.toHaveBeenCalled()
+  const {doc, selection} = editor.state
+  expect(doc.childCount).toBe(childCount)
+  expect(selection.empty).toBe(true)
+  expect(selection.$from.parent).toBe(doc.child(1))
+})
+
+test('Cmd/Ctrl+Enter sends, even with an image selected', async () => {
+  const {editor, pressModEnter, sentDocs} = renderComposer({attachments: ATTACHMENTS})
+  await setDoc(editor, [{type: 'imageBlock', attrs: {src: HOSTED_SRC}}])
+  await act(async () => {
+    editor.commands.setNodeSelection(findImagePos(editor))
+  })
+  await pressModEnter()
+  expect(sentDocs()).toEqual([
+    {type: 'doc', content: expect.arrayContaining([expect.objectContaining({type: 'imageBlock'})])}
+  ])
+})
+
+test('removing an image from the box forgets its upload, whether it is uploading or done', async () => {
+  const commitMutation = jest.mocked(commitMutationReal)
+  const {editor} = renderComposer({attachments: ATTACHMENTS})
+  const atmosphere = {} as Atmosphere
+  const file = new File(['png'], 'shot.png', {type: 'image/png'})
+  const upload = {file, targetType: 'image' as const, assetScope: 'Support' as const}
+  const uploadingSrc = 'blob:https://parabol.test/still-uploading'
+  const doneSrc = 'blob:https://parabol.test/done'
+  startUpload(atmosphere, {...upload, localSrc: uploadingSrc, scopeKey: ATTACHMENTS.scopeKey})
+  startUpload(atmosphere, {...upload, localSrc: doneSrc, scopeKey: ATTACHMENTS.scopeKey})
+  const [, doneConfig] = commitMutation.mock.calls.at(-1)!
+  await act(async () => {
+    doneConfig.onCompleted?.({uploadUserAsset: {url: HOSTED_SRC}} as never, null)
+  })
+  expect(getUpload(doneSrc)?.status).toBe('done')
+  await setDoc(editor, [
+    {type: 'imageBlock', attrs: {src: uploadingSrc}},
+    {type: 'imageBlock', attrs: {src: HOSTED_SRC}},
+    paragraph('Two screenshots')
+  ])
+  await setDoc(editor, [paragraph('Two screenshots')])
+  expect(getUpload(uploadingSrc)).toBeUndefined()
+  expect(getUpload(doneSrc)).toBeUndefined()
+})
+
+const insertImagesWithoutUploading = (editor: Editor) => {
+  editor.storage.fileUpload.onUpload = async (file, uploadEditor, _targetType, pos) => {
+    uploadEditor.commands.setImageBlock({src: `blob:https://parabol.test/${file.name}`, pos})
+  }
+}
+
+const getImageSrcs = (editor: Editor) => {
+  const srcs: string[] = []
+  editor.state.doc.descendants((node) => {
+    if (node.type.name === 'imageBlock') srcs.push(node.attrs.src)
+  })
+  return srcs
+}
+
+test('images pasted or dropped one after another all stay, in order', async () => {
+  const {editor} = renderComposer({attachments: ATTACHMENTS})
+  insertImagesWithoutUploading(editor)
+  const makeImage = (name: string) => new File(['png'], name, {type: 'image/png'})
+  await act(async () => {
+    await uploadCommentAttachmentFiles(editor, [makeImage('first.png')], false)
+    await uploadCommentAttachmentFiles(editor, [makeImage('second.png')], false)
+    await uploadCommentAttachmentFiles(
+      editor,
+      [makeImage('third.png'), makeImage('fourth.png')],
+      false,
+      editor.state.doc.content.size - 1
+    )
+  })
+  expect(getImageSrcs(editor)).toEqual(
+    ['first.png', 'second.png', 'third.png', 'fourth.png'].map(
+      (name) => `blob:https://parabol.test/${name}`
+    )
+  )
+})
+
+test('opening Add an image with an image selected adds the next one after it, not over it', async () => {
+  const {editor} = renderComposer({attachments: ATTACHMENTS, showImageButton: true})
+  await setDoc(editor, [{type: 'imageBlock', attrs: {src: HOSTED_SRC}}])
+  await act(async () => {
+    editor.commands.setNodeSelection(findImagePos(editor))
+  })
+  const button = container.querySelector<HTMLButtonElement>('button[aria-label="Add an image"]')!
+  await act(async () => {
+    button.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, button: 0}))
+    button.click()
+  })
+  const {selection, doc} = editor.state
+  expect(selection.empty).toBe(true)
+  expect(selection.from).toBeGreaterThan(doc.child(0).nodeSize - 1)
+})
+
+test('after an image is added the caret sits below it, so typing never replaces it', async () => {
+  const {editor} = renderComposer({attachments: ATTACHMENTS})
+  await insert(editor, 'Look')
+  await insert(editor, {type: 'imageBlock', attrs: {src: HOSTED_SRC}})
+  const {selection, doc} = editor.state
+  expect(selection.empty).toBe(true)
+  expect(selection.$from.parent.type.name).toBe('paragraph')
+  expect(selection.from).toBeGreaterThan(findImagePos(editor))
+  await insert(editor, 'typed after')
+  expect(getImageSrcs(editor)).toEqual([HOSTED_SRC])
+  expect(doc.textContent).toContain('Look')
+})
