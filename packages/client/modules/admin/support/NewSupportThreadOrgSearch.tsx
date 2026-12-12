@@ -15,6 +15,7 @@ const query = graphql`
     viewer {
       search(query: $search, first: $first, type: organization) {
         edges {
+          snippets
           node {
             __typename
             ... on Organization {
@@ -30,20 +31,23 @@ const query = graphql`
 
 const NewSupportThreadOrgSearch = ({queryRef, pickedOrgId, onPick}: Props) => {
   const data = usePreloadedQuery<NewSupportThreadOrgSearchQuery>(query, queryRef)
-  const organizations = data.viewer.search.edges.flatMap(({node}) =>
-    node.__typename === 'Organization' ? [node] : []
+  const results = data.viewer.search.edges.flatMap(({node, snippets}) =>
+    node.__typename === 'Organization'
+      ? [{organization: node, matchedDomain: snippets[0] ?? null}]
+      : []
   )
-  if (organizations.length === 0) {
+  if (results.length === 0) {
     return (
       <NewSupportThreadNotice text={`No organization matches “${queryRef.variables.search}”.`} />
     )
   }
   return (
     <ul className='m-0 max-h-60 list-none overflow-y-auto rounded-md border border-hairline p-0'>
-      {organizations.map((organization) => (
+      {results.map(({organization, matchedDomain}) => (
         <li key={organization.id} className='border-hairline border-b last:border-b-0'>
           <NewSupportThreadOrgResult
             organization={organization}
+            matchedDomain={matchedDomain}
             isPicked={organization.id === pickedOrgId}
             onPick={onPick}
           />

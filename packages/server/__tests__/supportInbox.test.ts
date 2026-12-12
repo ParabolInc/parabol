@@ -1,3 +1,4 @@
+import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
 import doc from '../support/__tests__/doc'
 import {CUSTOMER_TEXT, STAFF_REPLY_TEXT, seedSupportThread} from '../support/__tests__/supportSeed'
@@ -27,7 +28,10 @@ type InboxEdge = {cursor: string; node: InboxThread}
 type SeededCustomer = Awaited<ReturnType<typeof seedForNewCustomer>>
 type InboxCredential = {cookie: string} | {bearerToken: string}
 
+const samlIds: string[] = []
+
 afterAll(async () => {
+  if (samlIds.length) await pg.deleteFrom('SAML').where('id', 'in', samlIds).execute()
   await pg.destroy()
 })
 
@@ -142,6 +146,85 @@ test('a search of %_\\, a NUL and 300 characters answers without errors', async 
   })
   expect(res.errors).toBeUndefined()
   expect(res.data.viewer.supportInbox.threads.edges).toEqual([])
+})
+
+const searchInboxThreadIds = async (cookie: string, search: string) => {
+  const res = await sendPublic({
+    query: INBOX,
+    variables: {filter: 'open', search, first: 10},
+    cookie
+  })
+  expect(res.errors).toBeUndefined()
+  return res.data.viewer.supportInbox.threads.edges.map(({node}: InboxEdge) => node.id) as string[]
+}
+
+const setActiveDomain = (orgId: string, activeDomain: string) =>
+  pg.updateTable('Organization').set({activeDomain}).where('id', '=', orgId).execute()
+
+test('searching the start of an org’s active, approved or SSO domain lists its threads; a removed approved domain does not', async () => {
+  const uid = generateUID().toLowerCase()
+  const [activeOrg, approvedOrg, ssoOrg, removedOrg, superUser] = await Promise.all([
+    seedForNewCustomer(),
+    seedForNewCustomer(),
+    seedForNewCustomer(),
+    seedForNewCustomer(),
+    signUp()
+  ])
+  const samlId = `supportSaml|${uid}`
+  samlIds.push(samlId)
+  await setActiveDomain(activeOrg.customer.orgId, `a-${uid}.example.com`)
+  await pg
+    .insertInto('OrganizationApprovedDomain')
+    .values([
+      {
+        orgId: approvedOrg.customer.orgId,
+        domain: `b-${uid}.example.com`,
+        addedByUserId: approvedOrg.customer.userId
+      },
+      {
+        orgId: removedOrg.customer.orgId,
+        domain: `d-${uid}.example.com`,
+        addedByUserId: removedOrg.customer.userId,
+        removedAt: new Date()
+      }
+    ])
+    .execute()
+  await pg.insertInto('SAML').values({id: samlId, orgId: ssoOrg.customer.orgId}).execute()
+  await pg
+    .insertInto('SAMLDomain')
+    .values({domain: `c-${uid}.example.com`, samlId})
+    .execute()
+  const cookie = superUserCookie(superUser)
+  expect(await searchInboxThreadIds(cookie, `A-${uid}.EX`)).toEqual([
+    SupportThreadId.join(activeOrg.threadId)
+  ])
+  expect(await searchInboxThreadIds(cookie, `b-${uid}`)).toEqual([
+    SupportThreadId.join(approvedOrg.threadId)
+  ])
+  expect(await searchInboxThreadIds(cookie, `c-${uid}.example.c`)).toEqual([
+    SupportThreadId.join(ssoOrg.threadId)
+  ])
+  expect(await searchInboxThreadIds(cookie, `d-${uid}`)).toEqual([])
+  expect(await searchInboxThreadIds(cookie, `${uid}.example.com`)).toEqual([])
+})
+
+test('% and _ in a domain search match only themselves', async () => {
+  const uid = generateUID().toLowerCase()
+  const [underscoreOrg, plainOrg, joinedOrg, superUser] = await Promise.all([
+    seedForNewCustomer(),
+    seedForNewCustomer(),
+    seedForNewCustomer(),
+    signUp()
+  ])
+  await setActiveDomain(underscoreOrg.customer.orgId, `a_b-${uid}.example.com`)
+  await setActiveDomain(plainOrg.customer.orgId, `axb-${uid}.example.com`)
+  await setActiveDomain(joinedOrg.customer.orgId, `ab-${uid}.example.com`)
+  const cookie = superUserCookie(superUser)
+  expect(await searchInboxThreadIds(cookie, `a_b-${uid}`)).toEqual([
+    SupportThreadId.join(underscoreOrg.threadId)
+  ])
+  expect(await searchInboxThreadIds(cookie, `a%b-${uid}`)).toEqual([])
+  expect(await searchInboxThreadIds(cookie, `a\\b-${uid}`)).toEqual([])
 })
 
 test('the second page starts after the first', async () => {

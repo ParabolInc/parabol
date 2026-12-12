@@ -8,11 +8,17 @@ import getSupportOrgDomain from './getSupportOrgDomain'
 
 interface Props {
   organization: NewSupportThreadOrgResult_organization$key
+  matchedDomain: string | null
   isPicked: boolean
   onPick: (orgId: string) => void
 }
 
-const NewSupportThreadOrgResult = ({organization: organizationRef, isPicked, onPick}: Props) => {
+const NewSupportThreadOrgResult = ({
+  organization: organizationRef,
+  matchedDomain,
+  isPicked,
+  onPick
+}: Props) => {
   const organization = useFragment(
     graphql`
       fragment NewSupportThreadOrgResult_organization on Organization {
@@ -25,7 +31,7 @@ const NewSupportThreadOrgResult = ({organization: organizationRef, isPicked, onP
     organizationRef
   )
   const {id, name} = organization
-  const domain = getSupportOrgDomain(organization)
+  const domain = matchedDomain ?? getSupportOrgDomain(organization)
   return (
     <button
       type='button'
