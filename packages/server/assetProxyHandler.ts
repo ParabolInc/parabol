@@ -112,9 +112,22 @@ export const checkAccess = async (
   return false
 }
 
-const decodePartialPath = (rawPath: string) => {
+const UNSAFE_SCOPE_CODE_PARTS = ['/', '\\', '..', '\u0000']
+
+const decodeScopeCode = (rawScopeCode: string) => {
+  try {
+    const scopeCode = decodeURIComponent(rawScopeCode)
+    return UNSAFE_SCOPE_CODE_PARTS.some((part) => scopeCode.includes(part)) ? null : scopeCode
+  } catch {
+    return null
+  }
+}
+
+const decodePartialPath = (rawPath: string, scopeCode: string) => {
   const segments = decodePlainPathSegments(rawPath)
-  return segments && segments.length <= 4 ? (segments.join('/') as PartialPath) : null
+  if (!segments || segments.length > 4) return null
+  const [scope, , ...rest] = segments
+  return [scope, scopeCode, ...rest].join('/') as PartialPath
 }
 
 const isUnauthenticated = (error: unknown) =>
@@ -160,7 +173,11 @@ export const assetProxyHandler = uWSAsyncHandler(async (res: HttpResponse, req: 
     return
   }
   const scope = segmentMatch[1] as AssetScopeEnum
-  const scopeCode = segmentMatch[2]!
+  const scopeCode = decodeScopeCode(segmentMatch[2]!)
+  if (scopeCode === null) {
+    res.writeStatus('404').end()
+    return
+  }
   const assetType = segmentMatch[3] as AssetType
   const rawFilename = segmentMatch[4] ?? ''
 
@@ -193,7 +210,7 @@ export const assetProxyHandler = uWSAsyncHandler(async (res: HttpResponse, req: 
     return
   }
 
-  const partialPath = decodePartialPath(rawPath)
+  const partialPath = decodePartialPath(rawPath, scopeCode)
   if (!partialPath) {
     res.writeStatus('404').end()
     return
