@@ -23,8 +23,7 @@ const SupportComposerField = (props: Props) => {
   useEffect(() => {
     if (label) editor.setOptions({editorProps: {attributes: {'aria-label': label}}})
   }, [editor, label])
-  const isFileDrag = (e: DragEvent) =>
-    !!attachments && !isLocked && e.dataTransfer.types.includes('Files')
+  const isFileDrag = (e: DragEvent) => !!attachments && e.dataTransfer.types.includes('Files')
   const endDrag = () => {
     dragDepthRef.current = 0
     setDraggedImageCount(0)
@@ -39,7 +38,7 @@ const SupportComposerField = (props: Props) => {
     <div
       className='relative flex items-end rounded-md border border-hairline-field bg-surface-input'
       onDragEnter={(e) => {
-        if (!isFileDrag(e)) return
+        if (!isFileDrag(e) || isLocked) return
         dragDepthRef.current++
         setDraggedImageCount(getDraggedImageCount(e.dataTransfer))
       }}
@@ -49,7 +48,9 @@ const SupportComposerField = (props: Props) => {
         if (dragDepthRef.current <= 0) endDrag()
       }}
       onDragOver={(e) => {
-        if (isFileDrag(e)) e.preventDefault()
+        if (!isFileDrag(e)) return
+        e.preventDefault()
+        if (isLocked) e.dataTransfer.dropEffect = 'none'
       }}
       onDropCapture={endDrag}
       onDrop={onDrop}
@@ -59,7 +60,9 @@ const SupportComposerField = (props: Props) => {
         className='max-h-[min(15rem,40dvh)] min-w-0 grow overflow-auto px-3 py-3 text-fg-primary'
       />
       {children}
-      {draggedImageCount > 0 && <SupportComposerDropPanel imageCount={draggedImageCount} />}
+      {draggedImageCount > 0 && !isLocked && (
+        <SupportComposerDropPanel imageCount={draggedImageCount} />
+      )}
     </div>
   )
 }

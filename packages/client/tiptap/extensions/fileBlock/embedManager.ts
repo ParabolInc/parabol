@@ -157,7 +157,7 @@ export const requestEmbed = (
   editor: Editor
 ) => {
   const existing = embedEntries.get(src)
-  if (existing) return
+  if (existing && existing.status !== 'success') return
 
   const entry: EmbedEntry = {
     status: 'queued',

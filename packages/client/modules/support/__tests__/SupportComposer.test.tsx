@@ -415,6 +415,59 @@ test('a failed copy says so, keeps Send off until the image is removed', async (
   expect(sendButton().disabled).toBe(false)
 })
 
+test('the same outside image pasted again, in another thread or as a note, is copied each time', async () => {
+  const commitMutation = jest.mocked(commitMutationReal)
+  const outsideSrc = 'https://elsewhere.example/help-center.png'
+  const embedCommits = () =>
+    commitMutation.mock.calls
+      .map(
+        ([, config]) =>
+          config as unknown as {
+            mutation: {params: {name: string}}
+            variables: {scope: string; scopeKey: string}
+            onCompleted: (response: unknown, errors: unknown) => void
+          }
+      )
+      .filter(({mutation}) => mutation.params.name === 'useEmbedUserAssetMutation')
+  const pasteAndCopy = async (editor: Editor, hostedUrl: string) => {
+    const embedCountBefore = embedCommits().length
+    await setDoc(editor, [paragraph('From the help center')])
+    await insert(editor, {type: 'imageBlock', attrs: {src: outsideSrc}})
+    const newEmbeds = embedCommits().slice(embedCountBefore)
+    expect(newEmbeds).toHaveLength(1)
+    await act(async () => newEmbeds[0]!.onCompleted({embedUserAsset: {url: hostedUrl}}, null))
+    expect(getImageSrcs(editor)).toEqual([hostedUrl])
+    expect(container.textContent).not.toContain('Copying')
+    return newEmbeds[0]!.variables
+  }
+  const replyBox = renderComposer({attachments: ATTACHMENTS})
+  await pasteAndCopy(replyBox.editor, HOSTED_SRC)
+  expect(await pasteAndCopy(replyBox.editor, HOSTED_SRC)).toMatchObject({scope: 'Support'})
+  expect(replyBox.sendButton().disabled).toBe(false)
+
+  act(() => root.unmount())
+  root = createRoot(container)
+  const otherThread = {...ATTACHMENTS, scopeKey: 'supportThread:other456'}
+  const otherBox = renderComposer({attachments: otherThread})
+  expect(
+    await pasteAndCopy(
+      otherBox.editor,
+      'https://parabol.test/assets/Support/other456/assets/h.avif'
+    )
+  ).toMatchObject({scope: 'Support', scopeKey: 'supportThread:other456'})
+  expect(otherBox.sendButton().disabled).toBe(false)
+
+  await setDoc(otherBox.editor, [])
+  renderComposer({attachments: {...otherThread, assetScope: 'SupportNote'}})
+  expect(
+    await pasteAndCopy(
+      otherBox.editor,
+      'https://parabol.test/assets/SupportNote/other456/assets/h.avif'
+    )
+  ).toMatchObject({scope: 'SupportNote'})
+  expect(otherBox.sendButton().disabled).toBe(false)
+})
+
 test('Alt+F10 moves into the selected image menu, arrows move along it, Escape goes back', async () => {
   const {editor} = renderComposer({attachments: ATTACHMENTS})
   await setDoc(editor, [{type: 'imageBlock', attrs: {src: HOSTED_SRC}}, {type: 'paragraph'}])
@@ -697,6 +750,39 @@ describe('sending through the queue', () => {
       container.querySelector('.ProseMirror')!.parentElement!.dispatchEvent(dropEvent)
     })
     expect(onUpload).toHaveBeenCalledTimes(1)
+  })
+
+  test('while a send waits for an image to land, a dragged file is refused, not opened by the browser', async () => {
+    const {editor, pressEnter} = renderComposer({attachments: ATTACHMENTS, sendQueue})
+    editor.storage.fileUpload.onUpload = async () => {
+      await new Promise(() => {})
+    }
+    const field = container.querySelector('.ProseMirror')!.parentElement!
+    const dragFile = async (type: 'dragenter' | 'dragover' | 'drop') => {
+      const dragEvent = new Event(type, {bubbles: true, cancelable: true})
+      const dataTransfer = {
+        types: ['Files'],
+        items: [{kind: 'file', type: 'image/png'}],
+        files: [],
+        dropEffect: 'copy'
+      }
+      Object.defineProperty(dragEvent, 'dataTransfer', {value: dataTransfer})
+      await act(async () => {
+        field.dispatchEvent(dragEvent)
+      })
+      return {isPrevented: dragEvent.defaultPrevented, dropEffect: dataTransfer.dropEffect}
+    }
+    await dragFile('dragenter')
+    expect(await dragFile('dragover')).toEqual({isPrevented: true, dropEffect: 'copy'})
+    expect(container.textContent).toContain('Drop to add the image')
+    await dragFile('drop')
+    expect(container.textContent).not.toContain('Drop to add')
+
+    uploadCommentAttachmentFiles(editor, [new File(['png'], 'one.png', {type: 'image/png'})], false)
+    await pressEnter()
+    await dragFile('dragenter')
+    expect(await dragFile('dragover')).toEqual({isPrevented: true, dropEffect: 'none'})
+    expect(container.textContent).not.toContain('Drop to add')
   })
 
   test('a refused send puts the draft back in the empty box', async () => {
