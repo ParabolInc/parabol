@@ -1109,6 +1109,40 @@ describe('sending through the queue', () => {
     expect(attachFileButton()!.disabled).toBe(true)
   })
 
+  test('an image whose upload fails while Send waits for the next one to land stays in the message, which shows as not posted', async () => {
+    const {editor, pressEnter} = renderComposer({attachments: ATTACHMENTS, sendQueue})
+    const uploadFile = editor.storage.fileUpload.onUpload
+    let landSecondImage = () => {}
+    editor.storage.fileUpload.onUpload = async (file, uploadEditor, targetType, pos) => {
+      if (file.name === 'two.png') {
+        await new Promise<void>((resolve) => {
+          landSecondImage = resolve
+        })
+      }
+      return uploadFile(file, uploadEditor, targetType, pos)
+    }
+    await insert(editor, 'Two shots')
+    const makeImage = (name: string) => new File(['png'], name, {type: 'image/png'})
+    await act(async () => {
+      uploadCommentAttachmentFiles(editor, [makeImage('one.png'), makeImage('two.png')], false)
+      await new Promise((resolve) => setTimeout(resolve))
+    })
+    const [firstUpload] = commitsOf('useUploadUserAssetMutation')
+    await pressEnter()
+    expect(editor.isEditable).toBe(false)
+    await act(async () => firstUpload!.onCompleted(null, [{message: 'Upload failed'}]))
+    expect(findImagePos(editor)).toBeGreaterThan(-1)
+    await act(async () => {
+      landSecondImage()
+      await new Promise((resolve) => setTimeout(resolve))
+    })
+    expect(editor.isEmpty).toBe(true)
+    const [queuedMessage] = getPendingMessages(sendQueue.threadId)
+    expect(queuedMessage!.localSrcs).toHaveLength(2)
+    expect(queuedMessage!.status).toBe('failed')
+    expect(commitsOf('useAddSupportMessageMutation')).toEqual([])
+  })
+
   test('a refused send puts the draft back in the empty box', async () => {
     const {editor, pressEnter} = renderComposer({attachments: ATTACHMENTS, sendQueue})
     const screenshot = beginUpload()
