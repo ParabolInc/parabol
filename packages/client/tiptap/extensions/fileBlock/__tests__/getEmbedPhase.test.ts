@@ -55,3 +55,13 @@ test('a page asset is decoded from the page id as before', () => {
     getEmbedPhase(`${window.location.origin}/assets/Page/12/assets/x.avif`, 'page:12', 'Page')
   ).toBe('hosted')
 })
+
+test("an image in the sender's own folder is hosted, though the browser escapes a character of the user id", () => {
+  const userId = 'local|W8viVT3b2w'
+  const folder = `${window.location.origin}/assets/User`
+  expect(getEmbedPhase(`${folder}/local%7CW8viVT3b2w/assets/x.avif`, userId, 'User')).toBe('hosted')
+  expect(getEmbedPhase(`${folder}/local|W8viVT3b2w/assets/x.avif`, userId, 'User')).toBe('hosted')
+  expect(getEmbedPhase(`${folder}/local%7CW8viVT3b2wX/assets/x.avif`, userId, 'User')).not.toBe(
+    'hosted'
+  )
+})
