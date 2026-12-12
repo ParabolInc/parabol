@@ -1,5 +1,6 @@
 import '../../../tiptap/extensions/__tests__/installHappyDom'
 import {Provider as TooltipProvider} from '@radix-ui/react-tooltip'
+import type {Editor} from '@tiptap/core'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {RelayEnvironmentProvider, useLazyLoadQuery} from 'react-relay'
@@ -16,6 +17,11 @@ jest.mock('babel-plugin-relay/macro', () => ({
     const [, name] = strings.join('').match(/(?:fragment|query|mutation|subscription)\s+(\w+)/)!
     return jest.requireActual(`../../../__generated__/${name}.graphql`).default
   }
+}))
+const mockExecute = jest.fn()
+jest.mock('../../../mutations/useUpdateSupportMessageMutation', () => ({
+  __esModule: true,
+  default: () => [mockExecute, false]
 }))
 
 const maya = {userId: null, name: 'Maya', picture: 'https://parabol.test/maya.png', isStaff: true}
@@ -53,16 +59,29 @@ const threadWithANote = {
   }
 }
 
-const ThreadMessages = ({viewerId}: {viewerId?: string}) => {
+const ThreadMessages = ({
+  viewerId,
+  editableAuthorId
+}: {
+  viewerId?: string
+  editableAuthorId?: string
+}) => {
   const data = useLazyLoadQuery<StaffThreadViewQuery>(staffThreadViewQuery, {threadId: 't'})
   const messages = data.viewer.supportThread?.messages
-  return messages ? <SupportMessageList messages={messages} viewerId={viewerId} /> : null
+  return messages ? (
+    <SupportMessageList
+      messages={messages}
+      viewerId={viewerId}
+      editableAuthorId={editableAuthorId}
+    />
+  ) : null
 }
 
 let root: Root
 let container: HTMLElement
 
 beforeEach(() => {
+  mockExecute.mockReset()
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -80,12 +99,16 @@ const threadEnvironment = (data: Record<string, unknown> = threadWithANote) =>
     store: new Store(new RecordSource())
   })
 
-const renderThreadMessages = (environment: Environment, viewerId?: string) => {
+const renderThreadMessages = (
+  environment: Environment,
+  viewerId?: string,
+  editableAuthorId?: string
+) => {
   act(() => {
     root.render(
       <RelayEnvironmentProvider environment={environment}>
         <TooltipProvider>
-          <ThreadMessages viewerId={viewerId} />
+          <ThreadMessages viewerId={viewerId} editableAuthorId={editableAuthorId} />
         </TooltipProvider>
       </RelayEnvironmentProvider>
     )
@@ -221,4 +244,188 @@ test('a row shows new content when its message changes, without remounting', () 
   expect(container.textContent).not.toContain('Can you check our invoice?')
   expect(container.textContent).toContain('· Edited')
   expect(container.contains(replyEditor)).toBe(true)
+})
+
+const staffViewerId = 'user-maya'
+const mayaAsViewer = {...maya, userId: staffViewerId}
+const sam = {
+  userId: 'user-sam',
+  name: 'Sam',
+  picture: 'https://parabol.test/sam.png',
+  isStaff: true
+}
+const staffMessage = (
+  id: string,
+  isInternal: boolean,
+  text: string,
+  author: Record<string, unknown>
+) => ({
+  id,
+  isInternal,
+  createdAt: new Date(2026, 10, 30, 9, 20).toISOString(),
+  editedAt: null,
+  content: JSON.stringify(plaintextToTipTap(text)),
+  author
+})
+const threadWithStaffMessages = threadWithMessages([
+  staffMessage('r1', false, 'We refunded it', mayaAsViewer),
+  staffMessage('n1', true, 'Refund approved', mayaAsViewer),
+  staffMessage('r2', false, 'Anything else?', sam),
+  staffMessage('n2', true, 'Sam took over', sam)
+])
+
+const flushMenu = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 30)))
+const actionButtons = () =>
+  Array.from(container.querySelectorAll<HTMLButtonElement>('button[aria-label="Message actions"]'))
+const rowOf = (text: string) =>
+  Array.from(container.querySelectorAll<HTMLElement>('.group')).find(({textContent}) =>
+    textContent?.includes(text)
+  )!
+const editorIn = (row: HTMLElement) =>
+  row.querySelector('.ProseMirror') as HTMLElement & {editor: Editor}
+const pressKey = (target: Element, key: string, shiftKey = false) =>
+  act(() => {
+    target.dispatchEvent(
+      new KeyboardEvent('keydown', {key, shiftKey, bubbles: true, cancelable: true})
+    )
+  })
+
+const startEditing = async (text: string) => {
+  const environment = threadEnvironment(threadWithStaffMessages)
+  renderThreadMessages(environment, undefined, staffViewerId)
+  const row = rowOf(text)
+  const trigger = row.querySelector<HTMLButtonElement>('button[aria-label="Message actions"]')!
+  act(() => trigger.focus())
+  pressKey(trigger, 'Enter')
+  await flushMenu()
+  const editItem = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
+    ({textContent}) => textContent === 'Edit'
+  )!
+  act(() => editItem.click())
+  await flushMenu()
+  const editorElement = editorIn(row)
+  const {editor} = editorElement
+  const typeAtEnd = (addedText: string) =>
+    act(() => {
+      editor
+        .chain()
+        .setTextSelection(editor.state.doc.content.size - 1)
+        .insertContent(addedText)
+        .run()
+    })
+  return {environment, row, editorElement, editor, typeAtEnd}
+}
+
+const isEditingIn = (row: HTMLElement) =>
+  editorIn(row).getAttribute('contenteditable') === 'true' &&
+  !!row.textContent?.includes('Enter to save · Esc to cancel')
+
+test('your own reply and note have a ⋯ menu with Edit; another staff member’s have none', async () => {
+  renderThreadMessages(threadEnvironment(threadWithStaffMessages), undefined, staffViewerId)
+  const triggerRows = actionButtons().map((button) => button.closest('.group')!.textContent)
+  expect(triggerRows).toHaveLength(2)
+  expect(triggerRows[0]).toContain('We refunded it')
+  expect(triggerRows[1]).toContain('Refund approved')
+  expect(authorLines()).toEqual(['Maya', 'Sam'])
+})
+
+test('the customer view has no ⋯ menu, even on the viewer’s own messages', () => {
+  renderThreadMessages(threadEnvironment(), jo.userId)
+  expect(authorLines()).toEqual(['You'])
+  expect(actionButtons()).toHaveLength(0)
+})
+
+test('Edit turns the message into an editor in place with "Enter to save · Esc to cancel"', async () => {
+  const {row} = await startEditing('We refunded it')
+  expect(isEditingIn(row)).toBe(true)
+  expect(row.querySelector('button[aria-label="Message actions"]')).toBeNull()
+  expect(isEditingIn(rowOf('Refund approved'))).toBe(false)
+})
+
+test('Enter saves the new text and closes the editor', async () => {
+  const {row, editorElement, typeAtEnd} = await startEditing('Refund approved')
+  typeAtEnd(' by finance')
+  pressKey(editorElement, 'Enter')
+  expect(mockExecute).toHaveBeenCalledTimes(1)
+  const [{variables, onCompleted}] = mockExecute.mock.calls[0]
+  expect(variables).toEqual({
+    messageId: 'n1',
+    content: expect.stringContaining('Refund approved by finance')
+  })
+  act(() => onCompleted())
+  expect(isEditingIn(row)).toBe(false)
+  expect(editorElement.getAttribute('contenteditable')).toBe('false')
+})
+
+test('Shift+Enter makes a new line and does not save', async () => {
+  const {row, editorElement, editor} = await startEditing('We refunded it')
+  pressKey(editorElement, 'Enter', true)
+  expect(mockExecute).not.toHaveBeenCalled()
+  expect(JSON.stringify(editor.getJSON())).toContain('hardBreak')
+  expect(isEditingIn(row)).toBe(true)
+})
+
+test('Esc restores the old text and closes the editor, sending nothing', async () => {
+  const {row, editorElement, typeAtEnd} = await startEditing('We refunded it')
+  typeAtEnd(' twice')
+  pressKey(editorElement, 'Escape')
+  expect(mockExecute).not.toHaveBeenCalled()
+  expect(isEditingIn(row)).toBe(false)
+  expect(editorElement.textContent).toBe('We refunded it')
+})
+
+test('blur keeps the editor open and sends nothing', async () => {
+  const {row, editor, typeAtEnd} = await startEditing('We refunded it')
+  typeAtEnd(' today')
+  act(() => {
+    editor.commands.blur()
+  })
+  expect(mockExecute).not.toHaveBeenCalled()
+  expect(isEditingIn(row)).toBe(true)
+  expect(editor.getText()).toBe('We refunded it today')
+})
+
+test('Enter with nothing changed closes the editor and sends nothing', async () => {
+  const {row, editorElement} = await startEditing('We refunded it')
+  pressKey(editorElement, 'Enter')
+  expect(mockExecute).not.toHaveBeenCalled()
+  expect(isEditingIn(row)).toBe(false)
+})
+
+test('a refused save shows its error and keeps the editor open', async () => {
+  const {row, editorElement, editor} = await startEditing('We refunded it')
+  act(() => {
+    editor.commands.clearContent()
+  })
+  pressKey(editorElement, 'Enter')
+  const [{onError}] = mockExecute.mock.calls[0]
+  act(() => onError(new Error('A message needs some text')))
+  expect(row.querySelector('[role="alert"]')?.textContent).toBe('A message needs some text')
+  expect(row.textContent).not.toContain('Enter to save · Esc to cancel')
+  expect(editorElement.getAttribute('contenteditable')).toBe('true')
+})
+
+test('Enter and Esc do nothing while a message is not being edited', () => {
+  renderThreadMessages(threadEnvironment(threadWithStaffMessages), undefined, staffViewerId)
+  const editorElement = editorIn(rowOf('We refunded it'))
+  pressKey(editorElement, 'Enter')
+  pressKey(editorElement, 'Escape')
+  expect(mockExecute).not.toHaveBeenCalled()
+  expect(editorElement.textContent).toBe('We refunded it')
+})
+
+test('a live update while editing keeps the draft, and shows once the editor closes', async () => {
+  const {environment, row, editor, editorElement, typeAtEnd} = await startEditing('We refunded it')
+  typeAtEnd(' today')
+  act(() => {
+    environment.commitUpdate((store) => {
+      store
+        .get('r1')!
+        .setValue(JSON.stringify(plaintextToTipTap('We refunded it in full')), 'content')
+    })
+  })
+  expect(editor.getText()).toBe('We refunded it today')
+  pressKey(editorElement, 'Escape')
+  expect(isEditingIn(row)).toBe(false)
+  expect(editorElement.textContent).toBe('We refunded it in full')
 })
