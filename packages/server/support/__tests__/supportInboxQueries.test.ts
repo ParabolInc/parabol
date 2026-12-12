@@ -387,7 +387,9 @@ test('search reaches people and organization names only by primary key from each
   const nodesOn = (relationName: string) =>
     flattenPlan(plan).filter((node) => node['Relation Name'] === relationName)
   const organizationLookups = nodesOn('Organization').filter(
-    (node) => !node.Plans?.some((child) => child['Index Name'] === 'idx_Organization_activeDomain')
+    (node) =>
+      node['Index Name'] !== 'idx_Organization_activeDomain' &&
+      !node.Plans?.some((child) => child['Index Name'] === 'idx_Organization_activeDomain')
   )
   expect(nodesOn('User').length).toBeGreaterThan(0)
   expect(organizationLookups.length).toBeGreaterThan(0)

@@ -210,13 +210,15 @@ test('searching the start of an org’s active, approved or SSO domain lists its
 
 test('% and _ in a domain search match only themselves', async () => {
   const uid = generateUID().toLowerCase()
-  const [underscoreOrg, plainOrg, superUser] = await Promise.all([
+  const [underscoreOrg, plainOrg, joinedOrg, superUser] = await Promise.all([
+    seedForNewCustomer(),
     seedForNewCustomer(),
     seedForNewCustomer(),
     signUp()
   ])
   await setActiveDomain(underscoreOrg.customer.orgId, `a_b-${uid}.example.com`)
   await setActiveDomain(plainOrg.customer.orgId, `axb-${uid}.example.com`)
+  await setActiveDomain(joinedOrg.customer.orgId, `ab-${uid}.example.com`)
   const cookie = superUserCookie(superUser)
   expect(await searchInboxThreadIds(cookie, `a_b-${uid}`)).toEqual([
     SupportThreadId.join(underscoreOrg.threadId)
