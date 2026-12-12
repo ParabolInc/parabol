@@ -33,10 +33,11 @@ const SupportThreadReplyBox = ({thread: threadRef, viewer: viewerRef, onSent}: P
     `,
     threadRef
   )
-  const {highestTier} = useFragment(
+  const {highestTier, picture} = useFragment(
     graphql`
       fragment SupportThreadReplyBox_viewer on User {
         highestTier
+        picture
       }
     `,
     viewerRef
@@ -73,6 +74,12 @@ const SupportThreadReplyBox = ({thread: threadRef, viewer: viewerRef, onSent}: P
         onTypingChange={onTypingChange}
         attachments={{assetScope: 'Support', scopeKey: threadId, highestTier, acceptsFiles: false}}
         showImageButton
+        sendQueue={{
+          threadId,
+          isInternal: false,
+          author: {name: 'You', picture},
+          onQueued: onSent
+        }}
       />
     </SupportPaneFoot>
   )

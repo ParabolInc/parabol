@@ -7,6 +7,7 @@ import CommentingStatusText from '../../../components/CommentingStatusText'
 import getSupportScrollFollowKey from '../../support/getSupportScrollFollowKey'
 import SupportMessageList from '../../support/SupportMessageList'
 import useScrollToNewest from '../../support/useScrollToNewest'
+import useSupportSendQueue from '../../support/useSupportSendQueue'
 import notificationsDetailColumnSelector from '../notificationsDetailColumnSelector'
 import getIsSupportCustomerMember from './getIsSupportCustomerMember'
 import SupportThreadHeader from './SupportThreadHeader'
@@ -74,9 +75,10 @@ const SupportThreadPane = ({thread: threadRef, viewerId, viewer}: Props) => {
   const newestOtherMessageId =
     customerMessages.findLast(({author}) => author?.userId !== viewerId)?.id ?? null
   useMarkSupportThreadSeen({id, unreadCount, newestOtherMessageId})
+  const pendingMessages = useSupportSendQueue(id)
   const {regionRef, scrollToNewest} = useScrollToNewest(
     id,
-    getSupportScrollFollowKey(customerMessages, typingAuthors)
+    getSupportScrollFollowKey([...customerMessages, ...pendingMessages], typingAuthors)
   )
   const attachDetailColumnRegion = useCallback(
     (messagesBlock: HTMLDivElement | null) => {

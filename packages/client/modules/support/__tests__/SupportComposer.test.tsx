@@ -12,6 +12,8 @@ import {handleServerEmbedMessage} from '../../../tiptap/extensions/fileBlock/emb
 import {fileUploadSettledMeta} from '../../../tiptap/extensions/fileUpload/onUploadTipTapFile'
 import {getUpload, startUpload} from '../../../tiptap/extensions/fileUpload/uploadRegistry'
 import SupportComposer from '../SupportComposer'
+import {discardPendingMessage, getPendingMessages} from '../supportSendQueue'
+import type {SupportComposerQueueOptions} from '../useSupportComposerQueue'
 
 jest.mock('babel-plugin-relay/macro', () => ({
   __esModule: true,
@@ -60,9 +62,10 @@ afterEach(() => {
 interface RenderOptions {
   attachments?: CommentAttachmentsConfig
   showImageButton?: boolean
+  sendQueue?: SupportComposerQueueOptions
 }
 
-const renderComposer = ({attachments, showImageButton}: RenderOptions = {}) => {
+const renderComposer = ({attachments, showImageButton, sendQueue}: RenderOptions = {}) => {
   const onSend = jest.fn()
   const environment = new Environment({
     network: Network.create(() => ({data: {}})),
@@ -78,6 +81,7 @@ const renderComposer = ({attachments, showImageButton}: RenderOptions = {}) => {
             onSend={onSend}
             attachments={attachments}
             showImageButton={showImageButton}
+            sendQueue={sendQueue}
           />
         </TooltipProvider>
       </RelayEnvironmentProvider>
@@ -410,4 +414,141 @@ test('in the picker, Left and Right move between its tabs', async () => {
   expect(document.activeElement).toBe(getTab('Embed link'))
   await pressKeyOn(getTab('Embed link'), {key: 'ArrowLeft'})
   expect(document.activeElement).toBe(getTab('Upload'))
+})
+
+describe('sending through the queue', () => {
+  const commitMutation = jest.mocked(commitMutationReal)
+  const atmosphere = {} as Atmosphere
+  const commitsOf = (operationName: string) =>
+    commitMutation.mock.calls
+      .map(([, config]) => config as unknown as {mutation: {params: {name: string}}})
+      .filter(({mutation}) => mutation.params.name === operationName) as unknown as {
+      variables: {content: string}
+      onCompleted: (response: unknown, errors: unknown) => void
+    }[]
+  let threadCount = 0
+  const makeSendQueue = () => ({
+    threadId: `supportThread:queued${++threadCount}`,
+    isInternal: false,
+    author: {name: 'You', picture: 'https://parabol.test/avatar.png'},
+    onQueued: jest.fn()
+  })
+  let uploadCount = 0
+  const beginUpload = () => {
+    const localSrc = `blob:https://parabol.test/queued-${++uploadCount}`
+    const file = new File(['png'], 'shot.png', {type: 'image/png'})
+    startUpload(atmosphere, {
+      localSrc,
+      file,
+      targetType: 'image',
+      assetScope: 'Support',
+      scopeKey: ATTACHMENTS.scopeKey
+    })
+    const uploadCommit = commitsOf('useUploadUserAssetMutation').at(-1)!
+    return {
+      localSrc,
+      finish: () =>
+        act(async () => uploadCommit.onCompleted({uploadUserAsset: {url: HOSTED_SRC}}, null))
+    }
+  }
+  let sendQueue = makeSendQueue()
+
+  beforeEach(() => {
+    commitMutation.mockClear()
+    sendQueue = makeSendQueue()
+  })
+
+  afterEach(() => {
+    getPendingMessages(sendQueue.threadId).forEach(({id}) => act(() => discardPendingMessage(id)))
+  })
+
+  test('two Enters while an image uploads queue one message and empty the box', async () => {
+    const {editor, pressEnter, onSend} = renderComposer({attachments: ATTACHMENTS, sendQueue})
+    const screenshot = beginUpload()
+    await setDoc(editor, [
+      paragraph('Look'),
+      {type: 'imageBlock', attrs: {src: screenshot.localSrc}}
+    ])
+    await pressEnter()
+    await pressEnter()
+    expect(onSend).not.toHaveBeenCalled()
+    expect(sendQueue.onQueued).toHaveBeenCalledTimes(1)
+    expect(editor.isEmpty).toBe(true)
+    const queuedMessages = getPendingMessages(sendQueue.threadId)
+    expect(queuedMessages).toHaveLength(1)
+    expect(queuedMessages[0]!.localSrcs).toEqual([screenshot.localSrc])
+    expect(getUpload(screenshot.localSrc)?.status).toBe('uploading')
+  })
+
+  test('leaving the thread after sending still posts the message', async () => {
+    const {editor, pressEnter} = renderComposer({attachments: ATTACHMENTS, sendQueue})
+    const screenshot = beginUpload()
+    await setDoc(editor, [{type: 'imageBlock', attrs: {src: screenshot.localSrc}}])
+    await pressEnter()
+    act(() => root.unmount())
+    await screenshot.finish()
+    const [sentMessage] = commitsOf('useAddSupportMessageMutation')
+    expect(JSON.parse(sentMessage!.variables.content).content).toContainEqual({
+      type: 'imageBlock',
+      attrs: expect.objectContaining({src: HOSTED_SRC})
+    })
+    root = createRoot(container)
+  })
+
+  test('leaving the thread with an unsent image forgets its upload', async () => {
+    const {editor} = renderComposer({attachments: ATTACHMENTS, sendQueue})
+    const screenshot = beginUpload()
+    await setDoc(editor, [{type: 'imageBlock', attrs: {src: screenshot.localSrc}}])
+    act(() => root.unmount())
+    await act(() => new Promise((resolve) => setTimeout(resolve, 10)))
+    expect(getUpload(screenshot.localSrc)).toBeUndefined()
+    root = createRoot(container)
+  })
+
+  test('text with no uploads and nothing queued is sent the usual way', async () => {
+    const {editor, pressEnter, sentDocs} = renderComposer({attachments: ATTACHMENTS, sendQueue})
+    await insert(editor, 'Hello')
+    await pressEnter()
+    expect(sentDocs()).toHaveLength(1)
+    expect(getPendingMessages(sendQueue.threadId)).toEqual([])
+  })
+
+  test('Enter right after a drop of several images sends every one of them', async () => {
+    const {editor, pressEnter} = renderComposer({attachments: ATTACHMENTS, sendQueue})
+    editor.storage.fileUpload.onUpload = async (file, uploadEditor, _targetType, pos) => {
+      await Promise.resolve()
+      uploadEditor.commands.setImageBlock({src: `blob:https://parabol.test/${file.name}`, pos})
+      await new Promise(() => {})
+    }
+    await insert(editor, 'Three shots')
+    const makeImage = (name: string) => new File(['png'], name, {type: 'image/png'})
+    uploadCommentAttachmentFiles(
+      editor,
+      [makeImage('one.png'), makeImage('two.png'), makeImage('three.png')],
+      false
+    )
+    await pressEnter()
+    expect(editor.isEmpty).toBe(true)
+    const [queuedMessage] = getPendingMessages(sendQueue.threadId)
+    expect(queuedMessage!.localSrcs).toEqual(
+      ['one.png', 'two.png', 'three.png'].map((name) => `blob:https://parabol.test/${name}`)
+    )
+  })
+
+  test('a refused send puts the draft back in the empty box', async () => {
+    const {editor, pressEnter} = renderComposer({attachments: ATTACHMENTS, sendQueue})
+    const screenshot = beginUpload()
+    await setDoc(editor, [
+      paragraph('Look'),
+      {type: 'imageBlock', attrs: {src: screenshot.localSrc}}
+    ])
+    await pressEnter()
+    await screenshot.finish()
+    const [sentMessage] = commitsOf('useAddSupportMessageMutation')
+    await act(async () => sentMessage!.onCompleted(null, [{message: 'This message is too long'}]))
+    expect(getPendingMessages(sendQueue.threadId)).toEqual([])
+    expect(editor.getText()).toContain('Look')
+    expect(findImagePos(editor)).toBeGreaterThan(-1)
+    expect(editor.state.doc.nodeAt(findImagePos(editor))!.attrs.src).toBe(HOSTED_SRC)
+  })
 })

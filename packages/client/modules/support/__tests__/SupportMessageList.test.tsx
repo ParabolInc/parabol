@@ -38,6 +38,8 @@ const threadWithANote = {
   viewer: {
     id: 'v',
     highestTier: 'starter',
+    preferredName: 'Maya',
+    picture: 'https://parabol.test/maya.png',
     supportThread: {
       id: 't',
       status: 'open',
@@ -155,6 +157,8 @@ test('a note from a deleted account is signed Deleted User, as the app names one
       viewer: {
         id: 'v',
         highestTier: 'starter',
+        preferredName: 'Maya',
+        picture: 'https://parabol.test/maya.png',
         supportThread: {...supportThread, messages: [noteByDeletedAuthor]}
       }
     })
@@ -212,6 +216,8 @@ test('a deleted author is never You, with or without a viewer', () => {
     viewer: {
       id: 'v',
       highestTier: 'starter',
+      preferredName: 'Maya',
+      picture: 'https://parabol.test/maya.png',
       supportThread: {...supportThread, messages: [replyByDeletedAuthor]}
     }
   })
@@ -549,6 +555,8 @@ test('a message with an image and a file shows its text, the image and the file 
       viewer: {
         id: 'v',
         highestTier: 'starter',
+        preferredName: 'Maya',
+        picture: 'https://parabol.test/maya.png',
         supportThread: {...supportThread, messages: [replyWithAttachments]}
       }
     })
@@ -566,6 +574,8 @@ test('an internal note shows its attachments too', async () => {
       viewer: {
         id: 'v',
         highestTier: 'starter',
+        preferredName: 'Maya',
+        picture: 'https://parabol.test/maya.png',
         supportThread: {...supportThread, messages: [noteWithAttachments]}
       }
     })

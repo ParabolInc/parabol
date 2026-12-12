@@ -6,6 +6,8 @@ import groupSupportMessagesByDay from './groupSupportMessagesByDay'
 import SupportDateDivider from './SupportDateDivider'
 import SupportInternalNoteRow from './SupportInternalNoteRow'
 import SupportMessageRow from './SupportMessageRow'
+import SupportPendingMessageRow from './SupportPendingMessageRow'
+import useSupportSendQueue from './useSupportSendQueue'
 
 interface Props {
   messages: SupportMessageList_messages$key
@@ -33,6 +35,7 @@ const SupportMessageList = ({
     messagesRef
   )
   const messagesByDay = groupSupportMessagesByDay(messages, new Date())
+  const pendingMessages = useSupportSendQueue(threadId)
   return (
     <div className='flex flex-col'>
       {messagesByDay.map(({dayKey, label, messages: dayMessages}) => (
@@ -57,6 +60,13 @@ const SupportMessageList = ({
             )
           )}
         </Fragment>
+      ))}
+      {pendingMessages.map((pendingMessage, messageIndex) => (
+        <SupportPendingMessageRow
+          key={pendingMessage.id}
+          message={pendingMessage}
+          isBehindEarlierMessage={messageIndex > 0}
+        />
       ))}
     </div>
   )

@@ -30,6 +30,7 @@ interface UploadInput {
 const uploadsByLocalSrc = new Map<string, UploadEntry>()
 const uploadInputsByLocalSrc = new Map<string, UploadInput>()
 const pendingUploadsByLocalSrc = new Map<string, Promise<UploadEntry>>()
+const heldLocalSrcs = new Set<string>()
 const listeners = new Set<() => void>()
 
 const setUpload = (entry: UploadEntry) => {
@@ -101,14 +102,22 @@ export const subscribeToUploads = (listener: () => void) => {
   }
 }
 
+export const holdUploads = (localSrcs: string[]) => {
+  localSrcs.forEach((localSrc) => heldLocalSrcs.add(localSrc))
+}
+
 export const forgetUpload = (localSrc: string) => {
+  heldLocalSrcs.delete(localSrc)
   uploadInputsByLocalSrc.delete(localSrc)
   if (uploadsByLocalSrc.delete(localSrc)) listeners.forEach((listener) => listener())
 }
 
 export const forgetUploadBySrc = (src: string) => {
   const forgottenLocalSrcs = [...uploadsByLocalSrc.values()]
-    .filter(({localSrc, hostedUrl}) => localSrc === src || hostedUrl === src)
+    .filter(
+      ({localSrc, hostedUrl}) =>
+        !heldLocalSrcs.has(localSrc) && (localSrc === src || hostedUrl === src)
+    )
     .map(({localSrc}) => localSrc)
   forgottenLocalSrcs.forEach(forgetUpload)
 }

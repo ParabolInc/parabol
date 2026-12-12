@@ -39,6 +39,11 @@ const ForgetRemovedUploads = Extension.create({
     getAttachmentSrcs(transaction.before).forEach((src) => {
       if (!keptSrcs.has(src)) forgetUploadBySrc(src)
     })
+  },
+  onDestroy() {
+    getAttachmentSrcs(this.editor.state.doc).forEach((src) => {
+      if (src.startsWith('blob:')) forgetUploadBySrc(src)
+    })
   }
 })
 

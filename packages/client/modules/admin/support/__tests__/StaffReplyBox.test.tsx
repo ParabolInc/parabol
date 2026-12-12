@@ -100,7 +100,12 @@ const renderReplyBox = (
     root.render(
       <RelayEnvironmentProvider environment={environment}>
         <TooltipProvider>
-          <StaffReplyBox threadId='t' highestTier='starter' onSent={onSent} />
+          <StaffReplyBox
+            threadId='t'
+            highestTier='starter'
+            author={{name: 'Maya', picture: 'https://parabol.test/maya.png'}}
+            onSent={onSent}
+          />
         </TooltipProvider>
       </RelayEnvironmentProvider>
     )

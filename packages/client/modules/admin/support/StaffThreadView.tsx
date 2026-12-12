@@ -7,6 +7,7 @@ import DetailPaneMessage from '../../../components/DetailPaneMessage'
 import getSupportScrollFollowKey from '../../support/getSupportScrollFollowKey'
 import SupportMessageList from '../../support/SupportMessageList'
 import useScrollToNewest from '../../support/useScrollToNewest'
+import useSupportSendQueue from '../../support/useSupportSendQueue'
 import OrgContextPanel from './OrgContextPanel'
 import StaffBackToInboxLink from './StaffBackToInboxLink'
 import StaffReplyBox from './StaffReplyBox'
@@ -21,6 +22,8 @@ const query = graphql`
     viewer {
       id
       highestTier
+      preferredName
+      picture
       supportThread(id: $threadId) {
         id
         ...StaffThreadHeader_thread
@@ -39,8 +42,9 @@ const query = graphql`
 
 const StaffThreadView = ({queryRef}: Props) => {
   const data = usePreloadedQuery<StaffThreadViewQuery>(query, queryRef)
-  const {highestTier, supportThread} = data.viewer
+  const {highestTier, preferredName, picture, supportThread} = data.viewer
   const threadId = supportThread?.id
+  const pendingMessages = useSupportSendQueue(threadId ?? '')
   const threadViewRef = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const threadView = threadViewRef.current
@@ -48,7 +52,10 @@ const StaffThreadView = ({queryRef}: Props) => {
   }, [threadId])
   const {regionRef: messagesRegionRef, scrollToNewest} = useScrollToNewest(
     threadId ?? '',
-    getSupportScrollFollowKey(supportThread?.messages ?? [], supportThread?.typingAuthors ?? [])
+    getSupportScrollFollowKey(
+      [...(supportThread?.messages ?? []), ...pendingMessages],
+      supportThread?.typingAuthors ?? []
+    )
   )
   if (!supportThread) {
     return (
@@ -83,6 +90,7 @@ const StaffThreadView = ({queryRef}: Props) => {
           key={supportThread.id}
           threadId={supportThread.id}
           highestTier={highestTier}
+          author={{name: preferredName, picture}}
           onSent={scrollToNewest}
         />
       </div>

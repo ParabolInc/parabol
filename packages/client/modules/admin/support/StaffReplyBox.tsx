@@ -3,16 +3,18 @@ import type {TierEnum} from '../../../__generated__/StaffThreadViewQuery.graphql
 import useAddSupportMessageMutation from '../../../mutations/useAddSupportMessageMutation'
 import {cn} from '../../../ui/cn'
 import SupportComposer from '../../support/SupportComposer'
+import type {PendingSupportAuthor} from '../../support/supportSendQueue'
 import useSupportTypingStatus from '../../support/useSupportTypingStatus'
 import StaffReplyModeToggle, {type StaffReplyMode} from './StaffReplyModeToggle'
 
 interface Props {
   threadId: string
   highestTier: TierEnum
+  author: PendingSupportAuthor
   onSent: () => void
 }
 
-const StaffReplyBox = ({threadId, highestTier, onSent}: Props) => {
+const StaffReplyBox = ({threadId, highestTier, author, onSent}: Props) => {
   const [mode, setMode] = useState<StaffReplyMode>('reply')
   const [execute, submitting] = useAddSupportMessageMutation()
   const isNote = mode === 'note'
@@ -46,6 +48,13 @@ const StaffReplyBox = ({threadId, highestTier, onSent}: Props) => {
             scopeKey: threadId,
             highestTier,
             acceptsFiles: false
+          }}
+          sendQueue={{
+            threadId,
+            isInternal: isNote,
+            author,
+            onQueued: onSent,
+            onDraftRestored: ({isInternal}) => setMode(isInternal ? 'note' : 'reply')
           }}
         />
         {isNote && (

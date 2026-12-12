@@ -4,6 +4,7 @@ import {useEffect, useReducer, useRef} from 'react'
 import type {AssetScopeEnum} from '../../../__generated__/useEmbedUserAssetMutation.graphql'
 import useAtmosphere from '../../../hooks/useAtmosphere'
 import {GQLID} from '../../../utils/GQLID'
+import {getUpload, subscribeToUploads} from '../fileUpload/uploadRegistry'
 import {clearEmbedEntries, getEmbedStatus, requestEmbed, subscribe} from './embedManager'
 import {getParabolAssetPath} from './getParabolAssetPath'
 import {isLoadableEmbedSrc} from './isLoadableEmbedSrc'
@@ -68,6 +69,8 @@ export const useEmbedNewUserAsset = (
 
   const isUploading = embedPhase === 'uploading'
   const isAdding = embedPhase === 'adding'
+  useEffect(() => (isUploading ? subscribeToUploads(forceRender) : undefined), [isUploading])
+  const isUploadFailed = isUploading && getUpload(src)?.status === 'failed'
   const isReadOnly = !editor.isEditable
   // the server re-hosts page assets as the user who added them
   const isHostedByServer = assetScope === 'Page'
@@ -79,6 +82,7 @@ export const useEmbedNewUserAsset = (
   // the server never hosts for an anonymous editor or borrows anyone else's quota, so their additions stay external
   const isSignInRequired = isHostedByServer && isAdding && !atmosphere.authObj
   const embedError = isAdding && !isSignInRequired && embedStatus === 'error'
-  const isPending = (isAdding || isUploading) && !isSignInRequired && !embedError
+  const isPending =
+    (isAdding || (isUploading && !isUploadFailed)) && !isSignInRequired && !embedError
   return {isPending, embedError, isSignInRequired, isBlocked: !isLoadableEmbedSrc(src)}
 }

@@ -7,7 +7,7 @@ import {checkFileMimeType} from '../../../shared/utils/checkFileMimeType'
 import {MAX_FILE_SIZE_FREE, MAX_FILE_SIZE_PAID, MAX_IMAGE_SIZE} from '../../../utils/constants'
 import jpgWithoutEXIF from '../../../utils/jpgWithoutEXIF'
 import getMutationError from '../../../utils/relay/getMutationError'
-import {startUpload} from './uploadRegistry'
+import {forgetUpload, startUpload} from './uploadRegistry'
 
 export const fileUploadSettledMeta = 'fileUploadSettled'
 
@@ -27,11 +27,12 @@ const findUploadPos = (editor: Editor, nodeType: string, localSrc: string) => {
 
 const setHostedSrc = (editor: Editor, nodeType: string, localSrc: string, hostedUrl: string) => {
   const pos = findUploadPos(editor, nodeType, localSrc)
-  if (pos === null) return
+  if (pos === null) return false
   const tr = editor.state.tr
     .setNodeAttribute(pos, 'src', hostedUrl)
     .setMeta(fileUploadSettledMeta, true)
   editor.view.dispatch(tr)
+  return true
 }
 
 const removeUploadNode = (editor: Editor, nodeType: string, localSrc: string) => {
@@ -114,7 +115,7 @@ export const onUploadTipTapFile =
         scopeKey
       })
       if (upload.status === 'done' && upload.hostedUrl) {
-        setHostedSrc(editor, nodeType, localSrc, upload.hostedUrl)
+        if (setHostedSrc(editor, nodeType, localSrc, upload.hostedUrl)) forgetUpload(localSrc)
       } else if (upload.status === 'failed' && removeUploadNode(editor, nodeType, localSrc)) {
         snackUploadError(atmosphere, upload.errorMessage ?? 'Upload failed')
       }

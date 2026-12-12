@@ -3,7 +3,12 @@ import uploadCommentAttachmentFiles from '../uploadCommentAttachmentFiles'
 
 const makeEditor = () => {
   const onUpload = jest.fn(async () => {})
-  const editor = {state: {selection: {}}, storage: {fileUpload: {onUpload}}} as unknown as Editor
+  const editor = {
+    state: {selection: {}},
+    storage: {fileUpload: {onUpload}},
+    on: jest.fn(),
+    off: jest.fn()
+  } as unknown as Editor
   return {editor, onUpload}
 }
 

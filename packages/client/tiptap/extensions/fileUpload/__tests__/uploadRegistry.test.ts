@@ -12,7 +12,9 @@ import {FileUpload} from '../FileUpload'
 import {onUploadTipTapFile} from '../onUploadTipTapFile'
 import {
   forgetUpload,
+  forgetUploadBySrc,
   getUpload,
+  holdUploads,
   retryUpload,
   startUpload,
   subscribeToUploads
@@ -178,6 +180,25 @@ test('an image over the limit is refused with a plain message', async () => {
   )
 })
 
+test('a held upload is kept when another box removes the same hosted image', async () => {
+  const localSrc = nextLocalSrc()
+  const upload = startUpload(atmosphere, {
+    localSrc,
+    file: makeFile(),
+    targetType: 'image',
+    assetScope: 'Support',
+    scopeKey
+  })
+  holdUploads([localSrc])
+  completeWith(hostedUrl)
+  await upload
+  forgetUploadBySrc(hostedUrl)
+  forgetUploadBySrc(localSrc)
+  expect(getUpload(localSrc)?.status).toBe('done')
+  forgetUpload(localSrc)
+  expect(getUpload(localSrc)).toBeUndefined()
+})
+
 describe('a comment editor', () => {
   const makeEditor = () =>
     new Editor({
@@ -218,6 +239,31 @@ describe('a comment editor', () => {
     await upload
 
     expect(getImageSrcs(editor)).toEqual([hostedUrl])
+    editor.destroy()
+  })
+
+  test('forgets the upload once its hosted link is in the box', async () => {
+    const editor = makeEditor()
+    const upload = editor.storage.fileUpload.onUpload(makeFile(), editor, 'image')
+    await act(async () => {})
+    const [localSrc] = getImageSrcs(editor)
+    completeWith(hostedUrl)
+    await upload
+
+    expect(getUpload(localSrc!)).toBeUndefined()
+    editor.destroy()
+  })
+
+  test('keeps a finished upload whose image already left the box, for the message that took it', async () => {
+    const editor = makeEditor()
+    const upload = editor.storage.fileUpload.onUpload(makeFile(), editor, 'image')
+    await act(async () => {})
+    const [localSrc] = getImageSrcs(editor)
+    editor.commands.clearContent()
+    completeWith(hostedUrl)
+    await upload
+
+    expect(getUpload(localSrc!)).toMatchObject({status: 'done', hostedUrl})
     editor.destroy()
   })
 

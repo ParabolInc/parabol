@@ -76,7 +76,16 @@ afterEach(async () => {
 test('shows the loaded conversation to the viewer', async () => {
   await renderPane('supportThread:open')
   await act(async () =>
-    answer({data: {viewer: {id: viewerId, highestTier: 'starter', supportThread: openThread}}})
+    answer({
+      data: {
+        viewer: {
+          id: viewerId,
+          highestTier: 'starter',
+          picture: 'https://parabol.test/jo.png',
+          supportThread: openThread
+        }
+      }
+    })
   )
   expect(shownPaneViewerId()).toBe(viewerId)
 })
@@ -84,7 +93,16 @@ test('shows the loaded conversation to the viewer', async () => {
 test('a stale id shows That conversation was not found.', async () => {
   await renderPane('supportThread:fromAnOldLink')
   await act(async () =>
-    answer({data: {viewer: {id: viewerId, highestTier: 'starter', supportThread: null}}})
+    answer({
+      data: {
+        viewer: {
+          id: viewerId,
+          highestTier: 'starter',
+          picture: 'https://parabol.test/jo.png',
+          supportThread: null
+        }
+      }
+    })
   )
   expect(shownPaneViewerId()).toBeNull()
   expect(document.body.textContent).toBe('That conversation was not found.')
