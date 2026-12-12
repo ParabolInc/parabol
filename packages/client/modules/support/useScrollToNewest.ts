@@ -19,8 +19,15 @@ const useScrollToNewest = (resetKey: string, followKey: string) => {
       const {scrollTop, scrollHeight, clientHeight} = region
       isAtNewestRef.current = scrollTop + clientHeight >= scrollHeight - NEWEST_SLACK_PX
     }
+    const onContentLoad = () => {
+      if (isAtNewestRef.current) scrollToNewest()
+    }
     region.addEventListener('scroll', onScroll)
-    return () => region.removeEventListener('scroll', onScroll)
+    region.addEventListener('load', onContentLoad, true)
+    return () => {
+      region.removeEventListener('scroll', onScroll)
+      region.removeEventListener('load', onContentLoad, true)
+    }
   }, [resetKey])
   useLayoutEffect(() => {
     if (isAtNewestRef.current) scrollToNewest()
