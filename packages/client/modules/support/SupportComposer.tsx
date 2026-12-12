@@ -3,22 +3,18 @@ import SendCommentButton from '../../components/SendCommentButton'
 import useEventCallback from '../../hooks/useEventCallback'
 import useIsEditing from '../../hooks/useIsEditing'
 import type {CommentAttachmentsConfig} from '../../tiptap/extensions/attachments/getCommentAttachmentExtensions'
-import {getPendingAttachmentInserts} from '../../tiptap/extensions/attachments/uploadCommentAttachmentFiles'
 import getSupportAttachmentHint from './getSupportAttachmentHint'
 import type {HeldSupportSend} from './holdSupportSend'
-import removeFileUploadNodes from './removeFileUploadNodes'
 import SupportAddImageButton from './SupportAddImageButton'
 import SupportAttachFileButton from './SupportAttachFileButton'
 import SupportComposerField from './SupportComposerField'
 import SupportHeldSendStatus from './SupportHeldSendStatus'
-import useComposerAttachmentState from './useComposerAttachmentState'
-import useHeldSupportSend from './useHeldSupportSend'
-import useLockWhileInserting from './useLockWhileInserting'
 import useSupportComposerEditor from './useSupportComposerEditor'
 import useSupportComposerQueue, {
   type SupportComposerQueueOptions,
   type SupportSendTarget
 } from './useSupportComposerQueue'
+import useSupportSendGuard from './useSupportSendGuard'
 
 interface Props {
   placeholder: string
@@ -42,41 +38,34 @@ const SupportComposer = (props: Props) => {
   const {showImageButton = false, sendInPlace, onSendWaitingChange, onAttachmentCountChange} = props
   const sendAs = useEventCallback(
     (sendTarget: SupportSendTarget | undefined, sendHeld: HeldSupportSend | undefined) => {
-      if (!editor || editor.isDestroyed || isSubmitting || isCopyBlockingSend) return
-      const pendingInserts = getPendingAttachmentInserts(editor)
-      if (pendingInserts) {
-        lockUntil(pendingInserts, () => sendAs(sendTarget, sendHeld))
-        return
-      }
-      removeFileUploadNodes(editor)
-      if (editor.isEmpty) return
+      if (isSubmitting) return
+      const sendableEditor = getEditorReadyToSend(() => sendAs(sendTarget, sendHeld))
+      if (!sendableEditor) return
       if (sendHeld) {
         heldSend.hold(sendHeld)
         return
       }
-      if (queueSend(editor, sendTarget)) return
-      const sentContent = JSON.stringify(editor.getJSON())
+      if (queueSend(sendableEditor, sendTarget)) return
+      const sentContent = JSON.stringify(sendableEditor.getJSON())
       const clearEditor = () => {
-        if (JSON.stringify(editor.getJSON()) === sentContent) editor.commands.clearOnSubmit()
+        if (JSON.stringify(sendableEditor.getJSON()) === sentContent) {
+          sendableEditor.commands.clearOnSubmit()
+        }
       }
       onSend?.(sentContent, clearEditor, sendTarget)
     }
   )
   const send = () => {
-    if (isLocked || heldSend.isHolding) return
+    if (isBoxLocked) return
     sendAs(
       sendQueue && {threadId: sendQueue.threadId, isInternal: sendQueue.isInternal},
       sendInPlace
     )
   }
   const {editor, isEmpty} = useSupportComposerEditor(placeholder, send, attachments)
-  const {isLocked, lockUntil} = useLockWhileInserting(editor, onSendWaitingChange)
-  const heldSend = useHeldSupportSend(editor, onSendWaitingChange)
-  const isBoxLocked = isLocked || heldSend.isHolding
+  const {heldSend, attachmentState, isBoxLocked, isCopyBlockingSend, getEditorReadyToSend} =
+    useSupportSendGuard(editor, onSendWaitingChange)
   const queueSend = useSupportComposerQueue(editor, sendQueue)
-  const attachmentState = useComposerAttachmentState(editor)
-  const isCopyBlockingSend =
-    attachmentState.copyingImageCount > 0 || attachmentState.failedCopyCount > 0
   const {attachmentCount} = attachmentState
   useEffect(() => {
     onAttachmentCountChange?.(attachmentCount)
