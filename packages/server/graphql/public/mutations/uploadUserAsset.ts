@@ -13,6 +13,7 @@ import {
 import type AuthToken from '../../../database/types/AuthToken'
 import getFileStoreManager from '../../../fileStorage/getFileStoreManager'
 import getKysely from '../../../postgres/getKysely'
+import SupportThreadId from '../../../support/SupportThreadId'
 import {getUserId, isTeamMember, isUserInOrg} from '../../../utils/authorization'
 import {CipherId} from '../../../utils/CipherId'
 import {compressImage} from '../../../utils/compressImage'
@@ -41,7 +42,10 @@ const getPageIdFromKey = (pageKey: string) => {
   }
 }
 
-export const validateScope = async (
+const UNSAFE_PATH_PATTERN = /[/\\]|\.\./
+const GENERIC_CONTENT_TYPE = 'application/octet-stream'
+
+const getScopeCode = async (
   authToken: AuthToken,
   scope: AssetScopeEnum,
   scopeKey: string,
@@ -49,48 +53,82 @@ export const validateScope = async (
   resourceGrants?: ResourceGrants
 ) => {
   const viewerId = getUserId(authToken)
-  let scopeCode = scopeKey
-  if (scope === 'User' && scopeKey !== viewerId) {
-    throw new GraphQLError('scopeKey must match your viewerId', {extensions: {code: 'FORBIDDEN'}})
-  } else if (scope === 'Team') {
-    if (!isTeamMember(authToken, scopeKey)) {
-      throw new GraphQLError('scopeKey must match one of your teams', {
-        extensions: {code: 'FORBIDDEN'}
-      })
+  switch (scope) {
+    case 'User':
+      if (scopeKey !== viewerId) {
+        throw new GraphQLError('scopeKey must match your viewerId', {
+          extensions: {code: 'FORBIDDEN'}
+        })
+      }
+      return scopeKey
+    case 'Team':
+      if (!isTeamMember(authToken, scopeKey)) {
+        throw new GraphQLError('scopeKey must match one of your teams', {
+          extensions: {code: 'FORBIDDEN'}
+        })
+      }
+      if (resourceGrants && !(await resourceGrants.hasTeam(scopeKey))) {
+        throw new GraphQLError('PAT does not grant access to this team', {
+          extensions: {code: 'FORBIDDEN'}
+        })
+      }
+      return scopeKey
+    case 'Organization': {
+      const inOrg = await isUserInOrg(viewerId, scopeKey, dataLoader)
+      if (!inOrg) {
+        throw new GraphQLError('scopeKey must match one of your organizations', {
+          extensions: {code: 'FORBIDDEN'}
+        })
+      }
+      if (resourceGrants && !(await resourceGrants.hasOrg(scopeKey))) {
+        throw new GraphQLError('PAT does not grant access to this organization', {
+          extensions: {code: 'FORBIDDEN'}
+        })
+      }
+      return scopeKey
     }
-    if (resourceGrants && !(await resourceGrants.hasTeam(scopeKey))) {
-      throw new GraphQLError('PAT does not grant access to this team', {
-        extensions: {code: 'FORBIDDEN'}
-      })
+    case 'Page': {
+      const [pageId, pageCode] = getPageIdFromKey(scopeKey)
+      const pageAccess = await dataLoader
+        .get('pageAccessByPageIdUserId')
+        .load({pageId, userId: viewerId})
+      if (!pageAccess || pageAccess === 'viewer') {
+        throw new GraphQLError('You must be a page commentor or higher to use the page scope', {
+          extensions: {code: 'FORBIDDEN'}
+        })
+      }
+      if (resourceGrants && !(await resourceGrants.hasPage(pageId))) {
+        throw new GraphQLError('PAT does not grant access to this page', {
+          extensions: {code: 'FORBIDDEN'}
+        })
+      }
+      return `${pageCode}`
     }
-  } else if (scope === 'Organization') {
-    const inOrg = await isUserInOrg(viewerId, scopeKey, dataLoader)
-    if (!inOrg) {
-      throw new GraphQLError('scopeKey must match one of your organizations', {
-        extensions: {code: 'FORBIDDEN'}
-      })
+    case 'Support':
+    case 'SupportNote': {
+      const threadId = SupportThreadId.split(scopeKey)
+      const thread =
+        threadId === null ? null : await dataLoader.get('supportThreads').load(threadId)
+      if (threadId === null || !thread) {
+        throw new GraphQLError('Support thread not found', {extensions: {code: 'NOT_FOUND'}})
+      }
+      return String(CipherId.encrypt(threadId))
     }
-    if (resourceGrants && !(await resourceGrants.hasOrg(scopeKey))) {
-      throw new GraphQLError('PAT does not grant access to this organization', {
-        extensions: {code: 'FORBIDDEN'}
-      })
-    }
-  } else if (scope === 'Page') {
-    const [pageId, pageCode] = getPageIdFromKey(scopeKey)
-    scopeCode = `${pageCode}`
-    const pageAccess = await dataLoader
-      .get('pageAccessByPageIdUserId')
-      .load({pageId, userId: viewerId})
-    if (!pageAccess || pageAccess === 'viewer') {
-      throw new GraphQLError('You must be a page commentor or higher to use the page scope', {
-        extensions: {code: 'FORBIDDEN'}
-      })
-    }
-    if (resourceGrants && !(await resourceGrants.hasPage(pageId))) {
-      throw new GraphQLError('PAT does not grant access to this page', {
-        extensions: {code: 'FORBIDDEN'}
-      })
-    }
+    default:
+      throw new GraphQLError('Unknown asset scope', {extensions: {code: 'FORBIDDEN'}})
+  }
+}
+
+export const validateScope = async (
+  authToken: AuthToken,
+  scope: AssetScopeEnum,
+  scopeKey: string,
+  dataLoader: DataLoaderWorker,
+  resourceGrants?: ResourceGrants
+) => {
+  const scopeCode = await getScopeCode(authToken, scope, scopeKey, dataLoader, resourceGrants)
+  if (UNSAFE_PATH_PATTERN.test(scopeCode)) {
+    throw new GraphQLError('Invalid scopeKey', {extensions: {code: 'BAD_USER_INPUT'}})
   }
   return scopeCode
 }
@@ -115,7 +153,9 @@ const uploadUserAsset: MutationResolvers['uploadUserAsset'] = async (
     })
   }
 
-  const contentType = file.type
+  const isSupportScope = scope === 'Support' || scope === 'SupportNote'
+  const contentType =
+    file.type || (isSupportScope ? mime.lookup(file.name) || GENERIC_CONTENT_TYPE : '')
   const buffer = Buffer.from<ArrayBufferLike>(await file.arrayBuffer())
   const ext = mime.extension(contentType)
   if (!ext) {
@@ -123,9 +163,12 @@ const uploadUserAsset: MutationResolvers['uploadUserAsset'] = async (
       extensions: {code: 'BAD_USER_INPUT'}
     })
   }
-  const mimeError = checkFileMimeType(new Uint8Array(buffer), contentType)
+  const mimeError =
+    isSupportScope && contentType === GENERIC_CONTENT_TYPE
+      ? undefined
+      : checkFileMimeType(new Uint8Array(buffer), contentType)
   if (mimeError) throw new GraphQLError(mimeError, {extensions: {code: 'BAD_USER_INPUT'}})
-  const isImage = file.type.includes('image')
+  const isImage = contentType.includes('image')
   let fileBuffer = buffer
   let fileExtension = ext
   if (isImage) {
@@ -155,7 +198,7 @@ const uploadUserAsset: MutationResolvers['uploadUserAsset'] = async (
   return {
     url,
     name: file.name || hashName,
-    type: file.type || '',
+    type: contentType,
     size: fileBuffer.byteLength
   }
 }
