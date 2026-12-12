@@ -134,6 +134,7 @@ jest.mock('../HistoryList', () => ({
     </>
   )
 }))
+jest.mock('../../pane/usePreloadPaneNeighbours', () => ({__esModule: true, default: jest.fn()}))
 jest.mock('../../pane/NotificationDetailPaneRoot', () => ({
   __esModule: true,
   default: ({notificationId, burst}: {notificationId: string; burst: NotificationBurst | null}) => (

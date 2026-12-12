@@ -145,6 +145,7 @@ jest.mock('../../../ui/Avatar/AvatarImage', () => ({
   AvatarImage: ({src, alt}: {src?: string; alt?: string}) =>
     jest.requireActual('react').createElement('img', {src, alt})
 }))
+jest.mock('../pane/usePreloadPaneNeighbours', () => ({__esModule: true, default: jest.fn()}))
 jest.mock('../pane/NotificationDetailPaneRoot', () => ({
   __esModule: true,
   default: (props: {notificationId: string; burst: NotificationBurst | null}) => (
