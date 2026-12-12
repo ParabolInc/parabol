@@ -222,6 +222,14 @@ const subscription = graphql`
       AddSupportMessagePayload {
         ...useAddSupportMessageMutation_notification @relay(mask: false)
       }
+      UpdateSupportMessagePayload {
+        thread {
+          id
+        }
+        message {
+          id
+        }
+      }
       SetSupportThreadStatusPayload {
         ...useSetSupportThreadStatusMutation_notification @relay(mask: false)
       }

@@ -5,6 +5,7 @@ type SupportSubscriptionPayload {
   fieldName: String!
   CreateSupportThreadPayload: CreateSupportThreadPayload
   AddSupportMessagePayload: AddSupportMessagePayload
+  UpdateSupportMessagePayload: UpdateSupportMessagePayload
   SetSupportThreadStatusPayload: SetSupportThreadStatusPayload
   AddSupportThreadMemberPayload: AddSupportThreadMemberPayload
   SetSupportTypingPayload: SetSupportTypingPayload

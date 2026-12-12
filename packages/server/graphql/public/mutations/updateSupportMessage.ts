@@ -5,25 +5,26 @@ import getKysely from '../../../postgres/getKysely'
 import getSupportThreadSubject from '../../../support/getSupportThreadSubject'
 import {SUPPORT_PLAINTEXT_CONTENT_LIMIT} from '../../../support/insertSupportMessage'
 import parseSupportMessageContent from '../../../support/parseSupportMessageContent'
+import publishSupportThreadEvent from '../../../support/publishSupportThreadEvent'
 import SupportMessageId from '../../../support/SupportMessageId'
 import type {MutationResolvers} from '../resolverTypes'
 
 const updateSupportMessage: MutationResolvers['updateSupportMessage'] = async (
   _source,
   {messageId: messageCode, content},
-  {dataLoader}
+  {dataLoader, socketId: mutatorId}
 ) => {
   const messageId = SupportMessageId.split(messageCode)
   if (messageId === null) {
     throw new GraphQLError('Support message not found', {extensions: {code: 'NOT_FOUND'}})
   }
-  const parsed = parseSupportMessageContent(content)
+  const parsedMessage = parseSupportMessageContent(content)
   const message = await dataLoader.get('supportMessages').loadNonNull(messageId)
   const {threadId} = message
-  const data = {threadId, messageId}
-  if (isEqualWhenSerialized(parsed.content, message.content)) return data
+  const payloadSource = {threadId, messageId}
+  if (isEqualWhenSerialized(parsedMessage.content, message.content)) return payloadSource
 
-  const plaintextContent = parsed.plaintextContent.slice(0, SUPPORT_PLAINTEXT_CONTENT_LIMIT)
+  const plaintextContent = parsedMessage.plaintextContent.slice(0, SUPPORT_PLAINTEXT_CONTENT_LIMIT)
   const threadMessages = await dataLoader.get('supportMessagesByThreadId').load(threadId)
   const isFirstMessage = threadMessages[0]?.id === messageId
   await getKysely()
@@ -31,7 +32,7 @@ const updateSupportMessage: MutationResolvers['updateSupportMessage'] = async (
     .execute(async (trx) => {
       await trx
         .updateTable('SupportMessage')
-        .set({content: parsed.content, plaintextContent, editedAt: sql<Date>`now()`})
+        .set({content: parsedMessage.content, plaintextContent, editedAt: sql<Date>`now()`})
         .where('id', '=', messageId)
         .execute()
       if (isFirstMessage) {
@@ -43,7 +44,12 @@ const updateSupportMessage: MutationResolvers['updateSupportMessage'] = async (
       }
     })
   dataLoader.clearAll(['supportThreads', 'supportMessages'])
-  return data
+  await publishSupportThreadEvent('UpdateSupportMessagePayload', payloadSource, {
+    isStaffOnly: message.isInternal,
+    dataLoader,
+    subOptions: {mutatorId, operationId: dataLoader.share()}
+  })
+  return payloadSource
 }
 
 export default updateSupportMessage
