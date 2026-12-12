@@ -119,7 +119,11 @@ export const onUploadTipTapFile =
       })
       if (upload.status === 'done' && upload.hostedUrl) {
         if (setHostedSrc(editor, nodeType, localSrc, upload.hostedUrl)) forgetUploadBySrc(localSrc)
-      } else if (upload.status === 'failed' && removeUploadNode(editor, nodeType, localSrc)) {
+      } else if (
+        upload.status === 'failed' &&
+        editor.isEditable &&
+        removeUploadNode(editor, nodeType, localSrc)
+      ) {
         forgetUploadBySrc(localSrc)
         snackUploadError(atmosphere, upload.errorMessage ?? 'Upload failed')
       }

@@ -2,8 +2,11 @@ import '../../../../tiptap/extensions/__tests__/installHappyDom'
 import * as RadixTooltip from '@radix-ui/react-tooltip'
 import type {Editor} from '@tiptap/core'
 import {act, useState} from 'react'
+import {commitMutation as commitMutationReal} from 'react-relay'
+import type Atmosphere from '../../../../Atmosphere'
 import type {SupportStartOrg} from '../../../../hooks/useSupportStartOrgs'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
+import {getUpload, startUpload} from '../../../../tiptap/extensions/fileUpload/uploadRegistry'
 import sleep from '../../../../utils/sleep'
 import setUpPaneInRouter from '../../pane/__tests__/setUpPaneInRouter'
 import SupportNewThreadPane from '../SupportNewThreadPane'
@@ -21,6 +24,11 @@ jest.mock('../../../../hooks/useAtmosphere', () => ({
   __esModule: true,
   default: () => ({eventEmitter: {emit: jest.fn()}})
 }))
+jest.mock('react-relay', () => ({
+  ...jest.requireActual('react-relay'),
+  commitMutation: jest.fn(() => ({dispose: () => {}}))
+}))
+jest.mock('../../../../hooks/useSignInAndReturn', () => ({useSignInAndReturn: () => () => {}}))
 jest.mock('../../../../hooks/useBreakpoint', () => ({__esModule: true, default: () => true}))
 jest.mock('../../../../mutations/useCreateSupportThreadMutation', () => ({
   __esModule: true,
@@ -50,11 +58,15 @@ afterEach(() => {
 })
 
 let changeStartOrgs: (startOrgs: SupportStartOrg[]) => void
+let leavePane: () => void
 
 const ChangingStartOrgs = ({initialStartOrgs}: {initialStartOrgs: SupportStartOrg[]}) => {
   const [startOrgs, setStartOrgs] = useState(initialStartOrgs)
+  const [isShown, setIsShown] = useState(true)
   changeStartOrgs = setStartOrgs
-  return <SupportNewThreadPane startOrgs={startOrgs} />
+  leavePane = () => setIsShown(false)
+  if (!isShown) return null
+  return <SupportNewThreadPane startOrgs={startOrgs} viewerId='user-1' highestTier='starter' />
 }
 
 const renderNewThreadPane = (
@@ -208,7 +220,9 @@ test('sending clears the other selections from the URL', async () => {
 })
 
 test('a failed create keeps the draft and stays on the new conversation', async () => {
-  mockCreateThread.execute.mockImplementation(() => undefined)
+  mockCreateThread.execute.mockImplementation(
+    (_config: unknown, handlers: {onFailure: () => void}) => handlers.onFailure()
+  )
   const router = await renderNewThreadPane([acme])
   await typeAndSend('Hello')
   expect(editorElement().editor.isEmpty).toBe(false)
@@ -246,4 +260,242 @@ test('a create that finishes after the person moved on leaves them where they ar
   await act(async () => finishCreate(createdThreadId))
   expect(router.state.location.search).toEqual({notification: 'n1'})
   expect(router.history.length).toBe(2)
+})
+
+describe('attachments in a new conversation', () => {
+  const commitMutation = jest.mocked(commitMutationReal)
+  const atmosphere = {} as Atmosphere
+  const draftFolder = 'https://parabol.test/assets/User/user-1/assets'
+  const uploadCommits = () =>
+    commitMutation.mock.calls
+      .map(([, config]) => config as unknown as {mutation: {params: {name: string}}})
+      .filter(({mutation}) => mutation.params.name === 'useUploadUserAssetMutation') as unknown as {
+      variables: {scope: string; scopeKey: string}
+      onCompleted: (response: unknown, errors: unknown) => void
+    }[]
+  let uploadCount = 0
+  const beginUpload = (name = 'screenshot.png') => {
+    const localSrc = `blob:https://parabol.test/new-thread-${++uploadCount}`
+    const file = new File(['png'], name, {type: 'image/png'})
+    startUpload(atmosphere, {
+      localSrc,
+      file,
+      targetType: 'image',
+      assetScope: 'User',
+      scopeKey: 'user-1'
+    })
+    const uploadCommit = uploadCommits().at(-1)!
+    return {
+      localSrc,
+      hostedSrc: `${draftFolder}/${name}.avif`,
+      finish: () =>
+        act(async () =>
+          uploadCommits()
+            .at(-1)!
+            .onCompleted({uploadUserAsset: {url: `${draftFolder}/${name}.avif`}}, null)
+        ),
+      refuse: () => act(async () => uploadCommit.onCompleted(null, [{message: 'Upload failed'}]))
+    }
+  }
+  const paragraph = (text: string) => ({type: 'paragraph', content: [{type: 'text', text}]})
+  const image = (src: string) => ({type: 'imageBlock', attrs: {src}})
+  const setDraft = (content: object[]) =>
+    act(async () => {
+      editorElement().editor.commands.setContent({type: 'doc', content})
+    })
+  const pressEnter = () =>
+    act(async () => {
+      editorElement().editor.commands.focus('end')
+      editorElement().dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}))
+      await sleep(10)
+    })
+  const sendButton = () =>
+    container.querySelector<HTMLButtonElement>('button[aria-label="Send comment"]')!
+  const findButton = (label: string) =>
+    Array.from(container.querySelectorAll('button')).find(({textContent}) => textContent === label)
+  const clickButton = (label: string) =>
+    act(async () => {
+      findButton(label)!.click()
+      await sleep(10)
+    })
+  const sentContent = (callIndex = 0) =>
+    JSON.parse(mockCreateThread.execute.mock.calls[callIndex]![0].variables.content)
+  const imageSrcs = () => {
+    const srcs: string[] = []
+    editorElement().editor.state.doc.descendants((node) => {
+      if (node.type.name === 'imageBlock') srcs.push(node.attrs.src)
+    })
+    return srcs
+  }
+  const failedLine = () => container.querySelector('[role="alert"]')
+
+  beforeEach(() => {
+    commitMutation.mockClear()
+  })
+
+  test('the box offers Add an image, then Attach a file, then Send, and uploads to the sender’s own folder', async () => {
+    await renderNewThreadPane([acme])
+    const labels = Array.from(
+      editorElement().parentElement!.parentElement!.querySelectorAll('button'),
+      (button) => button.getAttribute('aria-label')
+    )
+    expect(labels).toEqual(['Add an image', 'Attach a file', 'Send comment'])
+    const {assetScope, scopeKey} = editorElement().editor.storage.fileUpload
+    expect({assetScope, scopeKey}).toEqual({assetScope: 'User', scopeKey: 'user-1'})
+  })
+
+  test('Send while an image uploads waits in place, then starts the conversation with the hosted image', async () => {
+    const router = await renderNewThreadPane([acme])
+    const screenshot = beginUpload()
+    await setDraft([paragraph('The export button is grey'), image(screenshot.localSrc)])
+    expect(container.textContent).toContain('Uploading 1 image · You can send now')
+    await pressEnter()
+    await pressEnter()
+    await act(async () => sendButton().click())
+    expect(mockCreateThread.execute).not.toHaveBeenCalled()
+    expect(editorElement().editor.isEditable).toBe(false)
+    expect(editorElement().editor.getText()).toContain('The export button is grey')
+    expect(sendButton().disabled).toBe(true)
+    expect(container.textContent).toContain('Starts when the image finishes uploading')
+    expect(container.textContent).not.toContain('You can send now')
+    await screenshot.finish()
+    expect(mockCreateThread.execute).toHaveBeenCalledTimes(1)
+    const content = sentContent()
+    expect(JSON.stringify(content)).not.toContain('blob:')
+    expect(content.content).toContainEqual(
+      expect.objectContaining({
+        type: 'imageBlock',
+        attrs: expect.objectContaining({src: screenshot.hostedSrc})
+      })
+    )
+    expect(router.state.location.search).toEqual({supportThread: createdThreadId})
+    expect(editorElement().editor.isEmpty).toBe(true)
+    expect(editorElement().editor.isEditable).toBe(true)
+    expect(getUpload(screenshot.localSrc)).toBeUndefined()
+  })
+
+  test('a file still uploading at Send is waited for too', async () => {
+    await renderNewThreadPane([acme])
+    const logs = beginUpload('logs.png')
+    await setDraft([
+      paragraph('Logs attached'),
+      {
+        type: 'fileBlock',
+        attrs: {src: logs.localSrc, name: 'logs.zip', size: 3, fileType: 'application/zip'}
+      }
+    ])
+    await pressEnter()
+    expect(container.textContent).toContain('Starts when the file finishes uploading')
+    expect(mockCreateThread.execute).not.toHaveBeenCalled()
+    await logs.finish()
+    expect(mockCreateThread.execute).toHaveBeenCalledTimes(1)
+  })
+
+  test('a failed upload after Send says so with Try again and Post without it, and nothing starts until one is chosen', async () => {
+    await renderNewThreadPane([acme])
+    const screenshot = beginUpload()
+    await setDraft([paragraph('The export button is grey'), image(screenshot.localSrc)])
+    await pressEnter()
+    await screenshot.refuse()
+    expect(failedLine()!.textContent).toContain("Not posted: the image didn't upload")
+    expect(findButton('Try again')).toBeDefined()
+    expect(findButton('Post without it')).toBeDefined()
+    expect(findButton('Discard')).toBeUndefined()
+    expect(imageSrcs()).toEqual([screenshot.localSrc])
+    expect(mockCreateThread.execute).not.toHaveBeenCalled()
+    await clickButton('Post without it')
+    expect(mockCreateThread.execute).toHaveBeenCalledTimes(1)
+    const content = JSON.stringify(sentContent())
+    expect(content).toContain('The export button is grey')
+    expect(content).not.toContain('imageBlock')
+    expect(getUpload(screenshot.localSrc)).toBeUndefined()
+  })
+
+  test('Try again uploads the image again, then starts the conversation once', async () => {
+    await renderNewThreadPane([acme])
+    const screenshot = beginUpload()
+    await setDraft([paragraph('The export button is grey'), image(screenshot.localSrc)])
+    await pressEnter()
+    await screenshot.refuse()
+    await clickButton('Try again')
+    expect(uploadCommits()).toHaveLength(2)
+    expect(failedLine()).toBeNull()
+    expect(container.textContent).toContain('Starts when the image finishes uploading')
+    expect(mockCreateThread.execute).not.toHaveBeenCalled()
+    await screenshot.finish()
+    expect(mockCreateThread.execute).toHaveBeenCalledTimes(1)
+    expect(JSON.stringify(sentContent())).toContain(screenshot.hostedSrc)
+  })
+
+  test('when the image was the whole draft, Discard replaces Post without it and empties the box', async () => {
+    await renderNewThreadPane([acme])
+    const screenshot = beginUpload()
+    await setDraft([image(screenshot.localSrc)])
+    await pressEnter()
+    await screenshot.refuse()
+    expect(findButton('Discard')).toBeDefined()
+    expect(findButton('Post without it')).toBeUndefined()
+    await clickButton('Discard')
+    expect(editorElement().editor.isEmpty).toBe(true)
+    expect(editorElement().editor.isEditable).toBe(true)
+    expect(failedLine()).toBeNull()
+    expect(getUpload(screenshot.localSrc)).toBeUndefined()
+    expect(mockCreateThread.execute).not.toHaveBeenCalled()
+  })
+
+  test('a refused start gives the draft back, editable, with the hosted image', async () => {
+    mockCreateThread.execute.mockImplementation(
+      (_config: unknown, handlers: {onFailure: () => void}) => handlers.onFailure()
+    )
+    const router = await renderNewThreadPane([acme])
+    const screenshot = beginUpload()
+    await setDraft([paragraph('The export button is grey'), image(screenshot.localSrc)])
+    await pressEnter()
+    await screenshot.finish()
+    expect(mockCreateThread.execute).toHaveBeenCalledTimes(1)
+    expect(editorElement().editor.isEditable).toBe(true)
+    expect(editorElement().editor.getText()).toContain('The export button is grey')
+    expect(imageSrcs()).toEqual([screenshot.hostedSrc])
+    expect(getUpload(screenshot.localSrc)).toBeUndefined()
+    expect(router.state.location.search).toEqual({supportThread: 'new'})
+  })
+
+  test('the browser asks before leaving while the conversation waits to start, and not after', async () => {
+    await renderNewThreadPane([acme])
+    const screenshot = beginUpload()
+    await setDraft([paragraph('Hello'), image(screenshot.localSrc)])
+    await pressEnter()
+    const whileWaiting = new Event('beforeunload', {cancelable: true})
+    window.dispatchEvent(whileWaiting)
+    expect(whileWaiting.defaultPrevented).toBe(true)
+    await screenshot.finish()
+    const afterStart = new Event('beforeunload', {cancelable: true})
+    window.dispatchEvent(afterStart)
+    expect(afterStart.defaultPrevented).toBe(false)
+  })
+
+  test('the organization shown at Send is the one asked, and its picker is off while the box waits', async () => {
+    await renderNewThreadPane([acme, globex])
+    await pickOrg('Globex')
+    const screenshot = beginUpload()
+    await setDraft([paragraph('Which plan?'), image(screenshot.localSrc)])
+    await pressEnter()
+    expect(orgPicker()!.disabled).toBe(true)
+    await screenshot.finish()
+    expect(mockCreateThread.execute.mock.calls[0]![0].variables.orgId).toBe('org-globex')
+  })
+
+  test('leaving the new conversation while it waits starts nothing and forgets the upload', async () => {
+    await renderNewThreadPane([acme])
+    const screenshot = beginUpload()
+    await setDraft([paragraph('Hello'), image(screenshot.localSrc)])
+    await pressEnter()
+    await act(async () => leavePane())
+    await screenshot.finish()
+    expect(mockCreateThread.execute).not.toHaveBeenCalled()
+    expect(getUpload(screenshot.localSrc)).toBeUndefined()
+    const afterLeaving = new Event('beforeunload', {cancelable: true})
+    window.dispatchEvent(afterLeaving)
+    expect(afterLeaving.defaultPrevented).toBe(false)
+  })
 })

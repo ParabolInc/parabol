@@ -67,6 +67,7 @@ const mutation = graphql`
 
 type Handlers = {
   onSuccess?: (threadId: string) => void
+  onFailure?: () => void
 }
 
 const useCreateSupportThreadMutation = () => {
@@ -76,7 +77,10 @@ const useCreateSupportThreadMutation = () => {
     config: UseMutationConfig<TCreateSupportThreadMutation>,
     handlers?: Handlers
   ) => {
-    const showError = snackOnError(atmosphere, 'createSupportThreadError')
+    const showError = (error: {message: string}) => {
+      snackOnError(atmosphere, 'createSupportThreadError')(error)
+      handlers?.onFailure?.()
+    }
     return commit({
       updater: (store) => {
         const thread = store.getRootField('createSupportThread')?.getLinkedRecord('thread')

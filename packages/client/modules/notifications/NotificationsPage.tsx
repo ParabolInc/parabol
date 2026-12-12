@@ -28,6 +28,8 @@ const NotificationsPage = ({viewerRef, readAfter}: Props) => {
   const viewer = useFragment(
     graphql`
       fragment NotificationsPage_viewer on User {
+        id
+        highestTier
         ...useInboxNotifications_viewer
         ...useInboxWhatsNew_viewer
         ...useInboxSupportThreads_viewer
@@ -82,6 +84,8 @@ const NotificationsPage = ({viewerRef, readAfter}: Props) => {
           selectedBurst={selectedBurst}
           leftTeamNotificationIds={leftTeamNotificationIds}
           startOrgs={startOrgs}
+          viewerId={viewer.id}
+          highestTier={viewer.highestTier}
         />
       </NotificationsDetailColumn>
     </div>

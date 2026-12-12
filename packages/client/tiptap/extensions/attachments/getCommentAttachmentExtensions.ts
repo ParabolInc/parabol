@@ -111,7 +111,7 @@ export const getCommentAttachmentExtensions = (
 ): Extensions => {
   const {assetScope, scopeKey, highestTier, acceptsFiles} = config
   return [
-    ImageBlock.configure({compact: true, expandButton: false}),
+    ImageBlock.configure({compact: true, expandButton: false, isInComposer: isEditable}),
     FileBlock,
     FileUpload.configure({atmosphere, assetScope, scopeKey, highestTier}),
     ...(isEditable

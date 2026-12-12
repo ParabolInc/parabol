@@ -33,7 +33,7 @@ export const ImageBlockView = (props: NodeViewProps) => {
   const imageWrapperRef = useRef<HTMLDivElement>(null)
   const {attrs} = node
   const {src, align, height, width, isFullWidth: wasSavedFullWidth} = attrs as ImageBlockAttrs
-  const {compact} = editor.storage.imageBlock
+  const {compact, isInComposer} = editor.storage.imageBlock
   const isFullWidth = wasSavedFullWidth && !compact
   const isFixedSize = !isFullWidth && !compact
   const alignClass =
@@ -145,7 +145,7 @@ export const ImageBlockView = (props: NodeViewProps) => {
               'block data-uploading:animate-shimmer data-uploading:[mask:linear-gradient(-60deg,#000_30%,#0005,#000_70%)_right/350%_100%]',
               !editor.isEditable && 'cursor-zoom-in',
               compact && 'ring-1 ring-hairline',
-              compact && (editor.isEditable ? 'max-h-[140px]' : 'max-h-[240px]')
+              compact && (editor.isEditable || isInComposer ? 'max-h-[140px]' : 'max-h-[240px]')
             )}
             src={src}
             alt=''

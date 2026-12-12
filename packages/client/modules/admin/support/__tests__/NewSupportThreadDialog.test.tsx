@@ -97,8 +97,10 @@ const createdThread = {
 
 let root: Root
 let container: HTMLElement
+let uploadReplies: Array<(response: GraphQLResponse) => void> = []
 
 beforeEach(() => {
+  uploadReplies = []
   jest.useFakeTimers({doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate']})
   container = document.createElement('div')
   document.body.appendChild(container)
@@ -129,7 +131,9 @@ const renderDialog = (
   const fetchFn = jest.fn(async ({name}: RequestParameters, _variables: Variables) => {
     if (name === 'NewSupportThreadOrgSearchQuery') return getSearchResponse()
     if (name === 'NewSupportThreadOrgPreviewQuery') return {data: acmePreview(billingLeaders)}
-    if (name === 'useUploadUserAssetMutation') return new Promise<GraphQLResponse>(() => {})
+    if (name === 'useUploadUserAssetMutation') {
+      return new Promise<GraphQLResponse>((resolve) => uploadReplies.push(resolve))
+    }
     return sendResults.shift()!()
   })
   const environment = new Environment({
@@ -307,4 +311,94 @@ test('a file picked in the dialog uploads to the staff member’s own folder and
     expect.objectContaining({scope: 'User', scopeKey: 'viewer'})
   ])
   expect(document.body.textContent).toContain('Uploading 1 file · You can send now')
+})
+
+const settleUploads = async () => {
+  for (let tick = 0; tick < 5; tick++) {
+    await act(() => new Promise((resolve) => setImmediate(resolve)))
+  }
+}
+const pickFile = async (file: File) => {
+  const input = document.body.querySelector<HTMLInputElement>('input[type="file"]')!
+  Object.defineProperty(input, 'files', {value: [file], configurable: true})
+  await act(async () => {
+    input.dispatchEvent(new Event('change', {bubbles: true}))
+  })
+  await settleUploads()
+}
+const replyToUpload = async (response: GraphQLResponse) => {
+  await act(async () => uploadReplies.shift()!(response))
+  await settleUploads()
+}
+const hostedLogsSrc = 'https://parabol.test/assets/User/viewer/assets/logs.zip'
+const createCalls = (fetchFn: jest.Mock) =>
+  fetchFn.mock.calls.filter(([{name}]) => name === 'useCreateSupportThreadMutation')
+const failedLine = () => document.body.querySelector('[role="alert"]')
+const logsZip = () => new File(['zip'], 'logs.zip', {type: 'application/zip'})
+
+test('Send while a file uploads waits in place, then starts the thread with the file from the staff member’s folder', async () => {
+  const {fetchFn, onClose} = renderDialog([['ana', 'Ana']], [() => ({data: createdThread})])
+  await searchFor('acme')
+  await pickAcme()
+  act(() => editor().commands.insertContent('Your invoice'))
+  await pickFile(logsZip())
+  await act(async () => findButton('Send').click())
+  await act(async () => findButton('Send').click())
+  expect(findButton('Send').disabled).toBe(true)
+  expect(editor().isEditable).toBe(false)
+  expect(document.body.textContent).toContain('Starts when the file finishes uploading')
+  expect(document.body.textContent).not.toContain('You can send now')
+  expect(createCalls(fetchFn)).toHaveLength(0)
+  await replyToUpload({data: {uploadUserAsset: {url: hostedLogsSrc}}})
+  expect(createCalls(fetchFn)).toHaveLength(1)
+  const sentContent = createCalls(fetchFn)[0]![1].content as string
+  expect(sentContent).toContain(hostedLogsSrc)
+  expect(sentContent).toContain('Your invoice')
+  expect(sentContent).not.toContain('blob:')
+  expect(onClose).toHaveBeenCalledTimes(1)
+  expect(mockNavigate).toHaveBeenCalledWith({
+    to: '/admin/support/$threadId',
+    params: {threadId: newThreadId},
+    search: true
+  })
+  expect(editor().isEmpty).toBe(true)
+  expect(editor().isEditable).toBe(true)
+})
+
+test('a failed upload in the dialog says so with Try again and Post without it, and Cancel still closes', async () => {
+  const {fetchFn, onClose} = renderDialog([['ana', 'Ana']], [])
+  await searchFor('acme')
+  await pickAcme()
+  act(() => editor().commands.insertContent('Your invoice'))
+  await pickFile(logsZip())
+  await act(async () => findButton('Send').click())
+  await replyToUpload({errors: [{name: 'GraphQLError', message: 'Upload failed'}]})
+  expect(failedLine()!.textContent).toContain("Not posted: the file didn't upload")
+  expect(findButton('Try again')).toBeDefined()
+  expect(findButton('Post without it')).toBeDefined()
+  expect(createCalls(fetchFn)).toHaveLength(0)
+  expect(document.body.querySelector('.ProseMirror')!.textContent).toContain('logs.zip')
+  expect(mockEmit).not.toHaveBeenCalledWith('addSnackbar', expect.anything())
+  expect(findButton('Cancel').disabled).toBe(false)
+  await act(async () => findButton('Cancel').click())
+  expect(onClose).toHaveBeenCalledTimes(1)
+  expect(failedLine()).toBeNull()
+  expect(editor().isEditable).toBe(true)
+  expect(editor().getText()).toContain('Your invoice')
+  expect(createCalls(fetchFn)).toHaveLength(0)
+})
+
+test('a file that was the whole message offers Discard after a failed upload', async () => {
+  const {fetchFn} = renderDialog([['ana', 'Ana']], [])
+  await searchFor('acme')
+  await pickAcme()
+  await pickFile(logsZip())
+  await act(async () => findButton('Send').click())
+  await replyToUpload({errors: [{name: 'GraphQLError', message: 'Upload failed'}]})
+  expect(findButton('Discard')).toBeDefined()
+  expect(findButton('Post without it')).toBeUndefined()
+  await act(async () => findButton('Discard').click())
+  expect(editor().isEmpty).toBe(true)
+  expect(failedLine()).toBeNull()
+  expect(createCalls(fetchFn)).toHaveLength(0)
 })
