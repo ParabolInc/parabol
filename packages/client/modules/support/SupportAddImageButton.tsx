@@ -14,9 +14,10 @@ const LABEL = 'Add an image'
 
 interface Props {
   editor: Editor
+  disabled?: boolean
 }
 
-const SupportAddImageButton = ({editor}: Props) => {
+const SupportAddImageButton = ({editor, disabled = false}: Props) => {
   const [isOpen, setIsOpen] = useState(false)
   const onOpenChange = (willOpen: boolean) => {
     if (willOpen) moveSelectionPastAttachment(editor)
@@ -46,6 +47,7 @@ const SupportAddImageButton = ({editor}: Props) => {
               variant='flat'
               shape='icon'
               aria-label={LABEL}
+              disabled={disabled}
               className='my-2 size-8 text-fg-secondary'
             >
               <ImageIcon className='size-5' />

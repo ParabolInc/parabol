@@ -391,4 +391,50 @@ describe('a message that waits for its image', () => {
     expect(noteTab.disabled).toBe(false)
     expect(editor.isEditable).toBe(true)
   })
+
+  test('a note refused while a reply waits for its image stays Not posted, and the reply posts as sent', async () => {
+    const {editor, type, pressEnter} = renderReplyBox(neverAnswer)
+    clickButton('Internal note')
+    const noteImage = beginUpload()
+    type('Card expired, do not refund')
+    await act(async () => {
+      editor.commands.insertContent({type: 'imageBlock', attrs: {src: noteImage.localSrc}})
+    })
+    await act(async () => pressEnter())
+    clickButton('Reply')
+    const replyImage = beginUpload()
+    let landImage = () => {}
+    editor.storage.fileUpload.onUpload = async (_file, uploadEditor, _targetType, pos) => {
+      await new Promise<void>((resolve) => {
+        landImage = resolve
+      })
+      uploadEditor.commands.setImageBlock({src: replyImage.localSrc, pos})
+      await new Promise(() => {})
+    }
+    uploadCommentAttachmentFiles(
+      editor,
+      [new File(['png'], 'shot.png', {type: 'image/png'})],
+      false
+    )
+    await act(async () => pressEnter())
+    await noteImage.finish()
+    const [sentNote] = queuedCommits('useAddSupportMessageMutation')
+    expect(sentNote!.variables.isInternal).toBe(true)
+    await act(async () => sentNote!.onCompleted(null, [{message: 'This message is too long'}]))
+    const [refusedNote] = getPendingMessages('t')
+    expect(refusedNote!.status).toBe('sendFailed')
+    expect(editor.getText()).not.toContain('Card expired')
+    expect(panelLabel()).toBe('Reply')
+    await act(async () => landImage())
+    act(() => discardPendingMessage(refusedNote!.id))
+    await replyImage.finish()
+    const sentReply = queuedCommits('useAddSupportMessageMutation')[1]!
+    expect(sentReply.variables.isInternal).toBe(false)
+    const replyContent = JSON.parse(sentReply.variables.content)
+    expect(JSON.stringify(replyContent)).not.toContain('Card expired')
+    expect(replyContent.content).toContainEqual({
+      type: 'imageBlock',
+      attrs: expect.objectContaining({src: hostedSrc})
+    })
+  })
 })

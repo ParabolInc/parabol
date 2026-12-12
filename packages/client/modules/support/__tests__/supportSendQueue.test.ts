@@ -295,9 +295,9 @@ test('discarding a failed message lets the next one post', () => {
 
 test('a send failure with an empty box puts the draft back', () => {
   const threadId = nextThreadId()
-  const restore = jest.fn()
+  const restore = jest.fn(() => true)
   const unregister = registerSupportDraftBox(threadId, {
-    isEmpty: () => true,
+    canTakeDraft: () => true,
     canWriteNotes: false,
     restore,
     focus: jest.fn()
@@ -323,9 +323,9 @@ test('a send failure with an empty box puts the draft back', () => {
 
 test('a send failure with a draft in the box keeps the row, Not posted', () => {
   const threadId = nextThreadId()
-  const restore = jest.fn()
+  const restore = jest.fn(() => true)
   const unregister = registerSupportDraftBox(threadId, {
-    isEmpty: () => false,
+    canTakeDraft: () => false,
     canWriteNotes: false,
     restore,
     focus: jest.fn()
@@ -341,9 +341,9 @@ test('a send failure with a draft in the box keeps the row, Not posted', () => {
 
 test('a failed internal note is not put in a box that cannot write notes', () => {
   const threadId = nextThreadId()
-  const restore = jest.fn()
+  const restore = jest.fn(() => true)
   const unregister = registerSupportDraftBox(threadId, {
-    isEmpty: () => true,
+    canTakeDraft: () => true,
     canWriteNotes: false,
     restore,
     focus: jest.fn()
@@ -357,9 +357,9 @@ test('a failed internal note is not put in a box that cannot write notes', () =>
 
 test('a failed internal note goes back in a box that can write notes', () => {
   const threadId = nextThreadId()
-  const restore = jest.fn()
+  const restore = jest.fn(() => true)
   const unregister = registerSupportDraftBox(threadId, {
-    isEmpty: () => true,
+    canTakeDraft: () => true,
     canWriteNotes: true,
     restore,
     focus: jest.fn()

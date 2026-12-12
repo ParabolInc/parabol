@@ -557,6 +557,36 @@ describe('sending through the queue', () => {
     })
   })
 
+  test('while a send waits for an image to land, a drop and the image button do nothing', async () => {
+    const {editor, pressEnter} = renderComposer({
+      attachments: ATTACHMENTS,
+      showImageButton: true,
+      sendQueue
+    })
+    const onUpload = jest.fn(async () => {
+      await new Promise(() => {})
+    })
+    editor.storage.fileUpload.onUpload = onUpload
+    const imageButton = () =>
+      container.querySelector<HTMLButtonElement>('button[aria-label="Add an image"]')!
+    expect(imageButton().disabled).toBe(false)
+    uploadCommentAttachmentFiles(editor, [new File(['png'], 'one.png', {type: 'image/png'})], false)
+    await pressEnter()
+    expect(imageButton().disabled).toBe(true)
+    const dropEvent = new Event('drop', {bubbles: true, cancelable: true})
+    Object.defineProperty(dropEvent, 'dataTransfer', {
+      value: {
+        files: [new File(['png'], 'two.png', {type: 'image/png'})],
+        types: ['Files'],
+        items: []
+      }
+    })
+    await act(async () => {
+      container.querySelector('.ProseMirror')!.parentElement!.dispatchEvent(dropEvent)
+    })
+    expect(onUpload).toHaveBeenCalledTimes(1)
+  })
+
   test('a refused send puts the draft back in the empty box', async () => {
     const {editor, pressEnter} = renderComposer({attachments: ATTACHMENTS, sendQueue})
     const screenshot = beginUpload()

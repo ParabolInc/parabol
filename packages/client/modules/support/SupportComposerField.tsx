@@ -9,19 +9,22 @@ interface Props {
   editor: Editor
   label?: string
   attachments?: CommentAttachmentsConfig
+  isLocked?: boolean
   children?: ReactNode
 }
 
 const getDraggedImageCount = ({items}: DataTransfer) =>
   Array.from(items).filter(({kind, type}) => kind === 'file' && /^(image\/|$)/.test(type)).length
 
-const SupportComposerField = ({editor, label, attachments, children}: Props) => {
+const SupportComposerField = (props: Props) => {
+  const {editor, label, attachments, isLocked = false, children} = props
   const [draggedImageCount, setDraggedImageCount] = useState(0)
   const dragDepthRef = useRef(0)
   useEffect(() => {
     if (label) editor.setOptions({editorProps: {attributes: {'aria-label': label}}})
   }, [editor, label])
-  const isFileDrag = (e: DragEvent) => !!attachments && e.dataTransfer.types.includes('Files')
+  const isFileDrag = (e: DragEvent) =>
+    !!attachments && !isLocked && e.dataTransfer.types.includes('Files')
   const endDrag = () => {
     dragDepthRef.current = 0
     setDraggedImageCount(0)
@@ -29,6 +32,7 @@ const SupportComposerField = ({editor, label, attachments, children}: Props) => 
   const onDrop = (e: DragEvent) => {
     if (!attachments || e.defaultPrevented || !e.dataTransfer.files.length) return
     e.preventDefault()
+    if (isLocked) return
     uploadCommentAttachmentFiles(editor, Array.from(e.dataTransfer.files), attachments.acceptsFiles)
   }
   return (

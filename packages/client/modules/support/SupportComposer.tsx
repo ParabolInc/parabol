@@ -68,8 +68,15 @@ const SupportComposer = (props: Props) => {
   if (!editor) return null
   return (
     <div className='flex flex-col'>
-      <SupportComposerField editor={editor} label={placeholder} attachments={attachments}>
-        {attachments && showImageButton && <SupportAddImageButton editor={editor} />}
+      <SupportComposerField
+        editor={editor}
+        label={placeholder}
+        attachments={attachments}
+        isLocked={isLocked}
+      >
+        {attachments && showImageButton && (
+          <SupportAddImageButton editor={editor} disabled={isLocked} />
+        )}
         <SendCommentButton
           commentSubmitState={
             isEmpty || isSubmitting || isCopyBlockingSend || isLocked ? 'idle' : 'typing'

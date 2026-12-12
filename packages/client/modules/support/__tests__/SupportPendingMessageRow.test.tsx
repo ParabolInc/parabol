@@ -136,9 +136,9 @@ test('a failed upload fades the image, stops its shimmer and offers Try again an
 test('Discard drops the row and puts the caret back in the reply box', async () => {
   const focus = jest.fn()
   const unregister = registerSupportDraftBox(threadId, {
-    isEmpty: () => true,
+    canTakeDraft: () => true,
     canWriteNotes: false,
-    restore: jest.fn(),
+    restore: jest.fn(() => true),
     focus
   })
   const uploadConfig = queueImageMessage(null)

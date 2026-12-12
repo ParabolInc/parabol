@@ -32,9 +32,9 @@ export interface PendingSupportMessage {
 }
 
 interface SupportDraftBox {
-  isEmpty: () => boolean
+  canTakeDraft: () => boolean
   canWriteNotes: boolean
-  restore: (message: PendingSupportMessage) => void
+  restore: (message: PendingSupportMessage) => boolean
   focus: () => void
 }
 
@@ -111,10 +111,15 @@ const failSend = (id: string, hostedContent: JSONContent, error: MutationError) 
   const draftBox = draftBoxesByThreadId.get(message.threadId)
   const isAloneInThread = getPendingMessages(message.threadId).length === 1
   const isVisibilityKept = !message.isInternal || draftBox?.canWriteNotes
-  if (draftBox && isVisibilityKept && isAloneInThread && draftBox.isEmpty()) {
+  if (
+    draftBox &&
+    isVisibilityKept &&
+    isAloneInThread &&
+    draftBox.canTakeDraft() &&
+    draftBox.restore({...message, contentJSON: hostedContent})
+  ) {
     removeMessage(id)
     releaseUploads(message.localSrcs)
-    draftBox.restore({...message, contentJSON: hostedContent})
     return
   }
   updateMessage(id, {status: 'sendFailed'})

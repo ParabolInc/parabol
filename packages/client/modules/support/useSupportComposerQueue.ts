@@ -30,14 +30,17 @@ const useSupportComposerQueue = (
   const atmosphere = useAtmosphere()
   const threadId = sendQueue?.threadId
   const canWriteNotes = !!sendQueue?.canWriteNotes
+  const canTakeDraft = () => !!editor && !editor.isDestroyed && editor.isEditable && editor.isEmpty
   const restoreDraft = useEventCallback((message: PendingSupportMessage) => {
+    if (!editor || !canTakeDraft()) return false
     sendQueue?.onDraftRestored?.(message)
-    editor?.commands.setContent(message.contentJSON)
+    editor.commands.setContent(message.contentJSON)
+    return true
   })
   useEffect(() => {
     if (!editor || !threadId) return
     return registerSupportDraftBox(threadId, {
-      isEmpty: () => !editor.isDestroyed && editor.isEmpty,
+      canTakeDraft,
       canWriteNotes,
       restore: restoreDraft,
       focus: () => editor.commands.focus()
