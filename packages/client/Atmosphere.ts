@@ -262,13 +262,14 @@ export default class Atmosphere extends Environment {
 
   fetchFunction: FetchFunction = (request, variables, cacheConfig, uploadables) => {
     // useDeleteUserMutation is required to unset the cookie
-    // ReAuth mutations are required to set a new auth cookie
+    // ReAuth and impersonation mutations are required to set a new auth cookie
     const isAuth =
       request.name.startsWith('Atmosphere') ||
       request.name === 'useDeleteUserMutation' ||
       request.name === 'ReAuthWithGoogleMutation' ||
       request.name === 'ReAuthWithMicrosoftMutation' ||
-      request.name === 'ReAuthWithPasswordMutation'
+      request.name === 'ReAuthWithPasswordMutation' ||
+      request.name === 'CreateImposterTokenMutation'
     const useHTTP = !!uploadables || !this.authObj || !this.isSocketConnected || isAuth
     if (useHTTP) {
       const traceparent = makeTraceparent()
