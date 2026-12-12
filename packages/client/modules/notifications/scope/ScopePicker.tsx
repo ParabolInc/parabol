@@ -1,4 +1,4 @@
-import {useRef} from 'react'
+import {type ReactNode, useRef} from 'react'
 import {Button} from '../../../ui/Button/Button'
 import {cn} from '../../../ui/cn'
 import focusOutlineClassName from '../../../ui/focusOutlineClassName'
@@ -21,6 +21,7 @@ interface Props {
   onPick: (id: string | null) => void
   onQueryChange?: (query: string) => void
   searchMaxLength?: number
+  aside?: ReactNode
 }
 
 const ScopePicker = (props: Props) => {
@@ -33,7 +34,8 @@ const ScopePicker = (props: Props) => {
     onOpenChange,
     onPick,
     onQueryChange,
-    searchMaxLength
+    searchMaxLength,
+    aside
   } = props
   const {Icon, allLabel, pickerPrefix, clearLabel} = SCOPE_KIND_COPY[kind]
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -43,7 +45,7 @@ const ScopePicker = (props: Props) => {
     triggerRef.current?.focus()
   }
   return (
-    <div className='mt-2 flex items-center gap-2'>
+    <div className='@container mt-2 flex flex-wrap items-center gap-2'>
       <Menu
         open={isOpen}
         onOpenChange={onOpenChange}
@@ -90,6 +92,7 @@ const ScopePicker = (props: Props) => {
           <TooltipContent>{clearLabel}</TooltipContent>
         </Tooltip>
       )}
+      {aside}
     </div>
   )
 }

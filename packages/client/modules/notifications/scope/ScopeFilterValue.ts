@@ -22,6 +22,7 @@ export interface ScopeFilterSearch {
   orgId?: string
   teamId?: string
   pageId?: string
+  show?: string
 }
 
 export const SCOPE_ID_PARAMS = {

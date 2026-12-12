@@ -5,7 +5,8 @@ const getScopeFilterSearch = (value: ScopeFilterValue): ScopeFilterSearch => {
     about: undefined,
     orgId: undefined,
     teamId: undefined,
-    pageId: undefined
+    pageId: undefined,
+    show: undefined
   }
   if (value.kind === 'all') return scopeFilterSearch
   scopeFilterSearch.about = value.kind

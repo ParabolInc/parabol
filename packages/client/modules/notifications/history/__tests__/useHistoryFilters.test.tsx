@@ -126,3 +126,60 @@ test.each([
   await settle(() => historyFilters.refineHistory(next))
   expect(router.state.location.search).toMatchObject({meeting: 'e1'})
 })
+
+test('picking another team drops show; picking the same team keeps it', async () => {
+  const {router} = await renderProbe(
+    '/notifications/history?about=team&teamId=t1&show=poker,retrospective&meeting=e1'
+  )
+  await settle(() => historyFilters.refineHistory({kind: 'team', id: 't1'}))
+  expect(router.state.location.search).toEqual({
+    about: 'team',
+    teamId: 't1',
+    show: 'poker,retrospective',
+    meeting: 'e1'
+  })
+  await settle(() => historyFilters.refineHistory({kind: 'team', id: 't2'}))
+  expect(router.state.location.search).toEqual({about: 'team', teamId: 't2', meeting: 'e1'})
+})
+
+test.each([
+  {change: 'nothing picked', next: {kind: 'team', id: null}, search: {about: 'team'}},
+  {
+    change: 'an organization',
+    next: {kind: 'organization', id: 'o1'},
+    search: {about: 'organization', orgId: 'o1'}
+  },
+  {change: 'a Page', next: {kind: 'page', id: 'p1'}, search: {about: 'page', pageId: 'p1'}}
+] as const)('show goes when the team scope becomes $change', async ({next, search}) => {
+  const {router} = await renderProbe('/notifications/history?about=team&teamId=t1&show=poker')
+  await settle(() => historyFilters.refineHistory(next))
+  expect(router.state.location.search).toEqual(search)
+})
+
+test('an organization keeps its show when the same organization is picked again', async () => {
+  const {router} = await renderProbe(
+    '/notifications/history?about=organization&orgId=o1&show=meetings'
+  )
+  await settle(() => historyFilters.refineHistory({kind: 'organization', id: 'o1'}))
+  expect(router.state.location.search).toEqual({
+    about: 'organization',
+    orgId: 'o1',
+    show: 'meetings'
+  })
+  await settle(() => historyFilters.refineHistory({kind: 'organization', id: 'o2'}))
+  expect(router.state.location.search).toEqual({about: 'organization', orgId: 'o2'})
+})
+
+test('a show with no scope in the URL goes with the next refinement', async () => {
+  const {router} = await renderProbe('/notifications/history?show=poker')
+  await settle(() => historyFilters.refineHistory({kind: 'team', id: 't1'}))
+  expect(router.state.location.search).toEqual({about: 'team', teamId: 't1'})
+})
+
+test('clearing the filters drops show', async () => {
+  const {router} = await renderProbe(
+    '/notifications/history?about=team&teamId=t1&show=poker&notification=n1'
+  )
+  await settle(() => historyFilters.clearHistoryFilters())
+  expect(router.state.location.search).toEqual({notification: 'n1'})
+})
