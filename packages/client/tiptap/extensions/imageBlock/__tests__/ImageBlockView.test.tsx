@@ -184,6 +184,11 @@ describe('compact images', () => {
     expect(html).toContain('ring-1 ring-hairline')
   })
 
+  test('leave a gap below, so a run of images and files does not touch', () => {
+    expect(renderImage(PAGE_ASSET_SRC, {compact: true})).toContain('mb-1')
+    expect(renderImage(PAGE_ASSET_SRC)).not.toContain('mb-1')
+  })
+
   test('keep their proportions by leaving out any saved width and height', () => {
     const html = renderImage(PAGE_ASSET_SRC, {compact: true, attrs: {width: 1200, height: 900}})
     expect(html).not.toContain('width="1200"')

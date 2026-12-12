@@ -132,7 +132,7 @@ export const ImageBlockView = (props: NodeViewProps) => {
 
   return (
     <NodeViewWrapper>
-      <div className={cn('flex', alignClass)}>
+      <div className={cn('flex', alignClass, compact && 'mb-1')}>
         <div
           contentEditable={false}
           ref={imageWrapperRef}

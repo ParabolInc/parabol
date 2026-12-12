@@ -112,7 +112,7 @@ export const FileBlockView = (props: NodeViewProps) => {
         data-uploading={isPending ? '' : undefined}
         className={cn(
           'm-0 block p-0 data-uploading:animate-shimmer data-uploading:[mask:linear-gradient(-60deg,#000_30%,#0005,#000_70%)_right/350%_100%]',
-          compact && 'w-fit max-w-full'
+          compact && 'mb-1 w-fit max-w-full'
         )}
       >
         <div className='group flex cursor-pointer items-center rounded-sm bg-surface-raised p-2 text-sm transition-colors hover:bg-surface-hover group-[.ProseMirror-selectednode]:bg-surface-hover'>

@@ -59,6 +59,7 @@ test('with compact images, the part of a file row that downloads on click is onl
   expect(target.textContent).toContain('report.pdf')
   expect(target.classList.contains('w-fit')).toBe(true)
   expect(target.classList.contains('max-w-full')).toBe(true)
+  expect(target.classList.contains('mb-1')).toBe(true)
   await clickTarget()
   expect(fetchSpy).toHaveBeenCalledWith(FILE_SRC)
 })
@@ -66,6 +67,7 @@ test('with compact images, the part of a file row that downloads on click is onl
 test('in a full-size editor, a file row still spans the editor', async () => {
   await render(false)
   expect(getClickTarget().classList.contains('w-fit')).toBe(false)
+  expect(getClickTarget().classList.contains('mb-1')).toBe(false)
   await clickTarget()
   expect(fetchSpy).toHaveBeenCalledWith(FILE_SRC)
 })
