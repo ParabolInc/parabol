@@ -31,8 +31,16 @@ const IntegrationServiceCard = ({service, logins, providers, viewer}: Props) => 
   // a login keeps its avatar color when the list reorders, e.g. after it becomes the default
   const loginIdsInColorOrder = logins.map(({id}) => id).sort()
   const addLoginOptions = getAddLoginOptions(providers, connect)
+  const headerLoginProvider = providers.find(({id}) => id === headerLogin?.provider.id)
+  const reconnectOptions = headerLoginProvider
+    ? [{label: 'Reconnect', onSelect: () => connect(headerLoginProvider)}]
+    : []
   const options = headerLogin
-    ? [...addLoginOptions, {label: 'Disconnect', onSelect: () => setIsDisconnectOpen(true)}]
+    ? [
+        ...addLoginOptions,
+        ...reconnectOptions,
+        {label: 'Disconnect', onSelect: () => setIsDisconnectOpen(true)}
+      ]
     : addLoginOptions
   return (
     <section className='mb-3 rounded-lg border border-hairline bg-surface-card'>

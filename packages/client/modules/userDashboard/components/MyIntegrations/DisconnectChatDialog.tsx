@@ -1,0 +1,77 @@
+import useRemoveIntegrationProviderMutation from '../../../../mutations/useRemoveIntegrationProviderMutation'
+import useRemoveSlackAuthMutation from '../../../../mutations/useRemoveSlackAuthMutation'
+import {Button} from '../../../../ui/Button/Button'
+import {Dialog} from '../../../../ui/Dialog/Dialog'
+import {DialogActions} from '../../../../ui/Dialog/DialogActions'
+import {DialogContent} from '../../../../ui/Dialog/DialogContent'
+import {DialogTitle} from '../../../../ui/Dialog/DialogTitle'
+import type {ChatTool} from './chatTools'
+import getChatConnectionLabel from './getChatConnectionLabel'
+import type {ChatConnection, ViewerTeam} from './integrationLoginTypes'
+
+interface Props {
+  isOpen: boolean
+  onClose: () => void
+  tool: ChatTool
+  connection: ChatConnection | null
+  viewerTeams: readonly ViewerTeam[]
+}
+
+const DisconnectChatDialog = ({isOpen, onClose, tool, connection, viewerTeams}: Props) => {
+  const [removeSlackAuth, isRemovingSlack] = useRemoveSlackAuthMutation()
+  const [removeProvider, isRemovingProvider] = useRemoveIntegrationProviderMutation()
+  if (!connection) return null
+  const {name, detail} = getChatConnectionLabel(connection, viewerTeams)
+  const {service, connectionId, provider} = connection
+  const disconnect = () => {
+    if (provider) {
+      removeProvider({variables: {providerId: provider.id}}, {onSuccess: onClose})
+    } else {
+      removeSlackAuth({variables: {slackTeamId: connectionId}}, {onSuccess: onClose})
+    }
+  }
+  const placeName = <span className='wrap-anywhere font-semibold text-fg-primary'>{name}</span>
+  return (
+    <Dialog isOpen={isOpen} onClose={onClose}>
+      <DialogContent className='md:w-[480px]'>
+        <DialogTitle className='mb-3 pr-8'>Disconnect {tool.title}?</DialogTitle>
+        <p className='m-0 text-fg-secondary text-sm leading-5'>
+          {service === 'slack' ? (
+            <>
+              Parabol stops posting to {placeName} on all of your teams and forgets the channels you
+              chose there.
+            </>
+          ) : (
+            <>
+              Parabol stops posting{' '}
+              {detail ? (
+                <>
+                  {placeName}’s notifications to {detail}
+                </>
+              ) : (
+                <>to {placeName}</>
+              )}
+              .
+            </>
+          )}{' '}
+          You can connect it again at any time.
+        </p>
+        <DialogActions>
+          <Button variant='outline' size='md' onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            variant='primary'
+            size='md'
+            disabled={isRemovingSlack || isRemovingProvider}
+            onClick={disconnect}
+          >
+            Disconnect
+          </Button>
+        </DialogActions>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+export default DisconnectChatDialog

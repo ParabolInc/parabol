@@ -112,7 +112,6 @@ const TeamHealthReminderPrompt = (props: Props) => {
         services={isOn ? activeServices : connectedServices}
         isOn={isOn}
         isSpectating={isSpectating}
-        teamId={teamId}
       />
     )
   }
@@ -122,7 +121,7 @@ const TeamHealthReminderPrompt = (props: Props) => {
     if (submitting) return
     SlackClientManager.openOAuth(atmosphere, teamId, mutationProps)
   }
-  const onConnectWebhook = () => navigate({to: '/team/$teamId/integrations', params: {teamId}})
+  const onConnectWebhook = () => navigate({to: '/me/integrations'})
   const buttonClassName = 'gap-2 [&_svg]:h-5 [&_svg]:w-5'
 
   return (

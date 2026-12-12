@@ -1,4 +1,4 @@
-import type {SlackChannel} from '../../../../utils/fetchSlackChannels'
+import type {SlackChannel, SlackChannelsFailure} from '../../../../utils/fetchSlackChannels'
 import type {ChatConnection, NotificationChannel} from './notificationSettingsTypes'
 
 export interface ChatChannelOption {
@@ -12,7 +12,10 @@ export interface ChatChannelOption {
 
 export interface ChatChannels {
   optionsByConnectionId: Record<string, ChatChannelOption[]>
-  unreachableConnectionIds: string[]
+  /** Each Slack workspace whose channels could not be listed, and why */
+  failuresByConnectionId: Record<string, SlackChannelsFailure>
+  /** Lists every workspace's channels again, e.g. once one is reconnected */
+  reload: () => void
 }
 
 type ChannelPlace = Pick<NotificationChannel, 'service' | 'connectionId' | 'channelId'>

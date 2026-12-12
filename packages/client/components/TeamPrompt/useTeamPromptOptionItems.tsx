@@ -7,8 +7,6 @@ import useAtmosphere from '~/hooks/useAtmosphere'
 import useMutationProps from '~/hooks/useMutationProps'
 import EndTeamPromptMutation from '~/mutations/EndTeamPromptMutation'
 import {Edit, Flag, Link as MuiLink, Replay, SwapHoriz} from '~/ui/icons'
-import {getProviderAnchorId} from '../../modules/teamDashboard/components/ProviderRow/ProviderRowEntry'
-import {Providers} from '../../types/constEnums'
 import makeAppURL from '../../utils/makeAppURL'
 import SlackSVG from '../SlackSVG'
 import countUnsharedDrafts from './structured/countUnsharedDrafts'
@@ -40,9 +38,6 @@ const useTeamPromptOptionItems = (
     graphql`
       fragment useTeamPromptOptionItems_meeting on TeamPromptMeeting {
         id
-        team {
-          id
-        }
         template {
           id
           isActive
@@ -67,7 +62,7 @@ const useTeamPromptOptionItems = (
     meetingRef
   )
 
-  const {id: meetingId, meetingSeries, endedAt, team, template, responses} = meeting
+  const {id: meetingId, meetingSeries, endedAt, template, responses} = meeting
   const atmosphere = useAtmosphere()
   const {viewerId} = atmosphere
   const {onCompleted, onError, submitMutation, submitting} = useMutationProps()
@@ -107,7 +102,7 @@ const useTeamPromptOptionItems = (
     key: 'slack',
     label: 'Configure Slack',
     icon: <SlackSVG />,
-    to: `/team/${team.id}/integrations#${getProviderAnchorId(Providers.SLACK_NAME)}`,
+    to: '/me/notifications',
     isNewTab: true
   })
   if (!isEnded) {

@@ -9,7 +9,7 @@ import notificationEventWays, {
   notificationEvents
 } from '../notifications/notificationEventWays'
 import getKysely from '../postgres/getKysely'
-import {addTeammate, createPatBearerToken, sendPublic, signUp} from './common'
+import {addOrg, addTeammate, createPatBearerToken, sendPublic, signUp} from './common'
 
 const SETTINGS_FIELDS = `
   notificationSettings {
@@ -119,6 +119,16 @@ const SET_CHANNEL = `
   }
 `
 
+const REMOVE_SLACK_AUTH = `
+  mutation RemoveSlackAuth($teamId: ID, $slackTeamId: ID) {
+    removeSlackAuth(teamId: $teamId, slackTeamId: $slackTeamId) {
+      user {
+        ${SETTINGS_FIELDS}
+      }
+    }
+  }
+`
+
 const UPDATE_TEAM = `
   mutation UpdateTeamNotificationPreference(
     $teamId: ID!
@@ -186,8 +196,7 @@ type Credentials = {cookie: string} | {bearerToken: string}
 
 const pg = getKysely()
 
-const connectSlack = async (userId: string, teamId: string) => {
-  const slackTeamId = `T${generateUID()}`
+const connectSlack = async (userId: string, teamId: string, slackTeamId = `T${generateUID()}`) => {
   await pg
     .insertInto('SlackAuth')
     .values({
@@ -491,6 +500,68 @@ test('a webhook set up for the team can be its channel, and one set up for anoth
     ),
     'FORBIDDEN'
   )
+})
+
+test('disconnecting a Slack workspace removes it from every team and forgets the channels chosen in it', async () => {
+  const {userId, teamId, orgId, cookie} = await signUp()
+  const {teamId: otherTeamId} = await addOrg(cookie)
+  const slackTeamId = await connectSlack(userId, teamId)
+  await connectSlack(userId, otherTeamId, slackTeamId)
+  const {teamId: keptTeamId} = await addOrg(cookie)
+  const keptSlackTeamId = await connectSlack(userId, keptTeamId)
+  const channel = {service: 'slack', connectionId: slackTeamId}
+  expect(
+    (await setChannel({cookie}, {teamId, channel: {...channel, channelId: 'C0TEAM'}})).errors
+  ).toBeUndefined()
+  expect(
+    (await setChannel({cookie}, {orgId, channel: {...channel, channelId: 'C0DEFAULT'}})).errors
+  ).toBeUndefined()
+
+  const res = await sendPublic({query: REMOVE_SLACK_AUTH, variables: {slackTeamId}, cookie})
+
+  expect(res.errors).toBeUndefined()
+  const settings = res.data.removeSlackAuth.user.notificationSettings as NotificationSettings
+  expect(settings.connections).toMatchObject([{connectionId: keptSlackTeamId}])
+  expect(settings.teams.flatMap(({channels}) => channels)).toEqual([])
+  expect(settings.organizations).toContainEqual({organization: {id: orgId}, channels: []})
+  const slackAuths = await pg
+    .selectFrom('SlackAuth')
+    .select(['teamId', 'isActive', 'botAccessToken'])
+    .where('userId', '=', userId)
+    .execute()
+  expect(slackAuths).toHaveLength(3)
+  expect(slackAuths).toEqual(
+    expect.arrayContaining([
+      {teamId, isActive: false, botAccessToken: null},
+      {teamId: otherTeamId, isActive: false, botAccessToken: null},
+      {teamId: keptTeamId, isActive: true, botAccessToken: `xoxb-${keptSlackTeamId}`}
+    ])
+  )
+})
+
+test('disconnecting a Slack workspace the viewer never connected, or naming a team too, is refused', async () => {
+  const {teamId, cookie} = await signUp()
+  const stranger = await signUp()
+  const strangerSlackTeamId = await connectSlack(stranger.userId, stranger.teamId)
+
+  expectRefusal(
+    await sendPublic({
+      query: REMOVE_SLACK_AUTH,
+      variables: {slackTeamId: strangerSlackTeamId},
+      cookie
+    }),
+    'NOT_FOUND'
+  )
+  expectRefusal(
+    await sendPublic({
+      query: REMOVE_SLACK_AUTH,
+      variables: {teamId, slackTeamId: strangerSlackTeamId},
+      cookie
+    }),
+    'BAD_USER_INPUT'
+  )
+  const strangerSettings = await readSettings({cookie: stranger.cookie})
+  expect(strangerSettings.connections).toMatchObject([{connectionId: strangerSlackTeamId}])
 })
 
 test('someone else’s Slack workspace, another organization and a missing place are refused', async () => {

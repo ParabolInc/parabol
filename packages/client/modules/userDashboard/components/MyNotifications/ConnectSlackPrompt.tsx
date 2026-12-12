@@ -1,5 +1,7 @@
+import {Link} from '@tanstack/react-router'
 import useAtmosphere from '../../../../hooks/useAtmosphere'
 import useMutationProps from '../../../../hooks/useMutationProps'
+import accentTextLinkClassName from '../../../../ui/accentTextLinkClassName'
 import {Button} from '../../../../ui/Button/Button'
 import SlackClientManager from '../../../../utils/SlackClientManager'
 
@@ -13,8 +15,11 @@ const ConnectSlackPrompt = ({teamId}: Props) => {
   if (!SlackClientManager.isAvailable) {
     return (
       <p className='m-0 text-fg-secondary text-sm leading-5'>
-        No chat tool is connected yet. Add a Mattermost or Microsoft Teams webhook from a team’s
-        Integrations page.
+        No chat tool is connected yet. Add a Mattermost or Microsoft Teams webhook in{' '}
+        <Link to='/me/integrations' className={accentTextLinkClassName}>
+          Integrations
+        </Link>
+        .
       </p>
     )
   }

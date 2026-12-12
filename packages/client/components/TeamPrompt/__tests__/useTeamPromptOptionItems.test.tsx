@@ -21,9 +21,6 @@ jest.mock('../../../mutations/EndTeamPromptMutation', () => ({
   __esModule: true,
   default: jest.fn()
 }))
-jest.mock('../../../modules/teamDashboard/components/ProviderRow/ProviderRowEntry', () => ({
-  getProviderAnchorId: () => 'slack'
-}))
 jest.mock('../../SlackSVG', () => ({__esModule: true, default: () => null}))
 
 const happyWindow = new Window({url: 'https://parabol.test/'})

@@ -1,20 +1,28 @@
 import {hostOf} from '../../../../integrations/platform/integrationServiceProviders'
-import {Button} from '../../../../ui/Button/Button'
+import AddChatToolTile from './AddChatToolTile'
+import AddIntegrationTile from './AddIntegrationTile'
+import {CHAT_TOOLS, isChatToolAvailable} from './chatTools'
 import getLoginService, {LOGIN_SERVICES} from './getLoginService'
-import type {LoginProvider, ViewerTeam} from './integrationLoginTypes'
+import type {ChatConnection, LoginProvider, ViewerTeam} from './integrationLoginTypes'
 import useConnectIntegration from './useConnectIntegration'
 
 interface Props {
   providers: readonly LoginProvider[]
+  connections: readonly ChatConnection[]
   viewerTeams: readonly ViewerTeam[]
 }
 
-const AddIntegrationList = ({providers, viewerTeams}: Props) => {
+const AddIntegrationList = ({providers, connections, viewerTeams}: Props) => {
   const [connect, submitting] = useConnectIntegration(viewerTeams)
   const providersByPopularity = LOGIN_SERVICES.flatMap((service) =>
     providers.filter((provider) => provider.service === service)
   )
-  if (providersByPopularity.length === 0) return null
+  const unconnectedChatTools = CHAT_TOOLS.filter(
+    ({service}) =>
+      isChatToolAvailable(service) &&
+      !connections.some((connection) => connection.service === service)
+  )
+  if (providersByPopularity.length === 0 && unconnectedChatTools.length === 0) return null
   return (
     <>
       <h2 className='m-0 mt-7 mb-2.5 font-semibold text-[13px] text-fg-secondary leading-5'>
@@ -27,22 +35,19 @@ const AddIntegrationList = ({providers, viewerTeams}: Props) => {
           const host =
             provider.scope !== 'global' && provider.serverBaseUrl && hostOf(provider.serverBaseUrl)
           return (
-            <Button
+            <AddIntegrationTile
               key={provider.id}
+              logo={loginService.logo}
+              title={loginService.title}
+              host={host}
               disabled={submitting}
               onClick={() => connect(provider)}
-              className='min-w-0 shrink justify-start gap-2.5 whitespace-normal rounded-lg border border-hairline bg-surface-card px-3 py-2.5 text-left font-medium text-fg-primary text-sm hover:bg-surface-hover'
-            >
-              <span className='flex size-7 shrink-0 items-center justify-center'>
-                {loginService.logo}
-              </span>
-              <span className='min-w-0'>
-                <span className='block truncate'>{loginService.title}</span>
-                {host && <span className='block truncate text-fg-secondary text-xs'>{host}</span>}
-              </span>
-            </Button>
+            />
           )
         })}
+        {unconnectedChatTools.map((tool) => (
+          <AddChatToolTile key={tool.service} tool={tool} viewerTeams={viewerTeams} />
+        ))}
       </div>
     </>
   )

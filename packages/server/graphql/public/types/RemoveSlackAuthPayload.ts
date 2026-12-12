@@ -2,7 +2,7 @@ import type {RemoveSlackAuthPayloadResolvers} from '../resolverTypes'
 
 export type RemoveSlackAuthPayloadSource = {
   authId: string | undefined
-  teamId: string
+  teamId: string | null
   userId: string
 }
 

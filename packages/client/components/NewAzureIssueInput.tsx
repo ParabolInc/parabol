@@ -65,7 +65,7 @@ const NewAzureIssueInput = (props: Props) => {
   )
   const selectedProjectLabel = selectedProject
     ? getAzureProjectLabel(selectedProject)
-    : 'No projects shared. Choose projects in Team Settings › Integrations'
+    : 'No projects shared. Choose projects from the search filter'
   const {fields, onChange, validateField, setDirtyField} = useForm({
     newIssue: {
       getDefault: () => '',

@@ -8,11 +8,16 @@ graphql`
     teamMember {
       ...useIsIntegrated_teamMember
       services {
-        ...IntegrationServiceProviderRow_service
+        isConnected
+        grantedScopes
       }
       integrations {
-        ...MattermostProviderRowTeamMemberIntegrations
-        ...MSTeamsProviderRowTeamMemberIntegrations
+        mattermost {
+          isActive
+        }
+        msTeams {
+          isActive
+        }
         gcal {
           auth {
             id

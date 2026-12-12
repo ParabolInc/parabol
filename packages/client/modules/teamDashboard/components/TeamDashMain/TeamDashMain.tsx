@@ -1,4 +1,4 @@
-import {Outlet, useMatchRoute} from '@tanstack/react-router'
+import {Outlet} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
 import {useMemo} from 'react'
 import {type PreloadedQuery, usePreloadedQuery} from 'react-relay'
@@ -35,8 +35,6 @@ const TeamDashMain = (props: Props) => {
   const team = viewer.team!
   const {name: teamName} = team
   useDocumentTitle(`Team Dashboard | ${teamName}`, teamName)
-  const matchRoute = useMatchRoute()
-  const isIntegrationsTab = !!matchRoute({to: '/team/$teamId/integrations'})
   const teamDashMainOutlet = useMemo(() => ({team}), [team])
 
   return (
@@ -48,7 +46,7 @@ const TeamDashMain = (props: Props) => {
         <TeamDashMainOutletContext.Provider value={teamDashMainOutlet}>
           <Outlet />
         </TeamDashMainOutletContext.Provider>
-        {!isIntegrationsTab && <StartMeetingFAB className='absolute' />}
+        <StartMeetingFAB className='absolute' />
       </div>
       <TeamDrawer viewer={viewer} />
     </div>
