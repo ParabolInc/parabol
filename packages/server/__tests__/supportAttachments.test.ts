@@ -345,6 +345,34 @@ test('a member gets the placeholder for a folder code that is not the canonical 
   expectPlaceholder(res)
 })
 
+test('a member of one thread gets the placeholder for another thread’s Support asset', async () => {
+  const [{customer}, {threadId: otherThreadId}] = await Promise.all([
+    seedForNewCustomer(),
+    seedForNewCustomer()
+  ])
+  expectPlaceholder(
+    await fetchAsset(getAssetPath('Support', otherThreadId), {cookie: customer.cookie})
+  )
+})
+
+test('an impersonation session of a member reads Support (307) but gets the placeholder for SupportNote', async () => {
+  const {customer, staff, threadId} = await seedForNewCustomer()
+  const cookie = impersonationCookie(customer, staff.userId)
+  const res = await fetchAsset(getAssetPath('Support', threadId), {cookie})
+  expect(res.status).toBe(307)
+  expectPlaceholder(await fetchAsset(getAssetPath('SupportNote', threadId), {cookie}))
+})
+
+test('a staff member whose session is not su gets the placeholder for Support and SupportNote', async () => {
+  const {staff, threadId} = await seedForNewCustomer()
+  expectPlaceholder(await fetchAsset(getAssetPath('Support', threadId), {cookie: staff.cookie}))
+  expectPlaceholder(await fetchAsset(getAssetPath('SupportNote', threadId), {cookie: staff.cookie}))
+  const res = await fetchAsset(getAssetPath('SupportNote', threadId), {
+    cookie: superUserCookie(staff)
+  })
+  expect(res.status).toBe(307)
+})
+
 const ADD_WITH_ATTACHMENT = `mutation AddSupportMessageWithAttachment($threadId: ID!, $content: String!, $isInternal: Boolean) { addSupportMessage(threadId: $threadId, content: $content, isInternal: $isInternal) { message { id plaintextContent isInternal } } }`
 
 const pngFile = () =>
