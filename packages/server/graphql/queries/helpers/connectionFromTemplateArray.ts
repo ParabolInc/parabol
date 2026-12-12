@@ -3,9 +3,9 @@ const connectionFromTemplateArray = <T extends {createdAt: Date; id: string}>(
   first: number,
   after?: string | null
 ) => {
-  const startIdx = after ? scoredTemplates.findIndex((template) => template.id === after) : 0
-  const safeStartIdx = startIdx === -1 ? 0 : startIdx
-  const nodes = scoredTemplates.slice(safeStartIdx, first)
+  const afterIdx = after ? scoredTemplates.findIndex((template) => template.id === after) : -1
+  const startIdx = afterIdx + 1
+  const nodes = scoredTemplates.slice(startIdx, startIdx + first)
   const edges = nodes.map((node) => ({
     cursor: node.id,
     node
@@ -16,7 +16,7 @@ const connectionFromTemplateArray = <T extends {createdAt: Date; id: string}>(
     pageInfo: {
       startCursor: firstEdge && firstEdge.cursor,
       endCursor: firstEdge ? edges[edges.length - 1]!.cursor : '',
-      hasNextPage: scoredTemplates.length > nodes.length,
+      hasNextPage: startIdx + nodes.length < scoredTemplates.length,
       hasPreviousPage: false
     }
   }
