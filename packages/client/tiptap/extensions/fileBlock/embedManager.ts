@@ -157,7 +157,7 @@ export const requestEmbed = (
   editor: Editor
 ) => {
   const existing = embedEntries.get(src)
-  if (existing && existing.status !== 'success') return
+  if (existing && existing.status !== 'success') return false
 
   const entry: EmbedEntry = {
     status: 'queued',
@@ -173,6 +173,7 @@ export const requestEmbed = (
       execute: () => executeEmbed(src, scope, scopeKey, atmosphere, editor)
     })
   }
+  return true
 }
 
 /** Clear all entries and pending queue. Call when navigating to a different page. */

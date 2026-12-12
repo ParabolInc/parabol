@@ -75,9 +75,14 @@ export const useEmbedNewUserAsset = (
   // the server re-hosts page assets as the user who added them
   const isHostedByServer = assetScope === 'Page'
   const isEmbedDone = embedStatus === 'success'
+  // a box copies a src again only when another box's copy finished it; its own finished copy is never repeated
+  const requestedSrcsRef = useRef(new Set<string>())
   useEffect(() => {
     if (isHostedByServer || isReadOnly || !src || !isAdding) return
-    requestEmbed(src, assetScope, scopeKey, atmosphere, editor)
+    if (isEmbedDone && requestedSrcsRef.current.has(src)) return
+    if (requestEmbed(src, assetScope, scopeKey, atmosphere, editor)) {
+      requestedSrcsRef.current.add(src)
+    }
   }, [isAdding, src, isReadOnly, isEmbedDone])
 
   // the server never hosts for an anonymous editor or borrows anyone else's quota, so their additions stay external

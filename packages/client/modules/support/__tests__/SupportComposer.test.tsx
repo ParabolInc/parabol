@@ -422,7 +422,7 @@ const embedCommits = () =>
       ([, config]) =>
         config as unknown as {
           mutation: {params: {name: string}}
-          variables: {scope: string; scopeKey: string}
+          variables: {url: string; scope: string; scopeKey: string}
           onCompleted: (response: unknown, errors: unknown) => void
         }
     )
@@ -524,6 +524,24 @@ test('an outside image pasted into two boxes while the first copy runs is copied
   expect(noteSendButton().disabled).toBe(false)
   act(() => noteRoot.unmount())
   noteContainer.remove()
+})
+
+test('a copy whose hosted link the box does not recognise is not requested over and over', async () => {
+  const outsideSrc = 'https://elsewhere.example/cdn-hosted.png'
+  const unrecognisedSrc = 'https://cdn.example/assets/Support/abc123/assets/c.avif'
+  const {editor} = renderComposer({attachments: ATTACHMENTS})
+  const embedCountBefore = embedCommits().length
+  await insert(editor, {type: 'imageBlock', attrs: {src: outsideSrc}})
+  for (let round = 0; round < 6; round++) {
+    const nextEmbed = embedCommits().slice(embedCountBefore)[round]
+    if (!nextEmbed) break
+    await act(async () => nextEmbed.onCompleted({embedUserAsset: {url: unrecognisedSrc}}, null))
+  }
+  expect(
+    embedCommits()
+      .slice(embedCountBefore)
+      .map(({variables}) => variables.url)
+  ).toEqual([outsideSrc, unrecognisedSrc])
 })
 
 test('Alt+F10 moves into the selected image menu, arrows move along it, Escape goes back', async () => {
