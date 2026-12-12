@@ -3,10 +3,13 @@ import {Provider as TooltipProvider} from '@radix-ui/react-tooltip'
 import type {Editor} from '@tiptap/core'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
-import {commitMutation as commitMutationReal} from 'react-relay'
+import {commitMutation as commitMutationReal, RelayEnvironmentProvider} from 'react-relay'
+import {Environment, Network, RecordSource, Store} from 'relay-runtime'
 import type Atmosphere from '../../../Atmosphere'
 import type {CommentAttachmentsConfig} from '../../../tiptap/extensions/attachments/getCommentAttachmentExtensions'
 import uploadCommentAttachmentFiles from '../../../tiptap/extensions/attachments/uploadCommentAttachmentFiles'
+import {handleServerEmbedMessage} from '../../../tiptap/extensions/fileBlock/embedManager'
+import {fileUploadSettledMeta} from '../../../tiptap/extensions/fileUpload/onUploadTipTapFile'
 import {getUpload, startUpload} from '../../../tiptap/extensions/fileUpload/uploadRegistry'
 import SupportComposer from '../SupportComposer'
 
@@ -61,17 +64,23 @@ interface RenderOptions {
 
 const renderComposer = ({attachments, showImageButton}: RenderOptions = {}) => {
   const onSend = jest.fn()
+  const environment = new Environment({
+    network: Network.create(() => ({data: {}})),
+    store: new Store(new RecordSource())
+  })
   act(() => {
     root.render(
-      <TooltipProvider>
-        <SupportComposer
-          placeholder='Write a reply'
-          isSubmitting={false}
-          onSend={onSend}
-          attachments={attachments}
-          showImageButton={showImageButton}
-        />
-      </TooltipProvider>
+      <RelayEnvironmentProvider environment={environment}>
+        <TooltipProvider>
+          <SupportComposer
+            placeholder='Write a reply'
+            isSubmitting={false}
+            onSend={onSend}
+            attachments={attachments}
+            showImageButton={showImageButton}
+          />
+        </TooltipProvider>
+      </RelayEnvironmentProvider>
     )
   })
   const editorElement = container.querySelector('.ProseMirror') as HTMLElement & {editor: Editor}
@@ -310,4 +319,95 @@ test('after an image is added the caret sits below it, so typing never replaces 
   await insert(editor, 'typed after')
   expect(getImageSrcs(editor)).toEqual([HOSTED_SRC])
   expect(doc.textContent).toContain('Look')
+})
+
+const openImagePicker = async () => {
+  const button = container.querySelector<HTMLButtonElement>('button[aria-label="Add an image"]')!
+  await act(async () => {
+    button.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, button: 0}))
+    button.click()
+  })
+  return () => document.querySelector('[role="dialog"][aria-label="Add an image"]')
+}
+
+const pressKeyOn = (target: Element, init: KeyboardEventInit) =>
+  act(async () => {
+    target.dispatchEvent(new KeyboardEvent('keydown', {bubbles: true, cancelable: true, ...init}))
+  })
+
+test('the picker stays open while an earlier upload finishes, and closes once it adds an image', async () => {
+  const {editor} = renderComposer({attachments: ATTACHMENTS, showImageButton: true})
+  const uploadingSrc = 'blob:https://parabol.test/earlier'
+  await setDoc(editor, [{type: 'imageBlock', attrs: {src: uploadingSrc}}, {type: 'paragraph'}])
+  const getPicker = await openImagePicker()
+  expect(getPicker()).not.toBeNull()
+  await act(async () => {
+    const tr = editor.state.tr
+      .setNodeAttribute(findImagePos(editor), 'src', HOSTED_SRC)
+      .setMeta(fileUploadSettledMeta, true)
+    editor.view.dispatch(tr)
+  })
+  expect(getPicker()).not.toBeNull()
+  await act(async () => {
+    editor.commands.setImageBlock({src: `${HOSTED_SRC}?picked`})
+  })
+  expect(getPicker()).toBeNull()
+})
+
+test('a failed copy says so, keeps Send off until the image is removed', async () => {
+  const {editor, sendButton} = renderComposer({attachments: ATTACHMENTS})
+  const outsideSrc = 'https://elsewhere.example/failed.png'
+  await insert(editor, 'See this')
+  await insert(editor, {type: 'imageBlock', attrs: {src: outsideSrc}})
+  expect(container.textContent).toContain('Copying 1 image…')
+  await act(async () => {
+    handleServerEmbedMessage({payload: JSON.stringify({type: 'assetNotHosted', src: outsideSrc})})
+  })
+  expect(container.textContent).toContain("Couldn't copy 1 image. Remove it to send.")
+  expect(container.textContent).not.toContain('Copying')
+  expect(container.textContent).toContain("Image couldn't be embedded")
+  expect(sendButton().disabled).toBe(true)
+  await act(async () => {
+    editor.commands.setNodeSelection(findImagePos(editor))
+    editor.commands.deleteSelection()
+  })
+  expect(container.textContent).not.toContain("Couldn't copy")
+  expect(sendButton().disabled).toBe(false)
+})
+
+test('Alt+F10 moves into the selected image menu, arrows move along it, Escape goes back', async () => {
+  const {editor} = renderComposer({attachments: ATTACHMENTS})
+  await setDoc(editor, [{type: 'imageBlock', attrs: {src: HOSTED_SRC}}, {type: 'paragraph'}])
+  await act(async () => {
+    editor.commands.focus()
+    editor.commands.setNodeSelection(findImagePos(editor))
+  })
+  await pressKeyOn(editor.view.dom, {key: 'F10', altKey: true})
+  const toolbar = document.querySelector('[role="toolbar"][aria-label="Image"]')!
+  expect(document.activeElement?.getAttribute('aria-label')).toBe('Replace image')
+  await pressKeyOn(document.activeElement!, {key: 'ArrowRight'})
+  expect(document.activeElement?.getAttribute('aria-label')).toBe('Download')
+  await pressKeyOn(document.activeElement!, {key: 'ArrowLeft'})
+  await pressKeyOn(document.activeElement!, {key: 'ArrowLeft'})
+  expect(document.activeElement?.getAttribute('aria-label')).toBe('Delete image')
+  expect(toolbar.contains(document.activeElement)).toBe(true)
+  await pressKeyOn(document.activeElement!, {key: 'Escape'})
+  expect(document.activeElement).toBe(editor.view.dom)
+  expect(editor.state.selection.from).toBe(findImagePos(editor))
+})
+
+test('in the picker, Left and Right move between its tabs', async () => {
+  renderComposer({attachments: ATTACHMENTS, showImageButton: true})
+  const getPicker = await openImagePicker()
+  const getTab = (name: string) =>
+    Array.from(getPicker()!.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find(
+      ({textContent}) => textContent === name
+    )!
+  expect(getTab('Upload').getAttribute('aria-selected')).toBe('true')
+  expect(getTab('Embed link').tabIndex).toBe(-1)
+  await pressKeyOn(getTab('Upload'), {key: 'ArrowRight'})
+  expect(getTab('Embed link').getAttribute('aria-selected')).toBe('true')
+  expect(document.activeElement).toBe(getTab('Embed link'))
+  await pressKeyOn(getTab('Embed link'), {key: 'ArrowLeft'})
+  expect(document.activeElement).toBe(getTab('Upload'))
 })

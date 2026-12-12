@@ -16,6 +16,7 @@ import {TooltipContent} from '../../../ui/Tooltip/TooltipContent'
 import {TooltipTrigger} from '../../../ui/Tooltip/TooltipTrigger'
 import {BubbleMenuButton} from './BubbleMenuButton'
 import {downloadImage} from './downloadImage'
+import useBubbleMenuKeyboard from './useBubbleMenuKeyboard'
 
 interface Props {
   editor: Editor
@@ -38,6 +39,7 @@ const alignButtons = [
 export const ImageBlockBubbleMenu = (props: Props) => {
   const {align, width, updateAttributes, isFullWidth, editor, isOpen, onExpand, isCompact} = props
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const {menuRef, onKeyDown} = useBubbleMenuKeyboard(editor, isOpen && !!isCompact)
 
   const handleUpload = async (file: File) => {
     editor.storage.fileUpload.onUpload(file, editor, 'image')
@@ -78,6 +80,10 @@ export const ImageBlockBubbleMenu = (props: Props) => {
           side='top'
           onOpenAutoFocus={(e) => e.preventDefault()}
           onCloseAutoFocus={(e) => e.preventDefault()}
+          ref={menuRef}
+          role={isCompact ? 'toolbar' : undefined}
+          aria-label={isCompact ? 'Image' : undefined}
+          onKeyDown={onKeyDown}
         >
           {!isCompact && (
             <>

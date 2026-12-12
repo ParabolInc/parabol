@@ -1,8 +1,7 @@
 import {Extension, type Extensions} from '@tiptap/core'
 import {FileHandler} from '@tiptap/extension-file-handler'
 import type {Node} from '@tiptap/pm/model'
-import {NodeSelection, Plugin, Selection, TextSelection, type Transaction} from '@tiptap/pm/state'
-import {ReplaceAroundStep, ReplaceStep} from '@tiptap/pm/transform'
+import {NodeSelection, Plugin, Selection, TextSelection} from '@tiptap/pm/state'
 import type {TierEnum} from '../../../__generated__/useTipTapPageEditor_viewer.graphql'
 import type {AssetScopeEnum} from '../../../__generated__/useUploadUserAssetMutation.graphql'
 import type Atmosphere from '../../../Atmosphere'
@@ -11,6 +10,8 @@ import {FileUpload} from '../fileUpload/FileUpload'
 import {fileUploadSettledMeta} from '../fileUpload/onUploadTipTapFile'
 import {forgetUploadBySrc} from '../fileUpload/uploadRegistry'
 import ImageBlock from '../imageBlock/ImageBlock'
+import ATTACHMENT_NODE_TYPES from './ATTACHMENT_NODE_TYPES'
+import getInsertedAttachmentSrcs from './getInsertedAttachmentSrcs'
 import uploadCommentAttachmentFiles from './uploadCommentAttachmentFiles'
 
 export interface CommentAttachmentsConfig {
@@ -19,8 +20,6 @@ export interface CommentAttachmentsConfig {
   highestTier: TierEnum
   acceptsFiles: boolean
 }
-
-const ATTACHMENT_NODE_TYPES = new Set(['imageBlock', 'fileBlock'])
 
 const getAttachmentSrcs = (doc: Node) => {
   const srcs = new Set<string>()
@@ -42,20 +41,6 @@ const ForgetRemovedUploads = Extension.create({
     })
   }
 })
-
-const getInsertedAttachmentSrcs = (transactions: readonly Transaction[]) => {
-  const insertedSrcs = new Set<string>()
-  transactions.forEach((tr) => {
-    tr.steps.forEach((step) => {
-      if (!(step instanceof ReplaceStep || step instanceof ReplaceAroundStep)) return
-      step.slice.content.descendants((node) => {
-        if (ATTACHMENT_NODE_TYPES.has(node.type.name)) insertedSrcs.add(node.attrs.src)
-        return true
-      })
-    })
-  })
-  return insertedSrcs
-}
 
 const CaretAfterNewAttachment = Extension.create({
   name: 'caretAfterNewAttachment',

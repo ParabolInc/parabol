@@ -22,7 +22,7 @@ const SupportComposer = (props: Props) => {
   const {placeholder, isSubmitting, onSend, onTypingChange, attachments} = props
   const {showImageButton = false} = props
   const send = () => {
-    if (!editor || isSubmitting || isCopying) return
+    if (!editor || isSubmitting || isCopyBlockingSend) return
     removeFileUploadNodes(editor)
     if (editor.isEmpty) return
     const sentContent = JSON.stringify(editor.getJSON())
@@ -32,7 +32,8 @@ const SupportComposer = (props: Props) => {
   }
   const {editor, isEmpty} = useSupportComposerEditor(placeholder, send, attachments)
   const attachmentState = useComposerAttachmentState(editor)
-  const isCopying = attachmentState.copyingImageCount > 0
+  const isCopyBlockingSend =
+    attachmentState.copyingImageCount > 0 || attachmentState.failedCopyCount > 0
   useIsEditing({
     editor,
     onStartEditing: () => onTypingChange?.(true),
@@ -44,7 +45,7 @@ const SupportComposer = (props: Props) => {
       <SupportComposerField editor={editor} label={placeholder} attachments={attachments}>
         {attachments && showImageButton && <SupportAddImageButton editor={editor} />}
         <SendCommentButton
-          commentSubmitState={isEmpty || isSubmitting || isCopying ? 'idle' : 'typing'}
+          commentSubmitState={isEmpty || isSubmitting || isCopyBlockingSend ? 'idle' : 'typing'}
           onSubmit={send}
         />
       </SupportComposerField>

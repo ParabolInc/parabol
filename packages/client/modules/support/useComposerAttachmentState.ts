@@ -1,15 +1,17 @@
 import type {Editor} from '@tiptap/core'
 import {useEditorState} from '@tiptap/react'
+import {useEffect, useReducer} from 'react'
+import ATTACHMENT_NODE_TYPES from '../../tiptap/extensions/attachments/ATTACHMENT_NODE_TYPES'
+import {getEmbedStatus, subscribe} from '../../tiptap/extensions/fileBlock/embedManager'
 import {getEmbedPhase} from '../../tiptap/extensions/fileBlock/useEmbedNewUserAsset'
 import type {ComposerAttachmentState} from './getSupportAttachmentHint'
-
-const ATTACHMENT_NODE_TYPES = new Set(['imageBlock', 'fileBlock'])
 
 const getComposerAttachmentState = (editor: Editor | null): ComposerAttachmentState => {
   const attachmentState = {
     uploadingImageCount: 0,
     uploadingFileCount: 0,
     copyingImageCount: 0,
+    failedCopyCount: 0,
     attachmentCount: 0
   }
   const fileUpload = editor?.extensionStorage.fileUpload
@@ -19,21 +21,26 @@ const getComposerAttachmentState = (editor: Editor | null): ComposerAttachmentSt
     const nodeType = node.type.name
     if (!ATTACHMENT_NODE_TYPES.has(nodeType)) return true
     attachmentState.attachmentCount++
-    const embedPhase = getEmbedPhase(String(node.attrs.src ?? ''), scopeKey, assetScope)
+    const src = String(node.attrs.src ?? '')
+    const embedPhase = getEmbedPhase(src, scopeKey, assetScope)
     const isImage = nodeType === 'imageBlock'
     if (embedPhase === 'uploading') {
       if (isImage) attachmentState.uploadingImageCount++
       else attachmentState.uploadingFileCount++
     } else if (embedPhase === 'adding' && isImage) {
-      attachmentState.copyingImageCount++
+      if (getEmbedStatus(src) === 'error') attachmentState.failedCopyCount++
+      else attachmentState.copyingImageCount++
     }
     return false
   })
   return attachmentState
 }
 
-const useComposerAttachmentState = (editor: Editor | null) =>
-  useEditorState({editor, selector: ({editor}) => getComposerAttachmentState(editor)}) ??
-  getComposerAttachmentState(null)
+const useComposerAttachmentState = (editor: Editor | null) => {
+  useEditorState({editor, selector: ({editor}) => editor?.state.doc, equalityFn: Object.is})
+  const [, rerender] = useReducer((renderCount: number) => renderCount + 1, 0)
+  useEffect(() => subscribe(rerender), [])
+  return getComposerAttachmentState(editor)
+}
 
 export default useComposerAttachmentState

@@ -1,7 +1,8 @@
 import * as Popover from '@radix-ui/react-popover'
-import type {Editor} from '@tiptap/react'
+import type {Editor, EditorEvents} from '@tiptap/react'
 import {useEffect, useState} from 'react'
 import {Image as ImageIcon} from '~/ui/icons'
+import getInsertedAttachmentSrcs from '../../tiptap/extensions/attachments/getInsertedAttachmentSrcs'
 import moveSelectionPastAttachment from '../../tiptap/extensions/attachments/moveSelectionPastAttachment'
 import {FileSelector} from '../../tiptap/extensions/fileUpload/FileSelector'
 import {Button} from '../../ui/Button/Button'
@@ -23,10 +24,17 @@ const SupportAddImageButton = ({editor}: Props) => {
   }
   useEffect(() => {
     if (!isOpen) return
-    const close = () => setIsOpen(false)
-    editor.on('update', close)
+    const closeOnAddedAttachment = ({
+      transaction,
+      appendedTransactions
+    }: EditorEvents['update']) => {
+      if (getInsertedAttachmentSrcs([transaction, ...appendedTransactions]).size > 0) {
+        setIsOpen(false)
+      }
+    }
+    editor.on('update', closeOnAddedAttachment)
     return () => {
-      editor.off('update', close)
+      editor.off('update', closeOnAddedAttachment)
     }
   }, [editor, isOpen])
   return (

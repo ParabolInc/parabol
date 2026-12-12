@@ -73,9 +73,7 @@ const Tabs = (props: Props) => {
 
   return (
     <div className={cn('relative flex w-full flex-col', className)} ref={setParentRef}>
-      <div role='tablist' className='flex w-full'>
-        {properChildren}
-      </div>
+      <div className='flex w-full'>{properChildren}</div>
       <div
         className='absolute bottom-0 left-0 h-0.5 w-[1000px] origin-left bg-accent-active transition-all duration-300 ease-[ease]'
         style={{transform}}

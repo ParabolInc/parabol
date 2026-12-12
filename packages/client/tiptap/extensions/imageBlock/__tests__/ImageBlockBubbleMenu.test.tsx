@@ -17,7 +17,7 @@ afterEach(() => {
 })
 
 const renderMenu = (compact: boolean) => {
-  const editor = {} as Editor
+  const editor = {view: {dom: document.createElement('div')}} as unknown as Editor
   act(() => {
     root.render(
       <TooltipProvider>
@@ -41,13 +41,16 @@ const getLabels = (markup: string) =>
   [...markup.matchAll(/aria-label="([^"]+)"/g)].map(([, label]) => label)
 
 test('a compact image offers only Replace image, Download and Delete', () => {
-  const labels = getLabels(renderMenu(true))
+  const markup = renderMenu(true)
+  expect(markup).toContain('role="toolbar"')
+  const labels = getLabels(markup).filter((label) => label !== 'Image')
   expect(labels).toEqual(['Replace image', 'Download', 'Delete image'])
   expect(labels.sort()).toEqual(['Delete image', 'Download', 'Replace image'])
 })
 
 test('a full-size image keeps Expand, alignment and width', () => {
   const markup = renderMenu(false)
+  expect(markup).not.toContain('role="toolbar"')
   expect(getLabels(markup).sort()).toEqual([
     'Align center',
     'Align left',
