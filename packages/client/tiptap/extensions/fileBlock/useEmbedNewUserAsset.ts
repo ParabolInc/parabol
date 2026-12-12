@@ -9,11 +9,37 @@ import {getParabolAssetPath} from './getParabolAssetPath'
 import {isLoadableEmbedSrc} from './isLoadableEmbedSrc'
 import {isLocalEmbedSource} from './localEmbedSources'
 
-const getIsHosted = (assetPath: string | null, scopeKey: string, assetScope: AssetScopeEnum) => {
+export type EmbedPhase = 'uploading' | 'adding' | 'hosted' | 'inline' | 'external'
+
+const getScopeCode = (scopeKey: string, assetScope: AssetScopeEnum) => {
+  switch (assetScope) {
+    case 'Page':
+      return String(GQLID.fromKey(scopeKey)[0])
+    case 'Support':
+    case 'SupportNote':
+      return scopeKey.slice(scopeKey.indexOf(':') + 1)
+    default:
+      return scopeKey
+  }
+}
+
+const getIsHosted = (src: string, scopeKey: string, assetScope: AssetScopeEnum) => {
+  const assetPath = getParabolAssetPath(src)
   if (!assetPath) return false
-  const scopeCode = assetScope === 'Page' ? GQLID.fromKey(scopeKey)[0] : scopeKey
-  const hostedPath = `/assets/${assetScope}/${scopeCode}`
+  const hostedPath = `/assets/${assetScope}/${getScopeCode(scopeKey, assetScope)}/`
   return assetPath.startsWith(hostedPath)
+}
+
+export const getEmbedPhase = (
+  src: string,
+  scopeKey: string,
+  assetScope: AssetScopeEnum
+): EmbedPhase => {
+  if (src.startsWith('blob:')) return 'uploading'
+  if (src.startsWith('data:')) return 'inline'
+  if (getIsHosted(src, scopeKey, assetScope)) return 'hosted'
+  if (isLocalEmbedSource(src)) return 'adding'
+  return 'external'
 }
 
 export const useEmbedNewUserAsset = (
@@ -23,8 +49,7 @@ export const useEmbedNewUserAsset = (
   editor: Editor
 ) => {
   const atmosphere = useAtmosphere()
-  const assetPath = getParabolAssetPath(src)
-  const isHosted = getIsHosted(assetPath, scopeKey, assetScope)
+  const embedPhase = getEmbedPhase(src, scopeKey, assetScope)
 
   // Subscribe to embed status changes so React re-renders when status updates
   // (e.g., when an embed transitions to 'error' after all retries fail).
@@ -41,20 +66,16 @@ export const useEmbedNewUserAsset = (
     }
   }, [scopeKey])
 
-  const isLocal = isLocalEmbedSource(src)
-  // blob urls are local and are in the process of being uploaded at this point
-  const isUploading = src.startsWith('blob:')
-  const isInline = src.startsWith('data:')
+  const isUploading = embedPhase === 'uploading'
+  const isAdding = embedPhase === 'adding'
   const isReadOnly = !editor.isEditable
   // the server re-hosts page assets as the user who added them
   const isHostedByServer = assetScope === 'Page'
   useEffect(() => {
-    if (isHostedByServer || isReadOnly || isHosted || !src || isUploading || isInline) return
-    if (!isLocal) return
+    if (isHostedByServer || isReadOnly || !src || !isAdding) return
     requestEmbed(src, assetScope, scopeKey, atmosphere, editor)
-  }, [isHosted, src, isReadOnly])
+  }, [isAdding, src, isReadOnly])
 
-  const isAdding = isLocal && !isHosted && !isUploading && !isInline
   // the server never hosts for an anonymous editor or borrows anyone else's quota, so their additions stay external
   const isSignInRequired = isHostedByServer && isAdding && !atmosphere.authObj
   const embedError = isAdding && !isSignInRequired && embedStatus === 'error'
