@@ -22,14 +22,14 @@ const ATTACHMENTS: CommentAttachmentsConfig = {
 }
 
 const mountEditor = async (attachments?: CommentAttachmentsConfig) => {
-  let mounted: Editor | null = null
+  let mountedEditor: Editor | null = null
   const Probe = () => {
-    mounted = useTipTapCommentEditor(EMPTY_DOC, {readOnly: true, attachments}).editor
+    mountedEditor = useTipTapCommentEditor(EMPTY_DOC, {readOnly: true, attachments}).editor
     return null
   }
   const root = createRoot(document.createElement('div'))
   await act(async () => root.render(createElement(Probe)))
-  const editor = mounted as Editor | null
+  const editor = mountedEditor as Editor | null
   if (!editor) throw new Error('The comment editor never mounted')
   return {editor, unmount: () => act(async () => root.unmount())}
 }
@@ -47,13 +47,10 @@ test('a comment editor with attachments allows the same nodes the server accepts
 test('attachments add the image, file row and upload nodes and nothing else', async () => {
   const withoutAttachments = await mountEditor()
   const withAttachments = await mountEditor(ATTACHMENTS)
-  const added = [...getNodeNames(withAttachments.editor)].filter(
+  const addedNodeNames = [...getNodeNames(withAttachments.editor)].filter(
     (name) => !getNodeNames(withoutAttachments.editor).has(name)
   )
-  expect(added.sort()).toEqual(['fileBlock', 'fileUpload', 'imageBlock'])
-  expect(withoutAttachments.editor.extensionManager.extensions.map(({name}) => name)).not.toEqual(
-    expect.arrayContaining(['imageBlock', 'fileBlock', 'fileUpload'])
-  )
+  expect(addedNodeNames.sort()).toEqual(['fileBlock', 'fileUpload', 'imageBlock'])
   await withoutAttachments.unmount()
   await withAttachments.unmount()
 })
