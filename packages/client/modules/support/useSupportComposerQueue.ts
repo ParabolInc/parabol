@@ -3,6 +3,7 @@ import {useEffect} from 'react'
 import useAtmosphere from '../../hooks/useAtmosphere'
 import useEventCallback from '../../hooks/useEventCallback'
 import getLocalAttachmentSrcs from './getLocalAttachmentSrcs'
+import getSupportAssetScope from './getSupportAssetScope'
 import {
   enqueueSupportMessage,
   getPendingMessages,
@@ -34,6 +35,8 @@ const useSupportComposerQueue = (
   const restoreDraft = useEventCallback((message: PendingSupportMessage) => {
     if (!editor || !canTakeDraft()) return false
     sendQueue?.onDraftRestored?.(message)
+    const fileUpload = editor.storage.fileUpload
+    if (fileUpload) fileUpload.assetScope = getSupportAssetScope(message.isInternal)
     editor.commands.setContent(message.contentJSON)
     return true
   })

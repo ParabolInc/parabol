@@ -64,9 +64,15 @@ interface RenderOptions {
   attachments?: CommentAttachmentsConfig
   showImageButton?: boolean
   sendQueue?: SupportComposerQueueOptions
+  onAttachmentCountChange?: (count: number) => void
 }
 
-const renderComposer = ({attachments, showImageButton, sendQueue}: RenderOptions = {}) => {
+const renderComposer = ({
+  attachments,
+  showImageButton,
+  sendQueue,
+  onAttachmentCountChange
+}: RenderOptions = {}) => {
   const onSend = jest.fn()
   const environment = new Environment({
     network: Network.create(() => ({data: {}})),
@@ -83,6 +89,7 @@ const renderComposer = ({attachments, showImageButton, sendQueue}: RenderOptions
             attachments={attachments}
             showImageButton={showImageButton}
             sendQueue={sendQueue}
+            onAttachmentCountChange={onAttachmentCountChange}
           />
         </TooltipProvider>
       </RelayEnvironmentProvider>
@@ -260,6 +267,26 @@ test('removing an image from the box forgets its upload, whether it is uploading
   await setDoc(editor, [paragraph('Two screenshots')])
   expect(getUpload(uploadingSrc)).toBeUndefined()
   expect(getUpload(doneSrc)).toBeUndefined()
+})
+
+test('a new upload scope applies to the same editor, and the draft stays', async () => {
+  const {editor} = renderComposer({attachments: ATTACHMENTS})
+  await insert(editor, 'Card expired')
+  renderComposer({attachments: {...ATTACHMENTS, assetScope: 'SupportNote'}})
+  const editorAfter = (container.querySelector('.ProseMirror') as HTMLElement & {editor: Editor})
+    .editor
+  expect(editorAfter).toBe(editor)
+  expect(editor.getText()).toBe('Card expired')
+  expect(editor.storage.fileUpload.assetScope).toBe('SupportNote')
+})
+
+test('the box reports how many attachments it holds', async () => {
+  const onAttachmentCountChange = jest.fn()
+  const {editor} = renderComposer({attachments: ATTACHMENTS, onAttachmentCountChange})
+  await setDoc(editor, [{type: 'imageBlock', attrs: {src: HOSTED_SRC}}, paragraph('See above')])
+  expect(onAttachmentCountChange).toHaveBeenLastCalledWith(1)
+  await setDoc(editor, [paragraph('See above')])
+  expect(onAttachmentCountChange).toHaveBeenLastCalledWith(0)
 })
 
 const insertImagesWithoutUploading = (editor: Editor) => {

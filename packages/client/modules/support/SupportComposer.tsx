@@ -1,3 +1,4 @@
+import {useEffect} from 'react'
 import SendCommentButton from '../../components/SendCommentButton'
 import useEventCallback from '../../hooks/useEventCallback'
 import useIsEditing from '../../hooks/useIsEditing'
@@ -29,11 +30,12 @@ interface Props {
   showImageButton?: boolean
   sendQueue?: SupportComposerQueueOptions
   onSendWaitingChange?: (isWaiting: boolean) => void
+  onAttachmentCountChange?: (count: number) => void
 }
 
 const SupportComposer = (props: Props) => {
   const {placeholder, isSubmitting, onSend, onTypingChange, attachments, sendQueue} = props
-  const {showImageButton = false, onSendWaitingChange} = props
+  const {showImageButton = false, onSendWaitingChange, onAttachmentCountChange} = props
   const sendAs = useEventCallback((sendTarget: SupportSendTarget | undefined) => {
     if (!editor || editor.isDestroyed || isSubmitting || isCopyBlockingSend) return
     const pendingInserts = getPendingAttachmentInserts(editor)
@@ -60,6 +62,15 @@ const SupportComposer = (props: Props) => {
   const attachmentState = useComposerAttachmentState(editor)
   const isCopyBlockingSend =
     attachmentState.copyingImageCount > 0 || attachmentState.failedCopyCount > 0
+  const {attachmentCount} = attachmentState
+  useEffect(() => {
+    onAttachmentCountChange?.(attachmentCount)
+  }, [attachmentCount])
+  const assetScope = attachments?.assetScope
+  useEffect(() => {
+    const fileUpload = editor?.storage.fileUpload
+    if (fileUpload && assetScope) fileUpload.assetScope = assetScope
+  }, [editor, assetScope])
   useIsEditing({
     editor,
     onStartEditing: () => onTypingChange?.(true),

@@ -2,6 +2,7 @@ import {useState} from 'react'
 import type {TierEnum} from '../../../__generated__/StaffThreadViewQuery.graphql'
 import useAddSupportMessageMutation from '../../../mutations/useAddSupportMessageMutation'
 import {cn} from '../../../ui/cn'
+import getSupportAssetScope from '../../support/getSupportAssetScope'
 import SupportComposer from '../../support/SupportComposer'
 import type {PendingSupportAuthor} from '../../support/supportSendQueue'
 import type {SupportSendTarget} from '../../support/useSupportComposerQueue'
@@ -18,6 +19,7 @@ interface Props {
 const StaffReplyBox = ({threadId, highestTier, author, onSent}: Props) => {
   const [mode, setMode] = useState<StaffReplyMode>('reply')
   const [isSendWaiting, setIsSendWaiting] = useState(false)
+  const [attachmentCount, setAttachmentCount] = useState(0)
   const [execute, submitting] = useAddSupportMessageMutation()
   const isNote = mode === 'note'
   const onTypingChange = useSupportTypingStatus(threadId, isNote)
@@ -38,7 +40,12 @@ const StaffReplyBox = ({threadId, highestTier, author, onSent}: Props) => {
   }
   return (
     <div className='flex shrink-0 flex-col gap-2 border-hairline border-t px-4 pt-2 pb-4'>
-      <StaffReplyModeToggle mode={mode} onChange={setMode} disabled={isSendWaiting} />
+      <StaffReplyModeToggle
+        mode={mode}
+        onChange={setMode}
+        disabled={isSendWaiting}
+        isLocked={attachmentCount > 0}
+      />
       <div
         role='tabpanel'
         aria-label={isNote ? 'Internal note' : 'Reply'}
@@ -50,8 +57,9 @@ const StaffReplyBox = ({threadId, highestTier, author, onSent}: Props) => {
           onSend={send}
           onTypingChange={onTypingChange}
           onSendWaitingChange={setIsSendWaiting}
+          onAttachmentCountChange={setAttachmentCount}
           attachments={{
-            assetScope: 'Support',
+            assetScope: getSupportAssetScope(isNote),
             scopeKey: threadId,
             highestTier,
             acceptsFiles: false

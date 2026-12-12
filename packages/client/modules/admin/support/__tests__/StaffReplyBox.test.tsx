@@ -13,6 +13,7 @@ import {
   Store,
   type Variables
 } from 'relay-runtime'
+import type {AssetScopeEnum} from '../../../../__generated__/useUploadUserAssetMutation.graphql'
 import type Atmosphere from '../../../../Atmosphere'
 import uploadCommentAttachmentFiles from '../../../../tiptap/extensions/attachments/uploadCommentAttachmentFiles'
 import {startUpload} from '../../../../tiptap/extensions/fileUpload/uploadRegistry'
@@ -108,7 +109,7 @@ const renderReplyBox = (
   act(() => {
     root.render(
       <RelayEnvironmentProvider environment={environment}>
-        <TooltipProvider>
+        <TooltipProvider delayDuration={0}>
           <StaffReplyBox
             threadId='t'
             highestTier='starter'
@@ -288,24 +289,60 @@ describe('a message that waits for its image', () => {
       onCompleted: (response: unknown, errors: unknown) => void
     }[]
   const hostedSrc = 'https://parabol.test/assets/Support/t/assets/shot.avif'
+  const hostedNoteSrc = 'https://parabol.test/assets/SupportNote/t/assets/shot.avif'
   let uploadCount = 0
-  const beginUpload = () => {
+  const beginUpload = (assetScope: AssetScopeEnum = 'Support', hostedUrl = hostedSrc) => {
     const localSrc = `blob:https://parabol.test/staff-${++uploadCount}`
     const file = new File(['png'], 'shot.png', {type: 'image/png'})
     startUpload({} as Atmosphere, {
       localSrc,
       file,
       targetType: 'image',
-      assetScope: 'Support',
+      assetScope,
       scopeKey: 't'
     })
     const uploadCommit = queuedCommits('useUploadUserAssetMutation').at(-1)!
     return {
       localSrc,
       finish: () =>
-        act(async () => uploadCommit.onCompleted({uploadUserAsset: {url: hostedSrc}}, null))
+        act(async () => uploadCommit.onCompleted({uploadUserAsset: {url: hostedUrl}}, null))
     }
   }
+  const commitVariables = (operationName: string) =>
+    commitMutation.mock.calls
+      .map(([, config]) => config as unknown as {mutation: {params: {name: string}}})
+      .filter(({mutation}) => mutation.params.name === operationName)
+      .map((config) => (config as unknown as {variables: Record<string, unknown>}).variables)
+  const tabs = () =>
+    Array.from(container.querySelectorAll<HTMLButtonElement>('[role="tab"]')).map(
+      ({textContent, disabled}) => ({label: textContent, disabled})
+    )
+  const lockedTabs = [
+    {label: 'Reply', disabled: true},
+    {label: 'Internal note', disabled: true}
+  ]
+  const unlockedTabs = [
+    {label: 'Reply', disabled: false},
+    {label: 'Internal note', disabled: false}
+  ]
+  const deleteImages = (editor: Editor) =>
+    act(async () => {
+      const imageRanges: {from: number; to: number}[] = []
+      editor.state.doc.descendants((node, pos) => {
+        if (node.type.name === 'imageBlock') imageRanges.push({from: pos, to: pos + node.nodeSize})
+      })
+      imageRanges.reverse().forEach((range) => editor.commands.deleteRange(range))
+    })
+  const pasteImage = (editor: Editor) =>
+    act(async () => {
+      uploadCommentAttachmentFiles(
+        editor,
+        [new File(['png'], 'shot.png', {type: 'image/png'})],
+        false
+      )
+      await new Promise((resolve) => setTimeout(resolve))
+    })
+  const lockedCopy = 'Remove the attachments to switch. Notes and replies keep their files apart.'
   const panelLabel = () => container.querySelector('[role="tabpanel"]')!.getAttribute('aria-label')
 
   beforeEach(() => commitMutation.mockClear())
@@ -436,5 +473,103 @@ describe('a message that waits for its image', () => {
       type: 'imageBlock',
       attrs: expect.objectContaining({src: hostedSrc})
     })
+  })
+
+  test('an image added in a note uploads where only staff can read it, one in a reply where the customer can', async () => {
+    const {editor, type} = renderReplyBox(neverAnswer)
+    clickButton('Internal note')
+    type('Card expired')
+    await pasteImage(editor)
+    expect(commitVariables('useUploadUserAssetMutation').at(-1)).toMatchObject({
+      scope: 'SupportNote',
+      scopeKey: 't'
+    })
+    await deleteImages(editor)
+    clickButton('Reply')
+    await pasteImage(editor)
+    expect(commitVariables('useUploadUserAssetMutation').at(-1)).toMatchObject({
+      scope: 'Support',
+      scopeKey: 't'
+    })
+  })
+
+  test('switching to Internal note keeps the draft and moves its uploads to the staff-only folder', () => {
+    const {editor, type} = renderReplyBox(neverAnswer)
+    type('Hello')
+    expect(editor.storage.fileUpload.assetScope).toBe('Support')
+    clickButton('Internal note')
+    const editorAfter = (container.querySelector('.ProseMirror') as HTMLElement & {editor: Editor})
+      .editor
+    expect(editorAfter).toBe(editor)
+    expect(editor.getText()).toBe('Hello')
+    expect(editor.storage.fileUpload.assetScope).toBe('SupportNote')
+  })
+
+  test('with an image in the box the switch is locked and says why, and removing it unlocks it', async () => {
+    const {editor} = renderReplyBox(neverAnswer)
+    clickButton('Internal note')
+    await act(async () => {
+      editor.commands.insertContent({type: 'imageBlock', attrs: {src: hostedNoteSrc}})
+    })
+    expect(tabs()).toEqual(lockedTabs)
+    clickButton('Reply')
+    expect(panelLabel()).toBe('Internal note')
+    await act(async () => {
+      const tablist = container.querySelector('[role="tablist"]')!
+      tablist.dispatchEvent(new PointerEvent('pointermove', {bubbles: true, pointerType: 'mouse'}))
+      await new Promise((resolve) => setTimeout(resolve))
+    })
+    expect(document.body.textContent).toContain(lockedCopy)
+    await deleteImages(editor)
+    expect(tabs()).toEqual(unlockedTabs)
+    clickButton('Reply')
+    expect(panelLabel()).toBe('Reply')
+    expect(editor.storage.fileUpload.assetScope).toBe('Support')
+  })
+
+  test('a send that stops waiting leaves the switch locked while the box still holds images', async () => {
+    const {editor, type, pressEnter} = renderReplyBox(neverAnswer)
+    await act(async () => {
+      editor.commands.insertContent({type: 'imageBlock', attrs: {src: hostedSrc}})
+    })
+    type('Two screenshots')
+    let landImage = () => {}
+    editor.storage.fileUpload.onUpload = async (_file, uploadEditor, _targetType, pos) => {
+      await new Promise<void>((resolve) => {
+        landImage = resolve
+      })
+      uploadEditor.commands.setImageBlock({src: hostedSrc.replace('shot', 'second'), pos})
+    }
+    uploadCommentAttachmentFiles(
+      editor,
+      [new File(['png'], 'second.png', {type: 'image/png'})],
+      false
+    )
+    await act(async () => pressEnter())
+    expect(tabs()).toEqual(lockedTabs)
+    await act(async () => landImage())
+    expect(editor.isEditable).toBe(true)
+    expect(tabs()).toEqual(lockedTabs)
+  })
+
+  test('a refused note put back in a Reply box returns as a note, staff-only and locked', async () => {
+    const {editor, type, pressEnter} = renderReplyBox(neverAnswer)
+    clickButton('Internal note')
+    const screenshot = beginUpload('SupportNote', hostedNoteSrc)
+    type('Card expired')
+    await act(async () => {
+      editor.commands.insertContent({type: 'imageBlock', attrs: {src: screenshot.localSrc}})
+    })
+    await act(async () => pressEnter())
+    clickButton('Reply')
+    expect(panelLabel()).toBe('Reply')
+    await screenshot.finish()
+    const [sentNote] = queuedCommits('useAddSupportMessageMutation')
+    await act(async () => sentNote!.onCompleted(null, [{message: 'This message is too long'}]))
+    expect(panelLabel()).toBe('Internal note')
+    expect(editor.storage.fileUpload.assetScope).toBe('SupportNote')
+    expect(JSON.stringify(editor.getJSON())).toContain(hostedNoteSrc)
+    expect(tabs()).toEqual(lockedTabs)
+    expect(commitVariables('useEmbedUserAssetMutation')).toEqual([])
   })
 })

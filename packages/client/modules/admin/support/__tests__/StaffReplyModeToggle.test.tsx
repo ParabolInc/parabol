@@ -1,4 +1,5 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
+import {Provider as TooltipProvider} from '@radix-ui/react-tooltip'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import StaffReplyModeToggle from '../StaffReplyModeToggle'
@@ -17,9 +18,23 @@ afterEach(() => {
   container.remove()
 })
 
-const renderToggle = (onChange = jest.fn()) => {
+const LOCKED_COPY = 'Remove the attachments to switch. Notes and replies keep their files apart.'
+
+const renderToggle = (
+  onChange = jest.fn(),
+  {disabled = false, isLocked = false}: {disabled?: boolean; isLocked?: boolean} = {}
+) => {
   act(() => {
-    root.render(<StaffReplyModeToggle mode='reply' onChange={onChange} />)
+    root.render(
+      <TooltipProvider delayDuration={0}>
+        <StaffReplyModeToggle
+          mode='reply'
+          onChange={onChange}
+          disabled={disabled}
+          isLocked={isLocked}
+        />
+      </TooltipProvider>
+    )
   })
   const tablist = container.querySelector('[role="tablist"]')!
   const [reply, note] = Array.from(tablist.querySelectorAll<HTMLButtonElement>('[role="tab"]'))
@@ -58,4 +73,35 @@ test('ArrowRight and ArrowLeft move focus between the tabs without choosing one'
   pressKey(note, 'ArrowLeft')
   expect(document.activeElement).toBe(reply)
   expect(onChange).not.toHaveBeenCalled()
+})
+
+const hoverSwitch = () =>
+  act(async () => {
+    const tablist = container.querySelector('[role="tablist"]')!
+    tablist.dispatchEvent(new PointerEvent('pointermove', {bubbles: true, pointerType: 'mouse'}))
+    await new Promise((resolve) => setTimeout(resolve))
+  })
+
+test('while the box holds attachments, both tabs are off and hovering the switch says why', async () => {
+  const onChange = jest.fn()
+  const {reply, note} = renderToggle(onChange, {isLocked: true})
+  expect([reply.disabled, note.disabled]).toEqual([true, true])
+  act(() => note.click())
+  expect(onChange).not.toHaveBeenCalled()
+  await hoverSwitch()
+  expect(document.body.textContent).toContain(LOCKED_COPY)
+})
+
+test('a switch held only by a waiting send is off without the attachments explanation', async () => {
+  const {reply, note} = renderToggle(jest.fn(), {disabled: true})
+  expect([reply.disabled, note.disabled]).toEqual([true, true])
+  await hoverSwitch()
+  expect(document.body.textContent).not.toContain(LOCKED_COPY)
+})
+
+test('an unlocked switch shows no explanation on hover', async () => {
+  const {reply, note} = renderToggle()
+  expect([reply.disabled, note.disabled]).toEqual([false, false])
+  await hoverSwitch()
+  expect(document.body.textContent).not.toContain(LOCKED_COPY)
 })
