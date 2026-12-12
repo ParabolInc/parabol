@@ -322,6 +322,67 @@ describe('NotificationSubscription', () => {
       expect(viewerThreadIds(atmosphere)).toEqual([listedThreadId, supportThreadId])
       expect(atmosphere.getStore().getSource().get(viewerId)?.unreadNotificationCount).toBe(2)
     })
+
+    it('an edited staff reply changes the preview and subject, and leaves unreadNotificationCount and the pinned rows alone', () => {
+      const lastMessageId = 'supportMessage:latest'
+      const editedAt = '2026-12-09T10:30:00.000'
+      const staffAuthor = {userId: null, name: 'Maya', picture: null, isStaff: true}
+      const atmosphere = createTestAtmosphere({
+        notificationSubscription: {
+          fieldName: 'UpdateSupportMessagePayload',
+          UpdateSupportMessagePayload: {
+            thread: {
+              ...supportThread,
+              subject: 'Refund for the annual plan',
+              unreadCount: 0,
+              lastMessageAt: '2026-12-09T09:00:00.000',
+              lastMessage: {
+                id: lastMessageId,
+                plaintextContent: 'Refunded.',
+                author: staffAuthor
+              },
+              members: supportMembers,
+              typingAuthors: []
+            },
+            message: {
+              id: lastMessageId,
+              content: '{}',
+              createdAt: staffReplyAt,
+              editedAt,
+              isInternal: false,
+              author: staffAuthor
+            }
+          }
+        }
+      })
+      seedViewerThreads(atmosphere)
+      commitLocalUpdate(atmosphere, (store) => {
+        const viewer = store.get(viewerId)
+        const listedThread = store.get(listedThreadId)
+        const thread = store.get(supportThreadId)
+        if (!viewer || !listedThread || !thread) return
+        viewer.setLinkedRecords([thread, listedThread], 'supportThreads')
+        thread.setValue('Billing', 'subject')
+        const lastMessage = store.create(lastMessageId, 'SupportMessage')
+        lastMessage.setValue('Done.', 'plaintextContent')
+        thread.setLinkedRecord(lastMessage, 'lastMessage')
+      })
+
+      NotificationSubscription(atmosphere, {}, {navigate: jest.fn()})
+
+      const records = atmosphere.getStore().getSource()
+      expect(records.get(supportThreadId)).toMatchObject({
+        subject: 'Refund for the annual plan',
+        unreadCount: 0,
+        lastMessageAt: '2026-12-09T09:00:00.000'
+      })
+      expect(records.get(lastMessageId)).toMatchObject({
+        plaintextContent: 'Refunded.',
+        editedAt
+      })
+      expect(records.get(viewerId)?.unreadNotificationCount).toBe(1)
+      expect(viewerThreadIds(atmosphere)).toEqual([supportThreadId, listedThreadId])
+    })
   })
 
   it('skips a payload the server could not resolve, so later store updates still apply', () => {
