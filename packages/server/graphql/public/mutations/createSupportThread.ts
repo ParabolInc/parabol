@@ -1,7 +1,12 @@
+import {isDeepStrictEqual} from 'node:util'
 import {GraphQLError} from 'graphql'
 import {sql} from 'kysely'
 import type {NonEmptyArray} from 'parabol-client/types/generics'
 import getKysely from '../../../postgres/getKysely'
+import copySupportDraftAttachments, {
+  toSupportThreadContent
+} from '../../../support/copySupportDraftAttachments'
+import getSupportAttachmentFolders from '../../../support/getSupportAttachmentFolders'
 import getSupportThreadSubject from '../../../support/getSupportThreadSubject'
 import insertSupportMessage, {
   SUPPORT_PLAINTEXT_CONTENT_LIMIT,
@@ -48,7 +53,7 @@ const createSupportThread: MutationResolvers['createSupportThread'] = async (
   const viewerId = getUserId(authToken)
   const operationId = dataLoader.share()
   const isStaffStart = !!isStaffStarted
-  const message = parseSupportMessageContent(content, [])
+  const draftMessage = parseSupportMessageContent(content, [{scope: 'User', scopeCode: viewerId}])
   const newMembers: NonEmptyArray<NewSupportThreadMember> = isStaffStart
     ? await getStaffStartMembers(orgId, viewerId, dataLoader)
     : [{userId: viewerId, isStaff: false}]
@@ -58,10 +63,22 @@ const createSupportThread: MutationResolvers['createSupportThread'] = async (
       trx
     )
 
-    const replayedThread = await trx
+    const candidateThreads = await trx
       .selectFrom('SupportThread')
       .innerJoin('SupportThreadMember', 'SupportThreadMember.threadId', 'SupportThread.id')
-      .select('SupportThread.id')
+      .innerJoinLateral(
+        (eb) =>
+          eb
+            .selectFrom('SupportMessage')
+            .select(['SupportMessage.content', 'SupportMessage.plaintextContent'])
+            .whereRef('SupportMessage.threadId', '=', 'SupportThread.id')
+            .orderBy('SupportMessage.createdAt')
+            .orderBy('SupportMessage.id')
+            .limit(1)
+            .as('FirstMessage'),
+        (join) => join.onTrue()
+      )
+      .select(['SupportThread.id', 'FirstMessage.content'])
       .where('SupportThreadMember.userId', '=', viewerId)
       .where('SupportThread.startedBy', '=', viewerId)
       .where('SupportThread.orgId', '=', orgId)
@@ -71,37 +88,39 @@ const createSupportThread: MutationResolvers['createSupportThread'] = async (
         '>',
         sql<Date>`now() - make_interval(secs => ${SUPPORT_REPLAY_WINDOW / 1000})`
       )
-      .where((eb) => {
-        const getFirstMessage = () =>
-          eb
-            .selectFrom('SupportMessage')
-            .whereRef('SupportMessage.threadId', '=', 'SupportThread.id')
-            .orderBy('SupportMessage.createdAt')
-            .orderBy('SupportMessage.id')
-            .limit(1)
-        return eb.and([
-          eb(
-            getFirstMessage().select('SupportMessage.plaintextContent'),
-            '=',
-            message.plaintextContent.slice(0, SUPPORT_PLAINTEXT_CONTENT_LIMIT)
-          ),
-          eb(getFirstMessage().select('SupportMessage.content'), '=', message.content)
-        ])
-      })
-      .executeTakeFirst()
+      .where(
+        'FirstMessage.plaintextContent',
+        '=',
+        draftMessage.plaintextContent.slice(0, SUPPORT_PLAINTEXT_CONTENT_LIMIT)
+      )
+      .execute()
+    const replayedThread = candidateThreads.find((candidate) =>
+      isDeepStrictEqual(
+        candidate.content,
+        toSupportThreadContent(draftMessage.content, candidate.id)
+      )
+    )
     if (replayedThread) return {threadId: replayedThread.id, isReplay: true}
 
     const {id} = await trx
       .insertInto('SupportThread')
       .values({
         orgId,
-        subject: getSupportThreadSubject(message.plaintextContent),
+        subject: getSupportThreadSubject(draftMessage.plaintextContent),
         startedBy: viewerId,
         isStaffStarted: isStaffStart
       })
       .returning('id')
       .executeTakeFirstOrThrow()
     await insertSupportThreadMembers(trx, id, newMembers)
+    const threadContent = await copySupportDraftAttachments(draftMessage.content, id, {
+      authToken,
+      dataLoader
+    })
+    const message = parseSupportMessageContent(
+      JSON.stringify(threadContent),
+      getSupportAttachmentFolders(id, false)
+    )
     await insertSupportMessage(trx, {
       ...message,
       threadId: id,

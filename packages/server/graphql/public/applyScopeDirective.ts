@@ -22,7 +22,7 @@ export const getMissingScopeError = (
       })
     : null
 
-const getUnscopedAssetError = (authToken: AuthToken | null | undefined) =>
+export const getUnscopedAssetError = (authToken: AuthToken | null | undefined) =>
   authToken && authToken.aud !== 'action'
     ? new GraphQLError("Access tokens can't use support attachments", {
         extensions: {code: 'FORBIDDEN'}
