@@ -12,7 +12,12 @@ const SupportMessageEditedLabel = ({editedAt}: Props) => {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span className='cursor-pointer'>{' · Edited'}</span>
+        <span
+          tabIndex={0}
+          className='cursor-help rounded-xs focus-visible:outline-2 focus-visible:outline-accent-strong'
+        >
+          {' · Edited'}
+        </span>
       </TooltipTrigger>
       <TooltipContent side='bottom'>{absoluteDate(editedAt)}</TooltipContent>
     </Tooltip>

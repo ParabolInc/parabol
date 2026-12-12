@@ -41,6 +41,16 @@ test('a message with editedAt reads "· Edited" after its time, and its tooltip 
   expect(document.querySelector('[role=tooltip]')?.textContent).toBe(absoluteDate(editedAt))
 })
 
+test('the edit time is reachable by keyboard: focusing the label opens its tooltip', async () => {
+  const editedAt = '2026-12-11T10:15:00'
+  renderLabel(editedAt)
+  const label = container.querySelector('span')!
+  expect(label.getAttribute('tabindex')).toBe('0')
+  await act(async () => label.focus())
+  expect(document.activeElement).toBe(label)
+  expect(document.querySelector('[role=tooltip]')?.textContent).toBe(absoluteDate(editedAt))
+})
+
 test('a message never edited shows no label', () => {
   renderLabel(null)
   expect(container.textContent).toBe('')
