@@ -118,6 +118,7 @@ export const FileBlockView = (props: NodeViewProps) => {
         <div
           className={cn(
             'group flex cursor-pointer items-center rounded-sm bg-surface-raised p-2 text-sm transition-colors hover:bg-surface-hover',
+            compact && 'border border-hairline',
             (!compact || editor.isEditable) && 'group-[.ProseMirror-selectednode]:bg-surface-hover'
           )}
         >

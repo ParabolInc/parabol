@@ -72,6 +72,18 @@ test('in a full-size editor, a file row still spans the editor', async () => {
   expect(fetchSpy).toHaveBeenCalledWith(FILE_SRC)
 })
 
+test('a compact file row has a hairline edge, so it stands apart from a light page', async () => {
+  await render(true)
+  const compactRow = getClickTarget().firstElementChild!
+  expect(compactRow.classList.contains('border')).toBe(true)
+  expect(compactRow.classList.contains('border-hairline')).toBe(true)
+})
+
+test('a full-size file row keeps no edge', async () => {
+  await render(false)
+  expect(getClickTarget().firstElementChild!.classList.contains('border')).toBe(false)
+})
+
 test('with compact images, a long file name is cut short with an ellipsis and kept whole on hover', async () => {
   const longName = `${'customer-session-export-'.repeat(8)}final.har`
   await render(true, longName)
