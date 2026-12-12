@@ -5,7 +5,14 @@ import {closeHistory} from '@tiptap/pm/history'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {commitMutation as commitMutationReal, RelayEnvironmentProvider} from 'react-relay'
-import {Environment, Network, RecordSource, Store} from 'relay-runtime'
+import {
+  Environment,
+  type FetchFunction,
+  type GraphQLResponse,
+  Network,
+  RecordSource,
+  Store
+} from 'relay-runtime'
 import type Atmosphere from '../../../Atmosphere'
 import type {CommentAttachmentsConfig} from '../../../tiptap/extensions/attachments/getCommentAttachmentExtensions'
 import uploadCommentAttachmentFiles from '../../../tiptap/extensions/attachments/uploadCommentAttachmentFiles'
@@ -65,19 +72,20 @@ interface RenderOptions {
   showImageButton?: boolean
   sendQueue?: SupportComposerQueueOptions
   onAttachmentCountChange?: (count: number) => void
+  environment?: Environment
 }
+
+const makeEnvironment = (fetchFn: FetchFunction = () => ({data: {}})) =>
+  new Environment({network: Network.create(fetchFn), store: new Store(new RecordSource())})
 
 const renderComposer = ({
   attachments,
   showImageButton,
   sendQueue,
-  onAttachmentCountChange
+  onAttachmentCountChange,
+  environment = makeEnvironment()
 }: RenderOptions = {}) => {
   const onSend = jest.fn()
-  const environment = new Environment({
-    network: Network.create(() => ({data: {}})),
-    store: new Store(new RecordSource())
-  })
   act(() => {
     root.render(
       <RelayEnvironmentProvider environment={environment}>
@@ -426,6 +434,83 @@ test('Alt+F10 moves into the selected image menu, arrows move along it, Escape g
   await pressKeyOn(document.activeElement!, {key: 'Escape'})
   expect(document.activeElement).toBe(editor.view.dom)
   expect(editor.state.selection.from).toBe(findImagePos(editor))
+})
+
+const NOTE_ATTACHMENTS: CommentAttachmentsConfig = {...ATTACHMENTS, assetScope: 'SupportNote'}
+const NOTE_EMBED_SRC = `https://parabol.test/assets/SupportNote/${THREAD_CODE}/assets/linked.avif`
+
+const submitEmbedLink = async (getPicker: () => Element | null, url: string) => {
+  const embedTab = Array.from(getPicker()!.querySelectorAll<HTMLElement>('[role="tab"]')).find(
+    ({textContent}) => textContent === 'Embed link'
+  )!
+  await act(async () => embedTab.click())
+  const input = getPicker()!.querySelector<HTMLInputElement>('input[type="url"]')!
+  input.value = url
+  await act(async () => {
+    input.form!.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}))
+  })
+}
+
+const holdEmbeds = () => {
+  const embedRequests: {variables: Record<string, unknown>; answer: () => void}[] = []
+  const environment = makeEnvironment(
+    (request, variables) =>
+      new Promise<GraphQLResponse>((resolve) => {
+        if (request.name !== 'useEmbedUserAssetMutation') return
+        embedRequests.push({
+          variables,
+          answer: () =>
+            resolve({
+              data: {
+                embedUserAsset: {
+                  url: NOTE_EMBED_SRC,
+                  name: 'linked.avif',
+                  type: 'image/avif',
+                  size: 1
+                }
+              }
+            })
+        })
+      })
+  )
+  return {environment, embedRequests}
+}
+
+const embedCopiesInto = (scope: string) =>
+  jest
+    .mocked(commitMutationReal)
+    .mock.calls.map(([, config]) => config as unknown as {variables: {scope?: string}})
+    .filter(({variables}) => variables?.scope === scope)
+
+test('a linked image finishing after the box changes scope is dropped, never copied into the new scope', async () => {
+  jest.mocked(commitMutationReal).mockClear()
+  const {environment, embedRequests} = holdEmbeds()
+  const {editor} = renderComposer({
+    attachments: NOTE_ATTACHMENTS,
+    showImageButton: true,
+    environment
+  })
+  const getPicker = await openImagePicker()
+  await submitEmbedLink(getPicker, 'https://elsewhere.example/diagram.png')
+  expect(embedRequests.map(({variables}) => variables.scope)).toEqual(['SupportNote'])
+  renderComposer({attachments: ATTACHMENTS, showImageButton: true, environment})
+  expect(editor.storage.fileUpload.assetScope).toBe('Support')
+  await act(async () => embedRequests[0]!.answer())
+  expect(getImageSrcs(editor)).toEqual([])
+  expect(embedCopiesInto('Support')).toEqual([])
+})
+
+test('a linked image finishing in the same scope is added to the box', async () => {
+  const {environment, embedRequests} = holdEmbeds()
+  const {editor} = renderComposer({
+    attachments: NOTE_ATTACHMENTS,
+    showImageButton: true,
+    environment
+  })
+  const getPicker = await openImagePicker()
+  await submitEmbedLink(getPicker, 'https://elsewhere.example/diagram.png')
+  await act(async () => embedRequests[0]!.answer())
+  expect(getImageSrcs(editor)).toEqual([NOTE_EMBED_SRC])
 })
 
 test('in the picker, Left and Right move between its tabs', async () => {

@@ -5,6 +5,7 @@ import {TipTapEditor} from '../../components/TipTapEditor/TipTapEditor'
 import useAtmosphere from '../../hooks/useAtmosphere'
 import {useTipTapCommentEditor} from '../../hooks/useTipTapCommentEditor'
 import getPendingMessageCopy, {type PendingMessageAction} from './getPendingMessageCopy'
+import getSupportAssetScope from './getSupportAssetScope'
 import SupportInternalNoteFrame from './SupportInternalNoteFrame'
 import SupportPendingMessageStatus from './SupportPendingMessageStatus'
 import {
@@ -29,7 +30,7 @@ const SupportPendingMessageRow = ({message, isBehindEarlierMessage}: Props) => {
   const {editor} = useTipTapCommentEditor(content, {
     readOnly: true,
     attachments: {
-      assetScope: isInternal ? 'SupportNote' : 'Support',
+      assetScope: getSupportAssetScope(isInternal),
       scopeKey: threadId,
       highestTier: 'starter',
       acceptsFiles: true
