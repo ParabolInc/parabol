@@ -81,8 +81,7 @@ export const ImageBlockBubbleMenu = (props: Props) => {
           onOpenAutoFocus={(e) => e.preventDefault()}
           onCloseAutoFocus={(e) => e.preventDefault()}
           ref={menuRef}
-          role={isCompact ? 'toolbar' : undefined}
-          aria-label={isCompact ? 'Image' : undefined}
+          {...(isCompact && {role: 'toolbar', 'aria-label': 'Image'})}
           onKeyDown={onKeyDown}
         >
           {!isCompact && (

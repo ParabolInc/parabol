@@ -50,6 +50,7 @@ test('a compact image offers only Replace image, Download and Delete', () => {
 
 test('a full-size image keeps Expand, alignment and width', () => {
   const markup = renderMenu(false)
+  expect(markup).toContain('role="dialog"')
   expect(markup).not.toContain('role="toolbar"')
   expect(getLabels(markup).sort()).toEqual([
     'Align center',
