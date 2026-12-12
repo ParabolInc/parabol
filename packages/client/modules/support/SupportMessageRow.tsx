@@ -3,13 +3,12 @@ import {useFragment} from 'react-relay'
 import type {SupportMessageRow_message$key} from '../../__generated__/SupportMessageRow_message.graphql'
 import ThreadedAvatarColumn from '../../components/ThreadedAvatarColumn'
 import ThreadedItemWrapper from '../../components/ThreadedItemWrapper'
-import {TipTapEditor} from '../../components/TipTapEditor/TipTapEditor'
 import deletedAvatar from '../../styles/theme/images/deleted-avatar-placeholder.svg'
 import DELETED_USER_NAME from './DELETED_USER_NAME'
 import formatSupportMessageTime from './formatSupportMessageTime'
 import SupportMessageActions from './SupportMessageActions'
+import SupportMessageEditableContent from './SupportMessageEditableContent'
 import SupportMessageEditedLabel from './SupportMessageEditedLabel'
-import SupportMessageEditHint from './SupportMessageEditHint'
 import useSupportMessageEditing from './useSupportMessageEditing'
 
 interface Props {
@@ -38,7 +37,7 @@ const SupportMessageRow = ({message: messageRef, viewerId, editableAuthorId}: Pr
   )
   const {id: messageId, content, createdAt, editedAt, author} = message
   const canEdit = !!editableAuthorId && author?.userId === editableAuthorId
-  const {editor, isEditing, startEditing, error} = useSupportMessageEditing({
+  const {editor, isEditing, startEditing, error, actionsTriggerRef} = useSupportMessageEditing({
     messageId,
     content,
     canEdit
@@ -63,11 +62,14 @@ const SupportMessageRow = ({message: messageRef, viewerId, editableAuthorId}: Pr
             <SupportMessageEditedLabel editedAt={editedAt ?? null} />
           </span>
         </div>
-        <TipTapEditor editor={editor} className='text-fg-primary' />
-        {isEditing && <SupportMessageEditHint error={error} />}
+        <SupportMessageEditableContent editor={editor} isEditing={isEditing} error={error} />
       </div>
       {canEdit && !isEditing && (
-        <SupportMessageActions onEdit={startEditing} className='absolute top-0 right-4' />
+        <SupportMessageActions
+          onEdit={startEditing}
+          triggerRef={actionsTriggerRef}
+          className='absolute top-0 right-4'
+        />
       )}
     </ThreadedItemWrapper>
   )

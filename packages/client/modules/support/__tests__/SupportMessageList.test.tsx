@@ -342,6 +342,15 @@ test('Edit turns the message into an editor in place with "Enter to save · Esc 
   expect(isEditingIn(rowOf('Refund approved'))).toBe(false)
 })
 
+test('choosing Edit puts the caret in the editor, framed as a field', async () => {
+  const {editorElement} = await startEditing('Refund approved')
+  expect(editorElement.contains(document.activeElement)).toBe(true)
+  expect(editorElement.parentElement!.className).toContain('border-hairline-field')
+})
+
+const actionsTriggerIn = (row: HTMLElement) =>
+  row.querySelector<HTMLButtonElement>('button[aria-label="Message actions"]')
+
 test('Enter saves the new text and closes the editor', async () => {
   const {row, editorElement, typeAtEnd} = await startEditing('Refund approved')
   typeAtEnd(' by finance')
@@ -355,6 +364,8 @@ test('Enter saves the new text and closes the editor', async () => {
   act(() => onCompleted())
   expect(isEditingIn(row)).toBe(false)
   expect(editorElement.getAttribute('contenteditable')).toBe('false')
+  expect(editorElement.parentElement!.className).not.toContain('border-hairline-field')
+  expect(document.activeElement).toBe(actionsTriggerIn(row))
 })
 
 test('Shift+Enter makes a new line and does not save', async () => {
@@ -372,6 +383,7 @@ test('Esc restores the old text and closes the editor, sending nothing', async (
   expect(mockExecute).not.toHaveBeenCalled()
   expect(isEditingIn(row)).toBe(false)
   expect(editorElement.textContent).toBe('We refunded it')
+  expect(document.activeElement).toBe(actionsTriggerIn(row))
 })
 
 test('blur keeps the editor open and sends nothing', async () => {
@@ -426,6 +438,21 @@ test('a live update while editing keeps the draft, and shows once the editor clo
   })
   expect(editor.getText()).toBe('We refunded it today')
   pressKey(editorElement, 'Escape')
+  expect(isEditingIn(row)).toBe(false)
+  expect(editorElement.textContent).toBe('We refunded it in full')
+})
+
+test('Enter on an untouched draft sends nothing, even after the message changed elsewhere', async () => {
+  const {environment, row, editorElement} = await startEditing('We refunded it')
+  act(() => {
+    environment.commitUpdate((store) => {
+      store
+        .get('r1')!
+        .setValue(JSON.stringify(plaintextToTipTap('We refunded it in full')), 'content')
+    })
+  })
+  pressKey(editorElement, 'Enter')
+  expect(mockExecute).not.toHaveBeenCalled()
   expect(isEditingIn(row)).toBe(false)
   expect(editorElement.textContent).toBe('We refunded it in full')
 })

@@ -1,3 +1,4 @@
+import {type RefObject, useRef} from 'react'
 import {Button} from '../../ui/Button/Button'
 import {cn} from '../../ui/cn'
 import focusOutlineClassName from '../../ui/focusOutlineClassName'
@@ -8,14 +9,21 @@ import {MENU_ITEM_ICON, MenuItem} from '../../ui/Menu/MenuItem'
 
 interface Props {
   onEdit: () => void
+  triggerRef: RefObject<HTMLButtonElement | null>
   className?: string
 }
 
-const SupportMessageActions = ({onEdit, className}: Props) => {
+const SupportMessageActions = ({onEdit, triggerRef, className}: Props) => {
+  const isEditChosenRef = useRef(false)
+  const chooseEdit = () => {
+    isEditChosenRef.current = true
+    onEdit()
+  }
   return (
     <Menu
       trigger={
         <Button
+          ref={triggerRef}
           variant='flat'
           shape='icon'
           aria-label='Message actions'
@@ -29,8 +37,13 @@ const SupportMessageActions = ({onEdit, className}: Props) => {
         </Button>
       }
     >
-      <MenuContent align='end'>
-        <MenuItem onSelect={onEdit}>
+      <MenuContent
+        align='end'
+        onCloseAutoFocus={(event) => {
+          if (isEditChosenRef.current) event.preventDefault()
+        }}
+      >
+        <MenuItem onSelect={chooseEdit}>
           <Edit className={MENU_ITEM_ICON} />
           Edit
         </MenuItem>

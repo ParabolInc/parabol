@@ -1,11 +1,10 @@
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {SupportInternalNoteRow_message$key} from '../../__generated__/SupportInternalNoteRow_message.graphql'
-import {TipTapEditor} from '../../components/TipTapEditor/TipTapEditor'
 import DELETED_USER_NAME from './DELETED_USER_NAME'
 import SupportInternalNoteFrame from './SupportInternalNoteFrame'
 import SupportMessageActions from './SupportMessageActions'
-import SupportMessageEditHint from './SupportMessageEditHint'
+import SupportMessageEditableContent from './SupportMessageEditableContent'
 import useSupportMessageEditing from './useSupportMessageEditing'
 
 interface Props {
@@ -31,7 +30,7 @@ const SupportInternalNoteRow = ({message: messageRef, editableAuthorId}: Props) 
   )
   const {id: messageId, content, createdAt, editedAt, author} = message
   const canEdit = !!editableAuthorId && author?.userId === editableAuthorId
-  const {editor, isEditing, startEditing, error} = useSupportMessageEditing({
+  const {editor, isEditing, startEditing, error, actionsTriggerRef} = useSupportMessageEditing({
     messageId,
     content,
     canEdit
@@ -44,11 +43,14 @@ const SupportInternalNoteRow = ({message: messageRef, editableAuthorId}: Props) 
         createdAt={createdAt}
         editedAt={editedAt ?? null}
       >
-        <TipTapEditor editor={editor} className='text-fg-primary' />
-        {isEditing && <SupportMessageEditHint error={error} />}
+        <SupportMessageEditableContent editor={editor} isEditing={isEditing} error={error} />
       </SupportInternalNoteFrame>
       {canEdit && !isEditing && (
-        <SupportMessageActions onEdit={startEditing} className='absolute top-1.5 right-6' />
+        <SupportMessageActions
+          onEdit={startEditing}
+          triggerRef={actionsTriggerRef}
+          className='absolute top-1.5 right-6'
+        />
       )}
     </div>
   )

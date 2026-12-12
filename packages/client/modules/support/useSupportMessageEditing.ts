@@ -1,5 +1,5 @@
 import type {Editor} from '@tiptap/react'
-import {useState} from 'react'
+import {type RefObject, useEffect, useRef, useState} from 'react'
 import useEventCallback from '../../hooks/useEventCallback'
 import {useTipTapCommentEditor} from '../../hooks/useTipTapCommentEditor'
 import useUpdateSupportMessageMutation from '../../mutations/useUpdateSupportMessageMutation'
@@ -16,6 +16,7 @@ interface SupportMessageEditing {
   isEditing: boolean
   startEditing: () => void
   error: string | null
+  actionsTriggerRef: RefObject<HTMLButtonElement | null>
 }
 
 const useSupportMessageEditing = ({
@@ -26,16 +27,13 @@ const useSupportMessageEditing = ({
   const [contentAtEditStart, setContentAtEditStart] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [execute, submitting] = useUpdateSupportMessageMutation()
+  const actionsTriggerRef = useRef<HTMLButtonElement>(null)
+  const isReturningFocusRef = useRef(false)
   const isEditing = contentAtEditStart !== null
-  const close = () => {
-    editor?.setEditable(false)
-    setContentAtEditStart(null)
-    setError(null)
-  }
   const save = useEventCallback(() => {
-    if (!editor || !isEditing || submitting) return
+    if (!editor || contentAtEditStart === null || submitting) return
     const nextContentJSON = editor.getJSON()
-    if (isEqualWhenSerialized(nextContentJSON, JSON.parse(content))) {
+    if (isEqualWhenSerialized(nextContentJSON, JSON.parse(contentAtEditStart))) {
       close()
       return
     }
@@ -56,6 +54,17 @@ const useSupportMessageEditing = ({
     onEnter: save,
     onEscape: cancel
   })
+  const close = () => {
+    isReturningFocusRef.current = !!editor?.isFocused
+    editor?.setEditable(false)
+    setContentAtEditStart(null)
+    setError(null)
+  }
+  useEffect(() => {
+    if (isEditing || !isReturningFocusRef.current) return
+    isReturningFocusRef.current = false
+    actionsTriggerRef.current?.focus()
+  }, [isEditing])
   const startEditing = () => {
     if (!editor || !canEdit) return
     setContentAtEditStart(content)
@@ -63,7 +72,7 @@ const useSupportMessageEditing = ({
     editor.setEditable(true)
     editor.commands.focus('end')
   }
-  return {editor, isEditing, startEditing, error}
+  return {editor, isEditing, startEditing, error, actionsTriggerRef}
 }
 
 export default useSupportMessageEditing
