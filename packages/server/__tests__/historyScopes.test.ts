@@ -349,6 +349,23 @@ test('an organization’s meetings leave out its teams the viewer isn’t on and
   expect(idsAmong(await historyOf(viewer), meetingIds)).toEqual([otherOrgMeetingId, pastMeetingId])
 })
 
+test('an organization keeps the meetings of its archived teams', async () => {
+  const {viewer, pastMeetingId, allIds} = await setUpHistoryRows()
+  await getKysely()
+    .updateTable('Team')
+    .set({isArchived: true})
+    .where('id', '=', viewer.teamId)
+    .execute()
+
+  const organizationHistory = await historyOf(viewer, {
+    scope: {orgIds: [viewer.orgId]},
+    meetingTypes: ALL_MEETING_TYPES,
+    includeNotifications: false
+  })
+
+  expect(idsAmong(organizationHistory, allIds)).toEqual([pastMeetingId])
+})
+
 test('an organization without notifications shows only its meetings', async () => {
   const {viewer, pastMeetingId, allIds} = await setUpHistoryRows()
 

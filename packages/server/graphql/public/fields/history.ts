@@ -22,7 +22,8 @@ import type {HistoryItemSource} from '../types/HistoryItem'
 import {
   getHistoryShow,
   getHistoryTimelineTeamIds,
-  HISTORY_MEETING_EVENT_TYPE_BY_MEETING_TYPE
+  HISTORY_MEETING_EVENT_TYPE_BY_MEETING_TYPE,
+  isHistoryShowAsked
 } from './getHistoryShow'
 
 export const HISTORY_MAX_FIRST = 100
@@ -67,6 +68,7 @@ export const history: NonNullable<UserResolvers['history']> = async (
   const afterCursor = decodeAfter(after)
   const scope = toNotificationScope(scopeInput)
   const show = getHistoryShow(scope, meetingTypes, includeNotifications)
+  const isShowAsked = isHistoryShowAsked(meetingTypes, includeNotifications)
   const timelineEventTypes = show
     ? show.meetingTypes.map(
         (meetingType) => HISTORY_MEETING_EVENT_TYPE_BY_MEETING_TYPE[meetingType]
@@ -105,7 +107,7 @@ export const history: NonNullable<UserResolvers['history']> = async (
       .where('userId', '=', viewerId)
       .where(isNotificationVisible(authToken.tms))
       .$if(!!scope, (qb) => qb.where(isNotificationInScope(scope!)))
-      .$if(!!show, (qb) => qb.where(isNotificationShown(show!)))
+      .$if(!!show && isShowAsked, (qb) => qb.where(isNotificationShown(show!)))
       .$if(!!afterCursor, (qb) =>
         qb.where(
           isBeforeKeyset(

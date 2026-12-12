@@ -291,7 +291,7 @@ type User {
     scope: NotificationScopeInput
 
     """
-    With a team or organization scope only: the kinds of meeting to keep, with the notifications about those meetings. Leave it out for the scope's default: every kind for a team, none for an organization
+    With a team or organization scope only: the kinds of past meeting to show, from the viewer's teams in that scope; for a team, a notification about a meeting shows only when its kind is listed. Leave it out for the scope's default: every kind for a team, none for an organization
     """
     meetingTypes: [MeetingTypeEnum!]
 

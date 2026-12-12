@@ -25,14 +25,18 @@ export interface HistoryShow {
   includeNotifications: boolean
 }
 
+export const isHistoryShowAsked = (
+  meetingTypes: MeetingTypeEnum[] | null | undefined,
+  includeNotifications: boolean | null | undefined
+) => meetingTypes != null || includeNotifications != null
+
 export const getHistoryShow = (
   scope: NotificationScope | null,
   meetingTypes: MeetingTypeEnum[] | null | undefined,
   includeNotifications: boolean | null | undefined
 ): HistoryShow | null => {
-  const isShowAsked = (meetingTypes ?? null) !== null || (includeNotifications ?? null) !== null
   if (!scope || !('teamIds' in scope || 'orgIds' in scope)) {
-    if (!isShowAsked) return null
+    if (!isHistoryShowAsked(meetingTypes, includeNotifications)) return null
     throw new GraphQLError(
       'meetingTypes and includeNotifications need a team or organization scope',
       {
