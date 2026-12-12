@@ -2,7 +2,8 @@ import '../../../../tiptap/extensions/__tests__/installHappyDom'
 import * as RadixTooltip from '@radix-ui/react-tooltip'
 import type {Editor} from '@tiptap/core'
 import {act, useState} from 'react'
-import {commitMutation as commitMutationReal} from 'react-relay'
+import {commitMutation as commitMutationReal, RelayEnvironmentProvider} from 'react-relay'
+import {commitLocalUpdate, Environment, Network, RecordSource, Store} from 'relay-runtime'
 import type Atmosphere from '../../../../Atmosphere'
 import type {SupportStartOrg} from '../../../../hooks/useSupportStartOrgs'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
@@ -11,7 +12,7 @@ import sleep from '../../../../utils/sleep'
 import setUpPaneInRouter from '../../pane/__tests__/setUpPaneInRouter'
 import SupportNewThreadPane from '../SupportNewThreadPane'
 
-const mockCreateThread = {execute: jest.fn(), isSubmitting: false}
+const mockCreateThread = {execute: jest.fn(), isSubmitting: false, isReal: false}
 const mockEmit = jest.fn()
 
 jest.mock('babel-plugin-relay/macro', () => ({
@@ -33,10 +34,10 @@ jest.mock('../../../../hooks/useSignInAndReturn', () => ({useSignInAndReturn: ()
 jest.mock('../../../../hooks/useBreakpoint', () => ({__esModule: true, default: () => true}))
 jest.mock('../../../../mutations/useCreateSupportThreadMutation', () => ({
   __esModule: true,
-  default: () => [
-    (...args: unknown[]) => mockCreateThread.execute(...args),
-    mockCreateThread.isSubmitting
-  ]
+  default: () =>
+    mockCreateThread.isReal
+      ? jest.requireActual('../../../../mutations/useCreateSupportThreadMutation').default()
+      : [(...args: unknown[]) => mockCreateThread.execute(...args), mockCreateThread.isSubmitting]
 }))
 
 const {container, renderPaneInRouter} = setUpPaneInRouter(new Date('2026-12-09T12:00:00').getTime())
@@ -53,6 +54,7 @@ beforeEach(() => {
       handlers.onSuccess(createdThreadId)
   )
   mockCreateThread.isSubmitting = false
+  mockCreateThread.isReal = false
 })
 
 afterEach(() => {
@@ -61,29 +63,43 @@ afterEach(() => {
 
 let changeStartOrgs: (startOrgs: SupportStartOrg[]) => void
 let leavePane: () => void
+let returnToPane: () => void
 
 const ChangingStartOrgs = ({initialStartOrgs}: {initialStartOrgs: SupportStartOrg[]}) => {
   const [startOrgs, setStartOrgs] = useState(initialStartOrgs)
   const [isShown, setIsShown] = useState(true)
   changeStartOrgs = setStartOrgs
   leavePane = () => setIsShown(false)
+  returnToPane = () => setIsShown(true)
   if (!isShown) return null
   return <SupportNewThreadPane startOrgs={startOrgs} viewerId='user-1' highestTier='starter' />
 }
 
 const renderNewThreadPane = (
   startOrgs: SupportStartOrg[],
-  {isMailOn = false, hasSettings = true, initialEntry = '/notifications?supportThread=new'} = {}
+  {
+    isMailOn = false,
+    hasSettings = true,
+    initialEntry = '/notifications?supportThread=new',
+    environment = null as Environment | null
+  } = {}
 ) => {
   if (hasSettings) {
     Object.assign(happyWindow, {
       __ACTION__: {SUPPORT_EMAIL_ENABLED: isMailOn, SUPPORT_EMAIL_ADDRESS: 'support@parabol.co'}
     })
   }
-  return renderPaneInRouter(
+  const pane = (
     <RadixTooltip.Provider>
       <ChangingStartOrgs initialStartOrgs={startOrgs} />
-    </RadixTooltip.Provider>,
+    </RadixTooltip.Provider>
+  )
+  return renderPaneInRouter(
+    environment ? (
+      <RelayEnvironmentProvider environment={environment}>{pane}</RelayEnvironmentProvider>
+    ) : (
+      pane
+    ),
     initialEntry
   )
 }
@@ -498,7 +514,7 @@ describe('attachments in a new conversation', () => {
     autoDismiss: 5
   }
 
-  test('leaving the new conversation while it waits still starts it once, with the hosted image, when the upload finishes', async () => {
+  test('leaving the new conversation while it waits still starts it once, with the hosted image, when the upload finishes, without opening it', async () => {
     const router = await renderNewThreadPane([acme])
     const screenshot = beginUpload()
     await setDraft([paragraph('Hello'), image(screenshot.localSrc)])
@@ -516,7 +532,7 @@ describe('attachments in a new conversation', () => {
     expect(content).not.toContain('blob:')
     expect(getUpload(screenshot.localSrc)).toBeUndefined()
     expect(isLeaveSitePromptOn()).toBe(false)
-    expect(router.state.location.search).toEqual({supportThread: createdThreadId})
+    expect(router.state.location.search).toEqual({supportThread: 'new'})
     expect(mockEmit).not.toHaveBeenCalled()
   })
 
@@ -547,5 +563,83 @@ describe('attachments in a new conversation', () => {
     expect(mockCreateThread.execute).not.toHaveBeenCalled()
     expect(getUpload(screenshot.localSrc)).toBeUndefined()
     expect(isLeaveSitePromptOn()).toBe(false)
+  })
+
+  test('a conversation that starts after the person came back to a fresh New conversation shows up in the inbox and leaves the new draft alone', async () => {
+    mockCreateThread.isReal = true
+    const createdThread = {
+      __typename: 'SupportThread',
+      id: createdThreadId,
+      subject: 'Hello',
+      status: 'open',
+      threadStatus: 'open',
+      isStaffStarted: false,
+      lastMessageAt: '2026-12-09T12:00:00.000Z',
+      resolvedAt: null,
+      resolvedBy: null,
+      unreadCount: 0,
+      isStaffOnline: false,
+      organization: {id: 'org-acme', name: 'Acme', picture: null, tier: 'starter'},
+      startedBy: {name: 'You'},
+      lastMessage: {
+        id: `${createdThreadId}:message`,
+        author: {userId: 'user-1', name: 'You', isStaff: false},
+        plaintextContent: 'Hello'
+      },
+      members: [],
+      typingAuthors: [],
+      messages: []
+    }
+    const fetchCreate = jest.fn(async () => ({
+      data: {
+        createSupportThread: {
+          thread: createdThread,
+          user: {id: 'user-1', unreadNotificationCount: 0, supportInbox: null}
+        }
+      }
+    }))
+    const environment = new Environment({
+      network: Network.create(fetchCreate),
+      store: new Store(new RecordSource())
+    })
+    commitLocalUpdate(environment, (store) => {
+      const viewer = store.create('user-1', 'User')
+      viewer.setValue('user-1', 'id')
+      viewer.setLinkedRecords([], 'supportThreads')
+      store.getRoot().setLinkedRecord(viewer, 'viewer')
+    })
+    const viewerThreadIds = () => {
+      const threadIds: string[] = []
+      commitLocalUpdate(environment, (store) => {
+        store
+          .getRoot()
+          .getLinkedRecord('viewer')
+          ?.getLinkedRecords('supportThreads')
+          ?.forEach((thread) => {
+            if (thread) threadIds.push(thread.getDataID())
+          })
+      })
+      return threadIds
+    }
+    const router = await renderNewThreadPane([acme], {environment})
+    const screenshot = beginUpload()
+    await setDraft([paragraph('Hello'), image(screenshot.localSrc)])
+    await pressEnter()
+    await act(async () => leavePane())
+    await act(async () => {
+      returnToPane()
+      await sleep(10)
+    })
+    act(() => editorElement().editor.commands.insertContent('A second question'))
+    await screenshot.finish()
+    await act(async () => {
+      await sleep(10)
+    })
+    expect(fetchCreate).toHaveBeenCalledTimes(1)
+    expect(viewerThreadIds()).toEqual([createdThreadId])
+    expect(router.state.location.search).toEqual({supportThread: 'new'})
+    expect(editorElement().editor.getText()).toContain('A second question')
+    expect(editorElement().editor.isEditable).toBe(true)
+    expect(getUpload(screenshot.localSrc)).toBeUndefined()
   })
 })

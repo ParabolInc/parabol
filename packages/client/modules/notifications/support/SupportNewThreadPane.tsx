@@ -34,7 +34,7 @@ const SupportNewThreadPane = ({startOrgs, viewerId, highestTier}: Props) => {
       {variables: {orgId, content}},
       {
         onSuccess: (threadId) => {
-          onSettled(true)
+          if (!onSettled(true)) return
           const selectedThreadId = getSelectedSupportThreadId(router.state.location.searchStr)
           if (selectedThreadId !== NEW_SUPPORT_THREAD_ID) return
           navigate({
