@@ -22,7 +22,10 @@ const LOCKED_COPY = 'Remove the attachments to switch. Notes and replies keep th
 
 const renderToggle = (
   onChange = jest.fn(),
-  {disabled = false, isLocked = false}: {disabled?: boolean; isLocked?: boolean} = {}
+  {
+    disabled = false,
+    isLockedByAttachments = false
+  }: {disabled?: boolean; isLockedByAttachments?: boolean} = {}
 ) => {
   act(() => {
     root.render(
@@ -31,7 +34,7 @@ const renderToggle = (
           mode='reply'
           onChange={onChange}
           disabled={disabled}
-          isLocked={isLocked}
+          isLockedByAttachments={isLockedByAttachments}
         />
       </TooltipProvider>
     )
@@ -95,7 +98,7 @@ const switchWrapper = () => container.querySelector('[role="tablist"]')!.parentE
 
 test('while the box holds attachments, both tabs are off and hovering the switch says why', async () => {
   const onChange = jest.fn()
-  const {reply, note} = renderToggle(onChange, {isLocked: true})
+  const {reply, note} = renderToggle(onChange, {isLockedByAttachments: true})
   expect([reply.disabled, note.disabled]).toEqual([true, true])
   act(() => note.click())
   expect(onChange).not.toHaveBeenCalled()
@@ -104,11 +107,12 @@ test('while the box holds attachments, both tabs are off and hovering the switch
 })
 
 test('while locked, a keyboard user can reach the switch and hear why it is locked', async () => {
-  renderToggle(jest.fn(), {isLocked: true})
+  renderToggle(jest.fn(), {isLockedByAttachments: true})
   const tablist = container.querySelector('[role="tablist"]')!
   const wrapper = switchWrapper()
-  expect(getDescription(tablist)).toBe(LOCKED_COPY)
   expect(getDescription(wrapper)).toBe(LOCKED_COPY)
+  expect(tablist.hasAttribute('aria-describedby')).toBe(false)
+  expect(container.querySelectorAll('[aria-describedby]')).toHaveLength(1)
   expect(wrapper.tabIndex).toBe(0)
   await act(async () => wrapper.focus())
   expect(document.activeElement).toBe(wrapper)

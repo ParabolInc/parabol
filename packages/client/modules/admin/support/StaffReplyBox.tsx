@@ -44,7 +44,7 @@ const StaffReplyBox = ({threadId, highestTier, author, onSent}: Props) => {
         mode={mode}
         onChange={setMode}
         disabled={isSendWaiting}
-        isLocked={attachmentCount > 0}
+        isLockedByAttachments={attachmentCount > 0}
       />
       <div
         role='tabpanel'
