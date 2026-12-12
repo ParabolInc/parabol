@@ -138,8 +138,8 @@ const executeEmbed = (
       }
 
       entry.status = 'success'
-      notifyListeners()
       updateMatchingNodes(editor, src, hostedUrl)
+      notifyListeners()
       processQueue()
     },
     onError: () => {

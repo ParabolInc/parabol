@@ -415,20 +415,21 @@ test('a failed copy says so, keeps Send off until the image is removed', async (
   expect(sendButton().disabled).toBe(false)
 })
 
+const embedCommits = () =>
+  jest
+    .mocked(commitMutationReal)
+    .mock.calls.map(
+      ([, config]) =>
+        config as unknown as {
+          mutation: {params: {name: string}}
+          variables: {scope: string; scopeKey: string}
+          onCompleted: (response: unknown, errors: unknown) => void
+        }
+    )
+    .filter(({mutation}) => mutation.params.name === 'useEmbedUserAssetMutation')
+
 test('the same outside image pasted again, in another thread or as a note, is copied each time', async () => {
-  const commitMutation = jest.mocked(commitMutationReal)
   const outsideSrc = 'https://elsewhere.example/help-center.png'
-  const embedCommits = () =>
-    commitMutation.mock.calls
-      .map(
-        ([, config]) =>
-          config as unknown as {
-            mutation: {params: {name: string}}
-            variables: {scope: string; scopeKey: string}
-            onCompleted: (response: unknown, errors: unknown) => void
-          }
-      )
-      .filter(({mutation}) => mutation.params.name === 'useEmbedUserAssetMutation')
   const pasteAndCopy = async (editor: Editor, hostedUrl: string) => {
     const embedCountBefore = embedCommits().length
     await setDoc(editor, [paragraph('From the help center')])
@@ -466,6 +467,63 @@ test('the same outside image pasted again, in another thread or as a note, is co
     )
   ).toMatchObject({scope: 'SupportNote'})
   expect(otherBox.sendButton().disabled).toBe(false)
+})
+
+test('an outside image pasted into two boxes while the first copy runs is copied into each box', async () => {
+  const outsideSrc = 'https://elsewhere.example/shared-while-copying.png'
+  const noteHostedSrc = 'https://parabol.test/assets/SupportNote/other456/assets/s.avif'
+  const replyBox = renderComposer({attachments: ATTACHMENTS})
+  const noteContainer = document.createElement('div')
+  document.body.appendChild(noteContainer)
+  const noteRoot = createRoot(noteContainer)
+  act(() => {
+    noteRoot.render(
+      <RelayEnvironmentProvider environment={makeEnvironment()}>
+        <TooltipProvider>
+          <SupportComposer
+            placeholder='Write a note'
+            isSubmitting={false}
+            onSend={jest.fn()}
+            attachments={{
+              ...ATTACHMENTS,
+              assetScope: 'SupportNote',
+              scopeKey: 'supportThread:other456'
+            }}
+          />
+        </TooltipProvider>
+      </RelayEnvironmentProvider>
+    )
+  })
+  const noteEditor = (noteContainer.querySelector('.ProseMirror') as HTMLElement & {editor: Editor})
+    .editor
+  const noteSendButton = () =>
+    noteContainer.querySelector<HTMLButtonElement>('button[aria-label="Send comment"]')!
+  const embedCountBefore = embedCommits().length
+  await insert(replyBox.editor, 'Reply')
+  await insert(replyBox.editor, {type: 'imageBlock', attrs: {src: outsideSrc}})
+  await insert(noteEditor, 'Note')
+  await insert(noteEditor, {type: 'imageBlock', attrs: {src: outsideSrc}})
+  const [replyEmbed] = embedCommits().slice(embedCountBefore)
+  await act(async () => replyEmbed!.onCompleted({embedUserAsset: {url: HOSTED_SRC}}, null))
+  const [, noteEmbed] = embedCommits().slice(embedCountBefore)
+  expect(noteEmbed).toBeDefined()
+  await act(async () => noteEmbed!.onCompleted({embedUserAsset: {url: noteHostedSrc}}, null))
+  expect(
+    embedCommits()
+      .slice(embedCountBefore)
+      .map(({variables}) => [variables.scope, variables.scopeKey])
+  ).toEqual([
+    ['Support', ATTACHMENTS.scopeKey],
+    ['SupportNote', 'supportThread:other456']
+  ])
+  expect(getImageSrcs(replyBox.editor)).toEqual([HOSTED_SRC])
+  expect(getImageSrcs(noteEditor)).toEqual([noteHostedSrc])
+  expect(container.textContent).not.toContain('Copying')
+  expect(noteContainer.textContent).not.toContain('Copying')
+  expect(replyBox.sendButton().disabled).toBe(false)
+  expect(noteSendButton().disabled).toBe(false)
+  act(() => noteRoot.unmount())
+  noteContainer.remove()
 })
 
 test('Alt+F10 moves into the selected image menu, arrows move along it, Escape goes back', async () => {

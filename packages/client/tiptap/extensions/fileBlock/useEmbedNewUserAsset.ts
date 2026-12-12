@@ -74,10 +74,11 @@ export const useEmbedNewUserAsset = (
   const isReadOnly = !editor.isEditable
   // the server re-hosts page assets as the user who added them
   const isHostedByServer = assetScope === 'Page'
+  const isEmbedDone = embedStatus === 'success'
   useEffect(() => {
     if (isHostedByServer || isReadOnly || !src || !isAdding) return
     requestEmbed(src, assetScope, scopeKey, atmosphere, editor)
-  }, [isAdding, src, isReadOnly])
+  }, [isAdding, src, isReadOnly, isEmbedDone])
 
   // the server never hosts for an anonymous editor or borrows anyone else's quota, so their additions stay external
   const isSignInRequired = isHostedByServer && isAdding && !atmosphere.authObj
