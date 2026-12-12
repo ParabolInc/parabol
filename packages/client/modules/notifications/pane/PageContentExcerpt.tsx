@@ -1,4 +1,5 @@
 import {lazy, Suspense} from 'react'
+import ErrorBoundary from '../../../components/ErrorBoundary'
 
 const PagePreviewExcerpt = lazy(
   () => import(/* webpackChunkName: 'PagePreviewExcerpt' */ './PagePreviewExcerpt')
@@ -16,9 +17,11 @@ const hasTextUnderTitle = (markdown: string) => {
 const PageContentExcerpt = ({markdown}: Props) => {
   if (!hasTextUnderTitle(markdown)) return null
   return (
-    <Suspense fallback={<div className='mt-2 h-[22px]' />}>
-      <PagePreviewExcerpt markdown={markdown} />
-    </Suspense>
+    <ErrorBoundary fallback={() => null}>
+      <Suspense fallback={<div className='mt-2 h-[22px]' />}>
+        <PagePreviewExcerpt markdown={markdown} />
+      </Suspense>
+    </ErrorBoundary>
   )
 }
 

@@ -10,8 +10,10 @@ import sleep from '../../../../utils/sleep'
 import NotificationDetailPane from '../NotificationDetailPane'
 import setUpPaneInRouter from './setUpPaneInRouter'
 
-const mockExcerpt = {isLoading: false}
+const mockExcerpt = {isLoading: false, failure: null as Error | null}
+const mockMentionBlocks = {failure: null as Error | null}
 const mockRenderExcerpt = jest.fn()
+const mockReportClientError = jest.fn()
 
 jest.mock('babel-plugin-relay/macro', () => ({
   __esModule: true,
@@ -34,13 +36,21 @@ jest.mock('../PagePreviewExcerpt', () => ({
   default: ({markdown}: {markdown: string}) => {
     mockRenderExcerpt(markdown)
     if (mockExcerpt.isLoading) throw new Promise(() => {})
+    if (mockExcerpt.failure) throw mockExcerpt.failure
     return jest.requireActual('react').createElement('div', {'data-markdown': markdown})
   }
 }))
 jest.mock('../PageMentionExcerptBlocks', () => ({
   __esModule: true,
-  default: ({markdown}: {markdown: string}) =>
-    jest.requireActual('react').createElement('div', {'data-mention-markdown': markdown})
+  default: ({markdown}: {markdown: string}) => {
+    if (mockMentionBlocks.failure) throw mockMentionBlocks.failure
+    return jest.requireActual('react').createElement('div', {'data-mention-markdown': markdown})
+  }
+}))
+jest.mock('../../../../utils/reportClientError', () => ({
+  ...jest.requireActual('../../../../utils/reportClientError'),
+  __esModule: true,
+  default: (...args: unknown[]) => mockReportClientError(...args)
 }))
 
 const frozenNow = new Date('2026-12-08T12:00:00').getTime()
@@ -50,7 +60,10 @@ let consoleError: jest.SpyInstance
 
 beforeEach(() => {
   mockExcerpt.isLoading = false
+  mockExcerpt.failure = null
+  mockMentionBlocks.failure = null
   mockRenderExcerpt.mockClear()
+  mockReportClientError.mockClear()
   consoleError = jest.spyOn(console, 'error')
 })
 
@@ -252,4 +265,41 @@ test.each([
   expect(container.querySelector('h2')).not.toBeNull()
   expect(container.querySelector(excerptSpace)).toBeNull()
   expect(mockRenderExcerpt).not.toHaveBeenCalled()
+})
+
+const expectOnlyReactLoggedTheCaughtFailure = (failure: Error) => {
+  expect(consoleError).toHaveBeenCalled()
+  for (const [, loggedError] of consoleError.mock.calls) expect(loggedError).toBe(failure)
+  consoleError.mockClear()
+}
+
+test('an excerpt that fails to render leaves the header and the card, and no excerpt', async () => {
+  const failure = new Error('Failed to fetch dynamically imported module')
+  mockExcerpt.failure = failure
+  consoleError.mockImplementation(() => {})
+  await renderPaneAnswered(accessGrantedResponse(makePage(viewerAccess, {content: pageContent})))
+  expect(container.querySelector('h2')!.textContent).toBe(
+    'Ana Lopez invited you to comment on the page Roadmap'
+  )
+  const pageSection = container.querySelector('section')!
+  expect(pageSection.textContent).toContain('Alpha / Roadmap')
+  expect(pageSection.textContent).toContain('Open page')
+  expect(excerpt()).toBeNull()
+  expect(container.querySelector(excerptSpace)).toBeNull()
+  expect(mockReportClientError).toHaveBeenCalledWith(failure, expect.anything())
+  expectOnlyReactLoggedTheCaughtFailure(failure)
+})
+
+test('a mention excerpt that fails to render leaves the header and the card, and no excerpt', async () => {
+  const failure = new Error('Failed to fetch dynamically imported module')
+  mockMentionBlocks.failure = failure
+  consoleError.mockImplementation(() => {})
+  await renderPaneAnswered(mentionedResponse('The platform lands in Now.'))
+  expect(container.querySelector('h2')!.textContent).toBe('Ana Lopez mentioned you in Roadmap')
+  const mentionSection = container.querySelector('section')!
+  expect(mentionSection.textContent).toContain('Alpha / Roadmap')
+  expect(mentionSection.textContent).toContain('Open page')
+  expect(mentionExcerpt()).toBeNull()
+  expect(mockReportClientError).toHaveBeenCalledWith(failure, expect.anything())
+  expectOnlyReactLoggedTheCaughtFailure(failure)
 })
