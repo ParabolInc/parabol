@@ -519,7 +519,7 @@ describe('a message that waits for its image', () => {
       tablist.dispatchEvent(new PointerEvent('pointermove', {bubbles: true, pointerType: 'mouse'}))
       await new Promise((resolve) => setTimeout(resolve))
     })
-    expect(document.body.textContent).toContain(lockedCopy)
+    expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(lockedCopy)
     await deleteImages(editor)
     expect(tabs()).toEqual(unlockedTabs)
     clickButton('Reply')

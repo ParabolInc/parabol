@@ -82,6 +82,17 @@ const hoverSwitch = () =>
     await new Promise((resolve) => setTimeout(resolve))
   })
 
+const tooltipText = () => document.querySelector('[role="tooltip"]')?.textContent ?? null
+
+const getDescription = (element: Element) =>
+  (element.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .filter(Boolean)
+    .map((id) => document.getElementById(id)?.textContent)
+    .join(' ')
+
+const switchWrapper = () => container.querySelector('[role="tablist"]')!.parentElement!
+
 test('while the box holds attachments, both tabs are off and hovering the switch says why', async () => {
   const onChange = jest.fn()
   const {reply, note} = renderToggle(onChange, {isLocked: true})
@@ -89,19 +100,34 @@ test('while the box holds attachments, both tabs are off and hovering the switch
   act(() => note.click())
   expect(onChange).not.toHaveBeenCalled()
   await hoverSwitch()
-  expect(document.body.textContent).toContain(LOCKED_COPY)
+  expect(tooltipText()).toBe(LOCKED_COPY)
+})
+
+test('while locked, a keyboard user can reach the switch and hear why it is locked', async () => {
+  renderToggle(jest.fn(), {isLocked: true})
+  const tablist = container.querySelector('[role="tablist"]')!
+  const wrapper = switchWrapper()
+  expect(getDescription(tablist)).toBe(LOCKED_COPY)
+  expect(getDescription(wrapper)).toBe(LOCKED_COPY)
+  expect(wrapper.tabIndex).toBe(0)
+  await act(async () => wrapper.focus())
+  expect(document.activeElement).toBe(wrapper)
+  expect(tooltipText()).toBe(LOCKED_COPY)
 })
 
 test('a switch held only by a waiting send is off without the attachments explanation', async () => {
   const {reply, note} = renderToggle(jest.fn(), {disabled: true})
   expect([reply.disabled, note.disabled]).toEqual([true, true])
+  expect(switchWrapper().hasAttribute('tabindex')).toBe(false)
+  expect(container.querySelector('[role="tablist"]')!.hasAttribute('aria-describedby')).toBe(false)
   await hoverSwitch()
   expect(document.body.textContent).not.toContain(LOCKED_COPY)
 })
 
-test('an unlocked switch shows no explanation on hover', async () => {
+test('an unlocked switch shows no explanation on hover and adds no tab stop', async () => {
   const {reply, note} = renderToggle()
   expect([reply.disabled, note.disabled]).toEqual([false, false])
+  expect(switchWrapper().hasAttribute('tabindex')).toBe(false)
   await hoverSwitch()
   expect(document.body.textContent).not.toContain(LOCKED_COPY)
 })
