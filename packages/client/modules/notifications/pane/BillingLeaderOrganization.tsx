@@ -13,7 +13,7 @@ interface Props {
 }
 
 const BillingLeaderOrganization = ({organization: organizationRef}: Props) => {
-  // Plan and card fields error for a former member and would blank the notification; their membership is null instead
+  // tier and billingTier are non-null but error for a former member, blanking the notification; reading through their membership yields null instead
   const {viewerOrganizationUser} = useFragment(
     graphql`
       fragment BillingLeaderOrganization_organization on Organization {

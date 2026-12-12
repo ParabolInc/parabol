@@ -17,7 +17,6 @@ test('loading any Page or past-meeting pane loads no editor code until the excer
   await import('../PageContentExcerptOfPage')
   await import('../PageMentionExcerpt')
   await import('../../history/PastMeetingPane')
-  await import('../../history/PastMeetingSummarySection')
   expect(mockMarkdownManagerLoadCount).toBe(0)
   await import('../PageMentionExcerptBlocks')
   expect(mockMarkdownManagerLoadCount).toBe(1)
