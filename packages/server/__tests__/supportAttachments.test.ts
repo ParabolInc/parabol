@@ -10,13 +10,17 @@ import permissions from '../graphql/public/permissions'
 import type {AssetScopeEnum} from '../graphql/public/resolverTypes'
 import OAuthScopeEnum from '../graphql/public/types/OAuthScopeEnum'
 import getKysely from '../postgres/getKysely'
+import {docOf, imageNode, textParagraph} from '../support/__tests__/attachmentDoc'
 import SupportThreadId from '../support/SupportThreadId'
 import {InMemoryRateLimiter} from '../utils/rateLimiters/InMemoryRateLimiter'
 import {createPatBearerToken, HOST, PROTOCOL, sendPublic, signUp} from './common'
+import {PNG_BASE64} from './mcpClient'
 import {getOAuthAccessToken} from './oauthClient'
 import {
   allGrants,
+  CREATE,
   impersonationCookie,
+  SUPPORT_THREADS,
   seedForNewCustomer,
   superUserCookie
 } from './supportTestHelpers'
@@ -339,6 +343,96 @@ test('a member gets the placeholder for a folder code that is not the canonical 
   const code = getThreadCode(threadId)
   const res = await fetchAsset(`/assets/Support/0${code}/assets/x.png`, {cookie: customer.cookie})
   expectPlaceholder(res)
+})
+
+const ADD_WITH_ATTACHMENT = `mutation AddSupportMessageWithAttachment($threadId: ID!, $content: String!, $isInternal: Boolean) { addSupportMessage(threadId: $threadId, content: $content, isInternal: $isInternal) { message { id plaintextContent isInternal } } }`
+
+const pngFile = () =>
+  new File([Buffer.from(PNG_BASE64, 'base64')], 'screenshot.png', {type: 'image/png'})
+
+const assetSrc = (scope: string, threadId: number) =>
+  `${PROTOCOL}://${HOST}/assets/${scope}/${getThreadCode(threadId)}/assets/a.avif`
+
+const addWithImage = (cookie: string, threadId: number, src: string, isInternal?: boolean) =>
+  sendPublic({
+    query: ADD_WITH_ATTACHMENT,
+    variables: {
+      threadId: SupportThreadId.join(threadId),
+      content: docOf(imageNode(src)),
+      isInternal
+    },
+    cookie
+  })
+
+const foreignAttachment = {
+  message: 'This message has an attachment from somewhere else. Attach the file again.',
+  extensions: {code: 'BAD_USER_INPUT'}
+}
+
+test('a message pointing at another thread’s attachment is refused', async () => {
+  const [{customer, threadId}, {threadId: otherThreadId}] = await Promise.all([
+    seedForNewCustomer(),
+    seedForNewCustomer()
+  ])
+  const res = await addWithImage(customer.cookie, threadId, assetSrc('Support', otherThreadId))
+  expect(res.errors?.[0]).toMatchObject(foreignAttachment)
+})
+
+test('an image uploaded to the thread is sent and reads as a sent image in the customer’s list', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  const uploaded = await upload(
+    customer.cookie,
+    'Support',
+    SupportThreadId.join(threadId),
+    pngFile()
+  )
+  expect(uploaded.errors).toBeUndefined()
+  const res = await addWithImage(customer.cookie, threadId, uploaded.data.uploadUserAsset.url)
+  expect(res.errors).toBeUndefined()
+  expect(res.data.addSupportMessage.message.plaintextContent).toBe('Sent an image')
+  const list = await sendPublic({query: SUPPORT_THREADS, cookie: customer.cookie})
+  const thread = list.data.viewer.supportThreads.find(
+    ({id}: {id: string}) => id === SupportThreadId.join(threadId)
+  )
+  expect(thread.messages.at(-1).plaintextContent).toBe('Sent an image')
+})
+
+test('a staff note may point at the thread’s reply attachment', async () => {
+  const {staff, threadId} = await seedForNewCustomer()
+  const res = await addWithImage(
+    superUserCookie(staff),
+    threadId,
+    assetSrc('Support', threadId),
+    true
+  )
+  expect(res.errors).toBeUndefined()
+  expect(res.data.addSupportMessage.message).toMatchObject({
+    plaintextContent: 'Sent an image',
+    isInternal: true
+  })
+})
+
+test('a reply cannot point at a note’s attachment', async () => {
+  const {staff, threadId} = await seedForNewCustomer()
+  const res = await addWithImage(
+    superUserCookie(staff),
+    threadId,
+    assetSrc('SupportNote', threadId)
+  )
+  expect(res.errors?.[0]).toMatchObject(foreignAttachment)
+})
+
+test('a new thread with an image is refused', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  const res = await sendPublic({
+    query: CREATE,
+    variables: {
+      orgId: customer.orgId,
+      content: docOf(textParagraph('See this'), imageNode(assetSrc('Support', threadId)))
+    },
+    cookie: customer.cookie
+  })
+  expect(res.errors?.[0]).toMatchObject(foreignAttachment)
 })
 
 describe('with support chat off', () => {

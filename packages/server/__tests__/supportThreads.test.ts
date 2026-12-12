@@ -535,7 +535,10 @@ test('an empty message is refused', async () => {
     variables: {threadId: id, content: doc('')},
     cookie: customer.cookie
   })
-  const refusal = {message: 'A message needs some text', extensions: {code: 'BAD_USER_INPUT'}}
+  const refusal = {
+    message: 'A message needs some text or an attachment',
+    extensions: {code: 'BAD_USER_INPUT'}
+  }
   expect(started.errors?.[0]).toMatchObject(refusal)
   expect(replied.errors?.[0]).toMatchObject(refusal)
   expect(await countOrgThreads(customer.orgId)).toBe(1)

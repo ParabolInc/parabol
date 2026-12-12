@@ -241,13 +241,13 @@ test.each<
   expect(await snapshotSupportThread(seeded, seeded.customer.userId)).toEqual(threadBefore)
 })
 
-test('an empty edit is refused with BAD_USER_INPUT "A message needs some text", and the message keeps its text', async () => {
+test('an empty edit is refused with BAD_USER_INPUT "A message needs some text or an attachment", and the message keeps its text', async () => {
   const seeded = await seedForNewCustomer()
   const replyId = SupportMessageId.join(seeded.staffReplyId)
   const rowBefore = await getMessageRow(replyId)
   const editResult = await update(replyId, doc(''), superUserCookie(seeded.staff))
   expect(editResult.errors?.[0]).toMatchObject({
-    message: 'A message needs some text',
+    message: 'A message needs some text or an attachment',
     extensions: {code: 'BAD_USER_INPUT'}
   })
   expect(await getMessageRow(replyId)).toEqual(rowBefore)

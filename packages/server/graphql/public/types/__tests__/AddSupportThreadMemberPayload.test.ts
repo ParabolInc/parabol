@@ -76,7 +76,7 @@ const send = (authorId: string, text: string, {isStaffAuthor = false, isInternal
       authorId,
       isStaffAuthor,
       isInternal,
-      ...parseSupportMessageContent(doc(text))
+      ...parseSupportMessageContent(doc(text), [])
     })
   )
 

@@ -125,7 +125,7 @@ test('a thread leaves waiting on us once staff reply, and shows under resolved o
       authorId: staffer.userId,
       isStaffAuthor: true,
       isInternal: false,
-      ...parseSupportMessageContent(doc(STAFF_REPLY_TEXT))
+      ...parseSupportMessageContent(doc(STAFF_REPLY_TEXT), [])
     })
   )
   expect(listedThreads(await inbox('waitingOnUs'))).toEqual([])
