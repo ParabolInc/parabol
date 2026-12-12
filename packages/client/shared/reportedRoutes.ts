@@ -24,7 +24,6 @@ export const REPORTED_ROUTES = [
   '/me/organizations/:orgId/authentication',
   '/team/:teamId',
   '/team/:teamId/tasks',
-  '/team/:teamId/integrations',
   '/team/:teamId/settings',
   '/team/:teamId/archive',
   '/newteam/*',

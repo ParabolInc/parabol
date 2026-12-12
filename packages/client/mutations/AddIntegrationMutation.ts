@@ -13,12 +13,22 @@ graphql`
     teamMember {
       ...useIsIntegrated_teamMember
       services {
-        ...IntegrationServiceProviderRow_service
+        isAvailable
+        isConnected
+        grantedScopes
+        auth {
+          providerId
+        }
+        ...integrationServiceProviders_service @relay(mask: false)
         ...usePersistIntegrationSearchQueryMutation_service @relay(mask: false)
       }
       integrations {
-        ...MattermostProviderRowTeamMemberIntegrations
-        ...MSTeamsProviderRowTeamMemberIntegrations
+        mattermost {
+          isActive
+        }
+        msTeams {
+          isActive
+        }
         gcal {
           auth {
             id

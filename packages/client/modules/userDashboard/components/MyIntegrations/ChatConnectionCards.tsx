@@ -1,30 +1,24 @@
-import MattermostSVG from '../../../../components/MattermostSVG'
-import MSTeamsSVG from '../../../../components/MSTeamsSVG'
-import SlackSVG from '../../../../components/SlackSVG'
 import ChatConnectionCard from './ChatConnectionCard'
+import {CHAT_TOOLS} from './chatTools'
+import type {ChatConnection, ViewerTeam} from './integrationLoginTypes'
 
 interface Props {
-  connections: readonly {
-    service: string
-    connectionId: string
-    name: string
-    accountName?: string | null
-  }[]
+  connections: readonly ChatConnection[]
+  viewerTeams: readonly ViewerTeam[]
 }
 
-const CHAT_TOOLS = [
-  {service: 'slack', title: 'Slack', logo: <SlackSVG />},
-  {service: 'mattermost', title: 'Mattermost', logo: <MattermostSVG />},
-  {service: 'msTeams', title: 'Microsoft Teams', logo: <MSTeamsSVG />}
-]
-
-const ChatConnectionCards = ({connections}: Props) => (
+const ChatConnectionCards = ({connections, viewerTeams}: Props) => (
   <>
-    {CHAT_TOOLS.map(({service, title, logo}) => {
-      const toolConnections = connections.filter((connection) => connection.service === service)
+    {CHAT_TOOLS.map((tool) => {
+      const toolConnections = connections.filter(({service}) => service === tool.service)
       if (toolConnections.length === 0) return null
       return (
-        <ChatConnectionCard key={service} title={title} logo={logo} connections={toolConnections} />
+        <ChatConnectionCard
+          key={tool.service}
+          tool={tool}
+          connections={toolConnections}
+          viewerTeams={viewerTeams}
+        />
       )
     })}
   </>

@@ -172,10 +172,10 @@ export const routeTree = rootRoute.addChildren([
         requestToJoinTeamRoute,
         teamRoute.addChildren([
           teamSettingsRoute,
+          teamIntegrationsRoute,
           teamArchiveRoute,
           teamDashMainLayoutRoute.addChildren([
             teamTasksRoute,
-            teamIntegrationsRoute,
             teamActivityRoute,
             teamActivityFallbackRoute
           ])

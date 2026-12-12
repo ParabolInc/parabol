@@ -9,9 +9,9 @@ import useBreakpoint from '../../../../hooks/useBreakpoint'
 import {getClientIntegration} from '../../../../integrations/platform/registry'
 import {Breakpoint} from '../../../../types/constEnums'
 import {useDialogState} from '../../../../ui/Dialog/useDialogState'
-import ProviderRowActionButton from '../../../teamDashboard/components/ProviderRow/ProviderRowActionButton'
 import AddGitLabProviderDialog from './AddGitLabProviderDialog'
 import GitLabProviderRow from './GitLabProviderRow'
+import ProviderRowActionButton from './ProviderRowActionButton'
 
 type Props = {
   organizationRef: GitLabProviders_organization$key

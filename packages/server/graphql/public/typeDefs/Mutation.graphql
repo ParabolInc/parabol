@@ -43,9 +43,16 @@ type Mutation {
   """
   addTemplatePrompt(templateId: ID!): AddTemplatePromptPayload! @scope(name: TEMPLATES_WRITE)
   """
-  Connect the current user's Slack account to a team
+  Connect the current user's Slack workspace. With a team, the channel picked in Slack becomes that team's channel. Without one, it renews the access of a workspace the user already connected and changes no channel
   """
-  addSlackAuth(code: ID!, teamId: ID!): AddSlackAuthPayload! @scope(name: TEAMS_WRITE)
+  addSlackAuth(
+    code: ID!
+
+    """
+    The team to post to in the channel picked in Slack. Null to renew a workspace the user already connected
+    """
+    teamId: ID
+  ): AddSlackAuthPayload! @scope(name: TEAMS_WRITE)
 
   """
   Create a new organization with an initial team, optionally inviting members by email
@@ -948,13 +955,18 @@ type Mutation {
   removeReflection(reflectionId: ID!): RemoveReflectionPayload! @scope(name: MEETINGS_WRITE)
 
   """
-  Disconnect a team member from Slack
+  Disconnect the current user from Slack on one team, or from one Slack workspace on every team. Give exactly one of teamId and slackTeamId
   """
   removeSlackAuth(
     """
     the teamId to disconnect from the token
     """
-    teamId: ID!
+    teamId: ID
+
+    """
+    The Slack workspace to disconnect everywhere, as ChatConnection.connectionId gives it. Each channel chosen in it is forgotten
+    """
+    slackTeamId: ID
   ): RemoveSlackAuthPayload! @scope(name: TEAMS_WRITE)
 
   """

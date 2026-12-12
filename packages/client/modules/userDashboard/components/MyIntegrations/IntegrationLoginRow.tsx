@@ -48,7 +48,12 @@ const IntegrationLoginRow = (props: Props) => {
         )}
         <IntegrationOptionsMenu
           ariaLabel={`${name ?? `${serviceTitle} login`} options`}
-          options={[{label: 'Disconnect', onSelect: () => setIsDisconnectOpen(true)}]}
+          options={[
+            ...(reconnectProvider
+              ? [{label: 'Reconnect', onSelect: () => onReconnect(reconnectProvider)}]
+              : []),
+            {label: 'Disconnect', onSelect: () => setIsDisconnectOpen(true)}
+          ]}
         />
       </div>
       <IntegrationLoginStatus

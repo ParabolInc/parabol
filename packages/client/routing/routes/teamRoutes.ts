@@ -1,7 +1,4 @@
-import {createRoute, lazyRouteComponent} from '@tanstack/react-router'
-import providerListQuery, {
-  type ProviderListQuery
-} from '../../__generated__/ProviderListQuery.graphql'
+import {createRoute, lazyRouteComponent, redirect} from '@tanstack/react-router'
 import teamArchiveQuery, {type TeamArchiveQuery} from '../../__generated__/TeamArchiveQuery.graphql'
 import teamContainerQuery, {
   type TeamContainerQuery
@@ -48,6 +45,14 @@ export const teamSettingsRoute = createRoute({
       )
   )
 })
+// Integrations moved to My Settings; old links, such as the seed task's, still land there
+export const teamIntegrationsRoute = createRoute({
+  getParentRoute: () => teamRoute,
+  path: 'integrations',
+  beforeLoad: () => {
+    throw redirect({to: '/me/integrations', replace: true})
+  }
+})
 export const teamArchiveRoute = createRoute({
   getParentRoute: () => teamRoute,
   path: 'archive',
@@ -88,20 +93,6 @@ export const teamTasksRoute = createRoute({
     () =>
       import(
         /* webpackChunkName: 'TeamDashTasksRoute' */ '../../modules/teamDashboard/components/TeamDashMain/TeamDashTasksRoute'
-      )
-  )
-})
-export const teamIntegrationsRoute = createRoute({
-  getParentRoute: () => teamDashMainLayoutRoute,
-  path: 'integrations',
-  pendingMs: Number.POSITIVE_INFINITY,
-  loader: async ({context: {queryRefs}, params: {teamId}}) => ({
-    queryRef: await queryRefs.load<ProviderListQuery>(providerListQuery, {teamId})
-  }),
-  component: lazyRouteComponent(
-    () =>
-      import(
-        /* webpackChunkName: 'TeamDashIntegrationsRoute' */ '../../modules/teamDashboard/components/TeamDashMain/TeamDashIntegrationsRoute'
       )
   )
 })

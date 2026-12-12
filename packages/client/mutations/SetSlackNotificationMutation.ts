@@ -7,7 +7,6 @@ import toTeamMemberId from '../utils/relay/toTeamMemberId'
 graphql`
   fragment SetSlackNotificationMutation_team on SetSlackNotificationPayload {
     user {
-      ...SlackProviderRow_viewer
       teamMember(teamId: $teamId) {
         integrations {
           slack {

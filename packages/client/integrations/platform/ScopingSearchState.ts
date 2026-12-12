@@ -64,6 +64,14 @@ export interface FilterMenuProps {
   meetingId: string
   teamId: string
   state: ScopingSearchState
+  /** Present when the service has a FilterDialog */
+  openFilterDialog?(): void
+}
+
+export interface FilterDialogProps {
+  teamId: string
+  isOpen: boolean
+  onClose(): void
 }
 
 export interface NewRecordInputProps {

@@ -13,7 +13,7 @@ const useSlackChannels = (
     const getChannels = async () => {
       const {botAccessToken, slackUserId} = slackAuth
       const availableChannels = await fetchSlackChannels(botAccessToken!)
-      if (!isMounted || !availableChannels) return
+      if (!isMounted || typeof availableChannels === 'string') return
       setChannels([{id: slackUserId, name: '@Parabol'}, ...availableChannels])
     }
     getChannels().catch(() => {

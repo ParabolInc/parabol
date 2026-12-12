@@ -7,8 +7,8 @@ import SlackManager from './SlackManager'
 class SlackClientManager extends SlackManager {
   fetch = window.fetch.bind(window)
   static isAvailable = typeof window !== 'undefined' && !!window.__ACTION__.slack
-  static openOAuth(atmosphere: Atmosphere, teamId: string, mutationProps: MenuMutationProps) {
-    const {submitting, onError, onCompleted, submitMutation} = mutationProps
+  /** Opens Slack's consent popup and hands over the code it returns */
+  static authorize(onCode: (code: string) => void) {
     const hash = Math.random().toString(36).substring(5)
     const providerState = btoa(
       JSON.stringify({
@@ -25,17 +25,22 @@ class SlackClientManager extends SlackManager {
       getOAuthPopupFeatures({width: 500, height: 600, top: 56})
     )
     const handler = (event: MessageEvent) => {
-      if (typeof event.data !== 'object' || event.origin !== window.location.origin || submitting) {
-        return
-      }
+      if (typeof event.data !== 'object' || event.origin !== window.location.origin) return
       const {code, state} = event.data
       if (state !== providerState || typeof code !== 'string') return
-      submitMutation()
-      AddSlackAuthMutation(atmosphere, {code, teamId}, {onError, onCompleted})
+      onCode(code)
       popup && popup.close()
       window.removeEventListener('message', handler)
     }
     window.addEventListener('message', handler)
+  }
+  static openOAuth(atmosphere: Atmosphere, teamId: string, mutationProps: MenuMutationProps) {
+    const {submitting, onError, onCompleted, submitMutation} = mutationProps
+    SlackClientManager.authorize((code) => {
+      if (submitting) return
+      submitMutation()
+      AddSlackAuthMutation(atmosphere, {code, teamId}, {onError, onCompleted})
+    })
   }
 }
 
