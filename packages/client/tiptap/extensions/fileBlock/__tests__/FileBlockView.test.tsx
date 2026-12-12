@@ -1,5 +1,7 @@
+import '../../__tests__/installHappyDom'
 import type {NodeViewProps} from '@tiptap/react'
-import {renderToStaticMarkup} from 'react-dom/server'
+import {act} from 'react'
+import {createRoot, type Root} from 'react-dom/client'
 import {FileBlockView} from '../FileBlockView'
 
 jest.mock('../../../../hooks/useAtmosphere', () => ({
@@ -7,13 +9,13 @@ jest.mock('../../../../hooks/useAtmosphere', () => ({
   default: () => ({authObj: {sub: 'viewer'}})
 }))
 
-beforeAll(() => {
-  Object.assign(globalThis, {
-    window: {location: {origin: 'https://parabol.test', host: 'parabol.test'}}
-  })
-})
+const FILE_SRC = 'https://parabol.test/assets/Support/abc/assets/report.pdf'
 
-const renderFile = (compact: boolean) => {
+let root: Root
+let container: HTMLElement
+let fetchSpy: jest.Mock
+
+const render = async (compact: boolean) => {
   const editor = {
     isEditable: false,
     on: () => {},
@@ -23,26 +25,47 @@ const renderFile = (compact: boolean) => {
   }
   const props = {
     editor,
-    node: {
-      attrs: {
-        src: 'https://parabol.test/assets/Support/abc/assets/report.pdf',
-        name: 'report.pdf',
-        size: 2048,
-        fileType: 'application/pdf'
-      }
-    },
+    node: {attrs: {src: FILE_SRC, name: 'report.pdf', size: 2048, fileType: 'application/pdf'}},
     selected: false,
     updateAttributes: () => {}
   } as unknown as NodeViewProps
-  return renderToStaticMarkup(<FileBlockView {...props} />)
+  await act(async () => root.render(<FileBlockView {...props} />))
 }
 
-test('a file row beside compact images is as wide as its content', () => {
-  const html = renderFile(true)
-  expect(html).toContain('report.pdf')
-  expect(html).toContain('w-fit max-w-full')
+const getClickTarget = () => container.querySelector<HTMLElement>('[contenteditable="false"]')!
+
+const clickTarget = async () => {
+  await act(async () => {
+    getClickTarget().click()
+  })
+}
+
+beforeEach(() => {
+  fetchSpy = jest.fn(() => new Promise(() => {}))
+  Object.assign(globalThis, {fetch: fetchSpy})
+  container = document.createElement('div')
+  document.body.appendChild(container)
+  root = createRoot(container)
 })
 
-test('a file row in a full-size editor still spans the editor', () => {
-  expect(renderFile(false)).not.toContain('w-fit')
+afterEach(async () => {
+  await act(async () => root.unmount())
+  container.remove()
+})
+
+test('with compact images, the part of a file row that downloads on click is only as wide as the row', async () => {
+  await render(true)
+  const target = getClickTarget()
+  expect(target.textContent).toContain('report.pdf')
+  expect(target.classList.contains('w-fit')).toBe(true)
+  expect(target.classList.contains('max-w-full')).toBe(true)
+  await clickTarget()
+  expect(fetchSpy).toHaveBeenCalledWith(FILE_SRC)
+})
+
+test('in a full-size editor, a file row still spans the editor', async () => {
+  await render(false)
+  expect(getClickTarget().classList.contains('w-fit')).toBe(false)
+  await clickTarget()
+  expect(fetchSpy).toHaveBeenCalledWith(FILE_SRC)
 })

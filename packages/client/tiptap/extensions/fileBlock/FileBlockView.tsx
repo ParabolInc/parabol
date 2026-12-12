@@ -110,14 +110,12 @@ export const FileBlockView = (props: NodeViewProps) => {
         contentEditable={false}
         onClick={onClick}
         data-uploading={isPending ? '' : undefined}
-        className='m-0 block p-0 data-uploading:animate-shimmer data-uploading:[mask:linear-gradient(-60deg,#000_30%,#0005,#000_70%)_right/350%_100%]'
+        className={cn(
+          'm-0 block p-0 data-uploading:animate-shimmer data-uploading:[mask:linear-gradient(-60deg,#000_30%,#0005,#000_70%)_right/350%_100%]',
+          compact && 'w-fit max-w-full'
+        )}
       >
-        <div
-          className={cn(
-            'group flex cursor-pointer items-center rounded-sm bg-surface-raised p-2 text-sm transition-colors hover:bg-surface-hover group-[.ProseMirror-selectednode]:bg-surface-hover',
-            compact && 'w-fit max-w-full'
-          )}
-        >
+        <div className='group flex cursor-pointer items-center rounded-sm bg-surface-raised p-2 text-sm transition-colors hover:bg-surface-hover group-[.ProseMirror-selectednode]:bg-surface-hover'>
           <Icon className='mr-2 size-5' />
           <div className='flex flex-1 items-center'>
             {isEditing ? (
