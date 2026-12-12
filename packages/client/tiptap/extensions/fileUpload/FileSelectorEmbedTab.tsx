@@ -33,8 +33,9 @@ export const FileSelectorEmbedTab = (props: Props) => {
       onError: (error) => showEmbedError(getMutationError(error).message),
       onCompleted: (res) => {
         if (editor.isDestroyed) return
-        const currentUpload = editor.extensionStorage.fileUpload
-        if (currentUpload.assetScope !== assetScope || currentUpload.scopeKey !== scopeKey) return
+        const fileUploadStorage = editor.extensionStorage.fileUpload
+        if (fileUploadStorage.assetScope !== assetScope || fileUploadStorage.scopeKey !== scopeKey)
+          return
         const {url: src, name: fileName, type: fileType, size: fileSize} = res.embedUserAsset
         if (targetType === 'image') {
           editor.chain().focus().setImageBlock({src}).run()

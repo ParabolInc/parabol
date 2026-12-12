@@ -318,6 +318,27 @@ describe('a comment editor', () => {
     editor.destroy()
   })
 
+  test('forgets a failed upload once its image leaves the box, unless a message holds it', async () => {
+    const editor = makeEditor()
+    const upload = editor.storage.fileUpload.onUpload(makeFile(), editor, 'image')
+    await act(async () => {})
+    const [localSrc] = getImageSrcs(editor)
+    failWith('Support thread not found')
+    await upload
+    expect(getUpload(localSrc!)).toBeUndefined()
+
+    const heldUpload = editor.storage.fileUpload.onUpload(makeFile(), editor, 'image')
+    await act(async () => {})
+    const [heldLocalSrc] = getImageSrcs(editor)
+    holdUploads([heldLocalSrc!])
+    failWith('Support thread not found', 1)
+    await heldUpload
+    expect(getImageSrcs(editor)).toEqual([])
+    expect(getUpload(heldLocalSrc!)).toMatchObject({status: 'failed'})
+    releaseUploads([heldLocalSrc!])
+    editor.destroy()
+  })
+
   test('only records a failure for an image that was already sent', async () => {
     const editor = makeEditor()
     const upload = editor.storage.fileUpload.onUpload(makeFile(), editor, 'image')
