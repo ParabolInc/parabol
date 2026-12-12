@@ -53,7 +53,8 @@ const removeNulBeforeValidation = (content: string) => {
   return JSON.stringify(withoutNul(parsed))
 }
 
-const SUPPORT_ASSET_PATH = /^\/assets\/(Support|SupportNote|User)\/([^/]+)\/assets\/([^/]+\.[^/]+)$/
+const SUPPORT_ASSET_PATH =
+  /^\/assets\/(Support|SupportNote|User)\/([^/]+)\/assets\/([\w-]+\.[\w-]+)$/
 
 const assertSupportNodeTypes = (node: JSONContent) => {
   if (node.type === 'fileUpload') {
@@ -68,9 +69,9 @@ const assertSupportNodeTypes = (node: JSONContent) => {
 const isInAttachmentFolder = (src: unknown, attachmentFolders: SupportAssetFolder[]) => {
   if (typeof src !== 'string' || !URL.canParse(src)) return false
   const url = new URL(src)
-  if (url.origin !== appOrigin) return false
+  if (url.origin !== appOrigin || src !== `${appOrigin}${url.pathname}`) return false
   const [, scope, scopeCode, name] = url.pathname.match(SUPPORT_ASSET_PATH) ?? []
-  if (!name || name.includes('..')) return false
+  if (!name) return false
   return attachmentFolders.some(
     (folder) => folder.scope === scope && folder.scopeCode === scopeCode
   )
@@ -78,7 +79,10 @@ const isInAttachmentFolder = (src: unknown, attachmentFolders: SupportAssetFolde
 
 const getPlaintextContent = (content: JSONContent, attachmentNodes: JSONContent[]) => {
   const text = generateText(content, serverTipTapExtensions, {
-    textSerializers: {imageBlock: () => '', fileBlock: ({node}) => node.attrs.name}
+    textSerializers: {
+      imageBlock: () => '',
+      fileBlock: ({node}) => (typeof node.attrs.name === 'string' ? node.attrs.name : '')
+    }
   }).trim()
   if (text) return text
   const imageCount = attachmentNodes.filter(({type}) => type === 'imageBlock').length
