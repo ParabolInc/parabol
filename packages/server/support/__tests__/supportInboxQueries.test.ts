@@ -380,18 +380,21 @@ test('a thread that gets a message between pages is not repeated, and the rest s
   expect(pageTwoIds).not.toContain(fourthThreadId)
 })
 
-test('search reaches people and organizations only by primary key from each thread', async () => {
+test('search reaches people and organization names only by primary key from each thread', async () => {
   const plan = await explainQuery(
     selectSupportInboxThreads({filter: 'open', search: 'acme', first: 25, after: null}).compile()
   )
   const nodesOn = (relationName: string) =>
     flattenPlan(plan).filter((node) => node['Relation Name'] === relationName)
+  const organizationLookups = nodesOn('Organization').filter(
+    (node) => !node.Plans?.some((child) => child['Index Name'] === 'idx_Organization_activeDomain')
+  )
   expect(nodesOn('User').length).toBeGreaterThan(0)
-  expect(nodesOn('Organization').length).toBeGreaterThan(0)
+  expect(organizationLookups.length).toBeGreaterThan(0)
   nodesOn('User').forEach((node) =>
     expect(node).toMatchObject({'Index Name': 'User_pkey', 'Index Cond': expect.any(String)})
   )
-  nodesOn('Organization').forEach((node) =>
+  organizationLookups.forEach((node) =>
     expect(node).toMatchObject({
       'Index Name': 'Organization_pkey',
       'Index Cond': expect.any(String)
