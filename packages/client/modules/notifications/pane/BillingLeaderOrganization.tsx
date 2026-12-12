@@ -1,6 +1,6 @@
 import graphql from 'babel-plugin-relay/macro'
-import {type PreloadedQuery, usePreloadedQuery} from 'react-relay'
-import type {BillingLeaderOrganizationQuery} from '../../../__generated__/BillingLeaderOrganizationQuery.graphql'
+import {useFragment} from 'react-relay'
+import type {BillingLeaderOrganization_organization$key} from '../../../__generated__/BillingLeaderOrganization_organization.graphql'
 import Key from '../../../ui/icons/Key'
 import makeDateString from '../../../utils/makeDateString'
 import OrgPlanSentence from '../../userDashboard/components/OrgBilling/OrgPlanSentence'
@@ -9,28 +9,30 @@ import NotificationPaneNote from './NotificationPaneNote'
 import NotificationPaneSection from './NotificationPaneSection'
 
 interface Props {
-  queryRef: PreloadedQuery<BillingLeaderOrganizationQuery>
+  organization: BillingLeaderOrganization_organization$key
 }
 
-const query = graphql`
-  query BillingLeaderOrganizationQuery($orgId: ID!) {
-    viewer {
-      organization(orgId: $orgId) {
-        name
-        tier
-        billingTier
-        periodEnd
-        isBillingLeader
-        ...OrgUsage_organization
+const BillingLeaderOrganization = ({organization: organizationRef}: Props) => {
+  // Plan and card fields error for a former member and would blank the notification; their membership is null instead
+  const {viewerOrganizationUser} = useFragment(
+    graphql`
+      fragment BillingLeaderOrganization_organization on Organization {
+        viewerOrganizationUser {
+          organization {
+            name
+            tier
+            billingTier
+            periodEnd
+            isBillingLeader
+            ...OrgUsage_organization
+          }
+        }
       }
-    }
-  }
-`
-
-const BillingLeaderOrganization = ({queryRef}: Props) => {
-  const {viewer} = usePreloadedQuery<BillingLeaderOrganizationQuery>(query, queryRef)
-  const {organization} = viewer
-  if (!organization) return null
+    `,
+    organizationRef
+  )
+  if (!viewerOrganizationUser) return null
+  const {organization} = viewerOrganizationUser
   const {name, tier, billingTier, periodEnd, isBillingLeader} = organization
   return (
     <>

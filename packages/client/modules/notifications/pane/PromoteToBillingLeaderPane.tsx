@@ -1,7 +1,8 @@
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {PromoteToBillingLeaderPane_notification$key} from '../../../__generated__/PromoteToBillingLeaderPane_notification.graphql'
-import BillingLeaderOrganizationRoot from './BillingLeaderOrganizationRoot'
+import ErrorBoundary from '../../../components/ErrorBoundary'
+import BillingLeaderOrganization from './BillingLeaderOrganization'
 import NotificationGenericPane from './NotificationGenericPane'
 
 interface Props {
@@ -13,7 +14,7 @@ const PromoteToBillingLeaderPane = ({notification: notificationRef}: Props) => {
     graphql`
       fragment PromoteToBillingLeaderPane_notification on NotifyPromoteToOrgLeader {
         organization {
-          id
+          ...BillingLeaderOrganization_organization
         }
         ...NotificationGenericPane_notification
       }
@@ -22,7 +23,9 @@ const PromoteToBillingLeaderPane = ({notification: notificationRef}: Props) => {
   )
   return (
     <NotificationGenericPane notification={notification} place={null}>
-      <BillingLeaderOrganizationRoot orgId={notification.organization.id} />
+      <ErrorBoundary fallback={() => null}>
+        <BillingLeaderOrganization organization={notification.organization} />
+      </ErrorBoundary>
     </NotificationGenericPane>
   )
 }
