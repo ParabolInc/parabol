@@ -565,7 +565,14 @@ describe('a message that waits for its image', () => {
     expect(panelLabel()).toBe('Reply')
     await screenshot.finish()
     const [sentNote] = queuedCommits('useAddSupportMessageMutation')
+    const scopesWhenRestored: string[] = []
+    editor.on('transaction', ({transaction}) => {
+      if (JSON.stringify(transaction.doc.toJSON()).includes(hostedNoteSrc)) {
+        scopesWhenRestored.push(editor.storage.fileUpload.assetScope)
+      }
+    })
     await act(async () => sentNote!.onCompleted(null, [{message: 'This message is too long'}]))
+    expect(scopesWhenRestored[0]).toBe('SupportNote')
     expect(panelLabel()).toBe('Internal note')
     expect(editor.storage.fileUpload.assetScope).toBe('SupportNote')
     expect(JSON.stringify(editor.getJSON())).toContain(hostedNoteSrc)

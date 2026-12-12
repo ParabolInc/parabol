@@ -533,3 +533,29 @@ describe('validateScope', () => {
     ).rejects.toMatchObject({extensions: {code: 'FORBIDDEN'}})
   })
 })
+
+test('a customer cannot have a note image of their own thread copied into its Support folder', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  const scopeKey = SupportThreadId.join(threadId)
+  const staffCookie = superUserCookie(await signUp())
+  const noteUpload = await upload(staffCookie, 'SupportNote', scopeKey, pngFile())
+  expect(noteUpload.errors).toBeUndefined()
+  const noteUrl: string = noteUpload.data.uploadUserAsset.url
+  const noteFilename = noteUrl.split('/').at(-1)!
+  const res = await sendPublic({
+    query: EMBED_USER_ASSET,
+    variables: {url: noteUrl, scope: 'Support', scopeKey},
+    cookie: customer.cookie
+  })
+  expect(res.data?.embedUserAsset ?? null).toBeNull()
+  expect(res.errors?.[0]?.extensions?.code).toBe('BAD_USER_INPUT')
+  const copyPath = `/assets/Support/${getThreadCode(threadId)}/assets/${noteFilename}`
+  const copyRes = await fetch(`${PROTOCOL}://${HOST}${copyPath}`, {
+    headers: {cookie: staffCookie}
+  })
+  expect(copyRes.status).not.toBe(200)
+  const noteRes = await fetch(`${PROTOCOL}://${HOST}${new URL(noteUrl).pathname}`, {
+    headers: {cookie: staffCookie}
+  })
+  expect(noteRes.status).toBe(200)
+})
