@@ -1,5 +1,5 @@
 import {useNavigate} from '@tanstack/react-router'
-import {useMemo} from 'react'
+import {useMemo, useState} from 'react'
 import {parseSearch} from '../../../routing/searchParams'
 import {SCOPE_ID_PARAMS} from '../scope/ScopeFilterValue'
 import useNotificationsSearchStr from '../useNotificationsSearchStr'
@@ -10,9 +10,14 @@ import parseHistoryShow from './parseHistoryShow'
 const useHistoryShow = (kind: HistoryShowKind, scopeId: string) => {
   const scopeIdParam = SCOPE_ID_PARAMS[kind]
   const searchStr = useNotificationsSearchStr('/notifications/history')
-  const values = useMemo(() => {
+  const [isScopeIdFromMenu, setIsScopeIdFromMenu] = useState(false)
+  const {values, isScopeIdInUrl} = useMemo(() => {
     const search: Record<string, unknown> = parseSearch(searchStr)
-    return parseHistoryShow(kind, search[scopeIdParam] === scopeId ? search.show : undefined)
+    const isScopeIdInUrl = search[scopeIdParam] === scopeId
+    return {
+      values: parseHistoryShow(kind, isScopeIdInUrl ? search.show : undefined),
+      isScopeIdInUrl
+    }
   }, [kind, scopeId, scopeIdParam, searchStr])
   const navigate = useNavigate()
   const toggle = (value: HistoryShowValue) => {
@@ -20,12 +25,16 @@ const useHistoryShow = (kind: HistoryShowKind, scopeId: string) => {
       ? values.filter((shownValue) => shownValue !== value)
       : [...values, value]
     if (nextValues.length === 0) return
+    const nextShowParam = getHistoryShowParam(kind, nextValues)
+    const isScopeIdImplied = !isScopeIdInUrl || isScopeIdFromMenu
+    const isScopeIdDropped = isScopeIdImplied && nextShowParam === undefined
+    setIsScopeIdFromMenu(isScopeIdImplied && !isScopeIdDropped)
     navigate({
       to: '/notifications/history',
       search: (prev) => ({
         ...prev,
-        [scopeIdParam]: scopeId,
-        show: getHistoryShowParam(kind, nextValues)
+        [scopeIdParam]: isScopeIdDropped ? undefined : scopeId,
+        show: nextShowParam
       }),
       replace: true
     })

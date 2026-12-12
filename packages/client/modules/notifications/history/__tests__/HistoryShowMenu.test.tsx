@@ -193,3 +193,25 @@ test('checking everything again removes show from the URL', async () => {
   expect(router.state.location.searchStr).toBe('?about=team&teamId=t1&meeting=e1')
   expect(getTrigger().textContent).toBe('Show: All activity')
 })
+
+const expectOneEscapeToClose = async (kind: HistoryShowKind, initialEntry: string) => {
+  await renderMenu(kind, initialEntry)
+  await openMenu()
+  const lockedItem = getItems().find((item) => item.getAttribute('aria-disabled') === 'true')!
+  await settle(() => lockedItem.focus())
+  expect(document.activeElement).toBe(lockedItem)
+  expect(getTooltipText()).toBe('Keep at least one on')
+  await pressKey('Escape')
+  await settle(() => {})
+  expect(document.querySelector('[role=menu]')).toBeNull()
+  expect(getTooltipText()).toBeNull()
+  expect(document.activeElement).toBe(getTrigger())
+}
+
+test('one Escape closes the default Org menu from its locked item and puts focus back on the trigger', async () => {
+  await expectOneEscapeToClose('organization', '/notifications/history?about=organization&orgId=o1')
+})
+
+test('one Escape closes a team menu down to one kind from its locked item, too', async () => {
+  await expectOneEscapeToClose('team', `${TEAM_ENTRY}&show=poker`)
+})

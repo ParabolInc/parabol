@@ -1,4 +1,4 @@
-import {Fragment} from 'react'
+import {Fragment, useState} from 'react'
 import {Button} from '../../../ui/Button/Button'
 import {cn} from '../../../ui/cn'
 import focusOutlineClassName from '../../../ui/focusOutlineClassName'
@@ -18,16 +18,19 @@ interface Props {
 
 const HistoryShowMenu = ({kind, scopeId}: Props) => {
   const {values, toggle} = useHistoryShow(kind, scopeId)
+  const [isOpen, setIsOpen] = useState(false)
   const isLastPick = values.length === 1
   return (
     <Menu
+      open={isOpen}
+      onOpenChange={setIsOpen}
       trigger={
         <Button
           type='button'
           variant='outline'
           size='md'
           className={cn(
-            '@max-md:w-full min-w-0 shrink-0 @max-md:justify-between gap-2',
+            '@max-xl:w-full shrink-0 @max-xl:justify-between gap-2',
             focusOutlineClassName
           )}
         >
@@ -47,6 +50,7 @@ const HistoryShowMenu = ({kind, scopeId}: Props) => {
                 checked={checked}
                 isLocked={checked && isLastPick}
                 onToggle={() => toggle(value)}
+                onEscape={() => setIsOpen(false)}
               />
             </Fragment>
           )

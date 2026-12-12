@@ -10,9 +10,10 @@ interface Props {
   checked: boolean
   isLocked: boolean
   onToggle: () => void
+  onEscape: () => void
 }
 
-const HistoryShowMenuItem = ({label, checked, isLocked, onToggle}: Props) => {
+const HistoryShowMenuItem = ({label, checked, isLocked, onToggle, onEscape}: Props) => {
   const [isReasonOpen, setIsReasonOpen] = useState(false)
   return (
     <Tooltip open={isLocked && isReasonOpen} onOpenChange={setIsReasonOpen}>
@@ -26,7 +27,9 @@ const HistoryShowMenuItem = ({label, checked, isLocked, onToggle}: Props) => {
           {label}
         </MenuItemCheckbox>
       </TooltipTrigger>
-      <TooltipContent side='left'>Keep at least one on</TooltipContent>
+      <TooltipContent side='left' onEscapeKeyDown={onEscape}>
+        Keep at least one on
+      </TooltipContent>
     </Tooltip>
   )
 }

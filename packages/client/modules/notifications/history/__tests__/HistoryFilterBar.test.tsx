@@ -425,8 +425,9 @@ test.each([
       expect(pickerRow.firstElementChild).toBe(getPickerTrigger())
       expect(pickerRow.lastElementChild).toBe(getShowTrigger())
       expect(getShowTrigger()!.className.split(' ')).toEqual(
-        expect.arrayContaining(['shrink-0', '@max-md:w-full'])
+        expect.arrayContaining(['shrink-0', '@max-xl:w-full', '@max-xl:justify-between'])
       )
+      expect(getShowTrigger()!.className.split(' ')).not.toContain('min-w-0')
     }
   }
 )
@@ -473,7 +474,7 @@ test('a one-org viewer on the Org pill gets the Show menu for that org, with no 
   expect(router.state.location.search).toEqual({about: 'organization'})
   expect(getPickerTrigger()).toBeNull()
   expect(getShowTrigger()!.textContent).toBe('Show: Notifications')
-  expect(getShowTrigger()!.className.split(' ')).toContain('@max-md:w-full')
+  expect(getShowTrigger()!.className.split(' ')).toContain('@max-xl:w-full')
   await openShowMenu()
   expect(getShowItems()).toEqual([
     {label: 'Notifications', checked: 'true'},
@@ -498,7 +499,7 @@ test('a one-org viewer on the Org pill gets the Show menu for that org, with no 
   expect(redirectMock).not.toHaveBeenCalled()
 })
 
-test('a one-org viewer back on the default keeps orgId, drops show, and nothing heals', async () => {
+test('an orgId already in the URL stays when a one-org viewer goes back to the default, and nothing heals', async () => {
   scopeOptionsByKind = optionsWithOneOrganization
   const initialEntry = '/notifications/history?about=organization&orgId=o1&show=meetings'
   const {router, navigations} = await renderBar(initialEntry)
@@ -525,4 +526,27 @@ test('a two-org viewer with no org picked sees the picker and no Show menu', asy
   await renderBar('/notifications/history?about=organization')
   expect(getPickerTrigger()).not.toBeNull()
   expect(getShowTrigger()).toBeNull()
+})
+
+test('a one-org viewer who turns Meetings on then off is back on the bare Org pill', async () => {
+  scopeOptionsByKind = optionsWithOneOrganization
+  const {router} = await renderBar()
+  await settle(() => getPill('Org').click())
+  await openShowMenu()
+  await settle(() => getShowItem("Meetings from teams you're on").click())
+  expect(router.state.location.search).toEqual({
+    about: 'organization',
+    orgId: 'o1',
+    show: 'notifications,meetings'
+  })
+  await settle(() => getShowItem("Meetings from teams you're on").click())
+  expect(router.state.location.searchStr).toBe('?about=organization')
+  expect(getHistoryScopeVariables(router.state.location.search)).toEqual({
+    scope: null,
+    meetingTypes: null,
+    includeNotifications: null
+  })
+  expect(getShowTrigger()!.textContent).toBe('Show: Notifications')
+  expect(getPickerTrigger()).toBeNull()
+  expect(redirectMock).not.toHaveBeenCalled()
 })
