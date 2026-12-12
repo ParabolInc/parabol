@@ -12,7 +12,7 @@ import OAuthScopeEnum from '../graphql/public/types/OAuthScopeEnum'
 import getKysely from '../postgres/getKysely'
 import SupportThreadId from '../support/SupportThreadId'
 import {InMemoryRateLimiter} from '../utils/rateLimiters/InMemoryRateLimiter'
-import {createPatBearerToken, sendPublic, signUp} from './common'
+import {createPatBearerToken, HOST, PROTOCOL, sendPublic, signUp} from './common'
 import {getOAuthAccessToken} from './oauthClient'
 import {
   allGrants,
@@ -259,6 +259,86 @@ test('embedding into a support thread runs the same checks as uploading', async 
       )
     ).errors?.[0]
   ).toMatchObject(threadNotFound)
+})
+
+const fetchAsset = (assetPath: string, headers: Record<string, string>) =>
+  fetch(`${PROTOCOL}://${HOST}${assetPath}`, {headers, redirect: 'manual'})
+
+const getAssetPath = (scope: string, threadId: number, assetType = 'assets') =>
+  `/assets/${scope}/${getThreadCode(threadId)}/${assetType}/x.png`
+
+const expectPlaceholder = (res: Response) => {
+  expect(res.status).toBe(200)
+  expect(res.headers.get('content-type')).toBe('image/png')
+  expect(res.headers.get('cache-control')).toContain('no-store')
+}
+
+test('a member reads a Support asset (307)', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  const res = await fetchAsset(getAssetPath('Support', threadId), {cookie: customer.cookie})
+  expect(res.status).toBe(307)
+})
+
+test('su reads a Support asset (307)', async () => {
+  const {threadId} = await seedForNewCustomer()
+  const res = await fetchAsset(getAssetPath('Support', threadId), {
+    cookie: superUserCookie(await signUp())
+  })
+  expect(res.status).toBe(307)
+})
+
+test('a non-member session gets the placeholder, not a 307', async () => {
+  const {threadId} = await seedForNewCustomer()
+  const outsider = await signUp()
+  expectPlaceholder(await fetchAsset(getAssetPath('Support', threadId), {cookie: outsider.cookie}))
+})
+
+test('a PAT gets 403 and an OAuth token gets 403 for a Support asset its owner uploaded', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  const uploaded = await upload(customer.cookie, 'Support', SupportThreadId.join(threadId))
+  expect(uploaded.errors).toBeUndefined()
+  const assetPath = getUploadPath(uploaded)
+  const tokens = [
+    await getPat(customer.cookie),
+    await getOAuthAccessToken(customer.cookie, EVERY_SCOPE)
+  ]
+  for (const token of tokens) {
+    const res = await fetchAsset(assetPath, {authorization: `Bearer ${token}`})
+    expect(res.status).toBe(403)
+  }
+})
+
+test('a member who left the org gets the placeholder', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  await pg
+    .updateTable('OrganizationUser')
+    .set({removedAt: new Date()})
+    .where('userId', '=', customer.userId)
+    .where('orgId', '=', customer.orgId)
+    .execute()
+  expectPlaceholder(await fetchAsset(getAssetPath('Support', threadId), {cookie: customer.cookie}))
+})
+
+test('a customer member gets the placeholder for a SupportNote asset of their own thread; su gets 307', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  const notePath = getAssetPath('SupportNote', threadId)
+  expectPlaceholder(await fetchAsset(notePath, {cookie: customer.cookie}))
+  const res = await fetchAsset(notePath, {cookie: superUserCookie(await signUp())})
+  expect(res.status).toBe(307)
+})
+
+test('Support/{code}/picture/x.png is the placeholder for a member', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  expectPlaceholder(
+    await fetchAsset(getAssetPath('Support', threadId, 'picture'), {cookie: customer.cookie})
+  )
+})
+
+test('a member gets the placeholder for a folder code that is not the canonical one', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  const code = getThreadCode(threadId)
+  const res = await fetchAsset(`/assets/Support/0${code}/assets/x.png`, {cookie: customer.cookie})
+  expectPlaceholder(res)
 })
 
 describe('with support chat off', () => {

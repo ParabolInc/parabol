@@ -11,7 +11,9 @@ import type {AssetScopeEnum} from './graphql/public/resolverTypes'
 import uWSAsyncHandler from './graphql/uWSAsyncHandler'
 import {atlassianProxyHandler} from './integrations/jira/atlassianProxyHandler'
 import getKysely from './postgres/getKysely'
-import {getUserId} from './utils/authorization'
+import getSupportThreadMember from './support/getSupportThreadMember'
+import SupportThreadId from './support/SupportThreadId'
+import {getUserId, isSuperUser} from './utils/authorization'
 import {CipherId} from './utils/CipherId'
 import checkBlacklistJWT from './utils/checkBlacklistJWT'
 import decodePlainPathSegments from './utils/decodePlainPathSegments'
@@ -94,6 +96,18 @@ export const checkAccess = async (
       .load({pageId, userId: viewerId})
     dataLoader.dispose()
     if (pageAccess && (!resourceGrants || (await resourceGrants.hasPage(pageId)))) return true
+  } else if (scope === 'Support' || scope === 'SupportNote') {
+    if (assetType !== 'assets' || authToken?.aud !== 'action' || resourceGrants) return false
+    const threadId = SupportThreadId.fromFolderCode(scopeCode)
+    if (threadId === null) return false
+    if (isSuperUser(authToken)) return true
+    if (scope === 'SupportNote') return false
+    const dataLoader = getNewDataLoader('imageProxySupport')
+    try {
+      return !!(await getSupportThreadMember(threadId, viewerId, authToken, dataLoader))
+    } finally {
+      dataLoader.dispose()
+    }
   }
   return false
 }

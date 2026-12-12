@@ -112,7 +112,7 @@ const getScopeCode = async (
       if (threadId === null || !thread) {
         throw new GraphQLError('Support thread not found', {extensions: {code: 'NOT_FOUND'}})
       }
-      return String(CipherId.encrypt(threadId))
+      return SupportThreadId.toFolderCode(threadId)
     }
     default:
       throw new GraphQLError('Unknown asset scope', {extensions: {code: 'FORBIDDEN'}})
