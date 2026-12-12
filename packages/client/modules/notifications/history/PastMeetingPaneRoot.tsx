@@ -1,11 +1,9 @@
 import {Suspense} from 'react'
-import pastMeetingPaneQuery, {
-  type PastMeetingPaneQuery
-} from '../../../__generated__/PastMeetingPaneQuery.graphql'
+import type {PastMeetingPaneQuery} from '../../../__generated__/PastMeetingPaneQuery.graphql'
 import ErrorBoundary from '../../../components/ErrorBoundary'
-import useQueryLoaderNow from '../../../hooks/useQueryLoaderNow'
 import NotificationErrorMessage from '../components/NotificationErrorMessage'
 import CentredPaneLoader from '../pane/CentredPaneLoader'
+import usePaneQueryRef from '../pane/usePaneQueryRef'
 import PastMeetingPane from './PastMeetingPane'
 
 interface Props {
@@ -13,15 +11,11 @@ interface Props {
 }
 
 const PastMeetingPaneRoot = ({timelineEventId}: Props) => {
-  const queryRef = useQueryLoaderNow<PastMeetingPaneQuery>(
-    pastMeetingPaneQuery,
-    {timelineEventId},
-    'store-and-network'
-  )
+  const queryRef = usePaneQueryRef<PastMeetingPaneQuery>({kind: 'meeting', id: timelineEventId})
   return (
     <Suspense fallback={<CentredPaneLoader />}>
       <ErrorBoundary fallback={(error) => <NotificationErrorMessage error={error} />}>
-        {queryRef ? <PastMeetingPane queryRef={queryRef} /> : <CentredPaneLoader />}
+        <PastMeetingPane queryRef={queryRef} />
       </ErrorBoundary>
     </Suspense>
   )

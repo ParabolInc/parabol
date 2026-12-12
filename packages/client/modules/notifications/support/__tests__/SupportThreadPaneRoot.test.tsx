@@ -1,84 +1,93 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
-import {act} from 'react'
-import type {Environment, GraphQLResponse, Variables} from 'relay-runtime'
-import createHandAnsweredEnvironment from '../../../../mutations/__tests__/createHandAnsweredEnvironment'
-import renderInEnvironment from '../../../../mutations/__tests__/renderInEnvironment'
+import {act, type ReactNode} from 'react'
+import {createRoot, type Root} from 'react-dom/client'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
+import centredPaneMessageClassName from '../../pane/centredPaneMessageClassName'
 import SupportThreadPaneRoot from '../SupportThreadPaneRoot'
 
-jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
-jest.mock('../SupportThreadPane', () => ({
+const mockPane = {state: 'shown' as 'shown' | 'loading' | 'failed'}
+const mockPaneQueryRef = {}
+const mockUsePaneQueryRef = jest.fn()
+
+jest.mock('../../pane/usePaneQueryRef', () => ({
   __esModule: true,
-  default: ({viewerId}: {viewerId: string}) => <h2 data-support-thread-pane={viewerId} />
+  default: (...args: unknown[]) => {
+    mockUsePaneQueryRef(...args)
+    return mockPaneQueryRef
+  }
+}))
+jest.mock('../../../../utils/relay/renderLoader', () => ({
+  Loader: () => <div data-loader='' />
+}))
+jest.mock('../../../../components/ErrorBoundary', () => ({
+  __esModule: true,
+  default: ({fallback, children}: {fallback: (error: Error) => ReactNode; children: ReactNode}) =>
+    mockPane.state === 'failed' ? fallback(new Error('Could not load')) : children
+}))
+jest.mock('../SupportThreadSelectedPane', () => ({
+  __esModule: true,
+  default: ({queryRef}: {queryRef: object}) => {
+    if (mockPane.state === 'loading') throw new Promise(() => {})
+    return <h2>{queryRef === mockPaneQueryRef ? 'The shown pane' : 'Another query'}</h2>
+  }
 }))
 
-const viewerId = 'user-jordan'
-const openThread = {
-  id: 'supportThread:open',
-  status: 'open',
-  subject: 'Billing question',
-  unreadCount: 0,
-  resolvedAt: null,
-  resolvedBy: null,
-  isStaffOnline: false,
-  organization: {id: 'org-acme', name: 'Acme'},
-  members: [],
-  typingAuthors: [],
-  messages: []
-}
-
-let environment: Environment
-let answer: (response: GraphQLResponse) => void
-let sentVariables: Variables[]
-let unmountRoot: (() => Promise<void>) | null
+let root: Root
+let container: HTMLElement
 let consoleError: jest.SpyInstance
 
-const renderRoot = async (supportThreadId: string) => {
-  unmountRoot = await renderInEnvironment(
-    environment,
-    <SupportThreadPaneRoot supportThreadId={supportThreadId} />
-  )
-}
-
-const shownPaneViewerId = () =>
-  document.querySelector('[data-support-thread-pane]')?.getAttribute('data-support-thread-pane') ??
-  null
+beforeAll(() => {
+  Object.assign(globalThis, {self: happyWindow})
+})
 
 afterAll(async () => {
   await happyWindow.happyDOM.close()
 })
 
 beforeEach(() => {
-  jest.useFakeTimers()
-  const handAnswered = createHandAnsweredEnvironment({})
-  environment = Object.assign(handAnswered.environment, {retries: new Set<() => void>()})
-  answer = handAnswered.answer
-  sentVariables = handAnswered.sentVariables
-  unmountRoot = null
   consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
+  mockPane.state = 'shown'
+  mockUsePaneQueryRef.mockClear()
+  container = document.createElement('div')
+  document.body.appendChild(container)
+  root = createRoot(container)
 })
 
-afterEach(async () => {
+afterEach(() => {
   try {
-    await unmountRoot?.()
+    act(() => root.unmount())
+    container.remove()
     expect(consoleError.mock.calls).toEqual([])
   } finally {
     consoleError.mockRestore()
-    jest.clearAllTimers()
-    jest.useRealTimers()
   }
 })
 
-test('loads the conversation the URL names and shows it to the viewer', async () => {
-  await renderRoot('supportThread:open')
-  expect(sentVariables).toEqual([{threadId: 'supportThread:open'}])
-  await act(async () => answer({data: {viewer: {id: viewerId, supportThread: openThread}}}))
-  expect(shownPaneViewerId()).toBe(viewerId)
+const renderRoot = () => {
+  act(() => root.render(<SupportThreadPaneRoot supportThreadId='supportThread:open' />))
+}
+
+test('asks for its own target’s query', () => {
+  renderRoot()
+  expect(mockUsePaneQueryRef).toHaveBeenCalledWith({
+    kind: 'supportThread',
+    id: 'supportThread:open'
+  })
+  const pane = container.firstElementChild!
+  expect(pane.tagName).toBe('H2')
+  expect(pane.textContent).toBe('The shown pane')
 })
 
-test('a stale id shows That conversation was not found.', async () => {
-  await renderRoot('supportThread:fromAnOldLink')
-  await act(async () => answer({data: {viewer: {id: viewerId, supportThread: null}}}))
-  expect(shownPaneViewerId()).toBeNull()
-  expect(document.body.textContent).toBe('That conversation was not found.')
+test('centres the loader while the pane suspends and shows a failed load’s message', () => {
+  mockPane.state = 'loading'
+  renderRoot()
+  expect(container.childElementCount).toBe(1)
+  const wrapper = container.firstElementChild!
+  expect(wrapper.className).toBe(centredPaneMessageClassName)
+  expect(wrapper.querySelector('[data-loader]')).not.toBeNull()
+  mockPane.state = 'failed'
+  renderRoot()
+  const errorMessage = container.firstElementChild!
+  expect(errorMessage.textContent).toBe('Could not load')
+  expect(errorMessage.className).toBe('text-center font-semibold text-[14px] text-fg-error')
 })
