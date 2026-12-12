@@ -88,7 +88,7 @@ const SupportThreadPane = ({thread: threadRef, viewerId}: Props) => {
       <SupportThreadSeeLine orgName={organization.name} />
       <SupportThreadPeople thread={thread} viewerId={viewerId} />
       <div ref={attachDetailColumnRegion} className='mt-4 flex flex-1 flex-col'>
-        <SupportMessageList messages={customerMessages} viewerId={viewerId} />
+        <SupportMessageList messages={customerMessages} threadId={id} viewerId={viewerId} />
         {status === 'resolved' && <SupportThreadResolvedLine thread={thread} viewerId={viewerId} />}
         <CommentingStatusText commentorNames={typingAuthors.map(({name}) => name)} />
       </div>

@@ -13,11 +13,12 @@ import useSupportMessageEditing from './useSupportMessageEditing'
 
 interface Props {
   message: SupportMessageRow_message$key
+  threadId: string
   viewerId?: string
   editableAuthorId?: string
 }
 
-const SupportMessageRow = ({message: messageRef, viewerId, editableAuthorId}: Props) => {
+const SupportMessageRow = ({message: messageRef, threadId, viewerId, editableAuthorId}: Props) => {
   const message = useFragment(
     graphql`
       fragment SupportMessageRow_message on SupportMessage {
@@ -40,7 +41,13 @@ const SupportMessageRow = ({message: messageRef, viewerId, editableAuthorId}: Pr
   const {editor, isEditing, startEditing, error, actionsTriggerRef} = useSupportMessageEditing({
     messageId,
     content,
-    canEdit
+    canEdit,
+    attachments: {
+      assetScope: 'Support',
+      scopeKey: threadId,
+      highestTier: 'starter',
+      acceptsFiles: true
+    }
   })
   const isViewerAuthor = !!viewerId && author?.userId === viewerId
   if (!editor) return null
