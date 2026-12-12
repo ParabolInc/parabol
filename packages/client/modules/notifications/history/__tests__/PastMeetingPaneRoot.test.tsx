@@ -6,14 +6,14 @@ import centredPaneMessageClassName from '../../pane/centredPaneMessageClassName'
 import PastMeetingPaneRoot from '../PastMeetingPaneRoot'
 
 const mockPane = {state: 'shown' as 'shown' | 'loading' | 'failed'}
-const mockUseQueryLoaderNow = jest.fn()
-let mockQueryRef: object | null
+const mockPaneQueryRef = {}
+const mockUsePaneQueryRef = jest.fn()
 
-jest.mock('../../../../hooks/useQueryLoaderNow', () => ({
+jest.mock('../../pane/usePaneQueryRef', () => ({
   __esModule: true,
   default: (...args: unknown[]) => {
-    mockUseQueryLoaderNow(...args)
-    return mockQueryRef
+    mockUsePaneQueryRef(...args)
+    return mockPaneQueryRef
   }
 }))
 jest.mock('../../../../utils/relay/renderLoader', () => ({
@@ -28,7 +28,7 @@ jest.mock('../PastMeetingPane', () => ({
   __esModule: true,
   default: ({queryRef}: {queryRef: object}) => {
     if (mockPane.state === 'loading') throw new Promise(() => {})
-    return <h2>{queryRef === mockQueryRef ? 'The shown pane' : 'Another query'}</h2>
+    return <h2>{queryRef === mockPaneQueryRef ? 'The shown pane' : 'Another query'}</h2>
   }
 }))
 
@@ -47,8 +47,7 @@ afterAll(async () => {
 beforeEach(() => {
   consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
   mockPane.state = 'shown'
-  mockQueryRef = {}
-  mockUseQueryLoaderNow.mockClear()
+  mockUsePaneQueryRef.mockClear()
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -68,40 +67,21 @@ const renderRoot = () => {
   act(() => root.render(<PastMeetingPaneRoot timelineEventId='e1' />))
 }
 
-const expectCentredLoader = () => {
-  expect(container.childElementCount).toBe(1)
-  const wrapper = container.firstElementChild!
-  expect(wrapper.className).toBe(centredPaneMessageClassName)
-  expect(wrapper.querySelector('[data-loader]')).not.toBeNull()
-}
-
-test('loads the event by its id from the store and the network', () => {
+test('asks for its own target’s query', () => {
   renderRoot()
-  const [, variables, fetchPolicy] = mockUseQueryLoaderNow.mock.calls[0]!
-  expect(variables).toEqual({timelineEventId: 'e1'})
-  expect(fetchPolicy).toBe('store-and-network')
-})
-
-test('centres the loader before the query starts', () => {
-  mockQueryRef = null
-  renderRoot()
-  expectCentredLoader()
-})
-
-test('centres the loader while the pane loads', () => {
-  mockPane.state = 'loading'
-  renderRoot()
-  expectCentredLoader()
-})
-
-test('draws the shown pane from the loaded query, without a wrapper', () => {
-  renderRoot()
+  expect(mockUsePaneQueryRef).toHaveBeenCalledWith({kind: 'meeting', id: 'e1'})
   const pane = container.firstElementChild!
   expect(pane.tagName).toBe('H2')
   expect(pane.textContent).toBe('The shown pane')
 })
 
-test('draws a failed load’s message with only the frame’s padding', () => {
+test('centres the loader while the pane suspends and shows a failed load’s message', () => {
+  mockPane.state = 'loading'
+  renderRoot()
+  expect(container.childElementCount).toBe(1)
+  const wrapper = container.firstElementChild!
+  expect(wrapper.className).toBe(centredPaneMessageClassName)
+  expect(wrapper.querySelector('[data-loader]')).not.toBeNull()
   mockPane.state = 'failed'
   renderRoot()
   const errorMessage = container.firstElementChild!
