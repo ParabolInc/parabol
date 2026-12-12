@@ -388,3 +388,55 @@ test('a Support URL keeps Support pressed on load, without a heal', async () => 
   expect(navigations).toEqual([initialEntry])
   expect(redirectMock).not.toHaveBeenCalled()
 })
+
+const getShowTrigger = () =>
+  Array.from(container.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="menu"]')).find(
+    ({textContent}) => textContent?.startsWith('Show: ')
+  ) ?? null
+
+test.each([
+  {scope: 'All', entry: '/notifications/history', label: null},
+  {scope: 'Support', entry: '/notifications/history?about=support', label: null},
+  {scope: 'a Page', entry: '/notifications/history?about=page&pageId=p1', label: null},
+  {scope: 'an unpicked team', entry: '/notifications/history?about=team', label: null},
+  {scope: 'an unpicked org', entry: '/notifications/history?about=organization', label: null},
+  {
+    scope: 'a team',
+    entry: '/notifications/history?about=team&teamId=t1',
+    label: 'Show: All activity'
+  },
+  {
+    scope: 'an org',
+    entry: '/notifications/history?about=organization&orgId=o1',
+    label: 'Show: Notifications'
+  }
+])(
+  'the Show menu appears once a team or org is picked, and never for All, Support, a Page or an unpicked team ($scope)',
+  async ({entry, label}) => {
+    setSupportChat(true)
+    await renderBar(entry)
+    expect(getShowTrigger()?.textContent ?? null).toBe(label)
+    if (label) {
+      const pickerRow = getShowTrigger()!.parentElement!
+      expect(pickerRow.className.split(' ')).toContain('flex-wrap')
+      expect(pickerRow.firstElementChild).toBe(getPickerTrigger())
+      expect(pickerRow.lastElementChild).toBe(getShowTrigger())
+      expect(getShowTrigger()!.className.split(' ')).toEqual(
+        expect.arrayContaining(['shrink-0', '@max-md:w-full'])
+      )
+    }
+  }
+)
+
+test('picking another scope resets the menu to that scope’s default', async () => {
+  const {router} = await renderBar('/notifications/history?about=team&teamId=t1&show=poker')
+  expect(getShowTrigger()!.textContent).toBe('Show: Poker')
+  await settle(() => getPill('Team').click())
+  await settle(() => getMenuItem('Zeta').click())
+  expect(router.state.location.search).toEqual({about: 'team', teamId: 't2'})
+  expect(getShowTrigger()!.textContent).toBe('Show: All activity')
+  await settle(() => getPill('Org').click())
+  await settle(() => getMenuItem('Acme').click())
+  expect(router.state.location.search).toEqual({about: 'organization', orgId: 'o1'})
+  expect(getShowTrigger()!.textContent).toBe('Show: Notifications')
+})

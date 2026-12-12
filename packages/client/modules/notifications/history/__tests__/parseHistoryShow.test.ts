@@ -96,3 +96,18 @@ test('a written param reads back as the same values', () => {
     expect(parseHistoryShow('team', getHistoryShowParam('team', values))).toEqual(values)
   }
 })
+
+test('the param lists values in menu order, whatever order they come in', () => {
+  expect(getHistoryShowParam('team', ['poker', 'retrospective'])).toBe('retrospective,poker')
+  expect(getHistoryShowParam('team', ['notifications', 'teamHealth', 'action'])).toBe(
+    'action,teamHealth,notifications'
+  )
+  expect(getHistoryShowParam('organization', ['meetings', 'notifications'])).toBe(
+    'notifications,meetings'
+  )
+})
+
+test('an empty list writes no param, so it can never read back as an empty show=', () => {
+  expect(getHistoryShowParam('team', [])).toBeUndefined()
+  expect(getHistoryShowParam('organization', [])).toBeUndefined()
+})

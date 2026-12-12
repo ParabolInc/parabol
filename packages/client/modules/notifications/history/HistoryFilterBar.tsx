@@ -8,6 +8,7 @@ import useNotificationsSearchStr from '../useNotificationsSearchStr'
 import getHistoryPickerOptions, {type HistoryPickedOption} from './getHistoryPickerOptions'
 import getRefinedHistorySearch from './getRefinedHistorySearch'
 import type {HistoryRow} from './HistoryRow'
+import HistoryShowMenu from './HistoryShowMenu'
 import {HISTORY_PAGE_SEARCH_MAX_LENGTH} from './historyQueryVariables'
 
 interface Props {
@@ -42,6 +43,10 @@ const HistoryFilterBar = (props: Props) => {
     }
     onRefineScope(nextScope)
   }
+  const showMenuKind =
+    (healedScope.kind === 'team' || healedScope.kind === 'organization') && healedScope.id !== null
+      ? healedScope.kind
+      : null
   return (
     <div className='border-hairline border-b px-4 py-3'>
       <ScopeFilterControls
@@ -54,6 +59,7 @@ const HistoryFilterBar = (props: Props) => {
         pickerSearchMaxLengthByKind={{page: HISTORY_PAGE_SEARCH_MAX_LENGTH}}
         isSupportOffered={isSupportOffered}
         allPillRef={allPillRef}
+        pickerAside={showMenuKind && <HistoryShowMenu kind={showMenuKind} />}
       />
       {isScopeLoaded && healedScope !== scope && (
         <Redirect
