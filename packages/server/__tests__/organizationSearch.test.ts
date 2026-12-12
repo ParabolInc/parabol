@@ -10,6 +10,7 @@ import {allGrants, impersonationCookie, superUserCookie} from './supportTestHelp
 
 const pg = getKysely()
 const samlIds: string[] = []
+const exactIdOrgIds: string[] = []
 let staffCookie: string
 
 const ORG_SEARCH = `query OrganizationSearch($query: String!, $first: Int!, $teamIds: [ID!], $startAt: DateTime, $endAt: DateTime, $dateField: SearchDateTypeEnum, $alpha: Float, $after: String) { viewer { search(query: $query, first: $first, type: organization, teamIds: $teamIds, startAt: $startAt, endAt: $endAt, dateField: $dateField, alpha: $alpha, after: $after) { pageInfo { hasNextPage } edges { snippets score { keywordRank } node { ... on Organization { id name activeDomain approvedDomains tier billingLeaders { user { id } } } } } } } }`
@@ -61,6 +62,9 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (samlIds.length) await pg.deleteFrom('SAML').where('id', 'in', samlIds).execute()
+  if (exactIdOrgIds.length) {
+    await pg.deleteFrom('Organization').where('id', 'in', exactIdOrgIds).execute()
+  }
   await cleanUpSupportSeeds()
   await pg.destroy()
 })
@@ -126,16 +130,124 @@ test('an exact id, active domain, approved domain or SSO domain finds its org', 
   expect(await search(`c-${uid}.example.com`)).toEqual([ssoDomainOrgId])
 })
 
-test('a removed approved domain no longer finds its org, and a domain never matches by part', async () => {
+test('a removed approved domain no longer finds its org, and a domain matches only from its start', async () => {
   const uid = generateUID().toLowerCase()
-  const {approvedDomainOrgId} = await insertOrgsByDomain(uid)
+  const {activeDomainOrgId, approvedDomainOrgId} = await insertOrgsByDomain(uid)
   await pg
     .updateTable('OrganizationApprovedDomain')
     .set({removedAt: new Date()})
     .where('orgId', '=', approvedDomainOrgId)
     .execute()
   expect(await search(`b-${uid}.example.com`)).toEqual([])
-  expect(await search(`a-${uid}.example`)).toEqual([])
+  expect(await search(`a-${uid}.example`)).toEqual([activeDomainOrgId])
+  expect(await search(`${uid}.example.com`)).toEqual([])
+})
+
+test('the start of an active, approved or SSO domain finds its org, in any case, and names the domain that matched', async () => {
+  const uid = generateUID().toLowerCase()
+  const {activeDomainOrgId, approvedDomainOrgId, ssoDomainOrgId} = await insertOrgsByDomain(uid)
+  const cases: [string, string, string][] = [
+    [`A-${uid}.EX`, activeDomainOrgId, `a-${uid}.example.com`],
+    [`B-${uid}`, approvedDomainOrgId, `b-${uid}.example.com`],
+    [`c-${uid}.example.c`, ssoDomainOrgId, `c-${uid}.example.com`]
+  ]
+  for (const [query, orgId, matchedDomain] of cases) {
+    const res = await searchOrgs(query)
+    expect(res.errors).toBeUndefined()
+    expect(res.data.viewer.search.edges).toEqual([
+      {
+        snippets: [matchedDomain],
+        score: {keywordRank: 1},
+        node: expect.objectContaining({id: orgId})
+      }
+    ])
+  }
+})
+
+test('an exact id comes first, then an exact domain, then a domain that starts with the query, then names', async () => {
+  const uid = generateUID().toLowerCase()
+  const query = `acme-${uid}`
+  const exactIdOrgId = query
+  await pg.insertInto('Organization').values({id: exactIdOrgId, name: 'Zulu'}).execute()
+  exactIdOrgIds.push(exactIdOrgId)
+  const [exactDomainOrgId, domainPrefixOrgId, nameOrgId] = await Promise.all([
+    insertSupportOrg([], 'Yankee'),
+    insertSupportOrg([], 'Alpha'),
+    insertSupportOrg([], `${query} fan club`)
+  ])
+  await pg
+    .updateTable('Organization')
+    .set({activeDomain: query})
+    .where('id', '=', exactDomainOrgId)
+    .execute()
+  await pg
+    .updateTable('Organization')
+    .set({activeDomain: `${query}.com`})
+    .where('id', '=', domainPrefixOrgId)
+    .execute()
+  const res = await searchOrgs(query)
+  expect(res.errors).toBeUndefined()
+  expect(
+    res.data.viewer.search.edges.map(
+      ({snippets, node}: OrganizationEdge & {snippets: string[]}) => [node.id, snippets]
+    )
+  ).toEqual([
+    [exactIdOrgId, []],
+    [exactDomainOrgId, [query]],
+    [domainPrefixOrgId, [`${query}.com`]],
+    [nameOrgId, []]
+  ])
+})
+
+test('an org that matches by two domains names the shorter, then the first in name order', async () => {
+  const uid = generateUID().toLowerCase()
+  const {approvedDomainOrgId} = await insertOrgsByDomain(uid)
+  const snippetsAfterSettingActiveDomain = async (activeDomain: string) => {
+    await pg
+      .updateTable('Organization')
+      .set({activeDomain})
+      .where('id', '=', approvedDomainOrgId)
+      .execute()
+    const res = await searchOrgs(`b-${uid}`)
+    expect(res.errors).toBeUndefined()
+    return res.data.viewer.search.edges.map(({snippets}: {snippets: string[]}) => snippets)
+  }
+  expect(await snippetsAfterSettingActiveDomain(`b-${uid}.example.co`)).toEqual([
+    [`b-${uid}.example.co`]
+  ])
+  expect(await snippetsAfterSettingActiveDomain(`b-${uid}.example.net`)).toEqual([
+    [`b-${uid}.example.com`]
+  ])
+})
+
+test('a name or id match carries no snippet', async () => {
+  const uid = generateUID().toLowerCase()
+  const {activeDomainOrgId} = await insertOrgsByDomain(uid)
+  for (const query of [activeDomainOrgId, `active domain ${uid}`]) {
+    const res = await searchOrgs(query)
+    expect(res.errors).toBeUndefined()
+    expect(res.data.viewer.search.edges).toEqual([
+      {
+        snippets: [],
+        score: {keywordRank: 1},
+        node: expect.objectContaining({id: activeDomainOrgId})
+      }
+    ])
+  }
+})
+
+test('% _ and \\ in a domain query are text', async () => {
+  const uid = generateUID().toLowerCase()
+  const orgId = await insertSupportOrg([], 'Escape check')
+  await pg
+    .updateTable('Organization')
+    .set({activeDomain: `acme-${uid}.com`})
+    .where('id', '=', orgId)
+    .execute()
+  for (const query of ['acme%', 'a_me', `acme\\-${uid}`, `%${uid}`]) {
+    expect(await search(query)).not.toContain(orgId)
+  }
+  expect(await search(`acme-${uid}`)).toEqual([orgId])
 })
 
 test('% and _ are text, so they match no letters', async () => {
