@@ -7,6 +7,7 @@ import {commitLocalUpdate, Environment, Network, RecordSource, Store} from 'rela
 import type Atmosphere from '../../../../Atmosphere'
 import type {SupportStartOrg} from '../../../../hooks/useSupportStartOrgs'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
+import uploadCommentAttachmentFiles from '../../../../tiptap/extensions/attachments/uploadCommentAttachmentFiles'
 import {getUpload, startUpload} from '../../../../tiptap/extensions/fileUpload/uploadRegistry'
 import sleep from '../../../../utils/sleep'
 import setUpPaneInRouter from '../../pane/__tests__/setUpPaneInRouter'
@@ -407,6 +408,29 @@ describe('attachments in a new conversation', () => {
     expect(mockCreateThread.execute).not.toHaveBeenCalled()
     await logs.finish()
     expect(mockCreateThread.execute).toHaveBeenCalledTimes(1)
+  })
+
+  test('a .har the browser calls generic binary is attached, uploaded to the sender’s folder and starts the conversation', async () => {
+    await renderNewThreadPane([acme])
+    const {editor} = editorElement()
+    act(() => editor.commands.insertContent('My session'))
+    const har = new File(['{"log":{}}'], 'session.har', {type: 'application/octet-stream'})
+    await act(async () => {
+      uploadCommentAttachmentFiles(editor, [har], true)
+      await sleep(10)
+    })
+    expect(mockEmit).not.toHaveBeenCalled()
+    const [harUpload] = uploadCommits()
+    expect(harUpload!.variables).toMatchObject({scope: 'User', scopeKey: 'user-1'})
+    await pressEnter()
+    expect(mockCreateThread.execute).not.toHaveBeenCalled()
+    const hostedHarSrc = `${draftFolder}/session.bin`
+    await act(async () => harUpload!.onCompleted({uploadUserAsset: {url: hostedHarSrc}}, null))
+    expect(mockCreateThread.execute).toHaveBeenCalledTimes(1)
+    expect(sentContent().content).toContainEqual({
+      type: 'fileBlock',
+      attrs: expect.objectContaining({src: hostedHarSrc, name: 'session.har'})
+    })
   })
 
   test('a failed upload after Send says so with Try again and Post without it, and nothing starts until one is chosen', async () => {

@@ -230,6 +230,19 @@ test('a file with an empty type uploads to Support', async () => {
   )
 })
 
+test('a file with an empty type uploads to the sender’s own folder', async () => {
+  const customer = await signUp()
+  const res = await upload(customer.cookie, 'User', customer.userId, harFile())
+  expect(res.errors).toBeUndefined()
+  expect(res.data.uploadUserAsset).toMatchObject({
+    type: 'application/octet-stream',
+    name: 'session.har'
+  })
+  expect(getUploadPath(res)).toMatch(
+    new RegExp(`^/assets/User/${customer.userId}/assets/[\\w-]+\\.bin$`)
+  )
+})
+
 test('a file with an empty type is still refused for Team', async () => {
   const customer = await signUp()
   const res = await upload(customer.cookie, 'Team', customer.teamId, harFile())
@@ -657,6 +670,26 @@ describe('a new thread’s first message', () => {
       sender: superUserCookie(staff),
       reader: customer.cookie
     })
+  })
+
+  test('a first message with a file the browser gave no type starts the thread with it', async () => {
+    const customer = await signUp()
+    const harSrc = await uploadDraft(customer.cookie, customer.userId, harFile())
+    const res = await startThread(
+      customer.cookie,
+      customer.orgId,
+      docOf(textParagraph('My session'), fileNode(harSrc, 'session.har'))
+    )
+    expect(res.errors).toBeUndefined()
+    const clientThreadId = res.data.createSupportThread.thread.id
+    await expectInThreadFolder(clientThreadId, [harSrc], {
+      sender: customer.cookie,
+      reader: customer.cookie
+    })
+    const [copySrc] = await getFirstMessageSrcs(clientThreadId)
+    const servedCopy = await fetch(String(copySrc), {headers: {cookie: customer.cookie}})
+    expect(servedCopy.headers.get('content-type')).toBe('application/octet-stream')
+    expect(servedCopy.headers.get('content-disposition')).toBe('attachment')
   })
 
   test('the same start sent twice at once makes one thread', async () => {

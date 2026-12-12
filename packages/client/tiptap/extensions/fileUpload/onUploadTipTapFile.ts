@@ -85,9 +85,10 @@ export const onUploadTipTapFile =
     }
     const bytes = await file.bytes()
     const {scopeKey, assetScope} = editor.extensionStorage.fileUpload
-    const isSupportScope = assetScope === 'Support' || assetScope === 'SupportNote'
+    const acceptsUntypedFiles =
+      assetScope === 'Support' || assetScope === 'SupportNote' || assetScope === 'User'
     const hasUnknownType =
-      file.type === '' || (isSupportScope && file.type === 'application/octet-stream')
+      file.type === '' || (acceptsUntypedFiles && file.type === 'application/octet-stream')
     if (!hasUnknownType) {
       const mimeError = checkFileMimeType(bytes, file.type)
       if (mimeError) {

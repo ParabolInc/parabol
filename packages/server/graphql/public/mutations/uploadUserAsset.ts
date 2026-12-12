@@ -153,9 +153,9 @@ const uploadUserAsset: MutationResolvers['uploadUserAsset'] = async (
     })
   }
 
-  const isSupportScope = scope === 'Support' || scope === 'SupportNote'
+  const acceptsUntypedFiles = scope === 'Support' || scope === 'SupportNote' || scope === 'User'
   const contentType =
-    file.type || (isSupportScope ? mime.lookup(file.name) || GENERIC_CONTENT_TYPE : '')
+    file.type || (acceptsUntypedFiles ? mime.lookup(file.name) || GENERIC_CONTENT_TYPE : '')
   const buffer = Buffer.from<ArrayBufferLike>(await file.arrayBuffer())
   const ext = mime.extension(contentType)
   if (!ext) {
@@ -164,7 +164,7 @@ const uploadUserAsset: MutationResolvers['uploadUserAsset'] = async (
     })
   }
   const mimeError =
-    isSupportScope && contentType === GENERIC_CONTENT_TYPE
+    acceptsUntypedFiles && contentType === GENERIC_CONTENT_TYPE
       ? undefined
       : checkFileMimeType(new Uint8Array(buffer), contentType)
   if (mimeError) throw new GraphQLError(mimeError, {extensions: {code: 'BAD_USER_INPUT'}})

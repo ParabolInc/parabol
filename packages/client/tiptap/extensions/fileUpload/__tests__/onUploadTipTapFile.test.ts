@@ -113,6 +113,22 @@ test('in a support thread, a generic binary file whose bytes look like text is u
   editor.destroy()
 })
 
+test('in a new conversation’s draft, a generic binary file whose bytes look like text is uploaded to the sender’s folder', async () => {
+  const editor = makeEditor('User', 'user-1')
+  await act(async () => {
+    editor.storage.fileUpload.onUpload(makeGenericFile(), editor, 'file')
+  })
+  expect(emit).not.toHaveBeenCalled()
+  expect(getFileRows(editor)).toEqual([expect.objectContaining({name: 'session.har'})])
+  const [, uploadConfig] = commitMutation.mock.calls[0]!
+  expect((uploadConfig as unknown as UploadConfig).variables).toEqual({
+    file: null,
+    scope: 'User',
+    scopeKey: 'user-1'
+  })
+  editor.destroy()
+})
+
 test('on a page, a generic binary file whose bytes look like text is still refused before upload', async () => {
   const commit = jest.fn()
   const editor = makeEditor('Page', 'page:1', commit)
