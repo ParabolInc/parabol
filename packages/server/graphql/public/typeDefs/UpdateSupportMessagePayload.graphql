@@ -1,0 +1,11 @@
+type UpdateSupportMessagePayload {
+  """
+  The conversation, whose subject follows an edit to its first message
+  """
+  thread: SupportThread!
+
+  """
+  The edited message
+  """
+  message: SupportMessage!
+}
