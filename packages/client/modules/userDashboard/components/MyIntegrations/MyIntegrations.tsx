@@ -76,6 +76,13 @@ const MyIntegrations = ({queryRef}: Props) => {
           id
           name
           orgId
+          viewerTeamMember {
+            integrations {
+              slack {
+                isActive
+              }
+            }
+          }
         }
         notificationSettings {
           connections {

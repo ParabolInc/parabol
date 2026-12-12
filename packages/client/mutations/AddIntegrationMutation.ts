@@ -13,8 +13,13 @@ graphql`
     teamMember {
       ...useIsIntegrated_teamMember
       services {
+        isAvailable
         isConnected
         grantedScopes
+        auth {
+          providerId
+        }
+        ...integrationServiceProviders_service @relay(mask: false)
         ...usePersistIntegrationSearchQueryMutation_service @relay(mask: false)
       }
       integrations {

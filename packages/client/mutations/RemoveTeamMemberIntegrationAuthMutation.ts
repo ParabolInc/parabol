@@ -8,8 +8,13 @@ graphql`
     teamMember {
       ...useIsIntegrated_teamMember
       services {
+        isAvailable
         isConnected
         grantedScopes
+        auth {
+          providerId
+        }
+        ...integrationServiceProviders_service @relay(mask: false)
       }
       integrations {
         mattermost {

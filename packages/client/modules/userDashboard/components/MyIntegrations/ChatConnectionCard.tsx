@@ -9,6 +9,7 @@ import {type ChatTool, isWebhookTool} from './chatTools'
 import DisconnectChatDialog from './DisconnectChatDialog'
 import getChatConnectionLabel from './getChatConnectionLabel'
 import getChatConnectionOptions from './getChatConnectionOptions'
+import getTeamsWithoutSlack from './getTeamsWithoutSlack'
 import IntegrationOptionsMenu from './IntegrationOptionsMenu'
 import type {ChatConnection, ViewerTeam} from './integrationLoginTypes'
 import WebhookDialog from './WebhookDialog'
@@ -45,10 +46,15 @@ const ChatConnectionCard = ({tool, connections, viewerTeams}: Props) => {
       onChangeWebhookUrl: openConnectionDialog('changeWebhookUrl'),
       onDisconnect: openConnectionDialog('disconnect')
     })
-  const addOption = {
-    label: isWebhookTool(tool) ? 'Add another webhook' : 'Add another workspace',
-    onSelect: () => setOpenDialog('add')
-  }
+  const canAdd = isWebhookTool(tool) || getTeamsWithoutSlack(viewerTeams).length > 0
+  const addOptions = canAdd
+    ? [
+        {
+          label: isWebhookTool(tool) ? 'Add another webhook' : 'Add another workspace',
+          onSelect: () => setOpenDialog('add')
+        }
+      ]
+    : []
   const [onlyConnection] = connections.length === 1 ? connections : []
   const closeDialog = () => setOpenDialog(null)
   return (
@@ -67,7 +73,7 @@ const ChatConnectionCard = ({tool, connections, viewerTeams}: Props) => {
         </div>
         <IntegrationOptionsMenu
           ariaLabel={`${tool.title} options`}
-          options={onlyConnection ? [addOption, ...optionsOf(onlyConnection)] : [addOption]}
+          options={onlyConnection ? [...addOptions, ...optionsOf(onlyConnection)] : addOptions}
         />
       </div>
       <ul className='m-0 list-none p-0 pb-2.5'>
