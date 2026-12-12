@@ -54,7 +54,9 @@ const addedNote = {
       },
       members: [],
       typingAuthors: [],
-      messages: [{id: 'm', isInternal: true, createdAt, content: '{}', author: staffAuthor}]
+      messages: [
+        {id: 'm', isInternal: true, createdAt, editedAt: null, content: '{}', author: staffAuthor}
+      ]
     },
     user: {
       id: 'u',

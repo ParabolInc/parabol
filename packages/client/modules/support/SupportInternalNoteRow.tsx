@@ -16,6 +16,7 @@ const SupportInternalNoteRow = ({message: messageRef}: Props) => {
       fragment SupportInternalNoteRow_message on SupportMessage {
         content
         createdAt
+        editedAt
         author {
           name
         }
@@ -23,7 +24,7 @@ const SupportInternalNoteRow = ({message: messageRef}: Props) => {
     `,
     messageRef
   )
-  const {content, createdAt, author} = message
+  const {content, createdAt, editedAt, author} = message
   const {editor} = useTipTapCommentEditor(content, {readOnly: true})
   if (!editor) return null
   return (
@@ -31,6 +32,7 @@ const SupportInternalNoteRow = ({message: messageRef}: Props) => {
       <SupportInternalNoteFrame
         authorName={author?.name ?? DELETED_USER_NAME}
         createdAt={createdAt}
+        editedAt={editedAt ?? null}
       >
         <TipTapEditor editor={editor} className='text-fg-primary' />
       </SupportInternalNoteFrame>

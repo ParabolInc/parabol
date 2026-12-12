@@ -8,6 +8,7 @@ import {useTipTapCommentEditor} from '../../hooks/useTipTapCommentEditor'
 import deletedAvatar from '../../styles/theme/images/deleted-avatar-placeholder.svg'
 import DELETED_USER_NAME from './DELETED_USER_NAME'
 import formatSupportMessageTime from './formatSupportMessageTime'
+import SupportMessageEditedLabel from './SupportMessageEditedLabel'
 
 interface Props {
   message: SupportMessageRow_message$key
@@ -20,6 +21,7 @@ const SupportMessageRow = ({message: messageRef, viewerId}: Props) => {
       fragment SupportMessageRow_message on SupportMessage {
         content
         createdAt
+        editedAt
         author {
           userId
           name
@@ -30,7 +32,7 @@ const SupportMessageRow = ({message: messageRef, viewerId}: Props) => {
     `,
     messageRef
   )
-  const {content, createdAt, author} = message
+  const {content, createdAt, editedAt, author} = message
   const {editor} = useTipTapCommentEditor(content, {readOnly: true})
   const isViewerAuthor = !!viewerId && author?.userId === viewerId
   if (!editor) return null
@@ -47,7 +49,10 @@ const SupportMessageRow = ({message: messageRef, viewerId}: Props) => {
               Parabol
             </span>
           )}
-          <span className='text-fg-secondary text-xs'>{formatSupportMessageTime(createdAt)}</span>
+          <span className='text-fg-secondary text-xs'>
+            {formatSupportMessageTime(createdAt)}
+            <SupportMessageEditedLabel editedAt={editedAt ?? null} />
+          </span>
         </div>
         <TipTapEditor editor={editor} className='text-fg-primary' />
       </div>

@@ -1,4 +1,5 @@
 import '../../../tiptap/extensions/__tests__/installHappyDom'
+import {Provider as TooltipProvider} from '@radix-ui/react-tooltip'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {RelayEnvironmentProvider, useLazyLoadQuery} from 'react-relay'
@@ -35,6 +36,7 @@ const threadWithANote = {
           id: 'm1',
           isInternal: false,
           createdAt: new Date(2026, 10, 30, 9, 5).toISOString(),
+          editedAt: null,
           content: JSON.stringify(plaintextToTipTap('Can you check our invoice?')),
           author: jo
         },
@@ -42,6 +44,7 @@ const threadWithANote = {
           id: 'm2',
           isInternal: true,
           createdAt: new Date(2026, 10, 30, 9, 12).toISOString(),
+          editedAt: null,
           content: JSON.stringify(plaintextToTipTap('Their card expired last week')),
           author: maya
         }
@@ -81,7 +84,9 @@ const renderThreadMessages = (environment: Environment, viewerId?: string) => {
   act(() => {
     root.render(
       <RelayEnvironmentProvider environment={environment}>
-        <ThreadMessages viewerId={viewerId} />
+        <TooltipProvider>
+          <ThreadMessages viewerId={viewerId} />
+        </TooltipProvider>
       </RelayEnvironmentProvider>
     )
   })
@@ -163,4 +168,57 @@ test('a deleted author is never You, with or without a viewer', () => {
   expect(authorLines()).toEqual(['Deleted User'])
   renderThreadMessages(environment, jo.userId)
   expect(authorLines()).toEqual(['Deleted User'])
+})
+
+const editedAt = new Date(2026, 10, 30, 10, 15).toISOString()
+const {supportThread: threadWithANoteAndAReply} = threadWithANote.viewer
+
+const threadWithMessages = (messages: Record<string, unknown>[]) => ({
+  viewer: {id: 'v', supportThread: {...threadWithANoteAndAReply, messages}}
+})
+
+test('an edited reply reads "· Edited" right after its time', () => {
+  const [reply] = threadWithANoteAndAReply.messages
+  renderThreadMessages(threadEnvironment(threadWithMessages([{...reply, editedAt}])))
+  expect(container.textContent).toContain('Jo9:05 AM · Edited')
+})
+
+test('a reply never edited shows no label', () => {
+  renderThreadMessages(threadEnvironment())
+  expect(container.textContent).not.toContain('Edited')
+})
+
+test('an edited internal note shows "· Edited" in its footer', () => {
+  const [, note] = threadWithANoteAndAReply.messages
+  renderThreadMessages(threadEnvironment(threadWithMessages([{...note, editedAt}])))
+  expect(container.textContent).toContain('Maya · 9:12 AM · Edited')
+})
+
+test('the customer pane shows "· Edited" on an edited staff reply', () => {
+  const [reply] = threadWithANoteAndAReply.messages
+  const staffReply = {...reply, author: maya, editedAt}
+  renderThreadMessages(threadEnvironment(threadWithMessages([staffReply])), jo.userId)
+  expect(authorLines()).toEqual(['Maya'])
+  expect(container.textContent).toContain('Parabol9:05 AM · Edited')
+})
+
+test('a row shows new content when its message changes, without remounting', () => {
+  const environment = threadEnvironment()
+  renderThreadMessages(environment)
+  const replyEditor = container.querySelector('.ProseMirror')
+  expect(container.textContent).not.toContain('Edited')
+  act(() => {
+    environment.commitUpdate((store) => {
+      const reply = store.get('m1')!
+      reply.setValue(
+        JSON.stringify(plaintextToTipTap('Can you check our latest invoice?')),
+        'content'
+      )
+      reply.setValue(editedAt, 'editedAt')
+    })
+  })
+  expect(container.textContent).toContain('Can you check our latest invoice?')
+  expect(container.textContent).not.toContain('Can you check our invoice?')
+  expect(container.textContent).toContain('· Edited')
+  expect(container.contains(replyEditor)).toBe(true)
 })
