@@ -23,17 +23,15 @@ const AddChatLoginDialog = ({isOpen, onClose, definition, provider, viewerTeams}
   const [pickedTeamId, setPickedTeamId] = useState<string>()
   const teamId = pickedTeamId ?? teams[0]?.id
   const [connect, submitting] = useConnectIntegration(viewerTeams)
-  const lonelyTeamName = teams.length === 1 ? teams[0]?.name : undefined
   return (
     <Dialog isOpen={isOpen} onClose={onClose}>
       <DialogContent className='md:w-[480px]'>
         <DialogTitle className='mb-1 pr-8'>Add a {title} workspace</DialogTitle>
         <p className='m-0 text-fg-secondary text-sm leading-5'>
-          {title} asks you to pick a channel. Parabol posts{' '}
-          {lonelyTeamName ? `${lonelyTeamName}’s` : 'the team’s'} meetings there, and you can change
-          it later in Notification settings.
+          {title} asks you to pick a channel. Parabol posts the team’s meetings there, and you can
+          change it later in Notification settings.
         </p>
-        {teams.length > 1 && teamId && (
+        {teamId && (
           <TeamSelect label='Team' teams={teams} value={teamId} onChange={setPickedTeamId} />
         )}
         <DialogActions className='mt-4'>

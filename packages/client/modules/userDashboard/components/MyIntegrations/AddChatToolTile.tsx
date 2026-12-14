@@ -3,6 +3,7 @@ import type {NotifierClientIntegration} from '../../../../integrations/platform/
 import AddChatConnectionDialog from './AddChatConnectionDialog'
 import AddIntegrationTile from './AddIntegrationTile'
 import type {LoginProvider, ViewerTeam} from './integrationLoginTypes'
+import useAddChatConnection from './useAddChatConnection'
 
 interface Props {
   definition: NotifierClientIntegration
@@ -13,9 +14,15 @@ interface Props {
 const AddChatToolTile = ({definition, provider, viewerTeams}: Props) => {
   const [isOpen, setIsOpen] = useState(false)
   const {Icon, title} = definition
+  const addChatConnection = useAddChatConnection({
+    definition,
+    provider,
+    viewerTeams,
+    openDialog: () => setIsOpen(true)
+  })
   return (
     <>
-      <AddIntegrationTile logo={<Icon />} title={title} onClick={() => setIsOpen(true)} />
+      <AddIntegrationTile logo={<Icon />} title={title} onClick={addChatConnection} />
       <AddChatConnectionDialog
         isOpen={isOpen}
         onClose={() => setIsOpen(false)}

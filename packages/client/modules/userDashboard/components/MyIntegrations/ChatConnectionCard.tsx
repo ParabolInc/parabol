@@ -10,6 +10,7 @@ import getChatConnectionLabel from './getChatConnectionLabel'
 import getChatConnectionOptions from './getChatConnectionOptions'
 import IntegrationOptionsMenu from './IntegrationOptionsMenu'
 import type {ChatConnection, LoginProvider, ViewerTeam} from './integrationLoginTypes'
+import useAddChatConnection from './useAddChatConnection'
 import useConnectIntegration from './useConnectIntegration'
 import WebhookDialog from './WebhookDialog'
 
@@ -53,12 +54,18 @@ const ChatConnectionCard = ({definition, connections, provider, viewerTeams}: Pr
       onChangeWebhookUrl: openConnectionDialog('changeWebhookUrl'),
       onDisconnect: openConnectionDialog('disconnect')
     })
+  const addChatConnection = useAddChatConnection({
+    definition,
+    provider,
+    viewerTeams,
+    openDialog: () => setOpenDialog('add')
+  })
   const addOptions =
     isWebhook || provider
       ? [
           {
             label: isWebhook ? 'Add another webhook' : 'Add another workspace',
-            onSelect: () => setOpenDialog('add')
+            onSelect: addChatConnection
           }
         ]
       : []
