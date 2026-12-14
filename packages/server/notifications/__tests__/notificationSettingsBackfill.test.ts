@@ -4,7 +4,10 @@ import generateUID from '../../generateUID'
 import {SlackServerIntegration} from '../../integrations/slack/SlackServerIntegration'
 import getKysely from '../../postgres/getKysely'
 import {backfillNotificationSettings} from '../../postgres/migrations/2026-12-11T03:00:00.000Z_addNotificationSettings'
-import {backfillChatIntegrations} from '../../postgres/migrations/2026-12-14T20:00:01.000Z_moveSlackToIntegrations'
+import {
+  backfillSlackLogins,
+  backfillWebhookLogins
+} from '../../postgres/migrations/2026-12-14T20:00:01.000Z_moveSlackToIntegrations'
 import loadNotifyTargets from '../loadNotifyTargets'
 
 /*
@@ -466,7 +469,8 @@ test('every delivery is the same after the settings move to the new store', asyn
   const oldDeliveries = await readOldDeliveries()
 
   await backfillNotificationSettings(pg, everyUserId)
-  await backfillChatIntegrations(pg, providerIds.slack, everyUserId)
+  await backfillSlackLogins(pg, providerIds.slack, everyUserId)
+  await backfillWebhookLogins(pg, everyUserId)
   const newDeliveries = await readNewDeliveries()
 
   // the one thing the new store cannot hold: a second channel on one team, which follows the team's usual channel

@@ -1,18 +1,20 @@
 import {type Kysely, sql} from 'kysely'
 
+const limitToUsers = (userIds: string[] | undefined) => (userIdColumn: string) =>
+  userIds ? sql`AND ${sql.ref(userIdColumn)} = ANY(${userIds}::text[])` : sql``
+
 /**
  * Turns each Slack workspace a user connected into one login, keeps the teams it was connected from,
- * and points every channel at the login it posts with so that every delivery stays as it was.
+ * and points every Slack channel at the login it posts with so that every delivery stays as it was.
  * userIds limits it to those users, which only a test needs
  */
-export const backfillChatIntegrations = async (
+export const backfillSlackLogins = async (
   db: Kysely<any>,
   slackProviderId: number,
   userIds?: string[]
 ) => {
   if (userIds?.length === 0) return
-  const ofUsers = (userIdColumn: string) =>
-    userIds ? sql`AND ${sql.ref(userIdColumn)} = ANY(${userIds}::text[])` : sql``
+  const ofUsers = limitToUsers(userIds)
 
   // A workspace gave one bot token however many teams it was connected from, so its freshest connected row is the login.
   // A workspace with no connected row keeps a login without a token, so reports can count past connections
@@ -47,7 +49,25 @@ export const backfillChatIntegrations = async (
     ON CONFLICT DO NOTHING
   `.execute(db)
 
-  // A webhook chosen as a channel by someone who never turned it on themselves keeps posting through a login of their own
+  await sql`
+    UPDATE "NotificationChannel" SET "integrationId" = "Integration"."id"
+    FROM "Integration"
+    WHERE "NotificationChannel"."service" = 'slack'
+      AND "Integration"."userId" = "NotificationChannel"."userId"
+      AND "Integration"."providerId" = ${slackProviderId}
+      AND "Integration"."providerUserId" = "NotificationChannel"."connectionId"
+      ${ofUsers('NotificationChannel.userId')}
+  `.execute(db)
+}
+
+/**
+ * Gives a webhook chosen as a channel by someone who never turned it on themselves a login of their own to post through,
+ * and points every webhook channel at its login. userIds limits it to those users, which only a test needs
+ */
+export const backfillWebhookLogins = async (db: Kysely<any>, userIds?: string[]) => {
+  if (userIds?.length === 0) return
+  const ofUsers = limitToUsers(userIds)
+
   await sql`
     INSERT INTO "Integration" ("userId", "providerId", "service")
     SELECT DISTINCT "NotificationChannel"."userId", "IntegrationProvider"."id", "IntegrationProvider"."service"
@@ -63,15 +83,6 @@ export const backfillChatIntegrations = async (
   await sql`
     UPDATE "NotificationChannel" SET "integrationId" = "Integration"."id"
     FROM "Integration"
-    WHERE "NotificationChannel"."service" = 'slack'
-      AND "Integration"."userId" = "NotificationChannel"."userId"
-      AND "Integration"."providerId" = ${slackProviderId}
-      AND "Integration"."providerUserId" = "NotificationChannel"."connectionId"
-      ${ofUsers('NotificationChannel.userId')}
-  `.execute(db)
-  await sql`
-    UPDATE "NotificationChannel" SET "integrationId" = "Integration"."id"
-    FROM "Integration"
     WHERE "NotificationChannel"."service" IN ('mattermost', 'msTeams')
       AND "Integration"."userId" = "NotificationChannel"."userId"
       AND "Integration"."providerId"::text = "NotificationChannel"."connectionId"
@@ -84,6 +95,20 @@ export const backfillChatIntegrations = async (
 // SlackAuth and NotificationChannel.connectionId are left in place, unread
 // `any` is required here since migrations should be frozen in time. alternatively, keep a "snapshot" db interface.
 export async function up(db: Kysely<any>): Promise<void> {
+  await sql`
+    ALTER TABLE "NotificationChannel"
+      ADD COLUMN IF NOT EXISTS "integrationId" INT REFERENCES "Integration"("id") ON DELETE CASCADE;
+    CREATE INDEX IF NOT EXISTS "idx_NotificationChannel_integrationId" ON "NotificationChannel" ("integrationId");
+  `.execute(db)
+
+  await backfillWebhookLogins(db)
+
+  // An instance nobody ever connected Slack on gets no provider: primeIntegrations makes one when it is given credentials
+  const slackAuthCheck = await sql<{hasSlackAuth: boolean}>`
+    SELECT EXISTS (SELECT 1 FROM "SlackAuth") AS "hasSlackAuth"
+  `.execute(db)
+  if (!slackAuthCheck.rows[0]?.hasSlackAuth) return
+
   // Created inactive and without credentials so the logins have a provider to point at.
   // primeIntegrations fills in the client id and secret from the environment and activates it
   const {id: slackProviderId} = await db
@@ -103,13 +128,7 @@ export async function up(db: Kysely<any>): Promise<void> {
     .returning('id')
     .executeTakeFirstOrThrow()
 
-  await sql`
-    ALTER TABLE "NotificationChannel"
-      ADD COLUMN IF NOT EXISTS "integrationId" INT REFERENCES "Integration"("id") ON DELETE CASCADE;
-    CREATE INDEX IF NOT EXISTS "idx_NotificationChannel_integrationId" ON "NotificationChannel" ("integrationId");
-  `.execute(db)
-
-  await backfillChatIntegrations(db, slackProviderId)
+  await backfillSlackLogins(db, slackProviderId)
 }
 
 // SlackAuth and connectionId are untouched by up(), so what it wrote is disposable.

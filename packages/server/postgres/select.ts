@@ -52,7 +52,7 @@ export const selectDiscussion = () => {
   return getKysely().selectFrom('Discussion').selectAll()
 }
 
-type TeamMemberIntegrationAuthByService = {
+type IntegrationServiceMeta = {
   [S in Integrationproviderserviceenum]: {
     service: S
     meta: S extends keyof IntegrationAuthMetaByService ? IntegrationAuthMetaByService[S] : null
@@ -101,7 +101,7 @@ export const selectIntegrationAuth = () => {
       'expiredAt',
       'meta'
     ])
-    .$narrowType<TeamMemberIntegrationAuthByService>()
+    .$narrowType<IntegrationServiceMeta>()
 }
 
 /** The login each user works with on each team: the one they assigned to the team, else to its organization, else their default.
@@ -179,7 +179,7 @@ export const selectTeamMemberIntegrationAuth = (
         .as('TeamMemberIntegrationAuth')
     )
     .selectAll()
-    .$narrowType<TeamMemberIntegrationAuthByService>()
+    .$narrowType<IntegrationServiceMeta>()
 }
 
 export const selectAtlassianAuth = (teamIds: readonly string[], userIds: readonly string[]) => {
