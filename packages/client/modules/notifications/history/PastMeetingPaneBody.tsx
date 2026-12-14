@@ -79,8 +79,7 @@ const PastMeetingPaneBody = ({timelineEvent: timelineEventRef}: Props) => {
           id
         }
         summaryPage {
-          createdAt
-          ...NotificationPagePreviewSection_page
+          ...PastMeetingSummarySection_page
         }
       }
     `,
@@ -132,13 +131,7 @@ const PastMeetingPaneBody = ({timelineEvent: timelineEventRef}: Props) => {
         </div>
       )}
       {state.showsRecap && <PastMeetingRecap timelineEvent={timelineEvent} />}
-      {state.showsSummary && summaryPage && (
-        <PastMeetingSummarySection
-          summaryPage={summaryPage}
-          createdAt={summaryPage.createdAt}
-          timelineEventId={timelineEventId}
-        />
-      )}
+      {state.showsSummary && summaryPage && <PastMeetingSummarySection summaryPage={summaryPage} />}
     </>
   )
 }

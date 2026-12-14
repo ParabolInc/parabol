@@ -43,10 +43,10 @@ jest.mock('../PageSharedWith', () => ({
   default: ({page}: {page: {id: string}}) =>
     jest.requireActual('react').createElement('span', {'data-shared-with': page.id})
 }))
-jest.mock('../NotificationPageExcerptRoot', () => ({
+jest.mock('../PageContentExcerptOfPage', () => ({
   __esModule: true,
-  default: ({notificationId}: {notificationId: string}) =>
-    jest.requireActual('react').createElement('div', {'data-excerpt-for': notificationId})
+  default: ({page}: {page: {id: string}}) =>
+    jest.requireActual('react').createElement('div', {'data-excerpt-for': page.id})
 }))
 jest.mock('../PageAccessRequestButtons', () => ({
   __esModule: true,
@@ -128,7 +128,7 @@ test('a pending request shows the note, Grant edit instead and Deny, and the Pag
       .getAttribute('data-shared-with')
   ).toBe('page:9')
   expect(previewCard()!.contains(excerpt())).toBe(true)
-  expect(excerpt()!.getAttribute('data-excerpt-for')).toBe('notification1')
+  expect(excerpt()!.getAttribute('data-excerpt-for')).toBe('page:9')
   expect(sharingSettingsLink()).toBeUndefined()
 })
 

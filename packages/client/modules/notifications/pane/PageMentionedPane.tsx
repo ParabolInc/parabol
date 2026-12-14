@@ -4,8 +4,8 @@ import type {PageMentionedPane_notification$key} from '../../../__generated__/Pa
 import useFocusRescue from '../../../hooks/useFocusRescue'
 import getStrongestRole from '../../../utils/getStrongestRole'
 import NotificationGenericPane from './NotificationGenericPane'
-import NotificationPageExcerptRoot from './NotificationPageExcerptRoot'
 import NotificationPagePreviewSection from './NotificationPagePreviewSection'
+import PageMentionExcerpt from './PageMentionExcerpt'
 import PageMentionRequestAccess from './PageMentionRequestAccess'
 
 interface Props {
@@ -18,6 +18,7 @@ const PageMentionedPane = ({notification: notificationRef}: Props) => {
       fragment PageMentionedPane_notification on NotifyPageMentioned {
         id
         status
+        excerpt @catch(to: RESULT)
         mentionAuthor: author {
           preferredName
         }
@@ -34,7 +35,7 @@ const PageMentionedPane = ({notification: notificationRef}: Props) => {
     `,
     notificationRef
   )
-  const {id, status, mentionAuthor, page} = notification
+  const {id, status, excerpt, mentionAuthor, page} = notification
   const canOpenPage = getStrongestRole(page.access) != null
   const isAccessRequested = status === 'CLICKED'
   const resolvedLineRef = useFocusRescue<HTMLDivElement>(!canOpenPage && !isAccessRequested)
@@ -52,7 +53,7 @@ const PageMentionedPane = ({notification: notificationRef}: Props) => {
         label={canOpenPage ? 'Where you were mentioned' : 'The page'}
         showsTitle={false}
         noAccessMessage={`Request access to read what ${mentionAuthor.preferredName} wrote.`}
-        excerpt={<NotificationPageExcerptRoot notificationId={id} />}
+        excerpt={excerpt.ok ? <PageMentionExcerpt excerpt={excerpt.value ?? null} /> : null}
       />
     </NotificationGenericPane>
   )

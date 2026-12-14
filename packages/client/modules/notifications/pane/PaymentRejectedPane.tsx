@@ -1,7 +1,8 @@
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {PaymentRejectedPane_notification$key} from '../../../__generated__/PaymentRejectedPane_notification.graphql'
-import CardOnFileRoot from './CardOnFileRoot'
+import ErrorBoundary from '../../../components/ErrorBoundary'
+import CardOnFile from './CardOnFile'
 import NotificationGenericPane from './NotificationGenericPane'
 
 interface Props {
@@ -13,7 +14,7 @@ const PaymentRejectedPane = ({notification: notificationRef}: Props) => {
     graphql`
       fragment PaymentRejectedPane_notification on NotifyPaymentRejected {
         organization {
-          id
+          ...CardOnFile_organization
         }
         ...NotificationGenericPane_notification
       }
@@ -22,7 +23,9 @@ const PaymentRejectedPane = ({notification: notificationRef}: Props) => {
   )
   return (
     <NotificationGenericPane notification={notification}>
-      <CardOnFileRoot orgId={notification.organization.id} />
+      <ErrorBoundary fallback={() => null}>
+        <CardOnFile organization={notification.organization} />
+      </ErrorBoundary>
     </NotificationGenericPane>
   )
 }

@@ -1,4 +1,5 @@
 import {lazy, Suspense} from 'react'
+import ErrorBoundary from '../../../components/ErrorBoundary'
 
 const PageMentionExcerptBlocks = lazy(
   () => import(/* webpackChunkName: 'PageMentionExcerptBlocks' */ './PageMentionExcerptBlocks')
@@ -13,9 +14,11 @@ const PageMentionExcerpt = ({excerpt}: Props) => {
     return <p className='m-0 text-fg-secondary text-sm'>The mention was removed from this Page.</p>
   }
   return (
-    <Suspense fallback={<div className='h-[22px]' />}>
-      <PageMentionExcerptBlocks markdown={excerpt} />
-    </Suspense>
+    <ErrorBoundary fallback={() => null}>
+      <Suspense fallback={<div className='h-[22px]' />}>
+        <PageMentionExcerptBlocks markdown={excerpt} />
+      </Suspense>
+    </ErrorBoundary>
   )
 }
 

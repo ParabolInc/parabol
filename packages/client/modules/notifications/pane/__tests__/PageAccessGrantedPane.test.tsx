@@ -41,10 +41,10 @@ jest.mock('../PagePreviewCard', () => ({
     )
   }
 }))
-jest.mock('../NotificationPageExcerptRoot', () => ({
+jest.mock('../PageContentExcerptOfPage', () => ({
   __esModule: true,
-  default: ({notificationId}: {notificationId: string}) =>
-    jest.requireActual('react').createElement('div', {'data-excerpt-for': notificationId})
+  default: ({page}: {page: {id: string}}) =>
+    jest.requireActual('react').createElement('div', {'data-excerpt-for': page.id})
 }))
 
 let root: Root
@@ -107,7 +107,7 @@ test("shows the Page with the viewer's role and its excerpt", async () => {
     expect.arrayContaining(['ml-0', 'bg-surface-well', 'text-fg-primary'])
   )
   expect(previewCard()!.contains(excerpt())).toBe(true)
-  expect(excerpt()!.getAttribute('data-excerpt-for')).toBe('notification1')
+  expect(excerpt()!.getAttribute('data-excerpt-for')).toBe('page:7')
   expect(viewPageLink()!.getAttribute('href')).toBe('/pages/roadmap-7')
 })
 

@@ -28,10 +28,10 @@ jest.mock('../../useRequestPageAccessFromNotification', () => ({
   __esModule: true,
   default: () => [jest.fn(), false]
 }))
-jest.mock('../NotificationPageExcerptRoot', () => ({
+jest.mock('../PageMentionExcerpt', () => ({
   __esModule: true,
-  default: ({notificationId}: {notificationId: string}) =>
-    jest.requireActual('react').createElement('div', {'data-excerpt-for': notificationId})
+  default: ({excerpt}: {excerpt: string | null}) =>
+    jest.requireActual('react').createElement('div', {'data-excerpt': String(excerpt)})
 }))
 
 const frozenNow = new Date('2026-12-08T12:00:00').getTime()
@@ -44,16 +44,20 @@ beforeEach(() => {
 
 const viewerAccess = {viewer: 'viewer', public: null}
 const noAccess = {viewer: null, public: null}
+const mentionExcerpt = 'The platform lands in Now.'
+const excerptShown = {ok: true, value: mentionExcerpt}
 
 interface ShownMention {
   access: object
   status: string
+  excerpt?: object
 }
 
-const makeNotification = ({access, status}: ShownMention) =>
+const makeNotification = ({access, status, excerpt = excerptShown}: ShownMention) =>
   ({
     id: 'notification1',
     status,
+    excerpt,
     createdAt: '2026-12-08T10:00:00',
     mentionAuthor: {preferredName: 'Ana Lopez', picture: null},
     page: {
@@ -78,10 +82,12 @@ const MentionPaneThatChanges = ({firstMention}: {firstMention: ShownMention}) =>
   return <PageMentionedPane notification={makeNotification(mention)} />
 }
 
-const renderPane = (access: object, status = 'UNREAD') =>
-  renderPaneInRouter(<PageMentionedPane notification={makeNotification({access, status})} />)
+const renderPane = (access: object, status = 'UNREAD', excerpt: object = excerptShown) =>
+  renderPaneInRouter(
+    <PageMentionedPane notification={makeNotification({access, status, excerpt})} />
+  )
 
-const excerpt = () => container.querySelector('[data-excerpt-for]')
+const excerpt = () => container.querySelector('[data-excerpt]')
 const openThePageLink = () =>
   Array.from(container.querySelectorAll('a')).find(
     ({textContent}) => textContent === 'Open the Page'
@@ -99,10 +105,10 @@ test('shows who mentioned you, Open the Page and where you were mentioned', asyn
   expect(mentionSection.textContent).toContain('Alpha / Roadmap')
   expect(mentionSection.querySelector('h4')).toBeNull()
   expect(mentionSection.contains(excerpt())).toBe(true)
-  expect(excerpt()!.getAttribute('data-excerpt-for')).toBe('notification1')
+  expect(excerpt()!.getAttribute('data-excerpt')).toBe(mentionExcerpt)
 })
 
-test('never asks for the excerpt without access', async () => {
+test('never shows the excerpt without access', async () => {
   await renderPane(noAccess)
   expect(excerpt()).toBeNull()
   expect(openThePageLink()).toBeUndefined()
@@ -115,9 +121,23 @@ test('never asks for the excerpt without access', async () => {
   )
 })
 
-test('asks for the excerpt through the public link', async () => {
+test('shows the excerpt through the public link', async () => {
   await renderPane({viewer: null, public: 'viewer'})
-  expect(excerpt()!.getAttribute('data-excerpt-for')).toBe('notification1')
+  expect(excerpt()!.getAttribute('data-excerpt')).toBe(mentionExcerpt)
+  expect(openThePageLink()).toBeDefined()
+})
+
+test('a mention the Page no longer holds hands the excerpt nothing to show', async () => {
+  await renderPane(viewerAccess, 'UNREAD', {ok: true, value: null})
+  expect(excerpt()!.getAttribute('data-excerpt')).toBe('null')
+})
+
+test('an excerpt that failed to load leaves the rest of the pane as it is', async () => {
+  await renderPane(viewerAccess, 'UNREAD', {ok: false, errors: [{extensions: {code: 'FORBIDDEN'}}]})
+  expect(excerpt()).toBeNull()
+  expect(container.querySelector('h2')!.textContent).toBe('Ana Lopez mentioned you in Roadmap')
+  expect(sectionLabels()).toEqual(['Where you were mentioned'])
+  expect(container.querySelector('section')!.textContent).toContain('Alpha / Roadmap')
   expect(openThePageLink()).toBeDefined()
 })
 
@@ -191,7 +211,7 @@ test('access granted after a request shows Open the Page and the excerpt', async
   await act(async () => changeShownMention({access: viewerAccess, status: 'CLICKED'}))
   expect(resolvedLine()).toBeNull()
   expect(openThePageLink()).toBeDefined()
-  expect(excerpt()!.getAttribute('data-excerpt-for')).toBe('notification1')
+  expect(excerpt()!.getAttribute('data-excerpt')).toBe(mentionExcerpt)
   expect(sectionLabels()).toEqual(['Where you were mentioned'])
 })
 
