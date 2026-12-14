@@ -24,11 +24,12 @@ type MSTeamsIntegrationService implements IntegrationService & NotifierIntegrati
   """
   sharedProviders: [IntegrationProvider!]!
   """
-  Always empty: a chat tool is granted everything it needs when it is connected
+  The scopes on the viewer's grant for this service on this team. Empty without a grant, and for a webhook, which is granted none
   """
   grantedScopes: [String!]!
   """
-  Always null: a chat tool whose login stopped working is reconnected from the viewer's own settings
+  When the viewer's grant for this service stopped working because the service rejected its token, so it needs reconnecting.
+  Null while connected, if never connected, or after disconnecting on purpose
   """
   expiredAt: DateTime
   """
