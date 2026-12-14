@@ -16,6 +16,7 @@ import type {ReactableEnum} from '../graphql/public/resolverTypes'
 import type {SAMLSource} from '../graphql/public/types/SAML'
 import {containsPattern} from '../postgres/containsPattern'
 import getKysely from '../postgres/getKysely'
+import {matchesAnyKey} from '../postgres/matchesAnyKey'
 import selectOrgUserActivitySpans, {
   isOrgUserActiveAt
 } from '../postgres/queries/selectOrgUserActivitySpans'
@@ -241,13 +242,7 @@ export const meetingSettingsByType = (parent: RootDataLoader, dependsOn: Registe
   return new NullableDataLoader<MeetingSettingsKey, MeetingSettings, string>(
     async (keys) => {
       const res = await selectMeetingSettings()
-        .where(({eb, refTuple, tuple}) =>
-          eb(
-            refTuple('teamId', 'meetingType'),
-            'in',
-            keys.map((key) => tuple(key.teamId, key.meetingType))
-          )
-        )
+        .where((eb) => matchesAnyKey(eb, keys, {teamId: 'varchar', meetingType: 'MeetingTypeEnum'}))
         .execute()
       return keys.map(
         (key) =>
@@ -311,25 +306,12 @@ export const organizationUsersByUserIdOrgId = (
   return new DataLoader<{orgId: string; userId: string}, OrganizationUser | null, string>(
     async (keys) => {
       const pairs = keys.filter(({userId, orgId}) => userId && orgId)
-      // An IN list of pairs plans one OR branch per pair, about half a second of planning for a thousand pairs across
-      // orgs. Joining an unnest plans in under a millisecond and probes unique_org_user once per pair
       const organizationUsers = pairs.length
         ? await getKysely()
-            .selectFrom(
-              sql<{
-                userId: string
-                orgId: string
-              }>`unnest(${pairs.map(({userId}) => userId)}::varchar[], ${pairs.map(({orgId}) => orgId)}::varchar[])`.as<'Pair'>(
-                sql`${sql.id('Pair')}(${sql.id('userId')}, ${sql.id('orgId')})`
-              )
-            )
-            .innerJoin('OrganizationUser', (join) =>
-              join
-                .onRef('OrganizationUser.userId', '=', 'Pair.userId')
-                .onRef('OrganizationUser.orgId', '=', 'Pair.orgId')
-            )
-            .selectAll('OrganizationUser')
-            .where('OrganizationUser.removedAt', 'is', null)
+            .selectFrom('OrganizationUser')
+            .selectAll()
+            .where((eb) => matchesAnyKey(eb, pairs, {userId: 'varchar', orgId: 'varchar'}))
+            .where('removedAt', 'is', null)
             .execute()
         : []
       return keys.map(
@@ -351,31 +333,21 @@ export const meetingTemplatesByType = (parent: RootDataLoader, dependsOn: Regist
   dependsOn('meetingTemplates')
   return new DataLoader<MeetingTemplateKey, MeetingTemplate[], string>(
     async (keys) => {
-      const types = {} as Record<MeetingTypeEnum, string[]>
-      keys.forEach((key) => {
-        const {meetingType} = key
-        types[meetingType] = types[meetingType] || []
-        types[meetingType]!.push(key.teamId)
-      })
-      const entries = Object.entries(types) as [MeetingTypeEnum, string[]][]
-      const resultsByType = await Promise.all(
-        entries.map((entry) => {
-          const [meetingType, teamIds] = entry
-          const pg = getKysely()
-          return pg
-            .selectFrom('MeetingTemplate')
-            .selectAll()
-            .where('teamId', 'in', teamIds)
-            .where('isActive', '=', true)
-            .where('type', '=', meetingType)
-            .execute()
-        })
+      const templates = await getKysely()
+        .selectFrom('MeetingTemplate')
+        .selectAll()
+        .where((eb) =>
+          matchesAnyKey(
+            eb,
+            keys.map(({teamId, meetingType}) => ({teamId, type: meetingType})),
+            {teamId: 'varchar', type: 'MeetingTypeEnum'}
+          )
+        )
+        .where('isActive', '=', true)
+        .execute()
+      return keys.map(({teamId, meetingType}) =>
+        templates.filter((template) => template.teamId === teamId && template.type === meetingType)
       )
-      const docs = resultsByType.flat()
-      return keys.map((key) => {
-        const {teamId, meetingType} = key
-        return docs.filter((doc) => doc.teamId === teamId && doc.type === meetingType)!
-      })
     },
     {
       ...parent.dataLoaderOptions,
@@ -1057,13 +1029,7 @@ export const massInvitationsByTeamIdUserId = (parent: RootDataLoader) => {
   return new DataLoader<{teamId: string; userId: string}, MassInvitation[], string>(
     async (keys) => {
       const res = await selectMassInvitations()
-        .where(({eb, refTuple, tuple}) =>
-          eb(
-            refTuple('teamId', 'userId'),
-            'in',
-            keys.map((key) => tuple(key.teamId, key.userId))
-          )
-        )
+        .where((eb) => matchesAnyKey(eb, keys, {teamId: 'varchar', userId: 'varchar'}))
         .orderBy('expiration', 'desc')
         .execute()
       return keys.map(
@@ -1200,13 +1166,7 @@ export const teamPromptResponsesByMeetingIdAndUserId = (
   return new DataLoader<{meetingId: string; userId: string}, TeamPromptResponse[], string>(
     async (keys) => {
       const rows = await selectTeamPromptResponses()
-        .where(({eb, refTuple, tuple}) =>
-          eb(
-            refTuple('meetingId', 'userId'),
-            'in',
-            keys.map(({meetingId, userId}) => tuple(meetingId, userId))
-          )
-        )
+        .where((eb) => matchesAnyKey(eb, keys, {meetingId: 'varchar', userId: 'varchar'}))
         .orderBy('id')
         .execute()
       return keys.map(({meetingId, userId}) =>
