@@ -311,18 +311,25 @@ export const organizationUsersByUserIdOrgId = (
   return new DataLoader<{orgId: string; userId: string}, OrganizationUser | null, string>(
     async (keys) => {
       const pairs = keys.filter(({userId, orgId}) => userId && orgId)
+      // An IN list of pairs plans one OR branch per pair, about half a second of planning for a thousand pairs across
+      // orgs. Joining an unnest plans in under a millisecond and probes unique_org_user once per pair
       const organizationUsers = pairs.length
         ? await getKysely()
-            .selectFrom('OrganizationUser')
-            .selectAll()
-            .where(({eb, refTuple, tuple}) =>
-              eb(
-                refTuple('userId', 'orgId'),
-                'in',
-                pairs.map(({userId, orgId}) => tuple(userId, orgId))
+            .selectFrom(
+              sql<{
+                userId: string
+                orgId: string
+              }>`unnest(${pairs.map(({userId}) => userId)}::varchar[], ${pairs.map(({orgId}) => orgId)}::varchar[])`.as<'Pair'>(
+                sql`${sql.id('Pair')}(${sql.id('userId')}, ${sql.id('orgId')})`
               )
             )
-            .where('removedAt', 'is', null)
+            .innerJoin('OrganizationUser', (join) =>
+              join
+                .onRef('OrganizationUser.userId', '=', 'Pair.userId')
+                .onRef('OrganizationUser.orgId', '=', 'Pair.orgId')
+            )
+            .selectAll('OrganizationUser')
+            .where('OrganizationUser.removedAt', 'is', null)
             .execute()
         : []
       return keys.map(

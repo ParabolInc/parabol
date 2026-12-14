@@ -73,7 +73,7 @@ test('a team checking each member against its org reads them all in one statemen
     null
   ])
   const organizationUserStatements = query.mock.calls.filter(
-    ([text]) => typeof text === 'string' && text.includes('from "OrganizationUser"')
+    ([text]) => typeof text === 'string' && text.includes('"OrganizationUser"')
   )
   expect(organizationUserStatements).toHaveLength(1)
 })
