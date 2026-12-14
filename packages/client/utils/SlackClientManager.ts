@@ -27,7 +27,7 @@ class SlackClientManager extends SlackManager {
     const popup = window.open(
       uri,
       'OAuth',
-      getOAuthPopupFeatures({width: 500, height: 600, top: 56})
+      getOAuthPopupFeatures({width: 500, height: 858, top: 56})
     )
     const handler = (event: MessageEvent) => {
       if (typeof event.data !== 'object' || event.origin !== window.location.origin || submitting) {
