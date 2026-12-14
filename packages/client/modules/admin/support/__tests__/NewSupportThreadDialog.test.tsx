@@ -112,16 +112,19 @@ afterEach(() => {
   jest.clearAllMocks()
 })
 
-const getAcmeSearchResponse = (): GraphQLResponse => ({
+const getAcmeSearchResponse = (snippets: string[] = [], organization = acme): GraphQLResponse => ({
   data: {
-    viewer: {id: 'viewer', search: {edges: [{node: {__typename: 'Organization', ...acme}}]}}
+    viewer: {
+      id: 'viewer',
+      search: {edges: [{snippets, node: {__typename: 'Organization', ...organization}}]}
+    }
   }
 })
 
 const renderDialog = (
   billingLeaders: [userId: string, preferredName: string][],
   sendResults: Array<() => GraphQLResponse>,
-  getSearchResponse = getAcmeSearchResponse
+  getSearchResponse: () => GraphQLResponse = getAcmeSearchResponse
 ) => {
   const fetchFn = jest.fn(async ({name}: RequestParameters, _variables: Variables) => {
     if (name === 'NewSupportThreadOrgSearchQuery') return getSearchResponse()
@@ -246,4 +249,19 @@ test('a rate-limited search shows the server’s message in place of the results
   expect(document.body.textContent).toContain(message)
   expect(document.body.querySelectorAll('button[aria-pressed]')).toHaveLength(0)
   expect(document.body.textContent).not.toContain('No organization matches')
+})
+
+test('a result found by its domain shows the domain that matched', async () => {
+  renderDialog([], [], () =>
+    getAcmeSearchResponse(['acme.io'], {...acme, activeDomain: 'acme.com'})
+  )
+  await searchFor('acme.io')
+  expect(findButton('Acmeacme.io · org1')).toBeDefined()
+  expect(document.body.textContent).not.toContain('acme.com')
+})
+
+test('a result found by name falls back to its own domain line', async () => {
+  renderDialog([], [], () => getAcmeSearchResponse([]))
+  await searchFor('acme')
+  expect(findButton('Acmeacme.co · org1')).toBeDefined()
 })

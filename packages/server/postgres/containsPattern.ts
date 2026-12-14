@@ -1,1 +1,3 @@
-export const containsPattern = (text: string) => `%${text.replace(/[\\%_]/g, '\\$&')}%`
+import {startsWithPattern} from './startsWithPattern'
+
+export const containsPattern = (text: string) => `%${startsWithPattern(text)}`

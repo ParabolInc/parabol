@@ -1,5 +1,7 @@
 import type {Expression, ExpressionBuilder, SqlBool} from 'kysely'
 import {containsPattern} from '../postgres/containsPattern'
+import {selectOrganizationDomains} from '../postgres/selectOrganizationDomains'
+import {startsWithPattern} from '../postgres/startsWithPattern'
 import type {DB} from '../postgres/types/pg'
 
 export const SUPPORT_INBOX_SEARCH_LIMIT = 100
@@ -45,6 +47,19 @@ export const matchesSupportInboxSearch =
           .whereRef('Organization.id', '=', 'SupportThread.orgId'),
         'ilike',
         pattern
+      ),
+      eb.exists(
+        eb
+          .selectFrom(selectOrganizationDomains(eb).as('OrganizationDomain'))
+          .select('OrganizationDomain.orgId')
+          .whereRef('OrganizationDomain.orgId', '=', 'SupportThread.orgId')
+          .where((domainEb) =>
+            domainEb(
+              domainEb.fn('lower', ['OrganizationDomain.domain']),
+              'like',
+              startsWithPattern(term.toLowerCase())
+            )
+          )
       ),
       eb.exists(
         eb
