@@ -50,6 +50,7 @@ const makeEvent = (fieldName: SupportEventName, thread: ReturnType<typeof makeTh
     fieldName,
     CreateSupportThreadPayload: null,
     AddSupportMessagePayload: null,
+    UpdateSupportMessagePayload: null,
     SetSupportThreadStatusPayload: null,
     AddSupportThreadMemberPayload: null,
     SetSupportTypingPayload: null,

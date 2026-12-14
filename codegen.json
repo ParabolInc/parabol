@@ -98,6 +98,7 @@
           "AddPromptTemplatePayload": "./types/AddPromptTemplatePayload#AddPromptTemplatePayloadSource",
           "AddSlackAuthPayload": "./types/AddSlackAuthPayload#AddSlackAuthPayloadSource",
           "AddSupportMessagePayload": "./types/AddSupportMessagePayload#AddSupportMessagePayloadSource",
+          "UpdateSupportMessagePayload": "./types/UpdateSupportMessagePayload#UpdateSupportMessagePayloadSource",
           "AddSupportThreadMemberPayload": "./types/AddSupportThreadMemberPayload#AddSupportThreadMemberPayloadSource",
           "AddTeamHealthQuestionPayload": "./types/AddTeamHealthQuestionPayload#AddTeamHealthQuestionPayloadSource",
           "AddTeamHealthTemplateQuestionPayload": "./types/AddTeamHealthTemplateQuestionPayload#AddTeamHealthTemplateQuestionPayloadSource",

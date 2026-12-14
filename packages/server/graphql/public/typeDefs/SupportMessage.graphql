@@ -11,4 +11,6 @@ type SupportMessage {
   isInternal: Boolean!
   source: SupportMessageSourceEnum!
   createdAt: DateTime!
+  "When its author last edited it. null if it was never edited"
+  editedAt: DateTime
 }
