@@ -1,4 +1,5 @@
 import DataLoader from 'dataloader'
+import {sql} from 'kysely'
 import ms from 'ms'
 import getKysely from '../postgres/getKysely'
 import {hasEnoughAttendees} from '../postgres/teamActivityCriteria'
@@ -7,18 +8,25 @@ import reportMeasures from '../reports/measures/reportMeasures'
 import {isPokerImportTask, selectTasks} from '../reports/measures/taskExpressions'
 import type {OrgStructure} from '../reports/orgStructure'
 import type {ReportMeasureQuery, ReportMeasureResult} from '../reports/reportMeasureTypes'
-import {isAnyOf} from '../reports/reportQueries'
 import type RootDataLoader from './RootDataLoader'
 
 const STARTER_TEAM_COUNT = 2
 const STARTER_MEETING_WINDOW = ms('90d')
 
+// One row per team, so a lateral join can read each team's index newest first and stop at the first row that counts
+const selectReportTeams = (teamIds: string[]) =>
+  sql<{id: string}>`unnest(${teamIds}::text[])`.as<'ReportTeam'>(
+    sql`${sql.id('ReportTeam')}(${sql.id('id')})`
+  )
+
+// Every measure is its own statement, and a batch would hold each report back until the slowest one of them all returns
 export const reportMeasureRows = (parent: RootDataLoader) => {
   return new DataLoader<ReportMeasureQuery, ReportMeasureResult, string>(
     async (queries) =>
       Promise.all(queries.map((query) => reportMeasures[query.measure](query, parent))),
     {
       ...parent.dataLoaderOptions,
+      batch: false,
       cacheKeyFn: (query) => JSON.stringify(query)
     }
   )
@@ -82,13 +90,23 @@ export const latestMeetingAtByTeamIds = (parent: RootDataLoader) => {
         keys.map(async ({teamIds, meetingType}) => {
           if (teamIds.length === 0) return null
           const latest = await getKysely()
-            .selectFrom('NewMeeting as m')
-            .select('m.createdAt')
-            .where('m.teamId', 'in', teamIds)
-            .where((eb) => (meetingType ? eb('m.meetingType', '=', meetingType) : eb.lit(true)))
-            .where(({ref}) => hasEnoughAttendees(ref('m.id')))
-            .orderBy('m.createdAt', 'desc')
-            .limit(1)
+            .selectFrom(selectReportTeams(teamIds))
+            .innerJoinLateral(
+              (eb) =>
+                eb
+                  .selectFrom('NewMeeting as m')
+                  .select('m.createdAt')
+                  .whereRef('m.teamId', '=', 'ReportTeam.id')
+                  .where((eb) =>
+                    meetingType ? eb('m.meetingType', '=', meetingType) : eb.lit(true)
+                  )
+                  .where(({ref}) => hasEnoughAttendees(ref('m.id')))
+                  .orderBy('m.createdAt', 'desc')
+                  .limit(1)
+                  .as('LatestMeeting'),
+              (join) => join.onTrue()
+            )
+            .select(({fn}) => fn.max('LatestMeeting.createdAt').as('createdAt'))
             .executeTakeFirst()
           return latest?.createdAt ?? null
         })
@@ -104,11 +122,24 @@ export const latestTaskAtByTeamIds = (parent: RootDataLoader) => {
       Promise.all(
         keys.map(async (teamIds) => {
           if (teamIds.length === 0) return null
-          const latest = await selectTasks()
-            .select(({fn}) => fn.max('t.createdAt').as('createdAt'))
-            .where((eb) =>
-              eb.and([isAnyOf(eb.ref('t.teamId'), teamIds), eb.not(isPokerImportTask())])
+          const latest = await getKysely()
+            .selectFrom(selectReportTeams(teamIds))
+            .innerJoinLateral(
+              () =>
+                selectTasks()
+                  .select('t.createdAt')
+                  .where((eb) =>
+                    eb.and([
+                      eb('t.teamId', '=', sql.ref<string>('ReportTeam.id')),
+                      eb.not(isPokerImportTask())
+                    ])
+                  )
+                  .orderBy('t.createdAt', 'desc')
+                  .limit(1)
+                  .as('LatestTask'),
+              (join) => join.onTrue()
             )
+            .select(({fn}) => fn.max('LatestTask.createdAt').as('createdAt'))
             .executeTakeFirst()
           return latest?.createdAt ?? null
         })
