@@ -310,21 +310,27 @@ export const organizationUsersByUserIdOrgId = (
   dependsOn('organizationUsers')
   return new DataLoader<{orgId: string; userId: string}, OrganizationUser | null, string>(
     async (keys) => {
-      const pg = getKysely()
-      return Promise.all(
-        keys.map(async (key) => {
-          const {userId, orgId} = key
-          if (!userId || !orgId) return null
-          const res = await pg
+      const pairs = keys.filter(({userId, orgId}) => userId && orgId)
+      const organizationUsers = pairs.length
+        ? await getKysely()
             .selectFrom('OrganizationUser')
             .selectAll()
-            .where('userId', '=', userId)
-            .where('orgId', '=', orgId)
+            .where(({eb, refTuple, tuple}) =>
+              eb(
+                refTuple('userId', 'orgId'),
+                'in',
+                pairs.map(({userId, orgId}) => tuple(userId, orgId))
+              )
+            )
             .where('removedAt', 'is', null)
-            .limit(1)
-            .executeTakeFirst()
-          return res || null
-        })
+            .execute()
+        : []
+      return keys.map(
+        ({userId, orgId}) =>
+          organizationUsers.find(
+            (organizationUser) =>
+              organizationUser.userId === userId && organizationUser.orgId === orgId
+          ) ?? null
       )
     },
     {
