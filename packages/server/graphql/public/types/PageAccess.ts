@@ -13,15 +13,12 @@ const PageAccess: PageAccessResolvers = {
     const viewerId = getUserId(authToken)
     return dataLoader.get('pageGrantByPageIdUserId').load({pageId: id, userId: viewerId})
   },
-  public: async ({id}) => {
-    const pg = getKysely()
-    const access = await pg
-      .selectFrom('PageExternalAccess')
-      .select('role')
-      .where('pageId', '=', id)
-      .where('email', '=', '*')
-      .executeTakeFirst()
-    return access?.role ?? null
+  public: async ({id}, _args, {authToken, dataLoader}) => {
+    const viewerId = getUserId(authToken)
+    const {publicRole} = await dataLoader
+      .get('pageRolesByPageIdUserId')
+      .load({pageId: id, userId: viewerId})
+    return publicRole
   },
   guests: async ({id}) => {
     const pg = getKysely()
