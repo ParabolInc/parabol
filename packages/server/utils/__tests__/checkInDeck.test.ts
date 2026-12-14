@@ -1,0 +1,98 @@
+import {checkInQuestions} from 'parabol-client/utils/makeCheckinGreeting'
+import {CHECK_IN_DECK} from '../checkInDeck'
+import {getCheckInCardIdForQuestion, toStoredCheckInQuestion} from '../dealCheckInCard'
+
+const retiredQuestions = [
+  'You’ve died but instead of entering the afterlife, you’ve entered Earth 2.0. What is something that makes Earth 2.0 better?',
+  'If you could rid the world of one thing, what would it be?',
+  'What’s something you would change if you ran the world?',
+  'What’s a cause or purpose you deeply believe in?',
+  'Are there any aspects of your personality that hold you back? How do you adapt?',
+  'If you could do something that you don’t do because it’s bad for you, but you could do it without any repercussions — what would you do?',
+  'If you were a cocktail, which would you be today?',
+  'Make a choice: Never hear music again or lose the ability to read?',
+  'What are you looking forward to?',
+  'What’s something people don’t know about you?',
+  'What’s a TV show you recommend to everyone?',
+  'What’s your guilty pleasure right now?'
+]
+
+test('every card has its own id and its own text', () => {
+  const ids = CHECK_IN_DECK.map(({id}) => id)
+  const texts = CHECK_IN_DECK.map(({text}) => text.toLowerCase())
+  expect(new Set(ids).size).toBe(ids.length)
+  expect(new Set(texts).size).toBe(texts.length)
+})
+
+test('the deck holds 302 cards: 264 questions, 22 pictures and 16 spectrums', () => {
+  const countOf = (kind: string) => CHECK_IN_DECK.filter((card) => card.kind === kind).length
+  expect(CHECK_IN_DECK).toHaveLength(302)
+  expect(countOf('question')).toBe(264)
+  expect(countOf('picture')).toBe(22)
+  expect(countOf('spectrum')).toBe(16)
+})
+
+test('a question saved by a past meeting counts as a play of its card, unless it was retired', () => {
+  expect(checkInQuestions).toHaveLength(254)
+  checkInQuestions.forEach((text) => {
+    const cardId = getCheckInCardIdForQuestion(toStoredCheckInQuestion(text))
+    if (retiredQuestions.includes(text)) {
+      expect(cardId).toBeNull()
+    } else {
+      expect(cardId).not.toBeNull()
+    }
+  })
+})
+
+test('a question matches its card in every format meetings have saved it in', () => {
+  const cardId = getCheckInCardIdForQuestion(
+    toStoredCheckInQuestion('What’s something you’re worried about?')
+  )
+  expect(cardId).not.toBeNull()
+  const draftJs = JSON.stringify({
+    blocks: [{key: 'a1b2c', text: "What's something you're worried about", type: 'unstyled'}],
+    entityMap: {}
+  })
+  const tipTapWithAttrs = JSON.stringify({
+    type: 'doc',
+    content: [
+      {
+        type: 'paragraph',
+        attrs: {textAlign: null},
+        content: [{type: 'text', text: 'What’s something you’re worried about?  '}]
+      }
+    ]
+  })
+  expect(getCheckInCardIdForQuestion(draftJs)).toBe(cardId)
+  expect(getCheckInCardIdForQuestion(tipTapWithAttrs)).toBe(cardId)
+  expect(getCheckInCardIdForQuestion('What’s something you’re worried about?')).toBe(cardId)
+  expect(getCheckInCardIdForQuestion(undefined)).toBeNull()
+  expect(getCheckInCardIdForQuestion('')).toBeNull()
+})
+
+test('older wordings from the question list’s history count as plays of their cards', () => {
+  const cardIdsByOlderWording = {
+    'If you could get advice from anyone in the world today, whom would you ask, and what?': 'q014',
+    'If you could be fluent in another language instantly, which would you choose, and why?':
+      'q098',
+    'What’s an adventurous thing you’ve done?': 'q148',
+    'What’s a food that always reminds you of childhood?': 'q201',
+    'What do your parents think you do for work?': 'q209',
+    'Which do you prefer, oceans or mountains? Why?': 's16'
+  }
+  Object.entries(cardIdsByOlderWording).forEach(([olderWording, cardId]) => {
+    expect(getCheckInCardIdForQuestion(toStoredCheckInQuestion(olderWording))).toBe(cardId)
+  })
+})
+
+test('spectrum cards, and only spectrum cards, name a picture and their two ends', () => {
+  CHECK_IN_DECK.forEach(({kind, spectrum}) => {
+    expect(!!spectrum).toBe(kind === 'spectrum')
+    if (!spectrum) return
+    if (spectrum.picture === 'trail') {
+      expect(spectrum.ends).toBeNull()
+    } else {
+      expect(spectrum.ends).toHaveLength(2)
+    }
+  })
+})

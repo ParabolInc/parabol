@@ -118,7 +118,7 @@ const greetings = [
 ]
 
 // The trailing question mark “?” is added in the presentation component.
-const questions = [
+export const checkInQuestions = [
   'If you had to describe how you’re feeling right now as a weather pattern, what’s your forecast?',
   'What’s something you’re looking forward to, and why?',
   'What’s something you’re worried about?',
@@ -384,7 +384,7 @@ export const makeCheckinGreeting = (meetingCount: number, seedId = '') => {
 
 export const makeCheckinQuestion = (meetingCount: number, seedId = '') => {
   const seed = seedId.charCodeAt(0)
-  const idx = (seed + meetingCount) % questions.length
+  const idx = (seed + meetingCount) % checkInQuestions.length
   // Guaranteed not out of bounds
-  return questions[idx]!
+  return checkInQuestions[idx]!
 }

@@ -140,6 +140,10 @@ export interface CheckInPhase extends GenericMeetingPhase {
   stages: [CheckInStage, ...CheckInStage[]]
   checkInGreeting: {content: string; language: string}
   checkInQuestion: string
+  /** The deck card checkInQuestion holds, null when the facilitator typed it */
+  checkInCardId?: string | null
+  /** Cards swapped away in this meeting, so a swap never deals them again */
+  skippedCheckInCardIds?: string[]
 }
 
 export interface DiscussPhase extends GenericMeetingPhase {

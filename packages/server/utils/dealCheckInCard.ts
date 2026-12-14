@@ -1,0 +1,125 @@
+import {plaintextToTipTap} from '../../client/shared/tiptap/plaintextToTipTap'
+import type {CheckInPhase, NewMeetingPhase} from '../postgres/types/NewMeetingPhase'
+import {CHECK_IN_DECK, type CheckInCard, type CheckInCardKind} from './checkInDeck'
+
+export const toStoredCheckInQuestion = (text: string) => JSON.stringify(plaintextToTipTap(text))
+
+// Past meetings saved the question as DraftJS (before Dec 2024) or TipTap JSON, and the list's
+// wording and quote marks changed over the years, so match on the words alone
+const textOfContent = (node: unknown): string => {
+  if (!node || typeof node !== 'object') return ''
+  const {text, content, blocks} = node as {text?: unknown; content?: unknown; blocks?: unknown}
+  if (typeof text === 'string') return text
+  const children = Array.isArray(content) ? content : Array.isArray(blocks) ? blocks : []
+  return children.map(textOfContent).join(' ')
+}
+
+const toQuestionKey = (storedQuestion: unknown) => {
+  if (typeof storedQuestion !== 'string') return ''
+  let questionText = storedQuestion
+  try {
+    questionText = textOfContent(JSON.parse(storedQuestion))
+  } catch {
+    // a plain string, saved before the question had rich text
+  }
+  return questionText
+    .toLowerCase()
+    .replace(/[‘’]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/\s+/g, ' ')
+    .replace(/[\s?.!]+$/, '')
+    .trim()
+}
+
+const cardsById = new Map(CHECK_IN_DECK.map((card) => [card.id, card]))
+
+const cardIdsByQuestionKey = new Map(
+  CHECK_IN_DECK.flatMap((card) =>
+    [card.text, ...(card.legacyTexts ?? [])].map((text) => [toQuestionKey(text), card.id] as const)
+  )
+)
+
+export const getCheckInCard = (cardId: string) => cardsById.get(cardId)
+
+export const getCheckInCardIdForQuestion = (storedQuestion: string | null | undefined) =>
+  cardIdsByQuestionKey.get(toQuestionKey(storedQuestion)) ?? null
+
+interface TeamMeeting {
+  createdAt: Date
+  phases: NewMeetingPhase[]
+}
+
+const isCheckInPhase = (phase: NewMeetingPhase): phase is CheckInPhase =>
+  phase.phaseType === 'checkin'
+
+// A card counts as played once the Icebreaker ended: the meeting moved past it, or every turn finished
+const hasIcebreakerEnded = (phases: NewMeetingPhase[], checkInPhase: CheckInPhase) => {
+  const laterPhases = phases.slice(phases.indexOf(checkInPhase) + 1)
+  const isPastIcebreaker = laterPhases.some((phase) =>
+    phase.stages.some((stage) => !!stage.startAt)
+  )
+  return isPastIcebreaker || checkInPhase.stages.every((stage) => stage.isComplete)
+}
+
+export const getCheckInHistory = (teamMeetings: readonly TeamMeeting[]) => {
+  const lastPlayedAt = new Map<string, number>()
+  let previousCardId: string | null = null
+  let previousPlayedAt = 0
+  for (const {createdAt, phases} of teamMeetings) {
+    const checkInPhase = phases.find(isCheckInPhase)
+    if (!checkInPhase || !hasIcebreakerEnded(phases, checkInPhase)) continue
+    const cardId =
+      checkInPhase.checkInCardId ?? getCheckInCardIdForQuestion(checkInPhase.checkInQuestion)
+    if (!cardId) continue
+    const playedAt = new Date(createdAt).getTime()
+    lastPlayedAt.set(cardId, Math.max(lastPlayedAt.get(cardId) ?? 0, playedAt))
+    if (playedAt > previousPlayedAt) {
+      previousCardId = cardId
+      previousPlayedAt = playedAt
+    }
+  }
+  return {
+    lastPlayedAt,
+    previousKind: previousCardId ? (getCheckInCard(previousCardId)?.kind ?? null) : null
+  }
+}
+
+interface DealOptions {
+  kinds: readonly CheckInCardKind[]
+  lastPlayedAt: ReadonlyMap<string, number>
+  skippedCardIds?: readonly string[]
+  previousKind?: CheckInCardKind | null
+  random?: () => number
+  deck?: readonly CheckInCard[]
+}
+
+const pickOne = <T>(items: readonly T[], random: () => number) =>
+  items[Math.floor(random() * items.length)] ?? null
+
+export const dealCheckInCard = (options: DealOptions) => {
+  const {
+    kinds,
+    lastPlayedAt,
+    skippedCardIds = [],
+    previousKind = null,
+    random = Math.random,
+    deck = CHECK_IN_DECK
+  } = options
+  const skippedIds = new Set(skippedCardIds)
+  const showableCards = deck.filter((card) => kinds.includes(card.kind))
+  const unskippedCards = showableCards.filter((card) => !skippedIds.has(card.id))
+  const cardPool = unskippedCards.length > 0 ? unskippedCards : showableCards
+  const otherKindCards =
+    previousKind && previousKind !== 'question'
+      ? cardPool.filter((card) => card.kind !== previousKind)
+      : cardPool
+  const candidateCards = otherKindCards.length > 0 ? otherKindCards : cardPool
+  if (candidateCards.length === 0) return null
+  const unplayedCards = candidateCards.filter((card) => !lastPlayedAt.has(card.id))
+  if (unplayedCards.length > 0) return pickOne(unplayedCards, random)
+  const longestAgoPlayedAt = Math.min(...candidateCards.map((card) => lastPlayedAt.get(card.id)!))
+  return pickOne(
+    candidateCards.filter((card) => lastPlayedAt.get(card.id) === longestAgoPlayedAt),
+    random
+  )
+}
