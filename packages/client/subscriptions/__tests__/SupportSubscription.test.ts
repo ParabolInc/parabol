@@ -35,6 +35,16 @@ const makeThread = (id: string, status: 'open' | 'resolved', lastMessageAt: stri
   members: []
 })
 
+const makeMessage = (id: string, content: string, editedAt: string | null) => ({
+  __typename: 'SupportMessage',
+  id,
+  content,
+  editedAt,
+  isInternal: false,
+  createdAt: yesterday,
+  author: {userId: viewerId, name: 'Maya', picture: null, isStaff: true}
+})
+
 const viewerInbox = (openCount: number, waitingOnUsCount: number) => ({
   id: viewerId,
   supportInbox: {openCount, waitingOnUsCount}
@@ -43,9 +53,14 @@ const viewerInbox = (openCount: number, waitingOnUsCount: number) => ({
 type SupportEventName =
   | 'CreateSupportThreadPayload'
   | 'AddSupportMessagePayload'
+  | 'UpdateSupportMessagePayload'
   | 'SetSupportThreadStatusPayload'
 
-const makeEvent = (fieldName: SupportEventName, thread: ReturnType<typeof makeThread>) => ({
+const makeEvent = (
+  fieldName: SupportEventName,
+  thread: ReturnType<typeof makeThread>,
+  message?: ReturnType<typeof makeMessage>
+) => ({
   supportSubscription: {
     fieldName,
     CreateSupportThreadPayload: null,
@@ -54,7 +69,7 @@ const makeEvent = (fieldName: SupportEventName, thread: ReturnType<typeof makeTh
     SetSupportThreadStatusPayload: null,
     AddSupportThreadMemberPayload: null,
     SetSupportTypingPayload: null,
-    [fieldName]: {thread, user: viewerInbox(2, 1)}
+    [fieldName]: {thread, message, user: viewerInbox(2, 1)}
   }
 })
 
@@ -62,6 +77,7 @@ type LoadedInbox = {
   filter?: 'open' | 'resolved'
   loadedThreads?: ReturnType<typeof makeThread>[]
   hasNextPage?: boolean
+  loadedMessage?: ReturnType<typeof makeMessage>
 }
 
 const hearEvent = (
@@ -69,7 +85,8 @@ const hearEvent = (
   {
     filter = 'open',
     loadedThreads = [makeThread('t1', 'open', yesterday)],
-    hasNextPage = false
+    hasNextPage = false,
+    loadedMessage
   }: LoadedInbox = {}
 ) => {
   const environment = new Environment({
@@ -106,6 +123,13 @@ const hearEvent = (
     }
   })
   atmosphere.retain(inboxPage)
+  if (loadedMessage) {
+    commitLocalUpdate(atmosphere, (store) => {
+      const messageRecord = store.create(loadedMessage.id, 'SupportMessage')
+      messageRecord.setValue(loadedMessage.content, 'content')
+      messageRecord.setValue(loadedMessage.editedAt, 'editedAt')
+    })
+  }
   SupportSubscription(atmosphere, {}, {navigate: jest.fn()})
   return atmosphere
 }
@@ -202,5 +226,48 @@ test('an older thread on a page not loaded yet stays off the list', () => {
     makeEvent('AddSupportMessagePayload', makeThread('t6', 'open', '2026-12-02T10:00:00.000Z')),
     {hasNextPage: true}
   )
+  expect(readOpenInbox(atmosphere).threadIds).toEqual(['t1'])
+})
+
+test('an edit updates the message and the row in place, and keeps every row where it was', () => {
+  const editedAt = '2026-12-04T11:00:00.000Z'
+  const atmosphere = hearEvent(
+    makeEvent(
+      'UpdateSupportMessagePayload',
+      {...makeThread('t0', 'open', yesterday), subject: 'Refund for the annual plan'},
+      makeMessage('supportMessage:m1', '{"type":"doc","content":"new"}', editedAt)
+    ),
+    {
+      loadedThreads: [
+        makeThread('t1', 'open', '2026-12-04T09:00:00.000Z'),
+        makeThread('t0', 'open', yesterday)
+      ],
+      loadedMessage: makeMessage('supportMessage:m1', '{"type":"doc","content":"old"}', null)
+    }
+  )
+  const records = atmosphere.getStore().getSource()
+  expect(records.get('supportMessage:m1')).toMatchObject({
+    content: '{"type":"doc","content":"new"}',
+    editedAt
+  })
+  expect(records.get('t0')).toMatchObject({
+    subject: 'Refund for the annual plan',
+    lastMessageAt: yesterday
+  })
+  expect(readOpenInbox(atmosphere)).toEqual({
+    threadIds: ['t1', 't0'],
+    counts: {openCount: 1, waitingOnUsCount: 0}
+  })
+})
+
+test('an edit in a thread the list does not hold adds no row', () => {
+  const atmosphere = hearEvent(
+    makeEvent(
+      'UpdateSupportMessagePayload',
+      makeThread('t7', 'open', now),
+      makeMessage('supportMessage:m7', '{}', now)
+    )
+  )
+  expect(atmosphere.getStore().getSource().get('t7')?.status).toBe('open')
   expect(readOpenInbox(atmosphere).threadIds).toEqual(['t1'])
 })

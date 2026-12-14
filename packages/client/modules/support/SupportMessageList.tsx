@@ -10,9 +10,10 @@ import SupportMessageRow from './SupportMessageRow'
 interface Props {
   messages: SupportMessageList_messages$key
   viewerId?: string
+  editableAuthorId?: string
 }
 
-const SupportMessageList = ({messages: messagesRef, viewerId}: Props) => {
+const SupportMessageList = ({messages: messagesRef, viewerId, editableAuthorId}: Props) => {
   const messages = useFragment(
     graphql`
       fragment SupportMessageList_messages on SupportMessage @relay(plural: true) {
@@ -33,9 +34,18 @@ const SupportMessageList = ({messages: messagesRef, viewerId}: Props) => {
           <SupportDateDivider label={label} />
           {dayMessages.map((message) =>
             message.isInternal ? (
-              <SupportInternalNoteRow key={message.id} message={message} />
+              <SupportInternalNoteRow
+                key={message.id}
+                message={message}
+                editableAuthorId={editableAuthorId}
+              />
             ) : (
-              <SupportMessageRow key={message.id} message={message} viewerId={viewerId} />
+              <SupportMessageRow
+                key={message.id}
+                message={message}
+                viewerId={viewerId}
+                editableAuthorId={editableAuthorId}
+              />
             )
           )}
         </Fragment>

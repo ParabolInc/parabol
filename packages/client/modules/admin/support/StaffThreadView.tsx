@@ -19,6 +19,7 @@ interface Props {
 const query = graphql`
   query StaffThreadViewQuery($threadId: ID!) {
     viewer {
+      id
       supportThread(id: $threadId) {
         id
         ...StaffThreadHeader_thread
@@ -68,7 +69,7 @@ const StaffThreadView = ({queryRef}: Props) => {
       <div className='flex h-full min-w-0 flex-none flex-col lg:h-auto lg:flex-1'>
         <StaffThreadHeader thread={supportThread} />
         <div ref={messagesRegionRef} className='min-h-0 flex-1 overflow-y-auto py-4'>
-          <SupportMessageList messages={supportThread.messages} />
+          <SupportMessageList messages={supportThread.messages} editableAuthorId={data.viewer.id} />
           <CommentingStatusText
             commentorNames={supportThread.typingAuthors.map(({name}) => name)}
           />

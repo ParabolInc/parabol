@@ -27,6 +27,7 @@ const addSupportMessageResponse = {
           id: 'm',
           isInternal: false,
           createdAt,
+          editedAt: null,
           content: '{}',
           author: {
             userId: null,
