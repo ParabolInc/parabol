@@ -6,11 +6,15 @@ import centredPaneMessageClassName from '../centredPaneMessageClassName'
 import NotificationDetailPaneRoot from '../NotificationDetailPaneRoot'
 
 const mockPane = {state: 'shown' as 'shown' | 'loading' | 'failed', burst: undefined as unknown}
-let mockQueryRef: object | null
+const mockPaneQueryRef = {}
+const mockUsePaneQueryRef = jest.fn()
 
-jest.mock('../../../../hooks/useQueryLoaderNow', () => ({
+jest.mock('../usePaneQueryRef', () => ({
   __esModule: true,
-  default: () => mockQueryRef
+  default: (...args: unknown[]) => {
+    mockUsePaneQueryRef(...args)
+    return mockPaneQueryRef
+  }
 }))
 jest.mock('../../../../utils/relay/renderLoader', () => ({
   Loader: () => <div data-loader='' />
@@ -22,15 +26,22 @@ jest.mock('../../../../components/ErrorBoundary', () => ({
 }))
 jest.mock('../NotificationDetailPane', () => ({
   __esModule: true,
-  default: ({burst}: {burst: unknown}) => {
+  default: ({queryRef, burst}: {queryRef: object; burst: unknown}) => {
     if (mockPane.state === 'loading') throw new Promise(() => {})
     mockPane.burst = burst
-    return <h2>The shown pane</h2>
+    return <h2>{queryRef === mockPaneQueryRef ? 'The shown pane' : 'Another query'}</h2>
   }
 }))
 
+const designAndOps = {
+  notificationIds: ['k1', 'k2'],
+  unreadIds: ['k2'],
+  teamNames: ['Design', 'Ops']
+}
+
 let root: Root
 let container: HTMLElement
+let consoleError: jest.SpyInstance
 
 beforeAll(() => {
   Object.assign(globalThis, {self: happyWindow})
@@ -41,58 +52,44 @@ afterAll(async () => {
 })
 
 beforeEach(() => {
+  consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
   mockPane.state = 'shown'
-  mockQueryRef = {}
+  mockUsePaneQueryRef.mockClear()
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
 })
 
 afterEach(() => {
-  act(() => root.unmount())
-  container.remove()
+  try {
+    act(() => root.unmount())
+    container.remove()
+    expect(consoleError.mock.calls).toEqual([])
+  } finally {
+    consoleError.mockRestore()
+  }
 })
 
-const designAndOps = {
-  notificationIds: ['k1', 'k2'],
-  unreadIds: ['k2'],
-  teamNames: ['Design', 'Ops']
+const renderRoot = () => {
+  act(() => root.render(<NotificationDetailPaneRoot notificationId='n1' burst={designAndOps} />))
 }
 
-const renderRoot = (burst: typeof designAndOps | null = null) => {
-  act(() => root.render(<NotificationDetailPaneRoot notificationId='n1' burst={burst} />))
-}
+test('asks for its own target’s query', () => {
+  renderRoot()
+  expect(mockUsePaneQueryRef).toHaveBeenCalledWith({kind: 'notification', id: 'n1'})
+  const pane = container.firstElementChild!
+  expect(pane.tagName).toBe('H2')
+  expect(pane.textContent).toBe('The shown pane')
+  expect(mockPane.burst).toBe(designAndOps)
+})
 
-const expectCentredLoader = () => {
+test('centres the loader while the pane suspends and shows a failed load’s message', () => {
+  mockPane.state = 'loading'
+  renderRoot()
   expect(container.childElementCount).toBe(1)
   const wrapper = container.firstElementChild!
   expect(wrapper.className).toBe(centredPaneMessageClassName)
   expect(wrapper.querySelector('[data-loader]')).not.toBeNull()
-}
-
-test('centres the loader with the hint before the query starts', () => {
-  mockQueryRef = null
-  renderRoot()
-  expectCentredLoader()
-})
-
-test('centres the loader with the hint while the pane loads', () => {
-  mockPane.state = 'loading'
-  renderRoot()
-  expectCentredLoader()
-})
-
-test('draws the shown pane without a wrapper', () => {
-  renderRoot()
-  expect(container.firstElementChild!.tagName).toBe('H2')
-})
-
-test('hands the selected burst to the pane', () => {
-  renderRoot(designAndOps)
-  expect(mockPane.burst).toBe(designAndOps)
-})
-
-test('draws a failed load’s message with only the frame’s padding', () => {
   mockPane.state = 'failed'
   renderRoot()
   const errorMessage = container.firstElementChild!

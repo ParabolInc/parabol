@@ -52,7 +52,7 @@ const NewMeetingAvatarGroup = (props: Props) => {
         id
         team {
           id
-          teamMembers {
+          teamMembers(sortBy: "preferredName") {
             id
             ...AddTeamMemberAvatarButton_teamMembers
           }
@@ -117,6 +117,7 @@ const NewMeetingAvatarGroup = (props: Props) => {
       {/* keeps the +N count uncovered */}
       <div className={cn(overlappingBlockCls, hiddenMeetingMembers.length > 0 && 'ml-1')}>
         <AddTeamMemberAvatarButton
+          isHighlighted={teamMembers.length === 1}
           meetingId={meetingId}
           teamId={teamId}
           teamMembers={teamMembers}

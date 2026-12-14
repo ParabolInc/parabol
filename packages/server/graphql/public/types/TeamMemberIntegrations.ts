@@ -29,14 +29,7 @@ const TeamMemberIntegrations: TeamMemberIntegrationsResolvers = {
   gitlab: (source) => source,
   mattermost: (source) => source,
 
-  slack: async ({teamId, userId}, _args, {authToken, dataLoader}) => {
-    if (!isTeamMember(authToken, teamId)) return null
-    const auths = await dataLoader.get('slackAuthByUserId').load(userId)
-    return auths.find((auth) => auth.teamId === teamId)!
-  },
-
   azureDevOps: (source) => source,
-  msTeams: (source) => source,
   linear: (source) => source,
   clickup: (source) => source,
   gmeet: ({teamId, userId}) => ({teamId, userId}),

@@ -39,24 +39,18 @@ const saveProvider = async (provider: Provider) => {
   return providerId
 }
 
-const saveLogins = async (providerId: number, {service}: Provider, loginTeamId = teamId) => {
+const saveLogins = async (providerId: number, {service}: Provider) => {
   await pg
-    .insertInto('TeamMemberIntegrationAuth')
+    .insertInto('Integration')
     .values(
-      [userId, teammateId].map((userId) => ({
-        userId,
-        teamId: loginTeamId,
-        providerId,
-        service,
-        accessToken: 'token'
-      }))
+      [userId, teammateId].map((userId) => ({userId, providerId, service, accessToken: 'token'}))
     )
     .execute()
 }
 
 const readLogins = (providerId: number) =>
   pg
-    .selectFrom('TeamMemberIntegrationAuth')
+    .selectFrom('Integration')
     .select(['isActive', 'expiredAt'])
     .where('providerId', '=', providerId)
     .execute()
@@ -165,7 +159,7 @@ test('a new server keeps everyone signed in to every other provider', async () =
   await saveProvider(teamProvider)
   const otherProviderId = await saveProvider(otherTeamProvider)
   const orgProviderId = await saveProvider(orgProvider)
-  await saveLogins(otherProviderId, otherTeamProvider, otherTeamId)
+  await saveLogins(otherProviderId, otherTeamProvider)
   await saveLogins(orgProviderId, orgProvider)
 
   await saveProvider({...teamProvider, serverBaseUrl: 'https://gitlab-new.example.com'})
@@ -216,8 +210,8 @@ test('a new server also signs out a login that was still being saved', async () 
       .forShare()
       .execute()
     await trx
-      .insertInto('TeamMemberIntegrationAuth')
-      .values({userId, teamId, providerId, service: 'gitlab', accessToken: 'token'})
+      .insertInto('Integration')
+      .values({userId, providerId, service: 'gitlab', accessToken: 'token'})
       .execute()
     serverChange = saveProvider({...teamProvider, serverBaseUrl: 'https://gitlab-new.example.com'})
     await waitUntilBlocking(trx)

@@ -62,7 +62,6 @@ type TeamSubscriptionPayload {
   UpdatePokerTemplateScaleValuePayload: UpdatePokerTemplateScaleValuePayload
   UpdateUserProfilePayload: UpdateUserProfilePayload
   MovePokerTemplateScaleValuePayload: MovePokerTemplateScaleValuePayload
-  SetDefaultSlackChannelPayload: SetDefaultSlackChannelPayload
   UpdateRecurrenceSettingsPayload: UpdateRecurrenceSettingsPayload
   UpdateMeetingSeriesPayload: UpdateMeetingSeriesPayload
   UpdateIntegrationDimensionFieldPayload: UpdateIntegrationDimensionFieldPayload

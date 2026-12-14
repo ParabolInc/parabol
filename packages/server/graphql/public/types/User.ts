@@ -20,6 +20,7 @@ import {
 import {getEmbeddingsTableName} from '../../../../embedder/getEmbeddingsTableName'
 import {numberVectorToString} from '../../../../embedder/indexing/numberVectorToString'
 import type MeetingTemplate from '../../../database/types/MeetingTemplate'
+import {isNotifierService} from '../../../integrations/platform/notifierRegistry'
 import getUnreadNotificationCount from '../../../notifications/getUnreadNotificationCount'
 import {validateOAuthAuthorizationRequest} from '../../../oauth2/validateOAuthAuthorizationRequest'
 import getKysely from '../../../postgres/getKysely'
@@ -31,7 +32,7 @@ import {
   selectPersonalAccessToken,
   selectTasks
 } from '../../../postgres/select'
-import type {Oauthscopeenum} from '../../../postgres/types/pg'
+import type {Integrationproviderserviceenum, Oauthscopeenum} from '../../../postgres/types/pg'
 import getViewerSupportThreads from '../../../support/getViewerSupportThreads'
 import SupportThreadId from '../../../support/SupportThreadId'
 import {getUserId, isSuperUser, isTeamMember} from '../../../utils/authorization'
@@ -92,6 +93,26 @@ const filterGrantedOrgIds = async (orgIds: string[], resourceGrants?: ResourceGr
   const isOrgGranted = await Promise.all(orgIds.map((orgId) => resourceGrants.hasOrg(orgId)))
   return orgIds.filter((_, idx) => isOrgGranted[idx])
 }
+
+// A chat tool that connects by webhook has no provider until a team sets one up for itself
+const WEBHOOK_SERVICES = [
+  'mattermost',
+  'msTeams'
+] as const satisfies Integrationproviderserviceenum[]
+type LoginService = Exclude<Integrationproviderserviceenum, (typeof WEBHOOK_SERVICES)[number]>
+const LOGIN_SERVICES = Object.keys({
+  azureDevOps: true,
+  clickup: true,
+  gcal: true,
+  github: true,
+  gitlab: true,
+  gmeet: true,
+  jira: true,
+  jiraServer: true,
+  linear: true,
+  slack: true,
+  zoom: true
+} satisfies Record<LoginService, true>) as LoginService[]
 
 const User: ReqResolvers<'User'> = {
   organization: async (_source, {orgId}, {dataLoader}) => {
@@ -310,6 +331,23 @@ const User: ReqResolvers<'User'> = {
     )
   },
 
+  integrations: async ({id: userId}, _args, {dataLoader}) => {
+    const integrations = await dataLoader.get('integrationsByUserId').load(userId)
+    return integrations.filter(({service}) => !isNotifierService(service))
+  },
+  notificationSettings: ({id: userId}) => ({userId}),
+  integrationProviders: async ({id: userId}, _args, {authToken, dataLoader}) => {
+    const organizationUsers = await dataLoader.get('organizationUsersByUserId').load(userId)
+    const orgIds = organizationUsers.map(({orgId}) => orgId)
+    const providersByService = await Promise.all(
+      LOGIN_SERVICES.map((service) =>
+        dataLoader.get('sharedIntegrationProviders').load({service, orgIds, teamIds: authToken.tms})
+      )
+    )
+    return providersByService
+      .flat()
+      .filter(({authStrategy}) => authStrategy !== 'webhook' && authStrategy !== 'sharedSecret')
+  },
   isConnected: async ({id: userId, isConnected}: {isConnected?: boolean; id: string}) => {
     // isConnected is provided when the socket connects/disconnects
     if (typeof isConnected === 'boolean') return isConnected

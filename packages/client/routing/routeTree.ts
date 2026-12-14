@@ -82,6 +82,9 @@ import {
 } from './routes/teamRoutes'
 import {
   meRoute,
+  myIntegrationsRoute,
+  myNotificationsRoute,
+  mySecurityRoute,
   myTasksRoute,
   orgAuthenticationRoute,
   organizationIndexRoute,
@@ -147,6 +150,9 @@ export const routeTree = rootRoute.addChildren([
         notificationsHistoryRoute,
         meRoute.addChildren([
           profileRoute,
+          myIntegrationsRoute,
+          myNotificationsRoute,
+          mySecurityRoute,
           organizationsRoute,
           organizationRoute.addChildren([
             organizationIndexRoute,
@@ -166,10 +172,10 @@ export const routeTree = rootRoute.addChildren([
         requestToJoinTeamRoute,
         teamRoute.addChildren([
           teamSettingsRoute,
+          teamIntegrationsRoute,
           teamArchiveRoute,
           teamDashMainLayoutRoute.addChildren([
             teamTasksRoute,
-            teamIntegrationsRoute,
             teamActivityRoute,
             teamActivityFallbackRoute
           ])

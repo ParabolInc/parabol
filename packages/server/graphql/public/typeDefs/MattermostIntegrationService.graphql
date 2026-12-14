@@ -1,0 +1,51 @@
+"""
+Mattermost webhooks, for one of the viewer's teams
+"""
+type MattermostIntegrationService implements IntegrationService & NotifierIntegrationService {
+  id: ID!
+  service: IntegrationProviderServiceEnum!
+  title: String!
+  isAvailable: Boolean!
+  """
+  true if this service posts for the team on the viewer's behalf
+  """
+  isConnected: Boolean!
+  capabilities: [IntegrationCapabilityEnum!]!
+  """
+  Always null: a chat tool's token is only given out with the viewer's own notification settings
+  """
+  auth: TeamMemberIntegrationAuth
+  """
+  The global provider for this service. Null when this instance has no credentials for it
+  """
+  cloudProvider: IntegrationProvider
+  """
+  The team- and org-scoped providers for this service on this team. Connect flows prefer these over cloudProvider
+  """
+  sharedProviders: [IntegrationProvider!]!
+  """
+  The scopes on the viewer's grant for this service on this team. Empty without a grant, and for a webhook, which is granted none
+  """
+  grantedScopes: [String!]!
+  """
+  When the viewer's grant for this service stopped working because the service rejected its token, so it needs reconnecting.
+  Null while connected, if never connected, or after disconnecting on purpose
+  """
+  expiredAt: DateTime
+  """
+  Always empty: a chat tool has no repos
+  """
+  repos: [RepoIntegration!]
+  """
+  Always empty: a chat tool saves no searches
+  """
+  searchQueries: [IntegrationSearchQuery!]!
+  """
+  Where this service posts for the team on the viewer's behalf: the team's own channel, else its organization's default. Null when it posts nowhere for the team
+  """
+  notificationChannel: NotificationChannel
+  """
+  The events the viewer gets from this team through this service
+  """
+  notificationEvents: [NotificationEventEnum!]!
+}

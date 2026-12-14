@@ -3,6 +3,8 @@ import {STATUS_CODES} from 'node:http'
 import {
   createMcpHandler,
   isLegacyRequest,
+  type McpHttpHandler,
+  type McpRequestContext,
   WebStandardStreamableHTTPServerTransport
 } from '@modelcontextprotocol/server'
 import {GraphQLError} from 'graphql'
@@ -74,17 +76,29 @@ const handleLegacyRequest = async (context: MCPContext, toolset: MCPToolset, req
   }
 }
 
+const requestScopes = new WeakMap<Request, {context: MCPContext; toolset: MCPToolset}>()
+
+const createRequestServer = ({requestInfo}: McpRequestContext) => {
+  const requestScope = requestInfo && requestScopes.get(requestInfo)
+  if (!requestScope) {
+    throw new GraphQLError('The MCP request has no context', {
+      extensions: {code: 'INTERNAL_SERVER_ERROR'}
+    })
+  }
+  return createMCPServer(requestScope.context, requestScope.toolset)
+}
+
+// Built on the first request, once server.ts routes the SDK's construction warning through the Logger
+let modernHandler: McpHttpHandler | undefined
+const getModernHandler = () => {
+  modernHandler ??= createMcpHandler(createRequestServer, {legacy: 'reject', responseMode: 'json'})
+  return modernHandler
+}
+
 const handleMCPRequest = async (context: MCPContext, toolset: MCPToolset, request: Request) => {
   if (await isLegacyRequest(request)) return handleLegacyRequest(context, toolset, request)
-  const handler = createMcpHandler(() => createMCPServer(context, toolset), {
-    legacy: 'reject',
-    responseMode: 'json'
-  })
-  try {
-    return await handler.fetch(request)
-  } finally {
-    await handler.close()
-  }
+  requestScopes.set(request, {context, toolset})
+  return getModernHandler().fetch(request)
 }
 
 const mcpHandler = uWSAsyncHandler(async (res: HttpResponse, req: HttpRequest) => {

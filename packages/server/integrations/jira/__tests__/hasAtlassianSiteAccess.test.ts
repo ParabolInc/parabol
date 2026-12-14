@@ -30,6 +30,7 @@ const makeSite = (id: string): AccessibleResource => ({
 
 const makeAuth = (cloudIds: string[]) =>
   ({
+    id: 42,
     accessToken: 'tok',
     cloudIds,
     userId: 'u1',
@@ -46,10 +47,11 @@ it('accepts a site in the stored snapshot without a live call', async () => {
 it('accepts a site missing from the snapshot but granted live, and refreshes the snapshot', async () => {
   getAccessibleResources.mockResolvedValue([makeSite('cloud1'), makeSite('cloud2')])
   expect(await hasAtlassianSiteAccess(makeAuth(['cloud1']), 'cloud2')).toBe(true)
-  expect(mockUpdateTable).toHaveBeenCalledWith('TeamMemberIntegrationAuth')
+  expect(mockUpdateTable).toHaveBeenCalledWith('Integration')
   expect(mockUpdateChain.set).toHaveBeenCalledWith({
     meta: JSON.stringify({cloudIds: ['cloud1', 'cloud2']})
   })
+  expect(mockUpdateChain.where).toHaveBeenCalledWith('id', '=', 42)
   expect(mockUpdateChain.execute).toHaveBeenCalled()
 })
 

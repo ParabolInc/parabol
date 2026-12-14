@@ -1,7 +1,7 @@
 import type {CreateOAuth1AuthorizeUrlMutation as TCreateOAuth1AuthorizeUrlMutation} from '~/__generated__/CreateOAuth1AuthorizeUrlMutation.graphql'
 import type Atmosphere from '../../Atmosphere'
 import type {MenuMutationProps} from '../../hooks/useMutationProps'
-import AddTeamMemberIntegrationAuthMutation from '../../mutations/AddTeamMemberIntegrationAuthMutation'
+import AddIntegrationMutation from '../../mutations/AddIntegrationMutation'
 import CreateOAuth1AuthorizeUrlMutation from '../../mutations/CreateOAuth1AuthorizeUrlMutation'
 import getOAuthPopupFeatures from '../../utils/getOAuthPopupFeatures'
 import {ERROR_POPUP_BLOCKED} from '../../utils/oauthPopupError'
@@ -55,7 +55,7 @@ class JiraServerClientManager {
       }
       const {oauthToken, oauthVerifier} = event.data
       submitMutation()
-      AddTeamMemberIntegrationAuthMutation(
+      AddIntegrationMutation(
         atmosphere,
         {providerId, oauthCodeOrPat: oauthToken, oauthVerifier, teamId},
         {onError, onCompleted}

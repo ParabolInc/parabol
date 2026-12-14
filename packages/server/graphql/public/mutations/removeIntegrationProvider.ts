@@ -62,10 +62,17 @@ const removeIntegrationProvider: MutationResolvers['removeIntegrationProvider'] 
   await getKysely()
     .with('removedTokens', (eb) =>
       eb
-        .updateTable('TeamMemberIntegrationAuth')
+        .updateTable('Integration')
         .set({isActive: false})
         .where('providerId', '=', providerDbId)
         .where('isActive', '=', true)
+    )
+    .with('removedChannels', (qc) =>
+      qc
+        .deleteFrom('NotificationChannel')
+        .where('integrationId', 'in', (eb) =>
+          eb.selectFrom('Integration').select('id').where('providerId', '=', providerDbId)
+        )
     )
     .updateTable('IntegrationProvider')
     .set({isActive: false})

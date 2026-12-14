@@ -74,13 +74,9 @@ const remindTeamHealthResponders = async (mutatorId?: string) => {
         userId,
         meetingId
       }))
-      const insertedNotifications = await insertAndPublishNotifications(notifications, mutatorId)
-      insertedNotifications.forEach((notification) => {
-        IntegrationNotifier.sendNotificationToUser?.(
-          dataLoader,
-          notification.id,
-          notification.userId
-        )
+      await insertAndPublishNotifications(notifications, mutatorId)
+      notifications.forEach((notification) => {
+        IntegrationNotifier.sendNotificationToUser?.(dataLoader, notification, notification.userId)
       })
       const userById = new Map(users.map((user, idx) => [teamMembers[idx]!.userId, user]))
       const stragglerNames = canShowRespondentDetails(respondentCount)

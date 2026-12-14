@@ -18,8 +18,7 @@ const secondLinkClassName =
 
 const tabs = [
   {label: 'Activity', to: '/team/$teamId'},
-  {label: 'Tasks', to: '/team/$teamId/tasks'},
-  {label: 'Integrations', to: '/team/$teamId/integrations'}
+  {label: 'Tasks', to: '/team/$teamId/tasks'}
 ] as const
 
 interface Props {

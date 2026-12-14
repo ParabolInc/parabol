@@ -13,7 +13,7 @@ import {Button} from '../ui/Button/Button'
 import roundDateToNearestHalfHour from '../utils/roundDateToNearestHalfHour'
 import StageTimerModalEndTimeDate from './StageTimerModalEndTimeDate'
 import StageTimerModalEndTimeHour from './StageTimerModalEndTimeHour'
-import StageTimerModalEndTimeSlackToggle from './StageTimerModalEndTimeSlackToggle'
+import StageTimerModalEndTimeNotifyToggle from './StageTimerModalEndTimeNotifyToggle'
 
 interface Props {
   closePortal: () => void
@@ -30,7 +30,7 @@ const StageTimerModalEndTime = (props: Props) => {
   const teamMember = useFragment(
     graphql`
       fragment StageTimerModalEndTime_teamMember on TeamMember {
-        ...StageTimerModalEndTimeSlackToggle_teamMember
+        ...StageTimerModalEndTimeNotifyToggle_teamMember
       }
     `,
     teamMemberRef
@@ -78,7 +78,7 @@ const StageTimerModalEndTime = (props: Props) => {
         <StageTimerModalEndTimeHour endTime={endTime} setEndTime={setEndTime} />
       </div>
       <div className='flex w-full select-none items-center'>
-        <StageTimerModalEndTimeSlackToggle teamMember={teamMember} />
+        <StageTimerModalEndTimeNotifyToggle teamMember={teamMember} />
       </div>
       <NotificationErrorMessage className='-mb-2' error={error} />
       <Button variant='outline' size='sm' className='mt-2 min-w-[192px]' onClick={startTimer}>

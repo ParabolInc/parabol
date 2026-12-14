@@ -90,7 +90,7 @@ test('Delete user', async () => {
   })
 }, 40000)
 
-test('Deleting a user ends their integration logins on the teams they were on', async () => {
+test('Deleting a user ends their integration logins and forgets their tokens', async () => {
   const {email, userId, teamId} = await signUp()
   const pg = getKysely()
   // scoped to this user's own team, so no other test races to create the same provider
@@ -107,26 +107,28 @@ test('Deleting a user ends their integration logins on the teams they were on', 
     })
     .returning('id')
     .executeTakeFirstOrThrow()
-  await pg
-    .insertInto('TeamMemberIntegrationAuth')
+  const {id: integrationId} = await pg
+    .insertInto('Integration')
     .values({
       userId,
-      teamId,
       providerId,
       service: 'github',
-      isActive: true,
       accessToken: 'test-token',
       providerUserId: `github-${userId}`
     })
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  await pg
+    .insertInto('IntegrationAssignment')
+    .values({integrationId, userId, service: 'github', teamId})
     .execute()
 
   await sendIntranet({query: DELETE_USER_MUTATION, variables: {email}})
 
   const integrationLogins = await pg
-    .selectFrom('TeamMemberIntegrationAuth')
-    .select('isActive')
+    .selectFrom('Integration')
+    .select(['isActive', 'accessToken'])
     .where('userId', '=', userId)
-    .where('teamId', '=', teamId)
     .execute()
-  expect(integrationLogins).toEqual([{isActive: false}])
+  expect(integrationLogins).toEqual([{isActive: false, accessToken: null}])
 })

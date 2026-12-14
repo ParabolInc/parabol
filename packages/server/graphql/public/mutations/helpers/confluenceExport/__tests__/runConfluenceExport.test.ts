@@ -107,13 +107,13 @@ beforeAll(async () => {
     .returning('id')
     .executeTakeFirstOrThrow()
   await pg
-    .insertInto('TeamMemberIntegrationAuth')
+    .insertInto('Integration')
     .values({
       userId,
-      teamId,
       providerId,
       service: 'jira',
       providerUserId: 'acct1',
+      isDefault: true,
       accessToken: fakeJwt(),
       refreshToken: 'refresh',
       scopes: CONF_SCOPE,
@@ -124,7 +124,7 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
-  await pg.deleteFrom('TeamMemberIntegrationAuth').where('userId', '=', userId).execute()
+  await pg.deleteFrom('Integration').where('userId', '=', userId).execute()
   await pg.deleteFrom('Page').where('userId', '=', userId).execute()
   await pg.deleteFrom('User').where('id', '=', userId).execute()
   await pg.deleteFrom('Team').where('id', '=', teamId).execute()

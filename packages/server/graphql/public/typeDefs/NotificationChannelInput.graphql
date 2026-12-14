@@ -1,0 +1,16 @@
+input NotificationChannelInput {
+  """
+  One of the viewer's connections, as ChatConnection.connectionId gives it
+  """
+  connectionId: ID!
+
+  """
+  The channel to post to. Left out for a webhook, and required for any other connection
+  """
+  channelId: String
+
+  """
+  The channel's name, to show without asking the chat tool again
+  """
+  channelName: String
+}

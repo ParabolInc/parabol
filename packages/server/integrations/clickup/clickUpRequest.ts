@@ -1,5 +1,5 @@
 import {fetch} from '@whatwg-node/fetch'
-import deactivateTeamMemberIntegrationAuthFamily from '../../postgres/queries/deactivateTeamMemberIntegrationAuthFamily'
+import expireIntegration from '../../postgres/queries/expireIntegration'
 import type {TeamMemberIntegrationAuth} from '../../postgres/types'
 import type {JsonObject} from '../../postgres/types/pg'
 import {readThirdPartyResponse, ThirdPartyResponseError} from '../../utils/ThirdPartyResponseError'
@@ -16,7 +16,7 @@ const UNSHARED_WORKSPACE_CODES = new Set([
 ])
 
 export type ClickUpRequestAuth = Pick<TeamMemberIntegrationAuth, 'accessToken'> &
-  Partial<Pick<TeamMemberIntegrationAuth, 'userId' | 'teamId' | 'providerId' | 'providerUserId'>>
+  Partial<Pick<TeamMemberIntegrationAuth, 'id'>>
 
 export class ClickUpRequestError extends Error {
   code: string
@@ -108,15 +108,7 @@ const clickUpRequest = async <T>(
     if (res.ok) return json as T
     const {err, error, ECODE = ''} = (json ?? {}) as ClickUpApiError
     if (res.status === 401 && REVOKED_GRANT_CODES.has(ECODE)) {
-      const {userId, teamId, providerId, providerUserId = null} = auth
-      if (userId && teamId && providerId) {
-        await deactivateTeamMemberIntegrationAuthFamily({
-          userId,
-          teamId,
-          providerId,
-          providerUserId
-        })
-      }
+      if (auth.id) await expireIntegration(auth.id)
       return new Error('Reconnect ClickUp: access was revoked')
     }
     if (UNSHARED_WORKSPACE_CODES.has(ECODE)) return unsharedWorkspaceError(path, init)

@@ -534,6 +534,17 @@ test('a socket that started connecting before a session refresh and a sign-out c
   expect(await within(client.closeInfo)).toMatchObject({code: SERVICE_RESTART})
 })
 
+test('a socket that started connecting before someone created a team gets the team once it connects', async () => {
+  const user = await signUp()
+  const client = await openGraphQLSocket(tokenOf(user.cookie))
+
+  const {teamId} = await addTeam(user.cookie, user.orgId)
+  await sleep(300)
+  expect(await client.connect()).toBe(true)
+
+  expect(await waitForTeamAccess(client, teamId, true)).toBe(true)
+})
+
 test('someone who loses one team stays signed in, keeps the live updates of their other teams and hears they were removed', async () => {
   const owner = await signUp()
   const member = await joinTeam(owner, await signUp())

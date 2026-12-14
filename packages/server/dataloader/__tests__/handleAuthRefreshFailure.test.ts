@@ -1,8 +1,7 @@
 import {Response} from '@whatwg-node/fetch'
 import {authorizeOAuth2} from '../../integrations/helpers/authorizeOAuth2'
 import getKysely from '../../postgres/getKysely'
-import deactivateTeamMemberIntegrationAuthFamily from '../../postgres/queries/deactivateTeamMemberIntegrationAuthFamily'
-import {selectTeamMemberIntegrationAuth} from '../../postgres/select'
+import expireIntegration from '../../postgres/queries/expireIntegration'
 import {requestUntrusted} from '../../utils/fetchUntrusted'
 import {Logger} from '../../utils/Logger'
 import logError from '../../utils/logError'
@@ -12,46 +11,44 @@ import handleAuthRefreshFailure from '../handleAuthRefreshFailure'
 
 jest.mock('../../utils/fetchUntrusted', () => ({requestUntrusted: jest.fn()}))
 jest.mock('../../postgres/getKysely')
-jest.mock('../../postgres/queries/deactivateTeamMemberIntegrationAuthFamily', () => {
-  const actual = jest.requireActual<
-    typeof import('../../postgres/queries/deactivateTeamMemberIntegrationAuthFamily')
-  >('../../postgres/queries/deactivateTeamMemberIntegrationAuthFamily')
+jest.mock('../../postgres/queries/expireIntegration', () => {
+  const actual = jest.requireActual<typeof import('../../postgres/queries/expireIntegration')>(
+    '../../postgres/queries/expireIntegration'
+  )
   return {__esModule: true, default: jest.fn(actual.default)}
 })
-jest.mock('../../postgres/select', () => ({selectTeamMemberIntegrationAuth: jest.fn()}))
 jest.mock('../../utils/logError')
 
 const auth = {
   id: 42,
   userId: 'user1',
   teamId: 'team1',
-  providerId: 7,
-  providerUserId: null,
   service: 'gcal' as const,
   accessToken: 'old'
 }
 
-const mockSelect = (row: {accessToken: string} | undefined) => {
-  const chain = {where: jest.fn(), executeTakeFirst: jest.fn().mockResolvedValue(row)}
-  chain.where.mockReturnValue(chain)
-  ;(selectTeamMemberIntegrationAuth as jest.Mock).mockReturnValue(chain)
-  return chain
+const storedTokens = {
+  accessToken: 'old',
+  refreshToken: 'refresh-old',
+  scopes: 'calendar',
+  expiresAt: null
 }
 
-const mockUpdateChain = () => {
+const mockIntegrationTable = (currentTokens: typeof storedTokens | undefined) => {
   const chain = {
+    selectFrom: jest.fn(),
+    select: jest.fn(),
     updateTable: jest.fn(),
     set: jest.fn(),
     where: jest.fn(),
-    $if: jest.fn(),
+    executeTakeFirst: jest.fn().mockResolvedValue(currentTokens),
     execute: jest.fn().mockResolvedValue(undefined)
   }
+  chain.selectFrom.mockReturnValue(chain)
+  chain.select.mockReturnValue(chain)
   chain.updateTable.mockReturnValue(chain)
   chain.set.mockReturnValue(chain)
   chain.where.mockReturnValue(chain)
-  chain.$if.mockImplementation((cond: boolean, cb: (qb: typeof chain) => typeof chain) =>
-    cond ? cb(chain) : chain
-  )
   ;(getKysely as jest.Mock).mockReturnValue(chain)
   return chain
 }
@@ -59,35 +56,43 @@ const mockUpdateChain = () => {
 describe('handleAuthRefreshFailure', () => {
   beforeEach(() => jest.clearAllMocks())
 
-  it('returns the row a concurrent refresh already rotated without logging or disconnecting', async () => {
-    const chain = mockUpdateChain()
-    const winner = {...auth, accessToken: 'new'}
-    mockSelect(winner)
-    await expect(handleAuthRefreshFailure(new Error('invalid_grant'), auth)).resolves.toBe(winner)
+  it('returns the tokens a concurrent refresh already rotated without logging or expiring the login', async () => {
+    const tokensRotatedElsewhere = {...storedTokens, accessToken: 'new'}
+    const chain = mockIntegrationTable(tokensRotatedElsewhere)
+    await expect(handleAuthRefreshFailure(new Error('invalid_grant'), auth)).resolves.toBe(
+      tokensRotatedElsewhere
+    )
+    expect(chain.selectFrom).toHaveBeenCalledWith('Integration')
+    expect(chain.where).toHaveBeenCalledWith('id', '=', 42)
     expect(chain.updateTable).not.toHaveBeenCalled()
     expect(logError).not.toHaveBeenCalled()
   })
 
-  it('logs with user and team/service tags and disconnects when the provider rejects our client', async () => {
-    const chain = mockUpdateChain()
-    mockSelect({...auth})
+  it('logs with user and team/service tags and expires the login when the provider rejects our client', async () => {
+    const chain = mockIntegrationTable(storedTokens)
     const error = new OAuth2TokenError('Unauthorized', 'invalid_client')
     await expect(handleAuthRefreshFailure(error, auth)).resolves.toBeNull()
     expect(logError).toHaveBeenCalledWith(error, {
       userId: 'user1',
       tags: {teamId: 'team1', service: 'gcal'}
     })
-    expect(chain.updateTable).toHaveBeenCalledWith('TeamMemberIntegrationAuth')
+    expect(chain.updateTable).toHaveBeenCalledWith('Integration')
     expect(chain.set).toHaveBeenCalledWith({isActive: false, expiredAt: expect.anything()})
-    expect(chain.where).toHaveBeenCalledWith('userId', '=', 'user1')
-    expect(chain.where).toHaveBeenCalledWith('providerId', '=', 7)
-    expect(chain.where).toHaveBeenCalledWith('teamId', '=', 'team1')
+    expect(chain.where).toHaveBeenCalledWith('id', '=', 42)
     expect(chain.execute).toHaveBeenCalledTimes(1)
   })
 
-  it('disconnects without logging an error when the provider says the grant is dead', async () => {
-    mockUpdateChain()
-    mockSelect({...auth})
+  it('leaves out the team tag for a login that was not read for a team', async () => {
+    mockIntegrationTable(storedTokens)
+    const {teamId: _teamId, ...authWithoutTeam} = auth
+    const error = new OAuth2TokenError('Unauthorized', 'invalid_client')
+    await expect(handleAuthRefreshFailure(error, authWithoutTeam)).resolves.toBeNull()
+    expect(logError).toHaveBeenCalledWith(error, {userId: 'user1', tags: {service: 'gcal'}})
+    expect(expireIntegration).toHaveBeenCalledWith(42)
+  })
+
+  it('expires the login without logging an error when the provider says the grant is dead', async () => {
+    mockIntegrationTable(storedTokens)
     const logWarn = jest.spyOn(Logger, 'warn').mockImplementation(() => {})
     jest.mocked(requestUntrusted).mockResolvedValue(
       new Response(
@@ -105,19 +110,11 @@ describe('handleAuthRefreshFailure', () => {
       userId: 'user1',
       tags: {teamId: 'team1', service: 'gcal'}
     })
-    expect(deactivateTeamMemberIntegrationAuthFamily).toHaveBeenCalledWith(auth)
-  })
-
-  it('deactivates the token family through the shared helper', async () => {
-    mockUpdateChain()
-    mockSelect({...auth})
-    await handleAuthRefreshFailure(new Error('invalid_grant'), auth)
-    expect(deactivateTeamMemberIntegrationAuthFamily).toHaveBeenCalledWith(auth)
+    expect(expireIntegration).toHaveBeenCalledWith(42)
   })
 
   it('keeps the grant when the provider answered with something other than an OAuth2 verdict', async () => {
-    const chain = mockUpdateChain()
-    mockSelect({...auth})
+    const chain = mockIntegrationTable(storedTokens)
     const error = new ThirdPartyResponseError('Received non-JSON OAuth2 Response', {
       integration: 'oauth2',
       method: 'POST',
@@ -133,12 +130,11 @@ describe('handleAuthRefreshFailure', () => {
       tags: {teamId: 'team1', service: 'gcal'}
     })
     expect(chain.updateTable).not.toHaveBeenCalled()
-    expect(deactivateTeamMemberIntegrationAuthFamily).not.toHaveBeenCalled()
+    expect(expireIntegration).not.toHaveBeenCalled()
   })
 
   it('keeps the grant when the token endpoint answers a JSON 503 without a token', async () => {
-    const chain = mockUpdateChain()
-    mockSelect({...auth})
+    const chain = mockIntegrationTable(storedTokens)
     jest.mocked(requestUntrusted).mockResolvedValue(
       new Response('{"message":"Service Unavailable"}', {
         status: 503,
@@ -149,20 +145,11 @@ describe('handleAuthRefreshFailure', () => {
     expect(error).toBeInstanceOf(ThirdPartyResponseError)
     await expect(handleAuthRefreshFailure(error as Error, auth)).resolves.toBeNull()
     expect(chain.updateTable).not.toHaveBeenCalled()
-    expect(deactivateTeamMemberIntegrationAuthFamily).not.toHaveBeenCalled()
+    expect(expireIntegration).not.toHaveBeenCalled()
   })
 
-  it('disconnects every team row of the same provider account when the account is known', async () => {
-    const chain = mockUpdateChain()
-    mockSelect({...auth})
-    await handleAuthRefreshFailure(new Error('invalid_grant'), {...auth, providerUserId: 'acct'})
-    expect(chain.where).toHaveBeenCalledWith('providerUserId', '=', 'acct')
-    expect(chain.where).not.toHaveBeenCalledWith('teamId', '=', 'team1')
-  })
-
-  it('disconnects when the row was already deactivated elsewhere', async () => {
-    const chain = mockUpdateChain()
-    mockSelect(undefined)
+  it('still expires the login when it was already deactivated elsewhere', async () => {
+    const chain = mockIntegrationTable(undefined)
     await expect(handleAuthRefreshFailure(new Error('x'), auth)).resolves.toBeNull()
     expect(chain.execute).toHaveBeenCalledTimes(1)
   })

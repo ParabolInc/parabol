@@ -1,22 +1,32 @@
-const {readFileSync} = require('fs')
+const {existsSync, readFileSync} = require('fs')
 const path = require('path')
 
-const getSSL = () => {
+const readCA = (sslDir) => {
+  const caPath = path.join(sslDir, 'root.crt')
   try {
-    // optional env var, likely outside the app dir
-    const POSTGRES_SSL_DIR = process.env.POSTGRES_SSL_DIR
-    const ca = readFileSync(path.join(POSTGRES_SSL_DIR, 'root.crt'))
-    const key = readFileSync(path.join(POSTGRES_SSL_DIR, 'postgresql.key'))
-    const cert = readFileSync(path.join(POSTGRES_SSL_DIR, 'postgresql.crt'))
-    return {
-      ca,
-      key,
-      cert,
-      rejectUnauthorized: process.env.POSTGRES_SSL_REJECT_UNAUTHORIZED === 'false' ? false : true
-    }
-  } catch (e) {
-    return undefined
+    return readFileSync(caPath)
+  } catch (cause) {
+    throw new Error(`POSTGRES_SSL_DIR is set, but its CA certificate ${caPath} cannot be read`, {
+      cause
+    })
   }
 }
 
-module.exports = getSSL
+const readClientCertificate = (sslDir) => {
+  const keyPath = path.join(sslDir, 'postgresql.key')
+  const certPath = path.join(sslDir, 'postgresql.crt')
+  if (!existsSync(keyPath) || !existsSync(certPath)) return {}
+  return {key: readFileSync(keyPath), cert: readFileSync(certPath)}
+}
+
+const getPgSSL = () => {
+  const {POSTGRES_SSL_DIR, POSTGRES_SSL_REJECT_UNAUTHORIZED} = process.env
+  if (!POSTGRES_SSL_DIR) return undefined
+  return {
+    ca: readCA(POSTGRES_SSL_DIR),
+    ...readClientCertificate(POSTGRES_SSL_DIR),
+    rejectUnauthorized: POSTGRES_SSL_REJECT_UNAUTHORIZED !== 'false'
+  }
+}
+
+module.exports = getPgSSL

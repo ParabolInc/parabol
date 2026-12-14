@@ -30,7 +30,9 @@ describe('JiraOAuth2Manager', () => {
     MockedManager.prototype.getAccessibleResources = jest
       .fn()
       .mockResolvedValue([{id: 'cloud-1', scopes: ['read:jira-work']}])
-    MockedManager.prototype.getMyself = jest.fn().mockResolvedValue({accountId: 'acct-1'})
+    MockedManager.prototype.getMyself = jest
+      .fn()
+      .mockResolvedValue({accountId: 'acct-1', emailAddress: 'riley@example.com'})
   })
 
   it('posts client creds + code + the server-owned redirect URI to auth.atlassian.com', async () => {
@@ -48,7 +50,7 @@ describe('JiraOAuth2Manager', () => {
     })
   })
 
-  it('returns the tokens with accountId as providerUserId and cloudIds in meta', async () => {
+  it('returns the tokens with accountId as providerUserId, the email as accountName and cloudIds in meta', async () => {
     grant({})
     await expect(manager.authorize('code')).resolves.toEqual({
       accessToken: 'tok',
@@ -56,6 +58,7 @@ describe('JiraOAuth2Manager', () => {
       scopes: 'read:jira-work read:jira-user write:jira-work offline_access',
       expiresIn: 3600,
       providerUserId: 'acct-1',
+      accountName: 'riley@example.com',
       meta: {cloudIds: ['cloud-1']}
     })
   })

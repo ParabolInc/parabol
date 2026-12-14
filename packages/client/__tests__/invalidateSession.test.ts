@@ -331,15 +331,39 @@ test.each<CookieChangeKind>(['changed', 'deleted'])(
   }
 )
 
-test('signing in as someone else in another tab switches the tab without signing out', async () => {
-  const atmosphere = await openPrivatePage({withSocket: true})
+test('signing in as someone else in another tab starts the tab over as them, without a sign-out', async () => {
+  await openPrivatePage({withSocket: true})
 
   setAuthCookie(makeReadableToken({sub: 'user2', jti: 'session3'}), 'changed')
   await jest.advanceTimersByTimeAsync(5000)
 
   expect(commitMutation).not.toHaveBeenCalled()
-  expect(atmosphere.authObj).toEqual(expect.objectContaining({sub: 'user2'}))
-  expect(atmosphere.viewerId).toBe('user2')
+  expect(window.location.href).toBe('/')
+})
+
+test('a tab that slept through a sign-out and a sign-in as someone else starts over as them, without a sign-out', async () => {
+  await openPrivatePage({withSocket: true})
+  const otherAccountToken = makeReadableToken({sub: 'user2', jti: 'session3'})
+
+  // a frozen tab hears the cookie's changes once it wakes, when the cookie already belongs to the other account
+  setAuthCookie(otherAccountToken, 'deleted')
+  setAuthCookie(otherAccountToken, 'changed')
+  await jest.advanceTimersByTimeAsync(5000)
+
+  expect(commitMutation).not.toHaveBeenCalled()
+  expect(window.location.href).toBe('/')
+})
+
+test('signing in from a signed-out tab follows the cookie where the tab is', async () => {
+  const {default: Atmosphere} = await import('../Atmosphere')
+  const atmosphere = new Atmosphere()
+  atmosphere.registerCookieListener(window)
+
+  setAuthCookie(makeReadableToken({sub: 'user1', jti: 'session1'}), 'changed')
+  await jest.advanceTimersByTimeAsync(5000)
+
+  expect(atmosphere.viewerId).toBe('user1')
+  expect(window.location.href).toBe('')
 })
 
 test('a tab that is not signed in stays where it is when the cookie clears', async () => {

@@ -44,6 +44,7 @@ const threadTypedInBy = (threadId: string, typingAuthors: {name: string}[]) => (
           id: `${threadId}:m1`,
           isInternal: false,
           createdAt: new Date(2026, 11, 4, 9, 5).toISOString(),
+          editedAt: null,
           content: JSON.stringify(plaintextToTipTap('Can you check our invoice?')),
           author: {
             userId: null,
@@ -119,4 +120,40 @@ test('switching threads mounts a new reply box, so the old thread stops typing',
   const environment = renderThreadView([])
   renderThread(environment, 'u')
   expect(mockMountedReplyBoxThreadIds).toEqual(['t', 'u'])
+})
+
+test('the staff view lets the viewer edit only their own messages and still shows names, not "You"', () => {
+  const staffReply = (id: string, text: string, userId: string, name: string) => ({
+    id,
+    isInternal: false,
+    createdAt: new Date(2026, 11, 4, 9, 30).toISOString(),
+    editedAt: null,
+    content: JSON.stringify(plaintextToTipTap(text)),
+    author: {userId, name, picture: 'https://parabol.test/staff.png', isStaff: true}
+  })
+  const {viewer} = threadTypedInBy('t', [])
+  const messages = [
+    ...viewer.supportThread.messages,
+    staffReply('t:m2', 'We refunded it', 'v', 'Maya'),
+    staffReply('t:m3', 'Anything else?', 'user-sam', 'Sam')
+  ]
+  const threadWithStaffReplies = {
+    viewer: {...viewer, supportThread: {...viewer.supportThread, messages}}
+  }
+  const environment = new Environment({
+    network: Network.create(() => ({data: threadWithStaffReplies})),
+    store: new Store(new RecordSource())
+  })
+  renderThread(environment, 't')
+  const authorNames = Array.from(
+    container.querySelectorAll('span.font-semibold'),
+    ({textContent}) => textContent
+  )
+  expect(authorNames).toEqual(['Ana', 'Maya', 'Sam'])
+  const editableRows = Array.from(
+    container.querySelectorAll('button[aria-label="Message actions"]'),
+    (button) => button.closest('.group')!.textContent
+  )
+  expect(editableRows).toHaveLength(1)
+  expect(editableRows[0]).toContain('We refunded it')
 })

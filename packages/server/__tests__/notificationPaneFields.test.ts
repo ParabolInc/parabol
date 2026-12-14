@@ -4,6 +4,7 @@ import TeamMemberId from 'parabol-client/shared/gqlIds/TeamMemberId'
 import AuthToken from '../database/types/AuthToken'
 import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
+import {toCreditCard} from '../postgres/helpers/toCreditCard'
 import resolveSupportRule from '../support/__tests__/resolveSupportRule'
 import {getTestEmail, sendPublic, signUp, signUpWithEmail} from './common'
 import {createPersonalAccessToken} from './mcpClient'
@@ -268,6 +269,57 @@ interface PaneStage {
 const stageOfUser = (phases: {stages?: PaneStage[]}[], userId: string) =>
   phases.flatMap(({stages}) => stages ?? []).find(({teamMember}) => teamMember.userId === userId)!
 
+const BILLING_PANE_FIELDS = `
+  query BillingPaneFields($id: ID!) {
+    viewer {
+      notification(id: $id) {
+        id
+        ... on NotifyPromoteToOrgLeader {
+          organization {
+            id
+            name
+            picture
+            viewerOrganizationUser {
+              organization {
+                name
+                tier
+                billingTier
+                periodEnd
+                isBillingLeader
+                allTeamsCount
+                orgUserCount { activeUserCount inactiveUserCount }
+              }
+            }
+          }
+        }
+        ... on NotifyPaymentRejected {
+          brand
+          last4
+          organization {
+            id
+            name
+            viewerOrganizationUser {
+              organization {
+                isBillingLeader
+                billingTier
+                creditCard { brand expiry last4 }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+`
+const ORGANIZATION_PLAN_OF_PROMOTION = `
+  query OrganizationPlanOfPromotion($id: ID!) {
+    viewer {
+      notification(id: $id) {
+        ... on NotifyPromoteToOrgLeader { organization { tier } }
+      }
+    }
+  }
+`
 const PAYMENT_BRAND = `
   query PaymentBrand($id: ID!) {
     viewer {
@@ -363,6 +415,86 @@ test('a removal notice still names the organization after the person leaves it',
   expect((await paneFieldsOf(kickedOutId, formerMemberAuth)).organization).toEqual({
     id: owner.orgId,
     name: orgName
+  })
+})
+
+test('a billing notice reads the organization only through the viewer’s membership, so leaving it never blanks the notice', async () => {
+  const owner = await signUp()
+  const {teammate} = await joinNewTeam(owner, await signUp())
+  const [promotionId, rejectionId] = await insertNotifications(teammate.userId, [
+    {type: 'PROMOTE_TO_BILLING_LEADER', orgId: owner.orgId},
+    {type: 'PAYMENT_REJECTED', orgId: owner.orgId, brand: 'visa', last4: 4242}
+  ])
+  const billingPaneOf = async (id: string) => {
+    const result = await sendPublic({
+      query: BILLING_PANE_FIELDS,
+      variables: {id},
+      bearerToken: await tokenFor(teammate.userId)
+    })
+    expect(result.errors).toBeUndefined()
+    return result.data.viewer.notification
+  }
+  const {name: orgName} = await getKysely()
+    .selectFrom('Organization')
+    .select('name')
+    .where('id', '=', owner.orgId)
+    .executeTakeFirstOrThrow()
+
+  expect((await billingPaneOf(promotionId!)).organization).toEqual({
+    id: owner.orgId,
+    name: orgName,
+    picture: null,
+    viewerOrganizationUser: {
+      organization: {
+        name: orgName,
+        tier: 'starter',
+        billingTier: 'starter',
+        periodEnd: null,
+        isBillingLeader: false,
+        allTeamsCount: expect.any(Number),
+        orgUserCount: {activeUserCount: 2, inactiveUserCount: 0}
+      }
+    }
+  })
+  expect((await billingPaneOf(rejectionId!)).organization.viewerOrganizationUser).toEqual({
+    organization: {isBillingLeader: false, billingTier: 'starter', creditCard: null}
+  })
+  await getKysely()
+    .updateTable('Organization')
+    .set({creditCard: toCreditCard({brand: 'Visa', expiry: '12/27', last4: 4242})})
+    .where('id', '=', owner.orgId)
+    .execute()
+  expect(
+    (await billingPaneOf(rejectionId!)).organization.viewerOrganizationUser.organization.creditCard
+  ).toEqual({brand: 'Visa', expiry: '12/27', last4: '4242'})
+
+  await send(
+    REMOVE_ORG_USERS,
+    {orgId: owner.orgId, userIds: [teammate.userId]},
+    {cookie: owner.cookie}
+  )
+
+  expect((await billingPaneOf(promotionId!)).organization).toEqual({
+    id: owner.orgId,
+    name: orgName,
+    picture: null,
+    viewerOrganizationUser: null
+  })
+  expect(await billingPaneOf(rejectionId!)).toEqual({
+    id: rejectionId,
+    brand: 'Visa',
+    last4: '4242',
+    organization: {id: owner.orgId, name: orgName, viewerOrganizationUser: null}
+  })
+  const planAfterLeaving = await sendPublic({
+    query: ORGANIZATION_PLAN_OF_PROMOTION,
+    variables: {id: promotionId},
+    bearerToken: await tokenFor(teammate.userId)
+  })
+  expect(planAfterLeaving.data.viewer.notification).toBeNull()
+  expect(planAfterLeaving.errors?.[0]).toMatchObject({
+    path: ['viewer', 'notification', 'organization', 'tier'],
+    extensions: {code: 'FORBIDDEN'}
   })
 })
 

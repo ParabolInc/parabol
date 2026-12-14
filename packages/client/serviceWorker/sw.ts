@@ -12,8 +12,6 @@ declare const __PRECACHE_MANIFEST__: string[]
 // The URL identifies the content, so an entry is never stale & every build shares this 1 cache
 const BUILD_CACHE = 'parabol-build'
 const UPLOAD_CACHE = 'parabol-uploads'
-// The previous worker kept 2 caches per app version
-const LEGACY_CACHE = /^parabol-(static|dynamic)-/
 
 const PUBLIC_PATH = new URL(__PUBLIC_PATH__, self.location.href).href
 const PRECACHE_URLS = new Set(__PRECACHE_MANIFEST__.map((filename) => PUBLIC_PATH + filename))
@@ -28,11 +26,8 @@ const PRECACHE_CONCURRENCY = 6
 // Files of other builds & files that are not precached. Pages of the previous build may still need theirs
 const MAX_UNLISTED_BUILD_FILES = 100
 const MAX_UPLOADS = 500
-const LEGACY_PAGE_LOAD_GRACE = 15_000
 
 let isUploadStorageReadable = true
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 // An <img> can leave a copy without CORS headers in the HTTP cache
 // That copy fails every CORS request for the same URL until the HTTP cache is bypassed
@@ -74,10 +69,7 @@ const precache = async () => {
     for (let url = urls.pop(); url; url = urls.pop()) {
       try {
         if (await cache.match(url, {ignoreVary: true})) continue
-        // caches.match looks in every cache, so files the previous worker fetched are reused
-        const response =
-          (await caches.match(url, {ignoreVary: true})) ??
-          (await fetchReadable(url, {priority: 'low'}))
+        const response = await fetchReadable(url, {priority: 'low'})
         await store(BUILD_CACHE, url, response)
       } catch {
         // Precaching is a head start. A page that needs a missing file fetches it
@@ -85,18 +77,6 @@ const precache = async () => {
     }
   }
   await Promise.all(Array.from({length: PRECACHE_CONCURRENCY}, fetchUntilDone))
-}
-
-const install = async () => {
-  const cacheNames = await caches.keys()
-  const isReplacingLegacyWorker = cacheNames.some((name) => LEGACY_CACHE.test(name))
-  await precache()
-  if (!isReplacingLegacyWorker) return
-  // A worker waits until a page of its own build asks it to take over (see useServiceWorkerUpdater)
-  // Pages from before that hook never ask. They only reload after their controller changes
-  // Taking over is delayed, because Safari has killed the old worker while a page was loading through it
-  await sleep(LEGACY_PAGE_LOAD_GRACE)
-  await self.skipWaiting()
 }
 
 const activate = async () => {
@@ -152,7 +132,7 @@ const respondWithUpload = async (event: FetchEvent) => {
 }
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(install())
+  event.waitUntil(precache())
 })
 
 self.addEventListener('activate', (event) => {
@@ -174,6 +154,57 @@ self.addEventListener('fetch', (event) => {
   if (isBuildFile || PRECACHE_URLS.has(url)) {
     event.respondWith(respondWithBuildFile(event))
   }
+})
+
+// What the server sends in a push: see PushMessage in sendPushNotifications.ts
+interface PushMessage {
+  title: string
+  body?: string
+  url: string
+  tag: string
+}
+
+// A push is only ever a pointer into this app, so a URL that leads elsewhere is dropped
+const toAppUrl = (url: unknown) => {
+  try {
+    const appUrl = new URL(typeof url === 'string' ? url : '/', self.location.origin)
+    return appUrl.origin === self.location.origin ? appUrl.href : self.location.origin
+  } catch {
+    return self.location.origin
+  }
+}
+
+// A push this worker cannot read still says that something happened, and its click opens the app
+const readPush = (data: PushMessageData): Partial<PushMessage> => {
+  try {
+    const message: unknown = data.json()
+    return typeof message === 'object' && message !== null ? message : {}
+  } catch {
+    return {}
+  }
+}
+
+const showPush = async (data: PushMessageData) => {
+  const {title, body, url, tag} = readPush(data)
+  await self.registration.showNotification(typeof title === 'string' ? title : 'Parabol', {
+    body,
+    tag,
+    data: {url}
+  })
+}
+
+// A tab is never reused. Its url here is where it was loaded, not where the app has gone since without
+// a page load, so a tab that looks free may be in a meeting & a tab that looks right may be elsewhere
+const openFromPush = (url: string) => self.clients.openWindow(url)
+
+self.addEventListener('push', (event) => {
+  if (!event.data) return
+  event.waitUntil(showPush(event.data))
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  event.waitUntil(openFromPush(toAppUrl(event.notification.data?.url)))
 })
 
 self.addEventListener('message', (event) => {

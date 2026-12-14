@@ -85,6 +85,14 @@ const upsertGlobalIntegrationProvidersFromEnv = async () => {
       serverBaseUrl: 'https://api.clickup.com/api/v2',
       clientId: process.env.CLICKUP_CLIENT_ID,
       clientSecret: process.env.CLICKUP_CLIENT_SECRET
+    },
+    {
+      service: 'slack',
+      authStrategy: 'oauth2',
+      scope: 'global',
+      serverBaseUrl: 'https://slack.com',
+      clientId: process.env.SLACK_CLIENT_ID,
+      clientSecret: process.env.SLACK_CLIENT_SECRET
     }
   ] as const
 

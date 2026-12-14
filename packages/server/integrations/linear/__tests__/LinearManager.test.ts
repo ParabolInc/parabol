@@ -34,7 +34,7 @@ describe('LinearManager.authorize', () => {
     expect(mockedRequest).toHaveBeenCalledWith('https://api.linear.app/graphql', {
       method: 'POST',
       headers: {Authorization: 'Bearer lin_at', 'Content-Type': 'application/json'},
-      body: JSON.stringify({query: '{ viewer { id } }'})
+      body: JSON.stringify({query: '{ viewer { id email } }'})
     })
   })
 

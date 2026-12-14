@@ -7,9 +7,10 @@ import {GitLabServerIntegration} from '../gitlab/GitLabServerIntegration'
 import {JiraServerIntegration} from '../jira/JiraServerIntegration'
 import {JiraServerServerIntegration} from '../jiraServer/JiraServerServerIntegration'
 import {LinearServerIntegration} from '../linear/LinearServerIntegration'
+import {serverNotifierIntegrations} from './notifierRegistry'
 import type {ServerIntegrationDefinition} from './ServerIntegrationDefinition'
 
-export const serverIntegrations = {
+const issueIntegrations = {
   azureDevOps: new AzureDevOpsServerIntegration(),
   clickup: new ClickUpServerIntegration(),
   gcal: new GcalServerIntegration(),
@@ -18,6 +19,11 @@ export const serverIntegrations = {
   jira: new JiraServerIntegration(),
   jiraServer: new JiraServerServerIntegration(),
   linear: new LinearServerIntegration()
+}
+
+export const serverIntegrations = {
+  ...issueIntegrations,
+  ...serverNotifierIntegrations
 } satisfies Record<IntegrationMeta['service'], ServerIntegrationDefinition>
 
 export type ServerIntegrations = typeof serverIntegrations

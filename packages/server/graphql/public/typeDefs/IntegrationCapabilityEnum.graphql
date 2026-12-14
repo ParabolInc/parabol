@@ -36,4 +36,9 @@ enum IntegrationCapabilityEnum {
   Push a poker estimate back to the service (comment, field, or label)
   """
   estimatePush
+
+  """
+  Post a team's meeting events to a chat tool
+  """
+  notify
 }

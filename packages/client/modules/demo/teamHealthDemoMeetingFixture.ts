@@ -38,7 +38,6 @@ const roundToTenth = (value: number) => Math.round(value * 10) / 10
 const getScore = (topic: DemoTopic) =>
   roundToTenth(topic.answers.reduce((sum, answer) => sum + answer, 0) / topic.answers.length)
 
-const emptyNotificationIntegration = {isActive: false, teamNotificationSettings: null}
 // the rows only render with a provider, and the demo swaps their OAuth click for a preview dialog
 const createVideoIntegration = (service: string) => ({
   isActive: false,
@@ -125,12 +124,7 @@ const viewerMeetingMember: DemoViewerMeetingMember = {
   teamMember: {
     id: TeamMemberId.join(TEAM_ID, demoViewer.id),
     isLead: false,
-    integrations: {
-      id: `teamHealthDemoIntegrations:${demoViewer.id}`,
-      mattermost: emptyNotificationIntegration,
-      msTeams: emptyNotificationIntegration,
-      slack: null
-    }
+    services: []
   }
 }
 

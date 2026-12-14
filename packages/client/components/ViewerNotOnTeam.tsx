@@ -1,5 +1,6 @@
 import {useNavigate} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
+import ms from 'ms'
 import {useEffect, useRef} from 'react'
 import {type PreloadedQuery, usePreloadedQuery} from 'react-relay'
 import {commitLocalUpdate} from 'relay-runtime'
@@ -21,6 +22,38 @@ import TeamInvitationWrapper from './TeamInvitationWrapper'
 
 interface Props {
   queryRef: PreloadedQuery<ViewerNotOnTeamQuery>
+}
+
+// A refreshed session can't update the token of an open socket, so a teammate sent here again soon after reloads to
+// open a new socket, and one sent here after that stays
+const RETURN_WINDOW = ms('1m')
+
+// null when the tab can't keep count, since without one nothing would stop a loop
+const countRecentReturns = (redirectPath: string) => {
+  const storageKey = `parabol:invitationRequiredReturns:${redirectPath}`
+  try {
+    const [count = 0, at = 0] = (window.sessionStorage.getItem(storageKey) ?? '')
+      .split(':')
+      .map(Number)
+    const now = Date.now()
+    const returnCount = now - at < RETURN_WINDOW ? count + 1 : 1
+    window.sessionStorage.setItem(storageKey, `${returnCount}:${now}`)
+    return returnCount
+  } catch {
+    return null
+  }
+}
+
+// The redirect comes from the URL, and the router reloads the page for an href with a scheme, so it may only name a page here
+const getRedirectPath = () => {
+  const redirectTo = getValidRedirectParam()
+  const redirectURL =
+    redirectTo && URL.canParse(redirectTo, window.location.href)
+      ? new URL(redirectTo, window.location.href)
+      : null
+  if (!redirectURL || redirectURL.origin !== window.location.origin) return '/meetings'
+  // a path that starts with // would name another host
+  return `${redirectURL.pathname.replace(/^\/+/, '/')}${redirectURL.search}${redirectURL.hash}`
 }
 
 const query = graphql`
@@ -53,14 +86,19 @@ const ViewerNotOnTeam = (props: Props) => {
     if (requestSentRef.current) return
     requestSentRef.current = true
     if (isOnTeam) {
-      const redirectTo = getValidRedirectParam() || '/meetings'
-      // the page that sent the viewer here checked the teams in their auth token, which can be older than their team
-      atmosphere.refreshSession(() => {
-        commitLocalUpdate(atmosphere, (store) => {
-          store.getRoot().getLinkedRecord('viewer')?.invalidateRecord()
+      const redirectPath = getRedirectPath()
+      const returnCount = countRecentReturns(redirectPath)
+      if (returnCount === 1) {
+        // the page that sent the viewer here checked the teams in their auth token, which can be older than their team
+        atmosphere.refreshSession(() => {
+          commitLocalUpdate(atmosphere, (store) => {
+            store.getRoot().getLinkedRecord('viewer')?.invalidateRecord()
+          })
+          navigate({href: redirectPath, replace: true})
         })
-        navigate({href: redirectTo, replace: true})
-      })
+      } else if (returnCount === 2) {
+        navigate({href: redirectPath, replace: true, reloadDocument: true})
+      }
     } else if (teamInvitation) {
       AcceptTeamInvitationMutation(
         atmosphere,

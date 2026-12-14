@@ -1,9 +1,28 @@
-import {MattermostNotifier} from './MattermostNotifier'
-import {MSTeamsNotifier} from './MSTeamsNotifier'
-import type {Notifier} from './Notifier'
-import {SlackNotifier} from './SlackNotifier'
+import {
+  getNotifyCapability,
+  listNotifyCapabilities
+} from '../../../../integrations/platform/notifierRegistry'
+import type {DataLoaderWorker} from '../../../graphql'
+import {createNotifier, type Notifier} from './Notifier'
+import {PushNotifier} from './PushNotifier'
 
-const notifiers = [MattermostNotifier, SlackNotifier, MSTeamsNotifier]
+const chatNotifiers: Notifier[] = listNotifyCapabilities().map(({notify}) => ({
+  ...createNotifier(notify.loadNotifiers),
+  sendNotificationToUser: notify.sendNotificationToUser
+}))
+const notifiers = [...chatNotifiers, PushNotifier]
+
+/** Tells the places a chat tool posts for a team that its setup changed, e.g. a webhook's URL */
+export const notifyIntegrationUpdated = async (
+  service: string,
+  dataLoader: DataLoaderWorker,
+  teamId: string,
+  userId: string
+) => {
+  const notify = getNotifyCapability(service)
+  if (!notify) return
+  await createNotifier(notify.loadNotifiers).integrationUpdated(dataLoader, teamId, userId)
+}
 
 export const IntegrationNotifier: Notifier = {
   async startMeeting(dataLoader, meetingId, teamId) {
@@ -52,10 +71,10 @@ export const IntegrationNotifier: Notifier = {
       )
     )
   },
-  async sendNotificationToUser(dataLoader, notificationId, userId) {
+  async sendNotificationToUser(dataLoader, notification, userId) {
     await Promise.allSettled(
       notifiers.map(async (notifier) =>
-        notifier.sendNotificationToUser?.(dataLoader, notificationId, userId)
+        notifier.sendNotificationToUser?.(dataLoader, notification, userId)
       )
     )
   }

@@ -5,10 +5,6 @@ import type {StandardMutation} from '../types/relayMutations'
 
 graphql`
   fragment RemoveIntegrationProviderMutation_organization on RemoveIntegrationProviderPayload {
-    teamMemberIntegrations {
-      ...MattermostProviderRowTeamMemberIntegrations @relay(mask: false)
-      ...MSTeamsProviderRowTeamMemberIntegrations @relay(mask: false)
-    }
     orgIntegrationProviders {
       ...GitLabProviders_orgIntegrationProviders @relay(mask: false)
     }

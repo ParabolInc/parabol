@@ -140,6 +140,14 @@ const noop = (): any => {
   /* noop */
 }
 
+const readTokenUserId = (authToken: string) => {
+  try {
+    return jwtDecode<AuthToken>(authToken).sub
+  } catch {
+    return null
+  }
+}
+
 export const noopSink = {
   next: noop,
   error: noop,
@@ -262,13 +270,14 @@ export default class Atmosphere extends Environment {
 
   fetchFunction: FetchFunction = (request, variables, cacheConfig, uploadables) => {
     // useDeleteUserMutation is required to unset the cookie
-    // ReAuth mutations are required to set a new auth cookie
+    // ReAuth and impersonation mutations are required to set a new auth cookie
     const isAuth =
       request.name.startsWith('Atmosphere') ||
       request.name === 'useDeleteUserMutation' ||
       request.name === 'ReAuthWithGoogleMutation' ||
       request.name === 'ReAuthWithMicrosoftMutation' ||
-      request.name === 'ReAuthWithPasswordMutation'
+      request.name === 'ReAuthWithPasswordMutation' ||
+      request.name === 'CreateImposterTokenMutation'
     const useHTTP = !!uploadables || !this.authObj || !this.isSocketConnected || isAuth
     if (useHTTP) {
       const traceparent = makeTraceparent()
@@ -520,6 +529,11 @@ export default class Atmosphere extends Environment {
             ? 'Your session has expired. Please log in again.'
             : 'You’ve been logged out successfully.'
         )
+        return
+      }
+      if (authToken && this.authObj && readTokenUserId(authToken) !== this.authObj.sub) {
+        // The store and socket still belong to the previous account, so the tab starts over. A sign-out would end the new account's session
+        window.location.href = '/'
         return
       }
       this.setAuthToken(authToken)

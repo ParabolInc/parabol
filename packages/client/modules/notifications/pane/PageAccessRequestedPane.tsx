@@ -4,10 +4,10 @@ import type {PageAccessRequestedPane_notification$key} from '../../../__generate
 import useFocusRescue from '../../../hooks/useFocusRescue'
 import getPageAccessRequestState from '../getPageAccessRequestState'
 import NotificationGenericPane from './NotificationGenericPane'
-import NotificationPageExcerptRoot from './NotificationPageExcerptRoot'
 import NotificationPagePreviewSection from './NotificationPagePreviewSection'
 import NotificationPaneSection from './NotificationPaneSection'
 import PageAccessRequestButtons from './PageAccessRequestButtons'
+import PageContentExcerptOfPage from './PageContentExcerptOfPage'
 import PageSharedWith from './PageSharedWith'
 import PageSharingSettingsLink from './PageSharingSettingsLink'
 
@@ -19,7 +19,6 @@ const PageAccessRequestedPane = ({notification: notificationRef}: Props) => {
   const notification = useFragment(
     graphql`
       fragment PageAccessRequestedPane_notification on NotifyPageAccessRequested {
-        id
         createdAt
         email
         page {
@@ -43,6 +42,7 @@ const PageAccessRequestedPane = ({notification: notificationRef}: Props) => {
             }
           }
           ...NotificationPagePreviewSection_page
+          ...PageContentExcerptOfPage_page
           ...PageSharedWith_page
         }
         ...NotificationGenericPane_notification
@@ -50,7 +50,7 @@ const PageAccessRequestedPane = ({notification: notificationRef}: Props) => {
     `,
     notificationRef
   )
-  const {id, email, page} = notification
+  const {email, page} = notification
   const requestState = getPageAccessRequestState(notification, Date.now())
   const resolvedLineRef = useFocusRescue<HTMLDivElement>(requestState.kind === 'pending')
   const secondaryAction =
@@ -76,7 +76,7 @@ const PageAccessRequestedPane = ({notification: notificationRef}: Props) => {
       <NotificationPagePreviewSection
         page={page}
         label='The page'
-        excerpt={<NotificationPageExcerptRoot notificationId={id} />}
+        excerpt={<PageContentExcerptOfPage page={page} />}
         renderAside={() => <PageSharedWith page={page} />}
       />
     </NotificationGenericPane>

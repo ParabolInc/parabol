@@ -14,10 +14,11 @@ interface Props {
   meetingId: string
   state: ScopingSearchState
   queryRef: PreloadedQuery<AzureDevOpsScopingSearchFilterMenuQuery>
+  openFilterDialog?: () => void
 }
 
 const AzureDevOpsScopingSearchFilterMenu = (props: Props) => {
-  const {meetingId, state, queryRef} = props
+  const {meetingId, state, queryRef, openFilterDialog} = props
   const data = usePreloadedQuery<AzureDevOpsScopingSearchFilterMenuQuery>(
     graphql`
       query AzureDevOpsScopingSearchFilterMenuQuery($teamId: ID!) {
@@ -48,9 +49,7 @@ const AzureDevOpsScopingSearchFilterMenu = (props: Props) => {
       </MenuItem>
 
       <DropdownMenuLabel className='border-b-0'>
-        {projects.length > 0
-          ? 'Filter by project:'
-          : 'No projects shared. Choose projects in Team Settings › Integrations.'}
+        {projects.length > 0 ? 'Filter by project:' : 'No projects are shared with this team yet.'}
       </DropdownMenuLabel>
       {projects.map((project) => {
         const {id: projectId, name, organization, integrationRepoId} = project
@@ -80,6 +79,11 @@ const AzureDevOpsScopingSearchFilterMenu = (props: Props) => {
           </MenuItem>
         )
       })}
+      {openFilterDialog && (
+        <MenuItem onSelect={openFilterDialog} className='font-semibold text-accent'>
+          {projects.length > 0 ? 'Change shared projects' : 'Choose projects'}
+        </MenuItem>
+      )}
     </>
   )
 }

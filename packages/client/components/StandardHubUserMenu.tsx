@@ -41,7 +41,7 @@ const StandardHubUserMenu = (props: Props) => {
       align='end'
       sideOffset={4}
       aria-label='Select your settings'
-      className='min-w-0 max-w-[280px]'
+      className='max-h-none min-w-0 max-w-[280px]'
     >
       <DropdownMenu.Label className='mb-1 select-none truncate px-4 font-semibold text-[15px] text-fg-primary leading-8'>
         {email}

@@ -14,6 +14,9 @@ const subscription = graphql`
       AddSupportMessagePayload {
         ...useAddSupportMessageMutation_staffInbox @relay(mask: false)
       }
+      UpdateSupportMessagePayload {
+        ...useUpdateSupportMessageMutation_staffInbox @relay(mask: false)
+      }
       SetSupportThreadStatusPayload {
         ...useSetSupportThreadStatusMutation_staffInbox @relay(mask: false)
       }

@@ -1,0 +1,16 @@
+"""
+How a user hears about one event, for all their teams or for one team
+"""
+type NotificationEventSetting {
+  event: NotificationEventEnum!
+
+  """
+  The ways that are on
+  """
+  ways: [NotificationWayEnum!]!
+
+  """
+  Every way the server can send this event. A way missing here cannot be turned on
+  """
+  deliverableWays: [NotificationWayEnum!]!
+}

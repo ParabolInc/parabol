@@ -1,7 +1,7 @@
 import makeAppURL from 'parabol-client/utils/makeAppURL'
 import appOrigin from '../../appOrigin'
 import {authorizeOAuth2} from '../helpers/authorizeOAuth2'
-import fetchGoogleUserId from '../helpers/fetchGoogleUserId'
+import fetchGoogleUser from '../helpers/fetchGoogleUser'
 import OAuth2Manager, {
   type OAuth2AuthorizationParams,
   type OAuth2RefreshAuthorizationParams
@@ -22,8 +22,8 @@ export default class GmeetOAuth2Manager extends OAuth2Manager {
       redirect_uri: GmeetOAuth2Manager.REDIRECT_URI
     })
     if (auth instanceof Error) return auth
-    const providerUserId = await fetchGoogleUserId(auth.accessToken)
-    return {...auth, providerUserId: providerUserId instanceof Error ? null : providerUserId}
+    const googleUser = await fetchGoogleUser(auth.accessToken)
+    return {...auth, ...(googleUser instanceof Error ? {providerUserId: null} : googleUser)}
   }
 
   async refresh(refreshToken: string) {

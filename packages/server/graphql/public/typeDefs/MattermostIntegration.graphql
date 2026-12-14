@@ -1,34 +1,14 @@
 """
-Integration Auth and shared providers available to the team member
+What the Mattermost plugin set up for a team. A Mattermost webhook is a chat connection like any other (see NotificationSettings)
 """
 type MattermostIntegration {
   """
-  The OAuth2 Authorization for this team member
-  """
-  auth: TeamMemberIntegrationAuthWebhook
-
-  """
-  The non-global providers shared with the team or organization
-  """
-  sharedProviders: [IntegrationProviderWebhook!]!
-
-  """
-  An active team member has integrated with a provider for this integration
-  """
-  isActive: Boolean!
-
-  """
-  If any team member integrated with mattermost, this will be the active provider for this team
-  """
-  activeProvider: IntegrationProviderWebhook
-
-  """
-  Team notification settings for this provider.
+  What a channel the plugin linked to the team is sent. Null when the channel is not linked
   """
   teamNotificationSettings(channel: ID): TeamNotificationSettings
 
   """
-  All linked channels for the global Mattermost integration
+  Every channel the plugin linked to the team
   """
   linkedChannels: [ID!]!
 }

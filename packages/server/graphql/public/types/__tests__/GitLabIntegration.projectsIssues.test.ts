@@ -13,7 +13,7 @@ jest.mock('../../../../integrations/gitlab/GitLabServerManager', () => ({
   default: jest.fn()
 }))
 jest.mock('../../../../integrations/platform/createOAuth2Manager')
-jest.mock('../../../../postgres/queries/syncTeamMemberIntegrationAuthTokens')
+jest.mock('../../../../postgres/queries/updateIntegrationTokens')
 jest.mock('../../../../utils/logError')
 
 const source = {teamId: 'team1', userId: 'user1'}
@@ -41,7 +41,7 @@ const makeContext = () => {
     integrationProviders: {load: async () => provider, loadNonNull: async () => provider}
   }
   const dataLoader = {dataLoaderOptions: {}, get: (name: string) => loaders[name]}
-  loaders.freshAuth = freshAuth(dataLoader as unknown as RootDataLoader)
+  loaders.freshAuth = freshAuth(dataLoader as unknown as RootDataLoader, () => {})
   return {dataLoader} as unknown as GQLContext
 }
 

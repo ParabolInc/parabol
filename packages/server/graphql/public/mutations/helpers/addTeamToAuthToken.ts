@@ -1,6 +1,7 @@
 import AuthToken from '../../../../database/types/AuthToken'
 import {setLinkedAuthCookie} from '../../../../utils/authCookie'
 import publishAuthTokens from '../../../../utils/publishAuthTokens'
+import {revalidateYjsConnections} from '../../../../utils/tiptap/revalidateYjsConnections'
 import type {GQLContext} from '../../../graphql'
 
 // For a viewer who just joined or created a team. A session takes its teams from the database, so a team it lost can't
@@ -10,6 +11,8 @@ const addTeamToAuthToken = async (context: GQLContext, teamId: string) => {
   const {authToken, dataLoader, resourceGrants} = context
   const {sub: viewerId} = authToken
   await publishAuthTokens([viewerId], dataLoader)
+  // a socket that is still connecting isn't listening for the new token yet, so it reads its teams again once it connects
+  await revalidateYjsConnections({userIds: [viewerId]})
   const activeTeamIds = await dataLoader.get('teamIdsByUserId').load(viewerId)
   const isAPIToken = !!resourceGrants || authToken.aud !== 'action'
   const tms = isAPIToken

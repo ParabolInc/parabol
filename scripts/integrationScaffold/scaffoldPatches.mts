@@ -179,7 +179,7 @@ const scaffoldPatches = ({
             `import {${pascal}ServerIntegration} from '../${service}/${pascal}ServerIntegration'`
           ),
           path,
-          'export const serverIntegrations = {',
+          'const issueIntegrations = {',
           service,
           `new ${pascal}ServerIntegration()`,
           'sorted'

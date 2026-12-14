@@ -380,15 +380,20 @@ export const wsHandler = makeBehavior<{docId?: string; sessionId?: string}>({
     // subscriptions get re-run when the authToken updates.
     // A client may also reconnect quickly, and every client of a server that is shutting down is reconnecting
     await sleep(getIsShuttingDown() ? Math.max(1000, socketDrainSchedule.reconnectGrace) : 1000)
-    const socketCount = await getUserSocketCount(viewerId)
     const user = {id: viewerId, isConnected: false}
-    if (socketCount === 0) {
-      const userIds = await getTeamMemberUserIds(teamIds)
-      const data = {user}
-      userIds.forEach(({userId}) => {
-        publish(SubscriptionChannel.NOTIFICATION, userId, 'DisconnectSocketPayload', data)
-      })
-      handleSupportSocketEvent('lastClose', authToken, extra.socketId).catch(Logger.log)
+    // graphql-ws drops the promise this returns, so a rejection here would crash the server
+    try {
+      const socketCount = await getUserSocketCount(viewerId)
+      if (socketCount === 0) {
+        const userIds = await getTeamMemberUserIds(teamIds)
+        const data = {user}
+        userIds.forEach(({userId}) => {
+          publish(SubscriptionChannel.NOTIFICATION, userId, 'DisconnectSocketPayload', data)
+        })
+        handleSupportSocketEvent('lastClose', authToken, extra.socketId).catch(Logger.log)
+      }
+    } catch (error) {
+      Logger.warn('wsHandler: could not tell teammates that a user went offline', error)
     }
   },
   onClose: (ctx, code) => {
@@ -498,7 +503,7 @@ wsHandler.upgrade = async (res, req, context) => {
   if (typeof token === 'string') {
     const authToken = getVerifiedAuthToken(token)
     const viewerId = authToken?.sub
-    const [isBlacklistedJWT, user, teamIds] =
+    const viewerLookups =
       authToken && viewerId
         ? await Promise.all([
             checkBlacklistJWT(authToken),
@@ -509,13 +514,26 @@ wsHandler.upgrade = async (res, req, context) => {
               .where('isRemoved', '=', false)
               .executeTakeFirst(),
             getActiveTeamIds(viewerId)
-          ])
+          ]).catch((error: unknown) => {
+            Logger.warn('wsHandler: could not look up the user opening a socket', error)
+            return null
+          })
         : ([true, null, []] as const)
 
     if (isAborted) {
       websocketConnectDuration.observe({outcome: 'abandoned'}, secondsSinceUpgrade(upgradeData))
       return
     }
+    // uWS drops the promise this returns, so a failed lookup must not throw. Upgrading without a user would make
+    // onConnect refuse the socket with a 4403, which signs the user out, so the client is left to retry instead
+    if (!viewerLookups) {
+      websocketConnectDuration.observe({outcome: 'failed'}, secondsSinceUpgrade(upgradeData))
+      res.cork(() => {
+        res.end()
+      })
+      return
+    }
+    const [isBlacklistedJWT, user, teamIds] = viewerLookups
     // We cannot reject here with a 401 because it will be swallowed by the browser and the client cannot distinguish it from other connection errors
     // Without a token, onConnect rejects it once the connection is established
     if (authToken && !isBlacklistedJWT && user) {

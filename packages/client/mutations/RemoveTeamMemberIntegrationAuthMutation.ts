@@ -8,11 +8,15 @@ graphql`
     teamMember {
       ...useIsIntegrated_teamMember
       services {
-        ...IntegrationServiceProviderRow_service
+        isAvailable
+        isConnected
+        grantedScopes
+        auth {
+          providerId
+        }
+        ...integrationServiceProviders_service @relay(mask: false)
       }
       integrations {
-        ...MattermostProviderRowTeamMemberIntegrations
-        ...MSTeamsProviderRowTeamMemberIntegrations
         gcal {
           auth {
             id

@@ -112,19 +112,22 @@ const connectGitLab = async ({userId, teamId, cookie}: Awaited<ReturnType<typeof
     .where('service', '=', 'gitlab')
     .executeTakeFirstOrThrow()
   expect(res.data.addIntegrationProvider.provider.id).toBeTruthy()
-  await getKysely()
-    .insertInto('TeamMemberIntegrationAuth')
+  const {id: integrationId} = await getKysely()
+    .insertInto('Integration')
     .values({
       userId,
-      teamId,
       providerId: id,
       service: 'gitlab',
-      isActive: true,
       accessToken: 'gitlab-access-token',
       refreshToken: 'gitlab-refresh-token',
       scopes: 'api',
       providerUserId: `gitlab-${userId}`
     })
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  await getKysely()
+    .insertInto('IntegrationAssignment')
+    .values({integrationId, userId, service: 'gitlab', teamId})
     .execute()
 }
 

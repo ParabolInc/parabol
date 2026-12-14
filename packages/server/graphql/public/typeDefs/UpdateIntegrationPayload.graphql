@@ -1,0 +1,11 @@
+type UpdateIntegrationPayload {
+  """
+  The login that was changed
+  """
+  integration: Integration!
+
+  """
+  The viewer, whose other logins of the same service may have changed too
+  """
+  user: User!
+}

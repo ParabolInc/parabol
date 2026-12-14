@@ -26,8 +26,6 @@ import {
   type selectTemplatePrompts,
   type selectRetroReflections,
   type selectRetroSuggestedGrouping,
-  type selectSlackAuths,
-  type selectSlackNotifications,
   type selectSuggestedAction,
   type selectSupportMessages,
   type selectSupportThreadMembers,
@@ -35,6 +33,10 @@ import {
   type selectTaskEstimate,
   type selectTasks,
   type selectTeamInvitations,
+  type selectIntegration,
+  type selectIntegrationAuth,
+  type selectNotificationChannels,
+  type selectNotificationPreferences,
   type selectTeamMemberIntegrationAuth,
   type selectTeamHealthCategories,
   type selectTeamHealthCategorySummaries,
@@ -129,9 +131,20 @@ export type SuggestedAction = ExtractTypeFromQueryBuilderSelect<typeof selectSug
 export interface Team extends ExtractTypeFromQueryBuilderSelect<typeof selectTeams> {}
 
 export type TeamMember = Selectable<TeamMemberPG>
+export type Integration = ExtractTypeFromQueryBuilderSelect<typeof selectIntegration>
+
+export type NotificationPreference = ExtractTypeFromQueryBuilderSelect<
+  typeof selectNotificationPreferences
+>
+
+export type NotificationChannel = ExtractTypeFromQueryBuilderSelect<
+  typeof selectNotificationChannels
+>
+
 export type TeamMemberIntegrationAuth = ExtractTypeFromQueryBuilderSelect<
   typeof selectTeamMemberIntegrationAuth
 >
+export type IntegrationAuth = ExtractTypeFromQueryBuilderSelect<typeof selectIntegrationAuth>
 export type TeamPromptResponse = ExtractTypeFromQueryBuilderSelect<typeof selectTeamPromptResponses>
 export type TeamHealthCategory = ExtractTypeFromQueryBuilderSelect<
   typeof selectTeamHealthCategories
@@ -161,10 +174,7 @@ export type {FeatureFlag} from '../../utils/featureFlags'
 
 export type AgendaItem = ExtractTypeFromQueryBuilderSelect<typeof selectAgendaItems>
 
-export type SlackAuth = ExtractTypeFromQueryBuilderSelect<typeof selectSlackAuths>
 export type TemplateDimension = ExtractTypeFromQueryBuilderSelect<typeof selectTemplateDimension>
-
-export type SlackNotification = ExtractTypeFromQueryBuilderSelect<typeof selectSlackNotifications>
 
 export type Comment = ExtractTypeFromQueryBuilderSelect<typeof selectComments>
 export type TemplatePrompt = ExtractTypeFromQueryBuilderSelect<typeof selectTemplatePrompts>
@@ -242,11 +252,15 @@ export type IntegrationSearchQuery = ExtractTypeFromQueryBuilderSelect<
 
 export type JiraAuthMeta = {cloudIds: string[]}
 
-/** Services that persist something in TeamMemberIntegrationAuth.meta and its shape; services absent here have meta: null.
+/** A Slack login is a workspace, so the person's own id in it and the workspace's name ride along here */
+export type SlackAuthMeta = {slackTeamName: string; slackUserId: string; botUserId: string}
+
+/** What a service's login carries as meta on a team, from Integration.meta or the team's IntegrationRepoAccess.meta; services absent here have meta: null.
  * This map is the only place to extend when a new integration stores auth meta. */
 export type IntegrationAuthMetaByService = {
   jira: JiraAuthMeta
   azureDevOps: RepoAccessMeta | null
+  slack: SlackAuthMeta
 }
 
 export type AtlassianAuth = ExtractTypeFromQueryBuilderSelect<typeof selectAtlassianAuth>
