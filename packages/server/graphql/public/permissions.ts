@@ -169,7 +169,13 @@ const permissionMap: PermissionMap<Resolvers> = {
       'args.templateId',
       'meetingTemplates'
     ),
-    addSlackAuth: isTeamMember<'Mutation.addSlackAuth'>('args.teamId'),
+    addSlackAuth: and(
+      isAuthenticated,
+      or(
+        isNull<'Mutation.addSlackAuth'>('args.teamId'),
+        isTeamMember<'Mutation.addSlackAuth'>('args.teamId')
+      )
+    ),
     addTeam: and(
       isViewerOnOrg<'Mutation.addTeam'>('args.newTeam.orgId'),
       rateLimit({perMinute: 15, perHour: 50})
@@ -421,7 +427,13 @@ const permissionMap: PermissionMap<Resolvers> = {
       isUser<'Mutation.removeReflection'>('args.reflectionId', 'retroReflections', 'creatorId'),
       isTeamMemberOfMeeting<'Mutation.removeReflection'>('args.reflectionId', 'retroReflections')
     ),
-    removeSlackAuth: isTeamMember<'Mutation.removeSlackAuth'>('args.teamId'),
+    removeSlackAuth: and(
+      isAuthenticated,
+      or(
+        isNull<'Mutation.removeSlackAuth'>('args.teamId'),
+        isTeamMember<'Mutation.removeSlackAuth'>('args.teamId')
+      )
+    ),
     removeTeamHealthTemplateQuestion: isTeamMember<'Mutation.removeTeamHealthTemplateQuestion'>(
       'args.templateId',
       'meetingTemplates'

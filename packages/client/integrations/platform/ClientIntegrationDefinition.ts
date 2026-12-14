@@ -6,6 +6,7 @@ import type {IntegrationMeta} from '../../shared/integrations/IntegrationMeta'
 import type {LazyPreload} from '../../utils/lazyPreload'
 import type {IntegrationSearchFilter} from './IntegrationSearchFilter'
 import type {
+  FilterDialogProps,
   FilterMenuProps,
   NewRecordInputProps,
   ScopingResultsProps,
@@ -52,6 +53,8 @@ export interface ScopingCapability extends SearchMetaCodec {
   Results: ComponentType<ScopingResultsProps>
   /** Omit for a service with nothing to filter by; the host then hides the filter button */
   FilterMenu?: LazyPreload<ComponentType<FilterMenuProps>>
+  /** A dialog the filter menu opens, mounted outside the menu so it outlives it closing */
+  FilterDialog?: LazyExoticComponent<ComponentType<FilterDialogProps>>
   /** Omit for a service that cannot create a record from the panel; the host then hides the new-record button */
   NewRecordInput?: LazyExoticComponent<ComponentType<NewRecordInputProps>>
   placeholder(state: ScopingSearchState): string
@@ -77,17 +80,9 @@ export interface ScopingCapability extends SearchMetaCodec {
   isDefaultQuery?(state: ScopingSearchState): boolean
 }
 
-export interface SettingsPanelProps {
-  teamId: string
-  /** True once the viewer has connected the service from this row, so a panel can ask for what a new connection still needs */
-  isNewlyConnected: boolean
-}
-
 export interface SettingsCapability {
   /** Second line under the Remove menu item for services whose grant covers more than themselves */
   getDisconnectSubline?(grantedScopes: readonly string[]): string | undefined
-  /** Controls shown under the settings row while the service is connected */
-  Panel?: ComponentType<SettingsPanelProps>
 }
 
 /** What a task card shows for the issue its task links to */

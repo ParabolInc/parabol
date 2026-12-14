@@ -31,4 +31,9 @@ type ChatConnection {
   Parabol's bot token for the Slack workspace, which lists its channels. Null for a webhook
   """
   botAccessToken: ID
+
+  """
+  The webhook's provider, which holds its URL and the team it posts for. Null for Slack
+  """
+  provider: IntegrationProviderWebhook
 }

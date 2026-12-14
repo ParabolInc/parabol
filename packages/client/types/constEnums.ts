@@ -302,8 +302,6 @@ export enum Pricing {
 export enum Providers {
   JIRA_CLOUD_NAME = 'Jira Cloud',
   JIRA_CLOUD_DESC = 'Use Jira Cloud issues from within Parabol.',
-  CONFLUENCE_NAME = 'Atlassian Confluence',
-  CONFLUENCE_DESC = 'Export Pages and meeting summaries as native Confluence pages',
   JIRA_SERVER_NAME = 'Jira Data Center',
   JIRA_SERVER_DESC = 'Use Jira Data Center Issues from within Parabol.',
   GITHUB_NAME = 'GitHub',
@@ -314,13 +312,10 @@ export enum Providers {
   GITLAB_NAME = 'GitLab',
   GITLAB_SCOPE = 'api',
   MATTERMOST_NAME = 'Mattermost',
-  MATTERMOST_DESC = 'Push notifications to Mattermost.',
   SLACK_NAME = 'Slack',
-  SLACK_DESC = 'Push notifications to Slack.',
   AZUREDEVOPS_NAME = 'Azure DevOps',
   AZUREDEVOPS_DESC = 'Use Azure DevOps Issues from within Parabol.',
   MSTEAMS_NAME = 'Microsoft Teams',
-  MSTEAMS_DESC = 'Push notifications to Microsoft Teams',
   LINEAR_NAME = 'Linear',
   LINEAR_DESC = 'Use Linear Issues from within Parabol.'
 }

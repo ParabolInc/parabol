@@ -19,8 +19,12 @@ graphql`
       }
     }
     teamMemberIntegrations {
-      ...MattermostProviderRowTeamMemberIntegrations @relay(mask: false)
-      ...MSTeamsProviderRowTeamMemberIntegrations @relay(mask: false)
+      mattermost {
+        isActive
+      }
+      msTeams {
+        isActive
+      }
     }
     orgIntegrationProviders {
       ...GitLabProviders_orgIntegrationProviders @relay(mask: false)

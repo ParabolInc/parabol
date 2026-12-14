@@ -28,7 +28,7 @@ const NotificationChannelPicker = (props: Props) => {
     const pickedRow = list?.querySelector('[data-state=checked]')?.closest('label')
     if (list && pickedRow) list.scrollTop = pickedRow.offsetTop - list.offsetTop - 72
   }, [listedConnectionCount])
-  const {optionsByConnectionId, unreachableConnectionIds} = chatChannels
+  const {optionsByConnectionId, failuresByConnectionId, reload} = chatChannels
   const optionsOf = (connectionId: string) => {
     const listedOptions = optionsByConnectionId[connectionId] ?? []
     const unlistedSavedOptions = savedOptions.filter(
@@ -75,7 +75,8 @@ const NotificationChannelPicker = (props: Props) => {
                 connection={connection}
                 options={optionsOf(connection.connectionId)}
                 showsName={connections.length > 1}
-                isUnreachable={unreachableConnectionIds.includes(connection.connectionId)}
+                failure={failuresByConnectionId[connection.connectionId]}
+                onReload={reload}
               />
             ))}
           </RadioGroup>

@@ -7,9 +7,13 @@ graphql`
   fragment AddSlackAuthMutation_team on AddSlackAuthPayload {
     user {
       ...MyNotifications_viewer
-      ...SlackProviderRow_viewer
       teamMember(teamId: $teamId) {
         ...StageTimerModalEndTimeSlackToggle_teamMember
+        integrations {
+          slack {
+            isActive
+          }
+        }
       }
     }
   }

@@ -44,6 +44,12 @@ const scoping: ScopingCapability = {
         /* webpackChunkName: 'AzureDevOpsScopingSearchFilterMenuRoot' */ '../../components/AzureDevOpsScopingSearchFilterMenuRoot'
       )
   ),
+  FilterDialog: lazy(
+    () =>
+      import(
+        /* webpackChunkName: 'AzureDevOpsProjectAccessDialog' */ './AzureDevOpsProjectAccessDialog'
+      )
+  ),
   NewRecordInput: lazy(
     () =>
       import(
@@ -66,15 +72,7 @@ export class AzureDevOpsClientIntegration extends ClientIntegrationDefinition {
   readonly logo: ProviderLogoAsset = {src: azureDevOpsLogo}
   readonly capabilities: ClientIntegrationCapabilities = {
     scoping,
-    taskLink: azureDevOpsTaskLink,
-    settings: {
-      Panel: lazy(
-        () =>
-          import(
-            /* webpackChunkName: 'AzureDevOpsProjectAccessPanelRoot' */ './AzureDevOpsProjectAccessPanelRoot'
-          )
-      )
-    }
+    taskLink: azureDevOpsTaskLink
   }
   connect(atmosphere: Atmosphere, {teamId, mutationProps, provider}: ConnectParams) {
     if (!provider?.clientId) return false

@@ -76,6 +76,13 @@ const MyIntegrations = ({queryRef}: Props) => {
           id
           name
           orgId
+          viewerTeamMember {
+            integrations {
+              slack {
+                isActive
+              }
+            }
+          }
         }
         notificationSettings {
           connections {
@@ -83,6 +90,11 @@ const MyIntegrations = ({queryRef}: Props) => {
             connectionId
             name
             accountName
+            provider {
+              id
+              teamId
+              webhookUrl
+            }
           }
         }
       }
@@ -90,7 +102,8 @@ const MyIntegrations = ({queryRef}: Props) => {
     data.viewer
   )
   useDocumentTitle('My Integrations | Parabol', 'Integrations')
-  const {integrations, integrationProviders} = viewer
+  const {integrations, integrationProviders, notificationSettings} = viewer
+  const {connections} = notificationSettings
   const connectedServices = LOGIN_SERVICES.filter((service) =>
     integrations.some((integration) => integration.service === service)
   )
@@ -110,8 +123,12 @@ const MyIntegrations = ({queryRef}: Props) => {
             viewer={viewer}
           />
         ))}
-        <ChatConnectionCards connections={viewer.notificationSettings.connections} />
-        <AddIntegrationList providers={unconnectedProviders} viewerTeams={viewer.teams} />
+        <ChatConnectionCards connections={connections} viewerTeams={viewer.teams} />
+        <AddIntegrationList
+          providers={unconnectedProviders}
+          connections={connections}
+          viewerTeams={viewer.teams}
+        />
       </div>
     </UserSettingsWrapper>
   )

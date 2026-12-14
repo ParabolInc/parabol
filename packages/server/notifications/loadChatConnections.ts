@@ -21,9 +21,11 @@ const loadChatConnections = async (
     dataLoader.get('slackAuthByUserId').load(userId),
     dataLoader.get('webhookProvidersByUserId').load(userId)
   ])
+  // the latest connected row of each workspace holds the token Slack most recently gave
   const workspaceAuths = new Map(
     slackAuths
       .filter((auth) => auth.isActive && auth.botAccessToken)
+      .sort((authA, authB) => authA.updatedAt.getTime() - authB.updatedAt.getTime())
       .map((auth) => [auth.slackTeamId, auth])
   )
   const slackConnections = [...workspaceAuths.values()].map((auth) => ({
