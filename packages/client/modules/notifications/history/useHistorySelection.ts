@@ -1,6 +1,7 @@
 import {useMemo, useRef} from 'react'
 import getSelectedBurstRow from '../getSelectedBurstRow'
 import {HISTORY_TAB_ID} from '../NotificationsTabs'
+import usePreloadPaneNeighbours from '../pane/usePreloadPaneNeighbours'
 import type {ScopeFilterValue} from '../scope/ScopeFilterValue'
 import useFocusBurstRowOnRegroup from '../useFocusBurstRowOnRegroup'
 import useFocusOpenedRowOnReturn from '../useFocusOpenedRowOnReturn'
@@ -20,10 +21,12 @@ const useHistorySelection = (
   const {selectedRowId, selectedBurst} = getSelectedBurstRow(rows, selectedItem?.id ?? null)
   const paneRef = useRef<HTMLDivElement>(null)
   const rowIds = useMemo(() => rows.map(({id}) => id), [rows])
+  const rowKindById = useMemo(() => new Map(rows.map(({id, kind}) => [id, kind])), [rows])
   const rememberedIndex = useRememberedRowIndex(rowIds, selectedRowId, JSON.stringify(shownScope))
   useHistoryHotkeys({rows, rowIds, selectedRowId, rememberedIndex, isWide, isScopeLoaded, paneRef})
   useFocusOpenedRowOnReturn(selectedRowId, isWide, rowIds, HISTORY_TAB_ID)
   useFocusBurstRowOnRegroup(selectedRowId, selectedBurst)
+  usePreloadPaneNeighbours(rowIds, (id) => rowKindById.get(id) ?? null, selectedRowId)
   return {selectedItem, selectedRowId, selectedBurst, paneRef}
 }
 

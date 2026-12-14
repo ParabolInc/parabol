@@ -1,11 +1,9 @@
 import {Suspense} from 'react'
-import supportThreadPaneQuery, {
-  type SupportThreadPaneQuery
-} from '../../../__generated__/SupportThreadPaneQuery.graphql'
+import type {SupportThreadPaneQuery} from '../../../__generated__/SupportThreadPaneQuery.graphql'
 import ErrorBoundary from '../../../components/ErrorBoundary'
-import useQueryLoaderNow from '../../../hooks/useQueryLoaderNow'
 import NotificationErrorMessage from '../components/NotificationErrorMessage'
 import CentredPaneLoader from '../pane/CentredPaneLoader'
+import usePaneQueryRef from '../pane/usePaneQueryRef'
 import SupportThreadSelectedPane from './SupportThreadSelectedPane'
 
 interface Props {
@@ -13,15 +11,14 @@ interface Props {
 }
 
 const SupportThreadPaneRoot = ({supportThreadId}: Props) => {
-  const queryRef = useQueryLoaderNow<SupportThreadPaneQuery>(
-    supportThreadPaneQuery,
-    {threadId: supportThreadId},
-    'store-and-network'
-  )
+  const queryRef = usePaneQueryRef<SupportThreadPaneQuery>({
+    kind: 'supportThread',
+    id: supportThreadId
+  })
   return (
     <Suspense fallback={<CentredPaneLoader />}>
       <ErrorBoundary fallback={(error) => <NotificationErrorMessage error={error} />}>
-        {queryRef ? <SupportThreadSelectedPane queryRef={queryRef} /> : <CentredPaneLoader />}
+        <SupportThreadSelectedPane queryRef={queryRef} />
       </ErrorBoundary>
     </Suspense>
   )

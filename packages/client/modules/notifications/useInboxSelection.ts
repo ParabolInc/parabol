@@ -1,6 +1,7 @@
 import {useNavigate} from '@tanstack/react-router'
 import type {RefObject} from 'react'
 import getSelectionSearch from './getSelectionSearch'
+import usePreloadPaneNeighbours from './pane/usePreloadPaneNeighbours'
 import useFocusBurstRowOnRegroup from './useFocusBurstRowOnRegroup'
 import useFocusOpenedRowOnReturn from './useFocusOpenedRowOnReturn'
 import type {InboxView} from './useInbox'
@@ -27,6 +28,7 @@ const useInboxSelection = ({inbox, isWide, paneRef}: Input) => {
   useNotificationHotkeys({rowIds, selectedId: selectedRowId, isWide, paneRef, selectRow})
   useFocusOpenedRowOnReturn(selectedRowId, isWide)
   useFocusBurstRowOnRegroup(selectedRowId, selectedBurst)
+  usePreloadPaneNeighbours(rowIds, (id) => rowKindById.get(id) ?? null, selectedRowId)
 }
 
 export default useInboxSelection

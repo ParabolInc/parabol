@@ -1,13 +1,11 @@
 import {Suspense} from 'react'
-import notificationDetailPaneQuery, {
-  type NotificationDetailPaneQuery
-} from '../../../__generated__/NotificationDetailPaneQuery.graphql'
+import type {NotificationDetailPaneQuery} from '../../../__generated__/NotificationDetailPaneQuery.graphql'
 import ErrorBoundary from '../../../components/ErrorBoundary'
-import useQueryLoaderNow from '../../../hooks/useQueryLoaderNow'
 import NotificationErrorMessage from '../components/NotificationErrorMessage'
 import type {NotificationBurst} from '../groupNotificationBursts'
 import CentredPaneLoader from './CentredPaneLoader'
 import NotificationDetailPane from './NotificationDetailPane'
+import usePaneQueryRef from './usePaneQueryRef'
 
 interface Props {
   notificationId: string
@@ -15,19 +13,14 @@ interface Props {
 }
 
 const NotificationDetailPaneRoot = ({notificationId, burst}: Props) => {
-  const queryRef = useQueryLoaderNow<NotificationDetailPaneQuery>(
-    notificationDetailPaneQuery,
-    {notificationId},
-    'store-and-network'
-  )
+  const queryRef = usePaneQueryRef<NotificationDetailPaneQuery>({
+    kind: 'notification',
+    id: notificationId
+  })
   return (
     <Suspense fallback={<CentredPaneLoader />}>
       <ErrorBoundary fallback={(error) => <NotificationErrorMessage error={error} />}>
-        {queryRef ? (
-          <NotificationDetailPane queryRef={queryRef} burst={burst} />
-        ) : (
-          <CentredPaneLoader />
-        )}
+        <NotificationDetailPane queryRef={queryRef} burst={burst} />
       </ErrorBoundary>
     </Suspense>
   )
