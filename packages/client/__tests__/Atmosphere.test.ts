@@ -1,5 +1,6 @@
 import type {Client} from 'graphql-ws'
 import type {GraphQLResponse, RequestParameters} from 'relay-runtime'
+import createImposterTokenMutation from '../__generated__/CreateImposterTokenMutation.graphql'
 import type {AuthToken} from '../types/AuthToken'
 
 jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
@@ -214,6 +215,39 @@ describe('Atmosphere', () => {
     it('fails a query the socket ends without a result', async () => {
       const result = fetchOverSocket('query', (sink) => sink.complete())
       await expect(result).rejects.toThrow('TestQuery ended before its last payload')
+    })
+  })
+
+  describe('transport', () => {
+    const sendWhileSocketIsConnected = async (request: RequestParameters) => {
+      const fetchMock = jest.fn(async () => jsonResponse({data: {}}))
+      global.fetch = fetchMock
+      const subscribe = jest.fn((_payload: unknown, sink: SocketSink & {complete: () => void}) => {
+        sink.next({data: {}})
+        sink.complete()
+        return () => {}
+      })
+      const {default: Atmosphere} = await import('../Atmosphere')
+      const atmosphere = new Atmosphere()
+      atmosphere.subscriptionClient = {subscribe} as unknown as Client
+      atmosphere.authObj = {sub: 'user1'} as AuthToken
+      atmosphere.isSocketConnected = true
+      await collectPayloads(atmosphere.getNetwork().execute(request, {}, {}))
+      return {fetchMock, subscribe}
+    }
+
+    it('sends the impersonation mutation over HTTP while the socket is connected, since only an HTTP response can set the auth cookie', async () => {
+      const {fetchMock, subscribe} = await sendWhileSocketIsConnected(
+        createImposterTokenMutation.params
+      )
+      expect(fetchMock).toHaveBeenCalledWith('/graphql', expect.anything())
+      expect(subscribe).not.toHaveBeenCalled()
+    })
+
+    it('sends any other mutation over the socket while it is connected', async () => {
+      const {fetchMock, subscribe} = await sendWhileSocketIsConnected(makeRequest('mutation'))
+      expect(subscribe).toHaveBeenCalled()
+      expect(fetchMock).not.toHaveBeenCalled()
     })
   })
 })
