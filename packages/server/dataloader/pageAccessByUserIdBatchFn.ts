@@ -1,4 +1,5 @@
 import {PAGE_ROLES} from '../graphql/public/rules/hasPageAccess'
+import {matchesAnyKey} from '../postgres/matchesAnyKey'
 import {selectPageAccess} from '../postgres/select'
 
 export const pageAccessByUserIdBatchFn = async (
@@ -6,13 +7,7 @@ export const pageAccessByUserIdBatchFn = async (
 ) => {
   const pageIds = keys.map((k) => k.pageId)
   const res = await selectPageAccess()
-    .where(({eb, refTuple, tuple}) =>
-      eb(
-        refTuple('pageId', 'userId'),
-        'in',
-        keys.map((key) => tuple(key.pageId, key.userId))
-      )
-    )
+    .where((eb) => matchesAnyKey(eb, keys, {pageId: 'int4', userId: 'varchar'}))
     .unionAll((eb) =>
       eb.parens(
         eb

@@ -1,6 +1,7 @@
 import DataLoader from 'dataloader'
 import {type Selectable, sql} from 'kysely'
 import getKysely from '../postgres/getKysely'
+import {matchesAnyKey} from '../postgres/matchesAnyKey'
 import {
   selectIntegration,
   selectIntegrationProvider,
@@ -214,11 +215,17 @@ export const teamMemberIntegrationAuthsByTeamIdAndService = (parent: RootDataLoa
           'Integration.providerId',
           'Integration.userId'
         ])
-        .where(({eb, refTuple, tuple}) =>
-          eb(
-            refTuple('IntegrationAssignment.teamId', 'Integration.service'),
-            'in',
-            keys.map(({teamId, service}) => tuple(teamId, service))
+        .where((eb) =>
+          matchesAnyKey(
+            eb,
+            keys.map(({teamId, service}) => ({
+              'IntegrationAssignment.teamId': teamId,
+              'Integration.service': service
+            })),
+            {
+              'IntegrationAssignment.teamId': 'varchar',
+              'Integration.service': 'IntegrationProviderServiceEnum'
+            }
           )
         )
         .where('Integration.isActive', '=', true)
@@ -254,13 +261,7 @@ export const teamNotificationSettingsByProviderIdAndTeamId = (
         .selectAll()
         // convert to text[] as kysely would otherwise not parse the array
         .select(sql<TeamNotificationSettings['events']>`events::text[]`.as('events'))
-        .where(({eb, refTuple, tuple}) =>
-          eb(
-            refTuple('providerId', 'teamId'),
-            'in',
-            keys.map(({providerId, teamId}) => tuple(providerId, teamId))
-          )
-        )
+        .where((eb) => matchesAnyKey(eb, keys, {providerId: 'int4', teamId: 'varchar'}))
         .execute()
 
       return keys.map((key) =>

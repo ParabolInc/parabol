@@ -2,6 +2,7 @@ import DataLoader from 'dataloader'
 import type {Selectable} from 'kysely'
 import TeamMemberId from '../../client/shared/gqlIds/TeamMemberId'
 import type {PageSectionEnum} from '../graphql/public/resolverTypes'
+import {matchesAnyKey} from '../postgres/matchesAnyKey'
 import {selectPageAccess, selectPageExports, selectPageUserSortOrder} from '../postgres/select'
 import type {PageExport} from '../postgres/types'
 import type {PageAccess, Pageroleenum} from '../postgres/types/pg'
@@ -53,13 +54,7 @@ export const pageGrantByPageIdUserId = (parent: RootDataLoader, dependsOn: Regis
   return new DataLoader<{pageId: number; userId: string}, Pageroleenum | null, string>(
     async (keys) => {
       const res = await selectPageAccess()
-        .where(({eb, refTuple, tuple}) =>
-          eb(
-            refTuple('pageId', 'userId'),
-            'in',
-            keys.map((key) => tuple(key.pageId, key.userId))
-          )
-        )
+        .where((eb) => matchesAnyKey(eb, keys, {pageId: 'int4', userId: 'varchar'}))
         .execute()
       return keys.map(
         (key) =>
@@ -107,13 +102,7 @@ export const pageUserSortOrder = (parent: RootDataLoader, dependsOn: RegisterDep
   return new DataLoader<{pageId: number; userId: string}, string | null, string>(
     async (keys) => {
       const res = await selectPageUserSortOrder()
-        .where(({eb, refTuple, tuple}) =>
-          eb(
-            refTuple('pageId', 'userId'),
-            'in',
-            keys.map((key) => tuple(key.pageId, key.userId))
-          )
-        )
+        .where((eb) => matchesAnyKey(eb, keys, {pageId: 'int4', userId: 'varchar'}))
         .execute()
       return keys.map((key) => {
         const rule = res.find(({pageId, userId}) => pageId === key.pageId && userId === key.userId)
