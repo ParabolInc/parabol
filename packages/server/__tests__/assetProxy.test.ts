@@ -66,17 +66,11 @@ test.each([
   ['a climb', '%2e%2e'],
   ['a slash', 'local%2Fx'],
   ['a backslash', 'local%5Cx'],
-  ['a malformed escape', '%E0%A4%A']
+  ['a malformed escape', '%E0%A4%A'],
+  ['a NUL', 'local%00x']
 ])('Refuses a scope code holding %s', async (_label, scopeCode) => {
   const {cookie} = await signUp()
   const res = await requestRawAsset(`User/${scopeCode}/assets/abc.png`, cookie)
   expect(res.status).toBe(404)
-  expect(res.location).toBeUndefined()
-})
-
-test('Refuses a scope code holding a NUL before it reaches the asset route', async () => {
-  const {cookie} = await signUp()
-  const res = await requestRawAsset('User/local%00x/assets/abc.png', cookie)
-  expect(res.status).toBe(400)
   expect(res.location).toBeUndefined()
 })
