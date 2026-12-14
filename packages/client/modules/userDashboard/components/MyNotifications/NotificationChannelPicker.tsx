@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from 'react'
 import {Input} from '../../../../ui/Input/Input'
 import {RadioGroup} from '../../../../ui/RadioGroup/RadioGroup'
-import ConnectSlackPrompt from './ConnectSlackPrompt'
+import ConnectChatToolPrompt from './ConnectChatToolPrompt'
 import type {ChatChannelOption, ChatChannels} from './chatChannelOptions'
 import NotificationChannelPickerGroup from './NotificationChannelPickerGroup'
 import NotificationChannelPickerItem from './NotificationChannelPickerItem'
@@ -28,7 +28,7 @@ const NotificationChannelPicker = (props: Props) => {
     const pickedRow = list?.querySelector('[data-state=checked]')?.closest('label')
     if (list && pickedRow) list.scrollTop = pickedRow.offsetTop - list.offsetTop - 72
   }, [listedConnectionCount])
-  const {optionsByConnectionId, failuresByConnectionId, reload} = chatChannels
+  const {optionsByConnectionId, failuresByConnectionId, loginTools, reload} = chatChannels
   const optionsOf = (connectionId: string) => {
     const listedOptions = optionsByConnectionId[connectionId] ?? []
     const unlistedSavedOptions = savedOptions.filter(
@@ -44,7 +44,7 @@ const NotificationChannelPicker = (props: Props) => {
     <div>
       <h3 className='m-0 mb-2 font-semibold text-sm leading-5'>Posts to</h3>
       {connections.length === 0 ? (
-        <ConnectSlackPrompt teamId={connectTeamId} />
+        <ConnectChatToolPrompt teamId={connectTeamId} loginTool={loginTools[0]} />
       ) : (
         <>
           <Input
@@ -76,6 +76,9 @@ const NotificationChannelPicker = (props: Props) => {
                 options={optionsOf(connection.connectionId)}
                 showsName={connections.length > 1}
                 failure={failuresByConnectionId[connection.connectionId]}
+                loginTool={loginTools.find(
+                  ({definition}) => definition.service === connection.service
+                )}
                 onReload={reload}
               />
             ))}

@@ -1,5 +1,6 @@
 import IntegrationServiceId from '../../../../client/shared/gqlIds/IntegrationServiceId'
 import loadServiceRepoIntegrations from '../../../integrations/loadServiceRepoIntegrations'
+import {isNotifierService} from '../../../integrations/platform/notifierRegistry'
 import {
   getServerIntegration,
   type RegisteredServerIntegration
@@ -33,7 +34,7 @@ export const makeIntegrationServiceSource = (
   }
 }
 
-const TYPENAME_BY_SERVICE = {
+export const TYPENAME_BY_SERVICE = {
   azureDevOps: 'AzureDevOpsIntegrationService',
   clickup: 'ClickUpIntegrationService',
   gcal: 'GcalIntegrationService',
@@ -41,7 +42,10 @@ const TYPENAME_BY_SERVICE = {
   gitlab: 'GitLabIntegrationService',
   jira: 'JiraIntegrationService',
   jiraServer: 'JiraServerIntegrationService',
-  linear: 'LinearIntegrationService'
+  linear: 'LinearIntegrationService',
+  mattermost: 'MattermostIntegrationService',
+  msTeams: 'MSTeamsIntegrationService',
+  slack: 'SlackIntegrationService'
 } as const
 
 const IntegrationService: IntegrationServiceResolvers = {
@@ -51,8 +55,11 @@ const IntegrationService: IntegrationServiceResolvers = {
     getServerIntegration(service).isAvailable({dataLoader, teamId, userId}),
   isConnected: ({service, teamId, userId}, _args, {dataLoader}) =>
     getServerIntegration(service).isConnected({dataLoader, teamId, userId}),
+  // a chat tool's token posts as Parabol in a whole workspace, so it is only given out with the viewer's own notification settings
   auth: ({service, teamId, userId}, _args, {dataLoader}) =>
-    getServerIntegration(service).getAuthRow({dataLoader, teamId, userId}),
+    isNotifierService(service)
+      ? null
+      : getServerIntegration(service).getAuthRow({dataLoader, teamId, userId}),
   cloudProvider: ({service, teamId, userId}, _args, {dataLoader}) =>
     getServerIntegration(service).getGlobalProvider({dataLoader, teamId, userId}),
   sharedProviders: ({service, teamId, userId}, _args, {dataLoader}) =>

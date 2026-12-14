@@ -1,6 +1,6 @@
-import IntegrationProviderId from '../../client/shared/gqlIds/IntegrationProviderId'
 import {getNewDataLoader} from '../dataloader/getNewDataLoader'
 import generateUID from '../generateUID'
+import saveSlackLogin, {saveSlackProvider} from '../notifications/__tests__/saveSlackLogin'
 import {makeBrowserKeys} from '../notifications/__tests__/webPushTestKeys'
 import notificationEventWays, {
   isDeliverable,
@@ -9,6 +9,7 @@ import notificationEventWays, {
   notificationEvents
 } from '../notifications/notificationEventWays'
 import getKysely from '../postgres/getKysely'
+import {CipherId} from '../utils/CipherId'
 import {addOrg, addTeammate, createPatBearerToken, sendPublic, signUp} from './common'
 
 const SETTINGS_FIELDS = `
@@ -52,8 +53,9 @@ const SETTINGS_FIELDS = `
       connectionId
       name
       accountName
-      slackUserId
-      botAccessToken
+      accountId
+      directChannelId
+      accessToken
     }
   }
 `
@@ -75,7 +77,7 @@ const TEAMMATE_SETTINGS = `
             id
             notificationSettings {
               connections {
-                botAccessToken
+                accessToken
               }
             }
           }
@@ -88,10 +90,12 @@ const TEAMMATE_SETTINGS = `
 const SET_WAY = `
   mutation SetNotificationWay(
     $way: NotificationWayEnum!
-    $events: [NotificationEventEnum!]!
+    $events: [NotificationEventEnum!]
+    $event: NotificationEventEnum
+    $isOn: Boolean
     $teamId: ID
   ) {
-    setNotificationWay(way: $way, events: $events, teamId: $teamId) {
+    setNotificationWay(way: $way, events: $events, event: $event, isOn: $isOn, teamId: $teamId) {
       user {
         ${SETTINGS_FIELDS}
       }
@@ -119,9 +123,50 @@ const SET_CHANNEL = `
   }
 `
 
-const REMOVE_SLACK_AUTH = `
-  mutation RemoveSlackAuth($teamId: ID, $slackTeamId: ID) {
-    removeSlackAuth(teamId: $teamId, slackTeamId: $slackTeamId) {
+const UPDATE_INTEGRATION = `
+  mutation UpdateIntegration($integrationId: ID!) {
+    updateIntegration(integrationId: $integrationId, isDefault: true) {
+      user {
+        id
+      }
+    }
+  }
+`
+
+const TEAM_SERVICES = `
+  query TeamServices($teamId: ID!) {
+    viewer {
+      teamMember(teamId: $teamId) {
+        services {
+          service
+          isConnected
+          cloudProvider {
+            id
+          }
+          sharedProviders {
+            id
+          }
+          auth {
+            ... on TeamMemberIntegrationAuthOAuth2 {
+              accessToken
+            }
+          }
+          ... on NotifierIntegrationService {
+            notificationEvents
+            notificationChannel {
+              connectionId
+              channelId
+            }
+          }
+        }
+      }
+    }
+  }
+`
+
+const REMOVE_INTEGRATION = `
+  mutation RemoveIntegration($integrationId: ID!) {
+    removeIntegration(integrationId: $integrationId) {
       user {
         ${SETTINGS_FIELDS}
       }
@@ -187,8 +232,9 @@ interface NotificationSettings {
     connectionId: string
     name: string
     accountName: string | null
-    slackUserId: string | null
-    botAccessToken: string | null
+    accountId: string | null
+    directChannelId: string | null
+    accessToken: string | null
   }[]
 }
 
@@ -196,23 +242,21 @@ type Credentials = {cookie: string} | {bearerToken: string}
 
 const pg = getKysely()
 
-const connectSlack = async (userId: string, teamId: string, slackTeamId = `T${generateUID()}`) => {
-  await pg
-    .insertInto('SlackAuth')
-    .values({
-      id: generateUID(),
-      teamId,
-      userId,
-      botUserId: 'bot',
-      botAccessToken: `xoxb-${slackTeamId}`,
-      defaultTeamChannelId: 'C0GENERAL',
-      slackTeamId,
-      slackTeamName: 'Copper Slack',
-      slackUserId: 'U0VIEWER',
-      slackUserName: 'viewer'
-    })
-    .execute()
-  return slackTeamId
+/** Connects a Slack workspace through a provider of the organization's own, and gives the connection's id */
+const connectSlack = async (userId: string, orgId: string) => {
+  const slackTeamId = `T${generateUID()}`
+  const slackLoginId = await saveSlackLogin(userId, await saveSlackProvider(orgId), slackTeamId)
+  return {slackTeamId, connectionId: CipherId.toClient(slackLoginId, 'integration')}
+}
+
+/** Turns a webhook on for a user, and gives the connection's id */
+const turnOnWebhook = async (userId: string, providerId: number) => {
+  const login = await pg
+    .insertInto('Integration')
+    .values({userId, providerId, service: 'mattermost'})
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  return CipherId.toClient(login.id, 'integration')
 }
 
 const saveWebhookProvider = async (owner: {teamId: string} | {orgId: string}) => {
@@ -238,7 +282,7 @@ const readSettings = async (credentials: Credentials) => {
 
 const setWay = (
   credentials: Credentials,
-  variables: {way: string; events: string[]; teamId?: string}
+  variables: {way: string; events?: string[]; event?: string; isOn?: boolean; teamId?: string}
 ) => sendPublic({query: SET_WAY, variables, ...credentials})
 
 const setChannel = (
@@ -246,7 +290,7 @@ const setChannel = (
   variables: {
     teamId?: string
     orgId?: string
-    channel?: {service: string; connectionId: string; channelId?: string; channelName?: string}
+    channel?: {connectionId: string; channelId?: string; channelName?: string}
     hasNoChannel?: boolean
   }
 ) => sendPublic({query: SET_CHANNEL, variables, ...credentials})
@@ -305,7 +349,7 @@ const expectRefusal = (res: {errors?: unknown; data?: unknown}, code: string) =>
 
 test('the viewer reads their choices, teams, organizations and chat connections', async () => {
   const {userId, teamId, orgId, cookie} = await signUp()
-  const slackTeamId = await connectSlack(userId, teamId)
+  const {slackTeamId, connectionId} = await connectSlack(userId, orgId)
 
   const settings = await readSettings({cookie})
 
@@ -328,18 +372,19 @@ test('the viewer reads their choices, teams, organizations and chat connections'
   expect(settings.connections).toEqual([
     {
       service: 'slack',
-      connectionId: slackTeamId,
-      name: 'Copper Slack',
-      accountName: 'viewer',
-      slackUserId: 'U0VIEWER',
-      botAccessToken: `xoxb-${slackTeamId}`
+      connectionId,
+      name: 'Workspace',
+      accountName: 'tester',
+      accountId: slackTeamId,
+      directChannelId: `U-${userId}`,
+      accessToken: `xoxb-${slackTeamId}`
     }
   ])
 })
 
 test('a teammate cannot read the viewer’s settings or their Slack token', async () => {
-  const {userId, teamId} = await signUp()
-  const slackTeamId = await connectSlack(userId, teamId)
+  const {userId, teamId, orgId} = await signUp()
+  const {slackTeamId} = await connectSlack(userId, orgId)
   const teammate = await addTeammate(teamId)
 
   const res = await sendPublic({
@@ -395,6 +440,68 @@ test('a team’s own choice leaves the choices for all teams alone', async () =>
   expect(eventsWith(teamPreference!.events!, 'slack')).toEqual(defaultEventsWith('slack'))
 })
 
+test('one event goes off for a team, which follows all teams for the rest and for all of it once it is back on', async () => {
+  const {teamId, cookie} = await signUp()
+  const turnedOff = await setWay(
+    {cookie},
+    {way: 'slack', event: 'MEETING_STAGE_TIME_LIMIT_START', isOn: false, teamId}
+  )
+
+  expect(turnedOff.errors).toBeUndefined()
+  const [teamPreference] = turnedOff.data.setNotificationWay.user.notificationSettings
+    .teams as NotificationSettings['teams']
+  expect(eventsWith(teamPreference!.events!, 'slack')).toEqual(
+    defaultEventsWith('slack').filter((event) => event !== 'MEETING_STAGE_TIME_LIMIT_START')
+  )
+  await setWay({cookie}, {way: 'slack', events: ['meetingEnd']})
+  const followingAllTeams = await readSettings({cookie})
+  expect(eventsWith(followingAllTeams.teams[0]!.events!, 'slack')).toEqual(['meetingEnd'])
+
+  await setWay({cookie}, {way: 'slack', events: defaultEventsWith('slack')})
+  const turnedOn = await setWay(
+    {cookie},
+    {way: 'slack', event: 'MEETING_STAGE_TIME_LIMIT_START', isOn: true, teamId}
+  )
+  expect(turnedOn.data.setNotificationWay.user.notificationSettings.teams[0].events).toBeNull()
+  expectRefusal(
+    await setWay({cookie}, {way: 'slack', events: [], event: 'meetingEnd', isOn: true}),
+    'BAD_USER_INPUT'
+  )
+  expectRefusal(await setWay({cookie}, {way: 'slack', event: 'meetingEnd'}), 'BAD_USER_INPUT')
+})
+
+test('a team member sees where their chat tool posts for the team, and never its token', async () => {
+  const {userId, teamId, orgId, cookie} = await signUp()
+  const {slackTeamId, connectionId} = await connectSlack(userId, orgId)
+  const readSlackService = async () => {
+    const res = await sendPublic({query: TEAM_SERVICES, variables: {teamId}, cookie})
+    expect(res.errors).toBeUndefined()
+    expect(JSON.stringify(res.data)).not.toContain(`xoxb-${slackTeamId}`)
+    const services = res.data.viewer.teamMember.services as {service: string}[]
+    return services.find(({service}) => service === 'slack')
+  }
+
+  expect(await readSlackService()).toMatchObject({isConnected: false, notificationChannel: null})
+
+  await setChannel({cookie}, {teamId, channel: {connectionId, channelId: 'C0TEAM'}})
+  expect(await readSlackService()).toMatchObject({
+    isConnected: true,
+    auth: null,
+    notificationEvents: defaultEventsWith('slack'),
+    notificationChannel: {connectionId, channelId: 'C0TEAM'}
+  })
+})
+
+test('a chat tool’s login cannot be made the default or moved, since its channels say where it is used', async () => {
+  const {userId, orgId, cookie} = await signUp()
+  const {connectionId} = await connectSlack(userId, orgId)
+
+  expectRefusal(
+    await sendPublic({query: UPDATE_INTEGRATION, variables: {integrationId: connectionId}, cookie}),
+    'CONFLICT'
+  )
+})
+
 test('a way the server cannot deliver for an event is refused, and nothing changes', async () => {
   const {cookie} = await signUp()
 
@@ -427,8 +534,8 @@ test('choices for a team the viewer is not on are refused', async () => {
 
 test('a team posts to the channel the viewer chooses, then nowhere, then its organization’s default', async () => {
   const {userId, teamId, orgId, cookie} = await signUp()
-  const slackTeamId = await connectSlack(userId, teamId)
-  const teamChannel = {service: 'slack', connectionId: slackTeamId, channelId: 'C0TEAM'}
+  const {connectionId} = await connectSlack(userId, orgId)
+  const teamChannel = {connectionId, channelId: 'C0TEAM'}
 
   const chosen = await setChannel(
     {cookie},
@@ -440,8 +547,9 @@ test('a team posts to the channel the viewer chooses, then nowhere, then its org
     channels: [
       {
         id: expect.stringMatching(/^notificationChannel:\d+$/),
+        service: 'slack',
         ...teamChannel,
-        connectionName: 'Copper Slack',
+        connectionName: 'Workspace',
         channelName: 'team'
       }
     ]
@@ -453,7 +561,7 @@ test('a team posts to the channel the viewer chooses, then nowhere, then its org
     channels: []
   })
 
-  const defaultChannel = {service: 'slack', connectionId: slackTeamId, channelId: 'C0DEFAULT'}
+  const defaultChannel = {connectionId, channelId: 'C0DEFAULT'}
   await setChannel({cookie}, {orgId, channel: defaultChannel})
   const dataLoader = getNewDataLoader('notificationSettings.test')
   expect(await dataLoader.get('notificationChannelsByTeamId').load(teamId)).toEqual([])
@@ -463,7 +571,9 @@ test('a team posts to the channel the viewer chooses, then nowhere, then its org
   const settings = followingDefault.data.setNotificationChannel.user
     .notificationSettings as NotificationSettings
   expect(settings.teams[0]).toMatchObject({hasNoChannel: false, channels: []})
-  expect(settings.organizations).toEqual([{organization: {id: orgId}, channels: [defaultChannel]}])
+  expect(settings.organizations).toEqual([
+    {organization: {id: orgId}, channels: [{service: 'slack', ...defaultChannel}]}
+  ])
   const freshDataLoader = getNewDataLoader('notificationSettings.test')
   expect(await freshDataLoader.get('notificationChannelsByTeamId').load(teamId)).toMatchObject([
     {userId, service: 'slack', channelId: 'C0DEFAULT', isDefault: true}
@@ -471,114 +581,107 @@ test('a team posts to the channel the viewer chooses, then nowhere, then its org
   freshDataLoader.dispose()
 })
 
-test('a webhook set up for the team can be its channel, and one set up for another team cannot', async () => {
-  const {teamId, cookie} = await signUp()
+test('a webhook the viewer turned on for the team can be its channel, and one set up for another team cannot', async () => {
+  const {userId, teamId, cookie} = await signUp()
   const stranger = await signUp()
-  const teamWebhookId = IntegrationProviderId.join(await saveWebhookProvider({teamId}))
-  const strangerWebhookId = IntegrationProviderId.join(
-    await saveWebhookProvider({teamId: stranger.teamId})
-  )
+  const teamWebhookConnectionId = await turnOnWebhook(userId, await saveWebhookProvider({teamId}))
+  const strangerProviderId = await saveWebhookProvider({teamId: stranger.teamId})
+  const strangerTeamWebhookConnectionId = await turnOnWebhook(userId, strangerProviderId)
+  const strangerConnectionId = await turnOnWebhook(stranger.userId, strangerProviderId)
 
   const chosen = await setChannel(
     {cookie},
-    {teamId, channel: {service: 'mattermost', connectionId: teamWebhookId}}
+    {teamId, channel: {connectionId: teamWebhookConnectionId}}
   )
   expect(chosen.errors).toBeUndefined()
   expect(chosen.data.setNotificationChannel.user.notificationSettings.teams[0].channels).toEqual([
     expect.objectContaining({
       service: 'mattermost',
-      connectionId: teamWebhookId,
+      connectionId: teamWebhookConnectionId,
       connectionName: 'chat.example.com',
       channelId: null
     })
   ])
 
   expectRefusal(
-    await setChannel(
-      {cookie},
-      {teamId, channel: {service: 'mattermost', connectionId: strangerWebhookId}}
-    ),
+    await setChannel({cookie}, {teamId, channel: {connectionId: strangerTeamWebhookConnectionId}}),
+    'FORBIDDEN'
+  )
+  expectRefusal(
+    await setChannel({cookie}, {teamId, channel: {connectionId: strangerConnectionId}}),
     'FORBIDDEN'
   )
 })
 
-test('disconnecting a Slack workspace removes it from every team and forgets the channels chosen in it', async () => {
+test('disconnecting a Slack workspace forgets every channel chosen in it and leaves the viewer’s other workspace alone', async () => {
   const {userId, teamId, orgId, cookie} = await signUp()
-  const {teamId: otherTeamId} = await addOrg(cookie)
-  const slackTeamId = await connectSlack(userId, teamId)
-  await connectSlack(userId, otherTeamId, slackTeamId)
-  const {teamId: keptTeamId} = await addOrg(cookie)
-  const keptSlackTeamId = await connectSlack(userId, keptTeamId)
-  const channel = {service: 'slack', connectionId: slackTeamId}
-  expect(
-    (await setChannel({cookie}, {teamId, channel: {...channel, channelId: 'C0TEAM'}})).errors
-  ).toBeUndefined()
-  expect(
-    (await setChannel({cookie}, {orgId, channel: {...channel, channelId: 'C0DEFAULT'}})).errors
-  ).toBeUndefined()
+  const {connectionId} = await connectSlack(userId, orgId)
+  const keptOrg = await addOrg(cookie)
+  const kept = await connectSlack(userId, keptOrg.orgId)
+  const chosenChannels = [
+    {teamId, channel: {connectionId, channelId: 'C0TEAM'}},
+    {orgId, channel: {connectionId, channelId: 'C0DEFAULT'}},
+    {teamId: keptOrg.teamId, channel: {connectionId: kept.connectionId, channelId: 'C0KEPT'}}
+  ]
+  for (const chosenChannel of chosenChannels) {
+    expect((await setChannel({cookie}, chosenChannel)).errors).toBeUndefined()
+  }
 
-  const res = await sendPublic({query: REMOVE_SLACK_AUTH, variables: {slackTeamId}, cookie})
+  const res = await sendPublic({
+    query: REMOVE_INTEGRATION,
+    variables: {integrationId: connectionId},
+    cookie
+  })
 
   expect(res.errors).toBeUndefined()
-  const settings = res.data.removeSlackAuth.user.notificationSettings as NotificationSettings
-  expect(settings.connections).toMatchObject([{connectionId: keptSlackTeamId}])
-  expect(settings.teams.flatMap(({channels}) => channels)).toEqual([])
+  const settings = res.data.removeIntegration.user.notificationSettings as NotificationSettings
+  expect(settings.connections).toMatchObject([{connectionId: kept.connectionId}])
+  expect(settings.teams.flatMap(({channels}) => channels)).toMatchObject([
+    {connectionId: kept.connectionId, channelId: 'C0KEPT'}
+  ])
   expect(settings.organizations).toContainEqual({organization: {id: orgId}, channels: []})
-  const slackAuths = await pg
-    .selectFrom('SlackAuth')
-    .select(['teamId', 'isActive', 'botAccessToken'])
+  const slackLogins = await pg
+    .selectFrom('Integration')
+    .select(['providerUserId', 'isActive', 'accessToken'])
     .where('userId', '=', userId)
+    .where('service', '=', 'slack')
+    .orderBy('id')
     .execute()
-  expect(slackAuths).toHaveLength(3)
-  expect(slackAuths).toEqual(
-    expect.arrayContaining([
-      {teamId, isActive: false, botAccessToken: null},
-      {teamId: otherTeamId, isActive: false, botAccessToken: null},
-      {teamId: keptTeamId, isActive: true, botAccessToken: `xoxb-${keptSlackTeamId}`}
-    ])
-  )
+  expect(slackLogins).toMatchObject([
+    {isActive: false, accessToken: null},
+    {providerUserId: kept.slackTeamId, isActive: true, accessToken: `xoxb-${kept.slackTeamId}`}
+  ])
 })
 
-test('disconnecting a Slack workspace the viewer never connected, or naming a team too, is refused', async () => {
-  const {teamId, cookie} = await signUp()
+test('disconnecting a Slack workspace someone else connected is refused', async () => {
+  const {cookie} = await signUp()
   const stranger = await signUp()
-  const strangerSlackTeamId = await connectSlack(stranger.userId, stranger.teamId)
+  const strangerSlack = await connectSlack(stranger.userId, stranger.orgId)
 
   expectRefusal(
     await sendPublic({
-      query: REMOVE_SLACK_AUTH,
-      variables: {slackTeamId: strangerSlackTeamId},
+      query: REMOVE_INTEGRATION,
+      variables: {integrationId: strangerSlack.connectionId},
       cookie
     }),
-    'NOT_FOUND'
-  )
-  expectRefusal(
-    await sendPublic({
-      query: REMOVE_SLACK_AUTH,
-      variables: {teamId, slackTeamId: strangerSlackTeamId},
-      cookie
-    }),
-    'BAD_USER_INPUT'
+    'FORBIDDEN'
   )
   const strangerSettings = await readSettings({cookie: stranger.cookie})
-  expect(strangerSettings.connections).toMatchObject([{connectionId: strangerSlackTeamId}])
+  expect(strangerSettings.connections).toMatchObject([{connectionId: strangerSlack.connectionId}])
 })
 
 test('someone else’s Slack workspace, another organization and a missing place are refused', async () => {
   const {teamId, orgId, cookie} = await signUp()
   const stranger = await signUp()
-  const strangerSlackTeamId = await connectSlack(stranger.userId, stranger.teamId)
-  const strangerChannel = {service: 'slack', connectionId: strangerSlackTeamId, channelId: 'C0X'}
+  const strangerSlack = await connectSlack(stranger.userId, stranger.orgId)
+  const strangerChannel = {connectionId: strangerSlack.connectionId, channelId: 'C0X'}
 
   expectRefusal(await setChannel({cookie}, {teamId, channel: strangerChannel}), 'FORBIDDEN')
   expectRefusal(await setChannel({cookie}, {orgId: stranger.orgId}), 'FORBIDDEN')
   expectRefusal(await setChannel({cookie}, {teamId: stranger.teamId}), 'FORBIDDEN')
   expectRefusal(await setChannel({cookie}, {teamId, orgId}), 'FORBIDDEN')
   expectRefusal(await setChannel({cookie}, {orgId, hasNoChannel: true}), 'BAD_USER_INPUT')
-  expectRefusal(
-    await setChannel({cookie}, {teamId, channel: {service: 'email', connectionId: 'x'}}),
-    'BAD_USER_INPUT'
-  )
+  expectRefusal(await setChannel({cookie}, {teamId, channel: {connectionId: 'x'}}), 'FORBIDDEN')
 
   const settings = await readSettings({cookie})
   expect(settings.teams[0]).toMatchObject({hasNoChannel: false, channels: []})
@@ -685,8 +788,8 @@ test('a push address that is not a push service is refused', async () => {
 })
 
 test('a personal access token with every scope cannot read the settings, their Slack token, or change them', async () => {
-  const {userId, teamId, cookie} = await signUp()
-  const slackTeamId = await connectSlack(userId, teamId)
+  const {userId, orgId, cookie} = await signUp()
+  const {slackTeamId} = await connectSlack(userId, orgId)
   const bearerToken = await createPatBearerToken(
     cookie,
     ['USERS_READ', 'USERS_WRITE', 'TEAMS_READ', 'TEAMS_WRITE', 'ORGS_READ', 'ORGS_WRITE'],

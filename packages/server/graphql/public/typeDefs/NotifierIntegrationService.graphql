@@ -1,0 +1,17 @@
+"""
+A chat tool that posts a team's meeting events, for one of the viewer's teams
+"""
+interface NotifierIntegrationService {
+  id: ID!
+  service: IntegrationProviderServiceEnum!
+
+  """
+  Where this service posts for the team on the viewer's behalf: the team's own channel, else its organization's default. Null when it posts nowhere for the team
+  """
+  notificationChannel: NotificationChannel
+
+  """
+  The events the viewer gets from this team through this service
+  """
+  notificationEvents: [NotificationEventEnum!]!
+}

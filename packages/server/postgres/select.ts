@@ -52,7 +52,7 @@ export const selectDiscussion = () => {
   return getKysely().selectFrom('Discussion').selectAll()
 }
 
-type TeamMemberIntegrationAuthByService = {
+type IntegrationServiceMeta = {
   [S in Integrationproviderserviceenum]: {
     service: S
     meta: S extends keyof IntegrationAuthMetaByService ? IntegrationAuthMetaByService[S] : null
@@ -76,6 +76,32 @@ export const selectIntegration = () => {
       'scopes',
       'expiredAt'
     ])
+}
+
+/** A login with what it signs in with, for code that already knows which login to use, as a chat tool's channel does */
+export const selectIntegrationAuth = () => {
+  return getKysely()
+    .selectFrom('Integration')
+    .select([
+      'id',
+      'createdAt',
+      'updatedAt',
+      'userId',
+      'providerId',
+      'service',
+      'providerUserId',
+      'accountName',
+      'isDefault',
+      'isActive',
+      'accessToken',
+      'refreshToken',
+      'accessTokenSecret',
+      'scopes',
+      'expiresAt',
+      'expiredAt',
+      'meta'
+    ])
+    .$narrowType<IntegrationServiceMeta>()
 }
 
 /** The login each user works with on each team: the one they assigned to the team, else to its organization, else their default.
@@ -153,7 +179,7 @@ export const selectTeamMemberIntegrationAuth = (
         .as('TeamMemberIntegrationAuth')
     )
     .selectAll()
-    .$narrowType<TeamMemberIntegrationAuthByService>()
+    .$narrowType<IntegrationServiceMeta>()
 }
 
 export const selectAtlassianAuth = (teamIds: readonly string[], userIds: readonly string[]) => {
@@ -370,11 +396,6 @@ export const selectMeetingSettings = () => {
 }
 export const selectAgendaItems = () => getKysely().selectFrom('AgendaItem').selectAll()
 
-export const selectSlackAuths = () => getKysely().selectFrom('SlackAuth').selectAll()
-
-export const selectSlackNotifications = () =>
-  getKysely().selectFrom('SlackNotification').selectAll()
-
 export const selectNotificationPreferences = () =>
   getKysely()
     .selectFrom('NotificationPreference')
@@ -391,7 +412,7 @@ export const selectNotificationChannels = () =>
       'NotificationChannel.orgId',
       'NotificationChannel.teamId',
       'NotificationChannel.service',
-      'NotificationChannel.connectionId',
+      'NotificationChannel.integrationId',
       'NotificationChannel.channelId',
       'NotificationChannel.directChannelId',
       'NotificationChannel.channelName'

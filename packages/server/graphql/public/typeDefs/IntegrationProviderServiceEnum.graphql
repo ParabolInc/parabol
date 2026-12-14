@@ -61,4 +61,9 @@ enum IntegrationProviderServiceEnum {
   ClickUp
   """
   clickup
+
+  """
+  Slack
+  """
+  slack
 }

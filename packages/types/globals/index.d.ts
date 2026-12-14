@@ -53,7 +53,6 @@ interface Window {
     mattermostWebhookIntegrationDisabled: boolean | undefined
     msTeamsWebhookIntegrationDisabled: boolean | undefined
     publicPath: string
-    slack: string
     stripe: string
     oauth2Redirect: string
     hasOpenAI: boolean

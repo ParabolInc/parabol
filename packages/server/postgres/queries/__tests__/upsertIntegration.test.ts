@@ -46,6 +46,7 @@ const connect = (login: Partial<Login> = {}) =>
       userId,
       provider: globalProvider,
       teamId,
+      isUsedWhereConnected: false,
       providerUserId: 'account1',
       meta: null,
       tokens: {accessToken: 'token', refreshToken: 'refresh', scopes: 'read'},
@@ -324,20 +325,27 @@ test('a removed login that is connected again is only used where it was connecte
   expect(await readPlaces(removedIntegrationId)).toEqual([{orgId: null, teamId}])
 })
 
-test.each(['gmeet', 'zoom'] as const)(
-  'a %s login is used on the team it was connected from, never everywhere',
+test.each(['gmeet', 'zoom', 'slack'] as const)(
+  'a %s login, which only works where it is put to use, is used on the team it was connected from, never everywhere',
   async (service) => {
-    const integrationId = await connect({provider: {...globalProvider, service}})
+    const integrationId = await connect({
+      provider: {...globalProvider, service},
+      isUsedWhereConnected: true
+    })
 
     expect(await readLogin(integrationId)).toMatchObject({isDefault: false, isActive: true})
     expect(await readPlaces(integrationId)).toEqual([{orgId: null, teamId}])
   }
 )
 
-test.each(['gmeet', 'zoom'] as const)(
+test.each(['gmeet', 'zoom', 'slack'] as const)(
   'a %s login connected from the user’s own settings is used nowhere until they choose',
   async (service) => {
-    const integrationId = await connect({provider: {...globalProvider, service}, teamId: null})
+    const integrationId = await connect({
+      provider: {...globalProvider, service},
+      teamId: null,
+      isUsedWhereConnected: true
+    })
 
     expect(await readLogin(integrationId)).toMatchObject({isDefault: false, isActive: true})
     expect(await readPlaces(integrationId)).toEqual([])

@@ -30,8 +30,7 @@ jest.mock('../../../../postgres/getKysely', () => {
   return {__esModule: true, default: () => kysely}
 })
 jest.mock('../../../../utils/publish', () => ({__esModule: true, default: jest.fn()}))
-jest.mock('../../../mutations/helpers/notifications/MattermostNotifier', () => ({}))
-jest.mock('../../../mutations/helpers/notifications/MSTeamsNotifier', () => ({}))
+jest.mock('../../../mutations/helpers/notifications/IntegrationNotifier', () => ({}))
 
 const teamId = 'team1'
 const context = {

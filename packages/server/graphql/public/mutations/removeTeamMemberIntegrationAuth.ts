@@ -32,8 +32,7 @@ const removeTeamMemberIntegrationAuth: MutationResolvers['removeTeamMemberIntegr
           .deleteFrom('NotificationChannel')
           .where('userId', '=', viewerId)
           .where('teamId', '=', teamId)
-          .where('connectionId', '=', String(auth.providerId))
-          .where('service', 'in', ['mattermost', 'msTeams'])
+          .where('integrationId', '=', auth.id)
           .execute()
         dataLoader.get('notificationChannelsByTeamId').clear(teamId)
       } else {

@@ -1,5 +1,5 @@
-import type {SlackChannelsFailure} from '../../../../utils/fetchSlackChannels'
-import type {ChatChannelOption} from './chatChannelOptions'
+import type {ChatChannelsFailure} from '../../../../integrations/platform/ClientIntegrationDefinition'
+import {type ChatChannelOption, type ChatLoginTool, isWebhookService} from './chatChannelOptions'
 import NotificationChannelFailure from './NotificationChannelFailure'
 import NotificationChannelPickerItem from './NotificationChannelPickerItem'
 import NotificationWayIcon from './NotificationWayIcon'
@@ -9,17 +9,18 @@ interface Props {
   connection: ChatConnection
   options: readonly ChatChannelOption[]
   showsName: boolean
-  failure: SlackChannelsFailure | undefined
+  failure: ChatChannelsFailure | undefined
+  loginTool: ChatLoginTool | undefined
   onReload: () => void
 }
 
 const NotificationChannelPickerGroup = (props: Props) => {
-  const {connection, options, showsName, failure, onReload} = props
+  const {connection, options, showsName, failure, loginTool, onReload} = props
   return (
     <>
-      {showsName && connection.service === 'slack' && (
+      {showsName && !isWebhookService(connection.service) && (
         <div className='flex items-center gap-1.5 px-2 pt-3 pb-1 font-semibold text-[13px] text-fg-secondary'>
-          <NotificationWayIcon way='slack' isOn className='text-[14px]' />
+          <NotificationWayIcon way={connection.service} isOn className='text-[14px]' />
           {connection.name}
         </div>
       )}
@@ -27,12 +28,13 @@ const NotificationChannelPickerGroup = (props: Props) => {
         <NotificationChannelFailure
           workspaceName={connection.name}
           failure={failure}
+          loginTool={loginTool}
           onReload={onReload}
         />
       )}
       {options.map((option) => (
         <NotificationChannelPickerItem key={option.key} value={option.key}>
-          {option.service !== 'slack' && (
+          {isWebhookService(option.service) && (
             <NotificationWayIcon
               way={option.service}
               isOn

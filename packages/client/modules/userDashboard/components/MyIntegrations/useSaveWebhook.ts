@@ -5,6 +5,7 @@ import useMutationProps from '../../../../hooks/useMutationProps'
 import AddIntegrationMutation from '../../../../mutations/AddIntegrationMutation'
 import AddIntegrationProviderMutation from '../../../../mutations/AddIntegrationProviderMutation'
 import UpdateIntegrationProviderMutation from '../../../../mutations/UpdateIntegrationProviderMutation'
+import type {NotifierService} from '../../../../shared/integrations/IntegrationMeta'
 import getMutationError from '../../../../utils/relay/getMutationError'
 
 interface WebhookChange {
@@ -16,7 +17,7 @@ interface WebhookChange {
 }
 
 /** Adds a team's webhook and turns it on for the viewer, or changes where one posts */
-const useSaveWebhook = (service: 'mattermost' | 'msTeams') => {
+const useSaveWebhook = (service: NotifierService) => {
   const atmosphere = useAtmosphere()
   const {submitting, submitMutation, onError, onCompleted, error} = useMutationProps({
     errorDisplay: 'inline'

@@ -10,6 +10,8 @@ interface IntegrationLogin {
   >
   /** The team the user connected from, null when they connected from their own settings. A webhook is only ever turned on for this team */
   teamId: string | null
+  /** true for a login that can never be a default because it only works where it is put to use, as a chat tool's does */
+  isUsedWhereConnected: boolean
   providerUserId: string | null
   /** Kept as it was when the provider gives none this time */
   accountName?: string | null
@@ -23,17 +25,22 @@ interface IntegrationLogin {
   }
 }
 
-// A call's transcript is matched to a meeting by time alone, so these are never a default on their own:
-// they go to work on the team they were connected from, or nowhere until the user chooses
-const SERVICES_USED_WHERE_CONNECTED: ReadonlySet<string> = new Set(['gmeet', 'zoom'])
-
 /**
  * Saves a login once per user and provider account. A user's first login for a service becomes their default,
  * which works on every team. Any other login is put to use where it was connected: the provider's own team or
  * organization, else the team the user connected from. An expired login that is connected again gets its places back
  */
 const upsertIntegration = async (trx: Transaction<DB>, login: IntegrationLogin) => {
-  const {userId, provider, teamId, providerUserId, accountName, meta, tokens} = login
+  const {
+    userId,
+    provider,
+    teamId,
+    isUsedWhereConnected,
+    providerUserId,
+    accountName,
+    meta,
+    tokens
+  } = login
   const {id: providerId, service, scope, authStrategy} = provider
   const isWebhook = authStrategy === 'webhook' || authStrategy === 'sharedSecret'
   // a login saved before its account id was recorded can only be this account
@@ -57,8 +64,7 @@ const upsertIntegration = async (trx: Transaction<DB>, login: IntegrationLogin) 
     .where('isDefault', '=', true)
     .$if(!!savedIntegration, (qb) => qb.where('id', '!=', savedIntegration!.id))
     .executeTakeFirst()
-  const canBeDefault =
-    scope === 'global' && !isWebhook && !SERVICES_USED_WHERE_CONNECTED.has(service) && !otherDefault
+  const canBeDefault = scope === 'global' && !isWebhook && !isUsedWhereConnected && !otherDefault
   // a login the user removed starts over, while one that is connected or expired keeps the role it had
   const hasRole = savedIntegration && (savedIntegration.isActive || savedIntegration.expiredAt)
   const isDefault = hasRole ? savedIntegration.isDefault && canBeDefault : canBeDefault

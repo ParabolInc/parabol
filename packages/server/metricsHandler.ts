@@ -3,6 +3,7 @@ import {createHistogram, usePrometheus} from '@graphql-yoga/plugin-prometheus'
 import {Counter, collectDefaultMetrics, Gauge, Histogram, Registry} from 'prom-client'
 import {FIRST_FILL_PRIORITY} from '../embedder/getEmbedderJobPriority'
 import {activeClients} from './activeClients'
+import chatNotificationsSent from './notifications/chatNotificationsSent'
 import getKysely from './postgres/getKysely'
 import type {Embeddingsjobstateenum} from './postgres/types/pg'
 import {Logger} from './utils/Logger'
@@ -245,12 +246,7 @@ export const clientNavigationSuspendedQueries = new Histogram({
 
 register.registerMetric(vendorRequestDuration)
 
-export const chatNotificationsSent = new Counter({
-  name: 'parabol_chat_notifications_sent_total',
-  help: 'Notifications delivered to Slack, Mattermost or Microsoft Teams, by service and event',
-  labelNames: ['service', 'event'] as const,
-  registers: [register]
-})
+register.registerMetric(chatNotificationsSent)
 
 const EMBEDDER_JOB_STATES = [
   'queued',

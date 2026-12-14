@@ -7,7 +7,6 @@ import {
   selectNewMeetings,
   selectOrganizations,
   selectRetroReflections,
-  selectSlackAuths,
   selectSuggestedAction,
   selectSupportMessages,
   selectTasks,
@@ -288,10 +287,6 @@ export const agendaItemsByMeetingId = foreignKeyLoaderMaker(
     return selectAgendaItems().where('meetingId', 'in', meetingIds).orderBy('sortOrder').execute()
   }
 )
-
-export const slackAuthByUserId = foreignKeyLoaderMaker('slackAuths', 'userId', async (userIds) => {
-  return selectSlackAuths().where('userId', 'in', userIds).execute()
-})
 
 export const commentsByDiscussionId = foreignKeyLoaderMaker(
   'comments',

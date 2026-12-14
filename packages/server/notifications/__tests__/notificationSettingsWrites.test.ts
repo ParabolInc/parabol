@@ -11,6 +11,7 @@ import notificationEventWays, {
 import replaceNotificationChannels from '../replaceNotificationChannels'
 import setNotificationWayForEvents from '../setNotificationWayForEvents'
 import setTeamFollowsAllTeams from '../setTeamFollowsAllTeams'
+import saveSlackLogin, {saveSlackProvider} from './saveSlackLogin'
 
 const mockPublishNotification = jest.fn()
 jest.mock('../../graphql/public/mutations/helpers/publishNotification', () => ({
@@ -60,9 +61,10 @@ const slackDefaultEvents = notificationEvents.filter((event) =>
   (notificationEventWays[event].defaultWays as readonly string[]).includes('slack')
 )
 
+let slackLoginId: number
 const slackChannel = (channelId: string) => ({
   service: 'slack' as const,
-  connectionId: 'T0WORKSPACE',
+  integrationId: slackLoginId,
   channelId,
   channelName: channelId.toLowerCase()
 })
@@ -96,6 +98,7 @@ beforeAll(async () => {
       )
     )
     .execute()
+  slackLoginId = await saveSlackLogin(userId, await saveSlackProvider(orgId))
 })
 
 afterEach(async () => {

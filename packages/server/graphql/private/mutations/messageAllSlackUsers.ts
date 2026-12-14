@@ -1,5 +1,5 @@
 import {GraphQLError} from 'graphql'
-import {selectSlackAuths} from '../../../postgres/select'
+import getKysely from '../../../postgres/getKysely'
 import SlackServerManager from '../../../utils/SlackServerManager'
 import type {MutationResolvers} from '../resolverTypes'
 
@@ -13,26 +13,25 @@ const messageAllSlackUsers: MutationResolvers['messageAllSlackUsers'] = async (
   {message}
 ) => {
   // RESOLUTION
-  const allSlackAuths = await selectSlackAuths()
-    .leftJoin('NotificationChannel', (join) =>
-      join
-        .onRef('NotificationChannel.userId', '=', 'SlackAuth.userId')
-        .onRef('NotificationChannel.teamId', '=', 'SlackAuth.teamId')
-        .on('NotificationChannel.service', '=', 'slack')
-    )
-    .select('NotificationChannel.channelId as teamChannelId')
-    .where('isActive', '=', true)
+  const slackChannels = await getKysely()
+    .selectFrom('NotificationChannel')
+    .innerJoin('Integration', 'Integration.id', 'NotificationChannel.integrationId')
+    .select(['Integration.userId', 'Integration.accessToken', 'NotificationChannel.channelId'])
+    .where('Integration.service', '=', 'slack')
+    .where('Integration.isActive', '=', true)
+    .where('NotificationChannel.teamId', 'is not', null)
+    .where('NotificationChannel.channelId', 'is not', null)
     .execute()
-  if (!allSlackAuths.length) {
+  if (!slackChannels.length) {
     throw new GraphQLError('No authorised Slack users', {extensions: {code: 'CONFLICT'}})
   }
 
   const messagedUserIds = new Set<string>()
   const messagedTeamChannelIds = new Set<string>()
   const errors = [] as MessageSlackUserError[]
-  for (const slackAuth of allSlackAuths) {
-    const {botAccessToken, userId} = slackAuth
-    const teamChannelId = slackAuth.teamChannelId ?? slackAuth.defaultTeamChannelId
+  for (const slackChannel of slackChannels) {
+    const {accessToken: botAccessToken, userId} = slackChannel
+    const teamChannelId = slackChannel.channelId!
     if (!botAccessToken) {
       errors.push({
         userId,

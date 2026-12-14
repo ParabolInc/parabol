@@ -1,11 +1,12 @@
 import {GraphQLError} from 'graphql'
+import {makeSection} from '../../../integrations/slack/makeSlackBlocks'
+import {isSlackAuth} from '../../../integrations/slack/SlackNotifier'
 import getPg from '../../../postgres/getPg'
 import {getUserByEmail} from '../../../postgres/queries/getUsersByEmails'
 import {toEpochSeconds} from '../../../utils/epochTime'
 import SlackServerManager from '../../../utils/SlackServerManager'
 import type {DataLoaderWorker} from '../../graphql'
 import isValid from '../../isValid'
-import {makeSection} from '../../mutations/helpers/notifications/makeSlackBlocks'
 import type {QueryResolvers} from '../resolverTypes'
 import authCountByDomain from './helpers/authCountByDomain'
 
@@ -90,10 +91,10 @@ const dailyPulse: QueryResolvers['dailyPulse'] = async (
   const user = await getUserByEmail(email)
   if (!user) throw new GraphQLError('User not found', {extensions: {code: 'NOT_FOUND'}})
   const {id: userId} = user
-  const slackAuths = await dataLoader.get('slackAuthByUserId').load(userId)
-  const slackAuth = slackAuths.find((auth) => auth.isActive && auth.botAccessToken)
+  const integrationAuths = await dataLoader.get('integrationAuthsByUserId').load(userId)
+  const slackAuth = integrationAuths.find(isSlackAuth)
   if (!slackAuth) throw new GraphQLError('No Slack Auth Found!', {extensions: {code: 'NOT_FOUND'}})
-  const {botAccessToken} = slackAuth
+  const {accessToken: botAccessToken} = slackAuth
   const [rawSignups, rawLogins] = await Promise.all([
     authCountByDomain(after, true, 'createdAt'),
     authCountByDomain(after, true, 'lastSeenAt')

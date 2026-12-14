@@ -170,13 +170,6 @@ const permissionMap: PermissionMap<Resolvers> = {
       'args.templateId',
       'meetingTemplates'
     ),
-    addSlackAuth: and(
-      isAuthenticated,
-      or(
-        isNull<'Mutation.addSlackAuth'>('args.teamId'),
-        isTeamMember<'Mutation.addSlackAuth'>('args.teamId')
-      )
-    ),
     addTeam: and(
       isViewerOnOrg<'Mutation.addTeam'>('args.newTeam.orgId'),
       rateLimit({perMinute: 15, perHour: 50})
@@ -428,13 +421,6 @@ const permissionMap: PermissionMap<Resolvers> = {
       isUser<'Mutation.removeReflection'>('args.reflectionId', 'retroReflections', 'creatorId'),
       isTeamMemberOfMeeting<'Mutation.removeReflection'>('args.reflectionId', 'retroReflections')
     ),
-    removeSlackAuth: and(
-      isAuthenticated,
-      or(
-        isNull<'Mutation.removeSlackAuth'>('args.teamId'),
-        isTeamMember<'Mutation.removeSlackAuth'>('args.teamId')
-      )
-    ),
     removeTeamHealthTemplateQuestion: isTeamMember<'Mutation.removeTeamHealthTemplateQuestion'>(
       'args.templateId',
       'meetingTemplates'
@@ -525,7 +511,6 @@ const permissionMap: PermissionMap<Resolvers> = {
     setOrgUserRole: or(isSuperUser, isViewerBillingLeader<'Mutation.setOrgUserRole'>('args.orgId')),
     setPhaseFocus: isMeetingFacilitator<'Mutation.setPhaseFocus'>('args.meetingId'),
     setPokerSpectate: isMeetingMember<'Mutation.setPokerSpectate'>('args.meetingId'),
-    setSlackNotification: isTeamMember<'Mutation.setSlackNotification'>('args.teamId'),
     setStageTimer: isMeetingFacilitator<'Mutation.setStageTimer'>('args.meetingId'),
     setTaskEstimate: and(
       isTeamMember<'Mutation.setTaskEstimate'>('args.taskEstimate.taskId', 'tasks'),

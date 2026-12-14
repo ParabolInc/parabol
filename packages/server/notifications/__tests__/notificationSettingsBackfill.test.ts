@@ -1,15 +1,19 @@
 import {sql} from 'kysely'
 import {getNewDataLoader} from '../../dataloader/getNewDataLoader'
 import generateUID from '../../generateUID'
+import {SlackServerIntegration} from '../../integrations/slack/SlackServerIntegration'
 import getKysely from '../../postgres/getKysely'
 import {backfillNotificationSettings} from '../../postgres/migrations/2026-12-11T03:00:00.000Z_addNotificationSettings'
-import loadSlackPostChannels from '../loadSlackPostChannels'
-import loadWebhookProviders from '../loadWebhookProviders'
+import {
+  backfillSlackLogins,
+  backfillWebhookLogins
+} from '../../postgres/migrations/2026-12-14T20:00:01.000Z_moveSlackToIntegrations'
+import loadNotifyTargets from '../loadNotifyTargets'
 
 /*
-  Proves that moving notification settings to NotificationPreference and NotificationChannel changes nothing
-  anyone receives. It saves settings the way they were kept before, works out what the old rules delivered,
-  runs the migration's backfill and compares what the new loaders deliver
+  Proves that moving notification settings to NotificationPreference and NotificationChannel, and each Slack
+  workspace to a login, changes nothing anyone receives. It saves settings the way they were kept before,
+  works out what the old rules delivered, runs both migrations' backfills and compares what the new loader delivers
 */
 const pg = getKysely()
 const uid = generateUID()
@@ -58,7 +62,9 @@ type ChatEvent = (typeof CHAT_EVENTS)[number]
 const WEBHOOK_SENT_EVENTS = CHAT_EVENTS.filter((event) => event !== 'STANDUP_RESPONSE_SUBMITTED')
 
 const slackUserIdOf = (userId: string) => `U-${userId}`
-const providerIds = {mattermost: 0, msTeams: 0, mattermostWithoutSettings: 0}
+const providerIds = {slack: 0, mattermost: 0, msTeams: 0, mattermostWithoutSettings: 0}
+const {getDirectChannelId: getSlackDirectChannelId} = new SlackServerIntegration().capabilities
+  .notify
 
 const connectSlack = async (
   userId: string,
@@ -246,15 +252,19 @@ const readNewDeliveries = async () => {
   ) => (await dataLoader.get('notificationWays').load({userId, teamId, event})).includes(way)
   for (const teamId of everyTeamId) {
     for (const event of CHAT_EVENTS) {
-      const slackPostChannels = await loadSlackPostChannels(dataLoader, teamId, event)
-      deliveries[`slack ${teamId} ${event}`] = slackPostChannels
-        .map(({channelId}) => channelId)
-        .sort()
+      const slackTargets = await loadNotifyTargets(
+        {dataLoader, teamId, event},
+        'slack',
+        getSlackDirectChannelId
+      )
+      deliveries[`slack ${teamId} ${event}`] = slackTargets.map(({channelId}) => channelId).sort()
     }
     for (const event of WEBHOOK_SENT_EVENTS) {
       for (const service of ['mattermost', 'msTeams'] as const) {
-        const providers = await loadWebhookProviders(dataLoader, teamId, service, event)
-        deliveries[`${service} ${teamId} ${event}`] = providers.map(({id}) => id).sort()
+        const webhookTargets = await loadNotifyTargets({dataLoader, teamId, event}, service)
+        deliveries[`${service} ${teamId} ${event}`] = webhookTargets
+          .map(({provider}) => provider.id)
+          .sort()
       }
     }
     const teamMembers = await pg
@@ -396,6 +406,21 @@ beforeAll(async () => {
     false
   )
 
+  // the migration's own provider waits for credentials from the environment, so the logins here get one that works
+  const slackProvider = await pg
+    .insertInto('IntegrationProvider')
+    .values({
+      service: 'slack',
+      authStrategy: 'oauth2',
+      scope: 'org',
+      orgId,
+      clientId: 'clientId',
+      clientSecret: 'clientSecret',
+      serverBaseUrl: 'https://slack.com'
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  providerIds.slack = slackProvider.id
   providerIds.mattermost = await saveWebhookProvider(teamIds.slackAndWebhook, 'mattermost')
   providerIds.msTeams = await saveWebhookProvider(teamIds.msTeams, 'msTeams')
   providerIds.mattermostWithoutSettings = await saveWebhookProvider(
@@ -444,6 +469,8 @@ test('every delivery is the same after the settings move to the new store', asyn
   const oldDeliveries = await readOldDeliveries()
 
   await backfillNotificationSettings(pg, everyUserId)
+  await backfillSlackLogins(pg, providerIds.slack, everyUserId)
+  await backfillWebhookLogins(pg, everyUserId)
   const newDeliveries = await readNewDeliveries()
 
   // the one thing the new store cannot hold: a second channel on one team, which follows the team's usual channel
@@ -484,4 +511,51 @@ test('the old settings in this test deliver what each case is meant to cover', a
   expect(oldDeliveries[`page email ${userIds.noPageEmail}`]).toBe(false)
   expect(oldDeliveries[`team health dm ${differs} ${userIds.mixed}`]).toBe(false)
   expect(oldDeliveries[`team health dm ${msTeams} ${userIds.allOn}`]).toBe(true)
+})
+
+test('each workspace a user connected is one login that keeps the teams it was connected from', async () => {
+  const readSlackLogin = async (userId: string) => {
+    const logins = await pg
+      .selectFrom('Integration')
+      .select([
+        'id',
+        'providerUserId',
+        'accountName',
+        'isActive',
+        'isDefault',
+        'accessToken',
+        'meta'
+      ])
+      .where('userId', '=', userId)
+      .where('service', '=', 'slack')
+      .execute()
+    expect(logins).toHaveLength(1)
+    const places = await pg
+      .selectFrom('IntegrationAssignment')
+      .select('teamId')
+      .where('integrationId', '=', logins[0]!.id)
+      .orderBy('teamId')
+      .execute()
+    return {...logins[0]!, teamIds: places.map(({teamId}) => teamId)}
+  }
+
+  expect(await readSlackLogin(userIds.mixed)).toMatchObject({
+    providerUserId: 'W-workspace',
+    accountName: userIds.mixed,
+    isActive: true,
+    isDefault: false,
+    accessToken: 'xoxb-token',
+    meta: {
+      slackTeamName: 'Workspace',
+      slackUserId: slackUserIdOf(userIds.mixed),
+      botUserId: 'bot'
+    },
+    teamIds: [teamIds.sharedChannel, teamIds.differs, teamIds.usual].sort()
+  })
+  // a workspace that was disconnected gives no token, and stays for the reports to count
+  expect(await readSlackLogin(userIds.disconnected)).toMatchObject({
+    isActive: false,
+    accessToken: null,
+    teamIds: [teamIds.disconnected]
+  })
 })

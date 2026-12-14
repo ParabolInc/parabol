@@ -1,30 +1,34 @@
 import {Link} from '@tanstack/react-router'
 import {useState} from 'react'
 import useAtmosphere from '../../../../hooks/useAtmosphere'
-import useConnectSlack from '../../../../hooks/useConnectSlack'
+import type {NotifierClientIntegration} from '../../../../integrations/platform/registry'
 import accentTextLinkClassName from '../../../../ui/accentTextLinkClassName'
 import AddChatConnectionDialog from './AddChatConnectionDialog'
 import ChatConnectionRow from './ChatConnectionRow'
-import {type ChatTool, isWebhookTool} from './chatTools'
 import DisconnectChatDialog from './DisconnectChatDialog'
 import getChatConnectionLabel from './getChatConnectionLabel'
 import getChatConnectionOptions from './getChatConnectionOptions'
-import getTeamsWithoutSlack from './getTeamsWithoutSlack'
 import IntegrationOptionsMenu from './IntegrationOptionsMenu'
-import type {ChatConnection, ViewerTeam} from './integrationLoginTypes'
+import type {ChatConnection, LoginProvider, ViewerTeam} from './integrationLoginTypes'
+import useAddChatConnection from './useAddChatConnection'
+import useConnectIntegration from './useConnectIntegration'
 import WebhookDialog from './WebhookDialog'
 
 interface Props {
-  tool: ChatTool
+  definition: NotifierClientIntegration
   connections: readonly ChatConnection[]
+  /** What the chat tool signs in with. A webhook has none of its own */
+  provider: LoginProvider | undefined
   viewerTeams: readonly ViewerTeam[]
 }
 
 type ChatDialog = 'add' | 'changeWebhookUrl' | 'disconnect'
 
-const ChatConnectionCard = ({tool, connections, viewerTeams}: Props) => {
+const ChatConnectionCard = ({definition, connections, provider, viewerTeams}: Props) => {
   const atmosphere = useAtmosphere()
-  const [connectSlack] = useConnectSlack()
+  const [connect] = useConnectIntegration(viewerTeams)
+  const {Icon, title} = definition
+  const isWebhook = !!definition.capabilities.notify.webhook
   const [openDialog, setOpenDialog] = useState<ChatDialog | null>(null)
   // kept after a dialog closes, so it doesn't empty while it fades out
   const [dialogConnection, setDialogConnection] = useState<ChatConnection | null>(null)
@@ -32,47 +36,55 @@ const ChatConnectionCard = ({tool, connections, viewerTeams}: Props) => {
     setDialogConnection(connection)
     setOpenDialog(dialog)
   }
+  // signing in again from the viewer's settings renews the login and moves no channel
   const reconnect = ({name}: ChatConnection) =>
-    connectSlack(null, () =>
-      atmosphere.eventEmitter.emit('addSnackbar', {
-        key: 'slackReconnected',
-        message: `${name} is connected again`,
-        autoDismiss: 5
-      })
-    )
+    provider &&
+    connect(provider, {
+      teamId: null,
+      onConnected: () =>
+        atmosphere.eventEmitter.emit('addSnackbar', {
+          key: 'chatToolReconnected',
+          message: `${name} is connected again`,
+          autoDismiss: 5
+        })
+    })
   const optionsOf = (connection: ChatConnection) =>
     getChatConnectionOptions(connection, {
       onReconnect: reconnect,
       onChangeWebhookUrl: openConnectionDialog('changeWebhookUrl'),
       onDisconnect: openConnectionDialog('disconnect')
     })
-  const canAdd = isWebhookTool(tool) || getTeamsWithoutSlack(viewerTeams).length > 0
-  const addOptions = canAdd
-    ? [
-        {
-          label: isWebhookTool(tool) ? 'Add another webhook' : 'Add another workspace',
-          onSelect: () => setOpenDialog('add')
-        }
-      ]
-    : []
+  const addChatConnection = useAddChatConnection({
+    definition,
+    provider,
+    viewerTeams,
+    openDialog: () => setOpenDialog('add')
+  })
+  const addOptions =
+    isWebhook || provider
+      ? [
+          {
+            label: isWebhook ? 'Add another webhook' : 'Add another workspace',
+            onSelect: addChatConnection
+          }
+        ]
+      : []
   const [onlyConnection] = connections.length === 1 ? connections : []
   const closeDialog = () => setOpenDialog(null)
   return (
     <section className='mb-3 rounded-lg border border-hairline bg-surface-card'>
       <div className='flex flex-wrap items-center gap-x-3 gap-y-2 py-3 pr-3 pl-4'>
         <div className='flex size-9 shrink-0 items-center justify-center rounded-lg border border-hairline [&>svg]:size-6'>
-          {tool.logo}
+          <Icon />
         </div>
-        <h2 className='m-0 min-w-0 flex-1 truncate font-semibold text-base leading-6'>
-          {tool.title}
-        </h2>
+        <h2 className='m-0 min-w-0 flex-1 truncate font-semibold text-base leading-6'>{title}</h2>
         <div className='order-last basis-full pl-12 sm:order-none sm:basis-auto sm:pl-0'>
           <Link to='/me/notifications' className={accentTextLinkClassName}>
             Notification settings
           </Link>
         </div>
         <IntegrationOptionsMenu
-          ariaLabel={`${tool.title} options`}
+          ariaLabel={`${title} options`}
           options={onlyConnection ? [...addOptions, ...optionsOf(onlyConnection)] : addOptions}
         />
       </div>
@@ -88,14 +100,15 @@ const ChatConnectionCard = ({tool, connections, viewerTeams}: Props) => {
       <AddChatConnectionDialog
         isOpen={openDialog === 'add'}
         onClose={closeDialog}
-        tool={tool}
+        definition={definition}
+        provider={provider}
         viewerTeams={viewerTeams}
       />
-      {isWebhookTool(tool) && (
+      {isWebhook && (
         <WebhookDialog
           isOpen={openDialog === 'changeWebhookUrl'}
           onClose={closeDialog}
-          tool={tool}
+          definition={definition}
           connection={dialogConnection}
           viewerTeams={viewerTeams}
         />
@@ -103,7 +116,7 @@ const ChatConnectionCard = ({tool, connections, viewerTeams}: Props) => {
       <DisconnectChatDialog
         isOpen={openDialog === 'disconnect'}
         onClose={closeDialog}
-        tool={tool}
+        definition={definition}
         connection={dialogConnection}
         viewerTeams={viewerTeams}
       />

@@ -1,39 +1,18 @@
 import {useNavigate} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
-import type {
-  SlackNotificationEventEnum,
-  TeamHealthReminderPrompt_meeting$key
-} from '~/__generated__/TeamHealthReminderPrompt_meeting.graphql'
+import type {TeamHealthReminderPrompt_meeting$key} from '~/__generated__/TeamHealthReminderPrompt_meeting.graphql'
 import useAtmosphere from '../../hooks/useAtmosphere'
 import useMutationProps from '../../hooks/useMutationProps'
+import {listServiceProviders} from '../../integrations/platform/integrationServiceProviders'
+import {listNotifierServices} from '../../integrations/platform/registry'
 import NotificationErrorMessage from '../../modules/notifications/components/NotificationErrorMessage'
 import {Button} from '../../ui/Button/Button'
-import SlackClientManager from '../../utils/SlackClientManager'
-import MattermostSVG from '../MattermostSVG'
-import MSTeamsSVG from '../MSTeamsSVG'
-import SlackSVG from '../SlackSVG'
-import TeamHealthReminderStatus, {type ReminderService} from './TeamHealthReminderStatus'
+import TeamHealthReminderStatus from './TeamHealthReminderStatus'
 
 interface Props {
   meeting: TeamHealthReminderPrompt_meeting$key
 }
-
-// Mattermost and MS Teams have no per-user DM, so their reminder is the team channel post, which
-// only fires for teams that subscribed a channel to the reminder event. Slack DMs each member who
-// has their own auth, and posts to the channel a member subscribed to meeting events
-const isChannelReminderActive = (integration: {
-  isActive: boolean
-  teamNotificationSettings: {events: readonly SlackNotificationEventEnum[]} | null | undefined
-}) => {
-  const {isActive, teamNotificationSettings} = integration
-  return !!isActive && !!teamNotificationSettings?.events.includes('TEAM_HEALTH_RESPONSE_DUE')
-}
-
-const toServices = (slack: boolean, mattermost: boolean, teams: boolean) =>
-  [slack && 'Slack', mattermost && 'Mattermost', teams && 'Teams'].filter(
-    (service): service is ReminderService => !!service
-  )
 
 const TeamHealthReminderPrompt = (props: Props) => {
   const {meeting: meetingRef} = props
@@ -45,25 +24,13 @@ const TeamHealthReminderPrompt = (props: Props) => {
         scheduledEndTime
         viewerMeetingMember {
           teamMember {
-            integrations {
-              slack {
-                isActive
-                notifications {
-                  event
-                  channelId
-                }
-              }
-              mattermost {
-                isActive
-                teamNotificationSettings {
-                  events
-                }
-              }
-              msTeams {
-                isActive
-                teamNotificationSettings {
-                  events
-                }
+            services {
+              service
+              isAvailable
+              isConnected
+              ...integrationServiceProviders_service @relay(mask: false)
+              ... on NotifierIntegrationService {
+                notificationEvents
               }
             }
           }
@@ -80,49 +47,43 @@ const TeamHealthReminderPrompt = (props: Props) => {
   const navigate = useNavigate()
   const mutationProps = useMutationProps({errorDisplay: 'inline'})
   const {submitting, error} = mutationProps
-  const integrations = viewerMeetingMember?.teamMember.integrations
-  const slack = integrations?.slack
-  const hasSlackChannel = !!slack?.notifications.some(
-    ({event, channelId}) => event === 'meetingStart' && !!channelId
-  )
-  const hasMattermostChannel = !!integrations && isChannelReminderActive(integrations.mattermost)
-  const hasMSTeamsChannel = !!integrations && isChannelReminderActive(integrations.msTeams)
   // a spectator (usually the lead) is not nudged personally, so what they care about is the team
   const isSpectating = !!viewerMeetingMember?.isSpectating
-  const hasSlackDm =
-    !!slack?.isActive &&
-    !!slack.notifications.some(
-      ({event, channelId}) => event === 'TEAM_HEALTH_RESPONSE_DUE' && !!channelId
-    )
-  // a respondent is nudged on Slack by DM, so the channel post only counts for a spectator
-  const hasSlackReminder = isSpectating ? hasSlackChannel : hasSlackDm
-  const activeServices = toServices(hasSlackReminder, hasMattermostChannel, hasMSTeamsChannel)
-  const connectedServices = toServices(
-    !!slack?.isActive,
-    !!integrations?.mattermost.isActive,
-    !!integrations?.msTeams.isActive
-  )
-  const isWebhookAvailable = !window.__ACTION__.mattermostWebhookIntegrationDisabled
-  const hasIntegration = SlackClientManager.isAvailable || isWebhookAvailable
+  const chatTools = listNotifierServices(viewerMeetingMember?.teamMember.services ?? [])
+  const connectedTools = chatTools.filter(({integrationService}) => integrationService.isConnected)
+  // A webhook has no way to reach one person, so its reminder is the post in the team's channel.
+  // A tool that signs in messages each respondent themselves, and its channel post follows what the member chose for a meeting starting
+  const remindingTools = connectedTools.filter(({definition, integrationService}) => {
+    const isWebhook = !!definition.capabilities.notify.webhook
+    const reminderEvent = isSpectating && !isWebhook ? 'meetingStart' : 'TEAM_HEALTH_RESPONSE_DUE'
+    return integrationService.notificationEvents?.includes(reminderEvent)
+  })
+  const availableTools = chatTools.filter(({integrationService}) => integrationService.isAvailable)
   if (!meetingSeriesId || !scheduledEndTime) return null
-  if (connectedServices.length > 0) {
-    const isOn = activeServices.length > 0
+  if (connectedTools.length > 0) {
+    const isOn = remindingTools.length > 0
     return (
       <TeamHealthReminderStatus
-        services={isOn ? activeServices : connectedServices}
+        definitions={(isOn ? remindingTools : connectedTools).map(({definition}) => definition)}
         isOn={isOn}
         isSpectating={isSpectating}
       />
     )
   }
-  if (!hasIntegration) return null
+  if (availableTools.length === 0) return null
 
-  const onConnectSlack = () => {
+  const onConnect = ({definition, integrationService}: (typeof availableTools)[number]) => {
+    if (definition.capabilities.notify.webhook) {
+      navigate({to: '/me/integrations'})
+      return
+    }
     if (submitting) return
-    SlackClientManager.openOAuth(atmosphere, teamId, mutationProps)
+    const [provider] = listServiceProviders(integrationService)
+    const isSignInOpen =
+      !!provider && definition.connect(atmosphere, {teamId, mutationProps, provider})
+    if (!isSignInOpen)
+      mutationProps.onError({message: `Could not find the ${definition.title} app`})
   }
-  const onConnectWebhook = () => navigate({to: '/me/integrations'})
-  const buttonClassName = 'gap-2 [&_svg]:h-5 [&_svg]:w-5'
 
   return (
     <div className='mt-4 flex flex-col items-center gap-2 text-fg-muted text-sm'>
@@ -130,40 +91,22 @@ const TeamHealthReminderPrompt = (props: Props) => {
         {isSpectating ? 'Remind your team before this closes' : 'Get a reminder before this closes'}
       </span>
       <div className='flex flex-wrap items-center justify-center gap-2'>
-        {SlackClientManager.isAvailable && (
-          <Button
-            variant='outline'
-            size='md'
-            className={buttonClassName}
-            disabled={submitting}
-            onClick={onConnectSlack}
-          >
-            <SlackSVG />
-            Slack
-          </Button>
-        )}
-        {isWebhookAvailable && (
-          <>
+        {availableTools.map((chatTool) => {
+          const {Icon, service, shortTitle, title, capabilities} = chatTool.definition
+          return (
             <Button
+              key={service}
               variant='outline'
               size='md'
-              className={`${buttonClassName} [&_svg_path]:fill-current`}
-              onClick={onConnectWebhook}
+              className='gap-2'
+              disabled={!capabilities.notify.webhook && submitting}
+              onClick={() => onConnect(chatTool)}
             >
-              <MattermostSVG />
-              Mattermost
+              <Icon className='size-5' />
+              {shortTitle ?? title}
             </Button>
-            <Button
-              variant='outline'
-              size='md'
-              className={buttonClassName}
-              onClick={onConnectWebhook}
-            >
-              <MSTeamsSVG />
-              Teams
-            </Button>
-          </>
-        )}
+          )
+        })}
       </div>
       <NotificationErrorMessage error={error} />
     </div>

@@ -10,7 +10,7 @@ type NotificationChannel {
   service: NotificationWayEnum!
 
   """
-  The chat connection the channel belongs to. Matches ChatConnection.connectionId
+  The chat connection the channel posts with. Matches ChatConnection.connectionId
   """
   connectionId: ID!
 

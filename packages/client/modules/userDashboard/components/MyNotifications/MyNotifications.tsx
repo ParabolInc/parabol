@@ -66,22 +66,37 @@ const MyNotifications = ({queryRef}: Props) => {
             connectionId
             name
             accountName
-            slackUserId
-            botAccessToken
+            directChannelId
+            accessToken
           }
           pushSubscriptionEndpoints
+        }
+        integrationProviders {
+          id
+          service
+          scope
+          teamId
+          orgId
+          ... on IntegrationProviderOAuth2 {
+            clientId
+            serverBaseUrl
+            tenantId
+          }
         }
       }
     `,
     data.viewer
   )
-  useDocumentTitle('My Notifications | Parabol', 'Notifications')
+  useDocumentTitle('Notification Settings | Parabol', 'Notification Settings')
   const {notificationSettings} = viewer
-  const chatChannels = useChatChannels(notificationSettings.connections)
+  const chatChannels = useChatChannels(
+    notificationSettings.connections,
+    viewer.integrationProviders
+  )
   return (
     <UserSettingsWrapper>
       <div className='w-full max-w-[720px] pt-6 pb-12 text-fg-primary text-sm leading-5'>
-        <h1 className='m-0 mb-4 font-semibold text-2xl leading-8'>Notifications</h1>
+        <h1 className='m-0 mb-4 font-semibold text-2xl leading-8'>Notification Settings</h1>
         <h2 className={sectionTitleClassName}>All teams</h2>
         <p className={sectionNoteClassName}>
           How you hear about each thing. A team below can differ.

@@ -18,14 +18,6 @@ graphql`
         tenantId
       }
     }
-    teamMemberIntegrations {
-      mattermost {
-        isActive
-      }
-      msTeams {
-        isActive
-      }
-    }
     orgIntegrationProviders {
       ...GitLabProviders_orgIntegrationProviders @relay(mask: false)
     }

@@ -1,28 +1,30 @@
 import {type FormEvent, useId, useState} from 'react'
+import type {NotifierClientIntegration} from '../../../../integrations/platform/registry'
 import {Button} from '../../../../ui/Button/Button'
 import {DialogActions} from '../../../../ui/Dialog/DialogActions'
 import {DialogTitle} from '../../../../ui/Dialog/DialogTitle'
 import {Input} from '../../../../ui/Input/Input'
-import type {WebhookTool} from './chatTools'
 import type {ChatConnection, ViewerTeam} from './integrationLoginTypes'
 import TeamSelect from './TeamSelect'
 import useSaveWebhook from './useSaveWebhook'
 import validateWebhookUrl from './validateWebhookUrl'
 
 interface Props {
-  tool: WebhookTool
+  definition: NotifierClientIntegration
   /** The webhook to change; null to add one */
   connection: ChatConnection | null
   viewerTeams: readonly ViewerTeam[]
   onClose: () => void
 }
 
-const WebhookForm = ({tool, connection, viewerTeams, onClose}: Props) => {
+const WebhookForm = ({definition, connection, viewerTeams, onClose}: Props) => {
+  const {service, title} = definition
+  const {webhook} = definition.capabilities.notify
   const teams = [...viewerTeams].sort((teamA, teamB) => teamA.name.localeCompare(teamB.name))
   const [teamId, setTeamId] = useState(teams[0]?.id ?? '')
   const [webhookUrl, setWebhookUrl] = useState(connection?.provider?.webhookUrl ?? '')
   const [fieldError, setFieldError] = useState('')
-  const [saveWebhook, submitting, saveError] = useSaveWebhook(tool.service)
+  const [saveWebhook, submitting, saveError] = useSaveWebhook(service)
   const inputId = useId()
   const postsForTeamName = connection
     ? teams.find(({id}) => id === connection.provider?.teamId)?.name
@@ -32,7 +34,7 @@ const WebhookForm = ({tool, connection, viewerTeams, onClose}: Props) => {
   const onSubmit = (event: FormEvent) => {
     event.preventDefault()
     const trimmedUrl = webhookUrl.trim()
-    const error = validateWebhookUrl(tool.service, trimmedUrl)
+    const error = validateWebhookUrl(trimmedUrl) || webhook?.getUrlError?.(trimmedUrl) || ''
     setFieldError(error)
     if (error) return
     const providerId = connection?.provider?.id ?? null
@@ -42,11 +44,11 @@ const WebhookForm = ({tool, connection, viewerTeams, onClose}: Props) => {
   return (
     <form onSubmit={onSubmit}>
       <DialogTitle className='mb-1 pr-8'>
-        {connection ? 'Change webhook URL' : `Add a ${tool.title} webhook`}
+        {connection ? 'Change webhook URL' : `Add a ${title} webhook`}
       </DialogTitle>
       <p className='m-0 text-fg-secondary text-sm leading-5'>
         {postsForTeamName && `It posts for ${postsForTeamName}. `}
-        {tool.webhookHelp}
+        {webhook?.help}
       </p>
       {!connection && teams.length > 1 && (
         <TeamSelect label='Posts for' teams={teams} value={teamId} onChange={setTeamId} />

@@ -7,7 +7,7 @@ interface PlaceChannel {
   /** Where the place posts. Absent leaves it with no channel of its own */
   channel?: {
     service: ChatService
-    connectionId: string
+    integrationId: number
     channelId: string | null
     channelName: string | null
   } | null

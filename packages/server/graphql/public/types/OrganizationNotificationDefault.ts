@@ -1,5 +1,5 @@
+import isPostedChannel from '../../../notifications/isPostedChannel'
 import type {OrganizationNotificationDefaultResolvers} from '../resolverTypes'
-import {isPostedChannel} from './NotificationChannel'
 
 export type OrganizationNotificationDefaultSource = {
   userId: string

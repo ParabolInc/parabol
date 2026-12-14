@@ -17,12 +17,6 @@ graphql`
         ...integrationServiceProviders_service @relay(mask: false)
       }
       integrations {
-        mattermost {
-          isActive
-        }
-        msTeams {
-          isActive
-        }
         gcal {
           auth {
             id

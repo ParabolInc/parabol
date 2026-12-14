@@ -194,7 +194,6 @@ const devClientConfig: Configuration = {
           process.env.MATTERMOST_WEBHOOK_INTEGRATION_DISABLED === 'true',
         msTeamsWebhookIntegrationDisabled:
           process.env.MSTEAMS_WEBHOOK_INTEGRATION_DISABLED === 'true',
-        slack: process.env.SLACK_CLIENT_ID,
         stripe: process.env.STRIPE_PUBLISHABLE_KEY,
         oauth2Redirect: makeOAuth2Redirect(),
         hasOpenAI: !!process.env.OPEN_AI_API_KEY,

@@ -2,7 +2,7 @@
 
 An integration connects Parabol to a service such as Jira, GitHub or Linear. A task can link to an issue there, Sprint Poker can estimate its issues and push the estimate back, and the retro and standup drawers can list them.
 
-This guide is for adding a new task integration. Read it once before you start, then keep [Linear](../../packages/server/integrations/linear) open as your example, or [Azure DevOps](../../packages/server/integrations/azureDevOps) for a REST API.
+This guide is for adding a new task integration. A chat tool that a team's meetings post to follows the same shape, with its own capability: see [Chat tools](#chat-tools). Read it once before you start, then keep [Linear](../../packages/server/integrations/linear) open as your example, or [Azure DevOps](../../packages/server/integrations/azureDevOps) for a REST API.
 
 ## How an integration is put together
 
@@ -157,6 +157,40 @@ Filter bars read the service's repo list. Pass a list whose array stays the same
 - **Where credentials come from.** The instance-wide provider comes from `.env` through [`primeIntegrations.ts`](../../scripts/toolboxSrc/primeIntegrations.ts). Teams and orgs can add their own with the `addIntegrationProvider` mutation. A service shows as available when one of these exists.
 - **Extra auth data.** If the auth row stores more than tokens, add its shape to `IntegrationAuthMetaByService` in `packages/server/postgres/types/index.d.ts`.
 - **Trust.** Never trust what the client says about scopes or team ids; work them out on the server. `CreateTaskParams.integrationRepoId` comes from the client too, so check it before it goes into a REST path. Permission checks belong in `permissions.ts`, not in resolvers.
+
+## Chat tools
+
+A chat tool such as Slack, Mattermost or Microsoft Teams is an integration like any other: a server definition, a client definition and shared meta, each registered once. What makes it a chat tool is the `notify` capability on both sides. It connects through the same `addIntegration` mutation and disconnects through `removeIntegration`, so it needs no mutation of its own.
+
+A person's connection is a login (an `Integration` row), and a `NotificationChannel` row says where it posts for a team, or by default for an organization. Which events a person gets are their choice in `NotificationPreference`. The settings pages and the in-meeting prompts read all of this through the registries, so a registered chat tool shows up in them without further work.
+
+On the server, extend [`NotifierIntegrationDefinition`](../../packages/server/integrations/platform/NotifierIntegrationDefinition.ts) and register the definition in [`notifierRegistry.ts`](../../packages/server/integrations/platform/notifierRegistry.ts), which `registry.ts` includes. Keep its imports light: sending a notification loads that file, and it must not pull in the issue trackers or the GraphQL schema. `NotifyCapability` in `ServerIntegrationDefinition.ts` says what each function takes:
+
+| Function | What it does | Example |
+| --- | --- | --- |
+| `loadNotifiers` | Returns one notifier per place the tool posts an event for a team. Get the places from `loadNotifyTargets`, which finds each member's channel, checks they want the event there and posts to each place once | `slack/SlackServerIntegration.ts` |
+| `getConnectionName` | Names a connection in the settings: a workspace, or the host a webhook posts to | `mattermost/MattermostServerIntegration.ts` |
+| `getDirectChannelId` | The channel that reaches a login's owner alone. Leave it out for a tool that can only post to a channel. With it, a timer running out is sent to the member directly, and `sendNotificationToUser` is required | `slack/SlackServerIntegration.ts` |
+| `getFirstChannelId` | The channel a team starts posting to when someone connects from it, given the one they picked while signing in. Leave it out for a webhook | `slack/SlackServerIntegration.ts` |
+
+The two auth strategies differ only in how a connection is made:
+
+- **OAuth2** (Slack). Add an OAuth2 manager as for any other service. A login is whatever the tool hands a token out for, so return that from `authorize` as `providerUserId`: Slack gives one bot token per workspace, so its login is the workspace. Return the channel the person picked during consent as `pickedChannelId`. The client definition's `connect` opens the popup, and its `notify.fetchChannels` lists the channels a connection can post to.
+- **Webhook** (Mattermost, Microsoft Teams). There is no sign-in, so the client definition's `connect` returns `false` and its `notify.webhook` says where to find the URL. The settings page saves the URL as a team's provider with `addIntegrationProvider`, then turns it on with `addIntegration`.
+
+On the client, add the definition to [`registry.ts`](../../packages/client/integrations/platform/registry.ts) after the existing chat tools.
+
+Each chat tool is also a way to be notified, and that list is spelled out per service. Add the service to:
+
+- `NotificationWayEnum`, in `NotificationWayEnum.graphql` and in a migration, which also widens the `NotificationChannel_chat_service` check
+- `NotifierService` in `packages/client/shared/integrations/IntegrationMeta.ts`
+- [`notificationEventWays.ts`](../../packages/server/notifications/notificationEventWays.ts), for each event it can deliver
+- a `<Service>IntegrationService.graphql` that implements `IntegrationService & NotifierIntegrationService`, with its name in `TYPENAME_BY_SERVICE` and its codegen mapper
+- on the Notifications page: `notificationWays.ts` and `NotificationWayIcon.tsx`
+
+The conformance suites check most of these for every definition that has a `notify` capability.
+
+One part is not generic yet. The Mattermost plugin links channels to a team with `linkMattermostChannel`, `unlinkMattermostChannel` and `setTeamNotificationSetting`, and keeps them in `TeamNotificationSettings`: a team can have several, and they belong to nobody.
 
 ## Testing
 

@@ -1,5 +1,4 @@
 import {GraphQLError} from 'graphql'
-import {sql} from 'kysely'
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import IntegrationProviderId from '~/shared/gqlIds/IntegrationProviderId'
 import AzureDevOpsServerManager from '../../../integrations/azureDevOps/AzureDevOpsServerManager'
@@ -9,6 +8,10 @@ import JiraServerOAuth1Manager, {
 } from '../../../integrations/jiraServer/JiraServerOAuth1Manager'
 import type {OAuth2TokenResponse} from '../../../integrations/OAuth2Manager'
 import createOAuth2Manager from '../../../integrations/platform/createOAuth2Manager'
+import {
+  getNotifyCapability,
+  isNotifierService
+} from '../../../integrations/platform/notifierRegistry'
 import toExpiresAt from '../../../integrations/platform/toExpiresAt'
 import upsertTeamNotificationChannel from '../../../notifications/upsertTeamNotificationChannel'
 import getKysely from '../../../postgres/getKysely'
@@ -30,6 +33,9 @@ const toOAuth2Auth = (authResponse: OAuth2TokenResponse | Error): OAuth2Auth | E
   const {expiresIn, ...tokens} = authResponse
   return {...tokens, expiresAt: toExpiresAt(expiresIn)}
 }
+
+// A call's transcript is matched to a meeting by time alone, so a call service's login only works where it was connected
+const CALL_SERVICES: ReadonlySet<string> = new Set(['gmeet', 'zoom'])
 
 const addIntegration: MutationResolvers['addIntegration'] = async (
   _source,
@@ -85,6 +91,7 @@ const addIntegration: MutationResolvers['addIntegration'] = async (
   let providerUserId: string | null = null
   let accountName: string | null = null
   let meta: JsonObject | null = null
+  let pickedChannelId: string | undefined
   if (authStrategy === 'oauth2') {
     if (!oauthCodeOrPat)
       throw new GraphQLError('Missing OAuth2 code', {extensions: {code: 'BAD_USER_INPUT'}})
@@ -118,12 +125,14 @@ const addIntegration: MutationResolvers['addIntegration'] = async (
         providerUserId: authProviderUserId,
         accountName: authAccountName,
         meta: authMeta,
+        pickedChannelId: authPickedChannelId,
         ...tokens
       } = authRes
       tokenMetadata = toOAuth2Auth(tokens)
       providerUserId = authProviderUserId
       accountName = authAccountName ?? null
       meta = authMeta ?? null
+      pickedChannelId = authPickedChannelId
     }
   }
   if (authStrategy === 'oauth1') {
@@ -160,6 +169,8 @@ const addIntegration: MutationResolvers['addIntegration'] = async (
       userId: viewerId,
       provider: integrationProvider,
       teamId: teamId ?? null,
+      isUsedWhereConnected:
+        isNotifierService(providerService) || CALL_SERVICES.has(providerService),
       providerUserId,
       accountName,
       meta,
@@ -167,24 +178,21 @@ const addIntegration: MutationResolvers['addIntegration'] = async (
     })
   })
 
-  if (teamId && (providerService === 'msTeams' || providerService === 'mattermost')) {
-    await pg
-      .insertInto('TeamNotificationSettings')
-      .columns(['providerId', 'teamId', 'events'])
-      .values(() => ({
-        providerId: providerDbId,
-        teamId,
-        events: sql`enum_range(NULL::"SlackNotificationEventEnum")`
-      }))
-      .onConflict((oc) => oc.doNothing())
-      .execute()
+  dataLoader.clearAll('integrations')
+  const notify = getNotifyCapability(providerService)
+  if (teamId && notify && isNotifierService(providerService)) {
+    // the team the chat tool was connected from starts posting, and the member's own alerts go to them directly
+    const integrationAuth = await dataLoader.get('integrationAuths').loadNonNull(integrationId)
+    const firstChannelId = await notify.getFirstChannelId?.(integrationAuth, pickedChannelId)
     await upsertTeamNotificationChannel({
       userId: viewerId,
       teamId,
       service: providerService,
-      connectionId: String(providerDbId),
-      channelId: null
+      integrationId,
+      channelId: firstChannelId ?? null,
+      directChannelId: null
     })
+    dataLoader.get('notificationChannelsByUserId').clear(viewerId)
     dataLoader.get('notificationChannelsByTeamId').clear(teamId)
   }
 

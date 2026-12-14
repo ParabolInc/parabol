@@ -4,10 +4,11 @@ import getKysely from '../postgres/getKysely'
 import {matchesAnyKey} from '../postgres/matchesAnyKey'
 import {
   selectIntegration,
+  selectIntegrationAuth,
   selectIntegrationProvider,
   selectTeamMemberIntegrationAuth
 } from '../postgres/select'
-import type {Integration, TeamMemberIntegrationAuth} from '../postgres/types'
+import type {Integration, IntegrationAuth, TeamMemberIntegrationAuth} from '../postgres/types'
 import type {TIntegrationProvider} from '../postgres/types/IntegrationProvider'
 import type {Integrationproviderserviceenum, TeamNotificationSettings} from '../postgres/types/pg'
 import NullableDataLoader from './NullableDataLoader'
@@ -172,6 +173,42 @@ export const integrationsByUserId = (parent: RootDataLoader, dependsOn: Register
         .execute()
       return userIds.map((userId) =>
         integrations.filter((integration) => integration.userId === userId)
+      )
+    },
+    {...parent.dataLoaderOptions}
+  )
+}
+
+/** A working login with what it signs in with, by its id. Null once it is disconnected or its grant expired */
+export const integrationAuths = (parent: RootDataLoader, dependsOn: RegisterDependsOn) => {
+  dependsOn('integrations')
+  return new NullableDataLoader<number, IntegrationAuth, string>(
+    async (integrationIds) => {
+      const integrationAuths = await selectIntegrationAuth()
+        .where('id', 'in', integrationIds)
+        .where('isActive', '=', true)
+        .execute()
+      return integrationIds.map((integrationId) =>
+        integrationAuths.find((integrationAuth) => integrationAuth.id === integrationId)
+      )
+    },
+    {...parent.dataLoaderOptions}
+  )
+}
+
+/** Every working login of a user with what it signs in with, the most recently connected last */
+export const integrationAuthsByUserId = (parent: RootDataLoader, dependsOn: RegisterDependsOn) => {
+  dependsOn('integrations')
+  return new DataLoader<string, IntegrationAuth[], string>(
+    async (userIds) => {
+      const integrationAuths = await selectIntegrationAuth()
+        .where('userId', 'in', userIds)
+        .where('isActive', '=', true)
+        .orderBy('updatedAt')
+        .orderBy('id')
+        .execute()
+      return userIds.map((userId) =>
+        integrationAuths.filter((integrationAuth) => integrationAuth.userId === userId)
       )
     },
     {...parent.dataLoaderOptions}

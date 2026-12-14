@@ -101,11 +101,41 @@ export interface TaskLinkCapability {
   getDetails(integration: TaskIntegrationLink_integration$data): TaskLinkDetails | null
 }
 
+/** A channel a chat connection can post to */
+export interface ChatChannel {
+  id: string
+  name: string
+}
+
+/** refused: the tool answered but won't list channels for the token, which signing in again fixes. unreachable: it didn't answer, or asked to slow down */
+export type ChatChannelsFailure = 'refused' | 'unreachable'
+
+export interface WebhookConnect {
+  /** Where the tool shows a webhook's URL */
+  help: string
+  /** Why the tool would not take this URL as a webhook, when it would not */
+  getUrlError?(webhookUrl: string): string | undefined
+  /** true when this instance has turned the tool's webhooks off */
+  isDisabled(): boolean
+}
+
+/** A chat tool a team's meetings post to. A tool with channels signs in through connect, and one without is a webhook */
+export interface NotifyCapability {
+  webhook?: WebhookConnect
+  /** The channels a connection's token can post to, by name */
+  fetchChannels?(accessToken: string): Promise<ChatChannel[] | ChatChannelsFailure>
+  /** Where the tool shows a channel, given the account the connection signed in to */
+  getChannelUrl?(accountId: string, channelId: string): string
+  /** true if the id is of a conversation with one person rather than a channel */
+  isDirectChannel?(channelId: string): boolean
+}
+
 /** Behavior a single surface owns; a service fact that several surfaces read stays flat on the definition */
 export interface ClientIntegrationCapabilities {
   scoping?: ScopingCapability
   settings?: SettingsCapability
   taskLink?: TaskLinkCapability
+  notify?: NotifyCapability
 }
 
 /** The brand art for the 48px settings row; darkSrc is only for marks that vanish on a dark surface */
@@ -117,6 +147,8 @@ export interface ProviderLogoAsset {
 export abstract class ClientIntegrationDefinition {
   abstract readonly service: IntegrationMeta['service']
   abstract readonly title: string
+  /** What a tight spot calls the service, when its title is too long for one */
+  readonly shortTitle?: string
   readonly searchKeywords?: readonly string[]
   abstract readonly description: string
   abstract readonly Icon: ComponentType<{className?: string}>

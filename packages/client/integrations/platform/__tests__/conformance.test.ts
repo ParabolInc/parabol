@@ -1,10 +1,11 @@
 jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
 
-import type {IntegrationMeta} from '../../../shared/integrations/IntegrationMeta'
+import type {IntegrationMeta, NotifierService} from '../../../shared/integrations/IntegrationMeta'
 import type {ClientIntegrationDefinition} from '../ClientIntegrationDefinition'
 import {
   clientIntegrations,
   isTaskClientIntegration,
+  notifierClientIntegrations,
   type RegisteredClientIntegration
 } from '../registry'
 
@@ -45,5 +46,32 @@ describe.each(entries)('%s conformance', (key, definition) => {
     expect(definition.capabilities.taskLink !== undefined).toBe(
       isTaskClientIntegration(definition.service)
     )
+  })
+})
+
+const NOTIFIER_SERVICES = Object.keys({
+  slack: true,
+  mattermost: true,
+  msTeams: true
+} satisfies Record<NotifierService, true>)
+
+it('the chat tools are exactly the NotifierService integrations', () => {
+  expect(notifierClientIntegrations.map(({service}) => service).sort()).toEqual(
+    [...NOTIFIER_SERVICES].sort()
+  )
+})
+
+describe.each(
+  notifierClientIntegrations.map((definition) => [definition.service, definition] as const)
+)('%s notifier conformance', (_key, definition) => {
+  const {webhook, fetchChannels} = definition.capabilities.notify
+
+  it('either signs in and lists its channels, or is a webhook with none to list', () => {
+    expect(!!webhook).toBe(!fetchChannels)
+  })
+
+  it('says where to find a webhook’s URL when it is one', () => {
+    if (!webhook) return
+    expect(webhook.help).toBeTruthy()
   })
 })
