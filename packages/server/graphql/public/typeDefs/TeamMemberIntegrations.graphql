@@ -36,24 +36,14 @@ type TeamMemberIntegrations {
   clickup: ClickUpIntegration!
 
   """
-  All things associated with a Mattermost integration for a team member
+  The channels the Mattermost plugin linked to the team
   """
   mattermost: MattermostIntegration!
-
-  """
-  All things associated with a slack integration for a team member
-  """
-  slack: SlackIntegration
 
   """
   All things associated with an Azure DevOps integration for a team member
   """
   azureDevOps: AzureDevOpsIntegration!
-
-  """
-  All things associated with a Microsoft Teams integration for a team member
-  """
-  msTeams: MSTeamsIntegration!
 
   """
   All things associated with a Gcal integration for a team member

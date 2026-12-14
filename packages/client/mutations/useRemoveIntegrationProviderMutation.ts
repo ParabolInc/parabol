@@ -9,14 +9,6 @@ const mutation = graphql`
   mutation useRemoveIntegrationProviderMutation($providerId: ID!) {
     removeIntegrationProvider(providerId: $providerId) {
       providerId
-      teamMemberIntegrations {
-        mattermost {
-          isActive
-        }
-        msTeams {
-          isActive
-        }
-      }
     }
   }
 `

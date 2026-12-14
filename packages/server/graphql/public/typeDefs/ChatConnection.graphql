@@ -8,7 +8,7 @@ type ChatConnection {
   service: NotificationWayEnum!
 
   """
-  The Slack workspace's id, or the webhook's provider id
+  The id of the login behind the connection, which removeIntegration takes
   """
   connectionId: ID!
 
@@ -23,14 +23,19 @@ type ChatConnection {
   accountName: String
 
   """
-  The viewer's id in the Slack workspace, which is also the channel of their direct messages. Null for a webhook
+  What the chat tool calls the account the connection signs in to, such as a Slack workspace's id. Null for a webhook
   """
-  slackUserId: ID
+  accountId: ID
 
   """
-  Parabol's bot token for the Slack workspace, which lists its channels. Null for a webhook
+  The channel that reaches the viewer alone, such as their direct messages in Slack. Null for a tool that only posts to channels
   """
-  botAccessToken: ID
+  directChannelId: ID
+
+  """
+  Parabol's token for the connection, which lists its channels. Null for a webhook
+  """
+  accessToken: ID
 
   """
   The webhook's provider, which holds its URL and the team it posts for. Null for Slack

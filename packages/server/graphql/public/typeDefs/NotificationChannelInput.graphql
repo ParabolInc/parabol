@@ -1,16 +1,11 @@
 input NotificationChannelInput {
   """
-  The chat tool: slack, mattermost or msTeams
-  """
-  service: NotificationWayEnum!
-
-  """
   One of the viewer's connections, as ChatConnection.connectionId gives it
   """
   connectionId: ID!
 
   """
-  The channel to post to. Required for Slack, and left out for a webhook
+  The channel to post to. Left out for a webhook, and required for any other connection
   """
   channelId: String
 

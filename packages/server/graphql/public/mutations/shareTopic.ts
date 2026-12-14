@@ -1,8 +1,8 @@
 import {GraphQLError} from 'graphql'
 import type DiscussStage from '../../../database/types/DiscussStage'
+import {shareTopicToSlack} from '../../../integrations/slack/SlackNotifier'
 import {getUserId} from '../../../utils/authorization'
 import getPhase from '../../../utils/getPhase'
-import {SlackNotifier} from '../../mutations/helpers/notifications/SlackNotifier'
 import type {MutationResolvers} from '../resolverTypes'
 
 const shareTopic: MutationResolvers['shareTopic'] = async (
@@ -30,7 +30,7 @@ const shareTopic: MutationResolvers['shareTopic'] = async (
 
   const {reflectionGroupId} = stage as DiscussStage
 
-  const res = await SlackNotifier.shareTopic?.(
+  const res = await shareTopicToSlack(
     dataLoader,
     viewerId,
     teamId,

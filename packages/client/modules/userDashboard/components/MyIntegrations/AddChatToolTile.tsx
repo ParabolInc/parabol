@@ -1,23 +1,26 @@
 import {useState} from 'react'
+import type {NotifierClientIntegration} from '../../../../integrations/platform/registry'
 import AddChatConnectionDialog from './AddChatConnectionDialog'
 import AddIntegrationTile from './AddIntegrationTile'
-import type {ChatTool} from './chatTools'
-import type {ViewerTeam} from './integrationLoginTypes'
+import type {LoginProvider, ViewerTeam} from './integrationLoginTypes'
 
 interface Props {
-  tool: ChatTool
+  definition: NotifierClientIntegration
+  provider: LoginProvider | undefined
   viewerTeams: readonly ViewerTeam[]
 }
 
-const AddChatToolTile = ({tool, viewerTeams}: Props) => {
+const AddChatToolTile = ({definition, provider, viewerTeams}: Props) => {
   const [isOpen, setIsOpen] = useState(false)
+  const {Icon, title} = definition
   return (
     <>
-      <AddIntegrationTile logo={tool.logo} title={tool.title} onClick={() => setIsOpen(true)} />
+      <AddIntegrationTile logo={<Icon />} title={title} onClick={() => setIsOpen(true)} />
       <AddChatConnectionDialog
         isOpen={isOpen}
         onClose={() => setIsOpen(false)}
-        tool={tool}
+        definition={definition}
+        provider={provider}
         viewerTeams={viewerTeams}
       />
     </>

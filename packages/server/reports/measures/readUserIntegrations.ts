@@ -1,10 +1,10 @@
-import {expressionBuilder, sql} from 'kysely'
+import {expressionBuilder} from 'kysely'
 import getKysely from '../../postgres/getKysely'
 import type {ReportMeasureQuery} from '../reportMeasureTypes'
 import {isAnyOf, readingSteps, readReportRows} from '../reportQueries'
 
 // A default login counts on each of its user's teams and any other login where it is assigned.
-// Slack keeps its own table. A disconnected integration is dated by its last update
+// A disconnected integration is dated by its last update
 const selectConnections = () =>
   getKysely()
     .selectFrom('Integration')
@@ -34,18 +34,6 @@ const selectConnections = () =>
             )
         )
       ])
-    )
-    .unionAll(
-      getKysely()
-        .selectFrom('SlackAuth')
-        .select([
-          'userId',
-          'teamId',
-          sql.lit<string>('slack').as('service'),
-          'createdAt',
-          'isActive',
-          'updatedAt'
-        ])
     )
 
 const readUserIntegrations = (query: ReportMeasureQuery) => {

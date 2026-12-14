@@ -7,6 +7,7 @@ import GmeetOAuth2Manager from '../gmeet/GmeetOAuth2Manager'
 import JiraOAuth2Manager from '../jira/JiraOAuth2Manager'
 import LinearManager from '../linear/LinearManager'
 import type OAuth2Manager from '../OAuth2Manager'
+import SlackOAuth2Manager from '../slack/SlackOAuth2Manager'
 import ZoomOAuth2Manager from '../zoom/ZoomOAuth2Manager'
 
 type OAuth2ManagerConstructor = new (
@@ -24,6 +25,7 @@ const OAUTH2_MANAGERS: Partial<Record<TIntegrationProvider['service'], OAuth2Man
     gmeet: GmeetOAuth2Manager,
     jira: JiraOAuth2Manager,
     linear: LinearManager,
+    slack: SlackOAuth2Manager,
     zoom: ZoomOAuth2Manager
   }
 

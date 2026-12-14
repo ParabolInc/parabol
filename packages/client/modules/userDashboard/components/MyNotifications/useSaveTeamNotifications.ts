@@ -8,7 +8,7 @@ interface TeamNotificationChanges {
   teamId: string
   /** Absent when the team's channel stays as it is */
   channelVariables?: {
-    channel?: {service: NotificationWay; connectionId: string; channelId: string | null}
+    channel?: {connectionId: string; channelId: string | null}
     hasNoChannel?: boolean
   }
   dropsOwnChoices: boolean

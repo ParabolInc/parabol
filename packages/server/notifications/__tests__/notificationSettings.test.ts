@@ -5,6 +5,7 @@ import {selectNotificationPreferences} from '../../postgres/select'
 import notificationEventWays from '../notificationEventWays'
 import setNotificationWay from '../setNotificationWay'
 import upsertTeamNotificationChannel from '../upsertTeamNotificationChannel'
+import saveSlackLogin, {saveSlackProvider} from './saveSlackLogin'
 
 const pg = getKysely()
 const uid = generateUID()
@@ -13,6 +14,8 @@ const teamId = `notifSettingsTeam1|${uid}`
 const otherTeamId = `notifSettingsTeam2|${uid}`
 const userId = `notifSettingsUser|${uid}`
 const outsiderId = `notifSettingsOutsider|${uid}`
+let slackLoginId: number
+let outsiderSlackLoginId: number
 
 const readWays = async (ofTeamId: string | null, event: 'meetingStart' | 'meetingEnd') => {
   const dataLoader = getNewDataLoader('notificationSettings.test')
@@ -55,6 +58,9 @@ beforeAll(async () => {
     .insertInto('TeamMember')
     .values([teamId, otherTeamId].map((id) => ({id: `${userId}::${id}`, userId, teamId: id})))
     .execute()
+  const slackProviderId = await saveSlackProvider(orgId)
+  slackLoginId = await saveSlackLogin(userId, slackProviderId)
+  outsiderSlackLoginId = await saveSlackLogin(outsiderId, slackProviderId)
 })
 
 afterEach(async () => {
@@ -116,15 +122,21 @@ test('a team without its own channel uses its member’s default for the organiz
   await pg
     .insertInto('NotificationChannel')
     .values([
-      {userId, orgId, service: 'slack', connectionId: 'W1', channelId: 'C-default'},
-      {userId: outsiderId, orgId, service: 'slack', connectionId: 'W1', channelId: 'C-outsider'}
+      {userId, orgId, service: 'slack', integrationId: slackLoginId, channelId: 'C-default'},
+      {
+        userId: outsiderId,
+        orgId,
+        service: 'slack',
+        integrationId: outsiderSlackLoginId,
+        channelId: 'C-outsider'
+      }
     ])
     .execute()
   await upsertTeamNotificationChannel({
     userId,
     teamId,
     service: 'slack',
-    connectionId: 'W1',
+    integrationId: slackLoginId,
     channelId: 'C-own'
   })
 
@@ -140,7 +152,7 @@ test('a team set to no channel does not fall back to the default', async () => {
   await pg
     .insertInto('NotificationChannel')
     .values([
-      {userId, orgId, service: 'slack', connectionId: 'W1', channelId: 'C-default'},
+      {userId, orgId, service: 'slack', integrationId: slackLoginId, channelId: 'C-default'},
       {userId, teamId, service: null}
     ])
     .execute()
@@ -149,7 +161,7 @@ test('a team set to no channel does not fall back to the default', async () => {
 })
 
 test('setting a team’s channel again keeps where the member’s own alerts go unless told', async () => {
-  const slackChannel = {userId, teamId, service: 'slack', connectionId: 'W1'} as const
+  const slackChannel = {userId, teamId, service: 'slack', integrationId: slackLoginId} as const
   await upsertTeamNotificationChannel({
     ...slackChannel,
     channelId: 'C1',

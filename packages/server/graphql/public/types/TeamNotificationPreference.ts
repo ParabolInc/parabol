@@ -1,8 +1,8 @@
 import toTeamMemberId from '../../../../client/utils/relay/toTeamMemberId'
+import isPostedChannel from '../../../notifications/isPostedChannel'
 import {notificationEvents} from '../../../notifications/notificationEventWays'
 import resolveNotificationWays from '../../../notifications/resolveNotificationWays'
 import type {TeamNotificationPreferenceResolvers} from '../resolverTypes'
-import {isPostedChannel} from './NotificationChannel'
 
 export type TeamNotificationPreferenceSource = {
   userId: string

@@ -1,0 +1,50 @@
+"""
+Slack, for one of the viewer's teams
+"""
+type SlackIntegrationService implements IntegrationService & NotifierIntegrationService {
+  id: ID!
+  service: IntegrationProviderServiceEnum!
+  title: String!
+  isAvailable: Boolean!
+  """
+  true if this service posts for the team on the viewer's behalf
+  """
+  isConnected: Boolean!
+  capabilities: [IntegrationCapabilityEnum!]!
+  """
+  The login this service posts with for the team on the viewer's behalf. Null when it posts nowhere for the team
+  """
+  auth: TeamMemberIntegrationAuth
+  """
+  The global provider for this service. Null when this instance has no credentials for it
+  """
+  cloudProvider: IntegrationProvider
+  """
+  The team- and org-scoped providers for this service on this team. Connect flows prefer these over cloudProvider
+  """
+  sharedProviders: [IntegrationProvider!]!
+  """
+  Always empty: a chat tool is granted everything it needs when it is connected
+  """
+  grantedScopes: [String!]!
+  """
+  Always null: a chat tool whose login stopped working is reconnected from the viewer's own settings
+  """
+  expiredAt: DateTime
+  """
+  Always empty: a chat tool has no repos
+  """
+  repos: [RepoIntegration!]
+  """
+  Always empty: a chat tool saves no searches
+  """
+  searchQueries: [IntegrationSearchQuery!]!
+  """
+  Where this service posts for the team on the viewer's behalf: the team's own channel, else its organization's default. Null when it posts nowhere for the team
+  """
+  notificationChannel: NotificationChannel
+  """
+  The events the viewer gets from this team through this service
+  """
+  notificationEvents: [NotificationEventEnum!]!
+}

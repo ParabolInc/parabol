@@ -4,8 +4,10 @@ import {type PreloadedQuery, useFragment, usePreloadedQuery} from 'react-relay'
 import type {ShareTopicModal_viewer$key} from '../__generated__/ShareTopicModal_viewer.graphql'
 import type {ShareTopicModalQuery} from '../__generated__/ShareTopicModalQuery.graphql'
 import useAtmosphere from '../hooks/useAtmosphere'
+import useChatChannelList from '../hooks/useChatChannelList'
 import useMutationProps from '../hooks/useMutationProps'
-import useSlackChannels from '../hooks/useSlackChannels'
+import {listServiceProviders} from '../integrations/platform/integrationServiceProviders'
+import {getClientIntegration} from '../integrations/platform/registry'
 import useShareTopicMutation from '../mutations/useShareTopicMutation'
 import {Button} from '../ui/Button/Button'
 import {Dialog} from '../ui/Dialog/Dialog'
@@ -21,7 +23,6 @@ import {SelectTrigger} from '../ui/Select/SelectTrigger'
 import {SelectValue} from '../ui/Select/SelectValue'
 import findStageById from '../utils/meetings/findStageById'
 import getMutationError from '../utils/relay/getMutationError'
-import SlackClientManager from '../utils/SlackClientManager'
 
 interface Props {
   isOpen: boolean
@@ -33,17 +34,28 @@ interface Props {
 
 const ShareTopicModalViewerFragment = graphql`
   fragment ShareTopicModal_viewer on User @argumentDefinitions(meetingId: {type: "ID!"}) {
+    notificationSettings {
+      connections {
+        service
+        connectionId
+        accountId
+        directChannelId
+        accessToken
+      }
+    }
     meeting(meetingId: $meetingId) {
       teamId
       viewerMeetingMember {
         teamMember {
-          integrations {
-            slack {
-              isActive
-              botAccessToken
-              slackUserId
-              slackTeamId
-              defaultTeamChannelId
+          services {
+            service
+            isConnected
+            ...integrationServiceProviders_service @relay(mask: false)
+            ... on NotifierIntegrationService {
+              notificationChannel {
+                connectionId
+                channelId
+              }
             }
           }
         }
@@ -90,10 +102,17 @@ const ShareTopicModal = (props: Props) => {
   const stage = findStageById(meeting?.phases, stageId)?.stage
   const topicTitle = stage?.reflectionGroup?.title ?? ''
 
-  const slack = meeting?.viewerMeetingMember?.teamMember.integrations.slack ?? null
-  const isSlackConnected = slack?.isActive
-  const slackDefaultTeamChannelId = slack?.defaultTeamChannelId
-  const {channels: slackChannels} = useSlackChannels(slack)
+  const slackDefinition = getClientIntegration('slack')
+  const slack = meeting?.viewerMeetingMember?.teamMember.services.find(
+    ({service}) => service === slackDefinition.service
+  )
+  const isSlackConnected = !!slack?.isConnected
+  const slackTeamChannel = slack?.notificationChannel
+  const slackDefaultTeamChannelId = slackTeamChannel?.channelId
+  const slackConnection = viewer.notificationSettings.connections.find(
+    ({connectionId}) => connectionId === slackTeamChannel?.connectionId
+  )
+  const slackChannels = useChatChannelList(slackConnection)
   const channelsLoading = slackChannels.length === 0 && isSlackConnected
   const isLoading = slackOAuthSubmitting || shareTopicSubmitting
 
@@ -114,15 +133,23 @@ const ShareTopicModal = (props: Props) => {
       if (isSlackConnected) {
         setSelectedIntegration('slack')
       } else {
-        SlackClientManager.openOAuth(atmosphere, teamId, {
-          submitting: slackOAuthSubmitting,
-          submitMutation,
-          onError,
-          onCompleted: (res, errors) => {
-            onCompleted(res, errors)
-            if (!getMutationError(res, errors)) setSelectedIntegration('slack')
-          }
-        })
+        const [provider] = slack ? listServiceProviders(slack) : []
+        const isSignInOpen =
+          !!provider &&
+          slackDefinition.connect(atmosphere, {
+            teamId,
+            provider,
+            mutationProps: {
+              submitting: slackOAuthSubmitting,
+              submitMutation,
+              onError,
+              onCompleted: (res, errors) => {
+                onCompleted(res, errors)
+                if (!getMutationError(res, errors)) setSelectedIntegration('slack')
+              }
+            }
+          })
+        if (!isSignInOpen) onError({message: `Could not find the ${slackDefinition.title} app`})
       }
     }
   }
@@ -150,9 +177,10 @@ const ShareTopicModal = (props: Props) => {
             action: {
               label: `View message`,
               callback: () => {
-                const url = `https://app.slack.com/client/${
-                  slack?.slackTeamId ?? ''
-                }/${selectedChannel}`
+                const url = slackDefinition.capabilities.notify?.getChannelUrl?.(
+                  slackConnection?.accountId ?? '',
+                  selectedChannel
+                )
                 window.open(url, '_blank', 'noopener')?.focus()
               }
             }

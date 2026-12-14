@@ -30,12 +30,14 @@ export type OAuth2AuthorizeResponse = {
   accountName?: string | null
   /** Service-specific bolt-ons stored on the auth row, e.g. jira: {cloudIds} */
   meta?: JsonObject
+  /** The channel the person picked while signing in, for a chat tool whose consent asks for one */
+  pickedChannelId?: string
 }
 
 /** What the token endpoint itself returns; the identity fields are fetched separately */
 export type OAuth2TokenResponse = Omit<
   OAuth2AuthorizeResponse,
-  'providerUserId' | 'accountName' | 'meta'
+  'providerUserId' | 'accountName' | 'meta' | 'pickedChannelId'
 >
 
 export type OAuth2RefreshResponse = {

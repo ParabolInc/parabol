@@ -9,7 +9,6 @@ import acceptTeamInvitationSafe from '../../../safeMutations/acceptTeamInvitatio
 import {getUserId, isTeamMember} from '../../../utils/authorization'
 import publish from '../../../utils/publish'
 import RedisLock from '../../../utils/RedisLock'
-import activatePrevSlackAuth from '../../mutations/helpers/activatePrevSlackAuth'
 import handleInvitationToken from '../../mutations/helpers/handleInvitationToken'
 import type {MutationResolvers} from '../resolverTypes'
 import addTeamToAuthToken from './helpers/addTeamToAuthToken'
@@ -82,7 +81,6 @@ const acceptTeamInvitation: MutationResolvers['acceptTeamInvitation'] = async (
     viewerId,
     dataLoader
   )
-  activatePrevSlackAuth(viewerId, teamId, dataLoader)
   await redisLock.unlock()
   await addTeamToAuthToken(context, teamId)
   const teamMemberId = toTeamMemberId(teamId, viewerId)

@@ -1,7 +1,8 @@
 import {GraphQLError} from 'graphql'
-import IntegrationProviderId from '../../../../client/shared/gqlIds/IntegrationProviderId'
+import {isNotifierService} from '../../../integrations/platform/notifierRegistry'
 import replaceNotificationChannels from '../../../notifications/replaceNotificationChannels'
 import {getUserId} from '../../../utils/authorization'
+import {CipherId} from '../../../utils/CipherId'
 import type {DataLoaderWorker} from '../../graphql'
 import type {MutationResolvers, NotificationChannelInput} from '../resolverTypes'
 
@@ -12,56 +13,55 @@ interface Place {
   orgId?: string | null
 }
 
-/** The channel as it is stored, once the viewer is known to own the connection it belongs to */
+/** The channel as it is stored, once the connection is known to be the viewer's and to work in the place */
 const getOwnedChannel = async (
   channel: NotificationChannelInput,
   place: Place,
   viewerId: string,
   dataLoader: DataLoaderWorker
 ) => {
-  const {service, connectionId, channelId, channelName} = channel
-  if (service === 'slack') {
-    if (!channelId) {
-      throw new GraphQLError('Choose a Slack channel', {extensions: {code: 'BAD_USER_INPUT'}})
-    }
-    const slackAuths = await dataLoader.get('slackAuthByUserId').load(viewerId)
-    const isViewerWorkspace = slackAuths.some(
-      (auth) => auth.isActive && auth.botAccessToken && auth.slackTeamId === connectionId
-    )
-    if (!isViewerWorkspace) {
-      throw new GraphQLError('You have not connected that Slack workspace', {
-        extensions: {code: 'FORBIDDEN'}
-      })
-    }
-    return {
-      service,
-      connectionId,
-      channelId,
-      channelName: channelName?.slice(0, MAX_CHANNEL_NAME_LENGTH) ?? null
-    }
-  }
-  if (service !== 'mattermost' && service !== 'msTeams') {
-    throw new GraphQLError(`${service} has no channels`, {extensions: {code: 'BAD_USER_INPUT'}})
-  }
-  const {teamId} = place
-  const providerId = IntegrationProviderId.split(connectionId)
-  const [provider, team] = await Promise.all([
-    Number.isInteger(providerId) ? dataLoader.get('integrationProviders').load(providerId) : null,
-    teamId ? dataLoader.get('teams').loadNonNull(teamId) : null
-  ])
-  const orgId = team?.orgId ?? place.orgId
-  const isWebhookOfPlace =
-    provider?.service === service &&
-    provider.authStrategy === 'webhook' &&
-    (provider.scope === 'org'
-      ? provider.orgId === orgId
-      : provider.scope === 'team' && !!teamId && provider.teamId === teamId)
-  if (!isWebhookOfPlace) {
-    throw new GraphQLError('That webhook is not set up for this team or organization', {
+  const {connectionId, channelId, channelName} = channel
+  const [integrationId] = CipherId.fromClient(connectionId)
+  const integrationAuth = Number.isInteger(integrationId)
+    ? await dataLoader.get('integrationAuths').load(integrationId)
+    : null
+  if (
+    !integrationAuth ||
+    integrationAuth.userId !== viewerId ||
+    !isNotifierService(integrationAuth.service)
+  ) {
+    throw new GraphQLError('You have not connected that chat tool', {
       extensions: {code: 'FORBIDDEN'}
     })
   }
-  return {service, connectionId: String(providerId), channelId: null, channelName: null}
+  const {service, providerId} = integrationAuth
+  const {teamId} = place
+  const [provider, team] = await Promise.all([
+    dataLoader.get('integrationProviders').load(providerId),
+    teamId ? dataLoader.get('teams').loadNonNull(teamId) : null
+  ])
+  const orgId = team?.orgId ?? place.orgId
+  const isProviderOfPlace =
+    provider?.scope === 'global' ||
+    (provider?.scope === 'org' && provider.orgId === orgId) ||
+    (provider?.scope === 'team' && !!teamId && provider.teamId === teamId)
+  if (!isProviderOfPlace) {
+    throw new GraphQLError('That chat tool is not set up for this team or organization', {
+      extensions: {code: 'FORBIDDEN'}
+    })
+  }
+  if (provider.authStrategy === 'webhook') {
+    return {service, integrationId, channelId: null, channelName: null}
+  }
+  if (!channelId) {
+    throw new GraphQLError('Choose a channel', {extensions: {code: 'BAD_USER_INPUT'}})
+  }
+  return {
+    service,
+    integrationId,
+    channelId,
+    channelName: channelName?.slice(0, MAX_CHANNEL_NAME_LENGTH) ?? null
+  }
 }
 
 const setNotificationChannel: MutationResolvers['setNotificationChannel'] = async (

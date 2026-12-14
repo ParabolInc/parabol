@@ -3,6 +3,7 @@ import {type PreloadedQuery, useFragment, usePreloadedQuery} from 'react-relay'
 import type {MyIntegrations_viewer$key} from '../../../../__generated__/MyIntegrations_viewer.graphql'
 import type {MyIntegrationsQuery} from '../../../../__generated__/MyIntegrationsQuery.graphql'
 import useDocumentTitle from '../../../../hooks/useDocumentTitle'
+import {getNotifierClientIntegration} from '../../../../integrations/platform/registry'
 import UserSettingsWrapper from '../UserSettingsWrapper/UserSettingsWrapper'
 import AddIntegrationList from './AddIntegrationList'
 import ChatConnectionCards from './ChatConnectionCards'
@@ -76,13 +77,6 @@ const MyIntegrations = ({queryRef}: Props) => {
           id
           name
           orgId
-          viewerTeamMember {
-            integrations {
-              slack {
-                isActive
-              }
-            }
-          }
         }
         notificationSettings {
           connections {
@@ -107,8 +101,11 @@ const MyIntegrations = ({queryRef}: Props) => {
   const connectedServices = LOGIN_SERVICES.filter((service) =>
     integrations.some((integration) => integration.service === service)
   )
+  const chatProviders = integrationProviders.filter(
+    (provider) => !!getNotifierClientIntegration(provider.service)
+  )
   const unconnectedProviders = integrationProviders.filter(
-    (provider) => !connectedServices.includes(provider.service)
+    (provider) => !connectedServices.includes(provider.service) && !chatProviders.includes(provider)
   )
   return (
     <UserSettingsWrapper>
@@ -123,9 +120,14 @@ const MyIntegrations = ({queryRef}: Props) => {
             viewer={viewer}
           />
         ))}
-        <ChatConnectionCards connections={connections} viewerTeams={viewer.teams} />
+        <ChatConnectionCards
+          connections={connections}
+          providers={chatProviders}
+          viewerTeams={viewer.teams}
+        />
         <AddIntegrationList
           providers={unconnectedProviders}
+          chatProviders={chatProviders}
           connections={connections}
           viewerTeams={viewer.teams}
         />

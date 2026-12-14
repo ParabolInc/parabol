@@ -70,8 +70,9 @@ const removeIntegrationProvider: MutationResolvers['removeIntegrationProvider'] 
     .with('removedChannels', (qc) =>
       qc
         .deleteFrom('NotificationChannel')
-        .where('service', 'in', ['mattermost', 'msTeams'])
-        .where('connectionId', '=', String(providerDbId))
+        .where('integrationId', 'in', (eb) =>
+          eb.selectFrom('Integration').select('id').where('providerId', '=', providerDbId)
+        )
     )
     .updateTable('IntegrationProvider')
     .set({isActive: false})

@@ -8,15 +8,23 @@ jest.mock('../../../graphql/public/rootSchema', () => ({
 
 import fs from 'fs'
 import {type EnumTypeDefinitionNode, Kind, parse} from 'graphql'
-import type {IntegrationMeta} from 'parabol-client/shared/integrations/IntegrationMeta'
+import type {
+  IntegrationMeta,
+  NotifierService
+} from 'parabol-client/shared/integrations/IntegrationMeta'
 import type {TaskServiceEnum as StoredTaskService} from 'parabol-client/shared/types/TaskIntegration'
 import path from 'path'
 import type {
   IntegrationProviderServiceEnum,
   TaskServiceEnum
 } from '../../../graphql/public/resolverTypes'
+import {TYPENAME_BY_SERVICE} from '../../../graphql/public/types/IntegrationService'
+import notificationEventWays, {type ChatService} from '../../../notifications/notificationEventWays'
+import type {IntegrationAuth} from '../../../postgres/types'
 import type {TIntegrationProvider} from '../../../postgres/types/IntegrationProvider'
 import createOAuth2Manager from '../createOAuth2Manager'
+import {NotifierIntegrationDefinition} from '../NotifierIntegrationDefinition'
+import {isNotifierService} from '../notifierRegistry'
 import {type ServerIntegrations, serverIntegrations} from '../registry'
 import {
   type IntegrationCapabilityKey,
@@ -66,6 +74,7 @@ const readEntries = entries.filter(([, definition]) => definition.capabilities.i
 const searchEntries = entries.filter(([, definition]) => definition.capabilities.issueSearch)
 const pushEntries = entries.filter(([, definition]) => definition.capabilities.estimatePush)
 const listEntries = entries.filter(([, definition]) => definition.capabilities.issueList)
+const notifyEntries = entries.filter(([, definition]) => definition.capabilities.notify)
 
 it('the SDL TaskServiceEnum and the services a Task row stores stay in sync', () => {
   const inSync: MutuallyAssignable<TaskServiceEnum, StoredTaskService> = true
@@ -152,4 +161,57 @@ it.each(pushEntries)('%s: can push an estimate as a comment', (_key, definition)
 
 it.each(listEntries)('%s: an issueList service is a ServiceEnum source', (key) => {
   expect(enumValues('ServiceEnum')).toContain(key)
+})
+
+it('the chat tools are exactly the ways a notification reaches a chat tool', () => {
+  const inSync: MutuallyAssignable<NotifierService, ChatService> = true
+  expect(inSync).toBe(true)
+  expect(notifyEntries.map(([key]) => key).sort()).toEqual(
+    entries
+      .map(([key]) => key)
+      .filter(isNotifierService)
+      .sort()
+  )
+})
+
+describe.each(notifyEntries)('%s notifier conformance', (key, definition) => {
+  const {notify} = definition.capabilities
+  const login = {service: key, accountName: null, meta: null} as IntegrationAuth
+
+  it('is a NotifierIntegrationDefinition, so the login a member uses on a team is their channel’s', () => {
+    expect(definition).toBeInstanceOf(NotifierIntegrationDefinition)
+  })
+
+  it('names a connection even when its provider is gone', () => {
+    expect(notify?.getConnectionName(login, null)).toBeTruthy()
+  })
+
+  it('can be chosen for at least one event', () => {
+    const deliverableWays = Object.values(notificationEventWays).flatMap(
+      (eventWays): readonly string[] => eventWays.deliverableWays
+    )
+    expect(deliverableWays).toContain(key)
+    expect(enumValues('NotificationWayEnum')).toContain(key)
+  })
+
+  it('messages a person only when it knows the channel that reaches them alone', () => {
+    expect(!!notify?.sendNotificationToUser).toBe(!!notify?.getDirectChannelId)
+  })
+
+  it('a webhook has no channel to choose and nobody to message', () => {
+    if (definition.authStrategy !== 'webhook') return
+    expect(notify?.getFirstChannelId).toBeUndefined()
+    expect(notify?.getDirectChannelId).toBeUndefined()
+  })
+
+  it('has a GraphQL type that tells a team’s members where it posts', () => {
+    const typename = TYPENAME_BY_SERVICE[definition.service]
+    const typeDef = fs.readFileSync(
+      path.join(__dirname, `../../../graphql/public/typeDefs/${typename}.graphql`),
+      'utf8'
+    )
+    expect(typeDef).toContain(
+      `type ${typename} implements IntegrationService & NotifierIntegrationService`
+    )
+  })
 })

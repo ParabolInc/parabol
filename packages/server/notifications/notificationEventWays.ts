@@ -4,6 +4,16 @@ import getVapidKeys from './getVapidKeys'
 export type NotificationEvent = Notificationeventenum
 export type NotificationWay = Notificationwayenum
 export type ChatService = Extract<NotificationWay, 'slack' | 'mattermost' | 'msTeams'>
+/** What a team's meetings post to a chat tool */
+export type ChatNotificationEvent = Extract<
+  NotificationEvent,
+  | 'meetingStart'
+  | 'meetingEnd'
+  | 'MEETING_STAGE_TIME_LIMIT_START'
+  | 'MEETING_STAGE_TIME_LIMIT_END'
+  | 'STANDUP_RESPONSE_SUBMITTED'
+  | 'TEAM_HEALTH_RESPONSE_DUE'
+>
 
 interface EventWays {
   /** What a user gets until they choose otherwise: what each event sent before users could choose, plus push */

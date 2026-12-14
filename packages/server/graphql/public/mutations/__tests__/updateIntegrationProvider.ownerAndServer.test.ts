@@ -10,18 +10,14 @@ import getKysely from '../../../../postgres/getKysely'
 import upsertIntegrationProvider from '../../../../postgres/queries/upsertIntegrationProvider'
 import publish from '../../../../utils/publish'
 import type {GQLContext} from '../../../graphql'
-import {MattermostNotifier} from '../../../mutations/helpers/notifications/MattermostNotifier'
-import {MSTeamsNotifier} from '../../../mutations/helpers/notifications/MSTeamsNotifier'
+import {notifyIntegrationUpdated} from '../../../mutations/helpers/notifications/IntegrationNotifier'
 import {ResourceGrants} from '../../ResourceGrants'
 import type {MutationUpdateIntegrationProviderArgs} from '../../resolverTypes'
 import updateIntegrationProvider from '../updateIntegrationProvider'
 
 jest.mock('../../../../utils/publish', () => ({__esModule: true, default: jest.fn()}))
-jest.mock('../../../mutations/helpers/notifications/MattermostNotifier', () => ({
-  MattermostNotifier: {integrationUpdated: jest.fn()}
-}))
-jest.mock('../../../mutations/helpers/notifications/MSTeamsNotifier', () => ({
-  MSTeamsNotifier: {integrationUpdated: jest.fn()}
+jest.mock('../../../mutations/helpers/notifications/IntegrationNotifier', () => ({
+  notifyIntegrationUpdated: jest.fn()
 }))
 
 const pg = getKysely()
@@ -558,10 +554,7 @@ describe('changing the owner', () => {
   })
 })
 
-describe.each([
-  {service: 'mattermost', notifier: MattermostNotifier},
-  {service: 'msTeams', notifier: MSTeamsNotifier}
-] as const)('changing a $service webhook', ({service, notifier}) => {
+describe.each(['mattermost', 'msTeams'] as const)('changing a %s webhook', (service) => {
   const teamWebhook = {
     service,
     authStrategy: 'webhook',
@@ -634,10 +627,13 @@ describe.each([
     await update(viewer, providerId, {...changes, webhookProviderMetadataInput: {webhookUrl}})
 
     expect(await readProvider(providerId)).toMatchObject({webhookUrl})
-    const notifications = jest.mocked(notifier.integrationUpdated).mock.calls
-    expect(notifications.map(([_dataLoader, notifiedTeamId]) => notifiedTeamId)).toEqual(
-      notifiedTeamIds
-    )
+    const notifications = jest.mocked(notifyIntegrationUpdated).mock.calls
+    expect(
+      notifications.map(([notifiedService, _dataLoader, notifiedTeamId]) => [
+        notifiedService,
+        notifiedTeamId
+      ])
+    ).toEqual(notifiedTeamIds.map((notifiedTeamId) => [service, notifiedTeamId]))
     const publishedChannels = jest.mocked(publish).mock.calls.map(([topic, id]) => [topic, id])
     expect(publishedChannels).toEqual(
       publishedOrgIds.map((publishedOrgId) => [SubscriptionChannel.ORGANIZATION, publishedOrgId])

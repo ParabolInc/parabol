@@ -58,7 +58,6 @@ const rewriteIndexHTML = () => {
     mattermostWebhookIntegrationDisabled:
       process.env.MATTERMOST_WEBHOOK_INTEGRATION_DISABLED === 'true',
     msTeamsWebhookIntegrationDisabled: process.env.MSTEAMS_WEBHOOK_INTEGRATION_DISABLED === 'true',
-    slack: process.env.SLACK_CLIENT_ID,
     stripe: process.env.STRIPE_PUBLISHABLE_KEY,
     publicPath: __webpack_public_path__,
     oauth2Redirect: makeOAuth2Redirect(),

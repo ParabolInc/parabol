@@ -33,7 +33,7 @@ export const makeIntegrationServiceSource = (
   }
 }
 
-const TYPENAME_BY_SERVICE = {
+export const TYPENAME_BY_SERVICE = {
   azureDevOps: 'AzureDevOpsIntegrationService',
   clickup: 'ClickUpIntegrationService',
   gcal: 'GcalIntegrationService',
@@ -41,7 +41,10 @@ const TYPENAME_BY_SERVICE = {
   gitlab: 'GitLabIntegrationService',
   jira: 'JiraIntegrationService',
   jiraServer: 'JiraServerIntegrationService',
-  linear: 'LinearIntegrationService'
+  linear: 'LinearIntegrationService',
+  mattermost: 'MattermostIntegrationService',
+  msTeams: 'MSTeamsIntegrationService',
+  slack: 'SlackIntegrationService'
 } as const
 
 const IntegrationService: IntegrationServiceResolvers = {

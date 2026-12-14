@@ -1,4 +1,4 @@
-import {type ChatChannels, getChatChannelLabel} from './chatChannelOptions'
+import {type ChatChannels, getChatChannelLabel, isWebhookService} from './chatChannelOptions'
 import NotificationWayIcon from './NotificationWayIcon'
 import type {NotificationChannel} from './notificationSettingsTypes'
 
@@ -19,7 +19,7 @@ const NotificationChannelLabel = (props: Props) => {
         <span key={channel.id} className='flex min-w-0 items-center gap-1.5'>
           <NotificationWayIcon way={channel.service} isOn className='text-[16px]' />
           <span className='truncate'>{getChatChannelLabel(channel, chatChannels)}</span>
-          {(suffix || (showsConnection && channel.service === 'slack')) && (
+          {(suffix || (showsConnection && !isWebhookService(channel.service))) && (
             <span className='whitespace-nowrap text-[13px] text-fg-secondary'>
               · {suffix ?? channel.connectionName}
             </span>

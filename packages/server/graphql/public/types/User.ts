@@ -20,6 +20,7 @@ import {
 import {getEmbeddingsTableName} from '../../../../embedder/getEmbeddingsTableName'
 import {numberVectorToString} from '../../../../embedder/indexing/numberVectorToString'
 import type MeetingTemplate from '../../../database/types/MeetingTemplate'
+import {isNotifierService} from '../../../integrations/platform/notifierRegistry'
 import getUnreadNotificationCount from '../../../notifications/getUnreadNotificationCount'
 import {validateOAuthAuthorizationRequest} from '../../../oauth2/validateOAuthAuthorizationRequest'
 import getKysely from '../../../postgres/getKysely'
@@ -93,7 +94,12 @@ const filterGrantedOrgIds = async (orgIds: string[], resourceGrants?: ResourceGr
   return orgIds.filter((_, idx) => isOrgGranted[idx])
 }
 
-// Mattermost and Microsoft Teams connect by webhook, which a team sets up for itself
+// A chat tool that connects by webhook has no provider until a team sets one up for itself
+const WEBHOOK_SERVICES = [
+  'mattermost',
+  'msTeams'
+] as const satisfies Integrationproviderserviceenum[]
+type LoginService = Exclude<Integrationproviderserviceenum, (typeof WEBHOOK_SERVICES)[number]>
 const LOGIN_SERVICES = Object.keys({
   azureDevOps: true,
   clickup: true,
@@ -104,11 +110,9 @@ const LOGIN_SERVICES = Object.keys({
   jira: true,
   jiraServer: true,
   linear: true,
+  slack: true,
   zoom: true
-} satisfies Record<
-  Exclude<Integrationproviderserviceenum, 'mattermost' | 'msTeams'>,
-  true
->) as Exclude<Integrationproviderserviceenum, 'mattermost' | 'msTeams'>[]
+} satisfies Record<LoginService, true>) as LoginService[]
 
 const User: ReqResolvers<'User'> = {
   organization: async (_source, {orgId}, {dataLoader}) => {
@@ -327,8 +331,9 @@ const User: ReqResolvers<'User'> = {
     )
   },
 
-  integrations: ({id: userId}, _args, {dataLoader}) => {
-    return dataLoader.get('integrationsByUserId').load(userId)
+  integrations: async ({id: userId}, _args, {dataLoader}) => {
+    const integrations = await dataLoader.get('integrationsByUserId').load(userId)
+    return integrations.filter(({service}) => !isNotifierService(service))
   },
   notificationSettings: ({id: userId}) => ({userId}),
   integrationProviders: async ({id: userId}, _args, {authToken, dataLoader}) => {

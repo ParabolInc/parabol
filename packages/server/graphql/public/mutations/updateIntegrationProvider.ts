@@ -7,8 +7,7 @@ import getKysely from '../../../postgres/getKysely'
 import deactivateAuthsOnServerChange from '../../../postgres/queries/deactivateAuthsOnServerChange'
 import {getUserId, isSuperUser, isTeamMember, isUserOrgAdmin} from '../../../utils/authorization'
 import publish from '../../../utils/publish'
-import {MattermostNotifier} from '../../mutations/helpers/notifications/MattermostNotifier'
-import {MSTeamsNotifier} from '../../mutations/helpers/notifications/MSTeamsNotifier'
+import {notifyIntegrationUpdated} from '../../mutations/helpers/notifications/IntegrationNotifier'
 import type {MutationResolvers} from '../resolverTypes'
 
 const updateIntegrationProvider: MutationResolvers['updateIntegrationProvider'] = async (
@@ -169,21 +168,10 @@ const updateIntegrationProvider: MutationResolvers['updateIntegrationProvider'] 
       .where('id', '=', providerDbId)
       .execute()
   })
-  if (currentProvider.service === 'mattermost') {
-    const {webhookUrl} = currentProvider
-    const newWebhookUrl = webhookProviderMetadataInput?.webhookUrl
-    if (teamId && newWebhookUrl && newWebhookUrl !== webhookUrl) {
-      Object.assign(currentProvider, webhookProviderMetadataInput)
-      await MattermostNotifier.integrationUpdated(dataLoader, teamId, viewerId)
-    }
-  }
-  if (currentProvider.service === 'msTeams') {
-    const {webhookUrl} = currentProvider
-    const newWebhookUrl = webhookProviderMetadataInput?.webhookUrl
-    if (teamId && newWebhookUrl && newWebhookUrl !== webhookUrl) {
-      Object.assign(currentProvider, webhookProviderMetadataInput)
-      await MSTeamsNotifier.integrationUpdated(dataLoader, teamId, viewerId)
-    }
+  const newWebhookUrl = webhookProviderMetadataInput?.webhookUrl
+  if (teamId && newWebhookUrl && newWebhookUrl !== currentProvider.webhookUrl) {
+    Object.assign(currentProvider, webhookProviderMetadataInput)
+    await notifyIntegrationUpdated(currentProvider.service, dataLoader, teamId, viewerId)
   }
   const data = {userId: viewerId, providerId: providerDbId}
   if (orgId) {

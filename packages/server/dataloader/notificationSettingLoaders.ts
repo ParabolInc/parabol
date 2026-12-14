@@ -1,15 +1,10 @@
 import DataLoader from 'dataloader'
-import isValid from '../graphql/isValid'
-import type {
-  ChatService,
-  NotificationEvent,
-  NotificationWay
-} from '../notifications/notificationEventWays'
+import isPostedChannel, {type PostedNotificationChannel} from '../notifications/isPostedChannel'
+import type {NotificationEvent, NotificationWay} from '../notifications/notificationEventWays'
 import resolveNotificationWays from '../notifications/resolveNotificationWays'
 import getKysely from '../postgres/getKysely'
 import {selectNotificationChannels, selectNotificationPreferences} from '../postgres/select'
 import type {NotificationChannel, NotificationPreference} from '../postgres/types'
-import type {TIntegrationProvider} from '../postgres/types/IntegrationProvider'
 import type RootDataLoader from './RootDataLoader'
 
 interface NotificationWaysKey {
@@ -19,12 +14,7 @@ interface NotificationWaysKey {
   event: NotificationEvent
 }
 
-export interface TeamNotificationChannel {
-  userId: string
-  service: ChatService
-  connectionId: string | null
-  channelId: string | null
-  directChannelId: string | null
+export type TeamNotificationChannel = PostedNotificationChannel & {
   /** true when the team has no channel of its own and this is its organization's default */
   isDefault: boolean
 }
@@ -109,11 +99,12 @@ export const notificationChannelsByTeamId = (parent: RootDataLoader) => {
             channel.defaultForTeamId === teamId && !userIdsWithOwnChannel.has(channel.userId)
         )
         return [
-          ...ownChannels.map((channel) => ({...channel, isDefault: false})),
-          ...inheritedChannels.map((channel) => ({...channel, isDefault: true}))
-        ].flatMap(({userId, service, connectionId, channelId, directChannelId, isDefault}) =>
-          service ? {userId, service, connectionId, channelId, directChannelId, isDefault} : []
-        )
+          ...ownChannels.filter(isPostedChannel).map((channel) => ({...channel, isDefault: false})),
+          ...inheritedChannels
+            .map(({defaultForTeamId: _defaultForTeamId, ...channel}) => channel)
+            .filter(isPostedChannel)
+            .map((channel) => ({...channel, isDefault: true}))
+        ]
       })
     },
     {...parent.dataLoaderOptions}
@@ -129,37 +120,6 @@ export const notificationChannelsByUserId = (parent: RootDataLoader) => {
         .orderBy('NotificationChannel.id')
         .execute()
       return userIds.map((userId) => channels.filter((channel) => channel.userId === userId))
-    },
-    {...parent.dataLoaderOptions}
-  )
-}
-
-/** The webhooks a user turned on, whichever team that was for */
-export const webhookProvidersByUserId = (parent: RootDataLoader) => {
-  return new DataLoader<string, TIntegrationProvider[], string>(
-    async (userIds) => {
-      const webhookLogins = await getKysely()
-        .selectFrom('Integration')
-        .innerJoin('IntegrationProvider', 'IntegrationProvider.id', 'Integration.providerId')
-        .select(['Integration.userId', 'Integration.providerId'])
-        .distinct()
-        .where('Integration.userId', 'in', userIds)
-        .where('Integration.isActive', '=', true)
-        .where('IntegrationProvider.authStrategy', '=', 'webhook')
-        .orderBy('Integration.providerId')
-        .execute()
-      return Promise.all(
-        userIds.map(async (userId) => {
-          const providers = await parent
-            .get('integrationProviders')
-            .loadMany(
-              webhookLogins
-                .filter((login) => login.userId === userId)
-                .map((login) => login.providerId)
-            )
-          return providers.filter(isValid)
-        })
-      )
     },
     {...parent.dataLoaderOptions}
   )

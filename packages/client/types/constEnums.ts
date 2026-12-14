@@ -312,10 +312,13 @@ export enum Providers {
   GITLAB_NAME = 'GitLab',
   GITLAB_SCOPE = 'api',
   MATTERMOST_NAME = 'Mattermost',
+  MATTERMOST_DESC = 'Post your teams’ meetings to Mattermost.',
   SLACK_NAME = 'Slack',
+  SLACK_DESC = 'Post your teams’ meetings to Slack.',
   AZUREDEVOPS_NAME = 'Azure DevOps',
   AZUREDEVOPS_DESC = 'Use Azure DevOps Issues from within Parabol.',
   MSTEAMS_NAME = 'Microsoft Teams',
+  MSTEAMS_DESC = 'Post your teams’ meetings to Microsoft Teams.',
   LINEAR_NAME = 'Linear',
   LINEAR_DESC = 'Use Linear Issues from within Parabol.'
 }

@@ -5,7 +5,6 @@ import getKysely from '../../../postgres/getKysely'
 import {isTeamMember} from '../../../utils/authorization'
 import publish from '../../../utils/publish'
 import type {MutationResolvers} from '../resolverTypes'
-import setWebhookNotificationEvent from './helpers/setWebhookNotificationEvent'
 
 const setTeamNotificationSetting: MutationResolvers['setTeamNotificationSetting'] = async (
   _source,
@@ -34,9 +33,7 @@ const setTeamNotificationSetting: MutationResolvers['setTeamNotificationSetting'
   }
 
   // RESOLUTION
-  if (setting.channelId === null) {
-    await setWebhookNotificationEvent(dataLoader, setting, event, isEnabled)
-  } else if (isEnabled) {
+  if (isEnabled) {
     await pg
       .updateTable('TeamNotificationSettings')
       .set(({fn, val}) => ({

@@ -9,6 +9,7 @@ graphql`
     service
     user {
       ...MyIntegrations_viewer
+      ...MyNotifications_viewer
     }
     teamMember {
       ...useIsIntegrated_teamMember
@@ -21,14 +22,15 @@ graphql`
         }
         ...integrationServiceProviders_service @relay(mask: false)
         ...usePersistIntegrationSearchQueryMutation_service @relay(mask: false)
+        ... on NotifierIntegrationService {
+          notificationEvents
+          notificationChannel {
+            connectionId
+            channelId
+          }
+        }
       }
       integrations {
-        mattermost {
-          isActive
-        }
-        msTeams {
-          isActive
-        }
         gcal {
           auth {
             id

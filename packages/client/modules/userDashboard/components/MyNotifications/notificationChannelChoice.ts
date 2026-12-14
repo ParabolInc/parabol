@@ -2,7 +2,8 @@ import {
   type ChatChannelOption,
   type ChatChannels,
   getChatChannelKey,
-  getChatChannelLabel
+  getChatChannelLabel,
+  isWebhookService
 } from './chatChannelOptions'
 import type {NotificationChannel} from './notificationSettingsTypes'
 
@@ -12,7 +13,7 @@ export const getSavedChannelOptions = (
   chatChannels: ChatChannels
 ): ChatChannelOption[] =>
   channels
-    .toSorted((a, b) => Number(b.service === 'slack') - Number(a.service === 'slack'))
+    .toSorted((a, b) => Number(isWebhookService(a.service)) - Number(isWebhookService(b.service)))
     .map((channel) => ({
       key: getChatChannelKey(channel),
       service: channel.service,
@@ -29,6 +30,6 @@ export const getChannelChoiceVariables = (
 ) => {
   const option = options.find(({key}) => key === choice)
   if (!option) return {hasNoChannel: choice === 'none'}
-  const {service, connectionId, channelId, channelName} = option
-  return {channel: {service, connectionId, channelId, channelName}}
+  const {connectionId, channelId, channelName} = option
+  return {channel: {connectionId, channelId, channelName}}
 }

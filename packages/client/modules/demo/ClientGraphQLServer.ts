@@ -1077,35 +1077,21 @@ class ClientGraphQLServer extends (EventEmitter as GQLDemoEmitter) {
       }
       return {setPhaseFocus: data}
     },
-    SetSlackNotificationMutation: (
-      {
-        slackChannelId,
-        slackNotificationEvents
-      }: {slackChannelId: string; slackNotificationEvents: any},
+    useSetNotificationWayMutation: (
+      {way, events}: {way: string; events: string[]},
       userId: string
     ) => {
       const teamMember = this.db.teamMembers.find((teamMember) => teamMember.userId === userId)!
-      const {integrations} = teamMember
-      const {slack} = integrations
-      const {notifications} = slack
-      const filteredNotifications = notifications.filter((notification) =>
-        slackNotificationEvents.includes(notification.event)
-      )
-      filteredNotifications.forEach((notification) => {
-        notification.channelId = slackChannelId
-      })
-      const slackNotificationIds = filteredNotifications.map(({id}) => id)
-      const data = {
-        __typename: 'SetSlackNotificationMutation',
-        error: null,
-        userId,
-        user: this.db.users.find((user) => user.id === userId),
-        slackNotificationIds
+      const chatService = teamMember.services.find(({service}) => service === way)
+      if (chatService && 'notificationEvents' in chatService) {
+        chatService.notificationEvents = events
       }
-      if (userId !== demoViewerId) {
-        this.emit(SubscriptionChannel.TEAM, data)
+      return {
+        setNotificationWay: {
+          __typename: 'SetNotificationWayPayload',
+          user: this.db.users.find((user) => user.id === userId)
+        }
       }
-      return {setSlackNotification: data}
     },
     SetStageTimerMutation: (
       {

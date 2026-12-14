@@ -43,18 +43,6 @@ type Mutation {
   """
   addTemplatePrompt(templateId: ID!): AddTemplatePromptPayload! @scope(name: TEMPLATES_WRITE)
   """
-  Connect the current user's Slack workspace. With a team, the channel picked in Slack becomes that team's channel. Without one, it renews the access of a workspace the user already connected and changes no channel
-  """
-  addSlackAuth(
-    code: ID!
-
-    """
-    The team to post to in the channel picked in Slack. Null to renew a workspace the user already connected
-    """
-    teamId: ID
-  ): AddSlackAuthPayload! @scope(name: TEAMS_WRITE)
-
-  """
   Create a new organization with an initial team, optionally inviting members by email
   """
   addOrg(
@@ -955,21 +943,6 @@ type Mutation {
   removeReflection(reflectionId: ID!): RemoveReflectionPayload! @scope(name: MEETINGS_WRITE)
 
   """
-  Disconnect the current user from Slack on one team, or from one Slack workspace on every team. Give exactly one of teamId and slackTeamId
-  """
-  removeSlackAuth(
-    """
-    the teamId to disconnect from the token
-    """
-    teamId: ID
-
-    """
-    The Slack workspace to disconnect everywhere, as ChatConnection.connectionId gives it. Each channel chosen in it is forgotten
-    """
-    slackTeamId: ID
-  ): RemoveSlackAuthPayload! @scope(name: TEAMS_WRITE)
-
-  """
   Remove a team member from the team
   """
   removeTeamMember(
@@ -1092,16 +1065,7 @@ type Mutation {
   ): SetStageTimerPayload! @scope(name: MEETINGS_WRITE)
 
   """
-  Configure which Slack notification events are sent to a channel for a team
-  """
-  setSlackNotification(
-    slackChannelId: ID
-    slackNotificationEvents: [SlackNotificationEventEnum!]!
-    teamId: ID!
-  ): SetSlackNotificationPayload! @scope(name: TEAMS_WRITE)
-
-  """
-  Update the notification settings for a provider and team
+  Turn an event on or off for a channel the Mattermost plugin linked to a team
   """
   setTeamNotificationSetting(
     """
@@ -1806,7 +1770,8 @@ type Mutation {
     providerId: ID!
 
     """
-    The team the viewer is connecting from. Null when they connect from their own settings. Required to turn on a webhook
+    The team the viewer is connecting from. Null when they connect from their own settings. Required to turn on a webhook.
+    A chat tool starts posting for this team, in the channel picked while signing in when the tool asks for one
     """
     teamId: ID
 
@@ -2013,7 +1978,7 @@ type Mutation {
     @scope(name: USERS_WRITE)
 
   """
-  Disconnect one of the viewer's logins everywhere it is used
+  Disconnect one of the viewer's logins everywhere it is used. A chat tool's login forgets each channel chosen with it
   """
   removeIntegration(integrationId: ID!): RemoveIntegrationPayload! @scope(name: TEAMS_WRITE)
 

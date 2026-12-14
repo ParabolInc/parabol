@@ -1,27 +1,33 @@
 import {hostOf} from '../../../../integrations/platform/integrationServiceProviders'
+import {notifierClientIntegrations} from '../../../../integrations/platform/registry'
 import AddChatToolTile from './AddChatToolTile'
 import AddIntegrationTile from './AddIntegrationTile'
-import {CHAT_TOOLS, isChatToolAvailable} from './chatTools'
 import getLoginService, {LOGIN_SERVICES} from './getLoginService'
 import type {ChatConnection, LoginProvider, ViewerTeam} from './integrationLoginTypes'
 import useConnectIntegration from './useConnectIntegration'
 
 interface Props {
+  /** Logins the viewer has yet to make */
   providers: readonly LoginProvider[]
+  /** What each chat tool that signs in does it with */
+  chatProviders: readonly LoginProvider[]
   connections: readonly ChatConnection[]
   viewerTeams: readonly ViewerTeam[]
 }
 
-const AddIntegrationList = ({providers, connections, viewerTeams}: Props) => {
+const AddIntegrationList = ({providers, chatProviders, connections, viewerTeams}: Props) => {
   const [connect, submitting] = useConnectIntegration(viewerTeams)
   const providersByPopularity = LOGIN_SERVICES.flatMap((service) =>
     providers.filter((provider) => provider.service === service)
   )
-  const unconnectedChatTools = CHAT_TOOLS.filter(
-    ({service}) =>
-      isChatToolAvailable(service) &&
-      !connections.some((connection) => connection.service === service)
-  )
+  const unconnectedChatTools = notifierClientIntegrations.flatMap((definition) => {
+    const {service} = definition
+    const {webhook} = definition.capabilities.notify
+    const provider = chatProviders.find((chatProvider) => chatProvider.service === service)
+    const isAvailable = webhook ? !webhook.isDisabled() : !!provider
+    const isConnected = connections.some((connection) => connection.service === service)
+    return isAvailable && !isConnected ? [{definition, provider}] : []
+  })
   if (providersByPopularity.length === 0 && unconnectedChatTools.length === 0) return null
   return (
     <>
@@ -45,8 +51,13 @@ const AddIntegrationList = ({providers, connections, viewerTeams}: Props) => {
             />
           )
         })}
-        {unconnectedChatTools.map((tool) => (
-          <AddChatToolTile key={tool.service} tool={tool} viewerTeams={viewerTeams} />
+        {unconnectedChatTools.map(({definition, provider}) => (
+          <AddChatToolTile
+            key={definition.service}
+            definition={definition}
+            provider={provider}
+            viewerTeams={viewerTeams}
+          />
         ))}
       </div>
     </>

@@ -1,21 +1,19 @@
-import {sql} from 'kysely'
 import getKysely from '../../../postgres/getKysely'
+import removeIntegrations from '../../../postgres/queries/removeIntegrations'
 import type {MutationResolvers} from '../resolverTypes'
 
 const removeAllSlackAuths: MutationResolvers['removeAllSlackAuths'] = async () => {
-  const pg = getKysely()
   // RESOLUTION
-  const [slackAuthRes, slackNotificationRes] = await Promise.all([
-    pg
-      .updateTable('SlackAuth')
-      .set({botAccessToken: null, isActive: false})
-      .returning('id')
-      .execute(),
-    sql`TRUNCATE TABLE "SlackNotification"`.execute(pg)
-  ])
+  const slackIntegrations = await getKysely()
+    .selectFrom('Integration')
+    .select('id')
+    .where('service', '=', 'slack')
+    .where('isActive', '=', true)
+    .execute()
+  await removeIntegrations(slackIntegrations.map(({id}) => id))
   const data = {
-    slackAuthRes: JSON.stringify(slackAuthRes),
-    slackNotificationRes: JSON.stringify(slackNotificationRes)
+    slackAuthRes: JSON.stringify(slackIntegrations),
+    slackNotificationRes: JSON.stringify([])
   }
   return data
 }

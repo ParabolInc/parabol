@@ -1,22 +1,25 @@
+import {notifierClientIntegrations} from '../../../../integrations/platform/registry'
 import ChatConnectionCard from './ChatConnectionCard'
-import {CHAT_TOOLS} from './chatTools'
-import type {ChatConnection, ViewerTeam} from './integrationLoginTypes'
+import type {ChatConnection, LoginProvider, ViewerTeam} from './integrationLoginTypes'
 
 interface Props {
   connections: readonly ChatConnection[]
+  providers: readonly LoginProvider[]
   viewerTeams: readonly ViewerTeam[]
 }
 
-const ChatConnectionCards = ({connections, viewerTeams}: Props) => (
+const ChatConnectionCards = ({connections, providers, viewerTeams}: Props) => (
   <>
-    {CHAT_TOOLS.map((tool) => {
-      const toolConnections = connections.filter(({service}) => service === tool.service)
+    {notifierClientIntegrations.map((definition) => {
+      const {service} = definition
+      const toolConnections = connections.filter((connection) => connection.service === service)
       if (toolConnections.length === 0) return null
       return (
         <ChatConnectionCard
-          key={tool.service}
-          tool={tool}
+          key={service}
+          definition={definition}
           connections={toolConnections}
+          provider={providers.find((provider) => provider.service === service)}
           viewerTeams={viewerTeams}
         />
       )

@@ -66,10 +66,22 @@ const MyNotifications = ({queryRef}: Props) => {
             connectionId
             name
             accountName
-            slackUserId
-            botAccessToken
+            directChannelId
+            accessToken
           }
           pushSubscriptionEndpoints
+        }
+        integrationProviders {
+          id
+          service
+          scope
+          teamId
+          orgId
+          ... on IntegrationProviderOAuth2 {
+            clientId
+            serverBaseUrl
+            tenantId
+          }
         }
       }
     `,
@@ -77,7 +89,10 @@ const MyNotifications = ({queryRef}: Props) => {
   )
   useDocumentTitle('My Notifications | Parabol', 'Notifications')
   const {notificationSettings} = viewer
-  const chatChannels = useChatChannels(notificationSettings.connections)
+  const chatChannels = useChatChannels(
+    notificationSettings.connections,
+    viewer.integrationProviders
+  )
   return (
     <UserSettingsWrapper>
       <div className='w-full max-w-[720px] pt-6 pb-12 text-fg-primary text-sm leading-5'>

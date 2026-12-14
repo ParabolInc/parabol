@@ -15,7 +15,7 @@ type User {
   """
   pseudoId: String
   """
-  The viewer's logins to external services, apart from webhooks, which belong to a team
+  The viewer's logins to external services, apart from chat tools, which are notificationSettings.connections
   """
   integrations: [Integration!]!
 

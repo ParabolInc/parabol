@@ -78,6 +78,32 @@ export const selectIntegration = () => {
     ])
 }
 
+/** A login with what it signs in with, for code that already knows which login to use, as a chat tool's channel does */
+export const selectIntegrationAuth = () => {
+  return getKysely()
+    .selectFrom('Integration')
+    .select([
+      'id',
+      'createdAt',
+      'updatedAt',
+      'userId',
+      'providerId',
+      'service',
+      'providerUserId',
+      'accountName',
+      'isDefault',
+      'isActive',
+      'accessToken',
+      'refreshToken',
+      'accessTokenSecret',
+      'scopes',
+      'expiresAt',
+      'expiredAt',
+      'meta'
+    ])
+    .$narrowType<TeamMemberIntegrationAuthByService>()
+}
+
 /** The login each user works with on each team: the one they assigned to the team, else to its organization, else their default.
  * A team's own or its organization's provider only serves that team or organization. A login whose grant expired keeps its
  * places, so a team stays without a login until it is reconnected, where meta is the team's repo choice when the service has one */
@@ -370,11 +396,6 @@ export const selectMeetingSettings = () => {
 }
 export const selectAgendaItems = () => getKysely().selectFrom('AgendaItem').selectAll()
 
-export const selectSlackAuths = () => getKysely().selectFrom('SlackAuth').selectAll()
-
-export const selectSlackNotifications = () =>
-  getKysely().selectFrom('SlackNotification').selectAll()
-
 export const selectNotificationPreferences = () =>
   getKysely()
     .selectFrom('NotificationPreference')
@@ -391,7 +412,7 @@ export const selectNotificationChannels = () =>
       'NotificationChannel.orgId',
       'NotificationChannel.teamId',
       'NotificationChannel.service',
-      'NotificationChannel.connectionId',
+      'NotificationChannel.integrationId',
       'NotificationChannel.channelId',
       'NotificationChannel.directChannelId',
       'NotificationChannel.channelName'

@@ -16,6 +16,8 @@ const removeIntegration: MutationResolvers['removeIntegration'] = async (
   // RESOLUTION
   await removeIntegrations([integrationDbId])
   dataLoader.clearAll('integrations')
+  dataLoader.get('notificationChannelsByUserId').clear(viewerId)
+  dataLoader.get('notificationChannelsByTeamId').clearAll()
   await Promise.all(
     authToken.tms.map((teamId) =>
       invalidateRepoIntegrationsCache(teamId, viewerId, integration.service, 'added')

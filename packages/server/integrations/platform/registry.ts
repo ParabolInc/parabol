@@ -7,6 +7,7 @@ import {GitLabServerIntegration} from '../gitlab/GitLabServerIntegration'
 import {JiraServerIntegration} from '../jira/JiraServerIntegration'
 import {JiraServerServerIntegration} from '../jiraServer/JiraServerServerIntegration'
 import {LinearServerIntegration} from '../linear/LinearServerIntegration'
+import {serverNotifierIntegrations} from './notifierRegistry'
 import type {ServerIntegrationDefinition} from './ServerIntegrationDefinition'
 
 export const serverIntegrations = {
@@ -17,7 +18,8 @@ export const serverIntegrations = {
   gitlab: new GitLabServerIntegration(),
   jira: new JiraServerIntegration(),
   jiraServer: new JiraServerServerIntegration(),
-  linear: new LinearServerIntegration()
+  linear: new LinearServerIntegration(),
+  ...serverNotifierIntegrations
 } satisfies Record<IntegrationMeta['service'], ServerIntegrationDefinition>
 
 export type ServerIntegrations = typeof serverIntegrations
