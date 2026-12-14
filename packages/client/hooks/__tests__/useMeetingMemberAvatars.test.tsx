@@ -5,6 +5,7 @@ import {FRAGMENTS_KEY} from 'relay-runtime'
 import mockMeetingFragment, {
   type useMeetingMemberAvatars_meeting$key
 } from '../../__generated__/useMeetingMemberAvatars_meeting.graphql'
+import '../../tiptap/__tests__/mockWebSocket'
 import {providerManager} from '../../tiptap/providerManager'
 import useMeetingMemberAvatars from '../useMeetingMemberAvatars'
 
@@ -12,41 +13,6 @@ jest.mock('babel-plugin-relay/macro', () => ({
   __esModule: true,
   default: () => mockMeetingFragment
 }))
-jest.mock('@hocuspocus/provider', () => {
-  type Listener = (payload?: unknown) => void
-  class HocuspocusProvider {
-    awareness = null
-    isAttached = false
-    listeners: Record<string, Set<Listener>> = {}
-    configuration = {websocketProvider: {configuration: {providerMap: new Map()}}}
-    effectiveName = ''
-    constructor({onAuthenticationFailed}: {onAuthenticationFailed?: Listener}) {
-      if (onAuthenticationFailed) this.on('authenticationFailed', onAuthenticationFailed)
-    }
-    on(eventName: string, listener: Listener) {
-      this.listeners[eventName] ??= new Set()
-      this.listeners[eventName].add(listener)
-    }
-    off(eventName: string, listener: Listener) {
-      this.listeners[eventName]?.delete(listener)
-    }
-    emit(eventName: string, payload?: unknown) {
-      this.listeners[eventName]?.forEach((listener) => listener(payload))
-    }
-    attach() {
-      this.isAttached = true
-    }
-    detach() {
-      this.isAttached = false
-    }
-    destroy() {
-      this.listeners = {}
-      this.isAttached = false
-    }
-  }
-  class HocuspocusProviderWebsocket {}
-  return {HocuspocusProvider, HocuspocusProviderWebsocket}
-})
 jest.mock('../../Atmosphere', () => ({
   __esModule: true,
   default: {closeHandlers: new Set(), current: null}
@@ -184,14 +150,8 @@ test('a meeting or page doc the server denies stops sending on the socket', () =
   const pageProvider = providerManager.register('page:9')
   expect(meetingProvider.isAttached).toBe(true)
   expect(pageProvider.isAttached).toBe(true)
-  const deny = (provider: typeof meetingProvider) => {
-    ;(provider as unknown as {emit: (eventName: string, payload: unknown) => void}).emit(
-      'authenticationFailed',
-      {reason: 'Unauthorized'}
-    )
-  }
-  deny(meetingProvider)
-  deny(pageProvider)
+  meetingProvider.permissionDeniedHandler('Unauthorized')
+  pageProvider.permissionDeniedHandler('Unauthorized')
   expect(meetingProvider.isAttached).toBe(false)
   expect(pageProvider.isAttached).toBe(false)
 })

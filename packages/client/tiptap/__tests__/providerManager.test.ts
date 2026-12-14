@@ -1,264 +1,131 @@
 import '../extensions/__tests__/installHappyDom'
+import './mockWebSocket'
+import {type HocuspocusProvider, WebSocketStatus} from '@hocuspocus/provider'
+import EventEmitter from 'eventemitter3'
+import Atmosphere from '../../Atmosphere'
 import {providerManager} from '../providerManager'
 
-jest.mock('@hocuspocus/provider', () => {
-  type Listener = (payload?: unknown) => void
-  const WebSocketStatus = {Connected: 'connected', Disconnected: 'disconnected'}
-  class HocuspocusProvider {
-    synced = false
-    awareness = null
-    document: unknown
-    onAuthenticationFailed: (payload: {reason: string}) => void
-    listeners: Record<string, Set<Listener>> = {}
-    effectiveName: string
-    // like the real socket, detaching a doc it holds sends the server a Close for that doc
-    configuration = {
-      websocketProvider: {
-        status: 'connected',
-        configuration: {providerMap: new Map<string, unknown>()},
-        sentCloses: [] as string[]
-      }
-    }
-    isAttached = false
-    sendToken = jest.fn(async () => {})
-    startSync = jest.fn()
-    attach = jest.fn(() => {
-      this.isAttached = true
-      this.configuration.websocketProvider.configuration.providerMap.set(this.effectiveName, this)
-    })
-    detach = jest.fn(() => {
-      const {websocketProvider} = this.configuration
-      if (websocketProvider.configuration.providerMap.delete(this.effectiveName)) {
-        websocketProvider.sentCloses.push(this.effectiveName)
-      }
-      this.isAttached = false
-    })
-    constructor({
-      name,
-      document,
-      onAuthenticationFailed
-    }: {
-      name: string
-      document: unknown
-      onAuthenticationFailed: (payload: {reason: string}) => void
-    }) {
-      this.effectiveName = name
-      this.document = document
-      this.onAuthenticationFailed = onAuthenticationFailed
-    }
-    failAuthentication(reason: string) {
-      this.onAuthenticationFailed({reason})
-      this.emit('authenticationFailed', {reason})
-    }
-    on(eventName: string, listener: Listener) {
-      this.listeners[eventName] ??= new Set()
-      this.listeners[eventName].add(listener)
-    }
-    off(eventName: string, listener: Listener) {
-      this.listeners[eventName]?.delete(listener)
-    }
-    emit(eventName: string, payload?: unknown) {
-      this.listeners[eventName]?.forEach((listener) => listener(payload))
-    }
-    destroy() {
-      this.listeners = {}
-    }
-  }
-  class HocuspocusProviderWebsocket {
-    listeners: Record<string, Set<Listener>> = {}
-    webSocket = {close: jest.fn()}
-    on(eventName: string, listener: Listener) {
-      this.listeners[eventName] ??= new Set()
-      this.listeners[eventName].add(listener)
-    }
-    off(eventName: string, listener: Listener) {
-      this.listeners[eventName]?.delete(listener)
-    }
-    emit(eventName: string, payload?: unknown) {
-      this.listeners[eventName]?.forEach((listener) => listener(payload))
-    }
-  }
-  return {HocuspocusProvider, HocuspocusProviderWebsocket, WebSocketStatus}
-})
 jest.mock('../../Atmosphere', () => ({
   __esModule: true,
   default: {closeHandlers: new Set(), current: null}
 }))
 
-type FakeProvider = {
-  emit: (eventName: string, payload?: unknown) => void
-  failAuthentication: (reason: string) => void
-  sendToken: jest.Mock
-  startSync: jest.Mock
-  attach: jest.Mock
-  detach: jest.Mock
-  isAttached: boolean
-  configuration: {websocketProvider: {status: string; sentCloses: string[]}}
-}
-
-type FakeSocket = {
-  listeners: Record<string, Set<unknown>>
-  webSocket: {close: jest.Mock}
-  emit: (eventName: string, payload?: unknown) => void
-}
-const getSocket = () => providerManager.getSocket() as unknown as FakeSocket
-
-const flushPromises = () => new Promise((resolve) => setImmediate(resolve))
-const closeWith = (provider: FakeProvider, reason: string) =>
-  provider.emit('close', {event: {code: 1000, reason}})
+const emit = (target: object, event: string, payload?: unknown) =>
+  (target as {emit: (event: string, payload?: unknown) => void}).emit(event, payload)
+const closeWith = (provider: HocuspocusProvider, reason: string) =>
+  emit(provider, 'close', {event: {code: 1000, reason}})
 
 beforeEach(() => {
-  jest.useFakeTimers({doNotFake: ['setImmediate']})
+  jest.useFakeTimers()
+  Atmosphere.current = {authObj: null, eventEmitter: new EventEmitter()} as Atmosphere
 })
 
-afterEach(() => {
-  Object.values(providerManager.providers).forEach((entry) => {
-    entry.count = 0
-  })
-  Object.keys(providerManager.providers).forEach((documentName) => {
-    providerManager.destroy(documentName)
-  })
-  getSocket().listeners = {}
-  getSocket().webSocket.close.mockClear()
-  providerManager.socketViewerId = null
+afterEach(async () => {
+  await providerManager.close()
   jest.useRealTimers()
 })
 
-test('signs the document in again when the server closes it for an access change', async () => {
-  const provider = providerManager.get('page:7') as unknown as FakeProvider
-  closeWith(provider, 'AccessChanged')
-  await flushPromises()
-  expect(provider.sendToken).toHaveBeenCalledTimes(1)
-  expect(provider.startSync).toHaveBeenCalledTimes(1)
-  expect(provider.detach).not.toHaveBeenCalled()
+test.each([
+  ['page:7', 'AccessChanged', WebSocketStatus.Connected, 1],
+  ['page:7', 'AccessChanged', WebSocketStatus.Disconnected, 0],
+  ['meeting:3', 'AccessChanged', WebSocketStatus.Connected, 0],
+  ['page:7', 'Server closed the connection', WebSocketStatus.Connected, 0]
+] as const)('reauthenticates %s on %s when %s', async (name, reason, status, times) => {
+  const provider = providerManager.get(name)
+  providerManager.getSocket().status = status
+  const sendToken = jest.spyOn(provider, 'sendToken').mockResolvedValue()
+  const startSync = jest.spyOn(provider, 'startSync')
+  closeWith(provider, reason)
+  await Promise.resolve()
+  expect(sendToken).toHaveBeenCalledTimes(times)
+  expect(startSync).toHaveBeenCalledTimes(times)
+  expect(provider.isAttached).toBe(true)
 })
 
-test('ignores other closes', async () => {
-  const provider = providerManager.get('page:7') as unknown as FakeProvider
-  closeWith(provider, 'Server closed the connection')
-  await flushPromises()
-  expect(provider.sendToken).not.toHaveBeenCalled()
-  expect(provider.startSync).not.toHaveBeenCalled()
+test('a denied doc leaves the shared socket silently and skips ordinary reconnects', () => {
+  const denied = providerManager.register('page:7')
+  const other = providerManager.register('page:8')
+  const socket = providerManager.getSocket()
+  const send = jest.spyOn(socket, 'send')
+  denied.permissionDeniedHandler('Unauthorized')
+  expect(send).not.toHaveBeenCalled()
+  expect(socket.configuration.providerMap.size).toBe(1)
+  expect(socket.shouldConnect).toBe(true)
+  emit(socket, 'open', new Event('open'))
+  expect(denied.isAttached).toBe(false)
+  expect(other.isAttached).toBe(true)
 })
 
-test('waits for the socket when it is not connected', async () => {
-  const provider = providerManager.get('page:7') as unknown as FakeProvider
-  provider.configuration.websocketProvider.status = 'disconnected'
-  closeWith(provider, 'AccessChanged')
-  await flushPromises()
-  expect(provider.sendToken).not.toHaveBeenCalled()
-})
-
-test('forgets a stored refusal before signing in again', async () => {
-  const provider = providerManager.get('page:7') as unknown as FakeProvider
-  provider.failAuthentication('Unauthorized')
+test('the last denial stops the socket until the page is granted again', () => {
+  const provider = providerManager.register('page:7')
+  const socket = providerManager.getSocket()
+  provider.permissionDeniedHandler('Unauthorized')
+  expect(socket.shouldConnect).toBe(false)
   expect(providerManager.getAuthenticationFailure('page:7')).toBe('Unauthorized')
   providerManager.reauthenticate('page:7')
-  expect(providerManager.getAuthenticationFailure('page:7')).toBeUndefined()
-  expect(provider.isAttached).toBe(true)
-})
-
-test('a denied page stops asking the server on every reconnect', () => {
-  const provider = providerManager.register('page:7') as unknown as FakeProvider
-  provider.failAuthentication('Unauthorized')
-  expect(provider.detach).toHaveBeenCalledTimes(1)
-  expect(provider.isAttached).toBe(false)
-})
-
-test('a denied doc leaves the socket without a Close, which the server would replay on its next sign-in', () => {
-  const provider = providerManager.register('page:7') as unknown as FakeProvider
-  provider.failAuthentication('Unauthorized')
-  expect(provider.configuration.websocketProvider.sentCloses).toEqual([])
-})
-
-test('denying one page leaves the other docs on the socket', () => {
-  const deniedProvider = providerManager.register('page:7') as unknown as FakeProvider
-  const openProvider = providerManager.register('page:8') as unknown as FakeProvider
-  deniedProvider.failAuthentication('Unauthorized')
-  expect(openProvider.detach).not.toHaveBeenCalled()
-  expect(openProvider.isAttached).toBe(true)
-})
-
-test('a denied page that opens again gets one more try', () => {
-  const provider = providerManager.register('page:7') as unknown as FakeProvider
-  provider.failAuthentication('Unauthorized')
-  providerManager.unregister('page:7')
-  expect(providerManager.register('page:7')).toBe(provider)
-  expect(provider.attach).toHaveBeenCalledTimes(2)
+  expect(socket.shouldConnect).toBe(true)
   expect(provider.isAttached).toBe(true)
   expect(providerManager.getAuthenticationFailure('page:7')).toBeUndefined()
 })
 
-test('a page granted again after a refusal signs in again', () => {
-  const provider = providerManager.register('page:7') as unknown as FakeProvider
-  provider.failAuthentication('Unauthorized')
-  providerManager.reauthenticate('page:7')
-  expect(provider.attach).toHaveBeenCalledTimes(2)
-  expect(provider.sendToken).not.toHaveBeenCalled()
+test.each([
+  ['page:7', false, true],
+  ['page:7', true, false],
+  ['meeting:3', false, false]
+] as const)('reopening %s with nested=%s retries only a routed page', (name, nested, retries) => {
+  const doc = providerManager.register(name, {nested})
+  doc.permissionDeniedHandler('Unauthorized')
+  providerManager.unregister(name)
+  expect(providerManager.register(name, {nested})).toBe(doc)
+  expect(doc.isAttached).toBe(retries)
 })
 
-test('a denied meeting stays detached when its card registers it again', () => {
-  const provider = providerManager.register('meeting:3') as unknown as FakeProvider
-  provider.failAuthentication('Unauthorized')
-  providerManager.unregister('meeting:3')
-  providerManager.register('meeting:3')
-  expect(provider.attach).toHaveBeenCalledTimes(1)
-  expect(provider.isAttached).toBe(false)
-})
+const signIn = (sub: string | null) => {
+  const atmosphere = Atmosphere.current!
+  Object.assign(atmosphere, {authObj: sub ? {sub} : null})
+  atmosphere.eventEmitter.emit('authChanged')
+}
 
-test('signing in reconnects the socket and gives each doc it denied one more try', () => {
-  const page = providerManager.register('page:7') as unknown as FakeProvider
-  const meeting = providerManager.register('meeting:3') as unknown as FakeProvider
-  page.failAuthentication('Unauthorized')
-  meeting.failAuthentication('Unauthorized')
-  providerManager.followViewer('user1')
-  expect(getSocket().webSocket.close).toHaveBeenCalledTimes(1)
-  expect(page.isAttached).toBe(false)
-  getSocket().emit('open')
+test('sign-in wakes an idle socket with the docs it denied', () => {
+  const page = providerManager.register('page:7')
+  const meeting = providerManager.register('meeting:3')
+  page.permissionDeniedHandler('Unauthorized')
+  meeting.permissionDeniedHandler('Unauthorized')
+  signIn('user1')
   expect(page.isAttached).toBe(true)
   expect(meeting.isAttached).toBe(true)
-  expect(providerManager.getAuthenticationFailure('page:7')).toBeUndefined()
 })
 
-test('signing in as someone else reconnects the socket', () => {
-  providerManager.socketViewerId = 'user1'
-  providerManager.register('page:7')
-  providerManager.followViewer('user2')
-  expect(getSocket().webSocket.close).toHaveBeenCalledTimes(1)
+test('an account switch retries denied docs only on the next socket', async () => {
+  signIn('user1')
+  const page = providerManager.register('page:7')
+  providerManager.register('page:8')
+  page.permissionDeniedHandler('Unauthorized')
+  const socket = providerManager.getSocket()
+  await jest.advanceTimersByTimeAsync(0)
+  const close = socket.webSocket!.close
+  signIn('user1')
+  expect(close).not.toHaveBeenCalled()
+  signIn('user2')
+  expect(close).toHaveBeenCalledTimes(1)
+  expect(page.isAttached).toBe(false)
+  emit(socket, 'open', new Event('open'))
+  expect(page.isAttached).toBe(true)
+  signIn(null)
+  expect(close).toHaveBeenCalledTimes(1)
 })
 
-test('a refreshed session for the same person keeps the socket', () => {
-  providerManager.socketViewerId = 'user1'
-  providerManager.register('page:7')
-  providerManager.followViewer('user1')
-  expect(getSocket().webSocket.close).not.toHaveBeenCalled()
+test('an already denied background write fails without waiting for a timeout', async () => {
+  const doc = providerManager.register('page:7', {nested: true})
+  doc.permissionDeniedHandler('Unauthorized')
+  await expect(providerManager.openSynced('page:7', 1000)).resolves.toBeNull()
+  expect(providerManager.providers['page:7']!.count).toBe(1)
 })
 
-test('signing out leaves the socket for the tab to tear down', () => {
-  providerManager.socketViewerId = 'user1'
-  providerManager.register('page:7')
-  providerManager.followViewer(null)
-  expect(getSocket().webSocket.close).not.toHaveBeenCalled()
-})
-
-test('an ordinary reconnect leaves a denied page alone', () => {
-  const provider = providerManager.register('page:7') as unknown as FakeProvider
-  provider.failAuthentication('Unauthorized')
-  getSocket().emit('open')
-  expect(provider.isAttached).toBe(false)
-})
-
-test('a page refused for too many requests keeps its place on the socket', () => {
-  const provider = providerManager.register('page:7') as unknown as FakeProvider
-  provider.failAuthentication('TooManyRequests')
-  expect(provider.detach).not.toHaveBeenCalled()
-})
-
-test('meetings keep their behavior on an access change', async () => {
-  const provider = providerManager.get('meeting:3') as unknown as FakeProvider
-  closeWith(provider, 'AccessChanged')
-  await flushPromises()
-  expect(provider.sendToken).not.toHaveBeenCalled()
+test('a transient refusal leaves the page attached', () => {
+  const page = providerManager.register('page:7')
+  page.permissionDeniedHandler('TooManyRequests')
+  expect(page.isAttached).toBe(true)
 })
 
 test('a background write opens the page as nested so a missing page never navigates away', () => {

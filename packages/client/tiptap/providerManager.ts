@@ -8,17 +8,8 @@ import * as Y from 'yjs'
 import Atmosphere from '../Atmosphere'
 import getTabSessionId from '../utils/getTabSessionId'
 
-// Detaching sends the server a Close for the doc. The server has nothing open for a denied doc, so it would queue that Close
-// and replay it right after a later sign-in of the doc on this socket succeeds, closing the doc again
-const detachDeniedDoc = (provider: HocuspocusProvider) => {
-  provider.configuration.websocketProvider.configuration.providerMap.delete(provider.effectiveName)
-  provider.detach()
-}
-
 class ProviderManager {
   socket: HocuspocusProviderWebsocket | undefined = undefined
-  // The socket signs its docs in as whoever the browser was signed in as when it connected
-  socketViewerId: string | null = Atmosphere.current?.authObj?.sub ?? null
   providers: Record<
     string,
     {
@@ -33,15 +24,31 @@ class ProviderManager {
     return this.authenticationFailures.get(documentName)
   }
   getSocket() {
-    if (!this.socket) {
-      const wsProtocol = window.location.protocol.replace('http', 'ws')
-      // detachesDeniedDocs tells the server this tab stops asking for a doc once it is denied
-      const url = `${wsProtocol}//${window.location.host}/yjs?sessionId=${getTabSessionId()}&detachesDeniedDocs`
-      this.socket = new HocuspocusProviderWebsocket({
-        url
-      })
+    if (this.socket) return this.socket
+    const wsProtocol = window.location.protocol.replace('http', 'ws')
+    const url = `${wsProtocol}//${window.location.host}/yjs?sessionId=${getTabSessionId()}`
+    const socket = new HocuspocusProviderWebsocket({url})
+    this.socket = socket
+
+    // The server reads the cookie at upgrade. A different viewer needs a fresh socket.
+    const atmosphere = Atmosphere.current
+    let viewerId = atmosphere?.authObj?.sub
+    const retryDenied = () => {
+      socket.off('open', retryDenied)
+      for (const {provider} of Object.values(this.providers)) {
+        if (!provider.isAttached) this.attach(provider)
+      }
     }
-    return this.socket
+    atmosphere?.eventEmitter.on('authChanged', () => {
+      const nextId = atmosphere.authObj?.sub
+      if (viewerId === nextId) return
+      viewerId = nextId
+      if (!viewerId) return
+      if (!socket.shouldConnect) return retryDenied()
+      socket.on('open', retryDenied)
+      socket.webSocket?.close()
+    })
+    return socket
   }
   get(documentName: string, options: {nested?: boolean} = {}) {
     const isNested = !!options.nested
@@ -51,7 +58,6 @@ class ProviderManager {
       return existing.provider
     }
     const doc = new Y.Doc()
-    // update the URL to match the title
     const provider = new HocuspocusProvider({
       websocketProvider: this.getSocket(),
       name: documentName,
@@ -59,7 +65,6 @@ class ProviderManager {
       // can remove after debugging server websocket auth on hocuspocus
       token: window.document.cookie,
       onAuthenticationFailed: ({reason}) => {
-        console.log('fail', reason)
         this.authenticationFailures.set(documentName, reason)
         if (reason === 'Unauthorized') {
           const entry = this.providers[documentName]
@@ -67,9 +72,11 @@ class ProviderManager {
             entry.persistence?.destroy()
             entry.persistence = undefined
           }
-          // A denied doc is denied again on every reconnect, and Hocuspocus queues its awareness renewals until the socket resets.
-          // When it is the socket's only doc, the server closes the socket each minute & the tab reconnects forever
-          detachDeniedDoc(provider)
+          // A normal detach sends Close, which the server queues and replays on the next grant.
+          const {websocketProvider: socket} = provider.configuration
+          socket.configuration.providerMap.delete(provider.effectiveName)
+          provider.detach()
+          this.disconnectIfIdle()
         }
         if (reason === 'InvalidDocument') {
           // The documentName they passed in cannot exist (DBID out of bounds)
@@ -81,7 +88,7 @@ class ProviderManager {
         }
       }
     })
-    provider.attach()
+    this.attach(provider)
     this.providers[documentName] = {count: 0, provider, isNestedOnly: isNested}
     // a render React throws away never registers, so collect the provider unless something does
     setTimeout(() => {
@@ -109,26 +116,27 @@ class ProviderManager {
     const entry = this.providers[documentName]
     if (!entry) return
     const {provider} = entry
-    if (!provider.isAttached) {
-      this.retryDeniedDoc(documentName)
-      return
-    }
+    if (!provider.isAttached) return this.attach(provider)
     if (provider.configuration.websocketProvider.status !== WebSocketStatus.Connected) return
     this.authenticationFailures.delete(documentName)
     provider.sendToken().then(() => provider.startSync())
   }
-  // a denied doc is detached, so attaching it signs it in again once the socket is open
-  private retryDeniedDoc(documentName: string) {
-    this.authenticationFailures.delete(documentName)
-    this.providers[documentName]!.provider.attach()
+  private disconnectIfIdle() {
+    if (this.socket?.configuration.providerMap.size === 0) this.socket.disconnect()
+  }
+  private attach(provider: HocuspocusProvider) {
+    this.authenticationFailures.delete(provider.effectiveName)
+    // attach connects a disconnected socket when shouldConnect is set.
+    provider.configuration.websocketProvider.shouldConnect = true
+    provider.attach()
   }
   register(documentName: string, options: {nested?: boolean} = {}) {
     const provider = this.get(documentName, options)
     this.providers[documentName]!.count++
-    // A denied page that opens again gets one more try. A denied synced block waits for access to come back,
-    // and a denied meeting stays detached, since its cards register it again each time they scroll back on screen
-    const isPageOpening = !options.nested && documentName.startsWith('page:')
-    if (!provider.isAttached && isPageOpening) this.retryDeniedDoc(documentName)
+    // Retry an explicit page open. Scrolling a meeting card or a synced block into view can happen repeatedly.
+    if (!provider.isAttached && !options.nested && documentName.startsWith('page:')) {
+      this.attach(provider)
+    }
     return provider
   }
   unregister(documentName: string | undefined, delay = 10000) {
@@ -174,6 +182,10 @@ class ProviderManager {
   openSynced(documentName: string, timeoutMs: number) {
     return new Promise<HocuspocusProvider | null>((resolve) => {
       const provider = this.register(documentName, {nested: true})
+      if (!provider.isAttached) {
+        this.unregister(documentName)
+        return resolve(null)
+      }
       if (provider.synced) {
         resolve(provider)
         return
@@ -193,28 +205,12 @@ class ProviderManager {
     })
   }
 
-  // A sign-in, or a sign-in as someone else, reconnects the socket so its docs sign in as the new account,
-  // and each doc the old account was denied gets one more try. An ordinary reconnect retries none of them
-  followViewer(viewerId: string | null) {
-    if (viewerId === this.socketViewerId) return
-    this.socketViewerId = viewerId
-    const {socket} = this
-    if (!viewerId || !socket) return
-    const retryDeniedDocs = () => {
-      socket.off('open', retryDeniedDocs)
-      Object.entries(this.providers).forEach(([documentName, {provider}]) => {
-        if (!provider.isAttached) this.retryDeniedDoc(documentName)
-      })
-    }
-    socket.on('open', retryDeniedDocs)
-    socket.webSocket?.close()
-  }
-
   destroy(documentName: string) {
     const prevProviderEntry = this.providers[documentName!]
     if (!prevProviderEntry) return
     if (prevProviderEntry.count === 0) {
       prevProviderEntry.provider.destroy()
+      this.disconnectIfIdle()
       delete this.providers[documentName!]
       this.authenticationFailures.delete(documentName)
     }
@@ -225,12 +221,10 @@ class ProviderManager {
     this.providers = {}
     this.authenticationFailures.clear()
     entries.forEach((e) => e.provider.destroy())
+    this.disconnectIfIdle()
     return Promise.all(entries.map((e) => e.persistence?.clearData()))
   }
 }
 
 export const providerManager = new ProviderManager()
 Atmosphere.closeHandlers.add(() => providerManager.close())
-Atmosphere.current?.eventEmitter.on('authChanged', () => {
-  providerManager.followViewer(Atmosphere.current?.authObj?.sub ?? null)
-})

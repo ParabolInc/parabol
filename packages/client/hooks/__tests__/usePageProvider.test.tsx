@@ -4,60 +4,10 @@ import {Suspense} from 'react'
 import {createRoot} from 'react-dom/client'
 import * as Y from 'yjs'
 import {createTestRouter, destroyTestRouters} from '../../routing/__tests__/testRouter'
+import '../../tiptap/__tests__/mockWebSocket'
 import {providerManager} from '../../tiptap/providerManager'
 import {usePageProvider} from '../usePageProvider'
 
-jest.mock('@hocuspocus/provider', () => {
-  type Listener = (payload?: unknown) => void
-  class HocuspocusProvider {
-    synced = false
-    awareness = null
-    document: unknown
-    isAttached = false
-    listeners: Record<string, Set<Listener>> = {}
-    configuration = {websocketProvider: {configuration: {providerMap: new Map()}}}
-    effectiveName: string
-    onAuthenticationFailed: (payload: {reason: string}) => void
-    constructor({
-      name,
-      document,
-      onAuthenticationFailed
-    }: {
-      name: string
-      document: unknown
-      onAuthenticationFailed: (payload: {reason: string}) => void
-    }) {
-      this.effectiveName = name
-      this.document = document
-      this.onAuthenticationFailed = onAuthenticationFailed
-    }
-    failAuthentication(reason: string) {
-      this.onAuthenticationFailed({reason})
-      this.emit('authenticationFailed', {reason})
-    }
-    on(eventName: string, listener: Listener) {
-      this.listeners[eventName] ??= new Set()
-      this.listeners[eventName].add(listener)
-    }
-    off(eventName: string, listener: Listener) {
-      this.listeners[eventName]?.delete(listener)
-    }
-    emit(eventName: string, payload?: unknown) {
-      this.listeners[eventName]?.forEach((listener) => listener(payload))
-    }
-    attach() {
-      this.isAttached = true
-    }
-    detach() {
-      this.isAttached = false
-    }
-    destroy() {
-      this.listeners = {}
-    }
-  }
-  class HocuspocusProviderWebsocket {}
-  return {HocuspocusProvider, HocuspocusProviderWebsocket}
-})
 jest.mock('../../Atmosphere', () => ({
   __esModule: true,
   default: {closeHandlers: new Set(), current: null}
@@ -74,13 +24,7 @@ const waitUntil = async (isDone: () => boolean, timeoutMs = 1000) => {
   while (!isDone() && Date.now() < deadline) await tick()
 }
 const getCount = (documentName: string) => providerManager.providers[documentName]?.count ?? 0
-const emitProviderEvent = (documentName: string, eventName: string, payload?: unknown) => {
-  const {provider} = providerManager.providers[documentName]!
-  ;(provider as unknown as {emit: (eventName: string, payload?: unknown) => void}).emit(
-    eventName,
-    payload
-  )
-}
+const getProvider = (name: string) => providerManager.providers[name]!.provider
 
 beforeAll(() => {
   Object.assign(globalThis, {
@@ -166,9 +110,10 @@ test('a doc its route synced before the page rendered shows the editor on the fi
 test('withDoc runs once and releases its provider even when the doc syncs again after a reconnect', async () => {
   const callback = jest.fn()
   providerManager.withDoc('page:2', callback)
-  emitProviderEvent('page:2', 'synced')
+  getProvider('page:2').synced = true
   await tick()
-  emitProviderEvent('page:2', 'synced')
+  getProvider('page:2').synced = false
+  getProvider('page:2').synced = true
   await tick()
   expect(callback).toHaveBeenCalledTimes(1)
   expect(getCount('page:2')).toBe(0)
@@ -177,53 +122,38 @@ test('withDoc runs once and releases its provider even when the doc syncs again 
 test('withDoc releases its provider when the doc is denied', async () => {
   const callback = jest.fn()
   providerManager.withDoc('page:3', callback)
-  emitProviderEvent('page:3', 'authenticationFailed', {reason: 'Unauthorized'})
+  getProvider('page:3').permissionDeniedHandler('Unauthorized')
   await tick()
   expect(callback).not.toHaveBeenCalled()
   expect(getCount('page:3')).toBe(0)
 })
 
-const renderDeniedProbe = async (documentName: string) => {
-  const DeniedProbe = () => {
-    const {isDenied} = usePageProvider(documentName)
-    return <main>{isDenied ? 'denied' : 'open'}</main>
+test('a denied editor waits for a fresh sync after access returns', async () => {
+  const PageProbe = () => {
+    const {synced, isDenied} = usePageProvider('page:4')
+    return <main>{isDenied ? 'denied' : synced ? 'ready' : 'loading'}</main>
   }
   const container = document.createElement('div')
   document.body.appendChild(container)
   const root = createRoot(container)
-  const router = createTestRouter({
-    initialEntry: '/',
-    rootComponent: Outlet,
-    routes: {'/': <DeniedProbe />}
-  })
+  const router = createTestRouter({initialEntry: '/', routes: {'/': <PageProbe />}})
   root.render(<RouterProvider router={router} />)
-  await waitUntil(() => container.textContent === 'open' && getCount(documentName) > 0)
-  return {container, root}
-}
-const failAuthentication = (documentName: string, reason: string) => {
-  const {provider} = providerManager.providers[documentName]!
-  ;(provider as unknown as {failAuthentication: (reason: string) => void}).failAuthentication(
-    reason
-  )
-}
-
-test('a page the server denies says so, and stops asking until it opens again', async () => {
-  const {container, root} = await renderDeniedProbe('page:4')
-  failAuthentication('page:4', 'Unauthorized')
+  await waitUntil(() => getCount('page:4') > 0)
+  const provider = getProvider('page:4')
+  provider.synced = true
+  await waitUntil(() => container.textContent === 'ready')
+  expect(container.textContent).toBe('ready')
+  provider.onClose()
+  provider.permissionDeniedHandler('Unauthorized')
   await waitUntil(() => container.textContent === 'denied')
   expect(container.textContent).toBe('denied')
-  expect(providerManager.providers['page:4']!.provider.isAttached).toBe(false)
-  root.unmount()
-})
-
-test('a denied page that is granted again opens', async () => {
-  const {container, root} = await renderDeniedProbe('page:5')
-  failAuthentication('page:5', 'Unauthorized')
-  await waitUntil(() => container.textContent === 'denied')
-  providerManager.reauthenticate('page:5')
-  emitProviderEvent('page:5', 'authenticated', {scope: 'readonly'})
-  await waitUntil(() => container.textContent === 'open')
-  expect(container.textContent).toBe('open')
+  providerManager.reauthenticate('page:4')
+  provider.authenticatedHandler('readonly')
+  await tick()
+  expect(container.textContent).toBe('denied')
+  provider.synced = true
+  await waitUntil(() => container.textContent === 'ready')
+  expect(container.textContent).toBe('ready')
   root.unmount()
 })
 

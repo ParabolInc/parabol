@@ -73,54 +73,30 @@ export const usePageProvider = (pageId: string) => {
   const headerBlockObserverRef = useRef<(() => void) | null>(null)
   const currentHeaderBlockRef = useRef<Y.XmlElement | null>(null)
   const provider = useMemo(() => providerManager.get(pageId), [pageId])
-  // the page's route opens its doc early, so the doc can be synced before the page first renders
-  const [syncedProvider, setSyncedProvider] = useState<HocuspocusProvider | null>(() =>
-    provider.synced ? provider : null
-  )
-  // registering in an effect keeps renders React throws away from holding the provider open
+  // A cached provider can be ready on first render. After a denial, wait for the new sync
+  // before mounting the editor, which writes default content to an empty document.
+  const [state, setState] = useState<{
+    provider: HocuspocusProvider
+    status: 'ready' | 'denied'
+  } | null>(() => (provider.synced ? {provider, status: 'ready'} : null))
+
   useEffect(() => {
+    const onSynced = () => setState({provider, status: 'ready'})
+    const onFailed = ({reason}: {reason: string}) => {
+      if (reason === 'Unauthorized') setState({provider, status: 'denied'})
+    }
+    provider.on('synced', onSynced)
+    provider.on('authenticationFailed', onFailed)
+    if (provider.synced) onSynced()
+    // Only committed renders register, so a render discarded by React holds no reference.
     providerManager.register(pageId)
     return () => {
+      provider.off('synced', onSynced)
+      provider.off('authenticationFailed', onFailed)
       providerManager.unregister(pageId)
     }
-  }, [pageId])
-
-  // Gate the editor on the provider's actual sync state, not on cache presence:
-  // a cached-but-pre-sync provider lets the editor mount on an empty Y.Doc and
-  // commit its schema-default content as a local CRDT write, which the server's
-  // later state then merges behind rather than replaces.
-  useEffect(() => {
-    if (provider.synced) {
-      setSyncedProvider(provider)
-      return
-    }
-    const handler = () => setSyncedProvider(provider)
-    provider.on('synced', handler)
-    return () => {
-      provider.off('synced', handler)
-    }
-  }, [provider])
-
-  const isSynced = syncedProvider === provider
-
-  // The server denies a page the session can't open, like after the browser signed in as someone else
-  const [deniedProvider, setDeniedProvider] = useState<HocuspocusProvider | null>(null)
-  useEffect(() => {
-    if (providerManager.getAuthenticationFailure(pageId) === 'Unauthorized') {
-      setDeniedProvider(provider)
-    }
-    const handleAuthenticationFailed = ({reason}: {reason: string}) => {
-      if (reason === 'Unauthorized') setDeniedProvider(provider)
-    }
-    const handleAuthenticated = () => setDeniedProvider(null)
-    provider.on('authenticationFailed', handleAuthenticationFailed)
-    provider.on('authenticated', handleAuthenticated)
-    return () => {
-      provider.off('authenticationFailed', handleAuthenticationFailed)
-      provider.off('authenticated', handleAuthenticated)
-    }
   }, [provider, pageId])
-  const isDenied = deniedProvider === provider
+  const status = state?.provider === provider ? state.status : 'loading'
 
   // Register the fragment observer in useEffect so it gets cleaned up properly
   useEffect(() => {
@@ -147,5 +123,5 @@ export const usePageProvider = (pageId: string) => {
       }
     }
   }, [provider])
-  return {provider, synced: isSynced, isDenied}
+  return {provider, synced: status === 'ready', isDenied: status === 'denied'}
 }

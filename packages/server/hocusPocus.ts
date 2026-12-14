@@ -12,7 +12,6 @@ import getRedis from './utils/getRedis'
 import getVerifiedAuthToken from './utils/getVerifiedAuthToken'
 import {Logger} from './utils/Logger'
 import logError from './utils/logError'
-import parseSessionId from './utils/parseSessionId'
 import {publishPageNotification} from './utils/publishPageNotification'
 import {afterLoadDocument, afterUnloadDocument} from './utils/tiptap/afterLoadDocument'
 import {authenticateYjsConnection, type YjsContext} from './utils/tiptap/authenticateYjsConnection'
@@ -45,8 +44,7 @@ const pushGQLTitleUpdates = async (pageId: number) => {
 const deriveContext = (serializedHTTPRequest: SerializedHTTPRequest): YjsContext => {
   const {headers, url, connectedAt, socket} = serializedHTTPRequest
   const cookieToken = getAuthTokenFromCookie(headers['cookie'] as string)
-  const {searchParams} = new URL(url, 'http://localhost')
-  const queryToken = searchParams.get('token')
+  const queryToken = new URL(url, 'http://localhost').searchParams.get('token')
   const token = cookieToken || queryToken
   const authToken = getVerifiedAuthToken(token)
   // OAuth, PAT and SCIM tokens carry narrower grants than a session
@@ -62,10 +60,7 @@ const deriveContext = (serializedHTTPRequest: SerializedHTTPRequest): YjsContext
     exp: sessionToken?.exp,
     jti: sessionToken?.jti,
     connectedAt,
-    isUnauthenticated: !!token && !sessionToken,
-    sessionId: parseSessionId(searchParams.get('sessionId')),
-    // Tabs loaded before Dec 2026 ask for a denied page again on every reconnect
-    retriesDeniedDocs: !searchParams.has('detachesDeniedDocs')
+    isUnauthenticated: !!token && !sessionToken
   }
 }
 
