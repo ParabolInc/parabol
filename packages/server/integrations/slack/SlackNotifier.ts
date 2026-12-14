@@ -17,7 +17,7 @@ import chatNotificationsSent from '../../notifications/chatNotificationsSent'
 import loadTeamNotifierAuth from '../../notifications/loadTeamNotifierAuth'
 import type {ChatNotificationEvent} from '../../notifications/notificationEventWays'
 import getKysely from '../../postgres/getKysely'
-import expireIntegration from '../../postgres/queries/expireIntegration'
+import removeIntegrations from '../../postgres/queries/removeIntegrations'
 import type {IntegrationAuth, Team, User} from '../../postgres/types'
 import type {AnyMeeting, MeetingTypeEnum} from '../../postgres/types/Meeting'
 import {toEpochSeconds} from '../../utils/epochTime'
@@ -79,7 +79,7 @@ const handleError = async (
         error: new Error(error)
       }
     } else if (isRevokedTokenError(error)) {
-      await expireIntegration(auth.id)
+      await removeIntegrations([auth.id])
       return {
         error: new Error(error)
       }
@@ -722,7 +722,7 @@ export const sendSlackNotificationToUser = async (
   const res = await manager.postMessage(slackAuth.meta.slackUserId, blocks, title)
   if ('error' in res) {
     if (isRevokedTokenError(res.error)) {
-      await expireIntegration(slackAuth.id)
+      await removeIntegrations([slackAuth.id])
     } else {
       logError(new Error(res.error), {
         userId,

@@ -8,10 +8,12 @@ import {snackOnError} from './handlers/snackOnError'
 const mutation = graphql`
   mutation useSetNotificationWayMutation(
     $way: NotificationWayEnum!
-    $events: [NotificationEventEnum!]!
+    $events: [NotificationEventEnum!]
+    $event: NotificationEventEnum
+    $isOn: Boolean
     $teamId: ID
   ) {
-    setNotificationWay(way: $way, events: $events, teamId: $teamId) {
+    setNotificationWay(way: $way, events: $events, event: $event, isOn: $isOn, teamId: $teamId) {
       user {
         ...MyNotifications_viewer
       }

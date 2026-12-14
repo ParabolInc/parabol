@@ -2380,15 +2380,28 @@ type Mutation {
   ): UpdateIntegrationDimensionFieldPayload! @scope(name: MEETINGS_WRITE)
 
   """
-  Turn one way of being notified on for exactly these events and off for every other event it can deliver
+  Choose which events reach the viewer one way. Give events to set the way for every event at once,
+  or event and isOn to change one event and leave the rest as they are
   """
   setNotificationWay(
     way: NotificationWayEnum!
 
     """
-    The events the viewer wants this way. An empty list turns the way off everywhere
+    The events the viewer wants this way. It is turned off for every other event it can deliver, so an empty list
+    turns it off everywhere. A team ends up with choices of its own for every event
     """
-    events: [NotificationEventEnum!]!
+    events: [NotificationEventEnum!]
+
+    """
+    One event to turn on or off. A team keeps following the viewer's choices for all teams for every other event,
+    and follows them for this one again once the two match
+    """
+    event: NotificationEventEnum
+
+    """
+    Whether event is on. Required with event
+    """
+    isOn: Boolean
 
     """
     Change this team's own choices. Null changes the viewer's choices for all teams

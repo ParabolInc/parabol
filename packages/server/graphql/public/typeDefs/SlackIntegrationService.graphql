@@ -12,7 +12,7 @@ type SlackIntegrationService implements IntegrationService & NotifierIntegration
   isConnected: Boolean!
   capabilities: [IntegrationCapabilityEnum!]!
   """
-  The login this service posts with for the team on the viewer's behalf. Null when it posts nowhere for the team
+  Always null: a chat tool's token is only given out with the viewer's own notification settings
   """
   auth: TeamMemberIntegrationAuth
   """

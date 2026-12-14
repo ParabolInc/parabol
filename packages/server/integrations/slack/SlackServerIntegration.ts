@@ -1,7 +1,6 @@
 import {slackIntegrationMeta} from 'parabol-client/integrations/slack/shared/slackIntegrationMeta'
 import loadNotifyTargets from '../../notifications/loadNotifyTargets'
 import type {IntegrationAuth} from '../../postgres/types'
-import type {TIntegrationProvider} from '../../postgres/types/IntegrationProvider'
 import SlackServerManager from '../../utils/SlackServerManager'
 import {
   type NotifierCapabilities,
@@ -40,9 +39,5 @@ export class SlackServerIntegration extends NotifierIntegrationDefinition {
 
   async isAvailable(ctx: IntegrationCtx) {
     return !!(await this.getGlobalProvider(ctx))
-  }
-
-  async getSharedProviders(): Promise<TIntegrationProvider[]> {
-    return []
   }
 }

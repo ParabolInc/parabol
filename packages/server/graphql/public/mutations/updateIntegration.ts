@@ -1,5 +1,6 @@
 import {GraphQLError} from 'graphql'
 import invalidateRepoIntegrationsCache from '../../../integrations/invalidateRepoIntegrationsCache'
+import {isNotifierService} from '../../../integrations/platform/notifierRegistry'
 import makeIntegrationDefault from '../../../postgres/queries/makeIntegrationDefault'
 import setIntegrationPlaces from '../../../postgres/queries/setIntegrationPlaces'
 import {getUserId} from '../../../utils/authorization'
@@ -22,6 +23,11 @@ const updateIntegration: MutationResolvers['updateIntegration'] = async (
   // VALIDATION
   if (!integration.isActive) {
     throw new GraphQLError('Connect this login again before changing where it is used', {
+      extensions: {code: 'CONFLICT'}
+    })
+  }
+  if (isNotifierService(integration.service)) {
+    throw new GraphQLError('A chat tool is used wherever one of its channels is chosen', {
       extensions: {code: 'CONFLICT'}
     })
   }

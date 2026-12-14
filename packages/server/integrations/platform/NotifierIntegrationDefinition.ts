@@ -24,4 +24,15 @@ export abstract class NotifierIntegrationDefinition extends ServerIntegrationDef
   async resolveAuth(ctx: IntegrationCtx) {
     return this.getAuthRow(ctx)
   }
+
+  // A webhook is set up by a team or an organization for itself. The only global row such a tool can have
+  // is a server plugin's shared secret, which nobody connects with
+  async getGlobalProvider(ctx: IntegrationCtx) {
+    return this.authStrategy === 'webhook' ? null : super.getGlobalProvider(ctx)
+  }
+
+  async getSharedProviders(ctx: IntegrationCtx) {
+    const sharedProviders = await super.getSharedProviders(ctx)
+    return sharedProviders.filter(({authStrategy}) => authStrategy === this.authStrategy)
+  }
 }

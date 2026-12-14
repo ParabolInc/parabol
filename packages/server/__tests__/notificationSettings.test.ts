@@ -77,7 +77,7 @@ const TEAMMATE_SETTINGS = `
             id
             notificationSettings {
               connections {
-                botAccessToken
+                accessToken
               }
             }
           }
@@ -90,10 +90,12 @@ const TEAMMATE_SETTINGS = `
 const SET_WAY = `
   mutation SetNotificationWay(
     $way: NotificationWayEnum!
-    $events: [NotificationEventEnum!]!
+    $events: [NotificationEventEnum!]
+    $event: NotificationEventEnum
+    $isOn: Boolean
     $teamId: ID
   ) {
-    setNotificationWay(way: $way, events: $events, teamId: $teamId) {
+    setNotificationWay(way: $way, events: $events, event: $event, isOn: $isOn, teamId: $teamId) {
       user {
         ${SETTINGS_FIELDS}
       }
@@ -116,6 +118,47 @@ const SET_CHANNEL = `
     ) {
       user {
         ${SETTINGS_FIELDS}
+      }
+    }
+  }
+`
+
+const UPDATE_INTEGRATION = `
+  mutation UpdateIntegration($integrationId: ID!) {
+    updateIntegration(integrationId: $integrationId, isDefault: true) {
+      user {
+        id
+      }
+    }
+  }
+`
+
+const TEAM_SERVICES = `
+  query TeamServices($teamId: ID!) {
+    viewer {
+      teamMember(teamId: $teamId) {
+        services {
+          service
+          isConnected
+          cloudProvider {
+            id
+          }
+          sharedProviders {
+            id
+          }
+          auth {
+            ... on TeamMemberIntegrationAuthOAuth2 {
+              accessToken
+            }
+          }
+          ... on NotifierIntegrationService {
+            notificationEvents
+            notificationChannel {
+              connectionId
+              channelId
+            }
+          }
+        }
       }
     }
   }
@@ -239,7 +282,7 @@ const readSettings = async (credentials: Credentials) => {
 
 const setWay = (
   credentials: Credentials,
-  variables: {way: string; events: string[]; teamId?: string}
+  variables: {way: string; events?: string[]; event?: string; isOn?: boolean; teamId?: string}
 ) => sendPublic({query: SET_WAY, variables, ...credentials})
 
 const setChannel = (
@@ -395,6 +438,68 @@ test('a team’s own choice leaves the choices for all teams alone', async () =>
   expect(teamPreference!.events).toHaveLength(notificationEvents.length)
   expect(eventsWith(teamPreference!.events!, 'email')).toEqual(['PAGE_SHARED'])
   expect(eventsWith(teamPreference!.events!, 'slack')).toEqual(defaultEventsWith('slack'))
+})
+
+test('one event goes off for a team, which follows all teams for the rest and for all of it once it is back on', async () => {
+  const {teamId, cookie} = await signUp()
+  const turnedOff = await setWay(
+    {cookie},
+    {way: 'slack', event: 'MEETING_STAGE_TIME_LIMIT_START', isOn: false, teamId}
+  )
+
+  expect(turnedOff.errors).toBeUndefined()
+  const [teamPreference] = turnedOff.data.setNotificationWay.user.notificationSettings
+    .teams as NotificationSettings['teams']
+  expect(eventsWith(teamPreference!.events!, 'slack')).toEqual(
+    defaultEventsWith('slack').filter((event) => event !== 'MEETING_STAGE_TIME_LIMIT_START')
+  )
+  await setWay({cookie}, {way: 'slack', events: ['meetingEnd']})
+  const followingAllTeams = await readSettings({cookie})
+  expect(eventsWith(followingAllTeams.teams[0]!.events!, 'slack')).toEqual(['meetingEnd'])
+
+  await setWay({cookie}, {way: 'slack', events: defaultEventsWith('slack')})
+  const turnedOn = await setWay(
+    {cookie},
+    {way: 'slack', event: 'MEETING_STAGE_TIME_LIMIT_START', isOn: true, teamId}
+  )
+  expect(turnedOn.data.setNotificationWay.user.notificationSettings.teams[0].events).toBeNull()
+  expectRefusal(
+    await setWay({cookie}, {way: 'slack', events: [], event: 'meetingEnd', isOn: true}),
+    'BAD_USER_INPUT'
+  )
+  expectRefusal(await setWay({cookie}, {way: 'slack', event: 'meetingEnd'}), 'BAD_USER_INPUT')
+})
+
+test('a team member sees where their chat tool posts for the team, and never its token', async () => {
+  const {userId, teamId, orgId, cookie} = await signUp()
+  const {slackTeamId, connectionId} = await connectSlack(userId, orgId)
+  const readSlackService = async () => {
+    const res = await sendPublic({query: TEAM_SERVICES, variables: {teamId}, cookie})
+    expect(res.errors).toBeUndefined()
+    expect(JSON.stringify(res.data)).not.toContain(`xoxb-${slackTeamId}`)
+    const services = res.data.viewer.teamMember.services as {service: string}[]
+    return services.find(({service}) => service === 'slack')
+  }
+
+  expect(await readSlackService()).toMatchObject({isConnected: false, notificationChannel: null})
+
+  await setChannel({cookie}, {teamId, channel: {connectionId, channelId: 'C0TEAM'}})
+  expect(await readSlackService()).toMatchObject({
+    isConnected: true,
+    auth: null,
+    notificationEvents: defaultEventsWith('slack'),
+    notificationChannel: {connectionId, channelId: 'C0TEAM'}
+  })
+})
+
+test('a chat tool’s login cannot be made the default or moved, since its channels say where it is used', async () => {
+  const {userId, orgId, cookie} = await signUp()
+  const {connectionId} = await connectSlack(userId, orgId)
+
+  expectRefusal(
+    await sendPublic({query: UPDATE_INTEGRATION, variables: {integrationId: connectionId}, cookie}),
+    'CONFLICT'
+  )
 })
 
 test('a way the server cannot deliver for an event is refused, and nothing changes', async () => {

@@ -22,6 +22,9 @@ interface SlackOAuth2Response {
   }
 }
 
+// Slack is never self-hosted, so a provider's serverBaseUrl is not trusted to say where a code is exchanged
+const SLACK_TOKEN_URL = 'https://slack.com/api/oauth.v2.access'
+
 export default class SlackOAuth2Manager extends OAuth2Manager {
   async authorize(code: string): Promise<Error | OAuth2AuthorizeResponse> {
     const grant = await this.fetchGrant(code)
@@ -63,17 +66,14 @@ export default class SlackOAuth2Manager extends OAuth2Manager {
       code,
       redirect_uri: makeOAuth2Redirect()
     }
-    const tokenRes = await fetch(
-      `${this.serverBaseUrl}/api/oauth.v2.access?${stringify(queryParams)}`,
-      {
-        method: 'POST',
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-          'User-Agent': 'parabol'
-        }
+    const tokenRes = await fetch(`${SLACK_TOKEN_URL}?${stringify(queryParams)}`, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'User-Agent': 'parabol'
       }
-    )
+    })
     const grant = (await tokenRes.json()) as SlackOAuth2Response
     return grant.error ? new Error(`Slack: ${grant.error}`) : grant
   }

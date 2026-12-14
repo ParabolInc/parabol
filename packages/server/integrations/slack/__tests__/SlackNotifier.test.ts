@@ -1,7 +1,7 @@
 import generateUID from '../../../generateUID'
 import type {DataLoaderWorker} from '../../../graphql/graphql'
 import getKysely from '../../../postgres/getKysely'
-import expireIntegration from '../../../postgres/queries/expireIntegration'
+import removeIntegrations from '../../../postgres/queries/removeIntegrations'
 import type {Team, TeamMemberIntegrationAuth, User} from '../../../postgres/types'
 import type {AnyMeeting} from '../../../postgres/types/Meeting'
 import getRedis from '../../../utils/getRedis'
@@ -12,7 +12,7 @@ import {SlackSingleChannelNotifier, sendSlackNotificationToUser} from '../SlackN
 jest.mock('../../../utils/SlackServerManager')
 jest.mock('../../../utils/logError')
 jest.mock('../../../postgres/getKysely')
-jest.mock('../../../postgres/queries/expireIntegration')
+jest.mock('../../../postgres/queries/removeIntegrations')
 jest.mock('parabol-client/utils/meetings/lookups', () => ({phaseLabelLookup: {}}))
 
 const mockPostMessage = jest.fn()
@@ -92,7 +92,7 @@ describe('SlackSingleChannelNotifier', () => {
   })
 
   it.each(['account_inactive', 'token_revoked'])(
-    'expires the Slack login without logging an error when Slack answers %s',
+    'disconnects the Slack workspace without logging an error when Slack answers %s',
     async (error) => {
       mockPostMessage.mockResolvedValue({ok: false, error})
       const res = await SlackSingleChannelNotifier(notificationChannel).startMeeting(
@@ -101,7 +101,7 @@ describe('SlackSingleChannelNotifier', () => {
         user
       )
       expect(res).toEqual({error: new Error(error)})
-      expect(expireIntegration).toHaveBeenCalledWith(1)
+      expect(removeIntegrations).toHaveBeenCalledWith([1])
       expect(logError).not.toHaveBeenCalled()
     }
   )
@@ -115,7 +115,7 @@ describe('SlackSingleChannelNotifier', () => {
     )
     expect(res).toEqual({error: new Error('ratelimited')})
     expect(mockSet).not.toHaveBeenCalled()
-    expect(expireIntegration).not.toHaveBeenCalled()
+    expect(removeIntegrations).not.toHaveBeenCalled()
     expect(logError).toHaveBeenCalled()
   })
 })

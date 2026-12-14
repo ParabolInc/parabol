@@ -71,14 +71,15 @@ const StageTimerModalEndTimeNotifyToggle = (props: Props) => {
         mutationProps.onError({message: `Could not find the ${definition.title} app`})
       return
     }
-    const timerStartEvents: NotificationEventEnum[] = events.includes(TIMER_START)
-      ? events.filter((event) => event !== TIMER_START)
-      : [...events, TIMER_START]
+    const isOn = !events.includes(TIMER_START)
+    const timerStartEvents: NotificationEventEnum[] = isOn
+      ? [...events, TIMER_START]
+      : events.filter((event) => event !== TIMER_START)
     const setServiceEvents: Parameters<typeof setNotificationWay>[0]['updater'] = (store) => {
       store.get(integrationService.id)?.setValue(timerStartEvents, 'notificationEvents')
     }
     setNotificationWay({
-      variables: {way: definition.service, events: timerStartEvents, teamId},
+      variables: {way: definition.service, event: TIMER_START, isOn, teamId},
       optimisticUpdater: setServiceEvents,
       updater: setServiceEvents
     })

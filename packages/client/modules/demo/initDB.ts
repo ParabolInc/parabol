@@ -208,6 +208,8 @@ const initDemoTeamMember = (
       ]),
       {
         ...makeDemoIntegrationService(userId, 'SlackIntegrationService', slackIntegrationMeta, []),
+        // Relay reads a fragment on an interface only from a record that says it implements it
+        __isNotifierIntegrationService: 'SlackIntegrationService',
         notificationEvents: ['MEETING_STAGE_TIME_LIMIT_START']
       }
     ],

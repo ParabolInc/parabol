@@ -28,6 +28,7 @@ import {isNotifierService} from '../notifierRegistry'
 import {type ServerIntegrations, serverIntegrations} from '../registry'
 import {
   type IntegrationCapabilityKey,
+  type IntegrationCtx,
   type RepoAccessCapability,
   type RepoListCapability,
   ServerIntegrationDefinition
@@ -202,6 +203,14 @@ describe.each(notifyEntries)('%s notifier conformance', (key, definition) => {
     if (definition.authStrategy !== 'webhook') return
     expect(notify?.getFirstChannelId).toBeUndefined()
     expect(notify?.getDirectChannelId).toBeUndefined()
+  })
+
+  it('a webhook offers no global provider, which could only be a server plugin’s shared secret', async () => {
+    if (definition.authStrategy !== 'webhook') return
+    const sharedSecretProvider = {service: key, authStrategy: 'sharedSecret', scope: 'global'}
+    const dataLoader = {get: () => ({load: async () => [sharedSecretProvider]})}
+    const ctx = {dataLoader, teamId: 'team1', userId: 'user1'} as unknown as IntegrationCtx
+    expect(await definition.getGlobalProvider(ctx)).toBeNull()
   })
 
   it('has a GraphQL type that tells a team’s members where it posts', () => {

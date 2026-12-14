@@ -1,5 +1,6 @@
 import IntegrationServiceId from '../../../../client/shared/gqlIds/IntegrationServiceId'
 import loadServiceRepoIntegrations from '../../../integrations/loadServiceRepoIntegrations'
+import {isNotifierService} from '../../../integrations/platform/notifierRegistry'
 import {
   getServerIntegration,
   type RegisteredServerIntegration
@@ -54,8 +55,11 @@ const IntegrationService: IntegrationServiceResolvers = {
     getServerIntegration(service).isAvailable({dataLoader, teamId, userId}),
   isConnected: ({service, teamId, userId}, _args, {dataLoader}) =>
     getServerIntegration(service).isConnected({dataLoader, teamId, userId}),
+  // a chat tool's token posts as Parabol in a whole workspace, so it is only given out with the viewer's own notification settings
   auth: ({service, teamId, userId}, _args, {dataLoader}) =>
-    getServerIntegration(service).getAuthRow({dataLoader, teamId, userId}),
+    isNotifierService(service)
+      ? null
+      : getServerIntegration(service).getAuthRow({dataLoader, teamId, userId}),
   cloudProvider: ({service, teamId, userId}, _args, {dataLoader}) =>
     getServerIntegration(service).getGlobalProvider({dataLoader, teamId, userId}),
   sharedProviders: ({service, teamId, userId}, _args, {dataLoader}) =>

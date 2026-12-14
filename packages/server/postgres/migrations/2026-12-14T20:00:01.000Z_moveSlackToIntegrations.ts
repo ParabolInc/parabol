@@ -52,9 +52,7 @@ export const backfillChatIntegrations = async (
     INSERT INTO "Integration" ("userId", "providerId", "service")
     SELECT DISTINCT "NotificationChannel"."userId", "IntegrationProvider"."id", "IntegrationProvider"."service"
     FROM "NotificationChannel"
-    JOIN "IntegrationProvider"
-      ON "NotificationChannel"."connectionId" ~ '^[0-9]+$'
-      AND "IntegrationProvider"."id" = "NotificationChannel"."connectionId"::int
+    JOIN "IntegrationProvider" ON "IntegrationProvider"."id"::text = "NotificationChannel"."connectionId"
     WHERE "NotificationChannel"."service" IN ('mattermost', 'msTeams')
       AND "IntegrationProvider"."authStrategy" = 'webhook'
       AND "IntegrationProvider"."isActive"
@@ -75,9 +73,8 @@ export const backfillChatIntegrations = async (
     UPDATE "NotificationChannel" SET "integrationId" = "Integration"."id"
     FROM "Integration"
     WHERE "NotificationChannel"."service" IN ('mattermost', 'msTeams')
-      AND "NotificationChannel"."connectionId" ~ '^[0-9]+$'
       AND "Integration"."userId" = "NotificationChannel"."userId"
-      AND "Integration"."providerId" = "NotificationChannel"."connectionId"::int
+      AND "Integration"."providerId"::text = "NotificationChannel"."connectionId"
       ${ofUsers('NotificationChannel.userId')}
   `.execute(db)
 }
