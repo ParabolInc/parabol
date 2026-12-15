@@ -8,11 +8,12 @@ interface EditableTemplate {
 }
 
 // A template the viewer's team owns opens in the editor; any other is copied to a team first.
-// Without a team to own the result, neither action is offered
+// Without a team to own the result, neither action is offered. As in the activity library, a
+// Starter team gets no custom Team Health templates
 const useTemplateActions = (
   type: MeetingTypeEnum,
   pickedTemplate: EditableTemplate | undefined,
-  runningTeamId: string | undefined,
+  runningTeam: {readonly id: string; readonly tier: string} | undefined,
   onPickTemplate: (templateId: string) => void,
   onEditTemplate: (templateId: string, isCopy: boolean) => void
 ) => {
@@ -22,7 +23,9 @@ const useTemplateActions = (
     onPickTemplate(templateId)
     onEditTemplate(templateId, isCopy)
   }
+  const runningTeamId = runningTeam?.id
   const canAct = !!runningTeamId && type !== 'action'
+  const canCreate = canAct && !(type === 'teamHealth' && runningTeam?.tier === 'starter')
   const editPickedTemplate =
     canAct && pickedTemplate
       ? () => {
@@ -31,7 +34,7 @@ const useTemplateActions = (
         }
       : undefined
   const newTemplate =
-    canAct && runningTeamId
+    canCreate && runningTeamId
       ? () => createTemplate(type, runningTeamId, (templateId) => openInEditor(templateId, false))
       : undefined
   return {

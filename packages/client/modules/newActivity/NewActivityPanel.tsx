@@ -122,7 +122,7 @@ const NewActivityPanel = (props: Props) => {
   const actions = useTemplateActions(
     type,
     pickedTemplate,
-    runningTeam?.id,
+    runningTeam,
     onPickTemplate,
     props.onEditTemplate
   )
