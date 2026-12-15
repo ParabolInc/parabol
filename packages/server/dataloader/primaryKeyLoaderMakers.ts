@@ -4,6 +4,7 @@ import {getDomainJoinRequestsByIds} from '../postgres/queries/getDomainJoinReque
 import {getUsersByIds} from '../postgres/queries/getUsersByIds'
 import {
   selectAgendaItems,
+  selectCheckInResponses,
   selectComments,
   selectDiscussion,
   selectIntegration,
@@ -61,6 +62,9 @@ export const templateRefs = primaryKeyLoaderMaker((ids: readonly string[]) => {
 
 export const templateScaleRefs = primaryKeyLoaderMaker((ids: readonly string[]) => {
   return selectTemplateScaleRef().where('id', 'in', ids).execute()
+})
+export const checkInResponses = primaryKeyLoaderMaker(async (ids: readonly number[]) => {
+  return selectCheckInResponses().where('id', 'in', ids).execute()
 })
 export const teamPromptResponses = primaryKeyLoaderMaker(async (ids: readonly number[]) => {
   return selectTeamPromptResponses().where('id', 'in', ids).execute()

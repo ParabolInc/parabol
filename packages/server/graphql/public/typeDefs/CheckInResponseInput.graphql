@@ -1,0 +1,11 @@
+"""
+The parts of an Icebreaker answer to save. A field left out stays as it was, and null clears it
+"""
+input CheckInResponseInput {
+  text: String
+  notes: String
+  spectrumPosition: Float
+  spectrumStartLabel: String
+  spectrumEndLabel: String
+  gif: CheckInGifInput
+}

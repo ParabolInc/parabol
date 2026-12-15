@@ -1,0 +1,10 @@
+"""
+A GIF from searchGifs, picked to answer a picture question
+"""
+input CheckInGifInput {
+  id: ID!
+  url: String!
+  width: Int!
+  height: Int!
+  search: String!
+}

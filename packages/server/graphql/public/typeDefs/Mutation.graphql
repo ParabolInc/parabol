@@ -1209,6 +1209,14 @@ type Mutation {
   ): UpdateNewCheckInQuestionPayload! @scope(name: MEETINGS_WRITE)
 
   """
+  Save the viewer's answer to the Icebreaker question
+  """
+  updateCheckInResponse(
+    meetingId: ID!
+    response: CheckInResponseInput!
+  ): UpdateCheckInResponsePayload! @scope(name: MEETINGS_WRITE)
+
+  """
   Bring back the Icebreaker question and finished turns that the last restart replaced
   """
   restoreCheckInRound(meetingId: ID!): RestoreCheckInRoundPayload! @scope(name: MEETINGS_WRITE)

@@ -3,9 +3,12 @@ import type {NewMeetingCheckInGreeting_user$key} from '../../../../__generated__
 import Avatar from '../../../../components/Avatar/Avatar'
 import {RecordVoiceOver} from '../../../../ui/icons'
 import NewMeetingCheckInGreeting from '../NewMeetingCheckInGreeting'
+import IcebreakerLineInput from './IcebreakerLineInput'
 
 interface Props {
+  meetingId: string
   isViewerSpeaking: boolean
+  lineText: string | null
   picture: string
   preferredName: string
   checkInGreetingRef: NewMeetingCheckInGreeting_checkInGreeting$key
@@ -13,7 +16,15 @@ interface Props {
 }
 
 const IcebreakerSpeaker = (props: Props) => {
-  const {isViewerSpeaking, picture, preferredName, checkInGreetingRef, userRef} = props
+  const {
+    meetingId,
+    isViewerSpeaking,
+    lineText,
+    picture,
+    preferredName,
+    checkInGreetingRef,
+    userRef
+  } = props
   const greeting = (
     <NewMeetingCheckInGreeting
       checkInGreetingRef={checkInGreetingRef}
@@ -35,6 +46,7 @@ const IcebreakerSpeaker = (props: Props) => {
           <RecordVoiceOver className='text-fg-secondary text-lg' />
           You have the floor. Answer out loud.
         </p>
+        <IcebreakerLineInput meetingId={meetingId} savedLine={lineText ?? ''} />
       </div>
     )
   }
@@ -47,6 +59,9 @@ const IcebreakerSpeaker = (props: Props) => {
       />
       {greeting}
       <p className='m-0 text-fg-secondary text-sm'>{`${preferredName} has the floor`}</p>
+      {lineText && (
+        <p className='m-0 max-w-[26rem] text-center text-base text-fg-primary italic'>{`“${lineText}”`}</p>
+      )}
     </div>
   )
 }

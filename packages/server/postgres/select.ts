@@ -354,6 +354,29 @@ export const selectOrganizations = () =>
     ])
     .select(({fn}) => [fn<CreditCard | null>('to_json', ['creditCard']).as('creditCard')])
 
+export const selectCheckInResponses = () =>
+  getKysely()
+    .selectFrom('CheckInResponse')
+    .select([
+      'id',
+      'createdAt',
+      'updatedAt',
+      'meetingId',
+      'userId',
+      'roundId',
+      'text',
+      'notes',
+      'spectrumPosition',
+      'spectrumStartLabel',
+      'spectrumEndLabel',
+      'gifId',
+      'gifUrl',
+      'gifWidth',
+      'gifHeight',
+      'gifSearch'
+    ])
+    .select(({fn}) => [fn<ReactjiDB[]>('to_json', ['reactjis']).as('reactjis')])
+
 export const selectTeamPromptResponses = () => {
   const query = getKysely()
     .selectFrom('TeamPromptResponse')

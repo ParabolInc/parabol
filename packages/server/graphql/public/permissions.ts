@@ -593,6 +593,7 @@ const permissionMap: PermissionMap<Resolvers> = {
       'args.meetingId',
       'newMeetings'
     ),
+    updateCheckInResponse: isMeetingMember<'Mutation.updateCheckInResponse'>('args.meetingId'),
     updateNewCheckInQuestion:
       isMeetingFacilitator<'Mutation.updateNewCheckInQuestion'>('args.meetingId'),
     updateOrg: isViewerBillingLeader<'Mutation.updateOrg'>('args.updatedOrg.id'),

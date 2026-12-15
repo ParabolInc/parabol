@@ -4,4 +4,6 @@ export interface CheckInTurn {
   preferredName: string
   picture: string
   isComplete: boolean
+  hasResponse: boolean
+  responseText: string | null
 }

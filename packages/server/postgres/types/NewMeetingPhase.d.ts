@@ -144,6 +144,8 @@ export interface CheckInPhase extends GenericMeetingPhase {
   checkInCardId?: string | null
   /** Cards swapped away in this meeting, so a swap never deals them again */
   skippedCheckInCardIds?: string[]
+  /** The round of answers the current question collects. The first round is the phase id */
+  checkInRoundId?: string
   /** What the last restart replaced, so the facilitator can bring it back */
   replacedRound?: ReplacedCheckInRound | null
 }
@@ -153,6 +155,8 @@ export interface ReplacedCheckInRound {
   checkInCardId?: string | null
   skippedCheckInCardIds?: string[]
   completedStageIds: string[]
+  checkInRoundId?: string
+  facilitatorStageId?: string
 }
 
 export interface DiscussPhase extends GenericMeetingPhase {

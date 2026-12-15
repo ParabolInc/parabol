@@ -7,16 +7,15 @@ interface Props {
   meetingId: string
   checkInQuestion: string
   isFacilitating: boolean
-  facilitatorStageId: string
   turns: CheckInTurn[]
   viewerId: string
 }
 
 const IcebreakerQuestionCard = (props: Props) => {
-  const {meetingId, checkInQuestion, isFacilitating, facilitatorStageId, turns, viewerId} = props
+  const {meetingId, checkInQuestion, isFacilitating, turns, viewerId} = props
   const [firstTurn] = turns
   // once someone has answered, only a swap changes the question, so everyone answers the same one
-  const hasAnswers = turns.some(({isComplete}) => isComplete)
+  const hasAnswers = turns.some(({isComplete, hasResponse}) => isComplete || hasResponse)
   return (
     <section
       aria-label='Icebreaker question'
@@ -37,7 +36,6 @@ const IcebreakerQuestionCard = (props: Props) => {
       {isFacilitating && firstTurn && (
         <IcebreakerSwapRow
           meetingId={meetingId}
-          facilitatorStageId={facilitatorStageId}
           firstTurn={firstTurn}
           turns={turns}
           viewerId={viewerId}

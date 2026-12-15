@@ -26,7 +26,9 @@ import {setStageTimerMeetingUpdater} from '../mutations/SetStageTimerMutation'
 import {startDraggingReflectionMeetingUpdater} from '../mutations/StartDraggingReflectionMutation'
 import {acceptSuggestedGroupsMeetingOnNext} from '../mutations/useAcceptSuggestedGroupsMutation'
 import {suggestedGroupsMeetingUpdater} from '../mutations/useGenerateSuggestedGroupsMutation'
+import {restoreCheckInRoundMeetingUpdater} from '../mutations/useRestoreCheckInRoundMutation'
 import {updateFacilitatorRotationMeetingOnNext} from '../mutations/useUpdateFacilitatorRotationMutation'
+import {updateNewCheckInQuestionMeetingUpdater} from '../mutations/useUpdateNewCheckInQuestionMutation'
 import {createSubscription} from './createSubscription'
 
 const subscription = graphql`
@@ -180,6 +182,9 @@ const subscription = graphql`
       RestoreCheckInRoundPayload {
         ...useRestoreCheckInRoundMutation_meeting @relay(mask: false)
       }
+      UpdateCheckInResponsePayload {
+        ...useUpdateCheckInResponseMutation_stage @relay(mask: false)
+      }
       UpdateDragLocationPayload {
         ...UpdateDragLocationMutation_meeting @relay(mask: false)
       }
@@ -234,7 +239,9 @@ const updateHandlers = {
   UpsertTeamPromptResponsePayload: upsertTeamPromptResponseMeetingUpdater,
   ShareTeamPromptResponsesPayload: shareTeamPromptResponsesMeetingUpdater,
   SetMeetingMusicPayload: setMeetingMusicMeetingUpdater,
-  SuggestedGroupsPayload: suggestedGroupsMeetingUpdater
+  SuggestedGroupsPayload: suggestedGroupsMeetingUpdater,
+  UpdateNewCheckInQuestionPayload: updateNewCheckInQuestionMeetingUpdater,
+  RestoreCheckInRoundPayload: restoreCheckInRoundMeetingUpdater
 } as const
 
 const invalidator = (environment: Atmosphere, variables: MeetingSubscription$variables) => {

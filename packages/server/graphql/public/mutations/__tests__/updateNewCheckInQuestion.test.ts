@@ -6,11 +6,17 @@ import type {GQLContext} from '../../../graphql'
 import restoreCheckInRound from '../restoreCheckInRound'
 import updateNewCheckInQuestion from '../updateNewCheckInQuestion'
 
+const mockMeetingUpdates: Record<string, unknown>[] = []
 jest.mock('../../../../utils/publish', () => ({__esModule: true, default: jest.fn()}))
 jest.mock('../../../../postgres/getKysely', () => ({
   __esModule: true,
   default: () => ({
-    updateTable: () => ({set: () => ({where: () => ({execute: async () => []})})})
+    updateTable: () => ({
+      set: (update: Record<string, unknown>) => {
+        mockMeetingUpdates.push(update)
+        return {where: () => ({execute: async () => []})}
+      }
+    })
   })
 }))
 
@@ -155,6 +161,16 @@ describe('updateNewCheckInQuestion', () => {
     expect(refreshedPhase.skippedCheckInCardIds).toEqual([])
   })
 
+  it('starts a new round of answers for a new question, but not for the same words', async () => {
+    const phase = buildPhase({checkInCardId: 'q003'})
+    await update('', phase)
+    const dealtRoundId = phase.checkInRoundId
+    expect(dealtRoundId).toBeDefined()
+    expect(dealtRoundId).not.toBe(phase.id)
+    await update(phase.checkInQuestion.replace('}]}]}', '}],"attrs":{}}]}'), phase)
+    expect(phase.checkInRoundId).toBe(dealtRoundId)
+  })
+
   it('leaves finished turns alone unless the round restarts', async () => {
     const phase = buildPhase({
       checkInCardId: 'q003',
@@ -182,6 +198,7 @@ describe('restarting the round and bringing it back', () => {
       checkInCardId: 'q003',
       stages: [buildStage('stage1', true), buildStage('stage2', true), buildStage('stage3')]
     })
+    mockMeetingUpdates.length = 0
     await restart(phase, 'stage3')
     expect(phase.stages.map(({isComplete}) => isComplete)).toEqual([false, false, false])
     expect(phase.checkInCardId).not.toBe('q003')
@@ -189,8 +206,11 @@ describe('restarting the round and bringing it back', () => {
       checkInQuestion: toStoredCheckInQuestion(worriedQuestion),
       checkInCardId: 'q003',
       skippedCheckInCardIds: [],
-      completedStageIds: ['stage1', 'stage2']
+      completedStageIds: ['stage1', 'stage2'],
+      checkInRoundId: 'phase1',
+      facilitatorStageId: 'stage3'
     })
+    expect(mockMeetingUpdates[0]?.facilitatorStageId).toBe('stage1')
   })
 
   it('refuses to restart once the meeting has moved past the Icebreaker', async () => {
@@ -205,11 +225,14 @@ describe('restarting the round and bringing it back', () => {
       skippedCheckInCardIds: ['q002'],
       stages: [buildStage('stage1', true), buildStage('stage2')]
     })
-    await restart(phase)
+    await restart(phase, 'stage2')
     const restartCardId = phase.checkInCardId!
     await update('', phase)
     const laterCardId = phase.checkInCardId!
+    mockMeetingUpdates.length = 0
     await restore(phase)
+    expect(mockMeetingUpdates[0]?.facilitatorStageId).toBe('stage2')
+    expect(phase.checkInRoundId).toBe('phase1')
     expect(phase.checkInQuestion).toBe(toStoredCheckInQuestion(worriedQuestion))
     expect(phase.checkInCardId).toBe('q003')
     expect(phase.stages.map(({isComplete}) => isComplete)).toEqual([true, false])
@@ -217,6 +240,18 @@ describe('restarting the round and bringing it back', () => {
     expect([...phase.skippedCheckInCardIds!].sort()).toEqual(
       ['q002', restartCardId, laterCardId].sort()
     )
+  })
+
+  it('refuses to bring the round back once the meeting has moved past the Icebreaker', async () => {
+    const phase = buildPhase({checkInCardId: 'q003', stages: [buildStage('stage1', true)]})
+    await restart(phase)
+    const restoreAfterMovingOn = resolveRestore(
+      {},
+      {meetingId: 'meeting1'},
+      buildContext(phase, [], 'reflectStage'),
+      info
+    )
+    await expect(restoreAfterMovingOn).rejects.toThrow('moved past the Icebreaker')
   })
 
   it('has nothing to bring back when the round never restarted', async () => {

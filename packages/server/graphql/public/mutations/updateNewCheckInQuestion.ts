@@ -1,8 +1,15 @@
 import {GraphQLError} from 'graphql'
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import {makeCheckinQuestion} from 'parabol-client/utils/makeCheckinGreeting'
+import startStage_ from 'parabol-client/utils/startStage_'
+import generateUID from '../../../generateUID'
 import getKysely from '../../../postgres/getKysely'
-import {getCheckInCardIdForQuestion, toStoredCheckInQuestion} from '../../../utils/dealCheckInCard'
+import {getCheckInRoundId} from '../../../utils/checkInRound'
+import {
+  getCheckInCardIdForQuestion,
+  isSameCheckInQuestion,
+  toStoredCheckInQuestion
+} from '../../../utils/dealCheckInCard'
 import getPhase from '../../../utils/getPhase'
 import publish from '../../../utils/publish'
 import {dealCheckInCardForTeam} from '../../mutations/helpers/dealCheckInCardForTeam'
@@ -31,17 +38,22 @@ const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = 
   }
 
   // RESOLUTION
-  const {checkInCardId, skippedCheckInCardIds = []} = checkInPhase
+  const {checkInCardId, skippedCheckInCardIds = [], stages} = checkInPhase
+  const replacedQuestion = checkInPhase.checkInQuestion
+  const [firstStage] = stages
   if (restartRound) {
     checkInPhase.replacedRound = {
-      checkInQuestion: checkInPhase.checkInQuestion,
+      checkInQuestion: replacedQuestion,
       checkInCardId,
       skippedCheckInCardIds,
-      completedStageIds: checkInPhase.stages.filter(({isComplete}) => isComplete).map(({id}) => id)
+      completedStageIds: stages.filter(({isComplete}) => isComplete).map(({id}) => id),
+      checkInRoundId: getCheckInRoundId(checkInPhase),
+      facilitatorStageId
     }
-    checkInPhase.stages.forEach((stage) => {
+    stages.forEach((stage) => {
       stage.isComplete = false
     })
+    startStage_(firstStage)
   }
   const dealtCard = checkInQuestion
     ? null
@@ -67,9 +79,16 @@ const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = 
         ? [...skippedCheckInCardIds, checkInCardId]
         : skippedCheckInCardIds
   }
+  // a new question collects a new round of answers, which hides the old round's with its question
+  if (!isSameCheckInQuestion(checkInPhase.checkInQuestion, replacedQuestion)) {
+    checkInPhase.checkInRoundId = generateUID()
+  }
   await pg
     .updateTable('NewMeeting')
-    .set({phases: JSON.stringify(phases)})
+    .set({
+      phases: JSON.stringify(phases),
+      facilitatorStageId: restartRound ? firstStage.id : facilitatorStageId
+    })
     .where('id', '=', meetingId)
     .execute()
   dataLoader.clearAll('newMeetings')

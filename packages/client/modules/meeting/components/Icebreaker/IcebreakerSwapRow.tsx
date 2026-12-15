@@ -6,19 +6,14 @@ import useSwapCheckInQuestion from './useSwapCheckInQuestion'
 
 interface Props {
   meetingId: string
-  facilitatorStageId: string
   firstTurn: CheckInTurn
   turns: CheckInTurn[]
   viewerId: string
 }
 
-const IcebreakerSwapRow = ({meetingId, facilitatorStageId, firstTurn, turns, viewerId}: Props) => {
-  const [swapQuestion, isSwapping] = useSwapCheckInQuestion({
-    meetingId,
-    facilitatorStageId,
-    firstStageId: firstTurn.stageId
-  })
-  const answeredTurns = turns.filter(({isComplete}) => isComplete)
+const IcebreakerSwapRow = ({meetingId, firstTurn, turns, viewerId}: Props) => {
+  const [swapQuestion, isSwapping] = useSwapCheckInQuestion(meetingId)
+  const answeredTurns = turns.filter(({isComplete, hasResponse}) => isComplete || hasResponse)
   const hasAnswers = answeredTurns.length > 0
   const questionButton = (
     <Button

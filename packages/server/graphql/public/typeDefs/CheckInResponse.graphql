@@ -1,0 +1,43 @@
+"""
+One person's answer to the Icebreaker question. Others see it once that person's turn has started
+"""
+type CheckInResponse {
+  id: ID!
+
+  """
+  The person who answered
+  """
+  userId: ID!
+
+  """
+  Their line for anyone without sound, or their own words about where they are on a spectrum
+  """
+  text: String
+
+  """
+  Notes only the person who answered can see. null for everyone else
+  """
+  notes: String
+
+  """
+  Where they put themselves on a spectrum, from 0 at its start to 1 at its end
+  """
+  spectrumPosition: Float
+
+  """
+  The start they named, on a spectrum whose card leaves naming the ends to each person
+  """
+  spectrumStartLabel: String
+
+  """
+  The end they named, on a spectrum whose card leaves naming the ends to each person
+  """
+  spectrumEndLabel: String
+
+  """
+  The GIF they picked for a picture question
+  """
+  gif: CheckInGif
+
+  updatedAt: DateTime!
+}

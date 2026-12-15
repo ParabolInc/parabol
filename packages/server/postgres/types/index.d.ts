@@ -44,6 +44,7 @@ import {
   type selectTeamHealthQuestions,
   type selectTeamHealthResponses,
   type selectTeamHealthTemplateQuestions,
+  type selectCheckInResponses,
   type selectTeamPromptResponses,
   type selectTeams,
   type selectTemplateDimension,
@@ -146,6 +147,7 @@ export type TeamMemberIntegrationAuth = ExtractTypeFromQueryBuilderSelect<
 >
 export type IntegrationAuth = ExtractTypeFromQueryBuilderSelect<typeof selectIntegrationAuth>
 export type TeamPromptResponse = ExtractTypeFromQueryBuilderSelect<typeof selectTeamPromptResponses>
+export type CheckInResponse = ExtractTypeFromQueryBuilderSelect<typeof selectCheckInResponses>
 export type TeamHealthCategory = ExtractTypeFromQueryBuilderSelect<
   typeof selectTeamHealthCategories
 >

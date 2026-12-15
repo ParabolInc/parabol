@@ -15,14 +15,22 @@ const restoreCheckInRound: MutationResolvers['restoreCheckInRound'] = async (
   const subOptions = {mutatorId, operationId}
   const meeting = await dataLoader.get('newMeetings').load(meetingId)
   if (!meeting) throw new GraphQLError('Meeting not found', {extensions: {code: 'NOT_FOUND'}})
-  const {endedAt, phases} = meeting
+  const {endedAt, facilitatorStageId, phases} = meeting
   if (endedAt) throw new GraphQLError('Meeting has already ended', {extensions: {code: 'CONFLICT'}})
   const checkInPhase = getPhase(phases, 'checkin')
-  const {replacedRound, checkInCardId, skippedCheckInCardIds = []} = checkInPhase
+  const {replacedRound, checkInCardId, skippedCheckInCardIds = [], stages} = checkInPhase
   if (!replacedRound) {
     throw new GraphQLError('The Icebreaker has no restart to undo', {
       extensions: {code: 'CONFLICT'}
     })
+  }
+  if (!stages.some(({id}) => id === facilitatorStageId)) {
+    throw new GraphQLError(
+      'The meeting has moved past the Icebreaker, so its round can’t come back',
+      {
+        extensions: {code: 'CONFLICT'}
+      }
+    )
   }
 
   // RESOLUTION
@@ -38,13 +46,17 @@ const restoreCheckInRound: MutationResolvers['restoreCheckInRound'] = async (
   checkInPhase.checkInQuestion = replacedRound.checkInQuestion
   checkInPhase.checkInCardId = restoredCardId
   checkInPhase.skippedCheckInCardIds = [...skippedCardIds]
+  checkInPhase.checkInRoundId = replacedRound.checkInRoundId ?? checkInPhase.checkInRoundId
   checkInPhase.replacedRound = null
-  checkInPhase.stages.forEach((stage) => {
+  stages.forEach((stage) => {
     stage.isComplete = completedStageIds.has(stage.id)
   })
+  const restoredFacilitatorStageId = stages.some(({id}) => id === replacedRound.facilitatorStageId)
+    ? replacedRound.facilitatorStageId!
+    : facilitatorStageId
   await pg
     .updateTable('NewMeeting')
-    .set({phases: JSON.stringify(phases)})
+    .set({phases: JSON.stringify(phases), facilitatorStageId: restoredFacilitatorStageId})
     .where('id', '=', meetingId)
     .execute()
   dataLoader.clearAll('newMeetings')

@@ -41,6 +41,9 @@ const cardIdsByQuestionKey = new Map(
 
 export const getCheckInCard = (cardId: string) => cardsById.get(cardId)
 
+export const isSameCheckInQuestion = (storedQuestion: string, otherStoredQuestion: string) =>
+  toQuestionKey(storedQuestion) === toQuestionKey(otherStoredQuestion)
+
 export const getCheckInCardIdForQuestion = (storedQuestion: string | null | undefined) =>
   cardIdsByQuestionKey.get(toQuestionKey(storedQuestion)) ?? null
 
