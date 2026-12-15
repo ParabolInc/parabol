@@ -264,7 +264,7 @@ export const CHECK_IN_DECK: readonly CheckInCard[] = [
   {
     id: 'q093',
     kind: 'question',
-    text: 'What’s one thing you want to do in life, but don’t know where to start'
+    text: 'What’s one thing you want to do in life, but don’t know where to start?'
   },
   {id: 'q094', kind: 'question', text: 'What’s your favorite thing about the place you live?'},
   {id: 'q095', kind: 'question', text: 'What’s something that puts you in a state of flow?'},
