@@ -10,10 +10,11 @@ interface Props {
   templateRef: TemplateRow_template$key
   isPicked: boolean
   onPick: () => void
+  onEdit: () => void
 }
 
 const TemplateRow = (props: Props) => {
-  const {type, templateRef, isPicked, onPick} = props
+  const {type, templateRef, isPicked, onPick, onEdit} = props
   const template = useFragment(
     graphql`
       fragment TemplateRow_template on MeetingTemplate {
@@ -39,35 +40,51 @@ const TemplateRow = (props: Props) => {
     `,
     templateRef
   )
-  const {tint, radio} = MEETING_TYPE_INFO[type]
+  const {tint, radio, ink} = MEETING_TYPE_INFO[type]
   // a retro shows its columns' colors, a poker template its first scale's first cards
   const colors =
     template.prompts?.map(({groupColor}) => groupColor) ??
     template.dimensions?.[0]?.selectedScale.values.slice(0, 3).map(({color}) => color) ??
     []
   return (
-    <button
-      type='button'
-      aria-pressed={isPicked}
-      onClick={onPick}
-      className={cn(
-        'flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-md border-0 bg-transparent px-2.5 text-left text-fg-primary text-sm hover:bg-surface-hover md:min-h-9',
-        isPicked && cn('font-semibold', tint)
-      )}
-    >
-      <span
+    <div className={cn('flex w-full items-center rounded-md', isPicked && tint)}>
+      <button
+        type='button'
+        aria-pressed={isPicked}
+        onClick={onPick}
         className={cn(
-          'size-4 shrink-0 rounded-full border-[1.5px] border-hairline-strong border-solid',
-          isPicked && cn('border-[5px]', radio)
+          'flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-md border-0 bg-transparent px-2.5 text-left text-fg-primary text-sm hover:bg-surface-hover md:min-h-9',
+          isPicked && 'font-semibold hover:bg-transparent'
         )}
-      />
-      <span className='min-w-0 flex-1 py-1.5 leading-5'>{template.name}</span>
-      <span className='flex shrink-0 gap-[3px]'>
-        {colors.slice(0, 5).map((color, idx) => (
-          <span key={idx} className='size-1.5 rounded-full' style={{backgroundColor: color}} />
-        ))}
-      </span>
-    </button>
+      >
+        <span
+          className={cn(
+            'size-4 shrink-0 rounded-full border-[1.5px] border-hairline-strong border-solid',
+            isPicked && cn('border-[5px]', radio)
+          )}
+        />
+        <span className='min-w-0 flex-1 py-1.5 leading-5'>{template.name}</span>
+        {!isPicked && (
+          <span className='flex shrink-0 gap-[3px]'>
+            {colors.slice(0, 5).map((color, idx) => (
+              <span key={idx} className='size-1.5 rounded-full' style={{backgroundColor: color}} />
+            ))}
+          </span>
+        )}
+      </button>
+      {isPicked && (
+        <button
+          type='button'
+          onClick={onEdit}
+          className={cn(
+            'flex min-h-11 shrink-0 cursor-pointer items-center rounded-md border-0 bg-transparent px-2.5 font-semibold text-sm hover:bg-surface-hover md:min-h-9',
+            ink
+          )}
+        >
+          Edit
+        </button>
+      )}
+    </div>
   )
 }
 

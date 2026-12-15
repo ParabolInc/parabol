@@ -11,8 +11,7 @@ import {MEETING_TYPE_INFO} from './meetingTypeInfo'
 import NewActivitySettings from './NewActivitySettings'
 import NewActivityStartBar from './NewActivityStartBar'
 import TeamHealthStartBar from './TeamHealthStartBar'
-import TemplateGroups from './TemplateGroups'
-import TemplatePicture from './TemplatePicture'
+import TemplateSection from './TemplateSection'
 import {
   getDefaultTemplate,
   getHealthTeamIds,
@@ -29,6 +28,7 @@ interface Props {
   chosenTeamId: string | null | undefined
   onChooseTeam: (teamId: string) => void
   onBrowseAll: () => void
+  onEditTemplate: (templateId: string, isCopy: boolean) => void
 }
 
 const NewActivityPanel = (props: Props) => {
@@ -41,8 +41,7 @@ const NewActivityPanel = (props: Props) => {
         scope
         teamId
         orgId
-        ...TemplatePicture_template
-        ...TemplateGroups_templates
+        ...TemplateSection_templates
       }
     `,
     templatesRef
@@ -72,6 +71,7 @@ const NewActivityPanel = (props: Props) => {
         ...NewActivitySettings_teams
         ...NewActivityStartBar_team
         ...TeamHealthStartBar_teams
+        ...TemplateSection_teams
       }
     `,
     teamsRef
@@ -113,21 +113,16 @@ const NewActivityPanel = (props: Props) => {
         <p className='m-0 mt-1 text-fg-secondary text-sm'>{line}</p>
         <div className='mt-5 flex flex-wrap gap-x-10 gap-y-6'>
           <section className='flex min-w-0 max-w-[440px] flex-[1_1_300px] flex-col gap-3'>
-            {pickedTemplate && <TemplatePicture templateRef={pickedTemplate} />}
-            {type === 'action' ? (
-              <p className='m-0 text-fg-secondary text-sm leading-6'>
-                Team Check-in runs the same way every week: an icebreaker, Solo Updates and the Team
-                Agenda.
-              </p>
-            ) : (
-              <TemplateGroups
-                type={type}
-                templatesRef={typeTemplates}
-                pickedTemplateId={pickedTemplate?.id}
-                onPickTemplate={onPickTemplate}
-                onBrowseAll={props.onBrowseAll}
-              />
-            )}
+            <TemplateSection
+              type={type}
+              templatesRef={typeTemplates}
+              teamsRef={teams}
+              pickedTemplateId={pickedTemplate?.id}
+              runningTeamId={runningTeam?.id}
+              onPickTemplate={onPickTemplate}
+              onBrowseAll={props.onBrowseAll}
+              onEditTemplate={props.onEditTemplate}
+            />
           </section>
           <section className='flex min-w-0 max-w-[440px] flex-[1_1_280px] flex-col gap-3'>
             {runningTeam ? (

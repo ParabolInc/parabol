@@ -18,6 +18,8 @@ graphql`
     template {
       ...TemplateSharing_template
       ...ActivityDetails_template
+      ...NewActivityPanel_templates
+      ...TemplateBrowser_templates
       id
       teamId
       type

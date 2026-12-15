@@ -99,7 +99,7 @@ const TemplatePromptItem = (props: Props) => {
         <div
           className={cn(
             'ml-auto flex h-6 w-6 cursor-pointer items-center justify-center p-0 text-fg-secondary [&_svg]:text-[18px]',
-            isHover ? 'opacity-100' : 'opacity-0'
+            isHover ? 'opacity-100' : 'opacity-0 pointer-coarse:opacity-100'
           )}
           onClick={removePrompt}
         >

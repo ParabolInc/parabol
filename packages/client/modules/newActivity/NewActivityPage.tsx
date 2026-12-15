@@ -5,10 +5,12 @@ import type {MeetingTypeEnum} from '../../__generated__/ActivityDetailsQuery.gra
 import type {NewActivityPage_viewer$key} from '../../__generated__/NewActivityPage_viewer.graphql'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
 import {cn} from '../../ui/cn'
+import isTempId from '../../utils/relay/isTempId'
 import MeetingTypeList from './MeetingTypeList'
 import NewActivityHeader from './NewActivityHeader'
 import NewActivityPanel from './NewActivityPanel'
 import TemplateBrowser from './TemplateBrowser'
+import TemplateEditorRoot from './TemplateEditorRoot'
 
 interface Props {
   viewerRef: NewActivityPage_viewer$key
@@ -31,6 +33,7 @@ const NewActivityPage = (props: Props) => {
         availableTemplates(first: 2000) @connection(key: "ActivityLibrary_availableTemplates") {
           edges {
             node {
+              id
               type
               ...NewActivityPanel_templates
               ...TemplateBrowser_templates
@@ -52,10 +55,15 @@ const NewActivityPage = (props: Props) => {
   const [browseType, setBrowseType] = useState<MeetingTypeEnum | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [isSearchFocused, setIsSearchFocused] = useState(false)
-  const templates = availableTemplates.edges.map(({node}) => node)
+  const [editing, setEditing] = useState<{templateId: string; isCopy: boolean} | null>(null)
+  // a template being created shows once the server confirms it, with every field the page reads
+  const templates = availableTemplates.edges.map(({node}) => node).filter(({id}) => !isTempId(id))
   const searchableCount = templates.filter((template) => template.type !== 'action').length
   const isBrowsing = browseType !== null || searchQuery.trim().length > 0
+  // on a phone the browser and the editor take the whole screen
+  const isTakeover = isBrowsing || editing !== null
   const closeBrowser = () => {
+    setEditing(null)
     setBrowseType(null)
     setSearchQuery('')
     setIsSearchFocused(false)
@@ -71,14 +79,17 @@ const NewActivityPage = (props: Props) => {
     <div className='flex h-dvh flex-col bg-surface-card text-fg-primary'>
       <NewActivityHeader
         query={searchQuery}
-        onQueryChange={setSearchQuery}
+        onQueryChange={(query) => {
+          setEditing(null)
+          setSearchQuery(query)
+        }}
         onOpenSearch={() => {
           setBrowseType(type)
           setIsSearchFocused(true)
         }}
         onCloseSearch={closeBrowser}
         searchPlaceholder={searchPlaceholder}
-        className={cn(isBrowsing && 'hidden md:flex')}
+        className={cn(isTakeover && 'hidden md:flex')}
       />
       <div className='flex min-h-0 flex-1'>
         <MeetingTypeList
@@ -87,9 +98,19 @@ const NewActivityPage = (props: Props) => {
             setType(nextType)
             closeBrowser()
           }}
-          className={cn(isBrowsing && 'hidden md:flex')}
+          className={cn(isTakeover && 'hidden md:flex')}
         />
-        {isBrowsing ? (
+        {editing ? (
+          <TemplateEditorRoot
+            templateId={editing.templateId}
+            isCopy={editing.isCopy}
+            onDone={() => setEditing(null)}
+            onDeleted={() => {
+              setPicks((prev) => ({...prev, [type]: undefined}))
+              setEditing(null)
+            }}
+          />
+        ) : isBrowsing ? (
           <TemplateBrowser
             type={browseType ?? type}
             templatesRef={templates}
@@ -111,6 +132,7 @@ const NewActivityPage = (props: Props) => {
             chosenTeamId={chosenTeamId}
             onChooseTeam={setChosenTeamId}
             onBrowseAll={() => setBrowseType(type)}
+            onEditTemplate={(templateId, isCopy) => setEditing({templateId, isCopy})}
           />
         )}
       </div>

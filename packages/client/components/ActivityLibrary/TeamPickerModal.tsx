@@ -29,10 +29,13 @@ interface Props {
   type: MeetingTypeEnum
   isOpen: boolean
   closeModal: () => void
+  // given, the copy opens here instead of on its activity library page
+  onCreated?: (templateId: string) => void
 }
 
 const TeamPickerModal = (props: Props) => {
   const {teamsRef, category, parentTemplateId, type, preferredTeamId, isOpen, closeModal} = props
+  const {onCreated} = props
   const teams = useFragment(
     graphql`
       fragment TeamPickerModal_teams on Team @relay(plural: true) {
@@ -81,7 +84,9 @@ const TeamPickerModal = (props: Props) => {
       isNavigatingAwayRef.current = true
     }
     closeModal()
-    if (templateId) {
+    if (templateId && onCreated) {
+      onCreated(templateId)
+    } else if (templateId) {
       navigate({
         to: '/activity-library/details/$activityId',
         params: {activityId: templateId},
@@ -96,10 +101,13 @@ const TeamPickerModal = (props: Props) => {
     }
 
     const variables = {teamId: selectedTeam.id, parentTemplateId}
+    // a placeholder copy lacks fields the start page reads, so that page waits for the real one
+    const optimisticConfig = onCreated ? {optimisticUpdater: undefined} : {}
     setError(null)
     if (type === 'retrospective' || type === 'teamPrompt') {
       executeAddPromptTemplate({
         variables: {...variables, type},
+        ...optimisticConfig,
         onError,
         onCompleted: (res: useAddPromptTemplateMutation$data, errors) => {
           const [firstError] = errors ?? []
@@ -113,6 +121,7 @@ const TeamPickerModal = (props: Props) => {
     } else if (type === 'poker') {
       executeAddPokerTemplate({
         variables,
+        ...optimisticConfig,
         onError,
         onCompleted: (res: useAddPokerTemplateMutation$data) =>
           onTemplateCreated(

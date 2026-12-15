@@ -8,7 +8,7 @@ import {TooltipContent} from '../../ui/Tooltip/TooltipContent'
 import {TooltipTrigger} from '../../ui/Tooltip/TooltipTrigger'
 import {MEETING_TYPE_INFO} from './meetingTypeInfo'
 import TemplateContentLine from './TemplateContentLine'
-import TemplateDetails from './TemplateDetails'
+import TemplateHoverDetails from './TemplateHoverDetails'
 import TemplatePicture from './TemplatePicture'
 
 interface Props {
@@ -27,7 +27,7 @@ const TemplateBrowserRow = (props: Props) => {
         type
         ...TemplatePicture_template
         ...TemplateContentLine_template
-        ...TemplateDetails_template
+        ...TemplateHoverDetails_template
       }
     `,
     templateRef
@@ -62,7 +62,7 @@ const TemplateBrowserRow = (props: Props) => {
         sideOffset={8}
         className='hidden w-72 whitespace-normal rounded-lg border border-hairline bg-surface-raised p-3 text-left font-normal text-fg-primary shadow-lg md:block'
       >
-        <TemplateDetails templateRef={template} />
+        <TemplateHoverDetails templateRef={template} />
       </TooltipContent>
     </Tooltip>
   )

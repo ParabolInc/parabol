@@ -3,6 +3,7 @@ import {useFragment} from 'react-relay'
 import type {MeetingTypeEnum} from '../../__generated__/ActivityDetailsQuery.graphql'
 import type {TemplateGroups_templates$key} from '../../__generated__/TemplateGroups_templates.graphql'
 import {cn} from '../../ui/cn'
+import {Add} from '../../ui/icons'
 import FEATURED_TEMPLATE_IDS from './featuredTemplateIds'
 import {MEETING_TYPE_INFO} from './meetingTypeInfo'
 import TemplateRow from './TemplateRow'
@@ -13,11 +14,14 @@ interface Props {
   templatesRef: TemplateGroups_templates$key
   pickedTemplateId: string | undefined
   onPickTemplate: (templateId: string) => void
+  onEditPickedTemplate: () => void
+  onNewTemplate: () => void
   onBrowseAll: () => void
 }
 
 const TemplateGroups = (props: Props) => {
   const {type, templatesRef, pickedTemplateId, onPickTemplate, onBrowseAll} = props
+  const {onEditPickedTemplate, onNewTemplate} = props
   const templates = useFragment(
     graphql`
       fragment TemplateGroups_templates on MeetingTemplate @relay(plural: true) {
@@ -55,12 +59,24 @@ const TemplateGroups = (props: Props) => {
               templateRef={template}
               isPicked={template.id === pickedTemplateId}
               onPick={() => onPickTemplate(template.id)}
+              onEdit={onEditPickedTemplate}
             />
           ))}
         </div>
       ))}
-      {unlistedCount > 0 && (
-        <div className='flex px-1'>
+      <div className='flex flex-wrap gap-x-1 px-1'>
+        <button
+          type='button'
+          onClick={onNewTemplate}
+          className={cn(
+            'flex min-h-9 cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent px-1.5 font-semibold text-sm hover:bg-surface-hover',
+            ink
+          )}
+        >
+          <Add className='text-base' />
+          New template
+        </button>
+        {unlistedCount > 0 && (
           <button
             type='button'
             onClick={onBrowseAll}
@@ -71,8 +87,8 @@ const TemplateGroups = (props: Props) => {
           >
             All {templates.length} templates
           </button>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   )
 }

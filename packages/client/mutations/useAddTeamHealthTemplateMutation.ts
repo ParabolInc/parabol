@@ -12,6 +12,8 @@ graphql`
     teamHealthTemplate {
       ...ActivityDetails_template
       ...RetroTeamHealthTemplateOption_template
+      ...NewActivityPanel_templates
+      ...TemplateBrowser_templates
       id
       teamId
     }

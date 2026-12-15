@@ -1,19 +1,19 @@
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
-import type {TemplateDetails_template$key} from '../../__generated__/TemplateDetails_template.graphql'
+import type {TemplateHoverDetails_template$key} from '../../__generated__/TemplateHoverDetails_template.graphql'
 import {cn} from '../../ui/cn'
 
 interface Props {
-  templateRef: TemplateDetails_template$key
+  templateRef: TemplateHoverDetails_template$key
 }
 
 const SHOWN_ITEM_LIMIT = 8
 
-const TemplateDetails = (props: Props) => {
+const TemplateHoverDetails = (props: Props) => {
   const {templateRef} = props
   const template = useFragment(
     graphql`
-      fragment TemplateDetails_template on MeetingTemplate {
+      fragment TemplateHoverDetails_template on MeetingTemplate {
         type
         ... on PromptTemplate {
           prompts {
@@ -95,4 +95,4 @@ const TemplateDetails = (props: Props) => {
   )
 }
 
-export default TemplateDetails
+export default TemplateHoverDetails
