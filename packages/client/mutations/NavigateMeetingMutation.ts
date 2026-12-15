@@ -39,6 +39,16 @@ graphql`
       id
       isComplete
     }
+    # an answer readied before its turn shows to everyone once the turn starts
+    facilitatorStage {
+      id
+      ... on CheckInStage {
+        hasResponse
+        response {
+          ...useUpdateCheckInResponseMutation_response @relay(mask: false)
+        }
+      }
+    }
     phaseComplete {
       reflect {
         emptyReflectionGroupIds

@@ -9,4 +9,12 @@ export interface CheckInTurn {
   spectrumPosition: number | null
   spectrumStartLabel: string | null
   spectrumEndLabel: string | null
+  gif: CheckInTurnGif | null
+}
+
+export interface CheckInTurnGif {
+  url: string
+  search: string
+  width: number | null
+  height: number | null
 }

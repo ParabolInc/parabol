@@ -3,6 +3,7 @@ import type {NewMeetingCheckInGreeting_user$key} from '../../../../__generated__
 import NewMeetingCheckInGreeting from '../NewMeetingCheckInGreeting'
 import type {CheckInTurn} from './CheckInTurn'
 import type {CheckInCardKind} from './checkInCardKinds'
+import IcebreakerPictureStage from './IcebreakerPictureStage'
 import IcebreakerQuestionCard from './IcebreakerQuestionCard'
 import IcebreakerRestartNotice from './IcebreakerRestartNotice'
 import IcebreakerSpeaker from './IcebreakerSpeaker'
@@ -58,7 +59,22 @@ const IcebreakerFloor = (props: Props) => {
       {isRoundRestarted && !isFacilitating && (
         <IcebreakerRestartNotice facilitatorName={facilitatorName ?? 'The facilitator'} />
       )}
-      {kind === 'spectrum' && spectrumPicture ? (
+      {kind === 'picture' ? (
+        <IcebreakerPictureStage
+          key={checkInQuestion}
+          meetingId={meetingId}
+          speakerTurn={speakerTurn}
+          viewerId={viewerId}
+          header={
+            <IcebreakerSpeakerHeader
+              picture={speakerTurn.picture}
+              preferredName={speakerTurn.preferredName}
+              greeting={greeting}
+              isViewerSpeaking={isViewerSpeaking}
+            />
+          }
+        />
+      ) : kind === 'spectrum' && spectrumPicture ? (
         <IcebreakerSpectrumStage
           key={checkInQuestion}
           meetingId={meetingId}

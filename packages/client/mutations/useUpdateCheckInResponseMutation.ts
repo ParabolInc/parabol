@@ -14,7 +14,6 @@ graphql`
     spectrumStartLabel
     spectrumEndLabel
     gif {
-      id
       url
       width
       height

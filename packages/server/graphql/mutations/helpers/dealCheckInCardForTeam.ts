@@ -2,8 +2,13 @@ import type {CheckInCardKind} from '../../../utils/checkInDeck'
 import {dealCheckInCard, getCheckInHistory} from '../../../utils/dealCheckInCard'
 import type {DataLoaderWorker} from '../../graphql'
 
+// picture cards are answered by searching Klipy, so a server without it deals none
+export const isGifSearchAvailable = () =>
+  (process.env.GIF_PROVIDER || 'klipy') === 'klipy' && !!process.env.GIF_SECRET
+
 // a meeting opens with any kind of card the Icebreaker can show
-export const OPENING_CHECK_IN_CARD_KINDS: CheckInCardKind[] = ['question', 'spectrum']
+export const getOpeningCheckInCardKinds = (): CheckInCardKind[] =>
+  isGifSearchAvailable() ? ['question', 'spectrum', 'picture'] : ['question', 'spectrum']
 
 export const dealCheckInCardForTeam = async (
   teamId: string,

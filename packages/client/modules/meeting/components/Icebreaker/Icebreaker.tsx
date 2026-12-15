@@ -16,7 +16,11 @@ import IcebreakerReadyBody from './IcebreakerReadyBody'
 import IcebreakerReadyFooter from './IcebreakerReadyFooter'
 import toCheckInTurns from './toCheckInTurns'
 
-const SWAP_KINDS: CheckInCardKind[] = ['spectrum', 'question']
+// a picture is found by searching Klipy, so a server without it offers no Picture swap
+const getSwapKinds = (): CheckInCardKind[] =>
+  window.__ACTION__?.GIF_PROVIDER === 'klipy'
+    ? ['picture', 'spectrum', 'question']
+    : ['spectrum', 'question']
 
 interface Props {
   meetingRef: Icebreaker_meeting$key
@@ -109,7 +113,7 @@ const Icebreaker = ({meetingRef}: Props) => {
         <IcebreakerFloor
           meetingId={meetingId}
           kind={kind}
-          swapKinds={SWAP_KINDS}
+          swapKinds={getSwapKinds()}
           checkInQuestion={checkInQuestion}
           spectrumPicture={checkInCard?.spectrumPicture ?? null}
           spectrumEnds={checkInCard?.spectrumEnds ?? null}

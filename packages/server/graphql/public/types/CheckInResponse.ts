@@ -8,10 +8,9 @@ const CheckInResponse: CheckInResponseResolvers = {
   gif: ({gifId, gifUrl, gifWidth, gifHeight, gifSearch}) => {
     if (!gifId || !gifUrl) return null
     return {
-      id: gifId,
       url: gifUrl,
-      width: gifWidth ?? 0,
-      height: gifHeight ?? 0,
+      width: gifWidth,
+      height: gifHeight,
       search: gifSearch ?? ''
     }
   }

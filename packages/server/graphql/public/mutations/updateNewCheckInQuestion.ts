@@ -12,7 +12,10 @@ import {
 } from '../../../utils/dealCheckInCard'
 import getPhase from '../../../utils/getPhase'
 import publish from '../../../utils/publish'
-import {dealCheckInCardForTeam} from '../../mutations/helpers/dealCheckInCardForTeam'
+import {
+  dealCheckInCardForTeam,
+  isGifSearchAvailable
+} from '../../mutations/helpers/dealCheckInCardForTeam'
 import type {MutationResolvers} from '../resolverTypes'
 
 const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = async (
@@ -27,6 +30,11 @@ const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = 
   if (!meeting) throw new GraphQLError('Meeting not found', {extensions: {code: 'NOT_FOUND'}})
   const {endedAt, facilitatorStageId, phases, teamId} = meeting
   if (endedAt) throw new GraphQLError('Meeting has already ended', {extensions: {code: 'CONFLICT'}})
+  if (kind === 'picture' && !isGifSearchAvailable()) {
+    throw new GraphQLError('This server has no GIF search, so it can’t deal picture cards', {
+      extensions: {code: 'NOT_IMPLEMENTED'}
+    })
+  }
   const checkInPhase = getPhase(phases, 'checkin')
   if (restartRound && !checkInPhase.stages.some(({id}) => id === facilitatorStageId)) {
     throw new GraphQLError(
