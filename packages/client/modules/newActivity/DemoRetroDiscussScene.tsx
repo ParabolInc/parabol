@@ -57,6 +57,7 @@ const DemoRetroDiscussScene = ({columns, step}: Props) => {
           task={{creator: DEMO_PEOPLE[2], assignee: DEMO_PEOPLE[2], content: DEMO_RETRO.task}}
           isCommentShown={isCommentShown}
           isTaskShown={isTaskShown}
+          isTaskPointedAt={step === TASK_STEP}
         />
         <DemoThreadComposer draft={step === TYPING_STEP ? draft : ''} />
       </DemoDiscussionDrawer>

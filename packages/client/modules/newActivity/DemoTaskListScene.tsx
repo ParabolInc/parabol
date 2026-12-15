@@ -1,6 +1,7 @@
 import {LayoutGroup, motion} from 'motion/react'
 import {Add} from '../../ui/icons'
 import DemoAvatar from './DemoAvatar'
+import DemoCursor from './DemoCursor'
 import DemoTaskCard, {type DemoTaskStatus} from './DemoTaskCard'
 import {DEMO_PEOPLE, DEMO_TASKS} from './demoSampleData'
 
@@ -57,7 +58,11 @@ const DemoTaskListScene = ({step}: Props) => {
                       key={task.text}
                       layoutId={`demo-task-${task.text}`}
                       transition={{layout: {duration: 0.6, ease: 'easeInOut'}}}
+                      className='relative'
                     >
+                      {task.text === SHIPPED_TASK && step <= 1 && (
+                        <DemoCursor person={owner} className='top-9 left-28' />
+                      )}
                       <DemoTaskCard
                         text={task.text}
                         status={task.status}

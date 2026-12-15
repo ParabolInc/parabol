@@ -7,9 +7,10 @@ import type {MeetingTypeEnum} from '../../__generated__/ActivityDetailsQuery.gra
 import {Button} from '../../ui/Button/Button'
 import {Edit} from '../../ui/icons'
 import ActivityFrame from './ActivityFrame'
-import DemoBoard from './DemoBoard'
 import DemoPhaseStrip from './DemoPhaseStrip'
+import DemoStage from './DemoStage'
 import {getDemoPhases} from './demoPhases'
+import {MEETING_TYPE_INFO} from './meetingTypeInfo'
 import useDemoPlayback from './useDemoPlayback'
 import useRemoveDemoPhase from './useRemoveDemoPhase'
 
@@ -104,10 +105,11 @@ const ActivityDemo = (props: Props) => {
         )
       }
       board={
-        <DemoBoard
+        <DemoStage
           templateRef={template ?? null}
-          phase={phases[playback.phaseIndex]}
-          step={playback.step}
+          phases={phases}
+          playback={playback}
+          ink={MEETING_TYPE_INFO[type].ink}
         />
       }
       footer={
@@ -119,7 +121,6 @@ const ActivityDemo = (props: Props) => {
           isPlaying={playback.isPlaying}
           isReducedMotion={playback.isReducedMotion}
           onSelectPhase={playback.selectPhase}
-          onTogglePlaying={playback.togglePlaying}
           onRemovePhase={removePhase}
         />
       }

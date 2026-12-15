@@ -15,7 +15,7 @@ interface Props {
   isDropTarget?: boolean
   voteCount?: number
   canAddVote?: boolean
-  // the dragged card, carried over this one
+  // the dragged card, carried over this one; outside the group's layer, so it passes over every card
   hovering?: ReactNode
   frontLayoutId?: string
   frontVariant?: 'card' | 'dragging'
@@ -90,8 +90,8 @@ const DemoReflectionGroup = (props: Props) => {
             <DemoVoteControl count={voteCount} canAddVote={canAddVote} />
           </div>
         )}
-        {hovering}
       </div>
+      {hovering}
     </div>
   )
 }

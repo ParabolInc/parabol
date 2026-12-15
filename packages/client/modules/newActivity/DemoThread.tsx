@@ -1,6 +1,7 @@
 import {motion} from 'motion/react'
 import EmptyDiscussionIllustration from '../../../../static/images/illustrations/discussions.png'
 import {cn} from '../../ui/cn'
+import DemoCursor from './DemoCursor'
 import DemoTaskCard from './DemoTaskCard'
 import DemoThreadComment from './DemoThreadComment'
 import type {DemoPerson} from './demoSampleData'
@@ -11,10 +12,12 @@ interface Props {
   task: {creator: DemoPerson; assignee: DemoPerson; content: string}
   isCommentShown: boolean
   isTaskShown: boolean
+  // the task's creator points at it as it arrives
+  isTaskPointedAt?: boolean
 }
 
 // a topic's thread: empty until the first comment, then a comment and a task over the composer
-const DemoThread = ({comment, task, isCommentShown, isTaskShown}: Props) =>
+const DemoThread = ({comment, task, isCommentShown, isTaskShown, isTaskPointedAt}: Props) =>
   isCommentShown ? (
     <div className='flex min-h-0 flex-1 flex-col justify-end overflow-hidden'>
       <motion.div initial={{opacity: 0, y: 8}} animate={{opacity: 1, y: 0}}>
@@ -28,7 +31,8 @@ const DemoThread = ({comment, task, isCommentShown, isTaskShown}: Props) =>
         animate={{opacity: isTaskShown ? 1 : 0}}
       >
         <DemoThreadComment person={task.creator} subtitle='added a Task' isTask>
-          <div className='py-2'>
+          <div className='relative py-2'>
+            {isTaskPointedAt && <DemoCursor person={task.creator} className='top-14 left-40' />}
             <DemoTaskCard
               text={task.content}
               status='active'

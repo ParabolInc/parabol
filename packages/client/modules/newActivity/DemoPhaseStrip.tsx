@@ -1,7 +1,7 @@
 import {AnimatePresence, motion} from 'motion/react'
 import type {MeetingTypeEnum} from '../../__generated__/ActivityDetailsQuery.graphql'
 import {cn} from '../../ui/cn'
-import {Close, Pause, PlayArrow} from '../../ui/icons'
+import {Close} from '../../ui/icons'
 import {type DemoPhase, type DemoPhaseKey, OPTIONAL_PHASE_OFF} from './demoPhases'
 import {MEETING_TYPE_INFO} from './meetingTypeInfo'
 
@@ -13,7 +13,6 @@ interface Props {
   isPlaying: boolean
   isReducedMotion: boolean
   onSelectPhase: (phaseIndex: number) => void
-  onTogglePlaying: () => void
   onRemovePhase: ((phaseKey: DemoPhaseKey) => void) | undefined
 }
 
@@ -24,20 +23,10 @@ const HIDDEN = {flexGrow: 0, opacity: 0, marginLeft: -PHASE_GAP}
 
 const DemoPhaseStrip = (props: Props) => {
   const {type, phases, phaseIndex, step, isPlaying, isReducedMotion} = props
-  const {onSelectPhase, onTogglePlaying, onRemovePhase} = props
+  const {onSelectPhase, onRemovePhase} = props
   const {tint, ink} = MEETING_TYPE_INFO[type]
   return (
-    <div className='flex shrink-0 items-stretch gap-2'>
-      {!isReducedMotion && (
-        <button
-          type='button'
-          aria-label={isPlaying ? 'Pause the example' : 'Play the example'}
-          onClick={onTogglePlaying}
-          className='flex size-10 shrink-0 cursor-pointer items-center justify-center self-center rounded-md border border-hairline-strong bg-surface-card text-fg-secondary hover:bg-surface-hover'
-        >
-          {isPlaying ? <Pause className='text-xl' /> : <PlayArrow className='text-xl' />}
-        </button>
-      )}
+    <div role='group' aria-label='Meeting phases' className='flex shrink-0 items-stretch'>
       <div key={type} className='flex min-w-0 flex-1' style={{gap: PHASE_GAP}}>
         <AnimatePresence initial={false}>
           {phases.map((phase, idx) => {

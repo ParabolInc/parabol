@@ -5,7 +5,7 @@ import DemoGroupColumn from './DemoGroupColumn'
 import DemoReflectionGroup from './DemoReflectionGroup'
 import DemoVoteMeta from './DemoVoteMeta'
 import {type DemoRetroColumn, getDemoRetroColumnCards} from './demoRetroColumns'
-import {DEMO_RETRO} from './demoSampleData'
+import {DEMO_PEOPLE, DEMO_RETRO} from './demoSampleData'
 import RetroColumnRow from './RetroColumnRow'
 
 interface Props {
@@ -55,9 +55,10 @@ const DemoRetroGroupScene = ({columns, isVoting, step}: Props) => {
           stage >= 2 && (
             <DemoCarriedCard
               layoutId={DRAGGED_ID}
+              carrier={DEMO_PEOPLE[1]}
               text={dragged.text}
               color={dragged.color}
-              position={stage === 2 ? 'top-6 left-5' : 'top-0 left-0'}
+              position={stage === 2 ? 'top-7.5 left-5' : 'top-1.5 left-0'}
               variant={stage === 2 ? 'dragging' : 'card'}
             />
           )
@@ -101,7 +102,9 @@ const DemoRetroGroupScene = ({columns, isVoting, step}: Props) => {
                     cards={[dragged]}
                     frontLayoutId={DRAGGED_ID}
                     frontVariant={stage === 1 ? 'dragging' : 'card'}
-                    frontAccessory={<DemoCursor className='top-3 left-28' />}
+                    frontAccessory={
+                      <DemoCursor person={DEMO_PEOPLE[1]} className='top-3 left-28' />
+                    }
                   />
                 )}
               </DemoGroupColumn>

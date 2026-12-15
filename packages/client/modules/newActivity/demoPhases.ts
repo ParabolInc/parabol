@@ -25,6 +25,9 @@ export interface DemoPhase {
   stepDurations: readonly number[]
 }
 
+export const sumDurations = (durations: readonly number[]) =>
+  durations.reduce((sum, duration) => sum + duration, 0)
+
 // the setting that turns each optional phase off, as its switch beside the demo does
 export const OPTIONAL_PHASE_OFF: Partial<
   Record<DemoPhaseKey, Omit<SetMeetingSettingsMutation$variables, 'settingsId'>>

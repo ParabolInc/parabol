@@ -67,7 +67,7 @@ const useDemoPlayback = (phases: readonly DemoPhase[], options: PlaybackOptions)
     if (!isPlaying && isAtEnd) setPosition(startOf(phases[0]))
     setIsPlaying(!isPlaying)
   }
-  return {phaseIndex, step, isPlaying, isReducedMotion, selectPhase, togglePlaying}
+  return {phaseIndex, step, isPlaying, isAtEnd, isReducedMotion, selectPhase, togglePlaying}
 }
 
 export default useDemoPlayback

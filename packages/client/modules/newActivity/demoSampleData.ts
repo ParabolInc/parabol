@@ -1,11 +1,11 @@
 // The made-up team and text the demo shows. The template's own columns, questions and scales come from the template
 
 export const DEMO_PEOPLE = [
-  {initials: 'AL', name: 'Alex', color: 'bg-sky-500'},
-  {initials: 'PR', name: 'Priya', color: 'bg-fuscia-500'},
-  {initials: 'SM', name: 'Sam', color: 'bg-gold-500'},
-  {initials: 'JO', name: 'Jordan', color: 'bg-jade-500'},
-  {initials: 'MI', name: 'Mia', color: 'bg-grape-500'}
+  {initials: 'AL', name: 'Alex', color: 'bg-sky-500', cursorColor: 'fill-sky-500'},
+  {initials: 'PR', name: 'Priya', color: 'bg-fuscia-500', cursorColor: 'fill-fuscia-500'},
+  {initials: 'SM', name: 'Sam', color: 'bg-gold-500', cursorColor: 'fill-gold-500'},
+  {initials: 'JO', name: 'Jordan', color: 'bg-jade-500', cursorColor: 'fill-jade-500'},
+  {initials: 'MI', name: 'Mia', color: 'bg-grape-500', cursorColor: 'fill-grape-500'}
 ] as const
 
 export type DemoPerson = (typeof DEMO_PEOPLE)[number]
