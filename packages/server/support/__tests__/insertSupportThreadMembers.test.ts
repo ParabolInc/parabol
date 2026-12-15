@@ -124,7 +124,7 @@ test('a staff author with no row joins as staff and is marked seen up to their m
       authorId: staffId,
       isStaffAuthor: true,
       isInternal: false,
-      ...parseSupportMessageContent(doc('On it'))
+      ...parseSupportMessageContent(doc('On it'), [])
     })
   )
   expect(await getMember(staffId)).toMatchObject({

@@ -19,7 +19,7 @@ const newMessage = (overrides: Partial<NewSupportMessage> = {}): NewSupportMessa
   authorId: customerId,
   isStaffAuthor: false,
   isInternal: false,
-  ...parseSupportMessageContent(doc('Hello')),
+  ...parseSupportMessageContent(doc('Hello'), []),
   ...overrides
 })
 
@@ -192,13 +192,13 @@ test('the author’s lastSeenAt moves up to their message and never back', async
     .where('threadId', '=', threadId)
     .where('userId', '=', customerId)
     .execute()
-  const secondId = await insert({...parseSupportMessageContent(doc('Second'))})
+  const secondId = await insert({...parseSupportMessageContent(doc('Second'), [])})
   const {createdAt} = await getMessage(secondId)
   expect((await getMember(customerId)).lastSeenAt).toEqual(createdAt)
 })
 
 test('the same text from the same person within 2 minutes is one message', async () => {
-  const content = parseSupportMessageContent(doc('Could we get 2 more weeks?'))
+  const content = parseSupportMessageContent(doc('Could we get 2 more weeks?'), [])
   const first = await send(content)
   const replayed = await send(content)
   expect(first.isReplay).toBe(false)
@@ -207,24 +207,24 @@ test('the same text from the same person within 2 minutes is one message', async
 })
 
 test('the same text from someone else within 2 minutes is a new message', async () => {
-  const first = await insert({...parseSupportMessageContent(doc('Thanks!'))})
+  const first = await insert({...parseSupportMessageContent(doc('Thanks!'), [])})
   const second = await insert({
     authorId: staffId,
     isStaffAuthor: true,
-    ...parseSupportMessageContent(doc('Thanks!'))
+    ...parseSupportMessageContent(doc('Thanks!'), [])
   })
   expect(second).not.toBe(first)
   expect(await countMessages('Thanks!')).toBe(2)
 })
 
 test('the same text after someone else replied publicly is a new message', async () => {
-  const content = parseSupportMessageContent(doc('Yes'))
+  const content = parseSupportMessageContent(doc('Yes'), [])
   const first = await send(content)
   await sleep(5)
   await insert({
     authorId: staffId,
     isStaffAuthor: true,
-    ...parseSupportMessageContent(doc('Shall we extend to Dec 14?'))
+    ...parseSupportMessageContent(doc('Shall we extend to Dec 14?'), [])
   })
   const second = await send(content)
   expect(second.isReplay).toBe(false)
@@ -233,13 +233,13 @@ test('the same text after someone else replied publicly is a new message', async
 })
 
 test('the same text after someone else’s internal note is still a replay', async () => {
-  const content = parseSupportMessageContent(doc('Yes'))
+  const content = parseSupportMessageContent(doc('Yes'), [])
   const first = await send(content)
   await insert({
     authorId: staffId,
     isStaffAuthor: true,
     isInternal: true,
-    ...parseSupportMessageContent(doc('Customer is confirming the extension'))
+    ...parseSupportMessageContent(doc('Customer is confirming the extension'), [])
   })
   const second = await send(content)
   expect(second).toEqual({messageId: first.messageId, isReplay: true})
@@ -247,7 +247,7 @@ test('the same text after someone else’s internal note is still a replay', asy
 })
 
 test('two identical sends at once are one message', async () => {
-  const content = parseSupportMessageContent(doc('Sent twice at once'))
+  const content = parseSupportMessageContent(doc('Sent twice at once'), [])
   const bothTransactionsAreOpen = makeBarrier(2)
   const sendOnce = () =>
     pg.transaction().execute(async (trx) => {
@@ -261,7 +261,7 @@ test('two identical sends at once are one message', async () => {
 })
 
 test('a send that waits on a send still in flight is replayed, not written again', async () => {
-  const content = parseSupportMessageContent(doc('Sent while the first was in flight'))
+  const content = parseSupportMessageContent(doc('Sent while the first was in flight'), [])
   let secondSend: ReturnType<typeof send> | undefined
   const first = await pg.transaction().execute(async (trx) => {
     const firstSend = await insertSupportMessage(trx, newMessage(content))
@@ -275,13 +275,13 @@ test('a send that waits on a send still in flight is replayed, not written again
 })
 
 test('the same text after 2 minutes is a new message', async () => {
-  const first = await insert({...parseSupportMessageContent(doc('Still waiting on this'))})
+  const first = await insert({...parseSupportMessageContent(doc('Still waiting on this'), [])})
   await pg
     .updateTable('SupportMessage')
     .set({createdAt: new Date(Date.now() - 3 * 60 * 1000)})
     .where('id', '=', first)
     .execute()
-  const second = await insert({...parseSupportMessageContent(doc('Still waiting on this'))})
+  const second = await insert({...parseSupportMessageContent(doc('Still waiting on this'), [])})
   expect(second).not.toBe(first)
 })
 
@@ -289,7 +289,7 @@ test('a note and a public reply with the same text are two messages', async () =
   const staffText = {
     authorId: staffId,
     isStaffAuthor: true,
-    ...parseSupportMessageContent(doc('Extended to Dec 14'))
+    ...parseSupportMessageContent(doc('Extended to Dec 14'), [])
   }
   const noteId = await insert({...staffText, isInternal: true})
   const replyId = await insert({...staffText, isInternal: false})
@@ -299,7 +299,7 @@ test('a note and a public reply with the same text are two messages', async () =
 
 test('a message is never newer than the lastSeenAt set from it, nor than lastMessageAt', async () => {
   for (let count = 1; count <= 5; count++) {
-    const messageId = await insert({...parseSupportMessageContent(doc(`Message ${count}`))})
+    const messageId = await insert({...parseSupportMessageContent(doc(`Message ${count}`), [])})
     const {createdAt} = await getMessage(messageId)
     await markSupportThreadSeen(pg, threadId, staffId, createdAt)
     const {rows} = await sql<{authorHasSeen: boolean; otherHasSeen: boolean; isLatest: boolean}>`
@@ -316,7 +316,7 @@ test('a message is never newer than the lastSeenAt set from it, nor than lastMes
 })
 
 test('a message with a NUL in it is stored without the NUL', async () => {
-  const messageId = await insert({...parseSupportMessageContent(doc('Null\u0000 byte'))})
+  const messageId = await insert({...parseSupportMessageContent(doc('Null\u0000 byte'), [])})
   const message = await getMessage(messageId)
   expect(message.plaintextContent).toBe('Null byte')
   expect(JSON.stringify(message.content)).toContain('Null byte')
@@ -324,11 +324,11 @@ test('a message with a NUL in it is stored without the NUL', async () => {
 
 test('two people writing at once get times in the order they wrote', async () => {
   const messageIds = await sendAtTheSameTime([
-    newMessage(parseSupportMessageContent(doc('From the customer'))),
+    newMessage(parseSupportMessageContent(doc('From the customer'), [])),
     newMessage({
       authorId: staffId,
       isStaffAuthor: true,
-      ...parseSupportMessageContent(doc('From staff'))
+      ...parseSupportMessageContent(doc('From staff'), [])
     })
   ])
   expect(new Set(messageIds).size).toBe(2)
@@ -352,7 +352,7 @@ test('a message written later gets a later time, even from a transaction that be
       newMessage({
         authorId: staffId,
         isStaffAuthor: true,
-        ...parseSupportMessageContent(doc('From staff'))
+        ...parseSupportMessageContent(doc('From staff'), [])
       })
     )
     return messageId
@@ -361,7 +361,7 @@ test('a message written later gets a later time, even from a transaction that be
   await sleep(20)
   let writtenFirst: number
   try {
-    writtenFirst = await insert({...parseSupportMessageContent(doc('From the customer'))})
+    writtenFirst = await insert({...parseSupportMessageContent(doc('From the customer'), [])})
   } finally {
     startWriting()
   }
@@ -372,11 +372,11 @@ test('a message written later gets a later time, even from a transaction that be
 
 test('two long messages that differ only after the first 2000 characters are two messages', async () => {
   const sharedStart = 'y'.repeat(2000)
-  const first = await insert({...parseSupportMessageContent(doc(`${sharedStart}A`))})
-  const second = await insert({...parseSupportMessageContent(doc(`${sharedStart}B`))})
+  const first = await insert({...parseSupportMessageContent(doc(`${sharedStart}A`), [])})
+  const second = await insert({...parseSupportMessageContent(doc(`${sharedStart}B`), [])})
   expect(second).not.toBe(first)
   expect(await countMessages(sharedStart)).toBe(2)
-  expect(await insert({...parseSupportMessageContent(doc(`${sharedStart}A`))})).toBe(first)
+  expect(await insert({...parseSupportMessageContent(doc(`${sharedStart}A`), [])})).toBe(first)
 })
 
 test('a thread that does not exist is refused', async () => {
@@ -389,7 +389,7 @@ test('a thread that does not exist is refused', async () => {
 })
 
 test('a long message keeps its content whole and 2000 characters of plain text', async () => {
-  const messageId = await insert({...parseSupportMessageContent(doc('y'.repeat(5000)))})
+  const messageId = await insert({...parseSupportMessageContent(doc('y'.repeat(5000)), [])})
   const message = await getMessage(messageId)
   expect(message.plaintextContent).toHaveLength(2000)
   expect(JSON.stringify(message.content)).toContain('y'.repeat(5000))

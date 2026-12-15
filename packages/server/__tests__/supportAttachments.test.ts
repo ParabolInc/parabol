@@ -1,0 +1,535 @@
+import {readFileSync} from 'node:fs'
+import path from 'node:path'
+import {addResolversToSchema} from '@graphql-tools/schema'
+import {buildSchema, execute, parse} from 'graphql'
+import AuthToken from '../database/types/AuthToken'
+import {getNewDataLoader} from '../dataloader/getNewDataLoader'
+import composeResolvers from '../graphql/composeResolvers'
+import uploadUserAsset, {validateScope} from '../graphql/public/mutations/uploadUserAsset'
+import permissions from '../graphql/public/permissions'
+import type {AssetScopeEnum} from '../graphql/public/resolverTypes'
+import OAuthScopeEnum from '../graphql/public/types/OAuthScopeEnum'
+import getKysely from '../postgres/getKysely'
+import {docOf, imageNode, textParagraph} from '../support/__tests__/attachmentDoc'
+import SupportThreadId from '../support/SupportThreadId'
+import {InMemoryRateLimiter} from '../utils/rateLimiters/InMemoryRateLimiter'
+import {createPatBearerToken, HOST, PROTOCOL, sendPublic, signUp} from './common'
+import {PNG_BASE64} from './mcpClient'
+import {getOAuthAccessToken} from './oauthClient'
+import {
+  allGrants,
+  CREATE,
+  impersonationCookie,
+  SUPPORT_THREADS,
+  seedForNewCustomer,
+  superUserCookie
+} from './supportTestHelpers'
+
+const pg = getKysely()
+
+afterAll(async () => {
+  await pg.destroy()
+})
+
+const typeDefs = buildSchema(
+  readFileSync(path.join(__dirname, '../graphql/public/schema.graphql'), 'utf8')
+)
+const uploadSchema = addResolversToSchema({
+  schema: typeDefs,
+  resolvers: composeResolvers({Mutation: {uploadUserAsset}}, permissions, typeDefs)
+})
+
+const UPLOAD_USER_ASSET = `
+  mutation UploadUserAssetMutation($file: File!, $scope: AssetScopeEnum!, $scopeKey: ID!) {
+    uploadUserAsset(file: $file, scope: $scope, scopeKey: $scopeKey) {
+      url
+    }
+  }
+`
+
+const EMBED_USER_ASSET = `
+  mutation EmbedUserAssetMutation($url: URL!, $scope: AssetScopeEnum!, $scopeKey: ID!) {
+    embedUserAsset(url: $url, scope: $scope, scopeKey: $scopeKey) {
+      url
+    }
+  }
+`
+
+const REFUSED_MESSAGE = "Access tokens can't use support attachments"
+const EVERY_SCOPE = Object.values(OAuthScopeEnum).join(' ')
+
+const getPat = (cookie: string) =>
+  createPatBearerToken(cookie, Object.keys(OAuthScopeEnum), allGrants)
+
+const uploadToSupport = (bearerToken: string, scope: string, scopeKey: string) =>
+  sendPublic({
+    query: UPLOAD_USER_ASSET,
+    variables: {file: null, scope, scopeKey},
+    uploadables: {file: new File(['hello'], 'notes.txt', {type: 'text/plain'})},
+    bearerToken
+  })
+
+const embedIntoSupport = (bearerToken: string, scope: string, scopeKey: string) =>
+  sendPublic({
+    query: EMBED_USER_ASSET,
+    variables: {url: 'https://example.com/a.png', scope, scopeKey},
+    bearerToken
+  })
+
+const expectRefused = (res: {errors?: {message: string; extensions?: {code: string}}[]}) => {
+  expect(res.errors?.[0]?.extensions?.code).toBe('FORBIDDEN')
+  expect(res.errors?.[0]?.message).toBe(REFUSED_MESSAGE)
+}
+
+test('a PAT holding every scope cannot upload to a support thread', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  const res = await uploadToSupport(
+    await getPat(customer.cookie),
+    'Support',
+    SupportThreadId.join(threadId)
+  )
+  expectRefused(res)
+})
+
+test('an OAuth access token holding every scope cannot upload to a support thread', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  const res = await uploadToSupport(
+    await getOAuthAccessToken(customer.cookie, EVERY_SCOPE),
+    'Support',
+    SupportThreadId.join(threadId)
+  )
+  expectRefused(res)
+})
+
+test('a PAT and an OAuth access token cannot embed into a support thread', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  const scopeKey = SupportThreadId.join(threadId)
+  const tokens = [
+    await getPat(customer.cookie),
+    await getOAuthAccessToken(customer.cookie, EVERY_SCOPE)
+  ]
+  for (const token of tokens) {
+    for (const scope of ['Support', 'SupportNote']) {
+      expectRefused(await embedIntoSupport(token, scope, scopeKey))
+    }
+  }
+})
+
+const UPLOAD_WITH_DETAILS = `
+  mutation UploadUserAssetWithDetailsMutation($file: File!, $scope: AssetScopeEnum!, $scopeKey: ID!) {
+    uploadUserAsset(file: $file, scope: $scope, scopeKey: $scopeKey) {
+      url
+      name
+      type
+    }
+  }
+`
+
+const textFile = () => new File(['hello'], 'notes.txt', {type: 'text/plain'})
+const harFile = () => new File(['{}'], 'session.har', {type: ''})
+
+const upload = (cookie: string, scope: string, scopeKey: string, file = textFile()) =>
+  sendPublic({
+    query: UPLOAD_WITH_DETAILS,
+    variables: {file: null, scope, scopeKey},
+    uploadables: {file},
+    cookie
+  })
+
+const embed = (cookie: string, scope: string, scopeKey: string) =>
+  sendPublic({
+    query: EMBED_USER_ASSET,
+    variables: {url: 'https://example.com/a.png', scope, scopeKey},
+    cookie
+  })
+
+const getUploadPath = (res: {data?: {uploadUserAsset?: {url: string} | null} | null}) =>
+  new URL(res.data!.uploadUserAsset!.url).pathname
+
+const getThreadCode = (threadId: number) => SupportThreadId.join(threadId).split(':')[1]
+
+const threadNotFound = {message: 'Support thread not found', extensions: {code: 'NOT_FOUND'}}
+
+test('a member uploads to Support and the url is Support/{code}/assets/…', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  const res = await upload(customer.cookie, 'Support', SupportThreadId.join(threadId))
+  expect(res.errors).toBeUndefined()
+  expect(getUploadPath(res)).toMatch(
+    new RegExp(`^/assets/Support/${getThreadCode(threadId)}/assets/[\\w-]+\\.txt$`)
+  )
+})
+
+test('su who is not a member uploads to Support', async () => {
+  const {threadId} = await seedForNewCustomer()
+  const res = await upload(
+    superUserCookie(await signUp()),
+    'Support',
+    SupportThreadId.join(threadId)
+  )
+  expect(res.errors).toBeUndefined()
+  expect(getUploadPath(res)).toMatch(
+    new RegExp(`^/assets/Support/${getThreadCode(threadId)}/assets/[\\w-]+\\.txt$`)
+  )
+})
+
+test('a non-member is refused', async () => {
+  const {threadId} = await seedForNewCustomer()
+  const outsider = await signUp()
+  const res = await upload(outsider.cookie, 'Support', SupportThreadId.join(threadId))
+  expect(res.errors?.[0]).toMatchObject(threadNotFound)
+})
+
+test('a customer member cannot upload to SupportNote', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  const res = await upload(customer.cookie, 'SupportNote', SupportThreadId.join(threadId))
+  expect(res.errors?.[0]).toMatchObject({
+    message: 'Only Parabol staff can attach files to internal notes',
+    extensions: {code: 'FORBIDDEN'}
+  })
+})
+
+test('su uploads to SupportNote', async () => {
+  const {threadId} = await seedForNewCustomer()
+  const res = await upload(
+    superUserCookie(await signUp()),
+    'SupportNote',
+    SupportThreadId.join(threadId)
+  )
+  expect(res.errors).toBeUndefined()
+  expect(
+    getUploadPath(res).startsWith(`/assets/SupportNote/${getThreadCode(threadId)}/assets/`)
+  ).toBe(true)
+})
+
+test('an impersonation session is refused', async () => {
+  const {customer, staff, threadId} = await seedForNewCustomer()
+  const res = await upload(
+    impersonationCookie(customer, staff.userId),
+    'Support',
+    SupportThreadId.join(threadId)
+  )
+  expect(res.errors?.[0]).toMatchObject({
+    message: 'An impersonation session cannot do this',
+    extensions: {code: 'FORBIDDEN'}
+  })
+})
+
+test('a file with an empty type uploads to Support', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  const res = await upload(customer.cookie, 'Support', SupportThreadId.join(threadId), harFile())
+  expect(res.errors).toBeUndefined()
+  expect(res.data.uploadUserAsset).toMatchObject({
+    type: 'application/octet-stream',
+    name: 'session.har'
+  })
+  expect(getUploadPath(res)).toMatch(
+    new RegExp(`^/assets/Support/${getThreadCode(threadId)}/assets/[\\w-]+\\.bin$`)
+  )
+})
+
+test('a file with an empty type is still refused for Team', async () => {
+  const customer = await signUp()
+  const res = await upload(customer.cookie, 'Team', customer.teamId, harFile())
+  expect(res.errors?.[0]?.extensions?.code).toBe('BAD_USER_INPUT')
+})
+
+test('su uploading to a thread that does not exist is refused', async () => {
+  const {threadId} = await seedForNewCustomer()
+  const res = await upload(
+    superUserCookie(await signUp()),
+    'Support',
+    SupportThreadId.join(threadId + 1_000_000)
+  )
+  expect(res.errors?.[0]).toMatchObject(threadNotFound)
+})
+
+test('embedding into a support thread runs the same checks as uploading', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  const scopeKey = SupportThreadId.join(threadId)
+  const outsider = await signUp()
+  expect((await embed(outsider.cookie, 'Support', scopeKey)).errors?.[0]).toMatchObject(
+    threadNotFound
+  )
+  expect((await embed(customer.cookie, 'SupportNote', scopeKey)).errors?.[0]).toMatchObject({
+    message: 'Only Parabol staff can attach files to internal notes',
+    extensions: {code: 'FORBIDDEN'}
+  })
+  expect(
+    (
+      await embed(
+        superUserCookie(await signUp()),
+        'Support',
+        SupportThreadId.join(threadId + 1_000_000)
+      )
+    ).errors?.[0]
+  ).toMatchObject(threadNotFound)
+})
+
+const fetchAsset = (assetPath: string, headers: Record<string, string>) =>
+  fetch(`${PROTOCOL}://${HOST}${assetPath}`, {headers, redirect: 'manual'})
+
+const getAssetPath = (scope: string, threadId: number, assetType = 'assets') =>
+  `/assets/${scope}/${getThreadCode(threadId)}/${assetType}/x.png`
+
+const expectPlaceholder = (res: Response) => {
+  expect(res.status).toBe(200)
+  expect(res.headers.get('content-type')).toBe('image/png')
+  expect(res.headers.get('cache-control')).toContain('no-store')
+}
+
+test('a member reads a Support asset (307)', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  const res = await fetchAsset(getAssetPath('Support', threadId), {cookie: customer.cookie})
+  expect(res.status).toBe(307)
+})
+
+test('su reads a Support asset (307)', async () => {
+  const {threadId} = await seedForNewCustomer()
+  const res = await fetchAsset(getAssetPath('Support', threadId), {
+    cookie: superUserCookie(await signUp())
+  })
+  expect(res.status).toBe(307)
+})
+
+test('a non-member session gets the placeholder, not a 307', async () => {
+  const {threadId} = await seedForNewCustomer()
+  const outsider = await signUp()
+  expectPlaceholder(await fetchAsset(getAssetPath('Support', threadId), {cookie: outsider.cookie}))
+})
+
+test('a PAT gets 403 and an OAuth token gets 403 for a Support asset its owner uploaded', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  const uploaded = await upload(customer.cookie, 'Support', SupportThreadId.join(threadId))
+  expect(uploaded.errors).toBeUndefined()
+  const assetPath = getUploadPath(uploaded)
+  const tokens = [
+    await getPat(customer.cookie),
+    await getOAuthAccessToken(customer.cookie, EVERY_SCOPE)
+  ]
+  for (const token of tokens) {
+    const res = await fetchAsset(assetPath, {authorization: `Bearer ${token}`})
+    expect(res.status).toBe(403)
+  }
+})
+
+test('a member who left the org gets the placeholder', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  await pg
+    .updateTable('OrganizationUser')
+    .set({removedAt: new Date()})
+    .where('userId', '=', customer.userId)
+    .where('orgId', '=', customer.orgId)
+    .execute()
+  expectPlaceholder(await fetchAsset(getAssetPath('Support', threadId), {cookie: customer.cookie}))
+})
+
+test('a customer member gets the placeholder for a SupportNote asset of their own thread; su gets 307', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  const notePath = getAssetPath('SupportNote', threadId)
+  expectPlaceholder(await fetchAsset(notePath, {cookie: customer.cookie}))
+  const res = await fetchAsset(notePath, {cookie: superUserCookie(await signUp())})
+  expect(res.status).toBe(307)
+})
+
+test('Support/{code}/picture/x.png is the placeholder for a member', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  expectPlaceholder(
+    await fetchAsset(getAssetPath('Support', threadId, 'picture'), {cookie: customer.cookie})
+  )
+})
+
+test('a member gets the placeholder for a folder code that is not the canonical one', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  const code = getThreadCode(threadId)
+  const res = await fetchAsset(`/assets/Support/0${code}/assets/x.png`, {cookie: customer.cookie})
+  expectPlaceholder(res)
+})
+
+test('a member of one thread gets the placeholder for another thread’s Support asset', async () => {
+  const [{customer}, {threadId: otherThreadId}] = await Promise.all([
+    seedForNewCustomer(),
+    seedForNewCustomer()
+  ])
+  expectPlaceholder(
+    await fetchAsset(getAssetPath('Support', otherThreadId), {cookie: customer.cookie})
+  )
+})
+
+test('an impersonation session of a member reads Support (307) but gets the placeholder for SupportNote', async () => {
+  const {customer, staff, threadId} = await seedForNewCustomer()
+  const cookie = impersonationCookie(customer, staff.userId)
+  const res = await fetchAsset(getAssetPath('Support', threadId), {cookie})
+  expect(res.status).toBe(307)
+  expectPlaceholder(await fetchAsset(getAssetPath('SupportNote', threadId), {cookie}))
+})
+
+test('a staff member whose session is not su gets the placeholder for Support and SupportNote', async () => {
+  const {staff, threadId} = await seedForNewCustomer()
+  expectPlaceholder(await fetchAsset(getAssetPath('Support', threadId), {cookie: staff.cookie}))
+  expectPlaceholder(await fetchAsset(getAssetPath('SupportNote', threadId), {cookie: staff.cookie}))
+  const res = await fetchAsset(getAssetPath('SupportNote', threadId), {
+    cookie: superUserCookie(staff)
+  })
+  expect(res.status).toBe(307)
+})
+
+const ADD_WITH_ATTACHMENT = `mutation AddSupportMessageWithAttachment($threadId: ID!, $content: String!, $isInternal: Boolean) { addSupportMessage(threadId: $threadId, content: $content, isInternal: $isInternal) { message { id plaintextContent isInternal } } }`
+
+const pngFile = () =>
+  new File([Buffer.from(PNG_BASE64, 'base64')], 'screenshot.png', {type: 'image/png'})
+
+const assetSrc = (scope: string, threadId: number) =>
+  `${PROTOCOL}://${HOST}/assets/${scope}/${getThreadCode(threadId)}/assets/a.avif`
+
+const addWithImage = (cookie: string, threadId: number, src: string, isInternal?: boolean) =>
+  sendPublic({
+    query: ADD_WITH_ATTACHMENT,
+    variables: {
+      threadId: SupportThreadId.join(threadId),
+      content: docOf(imageNode(src)),
+      isInternal
+    },
+    cookie
+  })
+
+const foreignAttachment = {
+  message: 'This message has an attachment from somewhere else. Attach the file again.',
+  extensions: {code: 'BAD_USER_INPUT'}
+}
+
+test('a message pointing at another thread’s attachment is refused', async () => {
+  const [{customer, threadId}, {threadId: otherThreadId}] = await Promise.all([
+    seedForNewCustomer(),
+    seedForNewCustomer()
+  ])
+  const res = await addWithImage(customer.cookie, threadId, assetSrc('Support', otherThreadId))
+  expect(res.errors?.[0]).toMatchObject(foreignAttachment)
+})
+
+test('an image uploaded to the thread is sent and reads as a sent image in the customer’s list', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  const uploaded = await upload(
+    customer.cookie,
+    'Support',
+    SupportThreadId.join(threadId),
+    pngFile()
+  )
+  expect(uploaded.errors).toBeUndefined()
+  const res = await addWithImage(customer.cookie, threadId, uploaded.data.uploadUserAsset.url)
+  expect(res.errors).toBeUndefined()
+  expect(res.data.addSupportMessage.message.plaintextContent).toBe('Sent an image')
+  const list = await sendPublic({query: SUPPORT_THREADS, cookie: customer.cookie})
+  const thread = list.data.viewer.supportThreads.find(
+    ({id}: {id: string}) => id === SupportThreadId.join(threadId)
+  )
+  expect(thread.messages.at(-1).plaintextContent).toBe('Sent an image')
+})
+
+test('a staff note may point at the thread’s reply attachment', async () => {
+  const {staff, threadId} = await seedForNewCustomer()
+  const res = await addWithImage(
+    superUserCookie(staff),
+    threadId,
+    assetSrc('Support', threadId),
+    true
+  )
+  expect(res.errors).toBeUndefined()
+  expect(res.data.addSupportMessage.message).toMatchObject({
+    plaintextContent: 'Sent an image',
+    isInternal: true
+  })
+})
+
+test('a reply cannot point at a note’s attachment', async () => {
+  const {staff, threadId} = await seedForNewCustomer()
+  const res = await addWithImage(
+    superUserCookie(staff),
+    threadId,
+    assetSrc('SupportNote', threadId)
+  )
+  expect(res.errors?.[0]).toMatchObject(foreignAttachment)
+})
+
+test('a new thread with an image is refused', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  const res = await sendPublic({
+    query: CREATE,
+    variables: {
+      orgId: customer.orgId,
+      content: docOf(textParagraph('See this'), imageNode(assetSrc('Support', threadId)))
+    },
+    cookie: customer.cookie
+  })
+  expect(res.errors?.[0]).toMatchObject(foreignAttachment)
+})
+
+describe('with support chat off', () => {
+  const originalValue = process.env.SUPPORT_CHAT_ENABLED
+
+  beforeEach(() => {
+    process.env.SUPPORT_CHAT_ENABLED = 'false'
+  })
+
+  afterEach(() => {
+    if (originalValue === undefined) delete process.env.SUPPORT_CHAT_ENABLED
+    else process.env.SUPPORT_CHAT_ENABLED = originalValue
+  })
+
+  test('an upload is refused when support chat is off', async () => {
+    const {customer, threadId} = await seedForNewCustomer()
+    const dataLoader = getNewDataLoader('supportAttachments.test')
+    try {
+      const result = await execute({
+        schema: uploadSchema,
+        document: parse(UPLOAD_USER_ASSET),
+        variableValues: {
+          file: textFile(),
+          scope: 'Support',
+          scopeKey: SupportThreadId.join(threadId)
+        },
+        contextValue: {
+          authToken: new AuthToken({sub: customer.userId, tms: [customer.teamId]}),
+          dataLoader,
+          rateLimiter: new InMemoryRateLimiter({scheduleGc: false}),
+          ip: '127.0.0.1',
+          _shield: {cache: {}}
+        }
+      })
+      expect(result.errors?.[0]?.extensions?.code).toBe('NOT_IMPLEMENTED')
+      expect(result.data?.uploadUserAsset ?? null).toBeNull()
+    } finally {
+      dataLoader.dispose()
+    }
+    const userDetail = await pg
+      .selectFrom('UserDetail')
+      .select('bytesUploaded')
+      .where('id', '=', customer.userId)
+      .executeTakeFirst()
+    expect(Number(userDetail?.bytesUploaded ?? 0)).toBe(0)
+  })
+})
+
+describe('validateScope', () => {
+  const dataLoader = getNewDataLoader('supportAttachments.validateScope')
+
+  afterAll(() => {
+    dataLoader.dispose()
+  })
+
+  test.each(['../escape', 'a/b', 'a\\b'])(
+    'refuses a scope code that could leave its folder: %s',
+    async (teamId) => {
+      const authToken = new AuthToken({sub: 'validateScopeViewer', tms: [teamId]})
+      await expect(validateScope(authToken, 'Team', teamId, dataLoader)).rejects.toMatchObject({
+        extensions: {code: 'BAD_USER_INPUT'}
+      })
+    }
+  )
+
+  test('refuses a scope it does not know', async () => {
+    const authToken = new AuthToken({sub: 'validateScopeViewer', tms: []})
+    await expect(
+      validateScope(authToken, 'Unknown' as AssetScopeEnum, 'validateScopeViewer', dataLoader)
+    ).rejects.toMatchObject({extensions: {code: 'FORBIDDEN'}})
+  })
+})

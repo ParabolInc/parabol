@@ -1,6 +1,7 @@
 import {allow, and, not, or} from 'graphql-shield'
 import {redactUnless, type ShieldRule} from '../composeResolvers'
 import type {Resolvers} from './resolverTypes'
+import {forAssetScope} from './rules/forAssetScope'
 import {forSearchType} from './rules/forSearchType'
 import {hasOrgRole} from './rules/hasOrgRole'
 import {hasPageAccess} from './rules/hasPageAccess'
@@ -25,6 +26,7 @@ import {isRestoringOwnTrashedPage} from './rules/isRestoringOwnTrashedPage'
 import {isSet} from './rules/isSet'
 import isSuperUser from './rules/isSuperUser'
 import {isSupportMessageVisible} from './rules/isSupportMessageVisible'
+import {isSupportNoteUploader} from './rules/isSupportNoteUploader'
 import {isSupportThreadMember} from './rules/isSupportThreadMember'
 import {isTaskVisibleToViewer} from './rules/isTaskVisibleToViewer'
 import {isTeamMember} from './rules/isTeamMember'
@@ -655,6 +657,28 @@ const permissionMap: PermissionMap<Resolvers> = {
       or(isSupportThreadMember<'Mutation.setSupportTyping'>('args.threadId'), isSuperUser),
       or(not(isTrue<'Mutation.setSupportTyping'>('args.isInternal')), isSuperUser),
       rateLimit({perMinute: 60, perHour: 1200})
+    ),
+    uploadUserAsset: and(
+      isAuthenticated,
+      forAssetScope(
+        'Support',
+        and(
+          canWriteSupportThreads,
+          or(isSupportThreadMember<'Mutation.uploadUserAsset'>('args.scopeKey'), isSuperUser)
+        )
+      ),
+      forAssetScope('SupportNote', and(canWriteSupportThreads, isSupportNoteUploader))
+    ),
+    embedUserAsset: and(
+      isAuthenticated,
+      forAssetScope(
+        'Support',
+        and(
+          canWriteSupportThreads,
+          or(isSupportThreadMember<'Mutation.embedUserAsset'>('args.scopeKey'), isSuperUser)
+        )
+      ),
+      forAssetScope('SupportNote', and(canWriteSupportThreads, isSupportNoteUploader))
     ),
     updatePage: and(isAuthenticated, hasPageAccess<'Mutation.updatePage'>('args.pageId', 'viewer')),
     updatePageAccess: and(

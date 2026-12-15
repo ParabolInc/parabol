@@ -48,7 +48,7 @@ const createSupportThread: MutationResolvers['createSupportThread'] = async (
   const viewerId = getUserId(authToken)
   const operationId = dataLoader.share()
   const isStaffStart = !!isStaffStarted
-  const message = parseSupportMessageContent(content)
+  const message = parseSupportMessageContent(content, [])
   const newMembers: NonEmptyArray<NewSupportThreadMember> = isStaffStart
     ? await getStaffStartMembers(orgId, viewerId, dataLoader)
     : [{userId: viewerId, isStaff: false}]

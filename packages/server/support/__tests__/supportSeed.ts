@@ -96,7 +96,7 @@ export const seedSupportThread = async ({
         authorId,
         isStaffAuthor,
         isInternal,
-        ...parseSupportMessageContent(doc(text))
+        ...parseSupportMessageContent(doc(text), [])
       })
       return messageId
     })
