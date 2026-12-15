@@ -10,7 +10,7 @@ import type {MutationResolvers} from '../resolverTypes'
 
 const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = async (
   _source,
-  {meetingId, checkInQuestion},
+  {meetingId, checkInQuestion, restartRound},
   {dataLoader, socketId: mutatorId}
 ) => {
   const pg = getKysely()
@@ -18,12 +18,31 @@ const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = 
   const subOptions = {mutatorId, operationId}
   const meeting = await dataLoader.get('newMeetings').load(meetingId)
   if (!meeting) throw new GraphQLError('Meeting not found', {extensions: {code: 'NOT_FOUND'}})
-  const {endedAt, phases, teamId} = meeting
+  const {endedAt, facilitatorStageId, phases, teamId} = meeting
   if (endedAt) throw new GraphQLError('Meeting has already ended', {extensions: {code: 'CONFLICT'}})
+  const checkInPhase = getPhase(phases, 'checkin')
+  if (restartRound && !checkInPhase.stages.some(({id}) => id === facilitatorStageId)) {
+    throw new GraphQLError(
+      'The meeting has moved past the Icebreaker, so its round can’t start over',
+      {
+        extensions: {code: 'CONFLICT'}
+      }
+    )
+  }
 
   // RESOLUTION
-  const checkInPhase = getPhase(phases, 'checkin')
   const {checkInCardId, skippedCheckInCardIds = []} = checkInPhase
+  if (restartRound) {
+    checkInPhase.replacedRound = {
+      checkInQuestion: checkInPhase.checkInQuestion,
+      checkInCardId,
+      skippedCheckInCardIds,
+      completedStageIds: checkInPhase.stages.filter(({isComplete}) => isComplete).map(({id}) => id)
+    }
+    checkInPhase.stages.forEach((stage) => {
+      stage.isComplete = false
+    })
+  }
   const dealtCard = checkInQuestion
     ? null
     : await dealCheckInCardForTeam(

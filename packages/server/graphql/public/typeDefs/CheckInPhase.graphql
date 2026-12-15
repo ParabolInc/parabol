@@ -36,4 +36,9 @@ type CheckInPhase implements NewMeetingPhase {
   The icebreaker question posed to every team member during check-in, stored as a stringified TipTap JSON document. Rotates each meeting based on the team ID and meeting count. Parse and render this with a TipTap-compatible renderer. The trailing "?" is typically appended by the UI component.
   """
   checkInQuestion: String!
+
+  """
+  How many finished turns the last restart cleared, because they answered the question it replaced. 0 when the round never restarted, or the restart was undone
+  """
+  clearedTurnCount: Int!
 }

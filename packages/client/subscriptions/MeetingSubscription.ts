@@ -175,7 +175,10 @@ const subscription = graphql`
         ...UpdateCommentContentMutation_meeting @relay(mask: false)
       }
       UpdateNewCheckInQuestionPayload {
-        ...UpdateNewCheckInQuestionMutation_meeting @relay(mask: false)
+        ...useUpdateNewCheckInQuestionMutation_meeting @relay(mask: false)
+      }
+      RestoreCheckInRoundPayload {
+        ...useRestoreCheckInRoundMutation_meeting @relay(mask: false)
       }
       UpdateDragLocationPayload {
         ...UpdateDragLocationMutation_meeting @relay(mask: false)

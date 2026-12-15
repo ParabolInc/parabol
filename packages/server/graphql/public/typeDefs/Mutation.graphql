@@ -1198,10 +1198,20 @@ type Mutation {
     meetingId: ID!
 
     """
-    The Team's new Icebreaker
+    The Team's new Icebreaker. An empty string deals the next card from the deck
     """
     checkInQuestion: String!
+
+    """
+    Start the Icebreaker over from the first turn, because the turns so far answered the old question. The facilitator can bring back the old question and turns with restoreCheckInRound
+    """
+    restartRound: Boolean
   ): UpdateNewCheckInQuestionPayload! @scope(name: MEETINGS_WRITE)
+
+  """
+  Bring back the Icebreaker question and finished turns that the last restart replaced
+  """
+  restoreCheckInRound(meetingId: ID!): RestoreCheckInRoundPayload! @scope(name: MEETINGS_WRITE)
 
   """
   Broadcast the current user's drag position to other meeting participants
@@ -1940,7 +1950,12 @@ type Mutation {
     meetingId: ID!
     checkInQuestion: String!
     modifyType: ModifyType!
-  ): ModifyCheckInQuestionPayload! @scope(name: MEETINGS_WRITE)
+  ): ModifyCheckInQuestionPayload!
+    @scope(name: MEETINGS_WRITE)
+    @deprecated(
+      reason: "The Icebreaker no longer rewords its question with AI. Kept so clients loaded before the new Icebreaker keep working."
+      deletionDate: "2027-03-01"
+    )
   """
   Save a search query for a team's integration provider for reuse in sprint poker
   """

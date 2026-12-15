@@ -465,6 +465,7 @@ const permissionMap: PermissionMap<Resolvers> = {
       isTeamMemberOfMeeting<'Mutation.resetReflectionGroups'>('args.meetingId'),
     resetRetroMeetingToGroupStage:
       isMeetingFacilitator<'Mutation.resetRetroMeetingToGroupStage'>('args.meetingId'),
+    restoreCheckInRound: isMeetingFacilitator<'Mutation.restoreCheckInRound'>('args.meetingId'),
     revealTeamHealthVotes: isMeetingFacilitator<'Mutation.revealTeamHealthVotes'>('args.meetingId'),
     revokeOAuthAPIGrant: and(
       isAuthenticated,

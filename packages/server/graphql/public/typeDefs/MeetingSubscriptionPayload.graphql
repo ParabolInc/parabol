@@ -48,6 +48,7 @@ type MeetingSubscriptionPayload {
   VoteForPokerStoryPayload: VoteForPokerStoryPayload
   PokerRevealVotesPayload: PokerRevealVotesPayload
   PokerResetDimensionPayload: PokerResetDimensionPayload
+  RestoreCheckInRoundPayload: RestoreCheckInRoundPayload
   PokerAnnounceDeckHoverPayload: PokerAnnounceDeckHoverPayload
   JoinMeetingPayload: JoinMeetingPayload
   SetPokerSpectatePayload: SetPokerSpectatePayload
