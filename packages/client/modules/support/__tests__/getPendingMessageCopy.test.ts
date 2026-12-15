@@ -76,3 +76,17 @@ test('a message on its way shows no line', () => {
     actions: []
   })
 })
+
+test.each([
+  [['image'], 'Starts when the image finishes uploading'],
+  [['file'], 'Starts when the file finishes uploading'],
+  [['image', 'file'], 'Starts when the attachments finish uploading']
+] as const)('a new conversation waiting on %o reads %s', (uploadingAttachmentTypes, statusText) => {
+  expect(
+    getPendingMessageCopy({
+      ...waitingWithNothingInFlight,
+      isNewThread: true,
+      uploadingAttachmentTypes: [...uploadingAttachmentTypes]
+    })
+  ).toEqual({statusText, actions: []})
+})

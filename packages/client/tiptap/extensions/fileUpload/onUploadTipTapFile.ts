@@ -84,7 +84,12 @@ export const onUploadTipTapFile =
       file = (await jpgWithoutEXIF(file)) as File
     }
     const bytes = await file.bytes()
-    if (file.type !== '') {
+    const {scopeKey, assetScope} = editor.extensionStorage.fileUpload
+    const acceptsUntypedFiles =
+      assetScope === 'Support' || assetScope === 'SupportNote' || assetScope === 'User'
+    const hasUnknownType =
+      file.type === '' || (acceptsUntypedFiles && file.type === 'application/octet-stream')
+    if (!hasUnknownType) {
       const mimeError = checkFileMimeType(bytes, file.type)
       if (mimeError) {
         atmosphere.eventEmitter.emit('addSnackbar', {
@@ -98,7 +103,6 @@ export const onUploadTipTapFile =
     const fileType = file.type ?? ''
     const nodeType = targetType === 'file' ? 'fileBlock' : 'imageBlock'
     const localSrc = URL.createObjectURL(file)
-    const {scopeKey, assetScope} = editor.extensionStorage.fileUpload
     if (targetType === 'file') {
       editor.commands.setFileBlock({src: localSrc, name: file.name, size: file.size, fileType, pos})
     } else if (targetType === 'image') {
@@ -116,7 +120,11 @@ export const onUploadTipTapFile =
       })
       if (upload.status === 'done' && upload.hostedUrl) {
         if (setHostedSrc(editor, nodeType, localSrc, upload.hostedUrl)) forgetUploadBySrc(localSrc)
-      } else if (upload.status === 'failed' && removeUploadNode(editor, nodeType, localSrc)) {
+      } else if (
+        upload.status === 'failed' &&
+        editor.isEditable &&
+        removeUploadNode(editor, nodeType, localSrc)
+      ) {
         forgetUploadBySrc(localSrc)
         snackUploadError(atmosphere, upload.errorMessage ?? 'Upload failed')
       }

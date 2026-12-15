@@ -1,9 +1,11 @@
 import {useSyncExternalStore} from 'react'
 import {subscribeToUploads} from '../../tiptap/extensions/fileUpload/uploadRegistry'
-import getPendingMessageAttachments, {getPendingUploadStatus} from './getPendingMessageAttachments'
-import type {PendingSupportMessage} from './supportSendQueue'
+import getPendingMessageAttachments, {
+  getPendingUploadStatus,
+  type PendingMessageDraft
+} from './getPendingMessageAttachments'
 
-const usePendingMessageAttachments = (message: PendingSupportMessage) => {
+const usePendingMessageAttachments = (message: PendingMessageDraft) => {
   useSyncExternalStore(subscribeToUploads, () =>
     message.localSrcs.map(getPendingUploadStatus).join('\n')
   )

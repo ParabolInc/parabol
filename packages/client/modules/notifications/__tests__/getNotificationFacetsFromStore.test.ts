@@ -135,6 +135,7 @@ const loadPage = (environment: Environment, notifications: {id: string}[]) =>
   environment.commitPayload(pageOperation, {
     viewer: {
       id: viewerId,
+      highestTier: 'starter',
       organizations: [],
       unreadNotificationCount: notifications.length,
       teams: [],

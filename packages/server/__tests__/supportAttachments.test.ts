@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs'
 import path from 'node:path'
 import {addResolversToSchema} from '@graphql-tools/schema'
+import type {JSONContent} from '@tiptap/core'
 import {buildSchema, execute, parse} from 'graphql'
 import AuthToken from '../database/types/AuthToken'
 import {getNewDataLoader} from '../dataloader/getNewDataLoader'
@@ -10,7 +11,8 @@ import permissions from '../graphql/public/permissions'
 import type {AssetScopeEnum} from '../graphql/public/resolverTypes'
 import OAuthScopeEnum from '../graphql/public/types/OAuthScopeEnum'
 import getKysely from '../postgres/getKysely'
-import {docOf, imageNode, textParagraph} from '../support/__tests__/attachmentDoc'
+import {docOf, fileNode, imageNode, textParagraph} from '../support/__tests__/attachmentDoc'
+import getSupportAttachmentNodes from '../support/getSupportAttachmentNodes'
 import SupportThreadId from '../support/SupportThreadId'
 import {InMemoryRateLimiter} from '../utils/rateLimiters/InMemoryRateLimiter'
 import {createPatBearerToken, HOST, PROTOCOL, sendPublic, signUp} from './common'
@@ -19,6 +21,7 @@ import {getOAuthAccessToken} from './oauthClient'
 import {
   allGrants,
   CREATE,
+  countOrgThreads,
   impersonationCookie,
   SUPPORT_THREADS,
   seedForNewCustomer,
@@ -224,6 +227,19 @@ test('a file with an empty type uploads to Support', async () => {
   })
   expect(getUploadPath(res)).toMatch(
     new RegExp(`^/assets/Support/${getThreadCode(threadId)}/assets/[\\w-]+\\.bin$`)
+  )
+})
+
+test('a file with an empty type uploads to the sender’s own folder', async () => {
+  const customer = await signUp()
+  const res = await upload(customer.cookie, 'User', customer.userId, harFile())
+  expect(res.errors).toBeUndefined()
+  expect(res.data.uploadUserAsset).toMatchObject({
+    type: 'application/octet-stream',
+    name: 'session.har'
+  })
+  expect(getUploadPath(res)).toMatch(
+    new RegExp(`^/assets/User/${customer.userId}/assets/[\\w-]+\\.bin$`)
   )
 })
 
@@ -558,4 +574,222 @@ test('a customer cannot have a note image of their own thread copied into its Su
     headers: {cookie: staffCookie}
   })
   expect(noteRes.status).toBe(200)
+})
+
+describe('a new thread’s first message', () => {
+  const START_AS_STAFF = `mutation StartSupportThreadAsStaffWithAttachment($orgId: ID!, $content: String!) { createSupportThread(orgId: $orgId, content: $content, isStaffStarted: true) { thread { id subject } } }`
+
+  const uploadDraft = async (cookie: string, userId: string, file: File) => {
+    const res = await upload(cookie, 'User', userId, file)
+    expect(res.errors).toBeUndefined()
+    return res.data.uploadUserAsset.url as string
+  }
+
+  const getName = (src: string) => new URL(src).pathname.split('/').at(-1) as `${string}.${string}`
+
+  const startThread = (cookie: string, orgId: string, content: string) =>
+    sendPublic({query: CREATE, variables: {orgId, content}, cookie})
+
+  const getFirstMessageSrcs = async (clientThreadId: string) => {
+    const {content} = await pg
+      .selectFrom('SupportMessage')
+      .select('content')
+      .where('threadId', '=', SupportThreadId.split(clientThreadId)!)
+      .orderBy('createdAt')
+      .limit(1)
+      .executeTakeFirstOrThrow()
+    return getSupportAttachmentNodes(content as JSONContent).map(({attrs}) => attrs?.src)
+  }
+
+  const readBytes = async (assetPath: string, cookie: string) => {
+    const res = await fetch(`${PROTOCOL}://${HOST}${assetPath}`, {headers: {cookie}})
+    expect(res.status).toBe(200)
+    return Buffer.from(await res.arrayBuffer())
+  }
+
+  const expectInThreadFolder = async (
+    clientThreadId: string,
+    draftSrcs: string[],
+    cookies: {sender: string; reader: string}
+  ) => {
+    const newCode = SupportThreadId.toFolderCode(SupportThreadId.split(clientThreadId)!)
+    const storedSrcs = await getFirstMessageSrcs(clientThreadId)
+    expect(storedSrcs).toEqual(
+      draftSrcs.map(
+        (src) => `${PROTOCOL}://${HOST}/assets/Support/${newCode}/assets/${getName(src)}`
+      )
+    )
+    for (const src of draftSrcs) {
+      const copyPath = `/assets/Support/${newCode}/assets/${getName(src)}`
+      const res = await fetchAsset(copyPath, {cookie: cookies.reader})
+      expect(res.status).toBe(307)
+      const copyBytes = await readBytes(copyPath, cookies.reader)
+      expect(copyBytes.byteLength).toBeGreaterThan(0)
+      expect(copyBytes).toEqual(await readBytes(new URL(src).pathname, cookies.sender))
+    }
+  }
+
+  test('a first message with an image and a file creates the thread with both in its folder', async () => {
+    const customer = await signUp()
+    const imageSrc = await uploadDraft(customer.cookie, customer.userId, pngFile())
+    const fileSrc = await uploadDraft(customer.cookie, customer.userId, textFile())
+    const res = await startThread(
+      customer.cookie,
+      customer.orgId,
+      docOf(textParagraph('See these'), imageNode(imageSrc), fileNode(fileSrc, 'notes.txt'))
+    )
+    expect(res.errors).toBeUndefined()
+    const clientThreadId = res.data.createSupportThread.thread.id
+    await expectInThreadFolder(clientThreadId, [imageSrc, fileSrc], {
+      sender: customer.cookie,
+      reader: customer.cookie
+    })
+  })
+
+  test('an image-only first message is titled as a sent image', async () => {
+    const customer = await signUp()
+    const imageSrc = await uploadDraft(customer.cookie, customer.userId, pngFile())
+    const res = await startThread(customer.cookie, customer.orgId, docOf(imageNode(imageSrc)))
+    expect(res.errors).toBeUndefined()
+    expect(res.data.createSupportThread.thread.subject).toBe('Sent an image')
+  })
+
+  test('a staff-started thread with a file works the same', async () => {
+    const [customer, staff] = await Promise.all([signUp(), signUp()])
+    const fileSrc = await uploadDraft(superUserCookie(staff), staff.userId, textFile())
+    const res = await sendPublic({
+      query: START_AS_STAFF,
+      variables: {
+        orgId: customer.orgId,
+        content: docOf(textParagraph('Your invoice'), fileNode(fileSrc, 'notes.txt'))
+      },
+      cookie: superUserCookie(staff)
+    })
+    expect(res.errors).toBeUndefined()
+    await expectInThreadFolder(res.data.createSupportThread.thread.id, [fileSrc], {
+      sender: superUserCookie(staff),
+      reader: customer.cookie
+    })
+  })
+
+  test('a first message with a file the browser gave no type starts the thread with it', async () => {
+    const customer = await signUp()
+    const harSrc = await uploadDraft(customer.cookie, customer.userId, harFile())
+    const res = await startThread(
+      customer.cookie,
+      customer.orgId,
+      docOf(textParagraph('My session'), fileNode(harSrc, 'session.har'))
+    )
+    expect(res.errors).toBeUndefined()
+    const clientThreadId = res.data.createSupportThread.thread.id
+    await expectInThreadFolder(clientThreadId, [harSrc], {
+      sender: customer.cookie,
+      reader: customer.cookie
+    })
+    const [copySrc] = await getFirstMessageSrcs(clientThreadId)
+    const servedCopy = await fetch(String(copySrc), {headers: {cookie: customer.cookie}})
+    expect(servedCopy.headers.get('content-type')).toBe('application/octet-stream')
+    expect(servedCopy.headers.get('content-disposition')).toBe('attachment')
+  })
+
+  test('the same start sent twice at once makes one thread', async () => {
+    const customer = await signUp()
+    const imageSrc = await uploadDraft(customer.cookie, customer.userId, pngFile())
+    const content = docOf(textParagraph('At once'), imageNode(imageSrc))
+    const starts = await Promise.all([
+      startThread(customer.cookie, customer.orgId, content),
+      startThread(customer.cookie, customer.orgId, content)
+    ])
+    starts.forEach((start) => expect(start.errors).toBeUndefined())
+    expect(starts[1].data.createSupportThread.thread.id).toBe(
+      starts[0].data.createSupportThread.thread.id
+    )
+    expect(await countOrgThreads(customer.orgId)).toBe(1)
+  })
+
+  test('the same start sent twice makes one thread', async () => {
+    const customer = await signUp()
+    const imageSrc = await uploadDraft(customer.cookie, customer.userId, pngFile())
+    const content = docOf(textParagraph('Twice'), imageNode(imageSrc))
+    const first = await startThread(customer.cookie, customer.orgId, content)
+    const second = await startThread(customer.cookie, customer.orgId, content)
+    expect(first.errors).toBeUndefined()
+    expect(second.errors).toBeUndefined()
+    expect(second.data.createSupportThread.thread.id).toBe(first.data.createSupportThread.thread.id)
+    expect(await countOrgThreads(customer.orgId)).toBe(1)
+  })
+
+  test('an image from another user’s folder is refused', async () => {
+    const [customer, otherUser] = await Promise.all([signUp(), signUp()])
+    const otherSrc = await uploadDraft(otherUser.cookie, otherUser.userId, pngFile())
+    const res = await startThread(customer.cookie, customer.orgId, docOf(imageNode(otherSrc)))
+    expect(res.errors?.[0]).toMatchObject(foreignAttachment)
+    expect(await countOrgThreads(customer.orgId)).toBe(0)
+  })
+
+  test('an image that is not one of the app’s assets is refused', async () => {
+    const customer = await signUp()
+    const res = await startThread(
+      customer.cookie,
+      customer.orgId,
+      docOf(imageNode('https://example.com/a.png'))
+    )
+    expect(res.errors?.[0]).toMatchObject(foreignAttachment)
+    expect(await countOrgThreads(customer.orgId)).toBe(0)
+  })
+
+  test('an access token cannot start a thread with an attachment', async () => {
+    const customer = await signUp()
+    const imageSrc = await uploadDraft(customer.cookie, customer.userId, pngFile())
+    const tokens = [
+      await getPat(customer.cookie),
+      await getOAuthAccessToken(customer.cookie, EVERY_SCOPE)
+    ]
+    for (const bearerToken of tokens) {
+      const res = await sendPublic({
+        query: CREATE,
+        variables: {orgId: customer.orgId, content: docOf(imageNode(imageSrc))},
+        bearerToken
+      })
+      expect(res.errors?.[0]?.extensions?.code).toBe('FORBIDDEN')
+    }
+    expect(await countOrgThreads(customer.orgId)).toBe(0)
+  })
+
+  test('a copy that fails leaves no thread', async () => {
+    const customer = await signUp()
+    const missingSrc = `${PROTOCOL}://${HOST}/assets/User/${customer.userId}/assets/missing.avif`
+    const res = await startThread(
+      customer.cookie,
+      customer.orgId,
+      docOf(textParagraph('Lost'), imageNode(missingSrc))
+    )
+    expect(res.errors?.[0]?.extensions?.code).toBe('SERVICE_UNAVAILABLE')
+    expect(await countOrgThreads(customer.orgId)).toBe(0)
+  })
+
+  test('a copy that fails after others landed leaves no thread', async () => {
+    const customer = await signUp()
+    const fileSrcs = await Promise.all(
+      ['one', 'two', 'three', 'four'].map((name) =>
+        uploadDraft(
+          customer.cookie,
+          customer.userId,
+          new File([name], `${name}.txt`, {type: 'text/plain'})
+        )
+      )
+    )
+    const missingSrc = `${PROTOCOL}://${HOST}/assets/User/${customer.userId}/assets/missing.avif`
+    const res = await startThread(
+      customer.cookie,
+      customer.orgId,
+      docOf(
+        textParagraph('Part way'),
+        ...fileSrcs.map((src, index) => fileNode(src, `${index}.txt`)),
+        imageNode(missingSrc)
+      )
+    )
+    expect(res.errors?.[0]?.extensions?.code).toBe('SERVICE_UNAVAILABLE')
+    expect(await countOrgThreads(customer.orgId)).toBe(0)
+  })
 })

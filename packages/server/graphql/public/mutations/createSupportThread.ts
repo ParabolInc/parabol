@@ -1,17 +1,9 @@
 import {GraphQLError} from 'graphql'
-import {sql} from 'kysely'
 import type {NonEmptyArray} from 'parabol-client/types/generics'
-import getKysely from '../../../postgres/getKysely'
-import getSupportThreadSubject from '../../../support/getSupportThreadSubject'
-import insertSupportMessage, {
-  SUPPORT_PLAINTEXT_CONTENT_LIMIT,
-  SUPPORT_REPLAY_WINDOW
-} from '../../../support/insertSupportMessage'
-import insertSupportThreadMembers, {
-  type NewSupportThreadMember
-} from '../../../support/insertSupportThreadMembers'
+import type {NewSupportThreadMember} from '../../../support/insertSupportThreadMembers'
 import parseSupportMessageContent from '../../../support/parseSupportMessageContent'
 import publishSupportThreadEvent from '../../../support/publishSupportThreadEvent'
+import startSupportThread from '../../../support/startSupportThread'
 import {getUserId} from '../../../utils/authorization'
 import type {DataLoaderWorker} from '../../graphql'
 import type {MutationResolvers} from '../resolverTypes'
@@ -48,68 +40,17 @@ const createSupportThread: MutationResolvers['createSupportThread'] = async (
   const viewerId = getUserId(authToken)
   const operationId = dataLoader.share()
   const isStaffStart = !!isStaffStarted
-  const message = parseSupportMessageContent(content, [])
+  const draftMessage = parseSupportMessageContent(content, [{scope: 'User', scopeCode: viewerId}])
   const newMembers: NonEmptyArray<NewSupportThreadMember> = isStaffStart
     ? await getStaffStartMembers(orgId, viewerId, dataLoader)
     : [{userId: viewerId, isStaff: false}]
-  const pg = getKysely()
-  const {threadId, isReplay} = await pg.transaction().execute(async (trx) => {
-    await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`createSupportThread:${viewerId}`}, 0))`.execute(
-      trx
-    )
-
-    const replayedThread = await trx
-      .selectFrom('SupportThread')
-      .innerJoin('SupportThreadMember', 'SupportThreadMember.threadId', 'SupportThread.id')
-      .select('SupportThread.id')
-      .where('SupportThreadMember.userId', '=', viewerId)
-      .where('SupportThread.startedBy', '=', viewerId)
-      .where('SupportThread.orgId', '=', orgId)
-      .where('SupportThread.isStaffStarted', '=', isStaffStart)
-      .where(
-        'SupportThread.createdAt',
-        '>',
-        sql<Date>`now() - make_interval(secs => ${SUPPORT_REPLAY_WINDOW / 1000})`
-      )
-      .where((eb) => {
-        const getFirstMessage = () =>
-          eb
-            .selectFrom('SupportMessage')
-            .whereRef('SupportMessage.threadId', '=', 'SupportThread.id')
-            .orderBy('SupportMessage.createdAt')
-            .orderBy('SupportMessage.id')
-            .limit(1)
-        return eb.and([
-          eb(
-            getFirstMessage().select('SupportMessage.plaintextContent'),
-            '=',
-            message.plaintextContent.slice(0, SUPPORT_PLAINTEXT_CONTENT_LIMIT)
-          ),
-          eb(getFirstMessage().select('SupportMessage.content'), '=', message.content)
-        ])
-      })
-      .executeTakeFirst()
-    if (replayedThread) return {threadId: replayedThread.id, isReplay: true}
-
-    const {id} = await trx
-      .insertInto('SupportThread')
-      .values({
-        orgId,
-        subject: getSupportThreadSubject(message.plaintextContent),
-        startedBy: viewerId,
-        isStaffStarted: isStaffStart
-      })
-      .returning('id')
-      .executeTakeFirstOrThrow()
-    await insertSupportThreadMembers(trx, id, newMembers)
-    await insertSupportMessage(trx, {
-      ...message,
-      threadId: id,
-      authorId: viewerId,
-      isStaffAuthor: isStaffStart,
-      isInternal: false
-    })
-    return {threadId: id, isReplay: false}
+  const {threadId, isReplay} = await startSupportThread({
+    orgId,
+    isStaffStart,
+    draftMessage,
+    newMembers,
+    authToken,
+    dataLoader
   })
   dataLoader.clearAll(['supportThreads', 'supportMessages'])
   const data = {threadId}

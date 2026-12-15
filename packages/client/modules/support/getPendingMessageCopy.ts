@@ -9,16 +9,21 @@ export interface PendingMessageCopyInput {
   uploadingAttachmentTypes: PendingAttachmentType[]
   failedAttachmentTypes: PendingAttachmentType[]
   hasContentBesidesFailed: boolean
+  isNewThread?: boolean
 }
 
 const getOnlyAttachmentType = (attachmentTypes: PendingAttachmentType[]) =>
   attachmentTypes.length === 1 ? attachmentTypes[0] : null
 
-const getUploadingText = (uploadingAttachmentTypes: PendingAttachmentType[]) => {
+const getUploadingText = (
+  uploadingAttachmentTypes: PendingAttachmentType[],
+  isNewThread: boolean
+) => {
   const onlyType = getOnlyAttachmentType(uploadingAttachmentTypes)
+  const waitingVerb = isNewThread ? 'Starts' : 'Posting'
   return onlyType
-    ? `Posting when the ${onlyType} finishes uploading`
-    : 'Posting when the attachments finish uploading'
+    ? `${waitingVerb} when the ${onlyType} finishes uploading`
+    : `${waitingVerb} when the attachments finish uploading`
 }
 
 const getFailedText = (failedAttachmentTypes: PendingAttachmentType[]) => {
@@ -44,7 +49,10 @@ const getPendingMessageCopy = (
       return {statusText: null, actions: []}
     case 'waiting':
       if (uploadingAttachmentTypes.length > 0) {
-        return {statusText: getUploadingText(uploadingAttachmentTypes), actions: []}
+        return {
+          statusText: getUploadingText(uploadingAttachmentTypes, !!input.isNewThread),
+          actions: []
+        }
       }
       return {
         statusText: isBehindEarlierMessage ? 'Posting after your earlier message' : null,

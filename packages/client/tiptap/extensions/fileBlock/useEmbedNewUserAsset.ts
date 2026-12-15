@@ -24,11 +24,21 @@ const getScopeCode = (scopeKey: string, assetScope: AssetScopeEnum) => {
   }
 }
 
+const decodePathSegment = (segment: string) => {
+  try {
+    return decodeURIComponent(segment)
+  } catch {
+    return null
+  }
+}
+
 const getIsHosted = (src: string, scopeKey: string, assetScope: AssetScopeEnum) => {
   const assetPath = getParabolAssetPath(src)
   if (!assetPath) return false
-  const hostedPath = `/assets/${assetScope}/${getScopeCode(scopeKey, assetScope)}/`
-  return assetPath.startsWith(hostedPath)
+  const [, root, scope, scopeCode] = assetPath.split('/').map(decodePathSegment)
+  return (
+    root === 'assets' && scope === assetScope && scopeCode === getScopeCode(scopeKey, assetScope)
+  )
 }
 
 export const getEmbedPhase = (

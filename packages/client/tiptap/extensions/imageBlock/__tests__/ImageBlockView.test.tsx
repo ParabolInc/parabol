@@ -49,18 +49,19 @@ const makeDocWithImage = (src: string, isRemote: boolean) =>
 interface RenderOptions {
   isEditable?: boolean
   compact?: boolean
+  isInComposer?: boolean
   selected?: boolean
   attrs?: Record<string, unknown>
 }
 
 const renderImage = (
   src: string,
-  {isEditable = false, compact, selected = false, attrs}: RenderOptions = {}
+  {isEditable = false, compact, isInComposer = false, selected = false, attrs}: RenderOptions = {}
 ) => {
   const editor = {
     isEditable,
     extensionStorage: {fileUpload: {scopeKey: 'page:10', assetScope: 'Page'}},
-    storage: {imageBlock: {editorWidth: 720, editorHeight: 400, compact}},
+    storage: {imageBlock: {editorWidth: 720, editorHeight: 400, compact, isInComposer}},
     view: {dom: {getBoundingClientRect: () => ({width: 720})}}
   }
   const props = {
@@ -175,6 +176,12 @@ describe('compact images', () => {
     const threadHtml = renderImage(PAGE_ASSET_SRC, {compact: true})
     expect(threadHtml).toContain('max-h-[240px]')
     expect(threadHtml).not.toContain('max-h-[140px]')
+  })
+
+  test('keep the composer size while the composer is locked for a send', () => {
+    const lockedComposerHtml = renderImage(PAGE_ASSET_SRC, {compact: true, isInComposer: true})
+    expect(lockedComposerHtml).toContain('max-h-[140px]')
+    expect(lockedComposerHtml).not.toContain('max-h-[240px]')
   })
 
   test('sit at the left with a hairline ring, whatever alignment or width was saved', () => {

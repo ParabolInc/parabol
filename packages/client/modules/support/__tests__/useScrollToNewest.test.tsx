@@ -6,6 +6,7 @@ import useScrollToNewest from '../useScrollToNewest'
 const visibleHeight = 100
 let contentHeight: number
 let regionScrollTop: number
+let isScrollClamped = false
 let region: HTMLDivElement | null
 let scrollToNewest: () => void
 
@@ -17,7 +18,9 @@ const giveRegionGeometry = (element: HTMLDivElement) => {
       configurable: true,
       get: () => regionScrollTop,
       set: (scrollTop: number) => {
-        regionScrollTop = scrollTop
+        regionScrollTop = isScrollClamped
+          ? Math.min(scrollTop, contentHeight - visibleHeight)
+          : scrollTop
       }
     }
   })
@@ -136,4 +139,63 @@ test('does not jump to the newest message when an image loads after the reader s
   contentHeight = 740
   loadImage()
   expect(regionScrollTop).toBe(100)
+})
+
+describe('when the thread grows without loading an image', () => {
+  const resizeCallbacks: (() => void)[] = []
+  const observedElements: Element[] = []
+  const ResizeObserverBefore = globalThis.ResizeObserver
+  beforeEach(() => {
+    resizeCallbacks.length = 0
+    observedElements.length = 0
+    globalThis.ResizeObserver = class {
+      constructor(callback: () => void) {
+        resizeCallbacks.push(callback)
+      }
+      observe(element: Element) {
+        observedElements.push(element)
+      }
+      unobserve() {}
+      disconnect() {
+        resizeCallbacks.length = 0
+      }
+    } as unknown as typeof ResizeObserver
+  })
+  afterEach(() => {
+    globalThis.ResizeObserver = ResizeObserverBefore
+    isScrollClamped = false
+  })
+  const growThread = (height: number) => {
+    contentHeight = height
+    act(() => resizeCallbacks.forEach((callback) => callback()))
+  }
+
+  test('stays at the newest message as a new message finishes drawing, such as a file row', () => {
+    render({resetKey: 'supportThread:open', followKey: 'm1'})
+    expect(observedElements).toContain(region!.firstElementChild)
+    growThread(640)
+    expect(regionScrollTop).toBe(640)
+  })
+
+  test('leaves a reader who scrolled up where they are', () => {
+    render({resetKey: 'supportThread:open', followKey: 'm1'})
+    scrollRegionTo(100)
+    growThread(640)
+    expect(regionScrollTop).toBe(100)
+  })
+
+  test('the scroll the browser reports late, after the thread grew, does not count as the reader scrolling up', () => {
+    isScrollClamped = true
+    render({resetKey: 'supportThread:open', followKey: 'm1'})
+    expect(regionScrollTop).toBe(400)
+    contentHeight = 540
+    act(() => {
+      region!.dispatchEvent(new Event('scroll'))
+    })
+    growThread(580)
+    expect(regionScrollTop).toBe(480)
+    scrollRegionTo(200)
+    growThread(620)
+    expect(regionScrollTop).toBe(200)
+  })
 })

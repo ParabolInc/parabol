@@ -2,6 +2,8 @@ import {useNavigate, useRouter} from '@tanstack/react-router'
 import {useState} from 'react'
 import type {SupportStartOrg} from '../../../hooks/useSupportStartOrgs'
 import useCreateSupportThreadMutation from '../../../mutations/useCreateSupportThreadMutation'
+import type {CommentAttachmentsConfig} from '../../../tiptap/extensions/attachments/getCommentAttachmentExtensions'
+import type {HeldSupportSend} from '../../support/holdSupportSend'
 import SupportComposer from '../../support/SupportComposer'
 import getSelectionSearch from '../getSelectionSearch'
 import getSelectedSupportThreadId from './getSelectedSupportThreadId'
@@ -14,23 +16,27 @@ import SupportThreadSeeLine from './SupportThreadSeeLine'
 
 interface Props {
   startOrgs: SupportStartOrg[]
+  viewerId: string
+  highestTier: CommentAttachmentsConfig['highestTier']
 }
 
-const SupportNewThreadPane = ({startOrgs}: Props) => {
+const SupportNewThreadPane = ({startOrgs, viewerId, highestTier}: Props) => {
   const [pickedOrgId, setPickedOrgId] = useState<string | null>(null)
+  const [isSendWaiting, setIsSendWaiting] = useState(false)
   const navigate = useNavigate()
   const router = useRouter()
   const [createThread, isSubmitting] = useCreateSupportThreadMutation()
   const selectedOrg = startOrgs.find(({id}) => id === pickedOrgId) ?? startOrgs[0]
   if (!selectedOrg) return null
-  const send = (content: string, clearEditor: () => void) => {
+  const orgId = selectedOrg.id
+  const send: HeldSupportSend = (content, onSettled) => {
     createThread(
-      {variables: {orgId: selectedOrg.id, content}},
+      {variables: {orgId, content}},
       {
         onSuccess: (threadId) => {
+          if (!onSettled(true)) return
           const selectedThreadId = getSelectedSupportThreadId(router.state.location.searchStr)
           if (selectedThreadId !== NEW_SUPPORT_THREAD_ID) return
-          clearEditor()
           navigate({
             to: '/notifications',
             search: (prev) => ({
@@ -39,7 +45,8 @@ const SupportNewThreadPane = ({startOrgs}: Props) => {
             }),
             replace: true
           })
-        }
+        },
+        onFailure: () => onSettled(false)
       }
     )
   }
@@ -55,14 +62,18 @@ const SupportNewThreadPane = ({startOrgs}: Props) => {
         {startOrgs.length > 1 && (
           <SupportNewThreadOrgSelect
             startOrgs={startOrgs}
-            orgId={selectedOrg.id}
+            orgId={orgId}
             onChange={setPickedOrgId}
+            disabled={isSendWaiting}
           />
         )}
         <SupportComposer
           placeholder='What can we help with?'
           isSubmitting={isSubmitting}
-          onSend={send}
+          sendInPlace={send}
+          onSendWaitingChange={setIsSendWaiting}
+          attachments={{assetScope: 'User', scopeKey: viewerId, highestTier, acceptsFiles: true}}
+          showImageButton
         />
       </SupportPaneFoot>
     </>

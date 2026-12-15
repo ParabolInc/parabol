@@ -115,9 +115,15 @@ export const FileBlockView = (props: NodeViewProps) => {
           compact && 'mb-1 w-fit max-w-full'
         )}
       >
-        <div className='group flex cursor-pointer items-center rounded-sm bg-surface-raised p-2 text-sm transition-colors hover:bg-surface-hover group-[.ProseMirror-selectednode]:bg-surface-hover'>
+        <div
+          className={cn(
+            'group flex cursor-pointer items-center rounded-sm bg-surface-raised p-2 text-sm transition-colors hover:bg-surface-hover',
+            compact && 'border border-hairline',
+            (!compact || editor.isEditable) && 'group-[.ProseMirror-selectednode]:bg-surface-hover'
+          )}
+        >
           <Icon className='mr-2 size-5' />
-          <div className='flex flex-1 items-center'>
+          <div className={cn('flex flex-1 items-center', compact && 'min-w-0')}>
             {isEditing ? (
               <input
                 ref={inputRef}
@@ -141,8 +147,15 @@ export const FileBlockView = (props: NodeViewProps) => {
               />
             ) : (
               <>
-                <span className='mr-2'>{name}</span>
-                <span className='text-fg-secondary italic'>{sizelabel}</span>
+                <span
+                  className={cn('mr-2', compact && 'truncate')}
+                  title={compact ? name : undefined}
+                >
+                  {name}
+                </span>
+                <span className={cn('text-fg-secondary italic', compact && 'shrink-0')}>
+                  {sizelabel}
+                </span>
               </>
             )}
           </div>

@@ -5,16 +5,17 @@ import addSupportMessageMutation from '../../__generated__/useAddSupportMessageM
 import type Atmosphere from '../../Atmosphere'
 import {snackOnError} from '../../mutations/handlers/snackOnError'
 import {
-  getUpload,
   holdUploads,
   releaseUploads,
-  retryUpload,
   subscribeToUploads
 } from '../../tiptap/extensions/fileUpload/uploadRegistry'
 import getMutationError, {type MutationError} from '../../utils/relay/getMutationError'
 import {getPendingUploadStatus} from './getPendingMessageAttachments'
 import hasSupportMessageContent from './hasSupportMessageContent'
+import holdLeaveSitePrompt from './holdLeaveSitePrompt'
 import mapAttachmentNodes from './mapAttachmentNodes'
+import retryFailedUploads from './retryFailedUploads'
+import withHostedSrcs from './withHostedSrcs'
 
 export interface PendingSupportAuthor {
   name: string
@@ -46,11 +47,7 @@ const atmospheresByMessageId = new Map<string, Atmosphere>()
 const draftBoxesByThreadId = new Map<string, SupportDraftBox>()
 const listeners = new Set<() => void>()
 let stopWatchingUploads: (() => void) | null = null
-let replacedBeforeUnload: Window['onbeforeunload'] = null
-
-const promptBeforeUnload = (event: BeforeUnloadEvent) => {
-  event.preventDefault()
-}
+let releaseLeaveSitePrompt: (() => void) | null = null
 
 const findMessage = (id: string) => pendingMessages.find((message) => message.id === id)
 
@@ -60,13 +57,12 @@ const getThreadHead = (threadId: string) =>
 const watchWhileQueued = () => {
   if (pendingMessages.length > 0 && !stopWatchingUploads) {
     stopWatchingUploads = subscribeToUploads(processQueue)
-    replacedBeforeUnload = window.onbeforeunload
-    window.onbeforeunload = promptBeforeUnload
+    releaseLeaveSitePrompt = holdLeaveSitePrompt()
   } else if (pendingMessages.length === 0 && stopWatchingUploads) {
     stopWatchingUploads()
     stopWatchingUploads = null
-    if (window.onbeforeunload === promptBeforeUnload) window.onbeforeunload = replacedBeforeUnload
-    replacedBeforeUnload = null
+    releaseLeaveSitePrompt?.()
+    releaseLeaveSitePrompt = null
   }
 }
 
@@ -87,12 +83,6 @@ const removeMessage = (id: string) => {
   atmospheresByMessageId.delete(id)
   setPendingMessages(pendingMessages.filter((message) => message.id !== id))
 }
-
-const withHostedSrcs = (contentJSON: JSONContent) =>
-  mapAttachmentNodes(contentJSON, (attachment) => {
-    const hostedUrl = getUpload(attachment.attrs?.src)?.hostedUrl
-    return hostedUrl ? {...attachment, attrs: {...attachment.attrs, src: hostedUrl}} : attachment
-  })
 
 const finishSend = (id: string) => {
   const message = findMessage(id)
@@ -207,18 +197,7 @@ export const retryPendingMessage = (atmosphere: Atmosphere, id: string) => {
   if (message.status === 'sendFailed') {
     updateMessage(id, {status: 'waiting'})
   } else {
-    message.localSrcs
-      .filter((localSrc) => getPendingUploadStatus(localSrc) === 'failed')
-      .forEach((localSrc) => {
-        retryUpload(atmosphere, localSrc).catch(() => {
-          snackOnError(
-            atmosphere,
-            'supportRetryUploadError'
-          )({
-            message: "That attachment can't be uploaded again. Post without it, or Discard."
-          })
-        })
-      })
+    retryFailedUploads(atmosphere, message.localSrcs)
   }
   processQueue()
 }

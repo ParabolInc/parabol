@@ -7,7 +7,9 @@ import type {PendingSupportMessage} from './supportSendQueue'
 
 export const getPendingUploadStatus = (localSrc: string) => getUpload(localSrc)?.status ?? 'failed'
 
-const getPendingMessageAttachments = ({contentJSON, localSrcs}: PendingSupportMessage) => {
+export type PendingMessageDraft = Pick<PendingSupportMessage, 'contentJSON' | 'localSrcs'>
+
+const getPendingMessageAttachments = ({contentJSON, localSrcs}: PendingMessageDraft) => {
   const uploadingAttachmentTypes: PendingAttachmentType[] = []
   const failedAttachmentTypes: PendingAttachmentType[] = []
   const failedSrcs = new Set<string>()

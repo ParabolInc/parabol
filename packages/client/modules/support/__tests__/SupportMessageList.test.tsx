@@ -635,3 +635,39 @@ test('a note waiting to post shows in the staff view and never in the customer v
   expect(container.textContent).toContain('Waiting staff note')
   getPendingMessages('t').forEach(({id}) => act(() => discardPendingMessage(id)))
 })
+
+test.each([
+  ['reply', 'r1', 'See the chart', 'Support'],
+  ['note', 'n1', 'Chart for finance', 'SupportNote']
+])(
+  'editing your own %s shows its image in the edit box and keeps it on save',
+  async (_kind, messageId, text, scope) => {
+    const {row, editorElement, editor} = await startEditing(text, threadWithStaffImages)
+    expect(isEditingIn(row)).toBe(true)
+    expect(editorElement.querySelector(`img[src="${chartSrc(scope)}"]`)).not.toBeNull()
+    act(() => {
+      editor
+        .chain()
+        .setTextSelection(text.length + 1)
+        .insertContent(' from March')
+        .run()
+    })
+    pressKey(editorElement, 'Enter')
+    expect(mockExecute).toHaveBeenCalledTimes(1)
+    const [{variables}] = mockExecute.mock.calls[0]
+    expect(variables.messageId).toBe(messageId)
+    expect(JSON.parse(variables.content).content.slice(0, 2)).toEqual([
+      {type: 'paragraph', content: [{type: 'text', text: `${text} from March`}]},
+      expect.objectContaining({
+        type: 'imageBlock',
+        attrs: expect.objectContaining({src: chartSrc(scope)})
+      })
+    ])
+  }
+)
+
+test('the edit box takes no dropped or pasted files, so Save never waits on an upload', async () => {
+  const {editor} = await startEditing('See the chart', threadWithStaffImages)
+  expect(editor.isEditable).toBe(true)
+  expect(editor.extensionManager.extensions.map(({name}) => name)).not.toContain('fileHandler')
+})
