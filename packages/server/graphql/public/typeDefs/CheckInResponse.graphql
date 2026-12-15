@@ -25,16 +25,6 @@ type CheckInResponse {
   spectrumPosition: Float
 
   """
-  The start they named, on a spectrum whose card leaves naming the ends to each person
-  """
-  spectrumStartLabel: String
-
-  """
-  The end they named, on a spectrum whose card leaves naming the ends to each person
-  """
-  spectrumEndLabel: String
-
-  """
   The GIF they picked for a picture question
   """
   gif: CheckInGif

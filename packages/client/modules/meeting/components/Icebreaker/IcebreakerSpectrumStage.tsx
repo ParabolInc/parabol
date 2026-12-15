@@ -1,6 +1,7 @@
 import type {ReactNode} from 'react'
 import type {CheckInTurn} from './CheckInTurn'
 import IcebreakerSpectrumAnswer from './IcebreakerSpectrumAnswer'
+import type {SpectrumEnds} from './SpectrumEndWords'
 import type {SpectrumMarker} from './SpectrumMarker'
 import SpectrumPicture from './SpectrumPicture'
 import type {SpectrumPicture as SpectrumPictureName} from './spectrumScenes'
@@ -8,7 +9,7 @@ import type {SpectrumPicture as SpectrumPictureName} from './spectrumScenes'
 interface Props {
   meetingId: string
   picture: SpectrumPictureName
-  cardEnds: readonly string[] | null
+  ends: SpectrumEnds
   speakerTurn: CheckInTurn
   turns: CheckInTurn[]
   viewerId: string
@@ -29,23 +30,17 @@ const toMarker = (turn: CheckInTurn, isFaint: boolean): SpectrumMarker[] =>
       ]
 
 const IcebreakerSpectrumStage = (props: Props) => {
-  const {meetingId, picture, cardEnds, speakerTurn, turns, viewerId, header} = props
+  const {meetingId, picture, ends, speakerTurn, turns, viewerId, header} = props
   const isViewerSpeaking = speakerTurn.userId === viewerId
-  // on a trail everyone names their own ends, so only the person speaking stands on it
-  const fadedMarkers = cardEnds
-    ? turns
-        .filter(({stageId, isComplete}) => isComplete && stageId !== speakerTurn.stageId)
-        .flatMap((turn) => toMarker(turn, true))
-    : []
+  const fadedMarkers = turns
+    .filter(({stageId, isComplete}) => isComplete && stageId !== speakerTurn.stageId)
+    .flatMap((turn) => toMarker(turn, true))
   const firstName = speakerTurn.preferredName.split(' ')[0]
   const floorText = isViewerSpeaking
-    ? 'Click the picture where you are, or use the arrow keys'
+    ? 'Drag your pin to where you are, or click the line'
     : speakerTurn.spectrumPosition === null
       ? `${firstName} is finding a spot`
       : `Here’s where ${firstName} is`
-  const ends: [string, string] = cardEnds
-    ? [cardEnds[0] ?? '', cardEnds[1] ?? '']
-    : [speakerTurn.spectrumStartLabel ?? '', speakerTurn.spectrumEndLabel ?? '']
   return (
     <div className='flex w-full flex-col items-center gap-3'>
       {header}
@@ -54,7 +49,7 @@ const IcebreakerSpectrumStage = (props: Props) => {
         <IcebreakerSpectrumAnswer
           meetingId={meetingId}
           picture={picture}
-          cardEnds={cardEnds}
+          ends={ends}
           viewerTurn={speakerTurn}
           fadedMarkers={fadedMarkers}
         />

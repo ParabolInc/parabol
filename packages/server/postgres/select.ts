@@ -367,8 +367,6 @@ export const selectCheckInResponses = () =>
       'text',
       'notes',
       'spectrumPosition',
-      'spectrumStartLabel',
-      'spectrumEndLabel',
       'gifId',
       'gifUrl',
       'gifWidth',

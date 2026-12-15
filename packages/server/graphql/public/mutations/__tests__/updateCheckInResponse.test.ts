@@ -63,8 +63,6 @@ const answer = (userId: string, roundId: string, fields: Partial<CheckInResponse
     text: null,
     notes: null,
     spectrumPosition: null,
-    spectrumStartLabel: null,
-    spectrumEndLabel: null,
     gifId: null,
     gifUrl: null,
     gifWidth: null,

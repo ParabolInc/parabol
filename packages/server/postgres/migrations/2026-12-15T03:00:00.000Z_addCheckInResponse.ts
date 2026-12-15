@@ -15,8 +15,6 @@ export async function up(db: Kysely<any>): Promise<void> {
       "text" VARCHAR(500),
       "notes" VARCHAR(2000),
       "spectrumPosition" REAL,
-      "spectrumStartLabel" VARCHAR(40),
-      "spectrumEndLabel" VARCHAR(40),
       "gifId" VARCHAR(100),
       "gifUrl" VARCHAR(1000),
       "gifWidth" INT,

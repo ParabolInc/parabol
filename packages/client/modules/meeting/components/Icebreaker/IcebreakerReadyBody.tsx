@@ -4,6 +4,7 @@ import IcebreakerGifPicker from './IcebreakerGifPicker'
 import IcebreakerLineInput from './IcebreakerLineInput'
 import IcebreakerNotesInput from './IcebreakerNotesInput'
 import IcebreakerSpectrumAnswer from './IcebreakerSpectrumAnswer'
+import {type SpectrumEndWords, toSpectrumEnds} from './SpectrumEndWords'
 import type {SpectrumPicture} from './spectrumScenes'
 
 interface Props {
@@ -11,7 +12,7 @@ interface Props {
   kind: CheckInCardKind
   questionText: string
   spectrumPicture: SpectrumPicture | null
-  spectrumEnds: readonly string[] | null
+  spectrumEnds: readonly SpectrumEndWords[] | null
   viewerTurn: CheckInTurn
   savedNotes: string
 }
@@ -34,15 +35,16 @@ const IcebreakerReadyBody = (props: Props) => {
       </div>
     )
   }
-  if (kind === 'spectrum' && spectrumPicture) {
+  const ends = toSpectrumEnds(spectrumEnds)
+  if (kind === 'spectrum' && spectrumPicture && ends) {
     return (
       <div className='flex flex-col gap-2'>
-        <p className='m-0 font-semibold text-fg-primary text-sm'>Find your spot</p>
+        <p className='m-0 font-semibold text-fg-primary text-sm'>Drag your pin to your spot</p>
         <IcebreakerSpectrumAnswer
           key={questionText}
           meetingId={meetingId}
           picture={spectrumPicture}
-          cardEnds={spectrumEnds}
+          ends={ends}
           viewerTurn={viewerTurn}
           fadedMarkers={[]}
         />

@@ -5,7 +5,5 @@ input CheckInResponseInput {
   text: String
   notes: String
   spectrumPosition: Float
-  spectrumStartLabel: String
-  spectrumEndLabel: String
   gif: CheckInGifInput
 }

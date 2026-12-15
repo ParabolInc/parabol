@@ -29,13 +29,13 @@ const SpectrumToken = ({userId, preferredName, picture, isFaint, isViewer}: Prop
       picture={picture}
       alt={preferredName}
       className={cn(
-        'h-[4.5cqw] min-h-5 w-[4.5cqw] min-w-5 border-2 border-white',
+        'h-[6cqw] min-h-6 w-[6cqw] min-w-6 border-2 border-white',
         isViewer && 'outline-2 outline-accent outline-offset-1'
       )}
     />
     <div
       className={cn(
-        '-mt-0.5 h-[1.6cqw] min-h-2 w-[3.2cqw] min-w-3.5 rounded-t-full',
+        '-mt-0.5 h-[2.1cqw] min-h-2.5 w-[4.2cqw] min-w-4 rounded-t-full',
         shirtColorFor(userId)
       )}
     />

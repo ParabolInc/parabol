@@ -7,8 +7,6 @@ export interface CheckInTurn {
   hasResponse: boolean
   responseText: string | null
   spectrumPosition: number | null
-  spectrumStartLabel: string | null
-  spectrumEndLabel: string | null
   gif: CheckInTurnGif | null
 }
 

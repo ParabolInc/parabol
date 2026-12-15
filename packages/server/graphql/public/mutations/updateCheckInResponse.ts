@@ -10,7 +10,6 @@ import type {MutationResolvers} from '../resolverTypes'
 
 const MAX_TEXT_LENGTH = 500
 const MAX_NOTES_LENGTH = 2000
-const MAX_LABEL_LENGTH = 40
 const MAX_GIF_SEARCH_LENGTH = 100
 
 const badUserInput = (message: string) =>
@@ -75,12 +74,6 @@ const updateCheckInResponse: MutationResolvers['updateCheckInResponse'] = async 
     text: toWords(response.text, MAX_TEXT_LENGTH, 'text'),
     notes: toWords(response.notes, MAX_NOTES_LENGTH, 'notes'),
     spectrumPosition,
-    spectrumStartLabel: toWords(
-      response.spectrumStartLabel,
-      MAX_LABEL_LENGTH,
-      'spectrumStartLabel'
-    ),
-    spectrumEndLabel: toWords(response.spectrumEndLabel, MAX_LABEL_LENGTH, 'spectrumEndLabel'),
     ...gifFields
   }
   const changedFields = Object.entries(answer).filter(([, value]) => value !== undefined)

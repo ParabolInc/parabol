@@ -1,18 +1,30 @@
 export type CheckInCardKind = 'question' | 'picture' | 'spectrum'
 
 export type SpectrumPicture =
-  | 'calmToStorm'
-  | 'coastToDesert'
-  | 'coinFlipToSpreadsheet'
-  | 'freezingToBoiling'
-  | 'liftoff'
-  | 'manualToMayhem'
-  | 'midnightToNoon'
-  | 'quietToCrowd'
-  | 'sugarCoatedToStraightUp'
-  | 'summit'
-  | 'timetableToOpenRoad'
-  | 'trail'
+  | 'recharge'
+  | 'decisions'
+  | 'focus'
+  | 'battery'
+  | 'stuck'
+  | 'feedback'
+  | 'trip'
+  | 'learning'
+  | 'desk'
+  | 'weather'
+  | 'bestWork'
+  | 'noise'
+  | 'food'
+  | 'replies'
+  | 'surprises'
+  | 'beachOrMountains'
+  | 'weekend'
+  | 'pressure'
+
+export interface SpectrumEnd {
+  label: string
+  /** Says what the end means, so nobody has to guess whether "boiling" is about weather or temper */
+  description: string
+}
 
 export interface CheckInCard {
   id: string
@@ -20,8 +32,7 @@ export interface CheckInCard {
   text: string
   /** Earlier wordings that past meetings saved, so those meetings count as plays of this card */
   legacyTexts?: readonly string[]
-  /** ends is null when everyone names their own */
-  spectrum?: {picture: SpectrumPicture; ends: readonly [string, string] | null}
+  spectrum?: {picture: SpectrumPicture; ends: readonly [SpectrumEnd, SpectrumEnd]}
 }
 
 /** Card ids are permanent: a team's history is stored by id, so never renumber or reuse one */
@@ -916,109 +927,217 @@ export const CHECK_IN_DECK: readonly CheckInCard[] = [
     id: 's01',
     kind: 'spectrum',
     text: 'Where do you recharge?',
-    spectrum: {picture: 'quietToCrowd', ends: ['Alone', 'With people']}
+    spectrum: {
+      picture: 'recharge',
+      ends: [
+        {label: 'Alone', description: 'A quiet room and time to yourself'},
+        {label: 'With people', description: 'A full table and plenty of talk'}
+      ]
+    }
   },
   {
     id: 's02',
     kind: 'spectrum',
     text: 'How do you make big decisions?',
-    spectrum: {picture: 'coinFlipToSpreadsheet', ends: ['Gut', 'Spreadsheet']}
+    spectrum: {
+      picture: 'decisions',
+      ends: [
+        {label: 'Gut feeling', description: 'You just know, and you go with it'},
+        {label: 'Spreadsheet', description: 'Every pro and con, written down and scored'}
+      ]
+    }
   },
   {
     id: 's03',
     kind: 'spectrum',
     text: 'How’s your focus this week?',
-    spectrum: {picture: 'calmToStorm', ends: ['Laser', 'All over the place']}
+    spectrum: {
+      picture: 'focus',
+      ends: [
+        {label: 'Laser', description: 'One thing at a time, start to finish'},
+        {label: 'All over the place', description: 'Ten tabs open and nothing finished'}
+      ]
+    }
   },
   {
     id: 's04',
     kind: 'spectrum',
     text: 'How full is your battery today?',
-    spectrum: {picture: 'midnightToNoon', ends: ['Empty', 'Fully charged']}
+    spectrum: {
+      picture: 'battery',
+      ends: [
+        {label: 'Empty', description: 'Running on fumes'},
+        {label: 'Fully charged', description: 'Ready for anything'}
+      ]
+    }
   },
   {
     id: 's05',
     kind: 'spectrum',
     text: 'When you’re stuck, what do you do?',
-    spectrum: {picture: 'quietToCrowd', ends: ['Push through alone', 'Ask right away']}
+    spectrum: {
+      picture: 'stuck',
+      ends: [
+        {label: 'Push through alone', description: 'You keep digging until it works'},
+        {label: 'Ask right away', description: 'You ask someone before you lose an hour'}
+      ]
+    }
   },
   {
     id: 's06',
     kind: 'spectrum',
     text: 'How do you like your feedback?',
-    spectrum: {picture: 'sugarCoatedToStraightUp', ends: ['Gentle', 'Blunt']}
+    spectrum: {
+      picture: 'feedback',
+      ends: [
+        {label: 'Gentle', description: 'Kind words first, then the point'},
+        {label: 'Blunt', description: 'Straight to the point, no wrapping'}
+      ]
+    }
   },
   {
     id: 's07',
     kind: 'spectrum',
     text: 'How do you plan a trip?',
-    spectrum: {picture: 'timetableToOpenRoad', ends: ['Every minute booked', 'No plan at all']}
+    spectrum: {
+      picture: 'trip',
+      ends: [
+        {label: 'Every minute booked', description: 'A plan for each hour, tickets printed'},
+        {label: 'No plan at all', description: 'You’ll figure it out when you land'}
+      ]
+    }
   },
   {
     id: 's08',
     kind: 'spectrum',
     text: 'How do you learn something new?',
-    spectrum: {picture: 'manualToMayhem', ends: ['Read the manual', 'Break it and see']}
+    spectrum: {
+      picture: 'learning',
+      ends: [
+        {label: 'Read the manual', description: 'Instructions first, cover to cover'},
+        {label: 'Break it and see', description: 'Press every button and see what happens'}
+      ]
+    }
   },
   {
     id: 's09',
     kind: 'spectrum',
     text: 'How tidy is your desk right now?',
-    spectrum: {picture: 'calmToStorm', ends: ['Spotless', 'Disaster']}
+    spectrum: {
+      picture: 'desk',
+      ends: [
+        {label: 'Spotless', description: 'Nothing out but what you need'},
+        {label: 'Disaster', description: 'Mugs, cables and notes from last month'}
+      ]
+    }
   },
   {
     id: 's10',
     kind: 'spectrum',
-    text: 'How are you arriving today?',
-    spectrum: {picture: 'summit', ends: ['Running on fumes', 'Ready for anything']}
+    text: 'What’s the weather in your head today?',
+    spectrum: {
+      picture: 'weather',
+      ends: [
+        {label: 'Sunny', description: 'Clear skies, all good'},
+        {label: 'Stormy', description: 'Thunder and a bit of rain'}
+      ]
+    }
   },
   {
     id: 's11',
     kind: 'spectrum',
-    text: 'Name both ends of your week, then put yourself on it.',
-    spectrum: {picture: 'trail', ends: null}
+    text: 'When do you do your best work?',
+    spectrum: {
+      picture: 'bestWork',
+      ends: [
+        {label: 'Early bird', description: 'Sharpest before lunch'},
+        {label: 'Night owl', description: 'Just getting going when everyone logs off'}
+      ]
+    }
   },
   {
     id: 's12',
     kind: 'spectrum',
-    text: 'Name two snacks for your mood today, and put yourself between them.',
-    spectrum: {picture: 'trail', ends: null}
+    text: 'How much noise do you need to focus?',
+    spectrum: {
+      picture: 'noise',
+      ends: [
+        {label: 'Total silence', description: 'Door closed, phone face down'},
+        {label: 'Music up loud', description: 'Headphones on, volume high'}
+      ]
+    }
   },
   {
     id: 's13',
     kind: 'spectrum',
-    text: 'Name two characters, real or made up, and put yourself between them today.',
-    spectrum: {picture: 'trail', ends: null}
+    text: 'How adventurous are you with food?',
+    spectrum: {
+      picture: 'food',
+      ends: [
+        {label: 'Same order every time', description: 'You know what you like'},
+        {label: 'I’ll try anything', description: 'The stranger the dish, the better'}
+      ]
+    }
   },
   {
     id: 's14',
     kind: 'spectrum',
-    text: 'Name two jobs you could have had instead, and where you are between them.',
-    spectrum: {picture: 'trail', ends: null}
+    text: 'How fast do you reply to messages?',
+    spectrum: {
+      picture: 'replies',
+      ends: [
+        {label: 'Right away', description: 'Read it, answered it, done'},
+        {label: 'Days later', description: 'You’ll get to it, eventually'}
+      ]
+    }
   },
   {
     id: 's15',
     kind: 'spectrum',
-    text: 'Name two places, and put yourself where your head is right now.',
-    spectrum: {picture: 'trail', ends: null}
+    text: 'How do you feel about surprises?',
+    spectrum: {
+      picture: 'surprises',
+      ends: [
+        {label: 'Tell me everything', description: 'You like to know what’s coming'},
+        {label: 'Surprise me', description: 'The less you know, the better'}
+      ]
+    }
   },
   {
     id: 's16',
     kind: 'spectrum',
-    text: 'Ocean, mountains or desert: where would you rather be?',
+    text: 'Beach or mountains: where would you rather be?',
     legacyTexts: ['Which do you prefer, oceans or mountains? Why?'],
-    spectrum: {picture: 'coastToDesert', ends: ['Ocean', 'Desert']}
+    spectrum: {
+      picture: 'beachOrMountains',
+      ends: [
+        {label: 'Beach', description: 'Sand, sun and the sound of waves'},
+        {label: 'Mountains', description: 'Trails, pine trees and cool air'}
+      ]
+    }
   },
   {
     id: 's17',
     kind: 'spectrum',
     text: 'How big are your plans this weekend?',
-    spectrum: {picture: 'liftoff', ends: ['Down to earth', 'Out of this world']}
+    spectrum: {
+      picture: 'weekend',
+      ends: [
+        {label: 'Down to earth', description: 'The couch, a book, maybe groceries'},
+        {label: 'Out of this world', description: 'A trip, a concert or a big project'}
+      ]
+    }
   },
   {
     id: 's18',
     kind: 'spectrum',
     text: 'How’s the pressure this week?',
-    spectrum: {picture: 'freezingToBoiling', ends: ['Cool as ice', 'Boiling over']}
+    spectrum: {
+      picture: 'pressure',
+      ends: [
+        {label: 'Cool as ice', description: 'Calm, with time to spare'},
+        {label: 'Boiling over', description: 'More is due than you can get done'}
+      ]
+    }
   }
 ]

@@ -11,7 +11,7 @@ type CheckInCard {
   spectrumPicture: CheckInSpectrumPicture
 
   """
-  Where a spectrum starts and ends. null on a spectrum where each person names their own ends
+  A spectrum's two ends, from its start to its end, each with words that say what it means
   """
-  spectrumEnds: [String!]
+  spectrumEnds: [CheckInSpectrumEnd!]
 }

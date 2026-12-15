@@ -1,0 +1,14 @@
+"""
+One end of an Icebreaker spectrum
+"""
+type CheckInSpectrumEnd {
+  """
+  The end's name, like "Cool as ice"
+  """
+  label: String!
+
+  """
+  What being at this end means, like "Calm, with time to spare"
+  """
+  description: String!
+}

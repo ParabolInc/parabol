@@ -32,11 +32,6 @@ test('the deck holds 304 cards: 264 questions, 22 pictures and 18 spectrums', ()
   expect(countOf('spectrum')).toBe(18)
 })
 
-test('every spectrum picture has a card that uses it', () => {
-  const usedPictures = new Set(CHECK_IN_DECK.map(({spectrum}) => spectrum?.picture).filter(Boolean))
-  expect(usedPictures.size).toBe(12)
-})
-
 test('a question saved by a past meeting counts as a play of its card, unless it was retired', () => {
   expect(checkInQuestions).toHaveLength(254)
   checkInQuestions.forEach((text) => {
@@ -91,14 +86,20 @@ test('older wordings from the question list’s history count as plays of their 
   })
 })
 
-test('spectrum cards, and only spectrum cards, name a picture and their two ends', () => {
+test('spectrum cards, and only spectrum cards, have a picture and two ends that say what they mean', () => {
   CHECK_IN_DECK.forEach(({kind, spectrum}) => {
     expect(!!spectrum).toBe(kind === 'spectrum')
     if (!spectrum) return
-    if (spectrum.picture === 'trail') {
-      expect(spectrum.ends).toBeNull()
-    } else {
-      expect(spectrum.ends).toHaveLength(2)
-    }
+    spectrum.ends.forEach(({label, description}) => {
+      expect(label.length).toBeGreaterThan(0)
+      expect(label.length).toBeLessThanOrEqual(24)
+      expect(description.length).toBeGreaterThan(label.length)
+      expect(description.length).toBeLessThanOrEqual(48)
+    })
   })
+})
+
+test('every spectrum has a picture of its own', () => {
+  const pictures = CHECK_IN_DECK.flatMap(({spectrum}) => (spectrum ? [spectrum.picture] : []))
+  expect(new Set(pictures).size).toBe(pictures.length)
 })

@@ -11,8 +11,6 @@ graphql`
     text
     notes
     spectrumPosition
-    spectrumStartLabel
-    spectrumEndLabel
     gif {
       url
       width

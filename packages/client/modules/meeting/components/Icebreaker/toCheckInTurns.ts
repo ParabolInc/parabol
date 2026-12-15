@@ -13,8 +13,6 @@ const toCheckInTurns = (stages: CheckInStages): CheckInTurn[] =>
     hasResponse: hasResponse ?? false,
     responseText: response?.text ?? null,
     spectrumPosition: response?.spectrumPosition ?? null,
-    spectrumStartLabel: response?.spectrumStartLabel ?? null,
-    spectrumEndLabel: response?.spectrumEndLabel ?? null,
     gif: response?.gif
       ? {
           url: response.gif.url,

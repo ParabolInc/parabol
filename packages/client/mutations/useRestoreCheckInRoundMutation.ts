@@ -31,7 +31,10 @@ graphql`
             id
             kind
             spectrumPicture
-            spectrumEnds
+            spectrumEnds {
+              label
+              description
+            }
           }
         }
       }

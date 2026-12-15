@@ -1,17 +1,23 @@
 """
-The scene a spectrum card is drawn on, from its start to its end
+The two pictures a spectrum card stands between, one at each end
 """
 enum CheckInSpectrumPicture {
-  calmToStorm
-  coastToDesert
-  coinFlipToSpreadsheet
-  freezingToBoiling
-  liftoff
-  manualToMayhem
-  midnightToNoon
-  quietToCrowd
-  sugarCoatedToStraightUp
-  summit
-  timetableToOpenRoad
-  trail
+  battery
+  beachOrMountains
+  bestWork
+  decisions
+  desk
+  feedback
+  focus
+  food
+  learning
+  noise
+  pressure
+  recharge
+  replies
+  stuck
+  surprises
+  trip
+  weather
+  weekend
 }

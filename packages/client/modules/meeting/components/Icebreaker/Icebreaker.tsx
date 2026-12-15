@@ -69,7 +69,10 @@ const Icebreaker = ({meetingRef}: Props) => {
               id
               kind
               spectrumPicture
-              spectrumEnds
+              spectrumEnds {
+                label
+                description
+              }
             }
             checkInGreeting {
               ...NewMeetingCheckInGreeting_checkInGreeting

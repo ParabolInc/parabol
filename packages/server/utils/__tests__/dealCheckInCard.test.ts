@@ -20,7 +20,13 @@ const deck: CheckInCard[] = [
     id: 's1',
     kind: 'spectrum',
     text: 'Where do you recharge?',
-    spectrum: {picture: 'trail', ends: null}
+    spectrum: {
+      picture: 'recharge',
+      ends: [
+        {label: 'Alone', description: 'A quiet room and time to yourself'},
+        {label: 'With people', description: 'A full table and plenty of talk'}
+      ]
+    }
   }
 ]
 const firstCandidate = () => 0

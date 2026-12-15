@@ -13,6 +13,7 @@ import IcebreakerSpeaker from './IcebreakerSpeaker'
 import IcebreakerSpeakerHeader from './IcebreakerSpeakerHeader'
 import IcebreakerSpectrumStage from './IcebreakerSpectrumStage'
 import IcebreakerTurns from './IcebreakerTurns'
+import {type SpectrumEndWords, toSpectrumEnds} from './SpectrumEndWords'
 import type {SpectrumPicture} from './spectrumScenes'
 
 interface Props {
@@ -22,7 +23,7 @@ interface Props {
   aiAccess: IcebreakerAIAccess | null
   checkInQuestion: string
   spectrumPicture: SpectrumPicture | null
-  spectrumEnds: readonly string[] | null
+  spectrumEnds: readonly SpectrumEndWords[] | null
   isFacilitating: boolean
   facilitatorUserId: string
   turns: CheckInTurn[]
@@ -41,6 +42,7 @@ const IcebreakerFloor = (props: Props) => {
   const {isFacilitating, facilitatorUserId, turns, speakerIdx, viewerId, isRoundRestarted} = props
   const {checkInGreetingRef, speakerUserRef, speakerStageRef} = props
   const speakerTurn = turns[speakerIdx]
+  const ends = toSpectrumEnds(spectrumEnds)
   if (!speakerTurn) return null
   const isViewerSpeaking = speakerTurn.userId === viewerId
   const facilitatorName = turns.find(({userId}) => userId === facilitatorUserId)?.preferredName
@@ -82,12 +84,12 @@ const IcebreakerFloor = (props: Props) => {
             />
           }
         />
-      ) : kind === 'spectrum' && spectrumPicture ? (
+      ) : kind === 'spectrum' && spectrumPicture && ends ? (
         <IcebreakerSpectrumStage
           key={checkInQuestion}
           meetingId={meetingId}
           picture={spectrumPicture}
-          cardEnds={spectrumEnds}
+          ends={ends}
           speakerTurn={speakerTurn}
           turns={turns}
           viewerId={viewerId}

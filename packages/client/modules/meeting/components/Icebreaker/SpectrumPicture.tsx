@@ -1,70 +1,88 @@
-import type {PointerEvent} from 'react'
+import {type PointerEvent, useState} from 'react'
 import {cn} from '../../../../ui/cn'
-import SpectrumEnds from './SpectrumEnds'
+import type {SpectrumEnds} from './SpectrumEndWords'
 import type {SpectrumMarker} from './SpectrumMarker'
 import SpectrumMarkerSpot from './SpectrumMarkerSpot'
+import SpectrumWords from './SpectrumWords'
 import {
   SCENE_WIDTH,
-  SPECTRUM_SCENES,
-  type SpectrumPicture as SpectrumPictureName
+  SPECTRUM_IMAGES,
+  type SpectrumPicture as SpectrumPictureName,
+  TRACK_POINTS
 } from './spectrumScenes'
 
-const THERMOMETER_BULB_X = 112
+const LAST_POINT_IDX = TRACK_POINTS.length - 1
+const TRACK_START_X = TRACK_POINTS[0]?.[0] ?? 0
+const TRACK_END_X = TRACK_POINTS[LAST_POINT_IDX]?.[0] ?? SCENE_WIDTH
+
+// the line runs left to right, so only how far across the pointer is says where the pin goes
+const toPosition = (e: PointerEvent<HTMLDivElement>) => {
+  const rect = e.currentTarget.getBoundingClientRect()
+  const sceneX = ((e.clientX - rect.left) / rect.width) * SCENE_WIDTH
+  const position = (sceneX - TRACK_START_X) / (TRACK_END_X - TRACK_START_X)
+  return Math.round(Math.min(1, Math.max(0, position)) * LAST_POINT_IDX) / LAST_POINT_IDX
+}
 
 interface Props {
   picture: SpectrumPictureName
-  ends: [string, string]
+  ends: SpectrumEnds
   markers: SpectrumMarker[]
   viewerId: string
   onPick?: (position: number) => void
 }
 
 const SpectrumPicture = ({picture, ends, markers, viewerId, onPick}: Props) => {
-  const scene = SPECTRUM_SCENES[picture]
-  const lastIdx = scene.points.length - 1
-  const pickNearestPoint = (e: PointerEvent<HTMLDivElement>) => {
-    if (!onPick) return
-    const rect = e.currentTarget.getBoundingClientRect()
-    const x = ((e.clientX - rect.left) / rect.width) * SCENE_WIDTH
-    const y = ((e.clientY - rect.top) / rect.height) * scene.height
-    const distances = scene.points.map(([px = 0, py = 0]) => (px - x) ** 2 + (py - y) ** 2)
-    onPick(distances.indexOf(Math.min(...distances)) / lastIdx)
+  const [isDragging, setIsDragging] = useState(false)
+  const startDrag = (e: PointerEvent<HTMLDivElement>) => {
+    if (!onPick || e.button !== 0) return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    setIsDragging(true)
+    onPick(toPosition(e))
   }
-  const mainMarker = markers.find(({isFaint}) => !isFaint)
-  const mercuryX = mainMarker ? scene.points[Math.round(mainMarker.position * lastIdx)]?.[0] : null
+  const drag = (e: PointerEvent<HTMLDivElement>) => {
+    if (isDragging) onPick?.(toPosition(e))
+  }
+  const endDrag = () => setIsDragging(false)
+  const [start, end] = ends
   return (
     <div
       role='group'
-      aria-label={`From ${ends[0] || 'one end'} to ${ends[1] || 'the other'}`}
-      onPointerDown={pickNearestPoint}
-      className={cn(
-        '@container relative w-full select-none overflow-hidden rounded-lg border border-hairline',
-        scene.height === 300 ? 'aspect-[12/5]' : 'aspect-[9/4]',
-        onPick && 'cursor-pointer'
-      )}
+      aria-label={`From ${start.label} to ${end.label}`}
+      className='@container w-full select-none overflow-hidden rounded-lg border border-hairline bg-white'
     >
-      <img src={scene.image} alt='' draggable={false} className='absolute inset-0 h-full w-full' />
-      {scene.hasMercury && mercuryX != null && (
-        <div
-          className='absolute h-[3.75%] rounded-full bg-tomato-500'
-          style={{
-            left: `${(THERMOMETER_BULB_X / SCENE_WIDTH) * 100}%`,
-            top: `${(146 / scene.height) * 100}%`,
-            width: `${(Math.max(0, mercuryX - THERMOMETER_BULB_X) / SCENE_WIDTH) * 100}%`
-          }}
+      <div
+        onPointerDown={startDrag}
+        onPointerMove={drag}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onDragStart={(e) => e.preventDefault()}
+        className={cn(
+          'relative aspect-[18/5] w-full',
+          onPick && 'cursor-pointer touch-none',
+          isDragging && 'cursor-grabbing'
+        )}
+      >
+        <img
+          src={SPECTRUM_IMAGES[picture]}
+          alt=''
+          draggable={false}
+          className='pointer-events-none absolute inset-0 h-full w-full'
         />
-      )}
-      <SpectrumEnds scene={scene} ends={ends} />
-      {markers.map((marker) => (
-        <SpectrumMarkerSpot
-          key={marker.userId}
-          scene={scene}
-          marker={marker}
-          ends={ends}
-          isViewer={marker.userId === viewerId}
-          onPick={marker.userId === viewerId ? onPick : undefined}
-        />
-      ))}
+        {markers.map((marker) => {
+          const isViewer = marker.userId === viewerId
+          return (
+            <SpectrumMarkerSpot
+              key={marker.userId}
+              marker={marker}
+              ends={ends}
+              isViewer={isViewer}
+              isDragging={isViewer && isDragging}
+              onPick={isViewer ? onPick : undefined}
+            />
+          )
+        })}
+      </div>
+      <SpectrumWords ends={ends} />
     </div>
   )
 }
