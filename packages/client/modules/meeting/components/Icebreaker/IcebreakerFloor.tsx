@@ -5,6 +5,7 @@ import NewMeetingCheckInGreeting from '../NewMeetingCheckInGreeting'
 import type {CheckInTurn} from './CheckInTurn'
 import type {CheckInCardKind} from './checkInCardKinds'
 import type {IcebreakerAIAccess} from './IcebreakerAIAccess'
+import IcebreakerAnswerCard from './IcebreakerAnswerCard'
 import IcebreakerPictureStage from './IcebreakerPictureStage'
 import IcebreakerQuestionCard from './IcebreakerQuestionCard'
 import IcebreakerReactions from './IcebreakerReactions'
@@ -46,6 +47,9 @@ const IcebreakerFloor = (props: Props) => {
   if (!speakerTurn) return null
   const isViewerSpeaking = speakerTurn.userId === viewerId
   const facilitatorName = turns.find(({userId}) => userId === facilitatorUserId)?.preferredName
+  const reactions = speakerStageRef && (
+    <IcebreakerReactions meetingId={meetingId} stageRef={speakerStageRef} />
+  )
   const greeting = (
     <NewMeetingCheckInGreeting
       checkInGreetingRef={checkInGreetingRef}
@@ -80,6 +84,7 @@ const IcebreakerFloor = (props: Props) => {
           meetingId={meetingId}
           speakerTurn={speakerTurn}
           viewerId={viewerId}
+          reactions={reactions}
           onOpenAnswer={onOpenAnswer}
         />
       ) : kind === 'spectrum' && spectrumPicture && ends ? (
@@ -91,17 +96,19 @@ const IcebreakerFloor = (props: Props) => {
           speakerTurn={speakerTurn}
           turns={turns}
           viewerId={viewerId}
+          reactions={reactions}
         />
       ) : (
-        <IcebreakerSpeaker
-          key={checkInQuestion}
-          meetingId={meetingId}
-          isViewerSpeaking={isViewerSpeaking}
-          lineText={speakerTurn.responseText}
-          preferredName={speakerTurn.preferredName}
-        />
+        <IcebreakerAnswerCard reactions={reactions} className='max-w-[30rem]'>
+          <IcebreakerSpeaker
+            key={checkInQuestion}
+            meetingId={meetingId}
+            isViewerSpeaking={isViewerSpeaking}
+            lineText={speakerTurn.responseText}
+            preferredName={speakerTurn.preferredName}
+          />
+        </IcebreakerAnswerCard>
       )}
-      {speakerStageRef && <IcebreakerReactions meetingId={meetingId} stageRef={speakerStageRef} />}
     </div>
   )
 }

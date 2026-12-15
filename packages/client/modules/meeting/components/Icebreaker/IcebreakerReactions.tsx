@@ -47,7 +47,7 @@ const IcebreakerReactions = ({meetingId, stageRef}: Props) => {
       {onCompleted, onError}
     )
   }
-  return <ReactjiSection className='justify-center' reactjis={reactjis} onToggle={onToggle} />
+  return <ReactjiSection reactjis={reactjis} onToggle={onToggle} />
 }
 
 export default IcebreakerReactions

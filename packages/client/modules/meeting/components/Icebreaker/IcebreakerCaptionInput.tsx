@@ -22,7 +22,7 @@ const IcebreakerCaptionInput = ({meetingId, savedCaption, isOnStage}: Props) => 
       onBlur={onBlur}
       className={cn(
         'w-full rounded-md border border-transparent bg-transparent px-2 py-1 text-base text-fg-primary outline-hidden placeholder:text-fg-muted hover:border-hairline-field focus:border-accent',
-        isOnStage ? 'text-center sm:text-lg' : 'sm:text-sm'
+        isOnStage ? 'sm:text-base' : 'sm:text-sm'
       )}
     />
   )
