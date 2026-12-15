@@ -3,6 +3,7 @@ import useAtmosphere from '../../../../hooks/useAtmosphere'
 import useRestoreCheckInRoundMutation from '../../../../mutations/useRestoreCheckInRoundMutation'
 import useUpdateNewCheckInQuestionMutation from '../../../../mutations/useUpdateNewCheckInQuestionMutation'
 import plural from '../../../../utils/plural'
+import getMutationError from '../../../../utils/relay/getMutationError'
 import type {CheckInCardKind} from './checkInCardKinds'
 
 export type CheckInSwapChoice = CheckInCardKind | 'generate'
@@ -14,7 +15,11 @@ const useSwapCheckInQuestion = (meetingId: string) => {
   const [pendingChoice, setPendingChoice] = useState<CheckInSwapChoice | null>(null)
 
   // answers to the old question get cleared with it, so the round starts over from the first turn
-  const swapQuestion = (choice: CheckInSwapChoice, answerCount: number) => {
+  const swapQuestion = (
+    choice: CheckInSwapChoice,
+    answerCount: number,
+    onUpgradeRequired?: () => void
+  ) => {
     const restartRound = answerCount > 0
     setPendingChoice(choice)
     updateQuestion({
@@ -26,6 +31,11 @@ const useSwapCheckInQuestion = (meetingId: string) => {
       },
       onError: (error) => {
         setPendingChoice(null)
+        // the count shown can be stale, and the server has the final say on Starter's AI meetings
+        if (onUpgradeRequired && getMutationError(error).code === 'UPGRADE_REQUIRED') {
+          onUpgradeRequired()
+          return
+        }
         atmosphere.eventEmitter.emit('addSnackbar', {
           key: 'checkInSwapError',
           autoDismiss: 8,

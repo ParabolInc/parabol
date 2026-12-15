@@ -29,6 +29,25 @@ const UNCORROBORATED_SENTIMENT_LIMIT = 0.75
 
 const MAX_TOPIC_CHARS = 2000
 
+const CHECK_IN_QUESTION_TOPICS = [
+  'food or cooking',
+  'travel or places',
+  'childhood',
+  'hobbies',
+  'music, books or shows',
+  'how they like to work',
+  'learning something new',
+  'small everyday joys',
+  'the outdoors or nature',
+  'their home or neighborhood',
+  'games or sports',
+  'habits and routines',
+  'a skill or talent',
+  'firsts or memories',
+  'plans or wishes',
+  'their week so far'
+]
+
 class OpenAIServerManager {
   openAIApi
   constructor() {
@@ -265,7 +284,11 @@ Respond in GitHub-flavored markdown. The first line MUST be exactly "**Estimate:
     if (!this.openAIApi) return null
     const maxQuestionLength = 140
     const askedList = questionsAlreadyAsked.map((question) => `- ${question}`).join('\n')
+    // the model settles on the same question for the same prompt, so a topic picked at random keeps each one fresh
+    const topic =
+      CHECK_IN_QUESTION_TOPICS[Math.floor(Math.random() * CHECK_IN_QUESTION_TOPICS.length)]
     const prompt = `Write one icebreaker question that opens a work team's meeting. Everyone answers the same question out loud, one at a time, in under a minute.
+- Ask about ${topic}.
 - Ask something personal but comfortable, that helps teammates get to know each other. Nothing about politics, religion, money, health or appearance.
 - Use plain, warm words that read well for people whose first language isn't English.
 - Make it a plain question: no multiple choice, no lists, no scales.

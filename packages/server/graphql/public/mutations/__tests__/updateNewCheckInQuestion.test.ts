@@ -59,7 +59,8 @@ const buildContext = (
         teamId: 'team1',
         facilitatorStageId,
         phases: [phase]
-      })
+      }),
+      clear: () => {}
     },
     completedMeetingsByTeamId: {load: async () => pastMeetings},
     activeMeetingsByTeamId: {load: async () => []}

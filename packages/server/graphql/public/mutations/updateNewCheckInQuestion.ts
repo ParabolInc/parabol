@@ -7,7 +7,6 @@ import getKysely from '../../../postgres/getKysely'
 import {getCheckInRoundId} from '../../../utils/checkInRound'
 import {
   getCheckInCardIdForQuestion,
-  getQuestionText,
   isSameCheckInQuestion,
   toStoredCheckInQuestion
 } from '../../../utils/dealCheckInCard'
@@ -28,10 +27,6 @@ const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = 
   const pg = getKysely()
   const operationId = dataLoader.share()
   const subOptions = {mutatorId, operationId}
-  const meeting = await dataLoader.get('newMeetings').load(meetingId)
-  if (!meeting) throw new GraphQLError('Meeting not found', {extensions: {code: 'NOT_FOUND'}})
-  const {endedAt, facilitatorStageId, phases, teamId} = meeting
-  if (endedAt) throw new GraphQLError('Meeting has already ended', {extensions: {code: 'CONFLICT'}})
   if (generate && (checkInQuestion || kind)) {
     throw new GraphQLError('Generate a question, type one or deal a card, but only one', {
       extensions: {code: 'BAD_USER_INPUT'}
@@ -42,21 +37,47 @@ const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = 
       extensions: {code: 'NOT_IMPLEMENTED'}
     })
   }
-  const checkInPhase = getPhase(phases, 'checkin')
-  if (restartRound && !checkInPhase.stages.some(({id}) => id === facilitatorStageId)) {
-    throw new GraphQLError(
-      'The meeting has moved past the Icebreaker, so its round can’t start over',
-      {
-        extensions: {code: 'CONFLICT'}
-      }
-    )
+  const loadCheckIn = async () => {
+    const meeting = await dataLoader.get('newMeetings').load(meetingId)
+    if (!meeting) throw new GraphQLError('Meeting not found', {extensions: {code: 'NOT_FOUND'}})
+    if (meeting.endedAt) {
+      throw new GraphQLError('Meeting has already ended', {extensions: {code: 'CONFLICT'}})
+    }
+    const checkInPhase = getPhase(meeting.phases, 'checkin')
+    if (restartRound && !checkInPhase.stages.some(({id}) => id === meeting.facilitatorStageId)) {
+      throw new GraphQLError(
+        'The meeting has moved past the Icebreaker, so its round can’t start over',
+        {extensions: {code: 'CONFLICT'}}
+      )
+    }
+    return {meeting, checkInPhase}
   }
-
-  const replacedQuestion = checkInPhase.checkInQuestion
+  const {meeting: meetingBeforeWriting, checkInPhase: checkInPhaseBeforeWriting} =
+    await loadCheckIn()
+  const {teamId} = meetingBeforeWriting
   // AI writes before anything changes, so a failed attempt leaves the Icebreaker as it was
   const generatedQuestion = generate
-    ? await generateCheckInQuestionForTeam(teamId, getQuestionText(replacedQuestion), dataLoader)
+    ? await generateCheckInQuestionForTeam(teamId, checkInPhaseBeforeWriting, dataLoader)
     : null
+  const dealtCard =
+    checkInQuestion || generatedQuestion
+      ? null
+      : await dealCheckInCardForTeam(
+          teamId,
+          dataLoader,
+          [kind ?? 'question'],
+          [
+            ...(checkInPhaseBeforeWriting.skippedCheckInCardIds ?? []),
+            ...(checkInPhaseBeforeWriting.checkInCardId
+              ? [checkInPhaseBeforeWriting.checkInCardId]
+              : [])
+          ]
+        )
+  // people join and the facilitator moves on while AI writes, so the meeting is read again before it's written
+  dataLoader.get('newMeetings').clear(meetingId)
+  const {meeting, checkInPhase} = await loadCheckIn()
+  const {facilitatorStageId, phases} = meeting
+  const replacedQuestion = checkInPhase.checkInQuestion
 
   // RESOLUTION
   const {checkInCardId, skippedCheckInCardIds = [], stages} = checkInPhase
@@ -76,15 +97,6 @@ const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = 
     })
     startStage_(firstStage)
   }
-  const dealtCard =
-    checkInQuestion || generatedQuestion
-      ? null
-      : await dealCheckInCardForTeam(
-          teamId,
-          dataLoader,
-          [kind ?? 'question'],
-          checkInCardId ? [...skippedCheckInCardIds, checkInCardId] : skippedCheckInCardIds
-        )
   checkInPhase.checkInQuestion =
     checkInQuestion ||
     toStoredCheckInQuestion(

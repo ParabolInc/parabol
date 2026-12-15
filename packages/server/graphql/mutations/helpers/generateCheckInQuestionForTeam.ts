@@ -1,5 +1,10 @@
 import {GraphQLError} from 'graphql'
-import {getCheckInCard, getCheckInHistory} from '../../../utils/dealCheckInCard'
+import type {CheckInPhase} from '../../../postgres/types/NewMeetingPhase'
+import {
+  getAnsweredCheckInQuestions,
+  getCheckInCard,
+  getQuestionText
+} from '../../../utils/dealCheckInCard'
 import OpenAIServerManager from '../../../utils/OpenAIServerManager'
 import type {DataLoaderWorker} from '../../graphql'
 import canAccessAI from './canAccessAI'
@@ -9,7 +14,7 @@ const MAX_ASKED_QUESTIONS = 40
 
 export const generateCheckInQuestionForTeam = async (
   teamId: string,
-  currentQuestionText: string,
+  checkInPhase: CheckInPhase,
   dataLoader: DataLoaderWorker
 ) => {
   if (!process.env.OPEN_AI_API_KEY) {
@@ -31,14 +36,14 @@ export const generateCheckInQuestionForTeam = async (
     dataLoader.get('completedMeetingsByTeamId').load(teamId),
     dataLoader.get('activeMeetingsByTeamId').load(teamId)
   ])
-  const {lastPlayedAt} = getCheckInHistory([...completedMeetings, ...activeMeetings])
-  const askedQuestions = [...lastPlayedAt.entries()]
-    .sort(([, playedAt], [, otherPlayedAt]) => otherPlayedAt - playedAt)
-    .slice(0, MAX_ASKED_QUESTIONS)
-    .flatMap(([cardId]) => getCheckInCard(cardId)?.text ?? [])
+  const answeredQuestions = getAnsweredCheckInQuestions([...completedMeetings, ...activeMeetings])
+  const skippedQuestions = (checkInPhase.skippedCheckInCardIds ?? []).flatMap(
+    (cardId) => getCheckInCard(cardId)?.text ?? []
+  )
   const question = await new OpenAIServerManager().generateCheckInQuestion([
-    currentQuestionText,
-    ...askedQuestions
+    getQuestionText(checkInPhase.checkInQuestion),
+    ...skippedQuestions,
+    ...answeredQuestions.slice(0, MAX_ASKED_QUESTIONS)
   ])
   if (!question) {
     throw new GraphQLError('AI couldn’t write a question just now. Try again, or deal one', {

@@ -1,4 +1,5 @@
 import {useState} from 'react'
+import {Threshold} from '../../../../types/constEnums'
 import {Button} from '../../../../ui/Button/Button'
 import {AutoAwesome} from '../../../../ui/icons'
 import type {CheckInTurn} from './CheckInTurn'
@@ -6,12 +7,10 @@ import type {IcebreakerAIAccess} from './IcebreakerAIAccess'
 import IcebreakerSwapConfirm from './IcebreakerSwapConfirm'
 import IcebreakerUpgradeDialog from './IcebreakerUpgradeDialog'
 
-const STARTER_AI_MEETINGS = 3
-
 const describeAIMeetingsLeft = (meetingsLeft: number | null) => {
   if (meetingsLeft === null || meetingsLeft <= 0) return null
   if (meetingsLeft === 1) return 'Last AI meeting on Starter'
-  return `${meetingsLeft} of ${STARTER_AI_MEETINGS} AI meetings left on Starter`
+  return `${meetingsLeft} of ${Threshold.MAX_QUAL_AI_MEETINGS} AI meetings left on Starter`
 }
 
 interface Props {
@@ -20,7 +19,7 @@ interface Props {
   firstTurn: CheckInTurn
   viewerId: string
   isGenerating: boolean
-  onGenerate: () => void
+  onGenerate: (onUpgradeRequired: () => void) => void
 }
 
 const IcebreakerGenerateButton = (props: Props) => {
@@ -28,15 +27,15 @@ const IcebreakerGenerateButton = (props: Props) => {
   const [isUpgradeOpen, setIsUpgradeOpen] = useState(false)
   const {orgId, starterAIMeetingsLeft} = aiAccess
   const isOutOfAIMeetings = starterAIMeetingsLeft === 0
+  const openUpgrade = () => setIsUpgradeOpen(true)
+  const generate = () => onGenerate(openUpgrade)
   const needsConfirm = answeredTurns.length > 0 && !isOutOfAIMeetings
   const generateButton = (
     <Button
       variant='flat'
       size='sm'
       disabled={isGenerating}
-      onClick={
-        isOutOfAIMeetings ? () => setIsUpgradeOpen(true) : needsConfirm ? undefined : onGenerate
-      }
+      onClick={isOutOfAIMeetings ? openUpgrade : needsConfirm ? undefined : generate}
       className='gap-1 text-accent'
     >
       <AutoAwesome className='text-sm' />
@@ -52,7 +51,7 @@ const IcebreakerGenerateButton = (props: Props) => {
           answeredTurns={answeredTurns}
           firstTurn={firstTurn}
           viewerId={viewerId}
-          onConfirm={onGenerate}
+          onConfirm={generate}
         >
           {generateButton}
         </IcebreakerSwapConfirm>

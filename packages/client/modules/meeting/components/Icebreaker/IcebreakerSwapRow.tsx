@@ -59,7 +59,9 @@ const IcebreakerSwapRow = ({meetingId, swapKinds, aiAccess, firstTurn, turns, vi
           firstTurn={firstTurn}
           viewerId={viewerId}
           isGenerating={pendingChoice === 'generate'}
-          onGenerate={() => swapQuestion('generate', answeredTurns.length)}
+          onGenerate={(onUpgradeRequired) =>
+            swapQuestion('generate', answeredTurns.length, onUpgradeRequired)
+          }
         />
       )}
       <p className='m-0 w-full text-fg-muted text-xs'>

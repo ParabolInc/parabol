@@ -95,6 +95,23 @@ export const getCheckInHistory = (teamMeetings: readonly TeamMeeting[]) => {
   }
 }
 
+// every question the team answered, newest first, whether a card, typed or written by AI
+export const getAnsweredCheckInQuestions = (teamMeetings: readonly TeamMeeting[]) => {
+  const questionsByKey = new Map<string, string>()
+  const newestFirst = [...teamMeetings].sort(
+    (meeting, otherMeeting) =>
+      new Date(otherMeeting.createdAt).getTime() - new Date(meeting.createdAt).getTime()
+  )
+  for (const {phases} of newestFirst) {
+    const checkInPhase = phases.find(isCheckInPhase)
+    if (!checkInPhase || !hasIcebreakerEnded(phases, checkInPhase)) continue
+    const questionKey = toQuestionKey(checkInPhase.checkInQuestion)
+    if (!questionKey || questionsByKey.has(questionKey)) continue
+    questionsByKey.set(questionKey, getQuestionText(checkInPhase.checkInQuestion))
+  }
+  return [...questionsByKey.values()]
+}
+
 interface DealOptions {
   kinds: readonly CheckInCardKind[]
   lastPlayedAt: ReadonlyMap<string, number>

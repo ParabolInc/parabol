@@ -5,7 +5,12 @@ import type {
   ReflectPhase
 } from '../../postgres/types/NewMeetingPhase'
 import type {CheckInCard} from '../checkInDeck'
-import {dealCheckInCard, getCheckInHistory, toStoredCheckInQuestion} from '../dealCheckInCard'
+import {
+  dealCheckInCard,
+  getAnsweredCheckInQuestions,
+  getCheckInHistory,
+  toStoredCheckInQuestion
+} from '../dealCheckInCard'
 
 const deck: CheckInCard[] = [
   {id: 'q1', kind: 'question', text: 'First question?'},
@@ -177,4 +182,22 @@ test('a card counts as played only once the Icebreaker ended', () => {
     ])
   ])
   expect([...lastPlayedAt.keys()]).toEqual(['q003', 'q004'])
+})
+
+test('answered questions include typed and AI-written ones, newest first, each once', () => {
+  const answeredQuestions = getAnsweredCheckInQuestions([
+    meeting(1000, [
+      checkInPhase({checkInQuestion: toStoredCheckInQuestion('What did you cook last weekend?')})
+    ]),
+    meeting(3000, [
+      checkInPhase({checkInQuestion: toStoredCheckInQuestion('What did you cook last weekend')})
+    ]),
+    meeting(2000, [
+      checkInPhase({checkInQuestion: toStoredCheckInQuestion('Where did you grow up?')})
+    ]),
+    meeting(4000, [
+      checkInPhase({checkInQuestion: toStoredCheckInQuestion('Not answered yet?')}, [stage(false)])
+    ])
+  ])
+  expect(answeredQuestions).toEqual(['What did you cook last weekend', 'Where did you grow up?'])
 })
