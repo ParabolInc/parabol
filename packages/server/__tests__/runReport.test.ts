@@ -851,6 +851,23 @@ describe('meetings', () => {
     ).toEqual([1])
   })
 
+  test('a team met on the day a meeting ended, even one that started before the period', async () => {
+    const cygnusOnly: Partial<ReportSpec> = {
+      measures: ['TEAMS_THAT_MET'],
+      filters: [{dimension: 'TEAM', values: [CYGNUS]}]
+    }
+    const setCygnusRetroEnd = (endedAt: Date) =>
+      pg.updateTable('NewMeeting').set({endedAt}).where('id', '=', 'cygnusRetro').execute()
+    expect(valuesOf(await report(cygnusOnly))).toEqual([0])
+    await setCygnusRetroEnd(daysAgo(1))
+    try {
+      expect(valuesOf(await report(cygnusOnly))).toEqual([1])
+      expect(valuesOf(await report({...cygnusOnly, ...overDays}))).toEqual([0, 0, 0, 0, 0, 1, 0])
+    } finally {
+      await setCygnusRetroEnd(new Date(daysAgo(10).getTime() + ms('1h')))
+    }
+  })
+
   test('the latest meeting of a type, or of any type, counts only meetings 2 or more people joined, whatever the period', async () => {
     const dataLoader = getNewDataLoader('runReportTest')
     try {
