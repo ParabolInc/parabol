@@ -5,6 +5,18 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 This CHANGELOG follows conventions [outlined here](http://keepachangelog.com/).
 
+## [16.23.0](https://github.com/ParabolInc/parabol/compare/v16.22.0...v16.23.0) (2026-12-15)
+
+
+### Added
+
+* **notifications:** choose which meetings and notifications History shows for a team or org ([#14688](https://github.com/ParabolInc/parabol/issues/14688)) ([fd5c3d1](https://github.com/ParabolInc/parabol/commit/fd5c3d16b455fdd4c47b60f07f9c04047c702f24))
+* **notifications:** let History pick which meetings and notifications a team or org shows ([#14687](https://github.com/ParabolInc/parabol/issues/14687)) ([0020004](https://github.com/ParabolInc/parabol/commit/00200046ebb57a290e15a22f0771ae2dbae620f2))
+* **support:** add images to a support reply ([#14691](https://github.com/ParabolInc/parabol/issues/14691)) ([d638710](https://github.com/ParabolInc/parabol/commit/d638710cbb4ce69842defca888d1c573a19bd9ae))
+* **support:** attach files and start a conversation with attachments ([#14692](https://github.com/ParabolInc/parabol/issues/14692)) ([661f63d](https://github.com/ParabolInc/parabol/commit/661f63ddde4ddbc7d5409dfd36f061e637130b13))
+* **support:** server side of images and files in support conversations ([#14689](https://github.com/ParabolInc/parabol/issues/14689)) ([42686d1](https://github.com/ParabolInc/parabol/commit/42686d1787c1b6ab5673f05f21b56bf9ac0177d1))
+* **support:** show images and files in support conversations ([#14690](https://github.com/ParabolInc/parabol/issues/14690)) ([fbd9f9b](https://github.com/ParabolInc/parabol/commit/fbd9f9b845c2f918912e82da946afe7a5edd48f0))
+
 ## [16.22.0](https://github.com/ParabolInc/parabol/compare/v16.21.0...v16.22.0) (2026-12-15)
 
 
