@@ -7,14 +7,23 @@ interface DemoPosition {
   step: number
 }
 
+interface PlaybackOptions {
+  restartKey: string
+  showKey?: string
+  showPhaseKey?: DemoPhaseKey
+  isCovered?: boolean
+}
+
 const lastStepOf = (phase: DemoPhase | undefined) =>
   Math.max((phase?.stepDurations.length ?? 1) - 1, 0)
 
 // Plays each phase's steps in turn and stops at the end of the last phase. Clicking a phase plays
 // from its start. Under reduced motion nothing plays: each phase shows its finished step. The
 // position follows the phase's key, so a phase toggled in or out leaves the one playing in place.
-// While something covers the demo it holds its step, and carries on once uncovered
-const useDemoPlayback = (phases: readonly DemoPhase[], restartKey: string, isCovered = false) => {
+// A new restartKey plays from the first phase. A new showKey pauses at the start of showPhaseKey,
+// so a new template shows what it changes. While something covers the demo it holds its step
+const useDemoPlayback = (phases: readonly DemoPhase[], options: PlaybackOptions) => {
+  const {restartKey, showKey, showPhaseKey, isCovered = false} = options
   const isReducedMotion = !!useReducedMotion()
   const startOf = (phase: DemoPhase | undefined): DemoPosition => ({
     phaseKey: phase?.key,
@@ -22,11 +31,15 @@ const useDemoPlayback = (phases: readonly DemoPhase[], restartKey: string, isCov
   })
   const [position, setPosition] = useState(() => startOf(phases[0]))
   const [isPlaying, setIsPlaying] = useState(!isReducedMotion)
-  const [playedKey, setPlayedKey] = useState(restartKey)
-  if (playedKey !== restartKey) {
-    setPlayedKey(restartKey)
-    setPosition(startOf(phases[0]))
-    setIsPlaying(!isReducedMotion)
+  const [playedKeys, setPlayedKeys] = useState({restartKey, showKey})
+  if (playedKeys.restartKey !== restartKey || playedKeys.showKey !== showKey) {
+    const shownPhase =
+      playedKeys.restartKey === restartKey
+        ? phases.find(({key}) => key === showPhaseKey)
+        : undefined
+    setPlayedKeys({restartKey, showKey})
+    setPosition(startOf(shownPhase ?? phases[0]))
+    setIsPlaying(!shownPhase && !isReducedMotion)
   }
   const shownIndex = phases.findIndex(({key}) => key === position.phaseKey)
   const phaseIndex = Math.max(shownIndex, 0)

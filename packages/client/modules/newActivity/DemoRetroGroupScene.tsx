@@ -1,6 +1,12 @@
-import {LayoutGroup, motion} from 'motion/react'
-import {type DemoRetroColumn, getDemoRetroCards} from './demoRetroColumns'
+import {LayoutGroup} from 'motion/react'
+import DemoCarriedCard from './DemoCarriedCard'
+import DemoCursor from './DemoCursor'
+import DemoGroupColumn from './DemoGroupColumn'
+import DemoReflectionGroup from './DemoReflectionGroup'
+import DemoVoteMeta from './DemoVoteMeta'
+import {type DemoRetroColumn, getDemoRetroColumnCards} from './demoRetroColumns'
 import {DEMO_RETRO} from './demoSampleData'
+import RetroColumnRow from './RetroColumnRow'
 
 interface Props {
   columns: readonly DemoRetroColumn[]
@@ -8,70 +14,100 @@ interface Props {
   step: number
 }
 
-const VOTED_GROUPS_BY_STEP = [0, 0, 1, 0, 2, 0, 0]
+const DRAGGED_ID = 'demo-dragged-card'
+const VOTES_PER_PERSON = 5
+const TEAM_SIZE = 5
 
+// Group: the cursor takes a teammate's card (0), lifts it (1), carries it over another (2) and
+// drops it (3); the pair becomes a group (4) and gets its name (5). Vote: my votes land a step at
+// a time while teammates vote too
 const DemoRetroGroupScene = ({columns, isVoting, step}: Props) => {
-  const teamCards = getDemoRetroCards(columns)
-  const firstColor = columns[0]?.color ?? ''
-  const dragged = {id: 'theirs', text: DEMO_RETRO.theirs, color: firstColor}
-  const target = teamCards[1] ?? teamCards[0]
-  const isGrouped = isVoting || step >= 2
-  const topicTitle = isVoting || step >= 3 ? DEMO_RETRO.topic : ''
-  const groups = [
-    {
-      id: 'topic',
-      title: isGrouped ? topicTitle : null,
-      cards: [target, ...(isGrouped ? [dragged] : [])]
-    },
-    {id: 'mine', title: null, cards: [{id: 'mine', text: DEMO_RETRO.mine, color: firstColor}]},
-    ...teamCards
-      .filter((card) => card !== target)
-      .map((card) => ({id: card.id, title: null, cards: [card]})),
-    ...(isGrouped ? [] : [{id: 'dragged', title: null, cards: [dragged]}])
-  ]
-  const voteCountOf = (groupIdx: number) =>
-    isVoting
-      ? VOTED_GROUPS_BY_STEP.slice(0, step + 1).filter((votedIdx) => votedIdx === groupIdx).length
-      : 0
+  const columnCards = getDemoRetroColumnCards(columns)
+  const targetColumnIdx = Math.min(1, columns.length - 1)
+  const target = columnCards[targetColumnIdx]?.find(({id}) => id !== 'mine')
+  const dragged = {id: 'theirs', text: DEMO_RETRO.theirs, color: columns[0]?.color ?? ''}
+  const stage = isVoting ? 5 : step
+  const lastCards = columnCards.at(-1) ?? []
+  const voteOrder = [target?.id, target?.id, 'mine', target?.id, lastCards.at(-1)?.id]
+  const myVotes = isVoting ? voteOrder.slice(0, Math.min(step, voteOrder.length)) : []
+  const canAddVote = myVotes.length < VOTES_PER_PERSON
+  const votesOn = (groupId: string) =>
+    isVoting ? myVotes.filter((votedId) => votedId === groupId).length : undefined
+  const targetGroup = (card: (typeof columnCards)[number][number]) => {
+    if (stage >= 4) {
+      return (
+        <DemoReflectionGroup
+          key={card.id}
+          cards={[dragged, card]}
+          title={stage >= 5 ? DEMO_RETRO.topic : null}
+          voteCount={votesOn(card.id)}
+          canAddVote={canAddVote}
+          frontLayoutId={DRAGGED_ID}
+        />
+      )
+    }
+    return (
+      <DemoReflectionGroup
+        key={card.id}
+        cards={[card]}
+        isDropTarget={stage === 2}
+        hovering={
+          stage >= 2 && (
+            <DemoCarriedCard
+              layoutId={DRAGGED_ID}
+              text={dragged.text}
+              color={dragged.color}
+              position={stage === 2 ? 'top-6 left-5' : 'top-0 left-0'}
+              variant={stage === 2 ? 'dragging' : 'card'}
+            />
+          )
+        }
+      />
+    )
+  }
   return (
     <LayoutGroup>
-      <div className='grid h-full grid-cols-3 content-start items-start gap-3 p-5'>
-        {groups.map((group, groupIdx) => (
-          <motion.div
-            key={group.id}
-            layout
-            className='flex flex-col gap-1.5 rounded-xl border border-hairline bg-surface-card p-2.5 shadow-sm'
-          >
-            {group.title !== null && (
-              <span className='min-h-5 font-semibold text-sm'>{group.title}</span>
-            )}
-            {group.cards.map(
-              (card) =>
-                card && (
-                  <motion.div
-                    key={card.id}
-                    layoutId={`demo-card-${card.id}`}
-                    className='rounded-md border-l-4 bg-surface-well px-2 py-1.5 text-xs'
-                    style={{borderLeftColor: card.color}}
-                  >
-                    {card.text}
-                  </motion.div>
-                )
-            )}
-            {isVoting && (
-              <span className='flex h-2.5 gap-1'>
-                {Array.from({length: voteCountOf(groupIdx)}, (_, idx) => (
-                  <motion.span
-                    key={idx}
-                    initial={{scale: 0}}
-                    animate={{scale: 1}}
-                    className='size-2.5 rounded-full bg-grape-500'
+      <div className='flex h-full flex-col'>
+        {isVoting && (
+          <DemoVoteMeta
+            myVotes={VOTES_PER_PERSON - myVotes.length}
+            teamVotes={VOTES_PER_PERSON * TEAM_SIZE - myVotes.length - 2 * step}
+          />
+        )}
+        <div className='min-h-0 flex-1 overflow-x-auto p-4'>
+          <RetroColumnRow>
+            {columns.map((column, columnIdx) => (
+              <DemoGroupColumn
+                key={column.id}
+                color={column.color}
+                question={column.question}
+                canAdd={!isVoting}
+              >
+                {(columnCards[columnIdx] ?? []).map((card) =>
+                  card.id === target?.id ? (
+                    targetGroup(card)
+                  ) : (
+                    <DemoReflectionGroup
+                      key={card.id}
+                      cards={[card]}
+                      voteCount={votesOn(card.id)}
+                      canAddVote={canAddVote}
+                    />
+                  )
+                )}
+                {columnIdx === 0 && stage <= 1 && (
+                  <DemoReflectionGroup
+                    key={dragged.id}
+                    cards={[dragged]}
+                    frontLayoutId={DRAGGED_ID}
+                    frontVariant={stage === 1 ? 'dragging' : 'card'}
+                    frontAccessory={<DemoCursor className='top-3 left-28' />}
                   />
-                ))}
-              </span>
-            )}
-          </motion.div>
-        ))}
+                )}
+              </DemoGroupColumn>
+            ))}
+          </RetroColumnRow>
+        </div>
       </div>
     </LayoutGroup>
   )

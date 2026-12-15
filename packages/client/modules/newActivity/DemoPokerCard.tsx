@@ -1,3 +1,4 @@
+import type {CSSProperties} from 'react'
 import PassSVG from '../../../../static/images/icons/no_entry.svg'
 import logoMarkWhite from '../../styles/theme/images/brand/mark-white.svg'
 import {PokerCards} from '../../types/constEnums'
@@ -7,38 +8,32 @@ import getPokerCardBackground from '../../utils/getPokerCardBackground'
 interface Props {
   label: string
   color: string
-  isFaceDown?: boolean
-  className?: string
+  style?: CSSProperties
 }
 
-// production's card face without the deck's physics: its color, a corner value at each end and the mark
-const DemoPokerCard = ({label, color, isFaceDown, className}: Props) => {
+const cornerClassName =
+  'absolute font-semibold text-[20px] text-white [text-shadow:0px_1px_1px_rgba(0,0,0,0.05)]'
+
+const DemoPokerCard = ({label, color, style}: Props) => {
   const cornerValue =
     label === PokerCards.PASS_CARD ? (
-      <img className='block size-3.5' src={PassSVG} alt='Pass' />
+      <img className='mt-1 block size-[18px]' src={PassSVG} alt='' />
     ) : (
       label
     )
   return (
     <div
-      className={cn(
-        'relative flex h-20 w-14 shrink-0 select-none items-center justify-center rounded-md shadow-sm',
-        isFaceDown && 'bg-slate-600',
-        className
-      )}
-      style={isFaceDown ? undefined : {background: getPokerCardBackground(color)}}
+      className='absolute flex h-[175px] w-[125px] select-none justify-center rounded-md transition-transform duration-300 ease-[cubic-bezier(0,0,.2,1)] motion-reduce:transition-none'
+      style={{background: getPokerCardBackground(color), ...style}}
     >
-      {!isFaceDown && (
-        <>
-          <span className='absolute top-0.5 left-1.5 font-semibold text-sm text-white [text-shadow:0px_1px_1px_rgba(0,0,0,0.05)]'>
-            {cornerValue}
-          </span>
-          <span className='absolute right-1.5 bottom-0.5 font-semibold text-sm text-white [text-shadow:0px_1px_1px_rgba(0,0,0,0.05)]'>
-            {cornerValue}
-          </span>
-        </>
-      )}
-      <img className='w-7 opacity-50' src={logoMarkWhite} alt='' draggable={false} />
+      <span className={cn(cornerClassName, 'top-1 left-2')}>{cornerValue}</span>
+      <span className={cn(cornerClassName, 'right-2 bottom-1')}>{cornerValue}</span>
+      <img
+        className='min-w-[64px] max-w-[96px] opacity-50'
+        src={logoMarkWhite}
+        alt=''
+        draggable={false}
+      />
     </div>
   )
 }

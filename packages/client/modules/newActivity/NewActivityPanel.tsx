@@ -33,15 +33,17 @@ interface Props {
   chosenTeamId: string | null | undefined
   onChooseTeam: (teamId: string) => void
   onBrowseAll: () => void
-  onEditTemplate: (templateId: string, isCopy: boolean) => void
-  // the template browser or editor, shown in place of the demo from xl and of everything below it
-  takeover: ReactNode
+  onEditTemplate: (templateId: string) => void
+  // each lies over the demo from xl, and replaces everything below it. The editor also hides the
+  // template column, since nothing there applies while a template is edited
+  editor: ReactNode
+  browser: ReactNode
   isWide: boolean
 }
 
 const NewActivityPanel = (props: Props) => {
   const {type, templatesRef, teamsRef, pickedTemplateId, onPickTemplate, chosenTeamId} = props
-  const {takeover, isWide} = props
+  const {editor, browser, isWide} = props
   const templates = useFragment(
     graphql`
       fragment NewActivityPanel_templates on MeetingTemplate @relay(plural: true) {
@@ -176,15 +178,17 @@ const NewActivityPanel = (props: Props) => {
               templateRef={pickedTemplate ?? null}
               teamRef={runningTeam ?? null}
               onEditTemplate={actions.editPickedTemplate}
-              cover={takeover}
+              cover={editor || browser}
             />
           }
           templateSection={templateSection}
           settingsSection={settingsSection}
           startBar={startBar}
+          isAsideHidden={!!editor}
         />
       ) : (
-        (takeover ?? (
+        editor ||
+        browser || (
           <NarrowActivityLayout
             title={name}
             line={line}
@@ -192,7 +196,7 @@ const NewActivityPanel = (props: Props) => {
             settingsSection={settingsSection}
             startBar={startBar}
           />
-        ))
+        )
       )}
       {actions.isCopyOpen && pickedTemplate && (
         <TeamPickerModal

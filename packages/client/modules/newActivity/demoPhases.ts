@@ -1,4 +1,5 @@
 import type {MeetingTypeEnum} from '../../__generated__/ActivityDetailsQuery.graphql'
+import type {SetMeetingSettingsMutation$variables} from '../../__generated__/SetMeetingSettingsMutation.graphql'
 
 export type DemoPhaseKey =
   | 'checkin'
@@ -22,6 +23,15 @@ export interface DemoPhase {
   description: string
   // how long each step of the phase's animation holds, in ms
   stepDurations: readonly number[]
+}
+
+// the setting that turns each optional phase off, as its switch beside the demo does
+export const OPTIONAL_PHASE_OFF: Partial<
+  Record<DemoPhaseKey, Omit<SetMeetingSettingsMutation$variables, 'settingsId'>>
+> = {
+  checkin: {checkinEnabled: false},
+  teamHealthCheck: {teamHealthEnabled: false},
+  reviewTasks: {reviewPastTasksEnabled: false}
 }
 
 const ICEBREAKER = {
@@ -51,13 +61,13 @@ const RETRO_PHASES: Record<string, Omit<DemoPhase, 'description'> & {description
     key: 'group',
     label: 'Group',
     description: 'Sort cards into topics',
-    stepDurations: [600, 350, 950, 650, 1000]
+    stepDurations: [700, 450, 1100, 700, 900, 1400]
   },
   vote: {
     key: 'vote',
     label: 'Vote',
     description: 'Pick what to talk about',
-    stepDurations: [450, 320, 320, 320, 320, 320, 1000]
+    stepDurations: [600, 500, 500, 500, 500, 500, 1200]
   },
   discuss: {
     key: 'discuss',
@@ -73,13 +83,13 @@ const POKER_PHASES: Record<string, DemoPhase> = {
     key: 'scope',
     label: 'Scope',
     description: 'Pull in issues from Jira, GitHub, Linear and more',
-    stepDurations: [400, 350, 350, 350, 900]
+    stepDurations: [600, 450, 450, 450, 1200]
   },
   ESTIMATE: {
     key: 'estimate',
     label: 'Estimate',
     description: 'Vote in secret, reveal together, agree on a score',
-    stepDurations: [500, 350, 350, 350, 450, 700, 1200]
+    stepDurations: [700, 700, 450, 450, 800, 1300, 1300]
   }
 }
 
@@ -95,7 +105,7 @@ const CHECKIN_PHASES: Record<string, DemoPhase> = {
     key: 'agenda',
     label: 'Team Agenda',
     description: 'Work through each item, add tasks',
-    stepDurations: [700, 1400, 400, 700, 1000]
+    stepDurations: [700, 1900, 700, 800, 1200]
   }
 }
 
@@ -105,7 +115,7 @@ const STANDUP_PHASES: DemoPhase[] = [
     label: 'Responses',
     description:
       'Everyone answers on their own time, and anyone can reply in a thread under an update',
-    stepDurations: [600, 1600, 400, 700, 900, 1400, 1100]
+    stepDurations: [900, 1000, 1000, 1700, 1300]
   }
 ]
 
@@ -114,13 +124,13 @@ const TEAM_HEALTH_PHASES: DemoPhase[] = [
     key: 'respond',
     label: 'Respond',
     description: 'Rate one question per category from 1 to 5, anonymously',
-    stepDurations: [600, 500, 400, 600, 900]
+    stepDurations: [700, 700, 1800, 700, 1000]
   },
   {
     key: 'results',
     label: 'Results',
     description: 'Scores by category once 3 people answer',
-    stepDurations: [300, 1300, 1000]
+    stepDurations: [1100, 1600]
   }
 ]
 

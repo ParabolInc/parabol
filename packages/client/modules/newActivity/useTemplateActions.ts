@@ -15,13 +15,13 @@ const useTemplateActions = (
   pickedTemplate: EditableTemplate | undefined,
   runningTeam: {readonly id: string; readonly tier: string} | undefined,
   onPickTemplate: (templateId: string) => void,
-  onEditTemplate: (templateId: string, isCopy: boolean) => void
+  onEditTemplate: (templateId: string) => void
 ) => {
   const [isCopyOpen, setIsCopyOpen] = useState(false)
   const [createTemplate] = useCreateTemplate()
-  const openInEditor = (templateId: string, isCopy: boolean) => {
+  const openInEditor = (templateId: string) => {
     onPickTemplate(templateId)
-    onEditTemplate(templateId, isCopy)
+    onEditTemplate(templateId)
   }
   const runningTeamId = runningTeam?.id
   const canAct = !!runningTeamId && type !== 'action'
@@ -29,20 +29,18 @@ const useTemplateActions = (
   const editPickedTemplate =
     canAct && pickedTemplate
       ? () => {
-          if (pickedTemplate.viewerLowestScope === 'TEAM') onEditTemplate(pickedTemplate.id, false)
+          if (pickedTemplate.viewerLowestScope === 'TEAM') onEditTemplate(pickedTemplate.id)
           else setIsCopyOpen(true)
         }
       : undefined
   const newTemplate =
-    canCreate && runningTeamId
-      ? () => createTemplate(type, runningTeamId, (templateId) => openInEditor(templateId, false))
-      : undefined
+    canCreate && runningTeamId ? () => createTemplate(type, runningTeamId, openInEditor) : undefined
   return {
     editPickedTemplate,
     newTemplate,
     isCopyOpen,
     closeCopy: () => setIsCopyOpen(false),
-    openCopyInEditor: (templateId: string) => openInEditor(templateId, true)
+    openCopyInEditor: openInEditor
   }
 }
 

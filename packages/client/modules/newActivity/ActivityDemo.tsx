@@ -6,11 +6,12 @@ import type {ActivityDemo_template$key} from '../../__generated__/ActivityDemo_t
 import type {MeetingTypeEnum} from '../../__generated__/ActivityDetailsQuery.graphql'
 import {Button} from '../../ui/Button/Button'
 import {Edit} from '../../ui/icons'
+import ActivityFrame from './ActivityFrame'
 import DemoBoard from './DemoBoard'
 import DemoPhaseStrip from './DemoPhaseStrip'
 import {getDemoPhases} from './demoPhases'
-import {MEETING_TYPE_INFO} from './meetingTypeInfo'
 import useDemoPlayback from './useDemoPlayback'
+import useRemoveDemoPhase from './useRemoveDemoPhase'
 
 interface Props {
   type: MeetingTypeEnum
@@ -44,73 +45,86 @@ const ActivityDemo = (props: Props) => {
     graphql`
       fragment ActivityDemo_team on Team {
         retroSettings: meetingSettings(meetingType: retrospective) {
+          id
           phaseTypes
           ... on RetrospectiveMeetingSettings {
             disableAnonymity
           }
         }
         pokerSettings: meetingSettings(meetingType: poker) {
+          id
           phaseTypes
         }
         actionSettings: meetingSettings(meetingType: action) {
+          id
           phaseTypes
         }
       }
     `,
     teamRef
   )
-  const settingsPhaseTypes =
+  const settings =
     type === 'retrospective'
-      ? team?.retroSettings.phaseTypes
+      ? team?.retroSettings
       : type === 'poker'
-        ? team?.pokerSettings.phaseTypes
+        ? team?.pokerSettings
         : type === 'action'
-          ? team?.actionSettings.phaseTypes
+          ? team?.actionSettings
           : undefined
   const isAnonymous = !team?.retroSettings.disableAnonymity
   const phases = getDemoPhases(
     type,
-    settingsPhaseTypes ?? DEFAULT_PHASE_TYPES[type] ?? [],
+    settings?.phaseTypes ?? DEFAULT_PHASE_TYPES[type] ?? [],
     isAnonymous
   )
-  const playback = useDemoPlayback(phases, `${type}:${template?.id}`, !!cover)
-  const {phaseIndex, step} = playback
+  const playback = useDemoPlayback(phases, {
+    restartKey: type,
+    showKey: template?.id,
+    showPhaseKey: type === 'retrospective' ? 'reflect' : undefined,
+    isCovered: !!cover
+  })
+  const removePhase = useRemoveDemoPhase(settings?.id)
   return (
-    <div className='relative flex min-h-0 flex-1 flex-col gap-4 p-6'>
-      <div className='flex min-h-9 shrink-0 items-baseline gap-3'>
-        <h2 className='m-0 font-semibold text-xl leading-7'>{MEETING_TYPE_INFO[type].name}</h2>
-        {type !== 'action' && template && (
-          <span className='min-w-0 truncate text-fg-secondary text-sm'>{template.name}</span>
-        )}
-        {onEditTemplate && (
-          <Button
-            variant='outline'
-            size='md'
-            onClick={onEditTemplate}
-            className='ml-auto gap-1.5 self-center'
-          >
+    <ActivityFrame
+      type={type}
+      templateName={
+        type !== 'action' &&
+        template && (
+          <span className='min-w-0 truncate text-fg-secondary text-xl leading-7'>
+            {template.name}
+          </span>
+        )
+      }
+      actions={
+        onEditTemplate && (
+          <Button variant='outline' size='md' onClick={onEditTemplate} className='gap-1.5'>
             <Edit className='text-base' />
             Edit template
           </Button>
-        )}
-      </div>
-      <div className='relative min-h-0 flex-1 overflow-hidden rounded-xl border border-hairline bg-surface-well'>
-        <DemoBoard templateRef={template ?? null} phase={phases[phaseIndex]} step={step} />
-      </div>
-      <DemoPhaseStrip
-        type={type}
-        phases={phases}
-        phaseIndex={phaseIndex}
-        step={step}
-        isPlaying={playback.isPlaying}
-        isReducedMotion={playback.isReducedMotion}
-        onSelectPhase={playback.selectPhase}
-        onTogglePlaying={playback.togglePlaying}
-      />
-      {cover && (
-        <div className='absolute inset-0 flex min-h-0 flex-col bg-surface-card'>{cover}</div>
-      )}
-    </div>
+        )
+      }
+      board={
+        <DemoBoard
+          templateRef={template ?? null}
+          phase={phases[playback.phaseIndex]}
+          step={playback.step}
+        />
+      }
+      footer={
+        <DemoPhaseStrip
+          type={type}
+          phases={phases}
+          phaseIndex={playback.phaseIndex}
+          step={playback.step}
+          isPlaying={playback.isPlaying}
+          isReducedMotion={playback.isReducedMotion}
+          onSelectPhase={playback.selectPhase}
+          onTogglePlaying={playback.togglePlaying}
+          onRemovePhase={removePhase}
+        />
+      }
+      cover={cover}
+    />
   )
 }
 

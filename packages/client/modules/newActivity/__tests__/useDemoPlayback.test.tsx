@@ -19,30 +19,26 @@ const reflect = phase('reflect', [100, 100])
 const group = phase('group', [100, 100, 100])
 const checkin = phase('checkin', [100])
 
+type PlaybackOptions = Parameters<typeof useDemoPlayback>[1]
+
 interface ProbeProps {
   phases: DemoPhase[]
-  restartKey: string
-  isCovered: boolean
+  options: PlaybackOptions
   latest: {current: Playback | null}
 }
 
-const PlaybackProbe = ({phases, restartKey, isCovered, latest}: ProbeProps) => {
-  latest.current = useDemoPlayback(phases, restartKey, isCovered)
+const PlaybackProbe = ({phases, options, latest}: ProbeProps) => {
+  latest.current = useDemoPlayback(phases, options)
   return null
 }
 
 let mountedRoot: Root | null = null
 const latest: {current: Playback | null} = {current: null}
-const render = (phases: DemoPhase[], restartKey = 'retro', isCovered = false) => {
+const render = (phases: DemoPhase[], options: Partial<PlaybackOptions> = {}) => {
   act(() => {
     if (!mountedRoot) mountedRoot = createRoot(document.createElement('div'))
     mountedRoot.render(
-      <PlaybackProbe
-        phases={phases}
-        restartKey={restartKey}
-        isCovered={isCovered}
-        latest={latest}
-      />
+      <PlaybackProbe phases={phases} options={{restartKey: 'retro', ...options}} latest={latest} />
     )
   })
 }
@@ -105,10 +101,30 @@ test('a phase toggled in before the playing one leaves that one playing', () => 
   expect(positionOf()).toEqual([2, 0, true])
 })
 
-test('another template or meeting type plays from the start', () => {
-  render([reflect, group])
+test('another meeting type plays from the start', () => {
+  render([reflect, group], {showKey: 'startStop', showPhaseKey: 'reflect'})
   advance(200)
-  render([reflect, group], 'poker')
+  render([reflect, group], {restartKey: 'poker', showKey: 'fibonacci'})
+  expect(positionOf()).toEqual([0, 0, true])
+})
+
+test('another template pauses at the start of the phase that shows it', () => {
+  render([checkin, reflect, group], {showKey: 'startStop', showPhaseKey: 'reflect'})
+  advance(300)
+  expect(positionOf()).toEqual([2, 0, true])
+  render([checkin, reflect, group], {showKey: 'gladSad', showPhaseKey: 'reflect'})
+  expect(positionOf()).toEqual([1, 0, false])
+  advance(1000)
+  expect(positionOf()).toEqual([1, 0, false])
+  act(() => latest.current?.togglePlaying())
+  advance(100)
+  expect(positionOf()).toEqual([1, 1, true])
+})
+
+test('another template with no phase to show plays from the start', () => {
+  render([reflect, group], {showKey: 'fibonacci'})
+  advance(200)
+  render([reflect, group], {showKey: 'tShirt'})
   expect(positionOf()).toEqual([0, 0, true])
 })
 
@@ -127,10 +143,10 @@ test('under reduced motion nothing plays and each phase shows its finished step'
 test('covering the demo holds its step, and uncovering it plays on', () => {
   render([reflect, group])
   advance(100)
-  render([reflect, group], 'retro', true)
+  render([reflect, group], {isCovered: true})
   advance(1000)
   expect(positionOf()).toEqual([0, 1, true])
-  render([reflect, group], 'retro', false)
+  render([reflect, group], {isCovered: false})
   advance(100)
   expect(positionOf()).toEqual([1, 0, true])
 })

@@ -9,6 +9,7 @@ import {positionAfter} from '../../shared/sortOrder'
 import {Threshold} from '../../types/constEnums'
 import {Add} from '../../ui/icons'
 import RetroBoardColumn from './RetroBoardColumn'
+import RetroColumnRow from './RetroColumnRow'
 
 interface Props {
   templateId: string
@@ -50,33 +51,30 @@ const RetroBoardEditor = (props: Props) => {
     )
   }
   return (
-    <div className='flex flex-col gap-3'>
-      <p className='m-0 text-fg-secondary text-sm'>
-        Name each column and the question people answer in it. Use + to add a column.
-      </p>
-      <div className='flex min-h-96 gap-3'>
-        {prompts.map((prompt) => (
-          <RetroBoardColumn
-            key={prompt.id}
-            promptRef={prompt}
-            prompts={prompts}
-            canRemove={prompts.length > 1}
-          />
-        ))}
-        {prompts.length < Threshold.MAX_REFLECTION_PROMPTS && (
+    <RetroColumnRow>
+      {prompts.map((prompt) => (
+        <RetroBoardColumn
+          key={prompt.id}
+          promptRef={prompt}
+          prompts={prompts}
+          canRemove={prompts.length > 1}
+        />
+      ))}
+      {prompts.length < Threshold.MAX_REFLECTION_PROMPTS && (
+        <div className='flex w-24 shrink-0 flex-col gap-2'>
           <button
             type='button'
             onClick={addColumn}
             disabled={submitting}
-            className='flex w-24 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-hairline-strong border-dashed bg-transparent font-semibold text-fg-secondary text-xs hover:bg-surface-hover disabled:opacity-50'
+            className='flex max-h-150 flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-hairline-strong border-dashed bg-transparent font-semibold text-fg-secondary text-xs hover:bg-surface-hover disabled:opacity-50'
           >
             <Add className='text-xl' />
             Column
           </button>
-        )}
-      </div>
-      {error && <StyledError>{error.message}</StyledError>}
-    </div>
+          {error && <StyledError>{error.message}</StyledError>}
+        </div>
+      )}
+    </RetroColumnRow>
   )
 }
 

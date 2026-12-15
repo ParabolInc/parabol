@@ -32,12 +32,7 @@ const TemplateSection = (props: Props) => {
   return (
     <>
       {pickedTemplate && <TemplatePicture templateRef={pickedTemplate} />}
-      {type === 'action' ? (
-        <p className='m-0 text-fg-secondary text-sm leading-6'>
-          Team Check-in runs the same way every week: an icebreaker, Solo Updates and the Team
-          Agenda.
-        </p>
-      ) : (
+      {type !== 'action' && (
         <TemplateGroups
           type={type}
           templatesRef={templates}

@@ -1,50 +1,51 @@
-import {motion} from 'motion/react'
 import useTypedText from '../../hooks/useTypedText'
-import {cn} from '../../ui/cn'
 import DemoAvatar from './DemoAvatar'
-import {DEMO_AGENDA_ITEMS, DEMO_AGENDA_NOTE, DEMO_PEOPLE} from './demoSampleData'
+import DemoDiscussionDrawer from './DemoDiscussionDrawer'
+import DemoThread from './DemoThread'
+import DemoThreadComposer from './DemoThreadComposer'
+import {DEMO_AGENDA_COMMENT, DEMO_AGENDA_TASK, DEMO_AGENDA_TOPIC} from './demoAgendaSampleData'
 
 interface Props {
   step: number
 }
 
+const TYPING_STEP = 1
+const COMMENT_STEP = 2
+const TASK_STEP = 3
+
 const DemoAgendaScene = ({step}: Props) => {
-  const [note] = useTypedText(step >= 1 ? DEMO_AGENDA_NOTE : '', {initialText: ''})
+  const [typedComment] = useTypedText(step >= TYPING_STEP ? DEMO_AGENDA_COMMENT.text : '', {
+    initialText: ''
+  })
+  const {content, owner} = DEMO_AGENDA_TOPIC
+  const isCommentShown = step >= COMMENT_STEP
+  const isTaskShown = step >= TASK_STEP
   return (
-    <div className='flex h-full gap-4 p-6'>
-      <ul className='m-0 flex w-56 shrink-0 list-none flex-col gap-1.5 p-0'>
-        {DEMO_AGENDA_ITEMS.map((item, idx) => (
-          <li
-            key={item}
-            className={cn(
-              'flex items-center gap-2 rounded-lg border border-hairline bg-surface-card px-3 py-2 text-sm',
-              idx === 0 && 'border-jade-600 font-semibold'
-            )}
-          >
-            <DemoAvatar person={DEMO_PEOPLE[idx + 1]!} className='size-6 text-[9px]' />
-            {item}
-          </li>
-        ))}
-      </ul>
-      <div className='flex min-w-0 flex-1 flex-col gap-3 rounded-xl border border-hairline bg-surface-card p-4 shadow-sm'>
-        <span className='font-semibold'>{DEMO_AGENDA_ITEMS[0]}</span>
-        {step >= 1 && (
-          <div className='flex items-start gap-2 text-sm'>
-            <DemoAvatar person={DEMO_PEOPLE[0]} className='size-6 text-[9px]' />
-            <span className='min-h-5 flex-1'>{note}</span>
+    <div className='flex h-full'>
+      <div className='flex min-w-0 flex-1 flex-col items-center justify-center px-4'>
+        <div className='mx-auto flex items-center'>
+          <DemoAvatar person={owner} className='size-16 text-2xl' />
+          <div className='ml-4 text-left font-semibold text-[24px] text-fg-primary leading-[1.25]'>
+            {content}
           </div>
-        )}
-        {step >= 3 && (
-          <motion.div
-            initial={{opacity: 0, y: 8}}
-            animate={{opacity: 1, y: 0}}
-            className='flex w-72 flex-col gap-1 rounded-lg border border-hairline bg-surface-card p-3 shadow-sm'
-          >
-            <span className='text-sm'>Move the weekly deploy to Tuesday</span>
-            <span className='text-fg-secondary text-xs'>Task · {DEMO_PEOPLE[3].name}</span>
-          </motion.div>
-        )}
+        </div>
+        <div className='mt-4 mb-0 text-[13px] text-fg-primary vote-phase:text-[15px] leading-normal'>
+          {owner.name}, what do you need?
+        </div>
       </div>
+      <DemoDiscussionDrawer
+        tabs={['Discussion', 'Transcription']}
+        commentCount={isCommentShown ? 1 : 0}
+        taskCount={isTaskShown ? 1 : 0}
+      >
+        <DemoThread
+          comment={DEMO_AGENDA_COMMENT}
+          task={DEMO_AGENDA_TASK}
+          isCommentShown={isCommentShown}
+          isTaskShown={isTaskShown}
+        />
+        <DemoThreadComposer draft={step === TYPING_STEP ? typedComment : ''} />
+      </DemoDiscussionDrawer>
     </div>
   )
 }

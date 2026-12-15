@@ -57,12 +57,8 @@ export const DEMO_AGENDA_ITEMS = [
   'Team offsite dates'
 ]
 
-export const DEMO_AGENDA_NOTE = 'Let’s move the weekly deploy to Tuesday morning.'
-
 export const DEMO_HEALTH_QUESTIONS = [
   {category: 'Psychological Safety', question: 'It is safe to take a risk on this team.'},
   {category: 'Dependability', question: 'Everyone on this team pulls their weight.'},
   {category: 'Structure & Clarity', question: 'Our goals are clear to everyone on the team.'}
 ]
-
-export const DEMO_HEALTH_SCORES = [4.2, 3.6, 3.9, 4.4, 3.1]

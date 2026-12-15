@@ -1,68 +1,92 @@
-import {AnimatePresence, motion} from 'motion/react'
+import {motion} from 'motion/react'
 import useTypedText from '../../hooks/useTypedText'
-import {type DemoRetroColumn, getDemoRetroCards} from './demoRetroColumns'
+import DemoReflectChits from './DemoReflectChits'
+import DemoReflectionCard from './DemoReflectionCard'
+import DemoReflectionEditor from './DemoReflectionEditor'
+import type {DemoRetroColumn} from './demoRetroColumns'
 import {DEMO_RETRO} from './demoSampleData'
+import RetroColumnRow from './RetroColumnRow'
+import RetroReflectColumn from './RetroReflectColumn'
 
 interface Props {
   columns: readonly DemoRetroColumn[]
   step: number
 }
 
+// [submitted, still being written] teammates' reflections in each column, step by step
+const CHITS_BY_STEP: (readonly [number, number])[][] = [
+  [
+    [0, 0],
+    [0, 1],
+    [0, 0],
+    [0, 0]
+  ],
+  [
+    [0, 0],
+    [0, 1],
+    [0, 1],
+    [0, 0]
+  ],
+  [
+    [0, 1],
+    [0, 1],
+    [0, 1],
+    [0, 0]
+  ],
+  [
+    [1, 0],
+    [1, 1],
+    [0, 1],
+    [0, 1]
+  ],
+  [
+    [1, 1],
+    [2, 0],
+    [1, 0],
+    [0, 1]
+  ],
+  [
+    [2, 0],
+    [2, 1],
+    [1, 1],
+    [1, 0]
+  ]
+]
+
 const DemoRetroReflectScene = ({columns, step}: Props) => {
-  const [typed] = useTypedText(step === 1 ? DEMO_RETRO.mine : '', {initialText: ''})
-  const teamCards = getDemoRetroCards(columns)
+  const isTyping = step === 1
+  const [typed] = useTypedText(isTyping ? DEMO_RETRO.mine : '', {initialText: ''})
+  const chits = CHITS_BY_STEP[Math.min(step, CHITS_BY_STEP.length - 1)]!
   return (
-    <div className='flex h-full gap-3 p-4'>
-      {columns.map((column, idx) => {
-        const isFirst = idx === 0
-        const cards = [
-          ...(isFirst && step >= 2 ? [{id: 'mine', text: DEMO_RETRO.mine}] : []),
-          ...(step >= 3 ? [teamCards[idx]!] : [])
-        ]
-        return (
-          <div
-            key={column.id}
-            className='flex min-w-0 flex-1 flex-col gap-2 rounded-xl bg-grape-500/10 p-3'
-          >
-            <span className='flex items-center gap-1.5 font-semibold text-sm'>
-              <span
-                className='size-2 shrink-0 rounded-full'
-                style={{backgroundColor: column.color}}
-              />
-              <span className='truncate'>{column.question}</span>
-            </span>
-            {column.description && (
-              <span className='line-clamp-2 text-fg-secondary text-xs italic'>
-                {column.description}
-              </span>
-            )}
-            <div className='min-h-9 rounded-md border border-hairline bg-surface-card px-2.5 py-2 text-fg-muted text-xs'>
-              {isFirst && step === 1 ? (
-                <span className='text-fg-primary'>{typed}</span>
-              ) : (
-                'Share your thoughts'
-              )}
-            </div>
-            <AnimatePresence initial={false}>
-              {cards.map((card) => (
-                <motion.div
-                  key={card.id}
-                  initial={{opacity: 0, y: -12}}
-                  animate={{opacity: 1, y: 0}}
-                  className='rounded-md border border-hairline bg-surface-card px-2.5 py-2 text-sm shadow-sm'
-                >
-                  {card.text}
-                </motion.div>
-              ))}
-            </AnimatePresence>
-            {step >= 4 && (
-              <span className='mt-auto text-fg-secondary text-xs'>
-                {cards.length} team member {cards.length === 1 ? 'reflection' : 'reflections'}
-              </span>
-            )}
-          </div>
-        )
-      })}
+    <div className='h-full overflow-x-auto p-4'>
+      <RetroColumnRow>
+        {columns.map((column, columnIdx) => {
+          const isFirst = columnIdx === 0
+          const [count, writingCount] = chits[columnIdx % chits.length]!
+          return (
+            <RetroReflectColumn
+              key={column.id}
+              color={column.color}
+              title={column.question}
+              description={column.description}
+            >
+              <DemoReflectionEditor typed={typed} isTyping={isFirst && isTyping} />
+              <div className='flex-1'>
+                {isFirst && step >= 2 && (
+                  <motion.div
+                    initial={{opacity: 0, y: -24}}
+                    animate={{opacity: 1, y: 0}}
+                    transition={{duration: 0.5}}
+                  >
+                    <DemoReflectionCard text={DEMO_RETRO.mine} />
+                  </motion.div>
+                )}
+              </div>
+              <DemoReflectChits count={count} writingCount={writingCount} />
+            </RetroReflectColumn>
+          )
+        })}
+      </RetroColumnRow>
     </div>
   )
 }

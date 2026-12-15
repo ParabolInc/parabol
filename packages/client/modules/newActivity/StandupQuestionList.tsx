@@ -49,10 +49,6 @@ const StandupQuestionList = (props: Props) => {
   }
   return (
     <div className='flex flex-col gap-5'>
-      <p className='m-0 text-fg-secondary text-sm'>
-        Each question’s description sits in its answer box, the way people see it when they write
-        their update.
-      </p>
       {prompts.map((prompt) => (
         <StandupQuestionRow
           key={prompt.id}

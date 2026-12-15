@@ -58,15 +58,16 @@ const NewActivityPage = (props: Props) => {
   const [browseType, setBrowseType] = useState<MeetingTypeEnum | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [isSearchFocused, setIsSearchFocused] = useState(false)
-  const [editing, setEditing] = useState<{templateId: string; isCopy: boolean} | null>(null)
+  const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null)
   // a template being created shows once the server confirms it, with every field the page reads
   const templates = availableTemplates.edges.map(({node}) => node).filter(({id}) => !isTempId(id))
   const searchableCount = templates.filter((template) => template.type !== 'action').length
   const isBrowsing = browseType !== null || searchQuery.trim().length > 0
   // on a phone the browser and the editor take the whole screen
-  const isTakeover = isBrowsing || editing !== null
+  const isTakeover = isBrowsing || editingTemplateId !== null
+  const closeEditor = () => setEditingTemplateId(null)
   const closeBrowser = () => {
-    setEditing(null)
+    closeEditor()
     setBrowseType(null)
     setSearchQuery('')
     setIsSearchFocused(false)
@@ -78,17 +79,17 @@ const NewActivityPage = (props: Props) => {
   }
   const searchPlaceholder = `Search all ${searchableCount} templates`
 
-  const takeover = editing ? (
+  const editor = editingTemplateId && (
     <TemplateEditorRoot
-      templateId={editing.templateId}
-      isCopy={editing.isCopy}
-      onDone={() => setEditing(null)}
+      templateId={editingTemplateId}
+      onDone={closeEditor}
       onDeleted={() => {
         setPicks((prev) => ({...prev, [type]: undefined}))
-        setEditing(null)
+        closeEditor()
       }}
     />
-  ) : isBrowsing ? (
+  )
+  const browser = isBrowsing && (
     <TemplateBrowser
       type={browseType ?? type}
       templatesRef={templates}
@@ -100,14 +101,14 @@ const NewActivityPage = (props: Props) => {
       onPickTemplate={pickTemplate}
       onClose={closeBrowser}
     />
-  ) : null
+  )
 
   return (
     <div className='flex h-dvh flex-col bg-surface-card text-fg-primary'>
       <NewActivityHeader
         query={searchQuery}
         onQueryChange={(query) => {
-          setEditing(null)
+          closeEditor()
           setSearchQuery(query)
         }}
         onOpenSearch={() => {
@@ -116,6 +117,7 @@ const NewActivityPage = (props: Props) => {
         }}
         onCloseSearch={closeBrowser}
         searchPlaceholder={searchPlaceholder}
+        onBack={editingTemplateId ? closeEditor : undefined}
         className={cn(isTakeover && 'hidden md:flex')}
       />
       <div className='flex min-h-0 flex-1'>
@@ -136,8 +138,9 @@ const NewActivityPage = (props: Props) => {
           chosenTeamId={chosenTeamId}
           onChooseTeam={setChosenTeamId}
           onBrowseAll={() => setBrowseType(type)}
-          onEditTemplate={(templateId, isCopy) => setEditing({templateId, isCopy})}
-          takeover={takeover}
+          onEditTemplate={setEditingTemplateId}
+          editor={editor}
+          browser={browser}
           isWide={isWide}
         />
       </div>

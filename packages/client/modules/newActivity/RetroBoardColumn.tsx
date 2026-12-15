@@ -11,6 +11,8 @@ import {Close} from '../../ui/icons'
 import EditableTemplateDescription from '../meeting/components/EditableTemplateDescription'
 import EditableTemplatePrompt from '../meeting/components/EditableTemplatePrompt'
 import EditableTemplatePromptColor from '../meeting/components/EditableTemplatePromptColor'
+import DemoReflectionEditor from './DemoReflectionEditor'
+import RetroReflectColumn from './RetroReflectColumn'
 
 interface Props {
   promptRef: RetroBoardColumn_prompt$key
@@ -19,6 +21,7 @@ interface Props {
   canRemove: boolean
 }
 
+// the meeting's column, with its name, question and colour editable in place
 const RetroBoardColumn = (props: Props) => {
   const {promptRef, prompts, canRemove} = props
   const prompt = useFragment(
@@ -27,12 +30,13 @@ const RetroBoardColumn = (props: Props) => {
         id
         question
         description
+        groupColor
         ...EditableTemplatePromptColor_prompt
       }
     `,
     promptRef
   )
-  const {id: promptId, question, description} = prompt
+  const {id: promptId, question, description, groupColor} = prompt
   const [isHover, setIsHover] = useState(false)
   const atmosphere = useAtmosphere()
   const {onError, onCompleted, submitMutation, submitting, error} = useMutationProps({
@@ -45,43 +49,55 @@ const RetroBoardColumn = (props: Props) => {
   }
   return (
     <div
-      className='flex min-w-0 flex-1 flex-col gap-1.5 rounded-xl bg-grape-500/10 p-3'
+      className='flex'
       onMouseEnter={() => setIsHover(true)}
       onMouseLeave={() => setIsHover(false)}
     >
-      <div className='flex items-center gap-2'>
-        <EditableTemplatePromptColor isOwner prompt={prompt} prompts={prompts} />
-        <div className='min-w-0 flex-1 font-semibold'>
-          <EditableTemplatePrompt
+      <RetroReflectColumn
+        color={groupColor}
+        dot={
+          <div className='absolute top-3 left-1 z-2'>
+            <EditableTemplatePromptColor isOwner prompt={prompt} prompts={prompts} />
+          </div>
+        }
+        title={
+          <div className='min-w-0 flex-1 pr-6'>
+            <EditableTemplatePrompt
+              className='text-lg'
+              isOwner
+              promptId={promptId}
+              question={question}
+              isHover={isHover}
+              isEditingDescription={false}
+              prompts={prompts}
+            />
+          </div>
+        }
+        description={
+          <EditableTemplateDescription
+            className='leading-4'
             isOwner
+            description={description}
             promptId={promptId}
-            question={question}
-            isHover={isHover}
-            isEditingDescription={false}
-            prompts={prompts}
+            onEditingChange={() => {}}
           />
-        </div>
-        {canRemove && (
-          <button
-            type='button'
-            aria-label={`Remove the “${question}” column`}
-            onClick={removeColumn}
-            className='flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-fg-muted hover:bg-surface-hover hover:text-fg-secondary'
-          >
-            <Close className='text-base' />
-          </button>
-        )}
-      </div>
-      <EditableTemplateDescription
-        isOwner
-        description={description}
-        promptId={promptId}
-        onEditingChange={() => {}}
-      />
-      <div className='mt-1 flex-1 rounded-md border border-hairline-strong border-dashed p-3 text-fg-muted text-xs'>
-        Reflections go here
-      </div>
-      {error && <StyledError>{error.message}</StyledError>}
+        }
+        action={
+          canRemove && (
+            <button
+              type='button'
+              aria-label={`Remove the “${question}” column`}
+              onClick={removeColumn}
+              className='flex size-7 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-fg-secondary hover:bg-surface-hover'
+            >
+              <Close className='text-base' />
+            </button>
+          )
+        }
+      >
+        <DemoReflectionEditor typed='' isTyping={false} />
+        {error && <StyledError>{error.message}</StyledError>}
+      </RetroReflectColumn>
     </div>
   )
 }

@@ -1,8 +1,9 @@
-import {motion} from 'motion/react'
 import {PokerCards} from '../../types/constEnums'
-import DemoAvatar from './DemoAvatar'
-import DemoPokerCard from './DemoPokerCard'
-import {DEMO_ISSUES, DEMO_PEOPLE} from './demoSampleData'
+import DemoPokerDeck from './DemoPokerDeck'
+import DemoPokerResults from './DemoPokerResults'
+import DemoPokerStoryCard from './DemoPokerStoryCard'
+import DemoPokerVoting from './DemoPokerVoting'
+import {DEMO_POKER_VOTES} from './demoPokerSampleData'
 
 interface Props {
   dimensionName: string
@@ -10,75 +11,57 @@ interface Props {
   step: number
 }
 
-const VOTERS = DEMO_PEOPLE.slice(1, 5)
-// which of the scale's numbered cards each voter plays, and where the team lands
-const VOTE_POSITIONS = [3, 3, 4, 2]
-const FINAL_POSITION = 3
+const REVEAL_STEP = 5
+const FINAL_SCORE_STEP = 6
 
 const DemoPokerEstimateScene = ({dimensionName, scaleValues, step}: Props) => {
   const numberedValues = scaleValues.filter(
     ({label}) => label !== PokerCards.QUESTION_CARD && label !== PokerCards.PASS_CARD
   )
-  const valueAt = (position: number) =>
-    numberedValues[Math.min(position, numberedValues.length - 1)] ?? scaleValues[0]
-  const isRevealed = step >= 5
-  const finalValue = valueAt(FINAL_POSITION)
+  const votes = numberedValues.length
+    ? DEMO_POKER_VOTES.map(({person, numberedValueIdx}) => ({
+        person,
+        value: numberedValues[Math.min(numberedValueIdx, numberedValues.length - 1)]!
+      }))
+    : []
+  const castVotes = votes.slice(0, step)
+  const viewerVote = castVotes[0]
+  const topValue = votes[0]?.value
+  const isRevealed = step >= REVEAL_STEP
   return (
-    <div className='flex h-full flex-col items-center justify-between gap-4 p-6'>
-      <div className='flex w-full max-w-xl flex-col gap-2 rounded-xl border border-hairline bg-surface-card p-4 shadow-sm'>
-        <span className='text-fg-secondary text-xs'>Jira · PAR-412 · Issue 1 of 4</span>
-        <span className='font-semibold text-lg'>{DEMO_ISSUES[0]}</span>
-        <span className='w-max rounded-md bg-tomato-500/15 px-2 py-0.5 font-semibold text-tomato-700 text-xs dark:text-tomato-300'>
-          {dimensionName}
-        </span>
+    <div className='@container relative flex h-full flex-col'>
+      <DemoPokerStoryCard />
+      <div className='flex min-h-0 flex-1 flex-col px-3 pt-3'>
+        <div className='flex h-full flex-col rounded-t-lg bg-surface-well px-2'>
+          <div className='flex items-center px-4 py-2'>
+            <span className='mr-auto font-semibold text-base leading-6'>{dimensionName}</span>
+            <span
+              key={isRevealed ? 'revote' : 'spectate'}
+              className='font-semibold text-sky-500 text-xs leading-5'
+            >
+              {isRevealed ? 'Team Revote' : 'I don’t vote'}
+            </span>
+          </div>
+          {isRevealed && topValue ? (
+            <DemoPokerResults
+              scaleValues={scaleValues}
+              votes={votes}
+              topValue={topValue}
+              isFinalSet={step >= FINAL_SCORE_STEP}
+            />
+          ) : (
+            <DemoPokerVoting
+              voters={castVotes.map(({person}) => person)}
+              memberCount={votes.length}
+            />
+          )}
+        </div>
       </div>
-      <div className='flex items-end gap-5'>
-        {VOTERS.map((person, idx) => {
-          const vote = valueAt(VOTE_POSITIONS[idx] ?? 0)
-          const hasVoted = step > idx
-          return (
-            <div key={person.initials} className='flex flex-col items-center gap-2'>
-              {hasVoted && vote ? (
-                <motion.div
-                  key={isRevealed ? 'face' : 'back'}
-                  initial={{rotateY: 90, opacity: 0}}
-                  animate={{rotateY: 0, opacity: 1}}
-                  transition={{duration: 0.3}}
-                >
-                  <DemoPokerCard label={vote.label} color={vote.color} isFaceDown={!isRevealed} />
-                </motion.div>
-              ) : (
-                <div className='h-20 w-14 rounded-md border border-hairline-strong border-dashed' />
-              )}
-              <DemoAvatar person={person} />
-            </div>
-          )
-        })}
-        {step >= 6 && finalValue ? (
-          <motion.div
-            initial={{opacity: 0, y: 8}}
-            animate={{opacity: 1, y: 0}}
-            className='ml-4 flex flex-col items-center gap-2'
-          >
-            <DemoPokerCard label={finalValue.label} color={finalValue.color} />
-            <span className='flex h-9 items-center font-semibold text-xs'>Final</span>
-          </motion.div>
-        ) : (
-          <div className='ml-4 w-14 shrink-0' />
-        )}
-      </div>
-      <div className='flex gap-1'>
-        {scaleValues.map(({label, color}) => (
-          <DemoPokerCard
-            key={label}
-            label={label}
-            color={color}
-            className={
-              label === valueAt(VOTE_POSITIONS[0] ?? 0)?.label && step >= 1 ? '-translate-y-3' : ''
-            }
-          />
-        ))}
-      </div>
+      <DemoPokerDeck
+        scaleValues={scaleValues}
+        selectedLabel={viewerVote?.value.label}
+        isCollapsed={isRevealed}
+      />
     </div>
   )
 }

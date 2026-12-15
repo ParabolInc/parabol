@@ -1,52 +1,58 @@
-import {cn} from '../../ui/cn'
-import {Search} from '../../ui/icons'
-import {DEMO_ISSUE_QUERY, DEMO_ISSUES} from './demoSampleData'
+import Checkbox from '../../components/Checkbox'
+import {Button} from '../../ui/Button/Button'
+import {Add} from '../../ui/icons'
+import getSelectAllTitle from '../../utils/getSelectAllTitle'
+import DemoPokerScopeSearch from './DemoPokerScopeSearch'
+import DemoPokerScopeTabs from './DemoPokerScopeTabs'
+import {DEMO_ISSUE_KEYS} from './demoPokerSampleData'
+import {DEMO_ISSUES} from './demoSampleData'
 
 interface Props {
   step: number
 }
 
-const DemoPokerScopeScene = ({step}: Props) => (
-  <div className='flex h-full items-center justify-center p-8'>
-    <div className='flex w-full max-w-lg flex-col gap-3 rounded-xl border border-hairline bg-surface-card p-5 shadow-sm'>
-      <div className='flex gap-1.5 text-xs'>
-        {['Jira', 'GitHub', 'Linear', 'Parabol'].map((source, idx) => (
-          <span
-            key={source}
-            className={cn(
-              'rounded-md px-2 py-1',
-              idx === 0 ? 'bg-surface-well font-semibold' : 'text-fg-secondary'
+const DemoPokerScopeScene = ({step}: Props) => {
+  const selectedCount = Math.min(step, DEMO_ISSUES.length)
+  const isAllSelected = selectedCount === DEMO_ISSUES.length
+  const selectAllState = isAllSelected ? true : selectedCount === 0 ? false : null
+  return (
+    <div className='flex h-full flex-col items-center justify-center'>
+      <div className='relative flex h-[70%] w-4/5 max-w-[1040px] flex-col overflow-hidden rounded-lg bg-surface-card shadow-card'>
+        <DemoPokerScopeTabs />
+        <DemoPokerScopeSearch />
+        <div className='flex shrink-0 px-4 py-2'>
+          <Checkbox active={selectAllState} className='cursor-default' />
+          <span className='pb-5 pl-4 font-semibold'>
+            {getSelectAllTitle(
+              DEMO_ISSUES.length - selectedCount,
+              selectedCount,
+              'issue',
+              selectAllState
             )}
-          >
-            {source}
           </span>
+        </div>
+        {DEMO_ISSUES.map((summary, idx) => (
+          <div key={summary} className='flex shrink-0 py-2 pl-4'>
+            <Checkbox active={idx < selectedCount} className='cursor-default' />
+            <span className='flex flex-col pl-4'>
+              {summary}
+              <span className='text-accent text-xs leading-5'>{DEMO_ISSUE_KEYS[idx]}</span>
+            </span>
+          </div>
         ))}
+        <Button
+          asChild
+          variant='raised'
+          className='absolute right-4 bottom-4 min-w-[150px] cursor-default bg-sky-500 px-3 py-[10px] text-white'
+        >
+          <span>
+            <Add className='mr-2' />
+            New Issue
+          </span>
+        </Button>
       </div>
-      <div className='flex h-9 items-center gap-2 rounded-md border border-hairline-field px-3 font-mono text-fg-secondary text-xs'>
-        <Search className='text-base text-fg-muted' />
-        {DEMO_ISSUE_QUERY}
-      </div>
-      <ul className='m-0 flex list-none flex-col gap-1 p-0'>
-        {DEMO_ISSUES.map((issue, idx) => {
-          const isAdded = step > idx
-          return (
-            <li key={issue} className='flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm'>
-              <span
-                className={cn(
-                  'flex size-4 shrink-0 items-center justify-center rounded-sm border border-hairline-strong text-[11px] text-white transition-colors',
-                  isAdded && 'border-tomato-600 bg-tomato-600'
-                )}
-              >
-                {isAdded ? '✓' : ''}
-              </span>
-              <span className='text-fg-muted text-xs'>PAR-{412 + idx}</span>
-              <span className='min-w-0 truncate'>{issue}</span>
-            </li>
-          )
-        })}
-      </ul>
     </div>
-  </div>
-)
+  )
+}
 
 export default DemoPokerScopeScene

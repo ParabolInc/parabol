@@ -1,83 +1,85 @@
-import {motion} from 'motion/react'
 import useTypedText from '../../hooks/useTypedText'
-import DemoAvatar from './DemoAvatar'
-import {DEMO_PEOPLE, DEMO_REPLY, DEMO_STANDUP_ANSWERS} from './demoSampleData'
+import DemoDiscussionDrawer from './DemoDiscussionDrawer'
+import DemoStandupResponse from './DemoStandupResponse'
+import DemoStandupTeamHeader from './DemoStandupTeamHeader'
+import DemoStandupThread from './DemoStandupThread'
+import DemoStandupWaiting from './DemoStandupWaiting'
+import DemoThreadComposer from './DemoThreadComposer'
+import {DEMO_PEOPLE, DEMO_REPLY} from './demoSampleData'
+import {
+  DEMO_STANDUP_COMMENT,
+  DEMO_STANDUP_EARLY_POSTER,
+  DEMO_STANDUP_LATE_POSTER,
+  DEMO_STANDUP_TEMPLATE_NAME
+} from './demoStandupSampleData'
 
 interface Props {
   questions: readonly {question: string; color: string}[]
+  templateName?: string
   step: number
 }
 
-const POSTERS = [DEMO_PEOPLE[1], DEMO_PEOPLE[2], DEMO_PEOPLE[0]]
+const LATE_SHARE_STEP = 1
+const COMMENT_STEP = 2
+const TYPING_STEP = 3
+const REPLY_STEP = 4
 
-const DemoStandupScene = ({questions, step}: Props) => {
-  const [reply] = useTypedText(step >= 5 ? DEMO_REPLY : '', {initialText: ''})
-  const shownQuestions = questions.slice(0, 3)
+const DemoStandupScene = ({questions, templateName, step}: Props) => {
+  const [typedReply] = useTypedText(step >= TYPING_STEP ? DEMO_REPLY : '', {initialText: ''})
+  const comments = [
+    {...DEMO_STANDUP_COMMENT, isShown: step >= COMMENT_STEP},
+    {person: DEMO_PEOPLE[0], text: DEMO_REPLY, isShown: step >= REPLY_STEP}
+  ]
+  const shownComments = comments.filter(({isShown}) => isShown)
   return (
-    <div className='flex h-full gap-4 p-6'>
-      <div className='grid min-w-0 flex-1 grid-cols-2 content-start gap-3'>
-        {POSTERS.map((person, personIdx) => {
-          const isMine = personIdx === 2
-          if (isMine && step < 2) return null
-          return (
-            <motion.div
-              key={person.initials}
-              initial={isMine ? {opacity: 0, y: 8} : false}
-              animate={{opacity: 1, y: 0}}
-              className='flex flex-col gap-2 rounded-xl border border-hairline bg-surface-card p-3 shadow-sm'
-            >
-              <div className='flex items-center gap-2'>
-                <DemoAvatar person={person} className='size-7 text-[10px]' />
-                <span className='font-semibold text-sm'>{person.name}</span>
-              </div>
-              {shownQuestions.map(({question, color}, questionIdx) => (
-                <div key={question} className='flex flex-col'>
-                  <span className='flex items-center gap-1.5 font-semibold text-fg-secondary text-xs'>
-                    <span className='size-1.5 rounded-full' style={{backgroundColor: color}} />
-                    <span className='truncate'>{question}</span>
-                  </span>
-                  <span className='text-sm'>
-                    {DEMO_STANDUP_ANSWERS[personIdx]?.[questionIdx % 3]}
-                  </span>
-                </div>
-              ))}
-              {personIdx === 0 && step >= 3 && (
-                <span className='font-semibold text-aqua-700 text-xs dark:text-aqua-300'>
-                  {step >= 6 ? '2 replies' : '1 reply'}
-                </span>
-              )}
-            </motion.div>
-          )
-        })}
+    <div className='flex h-full'>
+      <div className='@container min-w-0 flex-1 overflow-hidden'>
+        <div className='mx-[7%] my-4 flex flex-col items-center text-center'>
+          <h1 className='m-0 font-normal text-[20px] leading-8'>
+            {templateName ?? DEMO_STANDUP_TEMPLATE_NAME}
+          </h1>
+          <div className='text-[12px] text-fg-muted'>
+            {questions.length > 1
+              ? 'Your responses are visible to the team once you share them'
+              : 'Your response is visible to the team once you share it'}
+          </div>
+        </div>
+        <DemoStandupTeamHeader
+          members={[
+            {person: DEMO_STANDUP_EARLY_POSTER.person, hasShared: true},
+            {person: DEMO_STANDUP_LATE_POSTER.person, hasShared: step >= LATE_SHARE_STEP}
+          ]}
+        />
+        <div className='mx-auto grid w-full max-w-[1240px] @min-[900px]:grid-cols-2 gap-[28px_32px] px-[5%] py-4'>
+          <DemoStandupResponse
+            {...DEMO_STANDUP_EARLY_POSTER}
+            questions={questions}
+            repliers={shownComments.map(({person}) => person)}
+            isSelected
+          />
+          {step >= LATE_SHARE_STEP ? (
+            <DemoStandupResponse
+              {...DEMO_STANDUP_LATE_POSTER}
+              questions={questions}
+              repliers={[]}
+            />
+          ) : (
+            <DemoStandupWaiting person={DEMO_STANDUP_LATE_POSTER.person} />
+          )}
+        </div>
       </div>
-      {step >= 3 ? (
-        <motion.div
-          initial={{opacity: 0, x: 24}}
-          animate={{opacity: 1, x: 0}}
-          className='flex w-64 shrink-0 flex-col gap-3 rounded-xl border border-hairline bg-surface-card p-4 shadow-sm'
-        >
-          <span className='font-semibold text-sm'>Thread on {POSTERS[0]?.name}’s update</span>
-          <span className='rounded-md bg-surface-well px-3 py-2 text-fg-secondary text-xs'>
-            {DEMO_STANDUP_ANSWERS[0]?.[0]}
-          </span>
-          {step >= 4 && (
-            <div className='flex items-start gap-2 text-sm'>
-              <DemoAvatar person={DEMO_PEOPLE[3]} className='size-6 text-[9px]' />
-              Is it the upload proxy again?
-            </div>
-          )}
-          {step >= 5 && (
-            <div className='flex items-start gap-2 text-sm'>
-              <DemoAvatar person={DEMO_PEOPLE[0]} className='size-6 text-[9px]' />
-              <span className='min-h-5 flex-1 rounded-md border border-hairline-field px-2 py-0.5'>
-                {reply}
-              </span>
-            </div>
-          )}
-        </motion.div>
-      ) : (
-        <div className='w-64 shrink-0' />
-      )}
+      <DemoDiscussionDrawer
+        tabs={['Discussion', 'Inspiration', 'Transcription']}
+        commentCount={shownComments.length}
+        taskCount={0}
+      >
+        <DemoStandupThread
+          poster={DEMO_STANDUP_EARLY_POSTER}
+          questions={questions}
+          comments={comments}
+        />
+        <DemoThreadComposer draft={step === TYPING_STEP ? typedReply : ''} />
+      </DemoDiscussionDrawer>
     </div>
   )
 }

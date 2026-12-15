@@ -27,6 +27,7 @@ const DemoBoard = (props: Props) => {
   const template = useFragment(
     graphql`
       fragment DemoBoard_template on MeetingTemplate {
+        name
         ... on PromptTemplate {
           prompts {
             id
@@ -86,11 +87,10 @@ const DemoBoard = (props: Props) => {
       case 'vote':
         return <DemoRetroGroupScene columns={columns} isVoting={phase.key === 'vote'} step={step} />
       case 'discuss':
-        return <DemoRetroDiscussScene step={step} />
+        return <DemoRetroDiscussScene columns={columns} step={step} />
       case 'reviewTasks':
-        return <DemoTaskListScene title='Last retro’s tasks' step={step} />
       case 'soloUpdates':
-        return <DemoTaskListScene title='Solo Updates' step={step} />
+        return <DemoTaskListScene step={step} />
       case 'agenda':
         return <DemoAgendaScene step={step} />
       case 'scope':
@@ -107,6 +107,7 @@ const DemoBoard = (props: Props) => {
         return (
           <DemoStandupScene
             questions={columns.map(({question, color}) => ({question, color}))}
+            templateName={template?.name}
             step={step}
           />
         )
@@ -114,12 +115,7 @@ const DemoBoard = (props: Props) => {
       case 'teamHealthCheck':
         return <DemoHealthRespondScene questions={healthQuestions} step={step} />
       case 'results':
-        return (
-          <DemoHealthResultsScene
-            categories={healthQuestions.slice(0, 5).map(({category}) => category)}
-            step={step}
-          />
-        )
+        return <DemoHealthResultsScene questions={healthQuestions} step={step} />
       default:
         return (
           <div className='flex h-full items-center justify-center text-fg-muted text-sm'>

@@ -13,8 +13,12 @@ export interface DemoRetroCard {
   color: string
 }
 
-export const getDemoRetroCards = (columns: readonly DemoRetroColumn[]): DemoRetroCard[] =>
-  columns.flatMap(({id, color}, idx) => {
-    const text = DEMO_RETRO.cards[idx % DEMO_RETRO.cards.length]!
-    return [{id: `${id}:team`, text, color}]
+// Every column's cards once Group shows everyone's: mine leads the first column, and the
+// teammates' cards are dealt across the columns
+export const getDemoRetroColumnCards = (columns: readonly DemoRetroColumn[]): DemoRetroCard[][] =>
+  columns.map(({id, color}, columnIdx) => {
+    const teamCards = DEMO_RETRO.cards
+      .filter((_, cardIdx) => cardIdx % columns.length === columnIdx)
+      .map((text, cardIdx) => ({id: `${id}:team${cardIdx}`, text, color}))
+    return columnIdx === 0 ? [{id: 'mine', text: DEMO_RETRO.mine, color}, ...teamCards] : teamCards
   })
