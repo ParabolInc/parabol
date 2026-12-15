@@ -662,8 +662,11 @@ export const CHECK_IN_DECK: readonly CheckInCard[] = [
   {
     id: 'q209',
     kind: 'question',
-    text: 'What do your family think you do for work?',
-    legacyTexts: ['What do your parents think you do for work?']
+    text: 'What does your family think you do for work?',
+    legacyTexts: [
+      'What do your family think you do for work?',
+      'What do your parents think you do for work?'
+    ]
   },
   {
     id: 'q210',

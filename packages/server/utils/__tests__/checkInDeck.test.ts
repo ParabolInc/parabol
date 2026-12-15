@@ -78,6 +78,7 @@ test('older wordings from the question list’s history count as plays of their 
     'What’s an adventurous thing you’ve done?': 'q148',
     'What’s a food that always reminds you of childhood?': 'q201',
     'What do your parents think you do for work?': 'q209',
+    'What do your family think you do for work?': 'q209',
     'Which do you prefer, oceans or mountains? Why?': 's16'
   }
   Object.entries(cardIdsByOlderWording).forEach(([olderWording, cardId]) => {
