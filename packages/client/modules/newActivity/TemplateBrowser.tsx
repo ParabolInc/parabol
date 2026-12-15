@@ -28,7 +28,6 @@ interface Props {
   onClose: () => void
 }
 
-// A type's whole list, or with a search, every type's matches
 const TemplateBrowser = (props: Props) => {
   const {type, templatesRef, favoriteIds, query, onQueryChange, onPickTemplate, onClose} = props
   const {isSearchFocused, searchPlaceholder} = props

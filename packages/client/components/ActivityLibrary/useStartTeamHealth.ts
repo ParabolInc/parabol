@@ -11,7 +11,6 @@ import type {SnackAction} from '../Snackbar'
 
 type StartTeamHealthResult = useStartTeamHealthMutation$data['startTeamHealth']
 
-// Starts or schedules Team Health for each of the teams, then reports it from the dashboard
 const useStartTeamHealth = (templateId: string, teamIds: string[], onStarted?: () => void) => {
   const atmosphere = useAtmosphere()
   const navigate = useNavigate()

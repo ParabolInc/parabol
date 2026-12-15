@@ -7,7 +7,6 @@ interface Props {
   step: number
 }
 
-// The top-voted topic gets talked through and leaves with a task
 const DemoRetroDiscussScene = ({step}: Props) => {
   const [comment] = useTypedText(step >= 1 ? DEMO_RETRO.comment : '', {initialText: ''})
   return (

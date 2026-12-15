@@ -5,7 +5,6 @@ interface Props {
   step: number
 }
 
-// Scores by category grow in once enough people have answered
 const DemoHealthResultsScene = ({categories, step}: Props) => (
   <div className='flex h-full items-center justify-center p-8'>
     <div className='flex w-full max-w-md flex-col gap-4 rounded-xl border border-hairline bg-surface-card p-6 shadow-sm'>

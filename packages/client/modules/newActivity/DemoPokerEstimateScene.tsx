@@ -15,7 +15,6 @@ const VOTERS = DEMO_PEOPLE.slice(1, 5)
 const VOTE_POSITIONS = [3, 3, 4, 2]
 const FINAL_POSITION = 3
 
-// Everyone votes face down, the cards flip together, and the team settles on a score
 const DemoPokerEstimateScene = ({dimensionName, scaleValues, step}: Props) => {
   const numberedValues = scaleValues.filter(
     ({label}) => label !== PokerCards.QUESTION_CARD && label !== PokerCards.PASS_CARD

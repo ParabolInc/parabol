@@ -25,7 +25,6 @@ const DEFAULT_PHASE_TYPES: Partial<Record<MeetingTypeEnum, string[]>> = {
   action: ['checkin', 'updates', 'agendaitems']
 }
 
-// An example of the meeting the viewer is about to start, played phase by phase on the picked template
 const ActivityDemo = (props: Props) => {
   const {type, templateRef, teamRef, onEditTemplate} = props
   const template = useFragment(

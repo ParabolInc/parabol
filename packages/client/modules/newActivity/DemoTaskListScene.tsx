@@ -8,7 +8,6 @@ interface Props {
   step: number
 }
 
-// One person walks through their tasks, and the one they finished moves to Done
 const DemoTaskListScene = ({title, step}: Props) => {
   const owner = DEMO_PEOPLE[1]
   const isMoved = step >= 2

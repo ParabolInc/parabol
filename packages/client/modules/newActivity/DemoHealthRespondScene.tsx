@@ -9,7 +9,6 @@ interface Props {
 const RATINGS = [1, 2, 3, 4, 5]
 const PICKED_RATING = 4
 
-// Rating one question per category: the pick lands, then the next category's question slides in
 const DemoHealthRespondScene = ({questions, step}: Props) => {
   const shownIndex = step >= 3 ? 1 : 0
   const shown = questions[Math.min(shownIndex, questions.length - 1)]

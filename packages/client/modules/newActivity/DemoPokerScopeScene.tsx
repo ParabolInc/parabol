@@ -6,7 +6,6 @@ interface Props {
   step: number
 }
 
-// A search pulls in the sprint's issues and each one is added to the meeting
 const DemoPokerScopeScene = ({step}: Props) => (
   <div className='flex h-full items-center justify-center p-8'>
     <div className='flex w-full max-w-lg flex-col gap-3 rounded-xl border border-hairline bg-surface-card p-5 shadow-sm'>

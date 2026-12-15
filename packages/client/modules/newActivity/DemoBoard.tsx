@@ -22,7 +22,6 @@ interface Props {
   step: number
 }
 
-// Picks the scene for the phase and feeds it the template's own columns, dimensions or questions
 const DemoBoard = (props: Props) => {
   const {templateRef, phase, step} = props
   const template = useFragment(

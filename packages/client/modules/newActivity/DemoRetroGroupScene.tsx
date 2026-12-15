@@ -10,7 +10,6 @@ interface Props {
 
 const VOTED_GROUPS_BY_STEP = [0, 0, 1, 0, 2, 0, 0]
 
-// Group: one card is dragged onto another and the pair gets a topic. Vote: dots land on the topics
 const DemoRetroGroupScene = ({columns, isVoting, step}: Props) => {
   const teamCards = getDemoRetroCards(columns)
   const firstColor = columns[0]?.color ?? ''

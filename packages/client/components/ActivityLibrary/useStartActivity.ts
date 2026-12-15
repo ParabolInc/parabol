@@ -25,7 +25,6 @@ type PendingStartArgs = {
   gcalInput?: CreateGcalEventInput
 }
 
-// Starts a retro, poker, standup or check-in for one team, selecting the template for that team first
 const useStartActivity = (
   type: MeetingTypeEnum,
   templateId: string,

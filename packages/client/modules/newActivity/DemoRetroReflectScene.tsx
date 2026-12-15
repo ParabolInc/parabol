@@ -8,7 +8,6 @@ interface Props {
   step: number
 }
 
-// A card is written in the first column and drops into it, then the rest of the team's cards arrive
 const DemoRetroReflectScene = ({columns, step}: Props) => {
   const [typed] = useTypedText(step === 1 ? DEMO_RETRO.mine : '', {initialText: ''})
   const teamCards = getDemoRetroCards(columns)

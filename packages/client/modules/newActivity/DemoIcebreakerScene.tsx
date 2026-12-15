@@ -5,7 +5,6 @@ interface Props {
   step: number
 }
 
-// Each person answers in turn
 const DemoIcebreakerScene = ({step}: Props) => {
   const speakerIndex = Math.min(step, DEMO_PEOPLE.length - 1)
   const speaker = DEMO_PEOPLE[speakerIndex]!

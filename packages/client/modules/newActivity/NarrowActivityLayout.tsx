@@ -8,7 +8,6 @@ interface Props {
   startBar: ReactNode
 }
 
-// below xl there's no room for the demo: the template and the settings share one scrolling column
 const NarrowActivityLayout = (props: Props) => {
   const {title, line, templateSection, settingsSection, startBar} = props
   return (

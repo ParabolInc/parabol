@@ -10,7 +10,6 @@ interface Props {
 
 const POSTERS = [DEMO_PEOPLE[1], DEMO_PEOPLE[2], DEMO_PEOPLE[0]]
 
-// Updates arrive on each person's own time, and a thread opens under one of them
 const DemoStandupScene = ({questions, step}: Props) => {
   const [reply] = useTypedText(step >= 5 ? DEMO_REPLY : '', {initialText: ''})
   const shownQuestions = questions.slice(0, 3)

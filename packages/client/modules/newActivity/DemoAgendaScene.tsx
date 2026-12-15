@@ -8,7 +8,6 @@ interface Props {
   step: number
 }
 
-// The team works down its agenda: someone suggests a fix and it becomes a task
 const DemoAgendaScene = ({step}: Props) => {
   const [note] = useTypedText(step >= 1 ? DEMO_AGENDA_NOTE : '', {initialText: ''})
   return (

@@ -7,7 +7,6 @@ interface Props {
   startBar: ReactNode
 }
 
-// from xl the meeting plays in the middle and a column on the right holds the choices and Start
 const WideActivityLayout = (props: Props) => {
   const {center, templateSection, settingsSection, startBar} = props
   return (

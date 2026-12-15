@@ -16,7 +16,6 @@ interface Props {
   onTogglePlaying: () => void
 }
 
-// The meeting's phases in order with what each does. The playing one fills as it plays
 const DemoPhaseStrip = (props: Props) => {
   const {type, phases, phaseIndex, step, isPlaying, isReducedMotion} = props
   const {onSelectPhase, onTogglePlaying} = props
