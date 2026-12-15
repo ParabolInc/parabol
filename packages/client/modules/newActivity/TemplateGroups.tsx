@@ -2,7 +2,9 @@ import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {MeetingTypeEnum} from '../../__generated__/ActivityDetailsQuery.graphql'
 import type {TemplateGroups_templates$key} from '../../__generated__/TemplateGroups_templates.graphql'
+import {cn} from '../../ui/cn'
 import FEATURED_TEMPLATE_IDS from './featuredTemplateIds'
+import {MEETING_TYPE_INFO} from './meetingTypeInfo'
 import TemplateRow from './TemplateRow'
 import {getTemplateGroups} from './templateSelection'
 
@@ -11,10 +13,11 @@ interface Props {
   templatesRef: TemplateGroups_templates$key
   pickedTemplateId: string | undefined
   onPickTemplate: (templateId: string) => void
+  onBrowseAll: () => void
 }
 
 const TemplateGroups = (props: Props) => {
-  const {type, templatesRef, pickedTemplateId, onPickTemplate} = props
+  const {type, templatesRef, pickedTemplateId, onPickTemplate, onBrowseAll} = props
   const templates = useFragment(
     graphql`
       fragment TemplateGroups_templates on MeetingTemplate @relay(plural: true) {
@@ -30,7 +33,12 @@ const TemplateGroups = (props: Props) => {
     templatesRef
   )
   const featuredIds = FEATURED_TEMPLATE_IDS[type] ?? []
-  const {yours, parabol} = getTemplateGroups(templates, featuredIds, pickedTemplateId)
+  const {yours, parabol, unlistedCount} = getTemplateGroups(
+    templates,
+    featuredIds,
+    pickedTemplateId
+  )
+  const {ink} = MEETING_TYPE_INFO[type]
   const groups = [
     {label: 'Yours', templates: yours},
     {label: 'Parabol', templates: parabol}
@@ -51,6 +59,20 @@ const TemplateGroups = (props: Props) => {
           ))}
         </div>
       ))}
+      {unlistedCount > 0 && (
+        <div className='flex px-1'>
+          <button
+            type='button'
+            onClick={onBrowseAll}
+            className={cn(
+              'min-h-9 cursor-pointer rounded-md border-0 bg-transparent px-1.5 font-semibold text-sm hover:bg-surface-hover',
+              ink
+            )}
+          >
+            All {templates.length} templates
+          </button>
+        </div>
+      )}
     </div>
   )
 }

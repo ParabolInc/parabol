@@ -13,7 +13,12 @@ import NewActivityStartBar from './NewActivityStartBar'
 import TeamHealthStartBar from './TeamHealthStartBar'
 import TemplateGroups from './TemplateGroups'
 import TemplatePicture from './TemplatePicture'
-import {getDefaultTemplate, getRunningTeam, getTemplateTeams} from './templateSelection'
+import {
+  getDefaultTemplate,
+  getHealthTeamIds,
+  getRunningTeam,
+  getTemplateTeams
+} from './templateSelection'
 
 interface Props {
   type: MeetingTypeEnum
@@ -23,6 +28,7 @@ interface Props {
   onPickTemplate: (templateId: string) => void
   chosenTeamId: string | null | undefined
   onChooseTeam: (teamId: string) => void
+  onBrowseAll: () => void
 }
 
 const NewActivityPanel = (props: Props) => {
@@ -91,10 +97,13 @@ const NewActivityPanel = (props: Props) => {
   const templateTeams = getTemplateTeams(teams, pickedTemplate)
   const runningTeam = getRunningTeam(templateTeams, chosenTeam?.id, pickedTemplate)
   // Team Health starts for several teams of one organization at once
-  const [healthTeamIds, setHealthTeamIds] = useState(() => (chosenTeam ? [chosenTeam.id] : []))
+  const [chosenHealthTeamIds, setChosenHealthTeamIds] = useState<string[] | null>(null)
+  const healthTeamIds = getHealthTeamIds(chosenHealthTeamIds, templateTeams, runningTeam?.id)
   const onToggleHealthTeam = (teamId: string) =>
-    setHealthTeamIds((prev) =>
-      prev.includes(teamId) ? prev.filter((id) => id !== teamId) : [...prev, teamId]
+    setChosenHealthTeamIds(
+      healthTeamIds.includes(teamId)
+        ? healthTeamIds.filter((id) => id !== teamId)
+        : [...healthTeamIds, teamId]
     )
 
   return (
@@ -116,6 +125,7 @@ const NewActivityPanel = (props: Props) => {
                 templatesRef={typeTemplates}
                 pickedTemplateId={pickedTemplate?.id}
                 onPickTemplate={onPickTemplate}
+                onBrowseAll={props.onBrowseAll}
               />
             )}
           </section>

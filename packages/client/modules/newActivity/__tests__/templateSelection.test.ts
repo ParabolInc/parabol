@@ -1,5 +1,6 @@
 import {
   getDefaultTemplate,
+  getHealthTeamIds,
   getRunningTeam,
   getTemplateGroups,
   getTemplateTeams
@@ -88,4 +89,16 @@ test('yours shows the five most recently used, and keeps an older pick in view',
   const groups = getTemplateGroups(customTemplates, featuredIds, 'a')
   expect(groups.yours.map(({id}) => id)).toEqual(['f', 'e', 'd', 'c', 'b', 'a'])
   expect(getTemplateGroups(customTemplates, featuredIds, undefined).unlistedCount).toBe(1)
+})
+
+test('Team Health starts for the running team until teams are chosen', () => {
+  expect(getHealthTeamIds(null, [team('t1'), team('t2')], 't2')).toEqual(['t2'])
+  expect(getHealthTeamIds(null, [], undefined)).toEqual([])
+})
+
+test('Team Health keeps only the chosen teams the template allows', () => {
+  const templateTeams = [team('t1'), team('t2')]
+  expect(getHealthTeamIds(['t1', 't3'], templateTeams, 't2')).toEqual(['t1'])
+  expect(getHealthTeamIds(['t3'], templateTeams, 't2')).toEqual(['t2'])
+  expect(getHealthTeamIds([], templateTeams, 't2')).toEqual([])
 })
