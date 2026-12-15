@@ -10,11 +10,11 @@ interface Props {
 const DemoRetroDiscussScene = ({step}: Props) => {
   const [comment] = useTypedText(step >= 1 ? DEMO_RETRO.comment : '', {initialText: ''})
   return (
-    <div className='flex h-full items-center justify-center gap-4 p-6'>
+    <div className='flex h-full items-start justify-center gap-4 p-6'>
       <div className='flex w-60 shrink-0 flex-col gap-1.5 rounded-xl border border-hairline bg-surface-card p-3 shadow-sm'>
         <span className='flex items-center justify-between font-semibold text-sm'>
           {DEMO_RETRO.topic}
-          <span className='font-normal text-fg-secondary text-xs'>3 votes</span>
+          <span className='font-normal text-fg-secondary text-xs'>5 votes</span>
         </span>
         {[DEMO_RETRO.cards[1], DEMO_RETRO.theirs].map((text) => (
           <span key={text} className='rounded-md bg-surface-well px-2 py-1.5 text-xs'>

@@ -50,7 +50,7 @@ const DemoStandupScene = ({questions, step}: Props) => {
           )
         })}
       </div>
-      {step >= 3 && (
+      {step >= 3 ? (
         <motion.div
           initial={{opacity: 0, x: 24}}
           animate={{opacity: 1, x: 0}}
@@ -75,6 +75,8 @@ const DemoStandupScene = ({questions, step}: Props) => {
             </div>
           )}
         </motion.div>
+      ) : (
+        <div className='w-64 shrink-0' />
       )}
     </div>
   )

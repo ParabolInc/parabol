@@ -16,17 +16,18 @@ const DemoRetroGroupScene = ({columns, isVoting, step}: Props) => {
   const dragged = {id: 'theirs', text: DEMO_RETRO.theirs, color: firstColor}
   const target = teamCards[1] ?? teamCards[0]
   const isGrouped = isVoting || step >= 2
+  const topicTitle = isVoting || step >= 3 ? DEMO_RETRO.topic : ''
   const groups = [
     {
       id: 'topic',
-      title: isVoting || step >= 3 ? DEMO_RETRO.topic : '',
+      title: isGrouped ? topicTitle : null,
       cards: [target, ...(isGrouped ? [dragged] : [])]
     },
-    {id: 'mine', title: '', cards: [{id: 'mine', text: DEMO_RETRO.mine, color: firstColor}]},
+    {id: 'mine', title: null, cards: [{id: 'mine', text: DEMO_RETRO.mine, color: firstColor}]},
     ...teamCards
       .filter((card) => card !== target)
-      .map((card) => ({id: card.id, title: '', cards: [card]})),
-    ...(isGrouped ? [] : [{id: 'dragged', title: '', cards: [dragged]}])
+      .map((card) => ({id: card.id, title: null, cards: [card]})),
+    ...(isGrouped ? [] : [{id: 'dragged', title: null, cards: [dragged]}])
   ]
   const voteCountOf = (groupIdx: number) =>
     isVoting
@@ -34,14 +35,16 @@ const DemoRetroGroupScene = ({columns, isVoting, step}: Props) => {
       : 0
   return (
     <LayoutGroup>
-      <div className='grid h-full grid-cols-3 content-center gap-3 p-5'>
+      <div className='grid h-full grid-cols-3 content-start items-start gap-3 p-5'>
         {groups.map((group, groupIdx) => (
           <motion.div
             key={group.id}
             layout
             className='flex flex-col gap-1.5 rounded-xl border border-hairline bg-surface-card p-2.5 shadow-sm'
           >
-            {group.title && <span className='font-semibold text-sm'>{group.title}</span>}
+            {group.title !== null && (
+              <span className='min-h-5 font-semibold text-sm'>{group.title}</span>
+            )}
             {group.cards.map(
               (card) =>
                 card && (
@@ -56,7 +59,7 @@ const DemoRetroGroupScene = ({columns, isVoting, step}: Props) => {
                 )
             )}
             {isVoting && (
-              <span className='flex gap-1'>
+              <span className='flex h-2.5 gap-1'>
                 {Array.from({length: voteCountOf(groupIdx)}, (_, idx) => (
                   <motion.span
                     key={idx}

@@ -54,7 +54,7 @@ const DemoPokerEstimateScene = ({dimensionName, scaleValues, step}: Props) => {
             </div>
           )
         })}
-        {step >= 6 && finalValue && (
+        {step >= 6 && finalValue ? (
           <motion.div
             initial={{opacity: 0, y: 8}}
             animate={{opacity: 1, y: 0}}
@@ -63,6 +63,8 @@ const DemoPokerEstimateScene = ({dimensionName, scaleValues, step}: Props) => {
             <DemoPokerCard label={finalValue.label} color={finalValue.color} />
             <span className='flex h-9 items-center font-semibold text-xs'>Final</span>
           </motion.div>
+        ) : (
+          <div className='ml-4 w-14 shrink-0' />
         )}
       </div>
       <div className='flex gap-1'>
