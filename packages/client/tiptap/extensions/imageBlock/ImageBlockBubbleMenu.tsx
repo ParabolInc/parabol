@@ -16,6 +16,7 @@ import {TooltipContent} from '../../../ui/Tooltip/TooltipContent'
 import {TooltipTrigger} from '../../../ui/Tooltip/TooltipTrigger'
 import {BubbleMenuButton} from './BubbleMenuButton'
 import {downloadImage} from './downloadImage'
+import useBubbleMenuKeyboard from './useBubbleMenuKeyboard'
 
 interface Props {
   editor: Editor
@@ -25,6 +26,7 @@ interface Props {
   isFullWidth: boolean
   isOpen: boolean
   onExpand: () => void
+  isCompact?: boolean
 }
 
 const Divider = () => <div className='mx-1 h-4 w-px bg-hairline' />
@@ -35,8 +37,9 @@ const alignButtons = [
 ]
 
 export const ImageBlockBubbleMenu = (props: Props) => {
-  const {align, width, updateAttributes, isFullWidth, editor, isOpen, onExpand} = props
+  const {align, width, updateAttributes, isFullWidth, editor, isOpen, onExpand, isCompact} = props
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const {menuRef, onKeyDown} = useBubbleMenuKeyboard(editor, isOpen && !!isCompact)
 
   const handleUpload = async (file: File) => {
     editor.storage.fileUpload.onUpload(file, editor, 'image')
@@ -49,6 +52,24 @@ export const ImageBlockBubbleMenu = (props: Props) => {
     e.target.value = ''
   }
 
+  const downloadButton = (
+    <BubbleMenuButton
+      onClick={() => {
+        const src = editor.getAttributes('imageBlock').src
+        if (src) downloadImage(src)
+      }}
+      Icon={DownloadIcon}
+      title='Download'
+    />
+  )
+  const replaceButton = (
+    <BubbleMenuButton
+      onClick={() => fileInputRef.current?.click()}
+      Icon={ImageSearchIcon}
+      title='Replace image'
+    />
+  )
+
   return (
     <Popover.Root open={isOpen}>
       <Popover.Anchor className='pointer-events-none absolute top-0 h-full w-full' />
@@ -59,64 +80,57 @@ export const ImageBlockBubbleMenu = (props: Props) => {
           side='top'
           onOpenAutoFocus={(e) => e.preventDefault()}
           onCloseAutoFocus={(e) => e.preventDefault()}
+          ref={menuRef}
+          {...(isCompact && {role: 'toolbar', 'aria-label': 'Image'})}
+          onKeyDown={onKeyDown}
         >
-          <BubbleMenuButton onClick={onExpand} Icon={OpenInFullIcon} title='Expand · Space' />
+          {!isCompact && (
+            <>
+              <BubbleMenuButton onClick={onExpand} Icon={OpenInFullIcon} title='Expand · Space' />
 
-          <Divider />
+              <Divider />
 
-          {/* Align Controls */}
-          <div className='flex rounded-sm'>
-            {alignButtons.map(({name, Icon}) => (
+              {/* Align Controls */}
+              <div className='flex rounded-sm'>
+                {alignButtons.map(({name, Icon}) => (
+                  <BubbleMenuButton
+                    key={name}
+                    onClick={() => updateAttributes({align: name})}
+                    isActive={align === name}
+                    Icon={Icon}
+                    title={`Align ${name}`}
+                  />
+                ))}
+              </div>
+
+              <Divider />
+
+              {/* Full Width */}
               <BubbleMenuButton
-                key={name}
-                onClick={() => updateAttributes({align: name})}
-                isActive={align === name}
-                Icon={Icon}
-                title={`Align ${name}`}
+                onClick={() => updateAttributes({isFullWidth: !isFullWidth})}
+                isActive={isFullWidth}
+                Icon={AspectRatioIcon}
+                title='Full width'
               />
-            ))}
-          </div>
 
-          <Divider />
+              <Divider />
 
-          {/* Full Width */}
-          <BubbleMenuButton
-            onClick={() => updateAttributes({isFullWidth: !isFullWidth})}
-            isActive={isFullWidth}
-            Icon={AspectRatioIcon}
-            title='Full width'
-          />
+              {/* Dimensions */}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className='flex cursor-default items-center justify-center px-2 font-mono text-fg-muted text-xs'>
+                    {isFullWidth ? '100%' : width ? `${Math.round(width)}px` : 'Auto'}
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>Width</TooltipContent>
+              </Tooltip>
 
-          <Divider />
-
-          {/* Dimensions */}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span className='flex cursor-default items-center justify-center px-2 font-mono text-fg-muted text-xs'>
-                {isFullWidth ? '100%' : width ? `${Math.round(width)}px` : 'Auto'}
-              </span>
-            </TooltipTrigger>
-            <TooltipContent>Width</TooltipContent>
-          </Tooltip>
-
-          <Divider />
-
-          {/* Download */}
-          <BubbleMenuButton
-            onClick={() => {
-              const src = editor.getAttributes('imageBlock').src
-              if (src) downloadImage(src)
-            }}
-            Icon={DownloadIcon}
-            title='Download'
-          />
-
-          {/* Replace */}
-          <BubbleMenuButton
-            onClick={() => fileInputRef.current?.click()}
-            Icon={ImageSearchIcon}
-            title='Replace image'
-          />
+              <Divider />
+            </>
+          )}
+          {!isCompact && downloadButton}
+          {replaceButton}
+          {isCompact && downloadButton}
           <input
             type='file'
             ref={fileInputRef}

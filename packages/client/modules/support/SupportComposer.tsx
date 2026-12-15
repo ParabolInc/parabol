@@ -1,24 +1,76 @@
+import {useEffect} from 'react'
 import SendCommentButton from '../../components/SendCommentButton'
+import useEventCallback from '../../hooks/useEventCallback'
 import useIsEditing from '../../hooks/useIsEditing'
+import type {CommentAttachmentsConfig} from '../../tiptap/extensions/attachments/getCommentAttachmentExtensions'
+import {getPendingAttachmentInserts} from '../../tiptap/extensions/attachments/uploadCommentAttachmentFiles'
+import getSupportAttachmentHint from './getSupportAttachmentHint'
+import removeFileUploadNodes from './removeFileUploadNodes'
+import SupportAddImageButton from './SupportAddImageButton'
 import SupportComposerField from './SupportComposerField'
+import SupportComposerHint from './SupportComposerHint'
+import useComposerAttachmentState from './useComposerAttachmentState'
+import useLockWhileInserting from './useLockWhileInserting'
 import useSupportComposerEditor from './useSupportComposerEditor'
+import useSupportComposerQueue, {
+  type SupportComposerQueueOptions,
+  type SupportSendTarget
+} from './useSupportComposerQueue'
 
 interface Props {
   placeholder: string
   isSubmitting: boolean
-  onSend: (content: string, clearEditor: () => void) => void
+  onSend: (
+    content: string,
+    clearEditor: () => void,
+    sendTarget: SupportSendTarget | undefined
+  ) => void
   onTypingChange?: (isTyping: boolean) => void
+  attachments?: CommentAttachmentsConfig
+  showImageButton?: boolean
+  sendQueue?: SupportComposerQueueOptions
+  onSendWaitingChange?: (isWaiting: boolean) => void
+  onAttachmentCountChange?: (count: number) => void
 }
 
-const SupportComposer = ({placeholder, isSubmitting, onSend, onTypingChange}: Props) => {
-  const send = () => {
-    if (!editor || editor.isEmpty || isSubmitting) return
+const SupportComposer = (props: Props) => {
+  const {placeholder, isSubmitting, onSend, onTypingChange, attachments, sendQueue} = props
+  const {showImageButton = false, onSendWaitingChange, onAttachmentCountChange} = props
+  const sendAs = useEventCallback((sendTarget: SupportSendTarget | undefined) => {
+    if (!editor || editor.isDestroyed || isSubmitting || isCopyBlockingSend) return
+    const pendingInserts = getPendingAttachmentInserts(editor)
+    if (pendingInserts) {
+      lockUntil(pendingInserts, () => sendAs(sendTarget))
+      return
+    }
+    removeFileUploadNodes(editor)
+    if (editor.isEmpty) return
+    if (queueSend(editor, sendTarget)) return
     const sentContent = JSON.stringify(editor.getJSON())
-    onSend(sentContent, () => {
+    const clearEditor = () => {
       if (JSON.stringify(editor.getJSON()) === sentContent) editor.commands.clearOnSubmit()
-    })
+    }
+    onSend(sentContent, clearEditor, sendTarget)
+  })
+  const send = () => {
+    if (isLocked) return
+    sendAs(sendQueue && {threadId: sendQueue.threadId, isInternal: sendQueue.isInternal})
   }
-  const {editor, isEmpty} = useSupportComposerEditor(placeholder, send)
+  const {editor, isEmpty} = useSupportComposerEditor(placeholder, send, attachments)
+  const {isLocked, lockUntil} = useLockWhileInserting(editor, onSendWaitingChange)
+  const queueSend = useSupportComposerQueue(editor, sendQueue)
+  const attachmentState = useComposerAttachmentState(editor)
+  const isCopyBlockingSend =
+    attachmentState.copyingImageCount > 0 || attachmentState.failedCopyCount > 0
+  const {attachmentCount} = attachmentState
+  useEffect(() => {
+    onAttachmentCountChange?.(attachmentCount)
+  }, [attachmentCount])
+  const assetScope = attachments?.assetScope
+  useEffect(() => {
+    const fileUpload = editor?.storage.fileUpload
+    if (fileUpload && assetScope) fileUpload.assetScope = assetScope
+  }, [editor, assetScope])
   useIsEditing({
     editor,
     onStartEditing: () => onTypingChange?.(true),
@@ -26,12 +78,25 @@ const SupportComposer = ({placeholder, isSubmitting, onSend, onTypingChange}: Pr
   })
   if (!editor) return null
   return (
-    <SupportComposerField editor={editor} label={placeholder}>
-      <SendCommentButton
-        commentSubmitState={isEmpty || isSubmitting ? 'idle' : 'typing'}
-        onSubmit={send}
-      />
-    </SupportComposerField>
+    <div className='flex flex-col'>
+      <SupportComposerField
+        editor={editor}
+        label={placeholder}
+        attachments={attachments}
+        isLocked={isLocked}
+      >
+        {attachments && showImageButton && (
+          <SupportAddImageButton editor={editor} disabled={isLocked} />
+        )}
+        <SendCommentButton
+          commentSubmitState={
+            isEmpty || isSubmitting || isCopyBlockingSend || isLocked ? 'idle' : 'typing'
+          }
+          onSubmit={send}
+        />
+      </SupportComposerField>
+      {attachments && <SupportComposerHint hint={getSupportAttachmentHint(attachmentState)} />}
+    </div>
   )
 }
 

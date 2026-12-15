@@ -64,7 +64,7 @@ export const ImageBlockView = (props: NodeViewProps) => {
       return
     }
     const pos = getPos()
-    if (!pos) return
+    if (pos === undefined) return
     editor.chain().focus().setNodeSelection(pos).run()
   }, [getPos, editor, openLightbox])
 
@@ -103,7 +103,7 @@ export const ImageBlockView = (props: NodeViewProps) => {
   if (notice) {
     return (
       <NodeViewWrapper>
-        <div className={cn('flex', alignClass)}>
+        <div className={cn('flex', alignClass, compact && 'mb-1')}>
           <ImageBlockPlaceholder
             src={src}
             onClick={onClick}
@@ -181,6 +181,9 @@ export const ImageBlockView = (props: NodeViewProps) => {
           )}
           {editor.isEditable && (
             <>
+              {compact && selected && (
+                <div className='-inset-0.5 pointer-events-none absolute rounded-lg border-2 border-accent' />
+              )}
               {isFixedSize && (
                 <>
                   <BlockResizer className='left-0' onPointerDown={onPointerDownLeft} />
@@ -189,6 +192,7 @@ export const ImageBlockView = (props: NodeViewProps) => {
               )}
               <ImageBlockBubbleMenu
                 editor={editor}
+                isCompact={compact}
                 align={align}
                 updateAttributes={updateAttributes}
                 width={width}

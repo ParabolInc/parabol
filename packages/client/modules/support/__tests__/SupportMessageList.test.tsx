@@ -8,9 +8,11 @@ import {Environment, Network, RecordSource, Store} from 'relay-runtime'
 import staffThreadViewQuery, {
   type StaffThreadViewQuery
 } from '../../../__generated__/StaffThreadViewQuery.graphql'
+import type Atmosphere from '../../../Atmosphere'
 import {useTipTapCommentEditor} from '../../../hooks/useTipTapCommentEditor'
 import {plaintextToTipTap} from '../../../shared/tiptap/plaintextToTipTap'
 import SupportMessageList from '../SupportMessageList'
+import {discardPendingMessage, enqueueSupportMessage, getPendingMessages} from '../supportSendQueue'
 
 jest.mock('babel-plugin-relay/macro', () => ({
   __esModule: true,
@@ -37,6 +39,9 @@ const jo = {userId: 'user-jo', name: 'Jo', picture: 'https://parabol.test/jo.png
 const threadWithANote = {
   viewer: {
     id: 'v',
+    highestTier: 'starter',
+    preferredName: 'Maya',
+    picture: 'https://parabol.test/maya.png',
     supportThread: {
       id: 't',
       status: 'open',
@@ -69,10 +74,12 @@ const threadWithANote = {
 
 const ThreadMessages = ({
   viewerId,
-  editableAuthorId
+  editableAuthorId,
+  canSeeInternalNotes
 }: {
   viewerId?: string
   editableAuthorId?: string
+  canSeeInternalNotes?: boolean
 }) => {
   const data = useLazyLoadQuery<StaffThreadViewQuery>(staffThreadViewQuery, {threadId: 't'})
   const messages = data.viewer.supportThread?.messages
@@ -82,6 +89,7 @@ const ThreadMessages = ({
       threadId='t'
       viewerId={viewerId}
       editableAuthorId={editableAuthorId}
+      canSeeInternalNotes={canSeeInternalNotes}
     />
   ) : null
 }
@@ -151,7 +159,13 @@ test('a note from a deleted account is signed Deleted User, as the app names one
   const noteByDeletedAuthor = {...supportThread.messages[1]!, author: null}
   renderThreadMessages(
     threadEnvironment({
-      viewer: {id: 'v', supportThread: {...supportThread, messages: [noteByDeletedAuthor]}}
+      viewer: {
+        id: 'v',
+        highestTier: 'starter',
+        preferredName: 'Maya',
+        picture: 'https://parabol.test/maya.png',
+        supportThread: {...supportThread, messages: [noteByDeletedAuthor]}
+      }
     })
   )
   expect(container.textContent).toContain('Deleted User · 9:12 AM')
@@ -204,7 +218,13 @@ test('a deleted author is never You, with or without a viewer', () => {
   const {supportThread} = threadWithANote.viewer
   const replyByDeletedAuthor = {...supportThread.messages[0]!, author: null}
   const environment = threadEnvironment({
-    viewer: {id: 'v', supportThread: {...supportThread, messages: [replyByDeletedAuthor]}}
+    viewer: {
+      id: 'v',
+      highestTier: 'starter',
+      preferredName: 'Maya',
+      picture: 'https://parabol.test/maya.png',
+      supportThread: {...supportThread, messages: [replyByDeletedAuthor]}
+    }
   })
   renderThreadMessages(environment)
   expect(authorLines()).toEqual(['Deleted User'])
@@ -537,7 +557,13 @@ test('a message with an image and a file shows its text, the image and the file 
   const replyWithAttachments = {...supportThread.messages[0]!, content: attachmentContent}
   await renderThreadMessagesWithNodeViews(
     threadEnvironment({
-      viewer: {id: 'v', supportThread: {...supportThread, messages: [replyWithAttachments]}}
+      viewer: {
+        id: 'v',
+        highestTier: 'starter',
+        preferredName: 'Maya',
+        picture: 'https://parabol.test/maya.png',
+        supportThread: {...supportThread, messages: [replyWithAttachments]}
+      }
     })
   )
   expect(container.textContent).toContain('Here it is')
@@ -550,7 +576,13 @@ test('an internal note shows its attachments too', async () => {
   const noteWithAttachments = {...supportThread.messages[1]!, content: attachmentContent}
   await renderThreadMessagesWithNodeViews(
     threadEnvironment({
-      viewer: {id: 'v', supportThread: {...supportThread, messages: [noteWithAttachments]}}
+      viewer: {
+        id: 'v',
+        highestTier: 'starter',
+        preferredName: 'Maya',
+        picture: 'https://parabol.test/maya.png',
+        supportThread: {...supportThread, messages: [noteWithAttachments]}
+      }
     })
   )
   expect(container.querySelector('img[src$="/assets/Support/1/assets/a.avif"]')).not.toBeNull()
@@ -566,4 +598,40 @@ test('a reply’s attachments are scoped to Support and a note’s to SupportNot
     {assetScope: 'Support', scopeKey: 't', highestTier: 'starter', acceptsFiles: true},
     {assetScope: 'SupportNote', scopeKey: 't', highestTier: 'starter', acceptsFiles: true}
   ])
+})
+
+test('a note waiting to post shows in the staff view and never in the customer view', async () => {
+  const environment = threadEnvironment()
+  act(() =>
+    enqueueSupportMessage({} as Atmosphere, {
+      threadId: 't',
+      isInternal: true,
+      contentJSON: {
+        type: 'doc',
+        content: [
+          {type: 'paragraph', content: [{type: 'text', text: 'Waiting staff note'}]},
+          {type: 'imageBlock', attrs: {src: 'blob:https://parabol.test/never-uploaded'}}
+        ]
+      },
+      localSrcs: ['blob:https://parabol.test/never-uploaded'],
+      author: {name: 'Maya', picture: 'https://parabol.test/maya.png'}
+    })
+  )
+  await act(async () => {
+    root.render(
+      <RelayEnvironmentProvider environment={environment}>
+        <ThreadMessages viewerId='user-jo' />
+      </RelayEnvironmentProvider>
+    )
+  })
+  expect(container.textContent).not.toContain('Waiting staff note')
+  await act(async () => {
+    root.render(
+      <RelayEnvironmentProvider environment={environment}>
+        <ThreadMessages canSeeInternalNotes />
+      </RelayEnvironmentProvider>
+    )
+  })
+  expect(container.textContent).toContain('Waiting staff note')
+  getPendingMessages('t').forEach(({id}) => act(() => discardPendingMessage(id)))
 })

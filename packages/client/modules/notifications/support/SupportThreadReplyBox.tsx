@@ -1,6 +1,7 @@
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {SupportThreadReplyBox_thread$key} from '../../../__generated__/SupportThreadReplyBox_thread.graphql'
+import type {SupportThreadReplyBox_viewer$key} from '../../../__generated__/SupportThreadReplyBox_viewer.graphql'
 import useAddSupportMessageMutation from '../../../mutations/useAddSupportMessageMutation'
 import {Info} from '../../../ui/icons'
 import SupportComposer from '../../support/SupportComposer'
@@ -10,10 +11,11 @@ import SupportPaneFoot from './SupportPaneFoot'
 
 interface Props {
   thread: SupportThreadReplyBox_thread$key
+  viewer: SupportThreadReplyBox_viewer$key
   onSent: () => void
 }
 
-const SupportThreadReplyBox = ({thread: threadRef, onSent}: Props) => {
+const SupportThreadReplyBox = ({thread: threadRef, viewer: viewerRef, onSent}: Props) => {
   const {
     id: threadId,
     status,
@@ -30,6 +32,15 @@ const SupportThreadReplyBox = ({thread: threadRef, onSent}: Props) => {
       }
     `,
     threadRef
+  )
+  const {highestTier, picture} = useFragment(
+    graphql`
+      fragment SupportThreadReplyBox_viewer on User {
+        highestTier
+        picture
+      }
+    `,
+    viewerRef
   )
   const [execute, submitting] = useAddSupportMessageMutation()
   const onTypingChange = useSupportTypingStatus(threadId, false)
@@ -61,6 +72,14 @@ const SupportThreadReplyBox = ({thread: threadRef, onSent}: Props) => {
         isSubmitting={submitting}
         onSend={send}
         onTypingChange={onTypingChange}
+        attachments={{assetScope: 'Support', scopeKey: threadId, highestTier, acceptsFiles: false}}
+        showImageButton
+        sendQueue={{
+          threadId,
+          isInternal: false,
+          author: {name: 'You', picture},
+          onQueued: onSent
+        }}
       />
     </SupportPaneFoot>
   )

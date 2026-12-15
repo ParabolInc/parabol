@@ -3,6 +3,7 @@ import {act, useState} from 'react'
 import {RelayEnvironmentProvider} from 'react-relay'
 import {Environment, Network, RecordSource, Store} from 'relay-runtime'
 import type {SupportThreadPane_thread$key} from '../../../../__generated__/SupportThreadPane_thread.graphql'
+import type {SupportThreadReplyBox_viewer$key} from '../../../../__generated__/SupportThreadReplyBox_viewer.graphql'
 import {plaintextToTipTap} from '../../../../shared/tiptap/plaintextToTipTap'
 import setUpPaneInRouter from '../../pane/__tests__/setUpPaneInRouter'
 import SupportThreadPane from '../SupportThreadPane'
@@ -110,6 +111,7 @@ const PaneHost = ({initialThread}: {initialThread: object}) => {
     <SupportThreadPane
       thread={thread as unknown as SupportThreadPane_thread$key}
       viewerId={viewerId}
+      viewer={{highestTier: 'starter'} as unknown as SupportThreadReplyBox_viewer$key}
     />
   )
 }

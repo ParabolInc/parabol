@@ -4,7 +4,7 @@ import SupportMessageEditedLabel from './SupportMessageEditedLabel'
 
 interface Props {
   authorName: string
-  createdAt: string
+  createdAt?: string
   editedAt: string | null
   children: ReactNode
 }
@@ -17,7 +17,7 @@ const SupportInternalNoteFrame = ({authorName, createdAt, editedAt, children}: P
       </p>
       {children}
       <p className='m-0 text-fg-secondary text-xs'>
-        {`${authorName} · ${formatSupportMessageTime(createdAt)}`}
+        {createdAt ? `${authorName} · ${formatSupportMessageTime(createdAt)}` : authorName}
         <SupportMessageEditedLabel editedAt={editedAt} />
       </p>
     </div>

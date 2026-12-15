@@ -4,16 +4,43 @@ import {useEffect, useReducer, useRef} from 'react'
 import type {AssetScopeEnum} from '../../../__generated__/useEmbedUserAssetMutation.graphql'
 import useAtmosphere from '../../../hooks/useAtmosphere'
 import {GQLID} from '../../../utils/GQLID'
+import {getUpload, subscribeToUploads} from '../fileUpload/uploadRegistry'
 import {clearEmbedEntries, getEmbedStatus, requestEmbed, subscribe} from './embedManager'
 import {getParabolAssetPath} from './getParabolAssetPath'
 import {isLoadableEmbedSrc} from './isLoadableEmbedSrc'
 import {isLocalEmbedSource} from './localEmbedSources'
 
-const getIsHosted = (assetPath: string | null, scopeKey: string, assetScope: AssetScopeEnum) => {
+export type EmbedPhase = 'uploading' | 'adding' | 'hosted' | 'inline' | 'external'
+
+const getScopeCode = (scopeKey: string, assetScope: AssetScopeEnum) => {
+  switch (assetScope) {
+    case 'Page':
+      return String(GQLID.fromKey(scopeKey)[0])
+    case 'Support':
+    case 'SupportNote':
+      return scopeKey.slice(scopeKey.indexOf(':') + 1)
+    default:
+      return scopeKey
+  }
+}
+
+const getIsHosted = (src: string, scopeKey: string, assetScope: AssetScopeEnum) => {
+  const assetPath = getParabolAssetPath(src)
   if (!assetPath) return false
-  const scopeCode = assetScope === 'Page' ? GQLID.fromKey(scopeKey)[0] : scopeKey
-  const hostedPath = `/assets/${assetScope}/${scopeCode}`
+  const hostedPath = `/assets/${assetScope}/${getScopeCode(scopeKey, assetScope)}/`
   return assetPath.startsWith(hostedPath)
+}
+
+export const getEmbedPhase = (
+  src: string,
+  scopeKey: string,
+  assetScope: AssetScopeEnum
+): EmbedPhase => {
+  if (src.startsWith('blob:')) return 'uploading'
+  if (src.startsWith('data:')) return 'inline'
+  if (getIsHosted(src, scopeKey, assetScope)) return 'hosted'
+  if (isLocalEmbedSource(src)) return 'adding'
+  return 'external'
 }
 
 export const useEmbedNewUserAsset = (
@@ -23,8 +50,7 @@ export const useEmbedNewUserAsset = (
   editor: Editor
 ) => {
   const atmosphere = useAtmosphere()
-  const assetPath = getParabolAssetPath(src)
-  const isHosted = getIsHosted(assetPath, scopeKey, assetScope)
+  const embedPhase = getEmbedPhase(src, scopeKey, assetScope)
 
   // Subscribe to embed status changes so React re-renders when status updates
   // (e.g., when an embed transitions to 'error' after all retries fail).
@@ -41,23 +67,28 @@ export const useEmbedNewUserAsset = (
     }
   }, [scopeKey])
 
-  const isLocal = isLocalEmbedSource(src)
-  // blob urls are local and are in the process of being uploaded at this point
-  const isUploading = src.startsWith('blob:')
-  const isInline = src.startsWith('data:')
+  const isUploading = embedPhase === 'uploading'
+  const isAdding = embedPhase === 'adding'
+  useEffect(() => (isUploading ? subscribeToUploads(forceRender) : undefined), [isUploading])
+  const isUploadFailed = isUploading && getUpload(src)?.status === 'failed'
   const isReadOnly = !editor.isEditable
   // the server re-hosts page assets as the user who added them
   const isHostedByServer = assetScope === 'Page'
+  const isEmbedDone = embedStatus === 'success'
+  // a box copies a src again only when another box's copy finished it; its own finished copy is never repeated
+  const requestedSrcsRef = useRef(new Set<string>())
   useEffect(() => {
-    if (isHostedByServer || isReadOnly || isHosted || !src || isUploading || isInline) return
-    if (!isLocal) return
-    requestEmbed(src, assetScope, scopeKey, atmosphere, editor)
-  }, [isHosted, src, isReadOnly])
+    if (isHostedByServer || isReadOnly || !src || !isAdding) return
+    if (isEmbedDone && requestedSrcsRef.current.has(src)) return
+    if (requestEmbed(src, assetScope, scopeKey, atmosphere, editor)) {
+      requestedSrcsRef.current.add(src)
+    }
+  }, [isAdding, src, isReadOnly, isEmbedDone])
 
-  const isAdding = isLocal && !isHosted && !isUploading && !isInline
   // the server never hosts for an anonymous editor or borrows anyone else's quota, so their additions stay external
   const isSignInRequired = isHostedByServer && isAdding && !atmosphere.authObj
   const embedError = isAdding && !isSignInRequired && embedStatus === 'error'
-  const isPending = (isAdding || isUploading) && !isSignInRequired && !embedError
+  const isPending =
+    (isAdding || (isUploading && !isUploadFailed)) && !isSignInRequired && !embedError
   return {isPending, embedError, isSignInRequired, isBlocked: !isLoadableEmbedSrc(src)}
 }
