@@ -125,7 +125,7 @@ class ProviderManager {
     if (this.socket?.configuration.providerMap.size === 0) this.socket.disconnect()
   }
   private attach(provider: HocuspocusProvider) {
-    this.authenticationFailures.delete(provider.effectiveName)
+    this.authenticationFailures.delete(provider.configuration.name)
     // attach connects a disconnected socket when shouldConnect is set.
     provider.configuration.websocketProvider.shouldConnect = true
     provider.attach()

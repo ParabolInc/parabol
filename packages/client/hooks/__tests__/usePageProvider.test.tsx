@@ -103,7 +103,8 @@ test('a doc its route synced before the page rendered shows the editor on the fi
   const router = createTestRouter({initialEntry: '/', routes: {'/': <PageProviderUser />}})
   root.render(<RouterProvider router={router} />)
   await waitUntil(() => container.textContent === 'Page')
-  expect(syncedByRender[0]).toBe(true)
+  await tick()
+  expect(syncedByRender).toEqual([true])
   root.unmount()
 })
 
@@ -128,16 +129,21 @@ test('withDoc releases its provider when the doc is denied', async () => {
   expect(getCount('page:3')).toBe(0)
 })
 
-test('a denied editor waits for a fresh sync after access returns', async () => {
-  const PageProbe = () => {
-    const {synced, isDenied} = usePageProvider('page:4')
+const renderPageStatus = (pageId: string) => {
+  const PageStatus = () => {
+    const {synced, isDenied} = usePageProvider(pageId)
     return <main>{isDenied ? 'denied' : synced ? 'ready' : 'loading'}</main>
   }
   const container = document.createElement('div')
   document.body.appendChild(container)
   const root = createRoot(container)
-  const router = createTestRouter({initialEntry: '/', routes: {'/': <PageProbe />}})
+  const router = createTestRouter({initialEntry: '/', routes: {'/': <PageStatus />}})
   root.render(<RouterProvider router={router} />)
+  return {container, root}
+}
+
+test('a denied editor waits for a fresh sync after access returns', async () => {
+  const {container, root} = renderPageStatus('page:4')
   await waitUntil(() => getCount('page:4') > 0)
   const provider = getProvider('page:4')
   provider.synced = true
@@ -154,6 +160,20 @@ test('a denied editor waits for a fresh sync after access returns', async () => 
   provider.synced = true
   await waitUntil(() => container.textContent === 'ready')
   expect(container.textContent).toBe('ready')
+  root.unmount()
+})
+
+test('a page denied before it rendered asks once more and shows the denial', async () => {
+  const provider = providerManager.get('page:5')
+  provider.permissionDeniedHandler('Unauthorized')
+  expect(provider.isAttached).toBe(false)
+  const {container, root} = renderPageStatus('page:5')
+  await waitUntil(() => provider.isAttached)
+  expect(provider.isAttached).toBe(true)
+  expect(container.textContent).toBe('loading')
+  provider.permissionDeniedHandler('Unauthorized')
+  await waitUntil(() => container.textContent === 'denied')
+  expect(container.textContent).toBe('denied')
   root.unmount()
 })
 

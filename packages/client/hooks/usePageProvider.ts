@@ -75,15 +75,21 @@ export const usePageProvider = (pageId: string) => {
   const provider = useMemo(() => providerManager.get(pageId), [pageId])
   // A cached provider can be ready on first render. After a denial, wait for the new sync
   // before mounting the editor, which writes default content to an empty document.
-  const [state, setState] = useState<{
+  const [providerStatus, setProviderStatus] = useState<{
     provider: HocuspocusProvider
     status: 'ready' | 'denied'
   } | null>(() => (provider.synced ? {provider, status: 'ready'} : null))
 
   useEffect(() => {
-    const onSynced = () => setState({provider, status: 'ready'})
+    const setStatus = (status: 'ready' | 'denied') =>
+      setProviderStatus((previous) =>
+        previous?.provider === provider && previous.status === status
+          ? previous
+          : {provider, status}
+      )
+    const onSynced = () => setStatus('ready')
     const onFailed = ({reason}: {reason: string}) => {
-      if (reason === 'Unauthorized') setState({provider, status: 'denied'})
+      if (reason === 'Unauthorized') setStatus('denied')
     }
     provider.on('synced', onSynced)
     provider.on('authenticationFailed', onFailed)
@@ -96,7 +102,7 @@ export const usePageProvider = (pageId: string) => {
       providerManager.unregister(pageId)
     }
   }, [provider, pageId])
-  const status = state?.provider === provider ? state.status : 'loading'
+  const status = providerStatus?.provider === provider ? providerStatus.status : 'loading'
 
   // Register the fragment observer in useEffect so it gets cleaned up properly
   useEffect(() => {

@@ -68,6 +68,24 @@ test('the last denial stops the socket until the page is granted again', () => {
   expect(providerManager.getAuthenticationFailure('page:7')).toBeUndefined()
 })
 
+test('the last doc to leave closes the socket, and the next doc opens a new one', async () => {
+  providerManager.register('page:7')
+  const socket = providerManager.getSocket()
+  await jest.advanceTimersByTimeAsync(0)
+  const idleWebSocket = socket.webSocket!
+  providerManager.unregister('page:7', 0)
+  jest.advanceTimersByTime(0)
+  expect(socket.shouldConnect).toBe(false)
+  expect(idleWebSocket.close).toHaveBeenCalled()
+  emit(socket, 'close', {event: {code: 1000, reason: ''}})
+  expect(socket.webSocket).toBeNull()
+  providerManager.register('page:8')
+  await jest.advanceTimersByTimeAsync(0)
+  expect(socket.shouldConnect).toBe(true)
+  expect(socket.webSocket).not.toBeNull()
+  expect(socket.webSocket).not.toBe(idleWebSocket)
+})
+
 test.each([
   ['page:7', false, true],
   ['page:7', true, false],
