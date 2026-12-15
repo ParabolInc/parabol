@@ -3,11 +3,16 @@ import {Add} from '~/ui/icons'
 import {Button} from '../ui/Button/Button'
 import {cn} from '../ui/cn'
 
-const SideBarStartMeetingButton = ({isOpen}: {isOpen: boolean}) => {
+interface Props {
+  isOpen: boolean
+  isNewActivityEnabled: boolean
+}
+
+const SideBarStartMeetingButton = ({isOpen, isNewActivityEnabled}: Props) => {
   const navigate = useNavigate()
 
   const onClick = () => {
-    navigate({to: '/activity-library'})
+    navigate({to: isNewActivityEnabled ? '/new-activity' : '/activity-library'})
   }
   return (
     <div className='px-3'>

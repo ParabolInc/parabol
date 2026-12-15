@@ -6,6 +6,7 @@ import type {ScheduleMeetingButton_team$key} from '~/__generated__/ScheduleMeeti
 import type {CreateGcalEventInput} from '../../__generated__/StartRetrospectiveMutation.graphql'
 import type {MenuMutationProps} from '../../hooks/useMutationProps'
 import {Button} from '../../ui/Button/Button'
+import {cn} from '../../ui/cn'
 import {Dialog} from '../../ui/Dialog/Dialog'
 import {DialogContent} from '../../ui/Dialog/DialogContent'
 import {DialogTrigger} from '../../ui/Dialog/DialogTrigger'
@@ -17,10 +18,20 @@ type Props = {
   teamRef: ScheduleMeetingButton_team$key
   placeholder: string
   withRecurrence?: boolean
+  className?: string
+  labelClassName?: string
 }
 
 const ScheduleMeetingButton = (props: Props) => {
-  const {mutationProps, handleStartActivity, teamRef, placeholder, withRecurrence} = props
+  const {
+    mutationProps,
+    handleStartActivity,
+    teamRef,
+    placeholder,
+    withRecurrence,
+    className,
+    labelClassName
+  } = props
   const [open, setOpen] = useState(false)
   const {submitting} = mutationProps
 
@@ -60,10 +71,10 @@ const ScheduleMeetingButton = (props: Props) => {
           variant='outline'
           size='sm'
           disabled={submitting}
-          className='h-14'
+          className={cn('h-14', className)}
           onClick={() => setOpen(true)}
         >
-          <div className='text-lg'>Schedule</div>
+          <div className={cn('text-lg', labelClassName)}>Schedule</div>
         </Button>
       </DialogTrigger>
       <DialogContent noClose className='md:max-w-md'>

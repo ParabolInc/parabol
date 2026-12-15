@@ -36,6 +36,7 @@ export const REPORTED_ROUTES = [
   '/reports/:orgId/report',
   '/reports/:orgId/pins/:pinParam',
   '/activity-library/*',
+  '/new-activity',
   '/meeting-series/*',
   '/team-invitation/:token',
   '/invitation-link/:token'

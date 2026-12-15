@@ -1,29 +1,18 @@
 import graphql from 'babel-plugin-relay/macro'
 import {useEffect, useRef, useState} from 'react'
 import {useFragment} from 'react-relay'
-import type {RRule} from 'rrule'
 import type {ActivityDetailsSidebar_teams$key} from '~/__generated__/ActivityDetailsSidebar_teams.graphql'
 import type {ActivityDetailsSidebar_template$key} from '~/__generated__/ActivityDetailsSidebar_template.graphql'
-import StartRetrospectiveMutation from '~/mutations/StartRetrospectiveMutation'
-import StartSprintPokerMutation from '~/mutations/StartSprintPokerMutation'
 import UpdateTemplateScopeMutation from '~/mutations/UpdateTemplateScopeMutation'
 import {
   KeyboardArrowDown as KeyboardArrowDownIcon,
   KeyboardArrowUp as KeyboardArrowUpIcon
 } from '~/ui/icons'
 import type {MeetingTypeEnum} from '../../__generated__/ActivityDetailsQuery.graphql'
-import type {CreateGcalEventInput} from '../../__generated__/StartRetrospectiveMutation.graphql'
 import useAtmosphere from '../../hooks/useAtmosphere'
-import useMutationProps from '../../hooks/useMutationProps'
-import useNavigateInTransition from '../../hooks/useNavigateInTransition'
-import SelectTemplateMutation from '../../mutations/SelectTemplateMutation'
-import StartCheckInMutation from '../../mutations/StartCheckInMutation'
-import StartTeamPromptMutation from '../../mutations/StartTeamPromptMutation'
-import type {CompletedHandler} from '../../types/relayMutations'
 import {Button} from '../../ui/Button/Button'
 import {cn} from '../../ui/cn'
 import {Spinner} from '../../ui/Spinner/Spinner'
-import GraphQLServerError from '../../utils/relay/GraphQLServerError'
 import sortByTier from '../../utils/sortByTier'
 import NewMeetingActionsCurrentMeetings from '../NewMeetingActionsCurrentMeetings'
 import NewMeetingSettingsToggleAnonymity from '../NewMeetingSettingsToggleAnonymity'
@@ -35,6 +24,7 @@ import StyledError from '../StyledError'
 import StyledLink from '../StyledLink'
 import TeamPicker from '../TeamPicker/TeamPicker'
 import ScheduleMeetingButton from './ScheduleMeetingButton'
+import useStartActivity from './useStartActivity'
 
 interface Props {
   selectedTemplateRef: ActivityDetailsSidebar_template$key
@@ -43,23 +33,9 @@ interface Props {
   preferredTeamId: string | null | undefined
 }
 
-type UpgradeModalState = {
-  isHardBlock: boolean
-  teamCount: number
-  meetingCount: number
-}
-
-type PendingStartArgs = {
-  name?: string
-  rrule?: RRule
-  gcalInput?: CreateGcalEventInput
-}
-
 const ActivityDetailsSidebar = (props: Props) => {
   const {selectedTemplateRef, teamsRef, type, preferredTeamId} = props
   const [isMinimized, setIsMinimized] = useState(false)
-  const [upgradeModalState, setUpgradeModalState] = useState<UpgradeModalState | null>(null)
-  const pendingStartArgs = useRef<PendingStartArgs>({})
 
   const selectedTemplate = useFragment(
     graphql`
@@ -143,12 +119,23 @@ const ActivityDetailsSidebar = (props: Props) => {
     const newTeam = currentAvailableTeams.find((team) => team.id === teamId)
     newTeam && setSelectedTeam(newTeam)
   }
-  const mutationProps = useMutationProps({errorDisplay: 'inline'})
+  // selectedTeam is the team as it was when picked, so its settings come from the latest data
+  const teamSettings =
+    selectedTeam && (teams.find(({id}) => id === selectedTeam.id) ?? selectedTeam)
+  const teamTemplateIds: Partial<Record<MeetingTypeEnum, string | null | undefined>> = {
+    retrospective: teamSettings?.retroSettings.selectedTemplateId,
+    poker: teamSettings?.pokerSettings.selectedTemplateId,
+    teamPrompt: teamSettings?.teamPromptSettings.selectedTemplateId
+  }
+  const {
+    mutationProps,
+    isStarting,
+    handleStartActivity,
+    handleStartAnyway,
+    upgradeModalState,
+    closeUpgradeModal
+  } = useStartActivity(type, selectedTemplate.id, selectedTeam?.id, teamTemplateIds[type])
   const {onError, onCompleted, error} = mutationProps
-  // not mutationProps.submitting, since connecting Google Calendar in the schedule dialog submits too
-  const [isSubmittingStart, setIsSubmittingStart] = useState(false)
-  const [navigateToMeeting, isOpeningMeeting] = useNavigateInTransition()
-  const isStarting = isSubmittingStart || isOpeningMeeting
 
   // user has no teams
   if (!selectedTeam)
@@ -158,103 +145,6 @@ const ActivityDetailsSidebar = (props: Props) => {
         <StyledLink to='/newteam'>Create a team</StyledLink>
       </div>
     )
-
-  // selectedTeam is the team as it was when picked, so its settings come from the latest data
-  const teamSettings = teams.find(({id}) => id === selectedTeam.id) ?? selectedTeam
-  const teamTemplateIds: Partial<Record<MeetingTypeEnum, string | null | undefined>> = {
-    retrospective: teamSettings.retroSettings.selectedTemplateId,
-    poker: teamSettings.pokerSettings.selectedTemplateId,
-    teamPrompt: teamSettings.teamPromptSettings.selectedTemplateId
-  }
-
-  const tryShowUpgradeModal = (extensions: Record<string, unknown> | null | undefined) => {
-    const code = extensions?.code
-    if (code !== 'MAX_TEAM_UPGRADE_REQUIRED' && code !== 'MAX_TEAM_UPGRADE_SUGGESTED') return false
-    setUpgradeModalState({
-      isHardBlock: code === 'MAX_TEAM_UPGRADE_REQUIRED',
-      teamCount: (extensions?.teamCount as number) ?? 0,
-      meetingCount: (extensions?.meetingCount as number) ?? 0
-    })
-    return true
-  }
-
-  const makeUpgradeAwareOnCompleted =
-    (innerOnCompleted: CompletedHandler): CompletedHandler =>
-    (res, errors) => {
-      innerOnCompleted(res, errors)
-      errors?.find((e) => tryShowUpgradeModal(e.extensions))
-    }
-
-  const makeUpgradeAwareOnError =
-    (innerOnError: typeof onError): typeof onError =>
-    (error) => {
-      const serverErrors = error instanceof GraphQLServerError ? error.errors : []
-      if (serverErrors.some((e) => tryShowUpgradeModal(e.extensions))) return
-      innerOnError(error)
-    }
-
-  const startActivity = (
-    name?: string,
-    rrule?: RRule,
-    gcalInput?: CreateGcalEventInput,
-    ignoreSuggestedUpgrade?: boolean
-  ) => {
-    if (isStarting) return
-    setIsSubmittingStart(true)
-    const onStartError: typeof onError = (startError) => {
-      setIsSubmittingStart(false)
-      onError(startError)
-    }
-    const handlers = {
-      navigate: navigateToMeeting,
-      onError: makeUpgradeAwareOnError(onStartError),
-      onCompleted: makeUpgradeAwareOnCompleted((res, errors) => {
-        setIsSubmittingStart(false)
-        onCompleted(res, errors)
-      })
-    }
-    const teamId = selectedTeam.id
-    const startWithSelectedTemplate = () => {
-      if (type === 'retrospective') {
-        StartRetrospectiveMutation(
-          atmosphere,
-          {teamId, name, rrule: rrule?.toString(), gcalInput, ignoreSuggestedUpgrade},
-          handlers
-        )
-      } else if (type === 'poker') {
-        StartSprintPokerMutation(atmosphere, {teamId, gcalInput, ignoreSuggestedUpgrade}, handlers)
-      } else if (type === 'teamPrompt') {
-        StartTeamPromptMutation(
-          atmosphere,
-          {teamId, name, rrule: rrule?.toString(), gcalInput, ignoreSuggestedUpgrade},
-          handlers
-        )
-      }
-    }
-    if (type === 'action') {
-      StartCheckInMutation(atmosphere, {teamId, gcalInput, ignoreSuggestedUpgrade}, handlers)
-    } else if (teamTemplateIds[type] === selectedTemplate.id) {
-      startWithSelectedTemplate()
-    } else {
-      // a meeting starts with the template its team has selected
-      SelectTemplateMutation(
-        atmosphere,
-        {selectedTemplateId: selectedTemplate.id, teamId},
-        {onCompleted: startWithSelectedTemplate, onError: onStartError}
-      )
-    }
-  }
-
-  const handleStartActivity = (name?: string, rrule?: RRule, gcalInput?: CreateGcalEventInput) => {
-    pendingStartArgs.current = {name, rrule, gcalInput}
-    startActivity(name, rrule, gcalInput)
-  }
-
-  const handleStartAnyway = () => {
-    setUpgradeModalState(null)
-    const {name, rrule, gcalInput} = pendingStartArgs.current
-    startActivity(name, rrule, gcalInput, true)
-  }
 
   const handleShareToOrg =
     templateTeam && selectedTemplate.scope === 'TEAM'
@@ -358,7 +248,7 @@ const ActivityDetailsSidebar = (props: Props) => {
           teamCount={upgradeModalState.teamCount}
           meetingCount={upgradeModalState.meetingCount}
           orgId={selectedTeam.orgId}
-          onClose={() => setUpgradeModalState(null)}
+          onClose={closeUpgradeModal}
           onStartAnyway={upgradeModalState.isHardBlock ? undefined : handleStartAnyway}
         />
       )}

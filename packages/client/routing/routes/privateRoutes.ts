@@ -16,6 +16,9 @@ import meetingSeriesAttendRedirectQuery, {
 import meetingSeriesManagementPageQuery, {
   type MeetingSeriesManagementPageQuery
 } from '../../__generated__/MeetingSeriesManagementPageQuery.graphql'
+import newActivityRouteQuery, {
+  type NewActivityRouteQuery
+} from '../../__generated__/NewActivityRouteQuery.graphql'
 import oAuthAuthorizeQuery, {
   type OAuthAuthorizeQuery
 } from '../../__generated__/OAuthAuthorizeQuery.graphql'
@@ -32,6 +35,7 @@ import type Atmosphere from '../../Atmosphere'
 import parseSupportInboxSearch, {
   SUPPORT_INBOX_PAGE_SIZE
 } from '../../modules/admin/support/parseSupportInboxSearch'
+import getIsNewActivityEnabled from '../../modules/newActivity/getIsNewActivityEnabled'
 import {AuthTokenRole} from '../../types/constEnums'
 import {rootRoute} from './rootRoute'
 
@@ -156,6 +160,26 @@ export const newActivityRoute = createRoute({
     () =>
       import(
         /* webpackChunkName: 'CreateNewActivityRoute' */ '../../components/ActivityLibrary/CreateNewActivity/CreateNewActivityRoute'
+      )
+  )
+})
+// Add Meeting opens this page instead of the activity library for organizations with the newActivity flag
+export const newActivityPageRoute = createRoute({
+  getParentRoute: () => privateLayoutRoute,
+  path: 'new-activity',
+  loader: async ({context: {atmosphere, queryRefs}}) => {
+    const queryRef = await queryRefs.load<NewActivityRouteQuery>(newActivityRouteQuery, {})
+    const flagRead = await atmosphere.fetchQuery<NewActivityRouteQuery>(newActivityRouteQuery, {})
+    if (flagRead instanceof Error || !getIsNewActivityEnabled(flagRead.viewer.organizations)) {
+      throw redirect({to: '/activity-library', replace: true})
+    }
+    return {queryRef}
+  },
+  pendingMs: Number.POSITIVE_INFINITY,
+  component: lazyRouteComponent(
+    () =>
+      import(
+        /* webpackChunkName: 'NewActivityRoute' */ '../../modules/newActivity/NewActivityRoute'
       )
   )
 })
