@@ -1,5 +1,8 @@
 import ms from 'ms'
+import TeamMemberId from 'parabol-client/shared/gqlIds/TeamMemberId'
+import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
+import SupportThreadId from '../support/SupportThreadId'
 import {CipherId} from '../utils/CipherId'
 import {createPage, sendPublic, signUp} from './common'
 import {
@@ -14,15 +17,28 @@ import {
   type TestUser
 } from './notificationFixtures'
 import {ago, insertTimelineEvents, setUpScopedRows, walk} from './scopedNotificationRows'
+import {seedForNewCustomer} from './supportTestHelpers'
 
 afterAll(async () => {
   await getKysely().destroy()
 })
 
 const HISTORY = `
-  query HistoryScopes($first: Int!, $after: String, $scope: NotificationScopeInput) {
+  query HistoryScopes(
+    $first: Int!
+    $after: String
+    $scope: NotificationScopeInput
+    $meetingTypes: [MeetingTypeEnum!]
+    $includeNotifications: Boolean
+  ) {
     viewer {
-      history(first: $first, after: $after, scope: $scope) {
+      history(
+        first: $first
+        after: $after
+        scope: $scope
+        meetingTypes: $meetingTypes
+        includeNotifications: $includeNotifications
+      ) {
         edges {
           cursor
           node {
@@ -249,6 +265,183 @@ test.each(['teamIds', 'orgIds', 'pageIds'])(
 
     expect(await errorOf(viewer, {first: 5, scope: {[listName]: ['no\u0000Such']}})).toMatchObject({
       message: `An id in scope.${listName} contains an invalid character`,
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
+  }
+)
+
+const ALL_MEETING_TYPES = ['retrospective', 'action', 'poker', 'teamPrompt', 'teamHealth']
+
+test('a team shows only the meeting kinds asked for, and a notification about a meeting follows its kind', async () => {
+  const {viewer, rows, pastMeetingId, allIds} = await setUpHistoryRows()
+  const {meetingRow, teamRow, oldReadTeamRow} = rows
+  const teamScope = {teamIds: [viewer.teamId]}
+
+  const retroHistory = await historyOf(viewer, {scope: teamScope, meetingTypes: ['retrospective']})
+  const standupHistory = await historyOf(viewer, {
+    scope: teamScope,
+    meetingTypes: ['teamPrompt'],
+    includeNotifications: false
+  })
+
+  expect(idsAmong(retroHistory, allIds)).toEqual([teamRow, oldReadTeamRow])
+  expect(idsAmong(standupHistory, allIds)).toEqual([pastMeetingId, meetingRow])
+})
+
+test('a team with no meeting kinds keeps the notifications that belong to no meeting', async () => {
+  const {viewer, rows, allIds} = await setUpHistoryRows()
+
+  const teamHistory = await historyOf(viewer, {scope: {teamIds: [viewer.teamId]}, meetingTypes: []})
+
+  expect(idsAmong(teamHistory, allIds)).toEqual([rows.teamRow, rows.oldReadTeamRow])
+})
+
+test('an organization adds the meetings of its teams the viewer is on when asked', async () => {
+  const {viewer, rows, pastMeetingId, allIds} = await setUpHistoryRows()
+  const {orgRow, joinRequestRow, promptRow} = rows
+
+  const organizationHistory = await historyOf(viewer, {
+    scope: {orgIds: [viewer.orgId]},
+    meetingTypes: ALL_MEETING_TYPES
+  })
+
+  expect(idsAmong(organizationHistory, allIds)).toEqual([
+    pastMeetingId,
+    orgRow,
+    joinRequestRow,
+    promptRow
+  ])
+})
+
+test('an organization’s meetings leave out its teams the viewer isn’t on and other organizations’ teams', async () => {
+  const {viewer, other, meetingId, pastMeetingId} = await setUpHistoryRows()
+  const unjoinedTeamId = generateUID()
+  const pg = getKysely()
+  await pg
+    .insertInto('Team')
+    .values({id: unjoinedTeamId, name: `Team ${generateUID()}`, orgId: viewer.orgId})
+    .execute()
+  await pg
+    .insertInto('TeamMember')
+    .values({
+      id: TeamMemberId.join(other.teamId, viewer.userId),
+      teamId: other.teamId,
+      userId: viewer.userId,
+      isLead: false
+    })
+    .execute()
+  const [unjoinedTeamMeetingId, otherOrgMeetingId] = await insertTimelineEvents(
+    viewer.userId,
+    meetingId,
+    [
+      {createdAt: ago(ms('10s')), teamId: unjoinedTeamId, orgId: viewer.orgId},
+      {createdAt: ago(ms('20s')), teamId: other.teamId, orgId: other.orgId}
+    ]
+  )
+  const meetingIds = [pastMeetingId, unjoinedTeamMeetingId!, otherOrgMeetingId!]
+
+  const organizationHistory = await historyOf(viewer, {
+    scope: {orgIds: [viewer.orgId]},
+    meetingTypes: ALL_MEETING_TYPES
+  })
+
+  expect(idsAmong(organizationHistory, meetingIds)).toEqual([pastMeetingId])
+  expect(idsAmong(await historyOf(viewer), meetingIds)).toEqual([otherOrgMeetingId, pastMeetingId])
+})
+
+test('an organization keeps the meetings of its archived teams', async () => {
+  const {viewer, pastMeetingId, allIds} = await setUpHistoryRows()
+  await getKysely()
+    .updateTable('Team')
+    .set({isArchived: true})
+    .where('id', '=', viewer.teamId)
+    .execute()
+
+  const organizationHistory = await historyOf(viewer, {
+    scope: {orgIds: [viewer.orgId]},
+    meetingTypes: ALL_MEETING_TYPES,
+    includeNotifications: false
+  })
+
+  expect(idsAmong(organizationHistory, allIds)).toEqual([pastMeetingId])
+})
+
+test('an organization without notifications shows only its meetings', async () => {
+  const {viewer, pastMeetingId, allIds} = await setUpHistoryRows()
+
+  const organizationHistory = await historyOf(viewer, {
+    scope: {orgIds: [viewer.orgId]},
+    meetingTypes: ALL_MEETING_TYPES,
+    includeNotifications: false
+  })
+
+  expect(idsAmong(organizationHistory, allIds)).toEqual([pastMeetingId])
+})
+
+test('an organization’s support conversations leave with its notifications', async () => {
+  const {customer, threadId} = await seedForNewCustomer()
+  const supportThreadId = SupportThreadId.join(threadId)
+  const orgScope = {orgIds: [customer.orgId]}
+
+  const withNotifications = await historyOf(customer, {scope: orgScope, meetingTypes: []})
+  const withoutNotifications = await historyOf(customer, {
+    scope: orgScope,
+    meetingTypes: ALL_MEETING_TYPES,
+    includeNotifications: false
+  })
+
+  expect(idsAmong(withNotifications, [supportThreadId])).toEqual([supportThreadId])
+  expect(idsAmong(withoutNotifications, [supportThreadId])).toEqual([])
+})
+
+test('a filtered cursor pages without a skip', async () => {
+  const {viewer} = await setUpHistoryRows()
+  const filterVariables = {
+    scope: {teamIds: [viewer.teamId]},
+    meetingTypes: ['teamPrompt'],
+    includeNotifications: false
+  }
+  const teamHistory = await historyOf(viewer, filterVariables)
+  const idsInOnePage = teamHistory.viewer.history.edges.map(({node}) => node!.id)
+
+  expect(idsInOnePage).toHaveLength(2)
+  expect(await walk(HISTORY, 'history', {cookie: viewer.cookie}, filterVariables, 1)).toEqual(
+    idsInOnePage
+  )
+})
+
+test.each(['teamIds', 'orgIds'] as const)(
+  'a %s scope that asks for nothing is refused',
+  async (listName) => {
+    const viewer = await signUp()
+    const scope = listName === 'teamIds' ? {teamIds: [viewer.teamId]} : {orgIds: [viewer.orgId]}
+
+    expect(
+      await errorOf(viewer, {first: 5, scope, meetingTypes: [], includeNotifications: false})
+    ).toMatchObject({
+      message: 'History needs meetings or notifications to show',
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
+  }
+)
+
+test.each<[string, (viewer: TestUser) => Promise<Record<string, unknown>>]>([
+  ['no scope', async () => ({meetingTypes: ['retrospective']})],
+  [
+    'a Page scope',
+    async (viewer) => ({
+      scope: {pageIds: [await createPage(viewer.cookie, viewer.teamId)]},
+      includeNotifications: true
+    })
+  ],
+  ['support conversations', async () => ({scope: {supportThreads: true}, meetingTypes: []})]
+])(
+  'meetingTypes or includeNotifications without a team or organization is refused: %s',
+  async (_scopeName, variablesFor) => {
+    const viewer = await signUp()
+
+    expect(await errorOf(viewer, {first: 5, ...(await variablesFor(viewer))})).toMatchObject({
+      message: 'meetingTypes and includeNotifications need a team or organization scope',
       extensions: {code: 'BAD_USER_INPUT'}
     })
   }

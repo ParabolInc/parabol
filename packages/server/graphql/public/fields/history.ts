@@ -1,6 +1,7 @@
 import {GraphQLError} from 'graphql'
 import {sql} from 'kysely'
 import isNotificationInScope, {toNotificationScope} from '../../../postgres/isNotificationInScope'
+import isNotificationShown from '../../../postgres/isNotificationShown'
 import isNotificationVisible from '../../../postgres/isNotificationVisible'
 import {
   decodeKeysetCursor,
@@ -18,6 +19,12 @@ import {getUserId} from '../../../utils/authorization'
 import getWhatsNewHistoryRows from '../../../whatsNew/getWhatsNewHistoryRows'
 import type {UserResolvers} from '../resolverTypes'
 import type {HistoryItemSource} from '../types/HistoryItem'
+import {
+  getHistoryShow,
+  getHistoryTimelineTeamIds,
+  HISTORY_MEETING_EVENT_TYPE_BY_MEETING_TYPE,
+  isHistoryShowAsked
+} from './getHistoryShow'
 
 export const HISTORY_MAX_FIRST = 100
 
@@ -50,7 +57,7 @@ const decodeAfter = (after: string | null | undefined) => {
 
 export const history: NonNullable<UserResolvers['history']> = async (
   _source,
-  {first, after, scope: scopeInput},
+  {first, after, scope: scopeInput, meetingTypes, includeNotifications},
   {authToken, dataLoader}
 ) => {
   if (first < 1 || first > HISTORY_MAX_FIRST) {
@@ -60,21 +67,27 @@ export const history: NonNullable<UserResolvers['history']> = async (
   }
   const afterCursor = decodeAfter(after)
   const scope = toNotificationScope(scopeInput)
+  const show = getHistoryShow(scope, meetingTypes, includeNotifications)
+  const isShowAsked = isHistoryShowAsked(meetingTypes, includeNotifications)
+  const timelineEventTypes = show
+    ? show.meetingTypes.map(
+        (meetingType) => HISTORY_MEETING_EVENT_TYPE_BY_MEETING_TYPE[meetingType]
+      )
+    : [...HISTORY_MEETING_EVENT_TYPES]
   const viewerId = getUserId(authToken)
   const teamMembers = await dataLoader.get('teamMembersByUserId').load(viewerId)
   const memberTeamIds = teamMembers.map((teamMember) => teamMember.teamId)
-  const timelineTeamIds = !scope
-    ? memberTeamIds
-    : 'teamIds' in scope
-      ? memberTeamIds.filter((memberTeamId) => scope.teamIds.includes(memberTeamId))
-      : []
+  const timelineTeamIds =
+    timelineEventTypes.length === 0
+      ? []
+      : await getHistoryTimelineTeamIds(scope, memberTeamIds, dataLoader)
   const [timelineRows, notificationRows, whatsNewRows, supportRows] = await Promise.all([
     timelineTeamIds.length === 0
       ? []
       : selectTimelineEvent()
           .where('userId', '=', viewerId)
           .where('isActive', '=', true)
-          .where('type', 'in', [...HISTORY_MEETING_EVENT_TYPES])
+          .where('type', 'in', timelineEventTypes)
           .where('teamId', 'in', timelineTeamIds)
           .$if(!!afterCursor, (qb) =>
             qb.where(
@@ -94,6 +107,7 @@ export const history: NonNullable<UserResolvers['history']> = async (
       .where('userId', '=', viewerId)
       .where(isNotificationVisible(authToken.tms))
       .$if(!!scope, (qb) => qb.where(isNotificationInScope(scope!)))
+      .$if(!!show && isShowAsked, (qb) => qb.where(isNotificationShown(show!)))
       .$if(!!afterCursor, (qb) =>
         qb.where(
           isBeforeKeyset(
@@ -109,7 +123,9 @@ export const history: NonNullable<UserResolvers['history']> = async (
       .limit(first + 1)
       .execute(),
     scope ? [] : getWhatsNewHistoryRows(viewerId, dataLoader, afterCursor),
-    getSupportHistoryRows(viewerId, dataLoader, scope, afterCursor)
+    show && !show.includeNotifications
+      ? []
+      : getSupportHistoryRows(viewerId, dataLoader, scope, afterCursor)
   ])
   const {rows, hasNextPage} = takeNewestFirst<HistoryKeysetRow>(
     [
