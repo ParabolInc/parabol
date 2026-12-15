@@ -146,6 +146,8 @@ export interface CheckInPhase extends GenericMeetingPhase {
   skippedCheckInCardIds?: string[]
   /** The round of answers the current question collects. The first round is the phase id */
   checkInRoundId?: string
+  /** The current question came from Generate new question rather than the deck or the facilitator */
+  isAIWrittenQuestion?: boolean
   /** What the last restart replaced, so the facilitator can bring it back */
   replacedRound?: ReplacedCheckInRound | null
 }
@@ -157,6 +159,7 @@ export interface ReplacedCheckInRound {
   completedStageIds: string[]
   checkInRoundId?: string
   facilitatorStageId?: string
+  isAIWrittenQuestion?: boolean
 }
 
 export interface DiscussPhase extends GenericMeetingPhase {

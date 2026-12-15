@@ -47,6 +47,7 @@ const restoreCheckInRound: MutationResolvers['restoreCheckInRound'] = async (
   checkInPhase.checkInCardId = restoredCardId
   checkInPhase.skippedCheckInCardIds = [...skippedCardIds]
   checkInPhase.checkInRoundId = replacedRound.checkInRoundId ?? checkInPhase.checkInRoundId
+  checkInPhase.isAIWrittenQuestion = replacedRound.isAIWrittenQuestion
   checkInPhase.replacedRound = null
   stages.forEach((stage) => {
     stage.isComplete = completedStageIds.has(stage.id)

@@ -7,6 +7,7 @@ import getKysely from '../../../postgres/getKysely'
 import {getCheckInRoundId} from '../../../utils/checkInRound'
 import {
   getCheckInCardIdForQuestion,
+  getQuestionText,
   isSameCheckInQuestion,
   toStoredCheckInQuestion
 } from '../../../utils/dealCheckInCard'
@@ -16,11 +17,12 @@ import {
   dealCheckInCardForTeam,
   isGifSearchAvailable
 } from '../../mutations/helpers/dealCheckInCardForTeam'
+import {generateCheckInQuestionForTeam} from '../../mutations/helpers/generateCheckInQuestionForTeam'
 import type {MutationResolvers} from '../resolverTypes'
 
 const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = async (
   _source,
-  {meetingId, checkInQuestion, restartRound, kind},
+  {meetingId, checkInQuestion, restartRound, kind, generate},
   {dataLoader, socketId: mutatorId}
 ) => {
   const pg = getKysely()
@@ -30,6 +32,11 @@ const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = 
   if (!meeting) throw new GraphQLError('Meeting not found', {extensions: {code: 'NOT_FOUND'}})
   const {endedAt, facilitatorStageId, phases, teamId} = meeting
   if (endedAt) throw new GraphQLError('Meeting has already ended', {extensions: {code: 'CONFLICT'}})
+  if (generate && (checkInQuestion || kind)) {
+    throw new GraphQLError('Generate a question, type one or deal a card, but only one', {
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
+  }
   if (kind === 'picture' && !isGifSearchAvailable()) {
     throw new GraphQLError('This server has no GIF search, so it can’t deal picture cards', {
       extensions: {code: 'NOT_IMPLEMENTED'}
@@ -45,9 +52,14 @@ const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = 
     )
   }
 
+  const replacedQuestion = checkInPhase.checkInQuestion
+  // AI writes before anything changes, so a failed attempt leaves the Icebreaker as it was
+  const generatedQuestion = generate
+    ? await generateCheckInQuestionForTeam(teamId, getQuestionText(replacedQuestion), dataLoader)
+    : null
+
   // RESOLUTION
   const {checkInCardId, skippedCheckInCardIds = [], stages} = checkInPhase
-  const replacedQuestion = checkInPhase.checkInQuestion
   const [firstStage] = stages
   if (restartRound) {
     checkInPhase.replacedRound = {
@@ -56,25 +68,29 @@ const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = 
       skippedCheckInCardIds,
       completedStageIds: stages.filter(({isComplete}) => isComplete).map(({id}) => id),
       checkInRoundId: getCheckInRoundId(checkInPhase),
-      facilitatorStageId
+      facilitatorStageId,
+      isAIWrittenQuestion: checkInPhase.isAIWrittenQuestion
     }
     stages.forEach((stage) => {
       stage.isComplete = false
     })
     startStage_(firstStage)
   }
-  const dealtCard = checkInQuestion
-    ? null
-    : await dealCheckInCardForTeam(
-        teamId,
-        dataLoader,
-        [kind ?? 'question'],
-        checkInCardId ? [...skippedCheckInCardIds, checkInCardId] : skippedCheckInCardIds
-      )
+  const dealtCard =
+    checkInQuestion || generatedQuestion
+      ? null
+      : await dealCheckInCardForTeam(
+          teamId,
+          dataLoader,
+          [kind ?? 'question'],
+          checkInCardId ? [...skippedCheckInCardIds, checkInCardId] : skippedCheckInCardIds
+        )
   checkInPhase.checkInQuestion =
     checkInQuestion ||
     toStoredCheckInQuestion(
-      dealtCard?.text ?? makeCheckinQuestion(Math.floor(Math.random() * 1000), teamId)
+      generatedQuestion ??
+        dealtCard?.text ??
+        makeCheckinQuestion(Math.floor(Math.random() * 1000), teamId)
     )
   // undefined means the meeting began before the deck existed, so a typed question leaves it that way
   if (checkInCardId !== undefined || dealtCard) {
@@ -91,6 +107,7 @@ const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = 
   // a new question collects a new round of answers, which hides the old round's with its question
   if (!isSameCheckInQuestion(checkInPhase.checkInQuestion, replacedQuestion)) {
     checkInPhase.checkInRoundId = generateUID()
+    checkInPhase.isAIWrittenQuestion = !!generatedQuestion
   }
   await pg
     .updateTable('NewMeeting')

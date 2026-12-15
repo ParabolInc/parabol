@@ -18,6 +18,7 @@ import gatherInsights from '../../mutations/helpers/gatherInsights'
 import {IntegrationNotifier} from '../../mutations/helpers/notifications/IntegrationNotifier'
 import removeEmptyTasks from '../../mutations/helpers/removeEmptyTasks'
 import {publishSummaryPage} from '../../mutations/helpers/summaryPage/publishSummaryPage'
+import updateQualAIMeetingsCount from '../../mutations/helpers/updateQualAIMeetingsCount'
 import type {MutationResolvers} from '../resolverTypes'
 
 const endSprintPoker: MutationResolvers['endSprintPoker'] = async (
@@ -81,6 +82,7 @@ const endSprintPoker: MutationResolvers['endSprintPoker'] = async (
     .where('id', '=', meetingId)
     .execute()
   dataLoader.clearAll('newMeetings')
+  updateQualAIMeetingsCount(meetingId, teamId, dataLoader)
   const events = teamMembers.map(
     (teamMember) =>
       new TimelineEventPokerComplete({

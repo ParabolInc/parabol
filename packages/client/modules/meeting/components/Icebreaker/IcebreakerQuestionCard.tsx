@@ -1,6 +1,7 @@
 import CheckInCardChip from './CheckInCardChip'
 import type {CheckInTurn} from './CheckInTurn'
 import type {CheckInCardKind} from './checkInCardKinds'
+import type {IcebreakerAIAccess} from './IcebreakerAIAccess'
 import IcebreakerQuestionText from './IcebreakerQuestionText'
 import IcebreakerSwapRow from './IcebreakerSwapRow'
 
@@ -8,6 +9,7 @@ interface Props {
   meetingId: string
   kind: CheckInCardKind
   swapKinds: CheckInCardKind[]
+  aiAccess: IcebreakerAIAccess | null
   checkInQuestion: string
   isFacilitating: boolean
   turns: CheckInTurn[]
@@ -15,7 +17,8 @@ interface Props {
 }
 
 const IcebreakerQuestionCard = (props: Props) => {
-  const {meetingId, kind, swapKinds, checkInQuestion, isFacilitating, turns, viewerId} = props
+  const {meetingId, kind, swapKinds, aiAccess, checkInQuestion, isFacilitating, turns, viewerId} =
+    props
   const [firstTurn] = turns
   // once someone has answered, only a swap changes the question, so everyone answers the same one
   const hasAnswers = turns.some(({isComplete, hasResponse}) => isComplete || hasResponse)
@@ -37,6 +40,7 @@ const IcebreakerQuestionCard = (props: Props) => {
         <IcebreakerSwapRow
           meetingId={meetingId}
           swapKinds={swapKinds}
+          aiAccess={aiAccess}
           firstTurn={firstTurn}
           turns={turns}
           viewerId={viewerId}

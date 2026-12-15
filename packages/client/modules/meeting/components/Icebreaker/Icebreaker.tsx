@@ -2,13 +2,17 @@ import {generateText} from '@tiptap/react'
 import graphql from 'babel-plugin-relay/macro'
 import {useState} from 'react'
 import {useFragment} from 'react-relay'
-import type {Icebreaker_meeting$key} from '../../../../__generated__/Icebreaker_meeting.graphql'
+import type {
+  Icebreaker_meeting$data,
+  Icebreaker_meeting$key
+} from '../../../../__generated__/Icebreaker_meeting.graphql'
 import useAtmosphere from '../../../../hooks/useAtmosphere'
 import useBreakpoint from '../../../../hooks/useBreakpoint'
 import {serverTipTapExtensions} from '../../../../shared/tiptap/serverTipTapExtensions'
 import {Button} from '../../../../ui/Button/Button'
 import type {CheckInCardKind} from './checkInCardKinds'
 import getCheckInAnswerStatus from './getCheckInAnswerStatus'
+import type {IcebreakerAIAccess} from './IcebreakerAIAccess'
 import IcebreakerAnswerBar from './IcebreakerAnswerBar'
 import IcebreakerAnswerPanel from './IcebreakerAnswerPanel'
 import IcebreakerFloor from './IcebreakerFloor'
@@ -26,12 +30,31 @@ interface Props {
   meetingRef: Icebreaker_meeting$key
 }
 
+const STARTER_AI_MEETINGS = 3
+
+// AI writes questions only where the server has a key and the organization allows it
+const getAIAccess = (team: Icebreaker_meeting$data['team']): IcebreakerAIAccess | null => {
+  const {orgId, qualAIMeetingsCount, organization} = team
+  if (!window.__ACTION__?.hasOpenAI || !organization.useAI) return null
+  const starterAIMeetingsLeft =
+    organization.tier === 'starter' ? Math.max(0, STARTER_AI_MEETINGS - qualAIMeetingsCount) : null
+  return {orgId, starterAIMeetingsLeft}
+}
+
 const Icebreaker = ({meetingRef}: Props) => {
   const meeting = useFragment(
     graphql`
       fragment Icebreaker_meeting on NewMeeting {
         id
         facilitatorUserId
+        team {
+          orgId
+          qualAIMeetingsCount
+          organization {
+            tier
+            useAI
+          }
+        }
         localStage {
           id
         }
@@ -74,7 +97,7 @@ const Icebreaker = ({meetingRef}: Props) => {
   const {viewerId} = useAtmosphere()
   const isWide = useBreakpoint(640)
   const [panelChoice, setPanelChoice] = useState<boolean | null>(null)
-  const {id: meetingId, facilitatorUserId, localStage, phases} = meeting
+  const {id: meetingId, facilitatorUserId, localStage, phases, team} = meeting
   const checkInPhase = phases.find(({phaseType}) => phaseType === 'checkin')
   const stages = checkInPhase?.stages
   const speakerIdx = stages?.findIndex(({id}) => id === localStage.id) ?? -1
@@ -114,6 +137,7 @@ const Icebreaker = ({meetingRef}: Props) => {
           meetingId={meetingId}
           kind={kind}
           swapKinds={getSwapKinds()}
+          aiAccess={getAIAccess(team)}
           checkInQuestion={checkInQuestion}
           spectrumPicture={checkInCard?.spectrumPicture ?? null}
           spectrumEnds={checkInCard?.spectrumEnds ?? null}

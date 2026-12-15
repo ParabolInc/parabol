@@ -14,6 +14,14 @@ const textOfContent = (node: unknown): string => {
   return children.map(textOfContent).join(' ')
 }
 
+export const getQuestionText = (storedQuestion: string) => {
+  try {
+    return textOfContent(JSON.parse(storedQuestion))
+  } catch {
+    return storedQuestion
+  }
+}
+
 const toQuestionKey = (storedQuestion: unknown) => {
   if (typeof storedQuestion !== 'string') return ''
   let questionText = storedQuestion

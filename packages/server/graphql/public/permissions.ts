@@ -594,8 +594,10 @@ const permissionMap: PermissionMap<Resolvers> = {
       'newMeetings'
     ),
     updateCheckInResponse: isMeetingMember<'Mutation.updateCheckInResponse'>('args.meetingId'),
-    updateNewCheckInQuestion:
+    updateNewCheckInQuestion: and(
       isMeetingFacilitator<'Mutation.updateNewCheckInQuestion'>('args.meetingId'),
+      rateLimit({perMinute: 30, perHour: 300})
+    ),
     updateOrg: isViewerBillingLeader<'Mutation.updateOrg'>('args.updatedOrg.id'),
     exportPagesToConfluence: and(
       isAuthenticated,

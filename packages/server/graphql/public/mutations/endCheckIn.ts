@@ -29,6 +29,7 @@ import gatherInsights from '../../mutations/helpers/gatherInsights'
 import {IntegrationNotifier} from '../../mutations/helpers/notifications/IntegrationNotifier'
 import removeEmptyTasks from '../../mutations/helpers/removeEmptyTasks'
 import {publishSummaryPage} from '../../mutations/helpers/summaryPage/publishSummaryPage'
+import updateQualAIMeetingsCount from '../../mutations/helpers/updateQualAIMeetingsCount'
 import type {MutationResolvers} from '../resolverTypes'
 
 type SortOrderTask = Pick<Task, 'id' | 'sortOrder'>
@@ -180,6 +181,7 @@ const endCheckIn: MutationResolvers['endCheckIn'] = async (_source, {meetingId},
     .where('id', '=', meetingId)
     .execute()
   dataLoader.clearAll('newMeetings')
+  updateQualAIMeetingsCount(meetingId, teamId, dataLoader)
 
   const teamReset = resetTeamAfterCheckIn(meeting, summary, endMeetingEffects, dataLoader)
   const updatedTaskIds = [...tasks, ...doneTasks].map(({id}) => id)

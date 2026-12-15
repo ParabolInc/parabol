@@ -1,19 +1,23 @@
 import {Button} from '../../../../ui/Button/Button'
 import type {CheckInTurn} from './CheckInTurn'
 import {CHECK_IN_CARD_KINDS, type CheckInCardKind} from './checkInCardKinds'
+import type {IcebreakerAIAccess} from './IcebreakerAIAccess'
+import IcebreakerGenerateButton from './IcebreakerGenerateButton'
 import IcebreakerSwapConfirm from './IcebreakerSwapConfirm'
 import useSwapCheckInQuestion from './useSwapCheckInQuestion'
 
 interface Props {
   meetingId: string
   swapKinds: CheckInCardKind[]
+  aiAccess: IcebreakerAIAccess | null
   firstTurn: CheckInTurn
   turns: CheckInTurn[]
   viewerId: string
 }
 
-const IcebreakerSwapRow = ({meetingId, swapKinds, firstTurn, turns, viewerId}: Props) => {
-  const [swapQuestion, isSwapping] = useSwapCheckInQuestion(meetingId)
+const IcebreakerSwapRow = ({meetingId, swapKinds, aiAccess, firstTurn, turns, viewerId}: Props) => {
+  const [swapQuestion, pendingChoice] = useSwapCheckInQuestion(meetingId)
+  const isSwapping = pendingChoice !== null
   const answeredTurns = turns.filter(({isComplete, hasResponse}) => isComplete || hasResponse)
   const hasAnswers = answeredTurns.length > 0
   return (
@@ -48,6 +52,16 @@ const IcebreakerSwapRow = ({meetingId, swapKinds, firstTurn, turns, viewerId}: P
           </IcebreakerSwapConfirm>
         )
       })}
+      {aiAccess && (
+        <IcebreakerGenerateButton
+          aiAccess={aiAccess}
+          answeredTurns={answeredTurns}
+          firstTurn={firstTurn}
+          viewerId={viewerId}
+          isGenerating={pendingChoice === 'generate'}
+          onGenerate={() => swapQuestion('generate', answeredTurns.length)}
+        />
+      )}
       <p className='m-0 w-full text-fg-muted text-xs'>
         Clears everyone’s answers. Undo brings them back.
       </p>

@@ -261,6 +261,33 @@ Respond in GitHub-flavored markdown. The first line MUST be exactly "**Estimate:
     }
   }
 
+  async generateCheckInQuestion(questionsAlreadyAsked: string[]) {
+    if (!this.openAIApi) return null
+    const maxQuestionLength = 140
+    const askedList = questionsAlreadyAsked.map((question) => `- ${question}`).join('\n')
+    const prompt = `Write one icebreaker question that opens a work team's meeting. Everyone answers the same question out loud, one at a time, in under a minute.
+- Ask something personal but comfortable, that helps teammates get to know each other. Nothing about politics, religion, money, health or appearance.
+- Use plain, warm words that read well for people whose first language isn't English.
+- Make it a plain question: no multiple choice, no lists, no scales.
+- Keep it under ${maxQuestionLength} characters, and reply with the question alone.
+- Don't ask anything close to these, which the team has answered already:
+${askedList}`
+    try {
+      const response = await this.openAIApi.chat.completions.create({
+        model: AI_MODEL,
+        messages: [{role: 'user', content: prompt}],
+        reasoning_effort: 'low',
+        max_completion_tokens: 2000
+      })
+      const question = response.choices[0]?.message?.content?.trim().replaceAll('"', '')
+      return question && question.length <= maxQuestionLength * 1.5 ? question : null
+    } catch (e) {
+      const error = e instanceof Error ? e : new Error('OpenAI failed to generateCheckInQuestion')
+      logError(error)
+      return null
+    }
+  }
+
   async paraphraseTeamHealthComment(comment: string, question: string) {
     if (!this.openAIApi) return null
 

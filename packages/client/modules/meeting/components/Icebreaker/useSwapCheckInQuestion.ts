@@ -1,20 +1,39 @@
+import {useState} from 'react'
 import useAtmosphere from '../../../../hooks/useAtmosphere'
 import useRestoreCheckInRoundMutation from '../../../../mutations/useRestoreCheckInRoundMutation'
 import useUpdateNewCheckInQuestionMutation from '../../../../mutations/useUpdateNewCheckInQuestionMutation'
 import plural from '../../../../utils/plural'
 import type {CheckInCardKind} from './checkInCardKinds'
 
+export type CheckInSwapChoice = CheckInCardKind | 'generate'
+
 const useSwapCheckInQuestion = (meetingId: string) => {
   const atmosphere = useAtmosphere()
-  const [updateQuestion, isSwapping] = useUpdateNewCheckInQuestionMutation()
+  const [updateQuestion] = useUpdateNewCheckInQuestionMutation()
   const [restoreRound] = useRestoreCheckInRoundMutation()
+  const [pendingChoice, setPendingChoice] = useState<CheckInSwapChoice | null>(null)
 
   // answers to the old question get cleared with it, so the round starts over from the first turn
-  const swapQuestion = (kind: CheckInCardKind, answerCount: number) => {
+  const swapQuestion = (choice: CheckInSwapChoice, answerCount: number) => {
     const restartRound = answerCount > 0
+    setPendingChoice(choice)
     updateQuestion({
-      variables: {meetingId, checkInQuestion: '', restartRound, kind},
+      variables: {
+        meetingId,
+        checkInQuestion: '',
+        restartRound,
+        ...(choice === 'generate' ? {generate: true} : {kind: choice})
+      },
+      onError: (error) => {
+        setPendingChoice(null)
+        atmosphere.eventEmitter.emit('addSnackbar', {
+          key: 'checkInSwapError',
+          autoDismiss: 8,
+          message: error.message
+        })
+      },
       onCompleted: (_res, errors) => {
+        setPendingChoice(null)
         if (errors || !restartRound) return
         atmosphere.eventEmitter.emit('addSnackbar', {
           key: 'checkInRoundRestarted',
@@ -26,7 +45,7 @@ const useSwapCheckInQuestion = (meetingId: string) => {
     })
   }
 
-  return [swapQuestion, isSwapping] as const
+  return [swapQuestion, pendingChoice] as const
 }
 
 export default useSwapCheckInQuestion

@@ -44,12 +44,14 @@ const mutation = graphql`
     $checkInQuestion: String!
     $restartRound: Boolean
     $kind: CheckInCardKind
+    $generate: Boolean
   ) {
     updateNewCheckInQuestion(
       meetingId: $meetingId
       checkInQuestion: $checkInQuestion
       restartRound: $restartRound
       kind: $kind
+      generate: $generate
     ) {
       ...useUpdateNewCheckInQuestionMutation_meeting @relay(mask: false)
     }

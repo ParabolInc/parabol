@@ -1211,6 +1211,11 @@ type Mutation {
     The kind of card to deal when checkInQuestion is empty. Without it, a question card is dealt
     """
     kind: CheckInCardKind
+
+    """
+    Write a new plain question with AI instead of dealing a card. A Starter team with none of its AI meetings left gets UPGRADE_REQUIRED
+    """
+    generate: Boolean
   ): UpdateNewCheckInQuestionPayload! @scope(name: MEETINGS_WRITE)
 
   """
