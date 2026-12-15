@@ -54,8 +54,17 @@ const useHistoryRows = (queryRef: useHistoryRows_query$key) => {
           teams {
             id
           }
-          history(first: $first, after: $after, scope: $scope)
-            @connection(key: "HistoryList_history", filters: ["scope"]) {
+          history(
+            first: $first
+            after: $after
+            scope: $scope
+            meetingTypes: $meetingTypes
+            includeNotifications: $includeNotifications
+          )
+            @connection(
+              key: "HistoryList_history"
+              filters: ["scope", "meetingTypes", "includeNotifications"]
+            ) {
             edges {
               node {
                 __typename

@@ -1,4 +1,4 @@
-import {type Ref, useState} from 'react'
+import {type ReactNode, type Ref, useState} from 'react'
 import hasScopePicker from './hasScopePicker'
 import ScopeFilter from './ScopeFilter'
 import type {ScopeFilterValue, ScopeKind, ScopeOptionsByKind} from './ScopeFilterValue'
@@ -13,6 +13,7 @@ interface Props {
   isSupportOffered?: boolean
   scopeFilterClassName?: string
   allPillRef?: Ref<HTMLButtonElement>
+  pickerAside?: ReactNode
 }
 
 interface OpenPicker {
@@ -23,6 +24,7 @@ interface OpenPicker {
 const ScopeFilterControls = (props: Props) => {
   const {scope, scopeOptionsByKind, onRefineScope, onPickerQueryChange} = props
   const {pickerSearchMaxLengthByKind, isSupportOffered, scopeFilterClassName, allPillRef} = props
+  const {pickerAside} = props
   const [openPicker, setOpenPicker] = useState<OpenPicker | null>(null)
   const getPickerScope = (value: ScopeFilterValue) =>
     value.kind !== 'all' &&
@@ -62,6 +64,7 @@ const ScopeFilterControls = (props: Props) => {
             onPickerQueryChange && ((query) => onPickerQueryChange(pickerScope.kind, query))
           }
           searchMaxLength={pickerSearchMaxLengthByKind?.[pickerScope.kind]}
+          aside={pickerAside}
         />
       )}
     </>
