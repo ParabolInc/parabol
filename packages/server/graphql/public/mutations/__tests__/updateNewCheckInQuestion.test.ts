@@ -63,7 +63,7 @@ const buildContext = (
       clear: () => {}
     },
     completedMeetingsByTeamId: {load: async () => pastMeetings},
-    activeMeetingsByTeamId: {load: async () => []}
+    activeMeetingsByTeamId: {load: async () => [], clear: () => {}}
   }
   return {
     authToken: {sub: 'facilitator1'},

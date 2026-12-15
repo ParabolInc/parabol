@@ -20,6 +20,8 @@ export const dealCheckInCardForTeam = async (
     dataLoader.get('completedMeetingsByTeamId').load(teamId),
     dataLoader.get('activeMeetingsByTeamId').load(teamId)
   ])
+  // a meeting starts right after its card is dealt, so the team's active meetings must be read again after it's saved
+  dataLoader.get('activeMeetingsByTeamId').clear(teamId)
   const {lastPlayedAt, previousKind} = getCheckInHistory([...completedMeetings, ...activeMeetings])
   return dealCheckInCard({kinds, lastPlayedAt, skippedCardIds, previousKind})
 }
