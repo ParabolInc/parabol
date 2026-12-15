@@ -61,7 +61,7 @@ const DemoPokerEstimateScene = ({dimensionName, scaleValues, step}: Props) => {
             className='ml-4 flex flex-col items-center gap-2'
           >
             <DemoPokerCard label={finalValue.label} color={finalValue.color} />
-            <span className='font-semibold text-xs'>Final</span>
+            <span className='flex h-9 items-center font-semibold text-xs'>Final</span>
           </motion.div>
         )}
       </div>
