@@ -1,3 +1,4 @@
+import type {IcebreakerReactions_stage$key} from '../../../../__generated__/IcebreakerReactions_stage.graphql'
 import type {NewMeetingCheckInGreeting_checkInGreeting$key} from '../../../../__generated__/NewMeetingCheckInGreeting_checkInGreeting.graphql'
 import type {NewMeetingCheckInGreeting_user$key} from '../../../../__generated__/NewMeetingCheckInGreeting_user.graphql'
 import NewMeetingCheckInGreeting from '../NewMeetingCheckInGreeting'
@@ -6,6 +7,7 @@ import type {CheckInCardKind} from './checkInCardKinds'
 import type {IcebreakerAIAccess} from './IcebreakerAIAccess'
 import IcebreakerPictureStage from './IcebreakerPictureStage'
 import IcebreakerQuestionCard from './IcebreakerQuestionCard'
+import IcebreakerReactions from './IcebreakerReactions'
 import IcebreakerRestartNotice from './IcebreakerRestartNotice'
 import IcebreakerSpeaker from './IcebreakerSpeaker'
 import IcebreakerSpeakerHeader from './IcebreakerSpeakerHeader'
@@ -29,13 +31,15 @@ interface Props {
   isRoundRestarted: boolean
   checkInGreetingRef: NewMeetingCheckInGreeting_checkInGreeting$key
   speakerUserRef: NewMeetingCheckInGreeting_user$key
+  /** null until the speaker's turn has started, since nobody can react to it before then */
+  speakerStageRef: IcebreakerReactions_stage$key | null
 }
 
 const IcebreakerFloor = (props: Props) => {
   const {meetingId, kind, swapKinds, aiAccess, checkInQuestion, spectrumPicture, spectrumEnds} =
     props
   const {isFacilitating, facilitatorUserId, turns, speakerIdx, viewerId, isRoundRestarted} = props
-  const {checkInGreetingRef, speakerUserRef} = props
+  const {checkInGreetingRef, speakerUserRef, speakerStageRef} = props
   const speakerTurn = turns[speakerIdx]
   if (!speakerTurn) return null
   const isViewerSpeaking = speakerTurn.userId === viewerId
@@ -108,6 +112,7 @@ const IcebreakerFloor = (props: Props) => {
           userRef={speakerUserRef}
         />
       )}
+      {speakerStageRef && <IcebreakerReactions meetingId={meetingId} stageRef={speakerStageRef} />}
       <IcebreakerTurns
         turns={turns}
         speakerStageId={speakerTurn.stageId}

@@ -13,3 +13,7 @@ export const isCheckInTurnStarted = (
 // notes stay private, so only what the person will share makes an answer ready
 export const hasShareableAnswer = ({text, spectrumPosition, gifUrl}: CheckInResponse) =>
   !!text || spectrumPosition !== null || !!gifUrl
+
+// a reaction to an answer given out loud makes a row with no answer in it
+export const hasAnswer = (response: CheckInResponse) =>
+  hasShareableAnswer(response) || !!response.notes

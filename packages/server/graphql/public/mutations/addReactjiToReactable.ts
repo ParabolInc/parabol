@@ -9,14 +9,20 @@ import {getUserId} from '../../../utils/authorization'
 import getGroupedReactjis from '../../../utils/getGroupedReactjis'
 import publish from '../../../utils/publish'
 import type {GQLContext} from '../../graphql'
+import {loadCheckInTurn} from '../../mutations/helpers/loadCheckInTurn'
 import type {MutationResolvers, ReactableEnum} from '../resolverTypes'
 import {getReactableType} from '../types/Reactable'
 
 export const getReactable = async (
   reactableDBId: string | number,
   reactableType: ReactableEnum,
-  dataLoader: DataLoaderInstance
+  dataLoader: DataLoaderInstance,
+  meetingId: string
 ) => {
+  if (reactableType === 'CHECK_IN_STAGE') {
+    const turn = await loadCheckInTurn(meetingId, String(reactableDBId), dataLoader)
+    return turn?.isStarted ? {...turn.stage, reactjis: turn.reactjis} : undefined
+  }
   if (reactableType === 'RESPONSE') {
     const response = await dataLoader.get('teamPromptResponses').load(reactableDBId as number)
     return response?.sharedAt ? response : undefined
@@ -46,7 +52,7 @@ const addReactjiToReactable: MutationResolvers['addReactjiToReactable'] = async 
   const reactableDBId =
     reactableType === 'RESPONSE' ? TeamPromptResponseId.split(reactableId) : reactableId
 
-  const reactable = await getReactable(reactableDBId, reactableType, dataLoader)
+  const reactable = await getReactable(reactableDBId, reactableType, dataLoader, meetingId)
 
   if (!reactable) {
     throw new GraphQLError('Item does not exist', {extensions: {code: 'NOT_FOUND'}})
@@ -74,34 +80,61 @@ const addReactjiToReactable: MutationResolvers['addReactjiToReactable'] = async 
   }
 
   // RESOLUTION
-  const tableName = tableLookup[reactableType]
-  const dbId =
-    tableName === 'TeamPromptResponse' ? TeamPromptResponseId.split(reactableId) : reactableId
+  const reactjiValue = sql`(${reactji},${viewerId})::"Reactji"`
+  // a turn answered out loud has no answer row yet, so its first reaction makes one
+  const updateCheckInTurn = async () => {
+    const turn = await loadCheckInTurn(meetingId, reactableId, dataLoader)
+    if (!turn) return
+    const {roundId, authorId} = turn
+    if (isRemove) {
+      await pg
+        .updateTable('CheckInResponse')
+        .set({reactjis: sql`array_remove("reactjis", ${reactjiValue})`})
+        .where('meetingId', '=', meetingId)
+        .where('roundId', '=', roundId)
+        .where('userId', '=', authorId)
+        .execute()
+      return
+    }
+    await pg
+      .insertInto('CheckInResponse')
+      .values({meetingId, roundId, userId: authorId, reactjis: sql`ARRAY[${reactjiValue}]`})
+      .onConflict((oc) =>
+        oc.columns(['meetingId', 'roundId', 'userId']).doUpdateSet({
+          reactjis: sql`arr_append_uniq("CheckInResponse"."reactjis", ${reactjiValue})`
+        })
+      )
+      .execute()
+  }
 
   const updatePG = async (pgTable: ValueOf<typeof tableLookup>) => {
     if (isRemove) {
       await pg
         .updateTable(pg.dynamic.table(pgTable).as('t'))
         .set({
-          reactjis: sql`array_remove("reactjis", (${reactji},${viewerId})::"Reactji")`
+          reactjis: sql`array_remove("reactjis", ${reactjiValue})`
         })
-        .where('id', '=', dbId)
+        .where('id', '=', reactableDBId)
         .execute()
     } else {
       await pg
         .updateTable(pg.dynamic.table(pgTable).as('t'))
         .set({
-          reactjis: sql`arr_append_uniq("reactjis", (${reactji},${viewerId})::"Reactji")`
+          reactjis: sql`arr_append_uniq("reactjis", ${reactjiValue})`
         })
-        .where('id', '=', dbId)
+        .where('id', '=', reactableDBId)
         .execute()
     }
   }
 
-  await updatePG(tableName)
-  dataLoader.clearAll(['comments', 'teamPromptResponses', 'retroReflections'])
+  if (reactableType === 'CHECK_IN_STAGE') {
+    await updateCheckInTurn()
+  } else {
+    await updatePG(tableLookup[reactableType])
+  }
+  dataLoader.clearAll(['comments', 'teamPromptResponses', 'retroReflections', 'checkInResponses'])
 
-  const data = {reactableId: reactableDBId as any, reactableType}
+  const data = {reactableId: reactableDBId, reactableType, meetingId}
 
   if (meetingId) {
     publish(

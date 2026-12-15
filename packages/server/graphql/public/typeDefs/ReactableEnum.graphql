@@ -2,6 +2,10 @@
 The type of reactable
 """
 enum ReactableEnum {
+  """
+  A person's turn in the Icebreaker, reacted to whether they answered out loud or shared an answer
+  """
+  CHECK_IN_STAGE
   COMMENT
   REFLECTION
   RESPONSE

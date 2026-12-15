@@ -9,6 +9,7 @@ import type {
 import useAtmosphere from '../../../../hooks/useAtmosphere'
 import useBreakpoint from '../../../../hooks/useBreakpoint'
 import {serverTipTapExtensions} from '../../../../shared/tiptap/serverTipTapExtensions'
+import {Threshold} from '../../../../types/constEnums'
 import {Button} from '../../../../ui/Button/Button'
 import type {CheckInCardKind} from './checkInCardKinds'
 import getCheckInAnswerStatus from './getCheckInAnswerStatus'
@@ -30,14 +31,14 @@ interface Props {
   meetingRef: Icebreaker_meeting$key
 }
 
-const STARTER_AI_MEETINGS = 3
-
 // AI writes questions only where the server has a key and the organization allows it
 const getAIAccess = (team: Icebreaker_meeting$data['team']): IcebreakerAIAccess | null => {
   const {orgId, qualAIMeetingsCount, organization} = team
   if (!window.__ACTION__?.hasOpenAI || !organization.useAI) return null
   const starterAIMeetingsLeft =
-    organization.tier === 'starter' ? Math.max(0, STARTER_AI_MEETINGS - qualAIMeetingsCount) : null
+    organization.tier === 'starter'
+      ? Math.max(0, Threshold.MAX_QUAL_AI_MEETINGS - qualAIMeetingsCount)
+      : null
   return {orgId, starterAIMeetingsLeft}
 }
 
@@ -47,6 +48,7 @@ const Icebreaker = ({meetingRef}: Props) => {
       fragment Icebreaker_meeting on NewMeeting {
         id
         facilitatorUserId
+        facilitatorStageId
         team {
           orgId
           qualAIMeetingsCount
@@ -76,6 +78,7 @@ const Icebreaker = ({meetingRef}: Props) => {
               id
               isComplete
               hasResponse
+              ...IcebreakerReactions_stage
               response {
                 ...useUpdateCheckInResponseMutation_response @relay(mask: false)
               }
@@ -97,7 +100,7 @@ const Icebreaker = ({meetingRef}: Props) => {
   const {viewerId} = useAtmosphere()
   const isWide = useBreakpoint(640)
   const [panelChoice, setPanelChoice] = useState<boolean | null>(null)
-  const {id: meetingId, facilitatorUserId, localStage, phases, team} = meeting
+  const {id: meetingId, facilitatorUserId, facilitatorStageId, localStage, phases, team} = meeting
   const checkInPhase = phases.find(({phaseType}) => phaseType === 'checkin')
   const stages = checkInPhase?.stages
   const speakerIdx = stages?.findIndex(({id}) => id === localStage.id) ?? -1
@@ -149,6 +152,9 @@ const Icebreaker = ({meetingRef}: Props) => {
           isRoundRestarted={!!clearedTurnCount && turns.every(({isComplete}) => !isComplete)}
           checkInGreetingRef={checkInGreeting}
           speakerUserRef={speakerStage.teamMember.user}
+          speakerStageRef={
+            speakerStage.isComplete || speakerStage.id === facilitatorStageId ? speakerStage : null
+          }
         />
         {canGetReady && !isPanelOpen && (
           <IcebreakerAnswerBar

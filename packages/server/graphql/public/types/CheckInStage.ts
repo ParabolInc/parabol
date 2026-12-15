@@ -3,9 +3,11 @@ import type {CheckInStage as CheckInStageDB} from '../../../postgres/types/NewMe
 import {getUserId} from '../../../utils/authorization'
 import {
   getCheckInRoundId,
+  hasAnswer,
   hasShareableAnswer,
   isCheckInTurnStarted
 } from '../../../utils/checkInRound'
+import getGroupedReactjis from '../../../utils/getGroupedReactjis'
 import getPhase from '../../../utils/getPhase'
 import type {DataLoaderWorker} from '../../graphql'
 import type {CheckInStageResolvers} from '../resolverTypes'
@@ -40,12 +42,18 @@ const CheckInStage: CheckInStageResolvers = {
       dataLoader
     )
     if (!response) return null
-    if (userId === getUserId(authToken)) return response
-    return isCheckInTurnStarted(stage, facilitatorStageId) ? response : null
+    if (userId === getUserId(authToken)) return hasAnswer(response) ? response : null
+    return hasShareableAnswer(response) && isCheckInTurnStarted(stage, facilitatorStageId)
+      ? response
+      : null
   },
   hasResponse: async ({meetingId, teamMemberId}, _args, {dataLoader}) => {
     const {response} = await loadCurrentAnswer(meetingId, teamMemberId, dataLoader)
     return !!response && hasShareableAnswer(response)
+  },
+  reactjis: async ({id, meetingId, teamMemberId}, _args, {authToken, dataLoader}) => {
+    const {response} = await loadCurrentAnswer(meetingId, teamMemberId, dataLoader)
+    return getGroupedReactjis(response?.reactjis ?? [], getUserId(authToken), id)
   }
 }
 

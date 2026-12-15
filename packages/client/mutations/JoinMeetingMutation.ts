@@ -58,6 +58,7 @@ graphql`
       }
       ... on CheckInStage {
         hasResponse
+        ...IcebreakerReactions_stage
         response {
           ...useUpdateCheckInResponseMutation_response @relay(mask: false)
         }
