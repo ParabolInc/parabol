@@ -17,6 +17,7 @@ import {
   VideoFile as VideoFileIcon
 } from '~/ui/icons'
 import type {FileBlockAttrs} from '../../../shared/tiptap/extensions/FileBlockBase'
+import {cn} from '../../../ui/cn'
 import {Menu} from '../../../ui/Menu/Menu'
 import {MenuContent} from '../../../ui/Menu/MenuContent'
 import {MenuItem} from '../../../ui/Menu/MenuItem'
@@ -58,6 +59,7 @@ export const FileBlockView = (props: NodeViewProps) => {
   const [fileName, setFileName] = useState(name)
   const inputRef = useRef<HTMLInputElement>(null)
   const {scopeKey, assetScope} = editor.extensionStorage.fileUpload
+  const {compact} = editor.storage.imageBlock
   const {isPending, isBlocked} = useEmbedNewUserAsset(src, scopeKey, assetScope, editor)
 
   const onClick = async () => {
@@ -108,7 +110,10 @@ export const FileBlockView = (props: NodeViewProps) => {
         contentEditable={false}
         onClick={onClick}
         data-uploading={isPending ? '' : undefined}
-        className='m-0 block p-0 data-uploading:animate-shimmer data-uploading:[mask:linear-gradient(-60deg,#000_30%,#0005,#000_70%)_right/350%_100%]'
+        className={cn(
+          'm-0 block p-0 data-uploading:animate-shimmer data-uploading:[mask:linear-gradient(-60deg,#000_30%,#0005,#000_70%)_right/350%_100%]',
+          compact && 'mb-1 w-fit max-w-full'
+        )}
       >
         <div className='group flex cursor-pointer items-center rounded-sm bg-surface-raised p-2 text-sm transition-colors hover:bg-surface-hover group-[.ProseMirror-selectednode]:bg-surface-hover'>
           <Icon className='mr-2 size-5' />

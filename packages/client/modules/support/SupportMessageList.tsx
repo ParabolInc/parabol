@@ -9,11 +9,17 @@ import SupportMessageRow from './SupportMessageRow'
 
 interface Props {
   messages: SupportMessageList_messages$key
+  threadId: string
   viewerId?: string
   editableAuthorId?: string
 }
 
-const SupportMessageList = ({messages: messagesRef, viewerId, editableAuthorId}: Props) => {
+const SupportMessageList = ({
+  messages: messagesRef,
+  threadId,
+  viewerId,
+  editableAuthorId
+}: Props) => {
   const messages = useFragment(
     graphql`
       fragment SupportMessageList_messages on SupportMessage @relay(plural: true) {
@@ -37,12 +43,14 @@ const SupportMessageList = ({messages: messagesRef, viewerId, editableAuthorId}:
               <SupportInternalNoteRow
                 key={message.id}
                 message={message}
+                threadId={threadId}
                 editableAuthorId={editableAuthorId}
               />
             ) : (
               <SupportMessageRow
                 key={message.id}
                 message={message}
+                threadId={threadId}
                 viewerId={viewerId}
                 editableAuthorId={editableAuthorId}
               />

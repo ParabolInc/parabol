@@ -38,7 +38,9 @@ const ScrollProbe = ({resetKey, followKey}: Props) => {
         region = element
         newestScroller.regionRef.current = element
       }}
-    />
+    >
+      <img alt='' />
+    </div>
   )
 }
 
@@ -53,6 +55,12 @@ const scrollRegionTo = (scrollTop: number) => {
   regionScrollTop = scrollTop
   act(() => {
     region!.dispatchEvent(new Event('scroll'))
+  })
+}
+
+const loadImage = () => {
+  act(() => {
+    region!.querySelector('img')!.dispatchEvent(new Event('load'))
   })
 }
 
@@ -109,4 +117,23 @@ test('scrolling to the newest on demand resumes following', () => {
   contentHeight = 700
   render({resetKey: 'supportThread:open', followKey: 'm2'})
   expect(regionScrollTop).toBe(700)
+})
+
+test('stays at the newest message when an image loads and makes the thread taller', () => {
+  render({resetKey: 'supportThread:open', followKey: 'm1'})
+  expect(regionScrollTop).toBe(500)
+  contentHeight = 740
+  loadImage()
+  expect(regionScrollTop).toBe(740)
+  contentHeight = 900
+  loadImage()
+  expect(regionScrollTop).toBe(900)
+})
+
+test('does not jump to the newest message when an image loads after the reader scrolled up', () => {
+  render({resetKey: 'supportThread:open', followKey: 'm1'})
+  scrollRegionTo(100)
+  contentHeight = 740
+  loadImage()
+  expect(regionScrollTop).toBe(100)
 })

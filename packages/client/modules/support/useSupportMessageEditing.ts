@@ -1,14 +1,16 @@
-import type {Editor} from '@tiptap/react'
+import type {Editor, JSONContent} from '@tiptap/react'
 import {type RefObject, useEffect, useRef, useState} from 'react'
 import useEventCallback from '../../hooks/useEventCallback'
 import {useTipTapCommentEditor} from '../../hooks/useTipTapCommentEditor'
 import useUpdateSupportMessageMutation from '../../mutations/useUpdateSupportMessageMutation'
 import {isEqualWhenSerialized} from '../../shared/isEqualWhenSerialized'
+import type {CommentAttachmentsConfig} from '../../tiptap/extensions/attachments/getCommentAttachmentExtensions'
 
 interface Options {
   messageId: string
   content: string
   canEdit: boolean
+  attachments?: CommentAttachmentsConfig
 }
 
 interface SupportMessageEditing {
@@ -22,18 +24,20 @@ interface SupportMessageEditing {
 const useSupportMessageEditing = ({
   messageId,
   content,
-  canEdit
+  canEdit,
+  attachments
 }: Options): SupportMessageEditing => {
   const [contentAtEditStart, setContentAtEditStart] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [execute, submitting] = useUpdateSupportMessageMutation()
   const actionsTriggerRef = useRef<HTMLButtonElement>(null)
   const isReturningFocusRef = useRef(false)
+  const editorContentAtEditStartRef = useRef<JSONContent | null>(null)
   const isEditing = contentAtEditStart !== null
   const save = useEventCallback(() => {
     if (!editor || contentAtEditStart === null || submitting) return
     const nextContentJSON = editor.getJSON()
-    if (isEqualWhenSerialized(nextContentJSON, JSON.parse(contentAtEditStart))) {
+    if (isEqualWhenSerialized(nextContentJSON, editorContentAtEditStartRef.current)) {
       close()
       return
     }
@@ -52,7 +56,8 @@ const useSupportMessageEditing = ({
     readOnly: true,
     placeholder: 'Edit your message',
     onEnter: save,
-    onEscape: cancel
+    onEscape: cancel,
+    attachments
   })
   const close = () => {
     isReturningFocusRef.current = !!editor?.isFocused
@@ -79,6 +84,7 @@ const useSupportMessageEditing = ({
     setError(null)
     editor.setEditable(true)
     editor.commands.focus('end')
+    editorContentAtEditStartRef.current = editor.getJSON()
   }
   return {editor, isEditing, startEditing, error, actionsTriggerRef}
 }

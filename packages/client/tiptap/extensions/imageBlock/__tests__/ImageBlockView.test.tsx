@@ -46,16 +46,22 @@ const addImage = (state: EditorState, src: string, isRemote: boolean) => {
 const makeDocWithImage = (src: string, isRemote: boolean) =>
   addImage(EditorState.create({schema, plugins: [localEmbedSourcesPlugin]}), src, isRemote)
 
-const renderImage = (src: string) => {
+interface RenderOptions {
+  isEditable?: boolean
+  compact?: boolean
+  attrs?: Record<string, unknown>
+}
+
+const renderImage = (src: string, {isEditable = false, compact, attrs}: RenderOptions = {}) => {
   const editor = {
-    isEditable: false,
+    isEditable,
     extensionStorage: {fileUpload: {scopeKey: 'page:10', assetScope: 'Page'}},
-    storage: {imageBlock: {editorWidth: 720, editorHeight: 400}},
+    storage: {imageBlock: {editorWidth: 720, editorHeight: 400, compact}},
     view: {dom: {getBoundingClientRect: () => ({width: 720})}}
   }
   const props = {
     editor,
-    node: {attrs: {src, align: 'center', isFullWidth: false}},
+    node: {attrs: {src, align: 'center', isFullWidth: false, ...attrs}},
     getPos: () => 1,
     updateAttributes: () => {},
     selected: false
@@ -148,4 +154,47 @@ test('renders a blocked src inertly when the editor falls back to plain HTML', (
   expect(toImgAttrs(src)).toMatchObject({'data-src': src})
   expect(toImgAttrs(src)).not.toHaveProperty('src')
   expect(toImgAttrs(PAGE_ASSET_SRC)).toMatchObject({src: PAGE_ASSET_SRC})
+})
+
+describe('compact images', () => {
+  test('have no resize handles in a composer, while full-size images keep theirs', () => {
+    expect(renderImage(PAGE_ASSET_SRC, {isEditable: true})).toContain('cursor-col-resize')
+    expect(renderImage(PAGE_ASSET_SRC, {isEditable: true, compact: true})).not.toContain(
+      'cursor-col-resize'
+    )
+  })
+
+  test('stop at 140px tall in a composer and 240px tall in a thread', () => {
+    const composerHtml = renderImage(PAGE_ASSET_SRC, {isEditable: true, compact: true})
+    expect(composerHtml).toContain('max-h-[140px]')
+    expect(composerHtml).not.toContain('max-h-[240px]')
+    const threadHtml = renderImage(PAGE_ASSET_SRC, {compact: true})
+    expect(threadHtml).toContain('max-h-[240px]')
+    expect(threadHtml).not.toContain('max-h-[140px]')
+  })
+
+  test('sit at the left with a hairline ring, whatever alignment or width was saved', () => {
+    const html = renderImage(PAGE_ASSET_SRC, {
+      compact: true,
+      attrs: {align: 'right', isFullWidth: true}
+    })
+    expect(html).toContain('flex justify-start')
+    expect(html).not.toContain('justify-end')
+    expect(html).not.toContain('w-full')
+    expect(html).toContain('ring-1 ring-hairline')
+  })
+
+  test('leave a gap below, so a run of images and files does not touch', () => {
+    expect(renderImage(PAGE_ASSET_SRC, {compact: true})).toContain('mb-1')
+    expect(renderImage(PAGE_ASSET_SRC)).not.toContain('mb-1')
+  })
+
+  test('keep their proportions by leaving out any saved width and height', () => {
+    const html = renderImage(PAGE_ASSET_SRC, {compact: true, attrs: {width: 1200, height: 900}})
+    expect(html).not.toContain('width="1200"')
+    expect(html).not.toContain('height="900"')
+    expect(renderImage(PAGE_ASSET_SRC, {attrs: {width: 1200, height: 900}})).toContain(
+      'width="1200"'
+    )
+  })
 })

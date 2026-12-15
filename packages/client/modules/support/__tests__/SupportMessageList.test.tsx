@@ -8,6 +8,7 @@ import {Environment, Network, RecordSource, Store} from 'relay-runtime'
 import staffThreadViewQuery, {
   type StaffThreadViewQuery
 } from '../../../__generated__/StaffThreadViewQuery.graphql'
+import {useTipTapCommentEditor} from '../../../hooks/useTipTapCommentEditor'
 import {plaintextToTipTap} from '../../../shared/tiptap/plaintextToTipTap'
 import SupportMessageList from '../SupportMessageList'
 
@@ -23,6 +24,13 @@ jest.mock('../../../mutations/useUpdateSupportMessageMutation', () => ({
   __esModule: true,
   default: () => [mockExecute, false]
 }))
+
+jest.mock('../../../hooks/useSignInAndReturn', () => ({useSignInAndReturn: () => () => {}}))
+
+jest.mock('../../../hooks/useTipTapCommentEditor', () => {
+  const actual = jest.requireActual('../../../hooks/useTipTapCommentEditor')
+  return {...actual, useTipTapCommentEditor: jest.fn(actual.useTipTapCommentEditor)}
+})
 
 const maya = {userId: null, name: 'Maya', picture: 'https://parabol.test/maya.png', isStaff: true}
 const jo = {userId: 'user-jo', name: 'Jo', picture: 'https://parabol.test/jo.png', isStaff: false}
@@ -71,6 +79,7 @@ const ThreadMessages = ({
   return messages ? (
     <SupportMessageList
       messages={messages}
+      threadId='t'
       viewerId={viewerId}
       editableAuthorId={editableAuthorId}
     />
@@ -110,6 +119,16 @@ const renderThreadMessages = (
         <TooltipProvider>
           <ThreadMessages viewerId={viewerId} editableAuthorId={editableAuthorId} />
         </TooltipProvider>
+      </RelayEnvironmentProvider>
+    )
+  })
+}
+
+const renderThreadMessagesWithNodeViews = async (environment: Environment) => {
+  await act(async () => {
+    root.render(
+      <RelayEnvironmentProvider environment={environment}>
+        <ThreadMessages />
       </RelayEnvironmentProvider>
     )
   })
@@ -290,8 +309,8 @@ const pressKey = (target: Element, key: string, shiftKey = false) =>
     )
   })
 
-const startEditing = async (text: string) => {
-  const environment = threadEnvironment(threadWithStaffMessages)
+const startEditing = async (text: string, threadData = threadWithStaffMessages) => {
+  const environment = threadEnvironment(threadData)
   renderThreadMessages(environment, undefined, staffViewerId)
   const row = rowOf(text)
   const trigger = row.querySelector<HTMLButtonElement>('button[aria-label="Message actions"]')!
@@ -411,8 +430,10 @@ test('a refused save shows its error and keeps the editor open', async () => {
   })
   pressKey(editorElement, 'Enter')
   const [{onError}] = mockExecute.mock.calls[0]
-  act(() => onError(new Error('A message needs some text')))
-  expect(row.querySelector('[role="alert"]')?.textContent).toBe('A message needs some text')
+  act(() => onError(new Error('A message needs some text or an attachment')))
+  expect(row.querySelector('[role="alert"]')?.textContent).toBe(
+    'A message needs some text or an attachment'
+  )
   expect(row.textContent).not.toContain('Enter to save · Esc to cancel')
   expect(editorElement.getAttribute('contenteditable')).toBe('true')
 })
@@ -424,7 +445,7 @@ test('typing after a refused save clears its error', async () => {
   })
   pressKey(editorElement, 'Enter')
   const [{onError}] = mockExecute.mock.calls[0]
-  act(() => onError(new Error('A message needs some text')))
+  act(() => onError(new Error('A message needs some text or an attachment')))
   expect(row.querySelector('[role="alert"]')).not.toBeNull()
   typeAtEnd('W')
   expect(row.querySelector('[role="alert"]')).toBeNull()
@@ -469,4 +490,80 @@ test('Enter on an untouched draft sends nothing, even after the message changed 
   expect(mockExecute).not.toHaveBeenCalled()
   expect(isEditingIn(row)).toBe(false)
   expect(editorElement.textContent).toBe('We refunded it in full')
+})
+
+const chartSrc = (scope: string) => `https://parabol.test/assets/${scope}/1/assets/chart.avif`
+const staffMessageWithImage = (id: string, isInternal: boolean, text: string, scope: string) => ({
+  ...staffMessage(id, isInternal, text, mayaAsViewer),
+  content: JSON.stringify({
+    type: 'doc',
+    content: [
+      {type: 'paragraph', content: [{type: 'text', text}]},
+      {type: 'imageBlock', attrs: {src: chartSrc(scope)}}
+    ]
+  })
+})
+const threadWithStaffImages = threadWithMessages([
+  staffMessageWithImage('r1', false, 'See the chart', 'Support'),
+  staffMessageWithImage('n1', true, 'Chart for finance', 'SupportNote')
+])
+
+test('Enter on an untouched message with an image sends nothing', async () => {
+  const {row, editorElement} = await startEditing('See the chart', threadWithStaffImages)
+  pressKey(editorElement, 'Enter')
+  expect(mockExecute).not.toHaveBeenCalled()
+  expect(isEditingIn(row)).toBe(false)
+})
+
+const attachmentContent = JSON.stringify({
+  type: 'doc',
+  content: [
+    {type: 'paragraph', content: [{type: 'text', text: 'Here it is'}]},
+    {type: 'imageBlock', attrs: {src: 'https://parabol.test/assets/Support/1/assets/a.avif'}},
+    {
+      type: 'fileBlock',
+      attrs: {
+        src: 'https://parabol.test/assets/Support/1/assets/Plans-Acme.pdf',
+        name: 'Plans-Acme.pdf',
+        size: 240000,
+        fileType: 'application/pdf'
+      }
+    }
+  ]
+})
+
+test('a message with an image and a file shows its text, the image and the file row', async () => {
+  const {supportThread} = threadWithANote.viewer
+  const replyWithAttachments = {...supportThread.messages[0]!, content: attachmentContent}
+  await renderThreadMessagesWithNodeViews(
+    threadEnvironment({
+      viewer: {id: 'v', supportThread: {...supportThread, messages: [replyWithAttachments]}}
+    })
+  )
+  expect(container.textContent).toContain('Here it is')
+  expect(container.querySelector('img[src$="/assets/Support/1/assets/a.avif"]')).not.toBeNull()
+  expect(container.textContent).toContain('Plans-Acme.pdf')
+})
+
+test('an internal note shows its attachments too', async () => {
+  const {supportThread} = threadWithANote.viewer
+  const noteWithAttachments = {...supportThread.messages[1]!, content: attachmentContent}
+  await renderThreadMessagesWithNodeViews(
+    threadEnvironment({
+      viewer: {id: 'v', supportThread: {...supportThread, messages: [noteWithAttachments]}}
+    })
+  )
+  expect(container.querySelector('img[src$="/assets/Support/1/assets/a.avif"]')).not.toBeNull()
+  expect(container.textContent).toContain('Plans-Acme.pdf')
+})
+
+test('a reply’s attachments are scoped to Support and a note’s to SupportNote, both by thread', () => {
+  const commentEditor = jest.mocked(useTipTapCommentEditor)
+  commentEditor.mockClear()
+  renderThreadMessages(threadEnvironment())
+  const scopes = commentEditor.mock.calls.map(([, {attachments}]) => attachments)
+  expect(scopes).toEqual([
+    {assetScope: 'Support', scopeKey: 't', highestTier: 'starter', acceptsFiles: true},
+    {assetScope: 'SupportNote', scopeKey: 't', highestTier: 'starter', acceptsFiles: true}
+  ])
 })
