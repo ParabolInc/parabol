@@ -26,6 +26,12 @@ graphql`
         ... on CheckInPhase {
           checkInQuestion
           clearedTurnCount
+          checkInCard {
+            id
+            kind
+            spectrumPicture
+            spectrumEnds
+          }
         }
       }
     }
@@ -37,11 +43,13 @@ const mutation = graphql`
     $meetingId: ID!
     $checkInQuestion: String!
     $restartRound: Boolean
+    $kind: CheckInCardKind
   ) {
     updateNewCheckInQuestion(
       meetingId: $meetingId
       checkInQuestion: $checkInQuestion
       restartRound: $restartRound
+      kind: $kind
     ) {
       ...useUpdateNewCheckInQuestionMutation_meeting @relay(mask: false)
     }

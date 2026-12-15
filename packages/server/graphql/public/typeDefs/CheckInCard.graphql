@@ -1,0 +1,17 @@
+"""
+The deck card the Icebreaker's question came from
+"""
+type CheckInCard {
+  id: ID!
+  kind: CheckInCardKind!
+
+  """
+  The picture a spectrum card is drawn on
+  """
+  spectrumPicture: CheckInSpectrumPicture
+
+  """
+  Where a spectrum starts and ends. null on a spectrum where each person names their own ends
+  """
+  spectrumEnds: [String!]
+}

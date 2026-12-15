@@ -1206,6 +1206,11 @@ type Mutation {
     Start the Icebreaker over from the first turn, because the turns so far answered the old question. The facilitator can bring back the old question and turns with restoreCheckInRound
     """
     restartRound: Boolean
+
+    """
+    The kind of card to deal when checkInQuestion is empty. Without it, a question card is dealt
+    """
+    kind: CheckInCardKind
   ): UpdateNewCheckInQuestionPayload! @scope(name: MEETINGS_WRITE)
 
   """

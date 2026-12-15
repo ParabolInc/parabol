@@ -1,0 +1,17 @@
+"""
+The scene a spectrum card is drawn on, from its start to its end
+"""
+enum CheckInSpectrumPicture {
+  calmToStorm
+  coastToDesert
+  coinFlipToSpreadsheet
+  freezingToBoiling
+  liftoff
+  manualToMayhem
+  midnightToNoon
+  quietToCrowd
+  sugarCoatedToStraightUp
+  summit
+  timetableToOpenRoad
+  trail
+}

@@ -46,7 +46,14 @@ const IcebreakerSpeaker = (props: Props) => {
           <RecordVoiceOver className='text-fg-secondary text-lg' />
           You have the floor. Answer out loud.
         </p>
-        <IcebreakerLineInput meetingId={meetingId} savedLine={lineText ?? ''} />
+        <IcebreakerLineInput
+          meetingId={meetingId}
+          field='text'
+          label='A line for anyone without sound (optional)'
+          savedWords={lineText ?? ''}
+          maxLength={500}
+          className='max-w-[26rem]'
+        />
       </div>
     )
   }

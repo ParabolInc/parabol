@@ -4,16 +4,19 @@ import {useState} from 'react'
 import {useFragment} from 'react-relay'
 import type {Icebreaker_meeting$key} from '../../../../__generated__/Icebreaker_meeting.graphql'
 import useAtmosphere from '../../../../hooks/useAtmosphere'
+import useBreakpoint from '../../../../hooks/useBreakpoint'
 import {serverTipTapExtensions} from '../../../../shared/tiptap/serverTipTapExtensions'
 import {Button} from '../../../../ui/Button/Button'
-import type {CheckInTurn} from './CheckInTurn'
+import type {CheckInCardKind} from './checkInCardKinds'
 import getCheckInAnswerStatus from './getCheckInAnswerStatus'
 import IcebreakerAnswerBar from './IcebreakerAnswerBar'
 import IcebreakerAnswerPanel from './IcebreakerAnswerPanel'
-import IcebreakerQuestionCard from './IcebreakerQuestionCard'
-import IcebreakerRestartNotice from './IcebreakerRestartNotice'
-import IcebreakerSpeaker from './IcebreakerSpeaker'
-import IcebreakerTurns from './IcebreakerTurns'
+import IcebreakerFloor from './IcebreakerFloor'
+import IcebreakerReadyBody from './IcebreakerReadyBody'
+import IcebreakerReadyFooter from './IcebreakerReadyFooter'
+import toCheckInTurns from './toCheckInTurns'
+
+const SWAP_KINDS: CheckInCardKind[] = ['spectrum', 'question']
 
 interface Props {
   meetingRef: Icebreaker_meeting$key
@@ -33,6 +36,12 @@ const Icebreaker = ({meetingRef}: Props) => {
           ... on CheckInPhase {
             checkInQuestion
             clearedTurnCount
+            checkInCard {
+              id
+              kind
+              spectrumPicture
+              spectrumEnds
+            }
             checkInGreeting {
               ...NewMeetingCheckInGreeting_checkInGreeting
             }
@@ -59,93 +68,86 @@ const Icebreaker = ({meetingRef}: Props) => {
     meetingRef
   )
   const {viewerId} = useAtmosphere()
-  const [isAnswerPanelOpen, setIsAnswerPanelOpen] = useState(false)
+  const isWide = useBreakpoint(640)
+  const [panelChoice, setPanelChoice] = useState<boolean | null>(null)
   const {id: meetingId, facilitatorUserId, localStage, phases} = meeting
   const checkInPhase = phases.find(({phaseType}) => phaseType === 'checkin')
   const stages = checkInPhase?.stages
   const speakerIdx = stages?.findIndex(({id}) => id === localStage.id) ?? -1
   const speakerStage = stages?.[speakerIdx]
-  const {checkInQuestion, checkInGreeting, clearedTurnCount} = checkInPhase ?? {}
+  const {checkInQuestion, checkInGreeting, clearedTurnCount, checkInCard} = checkInPhase ?? {}
   if (!stages || !speakerStage || !checkInGreeting || checkInQuestion === undefined) return null
-  const turns: CheckInTurn[] = stages.map((stage) => ({
-    stageId: stage.id,
-    userId: stage.teamMember.user.id,
-    preferredName: stage.teamMember.user.preferredName,
-    picture: stage.teamMember.user.picture,
-    isComplete: stage.isComplete,
-    hasResponse: stage.hasResponse,
-    responseText: stage.response?.text ?? null
-  }))
-  const speaker = speakerStage.teamMember.user
-  const isFacilitating = facilitatorUserId === viewerId
-  const isRoundRestarted = !!clearedTurnCount && turns.every(({isComplete}) => !isComplete)
-  const facilitatorName = turns.find(({userId}) => userId === facilitatorUserId)?.preferredName
-  const nextTurn = turns[speakerIdx + 1]
+  const turns = toCheckInTurns(stages)
+  const kind = checkInCard?.kind ?? 'question'
   const viewerIdx = turns.findIndex(({userId}) => userId === viewerId)
-  const canGetReady = viewerIdx !== -1 && speaker.id !== viewerId
+  const viewerTurn = turns[viewerIdx]
+  const canGetReady = !!viewerTurn && speakerIdx !== viewerIdx
+  // pictures and spectrums take a moment to get ready, so a wide screen shows the panel at once
+  const isPanelOpen = panelChoice ?? (isWide && kind !== 'question')
   const answerStatus = getCheckInAnswerStatus(turns, viewerIdx, speakerIdx)
   const questionText = generateText(JSON.parse(checkInQuestion), serverTipTapExtensions)
+  const isViewerReady = !!viewerTurn?.hasResponse
+  const barLabel =
+    kind === 'question'
+      ? 'Nothing to get ready'
+      : isViewerReady
+        ? 'Your answer is ready'
+        : 'Get your answer ready'
   return (
     <div className='flex min-h-0 w-full flex-1'>
       <div className='relative flex min-h-0 flex-1 flex-col overflow-y-auto'>
-        {canGetReady && !isAnswerPanelOpen && (
+        {canGetReady && !isPanelOpen && (
           <Button
             variant='outline'
             size='sm'
-            onClick={() => setIsAnswerPanelOpen(true)}
+            onClick={() => setPanelChoice(true)}
             className='absolute top-3 right-4 hidden sm:inline-flex'
           >
             Your answer
           </Button>
         )}
-        <div className='m-auto flex w-full max-w-[40rem] flex-col items-center gap-6 px-4 py-6'>
-          <IcebreakerQuestionCard
-            meetingId={meetingId}
-            checkInQuestion={checkInQuestion}
-            isFacilitating={isFacilitating}
-            turns={turns}
-            viewerId={viewerId}
-          />
-          {isRoundRestarted && !isFacilitating && (
-            <IcebreakerRestartNotice facilitatorName={facilitatorName ?? 'The facilitator'} />
-          )}
-          <IcebreakerSpeaker
-            key={checkInQuestion}
-            meetingId={meetingId}
-            isViewerSpeaking={speaker.id === viewerId}
-            lineText={speakerStage.response?.text ?? null}
-            picture={speaker.picture}
-            preferredName={speaker.preferredName}
-            checkInGreetingRef={checkInGreeting}
-            userRef={speaker}
-          />
-          <IcebreakerTurns
-            turns={turns}
-            speakerStageId={speakerStage.id}
-            viewerId={viewerId}
-            isRoundRestarted={isRoundRestarted}
-          />
-          {nextTurn && (
-            <p className='m-0 text-fg-secondary text-sm sm:hidden'>
-              {`Up next: ${nextTurn.userId === viewerId ? 'you' : nextTurn.preferredName}`}
-            </p>
-          )}
-        </div>
-        {canGetReady && !isAnswerPanelOpen && (
+        <IcebreakerFloor
+          meetingId={meetingId}
+          kind={kind}
+          swapKinds={SWAP_KINDS}
+          checkInQuestion={checkInQuestion}
+          spectrumPicture={checkInCard?.spectrumPicture ?? null}
+          spectrumEnds={checkInCard?.spectrumEnds ?? null}
+          isFacilitating={facilitatorUserId === viewerId}
+          facilitatorUserId={facilitatorUserId}
+          turns={turns}
+          speakerIdx={speakerIdx}
+          viewerId={viewerId}
+          isRoundRestarted={!!clearedTurnCount && turns.every(({isComplete}) => !isComplete)}
+          checkInGreetingRef={checkInGreeting}
+          speakerUserRef={speakerStage.teamMember.user}
+        />
+        {canGetReady && !isPanelOpen && (
           <IcebreakerAnswerBar
+            label={barLabel}
             answerStatus={answerStatus}
-            onOpen={() => setIsAnswerPanelOpen(true)}
+            onOpen={() => setPanelChoice(true)}
           />
         )}
       </div>
-      {canGetReady && isAnswerPanelOpen && (
+      {canGetReady && isPanelOpen && (
         <IcebreakerAnswerPanel
-          meetingId={meetingId}
+          kind={kind}
           questionText={questionText}
           answerStatus={answerStatus}
-          savedNotes={stages[viewerIdx]?.response?.notes ?? ''}
-          onClose={() => setIsAnswerPanelOpen(false)}
-        />
+          footer={<IcebreakerReadyFooter kind={kind} hasResponse={isViewerReady} />}
+          onClose={() => setPanelChoice(false)}
+        >
+          <IcebreakerReadyBody
+            meetingId={meetingId}
+            kind={kind}
+            questionText={questionText}
+            spectrumPicture={checkInCard?.spectrumPicture ?? null}
+            spectrumEnds={checkInCard?.spectrumEnds ?? null}
+            viewerTurn={viewerTurn}
+            savedNotes={stages[viewerIdx]?.response?.notes ?? ''}
+          />
+        </IcebreakerAnswerPanel>
       )}
     </div>
   )

@@ -4,8 +4,10 @@ import Avatar from '../../../../components/Avatar/Avatar'
 import {Button} from '../../../../ui/Button/Button'
 import plural from '../../../../utils/plural'
 import type {CheckInTurn} from './CheckInTurn'
+import {CHECK_IN_CARD_KINDS, type CheckInCardKind} from './checkInCardKinds'
 
 interface Props {
+  kind: CheckInCardKind
   answeredTurns: CheckInTurn[]
   firstTurn: CheckInTurn
   viewerId: string
@@ -14,7 +16,8 @@ interface Props {
 }
 
 const IcebreakerSwapConfirm = (props: Props) => {
-  const {answeredTurns, firstTurn, viewerId, onConfirm, children} = props
+  const {kind, answeredTurns, firstTurn, viewerId, onConfirm, children} = props
+  const kindLabel = kind === 'question' ? '' : `${CHECK_IN_CARD_KINDS[kind].label} `
   const [isOpen, setIsOpen] = useState(false)
   const answerCount = answeredTurns.length
   const firstName = firstTurn.userId === viewerId ? 'you' : firstTurn.preferredName
@@ -33,7 +36,7 @@ const IcebreakerSwapConfirm = (props: Props) => {
           collisionPadding={8}
           className='z-50 w-80 max-w-[calc(100vw-16px)] rounded-lg border border-hairline bg-surface-raised p-4 text-fg-primary shadow-lg'
         >
-          <h3 className='m-0 font-semibold text-sm'>Give everyone a new question?</h3>
+          <h3 className='m-0 font-semibold text-sm'>{`Give everyone a new ${kindLabel}question?`}</h3>
           <p className='m-0 mt-1 text-fg-secondary text-sm'>
             {`Everyone answers the new one, so this clears ${answerCount} ${plural(answerCount, 'answer')} and the round starts over with ${firstName}. You can undo right after.`}
           </p>

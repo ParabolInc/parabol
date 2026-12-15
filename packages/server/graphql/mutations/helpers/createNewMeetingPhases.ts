@@ -30,7 +30,7 @@ import type {MeetingTypeEnum} from '../../../postgres/types/Meeting'
 import type {NewMeetingPhase, NewMeetingStage} from '../../../postgres/types/NewMeetingPhase'
 import type {DB} from '../../../postgres/types/pg'
 import type {DataLoaderWorker} from '../../graphql'
-import {dealCheckInCardForTeam} from './dealCheckInCardForTeam'
+import {dealCheckInCardForTeam, OPENING_CHECK_IN_CARD_KINDS} from './dealCheckInCardForTeam'
 
 export const primePhases = (phases: GenericMeetingPhase[], startIndex = 0) => {
   const [firstPhase, secondPhase] = [phases[startIndex], phases[startIndex + 1]]
@@ -97,7 +97,7 @@ const createNewMeetingPhases = async <T extends NewMeetingPhase = NewMeetingPhas
             teamId,
             meetingCount,
             stages: [new CheckInStage(facilitatorTeamMemberId, positionAfter(''))],
-            card: await dealCheckInCardForTeam(teamId, dataLoader)
+            card: await dealCheckInCardForTeam(teamId, dataLoader, OPENING_CHECK_IN_CARD_KINDS)
           })
         case 'TEAM_HEALTH':
           // the one-question pulse is retired: with no question and no labels to vote on, the stage

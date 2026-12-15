@@ -1,0 +1,106 @@
+import type {NewMeetingCheckInGreeting_checkInGreeting$key} from '../../../../__generated__/NewMeetingCheckInGreeting_checkInGreeting.graphql'
+import type {NewMeetingCheckInGreeting_user$key} from '../../../../__generated__/NewMeetingCheckInGreeting_user.graphql'
+import NewMeetingCheckInGreeting from '../NewMeetingCheckInGreeting'
+import type {CheckInTurn} from './CheckInTurn'
+import type {CheckInCardKind} from './checkInCardKinds'
+import IcebreakerQuestionCard from './IcebreakerQuestionCard'
+import IcebreakerRestartNotice from './IcebreakerRestartNotice'
+import IcebreakerSpeaker from './IcebreakerSpeaker'
+import IcebreakerSpeakerHeader from './IcebreakerSpeakerHeader'
+import IcebreakerSpectrumStage from './IcebreakerSpectrumStage'
+import IcebreakerTurns from './IcebreakerTurns'
+import type {SpectrumPicture} from './spectrumScenes'
+
+interface Props {
+  meetingId: string
+  kind: CheckInCardKind
+  swapKinds: CheckInCardKind[]
+  checkInQuestion: string
+  spectrumPicture: SpectrumPicture | null
+  spectrumEnds: readonly string[] | null
+  isFacilitating: boolean
+  facilitatorUserId: string
+  turns: CheckInTurn[]
+  speakerIdx: number
+  viewerId: string
+  isRoundRestarted: boolean
+  checkInGreetingRef: NewMeetingCheckInGreeting_checkInGreeting$key
+  speakerUserRef: NewMeetingCheckInGreeting_user$key
+}
+
+const IcebreakerFloor = (props: Props) => {
+  const {meetingId, kind, swapKinds, checkInQuestion, spectrumPicture, spectrumEnds} = props
+  const {isFacilitating, facilitatorUserId, turns, speakerIdx, viewerId, isRoundRestarted} = props
+  const {checkInGreetingRef, speakerUserRef} = props
+  const speakerTurn = turns[speakerIdx]
+  if (!speakerTurn) return null
+  const isViewerSpeaking = speakerTurn.userId === viewerId
+  const facilitatorName = turns.find(({userId}) => userId === facilitatorUserId)?.preferredName
+  const nextTurn = turns[speakerIdx + 1]
+  const greeting = (
+    <NewMeetingCheckInGreeting
+      checkInGreetingRef={checkInGreetingRef}
+      userRef={speakerUserRef}
+      className='text-xl'
+    />
+  )
+  return (
+    <div className='m-auto flex w-full max-w-[44rem] flex-col items-center gap-6 px-4 pt-6 pb-28'>
+      <IcebreakerQuestionCard
+        meetingId={meetingId}
+        kind={kind}
+        swapKinds={swapKinds}
+        checkInQuestion={checkInQuestion}
+        isFacilitating={isFacilitating}
+        turns={turns}
+        viewerId={viewerId}
+      />
+      {isRoundRestarted && !isFacilitating && (
+        <IcebreakerRestartNotice facilitatorName={facilitatorName ?? 'The facilitator'} />
+      )}
+      {kind === 'spectrum' && spectrumPicture ? (
+        <IcebreakerSpectrumStage
+          key={checkInQuestion}
+          meetingId={meetingId}
+          picture={spectrumPicture}
+          cardEnds={spectrumEnds}
+          speakerTurn={speakerTurn}
+          turns={turns}
+          viewerId={viewerId}
+          header={
+            <IcebreakerSpeakerHeader
+              picture={speakerTurn.picture}
+              preferredName={speakerTurn.preferredName}
+              greeting={greeting}
+              isViewerSpeaking={isViewerSpeaking}
+            />
+          }
+        />
+      ) : (
+        <IcebreakerSpeaker
+          key={checkInQuestion}
+          meetingId={meetingId}
+          isViewerSpeaking={isViewerSpeaking}
+          lineText={speakerTurn.responseText}
+          picture={speakerTurn.picture}
+          preferredName={speakerTurn.preferredName}
+          checkInGreetingRef={checkInGreetingRef}
+          userRef={speakerUserRef}
+        />
+      )}
+      <IcebreakerTurns
+        turns={turns}
+        speakerStageId={speakerTurn.stageId}
+        viewerId={viewerId}
+        isRoundRestarted={isRoundRestarted}
+      />
+      {nextTurn && (
+        <p className='m-0 text-fg-secondary text-sm sm:hidden'>
+          {`Up next: ${nextTurn.userId === viewerId ? 'you' : nextTurn.preferredName}`}
+        </p>
+      )}
+    </div>
+  )
+}
+
+export default IcebreakerFloor

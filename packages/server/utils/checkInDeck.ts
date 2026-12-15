@@ -1008,5 +1008,17 @@ export const CHECK_IN_DECK: readonly CheckInCard[] = [
     text: 'Ocean, mountains or desert: where would you rather be?',
     legacyTexts: ['Which do you prefer, oceans or mountains? Why?'],
     spectrum: {picture: 'coastToDesert', ends: ['Ocean', 'Desert']}
+  },
+  {
+    id: 's17',
+    kind: 'spectrum',
+    text: 'How big are your plans this weekend?',
+    spectrum: {picture: 'liftoff', ends: ['Down to earth', 'Out of this world']}
+  },
+  {
+    id: 's18',
+    kind: 'spectrum',
+    text: 'How’s the pressure this week?',
+    spectrum: {picture: 'freezingToBoiling', ends: ['Cool as ice', 'Boiling over']}
   }
 ]

@@ -41,4 +41,9 @@ type CheckInPhase implements NewMeetingPhase {
   How many finished turns the last restart cleared, because they answered the question it replaced. 0 when the round never restarted, or the restart was undone
   """
   clearedTurnCount: Int!
+
+  """
+  The deck card the question came from. null when the facilitator typed the question, or the meeting began before the deck
+  """
+  checkInCard: CheckInCard
 }

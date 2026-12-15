@@ -24,12 +24,17 @@ test('every card has its own id and its own text', () => {
   expect(new Set(texts).size).toBe(texts.length)
 })
 
-test('the deck holds 302 cards: 264 questions, 22 pictures and 16 spectrums', () => {
+test('the deck holds 304 cards: 264 questions, 22 pictures and 18 spectrums', () => {
   const countOf = (kind: string) => CHECK_IN_DECK.filter((card) => card.kind === kind).length
-  expect(CHECK_IN_DECK).toHaveLength(302)
+  expect(CHECK_IN_DECK).toHaveLength(304)
   expect(countOf('question')).toBe(264)
   expect(countOf('picture')).toBe(22)
-  expect(countOf('spectrum')).toBe(16)
+  expect(countOf('spectrum')).toBe(18)
+})
+
+test('every spectrum picture has a card that uses it', () => {
+  const usedPictures = new Set(CHECK_IN_DECK.map(({spectrum}) => spectrum?.picture).filter(Boolean))
+  expect(usedPictures.size).toBe(12)
 })
 
 test('a question saved by a past meeting counts as a play of its card, unless it was retired', () => {

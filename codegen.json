@@ -123,6 +123,7 @@
           "AzureDevOpsWorkItem": "./types/AzureDevOpsWorkItem#AzureDevOpsWorkItemSource",
           "BatchArchiveTasksPayload": "./types/BatchArchiveTasksPayload#BatchArchiveTasksPayloadSource",
           "ChangeTaskTeamPayload": "./types/ChangeTaskTeamPayload#ChangeTaskTeamPayloadSource",
+          "CheckInCard": "../../utils/checkInDeck#CheckInCard as CheckInCardSource",
           "CheckInPhase": "./types/CheckInPhase#CheckInPhaseSource",
           "CheckInResponse": "../../postgres/types/index#CheckInResponse as CheckInResponseDB",
           "CheckInStage": "./types/CheckInStage#CheckInStageSource",

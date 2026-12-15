@@ -17,7 +17,7 @@ import type {MutationResolvers} from '../resolverTypes'
 
 const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = async (
   _source,
-  {meetingId, checkInQuestion, restartRound},
+  {meetingId, checkInQuestion, restartRound, kind},
   {dataLoader, socketId: mutatorId}
 ) => {
   const pg = getKysely()
@@ -60,6 +60,7 @@ const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = 
     : await dealCheckInCardForTeam(
         teamId,
         dataLoader,
+        [kind ?? 'question'],
         checkInCardId ? [...skippedCheckInCardIds, checkInCardId] : skippedCheckInCardIds
       )
   checkInPhase.checkInQuestion =

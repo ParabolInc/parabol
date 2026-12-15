@@ -26,6 +26,12 @@ graphql`
         ... on CheckInPhase {
           checkInQuestion
           clearedTurnCount
+          checkInCard {
+            id
+            kind
+            spectrumPicture
+            spectrumEnds
+          }
         }
       }
     }

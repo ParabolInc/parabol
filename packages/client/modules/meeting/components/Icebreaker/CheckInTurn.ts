@@ -6,4 +6,7 @@ export interface CheckInTurn {
   isComplete: boolean
   hasResponse: boolean
   responseText: string | null
+  spectrumPosition: number | null
+  spectrumStartLabel: string | null
+  spectrumEndLabel: string | null
 }

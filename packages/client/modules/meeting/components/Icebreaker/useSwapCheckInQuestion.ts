@@ -2,6 +2,7 @@ import useAtmosphere from '../../../../hooks/useAtmosphere'
 import useRestoreCheckInRoundMutation from '../../../../mutations/useRestoreCheckInRoundMutation'
 import useUpdateNewCheckInQuestionMutation from '../../../../mutations/useUpdateNewCheckInQuestionMutation'
 import plural from '../../../../utils/plural'
+import type {CheckInCardKind} from './checkInCardKinds'
 
 const useSwapCheckInQuestion = (meetingId: string) => {
   const atmosphere = useAtmosphere()
@@ -9,10 +10,10 @@ const useSwapCheckInQuestion = (meetingId: string) => {
   const [restoreRound] = useRestoreCheckInRoundMutation()
 
   // answers to the old question get cleared with it, so the round starts over from the first turn
-  const swapQuestion = (answerCount: number) => {
+  const swapQuestion = (kind: CheckInCardKind, answerCount: number) => {
     const restartRound = answerCount > 0
     updateQuestion({
-      variables: {meetingId, checkInQuestion: '', restartRound},
+      variables: {meetingId, checkInQuestion: '', restartRound, kind},
       onCompleted: (_res, errors) => {
         if (errors || !restartRound) return
         atmosphere.eventEmitter.emit('addSnackbar', {
