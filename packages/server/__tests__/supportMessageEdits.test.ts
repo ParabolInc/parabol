@@ -1,4 +1,5 @@
 import getKysely from '../postgres/getKysely'
+import {docOf, imageNode, supportAssetSrc, textParagraph} from '../support/__tests__/attachmentDoc'
 import doc from '../support/__tests__/doc'
 import {INTERNAL_NOTE_TEXT, STAFF_REPLY_TEXT} from '../support/__tests__/supportSeed'
 import SupportMessageId from '../support/SupportMessageId'
@@ -22,6 +23,7 @@ const UPDATE_MESSAGE = `mutation UpdateSupportMessage($messageId: ID!, $content:
 const READ_THREAD = `query ReadEditedSupportThread($id: ID!) { viewer { supportThread(id: $id) { unreadCount messages { id plaintextContent isInternal editedAt } } } }`
 const START_AS_STAFF = `mutation StartSupportThreadAsStaff($orgId: ID!, $content: String!) { createSupportThread(orgId: $orgId, content: $content, isStaffStarted: true) { thread { id subject messages { id } } } }`
 const ADD_REPLY = `mutation AddSupportReply($threadId: ID!, $content: String!) { addSupportMessage(threadId: $threadId, content: $content) { message { id } } }`
+const ADD_WITH_ATTACHMENT = `mutation AddSupportMessageWithImage($threadId: ID!, $content: String!, $isInternal: Boolean) { addSupportMessage(threadId: $threadId, content: $content, isInternal: $isInternal) { message { id } } }`
 
 type SeededCustomer = Awaited<ReturnType<typeof seedForNewCustomer>>
 
@@ -275,4 +277,88 @@ test('a new message has editedAt null', async () => {
   expect(customerView.messages.map(({editedAt}) => editedAt)).toEqual([null, null, null])
   expect(customerView.messages.at(-1)?.id).toBe(messageId)
   expect((await getMessageRow(messageId)).editedAt).toBeNull()
+})
+
+const imageSrc = (scope: 'Support' | 'SupportNote', threadId: number) =>
+  supportAssetSrc(`/assets/${scope}/${SupportThreadId.toFolderCode(threadId)}/assets/a.avif`)
+
+const addStaffMessageWithImage = async (
+  seeded: SeededCustomer,
+  text: string,
+  src: string,
+  isInternal: boolean
+) => {
+  const addResult = await sendPublic({
+    query: ADD_WITH_ATTACHMENT,
+    variables: {
+      threadId: SupportThreadId.join(seeded.threadId),
+      content: docOf(textParagraph(text), imageNode(src)),
+      isInternal
+    },
+    cookie: superUserCookie(seeded.staff)
+  })
+  expect(addResult.errors).toBeUndefined()
+  return addResult.data.addSupportMessage.message.id as string
+}
+
+test.each<[string, 'Support' | 'SupportNote', boolean]>([
+  ['a reply keeps its image', 'Support', false],
+  ['a note keeps its image', 'SupportNote', true]
+])('an edit to %s', async (_messageName, scope, isInternal) => {
+  const seeded = await seedForNewCustomer()
+  const src = imageSrc(scope, seeded.threadId)
+  const messageId = await addStaffMessageWithImage(seeded, 'See the chart', src, isInternal)
+  const editResult = await update(
+    messageId,
+    docOf(textParagraph('See the March chart'), imageNode(src)),
+    superUserCookie(seeded.staff)
+  )
+  expect(editResult.errors).toBeUndefined()
+  expect(editResult.data.updateSupportMessage.message).toMatchObject({
+    plaintextContent: 'See the March chart',
+    editedAt: expect.any(String)
+  })
+  expect(JSON.stringify((await getMessageRow(messageId)).content)).toContain(src)
+})
+
+test('an edited reply cannot point at a note’s image, and the reply is unchanged', async () => {
+  const seeded = await seedForNewCustomer()
+  const messageId = await addStaffMessageWithImage(
+    seeded,
+    'See the chart',
+    imageSrc('Support', seeded.threadId),
+    false
+  )
+  const rowBefore = await getMessageRow(messageId)
+  const editResult = await update(
+    messageId,
+    docOf(textParagraph('See the chart'), imageNode(imageSrc('SupportNote', seeded.threadId))),
+    superUserCookie(seeded.staff)
+  )
+  expect(editResult.errors?.[0]).toMatchObject({
+    message: 'This message has an attachment from somewhere else. Attach the file again.',
+    extensions: {code: 'BAD_USER_INPUT'}
+  })
+  expect(await getMessageRow(messageId)).toEqual(rowBefore)
+})
+
+test('an edited reply cannot point at another thread’s image, and the reply is unchanged', async () => {
+  const [seeded, otherSeeded] = await Promise.all([seedForNewCustomer(), seedForNewCustomer()])
+  const messageId = await addStaffMessageWithImage(
+    seeded,
+    'See the chart',
+    imageSrc('Support', seeded.threadId),
+    false
+  )
+  const rowBefore = await getMessageRow(messageId)
+  const editResult = await update(
+    messageId,
+    docOf(textParagraph('See the chart'), imageNode(imageSrc('Support', otherSeeded.threadId))),
+    superUserCookie(seeded.staff)
+  )
+  expect(editResult.errors?.[0]).toMatchObject({
+    message: 'This message has an attachment from somewhere else. Attach the file again.',
+    extensions: {code: 'BAD_USER_INPUT'}
+  })
+  expect(await getMessageRow(messageId)).toEqual(rowBefore)
 })
