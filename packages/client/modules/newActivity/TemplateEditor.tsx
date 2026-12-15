@@ -2,6 +2,7 @@ import graphql from 'babel-plugin-relay/macro'
 import {type PreloadedQuery, usePreloadedQuery} from 'react-relay'
 import type {TemplateEditorQuery} from '../../__generated__/TemplateEditorQuery.graphql'
 import {Button} from '../../ui/Button/Button'
+import {cn} from '../../ui/cn'
 import {ArrowBack} from '../../ui/icons'
 import EditableTemplateName from '../meeting/components/EditableTemplateName'
 import {UnstyledTemplateSharing} from '../meeting/components/TemplateSharing'
@@ -41,7 +42,7 @@ const TemplateEditor = (props: Props) => {
   if (!template) return null
   const {id: templateId, name, type, team} = template
   return (
-    <section aria-label='Edit template' className='flex min-w-0 flex-1 flex-col'>
+    <section aria-label='Edit template' className='flex min-h-0 min-w-0 flex-1 flex-col'>
       <div className='flex min-h-14 shrink-0 items-center gap-2 border-hairline border-b px-2 py-2 md:px-6'>
         <button
           type='button'
@@ -67,7 +68,12 @@ const TemplateEditor = (props: Props) => {
         </Button>
       </div>
       <div className='min-h-0 flex-1 overflow-y-auto px-4 py-5 md:px-8'>
-        <div className='flex max-w-2xl flex-col gap-4'>
+        <div
+          className={cn(
+            'flex max-w-2xl flex-col gap-4',
+            type === 'retrospective' && 'xl:max-w-none'
+          )}
+        >
           <p className='m-0 text-fg-secondary text-sm'>
             {isCopy ? `This copy belongs to ${team.name}. ` : ''}Changes save as you make them.
           </p>

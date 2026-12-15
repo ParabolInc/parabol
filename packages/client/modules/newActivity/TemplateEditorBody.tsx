@@ -2,9 +2,11 @@ import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {TemplateEditorBody_template$key} from '../../__generated__/TemplateEditorBody_template.graphql'
 import TeamHealthTemplateQuestionEditor from '../../components/ActivityLibrary/TeamHealth/TeamHealthTemplateQuestionEditor'
+import useBreakpoint from '../../hooks/useBreakpoint'
 import AddTemplatePrompt from '../meeting/components/AddTemplatePrompt'
 import TemplatePromptList from '../meeting/components/TemplatePromptList'
 import PokerTemplateEditor from './PokerTemplateEditor'
+import RetroBoardEditor from './RetroBoardEditor'
 import StandupQuestionList from './StandupQuestionList'
 
 interface Props {
@@ -24,6 +26,7 @@ const TemplateEditorBody = (props: Props) => {
             ...TemplatePromptList_prompts
             ...AddTemplatePrompt_prompts
             ...StandupQuestionList_prompts
+            ...RetroBoardEditor_prompts
           }
         }
         ... on PokerTemplate {
@@ -37,8 +40,12 @@ const TemplateEditorBody = (props: Props) => {
     templateRef
   )
   const {id: templateId, type, prompts} = template
+  const isWide = useBreakpoint(1280)
   if (type === 'teamPrompt' && prompts) {
     return <StandupQuestionList templateId={templateId} promptsRef={prompts} />
+  }
+  if (type === 'retrospective' && prompts && isWide) {
+    return <RetroBoardEditor templateId={templateId} promptsRef={prompts} />
   }
   if (prompts) {
     return (
@@ -53,6 +60,7 @@ const TemplateEditorBody = (props: Props) => {
       <TeamHealthTemplateQuestionEditor
         templateRef={template.TeamHealthTemplateQuestionEditor_template}
         isEditing
+        bankClassName='xl:ml-0'
       />
     )
   }

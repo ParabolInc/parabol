@@ -1,4 +1,5 @@
 import graphql from 'babel-plugin-relay/macro'
+import type {ReactNode} from 'react'
 import {useFragment} from 'react-relay'
 import type {ActivityDemo_team$key} from '../../__generated__/ActivityDemo_team.graphql'
 import type {ActivityDemo_template$key} from '../../__generated__/ActivityDemo_template.graphql'
@@ -16,6 +17,8 @@ interface Props {
   templateRef: ActivityDemo_template$key | null
   teamRef: ActivityDemo_team$key | null
   onEditTemplate: (() => void) | undefined
+  // the template browser or editor, laid over the demo while it waits paused
+  cover: ReactNode
 }
 
 // what a team without settings of its own would run
@@ -26,7 +29,7 @@ const DEFAULT_PHASE_TYPES: Partial<Record<MeetingTypeEnum, string[]>> = {
 }
 
 const ActivityDemo = (props: Props) => {
-  const {type, templateRef, teamRef, onEditTemplate} = props
+  const {type, templateRef, teamRef, onEditTemplate, cover} = props
   const template = useFragment(
     graphql`
       fragment ActivityDemo_template on MeetingTemplate {
@@ -70,10 +73,10 @@ const ActivityDemo = (props: Props) => {
     settingsPhaseTypes ?? DEFAULT_PHASE_TYPES[type] ?? [],
     isAnonymous
   )
-  const playback = useDemoPlayback(phases, `${type}:${template?.id}`)
+  const playback = useDemoPlayback(phases, `${type}:${template?.id}`, !!cover)
   const {phaseIndex, step} = playback
   return (
-    <div className='flex min-h-0 flex-1 flex-col gap-4 p-6'>
+    <div className='relative flex min-h-0 flex-1 flex-col gap-4 p-6'>
       <div className='flex min-h-9 shrink-0 items-baseline gap-3'>
         <h2 className='m-0 font-semibold text-xl leading-7'>{MEETING_TYPE_INFO[type].name}</h2>
         {type !== 'action' && template && (
@@ -104,6 +107,9 @@ const ActivityDemo = (props: Props) => {
         onSelectPhase={playback.selectPhase}
         onTogglePlaying={playback.togglePlaying}
       />
+      {cover && (
+        <div className='absolute inset-0 flex min-h-0 flex-col bg-surface-card'>{cover}</div>
+      )}
     </div>
   )
 }

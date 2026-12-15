@@ -171,14 +171,13 @@ const NewActivityPanel = (props: Props) => {
       {isWide ? (
         <WideActivityLayout
           center={
-            takeover ?? (
-              <ActivityDemo
-                type={type}
-                templateRef={pickedTemplate ?? null}
-                teamRef={runningTeam ?? null}
-                onEditTemplate={actions.editPickedTemplate}
-              />
-            )
+            <ActivityDemo
+              type={type}
+              templateRef={pickedTemplate ?? null}
+              teamRef={runningTeam ?? null}
+              onEditTemplate={actions.editPickedTemplate}
+              cover={takeover}
+            />
           }
           templateSection={templateSection}
           settingsSection={settingsSection}

@@ -22,20 +22,28 @@ const checkin = phase('checkin', [100])
 interface ProbeProps {
   phases: DemoPhase[]
   restartKey: string
+  isCovered: boolean
   latest: {current: Playback | null}
 }
 
-const PlaybackProbe = ({phases, restartKey, latest}: ProbeProps) => {
-  latest.current = useDemoPlayback(phases, restartKey)
+const PlaybackProbe = ({phases, restartKey, isCovered, latest}: ProbeProps) => {
+  latest.current = useDemoPlayback(phases, restartKey, isCovered)
   return null
 }
 
 let mountedRoot: Root | null = null
 const latest: {current: Playback | null} = {current: null}
-const render = (phases: DemoPhase[], restartKey = 'retro') => {
+const render = (phases: DemoPhase[], restartKey = 'retro', isCovered = false) => {
   act(() => {
     if (!mountedRoot) mountedRoot = createRoot(document.createElement('div'))
-    mountedRoot.render(<PlaybackProbe phases={phases} restartKey={restartKey} latest={latest} />)
+    mountedRoot.render(
+      <PlaybackProbe
+        phases={phases}
+        restartKey={restartKey}
+        isCovered={isCovered}
+        latest={latest}
+      />
+    )
   })
 }
 // each step's timer starts after the render it causes, so time moves one step at a time
@@ -114,4 +122,15 @@ test('under reduced motion nothing plays and each phase shows its finished step'
   expect(positionOf()).toEqual([1, 2, false])
   act(() => latest.current?.togglePlaying())
   expect(positionOf()).toEqual([1, 2, false])
+})
+
+test('covering the demo holds its step, and uncovering it plays on', () => {
+  render([reflect, group])
+  advance(100)
+  render([reflect, group], 'retro', true)
+  advance(1000)
+  expect(positionOf()).toEqual([0, 1, true])
+  render([reflect, group], 'retro', false)
+  advance(100)
+  expect(positionOf()).toEqual([1, 0, true])
 })

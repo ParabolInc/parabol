@@ -12,8 +12,9 @@ const lastStepOf = (phase: DemoPhase | undefined) =>
 
 // Plays each phase's steps in turn and stops at the end of the last phase. Clicking a phase plays
 // from its start. Under reduced motion nothing plays: each phase shows its finished step. The
-// position follows the phase's key, so a phase toggled in or out leaves the one playing in place
-const useDemoPlayback = (phases: readonly DemoPhase[], restartKey: string) => {
+// position follows the phase's key, so a phase toggled in or out leaves the one playing in place.
+// While something covers the demo it holds its step, and carries on once uncovered
+const useDemoPlayback = (phases: readonly DemoPhase[], restartKey: string, isCovered = false) => {
   const isReducedMotion = !!useReducedMotion()
   const startOf = (phase: DemoPhase | undefined): DemoPosition => ({
     phaseKey: phase?.key,
@@ -34,7 +35,7 @@ const useDemoPlayback = (phases: readonly DemoPhase[], restartKey: string) => {
   const isAtEnd = phaseIndex === phases.length - 1 && step === lastStepOf(phase)
 
   useEffect(() => {
-    if (!isPlaying || !phase) return
+    if (!isPlaying || isCovered || !phase) return
     const timer = setTimeout(() => {
       const nextPhase = phases[phaseIndex + 1]
       if (step < lastStepOf(phase)) setPosition({phaseKey: phase.key, step: step + 1})
@@ -42,7 +43,7 @@ const useDemoPlayback = (phases: readonly DemoPhase[], restartKey: string) => {
       else setIsPlaying(false)
     }, phase.stepDurations[step] ?? 0)
     return () => clearTimeout(timer)
-  }, [isPlaying, phase, phaseIndex, step, phases])
+  }, [isPlaying, isCovered, phase, phaseIndex, step, phases])
 
   const selectPhase = (selectedIndex: number) => {
     setPosition(startOf(phases[selectedIndex]))

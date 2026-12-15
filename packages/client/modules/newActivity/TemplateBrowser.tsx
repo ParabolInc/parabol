@@ -91,7 +91,7 @@ const TemplateBrowser = (props: Props) => {
     ? `Templates matching “${query.trim()}”`
     : MEETING_TYPE_INFO[type].allTemplatesTitle
   return (
-    <section aria-label={title} className='flex min-w-0 flex-1 flex-col'>
+    <section aria-label={title} className='flex min-h-0 min-w-0 flex-1 flex-col'>
       <TemplateBrowserHeader
         title={title}
         query={query}
