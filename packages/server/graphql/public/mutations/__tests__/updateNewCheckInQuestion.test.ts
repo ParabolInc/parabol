@@ -172,6 +172,18 @@ describe('updateNewCheckInQuestion', () => {
     expect(phase.checkInRoundId).toBe(dealtRoundId)
   })
 
+  it('keeps counting an AI-written question the facilitator edits, but not a dealt card', async () => {
+    const phase = buildPhase({
+      checkInCardId: null,
+      isAIWrittenQuestion: true,
+      checkInQuestion: toStoredCheckInQuestion('What small thing made your week?')
+    })
+    await update(toStoredCheckInQuestion('What small thing made your month?'), phase)
+    expect(phase.isAIWrittenQuestion).toBe(true)
+    await update('', phase)
+    expect(phase.isAIWrittenQuestion).toBe(false)
+  })
+
   it('leaves finished turns alone unless the round restarts', async () => {
     const phase = buildPhase({
       checkInCardId: 'q003',

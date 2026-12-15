@@ -119,7 +119,9 @@ const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = 
   // a new question collects a new round of answers, which hides the old round's with its question
   if (!isSameCheckInQuestion(checkInPhase.checkInQuestion, replacedQuestion)) {
     checkInPhase.checkInRoundId = generateUID()
-    checkInPhase.isAIWrittenQuestion = !!generatedQuestion
+    // an edit of an AI-written question still asks what AI wrote, so it still counts on Starter
+    checkInPhase.isAIWrittenQuestion =
+      !!generatedQuestion || (!!checkInQuestion && !!checkInPhase.isAIWrittenQuestion)
   }
   await pg
     .updateTable('NewMeeting')
