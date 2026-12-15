@@ -18,7 +18,7 @@ const IcebreakerGifResults = ({queryRef, onPick}: Props) => {
   const data = usePreloadedQuery<IcebreakerGifResultsQuery>(
     graphql`
       query IcebreakerGifResultsQuery($query: String!) {
-        searchGifs(query: $query, first: 12) {
+        searchGifs(query: $query, first: 24) {
           edges {
             node {
               id
@@ -36,7 +36,7 @@ const IcebreakerGifResults = ({queryRef, onPick}: Props) => {
     return <p className='m-0 text-fg-muted text-sm'>No GIFs for those words. Try others.</p>
   }
   return (
-    <div className='grid grid-cols-3 gap-1'>
+    <div className='grid grid-cols-2 gap-1.5'>
       {edges.map(({node: {id, previewUrl, url}}) => (
         <button
           key={id}

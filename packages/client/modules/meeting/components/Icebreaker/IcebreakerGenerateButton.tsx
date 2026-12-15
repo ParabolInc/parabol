@@ -1,17 +1,10 @@
 import {useState} from 'react'
-import {Threshold} from '../../../../types/constEnums'
 import {Button} from '../../../../ui/Button/Button'
 import {AutoAwesome} from '../../../../ui/icons'
 import type {CheckInTurn} from './CheckInTurn'
 import type {IcebreakerAIAccess} from './IcebreakerAIAccess'
 import IcebreakerSwapConfirm from './IcebreakerSwapConfirm'
 import IcebreakerUpgradeDialog from './IcebreakerUpgradeDialog'
-
-const describeAIMeetingsLeft = (meetingsLeft: number | null) => {
-  if (meetingsLeft === null || meetingsLeft <= 0) return null
-  if (meetingsLeft === 1) return 'Last AI meeting on Starter'
-  return `${meetingsLeft} of ${Threshold.MAX_QUAL_AI_MEETINGS} AI meetings left on Starter`
-}
 
 interface Props {
   aiAccess: IcebreakerAIAccess
@@ -42,9 +35,8 @@ const IcebreakerGenerateButton = (props: Props) => {
       {isGenerating ? 'Writing a question…' : 'Generate new question'}
     </Button>
   )
-  const note = describeAIMeetingsLeft(starterAIMeetingsLeft)
   return (
-    <div className='flex flex-col items-end gap-0.5 sm:ml-auto'>
+    <div className='sm:ml-auto'>
       {needsConfirm ? (
         <IcebreakerSwapConfirm
           kind='question'
@@ -58,7 +50,6 @@ const IcebreakerGenerateButton = (props: Props) => {
       ) : (
         generateButton
       )}
-      {note && <span className='text-fg-muted text-xs'>{note}</span>}
       <IcebreakerUpgradeDialog
         isOpen={isUpgradeOpen}
         orgId={orgId}

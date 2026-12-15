@@ -1,8 +1,7 @@
 import type {CheckInTurn} from './CheckInTurn'
 import type {CheckInCardKind} from './checkInCardKinds'
-import IcebreakerGifPicker from './IcebreakerGifPicker'
-import IcebreakerLineInput from './IcebreakerLineInput'
 import IcebreakerNotesInput from './IcebreakerNotesInput'
+import IcebreakerPicturePicker from './IcebreakerPicturePicker'
 import IcebreakerSpectrumAnswer from './IcebreakerSpectrumAnswer'
 import {type SpectrumEndWords, toSpectrumEnds} from './SpectrumEndWords'
 import type {SpectrumPicture} from './spectrumScenes'
@@ -22,24 +21,19 @@ const IcebreakerReadyBody = (props: Props) => {
     props
   if (kind === 'picture') {
     return (
-      <div key={questionText} className='flex flex-col gap-3'>
-        <p className='m-0 font-semibold text-fg-primary text-sm'>Find a picture</p>
-        <IcebreakerGifPicker meetingId={meetingId} savedGif={viewerTurn.gif} size='panel' />
-        <IcebreakerLineInput
-          meetingId={meetingId}
-          field='text'
-          label='In your words (optional)'
-          savedWords={viewerTurn.responseText ?? ''}
-          maxLength={500}
-        />
-      </div>
+      <IcebreakerPicturePicker
+        key={questionText}
+        meetingId={meetingId}
+        savedGif={viewerTurn.gif}
+        savedCaption={viewerTurn.responseText ?? ''}
+      />
     )
   }
   const ends = toSpectrumEnds(spectrumEnds)
   if (kind === 'spectrum' && spectrumPicture && ends) {
     return (
       <div className='flex flex-col gap-2'>
-        <p className='m-0 font-semibold text-fg-primary text-sm'>Drag your pin to your spot</p>
+        <p className='m-0 text-fg-secondary text-sm'>Drag your pin to your spot</p>
         <IcebreakerSpectrumAnswer
           key={questionText}
           meetingId={meetingId}

@@ -3,6 +3,7 @@ import {useFragment} from 'react-relay'
 import type {RetroMeetingDrawer_meeting$key} from '~/__generated__/RetroMeetingDrawer_meeting.graphql'
 import type useGotoStageId from '~/hooks/useGotoStageId'
 import useRightDrawer from '~/hooks/useRightDrawer'
+import IcebreakerAnswerTab from '../modules/meeting/components/Icebreaker/IcebreakerAnswerTab'
 import {DiscussionThreadEnum} from '../types/constEnums'
 import DiscussionDrawer from './DiscussionDrawer'
 import ResponsiveDashSidebar from './ResponsiveDashSidebar'
@@ -13,6 +14,8 @@ import RetroWorkDrawer from './TeamPrompt/WorkDrawer/RetroWorkDrawer'
 interface Props {
   meeting: RetroMeetingDrawer_meeting$key
   showInspiration: boolean
+  // during the Icebreaker, the viewer's answer is picked in its own tab
+  showAnswer: boolean
   gotoStageId: ReturnType<typeof useGotoStageId>
   // the thread of the Team Health check's stage the viewer is on, if any
   discussionId?: string
@@ -21,7 +24,14 @@ interface Props {
 }
 
 const RetroMeetingDrawer = (props: Props) => {
-  const {meeting: meetingRef, showInspiration, gotoStageId, discussionId, canComment} = props
+  const {
+    meeting: meetingRef,
+    showInspiration,
+    showAnswer,
+    gotoStageId,
+    discussionId,
+    canComment
+  } = props
   const meeting = useFragment(
     graphql`
       fragment RetroMeetingDrawer_meeting on RetrospectiveMeeting {
@@ -29,6 +39,7 @@ const RetroMeetingDrawer = (props: Props) => {
         ...RetroWorkDrawer_meeting
         ...RetroMeetingSettings_meeting
         ...RetroSettingsSubviews_meeting
+        ...IcebreakerAnswerTab_meeting
         id
         rightDrawerOpen
       }
@@ -38,7 +49,13 @@ const RetroMeetingDrawer = (props: Props) => {
   const {id: meetingId, rightDrawerOpen} = meeting
   const [toggleDrawer, setActiveTab] = useRightDrawer(
     meetingId,
-    showInspiration ? 'inspiration' : discussionId ? 'discussion' : 'settings',
+    showAnswer
+      ? 'answer'
+      : showInspiration
+        ? 'inspiration'
+        : discussionId
+          ? 'discussion'
+          : 'settings',
     false
   )
   return (
@@ -62,6 +79,7 @@ const RetroMeetingDrawer = (props: Props) => {
           autoFocus={false}
           meetingRef={meeting}
           meetingId={meetingId}
+          answerContent={showAnswer ? <IcebreakerAnswerTab meetingRef={meeting} /> : undefined}
           workContent={showInspiration ? <RetroWorkDrawer meetingRef={meeting} /> : undefined}
           settingsContent={
             <RetroMeetingSettings

@@ -27,9 +27,8 @@ const IcebreakerQuestionCard = (props: Props) => {
       aria-label='Icebreaker question'
       className='w-full rounded-lg border border-hairline bg-surface-card p-4 sidebar-left:p-5 shadow-sm'
     >
-      <div className='flex items-center justify-between gap-3 text-xs'>
+      <div className='flex text-xs'>
         <CheckInCardChip kind={kind} />
-        <span className='text-fg-muted'>Everyone answers this</span>
       </div>
       <IcebreakerQuestionText
         meetingId={meetingId}

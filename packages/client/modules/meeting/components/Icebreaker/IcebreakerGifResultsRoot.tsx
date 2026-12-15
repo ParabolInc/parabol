@@ -9,13 +9,12 @@ interface Props {
   onPick: (gif: PickedGif) => void
 }
 
-// mounted only once someone has typed, so nobody is handed a grid of trending GIFs to pick from
 const IcebreakerGifResultsRoot = ({searchWords, onPick}: Props) => {
   const queryRef = useQueryLoaderNow<IcebreakerGifResultsQuery>(icebreakerGifResultsQuery, {
     query: searchWords
   })
   return (
-    <Suspense fallback={<p className='m-0 text-fg-muted text-sm'>Searching…</p>}>
+    <Suspense fallback={<p className='m-0 text-fg-muted text-sm'>Finding GIFs…</p>}>
       {queryRef && <IcebreakerGifResults queryRef={queryRef} onPick={onPick} />}
     </Suspense>
   )

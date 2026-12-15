@@ -3,7 +3,9 @@ import type {ReactElement} from 'react'
 import {useFragment} from 'react-relay'
 import type {NewMeetingCheckIn_meeting$key} from '~/__generated__/NewMeetingCheckIn_meeting.graphql'
 import type useGotoStageId from '~/hooks/useGotoStageId'
+import useRightDrawer from '~/hooks/useRightDrawer'
 import Icebreaker from '../modules/meeting/components/Icebreaker/Icebreaker'
+import IcebreakerDrawer from '../modules/meeting/components/Icebreaker/IcebreakerDrawer'
 import findStageAfterId from '../utils/meetings/findStageAfterId'
 import {phaseLabelLookup} from '../utils/meetings/lookups'
 import MeetingContent from './MeetingContent'
@@ -17,16 +19,27 @@ interface Props {
   meeting: NewMeetingCheckIn_meeting$key
   toggleSidebar: () => void
   gotoStageId?: ReturnType<typeof useGotoStageId>
-  rightDrawerOpen?: string | null
-  toggleDrawer?: () => void
 }
 
 const NewMeetingCheckIn = (props: Props) => {
-  const {avatarGroup, meeting: meetingRef, toggleSidebar, rightDrawerOpen, toggleDrawer} = props
+  const {avatarGroup, meeting: meetingRef, toggleSidebar} = props
   const meeting = useFragment(
     graphql`
       fragment NewMeetingCheckIn_meeting on NewMeeting {
         ...Icebreaker_meeting
+        ...IcebreakerDrawer_meeting
+        id
+        meetingType
+        # the drawer's state is client-only, kept on each kind of meeting that has an Icebreaker
+        ... on ActionMeeting {
+          rightDrawerOpen
+        }
+        ... on PokerMeeting {
+          rightDrawerOpen
+        }
+        ... on RetrospectiveMeeting {
+          rightDrawerOpen
+        }
         endedAt
         showSidebar
         facilitatorStageId
@@ -45,7 +58,9 @@ const NewMeetingCheckIn = (props: Props) => {
     `,
     meetingRef
   )
-  const {endedAt, showSidebar, localStage, phases} = meeting
+  const {id: meetingId, meetingType, endedAt, showSidebar, localStage, phases} = meeting
+  const rightDrawerOpen = meeting.rightDrawerOpen ?? null
+  const [toggleDrawer] = useRightDrawer(meetingId, 'answer', false)
   const {id: localStageId} = localStage
   const user = localStage.NewMeetingCheckInLocalStage?.teamMember.user
   const nextStageRes = findStageAfterId(phases, localStageId)
@@ -59,7 +74,7 @@ const NewMeetingCheckIn = (props: Props) => {
           isMeetingSidebarCollapsed={!showSidebar}
           toggleSidebar={toggleSidebar}
           rightDrawerOpen={rightDrawerOpen}
-          drawerType='settings'
+          drawerType='answer'
           toggleDrawer={toggleDrawer}
         >
           <PhaseHeaderTitle>{phaseLabelLookup.checkin}</PhaseHeaderTitle>
@@ -68,6 +83,8 @@ const NewMeetingCheckIn = (props: Props) => {
           <Icebreaker meetingRef={meeting} />
         </PhaseWrapper>
       </MeetingHeaderAndPhase>
+      {/* a retro keeps one drawer through all its phases, and other meetings only open theirs later */}
+      {meetingType !== 'retrospective' && <IcebreakerDrawer meetingRef={meeting} />}
     </MeetingContent>
   )
 }

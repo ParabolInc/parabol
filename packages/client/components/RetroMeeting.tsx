@@ -144,7 +144,13 @@ const RetroMeeting = (props: Props) => {
       : undefined
   const [toggleDrawer] = useRightDrawer(
     meetingId,
-    showInspiration ? 'inspiration' : teamHealthDiscussionId ? 'discussion' : 'settings',
+    localPhaseType === 'checkin'
+      ? 'answer'
+      : showInspiration
+        ? 'inspiration'
+        : teamHealthDiscussionId
+          ? 'discussion'
+          : 'settings',
     false
   )
   // a check can reveal after its retro ends, so the retro keeps following its check, but joins only a
@@ -203,6 +209,7 @@ const RetroMeeting = (props: Props) => {
         <RetroMeetingDrawer
           meeting={meeting}
           showInspiration={showInspiration}
+          showAnswer={localPhaseType === 'checkin'}
           gotoStageId={gotoStageId}
           discussionId={teamHealthDiscussionId}
           canComment={!!shownCheck?.viewerMeetingMember}

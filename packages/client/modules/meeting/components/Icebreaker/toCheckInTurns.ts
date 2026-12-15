@@ -1,9 +1,26 @@
-import type {Icebreaker_meeting$data} from '../../../../__generated__/Icebreaker_meeting.graphql'
 import type {CheckInTurn} from './CheckInTurn'
 
-type CheckInStages = NonNullable<Icebreaker_meeting$data['phases'][number]['stages']>
+// the fields both the stage and the answer drawer read, so either fragment's stages become turns
+interface CheckInStageWithAnswer {
+  readonly id: string
+  readonly isComplete: boolean
+  readonly hasResponse?: boolean | null
+  readonly response?: {
+    readonly text?: string | null
+    readonly spectrumPosition?: number | null
+    readonly gif?: {
+      readonly url: string
+      readonly search: string
+      readonly width?: number | null
+      readonly height?: number | null
+    } | null
+  } | null
+  readonly teamMember: {
+    readonly user: {readonly id: string; readonly preferredName: string; readonly picture: string}
+  }
+}
 
-const toCheckInTurns = (stages: CheckInStages): CheckInTurn[] =>
+const toCheckInTurns = (stages: readonly CheckInStageWithAnswer[]): CheckInTurn[] =>
   stages.map(({id, isComplete, hasResponse, response, teamMember: {user}}) => ({
     stageId: id,
     userId: user.id,

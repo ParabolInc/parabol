@@ -12,7 +12,6 @@ import IcebreakerRestartNotice from './IcebreakerRestartNotice'
 import IcebreakerSpeaker from './IcebreakerSpeaker'
 import IcebreakerSpeakerHeader from './IcebreakerSpeakerHeader'
 import IcebreakerSpectrumStage from './IcebreakerSpectrumStage'
-import IcebreakerTurns from './IcebreakerTurns'
 import {type SpectrumEndWords, toSpectrumEnds} from './SpectrumEndWords'
 import type {SpectrumPicture} from './spectrumScenes'
 
@@ -34,19 +33,19 @@ interface Props {
   speakerUserRef: NewMeetingCheckInGreeting_user$key
   /** null until the speaker's turn has started, since nobody can react to it before then */
   speakerStageRef: IcebreakerReactions_stage$key | null
+  onOpenAnswer: () => void
 }
 
 const IcebreakerFloor = (props: Props) => {
   const {meetingId, kind, swapKinds, aiAccess, checkInQuestion, spectrumPicture, spectrumEnds} =
     props
   const {isFacilitating, facilitatorUserId, turns, speakerIdx, viewerId, isRoundRestarted} = props
-  const {checkInGreetingRef, speakerUserRef, speakerStageRef} = props
+  const {checkInGreetingRef, speakerUserRef, speakerStageRef, onOpenAnswer} = props
   const speakerTurn = turns[speakerIdx]
   const ends = toSpectrumEnds(spectrumEnds)
   if (!speakerTurn) return null
   const isViewerSpeaking = speakerTurn.userId === viewerId
   const facilitatorName = turns.find(({userId}) => userId === facilitatorUserId)?.preferredName
-  const nextTurn = turns[speakerIdx + 1]
   const greeting = (
     <NewMeetingCheckInGreeting
       checkInGreetingRef={checkInGreetingRef}
@@ -55,7 +54,13 @@ const IcebreakerFloor = (props: Props) => {
     />
   )
   return (
-    <div className='m-auto flex w-full max-w-[44rem] flex-col items-center gap-6 px-4 pt-6 pb-28'>
+    <div className='m-auto flex w-full max-w-[44rem] flex-col items-center gap-5 px-4 pt-6 pb-28'>
+      <IcebreakerSpeakerHeader
+        picture={speakerTurn.picture}
+        preferredName={speakerTurn.preferredName}
+        greeting={greeting}
+        isViewerSpeaking={isViewerSpeaking}
+      />
       <IcebreakerQuestionCard
         meetingId={meetingId}
         kind={kind}
@@ -75,14 +80,7 @@ const IcebreakerFloor = (props: Props) => {
           meetingId={meetingId}
           speakerTurn={speakerTurn}
           viewerId={viewerId}
-          header={
-            <IcebreakerSpeakerHeader
-              picture={speakerTurn.picture}
-              preferredName={speakerTurn.preferredName}
-              greeting={greeting}
-              isViewerSpeaking={isViewerSpeaking}
-            />
-          }
+          onOpenAnswer={onOpenAnswer}
         />
       ) : kind === 'spectrum' && spectrumPicture && ends ? (
         <IcebreakerSpectrumStage
@@ -93,14 +91,6 @@ const IcebreakerFloor = (props: Props) => {
           speakerTurn={speakerTurn}
           turns={turns}
           viewerId={viewerId}
-          header={
-            <IcebreakerSpeakerHeader
-              picture={speakerTurn.picture}
-              preferredName={speakerTurn.preferredName}
-              greeting={greeting}
-              isViewerSpeaking={isViewerSpeaking}
-            />
-          }
         />
       ) : (
         <IcebreakerSpeaker
@@ -108,24 +98,10 @@ const IcebreakerFloor = (props: Props) => {
           meetingId={meetingId}
           isViewerSpeaking={isViewerSpeaking}
           lineText={speakerTurn.responseText}
-          picture={speakerTurn.picture}
           preferredName={speakerTurn.preferredName}
-          checkInGreetingRef={checkInGreetingRef}
-          userRef={speakerUserRef}
         />
       )}
       {speakerStageRef && <IcebreakerReactions meetingId={meetingId} stageRef={speakerStageRef} />}
-      <IcebreakerTurns
-        turns={turns}
-        speakerStageId={speakerTurn.stageId}
-        viewerId={viewerId}
-        isRoundRestarted={isRoundRestarted}
-      />
-      {nextTurn && (
-        <p className='m-0 text-fg-secondary text-sm sm:hidden'>
-          {`Up next: ${nextTurn.userId === viewerId ? 'you' : nextTurn.preferredName}`}
-        </p>
-      )}
     </div>
   )
 }

@@ -30,6 +30,13 @@ const useCheckInAnswerDraft = (meetingId: string, field: DraftField, savedWords:
     []
   )
 
+  // the stage and the drawer both edit a picture's caption, so words saved by either show in both
+  useEffect(() => {
+    if (pendingWordsRef.current !== null) return
+    lastSentRef.current = savedWords
+    setDraft(savedWords)
+  }, [savedWords])
+
   const onChange = (words: string) => {
     setDraft(words)
     pendingWordsRef.current = words

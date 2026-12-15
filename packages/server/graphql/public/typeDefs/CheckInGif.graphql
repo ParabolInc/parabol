@@ -1,5 +1,5 @@
 """
-A GIF someone picked to answer a picture question, found by searching in their own words
+A GIF someone picked to answer a picture question
 """
 type CheckInGif {
   url: String!
@@ -7,7 +7,7 @@ type CheckInGif {
   height: Int
 
   """
-  What they searched for
+  What they searched for, or empty when they picked one of the popular GIFs shown before searching
   """
   search: String!
 }

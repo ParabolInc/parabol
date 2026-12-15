@@ -1,4 +1,3 @@
-import type {ReactNode} from 'react'
 import type {CheckInTurn} from './CheckInTurn'
 import IcebreakerSpectrumAnswer from './IcebreakerSpectrumAnswer'
 import type {SpectrumEnds} from './SpectrumEndWords'
@@ -13,7 +12,6 @@ interface Props {
   speakerTurn: CheckInTurn
   turns: CheckInTurn[]
   viewerId: string
-  header: ReactNode
 }
 
 const toMarker = (turn: CheckInTurn, isFaint: boolean): SpectrumMarker[] =>
@@ -30,7 +28,7 @@ const toMarker = (turn: CheckInTurn, isFaint: boolean): SpectrumMarker[] =>
       ]
 
 const IcebreakerSpectrumStage = (props: Props) => {
-  const {meetingId, picture, ends, speakerTurn, turns, viewerId, header} = props
+  const {meetingId, picture, ends, speakerTurn, turns, viewerId} = props
   const isViewerSpeaking = speakerTurn.userId === viewerId
   const fadedMarkers = turns
     .filter(({stageId, isComplete}) => isComplete && stageId !== speakerTurn.stageId)
@@ -43,7 +41,6 @@ const IcebreakerSpectrumStage = (props: Props) => {
       : `Here’s where ${firstName} is`
   return (
     <div className='flex w-full flex-col items-center gap-3'>
-      {header}
       <p className='m-0 text-fg-secondary text-sm'>{floorText}</p>
       {isViewerSpeaking ? (
         <IcebreakerSpectrumAnswer

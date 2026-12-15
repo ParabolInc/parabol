@@ -64,9 +64,6 @@ const IcebreakerSwapRow = ({meetingId, swapKinds, aiAccess, firstTurn, turns, vi
           }
         />
       )}
-      <p className='m-0 w-full text-fg-muted text-xs'>
-        Clears everyone’s answers. Undo brings them back.
-      </p>
     </div>
   )
 }
