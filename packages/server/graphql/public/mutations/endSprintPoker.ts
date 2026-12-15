@@ -82,7 +82,6 @@ const endSprintPoker: MutationResolvers['endSprintPoker'] = async (
     .where('id', '=', meetingId)
     .execute()
   dataLoader.clearAll('newMeetings')
-  updateQualAIMeetingsCount(meetingId, teamId, dataLoader)
   const events = teamMembers.map(
     (teamMember) =>
       new TimelineEventPokerComplete({
@@ -105,6 +104,8 @@ const endSprintPoker: MutationResolvers['endSprintPoker'] = async (
     pg.insertInto('TimelineEvent').values(events).execute()
   ])
   if (page) meeting.summaryPageId = page.id
+  // it loads the meeting into the shared cache, so it waits until the summary page is saved
+  updateQualAIMeetingsCount(meetingId, teamId, dataLoader).catch(Logger.log)
   const data = {meetingId, teamId, isKill, removedTaskIds}
   publish(SubscriptionChannel.TEAM, teamId, 'EndSprintPokerPayload', data, subOptions)
   if (page) sendSummaryEmail(meetingId, page.id, context, info).catch(Logger.log)

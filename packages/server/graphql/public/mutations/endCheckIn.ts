@@ -181,7 +181,6 @@ const endCheckIn: MutationResolvers['endCheckIn'] = async (_source, {meetingId},
     .where('id', '=', meetingId)
     .execute()
   dataLoader.clearAll('newMeetings')
-  updateQualAIMeetingsCount(meetingId, teamId, dataLoader)
 
   const teamReset = resetTeamAfterCheckIn(meeting, summary, endMeetingEffects, dataLoader)
   const updatedTaskIds = [...tasks, ...doneTasks].map(({id}) => id)
@@ -228,6 +227,8 @@ const endCheckIn: MutationResolvers['endCheckIn'] = async (_source, {meetingId},
     removeTryCheckInSuggestedAction()
   ])
   if (page) meeting.summaryPageId = page.id
+  // it loads the meeting into the shared cache, so it waits until the summary page is saved
+  updateQualAIMeetingsCount(meetingId, teamId, dataLoader).catch(Logger.log)
   const data = {
     meetingId,
     teamId,
