@@ -1,13 +1,16 @@
 import graphql from 'babel-plugin-relay/macro'
-import {useState} from 'react'
+import {type ReactNode, useState} from 'react'
 import {useFragment} from 'react-relay'
 import type {MeetingTypeEnum} from '../../__generated__/ActivityDetailsQuery.graphql'
 import type {NewActivityPanel_teams$key} from '../../__generated__/NewActivityPanel_teams.graphql'
 import type {NewActivityPanel_templates$key} from '../../__generated__/NewActivityPanel_templates.graphql'
+import TeamPickerModal from '../../components/ActivityLibrary/TeamPickerModal'
 import StyledLink from '../../components/StyledLink'
 import sortByTier from '../../utils/sortByTier'
+import ActivityDemo from './ActivityDemo'
 import FEATURED_TEMPLATE_IDS from './featuredTemplateIds'
 import {MEETING_TYPE_INFO} from './meetingTypeInfo'
+import NarrowActivityLayout from './NarrowActivityLayout'
 import NewActivitySettings from './NewActivitySettings'
 import NewActivityStartBar from './NewActivityStartBar'
 import TeamHealthStartBar from './TeamHealthStartBar'
@@ -18,6 +21,8 @@ import {
   getRunningTeam,
   getTemplateTeams
 } from './templateSelection'
+import useTemplateActions from './useTemplateActions'
+import WideActivityLayout from './WideActivityLayout'
 
 interface Props {
   type: MeetingTypeEnum
@@ -29,10 +34,14 @@ interface Props {
   onChooseTeam: (teamId: string) => void
   onBrowseAll: () => void
   onEditTemplate: (templateId: string, isCopy: boolean) => void
+  // the template browser or editor, shown in place of the demo from xl and of everything below it
+  takeover: ReactNode
+  isWide: boolean
 }
 
 const NewActivityPanel = (props: Props) => {
   const {type, templatesRef, teamsRef, pickedTemplateId, onPickTemplate, chosenTeamId} = props
+  const {takeover, isWide} = props
   const templates = useFragment(
     graphql`
       fragment NewActivityPanel_templates on MeetingTemplate @relay(plural: true) {
@@ -41,7 +50,10 @@ const NewActivityPanel = (props: Props) => {
         scope
         teamId
         orgId
+        category
+        viewerLowestScope
         ...TemplateSection_templates
+        ...ActivityDemo_template
       }
     `,
     templatesRef
@@ -71,7 +83,8 @@ const NewActivityPanel = (props: Props) => {
         ...NewActivitySettings_teams
         ...NewActivityStartBar_team
         ...TeamHealthStartBar_teams
-        ...TemplateSection_teams
+        ...TeamPickerModal_teams
+        ...ActivityDemo_team
       }
     `,
     teamsRef
@@ -106,61 +119,95 @@ const NewActivityPanel = (props: Props) => {
         : [...healthTeamIds, teamId]
     )
 
-  return (
-    <div className='flex min-w-0 flex-1 flex-col'>
-      <div className='min-h-0 flex-1 overflow-y-auto px-4 py-5 md:px-8 md:py-6'>
-        <h2 className='m-0 font-semibold text-xl leading-7'>{name}</h2>
-        <p className='m-0 mt-1 text-fg-secondary text-sm'>{line}</p>
-        <div className='mt-5 flex flex-wrap gap-x-10 gap-y-6'>
-          <section className='flex min-w-0 max-w-[440px] flex-[1_1_300px] flex-col gap-3'>
-            <TemplateSection
-              type={type}
-              templatesRef={typeTemplates}
-              teamsRef={teams}
-              pickedTemplateId={pickedTemplate?.id}
-              runningTeamId={runningTeam?.id}
-              onPickTemplate={onPickTemplate}
-              onBrowseAll={props.onBrowseAll}
-              onEditTemplate={props.onEditTemplate}
-            />
-          </section>
-          <section className='flex min-w-0 max-w-[440px] flex-[1_1_280px] flex-col gap-3'>
-            {runningTeam ? (
-              <NewActivitySettings
-                type={type}
-                teamsRef={templateTeams}
-                runningTeamId={runningTeam.id}
-                onChooseTeam={props.onChooseTeam}
-                healthTeamIds={healthTeamIds}
-                onToggleHealthTeam={onToggleHealthTeam}
-                templateId={pickedTemplate?.id}
-                templateScope={pickedTemplate?.scope}
-              />
-            ) : (
-              <div className='flex flex-col gap-1 text-sm'>
-                <span className='italic'>You have no teams to start a meeting with!</span>
-                <StyledLink to='/newteam'>Create a team</StyledLink>
-              </div>
-            )}
-          </section>
-        </div>
-      </div>
-      {runningTeam && type === 'teamHealth' && pickedTemplate && (
-        <TeamHealthStartBar
-          teamsRef={teams}
-          teamIds={healthTeamIds}
-          templateId={pickedTemplate.id}
-        />
-      )}
-      {runningTeam && type !== 'teamHealth' && (
-        <NewActivityStartBar
-          type={type}
-          teamRef={runningTeam}
-          templateId={pickedTemplate?.id}
-          teamTemplateId={teamTemplateIdOf(runningTeam)}
-        />
-      )}
+  const actions = useTemplateActions(
+    type,
+    pickedTemplate,
+    runningTeam?.id,
+    onPickTemplate,
+    props.onEditTemplate
+  )
+
+  const templateSection = (
+    <TemplateSection
+      type={type}
+      templatesRef={typeTemplates}
+      pickedTemplateId={pickedTemplate?.id}
+      onPickTemplate={onPickTemplate}
+      onBrowseAll={props.onBrowseAll}
+      onEditPickedTemplate={actions.editPickedTemplate}
+      onNewTemplate={actions.newTemplate}
+    />
+  )
+  const settingsSection = runningTeam ? (
+    <NewActivitySettings
+      type={type}
+      teamsRef={templateTeams}
+      runningTeamId={runningTeam.id}
+      onChooseTeam={props.onChooseTeam}
+      healthTeamIds={healthTeamIds}
+      onToggleHealthTeam={onToggleHealthTeam}
+      templateId={pickedTemplate?.id}
+      templateScope={pickedTemplate?.scope}
+    />
+  ) : (
+    <div className='flex flex-col gap-1 text-sm'>
+      <span className='italic'>You have no teams to start a meeting with!</span>
+      <StyledLink to='/newteam'>Create a team</StyledLink>
     </div>
+  )
+  const startBar =
+    runningTeam && type === 'teamHealth' && pickedTemplate ? (
+      <TeamHealthStartBar teamsRef={teams} teamIds={healthTeamIds} templateId={pickedTemplate.id} />
+    ) : runningTeam && type !== 'teamHealth' ? (
+      <NewActivityStartBar
+        type={type}
+        teamRef={runningTeam}
+        templateId={pickedTemplate?.id}
+        teamTemplateId={teamTemplateIdOf(runningTeam)}
+      />
+    ) : null
+  return (
+    <>
+      {isWide ? (
+        <WideActivityLayout
+          center={
+            takeover ?? (
+              <ActivityDemo
+                type={type}
+                templateRef={pickedTemplate ?? null}
+                teamRef={runningTeam ?? null}
+                onEditTemplate={actions.editPickedTemplate}
+              />
+            )
+          }
+          templateSection={templateSection}
+          settingsSection={settingsSection}
+          startBar={startBar}
+        />
+      ) : (
+        (takeover ?? (
+          <NarrowActivityLayout
+            title={name}
+            line={line}
+            templateSection={templateSection}
+            settingsSection={settingsSection}
+            startBar={startBar}
+          />
+        ))
+      )}
+      {actions.isCopyOpen && pickedTemplate && (
+        <TeamPickerModal
+          teamsRef={teams}
+          category={pickedTemplate.category}
+          parentTemplateId={pickedTemplate.id}
+          preferredTeamId={runningTeam?.id}
+          type={type}
+          isOpen
+          closeModal={actions.closeCopy}
+          onCreated={actions.openCopyInEditor}
+        />
+      )}
+    </>
   )
 }
 

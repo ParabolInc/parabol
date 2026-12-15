@@ -14,8 +14,8 @@ interface Props {
   templatesRef: TemplateGroups_templates$key
   pickedTemplateId: string | undefined
   onPickTemplate: (templateId: string) => void
-  onEditPickedTemplate: () => void
-  onNewTemplate: () => void
+  onEditPickedTemplate: (() => void) | undefined
+  onNewTemplate: (() => void) | undefined
   onBrowseAll: () => void
 }
 
@@ -65,17 +65,19 @@ const TemplateGroups = (props: Props) => {
         </div>
       ))}
       <div className='flex flex-wrap gap-x-1 px-1'>
-        <button
-          type='button'
-          onClick={onNewTemplate}
-          className={cn(
-            'flex min-h-9 cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent px-1.5 font-semibold text-sm hover:bg-surface-hover',
-            ink
-          )}
-        >
-          <Add className='text-base' />
-          New template
-        </button>
+        {onNewTemplate && (
+          <button
+            type='button'
+            onClick={onNewTemplate}
+            className={cn(
+              'flex min-h-9 cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent px-1.5 font-semibold text-sm hover:bg-surface-hover',
+              ink
+            )}
+          >
+            <Add className='text-base' />
+            New template
+          </button>
+        )}
         {unlistedCount > 0 && (
           <button
             type='button'

@@ -10,7 +10,8 @@ interface Props {
   templateRef: TemplateRow_template$key
   isPicked: boolean
   onPick: () => void
-  onEdit: () => void
+  // from xl the demo's Edit template button takes its place
+  onEdit: (() => void) | undefined
 }
 
 const TemplateRow = (props: Props) => {
@@ -41,6 +42,7 @@ const TemplateRow = (props: Props) => {
     templateRef
   )
   const {tint, radio, ink} = MEETING_TYPE_INFO[type]
+  const hasEdit = isPicked && !!onEdit
   // a retro shows its columns' colors, a poker template its first scale's first cards
   const colors =
     template.prompts?.map(({groupColor}) => groupColor) ??
@@ -64,20 +66,18 @@ const TemplateRow = (props: Props) => {
           )}
         />
         <span className='min-w-0 flex-1 py-1.5 leading-5'>{template.name}</span>
-        {!isPicked && (
-          <span className='flex shrink-0 gap-[3px]'>
-            {colors.slice(0, 5).map((color, idx) => (
-              <span key={idx} className='size-1.5 rounded-full' style={{backgroundColor: color}} />
-            ))}
-          </span>
-        )}
+        <span className={cn('flex shrink-0 gap-[3px]', hasEdit && 'hidden xl:flex')}>
+          {colors.slice(0, 5).map((color, idx) => (
+            <span key={idx} className='size-1.5 rounded-full' style={{backgroundColor: color}} />
+          ))}
+        </span>
       </button>
-      {isPicked && (
+      {hasEdit && (
         <button
           type='button'
           onClick={onEdit}
           className={cn(
-            'flex min-h-11 shrink-0 cursor-pointer items-center rounded-md border-0 bg-transparent px-2.5 font-semibold text-sm hover:bg-surface-hover md:min-h-9',
+            'flex min-h-11 shrink-0 cursor-pointer items-center rounded-md border-0 bg-transparent px-2.5 font-semibold text-sm hover:bg-surface-hover md:min-h-9 xl:hidden',
             ink
           )}
         >

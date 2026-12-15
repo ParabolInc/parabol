@@ -19,7 +19,7 @@ const MeetingTypeListItem = (props: Props) => {
       onClick={onSelect}
       aria-pressed={isSelected}
       className={cn(
-        'flex w-full cursor-pointer flex-col items-center gap-1 rounded-lg border-0 bg-transparent px-1 py-2 text-center text-fg-primary hover:bg-surface-hover md:flex-row md:items-start md:gap-3 md:p-2.5 md:text-left',
+        'flex w-full cursor-pointer flex-col items-center gap-1 rounded-lg border-0 bg-transparent px-1 py-2 text-center text-fg-primary hover:bg-surface-hover md:flex-row md:items-start md:gap-3 md:p-2.5 md:text-left xl:flex-col xl:items-center xl:gap-1 xl:px-1 xl:py-2 xl:text-center min-[1440px]:flex-row min-[1440px]:items-start min-[1440px]:gap-3 min-[1440px]:p-2.5 min-[1440px]:text-left',
         isSelected && tint
       )}
     >
@@ -33,10 +33,12 @@ const MeetingTypeListItem = (props: Props) => {
         <Icon className='text-[20px]' />
       </span>
       <span className='flex min-w-0 flex-col gap-0.5'>
-        <span className='font-semibold text-[11px] leading-tight md:text-sm md:leading-5'>
+        <span className='font-semibold text-[11px] leading-tight md:text-sm md:leading-5 xl:text-[11px] xl:leading-tight min-[1440px]:text-sm min-[1440px]:leading-5'>
           {name}
         </span>
-        <span className='hidden text-fg-secondary text-xs leading-4 md:block'>{line}</span>
+        <span className='hidden text-fg-secondary text-xs leading-4 md:block xl:hidden min-[1440px]:block'>
+          {line}
+        </span>
       </span>
     </button>
   )

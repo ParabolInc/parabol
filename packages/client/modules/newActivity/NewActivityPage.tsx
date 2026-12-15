@@ -3,6 +3,7 @@ import {useState} from 'react'
 import {useFragment} from 'react-relay'
 import type {MeetingTypeEnum} from '../../__generated__/ActivityDetailsQuery.graphql'
 import type {NewActivityPage_viewer$key} from '../../__generated__/NewActivityPage_viewer.graphql'
+import useBreakpoint from '../../hooks/useBreakpoint'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
 import {cn} from '../../ui/cn'
 import isTempId from '../../utils/relay/isTempId'
@@ -45,6 +46,8 @@ const NewActivityPage = (props: Props) => {
     viewerRef
   )
   useDocumentTitle('Start a meeting | Parabol', 'Start a meeting')
+  // a media query rather than CSS, so the demo's timers don't run where it isn't shown
+  const isWide = useBreakpoint(1280)
   const {preferredTeamId, favoriteTemplates, teams, availableTemplates} = viewer
   const [type, setType] = useState<MeetingTypeEnum>(
     () => teams.find(({id}) => id === preferredTeamId)?.lastMeetingType ?? 'retrospective'
@@ -75,6 +78,30 @@ const NewActivityPage = (props: Props) => {
   }
   const searchPlaceholder = `Search all ${searchableCount} templates`
 
+  const takeover = editing ? (
+    <TemplateEditorRoot
+      templateId={editing.templateId}
+      isCopy={editing.isCopy}
+      onDone={() => setEditing(null)}
+      onDeleted={() => {
+        setPicks((prev) => ({...prev, [type]: undefined}))
+        setEditing(null)
+      }}
+    />
+  ) : isBrowsing ? (
+    <TemplateBrowser
+      type={browseType ?? type}
+      templatesRef={templates}
+      favoriteIds={favoriteTemplates.map(({id}) => id)}
+      query={searchQuery}
+      onQueryChange={setSearchQuery}
+      isSearchFocused={isSearchFocused}
+      searchPlaceholder={searchPlaceholder}
+      onPickTemplate={pickTemplate}
+      onClose={closeBrowser}
+    />
+  ) : null
+
   return (
     <div className='flex h-dvh flex-col bg-surface-card text-fg-primary'>
       <NewActivityHeader
@@ -100,41 +127,19 @@ const NewActivityPage = (props: Props) => {
           }}
           className={cn(isTakeover && 'hidden md:flex')}
         />
-        {editing ? (
-          <TemplateEditorRoot
-            templateId={editing.templateId}
-            isCopy={editing.isCopy}
-            onDone={() => setEditing(null)}
-            onDeleted={() => {
-              setPicks((prev) => ({...prev, [type]: undefined}))
-              setEditing(null)
-            }}
-          />
-        ) : isBrowsing ? (
-          <TemplateBrowser
-            type={browseType ?? type}
-            templatesRef={templates}
-            favoriteIds={favoriteTemplates.map(({id}) => id)}
-            query={searchQuery}
-            onQueryChange={setSearchQuery}
-            isSearchFocused={isSearchFocused}
-            searchPlaceholder={searchPlaceholder}
-            onPickTemplate={pickTemplate}
-            onClose={closeBrowser}
-          />
-        ) : (
-          <NewActivityPanel
-            type={type}
-            templatesRef={templates}
-            teamsRef={teams}
-            pickedTemplateId={picks[type]}
-            onPickTemplate={(templateId) => pickTemplate(type, templateId)}
-            chosenTeamId={chosenTeamId}
-            onChooseTeam={setChosenTeamId}
-            onBrowseAll={() => setBrowseType(type)}
-            onEditTemplate={(templateId, isCopy) => setEditing({templateId, isCopy})}
-          />
-        )}
+        <NewActivityPanel
+          type={type}
+          templatesRef={templates}
+          teamsRef={teams}
+          pickedTemplateId={picks[type]}
+          onPickTemplate={(templateId) => pickTemplate(type, templateId)}
+          chosenTeamId={chosenTeamId}
+          onChooseTeam={setChosenTeamId}
+          onBrowseAll={() => setBrowseType(type)}
+          onEditTemplate={(templateId, isCopy) => setEditing({templateId, isCopy})}
+          takeover={takeover}
+          isWide={isWide}
+        />
       </div>
     </div>
   )
