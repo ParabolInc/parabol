@@ -82,9 +82,9 @@ export const usePageProvider = (pageId: string) => {
 
   useEffect(() => {
     const setStatus = (status: 'ready' | 'denied') =>
-      setProviderStatus((previous) =>
-        previous?.provider === provider && previous.status === status
-          ? previous
+      setProviderStatus((previousProviderStatus) =>
+        previousProviderStatus?.provider === provider && previousProviderStatus.status === status
+          ? previousProviderStatus
           : {provider, status}
       )
     const onSynced = () => setStatus('ready')
