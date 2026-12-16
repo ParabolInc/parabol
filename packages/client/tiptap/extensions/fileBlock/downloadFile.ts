@@ -1,4 +1,4 @@
-export const downloadFile = async (src: string, name: string) => {
+export const downloadFile = async (src: string, name = new URL(src).pathname.split('/').pop()!) => {
   const res = await fetch(src)
   const blob = await res.blob()
   const blobUrl = window.URL.createObjectURL(blob)

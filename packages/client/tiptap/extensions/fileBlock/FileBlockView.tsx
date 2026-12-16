@@ -15,8 +15,8 @@ export const FileBlockView = (props: NodeViewProps) => {
   const {compact} = editor.storage.imageBlock
   const {isPending, isBlocked} = useEmbedNewUserAsset(src, scopeKey, assetScope, editor)
   const isPlayableVideo = useMemo(() => isPlayableVideoType(fileType), [fileType])
-  const [hasPlaybackError, setHasPlaybackError] = useState(false)
-  const showsPlayer = isPlayableVideo && !compact && !isBlocked && !hasPlaybackError
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
+  const showsPlayer = isPlayableVideo && !compact && !isBlocked && !isPending && failedSrc !== src
 
   const onDownload = () => {
     if (isBlocked) {
@@ -41,7 +41,6 @@ export const FileBlockView = (props: NodeViewProps) => {
     name,
     size,
     fileType,
-    isPending,
     isEditable: editor.isEditable,
     updateAttributes
   }
@@ -52,10 +51,15 @@ export const FileBlockView = (props: NodeViewProps) => {
           {...fileProps}
           src={src}
           onDownload={onDownload}
-          onError={() => setHasPlaybackError(true)}
+          onError={() => setFailedSrc(src)}
         />
       ) : (
-        <FileBlockCard {...fileProps} isCompact={compact} onDownload={onDownload} />
+        <FileBlockCard
+          {...fileProps}
+          isPending={isPending}
+          isCompact={compact}
+          onDownload={onDownload}
+        />
       )}
     </NodeViewWrapper>
   )

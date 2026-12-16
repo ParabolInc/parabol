@@ -23,9 +23,9 @@ let root: Root
 let container: HTMLElement
 let fetchSpy: jest.Mock
 
-const renderFile = async (attrs: FileBlockAttrs, compact = false) => {
+const renderFile = async (attrs: FileBlockAttrs, compact = false, isEditable = false) => {
   const editor = {
-    isEditable: false,
+    isEditable,
     on: () => {},
     off: () => {},
     extensionStorage: {fileUpload: {scopeKey: 'abc', assetScope: 'Support'}},
@@ -177,6 +177,30 @@ test('a video that fails to load turns back into the file card', async () => {
   expect(getVideo()).toBeNull()
   await clickTarget()
   expect(fetchSpy).toHaveBeenCalledWith(VIDEO_ATTRS.src)
+})
+
+test('a video that failed to load gets a player again once its file moves', async () => {
+  await renderFile(VIDEO_ATTRS)
+  await act(async () => {
+    getVideo()!.dispatchEvent(new Event('error'))
+  })
+  const movedSrc = 'https://parabol.test/assets/Support/abc/assets/demo-2.mp4'
+  await renderFile({...VIDEO_ATTRS, src: movedSrc})
+  expect(getVideo()!.getAttribute('src')).toBe(movedSrc)
+})
+
+test('a video still uploading in another tab shows the uploading card, then the player when it lands', async () => {
+  await renderFile({...VIDEO_ATTRS, src: 'blob:https://parabol.test/another-tab'})
+  expect(getVideo()).toBeNull()
+  expect(getClickTarget().hasAttribute('data-uploading')).toBe(true)
+  await renderFile(VIDEO_ATTRS)
+  expect(getVideo()!.getAttribute('src')).toBe(VIDEO_ATTRS.src)
+})
+
+test('the player and its menu are named for screen readers', async () => {
+  await renderFile(VIDEO_ATTRS, false, true)
+  expect(getVideo()!.getAttribute('aria-label')).toBe('demo.mp4')
+  expect(container.querySelector('button[aria-label="More options"]')).not.toBeNull()
 })
 
 test('a video attached to a comment or support message stays a file row', async () => {

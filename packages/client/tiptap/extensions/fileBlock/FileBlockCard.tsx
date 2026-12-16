@@ -1,7 +1,6 @@
 import type {NodeViewProps} from '@tiptap/react'
 import {cn} from '../../../ui/cn'
 import {FileBlockRow} from './FileBlockRow'
-import {uploadingShimmerClassName} from './uploadingShimmerClassName'
 
 interface Props {
   name: string
@@ -22,8 +21,7 @@ export const FileBlockCard = (props: Props) => {
       onClick={onDownload}
       data-uploading={isPending ? '' : undefined}
       className={cn(
-        'm-0 block p-0',
-        uploadingShimmerClassName,
+        'm-0 block p-0 data-uploading:animate-shimmer data-uploading:[mask:linear-gradient(-60deg,#000_30%,#0005,#000_70%)_right/350%_100%]',
         isCompact && 'mb-1 w-fit max-w-full'
       )}
     >
