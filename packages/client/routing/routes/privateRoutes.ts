@@ -13,6 +13,9 @@ import createNewActivityQuery, {
 import meetingCalendarRouteQuery, {
   type MeetingCalendarRouteQuery
 } from '../../__generated__/MeetingCalendarRouteQuery.graphql'
+import meetingCalendarRouteTemplateQuery, {
+  type MeetingCalendarRouteTemplateQuery
+} from '../../__generated__/MeetingCalendarRouteTemplateQuery.graphql'
 import meetingSeriesAttendRedirectQuery, {
   type MeetingSeriesAttendRedirectQuery
 } from '../../__generated__/MeetingSeriesAttendRedirectQuery.graphql'
@@ -198,9 +201,14 @@ export const meetingCalendarRoute = createRoute({
     return {
       queryRef: queryRefs.start<MeetingCalendarRouteQuery>(
         meetingCalendarRouteQuery,
-        {templateId: templateId ?? '', hasTemplate: !!templateId},
+        {},
         {fetchPolicy: 'store-and-network'}
-      )
+      ),
+      templateQueryRef: templateId
+        ? queryRefs.start<MeetingCalendarRouteTemplateQuery>(meetingCalendarRouteTemplateQuery, {
+            templateId
+          })
+        : null
     }
   },
   component: lazyRouteComponent(

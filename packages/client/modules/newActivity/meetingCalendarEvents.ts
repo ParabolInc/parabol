@@ -2,6 +2,7 @@ import dayjs, {type Dayjs} from 'dayjs'
 import {RRule} from 'rrule'
 import type {MeetingTypeEnum} from '../../__generated__/ActivityDetailsQuery.graphql'
 import {toRRuleDateTime} from '../../shared/rruleUtil'
+import {PENDING_MEETING_MINUTES} from './meetingCalendarDays'
 
 export const MIN_EVENT_MINUTES = 30
 
@@ -70,9 +71,12 @@ export const getCalendarEvents = (
         title: series.title,
         teamName,
         start,
-        // a start payload adds a series with the dashboard's fields, so its duration lands with
-        // the calendar's refetch
-        end: start.add(Math.max(MIN_EVENT_MINUTES, series.duration || 0), 'minute'),
+        // a series scheduled to start later has no duration, nor does one a start payload adds
+        // until the refetch, so it shows as long as the meeting that was proposed
+        end: start.add(
+          series.duration ? Math.max(MIN_EVENT_MINUTES, series.duration) : PENDING_MEETING_MINUTES,
+          'minute'
+        ),
         meetingId: null,
         series: {
           id: series.id,

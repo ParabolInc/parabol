@@ -1,6 +1,7 @@
 import type {Dayjs} from 'dayjs'
-import type {ReactNode} from 'react'
+import {type ReactNode, useEffect} from 'react'
 import type {MeetingTypeEnum} from '../../__generated__/ActivityDetailsQuery.graphql'
+import useEventCallback from '../../hooks/useEventCallback'
 import {cn} from '../../ui/cn'
 import type {BusyTime} from './calendarBusyTime'
 import MeetingCalendarAllDayRow from './MeetingCalendarAllDayRow'
@@ -51,6 +52,17 @@ const MeetingCalendarGrid = (props: Props) => {
   const endHour = Math.max(CALENDAR_END_HOUR, ...spans.map(endHourOf))
   const hours = Array.from({length: endHour - startHour}, (_, idx) => startHour + idx)
   const proposalDayIdx = proposal ? days.findIndex((day) => day.isSame(proposal.start, 'day')) : -1
+  const isProposalOffScreen = !!proposal && proposalDayIdx === -1
+  const cancelProposal = useEventCallback(() => proposal?.onCancel())
+  // the block's details take Escape, but on another fortnight there are none to take it
+  useEffect(() => {
+    if (!isProposalOffScreen) return
+    const cancelOnEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') cancelProposal()
+    }
+    document.addEventListener('keydown', cancelOnEscape)
+    return () => document.removeEventListener('keydown', cancelOnEscape)
+  }, [isProposalOffScreen, cancelProposal])
   // Friday and the next Monday are set apart, so the two weeks read as two
   const withWeekGap = (render: (day: Dayjs) => ReactNode) =>
     days.flatMap((day, idx) => [

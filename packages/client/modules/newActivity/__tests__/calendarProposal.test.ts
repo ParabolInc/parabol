@@ -1,5 +1,6 @@
 import dayjs from 'dayjs'
 import {parseCalendarProposal, toCalendarSearch} from '../calendarProposal'
+import {getDefaultMeetingSlot} from '../meetingCalendarDays'
 import resolvePendingMeeting from '../resolvePendingMeeting'
 
 const product = {
@@ -55,6 +56,20 @@ describe('calendar proposal links', () => {
       ]
     })
     expect(pending?.start.isAfter(now)).toBe(true)
+  })
+
+  it('moves a start that lands on a weekend where the viewer is', () => {
+    const now = dayjs('2026-12-16T20:00:00Z')
+    const saturday = dayjs('2026-12-19T10:00:00')
+    const proposal = {
+      type: 'retrospective' as const,
+      templateId: null,
+      teamIds: [],
+      start: saturday,
+      repeat: null
+    }
+    const pending = resolvePendingMeeting(proposal, [product], 'team1', null, now)
+    expect(pending?.start.toISOString()).toBe(getDefaultMeetingSlot(now).toISOString())
   })
 
   it('uses the linked template when the viewer can see it', () => {

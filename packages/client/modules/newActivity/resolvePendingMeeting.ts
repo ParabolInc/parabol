@@ -31,8 +31,10 @@ const getTeamTemplate = (team: ProposalTeam, type: MeetingTypeEnum) =>
         ? team.teamPromptSettings.selectedTemplate
         : null
 
+// the calendar has no weekend columns, so a start that has passed or lands on a weekend here (a
+// Friday evening in one zone is Saturday in another) moves to the next open slot
 export const resolveProposalStart = (start: Dayjs | null, now: Dayjs) =>
-  start?.isAfter(now) ? start : getDefaultMeetingSlot(now)
+  start?.isAfter(now) && start.day() !== 0 && start.day() !== 6 ? start : getDefaultMeetingSlot(now)
 
 const resolvePendingMeeting = (
   proposal: CalendarProposal,

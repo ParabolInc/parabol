@@ -18,17 +18,18 @@ const isInStore = (query: GraphQLTaggedNode, queryRef: PreloadedQuery<OperationT
   return queryRef.environment.check(operation).status === 'available'
 }
 
-// The query's data, or null until it answers, for a layout that draws before its own query does. It never suspends,
-// because React holds a Suspense reveal until 300ms after its fallback showed, even for an answer that arrives at once
+// The query's data, or null until it answers (or with no reference), for a layout that draws before its own query does.
+// It never suspends, because React holds a Suspense reveal until 300ms after its fallback showed, even for an answer that
+// arrives at once
 const usePreloadedQueryOnceLoaded = <TQuery extends OperationType>(
   query: GraphQLTaggedNode,
-  queryRef: PreloadedQuery<TQuery>
+  queryRef: PreloadedQuery<TQuery> | null
 ) => {
   const [loadedQueryRef, setLoadedQueryRef] = useState(() =>
-    isInStore(query, queryRef) ? queryRef : null
+    queryRef && isInStore(query, queryRef) ? queryRef : null
   )
   useEffect(() => {
-    if (loadedQueryRef === queryRef) return
+    if (!queryRef || loadedQueryRef === queryRef) return
     const markLoaded = () => setLoadedQueryRef(queryRef)
     if (!queryRef.source) {
       markLoaded()
@@ -38,7 +39,10 @@ const usePreloadedQueryOnceLoaded = <TQuery extends OperationType>(
     const subscription = queryRef.source.subscribe({next: markLoaded, error: markLoaded})
     return () => subscription.unsubscribe()
   }, [queryRef, loadedQueryRef])
-  return usePreloadedQueryOrNull<TQuery>(query, loadedQueryRef === queryRef ? queryRef : null)
+  return usePreloadedQueryOrNull<TQuery>(
+    query,
+    queryRef && loadedQueryRef === queryRef ? queryRef : null
+  )
 }
 
 export default usePreloadedQueryOnceLoaded

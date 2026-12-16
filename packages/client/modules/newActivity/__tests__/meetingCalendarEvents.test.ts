@@ -47,18 +47,16 @@ describe('getCalendarEvents', () => {
     expect(second?.start.valueOf()).toBe(slot.add(7, 'day').valueOf())
   })
 
-  it('shows a series only from now on and gives a short one enough height to read', () => {
+  it('shows a series only from now on, as long as it was proposed when it has no duration', () => {
     const rule = 'DTSTART:20261214T170000Z\nRRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR'
     const now = dayjs('2026-12-16T12:00:00Z')
-    const events = getCalendarEvents(
-      [teamWith(rule, 0)],
-      now.subtract(2, 'day'),
-      now.add(1, 'day'),
-      now,
-      'user1'
-    )
-    expect(events.map(({start}) => start.toISOString())).toEqual(['2026-12-16T17:00:00.000Z'])
-    expect(events[0]?.end.diff(events[0].start, 'minute')).toBe(30)
+    const window = [now.subtract(2, 'day'), now.add(1, 'day'), now, 'user1'] as const
+    const [unknownLength] = getCalendarEvents([teamWith(rule, 0)], ...window)
+    const [short] = getCalendarEvents([teamWith(rule, 10)], ...window)
+    expect(unknownLength?.start.toISOString()).toBe('2026-12-16T17:00:00.000Z')
+    expect([unknownLength, short].map((event) => event?.end.diff(event.start, 'minute'))).toEqual([
+      60, 30
+    ])
   })
 
   it('lets the owner of a series reschedule it, or anyone when it has none', () => {

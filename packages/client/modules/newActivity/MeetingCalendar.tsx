@@ -34,11 +34,14 @@ graphql`
 
 interface Props {
   viewerRef: MeetingCalendar_viewer$key | null
-  proposedTemplate: {
-    readonly id: string
-    readonly name: string
-    readonly type: MeetingTypeEnum
-  } | null
+  proposedTemplate:
+    | {
+        readonly id: string
+        readonly name: string
+        readonly type: MeetingTypeEnum
+      }
+    | null
+    | undefined
 }
 
 const MeetingCalendar = ({viewerRef, proposedTemplate}: Props) => {
@@ -132,7 +135,7 @@ const MeetingCalendar = ({viewerRef, proposedTemplate}: Props) => {
   const editingSeries = teams
     .flatMap(({activeMeetingSeries}) => activeMeetingSeries)
     .find(({id}) => id === editingSeriesId)
-  const proposalStart = pending?.start ?? proposal?.start
+  const proposalStart = proposal && resolveProposalStart(proposal.start, now)
   const renderGrid = (busyTimes: readonly BusyTime[]) => (
     <MeetingCalendarGrid
       days={days}
@@ -156,7 +159,7 @@ const MeetingCalendar = ({viewerRef, proposedTemplate}: Props) => {
                     onScheduled={cancelProposal}
                   />
                 ) : (
-                  <p className='m-0 p-4 text-fg-secondary text-sm'>Finding your teams…</p>
+                  <p className='m-0 p-4 text-fg-secondary text-sm'>Loading…</p>
                 )
             }
           : null

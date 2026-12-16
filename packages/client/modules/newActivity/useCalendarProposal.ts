@@ -14,15 +14,17 @@ interface ProposedTemplate {
 const useCalendarProposal = (
   teams: readonly ProposalTeam[],
   preferredTeamId: string | null | undefined,
-  proposedTemplate: ProposedTemplate | null,
+  // undefined while the linked template is being looked up
+  proposedTemplate: ProposedTemplate | null | undefined,
   now: Dayjs
 ) => {
   const {searchStr} = useLocation()
   const navigate = useNavigate()
   const proposal = parseCalendarProposal(searchStr)
-  const pending = proposal
-    ? resolvePendingMeeting(proposal, teams, preferredTeamId, proposedTemplate, now)
-    : null
+  const pending =
+    proposal && proposedTemplate !== undefined
+      ? resolvePendingMeeting(proposal, teams, preferredTeamId, proposedTemplate, now)
+      : null
   const propose = (changes: Partial<CalendarProposal>) => {
     if (!proposal) return
     const next = {...proposal, start: pending?.start ?? proposal.start, ...changes}
