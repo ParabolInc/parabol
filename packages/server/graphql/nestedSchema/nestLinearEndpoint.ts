@@ -5,7 +5,10 @@ import nestGraphQLEndpoint, {
   type NestGraphQLEndpointParams
 } from 'nest-graphql-endpoint'
 import {URL} from 'url'
-import {PROVIDER_UNAVAILABLE} from '../../integrations/platform/toNestedRequestError'
+import {
+  PROVIDER_REFUSED_TOKEN,
+  PROVIDER_UNAVAILABLE
+} from '../../integrations/platform/toNestedRequestError'
 import {requestUntrusted} from '../../utils/fetchUntrusted'
 
 const defaultExecutor: Executor<{
@@ -45,11 +48,13 @@ const defaultExecutor: Executor<{
     // Ensure the returned object and its nested properties have standard prototypes
     const processedRes = {...resJSON}
     if ('errors' in processedRes || 'data' in processedRes) return processedRes
-    const message = String(processedRes.message) || JSON.stringify(processedRes)
+    const message = processedRes.message
+      ? String(processedRes.message)
+      : JSON.stringify(processedRes)
     return {
       errors: [
         {
-          type: 'Linear Gateway Error',
+          type: result.status === 401 ? PROVIDER_REFUSED_TOKEN : 'Linear Gateway Error',
           message
         }
       ],

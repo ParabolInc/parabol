@@ -1,10 +1,12 @@
 import {Logger} from '../../utils/Logger'
+import logError from '../../utils/logError'
 import {
   type InspirationIssue,
   type IssuePage,
   MAX_ISSUE_COMMENTS
 } from '../platform/InspirationIssue'
 import type {GqlIntegrationCtx} from '../platform/ServerIntegrationDefinition'
+import {NestedRequestRefusedError} from '../platform/toNestedRequestError'
 import LinearServerManager from './LinearServerManager'
 
 // Re-runs the Linear search the user saw in the Your Work drawer, server-side, fetching the full
@@ -36,7 +38,7 @@ const listLinearIssues = async (
     commentLast: MAX_ISSUE_COMMENTS
   })
   if (error) {
-    Logger.error(error.message)
+    if (!(error instanceof NestedRequestRefusedError)) logError(error, {userId})
     return []
   }
 

@@ -4,6 +4,7 @@ import buildAzureDevOpsWorkWiql, {
   type AzureDevOpsWorkKind
 } from 'parabol-client/integrations/azureDevOps/shared/buildAzureDevOpsWorkWiql'
 import {Logger} from '../../utils/Logger'
+import logError from '../../utils/logError'
 import {
   type InspirationIssue,
   type IssuePage,
@@ -75,7 +76,7 @@ const listAzureDevOpsIssues = async (
   ])
   if (!manager) return []
   if (workItems instanceof Error) {
-    Logger.error(workItems.message)
+    logError(workItems, {userId: ctx.userId})
     return []
   }
   // Each work item's comments are a request of their own, so only the newest ones bring theirs
