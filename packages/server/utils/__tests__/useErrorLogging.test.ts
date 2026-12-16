@@ -6,6 +6,24 @@ import maskErrorWithTraceId from '../maskErrorWithTraceId'
 import {annotateLogContext, getLogContext} from '../requestLogContext'
 import {useErrorLogging} from '../useErrorLogging'
 
+// every call is the caller's first error this hour, so no test reaches the cap
+jest.mock('../getRedis', () => ({
+  __esModule: true,
+  default: () => {
+    const transaction = {
+      incr: () => transaction,
+      expire: () => transaction,
+      exec: async () => [
+        [null, 1],
+        [null, 1],
+        [null, 1],
+        [null, 1]
+      ]
+    }
+    return {multi: () => transaction}
+  }
+}))
+
 const yoga = createYoga({
   schema: createSchema({
     typeDefs:
@@ -155,10 +173,15 @@ test('a crash and a caught bug hand their trace id to the client, an intentional
 })
 
 test('only a crash or a caught bug counts as an unexpected error, once per operation', async () => {
-  const countUnexpectedQueries = async () =>
-    (await unexpectedGraphQLErrors.get()).values.find(
-      ({labels}) => labels.operation_type === 'query'
-    )?.value ?? 0
+  const countUnexpectedQueries = async () => {
+    // counting waits on Redis after the response is sent
+    await new Promise((resolve) => setImmediate(resolve))
+    return (
+      (await unexpectedGraphQLErrors.get()).values.find(
+        ({labels}) => labels.operation_type === 'query'
+      )?.value ?? 0
+    )
+  }
   const before = await countUnexpectedQueries()
   await execute('query Denied { denied }')
   expect(await countUnexpectedQueries()).toBe(before)
