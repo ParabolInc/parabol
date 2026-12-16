@@ -1,6 +1,6 @@
 import {PokerCards} from '../../types/constEnums'
-import getRotatedBBox from '../../utils/getRotatedBBox'
 import DemoPokerCard from './DemoPokerCard'
+import {getFanLayout} from './pokerFanLayout'
 
 interface Props {
   scaleValues: readonly {label: string; color: string}[]
@@ -11,18 +11,6 @@ interface Props {
 const SELECTED_LIFT = 48
 const COLLAPSE_DURATION = 700
 const EXPAND_DURATION = 300
-
-// production's PokerCardDeck fan: a tilt and a radius that grow with the number of cards
-const getFanLayout = (cardCount: number) => {
-  const tilt = 0.256 * cardCount + 5.94
-  const radius = 105 * cardCount + 435
-  const rotationPerCard = (tilt * 2) / cardCount
-  const initialRotation = ((cardCount - 1) / 2) * -rotationPerCard
-  const {height} = getRotatedBBox(tilt, PokerCards.WIDTH, PokerCards.HEIGHT)
-  const pxBelowFold = height * (1 - PokerCards.MAX_HIDDEN)
-  const yOffset = radius * Math.cos((initialRotation * Math.PI) / 180) - pxBelowFold
-  return {radius, rotationPerCard, initialRotation, yOffset}
-}
 
 const DemoPokerDeck = ({scaleValues, selectedLabel, isCollapsed}: Props) => {
   const {radius, rotationPerCard, initialRotation, yOffset} = getFanLayout(scaleValues.length)

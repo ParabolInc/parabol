@@ -178,7 +178,8 @@ const NewActivityPanel = (props: Props) => {
               templateRef={pickedTemplate ?? null}
               teamRef={runningTeam ?? null}
               onEditTemplate={actions.editPickedTemplate}
-              cover={editor || browser}
+              editor={editor}
+              cover={browser}
             />
           }
           templateSection={templateSection}

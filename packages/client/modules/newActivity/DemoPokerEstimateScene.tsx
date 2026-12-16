@@ -11,8 +11,10 @@ interface Props {
   step: number
 }
 
-const REVEAL_STEP = 5
-const FINAL_SCORE_STEP = 6
+const POINTER_STEP = 5
+const PRESS_STEP = 6
+const REVEAL_STEP = 7
+const FINAL_SCORE_STEP = 8
 
 const DemoPokerEstimateScene = ({dimensionName, scaleValues, step}: Props) => {
   const numberedValues = scaleValues.filter(
@@ -28,6 +30,8 @@ const DemoPokerEstimateScene = ({dimensionName, scaleValues, step}: Props) => {
   const viewerVote = castVotes[0]
   const topValue = votes[0]?.value
   const isRevealed = step >= REVEAL_STEP
+  const revealInteraction =
+    step >= PRESS_STEP ? 'pressed' : step >= POINTER_STEP ? 'hovered' : 'idle'
   return (
     <div className='@container relative flex h-full flex-col'>
       <DemoPokerStoryCard />
@@ -53,6 +57,7 @@ const DemoPokerEstimateScene = ({dimensionName, scaleValues, step}: Props) => {
             <DemoPokerVoting
               voters={castVotes.map(({person}) => person)}
               memberCount={votes.length}
+              revealInteraction={revealInteraction}
             />
           )}
         </div>

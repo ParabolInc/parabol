@@ -12,6 +12,9 @@ const SECONDS_PER_CATEGORY = 30
 interface Props {
   className?: string
   templateRef: TeamHealthCoverage_template$key
+  // the library's tooltip is dark in either theme; a themed surface passes its own tokens
+  secondaryTextClassName?: string
+  dividerClassName?: string
 }
 
 /**
@@ -21,7 +24,12 @@ interface Props {
  * long it takes to answer.
  */
 export const TeamHealthCoverage = (props: Props) => {
-  const {className, templateRef} = props
+  const {
+    className,
+    templateRef,
+    secondaryTextClassName = 'text-slate-300',
+    dividerClassName = 'border-slate-500'
+  } = props
   const template = useFragment(
     graphql`
       fragment TeamHealthCoverage_template on TeamHealthTemplate {
@@ -58,7 +66,7 @@ export const TeamHealthCoverage = (props: Props) => {
 
   return (
     <div className={cn('flex flex-col', className)}>
-      <div className='pb-3 text-slate-300 text-xs'>
+      <div className={cn('pb-3 text-xs', secondaryTextClassName)}>
         {questions.length} question{questions.length === 1 ? '' : 's'} · {categories.length} categor
         {categories.length === 1 ? 'y' : 'ies'}
         {isAllLikert && ' · 1–5 scale'}
@@ -73,14 +81,19 @@ export const TeamHealthCoverage = (props: Props) => {
               )}
             />
             <span className='min-w-0 grow truncate text-xs'>{category.name}</span>
-            <span className='shrink-0 text-slate-300 text-xs'>
+            <span className={cn('shrink-0 text-xs', secondaryTextClassName)}>
               {countByCategoryId[category.id]}
             </span>
           </div>
         ))}
       </div>
-      <div className='mt-3 flex items-center justify-between gap-3 border-slate-500 border-t pt-3'>
-        <div className='text-slate-300 text-xs'>~{minutes} min to answer</div>
+      <div
+        className={cn(
+          'mt-3 flex items-center justify-between gap-3 border-t pt-3',
+          dividerClassName
+        )}
+      >
+        <div className={cn('text-xs', secondaryTextClassName)}>~{minutes} min to answer</div>
         <div className='flex items-center gap-1.5'>
           {categories.map((category) => (
             <span

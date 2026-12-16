@@ -20,7 +20,7 @@ const DemoStage = ({templateRef, phases, playback, ink}: Props) => {
   const phase = phases[phaseIndex]
   return (
     <div className='absolute inset-0 flex flex-col'>
-      <DemoMeetingBar phase={phase} />
+      <DemoMeetingBar title={phase?.label} description={phase?.description} />
       <div className='relative min-h-0 flex-1'>
         <DemoBoard templateRef={templateRef} phase={phase} step={step} />
         {!isReducedMotion && (

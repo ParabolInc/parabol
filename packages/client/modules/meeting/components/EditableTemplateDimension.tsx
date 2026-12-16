@@ -7,6 +7,7 @@ import useAtmosphere from '../../../hooks/useAtmosphere'
 import useMutationProps from '../../../hooks/useMutationProps'
 import useScrollIntoView from '../../../hooks/useScrollIntoVIew'
 import RenamePokerTemplateDimensionMutation from '../../../mutations/RenamePokerTemplateDimensionMutation'
+import {cn} from '../../../ui/cn'
 import Legitity from '../../../validation/Legitity'
 
 interface Props {
@@ -16,6 +17,7 @@ interface Props {
   dimensionName: string
   dimensionId: string
   dimensions: EditableTemplateDimension_dimensions$key
+  className?: string
 }
 
 const EditableTemplateDimension = (props: Props) => {
@@ -25,7 +27,8 @@ const EditableTemplateDimension = (props: Props) => {
     isOwner,
     isHover,
     isEditingDescription,
-    dimensionName
+    dimensionName,
+    className
   } = props
   const dimensions = useFragment(
     graphql`
@@ -78,7 +81,7 @@ const EditableTemplateDimension = (props: Props) => {
   useScrollIntoView(ref, autoFocus)
   return (
     <EditableText
-      className='p-0 text-sm leading-6'
+      className={cn('p-0 text-sm leading-6', className)}
       ref={ref}
       autoFocus={autoFocus}
       disabled={!isOwner}

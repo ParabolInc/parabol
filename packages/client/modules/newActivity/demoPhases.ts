@@ -25,6 +25,14 @@ export interface DemoPhase {
   stepDurations: readonly number[]
 }
 
+// the phase that shows what a template holds: a new or edited template pauses at its start
+export const TEMPLATE_PHASE_KEYS: Partial<Record<MeetingTypeEnum, DemoPhaseKey>> = {
+  retrospective: 'reflect',
+  poker: 'estimate',
+  teamPrompt: 'responses',
+  teamHealth: 'respond'
+}
+
 export const sumDurations = (durations: readonly number[]) =>
   durations.reduce((sum, duration) => sum + duration, 0)
 
@@ -92,7 +100,7 @@ const POKER_PHASES: Record<string, DemoPhase> = {
     key: 'estimate',
     label: 'Estimate',
     description: 'Vote in secret, reveal together, agree on a score',
-    stepDurations: [700, 700, 450, 450, 800, 1300, 1300]
+    stepDurations: [700, 700, 450, 450, 600, 800, 350, 1300, 1300]
   }
 }
 
@@ -118,7 +126,7 @@ const STANDUP_PHASES: DemoPhase[] = [
     label: 'Responses',
     description:
       'Everyone answers on their own time, and anyone can reply in a thread under an update',
-    stepDurations: [900, 1000, 1000, 1700, 1300]
+    stepDurations: [900, 2100, 1100, 1500, 1100, 1400]
   }
 ]
 

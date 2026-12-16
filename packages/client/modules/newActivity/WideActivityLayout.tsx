@@ -16,16 +16,21 @@ const WideActivityLayout = (props: Props) => {
       <div className='flex min-w-0 flex-1 flex-col'>{center}</div>
       <aside
         aria-label='Template and settings'
+        inert={isAsideHidden}
         className={cn(
-          'flex w-80 shrink-0 flex-col border-hairline border-l',
-          isAsideHidden && 'hidden'
+          'flex shrink-0 flex-col overflow-hidden border-hairline transition-[width] duration-300 ease-in-out',
+          isAsideHidden ? 'w-0' : 'w-80 border-l'
         )}
       >
-        <div className='flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4'>
-          {templateSection}
-          <div className='flex flex-col gap-3 border-hairline border-t pt-4'>{settingsSection}</div>
+        <div className='flex min-h-0 w-80 flex-1 flex-col'>
+          <div className='flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4'>
+            {templateSection}
+            <div className='flex flex-col gap-3 border-hairline border-t pt-4'>
+              {settingsSection}
+            </div>
+          </div>
+          {startBar}
         </div>
-        {startBar}
       </aside>
     </div>
   )

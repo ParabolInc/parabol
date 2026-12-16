@@ -18,6 +18,7 @@ graphql`
       ...AddPokerTemplateDimension_dimensions @relay(mask: false)
       ...TemplateDimensionList_dimensions @relay(mask: false)
       ...PokerTemplateScalePicker_dimension @relay(mask: false)
+      ...PokerDimensionColumn_dimension
       id
       name
       sortOrder
@@ -72,6 +73,8 @@ const AddPokerTemplateDimensionMutation: StandardMutation<
       })
       proxyTemplateDimension.setLinkedRecord(defaultScale, 'selectedScale')
       proxyTemplateDimension.setLinkedRecord(template, 'template')
+      const team = template.getLinkedRecord('team')
+      if (team) proxyTemplateDimension.setLinkedRecord(team, 'team')
       handleAddPokerTemplateDimension(proxyTemplateDimension, store)
     }
   })

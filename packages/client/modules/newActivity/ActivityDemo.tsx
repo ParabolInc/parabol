@@ -7,9 +7,10 @@ import type {MeetingTypeEnum} from '../../__generated__/ActivityDetailsQuery.gra
 import {Button} from '../../ui/Button/Button'
 import {Edit} from '../../ui/icons'
 import ActivityFrame from './ActivityFrame'
+import DemoPhaseContext from './DemoPhaseContext'
 import DemoPhaseStrip from './DemoPhaseStrip'
 import DemoStage from './DemoStage'
-import {getDemoPhases} from './demoPhases'
+import {getDemoPhases, TEMPLATE_PHASE_KEYS} from './demoPhases'
 import {MEETING_TYPE_INFO} from './meetingTypeInfo'
 import useDemoPlayback from './useDemoPlayback'
 import useRemoveDemoPhase from './useRemoveDemoPhase'
@@ -19,7 +20,7 @@ interface Props {
   templateRef: ActivityDemo_template$key | null
   teamRef: ActivityDemo_team$key | null
   onEditTemplate: (() => void) | undefined
-  // the template browser or editor, laid over the demo while it waits paused
+  editor: ReactNode
   cover: ReactNode
 }
 
@@ -31,7 +32,7 @@ const DEFAULT_PHASE_TYPES: Partial<Record<MeetingTypeEnum, string[]>> = {
 }
 
 const ActivityDemo = (props: Props) => {
-  const {type, templateRef, teamRef, onEditTemplate, cover} = props
+  const {type, templateRef, teamRef, onEditTemplate, editor, cover} = props
   const template = useFragment(
     graphql`
       fragment ActivityDemo_template on MeetingTemplate {
@@ -78,54 +79,60 @@ const ActivityDemo = (props: Props) => {
     settings?.phaseTypes ?? DEFAULT_PHASE_TYPES[type] ?? [],
     isAnonymous
   )
+  const isEditing = !!editor
   const playback = useDemoPlayback(phases, {
     restartKey: type,
-    showKey: template?.id,
-    showPhaseKey: type === 'retrospective' ? 'reflect' : undefined,
-    isCovered: !!cover
+    showKey: isEditing ? `${template?.id}:editing` : template?.id,
+    showPhaseKey: TEMPLATE_PHASE_KEYS[type],
+    isCovered: !!cover || isEditing
   })
   const removePhase = useRemoveDemoPhase(settings?.id)
   return (
-    <ActivityFrame
-      type={type}
-      templateName={
-        type !== 'action' &&
-        template && (
-          <span className='min-w-0 truncate text-fg-secondary text-xl leading-7'>
-            {template.name}
-          </span>
-        )
-      }
-      actions={
-        onEditTemplate && (
-          <Button variant='outline' size='md' onClick={onEditTemplate} className='gap-1.5'>
-            <Edit className='text-base' />
-            Edit template
-          </Button>
-        )
-      }
-      board={
-        <DemoStage
-          templateRef={template ?? null}
-          phases={phases}
-          playback={playback}
-          ink={MEETING_TYPE_INFO[type].ink}
-        />
-      }
-      footer={
-        <DemoPhaseStrip
-          type={type}
-          phases={phases}
-          phaseIndex={playback.phaseIndex}
-          step={playback.step}
-          isPlaying={playback.isPlaying}
-          isReducedMotion={playback.isReducedMotion}
-          onSelectPhase={playback.selectPhase}
-          onRemovePhase={removePhase}
-        />
-      }
-      cover={cover}
-    />
+    <DemoPhaseContext.Provider value={phases[playback.phaseIndex] ?? null}>
+      <ActivityFrame
+        type={type}
+        templateName={
+          type !== 'action' &&
+          template && (
+            <span className='min-w-0 truncate text-fg-secondary text-xl leading-7'>
+              {template.name}
+            </span>
+          )
+        }
+        actions={
+          onEditTemplate && (
+            <Button variant='outline' size='md' onClick={onEditTemplate} className='gap-1.5'>
+              <Edit className='text-base' />
+              Edit template
+            </Button>
+          )
+        }
+        board={
+          <DemoStage
+            templateRef={template ?? null}
+            phases={phases}
+            playback={playback}
+            ink={MEETING_TYPE_INFO[type].ink}
+          />
+        }
+        footer={
+          <div inert={isEditing}>
+            <DemoPhaseStrip
+              type={type}
+              phases={phases}
+              phaseIndex={playback.phaseIndex}
+              step={playback.step}
+              isPlaying={playback.isPlaying}
+              isReducedMotion={playback.isReducedMotion}
+              onSelectPhase={playback.selectPhase}
+              onRemovePhase={removePhase}
+            />
+          </div>
+        }
+        editor={editor}
+        cover={cover}
+      />
+    </DemoPhaseContext.Provider>
   )
 }
 

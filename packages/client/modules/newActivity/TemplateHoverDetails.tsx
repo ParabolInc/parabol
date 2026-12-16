@@ -2,12 +2,14 @@ import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {TemplateHoverDetails_template$key} from '../../__generated__/TemplateHoverDetails_template.graphql'
 import {cn} from '../../ui/cn'
+import TemplateHoverDimensions from './TemplateHoverDimensions'
+import TemplateHoverTeamHealth from './TemplateHoverTeamHealth'
 
 interface Props {
   templateRef: TemplateHoverDetails_template$key
 }
 
-const SHOWN_ITEM_LIMIT = 8
+const SHOWN_PROMPT_LIMIT = 8
 
 const TemplateHoverDetails = (props: Props) => {
   const {templateRef} = props
@@ -24,68 +26,39 @@ const TemplateHoverDetails = (props: Props) => {
           }
         }
         ... on PokerTemplate {
-          dimensions {
-            id
-            name
-            description
-            selectedScale {
-              id
-              name
-              values {
-                label
-              }
-            }
-          }
+          ...TemplateHoverDimensions_template
         }
         ... on TeamHealthTemplate {
-          questions {
-            id
-            question
-          }
+          ...TemplateHoverTeamHealth_template
         }
       }
     `,
     templateRef
   )
-  const {type} = template
-  const heading =
-    type === 'retrospective' ? 'Columns' : type === 'poker' ? 'Dimensions' : 'Questions'
-  const items =
-    template.prompts?.map(({id, question, description, groupColor}) => ({
-      id,
-      title: question,
-      detail: description,
-      color: groupColor
-    })) ??
-    template.dimensions?.map(({id, name, description, selectedScale}) => ({
-      id,
-      title: name,
-      detail:
-        description ||
-        `${selectedScale.name}: ${selectedScale.values.map(({label}) => label).join(', ')}`,
-      color: undefined
-    })) ??
-    template.questions?.map(({id, question}) => ({
-      id,
-      title: question,
-      detail: '',
-      color: undefined
-    })) ??
-    []
-  const hiddenCount = items.length - SHOWN_ITEM_LIMIT
+  const {type, prompts} = template
+  if (type === 'poker') return <TemplateHoverDimensions templateRef={template} />
+  if (type === 'teamHealth') return <TemplateHoverTeamHealth templateRef={template} />
+  if (!prompts) return null
+  const hiddenCount = prompts.length - SHOWN_PROMPT_LIMIT
   return (
     <div className='flex flex-col gap-2'>
-      <span className='font-semibold text-fg-secondary text-xs'>{heading}</span>
+      <span className='font-semibold text-fg-secondary text-xs'>
+        {type === 'retrospective' ? 'Columns' : 'Questions'}
+      </span>
       <ul className='m-0 flex list-none flex-col gap-2 p-0'>
-        {items.slice(0, SHOWN_ITEM_LIMIT).map(({id, title, detail, color}) => (
+        {prompts.slice(0, SHOWN_PROMPT_LIMIT).map(({id, question, description, groupColor}) => (
           <li key={id} className='flex gap-2'>
             <span
               className='mt-1.5 size-1.5 shrink-0 rounded-full bg-fg-muted'
-              style={color ? {backgroundColor: color} : undefined}
+              style={{backgroundColor: groupColor}}
             />
             <span className='flex min-w-0 flex-col'>
-              <span className={cn('text-sm leading-5', detail && 'font-semibold')}>{title}</span>
-              {detail && <span className='text-fg-secondary text-xs leading-4'>{detail}</span>}
+              <span className={cn('text-sm leading-5', description && 'font-semibold')}>
+                {question}
+              </span>
+              {description && (
+                <span className='text-fg-secondary text-xs leading-4'>{description}</span>
+              )}
             </span>
           </li>
         ))}

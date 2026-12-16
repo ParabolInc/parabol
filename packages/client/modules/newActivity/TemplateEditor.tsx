@@ -5,7 +5,7 @@ import {Button} from '../../ui/Button/Button'
 import {ArrowBack} from '../../ui/icons'
 import EditableTemplateName from '../meeting/components/EditableTemplateName'
 import {UnstyledTemplateSharing} from '../meeting/components/TemplateSharing'
-import ActivityFrame from './ActivityFrame'
+import ActivityFrameMain from './ActivityFrameMain'
 import DeleteTemplateButton from './DeleteTemplateButton'
 import TemplateEditorBody from './TemplateEditorBody'
 
@@ -44,7 +44,8 @@ const TemplateEditor = (props: Props) => {
   )
   return (
     <section aria-label='Edit template' className='flex min-h-0 min-w-0 flex-1 flex-col'>
-      <ActivityFrame
+      <ActivityFrameMain
+        className='p-4 md:p-6 xl:p-0'
         type={type}
         leading={
           <button
@@ -76,10 +77,10 @@ const TemplateEditor = (props: Props) => {
           </>
         }
         board={
-          <div className='absolute inset-0 overflow-auto p-4'>
-            {sharing && <div className='mb-4 xl:hidden'>{sharing}</div>}
-            <TemplateEditorBody templateRef={template} />
-          </div>
+          <TemplateEditorBody
+            templateRef={template}
+            narrowHeader={sharing && <div className='mb-4'>{sharing}</div>}
+          />
         }
       />
     </section>

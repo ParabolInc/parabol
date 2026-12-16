@@ -1,4 +1,5 @@
 import useTypedText from '../../hooks/useTypedText'
+import DemoAgendaSidebar from './DemoAgendaSidebar'
 import DemoAvatar from './DemoAvatar'
 import DemoDiscussionDrawer from './DemoDiscussionDrawer'
 import DemoThread from './DemoThread'
@@ -21,11 +22,12 @@ const DemoAgendaScene = ({step}: Props) => {
   const isCommentShown = step >= COMMENT_STEP
   const isTaskShown = step >= TASK_STEP
   return (
-    <div className='flex h-full'>
+    <div className='@container flex h-full'>
+      <DemoAgendaSidebar />
       <div className='flex min-w-0 flex-1 flex-col items-center justify-center px-4'>
         <div className='mx-auto flex items-center'>
           <DemoAvatar person={owner} className='size-16 text-2xl' />
-          <div className='ml-4 text-left font-semibold text-[24px] text-fg-primary leading-[1.25]'>
+          <div className='ml-4 min-w-0 text-left font-semibold text-[24px] text-fg-primary leading-[1.25]'>
             {content}
           </div>
         </div>

@@ -63,7 +63,7 @@ const RetroBoardColumn = (props: Props) => {
         title={
           <div className='min-w-0 flex-1 pr-6'>
             <EditableTemplatePrompt
-              className='text-lg'
+              className='flex text-lg leading-6'
               isOwner
               promptId={promptId}
               question={question}
@@ -75,7 +75,7 @@ const RetroBoardColumn = (props: Props) => {
         }
         description={
           <EditableTemplateDescription
-            className='leading-4'
+            className='flex leading-4'
             isOwner
             description={description}
             promptId={promptId}

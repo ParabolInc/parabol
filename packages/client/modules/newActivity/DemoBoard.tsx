@@ -27,7 +27,6 @@ const DemoBoard = (props: Props) => {
   const template = useFragment(
     graphql`
       fragment DemoBoard_template on MeetingTemplate {
-        name
         ... on PromptTemplate {
           prompts {
             id
@@ -68,14 +67,13 @@ const DemoBoard = (props: Props) => {
         ({question, category}) => ({category: category.name, question})
       )
     : DEMO_HEALTH_QUESTIONS
-  const columns = (template?.prompts ?? [])
-    .slice(0, 4)
-    .map(({id, question, description, groupColor}) => ({
-      id,
-      question,
-      description,
-      color: groupColor
-    }))
+  const prompts = (template?.prompts ?? []).map(({id, question, description, groupColor}) => ({
+    id,
+    question,
+    description,
+    color: groupColor
+  }))
+  const columns = prompts.slice(0, 4)
   const firstDimension = template?.dimensions?.[0]
   const scene = (() => {
     switch (phase?.key) {
@@ -104,13 +102,7 @@ const DemoBoard = (props: Props) => {
           />
         )
       case 'responses':
-        return (
-          <DemoStandupScene
-            questions={columns.map(({question, color}) => ({question, color}))}
-            templateName={template?.name}
-            step={step}
-          />
-        )
+        return <DemoStandupScene questions={prompts} step={step} />
       case 'respond':
       case 'teamHealthCheck':
         return <DemoHealthRespondScene questions={healthQuestions} step={step} />

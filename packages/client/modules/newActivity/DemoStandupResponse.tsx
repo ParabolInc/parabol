@@ -19,7 +19,7 @@ const DemoStandupResponse = (props: Props) => {
   const {person, sharedAt, questions, answers, repliers, isSelected} = props
   return (
     <motion.div
-      className='mx-auto flex w-full max-w-[640px] flex-col'
+      className='flex w-full max-w-[640px] flex-col'
       initial={{opacity: 0}}
       animate={{opacity: 1}}
     >

@@ -4,32 +4,17 @@ import {type FormEvent, useEffect, useRef, useState} from 'react'
 import {useFragment} from 'react-relay'
 import useAtmosphere from '~/hooks/useAtmosphere'
 import useMutationProps from '~/hooks/useMutationProps'
-import {PALETTE} from '~/styles/paletteV3'
 import {Cancel as CancelIcon} from '~/ui/icons'
-import type {
-  NewTemplateScaleValueLabelInput_scale$data,
-  NewTemplateScaleValueLabelInput_scale$key
-} from '../../../__generated__/NewTemplateScaleValueLabelInput_scale.graphql'
+import type {NewTemplateScaleValueLabelInput_scale$key} from '../../../__generated__/NewTemplateScaleValueLabelInput_scale.graphql'
 import useScrollIntoView from '../../../hooks/useScrollIntoVIew'
 import AddPokerTemplateScaleValueMutation from '../../../mutations/AddPokerTemplateScaleValueMutation'
-import palettePickerOptions from '../../../styles/palettePickerOptions'
-import {Threshold} from '../../../types/constEnums'
-import isSpecialPokerLabel from '../../../utils/isSpecialPokerLabel'
-import Legitity from '../../../validation/Legitity'
 import EditableTemplateScaleValueColor from './EditableTemplateScaleValueColor'
+import {
+  legitifyNewScaleValueLabel,
+  pickNewScaleValueColor,
+  predictNextScaleValueLabel
+} from './newScaleValueRules'
 
-const predictNextLabel = (values: NewTemplateScaleValueLabelInput_scale$data['values']) => {
-  const existingLabels = values
-    .map(({label}) => label)
-    .filter((label) => !isSpecialPokerLabel(label))
-  const potentialNextLabel = Number(existingLabels[existingLabels.length - 1]) + 1
-  const isNextLabelValid = !isNaN(potentialNextLabel)
-    ? potentialNextLabel >= 0 &&
-      potentialNextLabel < 100 &&
-      !existingLabels.includes(String(potentialNextLabel))
-    : false
-  return isNextLabelValid ? potentialNextLabel.toString() : 'Enter a new scale value'
-}
 interface Props {
   closeAdding: () => void
   scale: NewTemplateScaleValueLabelInput_scale$key
@@ -61,31 +46,10 @@ const NewTemplateScaleValueLabelInput = (props: Props) => {
   const [scaleValueColor, setScaleValueColor] = useState('')
   const isEmpty = !newScaleValueLabel
   useEffect(() => {
-    const pickedColors = values
-      .filter(({label}) => !isSpecialPokerLabel(label))
-      .map(({color}) => color)
-    const hexColors = palettePickerOptions.map(({hex}) => hex)
-    const lastColor = pickedColors[pickedColors.length - 1] || PALETTE.JADE_400
-    const availableNewColor = hexColors.find((hex) => !pickedColors.includes(hex)) || lastColor
-    setScaleValueColor(availableNewColor)
+    setScaleValueColor(pickNewScaleValueColor(values))
   }, [scale])
 
-  const legitify = (value: string) => {
-    return new Legitity(value)
-      .trim()
-      .required('Please enter a value')
-      .max(
-        Threshold.POKER_SCALE_VALUE_MAX_LENGTH,
-        `Value cannot be longer than ${Threshold.POKER_SCALE_VALUE_MAX_LENGTH} characters`
-      )
-      .test((mVal) => {
-        if (!mVal) return undefined
-        const isDupe = values.find(
-          (scaleValue) => scaleValue.label.toLowerCase() === mVal.toLowerCase()
-        )
-        return isDupe ? 'That value already exists' : undefined
-      })
-  }
+  const legitify = (value: string) => legitifyNewScaleValueLabel(value, values)
 
   const validate = (rawValue: string) => {
     const res = legitify(rawValue)
@@ -133,7 +97,7 @@ const NewTemplateScaleValueLabelInput = (props: Props) => {
   }
   const ref = useRef<HTMLDivElement>(null)
   useScrollIntoView(ref, isEmpty)
-  const placeholder = predictNextLabel(values)
+  const placeholder = predictNextScaleValueLabel(values) ?? 'Enter a new scale value'
   return (
     <div
       ref={ref}

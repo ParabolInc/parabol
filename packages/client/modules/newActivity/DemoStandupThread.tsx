@@ -11,9 +11,10 @@ interface Props {
   comments: readonly {person: DemoPerson; text: string; isShown: boolean}[]
 }
 
-// the thread scrolls to its newest comment, so it is cropped at the top rather than the bottom
+// The thread scrolls to its newest comment, so it is cropped at the top rather than the bottom.
+// The top fades over the header's padding, so a cropped answer reads as scrolled
 const DemoStandupThread = ({poster, questions, comments}: Props) => (
-  <div className='flex min-h-0 flex-1 flex-col justify-end overflow-hidden'>
+  <div className='flex min-h-0 flex-1 flex-col justify-end overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,black_1rem)]'>
     <div className='w-full shrink-0 px-3 pt-4 pb-5'>
       <div className='flex items-center pb-3'>
         <DemoAvatar person={poster.person} className='size-12 text-lg' />

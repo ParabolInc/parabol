@@ -28,7 +28,7 @@ const RetroReflectColumn = (props: Props) => {
             <span className='mr-2 size-2 shrink-0' />
             {title}
           </div>
-          <div className='pl-4 text-fg-primary text-xs italic leading-4'>{description}</div>
+          <div className='min-h-4 pl-4 text-fg-primary text-xs italic leading-4'>{description}</div>
         </div>
         {children}
       </div>

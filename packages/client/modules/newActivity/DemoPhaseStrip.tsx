@@ -60,7 +60,7 @@ const DemoPhaseStrip = (props: Props) => {
                   )}
                 >
                   <span className='truncate font-semibold text-xs leading-4'>{phase.label}</span>
-                  <span className='line-clamp-2 text-fg-secondary text-xs leading-4'>
+                  <span className='line-clamp-2 min-h-8 text-fg-secondary text-xs leading-4'>
                     {phase.description}
                   </span>
                   {isShown && (

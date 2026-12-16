@@ -1,9 +1,15 @@
 import {DEMO_AGENDA_ITEMS, DEMO_PEOPLE} from './demoSampleData'
 
-export const DEMO_AGENDA_TOPIC = {
-  content: DEMO_AGENDA_ITEMS[0] ?? '',
-  owner: DEMO_PEOPLE[1]
-}
+const [firstTopic = '', secondTopic = '', thirdTopic = ''] = DEMO_AGENDA_ITEMS
+
+export const DEMO_AGENDA_LIST = [
+  {content: firstTopic, owner: DEMO_PEOPLE[1]},
+  {content: secondTopic, owner: DEMO_PEOPLE[2]},
+  {content: thirdTopic, owner: DEMO_PEOPLE[3]},
+  {content: 'Hiring update', owner: DEMO_PEOPLE[4]}
+] as const
+
+export const DEMO_AGENDA_TOPIC = DEMO_AGENDA_LIST[0]
 
 export const DEMO_AGENDA_COMMENT = {
   person: DEMO_PEOPLE[0],

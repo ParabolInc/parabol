@@ -5,15 +5,17 @@ import TipBanner from '../../components/TipBanner'
 import {cn} from '../../ui/cn'
 import {Check} from '../../ui/icons'
 import DemoPokerAvatarRow from './DemoPokerAvatarRow'
-import DemoPokerRevealButton from './DemoPokerRevealButton'
+import DemoPokerRevealButton, {type RevealButtonInteraction} from './DemoPokerRevealButton'
+import DemoPokerRevealPointer from './DemoPokerRevealPointer'
 import type {DemoPerson} from './demoSampleData'
 
 interface Props {
   voters: readonly DemoPerson[]
   memberCount: number
+  revealInteraction: RevealButtonInteraction
 }
 
-const DemoPokerVoting = ({voters, memberCount}: Props) => {
+const DemoPokerVoting = ({voters, memberCount, revealInteraction}: Props) => {
   const hasVotes = voters.length > 0
   return (
     <>
@@ -25,14 +27,18 @@ const DemoPokerVoting = ({voters, memberCount}: Props) => {
         </div>
         <DemoPokerAvatarRow people={voters} />
       </PokerVotingRowBase>
-      <div className='min-h-[72px] px-4 py-2'>
+      <div className='relative min-h-[72px] px-4 py-2'>
         <AnimatePresence initial={false}>
           {hasVotes && (
             <motion.div initial={{opacity: 0}} animate={{opacity: 1}} className='w-max'>
-              <DemoPokerRevealButton votePercent={voters.length / memberCount} />
+              <DemoPokerRevealButton
+                votePercent={voters.length / memberCount}
+                interaction={revealInteraction}
+              />
             </motion.div>
           )}
         </AnimatePresence>
+        <DemoPokerRevealPointer interaction={revealInteraction} />
       </div>
       <div
         className={cn(
