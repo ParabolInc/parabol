@@ -8,6 +8,20 @@ import * as Y from 'yjs'
 import Atmosphere from '../Atmosphere'
 import getTabSessionId from '../utils/getTabSessionId'
 
+// Another tab signing out deletes the database, which closes this tab's connection, and the browser can close it on its
+// own. y-indexeddb would keep writing every update to the closed connection
+const persistDoc = (documentName: string, doc: Y.Doc) => {
+  const persistence = new IndexeddbPersistence(documentName, doc)
+  persistence._db
+    .then((db) => {
+      const stopPersisting = () => persistence.destroy()
+      db.addEventListener('versionchange', stopPersisting)
+      db.addEventListener('close', stopPersisting)
+    })
+    .catch(() => {})
+  return persistence
+}
+
 class ProviderManager {
   socket: HocuspocusProviderWebsocket | undefined = undefined
   providers: Record<
@@ -88,7 +102,7 @@ class ProviderManager {
           entry.persistence?.destroy()
           entry.persistence = undefined
         } else if (!entry.persistence) {
-          entry.persistence = new IndexeddbPersistence(documentName, doc)
+          entry.persistence = persistDoc(documentName, doc)
         }
       })
     }
