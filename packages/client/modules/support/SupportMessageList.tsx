@@ -6,12 +6,25 @@ import groupSupportMessagesByDay from './groupSupportMessagesByDay'
 import SupportDateDivider from './SupportDateDivider'
 import SupportInternalNoteRow from './SupportInternalNoteRow'
 import SupportMessageRow from './SupportMessageRow'
+import SupportPendingMessageRow from './SupportPendingMessageRow'
+import useSupportSendQueue from './useSupportSendQueue'
 
 interface Props {
   messages: SupportMessageList_messages$key
+  threadId: string
+  viewerId?: string
+  editableAuthorId?: string
+  canSeeInternalNotes?: boolean
 }
 
-const SupportMessageList = ({messages: messagesRef}: Props) => {
+const SupportMessageList = (props: Props) => {
+  const {
+    messages: messagesRef,
+    threadId,
+    viewerId,
+    editableAuthorId,
+    canSeeInternalNotes = false
+  } = props
   const messages = useFragment(
     graphql`
       fragment SupportMessageList_messages on SupportMessage @relay(plural: true) {
@@ -25,6 +38,7 @@ const SupportMessageList = ({messages: messagesRef}: Props) => {
     messagesRef
   )
   const messagesByDay = groupSupportMessagesByDay(messages, new Date())
+  const pendingMessages = useSupportSendQueue(threadId, canSeeInternalNotes)
   return (
     <div className='flex flex-col'>
       {messagesByDay.map(({dayKey, label, messages: dayMessages}) => (
@@ -32,12 +46,30 @@ const SupportMessageList = ({messages: messagesRef}: Props) => {
           <SupportDateDivider label={label} />
           {dayMessages.map((message) =>
             message.isInternal ? (
-              <SupportInternalNoteRow key={message.id} message={message} />
+              <SupportInternalNoteRow
+                key={message.id}
+                message={message}
+                threadId={threadId}
+                editableAuthorId={editableAuthorId}
+              />
             ) : (
-              <SupportMessageRow key={message.id} message={message} />
+              <SupportMessageRow
+                key={message.id}
+                message={message}
+                threadId={threadId}
+                viewerId={viewerId}
+                editableAuthorId={editableAuthorId}
+              />
             )
           )}
         </Fragment>
+      ))}
+      {pendingMessages.map((pendingMessage, messageIndex) => (
+        <SupportPendingMessageRow
+          key={pendingMessage.id}
+          message={pendingMessage}
+          isBehindEarlierMessage={messageIndex > 0}
+        />
       ))}
     </div>
   )

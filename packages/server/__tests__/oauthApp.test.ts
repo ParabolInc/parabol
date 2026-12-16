@@ -1,6 +1,6 @@
 import generateUID from '../generateUID'
 import getVerifiedAuthToken from '../utils/getVerifiedAuthToken'
-import {getUserTeams, HOST, PROTOCOL, sendPublic, signUp} from './common'
+import {ADD_ORG, addOrg, getUserTeams, HOST, PROTOCOL, sendPublic, signUp} from './common'
 import {createClient, createCode, createPKCEPair, type ResourceGrants} from './oauthClient'
 
 const AUTHORIZE_URL = `${PROTOCOL}://${HOST}/oauth/authorize`
@@ -78,17 +78,6 @@ const DELETE_USER = `
     deleteUser(userId: $userId) {
       user {
         id
-      }
-    }
-  }
-`
-
-const ADD_ORG = `
-  mutation AddOrg($newTeam: NewTeamInput!, $orgName: String!) {
-    addOrg(newTeam: $newTeam, orgName: $orgName) {
-      team {
-        id
-        orgId
       }
     }
   }
@@ -245,20 +234,6 @@ const getAccessToken = async (cookie: string, scope: string, grants: ResourceGra
 }
 
 const onlyOrg = (orgId: string) => ({grantedOrgIds: [orgId], grantedTeamIds: []})
-
-const addOrg = async (cookie: string) => {
-  const added = await sendPublic({
-    query: ADD_ORG,
-    variables: {
-      newTeam: {name: `Team ${generateUID()}`, orgId: '', isPublic: false},
-      orgName: `Org ${generateUID()}`
-    },
-    cookie
-  })
-  const {id: teamId, orgId} = added.data.addOrg.team
-  expect(teamId).toEqual(expect.any(String))
-  return {teamId: teamId as string, orgId: orgId as string}
-}
 
 test('Register an app and get a token', async () => {
   const {cookie} = await signUp()
@@ -767,7 +742,8 @@ test('An OAuth access token cannot take a team or its user out of another organi
     variables: {teamIds: [otherOrg.teamId], orgId},
     bearerToken: token
   })
-  expect(moved.data.moveTeamToOrg).toBe('')
+  expect(moved.data).toBeNull()
+  expect(moved.errors?.[0]?.extensions?.code).toBe('FORBIDDEN')
 
   const removed = await sendPublic({
     query: REMOVE_TEAM_MEMBER,

@@ -27,7 +27,7 @@ export default class TeamHealthDemoAtmosphere extends Environment {
   private operations: Record<string, (variables: Variables) => object> = {
     TeamHealthDemoRootQuery: () => this.db.meeting,
     DiscussionThreadQuery: ({discussionId}) => this.db.getThread(discussionId),
-    AddCommentMutation: (variables) => this.db.addComment(variables as never),
+    useAddCommentMutation: (variables) => this.db.addComment(variables as never),
     AddReactjiToReactableMutation: (variables) => this.db.addReactji(variables as never),
     UpdateCommentContentMutation: (variables) => this.db.updateCommentContent(variables as never),
     DeleteCommentMutation: (variables) => this.db.deleteComment(variables as never),

@@ -107,8 +107,10 @@ const updatePokerScope: MutationResolvers['updatePokerScope'] = async (
           removingTatorStage.id,
           phases
         )
-        nextStage.startAt = now
-        meeting.facilitatorStageId = nextStage.id
+        if (nextStage) {
+          nextStage.startAt = now
+          meeting.facilitatorStageId = nextStage.id
+        }
       }
       if (stagesToRemove.length > 0) {
         // MUTATIVE

@@ -5,6 +5,7 @@ import discussionThreadQuery, {
 } from '../__generated__/DiscussionThreadQuery.graphql'
 import type {warmDiscussionThreadQuery} from '../__generated__/warmDiscussionThreadQuery.graphql'
 import type Atmosphere from '../Atmosphere'
+import findEntryPhase from '../utils/meetings/findEntryPhase'
 import getMeetingPathParams from '../utils/meetings/getMeetingPathParams'
 import type {QueryRefs} from './queryRefs'
 
@@ -52,9 +53,7 @@ const warmDiscussionThread = (
   const meeting = (snapshot.data as warmDiscussionThreadQuery['response']).viewer.meeting
   if (!meeting) return
   const {phaseType, stageIdx} = getMeetingPathParams(pathname)
-  const phase = phaseType
-    ? meeting.phases.find((candidate) => candidate.phaseType === phaseType)
-    : meeting.phases.find(({stages}) => stages.some(({id}) => id === meeting.facilitatorStageId))
+  const phase = findEntryPhase(meeting.phases, meeting.facilitatorStageId, pathname)
   if (!phase || !threadPhaseTypes.includes(phase.phaseType)) return
   const stage = phaseType
     ? phase.stages[stageIdx ?? 0]

@@ -9,10 +9,11 @@ import setSupportTypingState, {
 const redis = getRedis()
 const threadId = 987_654_321
 const userId = 'supportTypist'
+const socketId = 'setTypingSocket'
 const replyKey = getSupportTypingKey(threadId, 'reply')
 const noteKey = getSupportTypingKey(threadId, 'note')
-const socketKey = getSupportTypingSocketKey('socketA')
-const member = getSupportTypingMember('socketA', userId)
+const socketKey = getSupportTypingSocketKey(socketId)
+const member = getSupportTypingMember(socketId, userId)
 
 const getThreadListsOfEverySocket = async () => {
   const socketKeys = await redis.keys(getSupportTypingSocketKey('*'))
@@ -28,13 +29,13 @@ afterAll(async () => {
 })
 
 test('starting to type a reply adds the entry once, so a repeat changes nothing', async () => {
-  expect(await setSupportTypingState(threadId, userId, 'socketA', 'reply')).toEqual({
+  expect(await setSupportTypingState(threadId, userId, socketId, 'reply')).toEqual({
     isReplyChanged: true,
     isNoteChanged: false
   })
   const shortenedExpiry = Date.now() + 1000
   await redis.zadd(replyKey, shortenedExpiry, member)
-  expect(await setSupportTypingState(threadId, userId, 'socketA', 'reply')).toEqual({
+  expect(await setSupportTypingState(threadId, userId, socketId, 'reply')).toEqual({
     isReplyChanged: false,
     isNoteChanged: false
   })
@@ -42,8 +43,8 @@ test('starting to type a reply adds the entry once, so a repeat changes nothing'
 })
 
 test('switching to a note moves the entry from replies to notes', async () => {
-  await setSupportTypingState(threadId, userId, 'socketA', 'reply')
-  expect(await setSupportTypingState(threadId, userId, 'socketA', 'note')).toEqual({
+  await setSupportTypingState(threadId, userId, socketId, 'reply')
+  expect(await setSupportTypingState(threadId, userId, socketId, 'note')).toEqual({
     isReplyChanged: true,
     isNoteChanged: true
   })
@@ -52,9 +53,9 @@ test('switching to a note moves the entry from replies to notes', async () => {
 })
 
 test("stopping removes the entry from both and from the socket's list of threads", async () => {
-  await setSupportTypingState(threadId, userId, 'socketA', 'note')
+  await setSupportTypingState(threadId, userId, socketId, 'note')
   expect(await redis.smembers(socketKey)).toEqual([String(threadId)])
-  expect(await setSupportTypingState(threadId, userId, 'socketA', null)).toEqual({
+  expect(await setSupportTypingState(threadId, userId, socketId, null)).toEqual({
     isReplyChanged: false,
     isNoteChanged: true
   })
@@ -65,7 +66,7 @@ test("stopping removes the entry from both and from the socket's list of threads
 
 test('every key it writes expires, and so does every entry', async () => {
   const startedAt = Date.now()
-  await setSupportTypingState(threadId, userId, 'socketA', 'reply')
+  await setSupportTypingState(threadId, userId, socketId, 'reply')
   const keyLifetimes = await Promise.all([redis.pttl(replyKey), redis.pttl(socketKey)])
   keyLifetimes.forEach((keyLifetime) => {
     expect(keyLifetime).toBeGreaterThanOrEqual(1)
@@ -83,18 +84,18 @@ test('a call with no socket writes no socket index', async () => {
 })
 
 test('an entry whose expiry passed counts as new when it starts again', async () => {
-  await setSupportTypingState(threadId, userId, 'socketA', 'reply')
+  await setSupportTypingState(threadId, userId, socketId, 'reply')
   await redis.zadd(replyKey, Date.now() - 1000, member)
-  expect(await setSupportTypingState(threadId, userId, 'socketA', 'reply')).toEqual({
+  expect(await setSupportTypingState(threadId, userId, socketId, 'reply')).toEqual({
     isReplyChanged: true,
     isNoteChanged: false
   })
 })
 
 test('stopping after the entry expired still counts as a change', async () => {
-  await setSupportTypingState(threadId, userId, 'socketA', 'reply')
+  await setSupportTypingState(threadId, userId, socketId, 'reply')
   await redis.zadd(replyKey, Date.now() - 1000, member)
-  expect(await setSupportTypingState(threadId, userId, 'socketA', null)).toEqual({
+  expect(await setSupportTypingState(threadId, userId, socketId, null)).toEqual({
     isReplyChanged: true,
     isNoteChanged: false
   })
@@ -103,7 +104,7 @@ test('stopping after the entry expired still counts as a change', async () => {
 
 test('a stop sent over a socket ends typing that started over HTTP', async () => {
   await setSupportTypingState(threadId, userId, null, 'reply')
-  expect(await setSupportTypingState(threadId, userId, 'socketA', null)).toEqual({
+  expect(await setSupportTypingState(threadId, userId, socketId, null)).toEqual({
     isReplyChanged: true,
     isNoteChanged: false
   })

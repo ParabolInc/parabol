@@ -1,0 +1,24 @@
+"""
+Returned by addIntegration after a user completes an OAuth flow, gives a personal access token or turns a webhook on
+"""
+type AddIntegrationPayload {
+  """
+  The login that was saved
+  """
+  integration: Integration!
+
+  """
+  The service of the login, denormalized from its provider
+  """
+  service: IntegrationProviderServiceEnum!
+
+  """
+  The viewer on the team they connected from. Null when they connected from their own settings
+  """
+  teamMember: TeamMember
+
+  """
+  The viewer, who is the only user that can add a login for themselves
+  """
+  user: User!
+}

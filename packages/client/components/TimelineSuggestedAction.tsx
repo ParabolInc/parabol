@@ -1,42 +1,16 @@
 import graphql from 'babel-plugin-relay/macro'
-import {lazy} from 'react'
 import {useFragment} from 'react-relay'
 import type {TimelineSuggestedAction_viewer$key} from '../__generated__/TimelineSuggestedAction_viewer.graphql'
 import DelayUnmount from './DelayUnmount'
+import SuggestedActionCreateNewTeam from './SuggestedActionCreateNewTeam'
+import SuggestedActionInviteYourTeam from './SuggestedActionInviteYourTeam'
+import SuggestedActionTryActionMeeting from './SuggestedActionTryActionMeeting'
+import SuggestedActionTryRetroMeeting from './SuggestedActionTryRetroMeeting'
+import SuggestedActionTryTheDemo from './SuggestedActionTryTheDemo'
 
 interface Props {
   viewer: TimelineSuggestedAction_viewer$key
 }
-
-const lookup = {
-  SuggestedActionInviteYourTeam: lazy(
-    () =>
-      import(
-        /* webpackChunkName: 'SuggestedActionInviteYourTeam' */ './SuggestedActionInviteYourTeam'
-      )
-  ),
-  SuggestedActionTryTheDemo: lazy(
-    () => import(/* webpackChunkName: 'SuggestedActionTryTheDemo' */ './SuggestedActionTryTheDemo')
-  ),
-  SuggestedActionTryRetroMeeting: lazy(
-    () =>
-      import(
-        /* webpackChunkName: 'SuggestedActionTryRetroMeeting' */ './SuggestedActionTryRetroMeeting'
-      )
-  ),
-  SuggestedActionTryActionMeeting: lazy(
-    () =>
-      import(
-        /* webpackChunkName: 'SuggestedActionTryActionMeeting' */ './SuggestedActionTryActionMeeting'
-      )
-  ),
-  SuggestedActionCreateNewTeam: lazy(
-    () =>
-      import(
-        /* webpackChunkName: 'SuggestedActionCreateNewTeam' */ './SuggestedActionCreateNewTeam'
-      )
-  )
-} as const
 
 function TimelineSuggestedAction(props: Props) {
   const {viewer: viewerRef} = props
@@ -61,15 +35,12 @@ function TimelineSuggestedAction(props: Props) {
       SuggestedActionTryActionMeeting_suggestedAction: tryActionMeeting,
       SuggestedActionCreateNewTeam_suggestedAction: createNewTeam
     } = suggestedAction
-    if (inviteYourTeam)
-      return <lookup.SuggestedActionInviteYourTeam suggestedAction={inviteYourTeam} />
-    if (tryTheDemo) return <lookup.SuggestedActionTryTheDemo suggestedAction={tryTheDemo} />
-    if (tryRetroMeeting)
-      return <lookup.SuggestedActionTryRetroMeeting suggestedAction={tryRetroMeeting} />
+    if (inviteYourTeam) return <SuggestedActionInviteYourTeam suggestedAction={inviteYourTeam} />
+    if (tryTheDemo) return <SuggestedActionTryTheDemo suggestedAction={tryTheDemo} />
+    if (tryRetroMeeting) return <SuggestedActionTryRetroMeeting suggestedAction={tryRetroMeeting} />
     if (tryActionMeeting)
-      return <lookup.SuggestedActionTryActionMeeting suggestedAction={tryActionMeeting} />
-    if (createNewTeam)
-      return <lookup.SuggestedActionCreateNewTeam suggestedAction={createNewTeam} />
+      return <SuggestedActionTryActionMeeting suggestedAction={tryActionMeeting} />
+    if (createNewTeam) return <SuggestedActionCreateNewTeam suggestedAction={createNewTeam} />
     return null
   }
   return (

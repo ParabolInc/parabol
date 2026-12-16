@@ -13,7 +13,7 @@ export default class ClickUpOAuth2Manager extends OAuth2Manager {
     const auth = await this.fetchToken({grant_type: 'authorization_code', code, redirect_uri: ''})
     if (auth instanceof Error) return auth
     const {accessToken} = auth
-    const res = await clickUpRequest<{user?: {id?: number}}>({accessToken}, '/user')
+    const res = await clickUpRequest<{user?: {id?: number; email?: string}}>({accessToken}, '/user')
     if (res instanceof Error) return res
     const providerUserId = res.user?.id
     if (providerUserId === undefined) {
@@ -23,7 +23,8 @@ export default class ClickUpOAuth2Manager extends OAuth2Manager {
       accessToken,
       refreshToken: undefined,
       scopes: '',
-      providerUserId: String(providerUserId)
+      providerUserId: String(providerUserId),
+      accountName: res.user?.email ?? null
     }
   }
 

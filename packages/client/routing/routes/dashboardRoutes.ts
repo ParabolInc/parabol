@@ -1,5 +1,8 @@
 import {createRoute, lazyRouteComponent, redirect} from '@tanstack/react-router'
 import dashboardQuery, {type DashboardQuery} from '../../__generated__/DashboardQuery.graphql'
+import historyRouteQuery, {
+  type HistoryRouteQuery
+} from '../../__generated__/HistoryRouteQuery.graphql'
 import idleMeetingsRouteQuery, {
   type IdleMeetingsRouteQuery
 } from '../../__generated__/IdleMeetingsRouteQuery.graphql'
@@ -24,12 +27,18 @@ import shareTopicModalQuery, {
 } from '../../__generated__/ShareTopicModalQuery.graphql'
 import getIsActivitiesEnabled from '../../modules/activities/getIsActivitiesEnabled'
 import getIsNotificationsEnabled from '../../modules/notifications/getIsNotificationsEnabled'
+import {
+  getHistoryScopeVariables,
+  HISTORY_FIRST
+} from '../../modules/notifications/history/historyQueryVariables'
 import {getInboxReadAfter, INBOX_FIRST} from '../../modules/notifications/inboxQueryVariables'
 import findReportPin from '../../modules/reports/findReportPin'
 import loadReportPageQuery from '../../modules/reports/loadReportPageQuery'
 import {parseReportPeriodParam} from '../../modules/reports/reportPeriodParam'
 import {readReportSpecParams} from '../../modules/reports/reportSpecParam'
+import toReportsHomeVariables from '../../modules/reports/toReportsHomeVariables'
 import {GQLID} from '../../utils/GQLID'
+import {getStoredReportsOrgId} from '../../utils/reportsOrgPreference'
 import {hasStoredThemePreference} from '../../utils/themePreference'
 import {privateLayoutRoute} from './privateRoutes'
 
@@ -117,6 +126,36 @@ export const notificationsRoute = createRoute({
       )
   )
 })
+export const notificationsHistoryRoute = createRoute({
+  getParentRoute: () => dashboardLayoutRoute,
+  path: 'notifications/history',
+  loaderDeps: ({search}) => getHistoryScopeVariables(search),
+  loader: async ({context: {atmosphere, queryRefs}, deps}) => {
+    const variables = {
+      first: HISTORY_FIRST,
+      scope: deps.scope,
+      meetingTypes: deps.meetingTypes,
+      includeNotifications: deps.includeNotifications,
+      pageSearch: null
+    }
+    const queryRef = await queryRefs.load<HistoryRouteQuery>(historyRouteQuery, variables, {
+      fetchPolicy: 'network-only'
+    })
+    const flagRead = await atmosphere.fetchQuery<HistoryRouteQuery>(historyRouteQuery, variables)
+    if (flagRead instanceof Error || !getIsNotificationsEnabled(flagRead.viewer.organizations)) {
+      throw redirect({to: '/meetings', replace: true})
+    }
+    return {queryRef}
+  },
+  staleTime: Number.POSITIVE_INFINITY,
+  pendingMs: Number.POSITIVE_INFINITY,
+  component: lazyRouteComponent(
+    () =>
+      import(
+        /* webpackChunkName: 'HistoryRoute' */ '../../modules/notifications/history/HistoryRoute'
+      )
+  )
+})
 // Outside the team route, whose query sends people without access to the team elsewhere
 export const requestToJoinTeamRoute = createRoute({
   getParentRoute: () => dashboardLayoutRoute,
@@ -161,7 +200,16 @@ export const pageRoute = createRoute({
     // The slug ends in the page's code, after a readable title
     const pageId = GQLID.toKey(pageSlug.slice(pageSlug.lastIndexOf('-') + 1), 'page')
     const variables = {pageId, isSignedIn: !!atmosphere.authObj}
-    return {pageId, queryRef: await queryRefs.load<PageEntryQuery>(pageEntryQuery, variables)}
+    const pendingQueryRef = queryRefs.load<PageEntryQuery>(pageEntryQuery, variables)
+    // Yjs is too big for the entry bundle, so its code loads alongside the page's query, and the page's doc opens as
+    // soon as that query says the viewer can see it. A warm-up that fails leaves the doc to the page
+    import(/* webpackChunkName: 'warmPageDoc' */ '../warmPageDoc')
+      .then(async ({default: warmPageDoc}) => {
+        await pendingQueryRef
+        warmPageDoc(atmosphere, pageId)
+      })
+      .catch(() => {})
+    return {pageId, queryRef: await pendingQueryRef}
   },
   component: lazyRouteComponent(
     () => import(/* webpackChunkName: 'PageRoute' */ '../../modules/pages/PageRoute')
@@ -170,9 +218,17 @@ export const pageRoute = createRoute({
 export const reportsRoute = createRoute({
   getParentRoute: () => dashboardLayoutRoute,
   path: 'reports',
-  loader: async ({context: {queryRefs}}) => ({
-    queryRef: await queryRefs.load<ReportsRedirectQuery>(reportsRedirectQuery, {})
-  }),
+  loader: async ({context: {queryRefs}, location}) => {
+    // The redirect nearly always lands on the org last viewed, so its reports load while the redirect looks it up
+    const storedOrgId = getStoredReportsOrgId()
+    if (storedOrgId) {
+      queryRefs.start<ReportsHomeQuery>(
+        reportsHomeQuery,
+        toReportsHomeVariables(storedOrgId, location.searchStr)
+      )
+    }
+    return {queryRef: await queryRefs.load<ReportsRedirectQuery>(reportsRedirectQuery, {})}
+  },
   component: lazyRouteComponent(
     () => import(/* webpackChunkName: 'ReportsRoute' */ '../../modules/reports/ReportsRoute')
   )
@@ -181,12 +237,12 @@ export const reportsHomeRoute = createRoute({
   getParentRoute: () => dashboardLayoutRoute,
   path: 'reports/$orgId',
   loaderDeps: ({search}) => ({search}),
-  loader: async ({context: {queryRefs}, params: {orgId}, location}) => {
-    const period = new URLSearchParams(location.searchStr).get('period')
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
-    const variables = {orgId, timeZone, pagePeriod: parseReportPeriodParam(period)}
-    return {queryRef: await queryRefs.load<ReportsHomeQuery>(reportsHomeQuery, variables)}
-  },
+  loader: async ({context: {queryRefs}, params: {orgId}, location}) => ({
+    queryRef: await queryRefs.load<ReportsHomeQuery>(
+      reportsHomeQuery,
+      toReportsHomeVariables(orgId, location.searchStr)
+    )
+  }),
   // The last period's numbers stay up while the next period loads
   pendingMs: Number.POSITIVE_INFINITY,
   component: lazyRouteComponent(

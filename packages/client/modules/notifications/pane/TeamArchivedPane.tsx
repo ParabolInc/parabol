@@ -3,14 +3,12 @@ import {useFragment} from 'react-relay'
 import type {TeamArchivedPane_notification$key} from '../../../__generated__/TeamArchivedPane_notification.graphql'
 import type {TeamArchivedPane_viewer$key} from '../../../__generated__/TeamArchivedPane_viewer.graphql'
 import BaseTag from '../../../components/Tag/BaseTag'
-import TeamAvatar from '../../../components/TeamAvatar/TeamAvatar'
-import {cn} from '../../../ui/cn'
 import Info from '../../../ui/icons/Info'
 import getPastActivitiesLabel from './getPastActivitiesLabel'
 import NotificationGenericPane from './NotificationGenericPane'
 import NotificationPaneNote from './NotificationPaneNote'
 import NotificationPaneSection from './NotificationPaneSection'
-import paneObjectCardClassName from './paneObjectCardClassName'
+import NotificationTeamCard from './NotificationTeamCard'
 
 interface Props {
   notification: TeamArchivedPane_notification$key
@@ -48,24 +46,12 @@ const TeamArchivedPane = ({notification: notificationRef, viewer: viewerRef}: Pr
   return (
     <NotificationGenericPane notification={notification} place={null}>
       <NotificationPaneSection label='Team'>
-        <div className={cn('flex items-center gap-4 p-4', paneObjectCardClassName)}>
-          <div aria-hidden>
-            <TeamAvatar
-              className='mr-0 h-10 w-10 rounded-md text-base'
-              teamId={team.id}
-              teamName={team.name}
-            />
-          </div>
-          <div className='wrap-break-word min-w-0'>
-            <div className='flex items-center font-semibold text-base text-fg-primary leading-[22px]'>
-              <span className='min-w-0'>{team.name}</span>
-              <BaseTag className='bg-surface-well text-fg-primary'>Archived</BaseTag>
-            </div>
-            <div className='mt-0.5 text-[13px] text-fg-secondary leading-[18px]'>
-              {getPastActivitiesLabel(completedMeetingsCount, organizationName)}
-            </div>
-          </div>
-        </div>
+        <NotificationTeamCard
+          teamId={team.id}
+          teamName={team.name}
+          tag={<BaseTag className='bg-surface-well text-fg-primary'>Archived</BaseTag>}
+          meta={getPastActivitiesLabel(completedMeetingsCount, organizationName)}
+        />
       </NotificationPaneSection>
       <NotificationPaneNote icon={Info} className='mt-6'>
         No one can start activities on {team.name} now.

@@ -1,3 +1,4 @@
+import {Client, StreamableHTTPClientTransport} from '@modelcontextprotocol/client'
 import OAuthScopeEnum from '../graphql/public/types/OAuthScopeEnum'
 import packageJSON from '../package.json'
 import encodeAuthToken from '../utils/encodeAuthToken'
@@ -197,6 +198,29 @@ test('initialize succeeds with a PAT and returns the instructions', async () => 
   await expectInitialized(response)
 })
 
+test('a client pinned to the 2026-07-28 protocol lists and calls tools without falling back', async () => {
+  const {userId, cookie} = await signUp()
+  const token = await createPersonalAccessToken(['USERS_READ', 'ORGS_READ', 'TEAMS_READ'], {
+    cookie
+  })
+  const client = new Client(
+    {name: 'test', version: '1'},
+    {versionNegotiation: {mode: {pin: '2026-07-28'}}}
+  )
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL(MCP_URL), {requestInit: {headers: bearer(token)}})
+  )
+  expect(client.getProtocolEra()).toBe('modern')
+  expect(client.getInstructions()).toContain('get_me')
+  const {tools} = await client.listTools()
+  expect(tools.map(({name}) => name)).toContain('get_me')
+  const result = await client.callTool({name: 'get_me', arguments: {}})
+  expect(result.isError).toBeFalsy()
+  const [content] = result.content
+  expect(content?.type === 'text' && JSON.parse(content.text).viewer.id).toBe(userId)
+  await client.close()
+})
+
 test('a notification is accepted with 202', async () => {
   const token = await createPersonalAccessToken()
   const response = await postMCP(
@@ -262,7 +286,7 @@ test('a browser client can preflight /mcp', async () => {
   expect(response.status).toBe(204)
   expect(response.headers.get('access-control-allow-origin')).toBe('*')
   expect(response.headers.get('access-control-allow-headers')).toBe(
-    'authorization, content-type, mcp-protocol-version'
+    'authorization, content-type, mcp-protocol-version, mcp-method, mcp-name'
   )
   expect(response.headers.get('access-control-expose-headers')).toBe('www-authenticate')
 })

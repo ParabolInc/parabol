@@ -1,4 +1,5 @@
 import type {getNotificationFacets_notification$data} from '../../__generated__/getNotificationFacets_notification.graphql'
+import getPageDisplayTitle from '../pages/getPageDisplayTitle'
 import type {ScopeKind, ScopeOption} from './scope/ScopeFilterValue'
 
 export interface NotificationScope {
@@ -30,9 +31,10 @@ const getNotificationScope = (
     case 'NotifyRequestToJoinOrg':
       return {kind: 'organization', option: null}
     case 'NotifyPageAccessGranted':
-    case 'NotifyPageAccessRequested': {
-      const {id, title} = notification.page
-      return {kind: 'page', option: {id, name: title || '<Untitled>'}}
+    case 'NotifyPageAccessRequested':
+    case 'NotifyPageMentioned': {
+      const {id, title, isSyncedBlock} = notification.page
+      return {kind: 'page', option: {id, name: getPageDisplayTitle(title, isSyncedBlock)}}
     }
     default:
       return null

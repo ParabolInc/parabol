@@ -14,6 +14,20 @@ type User {
   The optional pseudoId for the user
   """
   pseudoId: String
+  """
+  The viewer's logins to external services, apart from chat tools, which are notificationSettings.connections
+  """
+  integrations: [Integration!]!
+
+  """
+  The providers the viewer can connect a login to from their own settings: the global ones, and those of their organizations and teams
+  """
+  integrationProviders: [IntegrationProvider!]!
+
+  """
+  How and where the viewer is notified: their choices for all teams, each team's own, and their chat connections
+  """
+  notificationSettings: NotificationSettings!
   archivedTasks(
     first: Int!
 
@@ -232,19 +246,9 @@ type User {
     after: String
 
     """
-    Only notifications about these teams: their meetings, tasks, invitations, removals and archiving. Give at most one of teamIds, orgIds and pageIds
+    Only notifications about these teams, organizations or Pages. supportThreads is refused here. Leave it out for every notification
     """
-    teamIds: [ID!]
-
-    """
-    Only notifications about these organizations: billing, requests to join and prompts to join
-    """
-    orgIds: [ID!]
-
-    """
-    Only notifications about these Pages
-    """
-    pageIds: [ID!]
+    scope: NotificationScopeInput
 
     """
     The Inbox window: every unread notification, plus read and clicked ones created after this time. Leave it out for every notification
@@ -253,7 +257,7 @@ type User {
   ): NotificationListConnection!
 
   """
-  How many of the viewer's notifications are unread
+  How many of the viewer's notifications, What's new entries and support messages are unread
   """
   unreadNotificationCount: Int!
 
@@ -266,6 +270,61 @@ type User {
     """
     id: ID!
   ): Notification
+
+  """
+  The viewer's History, newest first: past meetings of the teams they are on, archived teams included, their notifications, read or not, the What's new entries delivered to them, and the support conversations they are in. For the web app only
+  """
+  history(
+    """
+    How many to return, from 1 to 100
+    """
+    first: Int!
+
+    """
+    The endCursor of the page before
+    """
+    after: String
+
+    """
+    Only notifications about these teams, organizations or Pages, or only support conversations. Scoped to teams, History also keeps those teams' past meetings. A scope leaves What's new entries out. An organization scope keeps that organization's support conversations; team and Page scopes leave them out. Leave it out for everything
+    """
+    scope: NotificationScopeInput
+
+    """
+    With a team or organization scope only: the kinds of past meeting to show, from the viewer's teams in that scope; for a team, a notification about a meeting shows only when its kind is listed. Leave it out for the scope's default: every kind for a team, none for an organization
+    """
+    meetingTypes: [MeetingTypeEnum!]
+
+    """
+    With a team or organization scope only: false leaves out the notifications that belong to no meeting, and an organization's support conversations. Leave it out to keep them
+    """
+    includeNotifications: Boolean
+  ): HistoryConnection!
+
+  """
+  Teams for filtering History: those the viewer is on, then archived ones, then those they left. For the web app only
+  """
+  historyTeams: [Team!]!
+
+  """
+  The Pages the viewer has notifications about, most recently notified first, for filtering History. A Page the viewer can no longer open is still listed, locked, with its title unless it is a synced block. For the web app only
+  """
+  historyPages(
+    "Only Pages whose title contains this text. Synced blocks are left out of a search"
+    search: String
+    "How many to return, from 1 to 50"
+    first: Int!
+  ): [Page!]!
+
+  """
+  One of your past meetings in History, by its id. Null when it isn't in your History
+  """
+  timelineEvent(
+    """
+    The timeline event's id
+    """
+    id: ID!
+  ): TimelineEvent
 
   """
   all the notifications for a single user
@@ -311,16 +370,6 @@ type User {
   a string with message stating that the user is over the free tier limit, else null
   """
   overLimitCopy: String
-
-  """
-  Whether the user should receive a meeting summary email
-  """
-  sendSummaryEmail: Boolean!
-
-  """
-  Whether the user should receive page invitation emails
-  """
-  sendPageInvitationEmail: Boolean!
 
   """
   The user's preferred UI appearance (light, dark, or follow the OS)
@@ -637,7 +686,7 @@ type User {
   """
   oauthAuthorizationRequest(request: OAuthAuthorizationRequestInput!): OAuthAuthorizationRequest
   """
-  The support conversations the viewer is in, newest message first
+  The support conversations the viewer is in as a customer, newest message first. Parabol staff answer theirs in supportInbox
   """
   supportThreads(
     "Only conversations with this status"

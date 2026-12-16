@@ -1,4 +1,4 @@
-import type {CallToolResult} from '@modelcontextprotocol/sdk/types.js'
+import type {CallToolResult} from '@modelcontextprotocol/server'
 import {textResult} from './toolResult'
 
 const toolError = (message: string, code: string): CallToolResult =>

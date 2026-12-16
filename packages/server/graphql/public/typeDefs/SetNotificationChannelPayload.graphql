@@ -1,0 +1,6 @@
+type SetNotificationChannelPayload {
+  """
+  The viewer, with their notification settings as they are now
+  """
+  user: User!
+}

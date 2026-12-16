@@ -8,6 +8,7 @@ import TeamMemberId from 'parabol-client/shared/gqlIds/TeamMemberId'
 import {Threshold} from 'parabol-client/types/constEnums'
 import {Doc} from 'yjs'
 import AuthToken from '../database/types/AuthToken'
+import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
 import type {Integrationproviderserviceenum} from '../postgres/types/pg'
 import encodeAuthToken from '../utils/encodeAuthToken'
@@ -38,6 +39,20 @@ export async function sendIntranet(req: {query: string; variables?: Record<strin
   })
   return response.json()
 }
+
+export const applyOrganizationFeatureFlag = (flagName: string, orgIds: string[]) =>
+  sendIntranet({
+    query: `
+      mutation ApplyFlag($flagName: String!, $orgIds: [ID!]) {
+        applyFeatureFlag(flagName: $flagName, subjects: {orgIds: $orgIds}) {
+          organizations {
+            id
+          }
+        }
+      }
+    `,
+    variables: {flagName, orgIds}
+  })
 
 const PROCESS_RECURRENCE = `
   mutation {
@@ -101,7 +116,7 @@ export async function sendTipTap<T>(
     document: doc
   })
   provider.attach()
-  return new Promise((resolve) => {
+  return new Promise<T>((resolve) => {
     provider.on('synced', async () => {
       const res = await cb(provider.document)
       // no great way to get these in an afterAll or globalTeardown, so we destroy them per-request
@@ -181,6 +196,30 @@ export const getMeetingSettingsId = async (
     ...auth
   })
   return res.data.viewer.team.meetingSettings.id as string
+}
+
+export const ADD_ORG = `
+  mutation AddOrg($newTeam: NewTeamInput!, $orgName: String!) {
+    addOrg(newTeam: $newTeam, orgName: $orgName) {
+      team {
+        id
+        orgId
+      }
+    }
+  }
+`
+
+export const addOrg = async (cookie: string) => {
+  const added = await sendPublic({
+    query: ADD_ORG,
+    variables: {
+      newTeam: {name: `Team ${generateUID()}`, orgId: '', isPublic: false},
+      orgName: `Org ${generateUID()}`
+    },
+    cookie
+  })
+  const {id: teamId, orgId} = added.data.addOrg.team
+  return {teamId: teamId as string, orgId: orgId as string}
 }
 
 export const SIGNUP_WITH_PASSWORD_MUTATION = `
@@ -493,7 +532,6 @@ export const addTeammate = async (teamId: string) => {
 
 export const connectIntegration = async (
   userId: string,
-  teamId: string,
   provider: {service: Integrationproviderserviceenum; serverBaseUrl: string}
 ) => {
   const {service, serverBaseUrl} = provider
@@ -521,13 +559,12 @@ export const connectIntegration = async (
         .executeTakeFirstOrThrow()
     ).id
   await pg
-    .insertInto('TeamMemberIntegrationAuth')
+    .insertInto('Integration')
     .values({
       userId,
-      teamId,
       providerId,
       service,
-      isActive: true,
+      isDefault: true,
       accessToken: 'test-token',
       providerUserId: `${service}-${userId}`
     })
@@ -577,6 +614,33 @@ export const createPage = async (cookie: string, teamId?: string) => {
   const res = await sendPublic({query: CREATE_PAGE, variables: {teamId}, cookie})
   expect(res.errors).toBeUndefined()
   return res.data.createPage.page.id as string
+}
+
+const PAGE_CONTENT = `
+  query PageContent($pageId: ID!, $format: PageContentFormatEnum!) {
+    public {
+      page(pageId: $pageId) {
+        content(format: $format)
+      }
+    }
+  }
+`
+
+export const readPageContent = async (
+  auth: {cookie?: string; bearerToken?: string},
+  pageId: string,
+  format = 'markdown'
+) => {
+  const res = await sendPublic({query: PAGE_CONTENT, variables: {pageId, format}, ...auth})
+  return res.data?.public?.page?.content as string | null | undefined
+}
+
+export const waitUntil = async (isDone: () => boolean | Promise<boolean>) => {
+  for (let attempt = 0; attempt < 50; attempt++) {
+    if (await isDone()) return
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+  throw new Error('Timed out waiting for the condition')
 }
 
 export const getUserTeams = async (userId: string) => {
@@ -671,20 +735,24 @@ export const CookieWebSocket = WebSocket as unknown as new (
   options: {protocols?: string; headers: Record<string, string>}
 ) => WebSocket
 
-export const subscribeToNotifications = async (token: string, query: string) => {
-  const docId = await persistQuery(query)
+export const getSocketToken = (cookie: string) =>
+  cookie.split('__Host-Http-authToken=')[1]!.split(';')[0]!
+
+type SocketMessage = {type: string; id?: string; payload?: any}
+
+export const openGraphQLSocket = async (token: string) => {
   const socket = new CookieWebSocket(`${WS_PROTOCOL}://${HOST}/`, {
     protocols: 'graphql-transport-ws',
     headers: {cookie: `__Host-Http-authToken=${token}`}
   })
-  const messages: {id?: string; type: string; payload?: any}[] = []
+  const messages: SocketMessage[] = []
   const listeners: (() => void)[] = []
   socket.addEventListener('message', (event) => {
     messages.push(JSON.parse(String(event.data)))
     listeners.forEach((listener) => listener())
   })
-  const waitFor = (predicate: (message: {id?: string; type: string; payload?: any}) => boolean) =>
-    new Promise<{id?: string; type: string; payload?: any}>((resolve) => {
+  const waitFor = (predicate: (message: SocketMessage) => boolean) =>
+    new Promise<SocketMessage>((resolve) => {
       const check = () => {
         const message = messages.find(predicate)
         if (message) resolve(message)
@@ -695,6 +763,12 @@ export const subscribeToNotifications = async (token: string, query: string) => 
   await new Promise((resolve) => socket.addEventListener('open', resolve))
   socket.send(JSON.stringify({type: 'connection_init'}))
   await waitFor(({type}) => type === 'connection_ack')
+  return {socket, waitFor, messages}
+}
+
+export const subscribeToNotifications = async (token: string, query: string) => {
+  const docId = await persistQuery(query)
+  const {socket, waitFor, messages} = await openGraphQLSocket(token)
   socket.send(
     JSON.stringify({
       id: '1',

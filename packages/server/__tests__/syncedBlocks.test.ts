@@ -799,6 +799,26 @@ const LINKED_PAGE_TITLES = `
         linkedPages {
           id
           title
+          isSyncedBlock
+          access {
+            viewer
+            users {
+              role
+            }
+          }
+        }
+      }
+    }
+  }
+`
+
+const LINKED_PAGE_CONTENT = `
+  query LinkedPageContent($pageId: ID!) {
+    public {
+      page(pageId: $pageId) {
+        linkedPages {
+          id
+          content
         }
       }
     }
@@ -812,8 +832,13 @@ const linkedPageTitles = async (bearerToken: string, pageId: number) => {
     bearerToken
   })
   expect(res.errors).toBeUndefined()
-  const linked = res.data.public.page.linkedPages as {id: string; title: string | null}[]
-  return (id: number) => linked.find((page) => page.id === CipherId.toClient(id, 'page'))!
+  const linkedPages = res.data.public.page.linkedPages as {
+    id: string
+    title: string | null
+    isSyncedBlock: boolean
+    access: {viewer: string | null; users: {role: string}[]}
+  }[]
+  return (id: number) => linkedPages.find((page) => page.id === CipherId.toClient(id, 'page'))!
 }
 
 const seedHostWithBlock = async (userId: string) => {
@@ -847,13 +872,32 @@ describe('linked page titles', () => {
     readerToken = encodeAuthToken(new AuthToken({sub: readerId, tms: []}))
   })
 
-  test("redacts a synced block's title from a host reader", async () => {
+  test("redacts a synced block's title, content and access list from a host reader", async () => {
     const {host, block} = await seedHostWithBlock(ownerId)
     await setTitle(block, 'Escalation')
     await shareWith(host, readerId, 'viewer')
-    expect((await linkedPageTitles(readerToken, host))(block).title).toBeNull()
+    expect((await linkedPageTitles(readerToken, host))(block)).toMatchObject({
+      title: null,
+      isSyncedBlock: true,
+      access: {viewer: null, users: []}
+    })
+    const contentRes = await sendPublic({
+      query: LINKED_PAGE_CONTENT,
+      variables: {pageId: CipherId.toClient(host, 'page')},
+      bearerToken: readerToken
+    })
+    expect(contentRes.data.public.page.linkedPages).toEqual([
+      {id: CipherId.toClient(block, 'page'), content: null}
+    ])
+    expect(contentRes.errors).toMatchObject([
+      {path: ['public', 'page', 'linkedPages', 0, 'content'], extensions: {code: 'FORBIDDEN'}}
+    ])
     await shareWith(block, readerId, 'viewer')
-    expect((await linkedPageTitles(readerToken, host))(block).title).toBe('Escalation')
+    expect((await linkedPageTitles(readerToken, host))(block)).toMatchObject({
+      title: 'Escalation',
+      isSyncedBlock: true,
+      access: {viewer: 'viewer'}
+    })
   })
 
   test('keeps ordinary page titles visible in linkedPages', async () => {

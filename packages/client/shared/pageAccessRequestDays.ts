@@ -1,0 +1,3 @@
+const PAGE_ACCESS_REQUEST_DAYS = 30
+
+export default PAGE_ACCESS_REQUEST_DAYS

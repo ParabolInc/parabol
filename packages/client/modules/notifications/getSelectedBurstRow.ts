@@ -1,17 +1,21 @@
 import type {NotificationBurst} from './groupNotificationBursts'
-import type {InboxNotification} from './useInboxNotifications'
 
 export interface SelectedBurstRow {
   selectedRowId: string | null
   selectedBurst: NotificationBurst | null
 }
 
+interface BurstAwareRow {
+  id: string
+  burst: NotificationBurst | null
+}
+
 const getSelectedBurstRow = (
-  inboxRows: readonly InboxNotification[],
+  listRows: readonly BurstAwareRow[],
   selectedId: string | null
 ): SelectedBurstRow => {
   if (selectedId) {
-    for (const {id, burst} of inboxRows) {
+    for (const {id, burst} of listRows) {
       if (burst?.notificationIds.includes(selectedId)) {
         return {selectedRowId: id, selectedBurst: burst}
       }

@@ -31,15 +31,13 @@ export default forwardRef(
 
     const enterHandler = () => {
       selectItem(selectedIndex)
-
-      if (items.length === 0) return false
-      return true
     }
 
     useEffect(() => setSelectedIndex(0), [items])
 
     useImperativeHandle(ref, () => ({
       onKeyDown: ({event}: {event: React.KeyboardEvent}) => {
+        if (items.length === 0) return false
         if (event.key === 'ArrowUp') {
           upHandler()
           return true
@@ -51,7 +49,8 @@ export default forwardRef(
         }
 
         if (event.key === 'Enter' || event.key === 'Tab') {
-          return enterHandler()
+          enterHandler()
+          return true
         }
         return false
       }

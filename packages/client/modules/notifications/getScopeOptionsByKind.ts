@@ -1,5 +1,5 @@
+import type {NotificationScope} from './getNotificationScope'
 import type {ScopeKind, ScopeOption, ScopeOptionsByKind} from './scope/ScopeFilterValue'
-import type {InboxNotification} from './useInboxNotifications'
 
 const sortByName = (optionsById: ReadonlyMap<string, ScopeOption>) =>
   [...optionsById.values()].sort((option, otherOption) =>
@@ -7,7 +7,7 @@ const sortByName = (optionsById: ReadonlyMap<string, ScopeOption>) =>
   )
 
 const getScopeOptionsByKind = (
-  notifications: readonly InboxNotification[],
+  rows: readonly {scope: NotificationScope | null}[],
   viewerTeamIds: ReadonlySet<string>
 ): ScopeOptionsByKind => {
   const optionsByIdByKind: Record<ScopeKind, Map<string, ScopeOption>> = {
@@ -15,7 +15,7 @@ const getScopeOptionsByKind = (
     team: new Map(),
     page: new Map()
   }
-  notifications.forEach(({scope}) => {
+  rows.forEach(({scope}) => {
     if (!scope?.option) return
     if (scope.kind === 'team' && !viewerTeamIds.has(scope.option.id)) return
     const optionsById = optionsByIdByKind[scope.kind]

@@ -30,6 +30,9 @@ import TaskSendControlQueryRequest, {
 import UngroupReflectionMutationRequest, {
   type UngroupReflectionMutation as UngroupReflectionMutationType
 } from '../../../__generated__/UngroupReflectionMutation.graphql'
+import useAddCommentMutationRequest, {
+  type useAddCommentMutation as useAddCommentMutationType
+} from '../../../__generated__/useAddCommentMutation.graphql'
 import type Atmosphere from '../../../Atmosphere'
 import {setMeetingMusicMeetingUpdater} from '../../../mutations/SetMeetingMusicMutation'
 import {RetroDemo} from '../../../types/constEnums'
@@ -287,6 +290,40 @@ describe('ClientGraphQLServer', () => {
       demoViewerId
     )
     expect(payload?.updateTask.task).toMatchObject({userId: teammateId, user: {id: teammateId}})
+  })
+
+  it('adds the demo viewer’s comment to its thread', async () => {
+    const {environment, server} = await createDemoEnvironment()
+    await server.ops.CreateReflectionMutation(
+      {
+        input: {
+          id: 'ref1',
+          groupId: 'ref1Group',
+          content: JSON.stringify({type: 'doc', content: [{type: 'paragraph'}]}),
+          promptId: 'startId',
+          sortOrder: 0
+        }
+      },
+      demoViewerId
+    )
+    const content = JSON.stringify({
+      type: 'doc',
+      content: [{type: 'paragraph', content: [{type: 'text', text: 'Pair on the flaky test'}]}]
+    })
+    await new Promise<void>((resolve, reject) => {
+      commitMutation<useAddCommentMutationType>(environment, {
+        mutation: useAddCommentMutationRequest,
+        variables: {comment: {content, discussionId: 'discussion:ref1Group', threadSortOrder: 1}},
+        onCompleted: (_response, errors) => (errors ? reject(errors) : resolve()),
+        onError: reject
+      })
+    })
+    expect(errorSpy).not.toHaveBeenCalledWith('op not found', 'useAddCommentMutation')
+    expect(server.db.comments.at(-1)).toMatchObject({
+      content,
+      discussionId: 'discussion:ref1Group',
+      createdBy: demoViewerId
+    })
   })
 
   it('reloads the tasks the demo meeting created and drops the deleted ones', async () => {

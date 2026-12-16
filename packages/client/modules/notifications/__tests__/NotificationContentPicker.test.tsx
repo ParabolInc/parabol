@@ -21,17 +21,21 @@ jest.mock('../../../hooks/useAtmosphere', () => ({
   __esModule: true,
   default: () => ({})
 }))
-jest.mock('../../../mutations/AcceptTeamInvitationMutation', () => ({
+jest.mock('../../../mutations/useAcceptTeamInvitationMutation', () => ({
   __esModule: true,
-  default: jest.fn()
+  default: () => [jest.fn(), false]
 }))
-jest.mock('../../../mutations/RequestToJoinDomainMutation', () => ({
+jest.mock('../../../mutations/useRequestToJoinDomainMutation', () => ({
   __esModule: true,
-  default: jest.fn()
+  default: () => [jest.fn(), false]
 }))
 jest.mock('../../../utils/meetings/fromStageIdToUrl', () => ({
   __esModule: true,
   default: () => '/meet/meeting1/discuss/1'
+}))
+jest.mock('../useAnswerPageAccessRequest', () => ({
+  __esModule: true,
+  default: () => [jest.fn(), false]
 }))
 
 const meeting = {id: 'meeting1', name: 'Sprint 42 Retro', team: {name: 'C Team'}}
@@ -60,17 +64,41 @@ const contentFixtureByType: Record<string, {aliasName: string; content: object}>
       ownerName: 'Ana Lopez',
       ownerPicture: null,
       role: 'viewer',
-      page: {id: 'page:7', title: 'Roadmap'}
+      page: {
+        id: 'page:7',
+        title: 'Roadmap',
+        isSyncedBlock: false,
+        access: {viewer: 'viewer', public: null}
+      }
     }
   },
   PAGE_ACCESS_REQUESTED: {
     aliasName: 'PageAccessRequestedContent_notification',
     content: {
+      createdAt: '2026-12-04T07:00:00',
       name: 'Riley Chen',
       email: 'riley@acme.co',
       picture: null,
       role: 'viewer',
-      page: {id: 'page:9', title: 'Q4 plan', isSyncedBlock: false}
+      page: {
+        id: 'page:9',
+        title: 'Q4 plan',
+        isSyncedBlock: false,
+        deletedAt: null,
+        access: {viewer: 'owner', pendingRequests: [], users: []}
+      }
+    }
+  },
+  PAGE_MENTIONED: {
+    aliasName: 'PageMentionedContent_notification',
+    content: {
+      mentionAuthor: {preferredName: 'Ana Lopez', picture: null},
+      page: {
+        id: 'page:7',
+        title: 'Roadmap',
+        isSyncedBlock: false,
+        access: {viewer: 'viewer', public: null}
+      }
     }
   },
   PAYMENT_REJECTED: {
@@ -83,11 +111,28 @@ const contentFixtureByType: Record<string, {aliasName: string; content: object}>
   },
   PROMPT_TO_JOIN_ORG: {
     aliasName: 'PromptToJoinOrgContent_notification',
-    content: {activeDomain: 'acme.co'}
+    content: {id: 'notification2', activeDomain: 'acme.co', domainJoinRequest: null}
   },
   REQUEST_TO_JOIN_ORG: {
     aliasName: 'RequestToJoinOrgContent_notification',
-    content: {name: null, email: 'kai@acme.co', picture: null, domainJoinRequestId: 'request1'}
+    content: {
+      createdAt: '2026-12-05T06:00:00',
+      name: null,
+      email: 'kai@acme.co',
+      picture: null,
+      requestCreatedBy: 'user1',
+      domainJoinRequestId: 'request1',
+      domainJoinRequest: {
+        id: 'request1',
+        teams: [
+          {
+            id: 'team1',
+            name: 'Platform',
+            teamMembers: [{id: 'user2::team1', userId: 'user2', createdAt: '2026-01-05T09:00:00'}]
+          }
+        ]
+      }
+    }
   },
   RESPONSE_MENTIONED: {
     aliasName: 'ResponseMentionedContent_notification',
@@ -118,8 +163,14 @@ const contentFixtureByType: Record<string, {aliasName: string; content: object}>
     aliasName: 'TeamInvitationContent_notification',
     content: {
       id: 'notification1',
-      invitation: {token: 'token1', inviter: person},
-      team: {name: 'Platform'}
+      invitation: {
+        id: 'invitation1',
+        token: 'token1',
+        expiresAt: '2026-12-21T12:00:00',
+        acceptedAt: null,
+        inviter: person
+      },
+      team: {id: 'team1', name: 'Platform', isViewerOnTeam: false}
     }
   }
 }
@@ -153,6 +204,7 @@ test('lists the types the page can show', () => {
     'MEETING_STAGE_TIME_LIMIT_END',
     'PAGE_ACCESS_GRANTED',
     'PAGE_ACCESS_REQUESTED',
+    'PAGE_MENTIONED',
     'PAYMENT_REJECTED',
     'PROMOTE_TO_BILLING_LEADER',
     'PROMPT_TO_JOIN_ORG',

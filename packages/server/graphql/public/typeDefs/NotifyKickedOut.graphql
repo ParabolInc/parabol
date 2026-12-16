@@ -1,7 +1,7 @@
 """
 A notification sent to someone who was just kicked off a team
 """
-type NotifyKickedOut implements Notification {
+type NotifyKickedOut implements Notification & HistoryItem {
   """
   A shortid for the notification
   """

@@ -94,6 +94,10 @@ export interface IntegrationProviderClickUpOAuth2 extends IntegrationProviderOAu
   service: 'clickup'
 }
 
+export interface IntegrationProviderSlackOAuth2 extends IntegrationProviderOAuth2 {
+  service: 'slack'
+}
+
 export type TIntegrationProvider =
   | IntegrationProviderMattermost
   | IntegrationProviderGitLabOAuth2
@@ -108,3 +112,4 @@ export type TIntegrationProvider =
   | IntegrationProviderJiraOAuth2
   | IntegrationProviderGitHubOAuth2
   | IntegrationProviderClickUpOAuth2
+  | IntegrationProviderSlackOAuth2

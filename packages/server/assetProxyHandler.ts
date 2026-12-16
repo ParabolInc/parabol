@@ -11,8 +11,11 @@ import type {AssetScopeEnum} from './graphql/public/resolverTypes'
 import uWSAsyncHandler from './graphql/uWSAsyncHandler'
 import {atlassianProxyHandler} from './integrations/jira/atlassianProxyHandler'
 import getKysely from './postgres/getKysely'
-import {getUserId} from './utils/authorization'
+import getSupportThreadMember from './support/getSupportThreadMember'
+import SupportThreadId from './support/SupportThreadId'
+import {getUserId, isSuperUser} from './utils/authorization'
 import {CipherId} from './utils/CipherId'
+import checkBlacklistJWT from './utils/checkBlacklistJWT'
 import decodePlainPathSegments from './utils/decodePlainPathSegments'
 import {getActiveTeamIds} from './utils/getActiveTeamIds'
 import getAPIAuthToken from './utils/getAPIAuthToken'
@@ -93,13 +96,38 @@ export const checkAccess = async (
       .load({pageId, userId: viewerId})
     dataLoader.dispose()
     if (pageAccess && (!resourceGrants || (await resourceGrants.hasPage(pageId)))) return true
+  } else if (scope === 'Support' || scope === 'SupportNote') {
+    if (assetType !== 'assets' || authToken?.aud !== 'action' || resourceGrants) return false
+    const threadId = SupportThreadId.fromFolderCode(scopeCode)
+    if (threadId === null) return false
+    if (isSuperUser(authToken)) return true
+    if (scope === 'SupportNote') return false
+    const dataLoader = getNewDataLoader('imageProxySupport')
+    try {
+      return !!(await getSupportThreadMember(threadId, viewerId, authToken, dataLoader))
+    } finally {
+      dataLoader.dispose()
+    }
   }
   return false
 }
 
-const decodePartialPath = (rawPath: string) => {
+const UNSAFE_SCOPE_CODE_PARTS = ['/', '\\', '..', '\u0000']
+
+const decodeScopeCode = (rawScopeCode: string) => {
+  try {
+    const scopeCode = decodeURIComponent(rawScopeCode)
+    return UNSAFE_SCOPE_CODE_PARTS.some((part) => scopeCode.includes(part)) ? null : scopeCode
+  } catch {
+    return null
+  }
+}
+
+const decodePartialPath = (rawPath: string, scopeCode: string) => {
   const segments = decodePlainPathSegments(rawPath)
-  return segments && segments.length <= 4 ? (segments.join('/') as PartialPath) : null
+  if (!segments || segments.length > 4) return null
+  const [scope, , ...rest] = segments
+  return [scope, scopeCode, ...rest].join('/') as PartialPath
 }
 
 const isUnauthenticated = (error: unknown) =>
@@ -145,13 +173,22 @@ export const assetProxyHandler = uWSAsyncHandler(async (res: HttpResponse, req: 
     return
   }
   const scope = segmentMatch[1] as AssetScopeEnum
-  const scopeCode = segmentMatch[2]!
+  const scopeCode = decodeScopeCode(segmentMatch[2]!)
+  if (scopeCode === null) {
+    res.writeStatus('404').end()
+    return
+  }
   const assetType = segmentMatch[3] as AssetType
   const rawFilename = segmentMatch[4] ?? ''
 
   const bearerToken = getBearerToken(req.getHeader('authorization'))
-  const sessionAuthToken = getReqAuth(req)
-  if (!sessionAuthToken && bearerToken) {
+  const requestSessionToken = getReqAuth(req)
+  // a refreshed cookie still loads assets, like a socket's token, because checkAccess reads the database, not its teams
+  const sessionAuthToken =
+    requestSessionToken && !(await checkBlacklistJWT(requestSessionToken, true))
+      ? requestSessionToken
+      : null
+  if (!requestSessionToken && bearerToken) {
     const denialStatus = await getBearerDenialStatus(bearerToken, scope, scopeCode, assetType)
     if (denialStatus) {
       res.writeStatus(denialStatus).end()
@@ -173,7 +210,7 @@ export const assetProxyHandler = uWSAsyncHandler(async (res: HttpResponse, req: 
     return
   }
 
-  const partialPath = decodePartialPath(rawPath)
+  const partialPath = decodePartialPath(rawPath, scopeCode)
   if (!partialPath) {
     res.writeStatus('404').end()
     return

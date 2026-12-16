@@ -1,5 +1,5 @@
 import '../../../tiptap/extensions/__tests__/installHappyDom'
-import {RouterProvider, useLocation} from '@tanstack/react-router'
+import {RouterProvider, useLocation, useNavigate} from '@tanstack/react-router'
 import {act, useRef} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/testRouter'
@@ -11,11 +11,17 @@ import useNotificationHotkeys from '../useNotificationHotkeys'
 import pressLetterKey from './pressLetterKey'
 
 const inboxIds = ['n1', 'n2', 'n3']
+const selectRowSpy = jest.fn()
 
 const HotkeyHarness = ({isWide}: {isWide: boolean}) => {
   const selectedId = useLocation({select: ({searchStr}) => getSelectedNotificationId(searchStr)})
   const paneRef = useRef<HTMLDivElement>(null)
-  useNotificationHotkeys({notificationIds: inboxIds, selectedId, isWide, paneRef})
+  const navigate = useNavigate()
+  const selectRow = (rowId: string, replace: boolean) => {
+    selectRowSpy(rowId, replace)
+    navigate({to: '/notifications', search: (prev) => ({...prev, notification: rowId}), replace})
+  }
+  useNotificationHotkeys({rowIds: inboxIds, selectedId, isWide, paneRef, selectRow})
   return (
     <>
       <input aria-label='Search' />
@@ -53,6 +59,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   scrollIntoViewMock.mockClear()
+  selectRowSpy.mockClear()
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -99,6 +106,30 @@ test.each(layouts)('K moves to the previous notification by replace $layout', as
 })
 
 test.each([
+  {key: 'j', selectedId: 'n1', adjacentId: 'n2'},
+  {key: 'k', selectedId: 'n3', adjacentId: 'n2'}
+] as const)(
+  '$key from $selectedId asks selectRow for $adjacentId',
+  async ({key, selectedId, adjacentId}) => {
+    await renderHarness(`/notifications?notification=${selectedId}`)
+    await pressLetterKey(key)
+    expect(selectRowSpy.mock.calls).toEqual([[adjacentId, true]])
+  }
+)
+
+test('below 1024 px, selectRow is asked to replace once a row is selected', async () => {
+  await renderHarness('/notifications?notification=n1', false)
+  await pressLetterKey('j')
+  expect(selectRowSpy.mock.calls).toEqual([['n2', true]])
+})
+
+test('below 1024 px, selectRow is asked to push when nothing is selected', async () => {
+  await renderHarness('/notifications', false)
+  await pressLetterKey('j')
+  expect(selectRowSpy.mock.calls).toEqual([['n1', false]])
+})
+
+test.each([
   {key: 'j', layout: 'pushes below 1024 px', isWide: false, expectedHistoryLength: 2},
   {key: 'k', layout: 'pushes below 1024 px', isWide: false, expectedHistoryLength: 2},
   {key: 'j', layout: 'replaces at 1024 px and wider', isWide: true, expectedHistoryLength: 1},
@@ -122,6 +153,7 @@ test.each([
   await pressLetterKey(key)
   expect(router.state.location.href).toBe(`/notifications?notification=${selectedId}`)
   expect(router.state.location.state.__TSR_key).toBe(locationKey)
+  expect(selectRowSpy).not.toHaveBeenCalled()
   expect(scrollIntoViewMock).not.toHaveBeenCalled()
 })
 

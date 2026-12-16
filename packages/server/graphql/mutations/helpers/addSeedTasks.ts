@@ -10,7 +10,7 @@ import generateUID from '../../../generateUID'
 import getKysely from '../../../postgres/getKysely'
 import loadHTMLConverters from '../../../utils/tiptap/loadHTMLConverters'
 
-async function getSeedTasks(teamId: string) {
+async function getSeedTasks() {
   const {generateJSON} = await loadHTMLConverters()
   const searchParams = {
     utm_source: 'new user seed task card',
@@ -18,7 +18,7 @@ async function getSeedTasks(teamId: string) {
     utm_campaign: 'onboarding'
   }
   const options = {searchParams}
-  const integrationURL = makeAppURL(appOrigin, `team/${teamId}/integrations`, options)
+  const integrationURL = makeAppURL(appOrigin, 'me/integrations', options)
   return [
     {
       status: 'active' as const,
@@ -44,7 +44,7 @@ export default async (userId: string, teamId: string) => {
   const pg = getKysely()
   const now = new Date()
 
-  const seedTasks = (await getSeedTasks(teamId)).map((proj) => ({
+  const seedTasks = (await getSeedTasks()).map((proj) => ({
     ...proj,
     id: `${teamId}::${generateUID()}`,
     createdAt: now,

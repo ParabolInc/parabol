@@ -12,6 +12,7 @@ import type {PageContentEditInput} from '../../graphql/public/resolverTypes'
 import {hocuspocus} from '../../hocusPocus'
 import {applyPageContentEdits} from './applyPageContentEdits'
 import {assertReachablePageLinks} from './assertReachablePageLinks'
+import {getPageUserMentionElements} from './getPageUserMentionElements'
 import {insertCanonicalLink} from './insertCanonicalLink'
 import {PAGE_ASSET_ATTRS} from './pageAssetAttrs'
 import {setPageLinkTitles} from './setPageLinkTitles'
@@ -239,15 +240,12 @@ export const updateUserMention = async (
 ) => {
   const {userId, preferredName} = payload
   await withDoc(documentName, (doc) => {
-    const frag = doc.getXmlFragment('default')
-    const walker = frag.createTreeWalker((yxml) => {
-      if (!(yxml instanceof XmlElement)) return false
-      return yxml.nodeName === 'pageUserMention' && yxml.getAttribute('id') === userId
-    })
-    for (const node of walker) {
-      const el = node as XmlElement
-      if (el.getAttribute('label') !== preferredName) {
-        el.setAttribute('label', preferredName)
+    const userMentions = getPageUserMentionElements(doc.getXmlFragment('default')).filter(
+      (mention) => mention.getAttribute('id') === userId
+    )
+    for (const mention of userMentions) {
+      if (mention.getAttribute('label') !== preferredName) {
+        mention.setAttribute('label', preferredName)
       }
     }
   })

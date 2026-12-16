@@ -1,5 +1,6 @@
 import logError from '../../utils/logError'
 import type {RepoFetchCtx} from '../platform/ServerIntegrationDefinition'
+import {AzureDevOpsNoAccessResponseError} from './AzureDevOpsServerManager'
 import getAzureDevOpsManager from './getAzureDevOpsManager'
 
 export interface AzureDevOpsProject {
@@ -41,6 +42,7 @@ const fetchAvailableAzureDevOpsProjects = async (
   const errors = results.filter((result) => result instanceof Error)
   if (errors.length > 0 && errors.length === results.length) return errors[0]!
   errors.forEach((error) => {
+    if (error instanceof AzureDevOpsNoAccessResponseError) return
     logError(error, {userId, tags: {teamId, service: 'azureDevOps'}})
   })
   return results

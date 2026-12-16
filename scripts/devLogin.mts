@@ -16,7 +16,7 @@ import getProjectRoot from './webpack/utils/getProjectRoot.js'
 type AuthTokenModule = {
   default: new (fields: {sub: string; tms: string[]; rol?: 'su'}) => object
 }
-type AuthCookieModule = {createCookieHeaders: (authToken: object) => string[]}
+type CookieHeadersModule = {default: (authToken: object) => string[]}
 
 const require = createRequire(import.meta.url)
 const PROJECT_ROOT = getProjectRoot()
@@ -61,7 +61,9 @@ const devLogin = async () => {
   const {
     default: AuthToken
   }: AuthTokenModule = require('../packages/server/database/types/AuthToken')
-  const {createCookieHeaders}: AuthCookieModule = require('../packages/server/utils/authCookie')
+  const {
+    default: createCookieHeaders
+  }: CookieHeadersModule = require('../packages/server/utils/createCookieHeaders')
 
   const client = await connectToPostgres()
   const user = await ensureDevUser(stack, client, email)

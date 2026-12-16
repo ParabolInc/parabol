@@ -21,7 +21,7 @@ const NotificationsRoute = () => {
     `,
     queryRef
   )
-  return <NotificationsPage viewerRef={viewer} />
+  return <NotificationsPage viewerRef={viewer} readAfter={queryRef.variables.readAfter} />
 }
 
 export default NotificationsRoute

@@ -22,7 +22,7 @@ const setUp = (isCurrent = true) => {
 describe('makeConnectAttemptProps', () => {
   it('returns to the menu when the connection is saved', () => {
     const {base, setState, onConnected, props} = setUp()
-    const res = {addTeamMemberIntegrationAuth: {teamMember: {id: 'tm1'}}}
+    const res = {addIntegration: {teamMember: {id: 'tm1'}}}
     props.onCompleted(res)
     expect(base.onCompleted).toHaveBeenCalledWith(res, undefined)
     expect(onConnected).toHaveBeenCalledWith('github')
@@ -55,7 +55,7 @@ describe('makeConnectAttemptProps', () => {
   it('ignores the result of an attempt that was cancelled, but still reports the saved connection', () => {
     const {base, setState, onConnected, props} = setUp(false)
     props.onError({message: 'Popup closed'})
-    props.onCompleted({addTeamMemberIntegrationAuth: {teamMember: {id: 'tm1'}}})
+    props.onCompleted({addIntegration: {teamMember: {id: 'tm1'}}})
     expect(setState).not.toHaveBeenCalled()
     expect(onConnected).toHaveBeenCalledWith('github')
     expect(base.onCompleted).toHaveBeenCalledTimes(2)

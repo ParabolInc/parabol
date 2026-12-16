@@ -6,6 +6,7 @@ import type {Variables} from 'relay-runtime'
 import type StrictEventEmitter from 'strict-event-emitter-types'
 import type {ReactableEnum} from '~/__generated__/AddReactjiToReactableMutation.graphql'
 import type {DragReflectionDropTargetTypeEnum} from '~/__generated__/EndDraggingReflectionMutation.graphql'
+import type {useAddCommentMutation$variables} from '~/__generated__/useAddCommentMutation.graphql'
 import {PALETTE} from '~/styles/paletteV3'
 import {getTagsFromTipTapTask} from '../../shared/tiptap/getTagsFromTipTapTask'
 import {serverTipTapExtensions} from '../../shared/tiptap/serverTipTapExtensions'
@@ -515,6 +516,8 @@ class ClientGraphQLServer extends (EventEmitter as GQLDemoEmitter) {
       }
       return {addComment: data}
     },
+    useAddCommentMutation: (variables: useAddCommentMutation$variables, userId: string) =>
+      this.ops.AddCommentMutation(variables, userId),
     AddReactjiToReactableMutation: (
       {
         reactableId,
@@ -1074,35 +1077,20 @@ class ClientGraphQLServer extends (EventEmitter as GQLDemoEmitter) {
       }
       return {setPhaseFocus: data}
     },
-    SetSlackNotificationMutation: (
-      {
-        slackChannelId,
-        slackNotificationEvents
-      }: {slackChannelId: string; slackNotificationEvents: any},
+    useSetNotificationWayMutation: (
+      {way, event, isOn}: {way: string; event: string; isOn: boolean},
       userId: string
     ) => {
       const teamMember = this.db.teamMembers.find((teamMember) => teamMember.userId === userId)!
-      const {integrations} = teamMember
-      const {slack} = integrations
-      const {notifications} = slack
-      const filteredNotifications = notifications.filter((notification) =>
-        slackNotificationEvents.includes(notification.event)
-      )
-      filteredNotifications.forEach((notification) => {
-        notification.channelId = slackChannelId
-      })
-      const slackNotificationIds = filteredNotifications.map(({id}) => id)
-      const data = {
-        __typename: 'SetSlackNotificationMutation',
-        error: null,
-        userId,
-        user: this.db.users.find((user) => user.id === userId),
-        slackNotificationIds
+      const chatService = teamMember.services.find(({service}) => service === way)
+      if (chatService && 'notificationEvents' in chatService) {
+        const otherEvents = chatService.notificationEvents.filter(
+          (notificationEvent) => notificationEvent !== event
+        )
+        chatService.notificationEvents = isOn ? [...otherEvents, event] : otherEvents
       }
-      if (userId !== demoViewerId) {
-        this.emit(SubscriptionChannel.TEAM, data)
-      }
-      return {setSlackNotification: data}
+      // the toggle updates its own service record, and the demo has no notification settings to send back
+      return {setNotificationWay: {__typename: 'SetNotificationWayPayload', user: null}}
     },
     SetStageTimerMutation: (
       {

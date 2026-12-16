@@ -5,6 +5,7 @@ import {isImpersonationSession} from '../../mutations/SetNotificationStatusMutat
 import InboxFilterToggle from './InboxFilterToggle'
 import MarkAllReadButton from './MarkAllReadButton'
 import NotificationsTabs from './NotificationsTabs'
+import notificationsListHeaderClassName from './notificationsListHeaderClassName'
 import type {InboxView} from './useInbox'
 
 interface Props {
@@ -19,25 +20,34 @@ const NotificationsListHeader = (props: Props) => {
   const {inbox, isFilterPanelOpen, filterPanelId, filterToggleRef, onToggleFilterPanel} = props
   const {
     unreadNotificationCount,
+    unreadWhatsNewEntryCount,
+    unreadSupportMessageCount,
     isFiltered,
     displayedNotifications,
     newestLoadedCreatedAt,
     releaseHeldUnreadIds
   } = inbox
   const atmosphere = useAtmosphere()
-  const hasUnreadToMark = isFiltered
-    ? displayedNotifications.some(({status}) => status === 'UNREAD')
-    : unreadNotificationCount > 0
+  const hasUnreadDisplayedNotification = displayedNotifications.some(
+    ({status}) => status === 'UNREAD'
+  )
+  const hasUnreadToMark =
+    hasUnreadDisplayedNotification ||
+    (!isFiltered && unreadNotificationCount > unreadWhatsNewEntryCount + unreadSupportMessageCount)
   const isMarkAllReadShown = hasUnreadToMark && !isImpersonationSession(atmosphere)
   const [hasUsedMarkAllRead, setHasUsedMarkAllRead] = useState(false)
   const isFocusHolderShown = isMarkAllReadShown || !hasUsedMarkAllRead
-  const inboxTabRef = useFocusRescue<HTMLButtonElement>(isFocusHolderShown)
+  const inboxTabRef = useFocusRescue<HTMLAnchorElement>(isFocusHolderShown)
   useEffect(() => {
     if (!isMarkAllReadShown) setHasUsedMarkAllRead(false)
   }, [isMarkAllReadShown])
   return (
-    <div className='flex items-center justify-between border-hairline border-b px-1'>
-      <NotificationsTabs unreadCount={unreadNotificationCount} inboxTabRef={inboxTabRef} />
+    <div className={notificationsListHeaderClassName}>
+      <NotificationsTabs
+        selectedTab='inbox'
+        unreadCount={unreadNotificationCount}
+        selectedTabRef={inboxTabRef}
+      />
       <div className='flex items-center gap-1 pr-1'>
         <InboxFilterToggle
           isOpen={isFilterPanelOpen}

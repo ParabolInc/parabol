@@ -1,8 +1,7 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
-import type {PreloadedQuery} from 'react-relay'
-import type {CardOnFileQuery} from '../../../../__generated__/CardOnFileQuery.graphql'
+import type {CardOnFile_organization$key} from '../../../../__generated__/CardOnFile_organization.graphql'
 import type {TierEnum} from '../../../../__generated__/OrganizationSubscription.graphql'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
 import CardOnFile from '../CardOnFile'
@@ -13,13 +12,17 @@ interface CardOrganization {
   creditCard: {last4: string} | null
 }
 
-let mockData: {viewer: {organization: CardOrganization | null}}
+interface ViewerMembership {
+  viewerOrganizationUser: {organization: CardOrganization} | null
+}
+
+let mockMembership: ViewerMembership
 let mockCardOrganization: unknown
 
 jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
 jest.mock('react-relay', () => ({
   ...jest.requireActual('react-relay'),
-  usePreloadedQuery: () => mockData
+  useFragment: () => mockMembership
 }))
 jest.mock('../../../userDashboard/components/OrgBilling/OrgBillingCreditCardInfo', () => ({
   __esModule: true,
@@ -35,7 +38,7 @@ const teamOrganizationWithCard: CardOrganization = {
   creditCard: {last4: '0042'}
 }
 
-const queryRef = {} as PreloadedQuery<CardOnFileQuery>
+const organizationRef = {} as CardOnFile_organization$key
 
 let root: Root
 let container: HTMLElement
@@ -61,8 +64,8 @@ afterEach(async () => {
 })
 
 const renderCardOnFile = async (organization: CardOrganization | null) => {
-  mockData = {viewer: {organization}}
-  await act(async () => root.render(<CardOnFile queryRef={queryRef} />))
+  mockMembership = {viewerOrganizationUser: organization && {organization}}
+  await act(async () => root.render(<CardOnFile organization={organizationRef} />))
 }
 
 test('shows the card only where the viewer can update it', async () => {
@@ -81,7 +84,7 @@ test('loads nothing without a card on file', async () => {
   expect(mockCardOrganization).toBeUndefined()
 })
 
-test('draws nothing when the viewer is not on the organization', async () => {
+test('draws nothing when the viewer is no longer on the organization', async () => {
   await renderCardOnFile(null)
   expect(container.innerHTML).toBe('')
 })

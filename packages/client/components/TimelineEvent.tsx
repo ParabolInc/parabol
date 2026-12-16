@@ -1,51 +1,20 @@
 import graphql from 'babel-plugin-relay/macro'
-import {lazy, Suspense} from 'react'
+import {Suspense} from 'react'
 import {useFragment} from 'react-relay'
 import type {TimelineEvent_timelineEvent$key} from '../__generated__/TimelineEvent_timelineEvent.graphql'
 import DelayUnmount from './DelayUnmount'
+import TimelineEventCompletedActionMeeting from './TimelineEventCompletedActionMeeting'
+import TimelineEventCompletedRetroMeeting from './TimelineEventCompletedRetroMeeting'
+import TimelineEventJoinedParabol from './TimelineEventJoinedParabol'
 import TimelineEventMock from './TimelineEventMock'
+import TimelineEventPokerComplete from './TimelineEventPokerComplete'
+import TimelineEventTeamCreated from './TimelineEventTeamCreated'
+import TimelineEventTeamHealthComplete from './TimelineEventTeamHealthComplete'
+import TimelineEventTeamPromptComplete from './TimelineEventTeamPromptComplete'
 
 interface Props {
   timelineEvent: TimelineEvent_timelineEvent$key
 }
-
-const lookup = {
-  TimelineEventJoinedParabol: lazy(
-    () =>
-      import(/* webpackChunkName: 'TimelineEventJoinedParabol' */ './TimelineEventJoinedParabol')
-  ),
-  TimelineEventTeamCreated: lazy(
-    () => import(/* webpackChunkName: 'TimelineEventTeamCreated' */ './TimelineEventTeamCreated')
-  ),
-  TimelineEventCompletedRetroMeeting: lazy(
-    () =>
-      import(
-        /* webpackChunkName: 'TimelineEventCompletedRetroMeeting' */ './TimelineEventCompletedRetroMeeting'
-      )
-  ),
-  TimelineEventPokerComplete: lazy(
-    () =>
-      import(/* webpackChunkName: 'TimelineEventPokerComplete' */ './TimelineEventPokerComplete')
-  ),
-  TimelineEventCompletedActionMeeting: lazy(
-    () =>
-      import(
-        /* webpackChunkName: 'TimelineEventCompletedActionMeeting' */ './TimelineEventCompletedActionMeeting'
-      )
-  ),
-  TimelineEventTeamPromptComplete: lazy(
-    () =>
-      import(
-        /* webpackChunkName: 'TimelineEventTeamPromptComplete' */ './TimelineEventTeamPromptComplete'
-      )
-  ),
-  TimelineEventTeamHealthComplete: lazy(
-    () =>
-      import(
-        /* webpackChunkName: 'TimelineEventTeamHealthComplete' */ './TimelineEventTeamHealthComplete'
-      )
-  )
-} as const
 
 function TimelineEvent(props: Props) {
   const {timelineEvent: timelineEventRef} = props
@@ -75,17 +44,16 @@ function TimelineEvent(props: Props) {
       TimelineEventTeamPromptComplete_timelineEvent: teamPromptComplete,
       TimelineEventTeamHealthComplete_timelineEvent: teamHealthComplete
     } = timelineEvent
-    if (joinedParabol) return <lookup.TimelineEventJoinedParabol timelineEvent={joinedParabol} />
-    if (teamCreated) return <lookup.TimelineEventTeamCreated timelineEvent={teamCreated} />
-    if (retroComplete)
-      return <lookup.TimelineEventCompletedRetroMeeting timelineEvent={retroComplete} />
+    if (joinedParabol) return <TimelineEventJoinedParabol timelineEvent={joinedParabol} />
+    if (teamCreated) return <TimelineEventTeamCreated timelineEvent={teamCreated} />
+    if (retroComplete) return <TimelineEventCompletedRetroMeeting timelineEvent={retroComplete} />
     if (actionComplete)
-      return <lookup.TimelineEventCompletedActionMeeting timelineEvent={actionComplete} />
-    if (pokerComplete) return <lookup.TimelineEventPokerComplete timelineEvent={pokerComplete} />
+      return <TimelineEventCompletedActionMeeting timelineEvent={actionComplete} />
+    if (pokerComplete) return <TimelineEventPokerComplete timelineEvent={pokerComplete} />
     if (teamPromptComplete)
-      return <lookup.TimelineEventTeamPromptComplete timelineEvent={teamPromptComplete} />
+      return <TimelineEventTeamPromptComplete timelineEvent={teamPromptComplete} />
     if (teamHealthComplete)
-      return <lookup.TimelineEventTeamHealthComplete timelineEvent={teamHealthComplete} />
+      return <TimelineEventTeamHealthComplete timelineEvent={teamHealthComplete} />
     return null
   }
   return (

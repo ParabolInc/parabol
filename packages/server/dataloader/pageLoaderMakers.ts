@@ -2,10 +2,11 @@ import DataLoader from 'dataloader'
 import type {Selectable} from 'kysely'
 import TeamMemberId from '../../client/shared/gqlIds/TeamMemberId'
 import type {PageSectionEnum} from '../graphql/public/resolverTypes'
+import {matchesAnyKey} from '../postgres/matchesAnyKey'
 import {selectPageAccess, selectPageExports, selectPageUserSortOrder} from '../postgres/select'
 import type {PageExport} from '../postgres/types'
 import type {PageAccess, Pageroleenum} from '../postgres/types/pg'
-import {pageAccessByUserIdBatchFn} from './pageAccessByUserIdBatchFn'
+import {higherPageRole, selectPageRoles} from './pageAccessByUserIdBatchFn'
 import type RootDataLoader from './RootDataLoader'
 import type {RegisterDependsOn} from './RootDataLoader'
 
@@ -35,10 +36,31 @@ export const pageAccessByPageId = (parent: RootDataLoader, dependsOn: RegisterDe
   )
 }
 
+// The role the user was granted and the page's public link role. pageAccessByPageIdUserId, pageGrantByPageIdUserId and
+// PageAccess.public all read it, so a page's rule and its viewer and public roles share one statement. Clearing either
+// of those two loaders alone just reloads the roles cached here, so clear this one too
+export const pageRolesByPageIdUserId = (parent: RootDataLoader, dependsOn: RegisterDependsOn) => {
+  dependsOn('pages')
+  return new DataLoader<
+    {pageId: number; userId: string},
+    {grantedRole: Pageroleenum | null; publicRole: Pageroleenum | null},
+    string
+  >(selectPageRoles, {
+    ...parent.dataLoaderOptions,
+    cacheKeyFn: (key) => `${key.pageId}:${key.userId}`
+  })
+}
+
+// The higher of the role granted to the user and the page's public link role
 export const pageAccessByPageIdUserId = (parent: RootDataLoader, dependsOn: RegisterDependsOn) => {
   dependsOn('pages')
   return new DataLoader<{pageId: number; userId: string}, Pageroleenum | null, string>(
-    pageAccessByUserIdBatchFn,
+    async (keys) => {
+      const pageRoles = await parent.get('pageRolesByPageIdUserId').loadMany(keys)
+      return pageRoles.map((roles) =>
+        roles instanceof Error ? roles : higherPageRole(roles.grantedRole, roles.publicRole)
+      )
+    },
     {
       ...parent.dataLoaderOptions,
       cacheKeyFn: (key) => `${key.pageId}:${key.userId}`
@@ -52,20 +74,8 @@ export const pageGrantByPageIdUserId = (parent: RootDataLoader, dependsOn: Regis
   dependsOn('pages')
   return new DataLoader<{pageId: number; userId: string}, Pageroleenum | null, string>(
     async (keys) => {
-      const res = await selectPageAccess()
-        .where(({eb, refTuple, tuple}) =>
-          eb(
-            refTuple('pageId', 'userId'),
-            'in',
-            keys.map((key) => tuple(key.pageId, key.userId))
-          )
-        )
-        .execute()
-      return keys.map(
-        (key) =>
-          res.find(({pageId, userId}) => pageId === key.pageId && userId === key.userId)?.role ??
-          null
-      )
+      const pageRoles = await parent.get('pageRolesByPageIdUserId').loadMany(keys)
+      return pageRoles.map((roles) => (roles instanceof Error ? roles : roles.grantedRole))
     },
     {
       ...parent.dataLoaderOptions,
@@ -107,13 +117,7 @@ export const pageUserSortOrder = (parent: RootDataLoader, dependsOn: RegisterDep
   return new DataLoader<{pageId: number; userId: string}, string | null, string>(
     async (keys) => {
       const res = await selectPageUserSortOrder()
-        .where(({eb, refTuple, tuple}) =>
-          eb(
-            refTuple('pageId', 'userId'),
-            'in',
-            keys.map((key) => tuple(key.pageId, key.userId))
-          )
-        )
+        .where((eb) => matchesAnyKey(eb, keys, {pageId: 'int4', userId: 'varchar'}))
         .execute()
       return keys.map((key) => {
         const rule = res.find(({pageId, userId}) => pageId === key.pageId && userId === key.userId)

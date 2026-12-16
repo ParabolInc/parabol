@@ -109,7 +109,7 @@ const EmailFooter = (props: {meetingName: string}) => {
     color: PALETTE.SKY_500,
     textDecoration: 'underline'
   }
-  const unsubscribeURL = makeAppURL(appOrigin, '/me/profile')
+  const unsubscribeURL = makeAppURL(appOrigin, '/me/notifications')
   return (
     <>
       <Section style={{marginTop: '32px'}}>

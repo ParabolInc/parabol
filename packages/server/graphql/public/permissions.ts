@@ -1,6 +1,7 @@
 import {allow, and, not, or} from 'graphql-shield'
 import {redactUnless, type ShieldRule} from '../composeResolvers'
 import type {Resolvers} from './resolverTypes'
+import {forAssetScope} from './rules/forAssetScope'
 import {forSearchType} from './rules/forSearchType'
 import {hasOrgRole} from './rules/hasOrgRole'
 import {hasPageAccess} from './rules/hasPageAccess'
@@ -13,16 +14,19 @@ import isAuthenticated from './rules/isAuthenticated'
 import isEnvVarTrue from './rules/isEnvVarTrue'
 import {isMeetingFacilitator} from './rules/isMeetingFacilitator'
 import {isMeetingMember} from './rules/isMeetingMember'
+import {isNotFormerTeamMember} from './rules/isNotFormerTeamMember'
 import {isNotImpersonating} from './rules/isNotImpersonating'
 import {isNotificationOwner} from './rules/isNotificationOwner'
 import {isNull} from './rules/isNull'
 import {isOrgTier} from './rules/isOrgTier'
+import {isOwnStaffSupportMessage} from './rules/isOwnStaffSupportMessage'
 import {isReactableInMeeting} from './rules/isReactableInMeeting'
 import {isReportTeamHealthCheck} from './rules/isReportTeamHealthCheck'
 import {isRestoringOwnTrashedPage} from './rules/isRestoringOwnTrashedPage'
 import {isSet} from './rules/isSet'
 import isSuperUser from './rules/isSuperUser'
 import {isSupportMessageVisible} from './rules/isSupportMessageVisible'
+import {isSupportNoteUploader} from './rules/isSupportNoteUploader'
 import {isSupportThreadMember} from './rules/isSupportThreadMember'
 import {isTaskVisibleToViewer} from './rules/isTaskVisibleToViewer'
 import {isTeamMember} from './rules/isTeamMember'
@@ -62,10 +66,30 @@ const isOnUserOrg = redactUnless(
 const isOnTeamOrg = redactUnless(
   or(isSuperUser, isTeamMember<'Team.id'>('source.id'), isViewerOnOrg<'Team.orgId'>('source.orgId'))
 )
+const hasNotLeftPrivateTeam = or(
+  isTrue<'Team.isPublic'>('source.isPublic'),
+  isNotFormerTeamMember<'Team.id'>('source.id')
+)
+const isOnTeamOrgUnlessLeft = redactUnless(
+  or(
+    isSuperUser,
+    isTeamMember<'Team.id'>('source.id'),
+    and(isViewerOnOrg<'Team.orgId'>('source.orgId'), hasNotLeftPrivateTeam)
+  )
+)
+const canReadTeamScales = redactUnless(
+  or(isSuperUser, isTeamMember<'Team.id'>('source.id'), hasNotLeftPrivateTeam)
+)
 const canAdministerTeam = or(
   isSuperUser,
   isTeamMember<'Team.id'>('source.id'),
   isViewerBillingLeader<'Team.orgId'>('source.orgId')
+)
+const canReadSummaryPage = redactUnless(
+  or(
+    hasUnrestrictedGrant,
+    hasPageAccess<'NewMeeting.summaryPage'>('source.summaryPageId', 'viewer')
+  )
 )
 const isSupportChatEnabled = isEnvVarTrue('SUPPORT_CHAT_ENABLED')
 const canReadSupportThreads = and(isSupportChatEnabled, isUserSelf, hasTokenAudience(['action']))
@@ -148,7 +172,6 @@ const permissionMap: PermissionMap<Resolvers> = {
       'args.templateId',
       'meetingTemplates'
     ),
-    addSlackAuth: isTeamMember<'Mutation.addSlackAuth'>('args.teamId'),
     addTeam: and(
       isViewerOnOrg<'Mutation.addTeam'>('args.newTeam.orgId'),
       rateLimit({perMinute: 15, perHour: 50})
@@ -158,8 +181,14 @@ const permissionMap: PermissionMap<Resolvers> = {
       'args.templateId',
       'meetingTemplates'
     ),
-    addTeamMemberIntegrationAuth:
-      isTeamMember<'Mutation.addTeamMemberIntegrationAuth'>('args.teamId'),
+    addPushSubscription: and(isAuthenticated, hasTokenAudience(['action'])),
+    addIntegration: and(
+      hasTokenAudience(['action']),
+      or(
+        isNull<'Mutation.addIntegration'>('args.teamId'),
+        isTeamMember<'Mutation.addIntegration'>('args.teamId')
+      )
+    ),
     addTranscriptionBot: isTeamMemberOfMeeting<'Mutation.addTranscriptionBot'>('args.meetingId'),
     archiveOrganization: or(
       isSuperUser,
@@ -321,7 +350,13 @@ const permissionMap: PermissionMap<Resolvers> = {
       'args.promptId',
       'templatePrompts'
     ),
-    moveTeamToOrg: or(isSuperUser, isViewerBillingLeader<'Mutation.moveTeamToOrg'>('args.orgId')),
+    moveTeamToOrg: or(
+      isSuperUser,
+      and(
+        isViewerBillingLeader<'Mutation.moveTeamToOrg'>('args.orgId'),
+        isViewerBillingLeader<'Mutation.moveTeamToOrg'>('args.teamIds', 'teams')
+      )
+    ),
     navigateMeeting: isMeetingFacilitator<'Mutation.navigateMeeting'>('args.meetingId'),
     patchPageContent: and(
       isAuthenticated,
@@ -350,6 +385,11 @@ const permissionMap: PermissionMap<Resolvers> = {
     removeApprovedOrganizationDomains: or(
       isSuperUser,
       isViewerBillingLeader<'Mutation.removeApprovedOrganizationDomains'>('args.orgId')
+    ),
+    removePushSubscription: and(isAuthenticated, hasTokenAudience(['action'])),
+    removeIntegration: and(
+      hasTokenAudience(['action']),
+      isUserViewer<'Mutation.removeIntegration'>('args.integrationId', 'integrations')
     ),
     removeIntegrationSearchQuery: and(
       isUserViewer<'Mutation.removeIntegrationSearchQuery'>('args.id', 'integrationSearchQueries'),
@@ -383,7 +423,6 @@ const permissionMap: PermissionMap<Resolvers> = {
       isUser<'Mutation.removeReflection'>('args.reflectionId', 'retroReflections', 'creatorId'),
       isTeamMemberOfMeeting<'Mutation.removeReflection'>('args.reflectionId', 'retroReflections')
     ),
-    removeSlackAuth: isTeamMember<'Mutation.removeSlackAuth'>('args.teamId'),
     removeTeamHealthTemplateQuestion: isTeamMember<'Mutation.removeTeamHealthTemplateQuestion'>(
       'args.templateId',
       'meetingTemplates'
@@ -435,12 +474,25 @@ const permissionMap: PermissionMap<Resolvers> = {
       isUserViewer<'Mutation.revokeOAuthAPIGrant'>('args.grantId', 'oauthAPIGrants')
     ),
     selectTemplate: isTeamMember<'Mutation.selectTemplate'>('args.teamId'),
-    setDefaultSlackChannel: isTeamMember<'Mutation.setDefaultSlackChannel'>('args.teamId'),
     setJiraDisplayFieldIds: isTeamMember<'Mutation.setJiraDisplayFieldIds'>('args.teamId'),
     setMeetingMusic: isMeetingFacilitator<'Mutation.setMeetingMusic'>('args.meetingId'),
     setMeetingSettings: isTeamMember<'Mutation.setMeetingSettings'>(
       'args.settingsId',
       'meetingSettings'
+    ),
+    setNotificationChannel: and(
+      hasTokenAudience(['action']),
+      or(
+        and(
+          isSet<'Mutation.setNotificationChannel'>('args.teamId'),
+          isNull<'Mutation.setNotificationChannel'>('args.orgId'),
+          isTeamMember<'Mutation.setNotificationChannel'>('args.teamId')
+        ),
+        and(
+          isNull<'Mutation.setNotificationChannel'>('args.teamId'),
+          isViewerOnOrg<'Mutation.setNotificationChannel'>('args.orgId')
+        )
+      )
     ),
     setNotificationStatus: and(
       isAuthenticated,
@@ -451,10 +503,16 @@ const permissionMap: PermissionMap<Resolvers> = {
         isNotificationOwner<'Mutation.setNotificationStatus'>('args.notificationId')
       )
     ),
+    setNotificationWay: and(
+      hasTokenAudience(['action']),
+      or(
+        isNull<'Mutation.setNotificationWay'>('args.teamId'),
+        isTeamMember<'Mutation.setNotificationWay'>('args.teamId')
+      )
+    ),
     setOrgUserRole: or(isSuperUser, isViewerBillingLeader<'Mutation.setOrgUserRole'>('args.orgId')),
     setPhaseFocus: isMeetingFacilitator<'Mutation.setPhaseFocus'>('args.meetingId'),
     setPokerSpectate: isMeetingMember<'Mutation.setPokerSpectate'>('args.meetingId'),
-    setSlackNotification: isTeamMember<'Mutation.setSlackNotification'>('args.teamId'),
     setStageTimer: isMeetingFacilitator<'Mutation.setStageTimer'>('args.meetingId'),
     setTaskEstimate: and(
       isTeamMember<'Mutation.setTaskEstimate'>('args.taskEstimate.taskId', 'tasks'),
@@ -526,6 +584,10 @@ const permissionMap: PermissionMap<Resolvers> = {
     updateDragLocation: isTeamMember<'Mutation.updateDragLocation'>('args.input.teamId'),
     updateFacilitatorRotation:
       isTeamMemberOfMeeting<'Mutation.updateFacilitatorRotation'>('args.meetingId'),
+    updateIntegration: and(
+      hasTokenAudience(['action']),
+      isUserViewer<'Mutation.updateIntegration'>('args.integrationId', 'integrations')
+    ),
     updateIntegrationRepoAccess:
       isTeamMember<'Mutation.updateIntegrationRepoAccess'>('args.teamId'),
     updateIntegrationDimensionField: isTeamMember<'Mutation.updateIntegrationDimensionField'>(
@@ -566,6 +628,12 @@ const permissionMap: PermissionMap<Resolvers> = {
       or(not(isTrue<'Mutation.addSupportMessage'>('args.isInternal')), isSuperUser),
       rateLimit({perMinute: 30, perHour: 300})
     ),
+    updateSupportMessage: and(
+      canWriteSupportThreads,
+      isSuperUser,
+      isOwnStaffSupportMessage<'Mutation.updateSupportMessage'>('args.messageId'),
+      rateLimit({perMinute: 30, perHour: 300})
+    ),
     setSupportThreadStatus: and(
       canWriteSupportThreads,
       or(isSupportThreadMember<'Mutation.setSupportThreadStatus'>('args.threadId'), isSuperUser)
@@ -589,6 +657,28 @@ const permissionMap: PermissionMap<Resolvers> = {
       or(isSupportThreadMember<'Mutation.setSupportTyping'>('args.threadId'), isSuperUser),
       or(not(isTrue<'Mutation.setSupportTyping'>('args.isInternal')), isSuperUser),
       rateLimit({perMinute: 60, perHour: 1200})
+    ),
+    uploadUserAsset: and(
+      isAuthenticated,
+      forAssetScope(
+        'Support',
+        and(
+          canWriteSupportThreads,
+          or(isSupportThreadMember<'Mutation.uploadUserAsset'>('args.scopeKey'), isSuperUser)
+        )
+      ),
+      forAssetScope('SupportNote', and(canWriteSupportThreads, isSupportNoteUploader))
+    ),
+    embedUserAsset: and(
+      isAuthenticated,
+      forAssetScope(
+        'Support',
+        and(
+          canWriteSupportThreads,
+          or(isSupportThreadMember<'Mutation.embedUserAsset'>('args.scopeKey'), isSuperUser)
+        )
+      ),
+      forAssetScope('SupportNote', and(canWriteSupportThreads, isSupportNoteUploader))
     ),
     updatePage: and(isAuthenticated, hasPageAccess<'Mutation.updatePage'>('args.pageId', 'viewer')),
     updatePageAccess: and(
@@ -633,6 +723,10 @@ const permissionMap: PermissionMap<Resolvers> = {
     updateTask: isTeamMember<'Mutation.updateTask'>('args.updatedTask.id', 'tasks'),
     updateTaskDueDate: isTeamMember<'Mutation.updateTaskDueDate'>('args.taskId', 'tasks'),
     updateTeamName: isTeamMember<'Mutation.updateTeamName'>('args.updatedTeam.id'),
+    updateTeamNotificationPreference: and(
+      hasTokenAudience(['action']),
+      isTeamMember<'Mutation.updateTeamNotificationPreference'>('args.teamId')
+    ),
     updateTeamSortOrder: isTeamMember<'Mutation.updateTeamSortOrder'>('args.teamId'),
     updateTemplateCategory: isTeamMember<'Mutation.updateTemplateCategory'>(
       'args.templateId',
@@ -728,8 +822,9 @@ const permissionMap: PermissionMap<Resolvers> = {
   // Anyone handed a Team gets its identity and whether they are on it, lead it or are its org admin.
   // The rest of the org also gets the billing basics, and an org leader can administer its members.
   // Everything that describes how the team works is for the team. So is viewerTeamMember, because it
-  // leads to the team's tasks and meetings. scale/scales stay open because the activity library
-  // reads them off MeetingTemplate.team for org- & public-scoped templates.
+  // leads to the team's tasks and meetings. scale/scales stay readable off MeetingTemplate.team for
+  // org- & public-scoped templates, except to someone who left a private team, who also doesn't get
+  // when it last met; those fields blank out, so the team still loads.
   Team: {
     '*': redactUnless(or(isSuperUser, isTeamMember<'Team.id'>('source.id'))),
     autoJoin: isOnTeamOrg,
@@ -741,7 +836,7 @@ const permissionMap: PermissionMap<Resolvers> = {
     isPublic: isOnTeamOrg,
     isViewerLead: allow,
     isViewerOnTeam: allow,
-    lastMetAt: isOnTeamOrg,
+    lastMetAt: isOnTeamOrgUnlessLeft,
     massInvitation: or(
       // TODO or rules run in parallel, make it go in serial since org_admin check is rare
       isTeamMember<'Team.massInvitation'>('source.id'),
@@ -750,8 +845,8 @@ const permissionMap: PermissionMap<Resolvers> = {
     name: allow,
     orgId: allow,
     organization: isViewerOnOrg<'Team.organization'>('source.orgId'),
-    scale: allow,
-    scales: allow,
+    scale: canReadTeamScales,
+    scales: canReadTeamScales,
     tasks: canAdministerTeam,
     teamLead: or(
       isTeamMember<'Team.teamLead'>('source.id'),
@@ -770,10 +865,23 @@ const permissionMap: PermissionMap<Resolvers> = {
     ),
     tier: isOnTeamOrg
   },
+  ActionMeeting: {
+    summaryPage: canReadSummaryPage
+  },
+  PokerMeeting: {
+    summaryPage: canReadSummaryPage
+  },
   RetrospectiveMeeting: {
     viewerInspirationIssues:
       isMeetingMember<'RetrospectiveMeeting.viewerInspirationIssues'>('source.id'),
-    teamHealthMeeting: isTeamMemberOfMeeting<'RetrospectiveMeeting.teamHealthMeeting'>('source.id')
+    teamHealthMeeting: isTeamMemberOfMeeting<'RetrospectiveMeeting.teamHealthMeeting'>('source.id'),
+    summaryPage: canReadSummaryPage
+  },
+  TeamHealthMeeting: {
+    summaryPage: canReadSummaryPage
+  },
+  TeamPromptMeeting: {
+    summaryPage: canReadSummaryPage
   },
   // Votes are anonymous, and either field could link a vote to the person who cast it
   RetrospectiveMeetingMember: {
@@ -826,14 +934,27 @@ const permissionMap: PermissionMap<Resolvers> = {
   ClickUpIntegration: {
     tasks: isUserViewer<'ClickUpIntegration.tasks'>('source.userId')
   },
+  JiraServerIntegration: {
+    issues: isUserViewer<'JiraServerIntegration.issues'>('source.userId')
+  },
   NotifyKickedOut: {
     organization: isRecipientWithUnrestrictedGrant
+  },
+  NotifyPageMentioned: {
+    excerpt: and(
+      isRecipientWithUnrestrictedGrant,
+      hasPageAccess<'NotifyPageMentioned.excerpt'>('source.pageId', 'viewer'),
+      rateLimit({perMinute: 100, perHour: 1000, cache: 'strict'})
+    )
   },
   NotifyPaymentRejected: {
     brand: isRecipientWithUnrestrictedGrant,
     last4: isRecipientWithUnrestrictedGrant
   },
   NotifyPromptToJoinOrg: {
+    domainJoinRequest: isRecipientWithUnrestrictedGrant
+  },
+  NotifyRequestToJoinOrg: {
     domainJoinRequest: isRecipientWithUnrestrictedGrant
   },
   NotifyTeamArchived: {
@@ -856,6 +977,9 @@ const permissionMap: PermissionMap<Resolvers> = {
     freeCustomStandupTemplatesRemaining: isUserSelf,
     id: allow,
     inactive: isOnUserOrg,
+    integrations: and(isUserSelf, hasTokenAudience(['action'])),
+    integrationProviders: and(isUserSelf, hasTokenAudience(['action'])),
+    notificationSettings: and(isUserSelf, hasTokenAudience(['action'])),
     isConnected: isOnUserOrg,
     lastSeenAt: isOnUserOrg,
     meeting: and(isUserSelf, isTeamMemberOfMeeting<'User.meeting'>('args.meetingId')),
@@ -868,6 +992,10 @@ const permissionMap: PermissionMap<Resolvers> = {
       and(isUserSelf, isViewerOnOrg<'User.organizationUser'>('args.orgId'))
     ),
     notificationList: and(isUserSelf, hasUnrestrictedGrant),
+    history: and(isUserSelf, hasTokenAudience(['action'])),
+    historyTeams: and(isUserSelf, hasTokenAudience(['action'])),
+    historyPages: and(isUserSelf, hasTokenAudience(['action'])),
+    timelineEvent: and(isUserSelf, hasTokenAudience(['action'])),
     unreadNotificationCount: and(isUserSelf, hasUnrestrictedGrant),
     notification: and(isUserSelf, hasUnrestrictedGrant),
     notifications: and(isUserSelf, hasUnrestrictedGrant),
@@ -941,6 +1069,7 @@ const permissionMap: PermissionMap<Resolvers> = {
       rateLimit({perMinute: 100, perHour: 1000, cache: 'strict'})
     ),
     id: allow,
+    isSyncedBlock: allow,
     team: allow,
     teamId: allow,
     title: redactUnless(

@@ -6,11 +6,10 @@ import type {
   NotificationStatusEnum,
   useInboxNotifications_viewer$key
 } from '../../__generated__/useInboxNotifications_viewer.graphql'
-import SHOWN_NOTIFICATION_TYPES from './content/shownNotificationTypes'
 import type {NotificationBurstCandidate} from './getNotificationBurstCandidate'
-import getNotificationFacets from './getNotificationFacets'
 import type {NotificationScope} from './getNotificationScope'
 import type {NotificationBurst} from './groupNotificationBursts'
+import listNotificationNode from './listNotificationNode'
 
 export interface InboxNotification {
   id: string
@@ -58,25 +57,10 @@ const useInboxNotifications = (viewerRef: useInboxNotifications_viewer$key) => {
   const {notifications, leftTeamNotificationIds} = useMemo(() => {
     const droppedNotificationIds = new Set<string>()
     const visibleNotifications = notificationList.edges.flatMap(({node}): InboxNotification[] => {
-      if (!node || !SHOWN_NOTIFICATION_TYPES.has(node.type)) return []
-      const {meetingTeamId, searchText, scope, burstCandidate} = getNotificationFacets(node)
-      const {id, status, createdAt} = node
-      if (meetingTeamId && !viewerTeamIds.has(meetingTeamId)) {
-        droppedNotificationIds.add(id)
-        return []
-      }
-      return [
-        {
-          id,
-          status,
-          createdAt,
-          searchText,
-          scope,
-          burstCandidate,
-          burst: null,
-          notificationRef: node
-        }
-      ]
+      if (!node) return []
+      const listing = listNotificationNode(node, viewerTeamIds)
+      if (listing.kind === 'leftTeam') droppedNotificationIds.add(listing.id)
+      return listing.kind === 'listed' ? [listing.notification] : []
     })
     return {notifications: visibleNotifications, leftTeamNotificationIds: droppedNotificationIds}
   }, [notificationList, viewerTeamIds])

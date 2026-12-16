@@ -36,7 +36,7 @@ const TeamHealthIntroPhase = (props: Props) => {
         scheduledEndTime
         team {
           name
-          teamMembers {
+          teamMembers(sortBy: "preferredName") {
             userId
             user {
               preferredName

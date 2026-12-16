@@ -1,11 +1,19 @@
+import type {Editor} from '@tiptap/core'
 import graphql from 'babel-plugin-relay/macro'
-import {type Dispatch, type SetStateAction, useEffect, useRef, useState} from 'react'
+import {
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+  useEffect,
+  useRef,
+  useState
+} from 'react'
 import {commitLocalUpdate, useFragment} from 'react-relay'
 import type {DiscussionThreadInput_discussion$key} from '~/__generated__/DiscussionThreadInput_discussion.graphql'
 import type {DiscussionThreadInput_viewer$key} from '~/__generated__/DiscussionThreadInput_viewer.graphql'
 import useAtmosphere from '~/hooks/useAtmosphere'
-import useMutationProps from '~/hooks/useMutationProps'
-import AddCommentMutation from '~/mutations/AddCommentMutation'
+import {snackOnError} from '~/mutations/handlers/snackOnError'
+import useAddCommentMutation from '~/mutations/useAddCommentMutation'
 import {SORT_STEP} from '~/utils/constants'
 import dndNoise from '~/utils/dndNoise'
 import useClickAway from '../hooks/useClickAway'
@@ -60,8 +68,17 @@ interface Props {
   // false where the discussion changes as a side effect of navigating the meeting rather than
   // because the viewer went looking for the thread, e.g. team health advancing to the next question
   autoFocus?: boolean
+  shouldScrollIntoView?: boolean
+  replyTarget?: ReplyTarget | null
+  editorRef?: RefObject<Editor | null>
   taskDraft?: TaskDraft | null
   onTaskDraftChange?: Dispatch<SetStateAction<TaskDraft | null>>
+}
+
+export interface ReplyTarget {
+  readonly id: string
+  readonly threadParentId: string | null | undefined
+  readonly createdByUser: {readonly id: string; readonly preferredName: string} | null | undefined
 }
 
 export interface TaskDraft {
@@ -76,7 +93,10 @@ const DiscussionThreadInput = (props: Props) => {
     discussion: discussionRef,
     viewer: viewerRef,
     isCreatingPoll,
-    autoFocus = true
+    autoFocus = true,
+    shouldScrollIntoView = true,
+    replyTarget,
+    editorRef
   } = props
   const viewer = useFragment(
     graphql`
@@ -122,21 +142,22 @@ const DiscussionThreadInput = (props: Props) => {
     replyingTo
   } = discussion
   const {id: teamId} = team
+  const activeReplyTarget = replyTarget === undefined ? replyingTo : replyTarget
   const atmosphere = useAtmosphere()
-  const clearReplyingTo = useEventCallback(() => {
+  const clearReplyingTo = useEventCallback((onlyIfReplyingToId?: string) => {
     if (!isReply) return
     commitLocalUpdate(atmosphere, (store) => {
-      store
-        .getRoot()
-        .getLinkedRecord('viewer')
-        ?.getLinkedRecord('discussion', {id: discussionId})
-        ?.setValue(null, 'replyingTo')
+      const discussionRecord = store.get(discussionId)
+      if (!discussionRecord) return
+      const replyingToId = discussionRecord.getLinkedRecord('replyingTo')?.getDataID()
+      if (onlyIfReplyingToId && replyingToId !== onlyIfReplyingToId) return
+      discussionRecord.setValue(null, 'replyingTo')
     })
   })
   const {viewerId} = atmosphere
   const [initialContent] = useState(() => {
-    return replyingTo?.createdByUser && replyingTo.createdByUser.id !== viewerId
-      ? JSON.stringify(makeReplyTo(replyingTo.createdByUser))
+    return activeReplyTarget?.createdByUser && activeReplyTarget.createdByUser.id !== viewerId
+      ? JSON.stringify(makeReplyTo(activeReplyTarget.createdByUser))
       : JSON.stringify(plaintextToTipTap(''))
   })
 
@@ -144,7 +165,7 @@ const DiscussionThreadInput = (props: Props) => {
   const allowComments = allowedThreadables.includes('comment')
   const allowPolls = false // TODO: change to "allowedThreadables.includes('poll')" once feature is done
   const onSubmit = useEventCallback(() => {
-    if (submitting || !editor || editor.isEmpty) return
+    if (!allowComments || submitting || !editor || editor.isEmpty) return
     addComment(JSON.stringify(editor.getJSON()))
   })
   const {editor} = useTipTapCommentEditor(initialContent, {
@@ -157,27 +178,33 @@ const DiscussionThreadInput = (props: Props) => {
   })
 
   useTipTapTypingStatus(editor, discussionId, isAnonymousComment)
-  const {submitting, onError, onCompleted, submitMutation} = useMutationProps()
+  const isSendingRef = useRef(false)
+  useEffect(() => {
+    const replyingToId = replyingTo?.id
+    if (!isReply || !editor || !replyingToId) return
+    // a reply composer that goes away while its reply sends, as when the topic changes, takes its target with it
+    editor.on('destroy', () => {
+      if (isSendingRef.current && editor.isEmpty) clearReplyingTo(replyingToId)
+    })
+  }, [editor])
+  const [commitAddComment, submitting] = useAddCommentMutation()
 
   useInitialLocalState(discussionId, 'isAnonymousComment', false)
 
   const toggleAnonymous = () => {
     commitLocalUpdate(atmosphere, (store) => {
-      const discussion = store
-        .getRoot()
-        .getLinkedRecord('viewer')
-        ?.getLinkedRecord('discussion', {id: discussionId})
+      const discussion = store.get(discussionId)
       if (!discussion) return
       discussion.setValue(!discussion.getValue('isAnonymousComment'), 'isAnonymousComment')
     })
     editor?.commands.focus('end')
   }
 
-  const commentSubmitState = editor?.isEmpty ? 'idle' : 'typing'
+  const commentSubmitState = !allowComments || editor?.isEmpty ? 'idle' : 'typing'
 
   const addComment = (rawContent: string) => {
-    submitMutation()
-    const threadParentId = replyingTo?.threadParentId ?? replyingTo?.id
+    isSendingRef.current = true
+    const threadParentId = activeReplyTarget?.threadParentId ?? activeReplyTarget?.id
     const comment = {
       content: rawContent,
       isAnonymous: isAnonymousComment,
@@ -185,12 +212,29 @@ const DiscussionThreadInput = (props: Props) => {
       threadParentId,
       threadSortOrder: getMaxSortOrder() + SORT_STEP
     }
-    AddCommentMutation(atmosphere, {comment}, {onError, onCompleted})
+    const showError = snackOnError(atmosphere)
+    commitAddComment({
+      variables: {comment},
+      onError: (error) => {
+        isSendingRef.current = false
+        showError(error)
+        if (editor && !editor.isDestroyed && editor.isEmpty) {
+          // without an update event, so teammates don't see the viewer start typing again
+          editor.commands.setContent(JSON.parse(rawContent), {emitUpdate: false})
+        }
+      },
+      onCompleted: (_response, errors) => {
+        isSendingRef.current = false
+        const error = errors?.[0]
+        if (error) showError(error)
+        if (editor && !editor.isDestroyed && editor.isEmpty) clearReplyingTo()
+      }
+    })
     editor?.commands.clearOnSubmit()
-    clearReplyingTo()
+    editor?.commands.focus('end')
   }
   const addTask = (content?: string, userId = viewerId) => {
-    const threadParentId = replyingTo?.threadParentId ?? replyingTo?.id
+    const threadParentId = activeReplyTarget?.threadParentId ?? activeReplyTarget?.id
     const newTask = {
       status: 'active',
       sortOrder: dndNoise(),
@@ -239,14 +283,19 @@ const DiscussionThreadInput = (props: Props) => {
     if (!container) return
     const {left, right} = container.getBoundingClientRect()
     if (right <= 0 || left >= window.innerWidth) return
-    container.scrollIntoView({
-      behavior: 'smooth',
-      block: 'center'
-    })
+    if (shouldScrollIntoView) {
+      container.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center'
+      })
+    }
     if (autoFocus) editor?.commands.focus('end')
-  }, [discussionId, editor, autoFocus])
+  }, [discussionId, editor, autoFocus, shouldScrollIntoView])
+  useEffect(() => {
+    if (editorRef) editorRef.current = editor ?? null
+  }, [editor, editorRef])
   const containerRef = useRef<HTMLDivElement>(null)
-  useClickAway(containerRef, clearReplyingTo)
+  useClickAway(containerRef, () => clearReplyingTo())
   if (!editor) return null
   return (
     <div

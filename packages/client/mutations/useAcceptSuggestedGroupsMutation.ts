@@ -5,6 +5,7 @@ import type {useAcceptSuggestedGroupsMutation_meeting$data} from '../__generated
 import useAtmosphere from '../hooks/useAtmosphere'
 import type {OnNextHandler} from '../types/relayMutations'
 import getMutationError from '../utils/relay/getMutationError'
+import ResetReflectionGroupsMutation from './ResetReflectionGroupsMutation'
 
 graphql`
   fragment useAcceptSuggestedGroupsMutation_meeting on AcceptSuggestedGroupsPayload {
@@ -59,16 +60,21 @@ export const acceptSuggestedGroupsMeetingOnNext: OnNextHandler<
 const useAcceptSuggestedGroupsMutation = () => {
   const [commit, submitting] = useMutation<TAcceptSuggestedGroupsMutation>(mutation)
   const atmosphere = useAtmosphere()
-  const execute = (
-    config: UseMutationConfig<TAcceptSuggestedGroupsMutation> & {onUndo: () => void}
-  ) => {
-    const {onCompleted, onError, onUndo, ...rest} = config
+  const execute = (config: UseMutationConfig<TAcceptSuggestedGroupsMutation>) => {
+    const {onCompleted, onError, ...rest} = config
     const showError = (message: string) => {
       atmosphere.eventEmitter.emit('addSnackbar', {
         message,
         autoDismiss: 5,
         key: 'acceptSuggestedGroupsError'
       })
+    }
+    const undo = () => {
+      ResetReflectionGroupsMutation(
+        atmosphere,
+        {meetingId: config.variables.meetingId},
+        {onCompleted: () => {}, onError: (err) => showError(getMutationError(err).message)}
+      )
     }
     return commit({
       ...rest,
@@ -82,7 +88,7 @@ const useAcceptSuggestedGroupsMutation = () => {
           autoDismiss: 10,
           key: 'acceptSuggestedGroups',
           message: `Formed ${groupsLabel(res.acceptSuggestedGroups.acceptedCount)}.`,
-          action: {label: 'Undo', callback: onUndo}
+          action: {label: 'Undo', callback: undo}
         })
         onCompleted?.(res, errors)
       },

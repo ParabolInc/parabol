@@ -1,7 +1,7 @@
 """
 A timeline event for a completed sprint poker meeting
 """
-type TimelineEventPokerComplete implements TimelineEvent {
+type TimelineEventPokerComplete implements TimelineEvent & HistoryItem {
   "Unique identifier"
   id: ID!
 

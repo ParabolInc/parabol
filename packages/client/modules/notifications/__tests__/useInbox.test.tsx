@@ -6,11 +6,17 @@ import type {
   NotificationStatusEnum,
   useInboxNotifications_viewer$key
 } from '../../../__generated__/useInboxNotifications_viewer.graphql'
+import type {useInboxSupportThreads_viewer$key} from '../../../__generated__/useInboxSupportThreads_viewer.graphql'
+import type {useInboxWhatsNew_viewer$key} from '../../../__generated__/useInboxWhatsNew_viewer.graphql'
 import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
 import sleep from '../../../utils/sleep'
+import makeInboxSupportThread from '../support/__tests__/makeInboxSupportThread'
+import type {InboxSupportThread} from '../support/useInboxSupportThreads'
 import useInbox, {type InboxView} from '../useInbox'
 import type {InboxNotification} from '../useInboxNotifications'
+import makeInboxWhatsNewEntry from '../whatsNew/__tests__/makeInboxWhatsNewEntry'
+import type {InboxWhatsNewEntry} from '../whatsNew/useInboxWhatsNew'
 import makeInboxNotification from './makeInboxNotification'
 
 const teamAndPageNotifications = [
@@ -77,15 +83,32 @@ jest.mock('../useInboxNotifications', () => ({
   })
 }))
 
-const viewerRef = {} as useInboxNotifications_viewer$key
+let mockWhatsNewEntries: InboxWhatsNewEntry[] = []
+
+jest.mock('../whatsNew/useInboxWhatsNew', () => ({
+  __esModule: true,
+  default: () => mockWhatsNewEntries
+}))
+
+let mockSupportThreads: InboxSupportThread[] = []
+
+jest.mock('../support/useInboxSupportThreads', () => ({
+  __esModule: true,
+  default: () => mockSupportThreads
+}))
+
+const viewerRef = {} as useInboxNotifications_viewer$key &
+  useInboxWhatsNew_viewer$key &
+  useInboxSupportThreads_viewer$key
 const inboxViews: InboxView[] = []
 let rerenderProbe = () => {}
 let probeSelectedId: string | null = null
+const readAfter = '2026-11-03T00:00:00.000Z'
 
 const InboxProbe = () => {
   const [, rerender] = useReducer((renderCount: number) => renderCount + 1, 0)
   rerenderProbe = rerender
-  inboxViews.push(useInbox(viewerRef, probeSelectedId))
+  inboxViews.push(useInbox(viewerRef, probeSelectedId, readAfter))
   return null
 }
 
@@ -103,6 +126,7 @@ afterAll(async () => {
 beforeEach(() => {
   inboxViews.length = 0
   mockNotifications = teamAndPageNotifications
+  mockSupportThreads = []
   probeSelectedId = null
   container = document.createElement('div')
   document.body.appendChild(container)
@@ -281,4 +305,154 @@ test('a removal that pushes the oldest out of the open burst keeps it held as it
   const splitOffView = await showNotifications([makeRemoval('k0', 40, 'Sales'), ...readPair])
   expect(splitOffView.selectedRowId).toBe('k2')
   expect(splitOffView.selectedBurst).toBeNull()
+})
+
+describe('What’s new entries', () => {
+  const unreadEntry = makeInboxWhatsNewEntry('WhatsNew:unreadEntry', 'UNREAD', {
+    searchText: 'Embed blocks'
+  })
+  const secondUnreadEntry = makeInboxWhatsNewEntry('WhatsNew:secondUnreadEntry', 'UNREAD')
+  const readEntry = makeInboxWhatsNewEntry('WhatsNew:readEntry', 'READ', {
+    createdAt: '2026-12-01T10:00:00'
+  })
+
+  afterEach(() => {
+    mockWhatsNewEntries = []
+  })
+
+  test('an unread entry counts as unread for the empty pane', async () => {
+    mockNotifications = [acmeNotification, globexNotification]
+    mockWhatsNewEntries = [unreadEntry]
+    const inboxView = await readInbox('/notifications')
+    expect(inboxView.hasUnread).toBe(true)
+  })
+
+  test('Mark all read’s notifications never include an entry', async () => {
+    mockWhatsNewEntries = [unreadEntry, readEntry]
+    const inboxView = await readInbox('/notifications')
+    expect(getIds(inboxView.displayedNotifications)).toEqual(['n2', 'n3', 'n1'])
+    expect(inboxView.rowIds).toEqual([
+      'WhatsNew:unreadEntry',
+      'n2',
+      'n3',
+      'n1',
+      'WhatsNew:readEntry'
+    ])
+    expect(inboxView.rowKindById).toEqual(
+      new Map([
+        ['WhatsNew:unreadEntry', 'whatsNew'],
+        ['n2', 'notification'],
+        ['n3', 'notification'],
+        ['n1', 'notification'],
+        ['WhatsNew:readEntry', 'whatsNew']
+      ])
+    )
+  })
+
+  test('unreadWhatsNewEntryCount counts unread entries before filtering', async () => {
+    mockWhatsNewEntries = [unreadEntry, secondUnreadEntry, readEntry]
+    const inboxView = await readInbox('/notifications?q=zebra')
+    expect(inboxView.sections.whatsNew).toEqual([])
+    expect(inboxView.unreadWhatsNewEntryCount).toBe(2)
+  })
+
+  test('a selected entry is the selected row', async () => {
+    mockWhatsNewEntries = [unreadEntry]
+    probeSelectedId = 'WhatsNew:unreadEntry'
+    const inboxView = await readInbox('/notifications?whatsNew=WhatsNew:unreadEntry')
+    expect(inboxView.selectedRowId).toBe('WhatsNew:unreadEntry')
+    expect(inboxView.selectedBurst).toBeNull()
+  })
+
+  test('a read entry delivered before the Inbox’s Read window is not a row', async () => {
+    const beforeWindowEntry = makeInboxWhatsNewEntry('WhatsNew:beforeWindowEntry', 'READ', {
+      createdAt: '2026-11-02T10:00:00'
+    })
+    mockWhatsNewEntries = [unreadEntry, readEntry, beforeWindowEntry]
+    const inboxView = await readInbox('/notifications')
+    expect(inboxView.sections.readWhatsNew.map(({id}) => id)).toEqual(['WhatsNew:readEntry'])
+    expect(inboxView.rowIds).not.toContain('WhatsNew:beforeWindowEntry')
+  })
+})
+
+describe('support conversations', () => {
+  const acmeConversation = makeInboxSupportThread('supportThread:acme', {
+    unreadCount: 2,
+    searchText: 'Trial extension\nDone. Your trial is extended to Dec 14.\nMaya\nAcme'
+  })
+  const seenConversation = makeInboxSupportThread('supportThread:seen')
+  const unreadEntry = makeInboxWhatsNewEntry('WhatsNew:unreadEntry', 'UNREAD')
+  const getPinnedIds = (inboxView: InboxView) => inboxView.sections.pinned.map(({id}) => id)
+
+  afterEach(() => {
+    mockSupportThreads = []
+    mockWhatsNewEntries = []
+  })
+
+  test('J/K starts at Pinned, then What’s new, Unread and Read', async () => {
+    mockSupportThreads = [acmeConversation, seenConversation]
+    mockWhatsNewEntries = [unreadEntry]
+    const inboxView = await readInbox('/notifications')
+    expect(inboxView.rowIds).toEqual([
+      'supportThread:acme',
+      'supportThread:seen',
+      'WhatsNew:unreadEntry',
+      'n2',
+      'n3',
+      'n1'
+    ])
+    expect(inboxView.rowKindById.get('supportThread:acme')).toBe('supportThread')
+    expect(inboxView.rowKindById.get('supportThread:seen')).toBe('supportThread')
+    expect(getIds(inboxView.displayedNotifications)).toEqual(['n2', 'n3', 'n1'])
+  })
+
+  test('the Organization filter offers Acme when its only item is a conversation, and keeps it', async () => {
+    mockNotifications = [globexNotification]
+    mockSupportThreads = [acmeConversation]
+    const inboxView = await readInbox('/notifications?about=organization&orgId=o1')
+    expect(inboxView.scopeOptionsByKind.organization).toEqual([
+      {id: 'o1', name: 'Acme'},
+      {id: 'o2', name: 'Globex'}
+    ])
+    expect(inboxView.filters).toEqual({query: '', scope: {kind: 'organization', id: 'o1'}})
+    expect(inboxView.filteredByLabel).toBe('Filtered by Organization: Acme')
+    expect(getPinnedIds(inboxView)).toEqual(['supportThread:acme'])
+    expect(getIds(inboxView.displayedNotifications)).toEqual([])
+  })
+
+  test('a Team filter hides it', async () => {
+    mockSupportThreads = [acmeConversation]
+    const inboxView = await readInbox('/notifications?about=team&teamId=t1')
+    expect(getPinnedIds(inboxView)).toEqual([])
+    expect(inboxView.rowIds).toEqual(['n1'])
+  })
+
+  test('search finds a word from the last message', async () => {
+    mockSupportThreads = [acmeConversation, seenConversation]
+    const inboxView = await readInbox('/notifications?q=extended')
+    expect(getPinnedIds(inboxView)).toEqual(['supportThread:acme'])
+    expect(getIds(inboxView.displayedNotifications)).toEqual([])
+  })
+
+  test('unread messages count toward the empty pane and Mark all read, whatever the filter', async () => {
+    mockNotifications = [acmeNotification]
+    mockSupportThreads = [
+      acmeConversation,
+      makeInboxSupportThread('supportThread:one', {unreadCount: 1})
+    ]
+    const inboxView = await readInbox('/notifications?q=zebra')
+    expect(inboxView.hasUnread).toBe(true)
+    expect(inboxView.unreadSupportMessageCount).toBe(3)
+  })
+
+  test('a conversation opened while unread stays pinned for the visit once resolved and seen', async () => {
+    mockSupportThreads = [makeInboxSupportThread('supportThread:opened', {unreadCount: 1})]
+    probeSelectedId = 'supportThread:opened'
+    const openedView = await readInbox('/notifications?supportThread=supportThread:opened')
+    expect(openedView.selectedRowId).toBe('supportThread:opened')
+    mockSupportThreads = [makeInboxSupportThread('supportThread:opened', {isOpen: false})]
+    probeSelectedId = null
+    await act(async () => rerenderProbe())
+    expect(getPinnedIds(inboxViews.at(-1)!)).toEqual(['supportThread:opened'])
+  })
 })

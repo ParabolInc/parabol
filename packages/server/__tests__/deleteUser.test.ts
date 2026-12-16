@@ -1,3 +1,4 @@
+import getKysely from '../postgres/getKysely'
 import {sendIntranet, sendPublic, signUp} from './common'
 
 const DELETE_USER_MUTATION = `
@@ -88,3 +89,46 @@ test('Delete user', async () => {
     }
   })
 }, 40000)
+
+test('Deleting a user ends their integration logins and forgets their tokens', async () => {
+  const {email, userId, teamId} = await signUp()
+  const pg = getKysely()
+  // scoped to this user's own team, so no other test races to create the same provider
+  const {id: providerId} = await pg
+    .insertInto('IntegrationProvider')
+    .values({
+      service: 'github',
+      authStrategy: 'oauth2',
+      scope: 'team',
+      teamId,
+      clientId: 'test-client',
+      clientSecret: 'test-secret',
+      serverBaseUrl: 'https://github.com'
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  const {id: integrationId} = await pg
+    .insertInto('Integration')
+    .values({
+      userId,
+      providerId,
+      service: 'github',
+      accessToken: 'test-token',
+      providerUserId: `github-${userId}`
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  await pg
+    .insertInto('IntegrationAssignment')
+    .values({integrationId, userId, service: 'github', teamId})
+    .execute()
+
+  await sendIntranet({query: DELETE_USER_MUTATION, variables: {email}})
+
+  const integrationLogins = await pg
+    .selectFrom('Integration')
+    .select(['isActive', 'accessToken'])
+    .where('userId', '=', userId)
+    .execute()
+  expect(integrationLogins).toEqual([{isActive: false, accessToken: null}])
+})

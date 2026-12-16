@@ -23,6 +23,7 @@ interface Props {
   isViewerMeetingSection?: boolean
   meetingId?: string
   handleCardUpdate: () => void
+  showStatusLabel?: boolean
 }
 
 const TaskCardContainer = memo((props: Props) => {
@@ -35,7 +36,8 @@ const TaskCardContainer = memo((props: Props) => {
     isAgenda,
     isViewerMeetingSection,
     meetingId,
-    handleCardUpdate
+    handleCardUpdate,
+    showStatusLabel
   } = props
   const task = useFragment(
     graphql`
@@ -90,6 +92,7 @@ const TaskCardContainer = memo((props: Props) => {
         useTaskChild={useTaskChild}
         addTaskChild={addTaskChild}
         removeTaskChild={removeTaskChild}
+        showStatusLabel={showStatusLabel}
       />
     </div>
   )

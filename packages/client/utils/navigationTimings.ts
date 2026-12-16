@@ -20,6 +20,7 @@ interface PendingNavigation {
   queriesByNetworkRequestId: Map<number, QueryTiming>
   suspendedQueryIds: Set<string>
   lastChangeAt: number
+  isRouteResolved: boolean
   settleTimer?: ReturnType<typeof setTimeout>
 }
 
@@ -33,7 +34,8 @@ export interface NavigationTiming {
 }
 
 const CLIENT_METRICS_URL = '/client-metrics'
-// A navigation is over once no query is in flight and the page has not changed for this long
+// A navigation is over once the router has rendered its route, no query is in flight, and the page has not changed for
+// this long. A loader can wait on more than queries, like a meeting's join and its code, with the page left as it was
 const QUIET_MS = 400
 // A page load waits this long for its first query, since the app has to start before it can ask for anything
 const MAX_WAIT_FOR_FIRST_QUERY_MS = 5_000
@@ -94,7 +96,7 @@ const noteChange = (navigation: PendingNavigation) => {
 }
 
 const settle = (navigation: PendingNavigation) => {
-  if (pendingNavigation !== navigation) return
+  if (pendingNavigation !== navigation || !navigation.isRouteResolved) return
   const queries = [...navigation.queriesByNetworkRequestId.values()]
   const finishedQueries = queries.filter(
     (query): query is Required<QueryTiming> => query.end !== undefined
@@ -135,7 +137,8 @@ export const startNavigation = (route: ReportedRoute | null) => {
     start,
     queriesByNetworkRequestId: new Map(),
     suspendedQueryIds: new Set(),
-    lastChangeAt: start
+    lastChangeAt: start,
+    isRouteResolved: false
   }
   hasLoaded = true
   pendingNavigation = navigation
@@ -143,6 +146,13 @@ export const startNavigation = (route: ReportedRoute | null) => {
     if (pendingNavigation) noteChange(pendingNavigation)
   })
   pageChangeObserver.observe(document.body, {subtree: true, childList: true, characterData: true})
+  noteChange(navigation)
+}
+
+export const noteRouteResolved = () => {
+  const navigation = pendingNavigation
+  if (!navigation || navigation.isRouteResolved) return
+  navigation.isRouteResolved = true
   noteChange(navigation)
 }
 

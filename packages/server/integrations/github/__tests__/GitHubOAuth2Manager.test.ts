@@ -36,7 +36,8 @@ describe('GitHubOAuth2Manager', () => {
       accessToken: 'gho_x',
       refreshToken: undefined,
       scopes: 'repo',
-      providerUserId: 'octocat'
+      providerUserId: 'octocat',
+      accountName: 'octocat'
     })
     expect(mockedRequest).toHaveBeenCalledWith('https://api.github.com/user', {
       headers: {

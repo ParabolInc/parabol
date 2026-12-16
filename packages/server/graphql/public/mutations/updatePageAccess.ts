@@ -230,11 +230,21 @@ const updatePageAccess: MutationResolvers['updatePageAccess'] = async (
 
   await pg.transaction().execute(async (trx) => {
     if (!role) {
-      await selectDescendantPages(trx, dbPageId)
-        .deleteFrom(trx.dynamic.table(table).as('t'))
-        .where('pageId', 'in', (qb) => qb.selectFrom('descendants').select('id'))
-        .where(trx.dynamic.ref(typeId), '=', nextSubjectId)
-        .execute()
+      const isUserUnlistedOnPage =
+        nextSubjectType === 'user' &&
+        !(await trx
+          .selectFrom('PageUserAccess')
+          .select('role')
+          .where('pageId', '=', dbPageId)
+          .where('userId', '=', nextSubjectId)
+          .executeTakeFirst())
+      if (!isUserUnlistedOnPage) {
+        await selectDescendantPages(trx, dbPageId)
+          .deleteFrom(trx.dynamic.table(table).as('t'))
+          .where('pageId', 'in', (qb) => qb.selectFrom('descendants').select('id'))
+          .where(trx.dynamic.ref(typeId), '=', nextSubjectId)
+          .execute()
+      }
     } else {
       let query = selectDescendantPages(trx, dbPageId).insertInto(table)
 
@@ -320,14 +330,21 @@ const updatePageAccess: MutationResolvers['updatePageAccess'] = async (
     }
   })
   dataLoader.get('pages').clear(dbPageId)
+  // the payload's PageAccess.viewer and PageAccess.public read the access just written. pageAccessByPageIdUserId keeps
+  // the viewer's role from before the change, so the payload still shows a page they just left
+  dataLoader.get('pageRolesByPageIdUserId').clearAll()
   await revalidateYjsConnections({pageTreeIds: [dbPageId]})
 
   // notifications
   if (role) {
     let invitationEmail = newUser ? nextSubjectId : null
     if (nextSubjectType === 'user') {
-      const [user] = await Promise.all([
+      const [user, ways] = await Promise.all([
         dataLoader.get('users').load(nextSubjectId),
+        // a page belongs to no team, so only the choice for all teams applies
+        dataLoader
+          .get('notificationWays')
+          .load({userId: nextSubjectId, teamId: null, event: 'PAGE_SHARED'}),
         insertAndPublishNotifications(
           [
             {
@@ -342,7 +359,7 @@ const updatePageAccess: MutationResolvers['updatePageAccess'] = async (
           mutatorId
         )
       ])
-      if (user?.sendPageInvitationEmail) {
+      if (user && ways.includes('email')) {
         invitationEmail = user.email
       }
     }

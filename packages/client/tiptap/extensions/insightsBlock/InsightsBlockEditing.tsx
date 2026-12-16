@@ -43,6 +43,12 @@ export interface ExecutionResult<TData = any, TExtensions = any> {
   items?: TData | null
 }
 
+const hasMessage = (error: unknown): error is {message: string} =>
+  typeof error === 'object' &&
+  error !== null &&
+  'message' in error &&
+  typeof error.message === 'string'
+
 const queryNode = graphql`
   query InsightsBlockEditingQuery($meetingIds: [ID!]!, $prompt: String!) {
     viewer {
@@ -57,7 +63,7 @@ export const InsightsBlockEditing = (props: NodeViewProps) => {
   const {after, before, meetingTypes, teamIds, meetingIds, hash, title, prompt} = attrs
   const atmosphere = useAtmosphere()
   const canQueryMeetings = teamIds.length > 0 && meetingTypes.length > 0 && after && before
-  const {submitting, submitMutation, onCompleted} = useMutationProps()
+  const {submitting, submitMutation, onCompleted, onError} = useMutationProps()
   // meetingIds live in the shared doc, so only send the ones this viewer's picker lists and shows checked
   const [listedMeetingIds, setListedMeetingIds] = useState<string[]>([])
   const selectedMeetingIds = canQueryMeetings
@@ -87,8 +93,11 @@ export const InsightsBlockEditing = (props: NodeViewProps) => {
     }
     const sink = {
       error: (err: unknown) => {
-        console.error(err)
-        showError((err as Error).message)
+        if (!Array.isArray(err)) console.error(err)
+        const firstError = Array.isArray(err) ? err[0] : err
+        onError({
+          message: hasMessage(firstError) ? firstError.message : 'Error generating insights'
+        })
       },
       next: (val: ExecutionResult) => {
         try {

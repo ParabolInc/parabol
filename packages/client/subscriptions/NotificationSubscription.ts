@@ -11,14 +11,15 @@ import type {
   NotificationSubscription as TNotificationSubscription
 } from '../__generated__/NotificationSubscription.graphql'
 import {acceptTeamInvitationNotificationUpdater} from '../mutations/AcceptTeamInvitationMutation'
+import {addIntegrationNotificationUpdater} from '../mutations/AddIntegrationMutation'
 import {addOrgMutationNotificationUpdater} from '../mutations/AddOrgMutation'
-import {addTeamMemberIntegrationAuthNotificationUpdater} from '../mutations/AddTeamMemberIntegrationAuthMutation'
 import {addTeamMutationNotificationUpdater} from '../mutations/AddTeamMutation'
 import {
   createTaskNotificationOnNext,
   createTaskNotificationUpdater
 } from '../mutations/CreateTaskMutation'
 import handleAddNotifications from '../mutations/handlers/handleAddNotifications'
+import putSupportThreadInViewerList from '../mutations/handlers/putSupportThreadInViewerList'
 import {
   removeOrgUsersNotificationOnNext,
   removeOrgUsersNotificationUpdater
@@ -106,8 +107,8 @@ const subscription = graphql`
       AddTeamPayload {
         ...AddTeamMutation_notification @relay(mask: false)
       }
-      AddTeamMemberIntegrationAuthPayload {
-        ...AddTeamMemberIntegrationAuthMutation_notification @relay(mask: false)
+      AddIntegrationPayload {
+        ...AddIntegrationMutation_notification @relay(mask: false)
       }
       ArchiveTimelineEventPayload {
         ...ArchiveTimelineEventMutation_notification @relay(mask: false)
@@ -198,10 +199,7 @@ const subscription = graphql`
         }
       }
       MarkWhatsNewReadPayload {
-        whatsNewEntry {
-          id
-          readAt
-        }
+        ...useMarkWhatsNewReadMutation_notification @relay(mask: false)
       }
       CreatePagePayload {
         ...useCreatePageMutation_notification @relay(mask: false)
@@ -216,55 +214,22 @@ const subscription = graphql`
         ...useExportPagesToConfluenceMutation_notification @relay(mask: false)
       }
       AddSupportThreadMemberPayload {
-        thread {
-          id
-          lastMessageAt
-          unreadCount
-          isStaffOnline
-          members {
-            userId
-            name
-            picture
-            isStaff
-          }
-        }
+        ...useAddSupportThreadMemberMutation_notification @relay(mask: false)
       }
       CreateSupportThreadPayload {
-        thread {
-          id
-          status
-          subject
-          lastMessageAt
-          unreadCount
-          isStaffOnline
-        }
+        ...useCreateSupportThreadMutation_notification @relay(mask: false)
       }
       AddSupportMessagePayload {
-        thread {
-          id
-          status
-          lastMessageAt
-          unreadCount
-          isStaffOnline
-          messages {
-            ...SupportMessageList_messages
-          }
-        }
+        ...useAddSupportMessageMutation_notification @relay(mask: false)
+      }
+      UpdateSupportMessagePayload {
+        ...useUpdateSupportMessageMutation_notification @relay(mask: false)
       }
       SetSupportThreadStatusPayload {
-        thread {
-          id
-          status
-          resolvedAt
-          lastMessageAt
-          isStaffOnline
-        }
+        ...useSetSupportThreadStatusMutation_notification @relay(mask: false)
       }
       SetSupportThreadSeenPayload {
-        thread {
-          id
-          unreadCount
-        }
+        ...useSetSupportThreadSeenMutation_notification @relay(mask: false)
       }
       SetSupportTypingPayload {
         thread {
@@ -400,11 +365,18 @@ const updatePageAccessNotificationUpdater: SharedUpdater<
   publicRecord?.setLinkedRecord(page, 'page', {pageId})
 }
 
+const putEventThreadInViewerList: SharedUpdater<
+  | NotificationSubscription$data['notificationSubscription']['CreateSupportThreadPayload']
+  | NotificationSubscription$data['notificationSubscription']['AddSupportThreadMemberPayload']
+> = (payload, {store}) => {
+  putSupportThreadInViewerList(payload.getLinkedRecord('thread'), store)
+}
+
 const updateHandlers = {
   AcceptTeamInvitationPayload: acceptTeamInvitationNotificationUpdater,
   AddNewFeaturePayload: addNewFeatureNotificationUpdater,
   AddOrgPayload: addOrgMutationNotificationUpdater,
-  AddTeamMemberIntegrationAuthPayload: addTeamMemberIntegrationAuthNotificationUpdater,
+  AddIntegrationPayload: addIntegrationNotificationUpdater,
   AddTeamPayload: addTeamMutationNotificationUpdater,
   AddedNotification: addedNotificationUpdater,
   ArchivePagePayload: archivePageNotificationUpdater,
@@ -418,7 +390,9 @@ const updateHandlers = {
   RemoveOrgUsersPayload: removeOrgUsersNotificationUpdater,
   RemoveTeamMemberPayload: removeTeamMemberNotificationUpdater,
   StripeFailPaymentPayload: stripeFailPaymentNotificationUpdater,
-  ArchiveTimelineEventPayload: archiveTimelineEventNotificationUpdater
+  ArchiveTimelineEventPayload: archiveTimelineEventNotificationUpdater,
+  CreateSupportThreadPayload: putEventThreadInViewerList,
+  AddSupportThreadMemberPayload: putEventThreadInViewerList
 } as const
 
 const onNextHandlers = {

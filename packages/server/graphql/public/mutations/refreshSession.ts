@@ -1,7 +1,7 @@
 import {GraphQLError} from 'graphql'
 import AuthToken from '../../../database/types/AuthToken'
 import {setAuthCookie} from '../../../utils/authCookie'
-import {blacklistJWTSession} from '../../../utils/blacklistJWT'
+import {refreshJWTSession} from '../../../utils/blacklistJWT'
 import {MutationResolvers} from '../resolverTypes'
 
 const refreshSession: MutationResolvers['refreshSession'] = async (_source, {}, context) => {
@@ -26,13 +26,20 @@ const refreshSession: MutationResolvers['refreshSession'] = async (_source, {}, 
     rol === user.rol && new Set(tms).symmetricDifference(new Set(tokenTeamIds)).size === 0
   if (isCurrent) return true
 
+  const nextAuthToken = new AuthToken({sub, rol: user.rol, tms})
   if (jti) {
     const hasLostAccess = rol !== user.rol || tokenTeamIds.some((teamId) => !tms.includes(teamId))
-    await blacklistJWTSession(jti, {refreshedAt: hasLostAccess ? undefined : Date.now()})
+    const refreshedJti = await refreshJWTSession(jti, nextAuthToken.jti, {
+      refreshedAt: hasLostAccess ? undefined : Date.now()
+    })
+    if (!refreshedJti) {
+      throw new GraphQLError('Not signed in', {extensions: {code: 'UNAUTHENTICATED'}})
+    }
+    nextAuthToken.jti = refreshedJti
   }
 
-  context.authToken = new AuthToken({sub, rol: user.rol, tms})
-  setAuthCookie(context, context.authToken!)
+  context.authToken = nextAuthToken
+  setAuthCookie(context, nextAuthToken)
   return true
 }
 

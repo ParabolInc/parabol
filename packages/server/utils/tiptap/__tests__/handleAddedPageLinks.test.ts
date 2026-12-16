@@ -3,6 +3,7 @@ import {createPageLinkElement} from '../../../../client/shared/tiptap/createPage
 import type {PageLinkBlockAttrs} from '../../../../client/shared/tiptap/extensions/PageLinkBlockBase'
 import {NEW_PAGE_SENTINEL_CODE} from '../constants'
 import {handleAddedPageLinks} from '../handleAddedPageLinks'
+import {asServer, asUser} from './yjsMentionFixtures'
 
 const mockBacklinks: [fromPageId: number, toPageId: number][] = []
 const mockOwnerByPageId = new Map<number, string>()
@@ -60,8 +61,6 @@ const NEW_PAGE_ID = 40
 const CHILD_PAGE_ID = 50
 const EDITOR_ID = 'user-editor'
 
-const asUser = (userId: string) => ({source: 'connection', connection: {context: {userId}}})
-const asServer = () => ({source: 'local', context: {}})
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 const makePage = () => {

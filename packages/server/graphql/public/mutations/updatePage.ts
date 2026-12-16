@@ -51,6 +51,7 @@ const updatePage: MutationResolvers['updatePage'] = async (
     .get('pageAccessByPageIdUserId')
     .load({pageId: dbPageId, userId: viewerId})
   dataLoader.get('pageAccessByPageIdUserId').clearAll()
+  dataLoader.get('pageRolesByPageIdUserId').clearAll()
   if (!isReorder) {
     if (page.isMeetingTOC) {
       throw new GraphQLError('Meeting Summaries pages cannot be moved', {

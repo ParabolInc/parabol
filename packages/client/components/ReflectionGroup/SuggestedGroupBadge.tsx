@@ -2,6 +2,7 @@ import {motion} from 'motion/react'
 import type {MouseEvent} from 'react'
 import {AddToPhotos as AddToPhotosIcon} from '~/ui/icons'
 import {cn} from '../../ui/cn'
+import getMergePreviewColor from './getMergePreviewColor'
 
 /** idle: the card belongs to a suggestion. match/source: that suggestion is being hovered */
 export type SuggestedGroupBadgeState = 'idle' | 'match' | 'source'
@@ -16,6 +17,8 @@ interface Props {
   onHoverGroup?: () => void
   /** Pointer left the Group button, so the matches go back to their plain highlight */
   onLeaveGroup?: () => void
+  /** Accept all is hovered: the group this one joins, shown in that group's color */
+  mergeNumber?: number | null
 }
 
 // Wide enough to hold the icon, narrow enough that the arc clears the card's first line of text
@@ -45,7 +48,7 @@ const PILL_RADII = {
  * read as one affordance rather than two badges swapping.
  */
 const SuggestedGroupBadge = (props: Props) => {
-  const {state, isGroupMatchArmed, onGroup, onHoverGroup, onLeaveGroup} = props
+  const {state, isGroupMatchArmed, onGroup, onHoverGroup, onLeaveGroup, mergeNumber} = props
   const isIdle = state === 'idle'
   const isSource = state === 'source'
   const radii = isIdle ? IDLE_RADII : PILL_RADII
@@ -94,7 +97,12 @@ const SuggestedGroupBadge = (props: Props) => {
         isIdle
           ? 'top-0 right-0 size-5 items-start justify-end bg-grape-500 p-0.5 dark:bg-grape-600/60'
           : '-top-2 right-2 items-center justify-center whitespace-nowrap px-2 py-0.5 text-xs leading-4 shadow',
-        !isIdle && (isGroupMatchArmed ? 'bg-grape-700 dark:bg-grape-500' : 'bg-grape-600'),
+        !isIdle &&
+          (mergeNumber
+            ? getMergePreviewColor(mergeNumber).badge
+            : isGroupMatchArmed
+              ? 'bg-grape-700 dark:bg-grape-500'
+              : 'bg-grape-600'),
         // Darkening on hover reads as "pressed" on a light board but as fading into the surface on
         // a dark one, where lifting to grape-500 (the Suggest Groups fill) is the legible direction
         isSource && 'hover:bg-grape-700 dark:hover:bg-grape-500',
@@ -104,8 +112,15 @@ const SuggestedGroupBadge = (props: Props) => {
         !isSource && 'pointer-events-none pointer-coarse:pointer-events-auto'
       )}
     >
-      <motion.span layout='position' className='flex items-center'>
-        {isSource ? 'Group ✨' : <AddToPhotosIcon className='size-3' />}
+      <motion.span layout='position' className='flex items-center gap-0.5'>
+        {isSource ? (
+          'Group ✨'
+        ) : (
+          <>
+            <AddToPhotosIcon className='size-3' />
+            {mergeNumber}
+          </>
+        )}
       </motion.span>
     </motion.button>
   )

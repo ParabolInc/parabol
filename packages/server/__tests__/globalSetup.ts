@@ -9,6 +9,7 @@ async function setup() {
   await sql`
     TRUNCATE TABLE "PasswordResetRequest";
     TRUNCATE TABLE "FailedAuthRequest";
+    DELETE FROM "WhatsNewEntry";
     ALTER TABLE "NewMeeting" DISABLE TRIGGER "check_meeting_overlap";
   `.execute(pg)
 }

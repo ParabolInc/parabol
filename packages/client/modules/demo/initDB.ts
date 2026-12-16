@@ -1,8 +1,8 @@
-import type {SlackNotificationEventEnum} from '~/__generated__/SlackNotificationList_viewer.graphql'
 import {githubIntegrationMeta} from '../../integrations/github/shared/githubIntegrationMeta'
 import {gitlabIntegrationMeta} from '../../integrations/gitlab/shared/gitlabIntegrationMeta'
 import JiraProjectId from '../../integrations/jira/shared/JiraProjectId'
 import {jiraIntegrationMeta} from '../../integrations/jira/shared/jiraIntegrationMeta'
+import {slackIntegrationMeta} from '../../integrations/slack/shared/slackIntegrationMeta'
 import IntegrationRepoId from '../../shared/gqlIds/IntegrationRepoId'
 import IntegrationServiceId from '../../shared/gqlIds/IntegrationServiceId'
 import type {IntegrationMeta} from '../../shared/integrations/IntegrationMeta'
@@ -166,32 +166,6 @@ const makeDemoIntegrationService = (
   repos
 })
 
-const initSlackNotification = (userId: string) => ({
-  __typename: 'SlackNotification',
-  id: 'demoSlackNotification',
-  event: 'MEETING_STAGE_TIME_LIMIT_START' as SlackNotificationEventEnum,
-  eventType: 'team',
-  channelId: 'demoChannelId',
-  userId,
-  teamId: demoTeamId
-})
-
-const initSlackAuth = (userId: string) => ({
-  __typename: 'SlackAuth',
-  isActive: true,
-  botUserId: 'demoSlackBotId',
-  botAccessToken: 'demoToken',
-  defaultTeamChannelId: 'demoChannelId',
-  teamId: demoTeamId,
-  userId,
-  slackTeamId: 'demoSlackTeamId',
-  slackTeamName: 'demoTeam',
-  slackUserId: 'demoUserId',
-  slackUserName: 'Demo Slack User',
-  id: 'demoSlackUser',
-  notifications: [initSlackNotification(userId)]
-})
-
 class DemoGitLabCloudProvider {
   id = 'demoGitLabCloudProvider'
 
@@ -207,35 +181,6 @@ class DemoGitLabCloudProvider {
 }
 
 const demoGitLabCloudProvider = new DemoGitLabCloudProvider()
-
-class DemoMattermostProvider {
-  id = 'demoMattermostProvider'
-
-  teamId = demoTeamId
-  createdAt = new Date().toJSON()
-  updatedAt = new Date().toJSON()
-  service = 'gitlab'
-  authStrategy = 'webhook'
-  scope = 'team'
-  isActive = true
-  webhookUrl = ExternalLinks.INTEGRATIONS_MATTERMOST
-}
-
-class DemoMsTeamsProvider {
-  id = 'demoMsTeamsProvider'
-
-  teamId = demoTeamId
-  createdAt = new Date().toJSON()
-  updatedAt = new Date().toJSON()
-  service = 'msTeams'
-  authStrategy = 'webhook'
-  scope = 'team'
-  isActive = true
-  webhookUrl = ExternalLinks.INTEGRATIONS_MSTEAMS
-}
-
-const demoMattermostProvider = new DemoMattermostProvider()
-const demoMsTeamsProvider = new DemoMsTeamsProvider()
 
 const initDemoTeamMember = (
   {id: userId, preferredName, picture}: {id: string; preferredName: string; picture: string},
@@ -260,7 +205,13 @@ const initDemoTeamMember = (
       ]),
       makeDemoIntegrationService(userId, 'GitLabIntegrationService', gitlabIntegrationMeta, [
         makeRepoIntegrationGitLab(GitLabDemoKey)
-      ])
+      ]),
+      {
+        ...makeDemoIntegrationService(userId, 'SlackIntegrationService', slackIntegrationMeta, []),
+        // Relay reads a fragment on an interface only from a record that says it implements it
+        __isNotifierIntegrationService: 'SlackIntegrationService',
+        notificationEvents: ['MEETING_STAGE_TIME_LIMIT_START']
+      }
     ],
     integrations: {
       id: 'demoTeamIntegrations',
@@ -304,34 +255,7 @@ const initDemoTeamMember = (
         },
         cloudProvider: null,
         sharedProviders: []
-      },
-      mattermost: {
-        id: 'demoMattermostIntegration',
-        auth: {
-          id: 'demoMattermostAuth',
-          teamId: demoTeamId,
-          createdAt: new Date().toJSON(),
-          updatedAt: new Date().toJSON(),
-          providerId: 'demoMattermostProvider',
-          service: 'mattermost',
-          isActive: true,
-          provider: demoMattermostProvider
-        },
-        isActive: false,
-        sharedProviders: [],
-        teamNotificationSettings: null
-      },
-      msTeams: {
-        id: 'demoMsTeamsIntegration',
-        auth: {
-          id: 'demoMsTeamsAuth',
-          isActive: true,
-          provider: demoMsTeamsProvider
-        },
-        isActive: false,
-        teamNotificationSettings: null
-      },
-      slack: initSlackAuth(userId)
+      }
     },
     prevUsedRepoIntegrations: {
       hasMore: false,

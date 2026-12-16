@@ -1,7 +1,7 @@
 """
 A timeline event for a completed check-in (action) meeting
 """
-type TimelineEventCompletedActionMeeting implements TimelineEvent {
+type TimelineEventCompletedActionMeeting implements TimelineEvent & HistoryItem {
   "Unique identifier"
   id: ID!
 

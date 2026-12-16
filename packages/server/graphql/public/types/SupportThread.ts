@@ -1,5 +1,6 @@
 import {isNotNull} from 'parabol-client/utils/predicates'
 import type {SupportThread as SupportThreadDB} from '../../../postgres/types'
+import countUnreadSupportMessages from '../../../support/countUnreadSupportMessages'
 import getIsSupportStaffOnline from '../../../support/getIsSupportStaffOnline'
 import getSupportAuthor from '../../../support/getSupportAuthor'
 import getSupportThreadMember from '../../../support/getSupportThreadMember'
@@ -38,10 +39,7 @@ const SupportThread: SupportThreadResolvers = {
       dataLoader.get('publicSupportMessagesByThreadId').load(id)
     ])
     if (!member) return 0
-    const {lastSeenAt} = member
-    return messages.filter(
-      ({createdBy, createdAt}) => createdBy !== viewerId && (!lastSeenAt || createdAt > lastSeenAt)
-    ).length
+    return countUnreadSupportMessages(messages, viewerId, member.lastSeenAt)
   },
   typingAuthors: ({id}, _args, {authToken, dataLoader}) =>
     getSupportTypingAuthors(id, authToken, dataLoader),

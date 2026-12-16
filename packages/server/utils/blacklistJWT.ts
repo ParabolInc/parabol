@@ -1,7 +1,11 @@
 import {SubscriptionChannel, Threshold} from 'parabol-client/types/constEnums'
 import getKysely from '../postgres/getKysely'
 import {toEpochSeconds} from './epochTime'
-import {getBlacklistJWTKey, getBlacklistJWTSessionKey} from './getBlacklistJWTKey'
+import {
+  getBlacklistJWTKey,
+  getBlacklistJWTSessionKey,
+  getLinkedJWTSessionsKey
+} from './getBlacklistJWTKey'
 import getRedis from './getRedis'
 import publish from './publish'
 import {revalidateYjsConnections} from './tiptap/revalidateYjsConnections'
@@ -53,13 +57,67 @@ export const blacklistJWT = (userId: string, iat: number, mutatorId?: string) =>
 export const blacklistEveryJWT = (userId: string) =>
   endSessions(userId, toEpochSeconds(new Date()) + 1, {minStepPastStored: 1})
 
-// blacklist a single session by jti. A refresh that took nothing away records when it happened, so sockets opened before it keep working
+const parseRefreshedJti = (sessionRecord: string | null) => {
+  const [recordKind, ...recordFields] = sessionRecord?.split(':') ?? []
+  if (recordKind === 'refreshed') return recordFields[1]
+  if (recordKind === 'replaced') return recordFields[0]
+  return undefined
+}
+
+const END_SESSION_SCRIPT = `
+local record = redis.call('GET', KEYS[1])
+redis.call('SET', KEYS[1], 1, 'EX', ARGV[1])
+return record`
+
+// blacklist a session by jti, along with every session refreshed from it or linked to it
 // getFreshTokenIfNeeded renews a token under the same jti, so a copy of it can expire up to a full lifespan from now
-export const blacklistJWTSession = async (
+export const blacklistJWTSession = async (jti: string) => {
+  const redis = getRedis()
+  const endedJtis = new Set<string>()
+  const pendingJtis = [jti]
+  while (pendingJtis.length > 0) {
+    const endingJti = pendingJtis.pop()
+    if (!endingJti || endedJtis.has(endingJti)) continue
+    endedJtis.add(endingJti)
+    const sessionRecord = (await redis.eval(
+      END_SESSION_SCRIPT,
+      1,
+      getBlacklistJWTSessionKey(endingJti),
+      RECORD_LIFESPAN_SECONDS
+    )) as string | null
+    const linkedJtis = await redis.smembers(getLinkedJWTSessionsKey(endingJti))
+    const refreshedJti = parseRefreshedJti(sessionRecord)
+    pendingJtis.push(...linkedJtis, ...(refreshedJti ? [refreshedJti] : []))
+  }
+}
+
+const addLinkedJWTSession = (jti: string, linkedJti: string) => {
+  const key = getLinkedJWTSessionsKey(jti)
+  return getRedis().multi().sadd(key, linkedJti).expire(key, RECORD_LIFESPAN_SECONDS).exec()
+}
+
+// signing out of either session also ends the other. Returns false once the first one has signed out
+export const linkJWTSessions = async (jti: string, nextJti: string) => {
+  await Promise.all([addLinkedJWTSession(jti, nextJti), addLinkedJWTSession(nextJti, jti)])
+  const sessionRecord = await getRedis().get(getBlacklistJWTSessionKey(jti))
+  return sessionRecord !== '1'
+}
+
+export const getRefreshedJWTSession = async (jti: string) =>
+  parseRefreshedJti(await getRedis().get(getBlacklistJWTSessionKey(jti)))
+
+// a session is refreshed once: every refresh of it gets the jti the first one chose, or none once it has been signed out.
+// a refresh that took nothing away records when it happened, so sockets opened before it keep working
+export const refreshJWTSession = async (
   jti: string,
-  {refreshedAt}: {refreshedAt?: number} = {}
+  nextJti: string,
+  {refreshedAt}: {refreshedAt?: number}
 ) => {
   const key = getBlacklistJWTSessionKey(jti)
   const redis = getRedis()
-  await redis.set(key, refreshedAt ? `refreshed:${refreshedAt}` : 1, 'EX', RECORD_LIFESPAN_SECONDS)
+  const sessionRecord = refreshedAt ? `refreshed:${refreshedAt}:${nextJti}` : `replaced:${nextJti}`
+  const isFirstRefresh = await redis.set(key, sessionRecord, 'EX', RECORD_LIFESPAN_SECONDS, 'NX')
+  if (!isFirstRefresh) return parseRefreshedJti(await redis.get(key))
+  await addLinkedJWTSession(nextJti, jti)
+  return nextJti
 }

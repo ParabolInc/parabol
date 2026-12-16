@@ -1,4 +1,4 @@
-type NotifyResponseReplied implements Notification {
+type NotifyResponseReplied implements Notification & HistoryItem {
   """
   A shortid for the notification
   """

@@ -20,6 +20,7 @@ import {
 import {getEmbeddingsTableName} from '../../../../embedder/getEmbeddingsTableName'
 import {numberVectorToString} from '../../../../embedder/indexing/numberVectorToString'
 import type MeetingTemplate from '../../../database/types/MeetingTemplate'
+import {isNotifierService} from '../../../integrations/platform/notifierRegistry'
 import getUnreadNotificationCount from '../../../notifications/getUnreadNotificationCount'
 import {validateOAuthAuthorizationRequest} from '../../../oauth2/validateOAuthAuthorizationRequest'
 import getKysely from '../../../postgres/getKysely'
@@ -31,8 +32,8 @@ import {
   selectPersonalAccessToken,
   selectTasks
 } from '../../../postgres/select'
-import type {Oauthscopeenum} from '../../../postgres/types/pg'
-import getSupportThreadMember from '../../../support/getSupportThreadMember'
+import type {Integrationproviderserviceenum, Oauthscopeenum} from '../../../postgres/types/pg'
+import getViewerSupportThreads from '../../../support/getViewerSupportThreads'
 import SupportThreadId from '../../../support/SupportThreadId'
 import {getUserId, isSuperUser, isTeamMember} from '../../../utils/authorization'
 import type {FeatureFlagName} from '../../../utils/featureFlags'
@@ -43,7 +44,6 @@ import getUserDetail from '../../../utils/getUserDetail'
 import {getUserSocketCount} from '../../../utils/getUserSocketCount'
 import isDomainJoinRequestExpired from '../../../utils/isDomainJoinRequestExpired'
 import logError from '../../../utils/logError'
-import standardError from '../../../utils/standardError'
 import getWhatsNewForUser from '../../../whatsNew/getWhatsNewForUser'
 import errorFilter from '../../errorFilter'
 import type {DataLoaderWorker} from '../../graphql'
@@ -53,6 +53,10 @@ import {getUserQueryJobData, publishToEmbedder} from '../../mutations/helpers/pu
 import connectionFromTasks from '../../queries/helpers/connectionFromTasks'
 import connectionFromTemplateArray from '../../queries/helpers/connectionFromTemplateArray'
 import {aiPrompts} from '../fields/aiPrompts'
+import {history} from '../fields/history'
+import {historyPages} from '../fields/historyPages'
+import {historyTeams} from '../fields/historyTeams'
+import {historyTimelineEvent} from '../fields/historyTimelineEvent'
 import {invoices} from '../fields/invoices'
 import {notificationList} from '../fields/notificationList'
 import {pageInsights} from '../fields/pageInsights'
@@ -89,6 +93,26 @@ const filterGrantedOrgIds = async (orgIds: string[], resourceGrants?: ResourceGr
   const isOrgGranted = await Promise.all(orgIds.map((orgId) => resourceGrants.hasOrg(orgId)))
   return orgIds.filter((_, idx) => isOrgGranted[idx])
 }
+
+// A chat tool that connects by webhook has no provider until a team sets one up for itself
+const WEBHOOK_SERVICES = [
+  'mattermost',
+  'msTeams'
+] as const satisfies Integrationproviderserviceenum[]
+type LoginService = Exclude<Integrationproviderserviceenum, (typeof WEBHOOK_SERVICES)[number]>
+const LOGIN_SERVICES = Object.keys({
+  azureDevOps: true,
+  clickup: true,
+  gcal: true,
+  github: true,
+  gitlab: true,
+  gmeet: true,
+  jira: true,
+  jiraServer: true,
+  linear: true,
+  slack: true,
+  zoom: true
+} satisfies Record<LoginService, true>) as LoginService[]
 
 const User: ReqResolvers<'User'> = {
   organization: async (_source, {orgId}, {dataLoader}) => {
@@ -203,8 +227,17 @@ const User: ReqResolvers<'User'> = {
     }
   },
   notificationList,
-  unreadNotificationCount: (_source, _args, {authToken}) =>
-    getUnreadNotificationCount(getUserId(authToken), authToken.tms),
+  history,
+  historyPages,
+  historyTeams,
+  timelineEvent: historyTimelineEvent,
+  unreadNotificationCount: (_source, _args, {authToken, dataLoader}) =>
+    getUnreadNotificationCount(
+      getUserId(authToken),
+      authToken.tms,
+      dataLoader,
+      authToken.aud === 'action'
+    ),
   notification: (_source, {id}, {authToken}) =>
     getVisibleNotification(id, getUserId(authToken), authToken.tms),
   notifications: async (_source, {first, after, types}, {authToken}) => {
@@ -245,15 +278,9 @@ const User: ReqResolvers<'User'> = {
     const viewerId = getUserId(authToken)
     // VALIDATE
     if ((teamIds && teamIds.length > 100) || (userIds && userIds.length > 100)) {
-      const err = new Error('Task filter is too broad')
-      standardError(err, {
-        userId: viewerId,
-        tags: {
-          userIds: JSON.stringify(userIds),
-          teamIds: JSON.stringify(teamIds)
-        }
+      throw new GraphQLError('Filter tasks by at most 100 teams and 100 users', {
+        extensions: {code: 'BAD_USER_INPUT'}
       })
-      return connectionFromTasks([], 0)
     }
     // common queries
     // - give me all the tasks for a particular team (users: all, team: abc)
@@ -304,6 +331,23 @@ const User: ReqResolvers<'User'> = {
     )
   },
 
+  integrations: async ({id: userId}, _args, {dataLoader}) => {
+    const integrations = await dataLoader.get('integrationsByUserId').load(userId)
+    return integrations.filter(({service}) => !isNotifierService(service))
+  },
+  notificationSettings: ({id: userId}) => ({userId}),
+  integrationProviders: async ({id: userId}, _args, {authToken, dataLoader}) => {
+    const organizationUsers = await dataLoader.get('organizationUsersByUserId').load(userId)
+    const orgIds = organizationUsers.map(({orgId}) => orgId)
+    const providersByService = await Promise.all(
+      LOGIN_SERVICES.map((service) =>
+        dataLoader.get('sharedIntegrationProviders').load({service, orgIds, teamIds: authToken.tms})
+      )
+    )
+    return providersByService
+      .flat()
+      .filter(({authStrategy}) => authStrategy !== 'webhook' && authStrategy !== 'sharedSecret')
+  },
   isConnected: async ({id: userId, isConnected}: {isConnected?: boolean; id: string}) => {
     // isConnected is provided when the socket connects/disconnects
     if (typeof isConnected === 'boolean') return isConnected
@@ -360,21 +404,9 @@ const User: ReqResolvers<'User'> = {
 
     // VALIDATE
     if (teamIds && teamIds.length > 100) {
-      const error = new Error('Timeline filter is too broad')
-      standardError(error, {
-        userId: viewerId,
-        tags: {teamIds: JSON.stringify(teamIds)}
+      throw new GraphQLError('Filter the timeline by at most 100 teams', {
+        extensions: {code: 'BAD_USER_INPUT'}
       })
-      return {
-        error,
-        pageInfo: {
-          startCursor: after,
-          endCursor: after,
-          hasNextPage: false,
-          hasPreviousPage: false
-        },
-        edges: []
-      }
     }
     const userTeamMembers = await dataLoader.get('teamMembersByUserId').load(viewerId)
     const accessibleTeamIds = userTeamMembers.map(({teamId}) => teamId)
@@ -608,9 +640,9 @@ const User: ReqResolvers<'User'> = {
     return teams
   },
 
-  teamMember: ({id}, {teamId, userId}, {dataLoader}) => {
+  teamMember: async ({id}, {teamId, userId}, {dataLoader}) => {
     const teamMemberId = toTeamMemberId(teamId, userId || id)
-    return dataLoader.get('teamMembers').loadNonNull(teamMemberId)
+    return (await dataLoader.get('teamMembers').load(teamMemberId)) ?? null
   },
 
   tms: async ({id: userId}, _args, {authToken, dataLoader, resourceGrants}) => {
@@ -927,12 +959,11 @@ const User: ReqResolvers<'User'> = {
     const {provider, scopes} = authorization
     return {name: provider.name, scopes, redirectUri: request.redirectUri}
   },
-  supportThreads: async ({id: userId}, {status}, {authToken, dataLoader}) => {
-    const threads = await dataLoader.get('supportThreadsByUserId').load(userId)
-    const members = await Promise.all(
-      threads.map(({id}) => getSupportThreadMember(id, userId, authToken, dataLoader))
-    )
-    return threads.filter((thread, idx) => members[idx] && (!status || thread.status === status))
+  supportThreads: async (_source, {status}, {authToken, dataLoader}) => {
+    const viewerThreads = await getViewerSupportThreads(getUserId(authToken), dataLoader)
+    return viewerThreads
+      .map(({thread}) => thread)
+      .filter((thread) => !status || thread.status === status)
   },
   supportThread: async (_source, {id}, {dataLoader}) => {
     const threadId = SupportThreadId.split(id)

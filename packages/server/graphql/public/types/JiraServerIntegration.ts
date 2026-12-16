@@ -4,8 +4,6 @@ import JiraServerRestManager from '../../../integrations/jiraServer/JiraServerRe
 import toCodedIntegrationError from '../../../integrations/platform/toCodedIntegrationError'
 import type {TeamMember} from '../../../postgres/types'
 import type {IntegrationProviderJiraServer} from '../../../postgres/types/IntegrationProvider'
-import {getUserId} from '../../../utils/authorization'
-import standardError from '../../../utils/standardError'
 import type {JiraServerIntegrationResolvers} from '../resolverTypes'
 
 export type JiraServerIntegrationSource = {
@@ -57,19 +55,12 @@ const JiraServerIntegration: JiraServerIntegrationResolvers = {
     return providers
   },
 
-  issues: async ({teamId, userId}, args, {authToken, dataLoader}) => {
+  issues: async ({teamId, userId}, args, {dataLoader}) => {
     const {first, after, queryString, isJQL, projectKeyFilters} = args as IssueArgs
-    const viewerId = getUserId(authToken)
     const emptyConnection = {
       edges: [],
       pageInfo: {hasNextPage: false, hasPreviousPage: false}
     }
-    if (viewerId !== userId) {
-      const err = new Error('Cannot access another team members issues')
-      standardError(err, {tags: {teamId, userId}, userId: viewerId})
-      return emptyConnection
-    }
-
     const auth = await dataLoader
       .get('teamMemberIntegrationAuthsByServiceTeamAndUserId')
       .load({service: 'jiraServer', teamId, userId})

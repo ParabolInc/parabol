@@ -24,8 +24,8 @@ const TABLES = [
   'MeetingMember',
   'Discussion',
   'Task',
-  'TeamMemberIntegrationAuth',
-  'SlackAuth',
+  'Integration',
+  'IntegrationAssignment',
   'User',
   'MeetingTemplate',
   'RetroReflectionGroup',
@@ -283,44 +283,45 @@ const seedOrg = async () => {
     .execute()
 
   await pg
-    .insertInto('TeamMemberIntegrationAuth')
+    .insertInto('Integration')
     .values([
       {
-        teamId: APOLLO,
         userId: LEADER,
         providerId: 1,
         service: 'jira',
         isActive: true,
+        isDefault: true,
         createdAt: daysAgo(10),
         updatedAt: daysAgo(10)
       },
       {
-        teamId: APOLLO,
         userId: ALEX,
         providerId: 2,
         service: 'github',
         isActive: false,
+        isDefault: true,
         createdAt: daysAgo(10),
         updatedAt: daysAgo(2)
       }
     ])
     .execute()
-  await pg
-    .insertInto('SlackAuth')
+  // a chat tool's login is never a default: it counts on the team it was connected from
+  const blairSlack = await pg
+    .insertInto('Integration')
     .values({
-      id: 'blairSlack',
-      teamId: BOREALIS,
       userId: BLAIR,
-      botUserId: 'bot',
-      defaultTeamChannelId: 'channel',
-      slackTeamId: 'slackTeam',
-      slackTeamName: 'Slack Team',
-      slackUserId: 'slackUser',
-      slackUserName: 'blair',
+      providerId: 3,
+      service: 'slack',
       isActive: true,
+      isDefault: false,
       createdAt: daysAgo(10),
       updatedAt: daysAgo(10)
     })
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  await pg
+    .insertInto('IntegrationAssignment')
+    .values({integrationId: blairSlack.id, userId: BLAIR, service: 'slack', teamId: BOREALIS})
     .execute()
 
   await pg
@@ -848,6 +849,23 @@ describe('meetings', () => {
         })
       )
     ).toEqual([1])
+  })
+
+  test('a team met on the day a meeting ended, even one that started before the period', async () => {
+    const cygnusOnly: Partial<ReportSpec> = {
+      measures: ['TEAMS_THAT_MET'],
+      filters: [{dimension: 'TEAM', values: [CYGNUS]}]
+    }
+    const setCygnusRetroEnd = (endedAt: Date) =>
+      pg.updateTable('NewMeeting').set({endedAt}).where('id', '=', 'cygnusRetro').execute()
+    expect(valuesOf(await report(cygnusOnly))).toEqual([0])
+    await setCygnusRetroEnd(daysAgo(1))
+    try {
+      expect(valuesOf(await report(cygnusOnly))).toEqual([1])
+      expect(valuesOf(await report({...cygnusOnly, ...overDays}))).toEqual([0, 0, 0, 0, 0, 1, 0])
+    } finally {
+      await setCygnusRetroEnd(new Date(daysAgo(10).getTime() + ms('1h')))
+    }
   })
 
   test('the latest meeting of a type, or of any type, counts only meetings 2 or more people joined, whatever the period', async () => {

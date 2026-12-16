@@ -1,19 +1,14 @@
 import type {GraphQLResolveInfo} from 'graphql'
 import AuthToken from '../../../../database/types/AuthToken'
+import {blacklistJWTSession} from '../../../../utils/blacklistJWT'
 import checkBlacklistJWT from '../../../../utils/checkBlacklistJWT'
+import getRedis from '../../../../utils/getRedis'
 import type {GQLContext} from '../../../graphql'
 import refreshSession from '../refreshSession'
 
-const mockRedisValues = new Map<string, string>()
-jest.mock('../../../../utils/getRedis', () => ({
-  __esModule: true,
-  default: () => ({
-    set: async (key: string, value: string | number) => {
-      mockRedisValues.set(key, String(value))
-    },
-    mget: async (...keys: string[]) => keys.map((key) => mockRedisValues.get(key) ?? null)
-  })
-}))
+afterAll(async () => {
+  await getRedis().quit()
+})
 
 const userId = 'refreshSessionUser'
 const info = {} as GraphQLResolveInfo
@@ -66,4 +61,44 @@ test('a token whose role the viewer lost is revoked and replaced', async () => {
   expect(await checkBlacklistJWT(authToken, true)).toBe(true)
   expect(nextAuthToken!.rol).toBeNull()
   expect(setCookie).toHaveBeenCalled()
+})
+
+test('refreshes of one session that run at once make one session', async () => {
+  const authToken = new AuthToken({sub: userId, tms: ['team1']})
+  const [firstRefresh, secondRefresh] = await Promise.all([
+    refresh(authToken, ['team1', 'team2']),
+    refresh(authToken, ['team1', 'team2'])
+  ])
+  expect(firstRefresh.nextAuthToken!.jti).not.toBe(authToken.jti)
+  expect(secondRefresh.nextAuthToken!.jti).toBe(firstRefresh.nextAuthToken!.jti)
+})
+
+test('a refresh that runs after its session signed out makes none', async () => {
+  const authToken = new AuthToken({sub: userId, tms: ['team1']})
+  await blacklistJWTSession(authToken.jti)
+  await expect(refresh(authToken, ['team1', 'team2'])).rejects.toMatchObject({
+    extensions: {code: 'UNAUTHENTICATED'}
+  })
+  expect(await checkBlacklistJWT(authToken, true)).toBe(true)
+})
+
+test.each([
+  {teamChange: 'gained', teamIds: ['team1', 'team2']},
+  {teamChange: 'lost', teamIds: []}
+])(
+  'signing out a session also ends the session it was refreshed into after it $teamChange a team',
+  async ({teamIds}) => {
+    const authToken = new AuthToken({sub: userId, tms: ['team1']})
+    const {nextAuthToken} = await refresh(authToken, teamIds)
+    await blacklistJWTSession(authToken.jti)
+    expect(await checkBlacklistJWT(nextAuthToken!)).toBe(true)
+  }
+)
+
+test('signing out the session a refresh made also ends the session it was refreshed from', async () => {
+  const authToken = new AuthToken({sub: userId, tms: ['team1']})
+  const {nextAuthToken} = await refresh(authToken, ['team1', 'team2'])
+  expect(await checkBlacklistJWT(authToken, true)).toBe(false)
+  await blacklistJWTSession(nextAuthToken!.jti)
+  expect(await checkBlacklistJWT(authToken, true)).toBe(true)
 })

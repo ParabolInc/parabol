@@ -1,18 +1,4 @@
-import {sendIntranet, sendPublic, signUp} from './common'
-
-const applyFlag = (flagName: string, orgIds: string[]) =>
-  sendIntranet({
-    query: `
-      mutation ApplyFlag($flagName: String!, $orgIds: [ID!]) {
-        applyFeatureFlag(flagName: $flagName, subjects: {orgIds: $orgIds}) {
-          organizations {
-            id
-          }
-        }
-      }
-    `,
-    variables: {flagName, orgIds}
-  })
+import {applyOrganizationFeatureFlag, sendPublic, signUp} from './common'
 
 const getFlags = (featureName: string, cookie: string) =>
   sendPublic({
@@ -29,13 +15,13 @@ const getFlags = (featureName: string, cookie: string) =>
     cookie
   })
 
-test.each(['Activities', 'Notifications'])(
+test.each(['Activities', 'Notifications', 'SupportRollout'])(
   'an organization granted %s has it, and other organizations do not',
   async (flagName) => {
     const flaggedAccount = await signUp()
     const unflaggedAccount = await signUp()
 
-    const applyResponse = await applyFlag(flagName, [flaggedAccount.orgId])
+    const applyResponse = await applyOrganizationFeatureFlag(flagName, [flaggedAccount.orgId])
 
     expect(applyResponse).toEqual({
       data: {applyFeatureFlag: {organizations: [{id: flaggedAccount.orgId}]}}

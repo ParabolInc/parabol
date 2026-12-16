@@ -1,4 +1,5 @@
 import {isBrowserTooOld} from './browserSupport'
+import GraphQLServerError from './relay/GraphQLServerError'
 
 export const isNetworkError = ({name}: Error) => {
   return name === 'ChunkLoadError' || name === 'AbortError'
@@ -43,8 +44,17 @@ export const isNotSignedInError = ({message}: Error) => {
   return message.includes('Not signed in')
 }
 
+// the server already logged the refusal, and waiting is all it takes
+export const isRateLimitedError = (error: Error) => {
+  return error instanceof GraphQLServerError && error.code === 'TOO_MANY_REQUESTS'
+}
+
 export const isIgnoredError = (error: Error) => {
   return (
-    isBrowserTooOld || isNetworkError(error) || isExtensionError(error) || isNotSignedInError(error)
+    isBrowserTooOld ||
+    isNetworkError(error) ||
+    isExtensionError(error) ||
+    isNotSignedInError(error) ||
+    isRateLimitedError(error)
   )
 }

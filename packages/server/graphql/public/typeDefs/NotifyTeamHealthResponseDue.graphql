@@ -1,7 +1,7 @@
 """
 A reminder that a Team Health cycle the viewer has not finished responding to is about to close
 """
-type NotifyTeamHealthResponseDue implements Notification {
+type NotifyTeamHealthResponseDue implements Notification & HistoryItem {
   """
   A shortid for the notification
   """

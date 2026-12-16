@@ -32,7 +32,9 @@ graphql`
       }
     }
     timelineEvent {
+      teamId
       ...TimelineEventTeamPromptComplete_timelineEvent @relay(mask: false) @alias
+      ...HistoryMeetingRow_timelineEvent @relay(mask: false)
     }
   }
 `

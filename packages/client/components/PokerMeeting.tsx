@@ -1,5 +1,5 @@
 import graphql from 'babel-plugin-relay/macro'
-import {type ReactElement, Suspense} from 'react'
+import {type ReactElement, Suspense, useEffect} from 'react'
 import {useFragment} from 'react-relay'
 import type {
   NewMeetingPhaseTypeEnum,
@@ -19,7 +19,7 @@ interface Props {
   meeting: PokerMeeting_meeting$key
 }
 
-const phaseLookup: Partial<Record<NewMeetingPhaseTypeEnum, LazyPreloadedComponent>> = {
+export const phaseLookup: Partial<Record<NewMeetingPhaseTypeEnum, LazyPreloadedComponent>> = {
   checkin: lazyPreload(
     () => import(/* webpackChunkName: 'NewMeetingCheckIn' */ './NewMeetingCheckIn')
   ),
@@ -68,6 +68,11 @@ const PokerMeeting = (props: Props) => {
   )
   const {toggleSidebar, handleGotoNext, gotoStageId, safeRoute, handleMenuClick} =
     useMeeting(meeting)
+  // a phase whose code hasn't loaded blanks the meeting the first time it shows, so load them all
+  // once the meeting is up
+  useEffect(() => {
+    Object.values(phaseLookup).forEach((lazy) => lazy.preload())
+  }, [])
   const {showSidebar, localPhase} = meeting
 
   if (!safeRoute) return null

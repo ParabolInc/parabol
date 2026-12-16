@@ -1,10 +1,8 @@
 import {GraphQLError} from 'graphql'
 import {SubscriptionChannel, Threshold} from 'parabol-client/types/constEnums'
 import toTeamMemberId from 'parabol-client/utils/relay/toTeamMemberId'
-import AuthToken from '../../../database/types/AuthToken'
 import generateUID from '../../../generateUID'
 import removeSuggestedAction from '../../../safeMutations/removeSuggestedAction'
-import {setAuthCookie} from '../../../utils/authCookie'
 import {getUserId, isUserInOrg} from '../../../utils/authorization'
 import publish from '../../../utils/publish'
 import addTeamValidation from '../../mutations/helpers/addTeamValidation'
@@ -12,6 +10,7 @@ import createTeamAndLeader from '../../mutations/helpers/createTeamAndLeader'
 import {assertInviteeCount, inviteToNewTeam} from '../../mutations/helpers/inviteToTeamHelper'
 import {getFeatureTier} from '../../types/helpers/getFeatureTier'
 import {MutationResolvers} from '../resolverTypes'
+import addTeamToAuthToken from './helpers/addTeamToAuthToken'
 
 const addTeam: MutationResolvers['addTeam'] = async (_source, args, context) => {
   const {authToken, dataLoader, socketId: mutatorId} = context
@@ -56,26 +55,7 @@ const addTeam: MutationResolvers['addTeam'] = async (_source, args, context) => 
   // RESOLUTION
   const teamId = generateUID()
   await createTeamAndLeader(viewer, {id: teamId, isOnboardTeam: false, ...newTeam}, dataLoader)
-
-  const {tms} = authToken
-  // MUTATIVE
-  tms.push(teamId)
-  const nextAuthToken = new AuthToken({
-    tms,
-    sub: viewerId,
-    rol: authToken.rol,
-    exp: authToken.exp,
-    act: authToken.act,
-    aud: authToken.aud,
-    scope: authToken.scope
-  })
-  context.authToken = nextAuthToken
-  if (context.request) {
-    setAuthCookie(context, nextAuthToken)
-  }
-  publish(SubscriptionChannel.NOTIFICATION, viewerId, 'AuthTokenPayload', {
-    tms
-  })
+  await addTeamToAuthToken(context, teamId)
 
   const teamMemberId = toTeamMemberId(teamId, viewerId)
   const removedSuggestedActionId = await removeSuggestedAction(viewerId, 'createNewTeam')

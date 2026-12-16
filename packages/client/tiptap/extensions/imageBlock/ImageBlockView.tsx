@@ -32,9 +32,16 @@ export const ImageBlockView = (props: NodeViewProps) => {
   const {editor, getPos, node, updateAttributes, selected} = props
   const imageWrapperRef = useRef<HTMLDivElement>(null)
   const {attrs} = node
-  const {src, align, height, width, isFullWidth} = attrs as ImageBlockAttrs
+  const {src, align, height, width, isFullWidth: wasSavedFullWidth} = attrs as ImageBlockAttrs
+  const {compact, isInComposer} = editor.storage.imageBlock
+  const isFullWidth = wasSavedFullWidth && !compact
+  const isFixedSize = !isFullWidth && !compact
   const alignClass =
-    align === 'left' ? 'justify-start' : align === 'right' ? 'justify-end' : 'justify-center'
+    compact || align === 'left'
+      ? 'justify-start'
+      : align === 'right'
+        ? 'justify-end'
+        : 'justify-center'
   const {scopeKey, assetScope} = editor.extensionStorage.fileUpload
   const {isPending, embedError, isSignInRequired, isBlocked} = useEmbedNewUserAsset(
     src,
@@ -57,7 +64,7 @@ export const ImageBlockView = (props: NodeViewProps) => {
       return
     }
     const pos = getPos()
-    if (!pos) return
+    if (pos === undefined) return
     editor.chain().focus().setNodeSelection(pos).run()
   }, [getPos, editor, openLightbox])
 
@@ -96,7 +103,7 @@ export const ImageBlockView = (props: NodeViewProps) => {
   if (notice) {
     return (
       <NodeViewWrapper>
-        <div className={cn('flex', alignClass)}>
+        <div className={cn('flex', alignClass, compact && 'mb-1')}>
           <ImageBlockPlaceholder
             src={src}
             onClick={onClick}
@@ -125,7 +132,7 @@ export const ImageBlockView = (props: NodeViewProps) => {
 
   return (
     <NodeViewWrapper>
-      <div className={cn('flex', alignClass)}>
+      <div className={cn('flex', alignClass, compact && 'mb-1')}>
         <div
           contentEditable={false}
           ref={imageWrapperRef}
@@ -136,19 +143,21 @@ export const ImageBlockView = (props: NodeViewProps) => {
             data-uploading={isPending ? '' : undefined}
             className={cn(
               'block data-uploading:animate-shimmer data-uploading:[mask:linear-gradient(-60deg,#000_30%,#0005,#000_70%)_right/350%_100%]',
-              !editor.isEditable && 'cursor-zoom-in'
+              !editor.isEditable && 'cursor-zoom-in',
+              compact && 'ring-1 ring-hairline',
+              compact && (editor.isEditable || isInComposer ? 'max-h-[140px]' : 'max-h-[240px]')
             )}
             src={src}
             alt=''
             onClick={onClick}
             onDoubleClick={editor.isEditable ? openLightbox : undefined}
-            style={{maxHeight: isFullWidth ? undefined : maxHeight}}
-            width={isFullWidth ? '100%' : width}
-            height={isFullWidth ? undefined : height}
+            style={{maxHeight: isFixedSize ? maxHeight : undefined}}
+            width={isFullWidth ? '100%' : isFixedSize ? width : undefined}
+            height={isFixedSize ? height : undefined}
             onLoad={(e) => {
               const img = e.target as HTMLImageElement
               aspectRatioRef.current = img.width / img.height
-              if (img.width !== width && !isFullWidth) {
+              if (img.width !== width && isFixedSize) {
                 // on initial load, once we grab the h/w/ar, remove the maxH constraint
                 setMaxHeight(undefined)
                 updateAttributes({width: img.width, height: img.height})
@@ -172,7 +181,10 @@ export const ImageBlockView = (props: NodeViewProps) => {
           )}
           {editor.isEditable && (
             <>
-              {!isFullWidth && (
+              {compact && selected && (
+                <div className='-inset-0.5 pointer-events-none absolute rounded-lg border-2 border-accent' />
+              )}
+              {isFixedSize && (
                 <>
                   <BlockResizer className='left-0' onPointerDown={onPointerDownLeft} />
                   <BlockResizer className='right-0' onPointerDown={onPointerDownRight} />
@@ -180,6 +192,7 @@ export const ImageBlockView = (props: NodeViewProps) => {
               )}
               <ImageBlockBubbleMenu
                 editor={editor}
+                isCompact={compact}
                 align={align}
                 updateAttributes={updateAttributes}
                 width={width}

@@ -8,12 +8,13 @@ import pageDropTargetQuery, {
   type PageDropTargetQuery
 } from '../../__generated__/PageDropTargetQuery.graphql'
 import useAtmosphere from '../../hooks/useAtmosphere'
-import {getStrongestRole} from '../../hooks/usePageViewerAccess'
 import {hasMinPageRole} from '../../shared/hasMinPageRole'
 import {getBlockDropRefusal} from '../../tiptap/blockMove/getBlockDropRefusal'
 import {getPageSlug} from '../../tiptap/getPageSlug'
 import {Menu} from '../../ui/Menu/Menu'
 import {MenuItem} from '../../ui/Menu/MenuItem'
+import getStrongestRole from '../../utils/getStrongestRole'
+import getVisibleBreadcrumbAncestors from './getVisibleBreadcrumbAncestors'
 import {PageDropTarget} from './PageDropTarget'
 import {PageNoAccessLock} from './PageNoAccessLock'
 
@@ -86,18 +87,7 @@ export const PageBreadCrumbs = (props: Props) => {
   const {ancestors, id, title, team} = page
   const self = {id, title}
   useSetCurrentPageAncestor(id, ancestors)
-  let visibleAncestors: typeof ancestors = []
-  let hiddenAncestors: typeof ancestors = []
-
-  if (ancestors.length <= 2) {
-    visibleAncestors = ancestors
-  } else {
-    visibleAncestors = [
-      ancestors[0]!, // Oldest ancestor
-      ancestors[ancestors.length - 1]! // Parent
-    ] as const
-    hiddenAncestors = ancestors.slice(1, -1) // All middle ancestors
-  }
+  const {visibleAncestors, hiddenAncestors} = getVisibleBreadcrumbAncestors(ancestors)
   const renderTeamCrumb = (team: {id: string; name: string; isViewerOnTeam: boolean}) => {
     const canDropIn = draggingPageId && hasDragAccess && team.isViewerOnTeam
     return (

@@ -3,6 +3,8 @@ import {useFragment} from 'react-relay'
 import type {PageAccessGrantedContent_notification$key} from '~/__generated__/PageAccessGrantedContent_notification.graphql'
 import getPagePath from '../../../tiptap/getPagePath'
 import getPageRoleVerb from '../../../utils/getPageRoleVerb'
+import getStrongestRole from '../../../utils/getStrongestRole'
+import getPageDisplayTitle from '../../pages/getPageDisplayTitle'
 import type {NotificationContentRender} from './NotificationContent'
 
 interface Props {
@@ -20,21 +22,33 @@ const PageAccessGrantedContent = ({notification: notificationRef, children}: Pro
         page {
           id
           title
+          isSyncedBlock
+          access {
+            viewer
+            public
+          }
         }
       }
     `,
     notificationRef
   )
+  const canOpenPage = getStrongestRole(page.access) != null
   return children({
     avatar: {kind: 'person', picture: ownerPicture ?? null},
     message: (
       <>
-        <b>{ownerName}</b> invited you to <b>{getPageRoleVerb(role)}</b> the page{' '}
-        <b>{page.title || '<Untitled>'}</b>
+        <b>{ownerName}</b> invited you to <b>{getPageRoleVerb(role)}</b>{' '}
+        {page.isSyncedBlock && !page.title ? (
+          'a synced block'
+        ) : (
+          <>
+            the page <b>{getPageDisplayTitle(page.title, page.isSyncedBlock)}</b>
+          </>
+        )}
       </>
     ),
     place: page.title || null,
-    action: {label: 'View page', href: getPagePath(page.id, page.title).path}
+    action: canOpenPage ? {label: 'View page', href: getPagePath(page.id, page.title).path} : null
   })
 }
 

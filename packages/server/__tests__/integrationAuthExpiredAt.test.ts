@@ -1,5 +1,5 @@
 import getKysely from '../postgres/getKysely'
-import deactivateTeamMemberIntegrationAuthFamily from '../postgres/queries/deactivateTeamMemberIntegrationAuthFamily'
+import expireIntegration from '../postgres/queries/expireIntegration'
 import {sendPublic, signUp} from './common'
 
 const SERVICES_QUERY = `
@@ -24,7 +24,7 @@ const REMOVE_AUTH = `
   }
 `
 
-const connectLinear = async (userId: string, teamId: string) => {
+const connectLinear = async (userId: string) => {
   const pg = getKysely()
   const provider = await pg
     .selectFrom('IntegrationProvider')
@@ -48,19 +48,19 @@ const connectLinear = async (userId: string, teamId: string) => {
         .returning('id')
         .executeTakeFirstOrThrow()
     ).id
-  await pg
-    .insertInto('TeamMemberIntegrationAuth')
+  const {id: integrationId} = await pg
+    .insertInto('Integration')
     .values({
       userId,
-      teamId,
       providerId,
       service: 'linear',
-      isActive: true,
+      isDefault: true,
       accessToken: 'test-token',
       providerUserId: `linear-${userId}`
     })
-    .execute()
-  return providerId
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  return integrationId
 }
 
 const linearService = async (cookie: string, teamId: string) => {
@@ -73,20 +73,15 @@ const linearService = async (cookie: string, teamId: string) => {
 
 test('a working connection has no expiredAt', async () => {
   const {userId, teamId, cookie} = await signUp()
-  await connectLinear(userId, teamId)
+  await connectLinear(userId)
   expect(await linearService(cookie, teamId)).toMatchObject({isConnected: true, expiredAt: null})
 })
 
 test('a grant the service rejected reports when it expired', async () => {
   const {userId, teamId, cookie} = await signUp()
-  const providerId = await connectLinear(userId, teamId)
+  const integrationId = await connectLinear(userId)
   const before = Date.now()
-  await deactivateTeamMemberIntegrationAuthFamily({
-    userId,
-    teamId,
-    providerId,
-    providerUserId: `linear-${userId}`
-  })
+  await expireIntegration(integrationId)
   const linear = await linearService(cookie, teamId)
   expect(linear.isConnected).toBe(false)
   expect(new Date(linear.expiredAt!).getTime()).toBeGreaterThanOrEqual(before - 1000)
@@ -94,7 +89,7 @@ test('a grant the service rejected reports when it expired', async () => {
 
 test('disconnecting on purpose is not reported as expired', async () => {
   const {userId, teamId, cookie} = await signUp()
-  await connectLinear(userId, teamId)
+  await connectLinear(userId)
   const removed = await sendPublic({query: REMOVE_AUTH, variables: {teamId}, cookie})
   expect(removed.errors).toBeUndefined()
   expect(await linearService(cookie, teamId)).toMatchObject({isConnected: false, expiredAt: null})

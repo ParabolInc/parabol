@@ -1,0 +1,7 @@
+"""
+A page of the viewer's History, newest first, with opaque cursors
+"""
+type HistoryConnection {
+  pageInfo: PageInfo!
+  edges: [HistoryEdge!]!
+}

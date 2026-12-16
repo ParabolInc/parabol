@@ -20,7 +20,7 @@ export default class GitHubOAuth2Manager extends OAuth2Manager {
     if (!res.ok) return new Error(`GitHub: could not read the authorized user (${res.status})`)
     const {login} = (await res.json()) as {login?: string}
     if (!login) return new Error('GitHub: user has no login')
-    return {...auth, providerUserId: login}
+    return {...auth, providerUserId: login, accountName: login}
   }
 
   async refresh(_refreshToken: string) {

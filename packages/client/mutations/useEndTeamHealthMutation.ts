@@ -23,7 +23,9 @@ graphql`
       id
     }
     timelineEvent {
+      teamId
       ...TimelineEventTeamHealthComplete_timelineEvent @relay(mask: false) @alias
+      ...HistoryMeetingRow_timelineEvent @relay(mask: false)
     }
   }
 `

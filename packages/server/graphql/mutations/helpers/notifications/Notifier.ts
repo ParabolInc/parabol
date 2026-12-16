@@ -1,4 +1,9 @@
-import type {SlackNotification} from '../../../../postgres/types'
+import type {NotifyCapability} from '../../../../integrations/platform/ServerIntegrationDefinition'
+import type {
+  ResponseMentionedNotification,
+  ResponseRepliedNotification,
+  TeamHealthResponseDueNotification
+} from '../../../../postgres/types/Notification'
 import logError from '../../../../utils/logError'
 import type {DataLoaderWorker} from '../../../graphql'
 import type {
@@ -6,6 +11,12 @@ import type {
   NotifyResponse,
   TeamHealthProgress
 } from './NotificationIntegrationHelper'
+
+/** What a direct message is written from. It need not be saved: a user can turn a notification off in the app and keep the message */
+export type DirectMessageNotification =
+  | Pick<ResponseMentionedNotification, 'type' | 'meetingId' | 'responseId'>
+  | Pick<ResponseRepliedNotification, 'type' | 'meetingId' | 'authorId' | 'commentId'>
+  | Pick<TeamHealthResponseDueNotification, 'type' | 'meetingId'>
 
 export type Notifier = {
   startMeeting(dataLoader: DataLoaderWorker, meetingId: string, teamId: string): Promise<void>
@@ -25,18 +36,9 @@ export type Notifier = {
     progress: TeamHealthProgress
   ): Promise<void>
   integrationUpdated(dataLoader: DataLoaderWorker, teamId: string, userId: string): Promise<void>
-  shareTopic?(
-    dataLoader: DataLoaderWorker,
-    userId: string,
-    teamId: string,
-    meetingId: string,
-    reflectionGroupId: string,
-    stageIndex: number,
-    channelId: string
-  ): Promise<NotifyResponse>
   sendNotificationToUser?(
     dataLoader: DataLoaderWorker,
-    notificationId: string,
+    notification: DirectMessageNotification,
     userId: string
   ): Promise<void>
   standupResponseSubmitted(
@@ -46,13 +48,6 @@ export type Notifier = {
     userId: string
   ): Promise<void>
 }
-
-export type NotificationIntegrationLoader = (
-  dataLoader: DataLoaderWorker,
-  teamId: string,
-  userId: string,
-  event: SlackNotification['event']
-) => Promise<NotificationIntegration[]>
 
 async function loadMeetingTeam(dataLoader: DataLoaderWorker, meetingId: string, teamId: string) {
   const [team, meeting] = await Promise.all([
@@ -78,18 +73,28 @@ const fireAndForget = (
   })
 }
 
-export const createNotifier = (loader: NotificationIntegrationLoader): Notifier => ({
+export const createNotifier = (loadNotifiers: NotifyCapability['loadNotifiers']): Notifier => ({
   async startMeeting(dataLoader: DataLoaderWorker, meetingId: string, teamId: string) {
     const {meeting, team, user} = await loadMeetingTeam(dataLoader, meetingId, teamId)
     if (!meeting || !team || !user) return
-    const notifiers = await loader(dataLoader, team.id, meeting.facilitatorUserId!, 'meetingStart')
+    const notifiers = await loadNotifiers({
+      dataLoader,
+      teamId: team.id,
+      userId: meeting.facilitatorUserId!,
+      event: 'meetingStart'
+    })
     fireAndForget(notifiers, (notifier) => notifier.startMeeting(meeting, team, user))
   },
 
   async updateMeeting(dataLoader: DataLoaderWorker, meetingId: string, teamId: string) {
     const {meeting, team, user} = await loadMeetingTeam(dataLoader, meetingId, teamId)
     if (!meeting || !team || !user) return
-    const notifiers = await loader(dataLoader, team.id, meeting.facilitatorUserId!, 'meetingStart')
+    const notifiers = await loadNotifiers({
+      dataLoader,
+      teamId: team.id,
+      userId: meeting.facilitatorUserId!,
+      event: 'meetingStart'
+    })
     fireAndForget(notifiers, (notifier) => notifier.updateMeeting?.(meeting, team, user))
   },
 
@@ -108,7 +113,12 @@ export const createNotifier = (loader: NotificationIntegrationLoader): Notifier 
         }
       })
     )
-    const notifiers = await loader(dataLoader, team.id, meeting.facilitatorUserId!, 'meetingEnd')
+    const notifiers = await loadNotifiers({
+      dataLoader,
+      teamId: team.id,
+      userId: meeting.facilitatorUserId!,
+      event: 'meetingEnd'
+    })
     fireAndForget(notifiers, (notifier) =>
       notifier.endMeeting(meeting, team, user, standupResponses)
     )
@@ -122,12 +132,12 @@ export const createNotifier = (loader: NotificationIntegrationLoader): Notifier 
   ) {
     const {meeting, team, user} = await loadMeetingTeam(dataLoader, meetingId, teamId)
     if (!meeting || !team || !user) return
-    const notifiers = await loader(
+    const notifiers = await loadNotifiers({
       dataLoader,
-      team.id,
-      meeting.facilitatorUserId!,
-      'MEETING_STAGE_TIME_LIMIT_START'
-    )
+      teamId: team.id,
+      userId: meeting.facilitatorUserId!,
+      event: 'MEETING_STAGE_TIME_LIMIT_START'
+    })
     fireAndForget(notifiers, (notifier) =>
       notifier.startTimeLimit(scheduledEndTime, meeting, team, user)
     )
@@ -136,12 +146,12 @@ export const createNotifier = (loader: NotificationIntegrationLoader): Notifier 
   async endTimeLimit(dataLoader: DataLoaderWorker, meetingId: string, teamId: string) {
     const {meeting, team, user} = await loadMeetingTeam(dataLoader, meetingId, teamId)
     if (!meeting || !team || !user) return
-    const notifiers = await loader(
+    const notifiers = await loadNotifiers({
       dataLoader,
-      team.id,
-      meeting.facilitatorUserId!,
-      'MEETING_STAGE_TIME_LIMIT_END'
-    )
+      teamId: team.id,
+      userId: meeting.facilitatorUserId!,
+      event: 'MEETING_STAGE_TIME_LIMIT_END'
+    })
     fireAndForget(notifiers, (notifier) => notifier.endTimeLimit(meeting, team, user))
   },
 
@@ -153,19 +163,19 @@ export const createNotifier = (loader: NotificationIntegrationLoader): Notifier 
   ) {
     const {meeting, team, user} = await loadMeetingTeam(dataLoader, meetingId, teamId)
     if (!meeting || !team || !user) return
-    const notifiers = await loader(
+    const notifiers = await loadNotifiers({
       dataLoader,
-      team.id,
-      meeting.facilitatorUserId!,
-      'TEAM_HEALTH_RESPONSE_DUE'
-    )
+      teamId: team.id,
+      userId: meeting.facilitatorUserId!,
+      event: 'TEAM_HEALTH_RESPONSE_DUE'
+    })
     fireAndForget(notifiers, (notifier) =>
       notifier.teamHealthResponseReminder(meeting, team, user, progress)
     )
   },
 
   async integrationUpdated(dataLoader: DataLoaderWorker, teamId: string, userId: string) {
-    const notifiers = await loader(dataLoader, teamId, userId, 'meetingEnd')
+    const notifiers = await loadNotifiers({dataLoader, teamId, userId, event: 'meetingEnd'})
     const user = await dataLoader.get('users').load(userId)
     if (!user) return
     fireAndForget(notifiers, (notifier) => notifier.integrationUpdated(user))
@@ -184,12 +194,12 @@ export const createNotifier = (loader: NotificationIntegrationLoader): Notifier 
     ])
     const response = responses.find(({userId: responseUserId}) => responseUserId === userId)
     if (!meeting || !team || !response || !user) return
-    const notifiers = await loader(
+    const notifiers = await loadNotifiers({
       dataLoader,
-      team.id,
-      meeting.facilitatorUserId!,
-      'STANDUP_RESPONSE_SUBMITTED'
-    )
+      teamId: team.id,
+      userId: meeting.facilitatorUserId!,
+      event: 'STANDUP_RESPONSE_SUBMITTED'
+    })
     fireAndForget(notifiers, (notifier) =>
       notifier.standupResponseSubmitted(meeting, team, user, response)
     )

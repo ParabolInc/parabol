@@ -1,7 +1,7 @@
 """
 A notification alerting the user that they have been promoted (to team or org leader)
 """
-type NotifyPromoteToOrgLeader implements Notification {
+type NotifyPromoteToOrgLeader implements Notification & HistoryItem {
   """
   The organization in which the viewer was promoted
   """

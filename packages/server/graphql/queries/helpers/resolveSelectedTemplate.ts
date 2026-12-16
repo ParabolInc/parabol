@@ -24,4 +24,15 @@ const resolveSelectedTemplate =
     return res as typeof res & {type: TMeetingTypeEnum}
   }
 
+export const resolveSelectedTemplateId =
+  (fallbackTemplateId: string) =>
+  async (source: MeetingSettings, args: unknown, context: GQLContext) => {
+    const selectedTemplate = await resolveSelectedTemplate(fallbackTemplateId)(
+      source,
+      args,
+      context
+    )
+    return selectedTemplate.id
+  }
+
 export default resolveSelectedTemplate

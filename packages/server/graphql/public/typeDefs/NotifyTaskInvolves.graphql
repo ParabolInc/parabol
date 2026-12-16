@@ -1,7 +1,7 @@
 """
 A notification sent when a task is assigned to or mentions the viewer
 """
-type NotifyTaskInvolves implements Notification & TeamNotification {
+type NotifyTaskInvolves implements Notification & TeamNotification & HistoryItem {
   """
   A shortid for the notification
   """

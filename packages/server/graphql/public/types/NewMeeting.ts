@@ -82,7 +82,13 @@ const NewMeeting: NewMeetingResolvers = {
     return meetingMember || null
   },
   summaryPageId: ({summaryPageId}) =>
-    summaryPageId ? CipherId.toClient(summaryPageId, 'page') : null
+    summaryPageId ? CipherId.toClient(summaryPageId, 'page') : null,
+  summaryPage: async ({summaryPageId}, _args, {dataLoader}) => {
+    if (!summaryPageId) return null
+    const summaryPage = await dataLoader.get('pages').load(summaryPageId)
+    if (!summaryPage || summaryPage.deletedAt) return null
+    return summaryPage
+  }
 }
 
 export default NewMeeting

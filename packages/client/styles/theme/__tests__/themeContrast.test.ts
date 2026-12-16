@@ -133,6 +133,13 @@ describe('light theme contrast', () => {
     expect(ratioOn('--color-fg-nav-muted', surface, layers)).toBeGreaterThanOrEqual(UI_FLOOR)
   })
 
+  it.each([...READING_SURFACES, ...WELL_SURFACES, ...GROUP_SURFACES])(
+    'hairline-control clears the UI floor on %s',
+    (surface) => {
+      expect(ratioOn('--color-hairline-control', surface, layers)).toBeGreaterThanOrEqual(UI_FLOOR)
+    }
+  )
+
   it('keeps primary darker than secondary darker than muted', () => {
     const onCard = (fg: string) => ratioOn(fg, '--color-surface-card', layers)
     expect(onCard('--color-fg-primary')).toBeGreaterThan(onCard('--color-fg-secondary'))
@@ -145,6 +152,12 @@ describe('light theme contrast', () => {
 
   it.each(NAV_WELL_SURFACES)('fg-nav clears AA on %s', (surface) => {
     expect(ratioOn('--color-fg-nav', surface, layers)).toBeGreaterThanOrEqual(AA_TEXT)
+  })
+
+  it('accent-strong clears AA on surface-card', () => {
+    expect(ratioOn('--color-accent-strong', '--color-surface-card', layers)).toBeGreaterThanOrEqual(
+      AA_TEXT
+    )
   })
 
   it('keeps fg-nav equal to fg-primary', () => {
@@ -193,6 +206,12 @@ describe('dark theme contrast', () => {
 
   it.each(WELL_SURFACES)('fg-muted clears AA on %s', (surface) => {
     expect(ratioOn('--color-fg-muted', surface, layers)).toBeGreaterThanOrEqual(AA_TEXT)
+  })
+
+  it('accent-strong clears AA on surface-card', () => {
+    expect(ratioOn('--color-accent-strong', '--color-surface-card', layers)).toBeGreaterThanOrEqual(
+      AA_TEXT
+    )
   })
 
   it('keeps primary lighter than secondary lighter than muted', () => {

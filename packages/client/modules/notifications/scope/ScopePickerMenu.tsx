@@ -1,7 +1,6 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import {forwardRef, type KeyboardEvent, useRef} from 'react'
 import {EmptyDropdownMenuItemLabel} from '../../../components/EmptyDropdownMenuItemLabel'
-import useSearchFilter from '../../../hooks/useSearchFilter'
 import {cn} from '../../../ui/cn'
 import {MenuContent} from '../../../ui/Menu/MenuContent'
 import {MenuRadioItem} from '../../../ui/Menu/MenuRadioItem'
@@ -10,8 +9,11 @@ import {MENU_SEARCH_THRESHOLD} from '../../../ui/Menu/menuSearchThreshold'
 import menuSectionTitleClass from '../../../ui/Menu/menuSectionTitleClass'
 import pickerMenuContentClassName from '../../../ui/Menu/pickerMenuContentClassName'
 import useFocusAfterMenuAutoFocus from '../../../ui/Menu/useFocusAfterMenuAutoFocus'
+import orderScopeOptionsByGroup from './orderScopeOptionsByGroup'
 import type {ScopeKind, ScopeOption} from './ScopeFilterValue'
+import ScopePickerOptions from './ScopePickerOptions'
 import SCOPE_KIND_COPY from './scopeKindCopy'
+import useScopePickerSearch from './useScopePickerSearch'
 
 interface Props {
   kind: ScopeKind
@@ -19,12 +21,17 @@ interface Props {
   pickedId: string | null
   shouldFocusFirstItem: boolean
   onPick: (id: string | null) => void
+  onQueryChange?: (query: string) => void
+  searchMaxLength?: number
 }
 
 const ScopePickerMenu = forwardRef<HTMLDivElement, Props>((props, ref) => {
-  const {kind, options, pickedId, shouldFocusFirstItem, onPick} = props
+  const {kind, options, pickedId, shouldFocusFirstItem, onPick, onQueryChange, searchMaxLength} =
+    props
   const {allLabel, menuLabel, menuHeading, searchPlaceholder, noMatchLabel} = SCOPE_KIND_COPY[kind]
-  const {query, filteredItems, onQueryChange} = useSearchFilter(options, (option) => option.name)
+  const {query, filteredItems, onSearchChange} = useScopePickerSearch(options, onQueryChange)
+  const hasGroups = options.some(({group}) => group)
+  const shownItems = hasGroups ? orderScopeOptionsByGroup(filteredItems, options) : filteredItems
   const hasSearch = kind === 'page' || options.length > MENU_SEARCH_THRESHOLD
   const allItemRef = useRef<HTMLDivElement>(null)
   const firstMatchRef = useRef<HTMLDivElement>(null)
@@ -44,12 +51,13 @@ const ScopePickerMenu = forwardRef<HTMLDivElement, Props>((props, ref) => {
       className={pickerMenuContentClassName}
       onKeyDown={pickFirstMatch}
     >
-      <div className={cn(menuSectionTitleClass, 'shrink-0')}>{menuHeading}</div>
+      {!hasGroups && <div className={cn(menuSectionTitleClass, 'shrink-0')}>{menuHeading}</div>}
       {hasSearch && (
         <MenuSearch
           className='my-1 shrink-0'
           placeholder={searchPlaceholder}
-          onChange={onQueryChange}
+          maxLength={searchMaxLength}
+          onChange={onSearchChange}
           value={query}
         />
       )}
@@ -63,14 +71,10 @@ const ScopePickerMenu = forwardRef<HTMLDivElement, Props>((props, ref) => {
             {allLabel}
           </MenuRadioItem>
         )}
-        {filteredItems.length === 0 && (
+        {shownItems.length === 0 && (
           <EmptyDropdownMenuItemLabel>{noMatchLabel}</EmptyDropdownMenuItemLabel>
         )}
-        {filteredItems.map(({id, name}, index) => (
-          <MenuRadioItem key={id} ref={index === 0 ? firstMatchRef : undefined} value={id}>
-            <span className='min-w-0 truncate'>{name}</span>
-          </MenuRadioItem>
-        ))}
+        <ScopePickerOptions options={shownItems} firstOptionRef={firstMatchRef} />
       </DropdownMenu.RadioGroup>
     </MenuContent>
   )

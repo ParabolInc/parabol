@@ -255,4 +255,9 @@ type RetrospectiveMeeting implements NewMeeting {
   """
   votesRemaining: Int!
   summaryPageId: ID
+
+  """
+  The page containing the meeting summary. Null if there is none or it was deleted
+  """
+  summaryPage: Page @scope(name: PAGES_READ)
 }

@@ -1,7 +1,10 @@
+import ms from 'ms'
 import type {Doc, XmlElement, YXmlEvent} from 'yjs'
+import PAGE_ACCESS_REQUEST_DAYS from '../../client/shared/pageAccessRequestDays'
 import {createPageLinkElement} from '../../client/shared/tiptap/createPageLinkElement'
 import getKysely from '../postgres/getKysely'
-import {sendPublic, sendTipTap, signUp} from './common'
+import {CipherId} from '../utils/CipherId'
+import {createPage, sendPublic, sendTipTap, signUp} from './common'
 
 afterAll(async () => {
   await getKysely().destroy()
@@ -68,6 +71,7 @@ test('An outsider sees only the preview fields of an ancestor page', async () =>
             ancestors {
               id
               title
+              isSyncedBlock
               teamId
               userId
               isPrivate
@@ -106,6 +110,7 @@ test('An outsider sees only the preview fields of an ancestor page', async () =>
     {
       id: parentPageId,
       title: '',
+      isSyncedBlock: false,
       teamId: owner.teamId,
       userId: null,
       isPrivate: null,
@@ -121,6 +126,98 @@ test('An outsider sees only the preview fields of an ancestor page', async () =>
       }
     }
   ])
+})
+
+const requestAccessThenRemoveCoOwner = async () => {
+  const [owner, formerOwner, requester] = await Promise.all([signUp(), signUp(), signUp()])
+  const pageId = await createPage(owner.cookie)
+  const setRole = async (role: 'owner' | null) => {
+    const res = await sendPublic({
+      query: `
+        mutation UpdatePageAccess($pageId: ID!, $subjectId: ID!, $role: PageRoleEnum) {
+          updatePageAccess(pageId: $pageId, subjectType: user, subjectId: $subjectId, role: $role) {
+            pageSection
+          }
+        }
+      `,
+      variables: {pageId, subjectId: formerOwner.userId, role},
+      cookie: owner.cookie
+    })
+    expect(res.errors).toBeUndefined()
+  }
+  await setRole('owner')
+  const requestAccessRes = await sendPublic({
+    query: `
+      mutation RequestPageAccess($pageId: ID!) {
+        requestPageAccess(pageId: $pageId, reason: "", role: viewer)
+      }
+    `,
+    variables: {pageId},
+    cookie: requester.cookie
+  })
+  expect(requestAccessRes.errors).toBeUndefined()
+  await setRole(null)
+  return {formerOwner, pageId}
+}
+
+const ACCESS_REQUEST_NODE = `
+  node {
+    __typename
+    ... on NotifyPageAccessRequested {
+      page {
+        id
+        title
+        isSyncedBlock
+      }
+    }
+  }
+`
+
+const accessRequestEdge = (pageId: string) => ({
+  node: {
+    __typename: 'NotifyPageAccessRequested',
+    page: {id: pageId, title: '', isSyncedBlock: false}
+  }
+})
+
+test('Someone who lost access to a page still reads the access request they got for it', async () => {
+  const {formerOwner, pageId} = await requestAccessThenRemoveCoOwner()
+  const res = await sendPublic({
+    query: `
+      query Notifications {
+        viewer {
+          notifications(first: 5) {
+            edges {
+              ${ACCESS_REQUEST_NODE}
+            }
+          }
+        }
+      }
+    `,
+    cookie: formerOwner.cookie
+  })
+  expect(res.errors).toBeUndefined()
+  expect(res.data.viewer.notifications.edges).toContainEqual(accessRequestEdge(pageId))
+})
+
+test('The Inbox lists the access request for a page the viewer lost access to', async () => {
+  const {formerOwner, pageId} = await requestAccessThenRemoveCoOwner()
+  const res = await sendPublic({
+    query: `
+      query NotificationList {
+        viewer {
+          notificationList(first: 5) {
+            edges {
+              ${ACCESS_REQUEST_NODE}
+            }
+          }
+        }
+      }
+    `,
+    cookie: formerOwner.cookie
+  })
+  expect(res.errors).toBeUndefined()
+  expect(res.data.viewer.notificationList.edges).toContainEqual(accessRequestEdge(pageId))
 })
 
 const ACCESS_LIST_USERS = `
@@ -394,4 +491,44 @@ test('The owner reads every field of the same page', async () => {
     access: {viewer: 'owner', users: [{role: 'owner'}]},
     team: {teamMembers: [expect.anything()], tier: expect.toBeString()}
   })
+})
+
+test('The owner sees only requests from the last PAGE_ACCESS_REQUEST_DAYS days', async () => {
+  const [owner, staleRequester, freshRequester] = await Promise.all([signUp(), signUp(), signUp()])
+  const pageId = await createPage(owner.cookie)
+  const [dbPageId] = CipherId.fromClient(pageId)
+  await getKysely()
+    .insertInto('PageAccessRequest')
+    .values([
+      {
+        pageId: dbPageId,
+        userId: staleRequester.userId,
+        role: 'viewer',
+        reason: null,
+        createdAt: new Date(Date.now() - (PAGE_ACCESS_REQUEST_DAYS + 1) * ms('1d'))
+      },
+      {pageId: dbPageId, userId: freshRequester.userId, role: 'viewer', reason: null}
+    ])
+    .execute()
+  const res = await sendPublic({
+    query: `
+      query PendingRequests($pageId: ID!) {
+        public {
+          page(pageId: $pageId) {
+            access {
+              pendingRequests {
+                user {
+                  id
+                }
+              }
+            }
+          }
+        }
+      }
+    `,
+    variables: {pageId},
+    cookie: owner.cookie
+  })
+  expect(res.errors).toBeUndefined()
+  expect(res.data.public.page.access.pendingRequests).toEqual([{user: {id: freshRequester.userId}}])
 })

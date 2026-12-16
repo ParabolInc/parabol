@@ -62,7 +62,7 @@ const shareTeamPromptResponses: MutationResolvers['shareTeamPromptResponses'] = 
       )
     ).flat()
     notifications.forEach((notification) => {
-      IntegrationNotifier.sendNotificationToUser?.(dataLoader, notification.id, notification.userId)
+      IntegrationNotifier.sendNotificationToUser?.(dataLoader, notification, notification.userId)
     })
     const isFirstShare = viewerResponses.every(({sharedAt}) => !sharedAt)
     if (isFirstShare) {

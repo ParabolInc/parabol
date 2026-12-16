@@ -7,6 +7,7 @@ import {
   cleanUpSupportSeeds,
   insertSupportOrg,
   insertSupportUser,
+  STAFF_REPLY_TEXT,
   seedSupportThread
 } from '../../../../support/__tests__/supportSeed'
 import SupportMessageId from '../../../../support/SupportMessageId'
@@ -19,6 +20,7 @@ import addSupportThreadMember from '../addSupportThreadMember'
 import createSupportThread from '../createSupportThread'
 import setSupportThreadSeen from '../setSupportThreadSeen'
 import setSupportThreadStatus from '../setSupportThreadStatus'
+import updateSupportMessage from '../updateSupportMessage'
 
 jest.mock('../../../../utils/publish', () => ({__esModule: true, default: jest.fn()}))
 
@@ -52,12 +54,16 @@ const mutate = async <TResult, TArgs>(
 const getPublishCalls = () => jest.mocked(publish).mock.calls
 
 const seedThread = async () => {
-  const {threadId, staffReplyId} = await seedSupportThread({orgId, customerId, staffId})
+  const {threadId, staffReplyId, internalNoteId} = await seedSupportThread({
+    orgId,
+    customerId,
+    staffId
+  })
   await pg
     .insertInto('SupportThreadMember')
     .values({threadId, userId: teammateId, isStaff: false})
     .execute()
-  return {threadId, threadCode: SupportThreadId.join(threadId), staffReplyId}
+  return {threadId, threadCode: SupportThreadId.join(threadId), staffReplyId, internalNoteId}
 }
 
 const toCustomersAndStaff = (type: string, data: Record<string, unknown>) => [
@@ -107,6 +113,53 @@ test('an internal note goes to staff only', async () => {
   expect(getPublishCalls()).toEqual([
     ['support', 'staff', 'AddSupportMessagePayload', {threadId, messageId}, subOptions]
   ])
+})
+
+test('an edited staff reply goes to each customer in the thread and to staff', async () => {
+  const {threadId, staffReplyId} = await seedThread()
+  const result = await mutate(
+    updateSupportMessage,
+    {messageId: SupportMessageId.join(staffReplyId), content: doc('Your invoice is fixed')},
+    staffToken
+  )
+  expect(result).toEqual({threadId, messageId: staffReplyId})
+  expect(getPublishCalls()).toEqual(
+    toCustomersAndStaff('UpdateSupportMessagePayload', {threadId, messageId: staffReplyId})
+  )
+})
+
+test('an edited internal note goes to staff only', async () => {
+  const {threadId, internalNoteId} = await seedThread()
+  await mutate(
+    updateSupportMessage,
+    {messageId: SupportMessageId.join(internalNoteId), content: doc('Sales raised the discount')},
+    staffToken
+  )
+  expect(getPublishCalls()).toEqual([
+    [
+      'support',
+      'staff',
+      'UpdateSupportMessagePayload',
+      {threadId, messageId: internalNoteId},
+      subOptions
+    ]
+  ])
+})
+
+test('an edit that changes nothing publishes nothing', async () => {
+  const {staffReplyId} = await seedThread()
+  const edit = (text: string) =>
+    mutate(
+      updateSupportMessage,
+      {messageId: SupportMessageId.join(staffReplyId), content: doc(text)},
+      staffToken
+    )
+  await edit(STAFF_REPLY_TEXT)
+  expect(getPublishCalls()).toHaveLength(0)
+  await edit('Your invoice is fixed')
+  expect(getPublishCalls()).toHaveLength(3)
+  await edit('Your invoice is fixed')
+  expect(getPublishCalls()).toHaveLength(3)
 })
 
 test('a repeated send within the replay window publishes nothing', async () => {

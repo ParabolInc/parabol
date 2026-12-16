@@ -10,7 +10,13 @@ import {
 import SupportMessageId from '../support/SupportMessageId'
 import SupportThreadId from '../support/SupportThreadId'
 import {InMemoryRateLimiter} from '../utils/rateLimiters/InMemoryRateLimiter'
-import {createPatBearerToken, sendPublic, signUp, subscribeToNotifications} from './common'
+import {
+  createPatBearerToken,
+  getSocketToken,
+  sendPublic,
+  signUp,
+  subscribeToNotifications
+} from './common'
 import {
   ADD,
   ADD_MEMBER,
@@ -18,7 +24,6 @@ import {
   CREATE,
   countMemberRows,
   countOrgThreads,
-  getSocketToken,
   impersonationCookie,
   joinOrg,
   SEEN,
@@ -168,6 +173,20 @@ test('a superuser who is not in the thread reads it too', async () => {
     userId: customer.userId,
     isStaff: false
   })
+})
+
+test('User.supportThreads leaves out threads the viewer staffs', async () => {
+  const {customer, staff, threadId} = await seedForNewCustomer()
+  const [staffList, customerList] = await Promise.all([
+    sendPublic({query: SUPPORT_THREADS, cookie: superUserCookie(staff)}),
+    sendPublic({query: SUPPORT_THREADS, cookie: customer.cookie})
+  ])
+  expect(staffList.errors).toBeUndefined()
+  expect(customerList.errors).toBeUndefined()
+  expect(staffList.data.viewer.supportThreads).toEqual([])
+  expect(customerList.data.viewer.supportThreads.map(({id}: {id: string}) => id)).toEqual([
+    SupportThreadId.join(threadId)
+  ])
 })
 
 test.each([
@@ -516,7 +535,10 @@ test('an empty message is refused', async () => {
     variables: {threadId: id, content: doc('')},
     cookie: customer.cookie
   })
-  const refusal = {message: 'A message needs some text', extensions: {code: 'BAD_USER_INPUT'}}
+  const refusal = {
+    message: 'A message needs some text or an attachment',
+    extensions: {code: 'BAD_USER_INPUT'}
+  }
   expect(started.errors?.[0]).toMatchObject(refusal)
   expect(replied.errors?.[0]).toMatchObject(refusal)
   expect(await countOrgThreads(customer.orgId)).toBe(1)

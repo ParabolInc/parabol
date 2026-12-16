@@ -4,9 +4,9 @@ import {
   type MeetingSubscription,
   MeetingSubscription$variables
 } from '~/__generated__/MeetingSubscription.graphql'
-import {addCommentMeetingUpdater} from '~/mutations/AddCommentMutation'
 import {createPollMeetingUpdater} from '~/mutations/CreatePollMutation'
 import {deleteCommentMeetingUpdater} from '~/mutations/DeleteCommentMutation'
+import {addCommentMeetingUpdater} from '~/mutations/useAddCommentMutation'
 import {shareTeamPromptResponsesMeetingUpdater} from '~/mutations/useShareTeamPromptResponsesMutation'
 import {upsertTeamPromptResponseMeetingUpdater} from '~/mutations/useUpsertTeamPromptResponseMutation'
 import Atmosphere from '../Atmosphere'
@@ -73,7 +73,7 @@ const subscription = graphql`
         ...AddReactjiToReactableMutation_meeting @relay(mask: false)
       }
       AddCommentPayload {
-        ...AddCommentMutation_meeting @relay(mask: false)
+        ...useAddCommentMutation_meeting @relay(mask: false)
       }
       CreatePollPayload {
         ...CreatePollMutation_meeting @relay(mask: false)

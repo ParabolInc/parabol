@@ -1,7 +1,7 @@
 """
 A notification sent to a user when their payment has been rejected
 """
-type NotifyPaymentRejected implements Notification {
+type NotifyPaymentRejected implements Notification & HistoryItem {
   """
   The organization whose payment was rejected
   """

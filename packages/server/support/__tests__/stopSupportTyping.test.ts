@@ -22,6 +22,8 @@ jest.mock('../../utils/getUserSocketCount', () => ({getUserSocketCount: jest.fn(
 
 const pg = getKysely()
 const redis = getRedis()
+const tabASocketId = 'stopTypingTabA'
+const tabBSocketId = 'stopTypingTabB'
 
 let customerId: string
 let staffId: string
@@ -61,8 +63,8 @@ afterEach(async () => {
       getSupportTypingKey(threadId, 'reply'),
       getSupportTypingKey(threadId, 'note')
     ]),
-    getSupportTypingSocketKey('socketA'),
-    getSupportTypingSocketKey('socketB')
+    getSupportTypingSocketKey(tabASocketId),
+    getSupportTypingSocketKey(tabBSocketId)
   )
 })
 
@@ -72,9 +74,9 @@ afterAll(async () => {
 })
 
 test('it clears each thread the socket was typing in, telling customers only about replies', async () => {
-  await setSupportTypingState(replyThreadId, staffId, 'socketA', 'reply')
-  await setSupportTypingState(noteThreadId, staffId, 'socketA', 'note')
-  await stopSupportTyping(staffId, 'socketA')
+  await setSupportTypingState(replyThreadId, staffId, tabASocketId, 'reply')
+  await setSupportTypingState(noteThreadId, staffId, tabASocketId, 'note')
+  await stopSupportTyping(staffId, tabASocketId)
   const replyData = {threadId: replyThreadId}
   const noteData = {threadId: noteThreadId}
   expect(getPublishCalls()).toEqual(
@@ -88,30 +90,30 @@ test('it clears each thread the socket was typing in, telling customers only abo
   const remainingEntries = await Promise.all([
     redis.zrange(getSupportTypingKey(replyThreadId, 'reply'), 0, -1),
     redis.zrange(getSupportTypingKey(noteThreadId, 'note'), 0, -1),
-    redis.smembers(getSupportTypingSocketKey('socketA'))
+    redis.smembers(getSupportTypingSocketKey(tabASocketId))
   ])
   expect(remainingEntries).toEqual([[], [], []])
 })
 
 test("a closed tab's typing clears while another tab of the same person stays connected", async () => {
-  await setSupportTypingState(replyThreadId, customerId, 'socketA', 'reply')
+  await setSupportTypingState(replyThreadId, customerId, tabASocketId, 'reply')
   expect(await readTypingUserIdsAsStaff()).toEqual([customerId])
-  await stopSupportTyping(customerId, 'socketA')
+  await stopSupportTyping(customerId, tabASocketId)
   expect(getPublishCalls()).toHaveLength(2)
   expect(await readTypingUserIdsAsStaff()).toEqual([])
 })
 
 test('typing from a tab that stays open survives another tab closing', async () => {
-  await setSupportTypingState(replyThreadId, customerId, 'socketA', 'reply')
-  await setSupportTypingState(replyThreadId, customerId, 'socketB', 'reply')
-  await stopSupportTyping(customerId, 'socketA')
+  await setSupportTypingState(replyThreadId, customerId, tabASocketId, 'reply')
+  await setSupportTypingState(replyThreadId, customerId, tabBSocketId, 'reply')
+  await stopSupportTyping(customerId, tabASocketId)
   expect(await readTypingUserIdsAsStaff()).toEqual([customerId])
 })
 
 test('a second call publishes nothing', async () => {
-  await setSupportTypingState(replyThreadId, customerId, 'socketA', 'reply')
-  await stopSupportTyping(customerId, 'socketA')
+  await setSupportTypingState(replyThreadId, customerId, tabASocketId, 'reply')
+  await stopSupportTyping(customerId, tabASocketId)
   expect(getPublishCalls()).toHaveLength(2)
-  await stopSupportTyping(customerId, 'socketA')
+  await stopSupportTyping(customerId, tabASocketId)
   expect(getPublishCalls()).toHaveLength(2)
 })

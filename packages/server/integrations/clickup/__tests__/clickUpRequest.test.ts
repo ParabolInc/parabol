@@ -2,26 +2,20 @@ jest.mock('@whatwg-node/fetch', () => ({
   ...jest.requireActual<typeof import('@whatwg-node/fetch')>('@whatwg-node/fetch'),
   fetch: jest.fn()
 }))
-jest.mock('../../../postgres/queries/deactivateTeamMemberIntegrationAuthFamily', () => ({
+jest.mock('../../../postgres/queries/expireIntegration', () => ({
   __esModule: true,
   default: jest.fn()
 }))
 
 import {fetch, Response} from '@whatwg-node/fetch'
-import deactivateTeamMemberIntegrationAuthFamily from '../../../postgres/queries/deactivateTeamMemberIntegrationAuthFamily'
+import expireIntegration from '../../../postgres/queries/expireIntegration'
 import {ThirdPartyResponseError} from '../../../utils/ThirdPartyResponseError'
 import clickUpRequest, {ClickUpNotFoundError} from '../clickUpRequest'
 
 const mockFetch = jest.mocked(fetch)
-const mockDeactivate = jest.mocked(deactivateTeamMemberIntegrationAuthFamily)
+const mockExpireIntegration = jest.mocked(expireIntegration)
 
-const auth = {
-  accessToken: 'tok',
-  userId: 'user1',
-  teamId: 'team1',
-  providerId: 7,
-  providerUserId: '42'
-}
+const auth = {accessToken: 'tok', id: 7}
 
 const jsonResponse = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {status, headers: {'content-type': 'application/json'}})
@@ -33,7 +27,7 @@ const abortedLikeThePonyfill = (signal: AbortSignal) =>
 
 beforeEach(() => {
   mockFetch.mockReset()
-  mockDeactivate.mockReset()
+  mockExpireIntegration.mockReset()
 })
 
 afterEach(() => {
@@ -68,19 +62,14 @@ test('clickUpRequest sends a JSON body', async () => {
 })
 
 test.each(['OAUTH_019', 'OAUTH_021', 'OAUTH_025', 'OAUTH_077'])(
-  'clickUpRequest deactivates the auth family on a 401 with %s',
+  'clickUpRequest expires the login on a 401 with %s',
   async (ecode) => {
     mockFetch.mockResolvedValue(jsonResponse({err: 'Oauth token not found', ECODE: ecode}, 401))
     const result = await clickUpRequest(auth, '/team')
     expect(result).toBeInstanceOf(Error)
     expect((result as Error).message).toBe('Reconnect ClickUp: access was revoked')
-    expect(mockDeactivate).toHaveBeenCalledTimes(1)
-    expect(mockDeactivate).toHaveBeenCalledWith({
-      userId: 'user1',
-      teamId: 'team1',
-      providerId: 7,
-      providerUserId: '42'
-    })
+    expect(mockExpireIntegration).toHaveBeenCalledTimes(1)
+    expect(mockExpireIntegration).toHaveBeenCalledWith(7)
   }
 )
 
@@ -93,25 +82,25 @@ test.each([400, 403, 500])(
     const result = await clickUpRequest(auth, '/team')
     expect(result).toBeInstanceOf(Error)
     expect((result as Error).message).toBe('ClickUp: Oauth token not found')
-    expect(mockDeactivate).not.toHaveBeenCalled()
+    expect(mockExpireIntegration).not.toHaveBeenCalled()
   }
 )
 
-test('clickUpRequest with only a token reports a revoked grant without deactivating anything', async () => {
+test('clickUpRequest with only a token reports a revoked grant without expiring any login', async () => {
   mockFetch.mockResolvedValue(jsonResponse({err: 'Oauth token not found', ECODE: 'OAUTH_019'}, 401))
   const result = await clickUpRequest({accessToken: 'tok'}, '/user')
   expect((result as Error).message).toBe('Reconnect ClickUp: access was revoked')
-  expect(mockDeactivate).not.toHaveBeenCalled()
+  expect(mockExpireIntegration).not.toHaveBeenCalled()
 })
 
-test('clickUpRequest does not deactivate on OAUTH_027', async () => {
+test('clickUpRequest keeps the login on OAUTH_027', async () => {
   mockFetch.mockResolvedValue(jsonResponse({err: 'Team not authorized', ECODE: 'OAUTH_027'}, 401))
   const result = await clickUpRequest(auth, '/team/9012345/space', {query: {archived: false}})
   expect(result).toBeInstanceOf(Error)
   expect((result as Error).message).toBe(
     'ClickUp workspace 9012345 is not shared with Parabol. Reconnect ClickUp and select it'
   )
-  expect(mockDeactivate).not.toHaveBeenCalled()
+  expect(mockExpireIntegration).not.toHaveBeenCalled()
 })
 
 test.each([
@@ -134,7 +123,7 @@ test.each([
   mockFetch.mockResolvedValue(jsonResponse({err: 'Team not authorized', ECODE: 'OAUTH_041'}, 401))
   const result = await clickUpRequest(auth, path, init)
   expect((result as Error).message).toBe(message)
-  expect(mockDeactivate).not.toHaveBeenCalled()
+  expect(mockExpireIntegration).not.toHaveBeenCalled()
 })
 
 test('clickUpRequest maps 429 to the rate-limit message and does not retry', async () => {
@@ -194,7 +183,7 @@ test('clickUpRequest marks a 404 as not found', async () => {
   const result = await clickUpRequest(auth, '/task/86abc')
   expect(result).toBeInstanceOf(ClickUpNotFoundError)
   expect((result as Error).message).toBe('ClickUp: Task not found')
-  expect(mockDeactivate).not.toHaveBeenCalled()
+  expect(mockExpireIntegration).not.toHaveBeenCalled()
 })
 
 test('clickUpRequest returns any other ClickUp error with its message', async () => {
@@ -205,5 +194,5 @@ test('clickUpRequest returns any other ClickUp error with its message', async ()
   expect(result).toBeInstanceOf(Error)
   expect(result).not.toBeInstanceOf(ClickUpNotFoundError)
   expect((result as Error).message).toBe('ClickUp: not a valid points selection')
-  expect(mockDeactivate).not.toHaveBeenCalled()
+  expect(mockExpireIntegration).not.toHaveBeenCalled()
 })

@@ -35,10 +35,12 @@ export interface NotificationSummaryRootProps {
   appOrigin: string
   preferredName: string
   notificationCount: number
+  /** The notifications the user takes by email. The rest stay out of the summary */
+  notificationIds: string[]
 }
 
 const NotificationSummaryEmailRoot = (props: NotificationSummaryRootProps) => {
-  const {appOrigin, preferredName, notificationCount} = props
+  const {appOrigin, preferredName, notificationCount, notificationIds} = props
   const data = useLazyLoadQuery<NotificationSummaryEmailRootQuery>(
     query,
     {first: FIRST_N_NOTIFICATIONS, after: new Date().toISOString()},
@@ -53,6 +55,7 @@ const NotificationSummaryEmailRoot = (props: NotificationSummaryRootProps) => {
   const unreadNotifs = edges
     .filter(
       (edge) =>
+        notificationIds.includes(edge.node.id) &&
         edge.node.status === 'UNREAD' &&
         new Date(edge.node.createdAt) > new Date(Date.now() - ms('1d')) &&
         NOTIFICATION_TEMPLATE_TYPE[edge.node.type as keyof typeof NOTIFICATION_TEMPLATE_TYPE] // Filter down to the notifications that have been implemented.

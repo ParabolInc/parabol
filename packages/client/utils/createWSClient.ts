@@ -8,6 +8,7 @@ import {createBackgroundSocketPause} from './createBackgroundSocketPause'
 import getTabSessionId from './getTabSessionId'
 import createProxyRecord from './relay/createProxyRecord'
 import {reportClientWarning} from './reportClientError'
+import withMessageLimit from './withMessageLimit'
 
 // a server or protocol failure, unlike a dropped network, a page leaving or a rejected session
 const FAILURE_CLOSE_CODES = new Set<number>([
@@ -292,7 +293,8 @@ export function createWSClient(atmosphere: Atmosphere): Client {
         }
       }
     },
-    url
+    url,
+    webSocketImpl: withMessageLimit(WebSocket)
   })
   return subscriptionClient
 }

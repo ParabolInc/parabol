@@ -38,7 +38,7 @@ export interface ProviderRowEntryModel {
   description: string
 }
 
-const hostOf = (url: string) => {
+export const hostOf = (url: string) => {
   try {
     return new URL(url).host
   } catch {

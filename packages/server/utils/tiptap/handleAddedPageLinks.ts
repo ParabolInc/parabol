@@ -1,5 +1,4 @@
 import * as Y from 'yjs'
-import type {PageLinkBlockAttrs} from '../../../client/shared/tiptap/extensions/PageLinkBlockBase'
 import {getPageLinks} from '../../../client/shared/tiptap/getPageLinks'
 import {isPageLink} from '../../../client/shared/tiptap/isPageLink'
 import type {TipTapContentNode} from '../../../client/shared/tiptap/TipTapSerializedContent'
@@ -9,6 +8,7 @@ import {Logger} from '../Logger'
 import logError from '../logError'
 import {NEW_PAGE_SENTINEL_CODE} from './constants'
 import {createNewPage} from './createNewPage'
+import {getAddedXmlElements} from './getAddedXmlElements'
 import getTokenContextFromTransaction from './getTokenContextFromTransaction'
 import {getUserIdFromTransaction} from './getUserIdFromTransaction'
 import {publishSyncedBlockPlacementsChanged} from './hocusPocusHub'
@@ -18,20 +18,6 @@ import {rehostSeededAssets} from './rehostExternalAssets'
 import {restoreSeed} from './restoreSeed'
 import {sanitizeSyncedBlockSeed} from './sanitizeSyncedBlockSeed'
 import {updateBacklinks} from './updateBacklinks'
-
-const getAddedPageLinks = (e: Y.YEvent<any>) => {
-  const links: Y.XmlElement<PageLinkBlockAttrs>[] = []
-  e.changes.added.forEach((item) => {
-    item.content.getContent().forEach((content) => {
-      if (!(content instanceof Y.XmlElement)) return
-      if (isPageLink(content)) links.push(content)
-      for (const node of content.createTreeWalker(isPageLink)) {
-        if (isPageLink(node)) links.push(node)
-      }
-    })
-  })
-  return links
-}
 
 const isLiveSubPage = async (pageId: number, parentPageId: number) => {
   const subPage = await getKysely()
@@ -48,7 +34,7 @@ export const handleAddedPageLinks = (e: Y.YEvent<any>, parentPageId: number) => 
   const userId = getUserIdFromTransaction(e.transaction)
   const {resourceGrants: grants, scopes} = getTokenContextFromTransaction(e.transaction)
   const hasLimitedGrant = !!grants && Object.values(grants).some((ids) => ids !== null)
-  getAddedPageLinks(e).forEach(async (node) => {
+  getAddedXmlElements(e, isPageLink).forEach(async (node) => {
     const seed = node.getAttribute('content')
     if (seed !== undefined) node.removeAttribute('content')
     const childPageCode = node.getAttribute('pageCode')!

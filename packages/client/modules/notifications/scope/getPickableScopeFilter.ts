@@ -6,7 +6,9 @@ const getPickableScopeFilter = (
   scope: ScopeFilterValue,
   scopeOptionsByKind: ScopeOptionsByKind
 ): ScopeFilterValue =>
-  scope.kind === 'all' || hasScopePicker(scope.kind, scopeOptionsByKind[scope.kind])
+  scope.kind === 'all' ||
+  scope.kind === 'support' ||
+  hasScopePicker(scope.kind, scopeOptionsByKind[scope.kind])
     ? getEffectiveScopeFilter(scope, scopeOptionsByKind)
     : {kind: scope.kind, id: null}
 

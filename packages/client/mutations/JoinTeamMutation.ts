@@ -6,23 +6,9 @@ import type {OnNextHandler, StandardMutation} from '../types/relayMutations'
 
 graphql`
   fragment JoinTeamMutation_team on JoinTeamPayload {
-    viewer {
-      teams {
-        id
-      }
-    }
     team {
-      ...DashNavListTeam
-      ...MeetingsDashActiveMeetings
       id
       name
-      organization {
-        id
-        name
-        isPaid
-      }
-      sortOrder
-      ...PublicTeamsFrag_team
     }
     teamMember {
       ...DashboardAvatar_teamMember
@@ -39,6 +25,16 @@ const mutation = graphql`
   mutation JoinTeamMutation($teamId: ID!) {
     joinTeam(teamId: $teamId) {
       ...JoinTeamMutation_team @relay(mask: false) @alias
+      # the joiner's own team list, kept out of what teammates receive so their lists never change with it
+      viewer {
+        teams {
+          id
+        }
+      }
+      team {
+        ...ViewerTeamsFrag_team
+        sortOrder
+      }
     }
   }
 `

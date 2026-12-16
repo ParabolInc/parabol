@@ -1,12 +1,18 @@
 import type {MeetingTypeEnum} from '../../../postgres/types/Meeting'
 import connectionFromTemplateArray from '../../queries/helpers/connectionFromTemplateArray'
-import resolveSelectedTemplate from '../../queries/helpers/resolveSelectedTemplate'
+import resolveSelectedTemplate, {
+  resolveSelectedTemplateId
+} from '../../queries/helpers/resolveSelectedTemplate'
+import promptTemplateRules from '../mutations/helpers/promptTemplateRules'
 import type {RetrospectiveMeetingSettingsResolvers} from '../resolverTypes'
 
 const RetrospectiveMeetingSettings: RetrospectiveMeetingSettingsResolvers = {
   __isTypeOf: ({meetingType}) => meetingType === 'retrospective',
   disableAnonymity: ({disableAnonymity}) => disableAnonymity ?? false,
-  selectedTemplate: resolveSelectedTemplate('workingStuckTemplate'),
+  selectedTemplateId: resolveSelectedTemplateId(
+    promptTemplateRules.retrospective.defaultTemplateId
+  ),
+  selectedTemplate: resolveSelectedTemplate(promptTemplateRules.retrospective.defaultTemplateId),
 
   reflectTemplates: ({teamId}, _args, {dataLoader}) => {
     return dataLoader.get('meetingTemplatesByType').load({teamId, meetingType: 'retrospective'})

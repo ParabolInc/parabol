@@ -95,7 +95,13 @@ const acceptTeamInvitation = async (
           openDrawer: 'manageTeam',
           isLead
         })
-        .onConflict((oc) => oc.column('id').doUpdateSet({isNotRemoved: true, isLead}))
+        .onConflict((oc) =>
+          // only a removed member comes back; an active member's row, lead flag included, stays as it is
+          oc
+            .column('id')
+            .doUpdateSet({isNotRemoved: true, isLead})
+            .where('TeamMember.isNotRemoved', '=', false)
+        )
     )
     .with('TeamInvitationUpdate', (qb) =>
       // redeem all invitations, otherwise if they have 2 someone could join after they've been kicked out

@@ -2,7 +2,7 @@ import SCIMMY from 'scimmy'
 import removeFromOrg from '../graphql/mutations/helpers/removeFromOrg'
 import {hardDeleteUser as hardDeleteUserHelper} from '../graphql/private/mutations/helpers/hardDeleteUser'
 import {Logger} from '../utils/Logger'
-import publishAuthTokens from './publishAuthTokens'
+import publishAuthTokens from '../utils/publishAuthTokens'
 import {SCIMContext} from './SCIMContext'
 import {getUserCategory} from './UserCategory'
 

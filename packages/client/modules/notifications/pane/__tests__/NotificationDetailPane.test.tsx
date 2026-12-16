@@ -9,6 +9,7 @@ import centredPaneMessageClassName from '../centredPaneMessageClassName'
 import NotificationDetailPane from '../NotificationDetailPane'
 import {READ_DWELL_MS} from '../useMarkReadAfterDwell'
 
+const mockBreakpoint = {isWide: true}
 const mockExecute = jest.fn()
 interface PaneNotification {
   id: string
@@ -26,6 +27,10 @@ jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => (
 jest.mock('react-relay', () => ({
   ...jest.requireActual('react-relay'),
   usePreloadedQuery: () => mockData
+}))
+jest.mock('../../../../hooks/useBreakpoint', () => ({
+  __esModule: true,
+  default: () => mockBreakpoint.isWide
 }))
 jest.mock('../../../../mutations/useSetNotificationStatusMutation', () => ({
   __esModule: true,
@@ -55,6 +60,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   jest.useFakeTimers()
+  mockBreakpoint.isWide = true
   mockExecute.mockClear()
   container = document.createElement('div')
   document.body.appendChild(container)
@@ -103,13 +109,21 @@ test.each([
     renderPane(notification)
     expect(container.childElementCount).toBe(1)
     const wrapper = container.firstElementChild!
-    expect(wrapper.className).toBe(centredPaneMessageClassName)
+    expect(wrapper.className).toBe(`${centredPaneMessageClassName} outline-none`)
     expect(wrapper.childElementCount).toBe(1)
     expect(wrapper.firstElementChild!.className).toBe(
       'flex h-full items-center justify-center p-6 text-center text-fg-secondary'
     )
   }
 )
+
+test('on a phone the not-found line takes focus', () => {
+  mockBreakpoint.isWide = false
+  renderPane(null)
+  const message = container.firstElementChild!
+  expect(message.textContent).toBe('That notification was not found.')
+  expect(document.activeElement).toBe(message)
+})
 
 test('shows the picked pane for the notification, with the viewer', () => {
   mockPickerViewer = undefined

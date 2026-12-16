@@ -7,8 +7,6 @@ import {
   selectNewMeetings,
   selectOrganizations,
   selectRetroReflections,
-  selectSlackAuths,
-  selectSlackNotifications,
   selectSuggestedAction,
   selectSupportMessages,
   selectTasks,
@@ -290,18 +288,6 @@ export const agendaItemsByMeetingId = foreignKeyLoaderMaker(
   }
 )
 
-export const slackAuthByUserId = foreignKeyLoaderMaker('slackAuths', 'userId', async (userIds) => {
-  return selectSlackAuths().where('userId', 'in', userIds).execute()
-})
-
-export const slackNotificationsByTeamId = foreignKeyLoaderMaker(
-  'slackNotifications',
-  'teamId',
-  async (teamIds) => {
-    return selectSlackNotifications().where('teamId', 'in', teamIds).execute()
-  }
-)
-
 export const commentsByDiscussionId = foreignKeyLoaderMaker(
   'comments',
   'discussionId',
@@ -424,6 +410,7 @@ export const tasksByDiscussionId = foreignKeyLoaderMaker(
 
 export const tasksByTeamId = foreignKeyLoaderMaker('tasks', 'teamId', async (teamIds) => {
   // waraning! contains private tasks
+  // idx_Task_teamId_open has the archived filter as its predicate, so a team's archived tasks are never read
   return selectTasks()
     .where('teamId', 'in', teamIds)
     .where(sql<boolean>`'archived' != ALL(tags)`)

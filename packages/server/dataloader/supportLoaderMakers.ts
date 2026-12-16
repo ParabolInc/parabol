@@ -36,6 +36,7 @@ export const supportThreadsByUserId = (parent: RootDataLoader, dependsOn: Regist
         .selectAll('SupportThread')
         .select('SupportThreadMember.userId as memberId')
         .where('SupportThreadMember.userId', 'in', userIds)
+        .where('SupportThreadMember.isStaff', '=', false)
         .orderBy('SupportThread.lastMessageAt', 'desc')
         .orderBy('SupportThread.id', 'desc')
         .execute()

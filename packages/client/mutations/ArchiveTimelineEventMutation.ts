@@ -1,12 +1,9 @@
 import graphql from 'babel-plugin-relay/macro'
 import {commitMutation} from 'react-relay'
-import {ConnectionHandler, type RecordSourceSelectorProxy} from 'relay-runtime'
-import safeRemoveNodeFromConn from '~/utils/relay/safeRemoveNodeFromConn'
 import type {ArchiveTimelineEventMutation as TArchiveTimelineEventMutation} from '../__generated__/ArchiveTimelineEventMutation.graphql'
 import type {ArchiveTimelineEventMutation_notification$data} from '../__generated__/ArchiveTimelineEventMutation_notification.graphql'
 import type {SharedUpdater, SimpleMutation} from '../types/relayMutations'
-import {parseQueryParams} from '../utils/useQueryParameterParser'
-import getUserTimelineEventsConn from './connections/getUserTimelineEventsConn'
+import handleRemoveTimelineEvent from './handlers/handleRemoveTimelineEvent'
 import {snackOnError} from './handlers/snackOnError'
 
 graphql`
@@ -35,39 +32,6 @@ export const archiveTimelineEventNotificationUpdater: SharedUpdater<
   handleRemoveTimelineEvent(timelineEventId, store)
 }
 
-const handleRemoveTimelineEvent = (timelineEventId: string, store: RecordSourceSelectorProxy) => {
-  const viewer = store.getRoot().getLinkedRecord('viewer')!
-  const {teamIds, eventTypes} = parseQueryParams(viewer.getDataID(), window.location.search)
-  const activeTimelineEventsConn = getUserTimelineEventsConn(
-    viewer,
-    null,
-    teamIds,
-    eventTypes,
-    false // showArchived
-  )
-  safeRemoveNodeFromConn(timelineEventId, activeTimelineEventsConn)
-
-  const archivedTimelineEvent = store.get(timelineEventId)
-  const createdAt = archivedTimelineEvent?.getValue('createdAt')
-  const archivedTimelineEventsConn = getUserTimelineEventsConn(
-    viewer,
-    null,
-    teamIds,
-    eventTypes,
-    true
-  )
-  if (archivedTimelineEvent && createdAt && archivedTimelineEventsConn) {
-    const archivedEdge = ConnectionHandler.createEdge(
-      store,
-      archivedTimelineEventsConn,
-      archivedTimelineEvent,
-      'TimelineEventEdge'
-    )
-    archivedEdge.setValue(createdAt, 'cursor')
-    ConnectionHandler.insertEdgeBefore(archivedTimelineEventsConn, archivedEdge)
-  }
-}
-
 const ArchiveTimelineEventMutation: SimpleMutation<TArchiveTimelineEventMutation> = (
   atmosphere,
   variables
@@ -77,15 +41,10 @@ const ArchiveTimelineEventMutation: SimpleMutation<TArchiveTimelineEventMutation
     variables,
     onError: snackOnError(atmosphere),
     updater: (store) => {
-      const payload = store.getRootField('archiveTimelineEvent')
-      archiveTimelineEventNotificationUpdater(payload as any, {
-        atmosphere,
-        store
-      })
+      handleRemoveTimelineEvent(variables.timelineEventId, store)
     },
     optimisticUpdater: (store) => {
-      const {timelineEventId} = variables
-      handleRemoveTimelineEvent(timelineEventId, store)
+      handleRemoveTimelineEvent(variables.timelineEventId, store)
     }
   })
 }

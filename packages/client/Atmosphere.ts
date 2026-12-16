@@ -140,6 +140,14 @@ const noop = (): any => {
   /* noop */
 }
 
+const readTokenUserId = (authToken: string) => {
+  try {
+    return jwtDecode<AuthToken>(authToken).sub
+  } catch {
+    return null
+  }
+}
+
 export const noopSink = {
   next: noop,
   error: noop,
@@ -262,13 +270,14 @@ export default class Atmosphere extends Environment {
 
   fetchFunction: FetchFunction = (request, variables, cacheConfig, uploadables) => {
     // useDeleteUserMutation is required to unset the cookie
-    // ReAuth mutations are required to set a new auth cookie
+    // ReAuth and impersonation mutations are required to set a new auth cookie
     const isAuth =
       request.name.startsWith('Atmosphere') ||
       request.name === 'useDeleteUserMutation' ||
       request.name === 'ReAuthWithGoogleMutation' ||
       request.name === 'ReAuthWithMicrosoftMutation' ||
-      request.name === 'ReAuthWithPasswordMutation'
+      request.name === 'ReAuthWithPasswordMutation' ||
+      request.name === 'CreateImposterTokenMutation'
     const useHTTP = !!uploadables || !this.authObj || !this.isSocketConnected || isAuth
     if (useHTTP) {
       const traceparent = makeTraceparent()
@@ -512,12 +521,25 @@ export default class Atmosphere extends Environment {
     }
   }
   registerCookieListener = (global: Window) => {
-    const authToken = getAuthCookie(global)
-    this.setAuthToken(authToken)
-
-    return onAuthCookieChange(global, (newToken) => {
-      this.setAuthToken(newToken)
-    })
+    const followAuthCookie = (authToken: string | null) => {
+      if (!authToken && this.authObj) {
+        const isExpired = this.authObj.exp <= Date.now() / 1000
+        this.invalidateSession(
+          isExpired
+            ? 'Your session has expired. Please log in again.'
+            : 'You’ve been logged out successfully.'
+        )
+        return
+      }
+      if (authToken && this.authObj && readTokenUserId(authToken) !== this.authObj.sub) {
+        // The store and socket still belong to the previous account, so the tab starts over. A sign-out would end the new account's session
+        window.location.href = '/'
+        return
+      }
+      this.setAuthToken(authToken)
+    }
+    followAuthCookie(getAuthCookie(global))
+    return onAuthCookieChange(global, followAuthCookie)
   }
 
   private validateImpersonation = async (iat: number) => {
@@ -648,20 +670,29 @@ export default class Atmosphere extends Environment {
     if (this.isSigningOut) return
     this.isSigningOut = true
     Promise.resolve(this.subscriptionClient?.dispose()).catch(noop)
+    const leaveApp = () => {
+      this.setAuthToken(null)
+      this.eventEmitter.emit('addSnackbar', {
+        key: 'logOutJWT',
+        message: reason,
+        autoDismiss: 5
+      })
+      this.close()
+      setTimeout(() => {
+        window.location.href = '/'
+      }, 1000)
+    }
     commitMutation<AtmosphereSignOutMutation>(this, {
       mutation: signOutMutation,
       variables: {},
-      onCompleted: (_res, _err) => {
-        this.setAuthToken(null)
-        this.eventEmitter.emit('addSnackbar', {
-          key: 'logOutJWT',
-          message: reason,
-          autoDismiss: 5
-        })
-        this.close()
-        setTimeout(() => {
-          window.location.href = '/'
-        }, 1000)
+      onCompleted: leaveApp,
+      onError: () => {
+        const isBrowserSignedOut = !getAuthCookie(window)
+        if (isBrowserSignedOut) {
+          leaveApp()
+        } else {
+          this.isSigningOut = false
+        }
       }
     })
   }
@@ -672,14 +703,13 @@ export default class Atmosphere extends Environment {
       onCompleted
     })
   }
+  // the store keeps its records, since a page still on screen reads them until the tab leaves
   close() {
     this.retainedSubscriptions.forEach(({disposable, releaseTimer}) => {
       window.clearTimeout(releaseTimer)
       disposable.dispose()
     })
     this.retainedSubscriptions.clear()
-    // remove all records
-    ;(this.getStore().getSource() as any).clear()
     this.authObj = null
     this.viewerId = null!
     // disposing a socket that never finished connecting rejects, and it is closing either way

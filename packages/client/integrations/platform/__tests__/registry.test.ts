@@ -40,6 +40,7 @@ import {
   clientIntegrations,
   clientIntegrationsByPopularity,
   getClientIntegration,
+  getNotifierClientIntegration,
   isRegisteredClientIntegration,
   isTaskClientIntegration,
   listClientIntegrationServices
@@ -102,11 +103,11 @@ describe('clientIntegrations registry', () => {
     })
   })
 
-  it('only GitHub carries a dark-theme logo, whose mark is otherwise invisible', () => {
+  it('only GitHub and Mattermost carry a dark-theme logo, whose marks are otherwise invisible', () => {
     const withDarkSrc = Object.entries(clientIntegrations)
       .filter(([, definition]) => definition.logo.darkSrc)
       .map(([key]) => key)
-    expect(withDarkSrc).toEqual(['github'])
+    expect(withDarkSrc).toEqual(['github', 'mattermost'])
   })
 
   it('only Jira Cloud explains what a disconnect takes with it', () => {
@@ -227,9 +228,11 @@ describe('connect with an interface-shaped provider ref', () => {
     expect(isRegisteredClientIntegration('toString' as IntegrationProviderServiceEnum)).toBe(false)
   })
 
-  it('task surfaces see every service but Google Calendar', () => {
+  it('task surfaces see every service but Google Calendar and the chat tools', () => {
     expect(clientIntegrationsByPopularity.filter(isTaskClientIntegration)).toEqual(
-      clientIntegrationsByPopularity.filter((service) => service !== 'gcal')
+      clientIntegrationsByPopularity.filter(
+        (service) => service !== 'gcal' && !getNotifierClientIntegration(service)
+      )
     )
   })
 })

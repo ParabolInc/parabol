@@ -1,20 +1,24 @@
-import handleAuthRefreshFailure from '../../dataloader/handleAuthRefreshFailure'
-import syncTeamMemberIntegrationAuthTokens from '../../postgres/queries/syncTeamMemberIntegrationAuthTokens'
+import handleAuthRefreshFailure, {
+  type RefreshFailedAuth
+} from '../../dataloader/handleAuthRefreshFailure'
+import updateIntegrationTokens from '../../postgres/queries/updateIntegrationTokens'
 import type {AtlassianAuth} from '../../postgres/types'
 import type {IntegrationProviderJiraOAuth2} from '../../postgres/types/IntegrationProvider'
 import JiraOAuth2Manager from './JiraOAuth2Manager'
 
-const refreshAtlassianAuth = async (
-  auth: AtlassianAuth,
+const refreshAtlassianAuth = async <
+  TAuth extends RefreshFailedAuth & Pick<AtlassianAuth, 'accessToken' | 'refreshToken' | 'scope'>
+>(
+  auth: TAuth,
   provider: IntegrationProviderJiraOAuth2
-): Promise<AtlassianAuth | null> => {
+): Promise<TAuth | null> => {
   const {clientId, clientSecret, serverBaseUrl} = provider
   const manager = new JiraOAuth2Manager(clientId, clientSecret, serverBaseUrl)
   const oauthRes = await manager.refresh(auth.refreshToken)
   if (oauthRes instanceof Error) {
-    const current = await handleAuthRefreshFailure(oauthRes, auth)
-    if (!current?.accessToken || !current.refreshToken) return null
-    const {accessToken, refreshToken, scopes, expiresAt} = current
+    const currentTokens = await handleAuthRefreshFailure(oauthRes, auth)
+    if (!currentTokens?.accessToken || !currentTokens.refreshToken) return null
+    const {accessToken, refreshToken, scopes, expiresAt} = currentTokens
     return {...auth, accessToken, refreshToken, scopes, expiresAt, scope: scopes ?? ''}
   }
   const {accessToken, refreshToken, scopes, expiresIn} = oauthRes
@@ -25,13 +29,7 @@ const refreshAtlassianAuth = async (
     scopes: scopes ?? auth.scope,
     expiresAt
   }
-  await syncTeamMemberIntegrationAuthTokens({
-    userId: auth.userId,
-    teamId: auth.teamId,
-    providerId: auth.providerId,
-    providerUserId: auth.providerUserId,
-    ...tokens
-  })
+  await updateIntegrationTokens(auth.id, tokens)
   return {...auth, ...tokens, scope: tokens.scopes}
 }
 

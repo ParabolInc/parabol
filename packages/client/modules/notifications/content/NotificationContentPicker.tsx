@@ -8,6 +8,7 @@ import MeetingStageTimeLimitEndContent from './MeetingStageTimeLimitEndContent'
 import type {NotificationContentRender} from './NotificationContent'
 import PageAccessGrantedContent from './PageAccessGrantedContent'
 import PageAccessRequestedContent from './PageAccessRequestedContent'
+import PageMentionedContent from './PageMentionedContent'
 import PaymentRejectedContent from './PaymentRejectedContent'
 import PromoteToBillingLeaderContent from './PromoteToBillingLeaderContent'
 import PromptToJoinOrgContent from './PromptToJoinOrgContent'
@@ -35,6 +36,7 @@ const NotificationContentPicker = ({notification: notificationRef, burst, childr
         ...MeetingStageTimeLimitEndContent_notification @alias
         ...PageAccessGrantedContent_notification @alias
         ...PageAccessRequestedContent_notification @alias
+        ...PageMentionedContent_notification @alias
         ...PaymentRejectedContent_notification @alias
         ...PromoteToBillingLeaderContent_notification @alias
         ...PromptToJoinOrgContent_notification @alias
@@ -55,6 +57,7 @@ const NotificationContentPicker = ({notification: notificationRef, burst, childr
     MeetingStageTimeLimitEndContent_notification: meetingStageTimeLimitEnd,
     PageAccessGrantedContent_notification: pageAccessGranted,
     PageAccessRequestedContent_notification: pageAccessRequested,
+    PageMentionedContent_notification: pageMentioned,
     PaymentRejectedContent_notification: paymentRejected,
     PromoteToBillingLeaderContent_notification: promoteToBillingLeader,
     PromptToJoinOrgContent_notification: promptToJoinOrg,
@@ -96,6 +99,8 @@ const NotificationContentPicker = ({notification: notificationRef, burst, childr
         {children}
       </PageAccessRequestedContent>
     )
+  if (pageMentioned)
+    return <PageMentionedContent notification={pageMentioned}>{children}</PageMentionedContent>
   if (paymentRejected)
     return (
       <PaymentRejectedContent notification={paymentRejected}>{children}</PaymentRejectedContent>

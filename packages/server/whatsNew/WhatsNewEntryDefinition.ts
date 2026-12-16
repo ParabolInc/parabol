@@ -5,6 +5,7 @@ export interface WhatsNewEntryDefinition {
   title: string
   body: string[]
   image: {src: string; alt: string}
+  thumbnail?: {src: string}
   media?: {url: string; label: string}
   action: {label: string; path: `/${string}`}
   writtenAt: Date

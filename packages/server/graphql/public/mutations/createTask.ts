@@ -124,21 +124,22 @@ const handleAddTaskNotifications = async (
     })
   })
 
-  const notificationIds = notificationsToAdd.map((n) => n.id!)
+  const insertedNotifications = await insertAndPublishNotifications(
+    notificationsToAdd,
+    subOptions.mutatorId
+  )
+  const notificationIds = insertedNotifications.map(({id}) => id)
   const data = {taskId, notificationIds}
 
-  if (notificationsToAdd.length) {
-    await insertAndPublishNotifications(notificationsToAdd, subOptions.mutatorId)
-    notificationsToAdd.forEach((notification) => {
-      publish(
-        SubscriptionChannel.NOTIFICATION,
-        notification.userId!,
-        'CreateTaskPayload',
-        data,
-        subOptions
-      )
-    })
-  }
+  insertedNotifications.forEach((notification) => {
+    publish(
+      SubscriptionChannel.NOTIFICATION,
+      notification.userId,
+      'CreateTaskPayload',
+      data,
+      subOptions
+    )
+  })
 
   const isPrivate = tags.includes('private')
   teamMembers.forEach((teamMember) => {

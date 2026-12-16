@@ -38,9 +38,14 @@ export const sendSummaryEmail = async (
   const {orgId, name: teamName} = team
   const organization = await dataLoader.get('organizations').loadNonNull(orgId)
   const {tier, name: orgName} = organization
+  const waysByUser = await Promise.all(
+    userIds.map((userId) =>
+      dataLoader.get('notificationWays').load({userId, teamId, event: 'meetingEnd'})
+    )
+  )
   const emailAddresses = users
+    .filter((_user, idx) => waysByUser[idx]!.includes('email'))
     .filter(isValid)
-    .filter(({sendSummaryEmail}) => sendSummaryEmail)
     .map(({email}) => email)
 
   if (!emailAddresses.length) return

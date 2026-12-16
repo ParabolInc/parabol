@@ -1,0 +1,29 @@
+"""
+How and where a user is notified
+"""
+type NotificationSettings {
+  """
+  The user's choices for all teams, one per event: what a team's meetings send, then what is about the user
+  """
+  events: [NotificationEventSetting!]!
+
+  """
+  One per team the user is on
+  """
+  teams: [TeamNotificationPreference!]!
+
+  """
+  One per organization the user is in
+  """
+  organizations: [OrganizationNotificationDefault!]!
+
+  """
+  The chat tools the user connected
+  """
+  connections: [ChatConnection!]!
+
+  """
+  The push service address of each browser the user allowed to show notifications. A browser compares its own to tell whether it is one of them
+  """
+  pushSubscriptionEndpoints: [String!]!
+}

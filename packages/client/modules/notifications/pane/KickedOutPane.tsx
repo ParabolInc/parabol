@@ -2,15 +2,14 @@ import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {KickedOutPane_notification$key} from '../../../__generated__/KickedOutPane_notification.graphql'
 import type {KickedOutPane_viewer$key} from '../../../__generated__/KickedOutPane_viewer.graphql'
-import {cn} from '../../../ui/cn'
 import Info from '../../../ui/icons/Info'
 import GoToMeetingsButton from '../GoToMeetingsButton'
 import getBurstTeamNames from '../getBurstTeamNames'
 import type {NotificationBurst} from '../groupNotificationBursts'
 import NotificationGenericPane from './NotificationGenericPane'
+import NotificationPaneKeyValueList from './NotificationPaneKeyValueList'
 import NotificationPaneNote from './NotificationPaneNote'
 import NotificationPaneSection from './NotificationPaneSection'
-import paneObjectCardClassName from './paneObjectCardClassName'
 
 interface Props {
   notification: KickedOutPane_notification$key
@@ -48,14 +47,13 @@ const KickedOutPane = ({notification: notificationRef, viewer: viewerRef, burst}
     >
       {burstTeamNames && (
         <NotificationPaneSection label='Teams'>
-          <ul className={cn('m-0 list-none divide-y divide-hairline p-0', paneObjectCardClassName)}>
-            {burstTeamNames.map((teamName, index) => (
-              <li key={index} className='flex justify-between gap-4 px-4 py-2.5 text-sm'>
-                <span className='wrap-break-word min-w-0 text-fg-secondary'>{teamName}</span>
-                <span className='shrink-0 font-semibold text-fg-primary'>Removed</span>
-              </li>
-            ))}
-          </ul>
+          <NotificationPaneKeyValueList
+            rows={burstTeamNames.map((teamName, index) => ({
+              key: String(index),
+              name: teamName,
+              value: 'Removed'
+            }))}
+          />
         </NotificationPaneSection>
       )}
       <NotificationPaneSection label='What changed'>

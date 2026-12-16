@@ -4,7 +4,7 @@ import AzureDevOpsServerManager from '../integrations/azureDevOps/AzureDevOpsSer
 import {listAzureDevOpsEstimateFields} from '../integrations/azureDevOps/azureDevOpsEstimateFields'
 import getAzureDevOpsManager from '../integrations/azureDevOps/getAzureDevOpsManager'
 import type {ServiceField} from '../integrations/platform/ServerIntegrationDefinition'
-import syncTeamMemberIntegrationAuthTokens from '../postgres/queries/syncTeamMemberIntegrationAuthTokens'
+import updateIntegrationTokens from '../postgres/queries/updateIntegrationTokens'
 import type {TeamMemberIntegrationAuth} from '../postgres/types'
 import logError from '../utils/logError'
 import handleAuthRefreshFailure from './handleAuthRefreshFailure'
@@ -33,7 +33,7 @@ const getTokenExpiry = (accessToken: string | null) => {
 }
 
 export const freshAzureDevOpsAuth = (parent: RootDataLoader, dependsOn: RegisterDependsOn) => {
-  dependsOn('teamMemberIntegrationAuths')
+  dependsOn('integrations')
   return new DataLoader<TeamUserKey, TeamMemberIntegrationAuth | null, string>(
     async (keys) => {
       const results = await Promise.allSettled(
@@ -48,20 +48,17 @@ export const freshAzureDevOpsAuth = (parent: RootDataLoader, dependsOn: Register
           const provider = await parent.get('integrationProviders').loadNonNull(providerId)
           if (provider.service !== 'azureDevOps') return null
           const oauthRes = await new AzureDevOpsServerManager(auth, provider).refresh(refreshToken)
-          if (oauthRes instanceof Error) return handleAuthRefreshFailure(oauthRes, auth)
+          if (oauthRes instanceof Error) {
+            const currentTokens = await handleAuthRefreshFailure(oauthRes, auth)
+            return currentTokens && {...auth, ...currentTokens}
+          }
           const tokens = {
             accessToken: oauthRes.accessToken,
             refreshToken: oauthRes.refreshToken || refreshToken,
             scopes: auth.scopes,
             expiresAt: auth.expiresAt
           }
-          await syncTeamMemberIntegrationAuthTokens({
-            userId,
-            teamId,
-            providerId,
-            providerUserId: auth.providerUserId,
-            ...tokens
-          })
+          await updateIntegrationTokens(auth.id, tokens)
           return {...auth, ...tokens}
         })
       )

@@ -1,4 +1,4 @@
-type NotifyPageAccessRequested implements Notification {
+type NotifyPageAccessRequested implements Notification & HistoryItem {
   """
   A shortid for the notification
   """

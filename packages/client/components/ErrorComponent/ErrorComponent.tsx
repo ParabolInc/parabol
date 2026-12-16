@@ -4,7 +4,12 @@ import {Button} from '~/ui/Button/Button'
 import {twStyled} from '../../ui/twStyled'
 import {isBrowserTooOld, UPDATE_BROWSER_URL} from '../../utils/browserSupport'
 import {isClientOutdated} from '../../utils/connectedServerVersion'
-import {isExtensionError, isIgnoredError, isNetworkError} from '../../utils/errorFilters'
+import {
+  isExtensionError,
+  isIgnoredError,
+  isNetworkError,
+  isRateLimitedError
+} from '../../utils/errorFilters'
 import {STALE_CLIENT_NOTE} from '../../utils/staleClientNote'
 
 const ErrorBlock = twStyled('div')(
@@ -53,6 +58,15 @@ const ErrorComponent = (props: Props) => {
             Update your browser
           </a>
         </Button>
+      </ErrorBlock>
+    )
+  }
+
+  if (isRateLimitedError(error)) {
+    return (
+      <ErrorBlock>
+        You’re opening pages faster than Parabol allows. Wait a minute, then refresh the page.
+        {refreshButton}
       </ErrorBlock>
     )
   }

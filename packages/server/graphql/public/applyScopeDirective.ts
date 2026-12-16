@@ -22,6 +22,13 @@ export const getMissingScopeError = (
       })
     : null
 
+export const getUnscopedAssetError = (authToken: AuthToken | null | undefined) =>
+  authToken && authToken.aud !== 'action'
+    ? new GraphQLError("Access tokens can't use support attachments", {
+        extensions: {code: 'FORBIDDEN'}
+      })
+    : null
+
 /**
  * Wraps field resolvers that have @scope applied, with either a static name or an ownerFromArg.
  * For access tokens (PATs and OAuth access tokens), verifies the token has the required scope.
@@ -72,8 +79,11 @@ export const applyScopeDirective = (schema: GraphQLSchema): GraphQLSchema => {
       const originalResolver = field.resolve ?? defaultFieldResolver
 
       field.resolve = async (source, args, context, info) => {
-        const missingScopeError = getMissingScopeError(context.authToken, getRequiredScope(args))
-        if (missingScopeError) throw missingScopeError
+        const requiredScope = getRequiredScope(args)
+        const scopeError = requiredScope
+          ? getMissingScopeError(context.authToken, requiredScope)
+          : getUnscopedAssetError(context.authToken)
+        if (scopeError) throw scopeError
         return originalResolver(source, args, context, info)
       }
     }

@@ -1,8 +1,10 @@
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {TimelineEventTeamHealthComplete_timelineEvent$key} from '../__generated__/TimelineEventTeamHealthComplete_timelineEvent.graphql'
-import {GQLID} from '../utils/GQLID'
+import getMeetingSummaryLinkOptions from '../utils/meetings/getMeetingSummaryLinkOptions'
+import meetingDiscussionLinks from '../utils/meetings/meetingDiscussionLinks'
 import StyledLink from './StyledLink'
+import TeamHealthMeetingRecap from './TeamHealthMeetingRecap'
 import TimelineEventTitle from './TImelineEventTitle'
 import TimelineEventBody from './TimelineEventBody'
 import TimelineEventCard from './TimelineEventCard'
@@ -40,9 +42,7 @@ const TimelineEventTeamHealthComplete = (props: Props) => {
 
   const {id: meetingId, name: meetingName, locked, summaryPageId} = meeting
   const {name: teamName} = team
-  const summaryURL = summaryPageId
-    ? `/pages/${GQLID.fromKey(summaryPageId)[0]}`
-    : `/new-summary/${meetingId}`
+  const discussionLink = meetingDiscussionLinks.teamHealth
 
   return (
     <TimelineEventCard
@@ -51,19 +51,22 @@ const TimelineEventTeamHealthComplete = (props: Props) => {
       title={<TimelineEventTitle>{`${meetingName} with ${teamName}`}</TimelineEventTitle>}
     >
       <TimelineEventBody>
-        {'Your team checked in on how it’s doing.'}
+        <TeamHealthMeetingRecap />
         <br />
         {!locked && (
           <>
             <StyledLink
               className='font-semibold'
               to='/meet/$meetingId/$'
-              params={{meetingId, _splat: 'result/1'}}
+              params={{meetingId, _splat: discussionLink.splat}}
             >
-              See results
+              {discussionLink.label}
             </StyledLink>
             {' or '}
-            <StyledLink className='font-semibold' to={summaryURL}>
+            <StyledLink
+              className='font-semibold'
+              {...getMeetingSummaryLinkOptions(meetingId, summaryPageId)}
+            >
               review a summary
             </StyledLink>
           </>

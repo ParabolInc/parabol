@@ -22,6 +22,7 @@ import publish from '../utils/publish'
 import {redisStoreAndNetwork} from '../utils/redisStoreAndNetwork'
 import {redisStoreOrNetwork} from '../utils/redisStoreOrNetwork'
 import type RootDataLoader from './RootDataLoader'
+import type {RegisterDependsOn} from './RootDataLoader'
 import settleOrLogRejection from './settleOrLogRejection'
 
 type TeamUserKey = {
@@ -53,29 +54,30 @@ const isAccessTokenFresh = (accessToken: string, inAMinute: number) => {
 
 /** The stored Atlassian row, never refreshed — safe for any surface that only reports on the connection */
 export const atlassianAuth = (
-  parent: RootDataLoader
+  parent: RootDataLoader,
+  dependsOn: RegisterDependsOn
 ): DataLoader<TeamUserKey, AtlassianAuth | null, string> => {
+  dependsOn('integrations')
   return new DataLoader<TeamUserKey, AtlassianAuth | null, string>(
     async (keys) => {
-      const results = await Promise.allSettled(
-        keys.map(async ({userId, teamId}) => {
-          const auth = await selectAtlassianAuth()
-            .where('userId', '=', userId)
-            .where('teamId', '=', teamId)
-            .where('isActive', '=', true)
-            .executeTakeFirst()
-          return auth ?? null
-        })
+      const auths = await selectAtlassianAuth(
+        keys.map(({teamId}) => teamId),
+        keys.map(({userId}) => userId)
+      ).execute()
+      return keys.map(
+        ({teamId, userId}) =>
+          auths.find((auth) => auth.teamId === teamId && auth.userId === userId) ?? null
       )
-      return settleOrLogRejection(results, keys)
     },
     {...parent.dataLoaderOptions, cacheKeyFn: (key) => `${key.userId}:${key.teamId}`}
   )
 }
 
 export const freshAtlassianAuth = (
-  parent: RootDataLoader
+  parent: RootDataLoader,
+  dependsOn: RegisterDependsOn
 ): DataLoader<TeamUserKey, AtlassianAuth | null, string> => {
+  dependsOn('integrations')
   return new DataLoader<TeamUserKey, AtlassianAuth | null, string>(
     async (keys) => {
       const results = await Promise.allSettled(

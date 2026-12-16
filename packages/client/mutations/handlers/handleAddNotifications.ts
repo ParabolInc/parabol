@@ -1,20 +1,18 @@
-import {ConnectionHandler, type RecordProxy, type RecordSourceSelectorProxy} from 'relay-runtime'
-import filterNodesInConn from '../../utils/relay/filterNodesInConn'
+import type {RecordProxy, RecordSourceSelectorProxy} from 'relay-runtime'
+import prependNodeToConnOnce from '../../utils/relay/prependNodeToConnOnce'
 import getNotificationsConn from '../connections/getNotificationsConn'
+import getNotificationRecordTeamId from './getNotificationRecordTeamId'
+import handleAddHistoryItem from './handleAddHistoryItem'
 import pluralizeHandler from './pluralizeHandler'
 
 const handleAddNotification = (newNode: RecordProxy | null, store: RecordSourceSelectorProxy) => {
   if (!newNode) return
   const viewer = store.getRoot().getLinkedRecord('viewer')
   if (!viewer) return
-  const nodeId = newNode.getValue('id')
   for (const {connection, edgeType} of getNotificationsConn(viewer)) {
-    const matchingNodes = filterNodesInConn(connection, (node) => node.getValue('id') === nodeId)
-    if (matchingNodes.length > 0) continue
-    const newEdge = ConnectionHandler.createEdge(store, connection, newNode, edgeType)
-    newEdge.setValue(null, 'cursor')
-    ConnectionHandler.insertEdgeBefore(connection, newEdge)
+    prependNodeToConnOnce(store, connection, newNode, edgeType)
   }
+  handleAddHistoryItem(newNode, '__isNotification', getNotificationRecordTeamId(newNode), store)
 }
 
 const handleAddNotifications = pluralizeHandler(handleAddNotification)

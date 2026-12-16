@@ -51,6 +51,10 @@ jest.mock('../RetroReflectPhase/RetroReflectPhase', () => ({
   default: () => 'reflect phase'
 }))
 jest.mock('../TeamHealth', () => ({__esModule: true, default: () => null}))
+jest.mock('../RetroTeamHealth/RetroTeamHealthPhase', () => ({
+  __esModule: true,
+  default: () => null
+}))
 jest.mock('../RetroMeetingUpdates', () => ({__esModule: true, default: () => null}))
 jest.mock('../RetroGroupPhase', () => ({__esModule: true, default: () => null}))
 jest.mock('../RetroVotePhase', () => ({__esModule: true, default: () => null}))

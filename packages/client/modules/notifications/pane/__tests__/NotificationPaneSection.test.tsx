@@ -42,3 +42,17 @@ test('names its contents with a heading', () => {
   expect(heading.className).not.toContain('pb-1')
   expect(heading.nextElementSibling!.textContent).toBe('Meeting card')
 })
+
+test('wraps a long unbroken email in its label', () => {
+  const longEmail = 'n12-longemailrequesterwithanunbrokenaddressthatkeepsonrunning@example.org'
+  act(() =>
+    root.render(
+      <NotificationPaneSection label={`Which teams should ${longEmail} join?`}>
+        <div>Team picker</div>
+      </NotificationPaneSection>
+    )
+  )
+  const heading = container.querySelector('h3')!
+  expect(heading.textContent).toBe(`Which teams should ${longEmail} join?`)
+  expect(heading.className.split(' ')).toContain('wrap-break-word')
+})

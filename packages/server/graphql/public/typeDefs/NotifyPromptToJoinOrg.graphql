@@ -1,4 +1,4 @@
-type NotifyPromptToJoinOrg implements Notification {
+type NotifyPromptToJoinOrg implements Notification & HistoryItem {
   """
   A shortid for the notification
   """

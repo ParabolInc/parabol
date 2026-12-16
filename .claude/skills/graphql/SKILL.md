@@ -124,6 +124,7 @@ Where an error comes from changes what the caller sees (graphql 16 + Yoga 5 + @g
 - PAT/OAuth callers send validated ad hoc operations, so the same rename fails loudly for them.
 - Server HTTP tests skip validation too (`sendPublic` persists each query and sends its `docId`), so a test still selecting a deleted `... on XSuccess` gets `{}` and fails later with `Cannot read properties of undefined`. When you delete a type, grep the test queries for its name.
 - Before renaming, grep `queryMap.json` for `on <Type>` and the field name. Turn a union into an object type while keeping the arm's type name; rename that type only after old clients have drained.
+- CI's Breaking Schema Changes check fails a PR that breaks a PAT or OAuth caller's query or mutation, unless the change ends a deprecation: a deprecated field, argument or enum value, or a type that only deprecated fields used. Access tokens can't open subscriptions, so a type that only subscriptions reach (a subscription payload arm, say) changes freely. Deprecate with a `deletionDate` before removing anything else. A break made on purpose merges with the check red; don't add a deprecation only to pass it. Run it locally with `node scripts/findBreakingSchemaChanges.mts $(git merge-base origin/master HEAD) HEAD`.
 
 ---
 

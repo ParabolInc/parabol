@@ -14,13 +14,14 @@ interface Props {
   exact?: boolean
   decoration?: ReactNode
   count?: {value: number; label: string}
+  marksCurrentPage?: boolean
 }
 
 const LeftDashNavItem = forwardRef((props: Props, ref: Ref<HTMLDivElement>) => {
-  const {label, Icon, href, onClick, exact, decoration, count} = props
+  const {label, Icon, href, onClick, exact, decoration, count, marksCurrentPage = true} = props
   const matchRoute = useMatchRoute()
   const match = matchRoute({to: href || '/', fuzzy: !exact})
-  const isActive = href && !!match
+  const isActive = marksCurrentPage && href && !!match
   const LinkWrapper = href ? Link : 'div'
   return (
     <div className='relative rounded-md' ref={ref}>

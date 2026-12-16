@@ -1,7 +1,8 @@
 import graphql from 'babel-plugin-relay/macro'
-import {lazy, useState} from 'react'
+import {useState} from 'react'
 import {useFragment} from 'react-relay'
 import type {SuggestedActionInviteYourTeam_suggestedAction$key} from '../__generated__/SuggestedActionInviteYourTeam_suggestedAction.graphql'
+import AddTeamMemberModal from './AddTeamMemberModal'
 import SuggestedActionButton from './SuggestedActionButton'
 import SuggestedActionCard from './SuggestedActionCard'
 import SuggestedActionCopy from './SuggestedActionCopy'
@@ -9,10 +10,6 @@ import SuggestedActionCopy from './SuggestedActionCopy'
 interface Props {
   suggestedAction: SuggestedActionInviteYourTeam_suggestedAction$key
 }
-
-const AddTeamMemberModal = lazy(
-  () => import(/* webpackChunkName: 'AddTeamMemberModal' */ './AddTeamMemberModal')
-)
 
 const SuggestedActionInviteYourTeam = (props: Props) => {
   const {suggestedAction: suggestedActionRef} = props

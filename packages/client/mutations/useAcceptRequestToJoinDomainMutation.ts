@@ -10,6 +10,9 @@ graphql`
     viewer {
       ...ReviewRequestToJoinOrgModal_viewer @arguments(requestId: $requestId)
     }
+    domainJoinRequest {
+      ...getJoinRequestState_domainJoinRequest @relay(mask: false)
+    }
   }
 `
 

@@ -5,13 +5,13 @@ import type EstimateStage from '../../../database/types/EstimateStage'
 import type UpdatesStage from '../../../database/types/UpdatesStage'
 import generateUID from '../../../generateUID'
 import insertAndPublishNotifications from '../../../notifications/insertAndPublishNotifications'
+import removeLoginNotificationChannels from '../../../notifications/removeLoginNotificationChannels'
 import getKysely from '../../../postgres/getKysely'
 import {selectTasks} from '../../../postgres/select'
 import archiveTasksForDB from '../../../safeMutations/archiveTasksForDB'
 import {revalidateYjsConnections} from '../../../utils/tiptap/revalidateYjsConnections'
 import errorFilter from '../../errorFilter'
 import type {DataLoaderWorker} from '../../graphql'
-import removeSlackAuths from './removeSlackAuths'
 import removeStagesFromMeetings from './removeStagesFromMeetings'
 import removeUserFromMeetingStages from './removeUserFromMeetingStages'
 import {removeMeetingTOCAccess} from './summaryPage/removeMeetingTOCAccess'
@@ -142,7 +142,8 @@ export const removeTeamMembers = async (
   const filterFn = (stage: CheckInStage | UpdatesStage | EstimateStage | AgendaItemsStage) =>
     departingTeamMemberIds.includes((stage as CheckInStage | UpdatesStage).teamMemberId) ||
     agendaItemIds.includes((stage as AgendaItemsStage).agendaItemId)
-  await Promise.all(departingUserIds.map((userId) => removeSlackAuths(userId, teamId)))
+  await removeLoginNotificationChannels(departingUserIds, teamId)
+  dataLoader.get('notificationChannelsByTeamId').clear(teamId)
   await removeStagesFromMeetings(filterFn, teamId, dataLoader)
   for (const userId of departingUserIds) {
     await removeUserFromMeetingStages(userId, teamId, dataLoader)

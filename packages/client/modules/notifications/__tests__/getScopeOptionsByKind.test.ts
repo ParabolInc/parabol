@@ -1,5 +1,6 @@
 import type {NotificationScope} from '../getNotificationScope'
 import getScopeOptionsByKind from '../getScopeOptionsByKind'
+import makeInboxSupportThread from '../support/__tests__/makeInboxSupportThread'
 import makeInboxNotification from './makeInboxNotification'
 
 const cTeam = {id: 't1', name: 'C Team'}
@@ -35,6 +36,14 @@ test('lists each team, organization and Page once, by name', () => {
 test('offers only teams the viewer is on', () => {
   expect(getScopeOptionsByKind(notifications, new Set(['t1'])).team).toEqual([cTeam])
   expect(getScopeOptionsByKind(notifications, new Set()).team).toEqual([])
+})
+
+test('a support conversation offers its organization', () => {
+  const rows = [
+    ...rowsAbout([{kind: 'organization', option: zeta}]),
+    makeInboxSupportThread('supportThread:acme')
+  ]
+  expect(getScopeOptionsByKind(rows, new Set()).organization).toEqual([acme, zeta])
 })
 
 test('join requests and prompts add no organization option', () => {

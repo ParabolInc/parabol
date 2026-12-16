@@ -49,6 +49,7 @@ afterAll(async () => {
 })
 
 beforeEach(() => {
+  happyWindow.sessionStorage.clear()
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -60,11 +61,15 @@ afterEach(() => {
   container.remove()
 })
 
-test('a teammate sent here by an older auth token goes back with a fresh one', async () => {
+// lands on the page the way a team page's redirect does, as a new page each time
+const landHere = async (redirectTo = '/team/team1') => {
+  root.unmount()
+  destroyTestRouters()
+  root = createRoot(container)
   happyWindow.history.replaceState(
     null,
     '',
-    '/invitation-required?redirectTo=/team/team1&teamId=team1'
+    `/invitation-required?redirectTo=${encodeURIComponent(redirectTo)}&teamId=team1`
   )
   const refreshSession = jest.fn<void, [() => void]>()
   const atmosphere = Object.assign(
@@ -98,7 +103,19 @@ test('a teammate sent here by an older auth token goes back with a fresh one', a
       </RelayEnvironmentProvider>
     </StrictMode>
   )
-  for (let i = 0; i < 100 && refreshSession.mock.calls.length === 0; i++) await tick()
+  for (
+    let i = 0;
+    i < 100 && router.state.resolvedLocation?.pathname !== '/invitation-required';
+    i++
+  ) {
+    await tick()
+  }
+  for (let i = 0; i < 5; i++) await tick()
+  return {atmosphere, operation, refreshSession}
+}
+
+test('a teammate sent here by an older auth token goes back with a fresh one', async () => {
+  const {atmosphere, operation, refreshSession} = await landHere()
   expect(refreshSession).toHaveBeenCalledTimes(1)
   expect(happyWindow.location.pathname).toBe('/invitation-required')
 
@@ -107,4 +124,41 @@ test('a teammate sent here by an older auth token goes back with a fresh one', a
   expect(happyWindow.location.pathname).toBe('/team/team1')
   // the team page reads the viewer again instead of the answer the older token got
   expect(atmosphere.check(operation).status).toBe('stale')
+})
+
+test('a teammate sent back here again reloads the team page once, and after that stays', async () => {
+  const replace = jest.spyOn(happyWindow.location, 'replace').mockImplementation(() => {})
+  const firstLanding = await landHere()
+  expect(firstLanding.refreshSession).toHaveBeenCalledTimes(1)
+  firstLanding.refreshSession.mock.calls[0]![0]()
+  await tick()
+  expect(happyWindow.location.pathname).toBe('/team/team1')
+
+  const secondLanding = await landHere()
+  expect(secondLanding.refreshSession).not.toHaveBeenCalled()
+  expect(replace).toHaveBeenCalledTimes(1)
+  expect(replace).toHaveBeenCalledWith('/team/team1')
+
+  const thirdLanding = await landHere()
+  expect(thirdLanding.refreshSession).not.toHaveBeenCalled()
+  expect(replace).toHaveBeenCalledTimes(1)
+  expect(happyWindow.location.pathname).toBe('/invitation-required')
+  replace.mockRestore()
+})
+
+test.each([
+  ['https://elsewhere.test/team/team1', '/meetings'],
+  ['javascript:alert(1)', '/meetings'],
+  ['https://parabol.test//elsewhere.test/team/team1', '/elsewhere.test/team/team1']
+])('a teammate sent here with a redirect to %s goes to %s instead', async (redirectTo, path) => {
+  const replace = jest.spyOn(happyWindow.location, 'replace').mockImplementation(() => {})
+  const firstLanding = await landHere(redirectTo)
+  firstLanding.refreshSession.mock.calls[0]![0]()
+  await tick()
+  expect(happyWindow.location.pathname).toBe(path)
+
+  await landHere(redirectTo)
+  expect(replace).toHaveBeenCalledTimes(1)
+  expect(replace).toHaveBeenCalledWith(path)
+  replace.mockRestore()
 })

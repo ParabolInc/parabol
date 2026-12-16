@@ -6,6 +6,7 @@ import MockFieldList from '../../../components/MockFieldList'
 import useQueryLoaderNow from '../../../hooks/useQueryLoaderNow'
 import type {UseTaskChild} from '../../../hooks/useTaskChildFocus'
 import {MenuContent} from '../../../ui/Menu/MenuContent'
+import pickerMenuContentClassName from '../../../ui/Menu/pickerMenuContentClassName'
 import TaskFooterTeamAssigneeMenu, {
   type PendingTeamAssignment
 } from './TaskCardAssignMenu/TaskFooterTeamAssigneeMenu'
@@ -23,22 +24,17 @@ const TaskFooterTeamAssigneeMenuRoot = (props: Props) => {
     taskFooterTeamAssigneeMenuQuery,
     {}
   )
+  if (!queryRef) return null
   return (
-    <Suspense
-      fallback={
-        <MenuContent align='start'>
-          <MockFieldList />
-        </MenuContent>
-      }
-    >
-      {queryRef && (
+    <MenuContent align='start' sideOffset={4} className={pickerMenuContentClassName}>
+      <Suspense fallback={<MockFieldList />}>
         <TaskFooterTeamAssigneeMenu
           queryRef={queryRef}
           task={task}
           onRequestIntegration={onRequestIntegration}
         />
-      )}
-    </Suspense>
+      </Suspense>
+    </MenuContent>
   )
 }
 

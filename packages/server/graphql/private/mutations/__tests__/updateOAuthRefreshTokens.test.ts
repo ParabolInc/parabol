@@ -1,29 +1,44 @@
-import DataLoader from 'dataloader'
 import type {GraphQLResolveInfo} from 'graphql'
 import type RootDataLoader from '../../../../dataloader/RootDataLoader'
-import {selectTeamMemberIntegrationAuth} from '../../../../postgres/select'
+import refreshAtlassianAuth from '../../../../integrations/jira/refreshAtlassianAuth'
+import getKysely from '../../../../postgres/getKysely'
 import type {GQLContext} from '../../../graphql'
 import updateOAuthRefreshTokens from '../updateOAuthRefreshTokens'
 
-jest.mock('../../../../postgres/select', () => ({selectTeamMemberIntegrationAuth: jest.fn()}))
+jest.mock('../../../../postgres/getKysely')
+jest.mock('../../../../integrations/jira/refreshAtlassianAuth')
 
-type StaleRow = {userId: string; teamId: string}
+type StaleLogin = {id: number; userId: string; providerId: number}
 
-const mockStaleRows = (rows: StaleRow[]) => {
-  const chain = {select: jest.fn(), where: jest.fn(), execute: jest.fn().mockResolvedValue(rows)}
+const JIRA_PROVIDER_ID = 1
+const OTHER_PROVIDER_ID = 2
+
+const mockStaleLogins = (staleLogins: StaleLogin[]) => {
+  const chain = {
+    selectFrom: jest.fn(),
+    select: jest.fn(),
+    where: jest.fn(),
+    $narrowType: jest.fn(),
+    execute: jest.fn().mockResolvedValue(staleLogins)
+  }
+  chain.selectFrom.mockReturnValue(chain)
   chain.select.mockReturnValue(chain)
   chain.where.mockReturnValue(chain)
-  ;(selectTeamMemberIntegrationAuth as jest.Mock).mockReturnValue(chain)
+  chain.$narrowType.mockReturnValue(chain)
+  ;(getKysely as jest.Mock).mockReturnValue(chain)
+  return chain
 }
 
-const refreshStaleTokens = (load: (key: StaleRow) => Promise<StaleRow | null>) => {
+const refreshStaleTokens = () => {
   if (typeof updateOAuthRefreshTokens !== 'function')
     throw new Error('Expected a resolver function')
-  const freshAtlassianAuth = new DataLoader<StaleRow, StaleRow | null, string>(
-    (keys) => Promise.all(keys.map(load)),
-    {cacheKeyFn: ({userId, teamId}) => `${userId}:${teamId}`}
-  )
-  const dataLoader = {get: () => freshAtlassianAuth} as unknown as RootDataLoader
+  const integrationProviders = {
+    loadNonNull: async (providerId: number) => ({
+      id: providerId,
+      service: providerId === JIRA_PROVIDER_ID ? 'jira' : 'gitlab'
+    })
+  }
+  const dataLoader = {get: () => integrationProviders} as unknown as RootDataLoader
   return updateOAuthRefreshTokens(
     {},
     {updatedBefore: new Date()},
@@ -32,21 +47,43 @@ const refreshStaleTokens = (load: (key: StaleRow) => Promise<StaleRow | null>) =
   )
 }
 
-test('refreshes every stale user a few at a time instead of in one burst', async () => {
-  const rows = Array.from({length: 40}, (_, idx) => ({userId: `user${idx}`, teamId: 'team1'}))
-  mockStaleRows([...rows, {userId: 'user0', teamId: 'team2'}])
+beforeEach(() => jest.clearAllMocks())
+
+test('refreshes every stale login a few at a time instead of in one burst', async () => {
+  const staleLogins = Array.from({length: 40}, (_, idx) => ({
+    id: idx,
+    userId: `user${idx}`,
+    providerId: JIRA_PROVIDER_ID
+  }))
+  const chain = mockStaleLogins([...staleLogins])
   let inFlightCount = 0
   let peakInFlightCount = 0
-  const refreshedUserIds: string[] = []
-  const load = async (key: StaleRow) => {
+  const refreshedIntegrationIds: number[] = []
+  ;(refreshAtlassianAuth as jest.Mock).mockImplementation(async (auth: StaleLogin) => {
     inFlightCount++
     peakInFlightCount = Math.max(peakInFlightCount, inFlightCount)
     await new Promise((resolve) => setTimeout(resolve, 1))
     inFlightCount--
-    refreshedUserIds.push(key.userId)
-    return key.userId === 'user7' ? null : key
-  }
-  await expect(refreshStaleTokens(load)).resolves.toBe(39)
+    refreshedIntegrationIds.push(auth.id)
+    return auth.id === 7 ? null : auth
+  })
+  await expect(refreshStaleTokens()).resolves.toBe(39)
+  expect(chain.selectFrom).toHaveBeenCalledWith('Integration')
   expect(peakInFlightCount).toBe(3)
-  expect(refreshedUserIds.sort()).toEqual(rows.map((row) => row.userId).sort())
+  expect(refreshedIntegrationIds.sort((a, b) => a - b)).toEqual(staleLogins.map(({id}) => id))
+})
+
+test('refreshes both logins of a user who has two Atlassian accounts', async () => {
+  mockStaleLogins([
+    {id: 1, userId: 'user1', providerId: JIRA_PROVIDER_ID},
+    {id: 2, userId: 'user1', providerId: JIRA_PROVIDER_ID}
+  ])
+  ;(refreshAtlassianAuth as jest.Mock).mockImplementation(async (auth: StaleLogin) => auth)
+  await expect(refreshStaleTokens()).resolves.toBe(2)
+})
+
+test('skips a login whose provider is not Jira', async () => {
+  mockStaleLogins([{id: 1, userId: 'user1', providerId: OTHER_PROVIDER_ID}])
+  await expect(refreshStaleTokens()).resolves.toBe(0)
+  expect(refreshAtlassianAuth).not.toHaveBeenCalled()
 })

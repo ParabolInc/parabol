@@ -1,33 +1,39 @@
+import type {NotificationScope} from './getNotificationScope'
 import type {ScopeFilterValue} from './scope/ScopeFilterValue'
-import type {InboxNotification} from './useInboxNotifications'
 
 export interface InboxFilters {
   query: string
   scope: ScopeFilterValue
 }
 
-const isInScope = ({scope}: InboxNotification, scopeFilter: ScopeFilterValue) => {
+interface FilterableInboxRow {
+  scope: NotificationScope | null
+  searchText: string
+}
+
+export const isInScope = (
+  {scope}: {scope: NotificationScope | null},
+  scopeFilter: ScopeFilterValue
+) => {
   if (scopeFilter.kind === 'all') return true
-  if (scope?.kind !== scopeFilter.kind) return false
+  if (scopeFilter.kind === 'support' || scope?.kind !== scopeFilter.kind) return false
   return scopeFilter.id === null || scope.option?.id === scopeFilter.id
 }
 
-const matchesQuery = ({searchText}: InboxNotification, lowerCaseQuery: string) =>
+const matchesQuery = ({searchText}: FilterableInboxRow, lowerCaseQuery: string) =>
   searchText
     .toLowerCase()
     .split('\n')
     .some((name) => name.includes(lowerCaseQuery))
 
-const filterInboxNotifications = (
-  notifications: readonly InboxNotification[],
+const filterInboxNotifications = <Row extends FilterableInboxRow>(
+  rows: readonly Row[],
   {query, scope}: InboxFilters
-): readonly InboxNotification[] => {
-  if (!query && scope.kind === 'all') return notifications
+): readonly Row[] => {
+  if (!query && scope.kind === 'all') return rows
   const lowerCaseQuery = query.toLowerCase()
-  return notifications.filter(
-    (notification) =>
-      isInScope(notification, scope) &&
-      (!lowerCaseQuery || matchesQuery(notification, lowerCaseQuery))
+  return rows.filter(
+    (row) => isInScope(row, scope) && (!lowerCaseQuery || matchesQuery(row, lowerCaseQuery))
   )
 }
 

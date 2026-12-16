@@ -17,7 +17,9 @@ import isTaskPrivate from '../../../../utils/isTaskPrivate'
 import {taskStatusLabels} from '../../../../utils/taskStatus'
 import TaskFooter from '../TaskCardFooter/TaskFooter'
 import TaskCardStatusIndicator from '../TaskCardStatusIndicator/TaskCardStatusIndicator'
+import TaskCardStatusLabel from '../TaskCardStatusIndicator/TaskCardStatusLabel'
 import TaskCardIntegration from './TaskCardIntegration'
+import taskCardWidthClassName from './taskCardWidthClassName'
 
 interface Props {
   area: AreaEnum
@@ -31,6 +33,7 @@ interface Props {
   useTaskChild: UseTaskChild
   addTaskChild(name: string): void
   removeTaskChild(name: string): void
+  showStatusLabel?: boolean
 }
 
 const TaskCard = memo((props: Props) => {
@@ -45,7 +48,8 @@ const TaskCard = memo((props: Props) => {
     isAgenda,
     isDraggingOver,
     task: taskRef,
-    useTaskChild
+    useTaskChild,
+    showStatusLabel
   } = props
   const task = useFragment(
     graphql`
@@ -139,7 +143,9 @@ const TaskCard = memo((props: Props) => {
   return (
     <div
       className={cn(
-        'relative w-full min-w-[256px] max-w-[300px] rounded bg-surface-card pt-4 transition-shadow duration-100 ease-in',
+        'relative',
+        taskCardWidthClassName,
+        'rounded bg-surface-card pt-4 transition-shadow duration-100 ease-in',
         isDraggingOver
           ? 'shadow-[var(--shadow-card-dragging)]'
           : isHighlighted
@@ -163,10 +169,16 @@ const TaskCard = memo((props: Props) => {
           defaultMetaField={area === MEETING ? 'createdIn' : 'createdAt'}
           openTopicInNewTab={area === MEETING}
         >
-          <div className='flex' title={statusIndicatorTitle}>
+          <div
+            className={cn('flex', showStatusLabel && 'items-center')}
+            title={statusIndicatorTitle}
+          >
             <TaskCardStatusIndicator status={isDraggingOver || status} />
             {isPrivate && <TaskCardStatusIndicator status='private' />}
             {isArchived && <TaskCardStatusIndicator status='archived' />}
+            {showStatusLabel && (
+              <TaskCardStatusLabel status={isDraggingOver || status} tags={task.tags} />
+            )}
           </div>
         </EditingStatus>
         {isIntegrated ? (

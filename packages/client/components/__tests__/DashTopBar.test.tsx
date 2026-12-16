@@ -10,6 +10,7 @@ import DashTopBar from '../DashTopBar'
 
 let mockQuery: object | null
 let mockIsNotificationsEnabled: boolean
+let mockStartOrgs: {id: string; name: string}[]
 
 jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
 jest.mock('react-relay', () => ({
@@ -19,6 +20,10 @@ jest.mock('react-relay', () => ({
 jest.mock('../../hooks/useIsNotificationsEnabled', () => ({
   __esModule: true,
   default: () => mockIsNotificationsEnabled
+}))
+jest.mock('../../hooks/useSupportStartOrgs', () => ({
+  __esModule: true,
+  default: (viewer: object | null | undefined) => (viewer ? mockStartOrgs : [])
 }))
 jest.mock('../../hooks/useFeatureLaunch', () => ({
   __esModule: true,
@@ -34,7 +39,12 @@ jest.mock('../PinnedSnackbarNotifications', () => ({
 }))
 jest.mock('../TopBarSearch', () => ({__esModule: true, default: () => null}))
 jest.mock('../TopBarAvatar', () => ({__esModule: true, default: () => null}))
-jest.mock('../TopBarHelp', () => ({__esModule: true, default: () => null}))
+jest.mock('../TopBarHelp', () => ({
+  __esModule: true,
+  default: ({isMessageParabolShown}: {isMessageParabolShown: boolean}) => (
+    <span data-message-parabol-shown={String(isMessageParabolShown)} />
+  )
+}))
 
 let root: Root
 let container: HTMLElement
@@ -48,6 +58,7 @@ afterAll(async () => {
 })
 
 beforeEach(() => {
+  mockStartOrgs = []
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -118,4 +129,32 @@ test('an unflagged person who follows the digest link stays on the page, where t
   expect(router.state.location.pathname).toBe('/me/tasks')
   expect(router.state.location.searchStr).toBe('?openNotifs=1')
   expect(container.textContent).toContain('Bell')
+})
+
+const isMessageParabolShown = () =>
+  container
+    .querySelector('[data-message-parabol-shown]')!
+    .getAttribute('data-message-parabol-shown')
+
+test('Get help offers Message Parabol to a flagged person with a start org', async () => {
+  mockStartOrgs = [{id: 'org1', name: 'Acme'}]
+  await renderTopBar(true, true)
+  expect(isMessageParabolShown()).toBe('true')
+})
+
+test('Get help leaves Message Parabol out without a start org', async () => {
+  await renderTopBar(true, true)
+  expect(isMessageParabolShown()).toBe('false')
+})
+
+test('Get help leaves Message Parabol out without Notifications, start org or not', async () => {
+  mockStartOrgs = [{id: 'org1', name: 'Acme'}]
+  await renderTopBar(false, true)
+  expect(isMessageParabolShown()).toBe('false')
+})
+
+test('while the viewer loads, Get help offers no Message Parabol, so it never appears and goes', async () => {
+  mockStartOrgs = [{id: 'org1', name: 'Acme'}]
+  await renderTopBar(true, false)
+  expect(isMessageParabolShown()).toBe('false')
 })

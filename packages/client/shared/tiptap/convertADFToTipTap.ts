@@ -107,6 +107,8 @@ function transformInlineContent(nodes?: AdfNode[]): TipTapTextNode[] {
         return [{type: 'text', text: '\n'}]
       case 'emoji':
         return [{type: 'text', text: (n.attrs?.text || n.attrs?.shortName || '') as string}]
+      case 'status':
+        return [{type: 'text', text: String(n.attrs?.text ?? '')}]
       case 'mention':
         // Render mention as plain @-text; swap for a mention extension if you add one.
         return [
@@ -133,7 +135,10 @@ function transformInlineContent(nodes?: AdfNode[]): TipTapTextNode[] {
 // Block node transformer
 // ---------------------------------------------------------------------------
 
-function transformNode(node: AdfNode): TipTapContentNode | TipTapContentNode[] | null {
+function transformNode(
+  node: AdfNode,
+  unsupportedTypes: Set<string>
+): TipTapContentNode | TipTapContentNode[] | null {
   switch (node.type) {
     // -------------------------------------------------------------------------
     case 'paragraph':
@@ -153,7 +158,10 @@ function transformNode(node: AdfNode): TipTapContentNode | TipTapContentNode[] |
     }
 
     // -------------------------------------------------------------------------
+    // A decisionList isn't a taskList, which a poker edit would save back to Jira as action items
     case 'bulletList':
+    case 'decisionList':
+      if (!node.content?.length) return null
       return {
         type: 'bulletList',
         attrs: {tight: false},
@@ -189,7 +197,7 @@ function transformNode(node: AdfNode): TipTapContentNode | TipTapContentNode[] |
     case 'blockquote':
       return {
         type: 'blockquote',
-        content: transformChildren(node.content)
+        content: transformChildren(node.content, unsupportedTypes)
       }
 
     // -------------------------------------------------------------------------
@@ -216,7 +224,7 @@ function transformNode(node: AdfNode): TipTapContentNode | TipTapContentNode[] |
             type: (cell.type === 'tableHeader' ? 'tableHeader' : 'tableCell') as
               | 'tableHeader'
               | 'tableCell',
-            content: transformChildren(cell.content)
+            content: transformChildren(cell.content, unsupportedTypes)
           }))
         })) as any
       }
@@ -237,7 +245,7 @@ function transformNode(node: AdfNode): TipTapContentNode | TipTapContentNode[] |
           },
           {
             type: 'detailsContent',
-            content: transformChildren(node.content)
+            content: transformChildren(node.content, unsupportedTypes)
           }
         ]
       }
@@ -252,15 +260,19 @@ function transformNode(node: AdfNode): TipTapContentNode | TipTapContentNode[] |
     case 'panel':
       return {
         type: 'blockquote',
-        content: transformChildren(node.content)
+        content: transformChildren(node.content, unsupportedTypes)
       }
+
+    case 'layoutSection':
+    case 'layoutColumn':
+      return transformChildren(node.content, unsupportedTypes)
 
     // -------------------------------------------------------------------------
     // Inline nodes at block level (technically invalid ADF, but happens in the
     // wild) — wrap in a paragraph so the doc stays valid.
     // -------------------------------------------------------------------------
     case 'text':
-      return transformNode({type: 'paragraph', content: [node]})
+      return transformNode({type: 'paragraph', content: [node]}, unsupportedTypes)
 
     case 'hardBreak':
       return null // only meaningful inside inline content; drop at block level
@@ -280,8 +292,15 @@ function transformNode(node: AdfNode): TipTapContentNode | TipTapContentNode[] |
       }
     }
 
-    default:
-      throw new Error(`[convertADFToTipTap] Unsupported ADF node type: "${node.type}"`)
+    // Atlassian keeps adding node types, so an unknown one keeps whatever text it holds instead of failing the doc
+    default: {
+      unsupportedTypes.add(node.type)
+      if (node.content?.some((child) => child.type === 'text')) {
+        return transformNode({type: 'paragraph', content: node.content}, unsupportedTypes)
+      }
+      const children = transformChildren(node.content, unsupportedTypes)
+      return children.length > 0 ? children : null
+    }
   }
 }
 
@@ -293,17 +312,34 @@ function transformNode(node: AdfNode): TipTapContentNode | TipTapContentNode[] |
  * Transforms a list of ADF child nodes into TipTapContentNodes, flattening
  * any nodes that expand to multiple outputs (e.g. mediaGroup).
  */
-function transformChildren(nodes?: AdfNode[]): TipTapContentNode[] {
+function transformChildren(
+  nodes: AdfNode[] | undefined,
+  unsupportedTypes: Set<string>
+): TipTapContentNode[] {
   if (!nodes) return []
   return nodes.flatMap((n) => {
-    const result = transformNode(n)
+    const result = transformNode(n, unsupportedTypes)
     if (!result) return []
     return Array.isArray(result) ? result : [result]
   })
 }
 
+const ADF_INLINE_NODE_TYPES = new Set([
+  'date',
+  'emoji',
+  'hardBreak',
+  'inlineCard',
+  'inlineExtension',
+  'mediaInline',
+  'mention',
+  'placeholder',
+  'status',
+  'text'
+])
+
 /**
  * ADF listItem content can be paragraphs, nested lists, codeBlocks, etc.
+ * taskItem and decisionItem content is inline, so each run of it becomes one paragraph.
  * Your listItem schema only allows TipTapParagraphNode[], so we coerce
  * everything to paragraphs to stay schema-valid.
  */
@@ -313,8 +349,19 @@ function transformListItemContent(
   if (!nodes) return [{type: 'paragraph', content: []}]
 
   const result: {type: 'paragraph'; content: TipTapTextNode[]}[] = []
+  let inlineRun: AdfNode[] = []
+  const flushInlineRun = () => {
+    if (inlineRun.length === 0) return
+    result.push({type: 'paragraph', content: transformInlineContent(inlineRun)})
+    inlineRun = []
+  }
 
   for (const node of nodes) {
+    if (ADF_INLINE_NODE_TYPES.has(node.type)) {
+      inlineRun.push(node)
+      continue
+    }
+    flushInlineRun()
     if (node.type === 'paragraph') {
       result.push({type: 'paragraph', content: transformInlineContent(node.content)})
     } else if (
@@ -340,6 +387,7 @@ function transformListItemContent(
       if (text) result.push({type: 'paragraph', content: [{type: 'text', text}]})
     }
   }
+  flushInlineRun()
 
   return result.length > 0 ? result : [{type: 'paragraph', content: []}]
 }
@@ -373,10 +421,17 @@ function extractText(node: AdfNode): string {
  *
  * @param adf   - The root ADF document node (type: "doc").
  * @param title - The Jira issue `summary` field, used as the H1.
+ * @param onUnsupportedNodeType - Called once per node type the converter doesn't know, so it can be supported.
  */
-export function convertADFToTipTap(adf: AdfNode, title?: string): TipTapSerializedContent {
+export function convertADFToTipTap(
+  adf: AdfNode,
+  title?: string,
+  onUnsupportedNodeType?: (type: string) => void
+): TipTapSerializedContent {
   const inputNodes = adf.type === 'doc' ? (adf.content ?? []) : [adf]
-  const bodyNodes = transformChildren(inputNodes)
+  const unsupportedTypes = new Set<string>()
+  const bodyNodes = transformChildren(inputNodes, unsupportedTypes)
+  unsupportedTypes.forEach((type) => onUnsupportedNodeType?.(type))
 
   // Build the mandatory H1 from the title arg, the first heading in the body,
   // or an empty placeholder — in that order of preference.

@@ -4,6 +4,7 @@ import TeamMemberId from 'parabol-client/shared/gqlIds/TeamMemberId'
 import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
 import {
+  createPatBearerToken,
   getOrgMembership,
   getTestDomain,
   getTestEmail,
@@ -12,32 +13,21 @@ import {
   signUpWithEmail
 } from './common'
 import {
+  ADD_TEAM,
+  type Auth,
   askToJoinDomain,
   domainJoinRequestRowOf,
   expireDomainJoinRequest,
   insertDomainJoinRequest,
+  LIMITED_TOKEN_ERROR,
+  queryDomainJoinRequest,
+  send,
   setUpDomainJoin
 } from './notificationFixtures'
 
 afterAll(async () => {
   await getKysely().destroy()
 })
-
-const queryDomainJoinRequest = (requestId: string, cookie: string) =>
-  sendPublic({
-    query: `
-      query DomainJoinRequest($requestId: ID!) {
-        viewer {
-          domainJoinRequest(requestId: $requestId) {
-            id
-            domain
-          }
-        }
-      }
-    `,
-    variables: {requestId},
-    cookie
-  })
 
 test('A request id with no request resolves to null', async () => {
   const {cookie} = await signUp()
@@ -47,7 +37,7 @@ test('A request id with no request resolves to null', async () => {
     .executeTakeFirstOrThrow()
   const requestId = DomainJoinRequestId.join((max ?? 0) + 1000)
 
-  const joinRequestResponse = await queryDomainJoinRequest(requestId, cookie)
+  const joinRequestResponse = await queryDomainJoinRequest(requestId, {cookie})
   expect(joinRequestResponse).toEqual({data: {viewer: {domainJoinRequest: null}}})
 })
 
@@ -69,7 +59,7 @@ test.each<{name: string; expiresAt: Date; resolves: boolean}>([
   const {id} = await insertDomainJoinRequest(requester.userId, domain, expiresAt)
   const requestId = DomainJoinRequestId.join(id)
 
-  const joinRequestResponse = await queryDomainJoinRequest(requestId, cookie)
+  const joinRequestResponse = await queryDomainJoinRequest(requestId, {cookie})
   expect(joinRequestResponse).toEqual({
     data: {viewer: {domainJoinRequest: resolves ? {id: requestId, domain} : null}}
   })
@@ -93,7 +83,7 @@ test('asking again after a request expires renews it and tells the lead once mor
   const requestId = DomainJoinRequestId.join(requestDbId)
 
   await expireDomainJoinRequest(requester.userId, domain)
-  const expiredRequestResponse = await queryDomainJoinRequest(requestId, lead.cookie)
+  const expiredRequestResponse = await queryDomainJoinRequest(requestId, {cookie: lead.cookie})
   expect(expiredRequestResponse.data.viewer.domainJoinRequest).toBeNull()
 
   expect(await askToJoinDomain(requester)).toBe(true)
@@ -104,14 +94,14 @@ test('asking again after a request expires renews it and tells the lead once mor
     {domainJoinRequestId: requestDbId},
     {domainJoinRequestId: requestDbId}
   ])
-  const renewedRequestResponse = await queryDomainJoinRequest(requestId, lead.cookie)
+  const renewedRequestResponse = await queryDomainJoinRequest(requestId, {cookie: lead.cookie})
   expect(renewedRequestResponse.data.viewer.domainJoinRequest).toEqual({id: requestId, domain})
 
   expect(await askToJoinDomain(requester)).toBe(true)
   expect(await leadJoinRequestRows()).toHaveLength(2)
 })
 
-const acceptRequestToJoinDomain = (requestId: string, teamId: string, cookie: string) =>
+const acceptRequestToJoinDomain = (requestId: string, teamId: string, auth: Auth) =>
   sendPublic({
     query: `
       mutation AcceptRequestToJoinDomain($requestId: ID!, $teamIds: [ID!]!) {
@@ -119,12 +109,26 @@ const acceptRequestToJoinDomain = (requestId: string, teamId: string, cookie: st
           viewer {
             id
           }
+          domainJoinRequest {
+            id
+            teams {
+              id
+              teamMembers {
+                userId
+              }
+            }
+          }
         }
       }
     `,
     variables: {requestId, teamIds: [teamId]},
-    cookie
+    ...auth
   })
+
+const answeredTeamIdsOf = (acceptResponse: Awaited<ReturnType<typeof acceptRequestToJoinDomain>>) =>
+  (acceptResponse.data.acceptRequestToJoinDomain.domainJoinRequest.teams as {id: string}[])
+    .map(({id}) => id)
+    .sort()
 
 test('The lead of an active team can approve a request, but the lead of an archived team cannot', async () => {
   const domain = getTestDomain()
@@ -158,11 +162,9 @@ test('The lead of an active team can approve a request, but the lead of an archi
   )
   const requestId = DomainJoinRequestId.join(requestDbId)
 
-  const requesterApproval = await acceptRequestToJoinDomain(
-    requestId,
-    archivedTeamId,
-    requester.cookie
-  )
+  const requesterApproval = await acceptRequestToJoinDomain(requestId, archivedTeamId, {
+    cookie: requester.cookie
+  })
   expect(requesterApproval).toMatchObject({
     data: null,
     errors: [{message: 'Not a team leader', extensions: {code: 'FORBIDDEN'}}]
@@ -172,7 +174,7 @@ test('The lead of an active team can approve a request, but the lead of an archi
     teamIds: [archivedTeamId]
   })
 
-  const leadApproval = await acceptRequestToJoinDomain(requestId, teamId, lead.cookie)
+  const leadApproval = await acceptRequestToJoinDomain(requestId, teamId, {cookie: lead.cookie})
   expect(leadApproval).toMatchObject({
     data: {acceptRequestToJoinDomain: {viewer: {id: lead.userId}}}
   })
@@ -180,4 +182,58 @@ test('The lead of an active team can approve a request, but the lead of an archi
     isOnOrg: true,
     teamIds: [archivedTeamId, teamId]
   })
+})
+
+test('accepting a request answers with the request, the requester now on the chosen team', async () => {
+  const {domain, lead, requester} = await setUpDomainJoin()
+  await askToJoinDomain(requester)
+  const {id: requestDbId} = await domainJoinRequestRowOf(requester.userId, domain)
+  const requestId = DomainJoinRequestId.join(requestDbId)
+
+  const acceptResponse = await acceptRequestToJoinDomain(requestId, lead.teamId, {
+    cookie: lead.cookie
+  })
+
+  expect(acceptResponse.errors).toBeUndefined()
+  expect(acceptResponse.data.acceptRequestToJoinDomain.domainJoinRequest).toEqual({
+    id: requestId,
+    teams: [
+      {
+        id: lead.teamId,
+        teamMembers: expect.arrayContaining([{userId: lead.userId}, {userId: requester.userId}])
+      }
+    ]
+  })
+})
+
+test("a token limited to one team answers with only that team, and can't look the request up", async () => {
+  const {domain, lead, requester} = await setUpDomainJoin()
+  const {addTeam} = await send(
+    ADD_TEAM,
+    {newTeam: {name: `Team ${generateUID()}`, orgId: lead.orgId, isPublic: false}},
+    {cookie: lead.cookie}
+  )
+  const ungrantedTeamId = addTeam.team.id as string
+  await askToJoinDomain(requester)
+  const {id: requestDbId} = await domainJoinRequestRowOf(requester.userId, domain)
+  const requestId = DomainJoinRequestId.join(requestDbId)
+  const oneTeamToken = await createPatBearerToken(
+    lead.cookie,
+    ['USERS_READ', 'ORGS_READ', 'ORGS_WRITE'],
+    {grantedOrgIds: [], grantedTeamIds: [lead.teamId], grantedPageIds: null}
+  )
+  const oneTeamAuth = {bearerToken: oneTeamToken}
+
+  expect(await queryDomainJoinRequest(requestId, oneTeamAuth)).toMatchObject({
+    data: {viewer: {domainJoinRequest: null}},
+    errors: [LIMITED_TOKEN_ERROR]
+  })
+  const oneTeamAnswer = await acceptRequestToJoinDomain(requestId, lead.teamId, oneTeamAuth)
+  expect(oneTeamAnswer.errors).toBeUndefined()
+  expect(answeredTeamIdsOf(oneTeamAnswer)).toEqual([lead.teamId])
+  const sessionAnswer = await acceptRequestToJoinDomain(requestId, lead.teamId, {
+    cookie: lead.cookie
+  })
+  expect(sessionAnswer.errors).toBeUndefined()
+  expect(answeredTeamIdsOf(sessionAnswer)).toEqual([lead.teamId, ungrantedTeamId].sort())
 })

@@ -16,7 +16,7 @@ const deactivateAuthsOnServerChange = (
 ) => {
   const {scope, serverBaseUrl = null} = newProvider
   return qc
-    .updateTable('TeamMemberIntegrationAuth')
+    .updateTable('Integration')
     .set({isActive: false})
     .where('isActive', '=', true)
     .where(

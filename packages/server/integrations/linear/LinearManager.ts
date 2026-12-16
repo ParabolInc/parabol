@@ -36,13 +36,15 @@ export default class LinearManager extends OAuth2Manager {
         Authorization: `Bearer ${auth.accessToken}`,
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({query: '{ viewer { id } }'})
+      body: JSON.stringify({query: '{ viewer { id email } }'})
     })
     if (!res.ok) return new Error(`Linear: could not read the authorized user (${res.status})`)
-    const {data} = (await res.json()) as {data?: {viewer?: {id?: string}}}
+    const {data} = (await res.json()) as {
+      data?: {viewer?: {id?: string; email?: string}}
+    }
     const providerUserId = data?.viewer?.id
     if (!providerUserId) return new Error('Linear: user has no id')
-    return {...auth, providerUserId}
+    return {...auth, providerUserId, accountName: data?.viewer?.email ?? null}
   }
 
   async refresh(refreshToken: string): Promise<Error | OAuth2RefreshResponse> {

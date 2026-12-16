@@ -1,8 +1,11 @@
 import type {GraphQLResolveInfo} from 'graphql'
 import type {IntegrationMeta} from 'parabol-client/shared/integrations/IntegrationMeta'
 import type {DataLoaderWorker, GQLContext, InternalContext} from '../../graphql/graphql'
+import type {NotificationIntegration} from '../../graphql/mutations/helpers/notifications/NotificationIntegrationHelper'
+import type {DirectMessageNotification} from '../../graphql/mutations/helpers/notifications/Notifier'
 import type {TaskEstimateInput} from '../../graphql/public/resolverTypes'
-import type {Task, TeamMemberIntegrationAuth} from '../../postgres/types'
+import type {ChatNotificationEvent} from '../../notifications/notificationEventWays'
+import type {IntegrationAuth, Task, TeamMemberIntegrationAuth} from '../../postgres/types'
 import type {EstimatePushResult} from '../../postgres/types/EstimatePushResult'
 import type {TIntegrationProvider} from '../../postgres/types/IntegrationProvider'
 import type {JsonObject} from '../../postgres/types/pg'
@@ -37,9 +40,19 @@ export interface IssueReadCtx extends IntegrationCtx {
   fieldsToFetch: string
 }
 
+export interface IssueLink {
+  identifier: string
+  url: string
+  title: string
+}
+
+export type IssueLinkCtx = Omit<IssueReadCtx, 'fieldsToFetch'>
+
 export interface IssueReadCapability {
   /** The raw issue payload in the shape the service's TaskIntegration GraphQL type resolves — never re-wrapped, so __typename/discriminant keys survive */
   getIssue(ctx: IssueReadCtx): Promise<unknown>
+  /** The issue in the same shape for every service, read with the same access as getIssue. null when the issue can't be read */
+  getIssueLink(ctx: IssueLinkCtx): Promise<IssueLink | null>
   /** The Task.integrationHash a client echoed, parsed into the issue parts the Task row stores. null when malformed */
   parseIntegrationHash(integrationHash: string): IssueParts | null
 }
@@ -67,7 +80,7 @@ export interface RepoListCapability<TRepo extends ServiceRepo> {
 
 /**
  * The viewer limits which of their repos/projects a team reaches through their connection.
- * The choice lives in TeamMemberIntegrationAuth.meta as a RepoAccessMeta, and every capability of the service must honor it
+ * The choice lives in IntegrationRepoAccess.meta as a RepoAccessMeta, one per login and team, and every capability of the service must honor it
  */
 export interface RepoAccessCapability<TRepo extends ServiceRepo> {
   /** Every repo/project the viewer's account can see, shared or not. Only the access picker may show these */
@@ -142,6 +155,36 @@ export interface IssueListCapability {
   ): Promise<InspirationIssue[]>
 }
 
+export interface NotifyCtx extends IntegrationCtx {
+  event: ChatNotificationEvent
+}
+
+/** One place a chat tool posts for a team: the login that posts and, when the tool has channels, which one */
+export interface NotifyTarget {
+  auth: TeamMemberIntegrationAuth
+  provider: TIntegrationProvider
+  /** null for a webhook, which only posts to the channel it was made for */
+  channelId: string | null
+}
+
+/** Posts a team's meeting events to a chat tool. Where each member wants them is theirs to choose in NotificationChannel and NotificationPreference */
+export interface NotifyCapability {
+  /** One notifier per place the service posts the event for the team, where userId is whoever set the event off. Build them from loadNotifyTargets */
+  loadNotifiers(ctx: NotifyCtx): Promise<NotificationIntegration[]>
+  /** What the settings call a login: its workspace, or the host its webhook posts to */
+  getConnectionName(auth: IntegrationAuth, provider: TIntegrationProvider | null): string
+  /** The channel that reaches a login's owner alone. Absent for a service that can only post to a channel */
+  getDirectChannelId?(auth: IntegrationAuth): string | null
+  /** The channel a team posts to once a login is connected from it, given the one its owner picked while signing in. Absent for a webhook, which has none to choose */
+  getFirstChannelId?(auth: IntegrationAuth, pickedChannelId: string | undefined): Promise<string>
+  /** Sends one person their own alert, when they chose to get it this way */
+  sendNotificationToUser?(
+    dataLoader: DataLoaderWorker,
+    notification: DirectMessageNotification,
+    userId: string
+  ): Promise<void>
+}
+
 /** What a service stores for a linked issue: the private dedup key and the parts the Task row keeps */
 export interface IssueRef {
   integrationHash: string
@@ -160,6 +203,7 @@ export interface ServerIntegrationCapabilities<TRepo extends ServiceRepo = Servi
   repoList?: RepoListCapability<TRepo>
   repoAccess?: RepoAccessCapability<TRepo>
   estimatePush?: EstimatePushCapability
+  notify?: NotifyCapability
 }
 
 export type IntegrationCapabilityKey = keyof ServerIntegrationCapabilities

@@ -360,6 +360,16 @@ test('get_poker_meeting says who has voted but leaves the votes out by default',
       scores: [{userId}]
     }
   ])
+
+  const withLinks = await callToolForData(token, 'get_poker_meeting', {
+    meetingId,
+    showIssueLinks: true
+  })
+  expect(getStages(withLinks.viewer.meeting)).toEqual([
+    expect.objectContaining({
+      task: {plaintextContent: 'Build the login page', integrationLink: null}
+    })
+  ])
 })
 
 test('get_poker_meeting with showVotes shows the revealed votes and the final score', async () => {

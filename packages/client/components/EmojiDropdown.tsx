@@ -33,6 +33,7 @@ export default forwardRef(
     }, [activeRef.current])
     useImperativeHandle(ref, () => ({
       onKeyDown: ({event}: {event: React.KeyboardEvent}) => {
+        if (items.length === 0) return false
         if (event.key === 'ArrowUp') {
           upHandler()
           return true

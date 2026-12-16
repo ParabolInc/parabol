@@ -1,0 +1,112 @@
+import '../../tiptap/extensions/__tests__/installHappyDom'
+import {act} from 'react'
+import type {Environment, GraphQLResponse, Variables} from 'relay-runtime'
+import {happyWindow} from '../../tiptap/extensions/__tests__/installHappyDom'
+import GraphQLServerError from '../../utils/relay/GraphQLServerError'
+import useUpdateTaskMutation from '../useUpdateTaskMutation'
+import createHandAnsweredEnvironment from './createHandAnsweredEnvironment'
+import doneTaskPayload from './doneTaskPayload'
+import renderInEnvironment from './renderInEnvironment'
+
+const mockEmit = jest.fn()
+
+jest.mock('babel-plugin-relay/macro', () => ({
+  __esModule: true,
+  default: () => jest.requireActual('../../__generated__/useUpdateTaskMutation.graphql').default
+}))
+jest.mock('../../hooks/useAtmosphere', () => ({
+  __esModule: true,
+  default: () => ({eventEmitter: {emit: mockEmit}})
+}))
+
+const markDoneVariables = {
+  updatedTask: {id: 'task1', status: 'done' as const},
+  area: 'userDash' as const
+}
+const viewerNotOnTeam = () =>
+  new GraphQLServerError([
+    {name: 'GraphQLError', message: 'Viewer is not on team', extensions: {code: 'FORBIDDEN'}}
+  ])
+
+let environment: Environment
+let unmountProbe: () => Promise<void>
+let sentVariables: Variables[]
+let answerUpdate: (response: GraphQLResponse) => void
+let refuseUpdate: (error: Error) => void
+let executeUpdate: ReturnType<typeof useUpdateTaskMutation>[0]
+
+const UpdateTaskProbe = () => {
+  ;[executeUpdate] = useUpdateTaskMutation()
+  return null
+}
+
+afterAll(async () => {
+  await happyWindow.happyDOM.close()
+})
+
+beforeEach(async () => {
+  mockEmit.mockClear()
+  ;({
+    environment,
+    sentVariables,
+    answer: answerUpdate,
+    refuse: refuseUpdate
+  } = createHandAnsweredEnvironment({
+    task1: {__id: 'task1', __typename: 'Task', id: 'task1', status: 'active'}
+  }))
+  unmountProbe = await renderInEnvironment(environment, <UpdateTaskProbe />)
+})
+
+afterEach(async () => {
+  await unmountProbe()
+})
+
+const storedTaskStatus = () => environment.getStore().getSource().get('task1')?.status
+
+test('marks the task done at once and keeps the server’s answer', async () => {
+  await act(async () => {
+    executeUpdate({variables: markDoneVariables})
+  })
+  expect(storedTaskStatus()).toBe('done')
+  await act(async () => answerUpdate({data: doneTaskPayload}))
+  expect(storedTaskStatus()).toBe('done')
+  expect(mockEmit).not.toHaveBeenCalled()
+})
+
+test('sends the status menu’s variables', async () => {
+  await act(async () => {
+    executeUpdate({variables: markDoneVariables})
+  })
+  expect(sentVariables).toEqual([markDoneVariables])
+})
+
+test('snacks the server’s refusal', async () => {
+  await act(async () => {
+    executeUpdate({variables: markDoneVariables})
+  })
+  await act(async () => refuseUpdate(viewerNotOnTeam()))
+  expect(mockEmit).toHaveBeenCalledWith('addSnackbar', {
+    key: 'updateTaskError',
+    message: 'Viewer is not on team',
+    autoDismiss: 5
+  })
+})
+
+test('rolls the status back when the server refuses', async () => {
+  await act(async () => {
+    executeUpdate({variables: markDoneVariables})
+  })
+  await act(async () => refuseUpdate(viewerNotOnTeam()))
+  expect(storedTaskStatus()).toBe('active')
+})
+
+test('lets the caller replace the handlers', async () => {
+  const callerOnError = jest.fn()
+  await act(async () => {
+    executeUpdate({variables: markDoneVariables, onError: callerOnError})
+  })
+  const refusal = viewerNotOnTeam()
+  await act(async () => refuseUpdate(refusal))
+  expect(callerOnError).toHaveBeenCalledWith(refusal)
+  expect(mockEmit).not.toHaveBeenCalled()
+})

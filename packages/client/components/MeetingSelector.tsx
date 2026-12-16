@@ -6,23 +6,11 @@ import {commitLocalUpdate} from 'relay-runtime'
 import type {MeetingSelectorQuery} from '../__generated__/MeetingSelectorQuery.graphql'
 import useAtmosphere from '../hooks/useAtmosphere'
 import {useConnectedMeetingMembers} from '../hooks/useConnectedMeetingMembers'
-import lazyPreload from '../utils/lazyPreload'
+import meetingLookup from './meetingLookup'
 
 interface Props {
   meetingId: string
   queryRef: PreloadedQuery<MeetingSelectorQuery>
-}
-
-const meetingLookup = {
-  action: lazyPreload(() => import(/* webpackChunkName: 'ActionMeeting' */ './ActionMeeting')),
-  poker: lazyPreload(() => import(/* webpackChunkName: 'PokerMeeting' */ './PokerMeeting')),
-  retrospective: lazyPreload(() => import(/* webpackChunkName: 'RetroMeeting' */ './RetroMeeting')),
-  teamPrompt: lazyPreload(
-    () => import(/* webpackChunkName: 'TeamPromptMeeting' */ './TeamPromptMeeting')
-  ),
-  teamHealth: lazyPreload(
-    () => import(/* webpackChunkName: 'TeamHealthMeeting' */ './TeamHealthMeeting')
-  )
 }
 
 const MeetingSelector = (props: Props) => {

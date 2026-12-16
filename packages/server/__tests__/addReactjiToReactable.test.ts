@@ -2,6 +2,7 @@ import {sql} from 'kysely'
 import TeamPromptResponseId from 'parabol-client/shared/gqlIds/TeamPromptResponseId'
 import getKysely from '../postgres/getKysely'
 import {sendPublic, signUp} from './common'
+import {shareTeamPromptAnswer} from './notificationFixtures'
 
 type ReactableType = 'COMMENT' | 'REFLECTION' | 'RESPONSE'
 type Reactable = {meetingId: string; reactableId: string}
@@ -18,9 +19,6 @@ const startStandup = async (cookie: string, teamId: string) => {
         startTeamPrompt(teamId: $teamId) {
           meeting {
             id
-            prompts {
-              id
-            }
           }
         }
       }
@@ -28,7 +26,7 @@ const startStandup = async (cookie: string, teamId: string) => {
     variables: {teamId},
     cookie
   })
-  const {id: meetingId, prompts} = started.data.startTeamPrompt.meeting
+  const {id: meetingId} = started.data.startTeamPrompt.meeting
   await sendPublic({
     query: `
       mutation JoinMeeting($meetingId: ID!) {
@@ -40,37 +38,7 @@ const startStandup = async (cookie: string, teamId: string) => {
     variables: {meetingId},
     cookie
   })
-  return {meetingId: meetingId as string, promptId: prompts[0].id as string}
-}
-
-const shareResponse = async (cookie: string, meetingId: string, promptId: string) => {
-  const upserted = await sendPublic({
-    query: `
-      mutation UpsertTeamPromptResponse($meetingId: ID!, $promptId: ID!, $content: String!) {
-        upsertTeamPromptResponse(meetingId: $meetingId, promptId: $promptId, content: $content) {
-          teamPromptResponse {
-            id
-          }
-        }
-      }
-    `,
-    variables: {meetingId, promptId, content: DOC},
-    cookie
-  })
-  await sendPublic({
-    query: `
-      mutation ShareTeamPromptResponses($meetingId: ID!) {
-        shareTeamPromptResponses(meetingId: $meetingId) {
-          responses {
-            id
-          }
-        }
-      }
-    `,
-    variables: {meetingId},
-    cookie
-  })
-  return upserted.data.upsertTeamPromptResponse.teamPromptResponse.id as string
+  return {meetingId: meetingId as string}
 }
 
 const addComment = async (cookie: string, meetingId: string) => {
@@ -184,7 +152,7 @@ beforeAll(async () => {
   const standup = await startStandup(owner.cookie, owner.teamId)
   reactables.RESPONSE = {
     meetingId: standup.meetingId,
-    reactableId: await shareResponse(owner.cookie, standup.meetingId, standup.promptId)
+    reactableId: await shareTeamPromptAnswer(owner, standup.meetingId, DOC)
   }
   reactables.COMMENT = {
     meetingId: standup.meetingId,

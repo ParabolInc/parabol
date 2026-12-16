@@ -146,6 +146,7 @@ const getNotificationFacets = (
           page {
             id
             title
+            isSyncedBlock
           }
         }
         ... on NotifyPageAccessRequested {
@@ -154,6 +155,17 @@ const getNotificationFacets = (
           page {
             id
             title
+            isSyncedBlock
+          }
+        }
+        ... on NotifyPageMentioned {
+          mentionAuthor: author {
+            preferredName
+          }
+          page {
+            id
+            title
+            isSyncedBlock
           }
         }
       }

@@ -1,6 +1,6 @@
 """
 A collaborative document page that can be nested, shared, and linked to teams or meetings.
-Anyone handed a page can read its id, title, teamId, team and access, except that a synced block page's title is null unless the viewer can open it. Every other field is null (or empty) unless the viewer has at least the viewer role.
+Anyone handed a page can read its id, title, teamId, team, access and whether it is a synced block, except that a synced block page's title is null unless the viewer can open it. Every other field is null (or empty) unless the viewer has at least the viewer role.
 """
 type Page {
   """

@@ -3,7 +3,7 @@
   "description": "An open-source app for building smarter, more agile teams.",
   "author": "Parabol Inc. <love@parabol.co> (http://github.com/ParabolInc)",
   "license": "BUSL-1.1",
-  "version": "16.16.0",
+  "version": "16.23.0",
   "repository": {
     "type": "git",
     "url": "https://github.com/ParabolInc/parabol"
@@ -71,7 +71,7 @@
     "csv-parse": "^7.0.2",
     "date-fns": "^2.29.3",
     "dayjs": "^1.11.3",
-    "dompurify": "^3.4.17",
+    "dompurify": "^3.5.1",
     "email-addresses": "^3.0.1",
     "emoji-mart": "^5.6.0",
     "eventemitter3": "^4.0.0",

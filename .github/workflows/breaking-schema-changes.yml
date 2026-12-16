@@ -1,0 +1,28 @@
+name: Breaking Schema Changes
+on:
+  pull_request:
+    paths:
+      - packages/server/graphql/public/typeDefs/**
+      - scripts/findBreakingSchemaChanges.mts
+      - .github/workflows/breaking-schema-changes.yml
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  breaking-schema-changes:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Find changes that break public API callers
+        run: node scripts/findBreakingSchemaChanges.mts HEAD^1 HEAD

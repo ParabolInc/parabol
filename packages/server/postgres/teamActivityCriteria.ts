@@ -25,15 +25,18 @@ export const hasEnoughMembers = (teamId: Expression<string>) =>
     Threshold.MIN_ACTIVE_TEAM_MEMBERS
   )
 
+export const isMeetingInWindow = (
+  meeting: {createdAt: Expression<Date>; endedAt: Expression<Date | null>},
+  start: Expression<Date> | Date,
+  end: Expression<Date> | Date
+) =>
+  eb.or([
+    eb.and([eb(meeting.createdAt, '>=', start), eb(meeting.createdAt, '<', end)]),
+    eb.and([eb(meeting.endedAt, '>=', start), eb(meeting.endedAt, '<', end)])
+  ])
+
 export const isCountedMeetingInWindow = (
   meeting: {id: Expression<string>; createdAt: Expression<Date>; endedAt: Expression<Date | null>},
   start: Expression<Date> | Date,
   end: Expression<Date> | Date
-) =>
-  eb.and([
-    eb.or([
-      eb.and([eb(meeting.createdAt, '>=', start), eb(meeting.createdAt, '<', end)]),
-      eb.and([eb(meeting.endedAt, '>=', start), eb(meeting.endedAt, '<', end)])
-    ]),
-    hasEnoughAttendees(meeting.id)
-  ])
+) => eb.and([isMeetingInWindow(meeting, start, end), hasEnoughAttendees(meeting.id)])

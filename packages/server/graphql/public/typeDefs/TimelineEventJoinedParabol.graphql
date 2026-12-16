@@ -1,7 +1,7 @@
 """
 A timeline event for when the user first joined Parabol
 """
-type TimelineEventJoinedParabol implements TimelineEvent {
+type TimelineEventJoinedParabol implements TimelineEvent & HistoryItem {
   "Unique identifier"
   id: ID!
 

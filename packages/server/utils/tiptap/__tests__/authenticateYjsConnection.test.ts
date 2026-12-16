@@ -2,7 +2,7 @@ import TeamMemberId from 'parabol-client/shared/gqlIds/TeamMemberId'
 import generateUID from '../../../generateUID'
 import getKysely from '../../../postgres/getKysely'
 import {updatePageAccessTable} from '../../../postgres/updatePageAccessTable'
-import {blacklistJWT, blacklistJWTSession} from '../../blacklistJWT'
+import {blacklistJWT, blacklistJWTSession, refreshJWTSession} from '../../blacklistJWT'
 import {CipherId} from '../../CipherId'
 import {toEpochSeconds} from '../../epochTime'
 import {feistelCipher} from '../../feistelCipher'
@@ -128,7 +128,7 @@ test('rejects a session that signed out', async () => {
 test('keeps a refreshed session working only on sockets opened before the refresh', async () => {
   const jti = generateUID()
   const refreshedAt = Date.now()
-  await blacklistJWTSession(jti, {refreshedAt})
+  await refreshJWTSession(jti, generateUID(), {refreshedAt})
   const documentName = CipherId.toClient(pageId, 'page')
   expect(
     await authenticate(documentName, ownerId, {jti, connectedAt: refreshedAt - 1000})

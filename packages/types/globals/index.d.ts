@@ -53,7 +53,6 @@ interface Window {
     mattermostWebhookIntegrationDisabled: boolean | undefined
     msTeamsWebhookIntegrationDisabled: boolean | undefined
     publicPath: string
-    slack: string
     stripe: string
     oauth2Redirect: string
     hasOpenAI: boolean
@@ -73,6 +72,7 @@ interface Window {
     SUPPORT_CHAT_ENABLED: boolean
     SUPPORT_EMAIL_ENABLED: boolean
     SUPPORT_EMAIL_ADDRESS: string
+    vapidPublicKey: string | undefined
   }
 }
 declare type Json = null | boolean | number | string | Json[] | {[key: string]: Json}

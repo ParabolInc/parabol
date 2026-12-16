@@ -141,11 +141,7 @@ const ThreadedCommentBase = (props: Props) => {
     commitLocalUpdate(atmosphere, (store) => {
       const comment = store.get(commentId)
       if (!comment) return
-      store
-        .getRoot()
-        .getLinkedRecord('viewer')
-        ?.getLinkedRecord('discussion', {id: discussionId})
-        ?.setLinkedRecord(comment, 'replyingTo')
+      store.get(discussionId)?.setLinkedRecord(comment, 'replyingTo')
     })
   }
 

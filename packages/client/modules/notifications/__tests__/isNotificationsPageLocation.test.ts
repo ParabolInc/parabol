@@ -18,6 +18,15 @@ test.each(['/meetings', '/notifications/old', '/', '/me/notifications'])(
   }
 )
 
+test('History is its own page when asked about by its path', () => {
+  const historyPath = '/notifications/history'
+  expect(isNotificationsPageLocation(makeLocation('/notifications/history'), historyPath)).toBe(
+    true
+  )
+  expect(isNotificationsPageLocation(makeLocation('/notifications'), historyPath)).toBe(false)
+  expect(isNotificationsPageLocation(makeLocation('/notifications/history'))).toBe(false)
+})
+
 test('no location is not the Notifications page', () => {
   expect(isNotificationsPageLocation(undefined)).toBe(false)
 })

@@ -7,12 +7,17 @@ interface Props {
   label?: ReactNode
   onClick: () => void
   onPointerEnter?: () => void
+  role?: 'tab'
 }
 
 const Tab = forwardRef((props: Props, ref: Ref<HTMLButtonElement>) => {
-  const {className, isActive, label, onClick, onPointerEnter} = props
+  const {className, isActive, label, onClick, onPointerEnter, role} = props
+  const isTab = role === 'tab'
   return (
     <button
+      role={role}
+      aria-selected={isTab ? !!isActive : undefined}
+      tabIndex={isTab && !isActive ? -1 : undefined}
       className={cn(
         'flex cursor-default select-none appearance-none items-center justify-center border-0 bg-inherit px-4 py-3 text-fg-secondary text-sm leading-5 outline-0',
         !isActive && 'cursor-pointer',

@@ -11,10 +11,11 @@ const TEAMMATES = ['Avery', 'Blake', 'Casey', 'Dana', 'Drew', 'Emery']
 
 interface Props {
   itemAboveSearch?: string
+  searchMaxLength?: number
   onPick: (name: string) => void
 }
 
-const TeammateMenu = ({itemAboveSearch, onPick}: Props) => {
+const TeammateMenu = ({itemAboveSearch, searchMaxLength, onPick}: Props) => {
   const [query, setQuery] = useState('')
   const matchingTeammates = TEAMMATES.filter((name) =>
     name.toLowerCase().includes(query.toLowerCase())
@@ -27,6 +28,7 @@ const TeammateMenu = ({itemAboveSearch, onPick}: Props) => {
         )}
         <MenuSearch
           placeholder='Search team members'
+          maxLength={searchMaxLength}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -62,12 +64,18 @@ const pressKey = (key: string) =>
     }) as unknown as Event
   )
 
-const openMenu = async (itemAboveSearch?: string) => {
+const openMenu = async (itemAboveSearch?: string, searchMaxLength?: number) => {
   onPick = jest.fn()
   const host = document.body.appendChild(document.createElement('div'))
   await act(async () => {
     root = createRoot(host)
-    root.render(<TeammateMenu itemAboveSearch={itemAboveSearch} onPick={onPick} />)
+    root.render(
+      <TeammateMenu
+        itemAboveSearch={itemAboveSearch}
+        searchMaxLength={searchMaxLength}
+        onPick={onPick}
+      />
+    )
   })
   const trigger = host.querySelector('button')!
   await act(async () => trigger.focus())
@@ -171,4 +179,18 @@ test('Escape in the search box closes the menu', async () => {
   await openMenu()
   await pressKey('Escape')
   expect(menu()).toBeNull()
+})
+
+test('with a maxLength, a 201-character paste is cut to 200', async () => {
+  await openMenu(undefined, 200)
+  await typeInSearch('a'.repeat(201))
+  expect(search().getAttribute('maxlength')).toBe('200')
+  expect(search().value).toHaveLength(200)
+})
+
+test('without a maxLength, the search takes the whole paste, as before', async () => {
+  await openMenu()
+  await typeInSearch('a'.repeat(201))
+  expect(search().hasAttribute('maxlength')).toBe(false)
+  expect(search().value).toHaveLength(201)
 })

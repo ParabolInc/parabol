@@ -1,4 +1,3 @@
-import {Link} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
 import {useMemo} from 'react'
 import {useFragment} from 'react-relay'
@@ -13,6 +12,7 @@ import {Breakpoint} from '../../types/constEnums'
 import {cn} from '../../ui/cn'
 import {useQueryParameterParser} from '../../utils/useQueryParameterParser'
 import ActivitiesEmpty from './ActivitiesEmpty'
+import ActivitiesHistoryLink from './ActivitiesHistoryLink'
 import getActivitiesNow from './getActivitiesNow'
 import IdleEndedBanner from './IdleEndedBanner'
 import IdleNudge from './IdleNudge'
@@ -35,6 +35,7 @@ const Activities = (props: Props) => {
           ...MeetingsDashActiveMeetings @relay(mask: false)
         }
         ...MeetingsDashHeader_viewer
+        ...useIsNotificationsEnabled_viewer
       }
     `,
     viewerRef
@@ -78,13 +79,7 @@ const Activities = (props: Props) => {
       {nowCards.length === 0 && !isNowQuiet && (
         <ActivitiesEmpty name={preferredName} isTeamFilterSelected={!!teamIds} />
       )}
-      <p className='m-0 px-5 pt-1 text-fg-muted text-sm leading-5'>
-        {'Looking for a past meeting? It is in '}
-        <Link to='/me' className='font-semibold text-accent-strong underline'>
-          History
-        </Link>
-        {'.'}
-      </p>
+      <ActivitiesHistoryLink viewerRef={viewer} />
       <StartMeetingFAB />
     </div>
   )

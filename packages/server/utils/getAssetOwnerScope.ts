@@ -6,11 +6,18 @@ const OWNER_SCOPE_PREFIXES = {
   Page: 'pages',
   Team: 'teams',
   Organization: 'orgs',
-  User: 'users'
-} as const satisfies Record<AssetScopeEnum, string>
+  User: 'users',
+  Support: null,
+  SupportNote: null
+} as const satisfies Record<AssetScopeEnum, string | null>
 
-const getAssetOwnerScope = (assetScope: AssetScopeEnum, access: 'read' | 'write'): Oauthscopeenum =>
-  `${OWNER_SCOPE_PREFIXES[assetScope]}:${access}`
+const getAssetOwnerScope = (
+  assetScope: AssetScopeEnum,
+  access: 'read' | 'write'
+): Oauthscopeenum | null => {
+  const prefix = OWNER_SCOPE_PREFIXES[assetScope]
+  return prefix ? `${prefix}:${access}` : null
+}
 
 const SERVER_OWNER_CODES: Partial<Record<AssetScopeEnum, string>> = {
   User: 'aGhostUser',
@@ -22,9 +29,14 @@ export const canScopesReadAsset = (
   assetScope: AssetScopeEnum,
   scopeCode: string,
   assetType: AssetType
-) =>
-  (assetType === 'picture' && assetScope !== 'Page') ||
-  SERVER_OWNER_CODES[assetScope] === scopeCode ||
-  !!scopes?.includes(getAssetOwnerScope(assetScope, 'read'))
+) => {
+  const readScope = getAssetOwnerScope(assetScope, 'read')
+  if (!readScope) return false
+  return (
+    (assetType === 'picture' && assetScope !== 'Page') ||
+    SERVER_OWNER_CODES[assetScope] === scopeCode ||
+    !!scopes?.includes(readScope)
+  )
+}
 
 export default getAssetOwnerScope

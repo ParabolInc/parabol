@@ -20,8 +20,7 @@ graphql`
     team {
       id
       name
-      ...PublicTeamsFrag_team
-      ...MeetingsDashActiveMeetings
+      ...ViewerTeamsFrag_team
       ...Team_team
       ...ActivityDetailsSidebar_teams
     }

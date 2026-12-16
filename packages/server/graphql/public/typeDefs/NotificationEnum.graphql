@@ -88,6 +88,11 @@ enum NotificationEnum {
   PAGE_ACCESS_REQUESTED
 
   """
+  The viewer was mentioned in a Page
+  """
+  PAGE_MENTIONED
+
+  """
   A Team Health cycle the viewer has not finished responding to is about to close
   """
   TEAM_HEALTH_RESPONSE_DUE

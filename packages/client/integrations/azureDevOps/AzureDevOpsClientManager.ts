@@ -1,6 +1,6 @@
 import type Atmosphere from '../../Atmosphere'
 import type {MenuMutationProps} from '../../hooks/useMutationProps'
-import AddTeamMemberIntegrationAuthMutation from '../../mutations/AddTeamMemberIntegrationAuthMutation'
+import AddIntegrationMutation from '../../mutations/AddIntegrationMutation'
 import getOAuthPopupFeatures from '../../utils/getOAuthPopupFeatures'
 import makeHref from '../../utils/makeHref'
 import {ERROR_POPUP_BLOCKED} from '../../utils/oauthPopupError'
@@ -33,7 +33,7 @@ class AzureDevOpsClientManager {
 
   static async openOAuth(
     atmosphere: Atmosphere,
-    teamId: string,
+    teamId: string | null,
     provider: {
       id: string
       tenantId: string | null | undefined
@@ -80,7 +80,7 @@ class AzureDevOpsClientManager {
       const {code, state} = event.data
       if (state !== providerState || typeof code !== 'string') return
       submitMutation()
-      AddTeamMemberIntegrationAuthMutation(
+      AddIntegrationMutation(
         atmosphere,
         {
           providerId,

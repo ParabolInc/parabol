@@ -9,6 +9,7 @@ import {
   newTeamIndexRoute,
   newTeamInOrgRoute,
   newTeamRoute,
+  notificationsHistoryRoute,
   notificationsRoute,
   pageRoute,
   reportPageRoute,
@@ -81,6 +82,9 @@ import {
 } from './routes/teamRoutes'
 import {
   meRoute,
+  myIntegrationsRoute,
+  myNotificationsRoute,
+  mySecurityRoute,
   myTasksRoute,
   orgAuthenticationRoute,
   organizationIndexRoute,
@@ -143,8 +147,12 @@ export const routeTree = rootRoute.addChildren([
         meetingsRoute,
         meetingsIdleRoute,
         notificationsRoute,
+        notificationsHistoryRoute,
         meRoute.addChildren([
           profileRoute,
+          myIntegrationsRoute,
+          myNotificationsRoute,
+          mySecurityRoute,
           organizationsRoute,
           organizationRoute.addChildren([
             organizationIndexRoute,
@@ -164,10 +172,10 @@ export const routeTree = rootRoute.addChildren([
         requestToJoinTeamRoute,
         teamRoute.addChildren([
           teamSettingsRoute,
+          teamIntegrationsRoute,
           teamArchiveRoute,
           teamDashMainLayoutRoute.addChildren([
             teamTasksRoute,
-            teamIntegrationsRoute,
             teamActivityRoute,
             teamActivityFallbackRoute
           ])
