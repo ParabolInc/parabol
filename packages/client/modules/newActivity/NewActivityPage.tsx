@@ -14,6 +14,7 @@ import NewActivityHeader from './NewActivityHeader'
 import NewActivityPanel from './NewActivityPanel'
 import TemplateBrowser from './TemplateBrowser'
 import TemplateEditorRoot from './TemplateEditorRoot'
+import {getLastDemoPlayback} from './useDemoPlayback'
 
 interface Props {
   viewerRef: NewActivityPage_viewer$key
@@ -47,24 +48,31 @@ const NewActivityPage = (props: Props) => {
     `,
     viewerRef
   )
-  useDocumentTitle('Start a meeting | Parabol', 'Start a meeting')
+  useDocumentTitle('New Activity | Parabol', 'New Activity')
   // a media query rather than CSS, so the demo's timers don't run where it isn't shown
   const isWide = useBreakpoint(1280)
   const {preferredTeamId, favoriteTemplates, teams, availableTemplates} = viewer
   const navigate = useNavigate()
-  // the calendar sends someone back with the type, template and team they were scheduling
-  const {searchStr} = useLocation()
-  const [seed] = useState(() => parseLibrarySeed(searchStr))
+  const location = useLocation()
+  // Back from the calendar returns to the entry this page left, with what it showed; a calendar
+  // link's own way back carries the type, template and team it was scheduling
+  const [returnedTo] = useState(() => location.state.newActivity ?? null)
+  const [seed] = useState(() => parseLibrarySeed(location.searchStr))
   const [type, setType] = useState<MeetingTypeEnum>(
     () =>
-      seed.type ?? teams.find(({id}) => id === preferredTeamId)?.lastMeetingType ?? 'retrospective'
+      returnedTo?.type ??
+      seed.type ??
+      teams.find(({id}) => id === preferredTeamId)?.lastMeetingType ??
+      'retrospective'
   )
   // a pick stays local until Start, so looking around never changes a team's template
-  const [picks, setPicks] = useState<Partial<Record<MeetingTypeEnum, string>>>(() =>
-    seed.type && seed.templateId ? {[seed.type]: seed.templateId} : {}
+  const [picks, setPicks] = useState<Partial<Record<MeetingTypeEnum, string>>>(
+    () => returnedTo?.picks ?? (seed.type && seed.templateId ? {[seed.type]: seed.templateId} : {})
   )
-  const [chosenTeamId, setChosenTeamId] = useState(() =>
-    teams.some(({id}) => id === seed.teamId) ? seed.teamId : preferredTeamId
+  const [chosenTeamId, setChosenTeamId] = useState(
+    () =>
+      [returnedTo?.teamId, seed.teamId].find((teamId) => teams.some(({id}) => id === teamId)) ??
+      preferredTeamId
   )
   const [browseType, setBrowseType] = useState<MeetingTypeEnum | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
@@ -114,8 +122,18 @@ const NewActivityPage = (props: Props) => {
     />
   )
 
+  const openCalendar = async (href: string) => {
+    const snapshot = {type, picks, teamId: chosenTeamId, playback: getLastDemoPlayback()}
+    await navigate({
+      href: location.href,
+      replace: true,
+      resetScroll: false,
+      state: (prev) => ({...prev, newActivity: snapshot})
+    })
+    navigate({href, state: {fromNewActivity: true}})
+  }
   const openSchedule = (proposal: CalendarProposal) =>
-    navigate({href: `/calendar?${new URLSearchParams(toCalendarSearch(proposal))}`})
+    openCalendar(`/calendar?${new URLSearchParams(toCalendarSearch(proposal))}`)
   return (
     <div className='flex h-dvh flex-col bg-surface-card text-fg-primary'>
       <NewActivityHeader
@@ -131,9 +149,7 @@ const NewActivityPage = (props: Props) => {
         onCloseSearch={closeBrowser}
         searchPlaceholder={searchPlaceholder}
         onBack={editingTemplateId ? closeEditor : undefined}
-        onOpenCalendar={
-          isWide && !editingTemplateId ? () => navigate({to: '/calendar'}) : undefined
-        }
+        onOpenCalendar={isWide && !editingTemplateId ? () => openCalendar('/calendar') : undefined}
         className={cn(isTakeover && 'hidden md:flex')}
       />
       <div className='flex min-h-0 flex-1'>
@@ -160,6 +176,7 @@ const NewActivityPage = (props: Props) => {
           editor={editor}
           browser={browser}
           isWide={isWide}
+          demoResumeFrom={returnedTo?.playback ?? null}
         />
       </div>
     </div>

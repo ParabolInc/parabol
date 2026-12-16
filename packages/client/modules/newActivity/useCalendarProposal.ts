@@ -16,21 +16,32 @@ const useCalendarProposal = (
   preferredTeamId: string | null | undefined,
   // undefined while the linked template is being looked up
   proposedTemplate: ProposedTemplate | null | undefined,
-  now: Dayjs
+  now: Dayjs,
+  // templates already loaded, so a template picked here doesn't wait on its own query
+  knownTemplates: readonly ProposedTemplate[]
 ) => {
   const {searchStr} = useLocation()
   const navigate = useNavigate()
   const proposal = parseCalendarProposal(searchStr)
+  const linkedTemplate =
+    proposedTemplate !== undefined
+      ? proposedTemplate
+      : knownTemplates.find(({id}) => id === proposal?.templateId)
   const pending =
-    proposal && proposedTemplate !== undefined
-      ? resolvePendingMeeting(proposal, teams, preferredTeamId, proposedTemplate, now)
+    proposal && linkedTemplate !== undefined
+      ? resolvePendingMeeting(proposal, teams, preferredTeamId, linkedTemplate, now)
       : null
+  const startProposal = (next: CalendarProposal) =>
+    navigate({
+      href: `/calendar?${new URLSearchParams(toCalendarSearch(next))}`,
+      replace: true,
+      state: true
+    })
   const propose = (changes: Partial<CalendarProposal>) => {
     if (!proposal) return
-    const next = {...proposal, start: pending?.start ?? proposal.start, ...changes}
-    navigate({href: `/calendar?${new URLSearchParams(toCalendarSearch(next))}`, replace: true})
+    startProposal({...proposal, start: pending?.start ?? proposal.start, ...changes})
   }
-  const cancelProposal = () => navigate({to: '/calendar', replace: true})
+  const cancelProposal = () => navigate({to: '/calendar', replace: true, state: true})
   // a link without a start, or with one that has passed, gets the slot it's shown in
   const resolvedStart = pending?.start.valueOf()
   useEffect(() => {
@@ -44,7 +55,7 @@ const useCalendarProposal = (
         ...(pending ? {teamId: pending.teamId} : {})
       })}`
     : ''
-  return {proposal, pending, propose, cancelProposal, librarySearch}
+  return {proposal, pending, propose, startProposal, cancelProposal, librarySearch}
 }
 
 export default useCalendarProposal

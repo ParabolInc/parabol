@@ -22,7 +22,7 @@ interface ProposedTemplate {
   readonly type: MeetingTypeEnum
 }
 
-const getTeamTemplate = (team: ProposalTeam, type: MeetingTypeEnum) =>
+export const getTeamTemplate = (team: ProposalTeam, type: MeetingTypeEnum) =>
   type === 'retrospective'
     ? team.retroSettings.selectedTemplate
     : type === 'poker'
@@ -30,6 +30,12 @@ const getTeamTemplate = (team: ProposalTeam, type: MeetingTypeEnum) =>
       : type === 'teamPrompt'
         ? team.teamPromptSettings.selectedTemplate
         : null
+
+export const getTeamTemplates = (team: ProposalTeam) =>
+  (['retrospective', 'poker', 'teamPrompt'] as const).flatMap((type) => {
+    const template = getTeamTemplate(team, type)
+    return template ? [{id: template.id, name: template.name, type}] : []
+  })
 
 // the calendar has no weekend columns, so a start that has passed or lands on a weekend here (a
 // Friday evening in one zone is Saturday in another) moves to the next open slot

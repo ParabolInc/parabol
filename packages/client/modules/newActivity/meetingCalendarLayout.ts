@@ -12,4 +12,4 @@ export const getDaySpanWidth = (firstDayIdx: number, lastDayIdx: number) =>
   `calc(${dayWidth} * ${lastDayIdx - firstDayIdx + 1} + ${firstDayIdx < 5 && lastDayIdx >= 5 ? WEEK_GAP_PX : 0}px)`
 
 export const CALENDAR_POPOVER_CLASS =
-  'z-30 rounded-lg border border-hairline bg-surface-raised text-fg-primary shadow-[var(--shadow-card-raised)]'
+  'z-30 rounded-lg border border-hairline bg-surface-raised text-fg-primary shadow-[var(--shadow-card-raised)] outline-hidden'

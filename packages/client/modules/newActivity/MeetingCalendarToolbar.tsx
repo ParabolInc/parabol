@@ -18,11 +18,11 @@ const MeetingCalendarToolbar = ({range, onBack, onPrevious, onNext, onToday}: Pr
       variant='flat'
       size='md'
       onClick={onBack}
-      aria-label='Start a meeting'
+      aria-label='New Activity'
       className='shrink-0 gap-1.5 px-2 text-fg-secondary'
     >
       <ArrowBack className='text-[20px]' />
-      <span className='hidden sm:inline'>Start a meeting</span>
+      <span className='hidden sm:inline'>New Activity</span>
     </Button>
     <h1 className='sr-only m-0 font-semibold text-lg sm:not-sr-only'>Calendar</h1>
     <span className='mx-2 hidden h-6 w-px bg-hairline sm:block' />

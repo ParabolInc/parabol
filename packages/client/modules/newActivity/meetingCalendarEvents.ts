@@ -15,13 +15,23 @@ export interface CalendarEvent {
   start: Dayjs
   end: Dayjs
   meetingId: string | null
-  // an occurrence of a series, which its owner (or anyone, when it has none) can reschedule
-  series: {id: string; recurrenceRule: string; canEdit: boolean} | null
+  series: {
+    id: string
+    recurrenceRule: string
+    // as the server decides: anyone on the team when nobody owns it, else its owner or a billing
+    // leader, so a series scheduled across several teams stays theirs
+    canAdmin: boolean
+    ownerName: string | null
+    orgName: string
+    // scheduled across several teams, which move together
+    isGrouped: boolean
+  } | null
 }
 
 interface CalendarTeam {
   readonly id: string
   readonly name: string
+  readonly organization: {readonly name: string; readonly isBillingLeader: boolean}
   readonly activeMeetingSeries: readonly {
     readonly id: string
     readonly title: string
@@ -29,6 +39,7 @@ interface CalendarTeam {
     readonly recurrenceRule: string
     readonly duration: number
     readonly ownerUserId: string | null | undefined
+    readonly owner?: {readonly preferredName: string} | null
     readonly groupId: string | null | undefined
   }[]
   readonly activeMeetings: readonly {
@@ -62,46 +73,56 @@ export const getCalendarEvents = (
   now: Dayjs,
   viewerId: string
 ): CalendarEvent[] =>
-  teams.flatMap(({id: teamId, name: teamName, activeMeetingSeries, activeMeetings}) => [
-    ...activeMeetingSeries.flatMap((series) =>
-      getOccurrences(series.recurrenceRule, from.isAfter(now) ? from : now, to).map((start) => ({
-        key: `${series.id}:${start.valueOf()}`,
-        teamId,
-        meetingType: series.meetingType,
-        title: series.title,
-        teamName,
-        start,
-        // a series scheduled to start later has no duration, nor does one a start payload adds
-        // until the refetch, so it shows as long as the meeting that was proposed
-        end: start.add(
-          series.duration ? Math.max(MIN_EVENT_MINUTES, series.duration) : PENDING_MEETING_MINUTES,
-          'minute'
-        ),
-        meetingId: null,
-        series: {
-          id: series.id,
-          recurrenceRule: series.recurrenceRule,
-          canEdit: (!series.ownerUserId || series.ownerUserId === viewerId) && !series.groupId
-        }
-      }))
-    ),
-    ...activeMeetings
-      .map((meeting) => {
-        const scheduledEnd = meeting.scheduledEndTime ? dayjs(meeting.scheduledEndTime) : null
-        return {
-          key: meeting.id,
+  teams.flatMap(
+    ({id: teamId, name: teamName, organization, activeMeetingSeries, activeMeetings}) => [
+      ...activeMeetingSeries.flatMap((series) =>
+        getOccurrences(series.recurrenceRule, from.isAfter(now) ? from : now, to).map((start) => ({
+          key: `${series.id}:${start.valueOf()}`,
           teamId,
-          meetingType: meeting.meetingType,
-          title: meeting.name,
+          meetingType: series.meetingType,
+          title: series.title,
           teamName,
-          start: dayjs(meeting.createdAt),
-          end: scheduledEnd?.isAfter(now) ? scheduledEnd : now,
-          meetingId: meeting.id,
-          series: null
-        }
-      })
-      .filter(({start, end}) => end.isAfter(from) && start.isBefore(to))
-  ])
+          start,
+          // a series scheduled to start later has no duration, nor does one a start payload adds
+          // until the refetch, so it shows as long as the meeting that was proposed
+          end: start.add(
+            series.duration
+              ? Math.max(MIN_EVENT_MINUTES, series.duration)
+              : PENDING_MEETING_MINUTES,
+            'minute'
+          ),
+          meetingId: null,
+          series: {
+            id: series.id,
+            recurrenceRule: series.recurrenceRule,
+            canAdmin:
+              (!series.ownerUserId && !series.groupId) ||
+              series.ownerUserId === viewerId ||
+              organization.isBillingLeader,
+            ownerName: series.owner?.preferredName ?? null,
+            orgName: organization.name,
+            isGrouped: !!series.groupId
+          }
+        }))
+      ),
+      ...activeMeetings
+        .map((meeting) => {
+          const scheduledEnd = meeting.scheduledEndTime ? dayjs(meeting.scheduledEndTime) : null
+          return {
+            key: meeting.id,
+            teamId,
+            meetingType: meeting.meetingType,
+            title: meeting.name,
+            teamName,
+            start: dayjs(meeting.createdAt),
+            end: scheduledEnd?.isAfter(now) ? scheduledEnd : now,
+            meetingId: meeting.id,
+            series: null
+          }
+        })
+        .filter(({start, end}) => end.isAfter(from) && start.isBefore(to))
+    ]
+  )
 
 // A standup or Team Health check stays open for most of a day, and a meeting in progress has no set
 // end, so both sit in the all-day row

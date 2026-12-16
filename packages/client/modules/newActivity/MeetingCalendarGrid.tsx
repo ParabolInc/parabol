@@ -7,6 +7,7 @@ import type {BusyTime} from './calendarBusyTime'
 import MeetingCalendarAllDayRow from './MeetingCalendarAllDayRow'
 import MeetingCalendarDay from './MeetingCalendarDay'
 import MeetingCalendarProposalBlock from './MeetingCalendarProposalBlock'
+import MeetingCalendarSeriesMove from './MeetingCalendarSeriesMove'
 import {
   CALENDAR_END_HOUR,
   CALENDAR_HOUR_HEIGHT,
@@ -15,6 +16,7 @@ import {
 } from './meetingCalendarDays'
 import {type CalendarEvent, isAllDayEvent} from './meetingCalendarEvents'
 import {DAY_COLUMNS_CLASS} from './meetingCalendarLayout'
+import type {SeriesMove} from './useSeriesDrag'
 
 interface Proposal {
   type: MeetingTypeEnum
@@ -30,7 +32,9 @@ interface Props {
   now: Dayjs
   maxAllDayLanes: number
   proposal: Proposal | null
-  onPickSlot: ((start: Dayjs) => void) | undefined
+  onPickSlot: (start: Dayjs) => void
+  move: SeriesMove | null
+  onCloseMove: () => void
 }
 
 interface TimeSpan {
@@ -42,7 +46,7 @@ const endHourOf = ({start, end}: TimeSpan) =>
   end.isSame(start, 'day') ? Math.ceil(end.hour() + end.minute() / 60) : 24
 
 const MeetingCalendarGrid = (props: Props) => {
-  const {days, events, busyTimes, now, maxAllDayLanes, proposal, onPickSlot} = props
+  const {days, events, busyTimes, now, maxAllDayLanes, proposal, onPickSlot, move} = props
   const timedEvents = events.filter((event) => !isAllDayEvent(event))
   const proposalSpan = proposal
     ? {start: proposal.start, end: proposal.start.add(PENDING_MEETING_MINUTES, 'minute')}
@@ -52,6 +56,7 @@ const MeetingCalendarGrid = (props: Props) => {
   const endHour = Math.max(CALENDAR_END_HOUR, ...spans.map(endHourOf))
   const hours = Array.from({length: endHour - startHour}, (_, idx) => startHour + idx)
   const proposalDayIdx = proposal ? days.findIndex((day) => day.isSame(proposal.start, 'day')) : -1
+  const moveDayIdx = move ? days.findIndex((day) => day.isSame(move.start, 'day')) : -1
   const isProposalOffScreen = !!proposal && proposalDayIdx === -1
   const cancelProposal = useEventCallback(() => proposal?.onCancel())
   // the block's details take Escape, but on another fortnight there are none to take it
@@ -113,7 +118,7 @@ const MeetingCalendarGrid = (props: Props) => {
           </span>
         ))}
       </div>
-      <div className='relative'>
+      <div className={cn('relative', move && !move.isDropped && 'select-none')}>
         <div className={cn('grid', DAY_COLUMNS_CLASS)}>
           {withWeekGap((day) => (
             <MeetingCalendarDay
@@ -137,6 +142,14 @@ const MeetingCalendarGrid = (props: Props) => {
           >
             {proposal.panel}
           </MeetingCalendarProposalBlock>
+        )}
+        {move && moveDayIdx !== -1 && (
+          <MeetingCalendarSeriesMove
+            move={move}
+            dayIdx={moveDayIdx}
+            startHour={startHour}
+            onClose={props.onCloseMove}
+          />
         )}
       </div>
     </div>

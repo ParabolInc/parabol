@@ -48,9 +48,12 @@ const MeetingCalendarRoute = () => {
   const viewer = data?.viewer ?? lastViewer
   const isEnabled = useIsNewActivityEnabled(viewer)
   if (viewer && !isEnabled) return <Redirect to='/activity-library' replace />
-  const proposedTemplate = templateQueryRef
-    ? templateData && (templateData.viewer.activity ?? null)
-    : null
+  // undefined until the template a link names has loaded, so the meeting isn't resolved without it
+  const proposedTemplate = !templateQueryRef
+    ? null
+    : templateData
+      ? (templateData.viewer.activity ?? null)
+      : undefined
   return <MeetingCalendar viewerRef={viewer} proposedTemplate={proposedTemplate} />
 }
 

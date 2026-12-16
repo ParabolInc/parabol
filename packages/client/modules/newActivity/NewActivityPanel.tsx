@@ -14,6 +14,7 @@ import {MEETING_TYPE_INFO} from './meetingTypeInfo'
 import NarrowActivityLayout from './NarrowActivityLayout'
 import NewActivitySettings from './NewActivitySettings'
 import NewActivityStartBar from './NewActivityStartBar'
+import type {DemoPlaybackSnapshot} from './newActivitySnapshot'
 import TeamHealthStartBar from './TeamHealthStartBar'
 import TemplateSection from './TemplateSection'
 import {
@@ -43,6 +44,7 @@ interface Props {
   editor: ReactNode
   browser: ReactNode
   isWide: boolean
+  demoResumeFrom: DemoPlaybackSnapshot | null
 }
 
 const NewActivityPanel = (props: Props) => {
@@ -203,6 +205,7 @@ const NewActivityPanel = (props: Props) => {
               isFavorite={!!pickedTemplate && props.favoriteIds.includes(pickedTemplate.id)}
               editor={editor}
               cover={browser}
+              resumeFrom={props.demoResumeFrom}
             />
           }
           templateSection={templateSection}

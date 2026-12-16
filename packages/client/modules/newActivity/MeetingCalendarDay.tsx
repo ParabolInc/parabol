@@ -15,12 +15,16 @@ interface Props {
   now: Dayjs
   startHour: number
   endHour: number
-  onPickSlot: ((start: Dayjs) => void) | undefined
+  onPickSlot: (start: Dayjs) => void
 }
+
+const QUARTER_MINUTES = [0, 15, 30, 45]
+// a click this soon after a click outside closed a popover only closed it
+const DISMISSAL_CLICK_MS = 500
 
 const MeetingCalendarDay = (props: Props) => {
   const {day, events, busyTimes, now, startHour, endHour, onPickSlot} = props
-  const {isProposing} = useContext(MeetingCalendarContext)
+  const {isProposing, lastDismissalRef, movingKey} = useContext(MeetingCalendarContext)
   const hours = Array.from({length: endHour - startHour}, (_, idx) => startHour + idx)
   const dayHeight = hours.length * CALENDAR_HOUR_HEIGHT
   const toTop = (time: Dayjs) =>
@@ -33,6 +37,8 @@ const MeetingCalendarDay = (props: Props) => {
   const {placed, laneCount} = packEventLanes(events)
   return (
     <div
+      data-calendar-day={day.format('YYYY-MM-DD')}
+      data-start-hour={startHour}
       className={cn(
         'relative border-hairline border-l',
         day.isSame(now, 'day') && 'bg-surface-hover'
@@ -55,20 +61,39 @@ const MeetingCalendarDay = (props: Props) => {
           {title}
         </div>
       ))}
-      {onPickSlot &&
-        hours
-          .map((hour) => day.hour(hour))
-          .filter((slot) => slot.isAfter(now))
-          .map((slot) => (
-            <button
-              key={`slot-${slot.hour()}`}
-              type='button'
-              aria-label={`Move it to ${formatSlot(slot)}`}
-              onClick={() => onPickSlot(slot)}
-              className='absolute inset-x-0 cursor-pointer border-0 bg-transparent p-0 hover:bg-surface-hover'
-              style={{top: toTop(slot), height: CALENDAR_HOUR_HEIGHT}}
-            />
-          ))}
+      {hours.map((hour) => {
+        const quarters = QUARTER_MINUTES.map((minute) => day.hour(hour).minute(minute))
+        const firstOpen = quarters.find((quarter) => quarter.isAfter(now))
+        if (!firstOpen) return null
+        return (
+          <button
+            key={`slot-${hour}`}
+            type='button'
+            aria-label={`${isProposing ? 'Move it to' : 'Schedule a meeting at'} ${formatSlot(firstOpen)}`}
+            onClick={(e) => {
+              const isPointer = e.detail > 0
+              if (isPointer && e.timeStamp - lastDismissalRef.current < DISMISSAL_CLICK_MS) return
+              // a pointer picks the quarter hour under it; Enter picks the hour's first open one
+              const {top, height} = e.currentTarget.getBoundingClientRect()
+              const pointed = quarters[Math.min(3, Math.floor(((e.clientY - top) / height) * 4))]
+              const start = isPointer ? pointed : firstOpen
+              if (start?.isAfter(now)) onPickSlot(start)
+            }}
+            className='absolute inset-x-0 flex cursor-pointer flex-col border-0 bg-transparent p-0'
+            style={{top: toTop(day.hour(hour)), height: CALENDAR_HOUR_HEIGHT}}
+          >
+            {quarters.map((quarter) => (
+              <span
+                key={quarter.minute()}
+                className={cn(
+                  'w-full flex-1',
+                  quarter.isAfter(now) ? 'hover:bg-surface-hover' : 'cursor-default'
+                )}
+              />
+            ))}
+          </button>
+        )
+      })}
       {placed.map(({event, lane}) => (
         <MeetingCalendarEventButton
           key={event.key}
@@ -76,7 +101,8 @@ const MeetingCalendarDay = (props: Props) => {
           className={cn(
             'absolute overflow-hidden rounded-md bg-surface-card px-1.5 py-1 text-xs leading-4',
             MEETING_TYPE_INFO[event.meetingType].ink,
-            (event.end.isBefore(now) || isProposing) && 'opacity-60'
+            (event.end.isBefore(now) || isProposing) && 'opacity-60',
+            event.key === movingKey && 'opacity-30'
           )}
           style={{
             ...toSpan(event.start, event.end),

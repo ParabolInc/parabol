@@ -18,10 +18,12 @@ import {
   type PendingMeeting
 } from './pendingMeeting'
 import usePendingMeetingStart from './usePendingMeetingStart'
+import type {ProposalPickers} from './useProposalPickers'
 
 interface Props {
   pending: PendingMeeting
   teamRef: PendingMeetingPanel_team$key
+  pickers: ProposalPickers
   onRepeatChange: (repeat: MeetingRepeat) => void
   onCancel: () => void
   onScheduled: () => void
@@ -30,7 +32,7 @@ interface Props {
 // Schedule sends what the schedule dialog sends: a series starts at its first date, and anything
 // else starts now with its invite set for the slot
 const PendingMeetingPanel = (props: Props) => {
-  const {pending, teamRef, onRepeatChange, onCancel, onScheduled} = props
+  const {pending, teamRef, pickers, onRepeatChange, onCancel, onScheduled} = props
   const team = useFragment(
     graphql`
       fragment PendingMeetingPanel_team on Team {
@@ -82,7 +84,7 @@ const PendingMeetingPanel = (props: Props) => {
   }
   return (
     <div className='flex flex-col gap-3 p-4'>
-      <PendingMeetingSummary pending={pending} teamName={team.name} onClose={onCancel} />
+      <PendingMeetingSummary pending={pending} pickers={pickers} onClose={onCancel} />
       {notices.map((notice) => (
         <p key={notice} className='m-0 text-fg-secondary text-xs'>
           {notice}

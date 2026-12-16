@@ -1,6 +1,7 @@
 import {Link} from '@tanstack/react-router'
 import {Button} from '../../ui/Button/Button'
 import {cn} from '../../ui/cn'
+import {Lock} from '../../ui/icons'
 import type {CalendarEvent} from './meetingCalendarEvents'
 import {MEETING_TYPE_INFO} from './meetingTypeInfo'
 import getSeriesCadence from './seriesCadence'
@@ -35,9 +36,17 @@ const MeetingCalendarEventDetails = ({event, onEditSeries}: Props) => {
           </span>
         </div>
       </div>
-      {(meetingId || series?.canEdit) && (
+      {series && !series.canAdmin && (
+        <p className='m-0 flex items-start gap-2 rounded-md bg-surface-well px-3 py-2 text-fg-secondary text-sm'>
+          <Lock className='mt-0.5 size-4 shrink-0' />
+          {series.ownerName
+            ? `Only ${series.ownerName} or a billing leader of ${series.orgName} can change when this repeats.`
+            : `Only a billing leader of ${series.orgName} can change when this repeats.`}
+        </p>
+      )}
+      {(meetingId || series?.canAdmin) && (
         <div className='flex justify-end gap-2'>
-          {series?.canEdit && (
+          {series?.canAdmin && (
             <Button variant='outline' size='sm' onClick={() => onEditSeries(series.id)}>
               Edit recurrence settings
             </Button>

@@ -15,7 +15,8 @@ interface Props {
 }
 
 const MeetingCalendarEventButton = ({event, className, style, children}: Props) => {
-  const {isProposing, onEditSeries} = useContext(MeetingCalendarContext)
+  const {isProposing, onEditSeries, lastDismissalRef, startSeriesDrag, isDragClick} =
+    useContext(MeetingCalendarContext)
   const [isOpen, setIsOpen] = useState(false)
   const side = useCalendarPopoverSide()
   return (
@@ -24,6 +25,10 @@ const MeetingCalendarEventButton = ({event, className, style, children}: Props) 
         <button
           type='button'
           aria-label={`${event.title}, ${event.teamName}`}
+          onPointerDown={(e) => startSeriesDrag(event, e)}
+          onClick={(e) => {
+            if (isDragClick()) e.preventDefault()
+          }}
           className={cn(
             'cursor-pointer border-0 text-left',
             className,
@@ -36,6 +41,9 @@ const MeetingCalendarEventButton = ({event, className, style, children}: Props) 
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
+          onPointerDownOutside={(e) => {
+            lastDismissalRef.current = e.timeStamp
+          }}
           side={side}
           align='start'
           sideOffset={8}

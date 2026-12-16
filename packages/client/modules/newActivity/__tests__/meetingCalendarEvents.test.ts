@@ -2,9 +2,18 @@ import dayjs from 'dayjs'
 import {getCalendarEvents} from '../meetingCalendarEvents'
 import {buildMeetingRRule} from '../pendingMeeting'
 
-const teamWith = (recurrenceRule: string, duration = 60, ownerUserId: string | null = null) => ({
+const teamWith = (
+  recurrenceRule: string,
+  duration = 60,
+  ownerUserId: string | null = null,
+  {
+    groupId = null,
+    isBillingLeader = false
+  }: {groupId?: string | null; isBillingLeader?: boolean} = {}
+) => ({
   id: 'team1',
   name: 'Product',
+  organization: {name: 'Acme', isBillingLeader},
   activeMeetingSeries: [
     {
       id: 'series1',
@@ -13,7 +22,7 @@ const teamWith = (recurrenceRule: string, duration = 60, ownerUserId: string | n
       recurrenceRule,
       duration,
       ownerUserId,
-      groupId: null
+      groupId
     }
   ],
   activeMeetings: []
@@ -59,18 +68,19 @@ describe('getCalendarEvents', () => {
     ])
   })
 
-  it('lets the owner of a series reschedule it, or anyone when it has none', () => {
+  it('lets anyone reschedule a series nobody owns, else its owner or a billing leader', () => {
     const rule = 'DTSTART:20261218T170000Z\nRRULE:FREQ=WEEKLY;BYDAY=FR'
     const now = dayjs('2026-12-16T12:00:00Z')
     const window = [now, now.add(7, 'day'), now, 'user1'] as const
-    const [owned] = getCalendarEvents([teamWith(rule, 60, 'user1')], ...window)
-    const [someoneElses] = getCalendarEvents([teamWith(rule, 60, 'user2')], ...window)
-    const [unowned] = getCalendarEvents([teamWith(rule)], ...window)
+    const canAdmin = (team: ReturnType<typeof teamWith>) =>
+      getCalendarEvents([team], ...window)[0]?.series?.canAdmin
     expect([
-      owned?.series?.canEdit,
-      someoneElses?.series?.canEdit,
-      unowned?.series?.canEdit
-    ]).toEqual([true, false, true])
+      canAdmin(teamWith(rule)),
+      canAdmin(teamWith(rule, 60, 'user1')),
+      canAdmin(teamWith(rule, 60, 'user2')),
+      canAdmin(teamWith(rule, 60, null, {groupId: 'group1'})),
+      canAdmin(teamWith(rule, 60, 'user2', {isBillingLeader: true}))
+    ]).toEqual([true, true, false, false, true])
   })
 
   it('runs a meeting in progress until now, or until it is due to end', () => {

@@ -39,7 +39,7 @@ const NewActivityHeader = (props: Props) => {
           <Close className='text-[20px]' />
         </Link>
       )}
-      <h1 className='m-0 min-w-0 flex-1 truncate font-semibold text-lg'>Start a meeting</h1>
+      <h1 className='m-0 min-w-0 flex-1 truncate font-semibold text-lg'>New Activity</h1>
       <TemplateSearchInput
         value={query}
         onChange={onQueryChange}
