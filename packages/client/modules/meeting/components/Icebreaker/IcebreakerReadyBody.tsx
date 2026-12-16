@@ -19,7 +19,6 @@ interface Props {
   spectrumPicture: SpectrumPicture | null
   spectrumEnds: readonly SpectrumEndWords[] | null
   viewerTurn: CheckInTurn
-  /** once the viewer's own turn has started, what they send shows on the stage right away */
   isTurnStarted: boolean
   onSent: () => void
 }

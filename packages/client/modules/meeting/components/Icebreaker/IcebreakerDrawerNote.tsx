@@ -6,7 +6,6 @@ interface Props {
   children: ReactNode
 }
 
-// a word in Your answer about when the answer shows, so nobody wonders why the stage hasn't changed
 const IcebreakerDrawerNote = ({icon, title, children}: Props) => (
   <div className='flex items-start gap-3 rounded-md bg-surface-well p-3 text-fg-primary'>
     <span className='flex shrink-0 text-xl'>{icon}</span>

@@ -1,4 +1,4 @@
-// the row's quick reactions, by the ids the emoji picker uses; the ⋯ beside them opens the whole picker
+// ids are the emoji picker's, which sendCheckInReaction checks every reaction against
 export const QUICK_REACTIONS = [
   {reactji: 'clap', emoji: '👏', label: 'Clap'},
   {reactji: '+1', emoji: '👍', label: 'Thumbs up'},

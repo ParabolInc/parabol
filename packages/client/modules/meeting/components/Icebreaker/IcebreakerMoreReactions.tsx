@@ -8,7 +8,6 @@ interface Props {
   onPick: (reactji: string, originX: number) => void
 }
 
-// any emoji at all, from the same picker reactions use everywhere else in the app
 const IcebreakerMoreReactions = ({onPick}: Props) => {
   const [isOpen, setIsOpen] = useState(false)
   const [originX, setOriginX] = useState(0)

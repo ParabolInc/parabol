@@ -11,8 +11,8 @@ const MAX_FLOATING = 30
 const firstName = (name: string) => name.split(' ')[0] || name
 
 const toEmoji = (reactji: string) => {
-  const quick = QUICK_REACTIONS.find((reaction) => reaction.reactji === reactji)
-  if (quick) return quick.emoji
+  const quickReaction = QUICK_REACTIONS.find((reaction) => reaction.reactji === reactji)
+  if (quickReaction) return quickReaction.emoji
   try {
     return getReactji(reactji).native
   } catch {
