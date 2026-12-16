@@ -13,7 +13,6 @@ export async function up(db: Kysely<any>): Promise<void> {
       "userId" VARCHAR(100) NOT NULL REFERENCES "User"("id") ON DELETE CASCADE,
       "roundId" VARCHAR(100) NOT NULL,
       "text" VARCHAR(500),
-      "notes" VARCHAR(2000),
       "spectrumPosition" REAL,
       "gifId" VARCHAR(100),
       "gifUrl" VARCHAR(1000),

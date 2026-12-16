@@ -9,7 +9,6 @@ graphql`
     id
     userId
     text
-    notes
     spectrumPosition
     gif {
       url

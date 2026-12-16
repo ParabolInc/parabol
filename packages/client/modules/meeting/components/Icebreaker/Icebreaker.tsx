@@ -141,6 +141,7 @@ const Icebreaker = ({meetingRef}: Props) => {
           speakerIdx={speakerIdx}
           viewerId={viewerId}
           isRoundRestarted={!!clearedTurnCount && turns.every(({isComplete}) => !isComplete)}
+          isLiveTurn={isLiveTurn}
           checkInGreetingRef={checkInGreeting}
           speakerUserRef={speakerStage.teamMember.user}
           onOpenAnswer={openAnswer}

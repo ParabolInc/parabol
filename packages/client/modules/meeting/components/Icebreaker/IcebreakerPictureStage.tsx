@@ -1,22 +1,17 @@
 import {Button} from '../../../../ui/Button/Button'
-import {cn} from '../../../../ui/cn'
 import type {CheckInTurn} from './CheckInTurn'
 import IcebreakerAnswerCard from './IcebreakerAnswerCard'
-import IcebreakerBubbleComposer from './IcebreakerBubbleComposer'
-import IcebreakerGif from './IcebreakerGif'
-import IcebreakerSpeechBubble from './IcebreakerSpeechBubble'
+import IcebreakerPolaroid from './IcebreakerPolaroid'
 
 interface Props {
-  meetingId: string
   speakerTurn: CheckInTurn
   viewerId: string
   onOpenAnswer: () => void
 }
 
-// pictures are picked in the drawer's Your answer tab, so the stage shows the one picked and its caption
-const IcebreakerPictureStage = (props: Props) => {
-  const {meetingId, speakerTurn, viewerId, onOpenAnswer} = props
-  const {gif, responseText, preferredName, picture, userId} = speakerTurn
+// pictures are picked and captioned in Your answer, so the stage shows the one picked, captioned like a photo
+const IcebreakerPictureStage = ({speakerTurn, viewerId, onOpenAnswer}: Props) => {
+  const {gif, responseText, preferredName, userId} = speakerTurn
   const isViewerSpeaking = userId === viewerId
   const firstName = preferredName.split(' ')[0]
   if (!gif) {
@@ -40,37 +35,12 @@ const IcebreakerPictureStage = (props: Props) => {
     )
   }
   return (
-    <div className='flex w-full flex-col items-center gap-2'>
-      <IcebreakerAnswerCard
-        className={cn(
-          'max-w-[30rem]',
-          !responseText && !isViewerSpeaking && 'w-auto min-w-[min(100%,24rem)]'
-        )}
-      >
-        <div className='flex justify-center'>
-          <IcebreakerGif gif={gif} alt={responseText || `${firstName}’s picture`} size='stage' />
-        </div>
-        {isViewerSpeaking ? (
-          <IcebreakerBubbleComposer
-            key={gif.url}
-            meetingId={meetingId}
-            savedWords={responseText ?? ''}
-            picture={picture}
-            preferredName={preferredName}
-            placeholder='Add your own caption'
-            maxLength={500}
-            sentNote='Everyone sees this'
-          />
-        ) : (
-          responseText && (
-            <IcebreakerSpeechBubble
-              picture={picture}
-              preferredName={preferredName}
-              words={responseText}
-            />
-          )
-        )}
-      </IcebreakerAnswerCard>
+    <div className='flex w-full flex-col items-center gap-4'>
+      <IcebreakerPolaroid
+        gif={gif}
+        caption={responseText}
+        alt={responseText || `${firstName}’s picture`}
+      />
       {isViewerSpeaking && (
         <Button variant='flat' size='sm' onClick={onOpenAnswer}>
           Find another

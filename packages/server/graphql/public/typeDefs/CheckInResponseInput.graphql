@@ -3,7 +3,6 @@ The parts of an Icebreaker answer to save. A field left out stays as it was, and
 """
 input CheckInResponseInput {
   text: String
-  notes: String
   spectrumPosition: Float
   gif: CheckInGifInput
 }

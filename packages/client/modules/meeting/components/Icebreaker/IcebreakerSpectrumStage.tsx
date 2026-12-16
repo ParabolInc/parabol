@@ -52,7 +52,6 @@ const IcebreakerSpectrumStage = (props: Props) => {
             ends={ends}
             viewerTurn={speakerTurn}
             fadedMarkers={fadedMarkers}
-            sentNote='Everyone sees this'
           />
         ) : (
           <SpectrumPicture

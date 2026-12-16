@@ -1,10 +1,15 @@
+import {RecordVoiceOver} from '../../../../ui/icons'
 import type {CheckInTurn} from './CheckInTurn'
 import type {CheckInCardKind} from './checkInCardKinds'
-import IcebreakerNotesInput from './IcebreakerNotesInput'
 import IcebreakerPicturePicker from './IcebreakerPicturePicker'
 import IcebreakerSpectrumAnswer from './IcebreakerSpectrumAnswer'
+import IcebreakerWordsField from './IcebreakerWordsField'
 import {type SpectrumEndWords, toSpectrumEnds} from './SpectrumEndWords'
 import type {SpectrumPicture} from './spectrumScenes'
+
+const SHORT_ANSWER_MAX_LENGTH = 280
+// a spectrum's words ride above the pin, so they stay short enough to fit there on a phone
+const SPECTRUM_WORDS_MAX_LENGTH = 60
 
 interface Props {
   meetingId: string
@@ -13,27 +18,20 @@ interface Props {
   spectrumPicture: SpectrumPicture | null
   spectrumEnds: readonly SpectrumEndWords[] | null
   viewerTurn: CheckInTurn
-  savedNotes: string
-  /** once the viewer's turn has started, what they send shows for everyone right away */
-  isTurnStarted: boolean
   onSent: () => void
 }
 
+// Your answer is where every answer is written; the stage only shows it
 const IcebreakerReadyBody = (props: Props) => {
-  const {meetingId, kind, questionText, spectrumPicture, spectrumEnds, viewerTurn, savedNotes} =
-    props
-  const {isTurnStarted, onSent} = props
-  const sentNote = isTurnStarted ? 'Everyone sees this' : 'Everyone sees it on your turn'
+  const {meetingId, kind, questionText, spectrumPicture, spectrumEnds, viewerTurn, onSent} = props
+  const savedWords = viewerTurn.responseText ?? ''
   if (kind === 'picture') {
     return (
       <IcebreakerPicturePicker
         key={questionText}
         meetingId={meetingId}
         savedGif={viewerTurn.gif}
-        savedCaption={viewerTurn.responseText ?? ''}
-        picture={viewerTurn.picture}
-        preferredName={viewerTurn.preferredName}
-        sentNote={sentNote}
+        savedCaption={savedWords}
         onSent={onSent}
       />
     )
@@ -41,28 +39,45 @@ const IcebreakerReadyBody = (props: Props) => {
   const ends = toSpectrumEnds(spectrumEnds)
   if (kind === 'spectrum' && spectrumPicture && ends) {
     return (
-      <div className='flex flex-col gap-2'>
+      <div key={questionText} className='flex flex-col gap-3'>
         <p className='m-0 text-fg-secondary text-sm'>Drag your pin to your spot</p>
         <IcebreakerSpectrumAnswer
-          key={questionText}
           meetingId={meetingId}
           picture={spectrumPicture}
           ends={ends}
           viewerTurn={viewerTurn}
           fadedMarkers={[]}
-          sentNote={sentNote}
+        />
+        <IcebreakerWordsField
+          meetingId={meetingId}
+          savedWords={savedWords}
+          placeholder='Why there?'
+          maxLength={SPECTRUM_WORDS_MAX_LENGTH}
           onSent={onSent}
         />
       </div>
     )
   }
   return (
-    <>
-      <p className='m-0 text-fg-secondary text-sm'>
-        Nothing to get ready. You’ll answer out loud on your stage.
-      </p>
-      <IcebreakerNotesInput key={questionText} meetingId={meetingId} savedNotes={savedNotes} />
-    </>
+    <div key={questionText} className='flex flex-col gap-3'>
+      <div className='flex items-start gap-3 rounded-md bg-surface-well p-3 text-fg-primary'>
+        <RecordVoiceOver className='shrink-0 text-xl' />
+        <div className='flex flex-col gap-1 text-sm'>
+          <p className='m-0 font-semibold'>You’ll answer this out loud on your turn</p>
+          <p className='m-0 text-fg-secondary'>
+            Add a short answer here too, if you like. It shows on your stage while you tell the
+            rest.
+          </p>
+        </div>
+      </div>
+      <IcebreakerWordsField
+        meetingId={meetingId}
+        savedWords={savedWords}
+        placeholder='A short answer'
+        maxLength={SHORT_ANSWER_MAX_LENGTH}
+        onSent={onSent}
+      />
+    </div>
   )
 }
 

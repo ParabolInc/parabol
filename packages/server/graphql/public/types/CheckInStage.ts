@@ -1,12 +1,7 @@
 import TeamMemberId from '../../../../client/shared/gqlIds/TeamMemberId'
 import type {CheckInStage as CheckInStageDB} from '../../../postgres/types/NewMeetingPhase'
 import {getUserId} from '../../../utils/authorization'
-import {
-  getCheckInRoundId,
-  hasAnswer,
-  hasShareableAnswer,
-  isCheckInTurnStarted
-} from '../../../utils/checkInRound'
+import {getCheckInRoundId, hasAnswer, isCheckInTurnStarted} from '../../../utils/checkInRound'
 import getPhase from '../../../utils/getPhase'
 import type {DataLoaderWorker} from '../../graphql'
 import type {CheckInStageResolvers} from '../resolverTypes'
@@ -40,15 +35,14 @@ const CheckInStage: CheckInStageResolvers = {
       teamMemberId,
       dataLoader
     )
-    if (!response) return null
-    if (userId === getUserId(authToken)) return hasAnswer(response) ? response : null
-    return hasShareableAnswer(response) && isCheckInTurnStarted(stage, facilitatorStageId)
-      ? response
-      : null
+    if (!response || !hasAnswer(response)) return null
+    const isVisible =
+      userId === getUserId(authToken) || isCheckInTurnStarted(stage, facilitatorStageId)
+    return isVisible ? response : null
   },
   hasResponse: async ({meetingId, teamMemberId}, _args, {dataLoader}) => {
     const {response} = await loadCurrentAnswer(meetingId, teamMemberId, dataLoader)
-    return !!response && hasShareableAnswer(response)
+    return !!response && hasAnswer(response)
   }
 }
 

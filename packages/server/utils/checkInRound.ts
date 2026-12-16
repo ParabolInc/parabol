@@ -10,10 +10,5 @@ export const isCheckInTurnStarted = (
   facilitatorStageId: string
 ) => stage.isComplete || stage.id === facilitatorStageId
 
-// notes stay private, so only what the person will share makes an answer ready
-export const hasShareableAnswer = ({text, spectrumPosition, gifUrl}: CheckInResponse) =>
+export const hasAnswer = ({text, spectrumPosition, gifUrl}: CheckInResponse) =>
   !!text || spectrumPosition !== null || !!gifUrl
-
-// private notes still count as an answer for the person who wrote them
-export const hasAnswer = (response: CheckInResponse) =>
-  hasShareableAnswer(response) || !!response.notes

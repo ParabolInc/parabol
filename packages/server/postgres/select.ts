@@ -365,7 +365,6 @@ export const selectCheckInResponses = () =>
       'userId',
       'roundId',
       'text',
-      'notes',
       'spectrumPosition',
       'gifId',
       'gifUrl',

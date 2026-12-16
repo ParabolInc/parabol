@@ -27,6 +27,8 @@ interface Props {
   speakerIdx: number
   viewerId: string
   isRoundRestarted: boolean
+  /** the speaker shown is the one who has the floor right now, not a finished turn someone went back to */
+  isLiveTurn: boolean
   checkInGreetingRef: NewMeetingCheckInGreeting_checkInGreeting$key
   speakerUserRef: NewMeetingCheckInGreeting_user$key
   onOpenAnswer: () => void
@@ -43,6 +45,7 @@ const IcebreakerFloor = (props: Props) => {
     spectrumEnds
   } = props
   const {isFacilitating, facilitatorUserId, turns, speakerIdx, viewerId, isRoundRestarted} = props
+  const {isLiveTurn} = props
   const {checkInGreetingRef, speakerUserRef, onOpenAnswer} = props
   const speakerTurn = turns[speakerIdx]
   const ends = toSpectrumEnds(spectrumEnds)
@@ -64,6 +67,7 @@ const IcebreakerFloor = (props: Props) => {
         preferredName={speakerTurn.preferredName}
         greeting={greeting}
         isViewerSpeaking={isViewerSpeaking}
+        isTalking={kind === 'question' && isLiveTurn}
       />
       <IcebreakerQuestionCard
         meetingId={meetingId}
@@ -81,7 +85,6 @@ const IcebreakerFloor = (props: Props) => {
       {kind === 'picture' ? (
         <IcebreakerPictureStage
           key={checkInQuestion}
-          meetingId={meetingId}
           speakerTurn={speakerTurn}
           viewerId={viewerId}
           onOpenAnswer={onOpenAnswer}
@@ -100,11 +103,9 @@ const IcebreakerFloor = (props: Props) => {
         <IcebreakerAnswerCard className='max-w-[30rem]'>
           <IcebreakerSpeaker
             key={checkInQuestion}
-            meetingId={meetingId}
             isViewerSpeaking={isViewerSpeaking}
-            lineText={speakerTurn.responseText}
+            shortAnswer={speakerTurn.responseText}
             preferredName={speakerTurn.preferredName}
-            picture={speakerTurn.picture}
           />
         </IcebreakerAnswerCard>
       )}

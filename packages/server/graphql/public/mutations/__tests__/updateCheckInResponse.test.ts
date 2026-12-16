@@ -3,7 +3,6 @@ import type {CheckInResponse as CheckInResponseDB} from '../../../../postgres/ty
 import type {CheckInPhase, CheckInStage} from '../../../../postgres/types/NewMeetingPhase'
 import publish from '../../../../utils/publish'
 import type {GQLContext} from '../../../graphql'
-import CheckInResponse from '../../types/CheckInResponse'
 import CheckInStageResolvers from '../../types/CheckInStage'
 import updateCheckInResponse from '../updateCheckInResponse'
 
@@ -61,7 +60,6 @@ const answer = (userId: string, roundId: string, fields: Partial<CheckInResponse
     userId,
     roundId,
     text: null,
-    notes: null,
     spectrumPosition: null,
     gifId: null,
     gifUrl: null,
@@ -102,12 +100,10 @@ const buildContext = (viewerId: string, responses: CheckInResponseDB[] = [], end
 const info = {} as GraphQLResolveInfo
 const resolveUpdate = updateCheckInResponse
 const {response: resolveStageAnswer, hasResponse: resolveHasAnswer} = CheckInStageResolvers
-const resolveNotes = CheckInResponse.notes
 if (
   typeof resolveUpdate !== 'function' ||
   typeof resolveStageAnswer !== 'function' ||
-  typeof resolveHasAnswer !== 'function' ||
-  typeof resolveNotes !== 'function'
+  typeof resolveHasAnswer !== 'function'
 ) {
   throw new Error('resolvers must be functions')
 }
@@ -118,7 +114,7 @@ const stageSource = (dbStage: CheckInStage) =>
   >[0]
 
 describe('who sees an Icebreaker answer', () => {
-  const marcusDraft = answer('marcus', 'round2', {text: 'A GIF of a cat', notes: 'say it slowly'})
+  const marcusDraft = answer('marcus', 'round2', {text: 'A GIF of a cat'})
   const responses = [marcusDraft, answer('priya', 'round2', {text: 'My aunt’s compliment'})]
 
   it('shows people their own answer before their turn', async () => {
@@ -137,11 +133,6 @@ describe('who sees an Icebreaker answer', () => {
   it('hides answers to a question the facilitator swapped away', async () => {
     const ctx = buildContext('marcus', [answer('marcus', 'round1', {text: 'old'})])
     expect(await resolveStageAnswer(stageSource(marcusStage), {}, ctx, info)).toBeNull()
-  })
-
-  it('never shows notes to anyone but their author', async () => {
-    expect(await resolveNotes(marcusDraft, {}, buildContext('marcus'), info)).toBe('say it slowly')
-    expect(await resolveNotes(marcusDraft, {}, buildContext('priya'), info)).toBeNull()
   })
 })
 
@@ -162,12 +153,6 @@ describe('updateCheckInResponse', () => {
       text: 'My aunt’s compliment'
     })
     expect(publish).toHaveBeenCalledTimes(1)
-  })
-
-  it('keeps notes to itself', async () => {
-    await update('marcus', {notes: 'say it slowly'})
-    expect(mockSavedAnswers[0]?.set).toMatchObject({notes: 'say it slowly'})
-    expect(publish).not.toHaveBeenCalled()
   })
 
   it('clears a field from blank words', async () => {

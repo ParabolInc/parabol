@@ -9,7 +9,6 @@ import publish from '../../../utils/publish'
 import type {MutationResolvers} from '../resolverTypes'
 
 const MAX_TEXT_LENGTH = 500
-const MAX_NOTES_LENGTH = 2000
 const MAX_GIF_SEARCH_LENGTH = 100
 
 const badUserInput = (message: string) =>
@@ -72,7 +71,6 @@ const updateCheckInResponse: MutationResolvers['updateCheckInResponse'] = async 
         }
   const answer = {
     text: toWords(response.text, MAX_TEXT_LENGTH, 'text'),
-    notes: toWords(response.notes, MAX_NOTES_LENGTH, 'notes'),
     spectrumPosition,
     ...gifFields
   }
@@ -87,15 +85,10 @@ const updateCheckInResponse: MutationResolvers['updateCheckInResponse'] = async 
     .execute()
   dataLoader.clearAll('checkInResponses')
   const data = {meetingId, stageId: viewerStage.id}
-  // notes are private, so changing only them tells the meeting nothing
-  const isNotesOnly = changedFields.every(([field]) => field === 'notes')
-  if (!isNotesOnly) {
-    const operationId = dataLoader.share()
-    publish(SubscriptionChannel.MEETING, meetingId, 'UpdateCheckInResponsePayload', data, {
-      mutatorId,
-      operationId
-    })
-  }
+  publish(SubscriptionChannel.MEETING, meetingId, 'UpdateCheckInResponsePayload', data, {
+    mutatorId,
+    operationId: dataLoader.share()
+  })
   return data
 }
 
