@@ -1,5 +1,5 @@
 import type {CheckInTurn} from './CheckInTurn'
-import IcebreakerLineInput from './IcebreakerLineInput'
+import IcebreakerBubbleComposer from './IcebreakerBubbleComposer'
 import type {SpectrumEnds} from './SpectrumEndWords'
 import type {SpectrumMarker} from './SpectrumMarker'
 import SpectrumPicture from './SpectrumPicture'
@@ -12,10 +12,13 @@ interface Props {
   ends: SpectrumEnds
   viewerTurn: CheckInTurn
   fadedMarkers: SpectrumMarker[]
+  sentNote?: string
+  onSent?: () => void
 }
 
-const IcebreakerSpectrumAnswer = ({meetingId, picture, ends, viewerTurn, fadedMarkers}: Props) => {
-  const {userId, preferredName, picture: avatar} = viewerTurn
+const IcebreakerSpectrumAnswer = (props: Props) => {
+  const {meetingId, picture, ends, viewerTurn, fadedMarkers, sentNote, onSent} = props
+  const {userId, preferredName, picture: avatar, responseText} = viewerTurn
   const [position, pickPosition] = useCheckInSpectrumPosition(
     meetingId,
     viewerTurn.spectrumPosition
@@ -25,7 +28,8 @@ const IcebreakerSpectrumAnswer = ({meetingId, picture, ends, viewerTurn, fadedMa
     preferredName,
     picture: avatar,
     position: position ?? 0.5,
-    isFaint: position === null
+    isFaint: position === null,
+    words: responseText
   }
   return (
     <div className='flex w-full flex-col gap-3'>
@@ -36,12 +40,15 @@ const IcebreakerSpectrumAnswer = ({meetingId, picture, ends, viewerTurn, fadedMa
         viewerId={userId}
         onPick={pickPosition}
       />
-      <IcebreakerLineInput
+      <IcebreakerBubbleComposer
         meetingId={meetingId}
-        field='text'
-        label='In your words (optional)'
-        savedWords={viewerTurn.responseText ?? ''}
-        maxLength={500}
+        savedWords={responseText ?? ''}
+        picture={avatar}
+        preferredName={preferredName}
+        placeholder='Why there?'
+        sentNote={sentNote}
+        showSentWords={false}
+        onSent={onSent}
       />
     </div>
   )

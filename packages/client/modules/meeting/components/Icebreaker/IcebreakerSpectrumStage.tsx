@@ -1,4 +1,3 @@
-import type {ReactNode} from 'react'
 import type {CheckInTurn} from './CheckInTurn'
 import IcebreakerAnswerCard from './IcebreakerAnswerCard'
 import IcebreakerSpectrumAnswer from './IcebreakerSpectrumAnswer'
@@ -14,7 +13,6 @@ interface Props {
   speakerTurn: CheckInTurn
   turns: CheckInTurn[]
   viewerId: string
-  reactions: ReactNode
 }
 
 const toMarker = (turn: CheckInTurn, isFaint: boolean): SpectrumMarker[] =>
@@ -26,12 +24,13 @@ const toMarker = (turn: CheckInTurn, isFaint: boolean): SpectrumMarker[] =>
           preferredName: turn.preferredName,
           picture: turn.picture,
           position: turn.spectrumPosition,
-          isFaint
+          isFaint,
+          words: isFaint ? null : turn.responseText
         }
       ]
 
 const IcebreakerSpectrumStage = (props: Props) => {
-  const {meetingId, picture, ends, speakerTurn, turns, viewerId, reactions} = props
+  const {meetingId, picture, ends, speakerTurn, turns, viewerId} = props
   const isViewerSpeaking = speakerTurn.userId === viewerId
   const fadedMarkers = turns
     .filter(({stageId, isComplete}) => isComplete && stageId !== speakerTurn.stageId)
@@ -45,7 +44,7 @@ const IcebreakerSpectrumStage = (props: Props) => {
   return (
     <div className='flex w-full flex-col items-center gap-3'>
       <p className='m-0 text-fg-secondary text-sm'>{floorText}</p>
-      <IcebreakerAnswerCard reactions={reactions}>
+      <IcebreakerAnswerCard>
         {isViewerSpeaking ? (
           <IcebreakerSpectrumAnswer
             meetingId={meetingId}
@@ -53,19 +52,15 @@ const IcebreakerSpectrumStage = (props: Props) => {
             ends={ends}
             viewerTurn={speakerTurn}
             fadedMarkers={fadedMarkers}
+            sentNote='Everyone sees this'
           />
         ) : (
-          <>
-            <SpectrumPicture
-              picture={picture}
-              ends={ends}
-              markers={[...fadedMarkers, ...toMarker(speakerTurn, false)]}
-              viewerId={viewerId}
-            />
-            {speakerTurn.responseText && (
-              <p className='m-0 px-1 text-base text-fg-primary'>{speakerTurn.responseText}</p>
-            )}
-          </>
+          <SpectrumPicture
+            picture={picture}
+            ends={ends}
+            markers={[...fadedMarkers, ...toMarker(speakerTurn, false)]}
+            viewerId={viewerId}
+          />
         )}
       </IcebreakerAnswerCard>
     </div>

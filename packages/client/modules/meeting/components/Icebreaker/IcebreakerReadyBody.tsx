@@ -14,11 +14,16 @@ interface Props {
   spectrumEnds: readonly SpectrumEndWords[] | null
   viewerTurn: CheckInTurn
   savedNotes: string
+  /** once the viewer's turn has started, what they send shows for everyone right away */
+  isTurnStarted: boolean
+  onSent: () => void
 }
 
 const IcebreakerReadyBody = (props: Props) => {
   const {meetingId, kind, questionText, spectrumPicture, spectrumEnds, viewerTurn, savedNotes} =
     props
+  const {isTurnStarted, onSent} = props
+  const sentNote = isTurnStarted ? 'Everyone sees this' : 'Everyone sees it on your turn'
   if (kind === 'picture') {
     return (
       <IcebreakerPicturePicker
@@ -26,6 +31,10 @@ const IcebreakerReadyBody = (props: Props) => {
         meetingId={meetingId}
         savedGif={viewerTurn.gif}
         savedCaption={viewerTurn.responseText ?? ''}
+        picture={viewerTurn.picture}
+        preferredName={viewerTurn.preferredName}
+        sentNote={sentNote}
+        onSent={onSent}
       />
     )
   }
@@ -41,6 +50,8 @@ const IcebreakerReadyBody = (props: Props) => {
           ends={ends}
           viewerTurn={viewerTurn}
           fadedMarkers={[]}
+          sentNote={sentNote}
+          onSent={onSent}
         />
       </div>
     )

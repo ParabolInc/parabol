@@ -13,7 +13,7 @@ export const isReactableInMeeting = rule(`isReactableInMeeting`, {cache: 'strict
   ) => {
     const reactableDBId =
       reactableType === 'RESPONSE' ? TeamPromptResponseId.split(reactableId) : reactableId
-    const reactable = await getReactable(reactableDBId, reactableType, dataLoader, meetingId)
+    const reactable = await getReactable(reactableDBId, reactableType, dataLoader)
     const reactableMeetingId = !reactable
       ? undefined
       : 'discussionId' in reactable

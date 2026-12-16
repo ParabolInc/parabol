@@ -3,7 +3,7 @@ import {useDebouncedSearch} from '../../../../hooks/useDebouncedSearch'
 import useUpdateCheckInResponseMutation from '../../../../mutations/useUpdateCheckInResponseMutation'
 import {Close} from '../../../../ui/icons'
 import type {CheckInTurnGif} from './CheckInTurn'
-import IcebreakerCaptionInput from './IcebreakerCaptionInput'
+import IcebreakerBubbleComposer from './IcebreakerBubbleComposer'
 import IcebreakerGif from './IcebreakerGif'
 import type {PickedGif} from './IcebreakerGifResults'
 import IcebreakerGifResultsRoot from './IcebreakerGifResultsRoot'
@@ -14,18 +14,25 @@ interface Props {
   meetingId: string
   savedGif: CheckInTurnGif | null
   savedCaption: string
+  picture: string
+  preferredName: string
+  sentNote: string
+  onSent: () => void
 }
 
-const IcebreakerPicturePicker = ({meetingId, savedGif, savedCaption}: Props) => {
+const IcebreakerPicturePicker = (props: Props) => {
+  const {meetingId, savedGif, savedCaption, picture, preferredName, sentNote, onSent} = props
   const [updateResponse] = useUpdateCheckInResponseMutation()
   const [searchWords, setSearchWords] = useState('')
   const {debouncedSearch} = useDebouncedSearch(searchWords.trim(), 400)
   // until the words say something, the grid shows Klipy's popular GIFs
   const query = debouncedSearch.length >= MIN_SEARCH_LENGTH ? debouncedSearch : ''
   const [pickedGif, setPickedGif] = useState(savedGif)
+  const [isJustPicked, setIsJustPicked] = useState(false)
   const pick = (gif: PickedGif) => {
     const gifWithSearch = {...gif, search: query}
     setPickedGif(gifWithSearch)
+    setIsJustPicked(true)
     updateResponse({variables: {meetingId, response: {gif: gifWithSearch}}})
   }
   const remove = () => {
@@ -46,7 +53,16 @@ const IcebreakerPicturePicker = ({meetingId, savedGif, savedCaption}: Props) => 
             <Close className='text-lg' />
           </button>
         </div>
-        <IcebreakerCaptionInput meetingId={meetingId} savedCaption={savedCaption} />
+        <IcebreakerBubbleComposer
+          meetingId={meetingId}
+          savedWords={savedCaption}
+          picture={picture}
+          preferredName={preferredName}
+          placeholder='Add your own caption'
+          sentNote={sentNote}
+          autoFocus={isJustPicked}
+          onSent={onSent}
+        />
       </div>
     )
   }

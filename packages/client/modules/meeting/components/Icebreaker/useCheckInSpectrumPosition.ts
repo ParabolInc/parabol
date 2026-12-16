@@ -22,6 +22,10 @@ const useCheckInSpectrumPosition = (meetingId: string, savedPosition: number | n
     },
     []
   )
+  // the stage and the drawer both place the viewer's pin, so a spot saved by either moves it in both
+  useEffect(() => {
+    if (pendingPositionRef.current === null) setPosition(savedPosition)
+  }, [savedPosition])
   const pickPosition = (nextPosition: number) => {
     setPosition(nextPosition)
     pendingPositionRef.current = nextPosition

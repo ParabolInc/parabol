@@ -3,12 +3,10 @@ import {cn} from '../../../../ui/cn'
 
 interface Props {
   children: ReactNode
-  reactions: ReactNode
   className?: string
 }
 
-// the answer and the reactions to it share one card, so reactions read as part of the answer
-const IcebreakerAnswerCard = ({children, reactions, className}: Props) => (
+const IcebreakerAnswerCard = ({children, className}: Props) => (
   <div
     className={cn(
       'flex w-full flex-col gap-2 rounded-xl border border-hairline bg-surface-card p-2.5 shadow-sm',
@@ -16,7 +14,6 @@ const IcebreakerAnswerCard = ({children, reactions, className}: Props) => (
     )}
   >
     {children}
-    {reactions}
   </div>
 )
 

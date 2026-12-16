@@ -3,6 +3,7 @@ import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {IcebreakerAnswerTab_meeting$key} from '../../../../__generated__/IcebreakerAnswerTab_meeting.graphql'
 import useAtmosphere from '../../../../hooks/useAtmosphere'
+import useRightDrawer from '../../../../hooks/useRightDrawer'
 import {serverTipTapExtensions} from '../../../../shared/tiptap/serverTipTapExtensions'
 import IcebreakerReadyBody from './IcebreakerReadyBody'
 import toCheckInTurns from './toCheckInTurns'
@@ -16,6 +17,7 @@ const IcebreakerAnswerTab = ({meetingRef}: Props) => {
     graphql`
       fragment IcebreakerAnswerTab_meeting on NewMeeting {
         id
+        facilitatorStageId
         phases {
           phaseType
           ... on CheckInPhase {
@@ -50,6 +52,7 @@ const IcebreakerAnswerTab = ({meetingRef}: Props) => {
     meetingRef
   )
   const {viewerId} = useAtmosphere()
+  const [, , closeDrawer] = useRightDrawer(meeting.id, 'answer', false)
   const checkInPhase = meeting.phases.find(({phaseType}) => phaseType === 'checkin')
   const {checkInQuestion, checkInCard, stages} = checkInPhase ?? {}
   if (!stages || checkInQuestion === undefined) return null
@@ -69,6 +72,8 @@ const IcebreakerAnswerTab = ({meetingRef}: Props) => {
           spectrumEnds={checkInCard?.spectrumEnds ?? null}
           viewerTurn={viewerTurn}
           savedNotes={stages[viewerIdx]?.response?.notes ?? ''}
+          isTurnStarted={viewerTurn.isComplete || viewerTurn.stageId === meeting.facilitatorStageId}
+          onSent={closeDrawer}
         />
       ) : (
         <p className='m-0 text-fg-secondary text-sm'>Join the meeting to get a turn.</p>

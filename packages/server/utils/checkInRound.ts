@@ -14,6 +14,6 @@ export const isCheckInTurnStarted = (
 export const hasShareableAnswer = ({text, spectrumPosition, gifUrl}: CheckInResponse) =>
   !!text || spectrumPosition !== null || !!gifUrl
 
-// an answer cleared after it got reactions leaves a row with only those reactions in it
+// private notes still count as an answer for the person who wrote them
 export const hasAnswer = (response: CheckInResponse) =>
   hasShareableAnswer(response) || !!response.notes

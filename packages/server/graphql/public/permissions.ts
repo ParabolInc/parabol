@@ -473,6 +473,10 @@ const permissionMap: PermissionMap<Resolvers> = {
       isUserViewer<'Mutation.revokeOAuthAPIGrant'>('args.grantId', 'oauthAPIGrants')
     ),
     selectTemplate: isTeamMember<'Mutation.selectTemplate'>('args.teamId'),
+    sendCheckInReaction: and(
+      isMeetingMember<'Mutation.sendCheckInReaction'>('args.meetingId'),
+      rateLimit({perMinute: 120, perHour: 1200})
+    ),
     setJiraDisplayFieldIds: isTeamMember<'Mutation.setJiraDisplayFieldIds'>('args.teamId'),
     setMeetingMusic: isMeetingFacilitator<'Mutation.setMeetingMusic'>('args.meetingId'),
     setMeetingSettings: isTeamMember<'Mutation.setMeetingSettings'>(

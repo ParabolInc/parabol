@@ -373,7 +373,6 @@ export const selectCheckInResponses = () =>
       'gifHeight',
       'gifSearch'
     ])
-    .select(({fn}) => [fn<ReactjiDB[]>('to_json', ['reactjis']).as('reactjis')])
 
 export const selectTeamPromptResponses = () => {
   const query = getKysely()

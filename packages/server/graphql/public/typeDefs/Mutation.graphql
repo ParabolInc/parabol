@@ -1232,6 +1232,21 @@ type Mutation {
   restoreCheckInRound(meetingId: ID!): RestoreCheckInRoundPayload! @scope(name: MEETINGS_WRITE)
 
   """
+  Send the speaker a reaction that floats across the Icebreaker's stage for everyone in the meeting
+  """
+  sendCheckInReaction(
+    """
+    The meeting in its Icebreaker
+    """
+    meetingId: ID!
+
+    """
+    The reaction to send
+    """
+    reaction: CheckInReactionEnum!
+  ): SendCheckInReactionPayload! @scope(name: MEETINGS_WRITE)
+
+  """
   Broadcast the current user's drag position to other meeting participants
   """
   updateDragLocation(input: UpdateDragLocationInput!): Boolean! @scope(name: MEETINGS_WRITE)

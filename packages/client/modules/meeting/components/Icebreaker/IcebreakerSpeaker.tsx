@@ -1,14 +1,22 @@
 import {RecordVoiceOver} from '../../../../ui/icons'
-import IcebreakerLineInput from './IcebreakerLineInput'
+import IcebreakerBubbleComposer from './IcebreakerBubbleComposer'
+import IcebreakerSpeechBubble from './IcebreakerSpeechBubble'
 
 interface Props {
   meetingId: string
   isViewerSpeaking: boolean
   lineText: string | null
   preferredName: string
+  picture: string
 }
 
-const IcebreakerSpeaker = ({meetingId, isViewerSpeaking, lineText, preferredName}: Props) => {
+const IcebreakerSpeaker = ({
+  meetingId,
+  isViewerSpeaking,
+  lineText,
+  preferredName,
+  picture
+}: Props) => {
   if (isViewerSpeaking) {
     return (
       <div className='flex w-full flex-col items-center gap-3'>
@@ -16,22 +24,22 @@ const IcebreakerSpeaker = ({meetingId, isViewerSpeaking, lineText, preferredName
           <RecordVoiceOver className='text-fg-secondary text-lg' />
           You have the floor. Answer out loud.
         </p>
-        <IcebreakerLineInput
+        <IcebreakerBubbleComposer
           meetingId={meetingId}
-          field='text'
-          label='A line for anyone without sound (optional)'
           savedWords={lineText ?? ''}
-          maxLength={500}
-          className='max-w-[26rem]'
+          picture={picture}
+          preferredName={preferredName}
+          placeholder='Type it too, for anyone without sound'
+          sentNote='Everyone sees this'
         />
       </div>
     )
   }
   return (
-    <div className='flex flex-col items-center gap-2'>
+    <div className='flex w-full flex-col items-center gap-2'>
       <p className='m-0 text-fg-secondary text-sm'>{`${preferredName} has the floor`}</p>
       {lineText && (
-        <p className='m-0 max-w-[26rem] text-center text-base text-fg-primary italic'>{`“${lineText}”`}</p>
+        <IcebreakerSpeechBubble picture={picture} preferredName={preferredName} words={lineText} />
       )}
     </div>
   )

@@ -1,0 +1,11 @@
+"""
+A reaction someone can send the speaker during the Icebreaker
+"""
+enum CheckInReactionEnum {
+  CLAP
+  HEART
+  LAUGH
+  PARTY
+  THUMBS_UP
+  WOW
+}

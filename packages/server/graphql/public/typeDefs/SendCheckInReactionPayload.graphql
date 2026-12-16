@@ -1,0 +1,14 @@
+"""
+A reaction that floats across the Icebreaker's stage for everyone in the meeting. Nothing keeps it
+"""
+type SendCheckInReactionPayload {
+  """
+  The reaction that was sent
+  """
+  reaction: CheckInReactionEnum!
+
+  """
+  The person who sent it
+  """
+  user: User!
+}

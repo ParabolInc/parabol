@@ -68,7 +68,6 @@ const answer = (userId: string, roundId: string, fields: Partial<CheckInResponse
     gifWidth: null,
     gifHeight: null,
     gifSearch: null,
-    reactjis: [],
     createdAt: new Date(),
     updatedAt: new Date(),
     ...fields
@@ -102,17 +101,12 @@ const buildContext = (viewerId: string, responses: CheckInResponseDB[] = [], end
 
 const info = {} as GraphQLResolveInfo
 const resolveUpdate = updateCheckInResponse
-const {
-  response: resolveStageAnswer,
-  hasResponse: resolveHasAnswer,
-  reactjis: resolveReactjis
-} = CheckInStageResolvers
+const {response: resolveStageAnswer, hasResponse: resolveHasAnswer} = CheckInStageResolvers
 const resolveNotes = CheckInResponse.notes
 if (
   typeof resolveUpdate !== 'function' ||
   typeof resolveStageAnswer !== 'function' ||
   typeof resolveHasAnswer !== 'function' ||
-  typeof resolveReactjis !== 'function' ||
   typeof resolveNotes !== 'function'
 ) {
   throw new Error('resolvers must be functions')
@@ -143,29 +137,6 @@ describe('who sees an Icebreaker answer', () => {
   it('hides answers to a question the facilitator swapped away', async () => {
     const ctx = buildContext('marcus', [answer('marcus', 'round1', {text: 'old'})])
     expect(await resolveStageAnswer(stageSource(marcusStage), {}, ctx, info)).toBeNull()
-  })
-
-  it('keeps reactions to an answer that was cleared, but never as an answer', async () => {
-    const reactions = answer('priya', 'round2', {
-      reactjis: [
-        {id: 'tada', userId: 'ana'},
-        {id: 'tada', userId: 'marcus'}
-      ]
-    })
-    for (const viewerId of ['priya', 'ana']) {
-      const ctx = buildContext(viewerId, [reactions])
-      expect(await resolveStageAnswer(stageSource(priyaStage), {}, ctx, info)).toBeNull()
-      expect(await resolveHasAnswer(stageSource(priyaStage), {}, ctx, info)).toBe(false)
-    }
-    const anaView = await resolveReactjis(
-      stageSource(priyaStage),
-      {},
-      buildContext('ana', [reactions]),
-      info
-    )
-    expect(anaView).toEqual([
-      {id: 'stagePriya:tada', count: 2, isViewerReactji: true, userIds: ['marcus', 'ana']}
-    ])
   })
 
   it('never shows notes to anyone but their author', async () => {

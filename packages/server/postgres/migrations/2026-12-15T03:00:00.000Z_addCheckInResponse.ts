@@ -20,7 +20,6 @@ export async function up(db: Kysely<any>): Promise<void> {
       "gifWidth" INT,
       "gifHeight" INT,
       "gifSearch" VARCHAR(100),
-      "reactjis" "Reactji"[] NOT NULL DEFAULT ARRAY[]::"Reactji"[],
       CONSTRAINT "CheckInResponse_meetingId_roundId_userId_unique" UNIQUE ("meetingId", "roundId", "userId")
     );
     CREATE INDEX IF NOT EXISTS "idx_CheckInResponse_userId" ON "CheckInResponse" ("userId");

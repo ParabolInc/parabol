@@ -1,7 +1,7 @@
 """
 A single stage within the check-in phase of an Action meeting, scoped to one team member. The check-in phase contains one CheckInStage per team member, and the facilitator advances through them sequentially. Each stage presents the check-in question to the focused team member, who answers before the meeting moves on. Use this type when you need to inspect or display the per-member check-in status, readiness, or timing within a meeting.
 """
-type CheckInStage implements NewMeetingStage & NewMeetingTeamMemberStage & Reactable {
+type CheckInStage implements NewMeetingStage & NewMeetingTeamMemberStage {
   """
   stageId, shortid
   """
@@ -131,9 +131,4 @@ type CheckInStage implements NewMeetingStage & NewMeetingTeamMemberStage & React
   Whether this person has an answer to share for the current question, even while it stays face down
   """
   hasResponse: Boolean!
-
-  """
-  Reactions to this person's answer for the current question, from everyone but them
-  """
-  reactjis: [Reactji!]!
 }

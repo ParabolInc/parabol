@@ -50,6 +50,7 @@ type MeetingSubscriptionPayload {
   PokerResetDimensionPayload: PokerResetDimensionPayload
   RestoreCheckInRoundPayload: RestoreCheckInRoundPayload
   UpdateCheckInResponsePayload: UpdateCheckInResponsePayload
+  SendCheckInReactionPayload: SendCheckInReactionPayload
   PokerAnnounceDeckHoverPayload: PokerAnnounceDeckHoverPayload
   JoinMeetingPayload: JoinMeetingPayload
   SetPokerSpectatePayload: SetPokerSpectatePayload

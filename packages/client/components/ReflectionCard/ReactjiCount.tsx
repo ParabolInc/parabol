@@ -13,7 +13,7 @@ import EmojiUsersReaction from './EmojiUsersReaction'
 
 interface Props {
   reactjiRef: ReactjiCount_reactji$key
-  onToggle?: (emojiId: string) => void
+  onToggle: (emojiId: string) => void
 }
 
 const ReactjiCount = (props: Props) => {
@@ -36,31 +36,24 @@ const ReactjiCount = (props: Props) => {
   const name = reactjiObj.name
 
   const {native, reactjiName} = getReactji(name)
-  const chipClassName = cn(
-    'flex h-6 w-max items-center rounded-md bg-surface-well px-1.5 leading-6',
-    isViewerReactji ? 'text-accent' : 'text-fg-primary'
-  )
-  const chipContent = (
-    <>
-      {/* IBM Plex has ugly emojis, don't use those */}
-      <div className='h-6 text-left font-sans text-base leading-6'>{native}</div>
-      <div className='h-6 pl-1 font-semibold text-xs tabular-nums leading-6'>{count}</div>
-    </>
-  )
+  const onClick = () => {
+    onToggle(name)
+  }
 
   return (
     <Tooltip delayDuration={Times.SHOW_REACTJI_USERS_DELAY}>
       <TooltipTrigger asChild>
-        {onToggle ? (
-          <PlainButton
-            className={cn(chipClassName, 'hover:bg-surface-hover')}
-            onClick={() => onToggle(name)}
-          >
-            {chipContent}
-          </PlainButton>
-        ) : (
-          <div className={chipClassName}>{chipContent}</div>
-        )}
+        <PlainButton
+          className={cn(
+            'flex h-6 w-max items-center rounded-md bg-surface-well px-1.5 leading-6 hover:bg-surface-hover',
+            isViewerReactji ? 'text-accent' : 'text-fg-primary'
+          )}
+          onClick={onClick}
+        >
+          {/* IBM Plex has ugly emojis, don't use those */}
+          <div className='h-6 text-left font-sans text-base leading-6'>{native}</div>
+          <div className='h-6 pl-1 font-semibold text-xs tabular-nums leading-6'>{count}</div>
+        </PlainButton>
       </TooltipTrigger>
       <TooltipContent side='bottom'>
         <EmojiUsersReaction reactjiRef={reactji} reactjiName={reactjiName} />

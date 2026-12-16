@@ -27,6 +27,7 @@ import {startDraggingReflectionMeetingUpdater} from '../mutations/StartDraggingR
 import {acceptSuggestedGroupsMeetingOnNext} from '../mutations/useAcceptSuggestedGroupsMutation'
 import {suggestedGroupsMeetingUpdater} from '../mutations/useGenerateSuggestedGroupsMutation'
 import {restoreCheckInRoundMeetingUpdater} from '../mutations/useRestoreCheckInRoundMutation'
+import {sendCheckInReactionMeetingOnNext} from '../mutations/useSendCheckInReactionMutation'
 import {updateFacilitatorRotationMeetingOnNext} from '../mutations/useUpdateFacilitatorRotationMutation'
 import {updateNewCheckInQuestionMeetingUpdater} from '../mutations/useUpdateNewCheckInQuestionMutation'
 import {createSubscription} from './createSubscription'
@@ -185,6 +186,9 @@ const subscription = graphql`
       UpdateCheckInResponsePayload {
         ...useUpdateCheckInResponseMutation_stage @relay(mask: false)
       }
+      SendCheckInReactionPayload {
+        ...useSendCheckInReactionMutation_payload @relay(mask: false)
+      }
       UpdateDragLocationPayload {
         ...UpdateDragLocationMutation_meeting @relay(mask: false)
       }
@@ -219,6 +223,7 @@ const subscription = graphql`
 const onNextHandlers = {
   AcceptSuggestedGroupsPayload: acceptSuggestedGroupsMeetingOnNext,
   EndDraggingReflectionPayload: endDraggingReflectionMeetingOnNext,
+  SendCheckInReactionPayload: sendCheckInReactionMeetingOnNext,
   UpdateFacilitatorRotationPayload: updateFacilitatorRotationMeetingOnNext
 } as const
 

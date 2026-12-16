@@ -1,0 +1,81 @@
+import type {GraphQLResolveInfo} from 'graphql'
+import type {CheckInPhase, CheckInStage} from '../../../../postgres/types/NewMeetingPhase'
+import publish from '../../../../utils/publish'
+import type {GQLContext} from '../../../graphql'
+import sendCheckInReaction from '../sendCheckInReaction'
+
+jest.mock('../../../../utils/publish', () => ({__esModule: true, default: jest.fn()}))
+
+const stage = (id: string, userId: string): CheckInStage => ({
+  id,
+  phaseType: 'checkin',
+  teamMemberId: `${userId}::team1`,
+  isComplete: false,
+  isNavigable: true,
+  isNavigableByFacilitator: true,
+  viewCount: 0
+})
+
+const checkInPhase = {
+  id: 'phase1',
+  phaseType: 'checkin',
+  stages: [stage('stagePriya', 'priya'), stage('stageMarcus', 'marcus')]
+} as unknown as CheckInPhase
+
+const send = (viewerId: string, meeting: Record<string, unknown> = {}) => {
+  const context = {
+    authToken: {sub: viewerId},
+    socketId: 'socket1',
+    dataLoader: {
+      get: () => ({
+        load: async () => ({
+          id: 'meeting1',
+          endedAt: null,
+          facilitatorStageId: 'stagePriya',
+          phases: [checkInPhase],
+          ...meeting
+        })
+      }),
+      share: () => 'op1'
+    }
+  } as unknown as GQLContext
+  if (typeof sendCheckInReaction !== 'function') throw new Error('resolver must be a function')
+  return sendCheckInReaction(
+    {},
+    {meetingId: 'meeting1', reaction: 'CLAP'},
+    context,
+    {} as GraphQLResolveInfo
+  )
+}
+
+const codeOf = async (sending: unknown) =>
+  Promise.resolve(sending).then(
+    () => 'sent',
+    (error: {extensions?: {code?: string}}) => error.extensions?.code
+  )
+
+describe('sendCheckInReaction', () => {
+  beforeEach(() => jest.mocked(publish).mockClear())
+
+  it('floats a reaction to everyone else in the meeting, and keeps nothing', async () => {
+    expect(await send('marcus')).toEqual({reaction: 'CLAP', userId: 'marcus'})
+    expect(publish).toHaveBeenCalledWith(
+      'meeting',
+      'meeting1',
+      'SendCheckInReactionPayload',
+      {reaction: 'CLAP', userId: 'marcus'},
+      {mutatorId: 'socket1', operationId: 'op1'}
+    )
+  })
+
+  it('lets nobody react to their own turn', async () => {
+    expect(await codeOf(send('priya'))).toBe('FORBIDDEN')
+    expect(publish).not.toHaveBeenCalled()
+  })
+
+  it('takes reactions only while someone has the floor in the Icebreaker', async () => {
+    expect(await codeOf(send('marcus', {facilitatorStageId: 'reflectStage1'}))).toBe('CONFLICT')
+    expect(await codeOf(send('marcus', {endedAt: new Date()}))).toBe('CONFLICT')
+    expect(publish).not.toHaveBeenCalled()
+  })
+})

@@ -441,6 +441,7 @@
           "StartDraggingReflectionPayload": "./types/StartDraggingReflectionPayload#StartDraggingReflectionPayloadSource",
           "StartSprintPokerPayload": "./types/StartSprintPokerPayload#StartSprintPokerPayloadSource",
           "ToggleTeamDrawerPayload": "./types/ToggleTeamDrawerPayload#ToggleTeamDrawerPayloadSource",
+          "SendCheckInReactionPayload": "./types/SendCheckInReactionPayload#SendCheckInReactionPayloadSource",
           "UpdateCheckInResponsePayload": "./types/UpdateCheckInResponsePayload#UpdateCheckInResponsePayloadSource",
           "UpdateNewCheckInQuestionPayload": "./types/UpdateNewCheckInQuestionPayload#UpdateNewCheckInQuestionPayloadSource",
           "UpdatePokerScopePayload": "./types/UpdatePokerScopePayload#UpdatePokerScopePayloadSource",

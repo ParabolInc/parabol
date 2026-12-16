@@ -30,7 +30,7 @@ const useCheckInAnswerDraft = (meetingId: string, field: DraftField, savedWords:
     []
   )
 
-  // the stage and the drawer both edit a picture's caption, so words saved by either show in both
+  // a value saved elsewhere, such as notes brought back by Undo, replaces a draft with nothing unsaved in it
   useEffect(() => {
     if (pendingWordsRef.current !== null) return
     lastSentRef.current = savedWords

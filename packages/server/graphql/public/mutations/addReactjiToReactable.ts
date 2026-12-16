@@ -9,20 +9,14 @@ import {getUserId} from '../../../utils/authorization'
 import getGroupedReactjis from '../../../utils/getGroupedReactjis'
 import publish from '../../../utils/publish'
 import type {GQLContext} from '../../graphql'
-import {loadCheckInTurn} from '../../mutations/helpers/loadCheckInTurn'
 import type {MutationResolvers, ReactableEnum} from '../resolverTypes'
 import {getReactableType} from '../types/Reactable'
 
 export const getReactable = async (
   reactableDBId: string | number,
   reactableType: ReactableEnum,
-  dataLoader: DataLoaderInstance,
-  meetingId: string
+  dataLoader: DataLoaderInstance
 ) => {
-  if (reactableType === 'CHECK_IN_STAGE') {
-    const turn = await loadCheckInTurn(meetingId, String(reactableDBId), dataLoader)
-    return turn?.isStarted ? {...turn.stage, reactjis: turn.reactjis} : undefined
-  }
   if (reactableType === 'RESPONSE') {
     const response = await dataLoader.get('teamPromptResponses').load(reactableDBId as number)
     return response?.sharedAt ? response : undefined
@@ -52,7 +46,7 @@ const addReactjiToReactable: MutationResolvers['addReactjiToReactable'] = async 
   const reactableDBId =
     reactableType === 'RESPONSE' ? TeamPromptResponseId.split(reactableId) : reactableId
 
-  const reactable = await getReactable(reactableDBId, reactableType, dataLoader, meetingId)
+  const reactable = await getReactable(reactableDBId, reactableType, dataLoader)
 
   if (!reactable) {
     throw new GraphQLError('Item does not exist', {extensions: {code: 'NOT_FOUND'}})
@@ -70,21 +64,6 @@ const addReactjiToReactable: MutationResolvers['addReactjiToReactable'] = async 
     throw new GraphQLError('invalid emoji', {extensions: {code: 'BAD_USER_INPUT'}})
   }
 
-  // a turn takes reactions once it has an answer to react to, and never from its author
-  if (reactableType === 'CHECK_IN_STAGE' && !isRemove) {
-    const turn = await loadCheckInTurn(meetingId, reactableId, dataLoader)
-    if (turn?.authorId === viewerId) {
-      throw new GraphQLError('You can’t react to your own answer', {
-        extensions: {code: 'FORBIDDEN'}
-      })
-    }
-    if (!turn?.isAnswered) {
-      throw new GraphQLError('There’s no answer to react to yet', {
-        extensions: {code: 'CONFLICT'}
-      })
-    }
-  }
-
   if (!isRemove) {
     const groupedReactjis = getGroupedReactjis(reactjis, viewerId, reactableId)
     const nextReactjiId = `${reactableId}:${reactji}`
@@ -95,51 +74,34 @@ const addReactjiToReactable: MutationResolvers['addReactjiToReactable'] = async 
   }
 
   // RESOLUTION
-  const reactjiValue = sql`(${reactji},${viewerId})::"Reactji"`
-  const updateCheckInTurn = async () => {
-    const turn = await loadCheckInTurn(meetingId, reactableId, dataLoader)
-    if (!turn) return
-    await pg
-      .updateTable('CheckInResponse')
-      .set({
-        reactjis: isRemove
-          ? sql`array_remove("reactjis", ${reactjiValue})`
-          : sql`arr_append_uniq("reactjis", ${reactjiValue})`
-      })
-      .where('meetingId', '=', meetingId)
-      .where('roundId', '=', turn.roundId)
-      .where('userId', '=', turn.authorId)
-      .execute()
-  }
+  const tableName = tableLookup[reactableType]
+  const dbId =
+    tableName === 'TeamPromptResponse' ? TeamPromptResponseId.split(reactableId) : reactableId
 
   const updatePG = async (pgTable: ValueOf<typeof tableLookup>) => {
     if (isRemove) {
       await pg
         .updateTable(pg.dynamic.table(pgTable).as('t'))
         .set({
-          reactjis: sql`array_remove("reactjis", ${reactjiValue})`
+          reactjis: sql`array_remove("reactjis", (${reactji},${viewerId})::"Reactji")`
         })
-        .where('id', '=', reactableDBId)
+        .where('id', '=', dbId)
         .execute()
     } else {
       await pg
         .updateTable(pg.dynamic.table(pgTable).as('t'))
         .set({
-          reactjis: sql`arr_append_uniq("reactjis", ${reactjiValue})`
+          reactjis: sql`arr_append_uniq("reactjis", (${reactji},${viewerId})::"Reactji")`
         })
-        .where('id', '=', reactableDBId)
+        .where('id', '=', dbId)
         .execute()
     }
   }
 
-  if (reactableType === 'CHECK_IN_STAGE') {
-    await updateCheckInTurn()
-  } else {
-    await updatePG(tableLookup[reactableType])
-  }
-  dataLoader.clearAll(['comments', 'teamPromptResponses', 'retroReflections', 'checkInResponses'])
+  await updatePG(tableName)
+  dataLoader.clearAll(['comments', 'teamPromptResponses', 'retroReflections'])
 
-  const data = {reactableId: reactableDBId, reactableType, meetingId}
+  const data = {reactableId: reactableDBId as any, reactableType}
 
   if (meetingId) {
     publish(

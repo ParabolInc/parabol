@@ -10,7 +10,9 @@ import useBreakpoint from '../../../../hooks/useBreakpoint'
 import useRightDrawer from '../../../../hooks/useRightDrawer'
 import {Breakpoint, Threshold} from '../../../../types/constEnums'
 import type {CheckInCardKind} from './checkInCardKinds'
+import IcebreakerFloatingReactions from './IcebreakerFloatingReactions'
 import IcebreakerFloor from './IcebreakerFloor'
+import IcebreakerReactionRow from './IcebreakerReactionRow'
 import toCheckInTurns from './toCheckInTurns'
 
 // a picture is found by searching Klipy, so a server without it offers no Picture swap
@@ -35,6 +37,7 @@ const Icebreaker = ({meetingRef}: Props) => {
     graphql`
       fragment Icebreaker_meeting on NewMeeting {
         id
+        endedAt
         facilitatorUserId
         facilitatorStageId
         team {
@@ -68,7 +71,6 @@ const Icebreaker = ({meetingRef}: Props) => {
               id
               isComplete
               hasResponse
-              ...IcebreakerReactions_stage
               response {
                 ...useUpdateCheckInResponseMutation_response @relay(mask: false)
               }
@@ -89,7 +91,15 @@ const Icebreaker = ({meetingRef}: Props) => {
   )
   const {viewerId} = useAtmosphere()
   const isDesktop = useBreakpoint(Breakpoint.SIDEBAR_LEFT)
-  const {id: meetingId, facilitatorUserId, facilitatorStageId, localStage, phases, team} = meeting
+  const {
+    id: meetingId,
+    endedAt,
+    facilitatorUserId,
+    facilitatorStageId,
+    localStage,
+    phases,
+    team
+  } = meeting
   const [, setDrawerTab] = useRightDrawer(meetingId, 'answer', false)
   const openAnswer = () => setDrawerTab('answer')
   const checkInPhase = phases.find(({phaseType}) => phaseType === 'checkin')
@@ -111,29 +121,36 @@ const Icebreaker = ({meetingRef}: Props) => {
   }, [checkInQuestion])
   if (!stages || !speakerStage || !checkInGreeting || checkInQuestion === undefined) return null
   const turns = toCheckInTurns(stages)
+  // reactions are for whoever has the floor right now, from everyone else in the meeting
+  const canReact =
+    !endedAt &&
+    hasViewerTurn &&
+    speakerStage.id === facilitatorStageId &&
+    speakerStage.teamMember.user.id !== viewerId
   return (
-    <div className='flex min-h-0 w-full flex-1 flex-col overflow-y-auto'>
-      <IcebreakerFloor
-        meetingId={meetingId}
-        kind={kind}
-        swapKinds={getSwapKinds()}
-        canWriteWithAI={getCanWriteWithAI(team)}
-        checkInQuestion={checkInQuestion}
-        spectrumPicture={checkInCard?.spectrumPicture ?? null}
-        spectrumEnds={checkInCard?.spectrumEnds ?? null}
-        isFacilitating={facilitatorUserId === viewerId}
-        facilitatorUserId={facilitatorUserId}
-        turns={turns}
-        speakerIdx={speakerIdx}
-        viewerId={viewerId}
-        isRoundRestarted={!!clearedTurnCount && turns.every(({isComplete}) => !isComplete)}
-        checkInGreetingRef={checkInGreeting}
-        speakerUserRef={speakerStage.teamMember.user}
-        speakerStageRef={
-          speakerStage.isComplete || speakerStage.id === facilitatorStageId ? speakerStage : null
-        }
-        onOpenAnswer={openAnswer}
-      />
+    <div className='relative flex min-h-0 w-full flex-1 flex-col'>
+      <div className='flex min-h-0 w-full flex-1 flex-col overflow-y-auto'>
+        <IcebreakerFloor
+          meetingId={meetingId}
+          kind={kind}
+          swapKinds={getSwapKinds()}
+          canWriteWithAI={getCanWriteWithAI(team)}
+          checkInQuestion={checkInQuestion}
+          spectrumPicture={checkInCard?.spectrumPicture ?? null}
+          spectrumEnds={checkInCard?.spectrumEnds ?? null}
+          isFacilitating={facilitatorUserId === viewerId}
+          facilitatorUserId={facilitatorUserId}
+          turns={turns}
+          speakerIdx={speakerIdx}
+          viewerId={viewerId}
+          isRoundRestarted={!!clearedTurnCount && turns.every(({isComplete}) => !isComplete)}
+          checkInGreetingRef={checkInGreeting}
+          speakerUserRef={speakerStage.teamMember.user}
+          onOpenAnswer={openAnswer}
+        />
+      </div>
+      <IcebreakerFloatingReactions />
+      {canReact && <IcebreakerReactionRow meetingId={meetingId} />}
     </div>
   )
 }

@@ -29,6 +29,7 @@ import {
 import type StrictEventEmitter from 'strict-event-emitter-types'
 import type {AtmosphereSignOutMutation} from './__generated__/AtmosphereSignOutMutation.graphql'
 import type {Snack, SnackbarRemoveFn} from './components/Snackbar'
+import type {CheckInReactionSent} from './modules/meeting/components/Icebreaker/checkInReactions'
 import {AuthToken} from './types/AuthToken'
 import type {NavigateFn} from './types/relayMutations'
 import {getAuthCookie, onAuthCookieChange} from './utils/authCookie'
@@ -183,6 +184,7 @@ export interface AtmosphereEvents {
   removeGitHubRepo: () => void
   authChanged: () => void
   openPagesTrash: () => void
+  checkInReaction: (reaction: CheckInReactionSent) => void
 }
 
 const store = new Store(new RecordSource(), {gcReleaseBufferSize: 10000})
