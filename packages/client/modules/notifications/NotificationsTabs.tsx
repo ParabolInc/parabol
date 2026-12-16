@@ -40,14 +40,12 @@ const handleTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
 const NotificationsTabs = ({selectedTab, unreadCount, selectedTabRef}: Props) => {
   const tabRef = useFocusSelectedTabOnSwitch(selectedTabRef)
   const isInboxSelected = selectedTab === 'inbox'
-  const scopeFilterSearch = useScopeFilterSearch(
-    isInboxSelected ? '/notifications' : '/notifications/history'
-  )
+  const scopeFilterSearch = useScopeFilterSearch(isInboxSelected ? '/inbox' : '/inbox/history')
   return (
-    <div role='tablist' aria-label='Notifications' className='flex' onKeyDown={handleTabKeyDown}>
+    <div role='tablist' aria-label='Inbox' className='flex' onKeyDown={handleTabKeyDown}>
       <NotificationsTabLink
         ref={isInboxSelected ? tabRef : undefined}
-        to='/notifications'
+        to='/inbox'
         search={isInboxSelected ? true : scopeFilterSearch}
         state={isInboxSelected ? true : {notificationsTabFocus: true}}
         activeProps={{}}
@@ -58,7 +56,7 @@ const NotificationsTabs = ({selectedTab, unreadCount, selectedTabRef}: Props) =>
         tabIndex={isInboxSelected ? 0 : -1}
         className={tabClassName}
       >
-        Inbox
+        New
         {unreadCount > 0 && (
           <>
             <span aria-hidden> · {getUnreadCountBadgeText(unreadCount)}</span>
@@ -68,7 +66,7 @@ const NotificationsTabs = ({selectedTab, unreadCount, selectedTabRef}: Props) =>
       </NotificationsTabLink>
       <NotificationsTabLink
         ref={isInboxSelected ? undefined : tabRef}
-        to='/notifications/history'
+        to='/inbox/history'
         search={isInboxSelected ? scopeFilterSearch : true}
         state={isInboxSelected ? {notificationsTabFocus: true} : true}
         activeProps={{}}

@@ -14,7 +14,7 @@ const ActivitiesHistoryLink = ({viewerRef}: Props) => {
     <p className='m-0 px-5 pt-1 text-fg-muted text-sm leading-5'>
       {'Looking for a past meeting? It is in '}
       {isNotificationsEnabled ? (
-        <Link to='/notifications/history' className={historyLinkClassName}>
+        <Link to='/inbox/history' className={historyLinkClassName}>
           History
         </Link>
       ) : (

@@ -46,14 +46,14 @@ const renderAction = async (
   loaders: Record<string, () => Promise<unknown>> = {}
 ) => {
   const router = createTestRouter({
-    routes: {'/notifications': null, '/meet/meeting1': null},
+    routes: {'/inbox': null, '/meet/meeting1': null},
     rootComponent: () => (
       <>
         <NotificationPaneAction notificationId='notification1' action={action} />
         <Outlet />
       </>
     ),
-    initialEntry: '/notifications',
+    initialEntry: '/inbox',
     loaders
   })
   router.update({defaultPreload: 'intent', defaultPreloadDelay: 0})
@@ -91,7 +91,7 @@ describe('a link action', () => {
   test('never locks, so it opens its page and marks it clicked every time', async () => {
     const router = await renderAction(linkAction)
     await click(container.querySelector('a')!)
-    await act(async () => router.navigate({to: '/notifications'}))
+    await act(async () => router.navigate({to: '/inbox'}))
     const link = container.querySelector('a')!
     expect(link.hasAttribute('aria-disabled')).toBe(false)
     expect(link.className).not.toContain('aria-disabled:')

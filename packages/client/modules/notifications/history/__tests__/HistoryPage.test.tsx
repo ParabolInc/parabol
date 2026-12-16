@@ -316,8 +316,8 @@ const renderAt = async (initialEntry: string, loadedScope = getUrlScope(initialE
   mockHistory.loadedScope = loadedScope
   const router = createTestRouter({
     routes: {
-      '/notifications': <NotificationsTabs selectedTab='inbox' unreadCount={3} />,
-      '/notifications/history': <HistoryPageAtLoadedScope />
+      '/inbox': <NotificationsTabs selectedTab='inbox' unreadCount={3} />,
+      '/inbox/history': <HistoryPageAtLoadedScope />
     },
     initialEntry
   })
@@ -360,14 +360,14 @@ const getPane = () => container.querySelector('[data-pane]')
 const getMeetingPane = () => container.querySelector('[data-meeting-pane]')
 
 test('from the Inbox, clicking the History tab lands with focus on the History tab', async () => {
-  const {router} = await renderAt('/notifications')
+  const {router} = await renderAt('/inbox')
   const inboxHistoryTab = getTab('History')
   act(() => inboxHistoryTab.focus())
   await act(async () => {
     inboxHistoryTab.click()
     await sleep(10)
   })
-  expect(router.state.location.pathname).toBe('/notifications/history')
+  expect(router.state.location.pathname).toBe('/inbox/history')
   const historyTab = getTab('History')
   expect(historyTab).not.toBe(inboxHistoryTab)
   expect(historyTab.id).toBe(HISTORY_TAB_ID)
@@ -376,7 +376,7 @@ test('from the Inbox, clicking the History tab lands with focus on the History t
 })
 
 test('clicking the selected History tab stays put, with nothing picked', async () => {
-  const {router} = await renderAt('/notifications/history')
+  const {router} = await renderAt('/inbox/history')
   const {href, state} = router.state.location
   const historyLength = router.history.length
   await act(async () => {
@@ -390,18 +390,18 @@ test('clicking the selected History tab stays put, with nothing picked', async (
 })
 
 test('arriving at History some other way leaves focus alone', async () => {
-  await renderAt('/notifications/history')
+  await renderAt('/inbox/history')
   expect(getTab('History').getAttribute('aria-selected')).toBe('true')
   expect(document.activeElement).toBe(document.body)
 })
 
 test('the Inbox tab keeps its unread count on History', async () => {
-  await renderAt('/notifications/history')
-  expect(getTab('Inbox').textContent).toContain('3')
+  await renderAt('/inbox/history')
+  expect(getTab('New').textContent).toContain('3')
 })
 
 test('the History panel is labelled by its tab', async () => {
-  await renderAt('/notifications/history')
+  await renderAt('/inbox/history')
   const panel = container.querySelector('[role=tabpanel]')!
   expect(panel.getAttribute('aria-labelledby')).toBe(HISTORY_TAB_ID)
   expect(document.getElementById(panel.getAttribute('aria-labelledby')!)).toBe(getTab('History'))
@@ -409,8 +409,8 @@ test('the History panel is labelled by its tab', async () => {
 })
 
 test('wide with nothing picked asks the viewer to pick anything', async () => {
-  await renderAt('/notifications/history')
-  expect(container.querySelector('h1')!.textContent).toBe('Notifications')
+  await renderAt('/inbox/history')
+  expect(container.querySelector('h1')!.textContent).toBe('Inbox')
   expect(getPaneColumn().textContent).toBe('Pick anything on the left to see it here.')
   expect(getPane()).toBeNull()
   expect(getMeetingPane()).toBeNull()
@@ -418,20 +418,20 @@ test('wide with nothing picked asks the viewer to pick anything', async () => {
 
 test('below the wide layout there is no prompt', async () => {
   mockBreakpoint.isWide = false
-  await renderAt('/notifications/history')
+  await renderAt('/inbox/history')
   expect(container.textContent).not.toContain('Pick anything')
   expect(getListColumn().classList.contains('hidden')).toBe(false)
   expect(getPaneColumn().classList.contains('hidden')).toBe(true)
 })
 
 test('names the page History in the browser tab', async () => {
-  await renderAt('/notifications/history')
+  await renderAt('/inbox/history')
   expect(useDocumentTitle).toHaveBeenCalledWith('History | Parabol', 'History')
 })
 
 test('a notification param opens that notification’s pane in the pane frame', async () => {
   mockHistory.shownHistory = historyWithEverything()
-  await renderAt('/notifications/history?notification=n1')
+  await renderAt('/inbox/history?notification=n1')
   expect(getPane()!.getAttribute('data-pane')).toBe('n1')
   expect(getPane()!.getAttribute('data-burst')).toBe('')
   expect(getSelectedRowIds()).toEqual(['n1'])
@@ -445,7 +445,7 @@ test('a notification param opens that notification’s pane in the pane frame', 
 
 test('an older burst member’s id selects the burst row and hands the pane its burst', async () => {
   mockHistory.shownHistory = historyWithEverything()
-  await renderAt('/notifications/history?notification=k3')
+  await renderAt('/inbox/history?notification=k3')
   expect(getSelectedRowIds()).toEqual(['k1'])
   expect(getPane()!.getAttribute('data-pane')).toBe('k3')
   expect(getPane()!.getAttribute('data-burst')).toBe('k1,k2,k3')
@@ -458,7 +458,7 @@ test.each([
   'a meeting param $where opens that meeting’s own pane in the pane frame',
   async ({meetingId, selectedRowIds}) => {
     mockHistory.shownHistory = historyWithEverything()
-    await renderAt(`/notifications/history?meeting=${meetingId}`)
+    await renderAt(`/inbox/history?meeting=${meetingId}`)
     expect(getMeetingPane()!.getAttribute('data-meeting-pane')).toBe(meetingId)
     expect(getPane()).toBeNull()
     expect(getSelectedRowIds()).toEqual(selectedRowIds)
@@ -469,7 +469,7 @@ test.each([
 
 test('?whatsNew= opens the What’s new pane', async () => {
   mockHistory.shownHistory = historyWithEverything()
-  await renderAt('/notifications/history?whatsNew=WhatsNew:fixtureEntry')
+  await renderAt('/inbox/history?whatsNew=WhatsNew:fixtureEntry')
   const whatsNewPane = container.querySelector('[data-whats-new-pane]')!
   expect(whatsNewPane.getAttribute('data-whats-new-pane')).toBe('WhatsNew:fixtureEntry')
   expect(whatsNewPane.parentElement).toBe(getPaneFrame())
@@ -479,7 +479,7 @@ test('?whatsNew= opens the What’s new pane', async () => {
 
 test('mounts the conversation Root with the id', async () => {
   mockHistory.shownHistory = historyWithEverything()
-  await renderAt('/notifications/history?supportThread=supportThread1')
+  await renderAt('/inbox/history?supportThread=supportThread1')
   expect(getPaneFrame().firstElementChild!.getAttribute('data-support-thread-pane')).toBe(
     'supportThread1'
   )
@@ -489,7 +489,7 @@ test('mounts the conversation Root with the id', async () => {
 
 test('an event archived from its pane leaves the list while its pane stays', async () => {
   mockHistory.shownHistory = historyWithEverything()
-  await renderAt('/notifications/history?meeting=event1')
+  await renderAt('/inbox/history?meeting=event1')
   const meetingPane = getMeetingPane()!
   await changeHistory(
     loadedHistory([makeNotificationRow('k1', designResearchOps), makeNotificationRow('n1')])
@@ -505,14 +505,14 @@ test('below the wide layout the notification-not-found message takes focus, once
   mockHistory.shownHistory = loadedHistory([makeNotificationRow('n1')], {
     leftTeamNotificationIds: ['n8', 'n9']
   })
-  const {router} = await renderAt('/notifications/history?notification=n9')
+  const {router} = await renderAt('/inbox/history?notification=n9')
   const message = getPaneFrame().firstElementChild!
   expect(document.activeElement).toBe(message)
   expect(message.textContent).toBe('That notification was not found.')
   expect(message.getAttribute('tabindex')).toBe('-1')
   act(() => getPaneColumn().querySelector('a')!.focus())
   await act(async () => {
-    await router.navigate({to: '/notifications/history', search: {notification: 'n8'}})
+    await router.navigate({to: '/inbox/history', search: {notification: 'n8'}})
     await sleep(10)
   })
   expect(document.activeElement).toBe(getPaneFrame().firstElementChild)
@@ -520,14 +520,14 @@ test('below the wide layout the notification-not-found message takes focus, once
 
 test('at the wide layout the notification-not-found message leaves focus alone', async () => {
   mockHistory.shownHistory = historyWithEverything()
-  await renderAt('/notifications/history?notification=n9')
+  await renderAt('/inbox/history?notification=n9')
   expect(getPaneFrame().firstElementChild!.textContent).toBe('That notification was not found.')
   expect(document.activeElement).toBe(document.body)
 })
 
 test('a mention from a team the viewer left says the notification was not found', async () => {
   mockHistory.shownHistory = historyWithEverything()
-  await renderAt('/notifications/history?notification=n9')
+  await renderAt('/inbox/history?notification=n9')
   expect(getPaneFrame().firstElementChild!.textContent).toBe('That notification was not found.')
   expect(getPane()).toBeNull()
 })
@@ -535,9 +535,9 @@ test('a mention from a team the viewer left says the notification was not found'
 const hintLine = 'Press J and K to move through History.'
 
 test.each([
-  {item: 'a notification', entry: '/notifications/history?notification=n1'},
-  {item: 'a meeting', entry: '/notifications/history?meeting=event1'},
-  {item: 'a meeting beyond the loaded rows', entry: '/notifications/history?meeting=olderEvent'}
+  {item: 'a notification', entry: '/inbox/history?notification=n1'},
+  {item: 'a meeting', entry: '/inbox/history?meeting=event1'},
+  {item: 'a meeting beyond the loaded rows', entry: '/inbox/history?meeting=olderEvent'}
 ])('with $item open the pane’s foot reads the History J and K hint', async ({entry}) => {
   mockHistory.shownHistory = historyWithEverything()
   await renderAt(entry)
@@ -552,7 +552,7 @@ test.each([
 
 test('with a conversation open there is no hint, so its reply box ends the pane', async () => {
   mockHistory.shownHistory = historyWithEverything()
-  await renderAt('/notifications/history?supportThread=supportThread1')
+  await renderAt('/inbox/history?supportThread=supportThread1')
   expect(container.querySelector('kbd')).toBeNull()
   expect(getPaneFrame().lastElementChild!.getAttribute('data-support-thread-pane')).toBe(
     'supportThread1'
@@ -561,16 +561,16 @@ test('with a conversation open there is no hint, so its reply box ends the pane'
 
 test('with nothing picked there is no hint', async () => {
   mockHistory.shownHistory = historyWithEverything()
-  await renderAt('/notifications/history')
+  await renderAt('/inbox/history')
   expect(container.querySelector('kbd')).toBeNull()
   expect(container.textContent).not.toContain('Press J and K')
 })
 
 test('J from nothing selects the first row, a meeting, by replace at the wide layout', async () => {
   mockHistory.shownHistory = historyWithEverything()
-  const {router} = await renderAt('/notifications/history')
+  const {router} = await renderAt('/inbox/history')
   await pressLetterKey('j')
-  expect(router.state.location.href).toBe('/notifications/history?meeting=event1')
+  expect(router.state.location.href).toBe('/inbox/history?meeting=event1')
   expect(router.history.length).toBe(1)
   expect(getSelectedRowIds()).toEqual(['event1'])
   expect(getMeetingPane()!.getAttribute('data-meeting-pane')).toBe('event1')
@@ -578,24 +578,24 @@ test('J from nothing selects the first row, a meeting, by replace at the wide la
 
 test('K from nothing also selects the first row', async () => {
   mockHistory.shownHistory = historyWithEverything()
-  const {router} = await renderAt('/notifications/history')
+  const {router} = await renderAt('/inbox/history')
   await pressLetterKey('k')
-  expect(router.state.location.href).toBe('/notifications/history?meeting=event1')
+  expect(router.state.location.href).toBe('/inbox/history?meeting=event1')
 })
 
 test('J and K across a meeting row and notification rows write the right param and clear the other', async () => {
   mockHistory.shownHistory = historyWithEverything()
-  const {router} = await renderAt('/notifications/history?meeting=event1')
+  const {router} = await renderAt('/inbox/history?meeting=event1')
   const hrefs: string[] = []
   for (const key of ['j', 'j', 'k', 'k']) {
     await pressLetterKey(key)
     hrefs.push(router.state.location.href)
   }
   expect(hrefs).toEqual([
-    '/notifications/history?notification=k1',
-    '/notifications/history?notification=n1',
-    '/notifications/history?notification=k1',
-    '/notifications/history?meeting=event1'
+    '/inbox/history?notification=k1',
+    '/inbox/history?notification=n1',
+    '/inbox/history?notification=k1',
+    '/inbox/history?meeting=event1'
   ])
   expect(router.history.length).toBe(1)
   expect(getSelectedRowIds()).toEqual(['event1'])
@@ -607,9 +607,9 @@ test('J onto a What’s new row writes whatsNew and clears notification', async 
     makeWhatsNewRow('WhatsNew:fixtureEntry'),
     makeMeetingRow('event1')
   ])
-  const {router} = await renderAt('/notifications/history?notification=n1')
+  const {router} = await renderAt('/inbox/history?notification=n1')
   await pressLetterKey('j')
-  expect(router.state.location.href).toBe('/notifications/history?whatsNew=WhatsNew%3AfixtureEntry')
+  expect(router.state.location.href).toBe('/inbox/history?whatsNew=WhatsNew%3AfixtureEntry')
   expect(router.state.location.search).toEqual({whatsNew: 'WhatsNew:fixtureEntry'})
   expect(router.history.length).toBe(1)
   expect(getSelectedRowIds()).toEqual(['WhatsNew:fixtureEntry'])
@@ -627,7 +627,7 @@ test('J/K across a conversation row selects ?supportThread=', async () => {
     makeSupportThreadRow('supportThread:open'),
     makeMeetingRow('event1')
   ])
-  const {router} = await renderAt('/notifications/history?notification=n1')
+  const {router} = await renderAt('/inbox/history?notification=n1')
   await pressLetterKey('j')
   expect(router.state.location.search).toEqual({supportThread: 'supportThread:open'})
   expect(router.history.length).toBe(1)
@@ -645,11 +645,11 @@ test('J/K across a conversation row selects ?supportThread=', async () => {
 
 test('J from an older burst member’s id moves past the whole burst row', async () => {
   mockHistory.shownHistory = historyWithEverything()
-  const {router} = await renderAt('/notifications/history?notification=k3')
+  const {router} = await renderAt('/inbox/history?notification=k3')
   await pressLetterKey('j')
-  expect(router.state.location.href).toBe('/notifications/history?notification=n1')
+  expect(router.state.location.href).toBe('/inbox/history?notification=n1')
   await pressLetterKey('k')
-  expect(router.state.location.href).toBe('/notifications/history?notification=k1')
+  expect(router.state.location.href).toBe('/inbox/history?notification=k1')
   expect(getSelectedRowIds()).toEqual(['k1'])
 })
 
@@ -658,30 +658,30 @@ test.each([
   {end: 'K at the first row', key: 'k', entry: '?meeting=event1'}
 ])('$end stays put', async ({key, entry}) => {
   mockHistory.shownHistory = historyWithEverything()
-  const {router} = await renderAt(`/notifications/history${entry}`)
+  const {router} = await renderAt(`/inbox/history${entry}`)
   const locationKey = router.state.location.state.__TSR_key
   await pressLetterKey(key)
-  expect(router.state.location.href).toBe(`/notifications/history${entry}`)
+  expect(router.state.location.href).toBe(`/inbox/history${entry}`)
   expect(router.state.location.state.__TSR_key).toBe(locationKey)
   expect(scrollIntoViewMock).not.toHaveBeenCalled()
 })
 
 test('J and K do nothing in an empty History', async () => {
-  const {router} = await renderAt('/notifications/history')
+  const {router} = await renderAt('/inbox/history')
   await pressLetterKey('j')
   await pressLetterKey('k')
-  expect(router.state.location.href).toBe('/notifications/history')
+  expect(router.state.location.href).toBe('/inbox/history')
 })
 
 test('below the wide layout J pushes from nothing, then replaces once an item is open', async () => {
   mockBreakpoint.isWide = false
   mockHistory.shownHistory = historyWithEverything()
-  const {router} = await renderAt('/notifications/history')
+  const {router} = await renderAt('/inbox/history')
   await pressLetterKey('j')
-  expect(router.state.location.href).toBe('/notifications/history?meeting=event1')
+  expect(router.state.location.href).toBe('/inbox/history?meeting=event1')
   expect(router.history.length).toBe(2)
   await pressLetterKey('j')
-  expect(router.state.location.href).toBe('/notifications/history?notification=k1')
+  expect(router.state.location.href).toBe('/inbox/history?notification=k1')
   expect(router.history.length).toBe(2)
 })
 
@@ -689,22 +689,22 @@ test.each(['menu', 'dialog', 'alertdialog'])(
   'skips J and K while a menu or dialog is open (%s)',
   async (role) => {
     mockHistory.shownHistory = historyWithEverything()
-    const {router} = await renderAt('/notifications/history?meeting=event1')
+    const {router} = await renderAt('/inbox/history?meeting=event1')
     const overlay = document.createElement('div')
     overlay.setAttribute('role', role)
     document.body.appendChild(overlay)
     await pressLetterKey('j')
     await pressLetterKey('k')
-    expect(router.state.location.href).toBe('/notifications/history?meeting=event1')
+    expect(router.state.location.href).toBe('/inbox/history?meeting=event1')
     overlay.remove()
     await pressLetterKey('j')
-    expect(router.state.location.href).toBe('/notifications/history?notification=k1')
+    expect(router.state.location.href).toBe('/inbox/history?notification=k1')
   }
 )
 
 test('focus follows the selection when a row had it', async () => {
   mockHistory.shownHistory = historyWithEverything()
-  await renderAt('/notifications/history?meeting=event1')
+  await renderAt('/inbox/history?meeting=event1')
   act(() => getRow('event1')!.focus())
   await pressLetterKey('j')
   expect(document.activeElement).toBe(getRow('k1'))
@@ -714,7 +714,7 @@ test('focus follows the selection when a row had it', async () => {
 
 test('focus moves from inside the pane to the new row', async () => {
   mockHistory.shownHistory = historyWithEverything()
-  await renderAt('/notifications/history?notification=k1')
+  await renderAt('/inbox/history?notification=k1')
   const pane = container.querySelector<HTMLElement>('[data-pane]')!
   pane.setAttribute('tabindex', '-1')
   act(() => pane.focus())
@@ -725,7 +725,7 @@ test('focus moves from inside the pane to the new row', async () => {
 
 test('the scroll follows and focus is left alone when no row or pane had it', async () => {
   mockHistory.shownHistory = historyWithEverything()
-  await renderAt('/notifications/history?meeting=event1')
+  await renderAt('/inbox/history?meeting=event1')
   await pressLetterKey('j')
   expect(document.activeElement).toBe(document.body)
   expect(scrollIntoViewMock).toHaveBeenCalledWith({block: 'nearest'})
@@ -740,18 +740,18 @@ test.each([
   async ({param, id}) => {
     mockBreakpoint.isWide = false
     mockHistory.shownHistory = historyWithEverything()
-    const {router} = await renderAt(`/notifications/history?${param}=${id}`)
+    const {router} = await renderAt(`/inbox/history?${param}=${id}`)
     expect(getListColumn().classList.contains('hidden')).toBe(true)
     expect(getPaneColumn().classList.contains('hidden')).toBe(false)
     const backLink = getPaneColumn().querySelector('a')!
     expect(backLink.textContent).toBe('Back to History')
     expect(backLink.querySelector('.sr-only')!.textContent).toBe('Back to ')
-    expect(backLink.getAttribute('href')).toBe('/notifications/history')
+    expect(backLink.getAttribute('href')).toBe('/inbox/history')
     await act(async () => {
       backLink.click()
       await sleep(10)
     })
-    expect(router.state.location.href).toBe('/notifications/history')
+    expect(router.state.location.href).toBe('/inbox/history')
     expect(getListColumn().classList.contains('hidden')).toBe(false)
     expect(getPaneColumn().classList.contains('hidden')).toBe(true)
     expect(document.activeElement).toBe(getRow(id))
@@ -760,7 +760,7 @@ test.each([
 
 test('at the wide layout the back link is hidden by its wrapper', async () => {
   mockHistory.shownHistory = historyWithEverything()
-  await renderAt('/notifications/history?meeting=event1')
+  await renderAt('/inbox/history?meeting=event1')
   const backLink = getPaneColumn().querySelector('a')!
   expect(backLink.parentElement!.className).toBe('sidebar-left:hidden px-4 pt-4')
 })
@@ -783,7 +783,7 @@ const getShownRowIds = () =>
   Array.from(container.querySelectorAll('[role=tabpanel] a')).map(({textContent}) => textContent)
 
 test('the filter bar sits under the header, above the list', async () => {
-  await renderAt('/notifications/history')
+  await renderAt('/inbox/history')
   const [header, filterBar, panel] = Array.from(getListColumn().children)
   expect(header!.querySelector('[role=tablist]')).not.toBeNull()
   expect(filterBar!.querySelector('[aria-label="Show items about"]')).not.toBeNull()
@@ -819,16 +819,16 @@ test.each([
 ])('the Support pill: $case', async ({isChatEnabled, supportThreads, pillNames}) => {
   Object.assign(happyWindow, {__ACTION__: {SUPPORT_CHAT_ENABLED: isChatEnabled}})
   viewer.supportThreads = supportThreads
-  await renderAt('/notifications/history')
+  await renderAt('/inbox/history')
   expect(getPillNames()).toEqual(pillNames)
 })
 
 test('a Support URL with no conversation stays on Support, filtered, without a pill or a redirect', async () => {
   Object.assign(happyWindow, {__ACTION__: {SUPPORT_CHAT_ENABLED: true}})
-  const {router} = await renderAt('/notifications/history?about=support')
+  const {router} = await renderAt('/inbox/history?about=support')
   expect(getPillNames()).toEqual(fourPills)
   expect(router.state.location.search).toEqual({about: 'support'})
-  expect(getUrlScope('/notifications/history?about=support')).toEqual({supportThreads: true})
+  expect(getUrlScope('/inbox/history?about=support')).toEqual({supportThreads: true})
   expect(
     Array.from(container.querySelectorAll('button')).some(
       ({textContent}) => textContent === 'Clear filters'
@@ -847,19 +847,19 @@ test.each([
   {about: 'organization', search: '?about=organization', shownIds: ['orgNote']}
 ])('a kind with no id keeps only the rows about that kind ($about)', async ({search, shownIds}) => {
   mockHistory.shownHistory = historyAboutEveryKind()
-  await renderAt(`/notifications/history${search}`)
+  await renderAt(`/inbox/history${search}`)
   expect(getShownRowIds()).toEqual(shownIds)
 })
 
 test('with an id the server already filtered, so every row passes untouched', async () => {
   mockHistory.shownHistory = historyAboutEveryKind()
-  await renderAt('/notifications/history?about=team&teamId=team1')
+  await renderAt('/inbox/history?about=team&teamId=team1')
   expect(getShownRowIds()).toEqual(['event1', 'teamNote', 'pageNote', 'orgNote', 'unscopedNote'])
 })
 
 test('J moves only through the rows the kind keeps', async () => {
   mockHistory.shownHistory = historyAboutEveryKind()
-  const {router} = await renderAt('/notifications/history?about=team&meeting=event1')
+  const {router} = await renderAt('/inbox/history?about=team&meeting=event1')
   await pressLetterKey('j')
   expect(router.state.location.search).toEqual({about: 'team', notification: 'teamNote'})
   await pressLetterKey('j')
@@ -868,7 +868,7 @@ test('J moves only through the rows the kind keeps', async () => {
 
 test('Clear filters returns to All, keeps the selection, and puts focus on the All pill', async () => {
   mockHistory.shownHistory = historyAboutEveryKind()
-  const {router} = await renderAt('/notifications/history?about=page&notification=pageNote')
+  const {router} = await renderAt('/inbox/history?about=page&notification=pageNote')
   const clearButton = Array.from(container.querySelectorAll('button')).find(
     ({textContent}) => textContent === 'Clear filters'
   )!
@@ -889,7 +889,7 @@ const getPressedPill = () =>
   container.querySelector('[aria-label="Show items about"] [aria-pressed=true]')!.textContent
 const moveUrlTo = (router: Awaited<ReturnType<typeof renderAt>>['router'], search: object) =>
   act(async () => {
-    await router.navigate({to: '/notifications/history', search, replace: true})
+    await router.navigate({to: '/inbox/history', search, replace: true})
     await sleep(10)
   })
 
@@ -916,7 +916,7 @@ const clickAndSettle = (element: HTMLElement) =>
 
 test('a team picked while the kind’s rows still show is named at once, over the kind’s rows, busy until the team’s rows land', async () => {
   mockHistory.shownHistory = historyAboutEveryKind()
-  const {router} = await renderAt('/notifications/history?about=team')
+  const {router} = await renderAt('/inbox/history?about=team')
   await clickAndSettle(getPill('Team'))
   await clickAndSettle(getMenuItem('C Team'))
   expect(router.state.location.search).toEqual({about: 'team', teamId: 'team1'})
@@ -933,7 +933,7 @@ test('a team picked while the kind’s rows still show is named at once, over th
 
 test('a second team picked is named at once while the first team’s rows stay, busy, until the second team’s rows land', async () => {
   mockHistory.shownHistory = loadedHistory([makeMeetingRow('event1')])
-  const {router} = await renderAt('/notifications/history?about=team&teamId=team1')
+  const {router} = await renderAt('/inbox/history?about=team&teamId=team1')
   expect(isListBusy()).toBe(false)
   await moveUrlTo(router, {about: 'team', teamId: 'team2'})
   expect(getPickerLabel()).toBe('Ops')
@@ -945,7 +945,7 @@ test('a second team picked is named at once while the first team’s rows stay, 
 })
 
 test('Clear filters on an empty team presses All at once while the list keeps its Clear filters, until everything lands', async () => {
-  const {router} = await renderAt('/notifications/history?about=team&teamId=team1')
+  const {router} = await renderAt('/inbox/history?about=team&teamId=team1')
   await clickAndSettle(getButtonNamed('Clear filters')!)
   expect(router.state.location.search).toEqual({})
   expect(getPressedPill()).toBe('All')
@@ -959,7 +959,7 @@ test('Clear filters on an empty team presses All at once while the list keeps it
 })
 
 test('Team right after Clear filters opens the Team picker, which stays open when the rows land', async () => {
-  const {router} = await renderAt('/notifications/history?about=team&teamId=team1')
+  const {router} = await renderAt('/inbox/history?about=team&teamId=team1')
   await clickAndSettle(getButtonNamed('Clear filters')!)
   await clickAndSettle(getPill('Team'))
   expect(router.state.location.search).toEqual({about: 'team'})
@@ -972,7 +972,7 @@ test('Team right after Clear filters opens the Team picker, which stays open whe
 
 test('a Page found only by search stays picked, by name, after its rows land', async () => {
   mockHistory.pageOptions = [{id: 'p7', name: 'Launch notes', detail: null, isLocked: false}]
-  const {router} = await renderAt('/notifications/history?about=page')
+  const {router} = await renderAt('/inbox/history?about=page')
   await clickAndSettle(getPill('Page'))
   await clickAndSettle(getMenuItem('Launch notes'))
   expect(router.state.location.search).toEqual({about: 'page', pageId: 'p7'})
@@ -985,14 +985,14 @@ test('a Page found only by search stays picked, by name, after its rows land', a
 })
 
 test('typing in the Page picker searches Pages', async () => {
-  await renderAt('/notifications/history?about=page')
+  await renderAt('/inbox/history?about=page')
   await clickAndSettle(getPill('Page'))
   await act(async () => typeIntoInput(document.querySelector('input[name="search"]')!, 'road'))
   expect(mockSearchPages).toHaveBeenLastCalledWith('road')
 })
 
 test('a picked Page its rows don’t know yet is not healed while the previous Page’s rows show', async () => {
-  const {router} = await renderAt('/notifications/history?about=page&pageId=pNew', {
+  const {router} = await renderAt('/inbox/history?about=page&pageId=pNew', {
     pageIds: ['pOld']
   })
   expect(router.state.location.search).toEqual({about: 'page', pageId: 'pNew'})
@@ -1015,7 +1015,7 @@ const expectMeetingPaneKept = () => {
 
 test('picking a team with a meeting open keeps it, and its pane stays mounted as the rows land', async () => {
   mockHistory.shownHistory = historyAboutEveryKind()
-  const {router} = await renderAt('/notifications/history?about=team&meeting=event1')
+  const {router} = await renderAt('/inbox/history?about=team&meeting=event1')
   expect(getMeetingPane()!.getAttribute('data-meeting-pane')).toBe('event1')
   await clickAndSettle(getPill('Team'))
   await clickAndSettle(getMenuItem('C Team'))
@@ -1036,7 +1036,7 @@ test('picking a team with a meeting open keeps it, and its pane stays mounted as
 
 test('the X on a picked team keeps an open meeting and its pane', async () => {
   mockHistory.shownHistory = historyAboutEveryKind()
-  const {router} = await renderAt('/notifications/history?about=team&teamId=team1&meeting=event1')
+  const {router} = await renderAt('/inbox/history?about=team&teamId=team1&meeting=event1')
   const showAllTeams = container.querySelector<HTMLElement>('button[aria-label="Show all teams"]')!
   await clickAndSettle(showAllTeams)
   expect(router.state.location.search).toEqual({about: 'team', meeting: 'event1'})
@@ -1045,7 +1045,7 @@ test('the X on a picked team keeps an open meeting and its pane', async () => {
 
 test('Clear filters keeps an open meeting and its pane', async () => {
   mockHistory.shownHistory = historyAboutEveryKind()
-  const {router} = await renderAt('/notifications/history?about=team&teamId=team1&meeting=event1')
+  const {router} = await renderAt('/inbox/history?about=team&teamId=team1&meeting=event1')
   await clickAndSettle(getButtonNamed('Clear filters')!)
   expect(router.state.location.search).toEqual({meeting: 'event1'})
   expectMeetingPaneKept()
@@ -1053,14 +1053,14 @@ test('Clear filters keeps an open meeting and its pane', async () => {
 
 test('healing a picked Page the rows don’t know keeps an open meeting and its pane', async () => {
   mockHistory.shownHistory = historyAboutEveryKind()
-  const {router} = await renderAt('/notifications/history?about=page&pageId=p404&meeting=event1')
+  const {router} = await renderAt('/inbox/history?about=page&pageId=p404&meeting=event1')
   expect(router.state.location.search).toEqual({about: 'page', meeting: 'event1'})
   expectMeetingPaneKept()
 })
 
 test('picking a team with a notification open keeps its pane', async () => {
   mockHistory.shownHistory = historyAboutEveryKind()
-  const {router} = await renderAt('/notifications/history?about=team&notification=teamNote')
+  const {router} = await renderAt('/inbox/history?about=team&notification=teamNote')
   await clickAndSettle(getPill('Team'))
   await clickAndSettle(getMenuItem('Ops'))
   expect(router.state.location.search).toEqual({
@@ -1073,7 +1073,7 @@ test('picking a team with a notification open keeps its pane', async () => {
 
 test('J and K do nothing while a scoped load is pending with a meeting open', async () => {
   mockHistory.shownHistory = historyAboutEveryKind()
-  const {router} = await renderAt('/notifications/history?about=team&teamId=team1&meeting=event1')
+  const {router} = await renderAt('/inbox/history?about=team&teamId=team1&meeting=event1')
   await clickAndSettle(getPill('Team'))
   await clickAndSettle(getMenuItem('Ops'))
   expect(isListBusy()).toBe(true)
@@ -1089,7 +1089,7 @@ test('J and K do nothing while a scoped load is pending with a meeting open', as
 
 test('J and K do nothing while a scoped load is pending, then move through the new rows', async () => {
   mockHistory.shownHistory = loadedHistory([makeMeetingRow('event1'), makeNotificationRow('n1')])
-  const {router} = await renderAt('/notifications/history?about=team&teamId=team1')
+  const {router} = await renderAt('/inbox/history?about=team&teamId=team1')
   await moveUrlTo(router, {about: 'team', teamId: 'team2'})
   expect(isListBusy()).toBe(true)
   await pressLetterKey('j')
@@ -1117,7 +1117,7 @@ test.each([
   'with the open meeting gone from the list, $key selects the row beside where it was',
   async ({key, landsOn}) => {
     mockHistory.shownHistory = fourMeetings()
-    const {router} = await renderAt('/notifications/history?meeting=event3')
+    const {router} = await renderAt('/inbox/history?meeting=event3')
     await changeHistory(withoutTheThirdMeeting())
     expect(getMeetingPane()!.getAttribute('data-meeting-pane')).toBe('event3')
     await pressLetterKey(key)
@@ -1131,7 +1131,7 @@ test('picking a team with a meeting open keeps it open, and J selects the first 
     makeMeetingRow('event1'),
     makeScopedNotificationRow('opsReply', {kind: 'team', option: {id: 'team2', name: 'Ops'}})
   ])
-  const {router} = await renderAt('/notifications/history?about=team&meeting=event1')
+  const {router} = await renderAt('/inbox/history?about=team&meeting=event1')
   await clickAndSettle(getPill('Team'))
   await clickAndSettle(getMenuItem('C Team'))
   await changeHistory(
@@ -1156,7 +1156,7 @@ test('picking the Page kind with a meeting open keeps it open, and J selects the
     makeScopedNotificationRow('pageReply', roadmap),
     makeScopedNotificationRow('pageMention', roadmap)
   ])
-  const {router} = await renderAt('/notifications/history?meeting=event1')
+  const {router} = await renderAt('/inbox/history?meeting=event1')
   await moveUrlTo(router, {about: 'page', meeting: 'event1'})
   expect(getShownRowIds()).toEqual(['pageNote', 'pageReply', 'pageMention'])
   expectMeetingPaneKept()
@@ -1173,17 +1173,17 @@ const goBackWithTheBackLink = () =>
 test('below the wide layout, Back after the open meeting left the list focuses the row that took its place', async () => {
   mockBreakpoint.isWide = false
   mockHistory.shownHistory = fourMeetings()
-  const {router} = await renderAt('/notifications/history?meeting=event3')
+  const {router} = await renderAt('/inbox/history?meeting=event3')
   await changeHistory(withoutTheThirdMeeting())
   await goBackWithTheBackLink()
-  expect(router.state.location.href).toBe('/notifications/history')
+  expect(router.state.location.href).toBe('/inbox/history')
   expect(document.activeElement).toBe(getRow('event4'))
 })
 
 test('below the wide layout, Back after the only row left the list focuses the History tab', async () => {
   mockBreakpoint.isWide = false
   mockHistory.shownHistory = loadedHistory([makeMeetingRow('event1')])
-  await renderAt('/notifications/history?meeting=event1')
+  await renderAt('/inbox/history?meeting=event1')
   await changeHistory(loadedHistory([]))
   await goBackWithTheBackLink()
   expect(document.activeElement).toBe(document.getElementById(HISTORY_TAB_ID))
@@ -1192,7 +1192,7 @@ test('below the wide layout, Back after the only row left the list focuses the H
 test('below the wide layout, Back from a meeting the list never had focuses the first row', async () => {
   mockBreakpoint.isWide = false
   mockHistory.shownHistory = withoutTheThirdMeeting()
-  await renderAt('/notifications/history?meeting=event3')
+  await renderAt('/inbox/history?meeting=event3')
   await goBackWithTheBackLink()
   expect(document.activeElement).toBe(getRow('event1'))
 })
@@ -1208,7 +1208,7 @@ describe('Message Parabol at the foot of the list', () => {
     Object.assign(happyWindow, {
       __ACTION__: {SUPPORT_EMAIL_ENABLED: true, SUPPORT_EMAIL_ADDRESS: 'support@parabol.co'}
     })
-    await renderAt('/notifications/history')
+    await renderAt('/inbox/history')
     expect(getMessageParabol()).toBeDefined()
     expect(container.querySelector('a[href^="mailto:"]')).not.toBeNull()
     expect(getListColumn().contains(getMessageParabol()!)).toBe(true)
@@ -1216,7 +1216,7 @@ describe('Message Parabol at the foot of the list', () => {
   })
 
   test('without a start org the list ends at its last row', async () => {
-    await renderAt('/notifications/history')
+    await renderAt('/inbox/history')
     expect(getMessageParabol()).toBeUndefined()
     expect(container.querySelector('a[href^="mailto:"]')).toBeNull()
   })
@@ -1227,12 +1227,12 @@ describe('Message Parabol at the foot of the list', () => {
       __ACTION__: {SUPPORT_EMAIL_ENABLED: false, SUPPORT_EMAIL_ADDRESS: 'support@parabol.co'}
     })
     mockHistory.shownHistory = loadedHistory([makeMeetingRow('event1')])
-    const {router} = await renderAt('/notifications/history?meeting=event1')
+    const {router} = await renderAt('/inbox/history?meeting=event1')
     await act(async () => {
       getMessageParabol()!.click()
       await sleep(10)
     })
-    expect(router.state.location.pathname).toBe('/notifications')
+    expect(router.state.location.pathname).toBe('/inbox')
     expect(router.state.location.searchStr).toBe('?supportThread=new')
   })
 })

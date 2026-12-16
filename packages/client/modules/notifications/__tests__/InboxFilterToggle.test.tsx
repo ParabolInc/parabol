@@ -48,9 +48,9 @@ const renderToggle = async (isOpen: boolean, isFiltered: boolean) => {
 
 const getDot = () => container.querySelector('button > span[aria-hidden]')
 
-test('a button named Search and filter Inbox that says whether its panel is open', async () => {
+test('a button named Search and filter the New tab that says whether its panel is open', async () => {
   const closedToggle = await renderToggle(false, false)
-  expect(closedToggle.getAttribute('aria-label')).toBe('Search and filter Inbox')
+  expect(closedToggle.getAttribute('aria-label')).toBe('Search and filter the New tab')
   expect(closedToggle.type).toBe('button')
   expect(closedToggle.getAttribute('aria-expanded')).toBe('false')
   expect(closedToggle.hasAttribute('aria-controls')).toBe(false)
@@ -110,6 +110,6 @@ test('shows Search and filter as its tooltip on focus', async () => {
 
 test('keeps its name when the dot shows', async () => {
   const toggle = await renderToggle(false, true)
-  expect(toggle.getAttribute('aria-label')).toBe('Search and filter Inbox')
+  expect(toggle.getAttribute('aria-label')).toBe('Search and filter the New tab')
   expect(toggle.textContent).toBe('')
 })

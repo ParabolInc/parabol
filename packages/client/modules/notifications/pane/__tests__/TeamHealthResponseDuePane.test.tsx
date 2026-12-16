@@ -106,10 +106,10 @@ const renderPane = async (content: NotificationContent, meeting: object) => {
   } as unknown as TeamHealthResponseDuePane_notification$key
   const router = createTestRouter({
     routes: {
-      '/notifications': <TeamHealthResponseDuePane notification={notification} />,
+      '/inbox': <TeamHealthResponseDuePane notification={notification} />,
       '/meet/$meetingId/$': null
     },
-    initialEntry: '/notifications'
+    initialEntry: '/inbox'
   })
   await act(async () => {
     root.render(<RouterProvider router={router} />)

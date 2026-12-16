@@ -28,7 +28,7 @@ jest.mock('../HistoryPage', () => ({
   default: ({loadedScope}: {loadedScope: NotificationScopeInput | null}) => {
     const urlSearch = jest
       .requireActual('../../useNotificationsSearchStr')
-      .default('/notifications/history')
+      .default('/inbox/history')
     return (
       <>
         <span data-loaded-scope>{JSON.stringify(loadedScope)}</span>
@@ -64,7 +64,7 @@ afterEach(async () => {
 const renderRouteAt = async (initialEntry: string, loadedScope: NotificationScopeInput | null) => {
   mockLoader.scope = loadedScope
   const router = createTestRouter({
-    routes: {'/notifications/history': <HistoryRoute />},
+    routes: {'/inbox/history': <HistoryRoute />},
     initialEntry
   })
   await act(async () => {
@@ -77,13 +77,13 @@ const getLoadedScope = () => container.querySelector('[data-loaded-scope]')!.tex
 const getUrlSearch = () => container.querySelector('[data-url-search]')!.textContent
 
 test('hands HistoryPage the scope its loader loaded, not the scope the URL asks for', async () => {
-  await renderRouteAt('/notifications/history?about=team&teamId=t2', {teamIds: ['t1']})
+  await renderRouteAt('/inbox/history?about=team&teamId=t2', {teamIds: ['t1']})
   expect(getUrlSearch()).toBe('?about=team&teamId=t2')
   expect(getLoadedScope()).toBe('{"teamIds":["t1"]}')
 })
 
 test('with everything loaded it hands HistoryPage no scope, whatever the URL asks for', async () => {
-  await renderRouteAt('/notifications/history?about=page&pageId=p1', null)
+  await renderRouteAt('/inbox/history?about=page&pageId=p1', null)
   expect(getUrlSearch()).toBe('?about=page&pageId=p1')
   expect(getLoadedScope()).toBe('null')
 })

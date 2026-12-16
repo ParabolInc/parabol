@@ -44,10 +44,10 @@ afterEach(async () => {
 const renderButton = async (className?: string) => {
   const router = createTestRouter({
     routes: {
-      '/notifications': <GoToMeetingsButton viewerRef={viewerRef} className={className} />,
+      '/inbox': <GoToMeetingsButton viewerRef={viewerRef} className={className} />,
       '/meetings': <div />
     },
-    initialEntry: '/notifications'
+    initialEntry: '/inbox'
   })
   await act(async () => {
     root.render(<RouterProvider router={router} />)

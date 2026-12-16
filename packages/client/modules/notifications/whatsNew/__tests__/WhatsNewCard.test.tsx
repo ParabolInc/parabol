@@ -67,7 +67,7 @@ const renderCard = async ({
   } as unknown as WhatsNewCard_whatsNewEntry$key
   const router = createTestRouter({
     routes: {
-      '/notifications': (
+      '/inbox': (
         <WhatsNewCard
           whatsNewEntry={whatsNewEntry}
           isSelected={isSelected}
@@ -77,7 +77,7 @@ const renderCard = async ({
         />
       )
     },
-    initialEntry: `/notifications${initialSearch}`
+    initialEntry: `/inbox${initialSearch}`
   })
   await act(async () => {
     root.render(<RouterProvider router={router} />)
@@ -148,7 +148,7 @@ test('links to the entry with whatsNew and clears the other selections', async (
     card.click()
     await sleep(10)
   })
-  expect(router.state.location.pathname).toBe('/notifications')
+  expect(router.state.location.pathname).toBe('/inbox')
   expect(router.state.location.search).toEqual({whatsNew: whatsNewEntryId})
 })
 

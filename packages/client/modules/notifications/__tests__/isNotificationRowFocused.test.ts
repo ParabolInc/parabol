@@ -13,7 +13,7 @@ afterAll(async () => {
 
 const appendFocusable = (id: string) => {
   const link = document.createElement('a')
-  link.href = '/notifications'
+  link.href = '/inbox'
   link.id = id
   document.body.appendChild(link)
   return link

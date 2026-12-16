@@ -7,7 +7,7 @@ const OpenNotifsRedirect = () => {
     select: ({pathname, searchStr}) =>
       !!matchPath('/me/tasks', pathname) && !!new URLSearchParams(searchStr).get('openNotifs')
   })
-  return isDigestLanding ? <Redirect to='/notifications' replace /> : null
+  return isDigestLanding ? <Redirect to='/inbox' replace /> : null
 }
 
 export default OpenNotifsRedirect

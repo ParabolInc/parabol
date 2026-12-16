@@ -92,7 +92,7 @@ const renderColumn = async (
 ) => {
   const router = createTestRouter({
     routes: {
-      '/notifications': (
+      '/inbox': (
         <NotificationsInboxColumn
           inbox={makeInbox(query, unread, inboxOverrides)}
           selectedId={null}
@@ -101,7 +101,7 @@ const renderColumn = async (
         />
       )
     },
-    initialEntry: query ? `/notifications?q=${query}` : '/notifications'
+    initialEntry: query ? `/inbox?q=${query}` : '/inbox'
   })
   await act(async () => {
     root.render(
@@ -115,7 +115,7 @@ const renderColumn = async (
 }
 
 const getFilterToggle = () =>
-  container.querySelector<HTMLButtonElement>('button[aria-label="Search and filter Inbox"]')!
+  container.querySelector<HTMLButtonElement>('button[aria-label="Search and filter the New tab"]')!
 const getSearchBox = () => container.querySelector<HTMLInputElement>('input[type=search]')
 const getDot = () => getFilterToggle().querySelector('span[aria-hidden]')
 const getFilteredByLine = () =>
@@ -137,7 +137,7 @@ test('opening the panel moves focus into the search box', async () => {
   await toggleFilterPanel()
   const searchBox = getSearchBox()!
   expect(document.activeElement).toBe(searchBox)
-  expect(searchBox.getAttribute('aria-label')).toBe('Search Inbox')
+  expect(searchBox.getAttribute('aria-label')).toBe('Search the New tab')
   const panel = searchBox.parentElement!
   expect(panel.className).toBe('border-hairline border-b px-4 py-3')
   expect(getFilterToggle().getAttribute('aria-controls')).toBe(panel.id)
@@ -274,6 +274,6 @@ test('Message Parabol opens the new conversation in Inbox, from Inbox', async ()
     getMessageParabol().click()
     await sleep(10)
   })
-  expect(router.state.location.pathname).toBe('/notifications')
+  expect(router.state.location.pathname).toBe('/inbox')
   expect(router.state.location.searchStr).toBe('?supportThread=new')
 })

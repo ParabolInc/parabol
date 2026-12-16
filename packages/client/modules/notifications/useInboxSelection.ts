@@ -18,7 +18,7 @@ const useInboxSelection = ({inbox, isWide, paneRef}: Input) => {
   const navigate = useNavigate()
   const selectRow = (rowId: string, replace: boolean) =>
     navigate({
-      to: '/notifications',
+      to: '/inbox',
       search: (prev) => ({
         ...prev,
         ...getSelectionSearch({kind: rowKindById.get(rowId) ?? 'notification', id: rowId})

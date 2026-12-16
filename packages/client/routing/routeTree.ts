@@ -9,7 +9,9 @@ import {
   newTeamIndexRoute,
   newTeamInOrgRoute,
   newTeamRoute,
+  notificationsHistoryRedirectRoute,
   notificationsHistoryRoute,
+  notificationsRedirectRoute,
   notificationsRoute,
   pageRoute,
   reportPageRoute,
@@ -148,6 +150,8 @@ export const routeTree = rootRoute.addChildren([
         meetingsIdleRoute,
         notificationsRoute,
         notificationsHistoryRoute,
+        notificationsRedirectRoute,
+        notificationsHistoryRedirectRoute,
         meRoute.addChildren([
           profileRoute,
           myIntegrationsRoute,

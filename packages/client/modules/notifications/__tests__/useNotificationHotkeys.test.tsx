@@ -19,7 +19,7 @@ const HotkeyHarness = ({isWide}: {isWide: boolean}) => {
   const navigate = useNavigate()
   const selectRow = (rowId: string, replace: boolean) => {
     selectRowSpy(rowId, replace)
-    navigate({to: '/notifications', search: (prev) => ({...prev, notification: rowId}), replace})
+    navigate({to: '/inbox', search: (prev) => ({...prev, notification: rowId}), replace})
   }
   useNotificationHotkeys({rowIds: inboxIds, selectedId, isWide, paneRef, selectRow})
   return (
@@ -28,7 +28,7 @@ const HotkeyHarness = ({isWide}: {isWide: boolean}) => {
       <ul>
         {inboxIds.map((id) => (
           <li key={id}>
-            <a id={getNotificationRowElementId(id)} href={`/notifications?notification=${id}`}>
+            <a id={getNotificationRowElementId(id)} href={`/inbox?notification=${id}`}>
               {id}
             </a>
           </li>
@@ -73,7 +73,7 @@ afterEach(async () => {
 
 const renderHarness = async (initialEntry: string, isWide = true) => {
   const router = createTestRouter({
-    routes: {'/notifications': <HotkeyHarness isWide={isWide} />},
+    routes: {'/inbox': <HotkeyHarness isWide={isWide} />},
     initialEntry
   })
   await act(async () => {
@@ -92,16 +92,16 @@ const layouts = [
 ]
 
 test.each(layouts)('J moves to the next notification by replace $layout', async ({isWide}) => {
-  const {router} = await renderHarness('/notifications?notification=n1', isWide)
+  const {router} = await renderHarness('/inbox?notification=n1', isWide)
   await pressLetterKey('j')
-  expect(router.state.location.href).toBe('/notifications?notification=n2')
+  expect(router.state.location.href).toBe('/inbox?notification=n2')
   expect(router.history.length).toBe(1)
 })
 
 test.each(layouts)('K moves to the previous notification by replace $layout', async ({isWide}) => {
-  const {router} = await renderHarness('/notifications?notification=n2', isWide)
+  const {router} = await renderHarness('/inbox?notification=n2', isWide)
   await pressLetterKey('k')
-  expect(router.state.location.href).toBe('/notifications?notification=n1')
+  expect(router.state.location.href).toBe('/inbox?notification=n1')
   expect(router.history.length).toBe(1)
 })
 
@@ -111,20 +111,20 @@ test.each([
 ] as const)(
   '$key from $selectedId asks selectRow for $adjacentId',
   async ({key, selectedId, adjacentId}) => {
-    await renderHarness(`/notifications?notification=${selectedId}`)
+    await renderHarness(`/inbox?notification=${selectedId}`)
     await pressLetterKey(key)
     expect(selectRowSpy.mock.calls).toEqual([[adjacentId, true]])
   }
 )
 
 test('below 1024 px, selectRow is asked to replace once a row is selected', async () => {
-  await renderHarness('/notifications?notification=n1', false)
+  await renderHarness('/inbox?notification=n1', false)
   await pressLetterKey('j')
   expect(selectRowSpy.mock.calls).toEqual([['n2', true]])
 })
 
 test('below 1024 px, selectRow is asked to push when nothing is selected', async () => {
-  await renderHarness('/notifications', false)
+  await renderHarness('/inbox', false)
   await pressLetterKey('j')
   expect(selectRowSpy.mock.calls).toEqual([['n1', false]])
 })
@@ -137,9 +137,9 @@ test.each([
 ] as const)(
   'with nothing selected, $key selects the first notification and $layout',
   async ({key, isWide, expectedHistoryLength}) => {
-    const {router} = await renderHarness('/notifications', isWide)
+    const {router} = await renderHarness('/inbox', isWide)
     await pressLetterKey(key)
-    expect(router.state.location.href).toBe('/notifications?notification=n1')
+    expect(router.state.location.href).toBe('/inbox?notification=n1')
     expect(router.history.length).toBe(expectedHistoryLength)
   }
 )
@@ -148,10 +148,10 @@ test.each([
   {end: 'J at the last notification', key: 'j', selectedId: 'n3'},
   {end: 'K at the first notification', key: 'k', selectedId: 'n1'}
 ] as const)('$end stays put', async ({key, selectedId}) => {
-  const {router} = await renderHarness(`/notifications?notification=${selectedId}`)
+  const {router} = await renderHarness(`/inbox?notification=${selectedId}`)
   const locationKey = router.state.location.state.__TSR_key
   await pressLetterKey(key)
-  expect(router.state.location.href).toBe(`/notifications?notification=${selectedId}`)
+  expect(router.state.location.href).toBe(`/inbox?notification=${selectedId}`)
   expect(router.state.location.state.__TSR_key).toBe(locationKey)
   expect(selectRowSpy).not.toHaveBeenCalled()
   expect(scrollIntoViewMock).not.toHaveBeenCalled()
@@ -160,30 +160,30 @@ test.each([
 test.each(['menu', 'dialog', 'alertdialog'])(
   'skips J and K while a menu or dialog is open (%s)',
   async (role) => {
-    const {router} = await renderHarness('/notifications?notification=n2')
+    const {router} = await renderHarness('/inbox?notification=n2')
     const overlay = document.createElement('div')
     overlay.setAttribute('role', role)
     document.body.appendChild(overlay)
     await pressLetterKey('j')
     await pressLetterKey('k')
-    expect(router.state.location.href).toBe('/notifications?notification=n2')
+    expect(router.state.location.href).toBe('/inbox?notification=n2')
     overlay.remove()
     await pressLetterKey('j')
-    expect(router.state.location.href).toBe('/notifications?notification=n3')
+    expect(router.state.location.href).toBe('/inbox?notification=n3')
   }
 )
 
 test('ignores J typed into a text field', async () => {
-  const {router} = await renderHarness('/notifications?notification=n1')
+  const {router} = await renderHarness('/inbox?notification=n1')
   const searchInput = container.querySelector('input')!
   act(() => searchInput.focus())
   await pressLetterKey('j', searchInput)
-  expect(router.state.location.href).toBe('/notifications?notification=n1')
+  expect(router.state.location.href).toBe('/inbox?notification=n1')
   expect(document.activeElement).toBe(searchInput)
 })
 
 test('focus follows the selection when a row had it', async () => {
-  await renderHarness('/notifications?notification=n1')
+  await renderHarness('/inbox?notification=n1')
   act(() => getRow('n1').focus())
   await pressLetterKey('j')
   expect(document.activeElement).toBe(getRow('n2'))
@@ -193,14 +193,14 @@ test('focus follows the selection when a row had it', async () => {
 })
 
 test('focus follows the selection from a row that is not the selected one', async () => {
-  await renderHarness('/notifications?notification=n1')
+  await renderHarness('/inbox?notification=n1')
   act(() => getRow('n3').focus())
   await pressLetterKey('j')
   expect(document.activeElement).toBe(getRow('n2'))
 })
 
 test('focus moves from inside the pane to the new row', async () => {
-  await renderHarness('/notifications?notification=n1')
+  await renderHarness('/inbox?notification=n1')
   act(() => getPaneAction().focus())
   await pressLetterKey('j')
   expect(document.activeElement).toBe(getRow('n2'))
@@ -208,7 +208,7 @@ test('focus moves from inside the pane to the new row', async () => {
 })
 
 test('scrolls the new row into view and leaves focus alone when no row had it', async () => {
-  await renderHarness('/notifications?notification=n1')
+  await renderHarness('/inbox?notification=n1')
   await pressLetterKey('j')
   expect(document.activeElement).toBe(document.body)
   expect(scrollIntoViewMock).toHaveBeenCalledWith({block: 'nearest'})

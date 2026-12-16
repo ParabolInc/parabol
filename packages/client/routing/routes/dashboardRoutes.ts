@@ -99,7 +99,7 @@ export const meetingsIdleRoute = createRoute({
 })
 export const notificationsRoute = createRoute({
   getParentRoute: () => dashboardLayoutRoute,
-  path: 'notifications',
+  path: 'inbox',
   loaderDeps: () => ({}),
   loader: async ({context: {atmosphere, queryRefs}}) => {
     const variables = {first: INBOX_FIRST, readAfter: getInboxReadAfter(new Date())}
@@ -128,7 +128,7 @@ export const notificationsRoute = createRoute({
 })
 export const notificationsHistoryRoute = createRoute({
   getParentRoute: () => dashboardLayoutRoute,
-  path: 'notifications/history',
+  path: 'inbox/history',
   loaderDeps: ({search}) => getHistoryScopeVariables(search),
   loader: async ({context: {atmosphere, queryRefs}, deps}) => {
     const variables = {
@@ -155,6 +155,20 @@ export const notificationsHistoryRoute = createRoute({
         /* webpackChunkName: 'HistoryRoute' */ '../../modules/notifications/history/HistoryRoute'
       )
   )
+})
+export const notificationsRedirectRoute = createRoute({
+  getParentRoute: () => dashboardLayoutRoute,
+  path: 'notifications',
+  beforeLoad: () => {
+    throw redirect({to: '/inbox', search: true, replace: true})
+  }
+})
+export const notificationsHistoryRedirectRoute = createRoute({
+  getParentRoute: () => dashboardLayoutRoute,
+  path: 'notifications/history',
+  beforeLoad: () => {
+    throw redirect({to: '/inbox/history', search: true, replace: true})
+  }
 })
 // Outside the team route, whose query sends people without access to the team elsewhere
 export const requestToJoinTeamRoute = createRoute({

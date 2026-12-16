@@ -30,7 +30,7 @@ const HistoryFilterBar = (props: Props) => {
   const {scope, scopeOptionsByKind, rows, viewerTeamIds, isScopeLoaded, allPillRef} = props
   const {newestPageOptions, isSupportOffered, onRefineScope, onSearchPages} = props
   const [lastPickedOption, setLastPickedOption] = useState<HistoryPickedOption | null>(null)
-  const searchStr = useNotificationsSearchStr('/notifications/history')
+  const searchStr = useNotificationsSearchStr('/inbox/history')
   const shownOptionsByKind = getHistoryPickerOptions(scope, scopeOptionsByKind, {
     lastPickedOption,
     newestPageOptions,
@@ -68,7 +68,7 @@ const HistoryFilterBar = (props: Props) => {
       )}
       {isScopeLoaded && healedScope !== scope && (
         <Redirect
-          to='/notifications/history'
+          to='/inbox/history'
           search={getRefinedHistorySearch(parseSearch(searchStr), healedScope)}
           replace
         />

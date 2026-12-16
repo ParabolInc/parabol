@@ -112,7 +112,7 @@ const renderRow = async ({
       list={list}
     />
   )
-  const pagePath = list === 'history' ? '/notifications/history' : '/notifications'
+  const pagePath = list === 'history' ? '/inbox/history' : '/inbox'
   const router = createTestRouter({
     routes: {[pagePath]: rowElement},
     initialEntry: `${pagePath}${initialSearch}`
@@ -252,7 +252,7 @@ test('a resolved label replaces the action', async () => {
 
 test('the row links to its selection', async () => {
   const {row} = await renderRow()
-  expect(row.getAttribute('href')).toBe('/notifications?notification=notification1')
+  expect(row.getAttribute('href')).toBe('/inbox?notification=notification1')
   expect(row.id).toBe('notification-row-notification1')
 })
 
@@ -355,13 +355,13 @@ test('a History row from today reads its time as Inbox does', async () => {
 
 test('a History row links to its selection in History', async () => {
   const {router, row} = await renderHistoryRow()
-  expect(row.getAttribute('href')).toBe('/notifications/history?notification=notification1')
+  expect(row.getAttribute('href')).toBe('/inbox/history?notification=notification1')
   expect(row.id).toBe('notification-row-notification1')
   await act(async () => {
     row.click()
     await sleep(10)
   })
-  expect(router.state.location.pathname).toBe('/notifications/history')
+  expect(router.state.location.pathname).toBe('/inbox/history')
   expect(router.state.location.search).toEqual({notification: 'notification1'})
 })
 

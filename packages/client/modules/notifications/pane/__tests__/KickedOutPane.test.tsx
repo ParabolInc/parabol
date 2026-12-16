@@ -83,7 +83,7 @@ afterEach(async () => {
 const renderPane = async (teamName: string, burst: NotificationBurst | null) => {
   const router = createTestRouter({
     routes: {
-      '/notifications': (
+      '/inbox': (
         <KickedOutPane
           notification={makeRemovalFrom(teamName) as unknown as KickedOutPane_notification$key}
           viewer={{} as unknown as KickedOutPane_viewer$key}
@@ -92,7 +92,7 @@ const renderPane = async (teamName: string, burst: NotificationBurst | null) => 
       ),
       '/meetings': <div />
     },
-    initialEntry: '/notifications'
+    initialEntry: '/inbox'
   })
   await act(async () => {
     root.render(<RouterProvider router={router} />)

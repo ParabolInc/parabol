@@ -81,7 +81,7 @@ const renderNewThreadPane = (
   {
     isMailOn = false,
     hasSettings = true,
-    initialEntry = '/notifications?supportThread=new',
+    initialEntry = '/inbox?supportThread=new',
     environment = null as Environment | null
   } = {}
 ) => {
@@ -232,7 +232,7 @@ test('sending creates the thread for the picked org', async () => {
 
 test('sending clears the other selections from the URL', async () => {
   const router = await renderNewThreadPane([acme], {
-    initialEntry: '/notifications?supportThread=new&notification=n1'
+    initialEntry: '/inbox?supportThread=new&notification=n1'
   })
   await typeAndSend('Hello')
   expect(router.state.location.search).toEqual({supportThread: createdThreadId})
@@ -273,7 +273,7 @@ test('a create that finishes after the person moved on leaves them where they ar
   const router = await renderNewThreadPane([acme])
   await typeAndSend('Hello')
   await act(async () => {
-    await router.navigate({to: '/notifications', search: {notification: 'n1'}})
+    await router.navigate({to: '/inbox', search: {notification: 'n1'}})
     await sleep(10)
   })
   await act(async () => finishCreate(createdThreadId))

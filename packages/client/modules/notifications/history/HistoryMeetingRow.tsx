@@ -78,7 +78,7 @@ const HistoryMeetingRow = ({timelineEvent: timelineEventRef, isSelected, now, re
   return (
     <Link
       id={getNotificationRowElementId(id)}
-      to='/notifications/history'
+      to='/inbox/history'
       search={(prev) => ({...prev, ...getSelectionSearch({kind: 'meeting', id})})}
       replace={replace}
       aria-current={isSelected ? 'page' : undefined}

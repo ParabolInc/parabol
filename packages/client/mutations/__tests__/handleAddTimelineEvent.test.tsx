@@ -185,7 +185,7 @@ test.each([
 ])(
   'a standup ended on team t1 lands first in History, once, and on /me as before, with $about',
   ({search}) => {
-    window.history.replaceState(null, '', `/notifications/history${search}`)
+    window.history.replaceState(null, '', `/inbox/history${search}`)
     const environment = createEnvironment()
     endStandup(environment)
     expect(readMeTimelineEdges(environment)).toEqual([
@@ -220,7 +220,7 @@ test.each([
 ])(
   'a standup ended on team t1 lands in All and in t1, once, and never in t2, with $about',
   ({search}) => {
-    window.history.replaceState(null, '', `/notifications/history${search}`)
+    window.history.replaceState(null, '', `/inbox/history${search}`)
     const environment = createEnvironment()
     seedHistoryPage(environment, 't1')
     seedHistoryPage(environment, 't2')

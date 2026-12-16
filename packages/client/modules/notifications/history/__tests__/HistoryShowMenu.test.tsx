@@ -38,7 +38,7 @@ afterEach(async () => {
 const renderMenu = async (kind: HistoryShowKind, initialEntry: string) => {
   const scopeId = kind === 'team' ? 't1' : 'o1'
   const router = createTestRouter({
-    routes: {'/notifications/history': <HistoryShowMenu kind={kind} scopeId={scopeId} />},
+    routes: {'/inbox/history': <HistoryShowMenu kind={kind} scopeId={scopeId} />},
     initialEntry
   })
   const navigations: string[] = []
@@ -85,7 +85,7 @@ const getCheckedLabels = () =>
     .map(({textContent}) => textContent)
 const getTooltipText = () => document.querySelector('[role=tooltip]')?.textContent ?? null
 
-const TEAM_ENTRY = '/notifications/history?about=team&teamId=t1&meeting=e1'
+const TEAM_ENTRY = '/inbox/history?about=team&teamId=t1&meeting=e1'
 
 test('a team offers the five meeting kinds, a divider, then Notifications, all checked by default', async () => {
   await renderMenu('team', TEAM_ENTRY)
@@ -115,7 +115,7 @@ test('a team offers the five meeting kinds, a divider, then Notifications, all c
 })
 
 test('an organization offers Notifications, checked, and "Meetings from teams you’re on", unchecked', async () => {
-  await renderMenu('organization', '/notifications/history?about=organization&orgId=o1')
+  await renderMenu('organization', '/inbox/history?about=organization&orgId=o1')
   expect(getTrigger().textContent).toBe('Show: Notifications')
   await openMenu()
   expect(getItems().map(({textContent}) => textContent)).toEqual([
@@ -140,7 +140,7 @@ test('unchecking a kind writes show= and keeps the selected item', async () => {
   })
   expect(router.history.length).toBe(1)
   expect(navigations.at(-1)).toBe(
-    '/notifications/history?about=team&teamId=t1&meeting=e1&show=retrospective%2Caction%2CteamPrompt%2CteamHealth%2Cnotifications'
+    '/inbox/history?about=team&teamId=t1&meeting=e1&show=retrospective%2Caction%2CteamPrompt%2CteamHealth%2Cnotifications'
   )
   expect(getItems()).toHaveLength(6)
   expect(getItem('Sprint Poker').getAttribute('aria-checked')).toBe('false')
@@ -168,10 +168,7 @@ test('the last checked box is disabled and says why', async () => {
 })
 
 test('the last box can be reached from the keyboard, and Space on it changes nothing', async () => {
-  const {router} = await renderMenu(
-    'organization',
-    '/notifications/history?about=organization&orgId=o1'
-  )
+  const {router} = await renderMenu('organization', '/inbox/history?about=organization&orgId=o1')
   await openMenu()
   expect(document.activeElement).toBe(getItem('Notifications'))
   expect(getItem('Notifications').getAttribute('aria-disabled')).toBe('true')
@@ -209,7 +206,7 @@ const expectOneEscapeToClose = async (kind: HistoryShowKind, initialEntry: strin
 }
 
 test('one Escape closes the default Org menu from its locked item and puts focus back on the trigger', async () => {
-  await expectOneEscapeToClose('organization', '/notifications/history?about=organization&orgId=o1')
+  await expectOneEscapeToClose('organization', '/inbox/history?about=organization&orgId=o1')
 })
 
 test('one Escape closes a team menu down to one kind from its locked item, too', async () => {

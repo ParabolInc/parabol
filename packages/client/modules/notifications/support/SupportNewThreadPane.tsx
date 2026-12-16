@@ -38,7 +38,7 @@ const SupportNewThreadPane = ({startOrgs, viewerId, highestTier}: Props) => {
           const selectedThreadId = getSelectedSupportThreadId(router.state.location.searchStr)
           if (selectedThreadId !== NEW_SUPPORT_THREAD_ID) return
           navigate({
-            to: '/notifications',
+            to: '/inbox',
             search: (prev) => ({
               ...prev,
               ...getSelectionSearch({kind: 'supportThread', id: threadId})

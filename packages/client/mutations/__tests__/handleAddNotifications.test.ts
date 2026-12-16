@@ -248,7 +248,7 @@ describe('History', () => {
   test.each(historySearches)(
     'a removal from team t1 lands first in History, once, even when delivered twice, with $about',
     ({search}) => {
-      window.history.replaceState(null, '', `/notifications/history${search}`)
+      window.history.replaceState(null, '', `/inbox/history${search}`)
       const otherErrors = recordErrorsBesidesUnsentSubscriptionFields()
       const environment = createHistoryEnvironment()
       deliverNotification(environment, removalFromTeam1)
@@ -273,7 +273,7 @@ describe('History', () => {
   test.each(historySearches)(
     'a mention in a team t2 meeting lands first in History, with $about',
     ({search}) => {
-      window.history.replaceState(null, '', `/notifications/history${search}`)
+      window.history.replaceState(null, '', `/inbox/history${search}`)
       const otherErrors = recordErrorsBesidesUnsentSubscriptionFields()
       const environment = createHistoryEnvironment()
       deliverNotification(environment, mentionInTeam2Meeting)
@@ -302,7 +302,7 @@ describe('History', () => {
   test.each(historySearches)(
     'a removal from team t1 lands first in All and in t1, once, even when delivered twice, with $about',
     ({search}) => {
-      window.history.replaceState(null, '', `/notifications/history${search}`)
+      window.history.replaceState(null, '', `/inbox/history${search}`)
       const otherErrors = recordErrorsBesidesUnsentSubscriptionFields()
       const environment = createTeamHistoryEnvironment(['t1', 't2'])
       deliverNotification(environment, removalFromTeam1)
@@ -323,7 +323,7 @@ describe('History', () => {
   test.each(historySearches)(
     'a mention in a team t2 meeting lands in All and t2 through its meeting, never in t1, with $about',
     ({search}) => {
-      window.history.replaceState(null, '', `/notifications/history${search}`)
+      window.history.replaceState(null, '', `/inbox/history${search}`)
       const otherErrors = recordErrorsBesidesUnsentSubscriptionFields()
       const environment = createTeamHistoryEnvironment(['t1', 't2'])
       deliverNotification(environment, mentionInTeam2Meeting)
@@ -355,7 +355,7 @@ describe('History', () => {
   test.each(historySearches)(
     'a notification about no team lands in All only, with $about',
     ({search}) => {
-      window.history.replaceState(null, '', `/notifications/history${search}`)
+      window.history.replaceState(null, '', `/inbox/history${search}`)
       const otherErrors = recordErrorsBesidesUnsentSubscriptionFields()
       const environment = createTeamHistoryEnvironment(['t1', 't2'])
       deliverNotification(environment, promotionInOrg1)
