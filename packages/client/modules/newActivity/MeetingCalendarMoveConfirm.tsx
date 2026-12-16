@@ -3,6 +3,7 @@ import {useState} from 'react'
 import StyledError from '../../components/StyledError'
 import useUpdateMeetingSeriesMutation from '../../mutations/useUpdateMeetingSeriesMutation'
 import {Button} from '../../ui/Button/Button'
+import {formatSlot} from './meetingCalendarDays'
 import type {CalendarEvent} from './meetingCalendarEvents'
 import moveSeriesRule from './moveSeriesRule'
 import getSeriesCadence from './seriesCadence'
@@ -37,11 +38,11 @@ const MeetingCalendarMoveConfirm = ({event, start, onClose}: Props) => {
     <div className='flex w-80 flex-col gap-3 p-4'>
       <span className='font-semibold text-base'>Move {title}?</span>
       <p className='m-0 text-sm'>
-        <span className='font-semibold'>{getSeriesCadence(nextRule)}</span>, instead of{' '}
-        {lowerFirst(getSeriesCadence(series.recurrenceRule))}.
+        {formatSlot(event.start)} moves to{' '}
+        <span className='font-semibold'>{formatSlot(start)}</span>.
       </p>
       <p className='m-0 text-fg-secondary text-sm'>
-        Every meeting from now on moves,{' '}
+        From then on it’s {lowerFirst(getSeriesCadence(nextRule))},{' '}
         {series.isGrouped ? 'on every team it was scheduled for.' : `for everyone on ${teamName}.`}
       </p>
       {error && <StyledError>{error}</StyledError>}

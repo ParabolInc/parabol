@@ -1,4 +1,4 @@
-import {useNavigate} from '@tanstack/react-router'
+import {useLocation, useNavigate} from '@tanstack/react-router'
 import type {Dayjs} from 'dayjs'
 import {useState} from 'react'
 import type {MeetingTypeEnum} from '../../__generated__/ActivityDetailsQuery.graphql'
@@ -63,17 +63,27 @@ const isSamePicks = (picks: Picks, otherPicks: Picks | null) =>
   picks.teamIds.join() === otherPicks.teamIds.join()
 
 // What the popover of a meeting being placed can change, and what a click on an empty hour starts:
-// whatever was last picked here, else the first team on show and the meeting it last ran
+// whatever was last picked here or in New Activity, else the first team on show and the meeting it
+// last ran
 const useProposalPickers = (options: Options) => {
   const {teams, favoriteTemplates, preferredTeamId, hiddenTeamIds, proposal, pending} = options
   const {librarySearch, propose, startProposal} = options
   const navigate = useNavigate()
+  const libraryPicks = useLocation({select: ({state}) => state.calendarPicks})
   const [lastPicks, setLastPicks] = useState<Picks | null>(null)
   if (proposal && !isSamePicks(proposal, lastPicks)) {
     setLastPicks({type: proposal.type, templateId: proposal.templateId, teamIds: proposal.teamIds})
   }
   const getDefaultPicks = (): Picks | null => {
     if (lastPicks) return lastPicks
+    const libraryTeamId = libraryPicks?.teamId
+    if (libraryPicks && libraryTeamId && teams.some(({id}) => id === libraryTeamId)) {
+      return {
+        type: libraryPicks.type,
+        templateId: libraryPicks.templateId,
+        teamIds: [libraryTeamId]
+      }
+    }
     const shownTeams = teams.filter(({id}) => !hiddenTeamIds.has(id))
     const team = shownTeams.find(({id}) => id === preferredTeamId) ?? shownTeams[0] ?? teams[0]
     if (!team) return null

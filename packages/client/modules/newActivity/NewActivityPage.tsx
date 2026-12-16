@@ -56,22 +56,23 @@ const NewActivityPage = (props: Props) => {
   const location = useLocation()
   // Back from the calendar returns to the entry this page left, with what it showed; a calendar
   // link's own way back carries the type, template and team it was scheduling
-  const [returnedTo] = useState(() => location.state.newActivity ?? null)
+  const [returnSnapshot] = useState(() => location.state.newActivity ?? null)
   const [seed] = useState(() => parseLibrarySeed(location.searchStr))
   const [type, setType] = useState<MeetingTypeEnum>(
     () =>
-      returnedTo?.type ??
+      returnSnapshot?.type ??
       seed.type ??
       teams.find(({id}) => id === preferredTeamId)?.lastMeetingType ??
       'retrospective'
   )
   // a pick stays local until Start, so looking around never changes a team's template
   const [picks, setPicks] = useState<Partial<Record<MeetingTypeEnum, string>>>(
-    () => returnedTo?.picks ?? (seed.type && seed.templateId ? {[seed.type]: seed.templateId} : {})
+    () =>
+      returnSnapshot?.picks ?? (seed.type && seed.templateId ? {[seed.type]: seed.templateId} : {})
   )
   const [chosenTeamId, setChosenTeamId] = useState(
     () =>
-      [returnedTo?.teamId, seed.teamId].find((teamId) => teams.some(({id}) => id === teamId)) ??
+      [returnSnapshot?.teamId, seed.teamId].find((teamId) => teams.some(({id}) => id === teamId)) ??
       preferredTeamId
   )
   const [browseType, setBrowseType] = useState<MeetingTypeEnum | null>(null)
@@ -130,7 +131,8 @@ const NewActivityPage = (props: Props) => {
       resetScroll: false,
       state: (prev) => ({...prev, newActivity: snapshot})
     })
-    navigate({href, state: {fromNewActivity: true}})
+    const calendarPicks = {type, templateId: picks[type] ?? null, teamId: chosenTeamId ?? null}
+    navigate({href, state: {fromNewActivity: true, calendarPicks}})
   }
   const openSchedule = (proposal: CalendarProposal) =>
     openCalendar(`/calendar?${new URLSearchParams(toCalendarSearch(proposal))}`)
@@ -176,7 +178,7 @@ const NewActivityPage = (props: Props) => {
           editor={editor}
           browser={browser}
           isWide={isWide}
-          demoResumeFrom={returnedTo?.playback ?? null}
+          demoResumeFrom={returnSnapshot?.playback ?? null}
         />
       </div>
     </div>

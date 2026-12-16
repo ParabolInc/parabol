@@ -20,9 +20,10 @@ const useCalendarProposal = (
   // templates already loaded, so a template picked here doesn't wait on its own query
   knownTemplates: readonly ProposedTemplate[]
 ) => {
-  const {searchStr} = useLocation()
+  const {pathname, searchStr} = useLocation()
   const navigate = useNavigate()
-  const proposal = parseCalendarProposal(searchStr)
+  // while a navigation away is pending this reports the next page's URL, whose search isn't a proposal
+  const proposal = pathname === '/calendar' ? parseCalendarProposal(searchStr) : null
   const linkedTemplate =
     proposedTemplate !== undefined
       ? proposedTemplate

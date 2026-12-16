@@ -36,12 +36,14 @@ const useDemoPlayback = (phases: readonly DemoPhase[], options: PlaybackOptions)
     phaseKey: phase?.key,
     step: isReducedMotion ? lastStepOf(phase) : 0
   })
-  const resumed =
+  const resumedPlayback =
     resumeFrom?.restartKey === restartKey && resumeFrom.showKey === showKey ? resumeFrom : null
   const [position, setPosition] = useState<DemoPosition>(() =>
-    resumed ? {phaseKey: resumed.phaseKey, step: resumed.step} : startOf(phases[0])
+    resumedPlayback
+      ? {phaseKey: resumedPlayback.phaseKey, step: resumedPlayback.step}
+      : startOf(phases[0])
   )
-  const [isPlaying, setIsPlaying] = useState(() => resumed?.isPlaying ?? !isReducedMotion)
+  const [isPlaying, setIsPlaying] = useState(() => resumedPlayback?.isPlaying ?? !isReducedMotion)
   const [playedKeys, setPlayedKeys] = useState({restartKey, showKey})
   if (playedKeys.restartKey !== restartKey || playedKeys.showKey !== showKey) {
     const shownPhase =

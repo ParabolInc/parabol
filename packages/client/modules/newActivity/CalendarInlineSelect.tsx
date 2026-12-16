@@ -26,7 +26,7 @@ const CalendarInlineSelect = ({label, value, options, onChange, textClassName}: 
     <SelectTrigger asChild aria-label={label}>
       <button
         type='button'
-        className='-mx-1 inline-flex min-w-0 max-w-full cursor-pointer items-center gap-0.5 rounded-sm border-0 bg-transparent px-1 text-left text-inherit [font:inherit] hover:bg-surface-hover data-[state=open]:bg-surface-hover'
+        className='-mx-1 inline-flex min-w-0 max-w-full cursor-pointer items-center gap-0.5 rounded-sm border-0 bg-transparent px-1 text-left text-inherit outline-hidden [font:inherit] hover:bg-surface-hover focus-visible:bg-surface-hover data-[state=open]:bg-surface-hover'
       >
         <SelectValue asChild>
           <span className={cn('min-w-0 truncate', textClassName)}>

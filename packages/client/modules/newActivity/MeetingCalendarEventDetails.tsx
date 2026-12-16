@@ -40,8 +40,8 @@ const MeetingCalendarEventDetails = ({event, onEditSeries}: Props) => {
         <p className='m-0 flex items-start gap-2 rounded-md bg-surface-well px-3 py-2 text-fg-secondary text-sm'>
           <Lock className='mt-0.5 size-4 shrink-0' />
           {series.ownerName
-            ? `Only ${series.ownerName} or a billing leader of ${series.orgName} can change when this repeats.`
-            : `Only a billing leader of ${series.orgName} can change when this repeats.`}
+            ? `Only ${series.ownerName} or an admin or billing leader of ${series.orgName} can change when this repeats.`
+            : `Only an admin or billing leader of ${series.orgName} can change when this repeats.`}
         </p>
       )}
       {(meetingId || series?.canAdmin) && (

@@ -63,20 +63,21 @@ const MeetingCalendarDay = (props: Props) => {
       ))}
       {hours.map((hour) => {
         const quarters = QUARTER_MINUTES.map((minute) => day.hour(hour).minute(minute))
-        const firstOpen = quarters.find((quarter) => quarter.isAfter(now))
-        if (!firstOpen) return null
+        const firstOpenQuarter = quarters.find((quarter) => quarter.isAfter(now))
+        if (!firstOpenQuarter) return null
         return (
           <button
             key={`slot-${hour}`}
             type='button'
-            aria-label={`${isProposing ? 'Move it to' : 'Schedule a meeting at'} ${formatSlot(firstOpen)}`}
+            aria-label={`${isProposing ? 'Move it to' : 'Schedule a meeting at'} ${formatSlot(firstOpenQuarter)}`}
             onClick={(e) => {
               const isPointer = e.detail > 0
               if (isPointer && e.timeStamp - lastDismissalRef.current < DISMISSAL_CLICK_MS) return
               // a pointer picks the quarter hour under it; Enter picks the hour's first open one
               const {top, height} = e.currentTarget.getBoundingClientRect()
-              const pointed = quarters[Math.min(3, Math.floor(((e.clientY - top) / height) * 4))]
-              const start = isPointer ? pointed : firstOpen
+              const pointedQuarter =
+                quarters[Math.min(3, Math.floor(((e.clientY - top) / height) * 4))]
+              const start = isPointer ? pointedQuarter : firstOpenQuarter
               if (start?.isAfter(now)) onPickSlot(start)
             }}
             className='absolute inset-x-0 flex cursor-pointer flex-col border-0 bg-transparent p-0'

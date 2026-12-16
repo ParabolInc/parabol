@@ -49,8 +49,9 @@ const useSeriesDrag = (now: Dayjs) => {
       const target = findGridTime(moveEvent.clientX, moveEvent.clientY)
       if (!target) return
       const day = canMoveDay ? target.day : event.start.startOf('day')
-      const snapped = Math.round((target.minutes - grabMinutes) / SNAP_MINUTES) * SNAP_MINUTES
-      const minutes = Math.min(Math.max(snapped, 0), 24 * 60 - SNAP_MINUTES)
+      const snappedMinutes =
+        Math.round((target.minutes - grabMinutes) / SNAP_MINUTES) * SNAP_MINUTES
+      const minutes = Math.min(Math.max(snappedMinutes, 0), 24 * 60 - SNAP_MINUTES)
       latestStart = day.startOf('day').add(minutes, 'minute')
       setMove({event, start: latestStart, isDropped: false})
     }
@@ -67,9 +68,10 @@ const useSeriesDrag = (now: Dayjs) => {
       setTimeout(() => {
         isDragClickRef.current = false
       })
-      const dropped = latestStart
-      const isMoved = !!dropped && !dropped.isSame(event.start) && dropped.isAfter(now)
-      setMove(isMoved && dropped ? {event, start: dropped, isDropped: true} : null)
+      const droppedStart = latestStart
+      const isMoved =
+        !!droppedStart && !droppedStart.isSame(event.start) && droppedStart.isAfter(now)
+      setMove(isMoved && droppedStart ? {event, start: droppedStart, isDropped: true} : null)
     }
     const onKeyDown = (keyEvent: KeyboardEvent) => {
       if (keyEvent.key !== 'Escape') return
