@@ -35,6 +35,7 @@ import {useCurrentTeamIds} from './utils/useCurrentTeamIds'
 import {useDisposeDataloader} from './utils/useDisposeDataloader'
 import {useErrorLogging} from './utils/useErrorLogging'
 import {useNestedSchemaFallback} from './utils/useNestedSchemaFallback'
+import {useNonNegativePageSizes} from './utils/useNonNegativePageSizes'
 import {useRemoveDuplicateTransferEncoding} from './utils/useRemoveDuplicateTransferEncoding'
 import {useSchemaLink} from './utils/useSchemaLink'
 import {useSocketSubscriptions} from './utils/useSocketSubscriptions'
@@ -143,6 +144,7 @@ export const yoga = createYoga<ServerContext, UserContext>({
     useSocketSubscriptions,
     useCurrentTeamIds(),
     useArmor(),
+    useNonNegativePageSizes(),
     useAuditLogs({
       excludeArgs: {
         acceptTeamInvitation: ['invitationToken'],

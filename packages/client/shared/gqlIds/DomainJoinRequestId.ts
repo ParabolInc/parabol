@@ -12,8 +12,16 @@ const toGlobalId = (type: string, id: string | number) => {
  * Takes the "global ID" created by toGlobalID, and returns the type name and ID
  * used to create it.
  */
+const decodeBase64 = (encoded: string) => {
+  try {
+    return atob(encoded)
+  } catch {
+    return ''
+  }
+}
+
 const fromGlobalId = (globalId: string) => {
-  const unbasedGlobalId = atob(globalId)
+  const unbasedGlobalId = decodeBase64(globalId)
   const delimiterPos = unbasedGlobalId.indexOf(':')
   return {
     type: unbasedGlobalId.substring(0, delimiterPos),
