@@ -1,4 +1,4 @@
-import {type PointerEvent, useState} from 'react'
+import {type PointerEvent, type SyntheticEvent, useState} from 'react'
 import {cn} from '../../../../ui/cn'
 import type {SpectrumEnds} from './SpectrumEndWords'
 import type {SpectrumMarker} from './SpectrumMarker'
@@ -16,6 +16,9 @@ const TRACK_START_X = TRACK_POINTS[0]?.[0] ?? 0
 const TRACK_END_X = TRACK_POINTS[LAST_POINT_IDX]?.[0] ?? SCENE_WIDTH
 
 // the line runs left to right, so only how far across the pointer is says where the pin goes
+// on narrower screens the drawer swipes open and shut from mousedown and touchstart, so a pin drag keeps them to itself
+const keepFromDrawer = (e: SyntheticEvent) => e.stopPropagation()
+
 const toPosition = (e: PointerEvent<HTMLDivElement>) => {
   const rect = e.currentTarget.getBoundingClientRect()
   const sceneX = ((e.clientX - rect.left) / rect.width) * SCENE_WIDTH
@@ -56,6 +59,8 @@ const SpectrumPicture = ({picture, ends, markers, viewerId, onPick}: Props) => {
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
         onDragStart={(e) => e.preventDefault()}
+        onMouseDown={onPick ? keepFromDrawer : undefined}
+        onTouchStart={onPick ? keepFromDrawer : undefined}
         className={cn(
           'relative aspect-[18/5] w-full',
           onPick && 'cursor-pointer touch-none',
