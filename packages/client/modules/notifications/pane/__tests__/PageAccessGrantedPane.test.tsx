@@ -82,8 +82,8 @@ const renderPane = async (access: object, sharedPage: object = roadmapPage) => {
     page: {...sharedPage, access}
   } as unknown as PageAccessGrantedPane_notification$key
   const router = createTestRouter({
-    routes: {'/notifications': <PageAccessGrantedPane notification={notification} />},
-    initialEntry: '/notifications'
+    routes: {'/inbox': <PageAccessGrantedPane notification={notification} />},
+    initialEntry: '/inbox'
   })
   await act(async () => {
     root.render(<RouterProvider router={router} />)

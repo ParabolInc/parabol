@@ -81,7 +81,7 @@ const renderCard = async ({
   showsTitle
 }: RenderCardOptions = {}) => {
   const router = createTestRouter({
-    routes: {'/notifications': null, '/pages/$pageSlug': null},
+    routes: {'/inbox': null, '/pages/$pageSlug': null},
     rootComponent: () => (
       <>
         <PagePreviewCard
@@ -95,7 +95,7 @@ const renderCard = async ({
         <Outlet />
       </>
     ),
-    initialEntry: '/notifications',
+    initialEntry: '/inbox',
     loaders: {'/pages/$pageSlug': loadPage}
   })
   router.update({defaultPreload: 'intent', defaultPreloadDelay: 0})

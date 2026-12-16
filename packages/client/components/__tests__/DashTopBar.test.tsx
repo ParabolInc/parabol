@@ -81,7 +81,7 @@ const renderTopBar = async (
     <DashTopBar toggle={jest.fn()} isSidebarOpen queryRef={{} as unknown as DashTopBar_query$key} />
   )
   const router = createTestRouter({
-    routes: {'/meetings': topBar, '/me/tasks': topBar, '/notifications': topBar},
+    routes: {'/meetings': topBar, '/me/tasks': topBar, '/inbox': topBar},
     initialEntry
   })
   await act(async () => {
@@ -115,7 +115,7 @@ test('while the viewer loads, flagged people see no bell at all', async () => {
 
 test('a flagged person who follows the digest link lands on the Notifications page', async () => {
   const router = await renderTopBar(true, true, '/me/tasks?openNotifs=1&utm_medium=email')
-  expect(router.state.location.pathname).toBe('/notifications')
+  expect(router.state.location.pathname).toBe('/inbox')
   expect(router.state.location.searchStr).toBe('')
 })
 

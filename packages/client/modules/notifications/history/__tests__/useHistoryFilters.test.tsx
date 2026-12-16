@@ -38,7 +38,7 @@ afterEach(async () => {
 
 const renderProbe = async (initialEntry: string) => {
   const router = createTestRouter({
-    routes: {'/notifications/history': <HistoryFiltersProbe />},
+    routes: {'/inbox/history': <HistoryFiltersProbe />},
     initialEntry
   })
   await act(async () => {
@@ -55,19 +55,19 @@ const settle = (change: () => void) =>
   })
 
 test('reads the picked kind and id from the URL', async () => {
-  await renderProbe('/notifications/history?about=team&teamId=t1')
+  await renderProbe('/inbox/history?about=team&teamId=t1')
   expect(historyFilters.scope).toEqual({kind: 'team', id: 't1'})
 })
 
 test('with nothing in the URL the scope is everything', async () => {
-  await renderProbe('/notifications/history')
+  await renderProbe('/inbox/history')
   expect(historyFilters.scope).toEqual({kind: 'all'})
 })
 
 test('refining replaces the entry, keeps the notification and drops every other kind’s id', async () => {
-  const {router} = await renderProbe('/notifications/history?notification=n1&about=page&pageId=p1')
+  const {router} = await renderProbe('/inbox/history?notification=n1&about=page&pageId=p1')
   await settle(() => historyFilters.refineHistory({kind: 'team', id: 't1'}))
-  expect(router.state.location.pathname).toBe('/notifications/history')
+  expect(router.state.location.pathname).toBe('/inbox/history')
   expect(router.state.location.search).toEqual({
     notification: 'n1',
     about: 'team',
@@ -80,7 +80,7 @@ test('refining replaces the entry, keeps the notification and drops every other 
 })
 
 test('clearing the filters returns to everything and keeps the notification', async () => {
-  const {router} = await renderProbe('/notifications/history?notification=n1&about=team&teamId=t1')
+  const {router} = await renderProbe('/inbox/history?notification=n1&about=team&teamId=t1')
   await settle(() => historyFilters.clearHistoryFilters())
   expect(router.state.location.search).toEqual({notification: 'n1'})
   expect(router.history.length).toBe(1)
@@ -101,14 +101,14 @@ test.each([
 ] as const)(
   '$change reloads History, and keeps the open meeting and the notification',
   async ({entry, next}) => {
-    const {router} = await renderProbe(`/notifications/history?${entry}&meeting=e1&notification=n1`)
+    const {router} = await renderProbe(`/inbox/history?${entry}&meeting=e1&notification=n1`)
     await settle(() => historyFilters.refineHistory(next))
     expect(router.state.location.search).toMatchObject({meeting: 'e1', notification: 'n1'})
   }
 )
 
 test('clearing the filters from a picked team keeps an open meeting', async () => {
-  const {router} = await renderProbe('/notifications/history?about=team&teamId=t1&meeting=e1')
+  const {router} = await renderProbe('/inbox/history?about=team&teamId=t1&meeting=e1')
   await settle(() => historyFilters.clearHistoryFilters())
   expect(router.state.location.search).toEqual({meeting: 'e1'})
 })
@@ -122,14 +122,14 @@ test.each([
   },
   {change: 'clearing nothing', entry: 'meeting=e1', next: {kind: 'all'}}
 ] as const)('$change loads nothing new, so an open meeting stays', async ({entry, next}) => {
-  const {router} = await renderProbe(`/notifications/history?${entry}`)
+  const {router} = await renderProbe(`/inbox/history?${entry}`)
   await settle(() => historyFilters.refineHistory(next))
   expect(router.state.location.search).toMatchObject({meeting: 'e1'})
 })
 
 test('picking another team drops show; picking the same team keeps it', async () => {
   const {router} = await renderProbe(
-    '/notifications/history?about=team&teamId=t1&show=poker,retrospective&meeting=e1'
+    '/inbox/history?about=team&teamId=t1&show=poker,retrospective&meeting=e1'
   )
   await settle(() => historyFilters.refineHistory({kind: 'team', id: 't1'}))
   expect(router.state.location.search).toEqual({
@@ -151,15 +151,13 @@ test.each([
   },
   {change: 'a Page', next: {kind: 'page', id: 'p1'}, search: {about: 'page', pageId: 'p1'}}
 ] as const)('show goes when the team scope becomes $change', async ({next, search}) => {
-  const {router} = await renderProbe('/notifications/history?about=team&teamId=t1&show=poker')
+  const {router} = await renderProbe('/inbox/history?about=team&teamId=t1&show=poker')
   await settle(() => historyFilters.refineHistory(next))
   expect(router.state.location.search).toEqual(search)
 })
 
 test('an organization keeps its show when the same organization is picked again', async () => {
-  const {router} = await renderProbe(
-    '/notifications/history?about=organization&orgId=o1&show=meetings'
-  )
+  const {router} = await renderProbe('/inbox/history?about=organization&orgId=o1&show=meetings')
   await settle(() => historyFilters.refineHistory({kind: 'organization', id: 'o1'}))
   expect(router.state.location.search).toEqual({
     about: 'organization',
@@ -171,14 +169,14 @@ test('an organization keeps its show when the same organization is picked again'
 })
 
 test('a show with no scope in the URL goes with the next refinement', async () => {
-  const {router} = await renderProbe('/notifications/history?show=poker')
+  const {router} = await renderProbe('/inbox/history?show=poker')
   await settle(() => historyFilters.refineHistory({kind: 'team', id: 't1'}))
   expect(router.state.location.search).toEqual({about: 'team', teamId: 't1'})
 })
 
 test('clearing the filters drops show', async () => {
   const {router} = await renderProbe(
-    '/notifications/history?about=team&teamId=t1&show=poker&notification=n1'
+    '/inbox/history?about=team&teamId=t1&show=poker&notification=n1'
   )
   await settle(() => historyFilters.clearHistoryFilters())
   expect(router.state.location.search).toEqual({notification: 'n1'})

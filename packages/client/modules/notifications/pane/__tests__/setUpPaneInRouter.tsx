@@ -38,8 +38,8 @@ const setUpPaneInRouter = (frozenNow: number) => {
     destroyTestRouters()
     container.remove()
   })
-  const renderPaneInRouter = async (element: ReactNode, initialEntry = '/notifications') => {
-    const router = createTestRouter({routes: {'/notifications': element}, initialEntry})
+  const renderPaneInRouter = async (element: ReactNode, initialEntry = '/inbox') => {
+    const router = createTestRouter({routes: {'/inbox': element}, initialEntry})
     await act(async () => {
       root.render(<RouterProvider router={router} />)
       await sleep(10)

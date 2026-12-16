@@ -1,10 +1,10 @@
 import getContentGroup from '../getContentGroup'
 
 test.each([
-  ['/notifications'],
-  ['/notifications?notification=n1'],
-  ['/notifications/history'],
-  ['/notifications/history?meeting=e1'],
+  ['/inbox'],
+  ['/inbox?notification=n1'],
+  ['/inbox/history'],
+  ['/inbox/history?meeting=e1'],
   ['/me']
 ])('%s is reported as a Personal page', (pathname) => {
   expect(getContentGroup(pathname)).toBe('App | Personal')

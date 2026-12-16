@@ -19,7 +19,7 @@ const InboxFilterPanel = (props: Props) => {
   return (
     <div id={panelId} className='border-hairline border-b px-4 py-3'>
       <SearchQueryInput
-        label='Search Inbox'
+        label='Search the New tab'
         historyState={keepNotificationsArrival}
         inputRef={searchInputRef}
       />

@@ -76,7 +76,7 @@ const renderSidebar = async (
           viewerRef={{} as unknown as MobileDashSidebar_viewer$key}
         />
       ),
-      '/notifications': null,
+      '/inbox': null,
       '/me': null,
       '/me/security': null
     },
@@ -89,40 +89,41 @@ const renderSidebar = async (
   return Array.from(container.querySelectorAll('a'))
 }
 
-test('flagged people get Notifications after Activities, with the count the server sends', async () => {
+test('flagged people get Inbox after Activities, with the count the server sends', async () => {
   const links = await renderSidebar(true, jest.fn(), 7)
   expect(links.map((link) => getAccessibleText(link))).toEqual([
     'My Settings',
     'Organizations',
     'Sign Out',
     'Activities',
-    'Notifications 7 unread',
+    'Inbox 7 unread',
     'Tasks',
     'Reports',
     'Add a Team'
   ])
 })
 
-test('while the viewer loads, flagged people get Notifications without a count', async () => {
+test('while the viewer loads, flagged people get Inbox without a count', async () => {
   const links = await renderSidebar(true, jest.fn(), null)
   expect(links.map((link) => getAccessibleText(link))).toEqual([
     'My Settings',
     'Organizations',
     'Sign Out',
     'Activities',
-    'Notifications',
+    'Inbox',
     'Tasks',
     'Reports',
     'Add a Team'
   ])
 })
 
-test('picking Notifications closes the drawer', async () => {
+test('picking Inbox closes the drawer', async () => {
   const handleMenuClick = jest.fn()
   const links = await renderSidebar(true, handleMenuClick)
-  const notificationsLink = links.find((link) => getAccessibleText(link) === 'Notifications')!
+  const inboxLink = links.find((link) => getAccessibleText(link) === 'Inbox')!
+  expect(inboxLink.getAttribute('href')).toBe('/inbox')
   await act(async () => {
-    notificationsLink.click()
+    inboxLink.click()
   })
   expect(handleMenuClick).toHaveBeenCalledTimes(1)
 })

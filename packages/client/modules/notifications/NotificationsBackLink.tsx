@@ -6,8 +6,8 @@ import {ArrowBack} from '../../ui/icons'
 import getSelectionSearch from './getSelectionSearch'
 
 interface Props {
-  to: '/notifications' | '/notifications/history'
-  label: 'Notifications' | 'History'
+  to: '/inbox' | '/inbox/history'
+  label: 'Inbox' | 'History'
 }
 
 const NotificationsBackLink = ({to, label}: Props) => (

@@ -35,7 +35,7 @@ const renderAt = async (initialEntry: string) => {
     routes: {
       '/me/tasks': <OpenNotifsRedirect />,
       '/me/organizations/$orgId': <OpenNotifsRedirect />,
-      '/notifications': <div>Notifications page</div>
+      '/inbox': <div>Inbox page</div>
     },
     initialEntry
   })
@@ -46,12 +46,12 @@ const renderAt = async (initialEntry: string) => {
   return router
 }
 
-test('the digest link lands on the Notifications page, replacing the link in history', async () => {
+test('the digest link lands on the Inbox page, replacing the link in history', async () => {
   const router = await renderAt('/me/tasks?openNotifs=1&utm_source=notification%20email')
-  expect(router.state.location.pathname).toBe('/notifications')
+  expect(router.state.location.pathname).toBe('/inbox')
   expect(router.state.location.searchStr).toBe('')
   expect(router.history.length).toBe(1)
-  expect(container.textContent).toBe('Notifications page')
+  expect(container.textContent).toBe('Inbox page')
 })
 
 test('a link to Tasks without openNotifs stays on Tasks', async () => {

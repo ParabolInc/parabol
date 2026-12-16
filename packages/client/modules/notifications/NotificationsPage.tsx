@@ -51,14 +51,14 @@ const NotificationsPage = ({viewerRef, readAfter}: Props) => {
   })
   const paneRef = useRef<HTMLDivElement>(null)
   useInboxSelection({inbox, isWide, paneRef})
-  useDocumentTitle('Notifications | Parabol', 'Notifications')
+  useDocumentTitle('Inbox | Parabol', 'Inbox')
   const isCaughtUp = isWide && !hasUnread
   const isPickPromptShown = isWide && hasUnread && !isArrivalPending
   const isSupportThreadShown =
     selection.supportThreadId !== null && selection.selectedId === selection.supportThreadId
   return (
     <div className='flex h-full min-h-0'>
-      <h1 className='sr-only'>Notifications</h1>
+      <h1 className='sr-only'>Inbox</h1>
       <NotificationsInboxColumn
         inbox={inbox}
         selectedId={selectedRowId}
@@ -69,7 +69,7 @@ const NotificationsPage = ({viewerRef, readAfter}: Props) => {
         paneRef={paneRef}
         selectedId={selection.selectedId}
         isOpen={selection.selectedId !== null}
-        backLink={<NotificationsBackLink to='/notifications' label='Notifications' />}
+        backLink={<NotificationsBackLink to='/inbox' label='Inbox' />}
         hint={!isSupportThreadShown && <NotificationsHotkeyHint listName='notifications' />}
         emptyState={
           isCaughtUp ? (

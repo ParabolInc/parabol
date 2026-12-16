@@ -79,7 +79,7 @@ const renderRow = async ({
 }: RenderOptions = {}) => {
   const router = createTestRouter({
     routes: {
-      '/notifications/history': (
+      '/inbox/history': (
         <HistoryMeetingRow
           timelineEvent={timelineEvent as unknown as HistoryMeetingRow_timelineEvent$key}
           isSelected={isSelected}
@@ -88,7 +88,7 @@ const renderRow = async ({
         />
       )
     },
-    initialEntry: `/notifications/history${initialSearch}`
+    initialEntry: `/inbox/history${initialSearch}`
   })
   await act(async () => {
     root.render(<RouterProvider router={router} />)
@@ -144,12 +144,12 @@ test('another row is not marked current', async () => {
 
 test('the row links to its meeting in History, dropping a selected notification', async () => {
   const {router, row} = await renderRow({initialSearch: '?notification=n1'})
-  expect(row.getAttribute('href')).toBe('/notifications/history?meeting=event1')
+  expect(row.getAttribute('href')).toBe('/inbox/history?meeting=event1')
   expect(row.id).toBe('notification-row-event1')
   await act(async () => {
     row.click()
     await sleep(10)
   })
-  expect(router.state.location.pathname).toBe('/notifications/history')
+  expect(router.state.location.pathname).toBe('/inbox/history')
   expect(router.state.location.search).toEqual({meeting: 'event1'})
 })

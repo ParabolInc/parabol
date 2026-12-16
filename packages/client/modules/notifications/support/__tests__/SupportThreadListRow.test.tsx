@@ -86,8 +86,8 @@ const renderRow = async (
     />
   )
   const router = createTestRouter({
-    routes: {'/notifications/history': rowElement},
-    initialEntry: `/notifications/history${initialSearch}`
+    routes: {'/inbox/history': rowElement},
+    initialEntry: `/inbox/history${initialSearch}`
   })
   await act(async () => {
     root.render(<RouterProvider router={router} />)
@@ -182,6 +182,6 @@ test('selecting it writes supportThread in History and clears the other selectio
     row.click()
     await sleep(10)
   })
-  expect(router.state.location.pathname).toBe('/notifications/history')
+  expect(router.state.location.pathname).toBe('/inbox/history')
   expect(router.state.location.search).toEqual({supportThread: supportThreadId})
 })

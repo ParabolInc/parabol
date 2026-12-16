@@ -120,9 +120,9 @@ const setSupportChat = (isChatEnabled: boolean) => {
   isSupportOffered = isChatEnabled
 }
 
-const renderBar = async (initialEntry = '/notifications/history') => {
+const renderBar = async (initialEntry = '/inbox/history') => {
   const router = createTestRouter({
-    routes: {'/notifications/history': <BarWithUrlFilters />},
+    routes: {'/inbox/history': <BarWithUrlFilters />},
     initialEntry
   })
   const navigations: string[] = []
@@ -172,7 +172,7 @@ test('the bar is a bordered block with the pills at its top, All pressed with no
 })
 
 test('pressing Team opens the team picker from the pill, with focus on its first item', async () => {
-  const {router} = await renderBar('/notifications/history?notification=n1')
+  const {router} = await renderBar('/inbox/history?notification=n1')
   await settle(() => getPill('Team').click())
   expect(router.state.location.search).toEqual({notification: 'n1', about: 'team'})
   expect(getMenu()!.getAttribute('aria-label')).toBe('Teams')
@@ -220,7 +220,7 @@ test('with two organizations, Org opens a picker with both', async () => {
 
 test('a Page the options miss is named from a loaded row, and stays picked', async () => {
   loadedRows = [rowAboutOldPage]
-  const initialEntry = '/notifications/history?about=page&pageId=p9'
+  const initialEntry = '/inbox/history?about=page&pageId=p9'
   const {router, navigations} = await renderBar(initialEntry)
   expect(getPickerLabel()).toBe('Old plans')
   expect(navigations).toEqual([initialEntry])
@@ -228,16 +228,16 @@ test('a Page the options miss is named from a loaded row, and stays picked', asy
 })
 
 test('an id in neither the options nor the rows heals once to its kind, replacing the entry', async () => {
-  const initialEntry = '/notifications/history?notification=n1&about=page&pageId=p404'
+  const initialEntry = '/inbox/history?notification=n1&about=page&pageId=p404'
   const {router, navigations} = await renderBar(initialEntry)
-  expect(navigations).toEqual([initialEntry, '/notifications/history?notification=n1&about=page'])
+  expect(navigations).toEqual([initialEntry, '/inbox/history?notification=n1&about=page'])
   expect(router.state.location.search).toEqual({notification: 'n1', about: 'page'})
   expect(router.history.length).toBe(1)
   expect(getPickerLabel()).toBe('All Pages')
 })
 
 test('the heal hands Redirect a plain search object, keeping the notification and the meeting', async () => {
-  const initialEntry = '/notifications/history?notification=n1&meeting=e1&about=page&pageId=p404'
+  const initialEntry = '/inbox/history?notification=n1&meeting=e1&about=page&pageId=p404'
   const {router, navigations} = await renderBar(initialEntry)
   const redirectSearches = redirectMock.mock.calls.map(([{search}]) => search)
   expect(redirectSearches.length).toBeGreaterThan(0)
@@ -247,13 +247,13 @@ test('the heal hands Redirect a plain search object, keeping the notification an
   })
   expect(navigations).toEqual([
     initialEntry,
-    '/notifications/history?notification=n1&meeting=e1&about=page'
+    '/inbox/history?notification=n1&meeting=e1&about=page'
   ])
   expect(router.state.location.search).toEqual({notification: 'n1', meeting: 'e1', about: 'page'})
 })
 
 test('picking a team keeps an open meeting and an open notification', async () => {
-  const {router} = await renderBar('/notifications/history?about=team&meeting=e1&notification=n1')
+  const {router} = await renderBar('/inbox/history?about=team&meeting=e1&notification=n1')
   await settle(() => getPill('Team').click())
   await settle(() => getMenuItem('Zeta').click())
   expect(router.state.location.search).toEqual({
@@ -266,7 +266,7 @@ test('picking a team keeps an open meeting and an open notification', async () =
 
 test('an id the rows don’t know is not healed while those rows belong to another filter', async () => {
   isScopeLoaded = false
-  const initialEntry = '/notifications/history?about=page&pageId=p404'
+  const initialEntry = '/inbox/history?about=page&pageId=p404'
   const {router, navigations} = await renderBar(initialEntry)
   expect(navigations).toEqual([initialEntry])
   expect(router.state.location.search).toEqual({about: 'page', pageId: 'p404'})
@@ -320,7 +320,7 @@ test.each([
         kind: 'notification'
       }
     ]
-    await renderBar('/notifications/history?about=team&teamId=t9')
+    await renderBar('/inbox/history?about=team&teamId=t9')
     expect(getPickerLabel()).toBe('Delta')
     await settle(() => getPill('Team').click())
     expect(getGroupItemNames(group)).toContain('Delta')
@@ -350,7 +350,7 @@ test('typing in the Team picker searches nothing on the server and has no cap', 
 test('a Page from the URL that a search leaves out keeps its name and is not healed', async () => {
   scopeOptionsByKind = {...optionsWithTwoOrganizations, page: []}
   newestPageOptions = [{id: 'p1', name: 'Roadmap', detail: 'Platform', isLocked: false}]
-  const initialEntry = '/notifications/history?about=page&pageId=p1'
+  const initialEntry = '/inbox/history?about=page&pageId=p1'
   const {router, navigations} = await renderBar(initialEntry)
   expect(navigations).toEqual([initialEntry])
   expect(router.state.location.search).toEqual({about: 'page', pageId: 'p1'})
@@ -364,14 +364,14 @@ const getPillNames = () =>
 
 test('with support chat off the pills are unchanged, and a Support URL shows everything', async () => {
   setSupportChat(false)
-  await renderBar('/notifications/history?about=support')
+  await renderBar('/inbox/history?about=support')
   expect(getPillNames()).toEqual(['All', 'Org', 'Team', 'Page'])
   expect(getPill('All').getAttribute('aria-pressed')).toBe('true')
 })
 
 test('with support chat on, Support comes last, writes about=support and has no picker', async () => {
   setSupportChat(true)
-  const {router} = await renderBar('/notifications/history?about=team&teamId=t1&supportThread=s1')
+  const {router} = await renderBar('/inbox/history?about=team&teamId=t1&supportThread=s1')
   expect(getPillNames()).toEqual(['All', 'Org', 'Team', 'Page', 'Support'])
   await settle(() => getPill('Support').click())
   expect(router.state.location.search).toEqual({about: 'support', supportThread: 's1'})
@@ -385,7 +385,7 @@ test('with support chat on, Support comes last, writes about=support and has no 
 
 test('a Support URL keeps Support pressed on load, without a heal', async () => {
   setSupportChat(true)
-  const initialEntry = '/notifications/history?about=support'
+  const initialEntry = '/inbox/history?about=support'
   const {navigations} = await renderBar(initialEntry)
   expect(getPill('Support').getAttribute('aria-pressed')).toBe('true')
   expect(navigations).toEqual([initialEntry])
@@ -398,19 +398,19 @@ const getShowTrigger = () =>
   ) ?? null
 
 test.each([
-  {scope: 'All', entry: '/notifications/history', label: null},
-  {scope: 'Support', entry: '/notifications/history?about=support', label: null},
-  {scope: 'a Page', entry: '/notifications/history?about=page&pageId=p1', label: null},
-  {scope: 'an unpicked team', entry: '/notifications/history?about=team', label: null},
-  {scope: 'an unpicked org', entry: '/notifications/history?about=organization', label: null},
+  {scope: 'All', entry: '/inbox/history', label: null},
+  {scope: 'Support', entry: '/inbox/history?about=support', label: null},
+  {scope: 'a Page', entry: '/inbox/history?about=page&pageId=p1', label: null},
+  {scope: 'an unpicked team', entry: '/inbox/history?about=team', label: null},
+  {scope: 'an unpicked org', entry: '/inbox/history?about=organization', label: null},
   {
     scope: 'a team',
-    entry: '/notifications/history?about=team&teamId=t1',
+    entry: '/inbox/history?about=team&teamId=t1',
     label: 'Show: All activity'
   },
   {
     scope: 'an org',
-    entry: '/notifications/history?about=organization&orgId=o1',
+    entry: '/inbox/history?about=organization&orgId=o1',
     label: 'Show: Notifications'
   }
 ])(
@@ -433,7 +433,7 @@ test.each([
 )
 
 test('picking another scope resets the menu to that scope’s default', async () => {
-  const {router} = await renderBar('/notifications/history?about=team&teamId=t1&show=poker')
+  const {router} = await renderBar('/inbox/history?about=team&teamId=t1&show=poker')
   expect(getShowTrigger()!.textContent).toBe('Show: Poker')
   await settle(() => getPill('Team').click())
   await settle(() => getMenuItem('Zeta').click())
@@ -487,7 +487,7 @@ test('a one-org viewer on the Org pill gets the Show menu for that org, with no 
     show: 'notifications,meetings'
   })
   expect(navigations.at(-1)).toBe(
-    '/notifications/history?about=organization&orgId=o1&show=notifications%2Cmeetings'
+    '/inbox/history?about=organization&orgId=o1&show=notifications%2Cmeetings'
   )
   expect(getHistoryScopeVariables(router.state.location.search)).toEqual({
     scope: {orgIds: ['o1']},
@@ -501,7 +501,7 @@ test('a one-org viewer on the Org pill gets the Show menu for that org, with no 
 
 test('an orgId already in the URL stays when a one-org viewer goes back to the default, and nothing heals', async () => {
   scopeOptionsByKind = optionsWithOneOrganization
-  const initialEntry = '/notifications/history?about=organization&orgId=o1&show=meetings'
+  const initialEntry = '/inbox/history?about=organization&orgId=o1&show=meetings'
   const {router, navigations} = await renderBar(initialEntry)
   expect(getShowTrigger()!.textContent).toBe('Show: Meetings')
   await openShowMenu()
@@ -518,12 +518,12 @@ test('an orgId already in the URL stays when a one-org viewer goes back to the d
 
 test('a show param without the org id is not what loads, so the menu reads the default', async () => {
   scopeOptionsByKind = optionsWithOneOrganization
-  await renderBar('/notifications/history?about=organization&show=meetings')
+  await renderBar('/inbox/history?about=organization&show=meetings')
   expect(getShowTrigger()!.textContent).toBe('Show: Notifications')
 })
 
 test('a two-org viewer with no org picked sees the picker and no Show menu', async () => {
-  await renderBar('/notifications/history?about=organization')
+  await renderBar('/inbox/history?about=organization')
   expect(getPickerTrigger()).not.toBeNull()
   expect(getShowTrigger()).toBeNull()
 })

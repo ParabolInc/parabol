@@ -80,14 +80,14 @@ test('two quick Backs land on the earlier search and keep it', async () => {
 test('carries the history state it is given when it writes', async () => {
   const router = createTestRouter({
     routes: {
-      '/notifications': (
+      '/inbox': (
         <SearchQueryInput
           label='Search Inbox'
           historyState={() => ({prevCategory: 'search-test'})}
         />
       )
     },
-    initialEntry: '/notifications'
+    initialEntry: '/inbox'
   })
   await act(async () => {
     root.render(<RouterProvider router={router} />)
@@ -109,8 +109,8 @@ test('a search still waiting to be written stays off the page being opened', asy
     finishLoadingMeetings = resolve
   })
   const router = createTestRouter({
-    routes: {'/notifications': <SearchQueryInput label='Search Inbox' />, '/meetings': <div />},
-    initialEntry: '/notifications',
+    routes: {'/inbox': <SearchQueryInput label='Search Inbox' />, '/meetings': <div />},
+    initialEntry: '/inbox',
     loaders: {'/meetings': () => meetingsLoading}
   })
   await act(async () => {
@@ -178,8 +178,8 @@ test('a search typed while a thread opens on the same page is written once it op
 test('the input takes the ref it is given', async () => {
   const searchBoxRef = createRef<HTMLInputElement>()
   const router = createTestRouter({
-    routes: {'/notifications': <SearchQueryInput label='Search Inbox' inputRef={searchBoxRef} />},
-    initialEntry: '/notifications'
+    routes: {'/inbox': <SearchQueryInput label='Search Inbox' inputRef={searchBoxRef} />},
+    initialEntry: '/inbox'
   })
   await act(async () => {
     root.render(<RouterProvider router={router} />)
@@ -190,8 +190,8 @@ test('the input takes the ref it is given', async () => {
 
 test('the label is the input’s accessible name and its placeholder', async () => {
   const router = createTestRouter({
-    routes: {'/notifications': <SearchQueryInput label='Search Inbox' />},
-    initialEntry: '/notifications'
+    routes: {'/inbox': <SearchQueryInput label='Search Inbox' />},
+    initialEntry: '/inbox'
   })
   await act(async () => {
     root.render(<RouterProvider router={router} />)

@@ -86,8 +86,8 @@ const renderRow = async (
     />
   )
   const router = createTestRouter({
-    routes: {'/notifications': rowElement},
-    initialEntry: `/notifications${initialSearch}`
+    routes: {'/inbox': rowElement},
+    initialEntry: `/inbox${initialSearch}`
   })
   await act(async () => {
     root.render(<RouterProvider router={router} />)
@@ -214,6 +214,6 @@ test('selecting it writes supportThread in Inbox and clears the other selections
     row.click()
     await sleep(10)
   })
-  expect(router.state.location.pathname).toBe('/notifications')
+  expect(router.state.location.pathname).toBe('/inbox')
   expect(router.state.location.search).toEqual({q: 'trial', supportThread: supportThreadId})
 })

@@ -158,6 +158,6 @@ test('a changed show reloads the list, and a selection or the default does not',
 })
 
 test('reported under its own route', () => {
-  expect(matchReportedRoute('/notifications/history').route).toBe('/notifications/history')
-  expect(matchReportedRoute('/notifications').route).toBe('/notifications')
+  expect(matchReportedRoute('/inbox/history').route).toBe('/inbox/history')
+  expect(matchReportedRoute('/inbox').route).toBe('/inbox')
 })

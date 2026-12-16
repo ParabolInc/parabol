@@ -6,12 +6,12 @@ import getRefinedHistorySearch from './getRefinedHistorySearch'
 import parseHistoryScopeFilter from './parseHistoryScopeFilter'
 
 const useHistoryFilters = () => {
-  const searchStr = useNotificationsSearchStr('/notifications/history')
+  const searchStr = useNotificationsSearchStr('/inbox/history')
   const scope = useMemo(() => parseHistoryScopeFilter(searchStr), [searchStr])
   const navigate = useNavigate()
   const refineHistory = (nextScope: ScopeFilterValue) => {
     navigate({
-      to: '/notifications/history',
+      to: '/inbox/history',
       search: (prev) => getRefinedHistorySearch(prev, nextScope),
       replace: true
     })

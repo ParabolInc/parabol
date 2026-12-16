@@ -1,7 +1,7 @@
 import {useRouterState} from '@tanstack/react-router'
 import isNotificationsPageLocation from './isNotificationsPageLocation'
 
-const useNotificationsSearchStr = (pagePath = '/notifications') =>
+const useNotificationsSearchStr = (pagePath = '/inbox') =>
   useRouterState({
     select: ({location, resolvedLocation}) =>
       (isNotificationsPageLocation(location, pagePath) ? location : resolvedLocation)?.searchStr ??

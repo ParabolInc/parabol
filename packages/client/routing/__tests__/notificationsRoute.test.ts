@@ -97,6 +97,6 @@ test("searching or filtering doesn't reload the list", () => {
 })
 
 test('navigation to the page is reported under its own route', () => {
-  expect(matchReportedRoute('/notifications').route).toBe('/notifications')
+  expect(matchReportedRoute('/inbox').route).toBe('/inbox')
   expect(matchReportedRoute('/meetings').route).toBe('/meetings')
 })

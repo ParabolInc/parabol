@@ -25,7 +25,7 @@ const useHistoryHotkeys = (input: Input) => {
   const selectRow = (rowId: string, replace: boolean) => {
     const kind = rows.find(({id}) => id === rowId)?.kind ?? 'notification'
     navigate({
-      to: '/notifications/history',
+      to: '/inbox/history',
       search: (prev) => ({...prev, ...getSelectionSearch({kind, id: rowId})}),
       replace
     })

@@ -20,7 +20,7 @@ const NotificationsListFoot = ({startOrgs}: Props) => {
     <div className='flex shrink-0 gap-2 border-hairline border-t px-4 pt-3 pb-4'>
       <Button asChild variant='outline' size='md' className={cn(buttonClassName, 'min-w-0 flex-1')}>
         <Link
-          to='/notifications'
+          to='/inbox'
           search={getSelectionSearch({kind: 'supportThread', id: NEW_SUPPORT_THREAD_ID})}
         >
           <Send className='size-4' />

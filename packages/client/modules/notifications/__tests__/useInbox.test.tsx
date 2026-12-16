@@ -140,7 +140,7 @@ afterEach(async () => {
 })
 
 const readInbox = async (initialEntry: string) => {
-  const router = createTestRouter({routes: {'/notifications': <InboxProbe />}, initialEntry})
+  const router = createTestRouter({routes: {'/inbox': <InboxProbe />}, initialEntry})
   await act(async () => {
     root.render(<RouterProvider router={router} />)
     await sleep(10)
@@ -157,7 +157,7 @@ const showNotifications = async (notifications: InboxNotification[]) => {
 const getIds = (notifications: readonly InboxNotification[]) => notifications.map(({id}) => id)
 
 test('sections and rows come from the matching rows, and unread is over every row', async () => {
-  const inboxView = await readInbox('/notifications?q=lopez')
+  const inboxView = await readInbox('/inbox?q=lopez')
   expect(inboxView.filters).toEqual({query: 'lopez', scope: {kind: 'all'}})
   expect(inboxView.isFiltered).toBe(true)
   expect(inboxView.filteredByLabel).toBe('Filtered by “lopez”')
@@ -168,7 +168,7 @@ test('sections and rows come from the matching rows, and unread is over every ro
 })
 
 test('nothing in the URL is not filtered', async () => {
-  const inboxView = await readInbox('/notifications')
+  const inboxView = await readInbox('/inbox')
   expect(inboxView.filters).toEqual({query: '', scope: {kind: 'all'}})
   expect(inboxView.isFiltered).toBe(false)
   expect(inboxView.filteredByLabel).toBe('')
@@ -176,7 +176,7 @@ test('nothing in the URL is not filtered', async () => {
 })
 
 test('offers the loaded rows’ scopes, teams only while the viewer is on them', async () => {
-  const inboxView = await readInbox('/notifications')
+  const inboxView = await readInbox('/inbox')
   expect(inboxView.scopeOptionsByKind).toEqual({
     organization: [],
     team: [{id: 't1', name: 'C Team'}],
@@ -185,7 +185,7 @@ test('offers the loaded rows’ scopes, teams only while the viewer is on them',
 })
 
 test('a picked scope counts as filtered', async () => {
-  const inboxView = await readInbox('/notifications?about=team&teamId=t1')
+  const inboxView = await readInbox('/inbox?about=team&teamId=t1')
   expect(inboxView.filters).toEqual({query: '', scope: {kind: 'team', id: 't1'}})
   expect(inboxView.isFiltered).toBe(true)
   expect(inboxView.filteredByLabel).toBe('Filtered by Team: C Team')
@@ -193,7 +193,7 @@ test('a picked scope counts as filtered', async () => {
 })
 
 test('a picked team the viewer isn’t on reads as all teams', async () => {
-  const inboxView = await readInbox('/notifications?about=team&teamId=gone')
+  const inboxView = await readInbox('/inbox?about=team&teamId=gone')
   expect(inboxView.filters).toEqual({query: '', scope: {kind: 'team', id: null}})
   expect(inboxView.isFiltered).toBe(true)
   expect(inboxView.filteredByLabel).toBe('Filtered by Team')
@@ -201,7 +201,7 @@ test('a picked team the viewer isn’t on reads as all teams', async () => {
 })
 
 test('a render with the same search keeps the same filters, options and rows', async () => {
-  const firstView = await readInbox('/notifications?q=maya&about=team&teamId=gone')
+  const firstView = await readInbox('/inbox?q=maya&about=team&teamId=gone')
   expect(getIds(firstView.displayedNotifications)).toEqual(['n1'])
   await act(async () => rerenderProbe())
   const secondView = inboxViews.at(-1)!
@@ -213,7 +213,7 @@ test('a render with the same search keeps the same filters, options and rows', a
 
 test('a typed orgId with one organization reads as every organization', async () => {
   mockNotifications = [joinRequestNotification, acmeNotification]
-  const inboxView = await readInbox('/notifications?about=organization&orgId=o1')
+  const inboxView = await readInbox('/inbox?about=organization&orgId=o1')
   expect(inboxView.scopeOptionsByKind.organization).toEqual([{id: 'o1', name: 'Acme'}])
   expect(inboxView.filters).toEqual({query: '', scope: {kind: 'organization', id: null}})
   expect(inboxView.isFiltered).toBe(true)
@@ -223,7 +223,7 @@ test('a typed orgId with one organization reads as every organization', async ()
 
 test('a typed orgId with two organizations picks that organization', async () => {
   mockNotifications = [joinRequestNotification, acmeNotification, globexNotification]
-  const inboxView = await readInbox('/notifications?about=organization&orgId=o1')
+  const inboxView = await readInbox('/inbox?about=organization&orgId=o1')
   expect(inboxView.filters).toEqual({query: '', scope: {kind: 'organization', id: 'o1'}})
   expect(inboxView.filteredByLabel).toBe('Filtered by Organization: Acme')
   expect(getIds(inboxView.displayedNotifications)).toEqual(['n4'])
@@ -231,7 +231,7 @@ test('a typed orgId with two organizations picks that organization', async () =>
 
 test('a burst is one row in the list and in J/K order', async () => {
   mockNotifications = [...designResearchOpsRemovals, ...teamAndPageNotifications]
-  const inboxView = await readInbox('/notifications')
+  const inboxView = await readInbox('/inbox')
   expect(getIds(inboxView.displayedNotifications)).toEqual(['k1', 'n2', 'n3', 'n1'])
   expect(inboxView.displayedNotifications[0]!.burst!.notificationIds).toEqual(['k1', 'k2', 'k3'])
 })
@@ -239,7 +239,7 @@ test('a burst is one row in the list and in J/K order', async () => {
 test('a link to a burst member stands for its burst row', async () => {
   mockNotifications = [...designResearchOpsRemovals, ...teamAndPageNotifications]
   probeSelectedId = 'k2'
-  const inboxView = await readInbox('/notifications?notification=k2')
+  const inboxView = await readInbox('/inbox?notification=k2')
   expect(inboxView.selectedRowId).toBe('k1')
   expect(inboxView.selectedBurst!.notificationIds).toEqual(['k1', 'k2', 'k3'])
 })
@@ -247,27 +247,27 @@ test('a link to a burst member stands for its burst row', async () => {
 test('a link to a plain row stands for itself, with no burst', async () => {
   mockNotifications = [...designResearchOpsRemovals, ...teamAndPageNotifications]
   probeSelectedId = 'n2'
-  const inboxView = await readInbox('/notifications?notification=n2')
+  const inboxView = await readInbox('/inbox?notification=n2')
   expect(inboxView.selectedRowId).toBe('n2')
   expect(inboxView.selectedBurst).toBeNull()
 })
 
 test('searching a burst’s team finds the burst', async () => {
   mockNotifications = [...designResearchOpsRemovals, ...teamAndPageNotifications]
-  const inboxView = await readInbox('/notifications?q=research')
+  const inboxView = await readInbox('/inbox?q=research')
   expect(getIds(inboxView.displayedNotifications)).toEqual(['k1'])
 })
 
 test('searching a burst’s organization finds the burst, but not a lone removal', async () => {
   mockNotifications = [...designResearchOpsRemovals, makeRemoval('k9', -3600, 'Sales')]
-  const inboxView = await readInbox('/notifications?q=globex')
+  const inboxView = await readInbox('/inbox?q=globex')
   expect(getIds(inboxView.displayedNotifications)).toEqual(['k1'])
 })
 
 test('a removal that joins the open burst keeps the burst in Unread', async () => {
   mockNotifications = [makeRemoval('k1', 30, 'Design'), makeRemoval('k2', 28, 'Research')]
   probeSelectedId = 'k1'
-  await readInbox('/notifications?notification=k1')
+  await readInbox('/inbox?notification=k1')
   const readPair = [
     makeRemoval('k1', 30, 'Design', 'READ'),
     makeRemoval('k2', 28, 'Research', 'READ')
@@ -284,7 +284,7 @@ test('a removal that joins the open burst keeps the burst in Unread', async () =
 test('a removal that pushes the oldest out of the open burst keeps it held as its own row', async () => {
   mockNotifications = [makeRemoval('k1', 30, 'Design'), makeRemoval('k2', -25, 'Research')]
   probeSelectedId = 'k1'
-  const openedView = await readInbox('/notifications?notification=k1')
+  const openedView = await readInbox('/inbox?notification=k1')
   expect(openedView.selectedBurst!.notificationIds).toEqual(['k1', 'k2'])
   const readPair = [
     makeRemoval('k1', 30, 'Design', 'READ'),
@@ -323,13 +323,13 @@ describe('What’s new entries', () => {
   test('an unread entry counts as unread for the empty pane', async () => {
     mockNotifications = [acmeNotification, globexNotification]
     mockWhatsNewEntries = [unreadEntry]
-    const inboxView = await readInbox('/notifications')
+    const inboxView = await readInbox('/inbox')
     expect(inboxView.hasUnread).toBe(true)
   })
 
   test('Mark all read’s notifications never include an entry', async () => {
     mockWhatsNewEntries = [unreadEntry, readEntry]
-    const inboxView = await readInbox('/notifications')
+    const inboxView = await readInbox('/inbox')
     expect(getIds(inboxView.displayedNotifications)).toEqual(['n2', 'n3', 'n1'])
     expect(inboxView.rowIds).toEqual([
       'WhatsNew:unreadEntry',
@@ -351,7 +351,7 @@ describe('What’s new entries', () => {
 
   test('unreadWhatsNewEntryCount counts unread entries before filtering', async () => {
     mockWhatsNewEntries = [unreadEntry, secondUnreadEntry, readEntry]
-    const inboxView = await readInbox('/notifications?q=zebra')
+    const inboxView = await readInbox('/inbox?q=zebra')
     expect(inboxView.sections.whatsNew).toEqual([])
     expect(inboxView.unreadWhatsNewEntryCount).toBe(2)
   })
@@ -359,7 +359,7 @@ describe('What’s new entries', () => {
   test('a selected entry is the selected row', async () => {
     mockWhatsNewEntries = [unreadEntry]
     probeSelectedId = 'WhatsNew:unreadEntry'
-    const inboxView = await readInbox('/notifications?whatsNew=WhatsNew:unreadEntry')
+    const inboxView = await readInbox('/inbox?whatsNew=WhatsNew:unreadEntry')
     expect(inboxView.selectedRowId).toBe('WhatsNew:unreadEntry')
     expect(inboxView.selectedBurst).toBeNull()
   })
@@ -369,7 +369,7 @@ describe('What’s new entries', () => {
       createdAt: '2026-11-02T10:00:00'
     })
     mockWhatsNewEntries = [unreadEntry, readEntry, beforeWindowEntry]
-    const inboxView = await readInbox('/notifications')
+    const inboxView = await readInbox('/inbox')
     expect(inboxView.sections.readWhatsNew.map(({id}) => id)).toEqual(['WhatsNew:readEntry'])
     expect(inboxView.rowIds).not.toContain('WhatsNew:beforeWindowEntry')
   })
@@ -392,7 +392,7 @@ describe('support conversations', () => {
   test('J/K starts at Pinned, then What’s new, Unread and Read', async () => {
     mockSupportThreads = [acmeConversation, seenConversation]
     mockWhatsNewEntries = [unreadEntry]
-    const inboxView = await readInbox('/notifications')
+    const inboxView = await readInbox('/inbox')
     expect(inboxView.rowIds).toEqual([
       'supportThread:acme',
       'supportThread:seen',
@@ -409,7 +409,7 @@ describe('support conversations', () => {
   test('the Organization filter offers Acme when its only item is a conversation, and keeps it', async () => {
     mockNotifications = [globexNotification]
     mockSupportThreads = [acmeConversation]
-    const inboxView = await readInbox('/notifications?about=organization&orgId=o1')
+    const inboxView = await readInbox('/inbox?about=organization&orgId=o1')
     expect(inboxView.scopeOptionsByKind.organization).toEqual([
       {id: 'o1', name: 'Acme'},
       {id: 'o2', name: 'Globex'}
@@ -422,14 +422,14 @@ describe('support conversations', () => {
 
   test('a Team filter hides it', async () => {
     mockSupportThreads = [acmeConversation]
-    const inboxView = await readInbox('/notifications?about=team&teamId=t1')
+    const inboxView = await readInbox('/inbox?about=team&teamId=t1')
     expect(getPinnedIds(inboxView)).toEqual([])
     expect(inboxView.rowIds).toEqual(['n1'])
   })
 
   test('search finds a word from the last message', async () => {
     mockSupportThreads = [acmeConversation, seenConversation]
-    const inboxView = await readInbox('/notifications?q=extended')
+    const inboxView = await readInbox('/inbox?q=extended')
     expect(getPinnedIds(inboxView)).toEqual(['supportThread:acme'])
     expect(getIds(inboxView.displayedNotifications)).toEqual([])
   })
@@ -440,7 +440,7 @@ describe('support conversations', () => {
       acmeConversation,
       makeInboxSupportThread('supportThread:one', {unreadCount: 1})
     ]
-    const inboxView = await readInbox('/notifications?q=zebra')
+    const inboxView = await readInbox('/inbox?q=zebra')
     expect(inboxView.hasUnread).toBe(true)
     expect(inboxView.unreadSupportMessageCount).toBe(3)
   })
@@ -448,7 +448,7 @@ describe('support conversations', () => {
   test('a conversation opened while unread stays pinned for the visit once resolved and seen', async () => {
     mockSupportThreads = [makeInboxSupportThread('supportThread:opened', {unreadCount: 1})]
     probeSelectedId = 'supportThread:opened'
-    const openedView = await readInbox('/notifications?supportThread=supportThread:opened')
+    const openedView = await readInbox('/inbox?supportThread=supportThread:opened')
     expect(openedView.selectedRowId).toBe('supportThread:opened')
     mockSupportThreads = [makeInboxSupportThread('supportThread:opened', {isOpen: false})]
     probeSelectedId = null

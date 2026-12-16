@@ -57,7 +57,7 @@ const useSelectNewestUnreadOnArrival = ({isWide, notifications}: Input) => {
     const newestUnreadId = getNewestUnreadNotificationId(notifications)
     if (!newestUnreadId) return
     navigate({
-      to: '/notifications',
+      to: '/inbox',
       search: (prev) => ({
         ...prev,
         ...getSelectionSearch({kind: 'notification', id: newestUnreadId})

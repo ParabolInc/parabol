@@ -99,7 +99,7 @@ export const meetingsIdleRoute = createRoute({
 })
 export const notificationsRoute = createRoute({
   getParentRoute: () => dashboardLayoutRoute,
-  path: 'notifications',
+  path: 'inbox',
   loaderDeps: () => ({}),
   loader: async ({context: {atmosphere, queryRefs}}) => {
     const variables = {first: INBOX_FIRST, readAfter: getInboxReadAfter(new Date())}
@@ -128,7 +128,7 @@ export const notificationsRoute = createRoute({
 })
 export const notificationsHistoryRoute = createRoute({
   getParentRoute: () => dashboardLayoutRoute,
-  path: 'notifications/history',
+  path: 'inbox/history',
   loaderDeps: ({search}) => getHistoryScopeVariables(search),
   loader: async ({context: {atmosphere, queryRefs}, deps}) => {
     const variables = {

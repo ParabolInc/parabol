@@ -48,7 +48,7 @@ const NotificationsList = (props: Props) => {
       {shownCount === 0 &&
         (isFiltered ? (
           <NotificationsNoMatch
-            message='Nothing in Inbox matches'
+            message='Nothing in the New tab matches'
             clearLabel='Clear search and filters'
             onClear={onClearFilters}
           />

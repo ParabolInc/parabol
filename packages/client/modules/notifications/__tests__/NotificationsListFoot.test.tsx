@@ -41,8 +41,8 @@ const renderFoot = async (startOrgs: readonly SupportStartOrg[], isMailOn: boole
     })
   }
   const router = createTestRouter({
-    routes: {'/notifications': <NotificationsListFoot startOrgs={startOrgs} />},
-    initialEntry: '/notifications'
+    routes: {'/inbox': <NotificationsListFoot startOrgs={startOrgs} />},
+    initialEntry: '/inbox'
   })
   await act(async () => {
     root.render(<RouterProvider router={router} />)
@@ -75,9 +75,9 @@ test('Message Parabol shows, and Email us does not, before the deployment’s se
 
 test('Message Parabol links to the new conversation in Inbox', async () => {
   await renderFoot([acme], true)
-  const messageParabol = container.querySelector('a[href^="/notifications"]')!
+  const messageParabol = container.querySelector('a[href^="/inbox"]')!
   expect(messageParabol.textContent).toBe('Message Parabol')
-  expect(messageParabol.getAttribute('href')).toBe('/notifications?supportThread=new')
+  expect(messageParabol.getAttribute('href')).toBe('/inbox?supportThread=new')
 })
 
 test('Email us opens the person’s own mail client, addressed to the deployment’s address', async () => {

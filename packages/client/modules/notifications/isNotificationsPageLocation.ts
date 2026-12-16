@@ -3,7 +3,7 @@ import matchPath from '../../utils/matchPath'
 
 const isNotificationsPageLocation = (
   location: ParsedLocation | undefined,
-  pagePath = '/notifications'
+  pagePath = '/inbox'
 ): location is ParsedLocation =>
   !!location && !location.maskedLocation && !!matchPath(pagePath, location.pathname)
 

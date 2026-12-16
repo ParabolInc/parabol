@@ -87,8 +87,8 @@ const renderPane = async (
     createdAt: new Date(Date.now() - 2 * HOUR).toISOString()
   } as unknown as NotificationGenericPane_notification$key
   const router = createTestRouter({
-    routes: {'/notifications': <NotificationGenericPane notification={notification} {...slots} />},
-    initialEntry: '/notifications'
+    routes: {'/inbox': <NotificationGenericPane notification={notification} {...slots} />},
+    initialEntry: '/inbox'
   })
   await act(async () => {
     root.render(<RouterProvider router={router} />)

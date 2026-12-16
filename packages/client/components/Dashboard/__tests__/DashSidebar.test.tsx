@@ -89,10 +89,10 @@ const renderNavItemTexts = async (
     getAccessibleText(link)
   )
 
-test('flagged people get Notifications after Activities, with the count the server sends', async () => {
+test('flagged people get Inbox after Activities, with the count the server sends', async () => {
   expect(await renderNavItemTexts(true, 7)).toEqual([
     'Activities',
-    'Notifications 7 unread',
+    'Inbox 7 unread',
     'Search',
     'Tasks',
     'Reports',
@@ -100,10 +100,10 @@ test('flagged people get Notifications after Activities, with the count the serv
   ])
 })
 
-test('flagged people with nothing unread get Notifications without a count', async () => {
+test('flagged people with nothing unread get Inbox without a count', async () => {
   expect(await renderNavItemTexts(true, 0)).toEqual([
     'Activities',
-    'Notifications',
+    'Inbox',
     'Search',
     'Tasks',
     'Reports',
@@ -111,15 +111,21 @@ test('flagged people with nothing unread get Notifications without a count', asy
   ])
 })
 
-test('while the viewer loads, flagged people get Notifications without a count', async () => {
+test('while the viewer loads, flagged people get Inbox without a count', async () => {
   expect(await renderNavItemTexts(true, null)).toEqual([
     'Activities',
-    'Notifications',
+    'Inbox',
     'Search',
     'Tasks',
     'Reports',
     'Add a Team'
   ])
+})
+
+test('the Inbox item links to /inbox', async () => {
+  const links = await renderNavLinks(true)
+  const inboxLink = links.find((link) => getAccessibleText(link) === 'Inbox')!
+  expect(inboxLink.getAttribute('href')).toBe('/inbox')
 })
 
 test('unflagged people see today’s nav', async () => {

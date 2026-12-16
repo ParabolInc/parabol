@@ -17,7 +17,7 @@ const useInboxFilters = () => {
   const navigate = useNavigate()
   const refineInbox = (changes: InboxSearchChanges) => {
     navigate({
-      to: '/notifications',
+      to: '/inbox',
       search: (prev) => ({
         ...prev,
         ...('q' in changes && {q: changes.q}),

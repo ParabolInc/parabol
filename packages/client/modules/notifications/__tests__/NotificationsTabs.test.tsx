@@ -59,7 +59,7 @@ const renderTabs = async ({
   selectedTabRef,
   initialSearch = ''
 }: RenderOptions = {}) => {
-  const pagePath = selectedTab === 'inbox' ? '/notifications' : '/notifications/history'
+  const pagePath = selectedTab === 'inbox' ? '/inbox' : '/inbox/history'
   const makeTabsElement = (pageTab: 'inbox' | 'history') => (
     <NotificationsTabs
       selectedTab={pageTab}
@@ -69,8 +69,8 @@ const renderTabs = async ({
   )
   const router = createTestRouter({
     routes: {
-      '/notifications': makeTabsElement('inbox'),
-      '/notifications/history': makeTabsElement('history')
+      '/inbox': makeTabsElement('inbox'),
+      '/inbox/history': makeTabsElement('history')
     },
     initialEntry: `${pagePath}${initialSearch}`
   })
@@ -87,27 +87,27 @@ const renderTabs = async ({
   return {
     router,
     tablist: container.querySelector<HTMLElement>('[role="tablist"]')!,
-    inboxTab: getTabLabelled('Inbox'),
+    inboxTab: getTabLabelled('New'),
     historyTab: getTabLabelled('History')
   }
 }
 
-test('the tabs are a tablist named Notifications', async () => {
+test('the tabs are a tablist named Inbox', async () => {
   const {tablist} = await renderTabs()
-  expect(tablist.getAttribute('aria-label')).toBe('Notifications')
+  expect(tablist.getAttribute('aria-label')).toBe('Inbox')
 })
 
 test('both tabs are links to their pages', async () => {
   const {inboxTab, historyTab} = await renderTabs()
   expect(inboxTab.tagName).toBe('A')
   expect(historyTab.tagName).toBe('A')
-  expect(inboxTab.getAttribute('href')).toBe('/notifications')
-  expect(historyTab.getAttribute('href')).toBe('/notifications/history')
+  expect(inboxTab.getAttribute('href')).toBe('/inbox')
+  expect(historyTab.getAttribute('href')).toBe('/inbox/history')
   expect(inboxTab.id).toBe(INBOX_TAB_ID)
   expect(historyTab.id).toBe(HISTORY_TAB_ID)
 })
 
-test('with Inbox selected, only Inbox is selected, in the tab order and controls a panel', async () => {
+test('with New selected, only New is selected, in the tab order and controls a panel', async () => {
   const {inboxTab, historyTab} = await renderTabs({selectedTab: 'inbox'})
   expect(inboxTab.getAttribute('aria-selected')).toBe('true')
   expect(inboxTab.tabIndex).toBe(0)
@@ -167,22 +167,22 @@ test('the tab that switches pages asks the next page to focus its tab', async ()
   expect(router.state.location.state.notificationsTabFocus).toBe(true)
 })
 
-test('Inbox shows the unread count, and screen readers hear it as unread', async () => {
+test('New shows the unread count, and screen readers hear it as unread', async () => {
   const {inboxTab} = await renderTabs({unreadCount: 6})
-  expect(getVisibleText(inboxTab)).toBe('Inbox · 6')
-  expect(getAccessibleText(inboxTab)).toBe('Inbox 6 unread')
+  expect(getVisibleText(inboxTab)).toBe('New · 6')
+  expect(getAccessibleText(inboxTab)).toBe('New 6 unread')
 })
 
-test('Inbox shows 99+ above 99, and screen readers hear the full count', async () => {
+test('New shows 99+ above 99, and screen readers hear the full count', async () => {
   const {inboxTab} = await renderTabs({unreadCount: 522})
-  expect(getVisibleText(inboxTab)).toBe('Inbox · 99+')
-  expect(getAccessibleText(inboxTab)).toBe('Inbox 522 unread')
+  expect(getVisibleText(inboxTab)).toBe('New · 99+')
+  expect(getAccessibleText(inboxTab)).toBe('New 522 unread')
 })
 
-test('with nothing unread the label is just Inbox', async () => {
+test('with nothing unread the label is just New', async () => {
   const {inboxTab} = await renderTabs({unreadCount: 0})
-  expect(getVisibleText(inboxTab)).toBe('Inbox')
-  expect(getAccessibleText(inboxTab)).toBe('Inbox')
+  expect(getVisibleText(inboxTab)).toBe('New')
+  expect(getAccessibleText(inboxTab)).toBe('New')
   expect(inboxTab.querySelector('.sr-only')).toBeNull()
 })
 
@@ -196,7 +196,7 @@ test('History never shows a count, whichever tab is selected', async () => {
     unreadCount: 6
   })
   expect(selectedHistoryTab.textContent).toBe('History')
-  expect(getVisibleText(inboxTab)).toBe('Inbox · 6')
+  expect(getVisibleText(inboxTab)).toBe('New · 6')
 })
 
 test('ArrowRight and ArrowLeft move focus between the tabs', async () => {
@@ -221,7 +221,7 @@ test('Space on a focused tab opens it without scrolling the page', async () => {
     await sleep(10)
   })
   expect(spaceKeyDown.defaultPrevented).toBe(true)
-  expect(router.state.location.pathname).toBe('/notifications/history')
+  expect(router.state.location.pathname).toBe('/inbox/history')
   expect(router.state.location.state.notificationsTabFocus).toBe(true)
 })
 
@@ -240,41 +240,41 @@ test('Space on the selected tab stays put, adding no history entry', async () =>
   expect(router.history.length).toBe(historyLength)
 })
 
-test("History's link carries the Inbox's filters and drops its search and selection", async () => {
+test("History's link carries New's filters and drops its search and selection", async () => {
   const {router, historyTab} = await renderTabs({
     initialSearch: '?q=maya&notification=n1&about=team&teamId=t1'
   })
-  expect(historyTab.getAttribute('href')).toBe('/notifications/history?about=team&teamId=t1')
+  expect(historyTab.getAttribute('href')).toBe('/inbox/history?about=team&teamId=t1')
   await act(async () => {
     historyTab.click()
     await sleep(10)
   })
-  expect(router.state.location.pathname).toBe('/notifications/history')
+  expect(router.state.location.pathname).toBe('/inbox/history')
   expect(router.state.location.search).toEqual({about: 'team', teamId: 't1'})
 })
 
-test("Inbox's link carries History's filters and drops its selection", async () => {
+test("New's link carries History's filters and drops its selection", async () => {
   const {router, inboxTab} = await renderTabs({
     selectedTab: 'history',
     initialSearch: '?meeting=e1&about=page&pageId=p1'
   })
-  expect(inboxTab.getAttribute('href')).toBe('/notifications?about=page&pageId=p1')
+  expect(inboxTab.getAttribute('href')).toBe('/inbox?about=page&pageId=p1')
   await act(async () => {
     inboxTab.click()
     await sleep(10)
   })
-  expect(router.state.location.pathname).toBe('/notifications')
+  expect(router.state.location.pathname).toBe('/inbox')
   expect(router.state.location.search).toEqual({about: 'page', pageId: 'p1'})
 })
 
 test("with no filters, History's link carries nothing", async () => {
   const {historyTab} = await renderTabs({initialSearch: '?q=maya&notification=n1'})
-  expect(historyTab.getAttribute('href')).toBe('/notifications/history')
+  expect(historyTab.getAttribute('href')).toBe('/inbox/history')
 })
 
-test("with no filters, Inbox's link carries nothing", async () => {
+test("with no filters, New's link carries nothing", async () => {
   const {inboxTab} = await renderTabs({selectedTab: 'history', initialSearch: '?meeting=e1'})
-  expect(inboxTab.getAttribute('href')).toBe('/notifications')
+  expect(inboxTab.getAttribute('href')).toBe('/inbox')
 })
 
 test('both tabs show a focus outline inside the tab, so the page edge does not clip it', async () => {

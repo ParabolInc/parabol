@@ -17,7 +17,7 @@ const useHistorySelection = (
   isScopeLoaded: boolean,
   shownScope: ScopeFilterValue
 ) => {
-  const selectedItem = getSelectedHistoryItem(useNotificationsSearchStr('/notifications/history'))
+  const selectedItem = getSelectedHistoryItem(useNotificationsSearchStr('/inbox/history'))
   const {selectedRowId, selectedBurst} = getSelectedBurstRow(rows, selectedItem?.id ?? null)
   const paneRef = useRef<HTMLDivElement>(null)
   const rowIds = useMemo(() => rows.map(({id}) => id), [rows])
