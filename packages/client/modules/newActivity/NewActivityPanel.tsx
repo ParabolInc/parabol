@@ -8,13 +8,12 @@ import TeamPickerModal from '../../components/ActivityLibrary/TeamPickerModal'
 import StyledLink from '../../components/StyledLink'
 import sortByTier from '../../utils/sortByTier'
 import ActivityDemo from './ActivityDemo'
+import type {CalendarProposal} from './calendarProposal'
 import FEATURED_TEMPLATE_IDS from './featuredTemplateIds'
-import {getDefaultMeetingSlot} from './meetingCalendarDays'
 import {MEETING_TYPE_INFO} from './meetingTypeInfo'
 import NarrowActivityLayout from './NarrowActivityLayout'
 import NewActivitySettings from './NewActivitySettings'
 import NewActivityStartBar from './NewActivityStartBar'
-import type {PendingMeeting} from './pendingMeeting'
 import TeamHealthStartBar from './TeamHealthStartBar'
 import TemplateSection from './TemplateSection'
 import {
@@ -38,7 +37,7 @@ interface Props {
   onEditTemplate: (templateId: string) => void
   favoriteIds: readonly string[]
   // from xl, Schedule opens the calendar with the meeting in a slot
-  onOpenSchedule: (pending: PendingMeeting) => void
+  onOpenSchedule: (proposal: CalendarProposal) => void
   // each lies over the demo from xl, and replaces everything below it. The editor also hides the
   // template column, since nothing there applies while a template is edited
   editor: ReactNode
@@ -167,12 +166,10 @@ const NewActivityPanel = (props: Props) => {
     if (!runningTeam) return
     props.onOpenSchedule({
       type,
-      templateId: pickedTemplate?.id,
-      templateName: pickedTemplate?.name,
-      teamId: (type === 'teamHealth' ? healthTeamIds[0] : undefined) ?? runningTeam.id,
-      teamTemplateId: teamTemplateIdOf(runningTeam),
-      healthTeamIds,
-      start: getDefaultMeetingSlot()
+      templateId: pickedTemplate?.id ?? null,
+      teamIds: type === 'teamHealth' && healthTeamIds.length > 0 ? healthTeamIds : [runningTeam.id],
+      start: null,
+      repeat: null
     })
   }
   const onSchedule = props.isWide ? openSchedule : undefined

@@ -13,7 +13,9 @@ export interface CalendarEvent {
   teamName: string
   start: Dayjs
   end: Dayjs
-  isInProgress: boolean
+  meetingId: string | null
+  // an occurrence of a series, which its owner (or anyone, when it has none) can reschedule
+  series: {id: string; recurrenceRule: string; canEdit: boolean} | null
 }
 
 interface CalendarTeam {
@@ -25,6 +27,8 @@ interface CalendarTeam {
     readonly meetingType: MeetingTypeEnum
     readonly recurrenceRule: string
     readonly duration: number
+    readonly ownerUserId: string | null | undefined
+    readonly groupId: string | null | undefined
   }[]
   readonly activeMeetings: readonly {
     readonly id: string
@@ -48,13 +52,14 @@ const getOccurrences = (recurrenceRule: string, from: Dayjs, to: Dayjs) => {
     .map((date) => dayjs(dayjs.utc(date).format('YYYY-MM-DDTHH:mm:ss')))
 }
 
-// A series' past dates may never have run, so it shows from now on; a meeting in progress shows
-// where it started
+// A series' past dates may never have run, so it shows from now on. A meeting in progress runs from
+// its start until now, or until it's due to end when that's later
 export const getCalendarEvents = (
   teams: readonly CalendarTeam[],
   from: Dayjs,
   to: Dayjs,
-  now: Dayjs
+  now: Dayjs,
+  viewerId: string
 ): CalendarEvent[] =>
   teams.flatMap(({id: teamId, name: teamName, activeMeetingSeries, activeMeetings}) => [
     ...activeMeetingSeries.flatMap((series) =>
@@ -68,28 +73,36 @@ export const getCalendarEvents = (
         // a start payload adds a series with the dashboard's fields, so its duration lands with
         // the calendar's refetch
         end: start.add(Math.max(MIN_EVENT_MINUTES, series.duration || 0), 'minute'),
-        isInProgress: false
+        meetingId: null,
+        series: {
+          id: series.id,
+          recurrenceRule: series.recurrenceRule,
+          canEdit: (!series.ownerUserId || series.ownerUserId === viewerId) && !series.groupId
+        }
       }))
     ),
     ...activeMeetings
       .map((meeting) => {
-        const start = dayjs(meeting.createdAt)
-        const end = meeting.scheduledEndTime
-          ? dayjs(meeting.scheduledEndTime)
-          : start.add(1, 'hour')
+        const scheduledEnd = meeting.scheduledEndTime ? dayjs(meeting.scheduledEndTime) : null
         return {
           key: meeting.id,
           teamId,
           meetingType: meeting.meetingType,
           title: meeting.name,
           teamName,
-          start,
-          end,
-          isInProgress: true
+          start: dayjs(meeting.createdAt),
+          end: scheduledEnd?.isAfter(now) ? scheduledEnd : now,
+          meetingId: meeting.id,
+          series: null
         }
       })
       .filter(({start, end}) => end.isAfter(from) && start.isBefore(to))
   ])
+
+// A standup or Team Health check stays open for most of a day, and a meeting in progress has no set
+// end, so both sit in the all-day row
+export const isAllDayEvent = ({start, end, meetingId}: CalendarEvent) =>
+  meetingId !== null || end.diff(start, 'hour', true) >= 6
 
 // side-by-side lanes for one day's overlapping events
 export const packEventLanes = (events: readonly CalendarEvent[]) => {

@@ -1,34 +1,41 @@
 import type {Dayjs} from 'dayjs'
-import type {MeetingTypeEnum} from '../../__generated__/ActivityDetailsQuery.graphql'
+import {useContext} from 'react'
 import {cn} from '../../ui/cn'
-import MeetingCalendarEventBlock from './MeetingCalendarEventBlock'
-import {CALENDAR_HOUR_HEIGHT, formatSlot, PENDING_MEETING_MINUTES} from './meetingCalendarDays'
+import type {BusyTime} from './calendarBusyTime'
+import MeetingCalendarContext from './MeetingCalendarContext'
+import MeetingCalendarEventButton from './MeetingCalendarEventButton'
+import {CALENDAR_HOUR_HEIGHT, formatSlot} from './meetingCalendarDays'
 import {type CalendarEvent, packEventLanes} from './meetingCalendarEvents'
 import {MEETING_TYPE_INFO} from './meetingTypeInfo'
 
 interface Props {
   day: Dayjs
   events: readonly CalendarEvent[]
+  busyTimes: readonly BusyTime[]
   now: Dayjs
   startHour: number
   endHour: number
-  pending: {type: MeetingTypeEnum; start: Dayjs} | null
   onPickSlot: ((start: Dayjs) => void) | undefined
 }
 
-// a day's hours, with a button in each future hour while a meeting waits for its slot
 const MeetingCalendarDay = (props: Props) => {
-  const {day, events, now, startHour, endHour, pending, onPickSlot} = props
+  const {day, events, busyTimes, now, startHour, endHour, onPickSlot} = props
+  const {isProposing} = useContext(MeetingCalendarContext)
   const hours = Array.from({length: endHour - startHour}, (_, idx) => startHour + idx)
   const dayHeight = hours.length * CALENDAR_HOUR_HEIGHT
   const toTop = (time: Dayjs) =>
     (time.hour() + time.minute() / 60 - startHour) * CALENDAR_HOUR_HEIGHT
+  const toSpan = (start: Dayjs, end: Dayjs) => {
+    const top = Math.max(0, toTop(start))
+    const bottom = end.isSame(start, 'day') ? Math.min(dayHeight, toTop(end)) : dayHeight
+    return {top, height: Math.max(20, bottom - top - 2)}
+  }
   const {placed, laneCount} = packEventLanes(events)
   return (
     <div
       className={cn(
         'relative border-hairline border-l',
-        day.isBefore(now, 'day') && 'bg-surface-hover'
+        day.isSame(now, 'day') && 'bg-surface-hover'
       )}
       style={{height: dayHeight}}
     >
@@ -38,6 +45,15 @@ const MeetingCalendarDay = (props: Props) => {
           className='absolute inset-x-0 border-hairline border-t'
           style={{top: (hour - startHour) * CALENDAR_HOUR_HEIGHT}}
         />
+      ))}
+      {busyTimes.map(({key, title, start, end}) => (
+        <div
+          key={key}
+          className='pointer-events-none absolute inset-x-0.5 overflow-hidden rounded-md border border-hairline-strong bg-surface-well px-1.5 py-0.5 text-fg-secondary text-xs leading-4'
+          style={toSpan(start, end)}
+        >
+          {title}
+        </div>
       ))}
       {onPickSlot &&
         hours
@@ -53,42 +69,31 @@ const MeetingCalendarDay = (props: Props) => {
               style={{top: toTop(slot), height: CALENDAR_HOUR_HEIGHT}}
             />
           ))}
-      {placed.map(({event, lane}) => {
-        const top = Math.max(0, toTop(event.start))
-        const bottom = Math.min(dayHeight, toTop(event.end))
-        return (
-          <MeetingCalendarEventBlock
-            key={event.key}
-            event={event}
-            top={top}
-            height={Math.max(20, bottom - top - 2)}
-            lane={lane}
-            laneCount={laneCount}
-          />
-        )
-      })}
-      {pending && (
-        <div
+      {placed.map(({event, lane}) => (
+        <MeetingCalendarEventButton
+          key={event.key}
+          event={event}
           className={cn(
-            'pointer-events-none absolute inset-x-0.5 rounded-md border-2 border-current border-dashed bg-surface-card px-1.5 py-1 text-xs leading-4 shadow-[var(--shadow-card)]',
-            MEETING_TYPE_INFO[pending.type].ink
+            'absolute overflow-hidden rounded-md bg-surface-card px-1.5 py-1 text-xs leading-4',
+            MEETING_TYPE_INFO[event.meetingType].ink,
+            (event.end.isBefore(now) || isProposing) && 'opacity-60'
           )}
           style={{
-            top: toTop(pending.start),
-            height: (PENDING_MEETING_MINUTES / 60) * CALENDAR_HOUR_HEIGHT - 2
+            ...toSpan(event.start, event.end),
+            left: `calc(${(lane / laneCount) * 100}% + 2px)`,
+            width: `calc(${100 / laneCount}% - 4px)`
           }}
         >
-          <span className='block truncate font-semibold'>
-            {MEETING_TYPE_INFO[pending.type].name}
+          <span className={cn('absolute inset-0', MEETING_TYPE_INFO[event.meetingType].tint)} />
+          <span className='relative block truncate font-semibold'>{event.title}</span>
+          <span className='relative block truncate text-fg-secondary'>
+            {event.teamName} · {event.start.format('h:mm A')}
           </span>
-          <span className='block truncate text-fg-secondary'>
-            New · {pending.start.format('h:mm A')}
-          </span>
-        </div>
-      )}
+        </MeetingCalendarEventButton>
+      ))}
       {day.isSame(now, 'day') && now.hour() >= startHour && now.hour() < endHour && (
         <div
-          className='pointer-events-none absolute inset-x-0 h-0.5 bg-tomato-500'
+          className='pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-tomato-600'
           style={{top: toTop(now)}}
         />
       )}

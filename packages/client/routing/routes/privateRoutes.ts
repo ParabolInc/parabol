@@ -10,6 +10,9 @@ import activityLibraryQuery, {
 import createNewActivityQuery, {
   type CreateNewActivityQuery
 } from '../../__generated__/CreateNewActivityQuery.graphql'
+import meetingCalendarRouteQuery, {
+  type MeetingCalendarRouteQuery
+} from '../../__generated__/MeetingCalendarRouteQuery.graphql'
 import meetingSeriesAttendRedirectQuery, {
   type MeetingSeriesAttendRedirectQuery
 } from '../../__generated__/MeetingSeriesAttendRedirectQuery.graphql'
@@ -35,6 +38,7 @@ import type Atmosphere from '../../Atmosphere'
 import parseSupportInboxSearch, {
   SUPPORT_INBOX_PAGE_SIZE
 } from '../../modules/admin/support/parseSupportInboxSearch'
+import {parseCalendarProposal} from '../../modules/newActivity/calendarProposal'
 import getIsNewActivityEnabled from '../../modules/newActivity/getIsNewActivityEnabled'
 import {AuthTokenRole} from '../../types/constEnums'
 import {rootRoute} from './rootRoute'
@@ -101,7 +105,7 @@ export const privateLayoutRoute = createRoute({
     )
     if (!authObj && isPublicPage) return
     throw redirect({
-      href: `/?redirectTo=${encodeURIComponent(location.pathname)}`,
+      href: `/?redirectTo=${encodeURIComponent(location.pathname + location.searchStr)}`,
       replace: true,
       // an expired session is already ending with a message of its own
       state: {isSignInRequired: !authObj}
@@ -180,6 +184,29 @@ export const newActivityPageRoute = createRoute({
     () =>
       import(
         /* webpackChunkName: 'NewActivityRoute' */ '../../modules/newActivity/NewActivityRoute'
+      )
+  )
+})
+// The calendar draws at once from what the store holds and fills in as its query answers, so its
+// loader waits on nothing, not even the flag
+export const meetingCalendarRoute = createRoute({
+  getParentRoute: () => privateLayoutRoute,
+  path: 'calendar',
+  loaderDeps: ({search}) => ({search}),
+  loader: ({context: {queryRefs}, location}) => {
+    const templateId = parseCalendarProposal(location.searchStr)?.templateId
+    return {
+      queryRef: queryRefs.start<MeetingCalendarRouteQuery>(
+        meetingCalendarRouteQuery,
+        {templateId: templateId ?? '', hasTemplate: !!templateId},
+        {fetchPolicy: 'store-and-network'}
+      )
+    }
+  },
+  component: lazyRouteComponent(
+    () =>
+      import(
+        /* webpackChunkName: 'MeetingCalendarRoute' */ '../../modules/newActivity/MeetingCalendarRoute'
       )
   )
 })

@@ -1,0 +1,61 @@
+import * as Popover from '@radix-ui/react-popover'
+import {type CSSProperties, type ReactNode, useContext, useState} from 'react'
+import {cn} from '../../ui/cn'
+import MeetingCalendarContext from './MeetingCalendarContext'
+import MeetingCalendarEventDetails from './MeetingCalendarEventDetails'
+import type {CalendarEvent} from './meetingCalendarEvents'
+import {CALENDAR_POPOVER_CLASS} from './meetingCalendarLayout'
+import useCalendarPopoverSide from './useCalendarPopoverSide'
+
+interface Props {
+  event: CalendarEvent
+  className: string
+  style?: CSSProperties
+  children: ReactNode
+}
+
+const MeetingCalendarEventButton = ({event, className, style, children}: Props) => {
+  const {isProposing, onEditSeries} = useContext(MeetingCalendarContext)
+  const [isOpen, setIsOpen] = useState(false)
+  const side = useCalendarPopoverSide()
+  return (
+    <Popover.Root open={isOpen} onOpenChange={setIsOpen}>
+      <Popover.Trigger asChild>
+        <button
+          type='button'
+          aria-label={`${event.title}, ${event.teamName}`}
+          className={cn(
+            'cursor-pointer border-0 text-left',
+            className,
+            isProposing && 'pointer-events-none'
+          )}
+          style={style}
+        >
+          {children}
+        </button>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          side={side}
+          align='start'
+          sideOffset={8}
+          collisionPadding={16}
+          className={cn(
+            CALENDAR_POPOVER_CLASS,
+            'max-h-(--radix-popover-content-available-height) overflow-y-auto'
+          )}
+        >
+          <MeetingCalendarEventDetails
+            event={event}
+            onEditSeries={(seriesId) => {
+              setIsOpen(false)
+              onEditSeries(seriesId)
+            }}
+          />
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  )
+}
+
+export default MeetingCalendarEventButton

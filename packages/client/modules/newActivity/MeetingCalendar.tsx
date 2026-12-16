@@ -1,31 +1,23 @@
+import {useNavigate} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
 import dayjs from 'dayjs'
+import {useState} from 'react'
 import {useFragment} from 'react-relay'
+import type {MeetingTypeEnum} from '../../__generated__/ActivityDetailsQuery.graphql'
 import type {MeetingCalendar_viewer$key} from '../../__generated__/MeetingCalendar_viewer.graphql'
+import {EditMeetingSeriesModal} from '../../components/EditMeetingSeriesModal'
+import useLocalStorageState from '../../hooks/useLocalStorageState'
+import type {BusyTime} from './calendarBusyTime'
+import MeetingCalendarAside from './MeetingCalendarAside'
+import MeetingCalendarBusyRoot from './MeetingCalendarBusyRoot'
+import MeetingCalendarContext from './MeetingCalendarContext'
 import MeetingCalendarGrid from './MeetingCalendarGrid'
-import MeetingCalendarSeriesList from './MeetingCalendarSeriesList'
-import MeetingCalendarTeams from './MeetingCalendarTeams'
 import MeetingCalendarToolbar from './MeetingCalendarToolbar'
-import {formatCalendarRange, getCalendarDays} from './meetingCalendarDays'
+import {formatCalendarRange, getCalendarDays, getFortnightOffset} from './meetingCalendarDays'
 import {getCalendarEvents} from './meetingCalendarEvents'
 import PendingMeetingPanel from './PendingMeetingPanel'
-import type {PendingMeeting} from './pendingMeeting'
-
-export interface MeetingCalendarView {
-  fortnightOffset: number
-  onFortnightOffsetChange: (fortnightOffset: number) => void
-  hiddenTeamIds: ReadonlySet<string>
-  onToggleTeam: (teamId: string) => void
-}
-
-interface Props {
-  viewerRef: MeetingCalendar_viewer$key | null
-  view: MeetingCalendarView
-  pending: PendingMeeting | null
-  onPendingChange: (pending: PendingMeeting | null) => void
-  onScheduled: () => void
-  onClose: () => void
-}
+import {resolveProposalStart} from './resolvePendingMeeting'
+import useCalendarProposal from './useCalendarProposal'
 
 graphql`
   fragment MeetingCalendar_series on MeetingSeries {
@@ -34,25 +26,57 @@ graphql`
     meetingType
     recurrenceRule
     duration
+    ownerUserId
+    groupId
+    cancelledAt
   }
 `
 
-// Every meeting the viewer's teams have coming up, two working weeks at a time. It draws its
-// grid at once and fills in when the teams arrive
-const MeetingCalendar = (props: Props) => {
-  const {viewerRef, view, pending, onPendingChange, onScheduled, onClose} = props
+interface Props {
+  viewerRef: MeetingCalendar_viewer$key | null
+  proposedTemplate: {
+    readonly id: string
+    readonly name: string
+    readonly type: MeetingTypeEnum
+  } | null
+}
+
+const MeetingCalendar = ({viewerRef, proposedTemplate}: Props) => {
   const viewer = useFragment(
     graphql`
       fragment MeetingCalendar_viewer on User {
+        id
+        preferredTeamId
         teams {
           id
           name
-          organization {
-            id
-            name
+          retroSettings: meetingSettings(meetingType: retrospective) {
+            ... on RetrospectiveMeetingSettings {
+              selectedTemplate {
+                id
+                name
+              }
+            }
+          }
+          pokerSettings: meetingSettings(meetingType: poker) {
+            ... on PokerMeetingSettings {
+              selectedTemplate {
+                id
+                name
+              }
+            }
+          }
+          teamPromptSettings: meetingSettings(meetingType: teamPrompt) {
+            ... on TeamPromptMeetingSettings {
+              selectedTemplate {
+                id
+                name
+              }
+            }
           }
           activeMeetingSeries {
             ...MeetingCalendar_series @relay(mask: false)
+            ...EditMeetingSeriesModal_series
           }
           activeMeetings {
             id
@@ -61,58 +85,124 @@ const MeetingCalendar = (props: Props) => {
             createdAt
             scheduledEndTime
           }
+          viewerTeamMember {
+            integrations {
+              gcal {
+                auth {
+                  id
+                }
+              }
+            }
+          }
+          ...MeetingCalendarAside_teams
           ...PendingMeetingPanel_team
         }
       }
     `,
     viewerRef
   )
-  const {fortnightOffset, onFortnightOffsetChange, hiddenTeamIds, onToggleTeam} = view
-  const teams = viewer?.teams ?? []
+  const navigate = useNavigate()
   const now = dayjs()
+  const teams = viewer?.teams ?? []
+  const calendarProposal = useCalendarProposal(
+    teams,
+    viewer?.preferredTeamId,
+    proposedTemplate,
+    now
+  )
+  const {proposal, pending, propose, cancelProposal, librarySearch} = calendarProposal
+  const [fortnightOffset, setFortnightOffset] = useState(() =>
+    proposal ? getFortnightOffset(resolveProposalStart(proposal.start, now), now) : 0
+  )
+  const [hiddenTeamIds, setHiddenTeamIds] = useState<ReadonlySet<string>>(new Set())
+  const [editingSeriesId, setEditingSeriesId] = useState<string | null>(null)
+  const [isBusyShown, setIsBusyShown] = useLocalStorageState('meetingCalendarBusyShown', true)
   const days = getCalendarDays(fortnightOffset, now)
-  const visibleTeams = teams.filter(({id}) => !hiddenTeamIds.has(id))
-  const firstDay = days[0]?.startOf('day') ?? now
-  const lastDay = days[days.length - 1]?.endOf('day') ?? now
-  const events = getCalendarEvents(visibleTeams, firstDay, lastDay, now)
+  const firstDay = days[0]!.startOf('day')
+  const lastDay = days[days.length - 1]!.endOf('day')
+  // a cancelled series stays in the store until the next load, so it's left out here
+  const visibleTeams = teams
+    .filter(({id}) => !hiddenTeamIds.has(id))
+    .map((team) => ({
+      ...team,
+      activeMeetingSeries: team.activeMeetingSeries.filter(({cancelledAt}) => !cancelledAt)
+    }))
+  const events = getCalendarEvents(visibleTeams, firstDay, lastDay, now, viewer?.id ?? '')
   const pendingTeam = pending && teams.find(({id}) => id === pending.teamId)
+  const editingSeries = teams
+    .flatMap(({activeMeetingSeries}) => activeMeetingSeries)
+    .find(({id}) => id === editingSeriesId)
+  const proposalStart = pending?.start ?? proposal?.start
+  const renderGrid = (busyTimes: readonly BusyTime[]) => (
+    <MeetingCalendarGrid
+      days={days}
+      events={events}
+      busyTimes={busyTimes}
+      now={now}
+      maxAllDayLanes={2}
+      proposal={
+        proposal && proposalStart
+          ? {
+              type: proposal.type,
+              start: proposalStart,
+              onCancel: cancelProposal,
+              panel:
+                pending && pendingTeam ? (
+                  <PendingMeetingPanel
+                    pending={pending}
+                    teamRef={pendingTeam}
+                    onRepeatChange={(repeat) => propose({repeat})}
+                    onCancel={cancelProposal}
+                    onScheduled={cancelProposal}
+                  />
+                ) : (
+                  <p className='m-0 p-4 text-fg-secondary text-sm'>Finding your teams…</p>
+                )
+            }
+          : null
+      }
+      onPickSlot={proposal ? (start) => propose({start}) : undefined}
+    />
+  )
+  const busyTeam = teams.find(({viewerTeamMember}) => viewerTeamMember?.integrations.gcal?.auth)
   return (
-    <div className='flex h-dvh flex-col bg-surface-card text-fg-primary'>
-      <MeetingCalendarToolbar
-        range={formatCalendarRange(days)}
-        onBack={onClose}
-        onPrevious={() => onFortnightOffsetChange(fortnightOffset - 1)}
-        onNext={() => onFortnightOffsetChange(fortnightOffset + 1)}
-        onToday={fortnightOffset === 0 ? undefined : () => onFortnightOffsetChange(0)}
-      />
-      <div className='flex min-h-0 flex-1'>
-        <aside className='flex w-72 shrink-0 flex-col gap-6 overflow-y-auto border-hairline border-r p-4'>
-          {pending && pendingTeam && (
-            <PendingMeetingPanel
-              pending={pending}
-              teamRef={pendingTeam}
-              onCancel={() => onPendingChange(null)}
-              onScheduled={onScheduled}
-            />
-          )}
-          <MeetingCalendarTeams
-            teams={teams}
+    <MeetingCalendarContext.Provider
+      value={{isProposing: !!proposal, onEditSeries: setEditingSeriesId}}
+    >
+      <div className='flex h-dvh flex-col bg-surface-card text-fg-primary'>
+        <MeetingCalendarToolbar
+          range={formatCalendarRange(days)}
+          onBack={() => navigate({href: `/new-activity${librarySearch}`})}
+          onPrevious={() => setFortnightOffset(fortnightOffset - 1)}
+          onNext={() => setFortnightOffset(fortnightOffset + 1)}
+          onToday={fortnightOffset === 0 ? undefined : () => setFortnightOffset(0)}
+        />
+        <div className='flex min-h-0 flex-1'>
+          <MeetingCalendarAside
+            teamsRef={teams}
+            visibleTeams={visibleTeams}
             hiddenTeamIds={hiddenTeamIds}
-            onToggleTeam={onToggleTeam}
+            onHiddenTeamIdsChange={setHiddenTeamIds}
+            isBusyShown={isBusyShown}
+            onBusyShownChange={setIsBusyShown}
           />
-          <MeetingCalendarSeriesList teams={visibleTeams} />
-        </aside>
-        <main className='min-w-0 flex-1 overflow-auto'>
-          <MeetingCalendarGrid
-            days={days}
-            events={events}
-            now={now}
-            pending={pending}
-            onPickSlot={pending ? (start) => onPendingChange({...pending, start}) : undefined}
-          />
-        </main>
+          <main className='min-w-0 flex-1 overflow-auto'>
+            {busyTeam && isBusyShown ? (
+              <MeetingCalendarBusyRoot teamId={busyTeam.id} from={firstDay} to={lastDay}>
+                {renderGrid}
+              </MeetingCalendarBusyRoot>
+            ) : (
+              renderGrid([])
+            )}
+          </main>
+        </div>
+        <EditMeetingSeriesModal
+          isOpen={!!editingSeries}
+          onClose={() => setEditingSeriesId(null)}
+          seriesRef={editingSeries ?? null}
+        />
       </div>
-    </div>
+    </MeetingCalendarContext.Provider>
   )
 }
 

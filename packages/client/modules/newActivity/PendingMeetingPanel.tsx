@@ -22,13 +22,15 @@ import usePendingMeetingStart from './usePendingMeetingStart'
 interface Props {
   pending: PendingMeeting
   teamRef: PendingMeetingPanel_team$key
+  onRepeatChange: (repeat: MeetingRepeat) => void
   onCancel: () => void
   onScheduled: () => void
 }
 
 // Schedule sends what the schedule dialog sends: a series starts at its first date, and anything
 // else starts now with its invite set for the slot
-const PendingMeetingPanel = ({pending, teamRef, onCancel, onScheduled}: Props) => {
+const PendingMeetingPanel = (props: Props) => {
+  const {pending, teamRef, onRepeatChange, onCancel, onScheduled} = props
   const team = useFragment(
     graphql`
       fragment PendingMeetingPanel_team on Team {
@@ -57,10 +59,14 @@ const PendingMeetingPanel = ({pending, teamRef, onCancel, onScheduled}: Props) =
     `,
     teamRef
   )
-  const {type, templateName, teamId, start} = pending
+  const {type, templateName, teamId, start, notices} = pending
   const gcal = team.viewerTeamMember?.integrations.gcal
   const repeatOptions = getRepeatOptions(type, !!gcal?.cloudProvider)
-  const [repeat, setRepeat] = useState<MeetingRepeat>(repeatOptions[0] ?? 'none')
+  // the link's choice when this team can make it, otherwise the type's usual cadence
+  const repeat =
+    pending.repeat && repeatOptions.includes(pending.repeat)
+      ? pending.repeat
+      : (repeatOptions[0] ?? 'none')
   const [isInviting, setIsInviting] = useState(!!gcal?.auth)
   const {
     start: startMeeting,
@@ -75,13 +81,15 @@ const PendingMeetingPanel = ({pending, teamRef, onCancel, onScheduled}: Props) =
     startMeeting(templateName ?? MEETING_TYPE_INFO[type].placeholder, rrule, gcalInput)
   }
   return (
-    <section
-      aria-label={`Schedule a ${MEETING_TYPE_INFO[type].name}`}
-      className='flex flex-col gap-3 rounded-lg border border-hairline bg-surface-raised p-3'
-    >
-      <PendingMeetingSummary pending={pending} teamName={team.name} />
+    <div className='flex flex-col gap-3 p-4'>
+      <PendingMeetingSummary pending={pending} teamName={team.name} onClose={onCancel} />
+      {notices.map((notice) => (
+        <p key={notice} className='m-0 text-fg-secondary text-xs'>
+          {notice}
+        </p>
+      ))}
       {repeatOptions.length > 0 && (
-        <MeetingRepeatSelect options={repeatOptions} value={repeat} onChange={setRepeat} />
+        <MeetingRepeatSelect options={repeatOptions} value={repeat} onChange={onRepeatChange} />
       )}
       {gcal?.cloudProvider && (
         <PendingMeetingInvite
@@ -122,7 +130,7 @@ const PendingMeetingPanel = ({pending, teamRef, onCancel, onScheduled}: Props) =
           }
         />
       )}
-    </section>
+    </div>
   )
 }
 

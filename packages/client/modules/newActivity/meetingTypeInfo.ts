@@ -18,6 +18,8 @@ interface MeetingTypeInfo {
   // full class strings, so the Tailwind scanner sees them
   ink: string
   tint: string
+  // a fill that white text reads on (4.5:1 or better), for what the calendar is proposing
+  solid: string
   radio: string
 }
 
@@ -30,6 +32,7 @@ export const MEETING_TYPE_INFO: Record<MeetingTypeEnum, MeetingTypeInfo> = {
     placeholder: 'Retro',
     ink: 'text-grape-600 dark:text-grape-300',
     tint: 'bg-grape-500/15',
+    solid: 'bg-grape-600',
     radio: 'border-grape-600 dark:border-grape-300'
   },
   poker: {
@@ -40,6 +43,7 @@ export const MEETING_TYPE_INFO: Record<MeetingTypeEnum, MeetingTypeInfo> = {
     placeholder: 'Poker',
     ink: 'text-tomato-700 dark:text-tomato-300',
     tint: 'bg-tomato-500/15',
+    solid: 'bg-tomato-700',
     radio: 'border-tomato-700 dark:border-tomato-300'
   },
   teamPrompt: {
@@ -50,6 +54,7 @@ export const MEETING_TYPE_INFO: Record<MeetingTypeEnum, MeetingTypeInfo> = {
     placeholder: 'Standup',
     ink: 'text-aqua-700 dark:text-aqua-300',
     tint: 'bg-aqua-500/15',
+    solid: 'bg-aqua-700',
     radio: 'border-aqua-700 dark:border-aqua-300'
   },
   teamHealth: {
@@ -60,6 +65,7 @@ export const MEETING_TYPE_INFO: Record<MeetingTypeEnum, MeetingTypeInfo> = {
     placeholder: 'Team Health',
     ink: 'text-rose-700 dark:text-rose-300',
     tint: 'bg-rose-500/15',
+    solid: 'bg-rose-700',
     radio: 'border-rose-700 dark:border-rose-300'
   },
   action: {
@@ -70,6 +76,7 @@ export const MEETING_TYPE_INFO: Record<MeetingTypeEnum, MeetingTypeInfo> = {
     placeholder: 'Check-in',
     ink: 'text-jade-700 dark:text-jade-300',
     tint: 'bg-jade-500/15',
+    solid: 'bg-jade-700',
     radio: 'border-jade-700 dark:border-jade-300'
   }
 }

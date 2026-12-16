@@ -5,14 +5,17 @@ export const CALENDAR_END_HOUR = 18
 export const CALENDAR_HOUR_HEIGHT = 48
 export const PENDING_MEETING_MINUTES = 60
 
+const getMonday = (date: Dayjs) => date.startOf('day').subtract((date.day() + 6) % 7, 'day')
+
 // Monday to Friday of one week and the next, moved a fortnight at a time
 export const getCalendarDays = (fortnightOffset: number, now: Dayjs = dayjs()) => {
-  const monday = now
-    .startOf('day')
-    .subtract((now.day() + 6) % 7, 'day')
-    .add(fortnightOffset * 14, 'day')
+  const monday = getMonday(now).add(fortnightOffset * 14, 'day')
   return [0, 1, 2, 3, 4, 7, 8, 9, 10, 11].map((dayOffset) => monday.add(dayOffset, 'day'))
 }
+
+// rounding keeps a clock change from losing a day
+export const getFortnightOffset = (date: Dayjs, now: Dayjs = dayjs()) =>
+  Math.floor(Math.round(getMonday(date).diff(getMonday(now), 'day', true)) / 14)
 
 export const formatCalendarRange = (days: readonly Dayjs[]) => {
   const first = days[0]

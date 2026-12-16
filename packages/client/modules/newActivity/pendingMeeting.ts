@@ -14,6 +14,9 @@ export interface PendingMeeting {
   // Team Health starts for several teams of an organization at once
   healthTeamIds: readonly string[]
   start: Dayjs
+  // null until the link or the viewer picks one, so the type's usual cadence applies
+  repeat: MeetingRepeat | null
+  notices: readonly string[]
 }
 
 export type MeetingRepeat = 'none' | 'weekly' | 'biweekly' | 'fourWeeks' | 'weekdays'

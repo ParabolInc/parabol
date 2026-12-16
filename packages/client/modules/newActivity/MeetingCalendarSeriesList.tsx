@@ -1,9 +1,7 @@
-import {RRule} from 'rrule'
 import type {MeetingTypeEnum} from '../../__generated__/ActivityDetailsQuery.graphql'
-import {fromRRuleDateTime} from '../../shared/rruleUtil'
 import {cn} from '../../ui/cn'
-import {toHumanReadable} from '../../utils/humanReadableRecurrenceRule'
 import {MEETING_TYPE_INFO} from './meetingTypeInfo'
+import getSeriesCadence from './seriesCadence'
 
 interface Props {
   teams: readonly {
@@ -15,16 +13,6 @@ interface Props {
       readonly recurrenceRule: string
     }[]
   }[]
-}
-
-// the cadence text only knows weekly rules, which is all a schedule can make
-const getCadence = (recurrenceRule: string) => {
-  try {
-    const rrule = RRule.fromString(recurrenceRule)
-    return `${toHumanReadable(rrule)} at ${fromRRuleDateTime(rrule).local().format('h:mm A')}`
-  } catch {
-    return ''
-  }
 }
 
 const MeetingCalendarSeriesList = ({teams}: Props) => {
@@ -49,7 +37,7 @@ const MeetingCalendarSeriesList = ({teams}: Props) => {
               <span className='flex min-w-0 flex-col'>
                 <span className='truncate font-semibold text-sm'>{title}</span>
                 <span className='text-fg-secondary text-xs'>
-                  {[teamName, getCadence(recurrenceRule)].filter(Boolean).join(' · ')}
+                  {[teamName, getSeriesCadence(recurrenceRule)].filter(Boolean).join(' · ')}
                 </span>
               </span>
             </li>

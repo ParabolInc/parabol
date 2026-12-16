@@ -1,3 +1,4 @@
+import {useLocation, useNavigate} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
 import {useState} from 'react'
 import {useFragment} from 'react-relay'
@@ -7,11 +8,10 @@ import useBreakpoint from '../../hooks/useBreakpoint'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
 import {cn} from '../../ui/cn'
 import isTempId from '../../utils/relay/isTempId'
-import MeetingCalendarRoot from './MeetingCalendarRoot'
+import {type CalendarProposal, parseLibrarySeed, toCalendarSearch} from './calendarProposal'
 import MeetingTypeList from './MeetingTypeList'
 import NewActivityHeader from './NewActivityHeader'
 import NewActivityPanel from './NewActivityPanel'
-import type {PendingMeeting} from './pendingMeeting'
 import TemplateBrowser from './TemplateBrowser'
 import TemplateEditorRoot from './TemplateEditorRoot'
 
@@ -51,18 +51,25 @@ const NewActivityPage = (props: Props) => {
   // a media query rather than CSS, so the demo's timers don't run where it isn't shown
   const isWide = useBreakpoint(1280)
   const {preferredTeamId, favoriteTemplates, teams, availableTemplates} = viewer
+  const navigate = useNavigate()
+  // the calendar sends someone back with the type, template and team they were scheduling
+  const {searchStr} = useLocation()
+  const [seed] = useState(() => parseLibrarySeed(searchStr))
   const [type, setType] = useState<MeetingTypeEnum>(
-    () => teams.find(({id}) => id === preferredTeamId)?.lastMeetingType ?? 'retrospective'
+    () =>
+      seed.type ?? teams.find(({id}) => id === preferredTeamId)?.lastMeetingType ?? 'retrospective'
   )
   // a pick stays local until Start, so looking around never changes a team's template
-  const [picks, setPicks] = useState<Partial<Record<MeetingTypeEnum, string>>>({})
-  const [chosenTeamId, setChosenTeamId] = useState(preferredTeamId)
+  const [picks, setPicks] = useState<Partial<Record<MeetingTypeEnum, string>>>(() =>
+    seed.type && seed.templateId ? {[seed.type]: seed.templateId} : {}
+  )
+  const [chosenTeamId, setChosenTeamId] = useState(() =>
+    teams.some(({id}) => id === seed.teamId) ? seed.teamId : preferredTeamId
+  )
   const [browseType, setBrowseType] = useState<MeetingTypeEnum | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [isSearchFocused, setIsSearchFocused] = useState(false)
   const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null)
-  // null while the library shows; a pending meeting is one Schedule placed in a slot
-  const [calendar, setCalendar] = useState<{pending: PendingMeeting | null} | null>(null)
   // a template being created shows once the server confirms it, with every field the page reads
   const templates = availableTemplates.edges.map(({node}) => node).filter(({id}) => !isTempId(id))
   const searchableCount = templates.filter((template) => template.type !== 'action').length
@@ -107,15 +114,8 @@ const NewActivityPage = (props: Props) => {
     />
   )
 
-  if (calendar && isWide) {
-    return (
-      <MeetingCalendarRoot
-        pending={calendar.pending}
-        onPendingChange={(pending) => setCalendar({pending})}
-        onClose={() => setCalendar(null)}
-      />
-    )
-  }
+  const openSchedule = (proposal: CalendarProposal) =>
+    navigate({href: `/calendar?${new URLSearchParams(toCalendarSearch(proposal))}`})
   return (
     <div className='flex h-dvh flex-col bg-surface-card text-fg-primary'>
       <NewActivityHeader
@@ -132,7 +132,7 @@ const NewActivityPage = (props: Props) => {
         searchPlaceholder={searchPlaceholder}
         onBack={editingTemplateId ? closeEditor : undefined}
         onOpenCalendar={
-          isWide && !editingTemplateId ? () => setCalendar({pending: null}) : undefined
+          isWide && !editingTemplateId ? () => navigate({to: '/calendar'}) : undefined
         }
         className={cn(isTakeover && 'hidden md:flex')}
       />
@@ -156,7 +156,7 @@ const NewActivityPage = (props: Props) => {
           onBrowseAll={() => setBrowseType(type)}
           onEditTemplate={setEditingTemplateId}
           favoriteIds={favoriteTemplates.map(({id}) => id)}
-          onOpenSchedule={(pending) => setCalendar({pending})}
+          onOpenSchedule={openSchedule}
           editor={editor}
           browser={browser}
           isWide={isWide}
