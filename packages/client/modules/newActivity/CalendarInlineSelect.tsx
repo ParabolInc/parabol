@@ -16,7 +16,8 @@ interface Props {
   value: string
   options: readonly CalendarInlineOption[]
   onChange: (value: string) => void
-  // the button takes its font from what it sits in, so weight and size go on its text
+  // the button takes its font from what it sits in, so weight and size go on its text. Radix's
+  // value drops a className, so the text is a span of ours passed through asChild
   textClassName?: string
 }
 
@@ -27,8 +28,10 @@ const CalendarInlineSelect = ({label, value, options, onChange, textClassName}: 
         type='button'
         className='-mx-1 inline-flex min-w-0 max-w-full cursor-pointer items-center gap-0.5 rounded-sm border-0 bg-transparent px-1 text-left text-inherit [font:inherit] hover:bg-surface-hover data-[state=open]:bg-surface-hover'
       >
-        <SelectValue className={cn('min-w-0 truncate', textClassName)}>
-          {options.find((option) => option.value === value)?.label}
+        <SelectValue asChild>
+          <span className={cn('min-w-0 truncate', textClassName)}>
+            {options.find((option) => option.value === value)?.label}
+          </span>
         </SelectValue>
         <KeyboardArrowDown className='size-4 shrink-0 text-fg-secondary' />
       </button>

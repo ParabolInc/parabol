@@ -36,7 +36,7 @@ const PendingMeetingSummary = ({pending, pickers, onClose}: Props) => {
           }}
           textClassName='font-semibold text-base'
         />
-        <span className='flex min-w-0 max-w-full items-center gap-1.5 text-fg-secondary text-sm'>
+        <span className='flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 text-fg-secondary text-sm'>
           {templateId && (
             <CalendarInlineSelect
               label='Template'
@@ -49,7 +49,7 @@ const PendingMeetingSummary = ({pending, pickers, onClose}: Props) => {
               }
             />
           )}
-          {templateId && <span aria-hidden='true'>·</span>}
+          <span>for</span>
           {isSeveralTeams ? (
             <span>{healthTeamIds.length} teams</span>
           ) : (
