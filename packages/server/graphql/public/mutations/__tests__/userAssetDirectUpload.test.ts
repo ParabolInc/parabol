@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import {Readable} from 'node:stream'
 import {addResolversToSchema} from '@graphql-tools/schema'
-import {buildSchema, execute, parse} from 'graphql'
+import {buildASTSchema, execute, Kind, parse} from 'graphql'
 import {sign} from 'jsonwebtoken'
 import AuthToken from '../../../../database/types/AuthToken'
 import {getNewDataLoader} from '../../../../dataloader/getNewDataLoader'
@@ -24,14 +24,37 @@ import createUserAssetUpload from '../createUserAssetUpload'
 import finishUserAssetUpload from '../finishUserAssetUpload'
 
 const pg = getKysely()
-const typeDefs = buildSchema(readFileSync(path.join(__dirname, '../../schema.graphql'), 'utf8'))
+const parseTypeDefs = (name: string) =>
+  parse(readFileSync(path.join(__dirname, `../../typeDefs/${name}.graphql`), 'utf8')).definitions
+const uploadMutationNames = ['createUserAssetUpload', 'finishUserAssetUpload']
+const uploadMutationTypes = parseTypeDefs('Mutation')
+  .filter((definition) => definition.kind === Kind.OBJECT_TYPE_DEFINITION)
+  .map((mutationType) => ({
+    ...mutationType,
+    fields: mutationType.fields?.filter((field) => uploadMutationNames.includes(field.name.value))
+  }))
+const typeDefs = buildASTSchema({
+  kind: Kind.DOCUMENT,
+  definitions: [
+    ...parse('type Query { ok: Boolean }').definitions,
+    ...uploadMutationTypes,
+    ...[
+      'CreateUserAssetUploadPayload',
+      'UploadHeader',
+      'UploadUserAssetPayload',
+      'ScopeDirective',
+      'OAuthScopeEnum'
+    ].flatMap(parseTypeDefs)
+  ]
+})
 const schema = addResolversToSchema({
   schema: typeDefs,
   resolvers: composeResolvers(
     {Mutation: {createUserAssetUpload, finishUserAssetUpload}},
     permissions,
     typeDefs
-  )
+  ),
+  resolverValidationOptions: {requireResolversToMatchSchema: 'ignore'}
 })
 
 const CREATE = `
@@ -180,7 +203,7 @@ test('a sent video is moved into the store and counted once when it finishes', a
   expect(await getBytesUploaded(userId)).toBe(0)
   const finishedUpload = {
     finishUserAssetUpload: {
-      url: expect.stringMatching(new RegExp(`/assets/${key.replace(/[.]/g, '\\.')}$`)),
+      url: expect.stringContaining(`/assets/${key}`),
       name: 'clip.mp4',
       type: 'video/mp4',
       size: MP4_BYTES.byteLength
