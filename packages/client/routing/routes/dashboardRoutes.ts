@@ -156,20 +156,6 @@ export const notificationsHistoryRoute = createRoute({
       )
   )
 })
-export const notificationsRedirectRoute = createRoute({
-  getParentRoute: () => dashboardLayoutRoute,
-  path: 'notifications',
-  beforeLoad: () => {
-    throw redirect({to: '/inbox', search: true, replace: true})
-  }
-})
-export const notificationsHistoryRedirectRoute = createRoute({
-  getParentRoute: () => dashboardLayoutRoute,
-  path: 'notifications/history',
-  beforeLoad: () => {
-    throw redirect({to: '/inbox/history', search: true, replace: true})
-  }
-})
 // Outside the team route, whose query sends people without access to the team elsewhere
 export const requestToJoinTeamRoute = createRoute({
   getParentRoute: () => dashboardLayoutRoute,
