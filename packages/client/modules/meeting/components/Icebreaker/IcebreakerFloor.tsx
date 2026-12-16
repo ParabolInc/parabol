@@ -31,7 +31,7 @@ interface Props {
   isRoundRestarted: boolean
   checkInGreetingRef: NewMeetingCheckInGreeting_checkInGreeting$key
   speakerUserRef: NewMeetingCheckInGreeting_user$key
-  /** null until the speaker's turn has started, since nobody can react to it before then */
+  /** null until the speaker's turn has started, since nobody sees their answer before then */
   speakerStageRef: IcebreakerReactions_stage$key | null
   onOpenAnswer: () => void
 }
@@ -53,8 +53,19 @@ const IcebreakerFloor = (props: Props) => {
   if (!speakerTurn) return null
   const isViewerSpeaking = speakerTurn.userId === viewerId
   const facilitatorName = turns.find(({userId}) => userId === facilitatorUserId)?.preferredName
-  const reactions = speakerStageRef && (
-    <IcebreakerReactions meetingId={meetingId} stageRef={speakerStageRef} />
+  // reactions wait for something to react to: a written line, a picked picture or a placed pin
+  const hasAnswer =
+    kind === 'picture'
+      ? !!speakerTurn.gif
+      : kind === 'spectrum'
+        ? speakerTurn.spectrumPosition !== null
+        : !!speakerTurn.responseText
+  const reactions = speakerStageRef && hasAnswer && (
+    <IcebreakerReactions
+      meetingId={meetingId}
+      stageRef={speakerStageRef}
+      isViewerSpeaking={isViewerSpeaking}
+    />
   )
   const greeting = (
     <NewMeetingCheckInGreeting
@@ -64,7 +75,8 @@ const IcebreakerFloor = (props: Props) => {
     />
   )
   return (
-    <div className='m-auto flex w-full max-w-[44rem] flex-col items-center gap-5 px-4 pt-6 pb-28'>
+    // answers grow below the question, so a fixed top, not centering, keeps the speaker and question still
+    <div className='mx-auto flex w-full max-w-[44rem] flex-col items-center gap-5 px-4 pt-6 pb-28 md:pt-12'>
       <IcebreakerSpeakerHeader
         picture={speakerTurn.picture}
         preferredName={speakerTurn.preferredName}

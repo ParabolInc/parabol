@@ -14,6 +14,6 @@ export const isCheckInTurnStarted = (
 export const hasShareableAnswer = ({text, spectrumPosition, gifUrl}: CheckInResponse) =>
   !!text || spectrumPosition !== null || !!gifUrl
 
-// a reaction to an answer given out loud makes a row with no answer in it
+// an answer cleared after it got reactions leaves a row with only those reactions in it
 export const hasAnswer = (response: CheckInResponse) =>
   hasShareableAnswer(response) || !!response.notes

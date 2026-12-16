@@ -16,7 +16,7 @@ const IcebreakerAnswerCard = ({children, reactions, className}: Props) => (
     )}
   >
     {children}
-    {reactions && <div className='border-hairline border-t pt-2'>{reactions}</div>}
+    {reactions}
   </div>
 )
 

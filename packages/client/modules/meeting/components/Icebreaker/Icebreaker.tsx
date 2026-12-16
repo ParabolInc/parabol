@@ -98,10 +98,16 @@ const Icebreaker = ({meetingRef}: Props) => {
   const speakerStage = stages?.[speakerIdx]
   const {checkInQuestion, checkInGreeting, clearedTurnCount, checkInCard} = checkInPhase ?? {}
   const kind = checkInCard?.kind ?? 'question'
+  const viewerResponse = stages?.find(({teamMember}) => teamMember.user.id === viewerId)?.response
   const hasViewerTurn = !!stages?.some(({teamMember}) => teamMember.user.id === viewerId)
-  // pictures and spectrums take a moment to get ready, so a wide screen opens Your answer for each new one
+  // a picture is only picked in Your answer, so each new one opens it at any width;
+  // a pin also moves on the stage, so only a wide screen opens it for a spectrum
   useEffect(() => {
-    if (isDesktop && hasViewerTurn && kind !== 'question') openAnswer()
+    if (!hasViewerTurn) return
+    const isPictureToPick = kind === 'picture' && !viewerResponse?.gif
+    const isPinToPlace =
+      kind === 'spectrum' && isDesktop && viewerResponse?.spectrumPosition == null
+    if (isPictureToPick || isPinToPlace) openAnswer()
   }, [checkInQuestion])
   if (!stages || !speakerStage || !checkInGreeting || checkInQuestion === undefined) return null
   const turns = toCheckInTurns(stages)

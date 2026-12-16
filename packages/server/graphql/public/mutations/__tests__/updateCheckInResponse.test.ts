@@ -145,7 +145,7 @@ describe('who sees an Icebreaker answer', () => {
     expect(await resolveStageAnswer(stageSource(marcusStage), {}, ctx, info)).toBeNull()
   })
 
-  it('shows reactions to an answer given out loud, but never as an answer', async () => {
+  it('keeps reactions to an answer that was cleared, but never as an answer', async () => {
     const reactions = answer('priya', 'round2', {
       reactjis: [
         {id: 'tada', userId: 'ana'},

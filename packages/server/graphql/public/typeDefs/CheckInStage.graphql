@@ -133,7 +133,7 @@ type CheckInStage implements NewMeetingStage & NewMeetingTeamMemberStage & React
   hasResponse: Boolean!
 
   """
-  Reactions to this person's turn for the current question, whether they answered out loud or shared an answer
+  Reactions to this person's answer for the current question, from everyone but them
   """
   reactjis: [Reactji!]!
 }

@@ -70,6 +70,21 @@ const addReactjiToReactable: MutationResolvers['addReactjiToReactable'] = async 
     throw new GraphQLError('invalid emoji', {extensions: {code: 'BAD_USER_INPUT'}})
   }
 
+  // a turn takes reactions once it has an answer to react to, and never from its author
+  if (reactableType === 'CHECK_IN_STAGE' && !isRemove) {
+    const turn = await loadCheckInTurn(meetingId, reactableId, dataLoader)
+    if (turn?.authorId === viewerId) {
+      throw new GraphQLError('You can’t react to your own answer', {
+        extensions: {code: 'FORBIDDEN'}
+      })
+    }
+    if (!turn?.isAnswered) {
+      throw new GraphQLError('There’s no answer to react to yet', {
+        extensions: {code: 'CONFLICT'}
+      })
+    }
+  }
+
   if (!isRemove) {
     const groupedReactjis = getGroupedReactjis(reactjis, viewerId, reactableId)
     const nextReactjiId = `${reactableId}:${reactji}`
@@ -81,29 +96,19 @@ const addReactjiToReactable: MutationResolvers['addReactjiToReactable'] = async 
 
   // RESOLUTION
   const reactjiValue = sql`(${reactji},${viewerId})::"Reactji"`
-  // a turn answered out loud has no answer row yet, so its first reaction makes one
   const updateCheckInTurn = async () => {
     const turn = await loadCheckInTurn(meetingId, reactableId, dataLoader)
     if (!turn) return
-    const {roundId, authorId} = turn
-    if (isRemove) {
-      await pg
-        .updateTable('CheckInResponse')
-        .set({reactjis: sql`array_remove("reactjis", ${reactjiValue})`})
-        .where('meetingId', '=', meetingId)
-        .where('roundId', '=', roundId)
-        .where('userId', '=', authorId)
-        .execute()
-      return
-    }
     await pg
-      .insertInto('CheckInResponse')
-      .values({meetingId, roundId, userId: authorId, reactjis: sql`ARRAY[${reactjiValue}]`})
-      .onConflict((oc) =>
-        oc.columns(['meetingId', 'roundId', 'userId']).doUpdateSet({
-          reactjis: sql`arr_append_uniq("CheckInResponse"."reactjis", ${reactjiValue})`
-        })
-      )
+      .updateTable('CheckInResponse')
+      .set({
+        reactjis: isRemove
+          ? sql`array_remove("reactjis", ${reactjiValue})`
+          : sql`arr_append_uniq("reactjis", ${reactjiValue})`
+      })
+      .where('meetingId', '=', meetingId)
+      .where('roundId', '=', turn.roundId)
+      .where('userId', '=', turn.authorId)
       .execute()
   }
 

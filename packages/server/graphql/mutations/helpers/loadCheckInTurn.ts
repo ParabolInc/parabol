@@ -1,7 +1,11 @@
 import TeamMemberId from 'parabol-client/shared/gqlIds/TeamMemberId'
 import type {DataLoaderInstance} from '../../../dataloader/RootDataLoader'
 import type {CheckInPhase, NewMeetingPhase} from '../../../postgres/types/NewMeetingPhase'
-import {getCheckInRoundId, isCheckInTurnStarted} from '../../../utils/checkInRound'
+import {
+  getCheckInRoundId,
+  hasShareableAnswer,
+  isCheckInTurnStarted
+} from '../../../utils/checkInRound'
 
 const isCheckInPhase = (phase: NewMeetingPhase): phase is CheckInPhase =>
   phase.phaseType === 'checkin'
@@ -27,6 +31,7 @@ export const loadCheckInTurn = async (
     roundId,
     authorId,
     reactjis: response?.reactjis ?? [],
+    isAnswered: !!response && hasShareableAnswer(response),
     isStarted: isCheckInTurnStarted(stage, meeting.facilitatorStageId)
   }
 }

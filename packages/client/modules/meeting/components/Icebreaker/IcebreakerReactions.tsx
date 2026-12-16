@@ -10,9 +10,11 @@ import ReactjiId from '../../../../shared/gqlIds/ReactjiId'
 interface Props {
   meetingId: string
   stageRef: IcebreakerReactions_stage$key
+  /** the speaker sees what others sent, but can't react to their own answer */
+  isViewerSpeaking: boolean
 }
 
-const IcebreakerReactions = ({meetingId, stageRef}: Props) => {
+const IcebreakerReactions = ({meetingId, stageRef, isViewerSpeaking}: Props) => {
   const stage = useFragment(
     graphql`
       fragment IcebreakerReactions_stage on CheckInStage {
@@ -47,7 +49,12 @@ const IcebreakerReactions = ({meetingId, stageRef}: Props) => {
       {onCompleted, onError}
     )
   }
-  return <ReactjiSection reactjis={reactjis} onToggle={onToggle} />
+  if (isViewerSpeaking && reactjis.length === 0) return null
+  return (
+    <div className='border-hairline border-t pt-2'>
+      <ReactjiSection reactjis={reactjis} onToggle={isViewerSpeaking ? undefined : onToggle} />
+    </div>
+  )
 }
 
 export default IcebreakerReactions

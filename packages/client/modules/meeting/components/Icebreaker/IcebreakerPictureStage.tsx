@@ -25,7 +25,9 @@ const IcebreakerPictureStage = (props: Props) => {
         <div className='flex flex-col items-center gap-3 py-6'>
           {isViewerSpeaking ? (
             <>
-              <p className='m-0 text-fg-secondary text-sm'>Find a GIF that says it</p>
+              <p className='m-0 text-fg-secondary text-sm'>
+                Your picture shows up here for everyone
+              </p>
               <Button variant='primary' size='md' onClick={onOpenAnswer}>
                 Find a picture
               </Button>
