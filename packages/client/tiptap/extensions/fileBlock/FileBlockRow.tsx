@@ -14,10 +14,23 @@ interface Props {
   rename: FileRename
   className?: string
   actions?: ReactNode
+  onShowAsFile?: () => void
+  onShowAsVideo?: () => void
 }
 
 export const FileBlockRow = (props: Props) => {
-  const {name, size, fileType, isCompact, isEditable, rename, className, actions} = props
+  const {
+    name,
+    size,
+    fileType,
+    isCompact,
+    isEditable,
+    rename,
+    className,
+    actions,
+    onShowAsFile,
+    onShowAsVideo
+  } = props
   const {isEditing, fileName, setFileName, startRename, finishRename, cancelRename} = rename
   const Icon = getFileIcon(fileType)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -71,7 +84,13 @@ export const FileBlockRow = (props: Props) => {
       {!isEditing && (actions || isEditable) && (
         <div className='flex items-center' onClick={(e) => e.stopPropagation()}>
           {actions}
-          {isEditable && <FileBlockMenu onRename={startRename} />}
+          {isEditable && (
+            <FileBlockMenu
+              onRename={startRename}
+              onShowAsFile={onShowAsFile}
+              onShowAsVideo={onShowAsVideo}
+            />
+          )}
         </div>
       )}
     </div>

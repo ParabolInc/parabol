@@ -9,6 +9,8 @@ import type {FileRename} from './useFileRename'
 
 interface Props {
   src: string
+  poster?: string
+  aspectRatio: number | null | undefined
   name: string
   size: number
   fileType: string
@@ -16,10 +18,11 @@ interface Props {
   rename: FileRename
   onDownload: () => void
   onError: () => void
+  onShowAsFile: () => void
 }
 
 export const FileBlockVideo = (props: Props) => {
-  const {src, isEditable, onDownload, onError, ...rowProps} = props
+  const {src, poster, aspectRatio, isEditable, onDownload, onError, ...rowProps} = props
   return (
     <div
       contentEditable={false}
@@ -31,6 +34,8 @@ export const FileBlockVideo = (props: Props) => {
     >
       <video
         src={src}
+        poster={poster}
+        style={aspectRatio ? {aspectRatio: `auto ${aspectRatio}`} : undefined}
         aria-label={rowProps.name}
         controls
         preload='metadata'

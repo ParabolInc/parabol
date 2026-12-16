@@ -24,17 +24,47 @@ let root: Root
 let container: HTMLElement
 let fetchSpy: jest.Mock
 let updateAttributes: jest.Mock
+let editorCommands: unknown[][]
 
-const renderFile = async (attrs: FileBlockAttrs, compact = false, isEditable = false) => {
+const BLOCK_POS = 7
+
+const makeChain = () => {
+  const chain = {
+    setNodeSelection: (...args: unknown[]) => record('setNodeSelection', args),
+    updateAttributes: (...args: unknown[]) => record('updateAttributes', args),
+    focus: (...args: unknown[]) => record('focus', args),
+    run: () => {
+      editorCommands.push(['run'])
+      return true
+    }
+  }
+  const record = (command: string, args: unknown[]) => {
+    editorCommands.push([command, ...args])
+    return chain
+  }
+  return chain
+}
+
+const SUPPORT_SCOPE = {scopeKey: 'abc', assetScope: 'Support'}
+const PAGE_SCOPE = {scopeKey: 'page:1', assetScope: 'Page'}
+
+const renderFile = async (
+  attrs: FileBlockAttrs,
+  compact = false,
+  isEditable = false,
+  fileUpload = SUPPORT_SCOPE
+) => {
   const editor = {
     isEditable,
     on: () => {},
     off: () => {},
-    extensionStorage: {fileUpload: {scopeKey: 'abc', assetScope: 'Support'}},
+    chain: makeChain,
+    extensionStorage: {fileUpload},
     storage: {imageBlock: {compact}}
   }
   const props = {
     editor,
+    getPos: () => BLOCK_POS,
     node: {attrs},
     selected: false,
     updateAttributes
@@ -66,6 +96,7 @@ beforeEach(() => {
   fetchSpy = jest.fn(() => new Promise(() => {}))
   Object.assign(globalThis, {fetch: fetchSpy})
   updateAttributes = jest.fn()
+  editorCommands = []
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -247,4 +278,98 @@ test('a rename typed while a video uploads survives the switch to the player', a
   expect(updateAttributes).not.toHaveBeenCalled()
   await pressKey(input, 'Enter')
   expect(updateAttributes).toHaveBeenCalledWith({name: typedName})
+})
+
+const POSTER_SRC = '/assets/Page/1/assets/demo-poster.jpg'
+
+test('a video with a poster and a stored shape shows the poster in a box of that shape', async () => {
+  await renderFile(
+    {...VIDEO_ATTRS, poster: POSTER_SRC, aspectRatio: 0.5625},
+    false,
+    false,
+    PAGE_SCOPE
+  )
+  const video = getVideo()!
+  expect(video.getAttribute('poster')).toBe(POSTER_SRC)
+  expect(video.style.aspectRatio).toMatch(/^auto 0\.5625\b/)
+})
+
+test('a video from before posters keeps the 16:9 box until it loads', async () => {
+  await renderFile(VIDEO_ATTRS)
+  const video = getVideo()!
+  expect(video.hasAttribute('poster')).toBe(false)
+  expect(video.style.aspectRatio).toBe('')
+  expect(video.classList.contains('aspect-[auto_16/9]')).toBe(true)
+})
+
+test('a poster on another site is never loaded', async () => {
+  await renderFile(
+    {...VIDEO_ATTRS, poster: 'https://elsewhere.test/pixel.png'},
+    false,
+    false,
+    PAGE_SCOPE
+  )
+  expect(getVideo()!.hasAttribute('poster')).toBe(false)
+})
+
+test('a poster not yet copied from another page is not loaded', async () => {
+  const otherPagePoster = '/assets/Page/2/assets/demo-poster.jpg'
+  await renderFile({...VIDEO_ATTRS, poster: otherPagePoster}, false, false, PAGE_SCOPE)
+  expect(getVideo()!.hasAttribute('poster')).toBe(false)
+})
+
+const openMenu = async () => {
+  await pressKey(container.querySelector('button[aria-label="More options"]')!, 'Enter')
+}
+
+const getMenuItem = (label: string) =>
+  Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
+    ({textContent}) => textContent === label
+  )
+
+const toggledTo = (displayMode: 'card' | null) => [
+  ['setNodeSelection', BLOCK_POS],
+  ['updateAttributes', 'fileBlock', {displayMode}],
+  ['focus', null, {scrollIntoView: false}],
+  ['run']
+]
+
+test('the menu turns a video into a file card by selecting the block, setting displayMode and refocusing the editor', async () => {
+  await renderFile(VIDEO_ATTRS, false, true)
+  await openMenu()
+  await act(async () => {
+    getMenuItem('Show as file')!.click()
+  })
+  expect(editorCommands).toEqual(toggledTo('card'))
+})
+
+test('a video shown as a file is a card whose menu turns it back into a player', async () => {
+  await renderFile({...VIDEO_ATTRS, displayMode: 'card'}, false, true)
+  expect(getVideo()).toBeNull()
+  expect(getClickTarget().textContent).toContain('demo.mp4')
+  await openMenu()
+  expect(getMenuItem('Show as file')).toBeUndefined()
+  await act(async () => {
+    getMenuItem('Show as video')!.click()
+  })
+  expect(editorCommands).toEqual(toggledTo(null))
+})
+
+test('a file that is not a playable video has no player choice in its menu', async () => {
+  await renderFile(
+    {src: FILE_SRC, name: 'report.pdf', size: 2048, fileType: 'application/pdf'},
+    false,
+    true
+  )
+  await openMenu()
+  expect(getMenuItem('Rename')).toBeDefined()
+  expect(getMenuItem('Show as file')).toBeUndefined()
+  expect(getMenuItem('Show as video')).toBeUndefined()
+})
+
+test('a video still uploading has no player choice in its menu', async () => {
+  await renderFile({...VIDEO_ATTRS, src: 'blob:https://parabol.test/another-tab'}, false, true)
+  await openMenu()
+  expect(getMenuItem('Rename')).toBeDefined()
+  expect(getMenuItem('Show as file')).toBeUndefined()
 })
