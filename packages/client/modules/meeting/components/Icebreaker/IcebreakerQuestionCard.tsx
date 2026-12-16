@@ -1,15 +1,15 @@
+import {useState} from 'react'
 import CheckInCardChip from './CheckInCardChip'
 import type {CheckInTurn} from './CheckInTurn'
 import type {CheckInCardKind} from './checkInCardKinds'
-import type {IcebreakerAIAccess} from './IcebreakerAIAccess'
+import IcebreakerFacilitatorBar from './IcebreakerFacilitatorBar'
 import IcebreakerQuestionText from './IcebreakerQuestionText'
-import IcebreakerSwapRow from './IcebreakerSwapRow'
 
 interface Props {
   meetingId: string
   kind: CheckInCardKind
   swapKinds: CheckInCardKind[]
-  aiAccess: IcebreakerAIAccess | null
+  canWriteWithAI: boolean
   checkInQuestion: string
   isFacilitating: boolean
   turns: CheckInTurn[]
@@ -17,34 +17,39 @@ interface Props {
 }
 
 const IcebreakerQuestionCard = (props: Props) => {
-  const {meetingId, kind, swapKinds, aiAccess, checkInQuestion, isFacilitating, turns, viewerId} =
-    props
-  const [firstTurn] = turns
-  // once someone has answered, only a swap changes the question, so everyone answers the same one
+  const {meetingId, kind, swapKinds, canWriteWithAI, checkInQuestion, isFacilitating} = props
+  const {turns, viewerId} = props
+  const [editRequest, setEditRequest] = useState(0)
+  // once someone has answered, only a new question changes it, so everyone answers the same one
   const hasAnswers = turns.some(({isComplete, hasResponse}) => isComplete || hasResponse)
+  const isEditable = isFacilitating && !hasAnswers && kind === 'question'
   return (
     <section
       aria-label='Icebreaker question'
       className='w-full rounded-lg border border-hairline bg-surface-card p-4 sidebar-left:p-5 shadow-sm'
     >
-      <div className='flex text-xs'>
-        <CheckInCardChip kind={kind} />
-      </div>
+      {isFacilitating ? (
+        <IcebreakerFacilitatorBar
+          meetingId={meetingId}
+          kind={kind}
+          swapKinds={swapKinds}
+          canWriteWithAI={canWriteWithAI}
+          turns={turns}
+          viewerId={viewerId}
+          canEdit={isEditable}
+          onEdit={() => setEditRequest((count) => count + 1)}
+        />
+      ) : (
+        <div className='flex text-xs'>
+          <CheckInCardChip kind={kind} />
+        </div>
+      )}
       <IcebreakerQuestionText
         meetingId={meetingId}
         checkInQuestion={checkInQuestion}
-        isEditable={isFacilitating && !hasAnswers && kind === 'question'}
+        isEditable={isEditable}
+        editRequest={editRequest}
       />
-      {isFacilitating && firstTurn && (
-        <IcebreakerSwapRow
-          meetingId={meetingId}
-          swapKinds={swapKinds}
-          aiAccess={aiAccess}
-          firstTurn={firstTurn}
-          turns={turns}
-          viewerId={viewerId}
-        />
-      )}
     </section>
   )
 }

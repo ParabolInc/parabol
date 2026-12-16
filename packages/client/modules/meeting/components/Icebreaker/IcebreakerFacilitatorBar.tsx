@@ -1,0 +1,79 @@
+import {Create, Refresh, VisibilityOff} from '../../../../ui/icons'
+import type {CheckInTurn} from './CheckInTurn'
+import {CHECK_IN_CARD_KINDS, type CheckInCardKind} from './checkInCardKinds'
+import IcebreakerBarTool from './IcebreakerBarTool'
+import IcebreakerKindTab from './IcebreakerKindTab'
+import useSwapCheckInQuestion from './useSwapCheckInQuestion'
+
+interface Props {
+  meetingId: string
+  kind: CheckInCardKind
+  swapKinds: CheckInCardKind[]
+  canWriteWithAI: boolean
+  turns: CheckInTurn[]
+  viewerId: string
+  canEdit: boolean
+  onEdit: () => void
+}
+
+// only the facilitator sees this bar, and it says so; the kind tabs stand in for everyone else's kind label
+const IcebreakerFacilitatorBar = (props: Props) => {
+  const {meetingId, kind, swapKinds, canWriteWithAI, turns, viewerId, canEdit, onEdit} = props
+  const [swapQuestion, pendingChoice] = useSwapCheckInQuestion(meetingId)
+  const [firstTurn] = turns
+  if (!firstTurn) return null
+  const isSwapping = pendingChoice !== null
+  const answeredTurns = turns.filter(({isComplete, hasResponse}) => isComplete || hasResponse)
+  const confirmation = answeredTurns.length > 0 ? {answeredTurns, firstTurn, viewerId} : null
+  // refresh keeps the kind: AI writes a plain question where it can, and the deck deals everything else
+  const refreshChoice = kind === 'question' && canWriteWithAI ? 'generate' : kind
+  const refreshTip =
+    pendingChoice === 'generate'
+      ? 'Writing a question…'
+      : refreshChoice === 'generate'
+        ? 'New question, written by AI'
+        : `Next ${CHECK_IN_CARD_KINDS[kind].label.toLowerCase()} from the deck`
+  return (
+    <div className='-mx-4 sidebar-left:-mx-5 -mt-4 sidebar-left:-mt-5 mb-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-t-[7px] bg-grape-800 px-3 py-2 text-white dark:bg-grape-950'>
+      <span className='flex items-center gap-1.5 font-semibold text-fuscia-100 text-xs'>
+        <VisibilityOff className='text-base' />
+        Only you
+      </span>
+      <div role='group' aria-label='Kind of question' className='flex gap-1'>
+        {swapKinds.map((swapKind) => (
+          <IcebreakerKindTab
+            key={swapKind}
+            kind={swapKind}
+            isSelected={swapKind === kind}
+            disabled={isSwapping}
+            confirmation={confirmation}
+            onSwap={() => swapQuestion(swapKind, answeredTurns.length)}
+          />
+        ))}
+      </div>
+      <div className='ml-auto flex gap-1'>
+        {kind === 'question' && (
+          <IcebreakerBarTool
+            label='Edit the question'
+            tooltip={canEdit ? 'Edit the question' : 'Answers are in, so refresh to change it'}
+            disabled={!canEdit}
+            onClick={onEdit}
+          >
+            <Create className='text-base' />
+          </IcebreakerBarTool>
+        )}
+        <IcebreakerBarTool
+          label='New question'
+          tooltip={refreshTip}
+          disabled={isSwapping}
+          confirmation={confirmation && {kind, ...confirmation}}
+          onClick={() => swapQuestion(refreshChoice, answeredTurns.length)}
+        >
+          <Refresh className='text-base' />
+        </IcebreakerBarTool>
+      </div>
+    </div>
+  )
+}
+
+export default IcebreakerFacilitatorBar

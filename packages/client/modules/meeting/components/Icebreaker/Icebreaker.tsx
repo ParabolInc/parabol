@@ -10,7 +10,6 @@ import useBreakpoint from '../../../../hooks/useBreakpoint'
 import useRightDrawer from '../../../../hooks/useRightDrawer'
 import {Breakpoint, Threshold} from '../../../../types/constEnums'
 import type {CheckInCardKind} from './checkInCardKinds'
-import type {IcebreakerAIAccess} from './IcebreakerAIAccess'
 import IcebreakerFloor from './IcebreakerFloor'
 import toCheckInTurns from './toCheckInTurns'
 
@@ -24,15 +23,11 @@ interface Props {
   meetingRef: Icebreaker_meeting$key
 }
 
-// AI writes questions only where the server has a key and the organization allows it
-const getAIAccess = (team: Icebreaker_meeting$data['team']): IcebreakerAIAccess | null => {
-  const {orgId, qualAIMeetingsCount, organization} = team
-  if (!window.__ACTION__?.hasOpenAI || !organization.useAI) return null
-  const starterAIMeetingsLeft =
-    organization.tier === 'starter'
-      ? Math.max(0, Threshold.MAX_QUAL_AI_MEETINGS - qualAIMeetingsCount)
-      : null
-  return {orgId, starterAIMeetingsLeft}
+// AI writes questions where the server has a key, the organization allows it and a Starter team has AI meetings left
+const getCanWriteWithAI = (team: Icebreaker_meeting$data['team']) => {
+  const {qualAIMeetingsCount, organization} = team
+  if (!window.__ACTION__?.hasOpenAI || !organization.useAI) return false
+  return organization.tier !== 'starter' || qualAIMeetingsCount < Threshold.MAX_QUAL_AI_MEETINGS
 }
 
 const Icebreaker = ({meetingRef}: Props) => {
@@ -43,7 +38,6 @@ const Icebreaker = ({meetingRef}: Props) => {
         facilitatorUserId
         facilitatorStageId
         team {
-          orgId
           qualAIMeetingsCount
           organization {
             tier
@@ -117,7 +111,7 @@ const Icebreaker = ({meetingRef}: Props) => {
         meetingId={meetingId}
         kind={kind}
         swapKinds={getSwapKinds()}
-        aiAccess={getAIAccess(team)}
+        canWriteWithAI={getCanWriteWithAI(team)}
         checkInQuestion={checkInQuestion}
         spectrumPicture={checkInCard?.spectrumPicture ?? null}
         spectrumEnds={checkInCard?.spectrumEnds ?? null}

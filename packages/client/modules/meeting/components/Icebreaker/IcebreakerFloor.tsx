@@ -4,7 +4,6 @@ import type {NewMeetingCheckInGreeting_user$key} from '../../../../__generated__
 import NewMeetingCheckInGreeting from '../NewMeetingCheckInGreeting'
 import type {CheckInTurn} from './CheckInTurn'
 import type {CheckInCardKind} from './checkInCardKinds'
-import type {IcebreakerAIAccess} from './IcebreakerAIAccess'
 import IcebreakerAnswerCard from './IcebreakerAnswerCard'
 import IcebreakerPictureStage from './IcebreakerPictureStage'
 import IcebreakerQuestionCard from './IcebreakerQuestionCard'
@@ -20,7 +19,7 @@ interface Props {
   meetingId: string
   kind: CheckInCardKind
   swapKinds: CheckInCardKind[]
-  aiAccess: IcebreakerAIAccess | null
+  canWriteWithAI: boolean
   checkInQuestion: string
   spectrumPicture: SpectrumPicture | null
   spectrumEnds: readonly SpectrumEndWords[] | null
@@ -38,8 +37,15 @@ interface Props {
 }
 
 const IcebreakerFloor = (props: Props) => {
-  const {meetingId, kind, swapKinds, aiAccess, checkInQuestion, spectrumPicture, spectrumEnds} =
-    props
+  const {
+    meetingId,
+    kind,
+    swapKinds,
+    canWriteWithAI,
+    checkInQuestion,
+    spectrumPicture,
+    spectrumEnds
+  } = props
   const {isFacilitating, facilitatorUserId, turns, speakerIdx, viewerId, isRoundRestarted} = props
   const {checkInGreetingRef, speakerUserRef, speakerStageRef, onOpenAnswer} = props
   const speakerTurn = turns[speakerIdx]
@@ -69,7 +75,7 @@ const IcebreakerFloor = (props: Props) => {
         meetingId={meetingId}
         kind={kind}
         swapKinds={swapKinds}
-        aiAccess={aiAccess}
+        canWriteWithAI={canWriteWithAI}
         checkInQuestion={checkInQuestion}
         isFacilitating={isFacilitating}
         turns={turns}

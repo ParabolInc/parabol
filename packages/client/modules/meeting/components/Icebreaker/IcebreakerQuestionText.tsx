@@ -1,4 +1,5 @@
 import {EditorContent} from '@tiptap/react'
+import {useEffect} from 'react'
 import {useTipTapIcebreakerEditor} from '../../../../hooks/useTipTapIcebreakerEditor'
 import useUpdateNewCheckInQuestionMutation from '../../../../mutations/useUpdateNewCheckInQuestionMutation'
 import {isEqualWhenSerialized} from '../../../../shared/isEqualWhenSerialized'
@@ -8,10 +9,15 @@ interface Props {
   meetingId: string
   checkInQuestion: string
   isEditable: boolean
+  // bumped by the facilitator's pencil, to start editing
+  editRequest: number
 }
 
-const IcebreakerQuestionText = ({meetingId, checkInQuestion, isEditable}: Props) => {
+const IcebreakerQuestionText = ({meetingId, checkInQuestion, isEditable, editRequest}: Props) => {
   const {editor} = useTipTapIcebreakerEditor(checkInQuestion, {readOnly: !isEditable})
+  useEffect(() => {
+    if (editRequest > 0 && isEditable) editor?.commands.focus('end')
+  }, [editRequest])
   const [updateQuestion] = useUpdateNewCheckInQuestionMutation()
   const saveTypedQuestion = () => {
     if (!editor || editor.isFocused) return

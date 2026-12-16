@@ -15,11 +15,7 @@ const useSwapCheckInQuestion = (meetingId: string) => {
   const [pendingChoice, setPendingChoice] = useState<CheckInSwapChoice | null>(null)
 
   // answers to the old question get cleared with it, so the round starts over from the first turn
-  const swapQuestion = (
-    choice: CheckInSwapChoice,
-    answerCount: number,
-    onUpgradeRequired?: () => void
-  ) => {
+  const swapQuestion = (choice: CheckInSwapChoice, answerCount: number) => {
     const restartRound = answerCount > 0
     setPendingChoice(choice)
     updateQuestion({
@@ -31,9 +27,9 @@ const useSwapCheckInQuestion = (meetingId: string) => {
       },
       onError: (error) => {
         setPendingChoice(null)
-        // the count shown can be stale, and the server has the final say on Starter's AI meetings
-        if (onUpgradeRequired && getMutationError(error).code === 'UPGRADE_REQUIRED') {
-          onUpgradeRequired()
+        // a Starter team out of AI meetings, or one whose count was stale, still gets the deck's next question
+        if (choice === 'generate' && getMutationError(error).code === 'UPGRADE_REQUIRED') {
+          swapQuestion('question', answerCount)
           return
         }
         atmosphere.eventEmitter.emit('addSnackbar', {
