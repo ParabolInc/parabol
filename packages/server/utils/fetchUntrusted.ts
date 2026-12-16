@@ -169,11 +169,24 @@ async function resolveSafeAddresses(hostname: string): Promise<LookupAddress[]> 
   return addresses
 }
 
+// Each new socket looks its host up, so a burst of requests to one host, like a meeting reading hundreds of
+// Linear issues, sent Kubernetes' DNS two queries per socket at once, and every one of them failed. The
+// sockets of a burst share one lookup instead
+const lookupsInFlight = new Map<string, Promise<LookupAddress[]>>()
+
+const resolveSafeAddressesOnce = (hostname: string) => {
+  const lookupInFlight = lookupsInFlight.get(hostname)
+  if (lookupInFlight) return lookupInFlight
+  const lookup = resolveSafeAddresses(hostname).finally(() => lookupsInFlight.delete(hostname))
+  lookupsInFlight.set(hostname, lookup)
+  return lookup
+}
+
 // Validating inside the lookup is what makes DNS rebinding impossible: net.connect uses exactly the
 // addresses this callback returns and never re-resolves the hostname afterward, so there is no
 // window between the check and the connection for a record to change under us.
 const safeLookup: LookupFunction = (hostname, options, callback) => {
-  resolveSafeAddresses(hostname).then(
+  resolveSafeAddressesOnce(hostname).then(
     (addresses) => {
       const first = addresses[0]!
       if (options.all) {

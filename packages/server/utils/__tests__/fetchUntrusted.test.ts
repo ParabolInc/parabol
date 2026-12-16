@@ -164,6 +164,20 @@ describe('fetchUntrusted', () => {
         expect(await requested.json()).toEqual({ok: true})
         expect(resolve4).toHaveBeenCalledTimes(1)
       })
+
+      test('is looked up once for a burst of connections', async () => {
+        const resolve4 = resolveToLoopback()
+        const mod = loadFetchUntrusted(INTERNAL_HOSTNAME)
+        const responses = await Promise.all(
+          Array.from({length: 5}, () =>
+            mod.requestUntrusted(`http://${INTERNAL_HOSTNAME}:${port}/ok`)
+          )
+        )
+        expect(await Promise.all(responses.map((response) => response.json()))).toEqual(
+          Array(5).fill({ok: true})
+        )
+        expect(resolve4).toHaveBeenCalledTimes(1)
+      })
     })
   })
 
