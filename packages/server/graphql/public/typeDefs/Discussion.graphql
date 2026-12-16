@@ -71,7 +71,7 @@ type Discussion {
     The maximum number of thread items to return in a single page. Omit to fetch all items when
     only comments are needed and volume is expected to be small.
     """
-    first: Int
+    first: PositiveInt
 
     """
     The cursor (incrementing sort order value as a string) to start paging from, enabling

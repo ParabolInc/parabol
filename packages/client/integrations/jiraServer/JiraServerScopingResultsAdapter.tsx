@@ -29,7 +29,7 @@ const JiraServerScopingResultsAdapter = (
   >(
     graphql`
       fragment JiraServerScopingResultsAdapter_query on Query
-      @argumentDefinitions(first: {type: "Int", defaultValue: 25}, after: {type: "String"})
+      @argumentDefinitions(first: {type: "PositiveInt", defaultValue: 25}, after: {type: "String"})
       @refetchable(queryName: "JiraServerScopingResultsAdapterPaginationQuery") {
         viewer {
           teamMember(teamId: $teamId) {

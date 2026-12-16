@@ -18,7 +18,7 @@ const query = graphql`
   query SupportInboxPageQuery(
     $filter: SupportInboxFilterEnum!
     $search: String
-    $first: Int!
+    $first: PositiveInt!
     $after: String
   ) {
     ...SupportInboxList_query

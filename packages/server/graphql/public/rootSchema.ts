@@ -18,11 +18,11 @@ import {nestGitHub} from '../../utils/nestGitHub'
 import composeResolvers from '../composeResolvers'
 import schemaBuildOptions from '../schemaBuildOptions'
 import {applyScopeDirective} from './applyScopeDirective'
+import {enforcePositiveIntArgs} from './enforcePositiveIntArgs'
 import {typeDefs} from './importedTypeDefs'
 import {nestGitLab} from './nestGitLab'
 import {nestLinear} from './nestLinear'
 import permissions from './permissions'
-import {rejectNegativeFirst} from './rejectNegativeFirst'
 import resolvers from './resolvers'
 
 // Merge old POJO definitions with SDL definitions
@@ -59,14 +59,13 @@ const buildPublicSchema = (endpoints: NestedEndpoint[], nestedUsage: NestedUsage
   // IMPORTANT! mergeSchemas has a bug where resolvers will be overwritten by the default resolvers
   // See https://github.com/ardatan/graphql-tools/issues/4367
   return applyScopeDirective(
-    rejectNegativeFirst(
+    enforcePositiveIntArgs(
       addResolversToSchema({
         schema: typeDefsWithNestedEndpoints,
         resolvers: composeResolvers(resolvers, permissions, typeDefsWithNestedEndpoints),
         inheritResolversFromInterfaces: true,
         updateResolversInPlace: schemaBuildOptions.updateResolversInPlace
-      }),
-      nestedPrefixes
+      })
     )
   )
 }

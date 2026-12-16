@@ -33,7 +33,7 @@ type AzureDevOpsIntegration {
     """
     Maximum number of work items to return
     """
-    first: Int = 100
+    first: PositiveInt = 100
 
     """
     A plain-text search string, or a WIQL WHERE clause if isWIQL is true. Null or empty returns

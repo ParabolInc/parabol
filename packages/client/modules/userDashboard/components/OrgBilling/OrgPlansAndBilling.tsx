@@ -32,7 +32,7 @@ const OrgPlansAndBilling = (props: Props) => {
     graphql`
       query OrgPlansAndBillingQuery(
         $orgId: ID!
-        $first: Int!
+        $first: PositiveInt!
         $after: DateTime
         $isBillingLeader: Boolean!
       ) {

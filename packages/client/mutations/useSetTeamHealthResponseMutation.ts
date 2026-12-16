@@ -29,7 +29,7 @@ const mutation = graphql`
   mutation useSetTeamHealthResponseMutation(
     $meetingId: ID!
     $stageId: ID!
-    $score: Int
+    $score: PositiveInt
     $comment: String
     $isAnonymous: Boolean!
   ) {

@@ -21,7 +21,7 @@ const OrgMembers = (props: Props) => {
   const {queryRef} = props
   const query = usePreloadedQuery<OrgMembersQuery>(
     graphql`
-      query OrgMembersQuery($orgId: ID!, $first: Int!, $after: String) {
+      query OrgMembersQuery($orgId: ID!, $first: PositiveInt!, $after: String) {
         ...OrgMembers_viewer
       }
     `,

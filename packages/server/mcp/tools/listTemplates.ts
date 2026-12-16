@@ -52,7 +52,7 @@ const SCALES = `
 `
 
 const listTemplatesDocument = (meetingType: TemplateMeetingType) => `
-  query ListTemplates($teamId: ID!, $meetingType: MeetingTypeEnum!, $first: Int!) {
+  query ListTemplates($teamId: ID!, $meetingType: MeetingTypeEnum!, $first: PositiveInt!) {
     viewer {
       team(teamId: $teamId) {
         orgId

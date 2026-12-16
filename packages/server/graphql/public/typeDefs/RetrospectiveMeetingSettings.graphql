@@ -63,7 +63,7 @@ type RetrospectiveMeetingSettings implements TeamMeetingSettings {
   The list of templates shared across the organization to start a retrospective
   """
   organizationTemplates(
-    first: Int!
+    first: PositiveInt!
 
     """
     The cursor, which is the templateId
@@ -75,7 +75,7 @@ type RetrospectiveMeetingSettings implements TeamMeetingSettings {
   The list of templates shared across the organization to start a retrospective
   """
   publicTemplates(
-    first: Int!
+    first: PositiveInt!
 
     """
     The cursor, which is the templateId

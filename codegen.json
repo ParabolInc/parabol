@@ -8,6 +8,7 @@
     "scalars": {
       "DateTime": "Date",
       "File": "File",
+      "PositiveInt": "number",
       "RRule": "string"
     }
   },

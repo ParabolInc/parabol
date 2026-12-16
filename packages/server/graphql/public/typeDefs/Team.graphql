@@ -141,7 +141,7 @@ type Team implements Node {
   All of the tasks for this team
   """
   tasks(
-    first: Int
+    first: PositiveInt
 
     """
     the datetime cursor

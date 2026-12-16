@@ -12,7 +12,7 @@ import {MeetingTypeToReadable} from '../utils/meetings/lookups'
 const query = graphql`
   query SpecificMeetingPickerQuery(
     $after: DateTime!
-    $first: Int!
+    $first: PositiveInt!
     $before: DateTime!
     $meetingTypes: [MeetingTypeEnum!]!
     $teamIds: [ID!]!

@@ -20,7 +20,7 @@ interface Props {
 const TeamPromptTemplateDrawer = ({queryRef, onClose, hideHeader}: Props) => {
   const {viewer} = usePreloadedQuery<TeamPromptTemplateDrawerQuery>(
     graphql`
-      query TeamPromptTemplateDrawerQuery($meetingId: ID!, $first: Int!) {
+      query TeamPromptTemplateDrawerQuery($meetingId: ID!, $first: PositiveInt!) {
         viewer {
           meeting(meetingId: $meetingId) {
             ... on TeamPromptMeeting {

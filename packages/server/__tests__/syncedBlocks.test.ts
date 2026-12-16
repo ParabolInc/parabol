@@ -36,7 +36,7 @@ const ARCHIVE_PAGE = `
 `
 
 const PAGES_QUERY = `
-  query Pages($first: Int!, $parentPageId: ID, $textFilter: String, $isArchived: Boolean) {
+  query Pages($first: PositiveInt!, $parentPageId: ID, $textFilter: String, $isArchived: Boolean) {
     viewer {
       pages(
         first: $first

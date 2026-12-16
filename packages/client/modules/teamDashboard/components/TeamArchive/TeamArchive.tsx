@@ -34,7 +34,7 @@ const TeamArchive = (props: Props) => {
   const {returnToTeamId, queryRef, teamRef} = props
   const queryData = usePreloadedQuery<TeamArchiveQuery>(
     graphql`
-      query TeamArchiveQuery($first: Int!, $after: DateTime, $userIds: [ID!], $teamIds: [ID!]) {
+      query TeamArchiveQuery($first: PositiveInt!, $after: DateTime, $userIds: [ID!], $teamIds: [ID!]) {
         ...TeamArchive_query
       }
     `,

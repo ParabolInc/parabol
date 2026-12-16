@@ -12,7 +12,7 @@ const NotificationsRoute = () => {
   useQueryRefLease(queryRef)
   const {viewer} = usePreloadedQuery<NotificationsRouteQuery>(
     graphql`
-      query NotificationsRouteQuery($first: Int!, $readAfter: DateTime!) {
+      query NotificationsRouteQuery($first: PositiveInt!, $readAfter: DateTime!) {
         viewer {
           ...useIsNotificationsEnabled_viewer @relay(mask: false)
           ...NotificationsPage_viewer

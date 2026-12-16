@@ -8,7 +8,7 @@ import type {ResultsAdapterProps} from '../platform/ScopingSearchState'
 const query = graphql`
   query AzureDevOpsScopingResultsAdapterQuery(
     $teamId: ID!
-    $first: Int
+    $first: PositiveInt
     $queryString: String
     $projectKeyFilters: [String!]!
     $isWIQL: Boolean!

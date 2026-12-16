@@ -13,7 +13,7 @@ const samlIds: string[] = []
 const exactIdOrgIds: string[] = []
 let staffCookie: string
 
-const ORG_SEARCH = `query OrganizationSearch($query: String!, $first: Int!, $teamIds: [ID!], $startAt: DateTime, $endAt: DateTime, $dateField: SearchDateTypeEnum, $alpha: Float, $after: String) { viewer { search(query: $query, first: $first, type: organization, teamIds: $teamIds, startAt: $startAt, endAt: $endAt, dateField: $dateField, alpha: $alpha, after: $after) { pageInfo { hasNextPage } edges { snippets score { keywordRank } node { ... on Organization { id name activeDomain approvedDomains tier billingLeaders { user { id } } } } } } } }`
+const ORG_SEARCH = `query OrganizationSearch($query: String!, $first: PositiveInt!, $teamIds: [ID!], $startAt: DateTime, $endAt: DateTime, $dateField: SearchDateTypeEnum, $alpha: Float, $after: String) { viewer { search(query: $query, first: $first, type: organization, teamIds: $teamIds, startAt: $startAt, endAt: $endAt, dateField: $dateField, alpha: $alpha, after: $after) { pageInfo { hasNextPage } edges { snippets score { keywordRank } node { ... on Organization { id name activeDomain approvedDomains tier billingLeaders { user { id } } } } } } } }`
 
 type OrganizationEdge = {node: {id: string}}
 type Customer = Awaited<ReturnType<typeof signUp>>
