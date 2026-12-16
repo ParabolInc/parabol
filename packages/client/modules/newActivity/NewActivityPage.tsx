@@ -139,6 +139,7 @@ const NewActivityPage = (props: Props) => {
           onChooseTeam={setChosenTeamId}
           onBrowseAll={() => setBrowseType(type)}
           onEditTemplate={setEditingTemplateId}
+          favoriteIds={favoriteTemplates.map(({id}) => id)}
           editor={editor}
           browser={browser}
           isWide={isWide}

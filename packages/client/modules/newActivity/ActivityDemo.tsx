@@ -12,6 +12,7 @@ import DemoPhaseStrip from './DemoPhaseStrip'
 import DemoStage from './DemoStage'
 import {getDemoPhases, TEMPLATE_PHASE_KEYS} from './demoPhases'
 import {MEETING_TYPE_INFO} from './meetingTypeInfo'
+import TemplateFavoriteButton from './TemplateFavoriteButton'
 import useDemoPlayback from './useDemoPlayback'
 import useRemoveDemoPhase from './useRemoveDemoPhase'
 
@@ -20,6 +21,7 @@ interface Props {
   templateRef: ActivityDemo_template$key | null
   teamRef: ActivityDemo_team$key | null
   onEditTemplate: (() => void) | undefined
+  isFavorite: boolean
   editor: ReactNode
   cover: ReactNode
 }
@@ -32,7 +34,7 @@ const DEFAULT_PHASE_TYPES: Partial<Record<MeetingTypeEnum, string[]>> = {
 }
 
 const ActivityDemo = (props: Props) => {
-  const {type, templateRef, teamRef, onEditTemplate, editor, cover} = props
+  const {type, templateRef, teamRef, onEditTemplate, isFavorite, editor, cover} = props
   const template = useFragment(
     graphql`
       fragment ActivityDemo_template on MeetingTemplate {
@@ -100,12 +102,21 @@ const ActivityDemo = (props: Props) => {
           )
         }
         actions={
-          onEditTemplate && (
-            <Button variant='outline' size='md' onClick={onEditTemplate} className='gap-1.5'>
-              <Edit className='text-base' />
-              Edit template
-            </Button>
-          )
+          <>
+            {type !== 'action' && template && (
+              <TemplateFavoriteButton
+                templateId={template.id}
+                templateName={template.name}
+                isFavorite={isFavorite}
+              />
+            )}
+            {onEditTemplate && (
+              <Button variant='outline' size='md' onClick={onEditTemplate} className='gap-1.5'>
+                <Edit className='text-base' />
+                Edit template
+              </Button>
+            )}
+          </>
         }
         board={
           <DemoStage

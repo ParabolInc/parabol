@@ -116,6 +116,7 @@ const TemplateBrowser = (props: Props) => {
               key={template.id}
               templateRef={template}
               showType={isSearching}
+              isFavorite={favoriteIds.includes(template.id)}
               onPick={onPickTemplate}
             />
           ))}

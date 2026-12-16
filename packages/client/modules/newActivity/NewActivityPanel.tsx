@@ -34,6 +34,7 @@ interface Props {
   onChooseTeam: (teamId: string) => void
   onBrowseAll: () => void
   onEditTemplate: (templateId: string) => void
+  favoriteIds: readonly string[]
   // each lies over the demo from xl, and replaces everything below it. The editor also hides the
   // template column, since nothing there applies while a template is edited
   editor: ReactNode
@@ -178,6 +179,7 @@ const NewActivityPanel = (props: Props) => {
               templateRef={pickedTemplate ?? null}
               teamRef={runningTeam ?? null}
               onEditTemplate={actions.editPickedTemplate}
+              isFavorite={!!pickedTemplate && props.favoriteIds.includes(pickedTemplate.id)}
               editor={editor}
               cover={browser}
             />
