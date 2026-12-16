@@ -5,6 +5,19 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 This CHANGELOG follows conventions [outlined here](http://keepachangelog.com/).
 
+## [16.24.0](https://github.com/ParabolInc/parabol/compare/v16.23.0...v16.24.0) (2026-12-16)
+
+
+### Added
+
+* **notifications:** call Notifications "Inbox" and its first tab "New" ([#14712](https://github.com/ParabolInc/parabol/issues/14712)) ([226965e](https://github.com/ParabolInc/parabol/commit/226965ea5293b8310b5dfb4ad3fae32c359100da))
+
+
+### Fixed
+
+* **graphql:** take a PositiveInt wherever an argument must be at least 1 ([#14711](https://github.com/ParabolInc/parabol/issues/14711)) ([54cb992](https://github.com/ParabolInc/parabol/commit/54cb992dcceff36a47662b6d6d62951493dc91a8))
+* **metrics:** count one unexpected error per client IP and user every 20 minutes ([#14713](https://github.com/ParabolInc/parabol/issues/14713)) ([4b63301](https://github.com/ParabolInc/parabol/commit/4b63301918306b9c4bc8e69aac3806631edca5da))
+
 ## [16.23.0](https://github.com/ParabolInc/parabol/compare/v16.22.0...v16.23.0) (2026-12-15)
 
 
