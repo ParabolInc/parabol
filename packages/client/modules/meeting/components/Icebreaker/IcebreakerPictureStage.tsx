@@ -1,4 +1,5 @@
 import {Button} from '../../../../ui/Button/Button'
+import {cn} from '../../../../ui/cn'
 import type {CheckInTurn} from './CheckInTurn'
 import IcebreakerAnswerCard from './IcebreakerAnswerCard'
 import IcebreakerBubbleComposer from './IcebreakerBubbleComposer'
@@ -40,7 +41,12 @@ const IcebreakerPictureStage = (props: Props) => {
   }
   return (
     <div className='flex w-full flex-col items-center gap-2'>
-      <IcebreakerAnswerCard className='w-auto min-w-[min(100%,24rem)] max-w-[30rem]'>
+      <IcebreakerAnswerCard
+        className={cn(
+          'max-w-[30rem]',
+          !responseText && !isViewerSpeaking && 'w-auto min-w-[min(100%,24rem)]'
+        )}
+      >
         <div className='flex justify-center'>
           <IcebreakerGif gif={gif} alt={responseText || `${firstName}’s picture`} size='stage' />
         </div>
@@ -52,6 +58,7 @@ const IcebreakerPictureStage = (props: Props) => {
             picture={picture}
             preferredName={preferredName}
             placeholder='Add your own caption'
+            maxLength={500}
             sentNote='Everyone sees this'
           />
         ) : (

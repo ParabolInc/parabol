@@ -48,8 +48,8 @@ const send = (viewerId: string, meeting: Record<string, unknown> = {}) => {
   )
 }
 
-const codeOf = async (sending: unknown) =>
-  Promise.resolve(sending).then(
+const codeOf = async (resolverResult: unknown) =>
+  Promise.resolve(resolverResult).then(
     () => 'sent',
     (error: {extensions?: {code?: string}}) => error.extensions?.code
   )

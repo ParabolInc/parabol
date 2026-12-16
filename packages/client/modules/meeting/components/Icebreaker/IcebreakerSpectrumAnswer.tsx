@@ -6,6 +6,9 @@ import SpectrumPicture from './SpectrumPicture'
 import type {SpectrumPicture as SpectrumPictureName} from './spectrumScenes'
 import useCheckInSpectrumPosition from './useCheckInSpectrumPosition'
 
+// a spectrum's words ride above the pin, so they stay short enough to fit there on a phone
+const SPECTRUM_WORDS_MAX_LENGTH = 60
+
 interface Props {
   meetingId: string
   picture: SpectrumPictureName
@@ -46,6 +49,7 @@ const IcebreakerSpectrumAnswer = (props: Props) => {
         picture={avatar}
         preferredName={preferredName}
         placeholder='Why there?'
+        maxLength={SPECTRUM_WORDS_MAX_LENGTH}
         sentNote={sentNote}
         showSentWords={false}
         onSent={onSent}

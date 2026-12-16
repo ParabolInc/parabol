@@ -23,7 +23,7 @@ const IcebreakerFloatingReactions = () => {
       if (!layer || !emoji) return
       const {left: layerLeft, width, height} = layer.getBoundingClientRect()
       const spread = Math.min(width * 0.5, 360)
-      const floating = {
+      const floatingReaction = {
         id: nextIdRef.current++,
         emoji,
         senderName: firstName(senderName),
@@ -33,7 +33,7 @@ const IcebreakerFloatingReactions = () => {
         sway: (Math.random() < 0.5 ? -1 : 1) * (10 + Math.random() * 14),
         duration: 4.2 + Math.random() * 0.8
       }
-      setFloatingReactions((current) => [...current.slice(1 - MAX_FLOATING), floating])
+      setFloatingReactions((current) => [...current.slice(1 - MAX_FLOATING), floatingReaction])
     }
     atmosphere.eventEmitter.on('checkInReaction', float)
     return () => {
@@ -41,15 +41,21 @@ const IcebreakerFloatingReactions = () => {
     }
   }, [atmosphere])
   const remove = (id: number) =>
-    setFloatingReactions((current) => current.filter((floating) => floating.id !== id))
+    setFloatingReactions((current) =>
+      current.filter((floatingReaction) => floatingReaction.id !== id)
+    )
   return (
     <div
       ref={layerRef}
       aria-hidden
       className='pointer-events-none absolute inset-0 overflow-hidden'
     >
-      {floatingReactions.map((floating) => (
-        <IcebreakerFloatingReaction key={floating.id} floating={floating} onDone={remove} />
+      {floatingReactions.map((floatingReaction) => (
+        <IcebreakerFloatingReaction
+          key={floatingReaction.id}
+          reaction={floatingReaction}
+          onDone={remove}
+        />
       ))}
     </div>
   )

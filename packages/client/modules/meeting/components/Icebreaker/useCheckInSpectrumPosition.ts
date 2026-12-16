@@ -8,10 +8,19 @@ const useCheckInSpectrumPosition = (meetingId: string, savedPosition: number | n
   const [updateResponse] = useUpdateCheckInResponseMutation()
   const [position, setPosition] = useState(savedPosition)
   const pendingPositionRef = useRef<number | null>(null)
+  const savesInFlightRef = useRef(0)
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
   const save = (spectrumPosition: number) => {
     pendingPositionRef.current = null
-    updateResponse({variables: {meetingId, response: {spectrumPosition}}})
+    savesInFlightRef.current += 1
+    const settle = () => {
+      savesInFlightRef.current -= 1
+    }
+    updateResponse({
+      variables: {meetingId, response: {spectrumPosition}},
+      onCompleted: settle,
+      onError: settle
+    })
   }
   const saveRef = useRef(save)
   saveRef.current = save
@@ -22,9 +31,11 @@ const useCheckInSpectrumPosition = (meetingId: string, savedPosition: number | n
     },
     []
   )
-  // the stage and the drawer both place the viewer's pin, so a spot saved by either moves it in both
+  // the stage and the drawer both place the viewer's pin, so a spot saved by either moves it in both,
+  // though not while this one's own saves are out, whose late answers would pull the pin back a step
   useEffect(() => {
-    if (pendingPositionRef.current === null) setPosition(savedPosition)
+    if (pendingPositionRef.current !== null || savesInFlightRef.current > 0) return
+    setPosition(savedPosition)
   }, [savedPosition])
   const pickPosition = (nextPosition: number) => {
     setPosition(nextPosition)

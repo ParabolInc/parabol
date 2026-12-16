@@ -5,14 +5,13 @@ import {ArrowUpward} from '../../../../ui/icons'
 import IcebreakerSpeechBubble from './IcebreakerSpeechBubble'
 import useCheckInWordsComposer from './useCheckInWordsComposer'
 
-const MAX_WORDS_LENGTH = 500
-
 interface Props {
   meetingId: string
   savedWords: string
   picture: string
   preferredName: string
   placeholder: string
+  maxLength: number
   /** said beside Edit once the words are sent */
   sentNote?: string
   /** a spectrum's words show on the person's pin, so the composer then shows only the note */
@@ -22,7 +21,8 @@ interface Props {
 }
 
 const IcebreakerBubbleComposer = (props: Props) => {
-  const {meetingId, savedWords, picture, preferredName, placeholder, sentNote, autoFocus} = props
+  const {meetingId, savedWords, picture, preferredName, placeholder, maxLength, sentNote} = props
+  const {autoFocus} = props
   const {showSentWords = true, onSent} = props
   const composer = useCheckInWordsComposer(meetingId, savedWords, onSent)
   const {draft, setDraft, shownWords, isComposing, isEditing, canSend, send, edit, cancelEdit} =
@@ -42,7 +42,7 @@ const IcebreakerBubbleComposer = (props: Props) => {
   }, [isComposing])
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Escape' && isEditing) cancelEdit()
-    if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
     e.preventDefault()
     if (canSend) send()
   }
@@ -81,9 +81,9 @@ const IcebreakerBubbleComposer = (props: Props) => {
           placeholder={placeholder}
           value={draft}
           rows={1}
-          maxLength={MAX_WORDS_LENGTH}
+          maxLength={maxLength}
           enterKeyHint='send'
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => setDraft(e.target.value.replace(/\n/g, ' '))}
           onKeyDown={onKeyDown}
           className='block max-h-40 min-h-8 flex-1 resize-none border-0 bg-transparent p-0 py-1 text-base text-fg-primary leading-6 outline-hidden placeholder:text-fg-muted'
         />

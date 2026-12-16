@@ -39,7 +39,8 @@ const useCheckInWordsComposer = (meetingId: string, savedWords: string, onSent?:
     shownWords,
     isComposing: isEditing || !shownWords,
     isEditing,
-    canSend: !!draft.trim() || !!shownWords,
+    // in Your answer, Send also means done, so it works with nothing typed and closes the drawer
+    canSend: !!onSent || !!draft.trim() || !!shownWords,
     send,
     edit,
     cancelEdit

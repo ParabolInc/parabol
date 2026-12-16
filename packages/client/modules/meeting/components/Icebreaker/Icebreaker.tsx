@@ -121,12 +121,9 @@ const Icebreaker = ({meetingRef}: Props) => {
   }, [checkInQuestion])
   if (!stages || !speakerStage || !checkInGreeting || checkInQuestion === undefined) return null
   const turns = toCheckInTurns(stages)
-  // reactions are for whoever has the floor right now, from everyone else in the meeting
-  const canReact =
-    !endedAt &&
-    hasViewerTurn &&
-    speakerStage.id === facilitatorStageId &&
-    speakerStage.teamMember.user.id !== viewerId
+  // reactions are for whoever has the floor right now, so only that turn shows them, and its speaker can't send any
+  const isLiveTurn = !endedAt && speakerStage.id === facilitatorStageId
+  const canReact = isLiveTurn && hasViewerTurn && speakerStage.teamMember.user.id !== viewerId
   return (
     <div className='relative flex min-h-0 w-full flex-1 flex-col'>
       <div className='flex min-h-0 w-full flex-1 flex-col overflow-y-auto'>
@@ -149,7 +146,7 @@ const Icebreaker = ({meetingRef}: Props) => {
           onOpenAnswer={openAnswer}
         />
       </div>
-      <IcebreakerFloatingReactions />
+      {isLiveTurn && <IcebreakerFloatingReactions />}
       {canReact && <IcebreakerReactionRow meetingId={meetingId} />}
     </div>
   )

@@ -59,6 +59,7 @@ const IcebreakerPicturePicker = (props: Props) => {
           picture={picture}
           preferredName={preferredName}
           placeholder='Add your own caption'
+          maxLength={500}
           sentNote={sentNote}
           autoFocus={isJustPicked}
           onSent={onSent}

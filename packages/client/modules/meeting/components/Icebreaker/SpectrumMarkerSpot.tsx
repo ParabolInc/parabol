@@ -74,9 +74,11 @@ const SpectrumMarkerSpot = ({marker, ends, isViewer, isDragging, onPick}: Props)
       {marker.words && (
         <p
           className={cn(
-            'pointer-events-none absolute bottom-[calc(100%+6px)] m-0 @md:line-clamp-3 line-clamp-2 w-max max-w-[55cqw] rounded-[14px] bg-grape-700 px-2.5 py-1.5 text-left @md:text-sm text-white text-xs @md:leading-5 leading-4',
-            marker.position < 0.5 ? '-left-2 rounded-bl-[4px]' : '-right-2 rounded-br-[4px]'
+            'pointer-events-none absolute bottom-[calc(100%+6px)] left-1/2 m-0 @md:line-clamp-3 line-clamp-2 w-max max-w-[80cqw] rounded-[14px] bg-grape-700 px-2.5 py-1.5 text-left @md:text-sm text-white text-xs @md:leading-5 leading-4',
+            marker.position < 0.5 ? 'rounded-bl-[4px]' : 'rounded-br-[4px]'
           )}
+          // shifting by the pin's own share of the line keeps the bubble inside the picture at either end
+          style={{transform: `translateX(-${marker.position * 100}%)`}}
         >
           {marker.words}
         </p>

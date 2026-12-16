@@ -12,13 +12,13 @@ export interface FloatingCheckInReaction {
 }
 
 interface Props {
-  floating: FloatingCheckInReaction
+  reaction: FloatingCheckInReaction
   onDone: (id: number) => void
 }
 
 // a balloon's flight: a steady climb with a slow side-to-side drift, fading in at the start and out near the top
-const IcebreakerFloatingReaction = ({floating, onDone}: Props) => {
-  const {id, emoji, senderName, left, rise, sway, duration} = floating
+const IcebreakerFloatingReaction = ({reaction, onDone}: Props) => {
+  const {id, emoji, senderName, left, rise, sway, duration} = reaction
   const isReducedMotion = useReducedMotion()
   return (
     <motion.div

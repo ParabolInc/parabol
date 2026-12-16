@@ -30,6 +30,7 @@ const IcebreakerSpeaker = ({
           picture={picture}
           preferredName={preferredName}
           placeholder='Type it too, for anyone without sound'
+          maxLength={500}
           sentNote='Everyone sees this'
         />
       </div>
