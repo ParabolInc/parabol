@@ -19,7 +19,8 @@ export const getFanLayout = (cardCount: number) => {
     (PokerCards.HEIGHT / 2) * Math.sin(outerRadians)
   const width = 2 * (radius * Math.sin(outerRadians) + outerHalfWidth)
   const height = radius * (1 - Math.cos(outerRadians)) + pxBelowFold
-  return {radius, rotationPerCard, initialRotation, yOffset, width, height}
+  const slotWidth = radius * Math.sin(toRadians(rotationPerCard))
+  return {radius, rotationPerCard, initialRotation, yOffset, width, height, slotWidth}
 }
 
 export const getFanCardTransform = (layout: ReturnType<typeof getFanLayout>, idx: number) => {

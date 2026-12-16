@@ -54,13 +54,16 @@ const PokerDimensionColumn = ({dimensionRef, dimensions, canRemove}: Props) => {
   }
   const columnRef = useRef<HTMLDivElement>(null)
   const contentWidth = useContentWidth(columnRef)
+  const isEditingScale = team.editingScaleId === selectedScale.id
   const {width: fanWidth} = getFanLayout(selectedScale.values.length + 1)
-  const fanScale = contentWidth ? Math.min(1, (contentWidth - 16) / fanWidth) : 1
+  const fittedScale = contentWidth ? Math.min(1, (contentWidth - 16) / fanWidth) : 1
+  // the scale being edited stays full size, so its cards' controls do too; the row scrolls instead
+  const fanScale = isEditingScale ? 1 : fittedScale
   return (
     <div
       ref={columnRef}
       className='relative flex h-full flex-1 flex-col overflow-clip rounded-t-lg bg-surface-well px-2'
-      style={{minWidth: MIN_COLUMN_WIDTH}}
+      style={{minWidth: isEditingScale ? fanWidth + 32 : MIN_COLUMN_WIDTH}}
     >
       <div className='flex items-center px-4 py-2'>
         <div className='mr-auto min-w-0'>
@@ -86,7 +89,7 @@ const PokerDimensionColumn = ({dimensionRef, dimensions, canRemove}: Props) => {
         )}
       </div>
       <DemoPokerVoting voters={[]} memberCount={0} revealInteraction='idle' />
-      {team.editingScaleId === selectedScale.id ? (
+      {isEditingScale ? (
         <PokerScaleEditingDeck dimensionRef={dimension} fanScale={fanScale} />
       ) : (
         <PokerScaleDeck dimensionRef={dimension} fanScale={fanScale} />

@@ -8,10 +8,10 @@ import AddPokerTemplateScaleValueMutation from '../../mutations/AddPokerTemplate
 import {Threshold} from '../../types/constEnums'
 import getPokerCardBackground from '../../utils/getPokerCardBackground'
 import {
-  legitifyNewScaleValueLabel,
+  legitifyScaleValueLabel,
   pickNewScaleValueColor,
   predictNextScaleValueLabel
-} from '../meeting/components/newScaleValueRules'
+} from '../meeting/components/scaleValueRules'
 
 interface Props {
   scaleRef: PokerNewCardForm_scale$key
@@ -41,7 +41,10 @@ const PokerNewCardForm = ({scaleRef, onClose}: Props) => {
   const predictedLabel = predictNextScaleValueLabel(values)
   const color = pickNewScaleValueColor(values)
   const addCard = (label: string) => {
-    const {error: labelError, value} = legitifyNewScaleValueLabel(label, values)
+    const {error: labelError, value} = legitifyScaleValueLabel(
+      label,
+      values.map(({label: takenLabel}) => takenLabel)
+    )
     if (labelError) {
       onError(new Error(labelError))
       return

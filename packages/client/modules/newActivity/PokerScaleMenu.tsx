@@ -47,17 +47,7 @@ const PokerScaleMenu = (props: Props) => {
   )
   const canAddScale = scales.length < Threshold.MAX_POKER_TEMPLATE_SCALES
   return (
-    <MenuContent side='top' align='center' className='max-h-80'>
-      {scales.map(({id: scaleId, name, values}) => (
-        <MenuItem key={scaleId} onSelect={() => onPickScale(scaleId)} className='gap-3'>
-          <span className='flex min-w-0 flex-1 flex-col'>
-            <span className='font-semibold text-fg-primary text-sm'>{name}</span>
-            <span className='truncate text-fg-secondary text-xs'>{scaleValueString(values)}</span>
-          </span>
-          {scaleId === selectedScale.id && <Check className='text-accent text-lg' />}
-        </MenuItem>
-      ))}
-      <MenuSeparator />
+    <MenuContent side='top' align='center' className='flex max-h-80 flex-col overflow-hidden'>
       {selectedScale.isStarter ? (
         canAddScale && (
           <MenuItem onSelect={() => onAddScale(selectedScale.id)}>
@@ -77,6 +67,18 @@ const PokerScaleMenu = (props: Props) => {
           Your team has {Threshold.MAX_POKER_TEMPLATE_SCALES} scales. Delete one to add another
         </MenuItem>
       )}
+      <MenuSeparator />
+      <div className='min-h-0 overflow-y-auto'>
+        {scales.map(({id: scaleId, name, values}) => (
+          <MenuItem key={scaleId} onSelect={() => onPickScale(scaleId)} className='gap-3'>
+            <span className='flex min-w-0 flex-1 flex-col'>
+              <span className='font-semibold text-fg-primary text-sm'>{name}</span>
+              <span className='truncate text-fg-secondary text-xs'>{scaleValueString(values)}</span>
+            </span>
+            {scaleId === selectedScale.id && <Check className='text-accent text-lg' />}
+          </MenuItem>
+        ))}
+      </div>
     </MenuContent>
   )
 }

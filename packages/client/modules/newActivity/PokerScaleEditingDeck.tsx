@@ -1,96 +1,101 @@
 import graphql from 'babel-plugin-relay/macro'
-import {commitLocalUpdate, useFragment} from 'react-relay'
+import {useFragment} from 'react-relay'
 import type {PokerScaleEditingDeck_dimension$key} from '../../__generated__/PokerScaleEditingDeck_dimension.graphql'
 import useAtmosphere from '../../hooks/useAtmosphere'
 import useMutationProps from '../../hooks/useMutationProps'
+import MovePokerTemplateScaleValueMutation from '../../mutations/MovePokerTemplateScaleValueMutation'
 import RemovePokerTemplateScaleValueMutation from '../../mutations/RemovePokerTemplateScaleValueMutation'
 import {Threshold} from '../../types/constEnums'
-import {Button} from '../../ui/Button/Button'
 import isSpecialPokerLabel from '../../utils/isSpecialPokerLabel'
-import EditableTemplateScaleName from '../meeting/components/EditableTemplateScaleName'
 import PokerAddCard from './PokerAddCard'
 import PokerEditableCard from './PokerEditableCard'
+import PokerScaleEditingHeader from './PokerScaleEditingHeader'
 import {getFanCardTransform, getFanLayout} from './pokerFanLayout'
+import useFanCardDrag from './useFanCardDrag'
 
 interface Props {
   dimensionRef: PokerScaleEditingDeck_dimension$key
   fanScale: number
 }
 
-// every scale keeps its ? and Pass cards, so they get no X
+const DRAG_LIFT = 24
+
+// While a card is dragged the others make room at the slot it would drop into
 const PokerScaleEditingDeck = ({dimensionRef, fanScale}: Props) => {
   const dimension = useFragment(
     graphql`
       fragment PokerScaleEditingDeck_dimension on TemplateDimension {
-        team {
-          id
-          scales {
-            ...EditableTemplateScaleName_scales
-          }
-        }
+        ...PokerScaleEditingHeader_dimension
         selectedScale {
           id
-          name
           values {
             label
             color
           }
           ...PokerAddCard_scale
+          ...ScaleValuePalettePicker_scale
         }
       }
     `,
     dimensionRef
   )
-  const {team, selectedScale} = dimension
-  const {id: scaleId, name, values} = selectedScale
+  const {selectedScale} = dimension
+  const {id: scaleId, values} = selectedScale
   const atmosphere = useAtmosphere()
   const {onError, onCompleted, submitMutation} = useMutationProps()
+  const labels = values.map(({label}) => label)
+  const lastMovableIdx = labels.filter((label) => !isSpecialPokerLabel(label)).length - 1
   const canAddCard = values.length < Threshold.MAX_POKER_SCALE_VALUES
   const layout = getFanLayout(values.length + (canAddCard ? 1 : 0))
   const removeCard = (label: string) => {
     submitMutation()
     RemovePokerTemplateScaleValueMutation(atmosphere, {scaleId, label}, {onError, onCompleted})
   }
-  const finishEditing = () => {
-    commitLocalUpdate(atmosphere, (store) => {
-      store.get(team.id)?.setValue(null, 'editingScaleId')
-    })
+  const moveCard = (label: string, index: number) => {
+    submitMutation()
+    MovePokerTemplateScaleValueMutation(atmosphere, {scaleId, label, index}, {onError, onCompleted})
   }
+  const {draggedLabel, draggedSlot, dropIdx, getHandleProps} = useFanCardDrag(
+    layout.slotWidth * fanScale,
+    lastMovableIdx,
+    moveCard
+  )
+  const laidOutLabels =
+    draggedLabel !== null && dropIdx !== null
+      ? labels.filter((label) => label !== draggedLabel).toSpliced(dropIdx, 0, draggedLabel)
+      : labels
   return (
     <div
       className='-translate-x-1/2 absolute bottom-0 left-1/2'
       style={{width: layout.width * fanScale, height: layout.height * fanScale + 48}}
     >
-      <div className='-translate-x-1/2 absolute top-0 left-1/2 flex items-center gap-2 whitespace-nowrap'>
-        <EditableTemplateScaleName
-          className='flex-none pt-0 text-sm leading-6'
-          name={name}
-          scaleId={scaleId}
-          scales={team.scales}
-          isOwner
-        />
-        <Button
-          variant='outline'
-          size='sm'
-          aria-label={`Done editing ${name}`}
-          onClick={finishEditing}
-        >
-          Done
-        </Button>
-      </div>
+      <PokerScaleEditingHeader dimensionRef={dimension} />
       <div
         className='absolute bottom-0 left-[calc(50%-62.5px)] origin-[62.5px_0px]'
         style={{transform: `scale(${fanScale})`}}
       >
-        {values.map(({label, color}, idx) => (
-          <PokerEditableCard
-            key={label}
-            label={label}
-            color={color}
-            transform={getFanCardTransform(layout, idx)}
-            onRemove={isSpecialPokerLabel(label) ? undefined : () => removeCard(label)}
-          />
-        ))}
+        {values.map(({label, color}, idx) => {
+          const isDragged = label === draggedLabel && draggedSlot !== null
+          const slotTransform = getFanCardTransform(
+            layout,
+            isDragged ? draggedSlot : laidOutLabels.indexOf(label)
+          )
+          return (
+            <PokerEditableCard
+              key={label}
+              scaleRef={selectedScale}
+              scaleId={scaleId}
+              label={label}
+              color={color}
+              takenLabels={labels.filter((takenLabel) => takenLabel !== label)}
+              transform={isDragged ? `${slotTransform} translateY(-${DRAG_LIFT}px)` : slotTransform}
+              isDragged={isDragged}
+              isSpecial={isSpecialPokerLabel(label)}
+              dragHandleProps={getHandleProps(label, idx)}
+              onRemove={() => removeCard(label)}
+            />
+          )
+        })}
         {canAddCard && (
           <PokerAddCard
             scaleRef={selectedScale}

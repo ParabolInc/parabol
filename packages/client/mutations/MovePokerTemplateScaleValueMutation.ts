@@ -1,6 +1,7 @@
 import graphql from 'babel-plugin-relay/macro'
 import {commitMutation} from 'react-relay'
 import type {MovePokerTemplateScaleValueMutation as TMovePokerTemplateScaleValueMutation} from '../__generated__/MovePokerTemplateScaleValueMutation.graphql'
+import {getSortOrder} from '../shared/sortOrder'
 import type {StandardMutation} from '../types/relayMutations'
 
 graphql`
@@ -28,30 +29,20 @@ const MovePokerTemplateScaleValueMutation: StandardMutation<
     optimisticUpdater: (store) => {
       const {scaleId, label, index: toIndex} = variables
       const scale = store.get(scaleId)
-      if (!scale) return
-      const scaleValueId = `${scaleId}:${label}`
-      const scaleValue = store.get(scaleValueId)!
-      const fromIndex = scaleValue.getValue('sortOrder') as number
-      if (fromIndex === toIndex) return
-
-      const values = scale.getLinkedRecords('values')
-      if (!values) return
-      if (fromIndex < toIndex) {
-        for (let ii = toIndex; ii > fromIndex; ii--) {
-          const value = values[ii]
-          value?.setValue((value.getValue('sortOrder') as number) - 1, 'sortOrder')
-        }
-        values[fromIndex]?.setValue(toIndex, 'sortOrder')
-      } else {
-        // fromIndex > toIndex
-        for (let ii = toIndex; ii < fromIndex; ii++) {
-          const value = values[ii]
-          value?.setValue((value.getValue('sortOrder') as number) + 1, 'sortOrder')
-        }
-        values[fromIndex]?.setValue(toIndex, 'sortOrder')
+      const values = scale?.getLinkedRecords('values')
+      if (!scale || !values) return
+      const fromIndex = values.findIndex((value) => value?.getValue('label') === label)
+      const movedValue = values[fromIndex]
+      if (!movedValue || fromIndex === toIndex) return
+      // sortOrder is a fractional position, set the way the server sets it; a value from a payload
+      // that skipped it still moves in the list, and the server's answer brings its position
+      const sortOrders = values.map((value) => value?.getValue('sortOrder'))
+      if (sortOrders.every((sortOrder): sortOrder is string => typeof sortOrder === 'string')) {
+        const positions = sortOrders.map((sortOrder) => ({sortOrder}))
+        movedValue.setValue(getSortOrder(positions, fromIndex, toIndex), 'sortOrder')
       }
       scale.setLinkedRecords(
-        values.sort((a, b) => (a.getValue('sortOrder')! < b.getValue('sortOrder')! ? -1 : 1)),
+        values.toSpliced(fromIndex, 1).toSpliced(toIndex, 0, movedValue),
         'values'
       )
     },

@@ -10,10 +10,10 @@ import useScrollIntoView from '../../../hooks/useScrollIntoVIew'
 import AddPokerTemplateScaleValueMutation from '../../../mutations/AddPokerTemplateScaleValueMutation'
 import EditableTemplateScaleValueColor from './EditableTemplateScaleValueColor'
 import {
-  legitifyNewScaleValueLabel,
+  legitifyScaleValueLabel,
   pickNewScaleValueColor,
   predictNextScaleValueLabel
-} from './newScaleValueRules'
+} from './scaleValueRules'
 
 interface Props {
   closeAdding: () => void
@@ -49,7 +49,11 @@ const NewTemplateScaleValueLabelInput = (props: Props) => {
     setScaleValueColor(pickNewScaleValueColor(values))
   }, [scale])
 
-  const legitify = (value: string) => legitifyNewScaleValueLabel(value, values)
+  const legitify = (value: string) =>
+    legitifyScaleValueLabel(
+      value,
+      values.map(({label}) => label)
+    )
 
   const validate = (rawValue: string) => {
     const res = legitify(rawValue)

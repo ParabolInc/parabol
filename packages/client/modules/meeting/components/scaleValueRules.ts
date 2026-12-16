@@ -34,10 +34,7 @@ export const pickNewScaleValueColor = (values: readonly ScaleValue[]) => {
   return unusedColor || lastColor
 }
 
-export const legitifyNewScaleValueLabel = (
-  value: string,
-  values: readonly Pick<ScaleValue, 'label'>[]
-) =>
+export const legitifyScaleValueLabel = (value: string, takenLabels: readonly string[]) =>
   new Legitity(value)
     .trim()
     .required('Please enter a value')
@@ -47,6 +44,6 @@ export const legitifyNewScaleValueLabel = (
     )
     .test((mVal) => {
       if (!mVal) return undefined
-      const isDupe = values.some(({label}) => label.toLowerCase() === mVal.toLowerCase())
+      const isDupe = takenLabels.some((label) => label.toLowerCase() === mVal.toLowerCase())
       return isDupe ? 'That value already exists' : undefined
     })
