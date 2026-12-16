@@ -35,15 +35,17 @@ interface CalendarTeam {
   }[]
 }
 
-// rrule takes and returns times in the rule's own zone, written as if they were UTC
+// With a zone other than UTC, rrule reads and writes this device's own wall-clock times as if
+// they were UTC (its dateInTimeZone), whatever zone the rule is in
 const getOccurrences = (recurrenceRule: string, from: Dayjs, to: Dayjs) => {
   const rrule = RRule.fromString(recurrenceRule)
   const {tzid} = rrule.options
-  if (!tzid) return rrule.between(from.toDate(), to.toDate(), true).map((date) => dayjs(date))
-  const toWallClock = (date: Dayjs) => toRRuleDateTime(date.tz(tzid))
+  if (!tzid || tzid.toUpperCase() === 'UTC') {
+    return rrule.between(from.toDate(), to.toDate(), true).map((date) => dayjs(date))
+  }
   return rrule
-    .between(toWallClock(from), toWallClock(to), true)
-    .map((date) => dayjs.tz(dayjs.utc(date).format('YYYY-MM-DD HH:mm'), tzid).local())
+    .between(toRRuleDateTime(from.local()), toRRuleDateTime(to.local()), true)
+    .map((date) => dayjs(dayjs.utc(date).format('YYYY-MM-DDTHH:mm:ss')))
 }
 
 // A series' past dates may never have run, so it shows from now on; a meeting in progress shows
