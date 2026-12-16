@@ -17,6 +17,7 @@ const IcebreakerAnswerTab = ({meetingRef}: Props) => {
     graphql`
       fragment IcebreakerAnswerTab_meeting on NewMeeting {
         id
+        facilitatorStageId
         phases {
           phaseType
           ... on CheckInPhase {
@@ -70,6 +71,7 @@ const IcebreakerAnswerTab = ({meetingRef}: Props) => {
           spectrumPicture={checkInCard?.spectrumPicture ?? null}
           spectrumEnds={checkInCard?.spectrumEnds ?? null}
           viewerTurn={viewerTurn}
+          isTurnStarted={viewerTurn.isComplete || viewerTurn.stageId === meeting.facilitatorStageId}
           onSent={closeDrawer}
         />
       ) : (

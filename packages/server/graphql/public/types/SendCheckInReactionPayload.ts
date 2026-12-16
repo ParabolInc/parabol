@@ -1,6 +1,6 @@
-import type {CheckInReactionEnum, SendCheckInReactionPayloadResolvers} from '../resolverTypes'
+import type {SendCheckInReactionPayloadResolvers} from '../resolverTypes'
 
-export type SendCheckInReactionPayloadSource = {reaction: CheckInReactionEnum; userId: string}
+export type SendCheckInReactionPayloadSource = {reactji: string; userId: string}
 
 const SendCheckInReactionPayload: SendCheckInReactionPayloadResolvers = {
   user: ({userId}, _args, {dataLoader}) => dataLoader.get('users').loadNonNull(userId)

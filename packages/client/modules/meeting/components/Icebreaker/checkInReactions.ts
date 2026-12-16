@@ -1,17 +1,15 @@
-import type {CheckInReactionEnum} from '../../../../__generated__/useSendCheckInReactionMutation.graphql'
-
-// the reactions the row offers, in its order; the server takes no others
-export const CHECK_IN_REACTIONS = [
-  {reaction: 'CLAP', emoji: '👏', label: 'Clap'},
-  {reaction: 'THUMBS_UP', emoji: '👍', label: 'Thumbs up'},
-  {reaction: 'HEART', emoji: '❤️', label: 'Heart'},
-  {reaction: 'LAUGH', emoji: '😂', label: 'Laugh'},
-  {reaction: 'WOW', emoji: '😮', label: 'Wow'},
-  {reaction: 'PARTY', emoji: '🎉', label: 'Party'}
-] as const satisfies readonly {reaction: CheckInReactionEnum; emoji: string; label: string}[]
+// the row's quick reactions, by the ids the emoji picker uses; the ⋯ beside them opens the whole picker
+export const QUICK_REACTIONS = [
+  {reactji: 'clap', emoji: '👏', label: 'Clap'},
+  {reactji: '+1', emoji: '👍', label: 'Thumbs up'},
+  {reactji: 'heart', emoji: '❤️', label: 'Heart'},
+  {reactji: 'joy', emoji: '😂', label: 'Laugh'},
+  {reactji: 'open_mouth', emoji: '😮', label: 'Wow'},
+  {reactji: 'tada', emoji: '🎉', label: 'Party'}
+] as const
 
 export interface CheckInReactionSent {
-  reaction: CheckInReactionEnum
+  reactji: string
   senderName: string
   /** the viewport x of the button the viewer pressed, so their own reaction rises from it */
   originX?: number

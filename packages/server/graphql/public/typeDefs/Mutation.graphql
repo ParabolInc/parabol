@@ -1241,9 +1241,9 @@ type Mutation {
     meetingId: ID!
 
     """
-    The reaction to send
+    The emoji to send, by the id the emoji picker gives it, such as tada
     """
-    reaction: CheckInReactionEnum!
+    reactji: String!
   ): SendCheckInReactionPayload! @scope(name: MEETINGS_WRITE)
 
   """

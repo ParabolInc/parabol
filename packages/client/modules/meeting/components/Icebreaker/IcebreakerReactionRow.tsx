@@ -1,9 +1,9 @@
-import {type MouseEvent, useRef} from 'react'
-import type {CheckInReactionEnum} from '../../../../__generated__/useSendCheckInReactionMutation.graphql'
+import {useRef} from 'react'
 import useAtmosphere from '../../../../hooks/useAtmosphere'
 import useSendCheckInReactionMutation from '../../../../mutations/useSendCheckInReactionMutation'
 import {Button} from '../../../../ui/Button/Button'
-import {CHECK_IN_REACTIONS} from './checkInReactions'
+import {QUICK_REACTIONS} from './checkInReactions'
+import IcebreakerMoreReactions from './IcebreakerMoreReactions'
 
 const MIN_GAP_MS = 200
 
@@ -16,17 +16,12 @@ const IcebreakerReactionRow = ({meetingId}: Props) => {
   const atmosphere = useAtmosphere()
   const [sendReaction] = useSendCheckInReactionMutation()
   const lastSentAtRef = useRef(0)
-  const send = (reaction: CheckInReactionEnum, e: MouseEvent<HTMLButtonElement>) => {
+  const send = (reactji: string, originX: number) => {
     const now = Date.now()
     if (now - lastSentAtRef.current < MIN_GAP_MS) return
     lastSentAtRef.current = now
-    const {left, width} = e.currentTarget.getBoundingClientRect()
-    atmosphere.eventEmitter.emit('checkInReaction', {
-      reaction,
-      senderName: 'You',
-      originX: left + width / 2
-    })
-    sendReaction({variables: {meetingId, reaction}})
+    atmosphere.eventEmitter.emit('checkInReaction', {reactji, senderName: 'You', originX})
+    sendReaction({variables: {meetingId, reactji}})
   }
   return (
     <div
@@ -34,18 +29,22 @@ const IcebreakerReactionRow = ({meetingId}: Props) => {
       aria-label='Send a reaction'
       className='-translate-x-1/2 absolute bottom-2 single-reflection-column:bottom-[76px] left-1/2 z-10 flex gap-1 rounded-xl border border-hairline bg-surface-raised p-1 shadow-lg'
     >
-      {CHECK_IN_REACTIONS.map(({reaction, emoji, label}) => (
+      {QUICK_REACTIONS.map(({reactji, emoji, label}) => (
         <Button
-          key={reaction}
+          key={reactji}
           variant='flat'
           shape='icon'
           aria-label={label}
-          onClick={(e) => send(reaction, e)}
+          onClick={(e) => {
+            const {left, width} = e.currentTarget.getBoundingClientRect()
+            send(reactji, left + width / 2)
+          }}
           className='h-11 w-11 rounded-md font-sans text-2xl'
         >
           {emoji}
         </Button>
       ))}
+      <IcebreakerMoreReactions onPick={send} />
     </div>
   )
 }

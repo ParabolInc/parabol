@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from 'react'
 import useAtmosphere from '../../../../hooks/useAtmosphere'
-import type {CheckInReactionSent} from './checkInReactions'
-import {CHECK_IN_REACTIONS} from './checkInReactions'
+import getReactji from '../../../../utils/getReactji'
+import {type CheckInReactionSent, QUICK_REACTIONS} from './checkInReactions'
 import IcebreakerFloatingReaction, {
   type FloatingCheckInReaction
 } from './IcebreakerFloatingReaction'
@@ -10,6 +10,16 @@ const MAX_FLOATING = 30
 
 const firstName = (name: string) => name.split(' ')[0] || name
 
+const toEmoji = (reactji: string) => {
+  const quick = QUICK_REACTIONS.find((reaction) => reaction.reactji === reactji)
+  if (quick) return quick.emoji
+  try {
+    return getReactji(reactji).native
+  } catch {
+    return null
+  }
+}
+
 // reactions from everyone, the viewer's own included, rise over the stage and are gone
 const IcebreakerFloatingReactions = () => {
   const atmosphere = useAtmosphere()
@@ -17,9 +27,9 @@ const IcebreakerFloatingReactions = () => {
   const nextIdRef = useRef(0)
   const [floatingReactions, setFloatingReactions] = useState<FloatingCheckInReaction[]>([])
   useEffect(() => {
-    const float = ({reaction, senderName, originX}: CheckInReactionSent) => {
+    const float = ({reactji, senderName, originX}: CheckInReactionSent) => {
       const layer = layerRef.current
-      const emoji = CHECK_IN_REACTIONS.find((option) => option.reaction === reaction)?.emoji
+      const emoji = toEmoji(reactji)
       if (!layer || !emoji) return
       const {left: layerLeft, width, height} = layer.getBoundingClientRect()
       const spread = Math.min(width * 0.5, 360)

@@ -22,7 +22,7 @@ const checkInPhase = {
   stages: [stage('stagePriya', 'priya'), stage('stageMarcus', 'marcus')]
 } as unknown as CheckInPhase
 
-const send = (viewerId: string, meeting: Record<string, unknown> = {}) => {
+const send = (viewerId: string, meeting: Record<string, unknown> = {}, reactji = 'clap') => {
   const context = {
     authToken: {sub: viewerId},
     socketId: 'socket1',
@@ -42,7 +42,7 @@ const send = (viewerId: string, meeting: Record<string, unknown> = {}) => {
   if (typeof sendCheckInReaction !== 'function') throw new Error('resolver must be a function')
   return sendCheckInReaction(
     {},
-    {meetingId: 'meeting1', reaction: 'CLAP'},
+    {meetingId: 'meeting1', reactji},
     context,
     {} as GraphQLResolveInfo
   )
@@ -58,14 +58,19 @@ describe('sendCheckInReaction', () => {
   beforeEach(() => jest.mocked(publish).mockClear())
 
   it('floats a reaction to everyone else in the meeting, and keeps nothing', async () => {
-    expect(await send('marcus')).toEqual({reaction: 'CLAP', userId: 'marcus'})
+    expect(await send('marcus')).toEqual({reactji: 'clap', userId: 'marcus'})
     expect(publish).toHaveBeenCalledWith(
       'meeting',
       'meeting1',
       'SendCheckInReactionPayload',
-      {reaction: 'CLAP', userId: 'marcus'},
+      {reactji: 'clap', userId: 'marcus'},
       {mutatorId: 'socket1', operationId: 'op1'}
     )
+  })
+
+  it('takes any emoji the picker offers, and nothing else', async () => {
+    expect(await send('marcus', {}, 'sloth')).toEqual({reactji: 'sloth', userId: 'marcus'})
+    expect(await codeOf(send('marcus', {}, '<b>hi</b>'))).toBe('BAD_USER_INPUT')
   })
 
   it('lets nobody react to their own turn', async () => {

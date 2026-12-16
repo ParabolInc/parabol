@@ -6,7 +6,7 @@ import type {OnNextHandler} from '../types/relayMutations'
 
 graphql`
   fragment useSendCheckInReactionMutation_payload on SendCheckInReactionPayload {
-    reaction
+    reactji
     user {
       id
       preferredName
@@ -15,8 +15,8 @@ graphql`
 `
 
 const mutation = graphql`
-  mutation useSendCheckInReactionMutation($meetingId: ID!, $reaction: CheckInReactionEnum!) {
-    sendCheckInReaction(meetingId: $meetingId, reaction: $reaction) {
+  mutation useSendCheckInReactionMutation($meetingId: ID!, $reactji: String!) {
+    sendCheckInReaction(meetingId: $meetingId, reactji: $reactji) {
       ...useSendCheckInReactionMutation_payload @relay(mask: false)
     }
   }
@@ -26,8 +26,8 @@ const mutation = graphql`
 export const sendCheckInReactionMeetingOnNext: OnNextHandler<
   useSendCheckInReactionMutation_payload$data
 > = (payload, {atmosphere}) => {
-  const {reaction, user} = payload
-  atmosphere.eventEmitter.emit('checkInReaction', {reaction, senderName: user.preferredName})
+  const {reactji, user} = payload
+  atmosphere.eventEmitter.emit('checkInReaction', {reactji, senderName: user.preferredName})
 }
 
 const useSendCheckInReactionMutation = () => {

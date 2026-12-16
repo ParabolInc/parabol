@@ -35,7 +35,7 @@ const IcebreakerPolaroidComposer = (props: Props) => {
         e.preventDefault()
         send()
       }}
-      className='m-0 w-fit max-w-full rotate-[-1.5deg] self-center rounded-xs bg-white px-2.5 pt-2.5 pb-2 shadow-[0_3px_14px_rgba(45,45,57,0.2)]'
+      className='m-0 w-fit max-w-full self-center rounded-xs bg-white px-2.5 pt-2.5 pb-2 shadow-[0_3px_14px_rgba(45,45,57,0.2)]'
     >
       <div className='relative'>
         <IcebreakerGif gif={gif} alt='Your picture' size='panel' />

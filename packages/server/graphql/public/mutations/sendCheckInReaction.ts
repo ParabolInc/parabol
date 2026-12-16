@@ -12,10 +12,17 @@ const isCheckInPhase = (phase: NewMeetingPhase): phase is CheckInPhase =>
 // a reaction is a broadcast and nothing more: it floats across each screen in the meeting and is gone
 const sendCheckInReaction: MutationResolvers['sendCheckInReaction'] = async (
   _source,
-  {meetingId, reaction},
+  {meetingId, reactji},
   {authToken, dataLoader, socketId: mutatorId}
 ) => {
   const viewerId = getUserId(authToken)
+  // the emoji data is megabytes of heap once parsed, so the first reaction evaluates it instead of every server's startup
+  const {default: emojiIds} = await import(/* webpackMode: "eager" */ '../../../utils/emojiIds')
+  if (!emojiIds.includes(reactji)) {
+    throw new GraphQLError('That isn’t an emoji the picker offers', {
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
+  }
   const meeting = await dataLoader.get('newMeetings').load(meetingId)
   if (!meeting) {
     throw new GraphQLError('Meeting not found', {extensions: {code: 'NOT_FOUND'}})
@@ -36,7 +43,7 @@ const sendCheckInReaction: MutationResolvers['sendCheckInReaction'] = async (
       extensions: {code: 'FORBIDDEN'}
     })
   }
-  const data = {reaction, userId: viewerId}
+  const data = {reactji, userId: viewerId}
   publish(SubscriptionChannel.MEETING, meetingId, 'SendCheckInReactionPayload', data, {
     mutatorId,
     operationId: dataLoader.share()

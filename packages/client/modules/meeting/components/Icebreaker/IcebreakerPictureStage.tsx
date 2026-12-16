@@ -41,11 +41,6 @@ const IcebreakerPictureStage = ({speakerTurn, viewerId, onOpenAnswer}: Props) =>
         caption={responseText}
         alt={responseText || `${firstName}’s picture`}
       />
-      {isViewerSpeaking && (
-        <Button variant='flat' size='sm' onClick={onOpenAnswer}>
-          Find another
-        </Button>
-      )}
     </div>
   )
 }
