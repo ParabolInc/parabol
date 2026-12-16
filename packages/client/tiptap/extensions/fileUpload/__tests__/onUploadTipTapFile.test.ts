@@ -26,14 +26,26 @@ type UploadConfig = {
   onCompleted: (response: unknown, errors: unknown) => void
 }
 
-const makeEditor = (assetScope: AssetScopeEnum, scopeKey: string, commit?: jest.Mock) =>
+const makeEditor = (
+  assetScope: AssetScopeEnum,
+  scopeKey: string,
+  commit?: jest.Mock,
+  directUpload?: {createUpload: jest.Mock; finishUpload: jest.Mock}
+) =>
   new Editor({
     extensions: [
       Document,
       Paragraph,
       Text,
       FileBlockBase,
-      FileUpload.configure({atmosphere, assetScope, scopeKey, highestTier: 'starter', commit})
+      FileUpload.configure({
+        atmosphere,
+        assetScope,
+        scopeKey,
+        highestTier: 'starter',
+        commit,
+        directUpload
+      })
     ]
   })
 
@@ -143,5 +155,40 @@ test('on a page, a generic binary file whose bytes look like text is still refus
   )
   expect(commit).not.toHaveBeenCalled()
   expect(getFileRows(editor)).toEqual([])
+  editor.destroy()
+})
+
+const makeVideo = (size: number) => {
+  const video = new File(['not really a video'], 'clip.mp4', {type: 'video/mp4'})
+  Object.defineProperty(video, 'size', {value: size})
+  return video
+}
+
+test('on a page, a video past today’s cap starts a direct upload, and one past the direct cap is refused', async () => {
+  const commit = jest.fn()
+  const createUpload = jest.fn()
+  const directUpload = {createUpload, finishUpload: jest.fn()}
+  const editor = makeEditor('Page', 'page:1', commit, directUpload)
+  await act(async () => {
+    editor.storage.fileUpload.onUpload(makeVideo(20_000_000), editor, 'file')
+  })
+  expect(emit).not.toHaveBeenCalled()
+  expect(commit).not.toHaveBeenCalled()
+  expect(createUpload.mock.calls[0]![0].variables).toEqual({
+    pageId: 'page:1',
+    name: 'clip.mp4',
+    contentType: 'video/mp4',
+    size: 20_000_000
+  })
+  await act(async () => {
+    await editor.storage.fileUpload.onUpload(makeVideo(64_000_001), editor, 'file')
+  })
+  expect(emit).toHaveBeenCalledWith(
+    'addSnackbar',
+    expect.objectContaining({
+      message: 'The file is too large. Please upgrade for larger file uploads.'
+    })
+  )
+  expect(createUpload).toHaveBeenCalledTimes(1)
   editor.destroy()
 })

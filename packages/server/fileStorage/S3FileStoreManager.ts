@@ -19,6 +19,7 @@ import FileStoreManager, {
   type PartialPath,
   type PutFileOptions
 } from './FileStoreManager'
+import getUserFileContentType from './getUserFileContentType'
 
 class CloudflareRetry extends StandardRetryStrategy {
   public async refreshRetryTokenForRetry(
@@ -46,6 +47,8 @@ const getEnv = (name: string) => {
   const value = process.env[name]
   return !value || value === `key_${name}` ? undefined : value
 }
+
+const DIRECT_UPLOAD_URL_LIFETIME = 900
 
 export default class S3Manager extends FileStoreManager {
   // e.g. development, production
@@ -146,17 +149,24 @@ export default class S3Manager extends FileStoreManager {
     }
   }
 
-  async copyFile(oldPartialPath: PartialPath, newPartialPath: PartialPath) {
-    const oldFullPath = decodeURI(this.prependPath(oldPartialPath))
-    const newFullPath = decodeURI(this.prependPath(newPartialPath))
-
+  private async copyObject(
+    oldPartialPath: PartialPath,
+    newPartialPath: PartialPath,
+    fromAssetDir: FileAssetDir
+  ) {
+    const oldFullPath = decodeURI(this.prependPath(oldPartialPath, fromAssetDir))
     await this.s3.send(
       new CopyObjectCommand({
         Bucket: this.bucket,
-        CopySource: oldFullPath,
-        Key: newFullPath
+        CopySource: encodeURI(`${this.bucket}/${oldFullPath}`),
+        Key: decodeURI(this.prependPath(newPartialPath))
       })
     )
+    return oldFullPath
+  }
+
+  async copyFile(oldPartialPath: PartialPath, newPartialPath: PartialPath) {
+    await this.copyObject(oldPartialPath, newPartialPath, 'store')
     return makeAppURL(appOrigin, `/assets/${newPartialPath}`)
   }
 
@@ -170,9 +180,12 @@ export default class S3Manager extends FileStoreManager {
     return ContentLength
   }
 
-  async moveFile(oldPartialPath: PartialPath, newPartialPath: PartialPath) {
-    const oldFullPath = decodeURI(this.prependPath(oldPartialPath))
-    await this.copyFile(oldPartialPath, newPartialPath)
+  async moveFile(
+    oldPartialPath: PartialPath,
+    newPartialPath: PartialPath,
+    fromAssetDir: FileAssetDir = 'store'
+  ) {
+    const oldFullPath = await this.copyObject(oldPartialPath, newPartialPath, fromAssetDir)
     await this.s3.send(
       new DeleteObjectCommand({
         Bucket: this.bucket,
@@ -187,6 +200,88 @@ export default class S3Manager extends FileStoreManager {
     const {expiration} = await this.s3.config.credentials()
     if (!expiration) return maxLifetime
     return Math.min(maxLifetime, Math.floor((expiration.getTime() - Date.now()) / 1000))
+  }
+
+  async createDirectUpload(partialPath: PartialPath, size: number) {
+    const contentType = getUserFileContentType(partialPath)
+    const command = new PutObjectCommand({
+      Bucket: this.bucket,
+      Key: decodeURI(this.prependPath(partialPath, 'upload')),
+      ContentType: contentType,
+      ContentLength: size,
+      ContentDisposition: 'attachment',
+      IfNoneMatch: '*'
+    })
+    const maxLifetime = await this.getPresignedUrlMaxLifetime()
+    const url = await getSignedUrl(this.s3, command, {
+      expiresIn: Math.min(DIRECT_UPLOAD_URL_LIFETIME, maxLifetime),
+      signableHeaders: new Set([
+        'content-type',
+        'content-length',
+        'content-disposition',
+        'if-none-match'
+      ])
+    })
+    return {
+      url,
+      headers: {
+        'Content-Type': contentType,
+        'Content-Disposition': 'attachment',
+        'If-None-Match': '*'
+      }
+    }
+  }
+
+  async readUpload(partialPath: PartialPath, byteCount: number) {
+    try {
+      const {Body, ContentRange} = await this.s3.send(
+        new GetObjectCommand({
+          Bucket: this.bucket,
+          Key: decodeURI(this.prependPath(partialPath, 'upload')),
+          Range: `bytes=0-${byteCount - 1}`
+        })
+      )
+      if (!Body || !ContentRange) throw new Error(`S3 Read Error: no Body. ${partialPath}`)
+      const bytes = await Body.transformToByteArray()
+      return {size: Number(ContentRange.split('/')[1]), firstBytes: bytes.subarray(0, byteCount)}
+    } catch (e) {
+      if (e instanceof Error && e.name === 'NoSuchKey') return null
+      if (e instanceof Error && e.name === 'InvalidRange')
+        return {size: 0, firstBytes: new Uint8Array()}
+      throw e
+    }
+  }
+
+  async cancelUpload() {
+    return true
+  }
+
+  async closeMissingUpload(partialPath: PartialPath) {
+    try {
+      await this.s3.send(
+        new PutObjectCommand({
+          Bucket: this.bucket,
+          Key: decodeURI(this.prependPath(partialPath, 'upload')),
+          Body: '',
+          IfNoneMatch: '*'
+        })
+      )
+      return 'closed' as const
+    } catch (e) {
+      if (e instanceof Error && e.name === 'PreconditionFailed') return 'arrived' as const
+      if (e instanceof Error && e.name === 'ConditionalRequestConflict') return 'sending' as const
+      throw e
+    }
+  }
+
+  async closeUpload(partialPath: PartialPath) {
+    await this.s3.send(
+      new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: decodeURI(this.prependPath(partialPath, 'upload')),
+        Body: ''
+      })
+    )
   }
 
   async presignUrl(partialPath: PartialPath, expiresIn = 604800) {

@@ -1,0 +1,17 @@
+"""
+Where the browser sends a file in one PUT, and the token that finishes the upload
+"""
+type CreateUserAssetUploadPayload {
+  """
+  The URL to PUT the whole file to
+  """
+  url: String!
+  """
+  The headers the PUT must send, exactly as given
+  """
+  headers: [UploadHeader!]!
+  """
+  Pass to finishUserAssetUpload once the PUT succeeds
+  """
+  token: String!
+}

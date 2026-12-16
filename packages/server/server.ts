@@ -9,12 +9,14 @@ import {clientErrorsHandler} from './clientErrorsHandler'
 import {clientMetricsHandler} from './clientMetricsHandler'
 import createSSR from './createSSR'
 import {disconnectAllSockets} from './disconnectAllSockets'
+import {LOCAL_FILE_UPLOAD_ROUTE} from './fileStorage/LocalFileStoreManager'
 import {setIsRefusingSockets, setIsShuttingDown} from './getIsShuttingDown'
 import {hocusPocusHandler} from './hocusPocusHandler'
 import mattermostWebhookHandler from './integrations/mattermost/mattermostWebhookHandler'
 import zoomWebhookHandler from './integrations/zoom/zoomWebhookHandler'
 import {requireInstanceLicense} from './license/instanceLicense'
 import listenHandler from './listenHandler'
+import {localFileUploadHandler} from './localFileUploadHandler'
 import llmsTxtHandler from './mcp/llmsTxtHandler'
 import mcpHandler, {mcpMethodNotAllowedHandler, mcpPreflightHandler} from './mcp/mcpHandler'
 import openAIAppsChallengeHandler from './mcp/openAIAppsChallengeHandler'
@@ -90,6 +92,7 @@ const app = uws
   .get('/sw.js', PWAHandler)
   .get('/manifest.json', PWAHandler)
   .get('/self-hosted/*', selfHostedHandler)
+  .put(LOCAL_FILE_UPLOAD_ROUTE, traceHttpRoute(LOCAL_FILE_UPLOAD_ROUTE, localFileUploadHandler))
   .get('/assets/*', traceHttpRoute('/assets/*', assetProxyHandler))
   .get('/build/*', traceHttpRoute('/build/*', buildProxyHandler))
   .get('/graphql/*', traceHttpRoute('/graphql/*', schemaProxyHandler))

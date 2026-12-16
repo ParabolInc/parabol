@@ -2,12 +2,17 @@ import type {Editor} from '@tiptap/core'
 import type {TierEnum} from '../../../__generated__/useTipTapPageEditor_viewer.graphql'
 import type Atmosphere from '../../../Atmosphere'
 import type {useUploadUserAsset} from '../../../mutations/useUploadUserAsset'
+import {
+  MAX_DIRECT_UPLOAD_SIZE_FREE,
+  MAX_DIRECT_UPLOAD_SIZE_PAID
+} from '../../../shared/directUploadLimits'
 import type {FileUploadTargetType} from '../../../shared/tiptap/extensions/FileUploadBase'
-import {checkFileMimeType} from '../../../shared/utils/checkFileMimeType'
+import {checkFileMimeType, SNIFFED_BYTE_COUNT} from '../../../shared/utils/checkFileMimeType'
 import {MAX_FILE_SIZE_FREE, MAX_FILE_SIZE_PAID, MAX_IMAGE_SIZE} from '../../../utils/constants'
 import jpgWithoutEXIF from '../../../utils/jpgWithoutEXIF'
 import getMutationError from '../../../utils/relay/getMutationError'
 import {forgetUploadBySrc, startUpload} from './uploadRegistry'
+import {canUploadDirectly, type DirectUploadMutations, uploadUserFile} from './uploadUserFile'
 
 export const fileUploadSettledMeta = 'fileUploadSettled'
 
@@ -54,21 +59,31 @@ const snackUploadError = (atmosphere: Atmosphere, message: string) => {
   })
 }
 
+const getGraphQLSizeLimit = (isFree: boolean) => (isFree ? MAX_FILE_SIZE_FREE : MAX_FILE_SIZE_PAID)
+
+const getSizeLimit = (targetType: FileUploadTargetType, isFree: boolean, isDirect: boolean) => {
+  if (targetType === 'image') return MAX_IMAGE_SIZE
+  if (isDirect) return isFree ? MAX_DIRECT_UPLOAD_SIZE_FREE : MAX_DIRECT_UPLOAD_SIZE_PAID
+  return getGraphQLSizeLimit(isFree)
+}
+
 export const onUploadTipTapFile =
   (
     atmosphere: Atmosphere,
     highestTier: TierEnum | null | undefined,
-    commit?: ReturnType<typeof useUploadUserAsset>[0]
+    commit?: ReturnType<typeof useUploadUserAsset>[0],
+    directUpload?: DirectUploadMutations
   ) =>
   async (file: File, editor: Editor, targetType: FileUploadTargetType, pos?: number) => {
     if (!highestTier) return
     const isFree = highestTier === 'starter'
-    const sizeLimit =
-      targetType === 'image' ? MAX_IMAGE_SIZE : isFree ? MAX_FILE_SIZE_FREE : MAX_FILE_SIZE_PAID
+    const directUploadMutations =
+      commit && canUploadDirectly(file, targetType) ? directUpload : undefined
+    const sizeLimit = getSizeLimit(targetType, isFree, !!directUploadMutations)
     if (file.size > sizeLimit) {
       const fileMessage = isFree
         ? `Please upgrade for larger file uploads.`
-        : `Please reach out if you need to store files larger than ${MAX_FILE_SIZE_PAID / 1_000_000}MB.`
+        : `Please reach out if you need to store files larger than ${sizeLimit / 1_000_000}MB.`
       const message =
         targetType === 'image'
           ? `That image is over ${MAX_IMAGE_SIZE / 1_000_000} MB. Try a smaller one.`
@@ -83,7 +98,9 @@ export const onUploadTipTapFile =
     if (file.type === 'image/jpeg') {
       file = (await jpgWithoutEXIF(file)) as File
     }
-    const bytes = await file.bytes()
+    const bytes = directUploadMutations
+      ? await file.slice(0, SNIFFED_BYTE_COUNT).bytes()
+      : await file.bytes()
     const {scopeKey, assetScope} = editor.extensionStorage.fileUpload
     const acceptsUntypedFiles =
       assetScope === 'Support' || assetScope === 'SupportNote' || assetScope === 'User'
@@ -130,25 +147,30 @@ export const onUploadTipTapFile =
       }
       return
     }
-    return new Promise<void>((resolve) => {
-      const failUpload = (message: string) => {
-        snackUploadError(atmosphere, message)
-        removeUploadNode(editor, nodeType, localSrc)
-        resolve()
-      }
-      commit({
-        variables: {scope: assetScope, scopeKey},
-        uploadables: {file: file},
-        onError: (error) => failUpload(getMutationError(error).message),
-        onCompleted: (res, errors) => {
-          const message = errors?.[0]?.message
-          if (message) {
-            failUpload(message)
-            return
+    const uploadWithGraphQL = () =>
+      new Promise<string>((resolve, reject) => {
+        commit({
+          variables: {scope: assetScope, scopeKey},
+          uploadables: {file},
+          onError: (error) => reject(new Error(getMutationError(error).message)),
+          onCompleted: (res, errors) => {
+            const message = errors?.[0]?.message
+            if (message) reject(new Error(message))
+            else resolve(res.uploadUserAsset.url)
           }
-          setHostedSrc(editor, nodeType, localSrc, res.uploadUserAsset.url)
-          resolve()
-        }
+        })
       })
-    })
+    try {
+      const hostedUrl = directUploadMutations
+        ? await uploadUserFile(
+            directUploadMutations,
+            {file, pageId: scopeKey, graphQLSizeLimit: getGraphQLSizeLimit(isFree)},
+            uploadWithGraphQL
+          )
+        : await uploadWithGraphQL()
+      setHostedSrc(editor, nodeType, localSrc, hostedUrl)
+    } catch (error) {
+      snackUploadError(atmosphere, error instanceof Error ? error.message : 'Upload failed')
+      removeUploadNode(editor, nodeType, localSrc)
+    }
   }

@@ -34,6 +34,7 @@ import {isTeamMemberOfMeeting} from './rules/isTeamMemberOfMeeting'
 import {isTeamMemberOrOrgLeader} from './rules/isTeamMemberOrOrgLeader'
 import {isTrue} from './rules/isTrue'
 import {isUser} from './rules/isUser'
+import {isUserAssetUploadViewer} from './rules/isUserAssetUploadViewer'
 import {isUserOnSupportThreadOrg} from './rules/isUserOnSupportThreadOrg'
 import {isUserViewer} from './rules/isUserViewer'
 import {isViewerBillingLeader} from './rules/isViewerBillingLeader'
@@ -668,6 +669,16 @@ const permissionMap: PermissionMap<Resolvers> = {
         )
       ),
       forAssetScope('SupportNote', and(canWriteSupportThreads, isSupportNoteUploader))
+    ),
+    createUserAssetUpload: and(
+      isAuthenticated,
+      hasPageAccess<'Mutation.createUserAssetUpload'>('args.pageId', 'commenter'),
+      rateLimit({perMinute: 30, perHour: 300})
+    ),
+    finishUserAssetUpload: and(
+      isAuthenticated,
+      isUserAssetUploadViewer<'Mutation.finishUserAssetUpload'>('args.token'),
+      rateLimit({perMinute: 60, perHour: 600})
     ),
     embedUserAsset: and(
       isAuthenticated,
