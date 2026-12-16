@@ -7,6 +7,7 @@ const schema = buildSchema(`
   scalar DateTime
   scalar File
   scalar URL
+  scalar PositiveInt
 
   enum TaskStatusEnum {
     active
@@ -60,7 +61,7 @@ const schema = buildSchema(`
     id: ID!
     tasks(
       """the number of tasks to return"""
-      first: Int!
+      first: PositiveInt!
       """the datetime cursor"""
       after: DateTime
       """a list of team Ids that you want tasks for"""
@@ -115,6 +116,7 @@ const schema = buildSchema(`
     patchPageContent(pageId: ID!, edits: [PageContentEditInput!]!): PatchPageContentPayload!
     uploadUserAsset(file: File!, scope: AssetScopeEnum!, scopeKey: ID!): UploadUserAssetPayload!
     attachFile(attachment: AttachmentInput!): UploadUserAssetPayload!
+    movePinnedReport(orgId: ID!, pinId: ID!, toIndex: Int!): Boolean
   }
 `)
 const fileName = 'Test.graphql'
@@ -138,11 +140,11 @@ test('describes a variable from its comment, else from the argument or input fie
   const tool = compile(`# Tasks
 query ListTasks(
   # Most tasks to return
-  $first: Int = 50
+  $first: PositiveInt = 50
   $teamIds: [ID!]
 ) { viewer { tasks(first: $first, teamIds: $teamIds) { edges { node { id } } } } }`)
   expect(tool.inputSchema.properties).toEqual({
-    first: {type: 'integer', default: 50, description: 'Most tasks to return'},
+    first: {type: 'integer', minimum: 1, default: 50, description: 'Most tasks to return'},
     teamIds: {
       type: 'array',
       items: {type: 'string'},
@@ -160,7 +162,7 @@ mutation CreateTask($teamId: ID!) { createTask(newTask: {teamId: $teamId, status
 test('ignores a trailing comment on the previous line', () => {
   const tool = compile(`# Tasks
 query ListTasks(
-  $first: Int = 50 # page size
+  $first: PositiveInt = 50 # page size
   $teamIds: [ID!]
 ) { viewer { tasks(first: $first, teamIds: $teamIds) { edges { node { id } } } } }`)
   expect(tool.inputSchema.properties!.teamIds).toMatchObject({
@@ -171,6 +173,7 @@ query ListTasks(
 test('maps GraphQL types to JSON Schema', () => {
   expect(map('ID!')).toEqual({type: 'string'})
   expect(map('Int')).toEqual({type: 'integer'})
+  expect(map('PositiveInt')).toEqual({type: 'integer', minimum: 1})
   expect(map('Float')).toEqual({type: 'number'})
   expect(map('Boolean')).toEqual({type: 'boolean'})
   expect(map('DateTime')).toEqual({type: 'string', format: 'date-time'})

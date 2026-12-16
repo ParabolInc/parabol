@@ -3,7 +3,7 @@ query SearchPages(
   # The words to look for
   $query: String!
   # Most pages to return
-  $first: Int = 20
+  $first: PositiveInt = 20
 ) {
   viewer {
     search(query: $query, first: $first, type: page) {

@@ -22,7 +22,7 @@ type GitLabIntegration {
   Null, with a coded error, when GitLab fails every project it searched
   """
   projectsIssues(
-    first: Int!
+    first: PositiveInt!
 
     """
     the stringified cursors for pagination

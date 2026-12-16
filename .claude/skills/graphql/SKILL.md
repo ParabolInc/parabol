@@ -23,6 +23,9 @@ Only add a mapper entry when you create a new source type file. If the payload's
 
 **Always run `pnpm codegen` after modifying `codegen.json`** to regenerate `resolverTypes.ts` and confirm no type errors were introduced. Do not assume the mapper is correct until codegen succeeds.
 
+### Integer arguments: `PositiveInt` for anything that must be at least 1
+A page size (`first`), a limit, a count or a 1-5 score takes `PositiveInt`, which refuses anything below 1 as BAD_USER_INPUT before the resolver runs. An index or sort key that can be 0 stays `Int`. Persisted operations skip validation, so `enforcePositiveIntArgs.ts` re-checks a `PositiveInt` argument whose old document still declares `Int`. A new custom scalar needs an entry in `codegen.json` `scalars`, `relay.config.js` `customScalarTypes` and `mcp/getVariableSchema.ts`, which otherwise describes it to MCP clients as a string.
+
 ### Import paths from `public/mutations/`
 - postgres utilities: `../../../postgres/...`
 - server utils: `../../../utils/...`

@@ -11,7 +11,7 @@ const query = graphql`
     $queryString: String
     $isJQL: Boolean!
     $projectKeyFilters: [ID!]
-    $first: Int
+    $first: PositiveInt
   ) {
     viewer {
       teamMember(teamId: $teamId) {

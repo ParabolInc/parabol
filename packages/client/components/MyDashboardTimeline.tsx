@@ -31,7 +31,7 @@ const MyDashboardTimeline = (props: Props) => {
   const data = usePreloadedQuery<MyDashboardTimelineQuery>(
     graphql`
       query MyDashboardTimelineQuery(
-        $first: Int!
+        $first: PositiveInt!
         $after: DateTime
         $userIds: [ID!]
         $eventTypes: [TimelineEventEnum!]

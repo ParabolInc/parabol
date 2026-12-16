@@ -14,6 +14,7 @@ module.exports = {
     Email: 'string',
     DateTime: 'string',
     URL: 'string',
+    PositiveInt: 'number',
     _xGitHubHTML: 'string',
     _xGitHubURI: 'string'
   },

@@ -15,7 +15,7 @@ interface Props {
 const RetroTemplatePicker = ({queryRef}: Props) => {
   const {viewer} = usePreloadedQuery<RetroTemplatePickerQuery>(
     graphql`
-      query RetroTemplatePickerQuery($meetingId: ID!, $first: Int!) {
+      query RetroTemplatePickerQuery($meetingId: ID!, $first: PositiveInt!) {
         viewer {
           meeting(meetingId: $meetingId) {
             ... on RetrospectiveMeeting {

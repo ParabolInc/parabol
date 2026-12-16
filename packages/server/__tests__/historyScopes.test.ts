@@ -25,7 +25,7 @@ afterAll(async () => {
 
 const HISTORY = `
   query HistoryScopes(
-    $first: Int!
+    $first: PositiveInt!
     $after: String
     $scope: NotificationScopeInput
     $meetingTypes: [MeetingTypeEnum!]

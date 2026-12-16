@@ -33,5 +33,5 @@ input ReportSpecInput {
   """
   How many values of the first breakdown that isn't time to keep, from 1 to 50
   """
-  limit: Int
+  limit: PositiveInt
 }

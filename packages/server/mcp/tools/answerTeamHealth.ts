@@ -37,7 +37,7 @@ const setTeamHealthResponseDocument = (hasComment: boolean) => `
   mutation SetTeamHealthResponse(
     $meetingId: ID!
     $stageId: ID!
-    $score: Int
+    $score: PositiveInt
     $comment: String
     $isAnonymous: Boolean!
   ) {

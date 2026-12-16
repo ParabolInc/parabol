@@ -14,7 +14,7 @@ const HistoryRoute = () => {
   const query = usePreloadedQuery<HistoryRouteQuery>(
     graphql`
       query HistoryRouteQuery(
-        $first: Int!
+        $first: PositiveInt!
         $after: String
         $scope: NotificationScopeInput
         $meetingTypes: [MeetingTypeEnum!]

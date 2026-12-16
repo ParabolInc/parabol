@@ -248,7 +248,7 @@ test('a team you were only invited to is not listed', async () => {
 })
 
 const HISTORY_PAGES = `
-  query HistoryPages($first: Int!, $search: String) {
+  query HistoryPages($first: PositiveInt!, $search: String) {
     viewer {
       historyPages(first: $first, search: $search) {
         id
@@ -438,11 +438,14 @@ test('first limits how many Pages come back', async () => {
   expect(await pagesOf(viewer, {first: 50})).toHaveLength(pageIds.length)
 })
 
-test.each([[0], [51]])('first %d is refused', async (first) => {
+test.each([
+  [0, expect.stringContaining('PositiveInt must be a whole number from 1')],
+  [51, 'first must be between 1 and 50']
+])('first %d is refused', async (first, message) => {
   const viewer = await signUp()
 
   expect(await pagesErrorOf(viewer, {first})).toMatchObject({
-    message: 'first must be between 1 and 50',
+    message,
     extensions: {code: 'BAD_USER_INPUT'}
   })
 })

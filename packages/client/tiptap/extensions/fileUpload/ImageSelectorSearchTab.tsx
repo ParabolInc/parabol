@@ -34,7 +34,7 @@ export const ImageSelectorSearchTab = (props: Props) => {
   >(
     graphql`
       fragment ImageSelectorSearchTabQuery_query on Query
-      @argumentDefinitions(after: {type: "String"}, first: {type: "Int", defaultValue: 20})
+      @argumentDefinitions(after: {type: "String"}, first: {type: "PositiveInt", defaultValue: 20})
       @refetchable(queryName: "ImageSelectorSearchTabPaginationQuery") {
         searchGifs(query: $query, first: $first, after: $after)
           @connection(key: "ImageSelectorSearchTabQuery_searchGifs") {

@@ -35,7 +35,7 @@ const GitLabScopingResultsAdapter = (
   >(
     graphql`
       fragment GitLabScopingResultsAdapter_query on Query
-      @argumentDefinitions(cursor: {type: "String"}, count: {type: "Int", defaultValue: 25})
+      @argumentDefinitions(cursor: {type: "String"}, count: {type: "PositiveInt", defaultValue: 25})
       @refetchable(queryName: "GitLabScopingResultsAdapterPaginationQuery") {
         viewer {
           teamMember(teamId: $teamId) {

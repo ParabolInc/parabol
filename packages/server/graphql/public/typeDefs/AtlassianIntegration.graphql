@@ -85,7 +85,7 @@ type AtlassianIntegration {
     """
     Maximum number of issues to return per page. Defaults to 100.
     """
-    first: Int = 100
+    first: PositiveInt = 100
 
     """
     Pagination cursor — the value of endCursor from a previous page's pageInfo. Omit to

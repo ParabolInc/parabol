@@ -308,6 +308,7 @@ test('tools/list lists every compiled tool with annotations and its JSON Schema'
   expect(Object.keys(byName)).toEqual(expect.arrayContaining(COMPILED_TOOLS))
   expect(byName.list_tasks.inputSchema.properties.first).toEqual({
     type: 'integer',
+    minimum: 1,
     default: 50,
     description: 'Most tasks to return'
   })

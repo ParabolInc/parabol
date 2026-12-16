@@ -31,7 +31,7 @@ const ParabolScopingSearchResults = (props: Props) => {
   const viewerRef = usePreloadedQuery<ParabolScopingSearchResultsQuery>(
     graphql`
       query ParabolScopingSearchResultsQuery(
-        $first: Int!
+        $first: PositiveInt!
         $after: DateTime
         $userIds: [ID!]
         $teamIds: [ID!]

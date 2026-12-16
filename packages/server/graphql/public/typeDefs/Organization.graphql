@@ -179,7 +179,8 @@ type Organization {
   """
   The users that are part of the organization
   """
-  organizationUsers(after: String, first: Int): OrganizationUserConnection! @scope(name: USERS_READ)
+  organizationUsers(after: String, first: PositiveInt): OrganizationUserConnection!
+    @scope(name: USERS_READ)
 
   """
   The count of active & inactive users

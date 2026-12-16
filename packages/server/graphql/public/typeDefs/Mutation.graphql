@@ -1254,12 +1254,12 @@ type Mutation {
     """
     The total number of votes for each participant
     """
-    totalVotes: Int!
+    totalVotes: PositiveInt!
 
     """
     The total number of votes for each participant to vote on a single topic
     """
-    maxVotesPerGroup: Int!
+    maxVotesPerGroup: PositiveInt!
 
     """
     the meeting to update
@@ -2126,7 +2126,7 @@ type Mutation {
     """
     The 1-5 Likert score, or null to skip the question
     """
-    score: Int
+    score: PositiveInt
     """
     An optional freeform comment left with the answer
     """

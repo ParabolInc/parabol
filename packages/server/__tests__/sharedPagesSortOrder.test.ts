@@ -27,7 +27,7 @@ const SHARE_PAGE = `
 `
 
 const LIST_SHARED_PAGES = `
-  query ListSharedPages($first: Int!) {
+  query ListSharedPages($first: PositiveInt!) {
     viewer {
       pages(first: $first, isPrivate: false) {
         edges {

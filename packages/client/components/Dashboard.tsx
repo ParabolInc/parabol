@@ -36,7 +36,7 @@ const Dashboard = (props: Props) => {
   const {queryRef} = props
   const data = usePreloadedQueryOnceLoaded<DashboardQuery>(
     graphql`
-      query DashboardQuery($first: Int!, $after: DateTime, $nullId: ID) {
+      query DashboardQuery($first: PositiveInt!, $after: DateTime, $nullId: ID) {
         ...DashTopBar_query
         ...MobileDashTopBar_query
         viewer {

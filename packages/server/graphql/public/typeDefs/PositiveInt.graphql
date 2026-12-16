@@ -1,0 +1,4 @@
+"""
+A whole number from 1 to 2147483647, such as how many items to return, a vote count or a 1-5 score
+"""
+scalar PositiveInt

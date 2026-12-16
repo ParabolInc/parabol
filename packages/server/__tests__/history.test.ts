@@ -24,7 +24,7 @@ afterAll(async () => {
 })
 
 const HISTORY = `
-  query History($first: Int!, $after: String) {
+  query History($first: PositiveInt!, $after: String) {
     viewer {
       history(first: $first, after: $after) {
         edges {
@@ -324,11 +324,14 @@ test('timeline is unchanged', async () => {
   expect(await timelineOf(viewer)).toContain(timelineId)
 })
 
-test.each([[0], [101]])('first %d is refused', async (first) => {
+test.each([
+  [0, expect.stringContaining('PositiveInt must be a whole number from 1')],
+  [101, 'first must be between 1 and 100']
+])('first %d is refused', async (first, message) => {
   const viewer = await signUp()
 
   expect(await errorOf(viewer, {first})).toMatchObject({
-    message: 'first must be between 1 and 100',
+    message,
     extensions: {code: 'BAD_USER_INPUT'}
   })
 })
