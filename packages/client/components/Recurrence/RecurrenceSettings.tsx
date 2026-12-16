@@ -3,11 +3,12 @@ import timezonePlugin from 'dayjs/plugin/timezone'
 import utcPlugin from 'dayjs/plugin/utc'
 import * as React from 'react'
 import {type PropsWithChildren, useEffect} from 'react'
-import {Frequency, RRule} from 'rrule'
-import {fromRRuleDateTime, toRRuleDateTime} from '../../shared/rruleUtil'
+import type {RRule} from 'rrule'
+import {fromRRuleDateTime} from '../../shared/rruleUtil'
 import {cn} from '../../ui/cn'
 import {ALL_DAYS, type Day, toHumanReadable} from '../../utils/humanReadableRecurrenceRule'
 import plural from '../../utils/plural'
+import buildWeeklyRule from './buildWeeklyRule'
 import {RecurrenceDayCheckbox} from './RecurrenceDayCheckbox'
 import {RecurrenceTimePicker} from './RecurrenceTimePicker'
 
@@ -156,13 +157,12 @@ export const RecurrenceSettings = (props: Props) => {
   useEffect(() => {
     const rrule =
       recurrenceDays.length > 0 && !intervalError
-        ? new RRule({
-            freq: Frequency.WEEKLY,
-            interval: recurrenceInterval,
-            byweekday: recurrenceDays.map((day) => day.rruleVal),
-            dtstart: toRRuleDateTime(recurrenceStartTime),
-            tzid: timeZone
-          })
+        ? buildWeeklyRule(
+            recurrenceInterval,
+            recurrenceDays.map((day) => day.rruleVal),
+            recurrenceStartTime,
+            timeZone
+          )
         : null
 
     onRruleUpdated(rrule)

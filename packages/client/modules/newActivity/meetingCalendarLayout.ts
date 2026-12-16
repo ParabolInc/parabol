@@ -13,3 +13,8 @@ export const getDaySpanWidth = (firstDayIdx: number, lastDayIdx: number) =>
 
 export const CALENDAR_POPOVER_CLASS =
   'z-30 rounded-lg border border-hairline bg-surface-raised text-fg-primary shadow-[var(--shadow-card-raised)] outline-hidden'
+
+// a choice that reads as part of the sentence it sits in until it's opened. The button takes its
+// font from what it sits in
+export const CALENDAR_INLINE_PICK_CLASS =
+  '-mx-1 inline-flex min-w-0 max-w-full cursor-pointer items-center gap-0.5 rounded-sm border-0 bg-transparent px-1 text-left text-inherit [font:inherit] outline-hidden hover:bg-surface-hover focus-visible:bg-surface-hover data-[state=open]:bg-surface-hover'

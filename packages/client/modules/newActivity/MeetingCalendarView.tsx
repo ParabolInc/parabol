@@ -4,13 +4,13 @@ import {type ReactNode, useRef, useState} from 'react'
 import {useFragment} from 'react-relay'
 import type {MeetingTypeEnum} from '../../__generated__/ActivityDetailsQuery.graphql'
 import type {MeetingCalendarView_viewer$key} from '../../__generated__/MeetingCalendarView_viewer.graphql'
-import {EditMeetingSeriesModal} from '../../components/EditMeetingSeriesModal'
 import useLocalStorageState from '../../hooks/useLocalStorageState'
 import type {BusyTime} from './calendarBusyTime'
 import MeetingCalendarAside from './MeetingCalendarAside'
 import MeetingCalendarBusyRoot from './MeetingCalendarBusyRoot'
 import MeetingCalendarContext from './MeetingCalendarContext'
 import MeetingCalendarGrid from './MeetingCalendarGrid'
+import MeetingCalendarSeriesActions, {type SeriesAction} from './MeetingCalendarSeriesActions'
 import MeetingCalendarToolbar from './MeetingCalendarToolbar'
 import {formatCalendarRange, getCalendarDays, getFortnightOffset} from './meetingCalendarDays'
 import {getCalendarEvents} from './meetingCalendarEvents'
@@ -68,7 +68,7 @@ const MeetingCalendarView = (props: Props) => {
           }
           activeMeetingSeries {
             ...MeetingCalendarView_series @relay(mask: false)
-            ...EditMeetingSeriesModal_series
+            ...MeetingSeriesPopover_series
           }
           activeMeetings {
             id
@@ -87,6 +87,8 @@ const MeetingCalendarView = (props: Props) => {
             }
           }
           ...MeetingCalendarAside_teams
+          ...MeetingSeriesPopover_team
+          ...MeetingCalendarSeriesActions_teams
         }
       }
     `,
@@ -97,7 +99,7 @@ const MeetingCalendarView = (props: Props) => {
     initialDate ? getFortnightOffset(initialDate, now) : 0
   )
   const [hiddenTeamIds, setHiddenTeamIds] = useState<ReadonlySet<string>>(new Set())
-  const [editingSeriesId, setEditingSeriesId] = useState<string | null>(null)
+  const [seriesAction, setSeriesAction] = useState<SeriesAction | null>(null)
   const [isBusyShown, setIsBusyShown] = useLocalStorageState('meetingCalendarBusyShown', true)
   const lastDismissalRef = useRef(Number.NEGATIVE_INFINITY)
   const {move, startDrag, isDragClick, cancelMove} = useSeriesDrag(now)
@@ -112,9 +114,13 @@ const MeetingCalendarView = (props: Props) => {
       activeMeetingSeries: team.activeMeetingSeries.filter(({cancelledAt}) => !cancelledAt)
     }))
   const events = getCalendarEvents(visibleTeams, firstDay, lastDay, now, viewer?.id ?? '')
-  const editingSeries = teams
-    .flatMap(({activeMeetingSeries}) => activeMeetingSeries)
-    .find(({id}) => id === editingSeriesId)
+  const getSeriesRefs = (seriesId: string) => {
+    const team = teams.find(({activeMeetingSeries}) =>
+      activeMeetingSeries.some(({id}) => id === seriesId)
+    )
+    const series = team?.activeMeetingSeries.find(({id}) => id === seriesId)
+    return team && series ? {seriesRef: series, teamRef: team} : null
+  }
   const renderGrid = (busyTimes: readonly BusyTime[]) => (
     <MeetingCalendarGrid
       days={days}
@@ -133,7 +139,8 @@ const MeetingCalendarView = (props: Props) => {
     <MeetingCalendarContext.Provider
       value={{
         isProposing: !!proposal,
-        onEditSeries: setEditingSeriesId,
+        getSeriesRefs,
+        onSeriesAction: setSeriesAction,
         lastDismissalRef,
         startSeriesDrag: startDrag,
         isDragClick,
@@ -167,10 +174,10 @@ const MeetingCalendarView = (props: Props) => {
             )}
           </main>
         </div>
-        <EditMeetingSeriesModal
-          isOpen={!!editingSeries}
-          onClose={() => setEditingSeriesId(null)}
-          seriesRef={editingSeries ?? null}
+        <MeetingCalendarSeriesActions
+          teamsRef={teams}
+          action={seriesAction}
+          onClose={() => setSeriesAction(null)}
         />
       </div>
     </MeetingCalendarContext.Provider>

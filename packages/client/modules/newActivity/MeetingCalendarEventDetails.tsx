@@ -1,14 +1,12 @@
 import {Link} from '@tanstack/react-router'
 import {Button} from '../../ui/Button/Button'
 import {cn} from '../../ui/cn'
-import {Lock} from '../../ui/icons'
 import type {CalendarEvent} from './meetingCalendarEvents'
 import {MEETING_TYPE_INFO} from './meetingTypeInfo'
 import getSeriesCadence from './seriesCadence'
 
 interface Props {
   event: CalendarEvent
-  onEditSeries: (seriesId: string) => void
 }
 
 const formatWhen = ({start, end, meetingId}: CalendarEvent) =>
@@ -16,7 +14,8 @@ const formatWhen = ({start, end, meetingId}: CalendarEvent) =>
     ? `In progress since ${start.format('ddd, MMM D [at] h:mm A')}`
     : `${start.format('dddd, MMMM D')} · ${start.format('h:mm')} – ${end.format('h:mm A')}`
 
-const MeetingCalendarEventDetails = ({event, onEditSeries}: Props) => {
+// a meeting in progress; a series' meetings open the series instead
+const MeetingCalendarEventDetails = ({event}: Props) => {
   const {meetingType, title, teamName, meetingId, series} = event
   const {name: typeName, solid} = MEETING_TYPE_INFO[meetingType]
   return (
@@ -36,28 +35,13 @@ const MeetingCalendarEventDetails = ({event, onEditSeries}: Props) => {
           </span>
         </div>
       </div>
-      {series && !series.canAdmin && (
-        <p className='m-0 flex items-start gap-2 rounded-md bg-surface-well px-3 py-2 text-fg-secondary text-sm'>
-          <Lock className='mt-0.5 size-4 shrink-0' />
-          {series.ownerName
-            ? `Only ${series.ownerName} or an admin or billing leader of ${series.orgName} can change when this repeats.`
-            : `Only an admin or billing leader of ${series.orgName} can change when this repeats.`}
-        </p>
-      )}
-      {(meetingId || series?.canAdmin) && (
-        <div className='flex justify-end gap-2'>
-          {series?.canAdmin && (
-            <Button variant='outline' size='sm' onClick={() => onEditSeries(series.id)}>
-              Edit recurrence settings
-            </Button>
-          )}
-          {meetingId && (
-            <Button variant='primary' size='sm' asChild>
-              <Link to='/meet/$meetingId' params={{meetingId}}>
-                Join meeting
-              </Link>
-            </Button>
-          )}
+      {meetingId && (
+        <div className='flex justify-end'>
+          <Button variant='primary' size='sm' asChild>
+            <Link to='/meet/$meetingId' params={{meetingId}}>
+              Join meeting
+            </Link>
+          </Button>
         </div>
       )}
     </div>

@@ -3,6 +3,7 @@ import {type CSSProperties, type ReactNode, useContext, useState} from 'react'
 import {cn} from '../../ui/cn'
 import MeetingCalendarContext from './MeetingCalendarContext'
 import MeetingCalendarEventDetails from './MeetingCalendarEventDetails'
+import MeetingSeriesPopover from './MeetingSeriesPopover'
 import type {CalendarEvent} from './meetingCalendarEvents'
 import {CALENDAR_POPOVER_CLASS} from './meetingCalendarLayout'
 import useCalendarPopoverSide from './useCalendarPopoverSide'
@@ -15,10 +16,12 @@ interface Props {
 }
 
 const MeetingCalendarEventButton = ({event, className, style, children}: Props) => {
-  const {isProposing, onEditSeries, lastDismissalRef, startSeriesDrag, isDragClick} =
-    useContext(MeetingCalendarContext)
+  const context = useContext(MeetingCalendarContext)
+  const {isProposing, getSeriesRefs, onSeriesAction, lastDismissalRef} = context
+  const {startSeriesDrag, isDragClick} = context
   const [isOpen, setIsOpen] = useState(false)
   const side = useCalendarPopoverSide()
+  const seriesRefs = event.series && getSeriesRefs(event.series.id)
   return (
     <Popover.Root open={isOpen} onOpenChange={setIsOpen}>
       <Popover.Trigger asChild>
@@ -53,13 +56,20 @@ const MeetingCalendarEventButton = ({event, className, style, children}: Props) 
             'max-h-(--radix-popover-content-available-height) overflow-y-auto'
           )}
         >
-          <MeetingCalendarEventDetails
-            event={event}
-            onEditSeries={(seriesId) => {
-              setIsOpen(false)
-              onEditSeries(seriesId)
-            }}
-          />
+          {seriesRefs ? (
+            <MeetingSeriesPopover
+              event={event}
+              seriesRef={seriesRefs.seriesRef}
+              teamRef={seriesRefs.teamRef}
+              onClose={() => setIsOpen(false)}
+              onAction={(action) => {
+                setIsOpen(false)
+                onSeriesAction(action)
+              }}
+            />
+          ) : (
+            <MeetingCalendarEventDetails event={event} />
+          )}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

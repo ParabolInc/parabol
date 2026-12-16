@@ -1,10 +1,19 @@
 import {createContext, type PointerEvent, type RefObject} from 'react'
+import type {MeetingSeriesPopover_series$key} from '../../__generated__/MeetingSeriesPopover_series.graphql'
+import type {MeetingSeriesPopover_team$key} from '../../__generated__/MeetingSeriesPopover_team.graphql'
+import type {SeriesAction} from './MeetingCalendarSeriesActions'
 import type {CalendarEvent} from './meetingCalendarEvents'
+
+interface SeriesRefs {
+  seriesRef: MeetingSeriesPopover_series$key
+  teamRef: MeetingSeriesPopover_team$key
+}
 
 interface MeetingCalendarActions {
   // while a meeting is being placed, clicks pass through other meetings to the hours under them
   isProposing: boolean
-  onEditSeries: (seriesId: string) => void
+  getSeriesRefs: (seriesId: string) => SeriesRefs | null
+  onSeriesAction: (action: SeriesAction) => void
   // when a click outside last closed a popover, so the same click doesn't start a meeting too
   lastDismissalRef: RefObject<number>
   startSeriesDrag: (event: CalendarEvent, e: PointerEvent<HTMLElement>) => void
@@ -15,7 +24,8 @@ interface MeetingCalendarActions {
 
 const MeetingCalendarContext = createContext<MeetingCalendarActions>({
   isProposing: false,
-  onEditSeries: () => {},
+  getSeriesRefs: () => null,
+  onSeriesAction: () => {},
   lastDismissalRef: {current: Number.NEGATIVE_INFINITY},
   startSeriesDrag: () => {},
   isDragClick: () => false,
