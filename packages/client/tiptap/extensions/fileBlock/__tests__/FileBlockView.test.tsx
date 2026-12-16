@@ -1,3 +1,4 @@
+import '../../__tests__/installHappyDom'
 import {Provider as TooltipProvider} from '@radix-ui/react-tooltip'
 import type {NodeViewProps} from '@tiptap/react'
 import {act} from 'react'
@@ -22,6 +23,7 @@ const VIDEO_ATTRS = {
 let root: Root
 let container: HTMLElement
 let fetchSpy: jest.Mock
+let updateAttributes: jest.Mock
 
 const renderFile = async (attrs: FileBlockAttrs, compact = false, isEditable = false) => {
   const editor = {
@@ -35,7 +37,7 @@ const renderFile = async (attrs: FileBlockAttrs, compact = false, isEditable = f
     editor,
     node: {attrs},
     selected: false,
-    updateAttributes: () => {}
+    updateAttributes
   } as unknown as NodeViewProps
   await act(async () =>
     root.render(
@@ -63,6 +65,7 @@ beforeEach(() => {
     .mockImplementation((type: string) => (type === 'video/mp4' ? 'maybe' : ''))
   fetchSpy = jest.fn(() => new Promise(() => {}))
   Object.assign(globalThis, {fetch: fetchSpy})
+  updateAttributes = jest.fn()
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -211,4 +214,37 @@ test('a video attached to a comment or support message stays a file row', async 
 test('a video on another site is never loaded into a player', async () => {
   await renderFile({...VIDEO_ATTRS, src: 'https://elsewhere.test/demo.mp4'})
   expect(getVideo()).toBeNull()
+})
+
+const pressKey = async (target: Element, key: string) => {
+  await act(async () => {
+    target.dispatchEvent(new KeyboardEvent('keydown', {key, bubbles: true}))
+    await new Promise((resolve) => setTimeout(resolve))
+  })
+}
+
+test('a rename typed while a video uploads survives the switch to the player', async () => {
+  const uploadingVideo = {...VIDEO_ATTRS, src: 'blob:https://parabol.test/another-tab'}
+  await renderFile(uploadingVideo, false, true)
+  await pressKey(container.querySelector('button[aria-label="More options"]')!, 'Enter')
+  await act(async () => {
+    document.querySelector<HTMLElement>('[role="menuitem"]')!.click()
+  })
+  const typedName = 'Sprint demo'
+  await act(async () => {
+    const input = container.querySelector('input')!
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
+      input,
+      typedName
+    )
+    input.dispatchEvent(new Event('input', {bubbles: true}))
+  })
+  await renderFile(VIDEO_ATTRS, false, true)
+  expect(getVideo()).not.toBeNull()
+  const input = container.querySelector('input')!
+  expect(input.value).toBe(typedName)
+  expect(document.activeElement).toBe(input)
+  expect(updateAttributes).not.toHaveBeenCalled()
+  await pressKey(input, 'Enter')
+  expect(updateAttributes).toHaveBeenCalledWith({name: typedName})
 })

@@ -7,6 +7,7 @@ import {FileBlockCard} from './FileBlockCard'
 import {FileBlockVideo} from './FileBlockVideo'
 import {isPlayableVideoType} from './isPlayableVideoType'
 import {useEmbedNewUserAsset} from './useEmbedNewUserAsset'
+import {useFileRename} from './useFileRename'
 
 export const FileBlockView = (props: NodeViewProps) => {
   const {editor, node, selected, updateAttributes} = props
@@ -17,6 +18,7 @@ export const FileBlockView = (props: NodeViewProps) => {
   const isPlayableVideo = useMemo(() => isPlayableVideoType(fileType), [fileType])
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
   const showsPlayer = isPlayableVideo && !compact && !isBlocked && !isPending && failedSrc !== src
+  const rename = useFileRename(name, updateAttributes)
 
   const onDownload = () => {
     if (isBlocked) {
@@ -42,7 +44,7 @@ export const FileBlockView = (props: NodeViewProps) => {
     size,
     fileType,
     isEditable: editor.isEditable,
-    updateAttributes
+    rename
   }
   return (
     <NodeViewWrapper>

@@ -1,4 +1,3 @@
-import type {NodeViewProps} from '@tiptap/react'
 import {FileDownloadOutlined as DownloadIcon} from '~/ui/icons'
 import {Button} from '../../../ui/Button/Button'
 import {cn} from '../../../ui/cn'
@@ -6,6 +5,7 @@ import {Tooltip} from '../../../ui/Tooltip/Tooltip'
 import {TooltipContent} from '../../../ui/Tooltip/TooltipContent'
 import {TooltipTrigger} from '../../../ui/Tooltip/TooltipTrigger'
 import {FileBlockRow} from './FileBlockRow'
+import type {FileRename} from './useFileRename'
 
 interface Props {
   src: string
@@ -13,7 +13,7 @@ interface Props {
   size: number
   fileType: string
   isEditable: boolean
-  updateAttributes: NodeViewProps['updateAttributes']
+  rename: FileRename
   onDownload: () => void
   onError: () => void
 }

@@ -1,9 +1,9 @@
-import type {NodeViewProps} from '@tiptap/react'
-import {type ReactNode, useEffect, useRef, useState} from 'react'
+import {type ReactNode, useEffect, useRef} from 'react'
 import {cn} from '../../../ui/cn'
 import {FileBlockMenu} from './FileBlockMenu'
 import {formatFileSize} from './formatFileSize'
 import {getFileIcon} from './getFileIcon'
+import type {FileRename} from './useFileRename'
 
 interface Props {
   name: string
@@ -11,32 +11,22 @@ interface Props {
   fileType: string
   isCompact: boolean
   isEditable: boolean
-  updateAttributes: NodeViewProps['updateAttributes']
+  rename: FileRename
   className?: string
   actions?: ReactNode
 }
 
 export const FileBlockRow = (props: Props) => {
-  const {name, size, fileType, isCompact, isEditable, updateAttributes, className, actions} = props
+  const {name, size, fileType, isCompact, isEditable, rename, className, actions} = props
+  const {isEditing, fileName, setFileName, startRename, finishRename, cancelRename} = rename
   const Icon = getFileIcon(fileType)
-  const [isEditing, setIsEditing] = useState(false)
-  const [fileName, setFileName] = useState(name)
   const inputRef = useRef<HTMLInputElement>(null)
   useEffect(() => {
-    if (isEditing && inputRef.current) {
-      inputRef.current.focus()
-      inputRef.current.select()
-    }
+    const input = inputRef.current
+    if (!isEditing || !input) return
+    input.focus()
+    if (input.value === name) input.select()
   }, [isEditing])
-
-  const handleRename = () => {
-    if (fileName.trim()) {
-      updateAttributes({name: fileName})
-    } else {
-      setFileName(name)
-    }
-    setIsEditing(false)
-  }
 
   return (
     <div
@@ -51,15 +41,14 @@ export const FileBlockRow = (props: Props) => {
             type='text'
             value={fileName}
             onChange={(e) => setFileName(e.target.value)}
-            onBlur={handleRename}
+            onBlur={finishRename}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
-                handleRename()
+                finishRename()
                 e.stopPropagation()
               }
               if (e.key === 'Escape') {
-                setFileName(name)
-                setIsEditing(false)
+                cancelRename()
                 e.stopPropagation()
               }
             }}
@@ -82,14 +71,7 @@ export const FileBlockRow = (props: Props) => {
       {!isEditing && (actions || isEditable) && (
         <div className='flex items-center' onClick={(e) => e.stopPropagation()}>
           {actions}
-          {isEditable && (
-            <FileBlockMenu
-              onRename={() => {
-                setIsEditing(true)
-                setFileName(name)
-              }}
-            />
-          )}
+          {isEditable && <FileBlockMenu onRename={startRename} />}
         </div>
       )}
     </div>

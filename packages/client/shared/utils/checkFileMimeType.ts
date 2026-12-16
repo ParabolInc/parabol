@@ -28,7 +28,9 @@ export const checkFileMimeType = (bytes: Uint8Array, declaredMime: string): stri
   } else {
     // WebM and Matroska share the EBML header, and magic-bytes only lists webm as audio/webm
     isMatch = info.some(
-      (i) => i.mime === declaredMime || (i.typename === 'webm' && declaredMime.endsWith('/webm'))
+      (i) =>
+        i.mime === declaredMime ||
+        (i.typename === 'webm' && (declaredMime === 'video/webm' || declaredMime === 'audio/webm'))
     )
   }
 

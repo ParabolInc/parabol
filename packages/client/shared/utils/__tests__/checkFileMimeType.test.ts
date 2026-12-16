@@ -16,6 +16,12 @@ test('a matroska file is still accepted as video/x-matroska', () => {
   expect(checkFileMimeType(webmHeader, 'video/x-matroska')).toBeUndefined()
 })
 
+test('a webm file declared with a made-up type that ends in /webm is refused', () => {
+  expect(checkFileMimeType(webmHeader, 'application/x-msdownload;x=/webm')).toBe(
+    'Expected application/x-msdownload;x=/webm but received mkv. Is the file extension correct?'
+  )
+})
+
 test('a webm file declared as an image is refused', () => {
   expect(checkFileMimeType(webmHeader, 'image/png')).toBe(
     'Expected image/png but received mkv. Is the file extension correct?'

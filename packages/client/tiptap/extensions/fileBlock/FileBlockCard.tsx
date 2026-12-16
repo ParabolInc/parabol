@@ -1,6 +1,6 @@
-import type {NodeViewProps} from '@tiptap/react'
 import {cn} from '../../../ui/cn'
 import {FileBlockRow} from './FileBlockRow'
+import type {FileRename} from './useFileRename'
 
 interface Props {
   name: string
@@ -9,7 +9,7 @@ interface Props {
   isCompact: boolean
   isEditable: boolean
   isPending: boolean
-  updateAttributes: NodeViewProps['updateAttributes']
+  rename: FileRename
   onDownload: () => void
 }
 
