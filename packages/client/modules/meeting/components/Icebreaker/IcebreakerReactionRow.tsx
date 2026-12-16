@@ -39,7 +39,8 @@ const IcebreakerReactionRow = ({meetingId}: Props) => {
             const {left, width} = e.currentTarget.getBoundingClientRect()
             send(reactji, left + width / 2)
           }}
-          className='h-11 w-11 rounded-md font-sans text-2xl'
+          // a sent reaction isn't a choice that stays made, so a click or tap leaves no fill behind
+          className='h-11 w-11 rounded-md font-sans text-2xl focus:bg-transparent focus-visible:bg-surface-hover'
         >
           {emoji}
         </Button>

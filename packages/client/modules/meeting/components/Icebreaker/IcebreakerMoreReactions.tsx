@@ -23,7 +23,7 @@ const IcebreakerMoreReactions = ({onPick}: Props) => {
             const {left, width} = e.currentTarget.getBoundingClientRect()
             setOriginX(left + width / 2)
           }}
-          className='h-11 w-11 rounded-md text-fg-secondary'
+          className='h-11 w-11 rounded-md text-fg-secondary focus:bg-transparent data-[state=open]:bg-surface-hover'
         >
           <MoreHoriz className='text-2xl' />
         </Button>
@@ -32,6 +32,7 @@ const IcebreakerMoreReactions = ({onPick}: Props) => {
         <Popover.Content
           side='top'
           sideOffset={8}
+          collisionPadding={8}
           className='z-20 data-[side=top]:animate-slide-up'
         >
           <ReactjiPicker
