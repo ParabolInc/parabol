@@ -16,10 +16,12 @@ interface Props {
   teamsRef: TeamHealthStartBar_teams$key
   teamIds: string[]
   templateId: string
+  // from xl, Schedule opens the calendar instead of the dialog
+  onSchedule: (() => void) | undefined
 }
 
 const TeamHealthStartBar = (props: Props) => {
-  const {teamsRef, teamIds, templateId} = props
+  const {teamsRef, teamIds, templateId, onSchedule} = props
   const teams = useFragment(
     graphql`
       fragment TeamHealthStartBar_teams on Team @relay(plural: true) {
@@ -46,7 +48,7 @@ const TeamHealthStartBar = (props: Props) => {
             <Button
               variant='outline'
               size='md'
-              onClick={() => setIsScheduleOpen(true)}
+              onClick={() => (onSchedule ? onSchedule() : setIsScheduleOpen(true))}
               disabled={isDisabled}
               className={startBarClassNames.scheduleButton}
             >

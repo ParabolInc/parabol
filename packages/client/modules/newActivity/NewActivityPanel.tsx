@@ -9,10 +9,12 @@ import StyledLink from '../../components/StyledLink'
 import sortByTier from '../../utils/sortByTier'
 import ActivityDemo from './ActivityDemo'
 import FEATURED_TEMPLATE_IDS from './featuredTemplateIds'
+import {getDefaultMeetingSlot} from './meetingCalendarDays'
 import {MEETING_TYPE_INFO} from './meetingTypeInfo'
 import NarrowActivityLayout from './NarrowActivityLayout'
 import NewActivitySettings from './NewActivitySettings'
 import NewActivityStartBar from './NewActivityStartBar'
+import type {PendingMeeting} from './pendingMeeting'
 import TeamHealthStartBar from './TeamHealthStartBar'
 import TemplateSection from './TemplateSection'
 import {
@@ -35,6 +37,8 @@ interface Props {
   onBrowseAll: () => void
   onEditTemplate: (templateId: string) => void
   favoriteIds: readonly string[]
+  // from xl, Schedule opens the calendar with the meeting in a slot
+  onOpenSchedule: (pending: PendingMeeting) => void
   // each lies over the demo from xl, and replaces everything below it. The editor also hides the
   // template column, since nothing there applies while a template is edited
   editor: ReactNode
@@ -49,6 +53,7 @@ const NewActivityPanel = (props: Props) => {
     graphql`
       fragment NewActivityPanel_templates on MeetingTemplate @relay(plural: true) {
         id
+        name
         type
         scope
         teamId
@@ -158,15 +163,34 @@ const NewActivityPanel = (props: Props) => {
       <StyledLink to='/newteam'>Create a team</StyledLink>
     </div>
   )
+  const openSchedule = () => {
+    if (!runningTeam) return
+    props.onOpenSchedule({
+      type,
+      templateId: pickedTemplate?.id,
+      templateName: pickedTemplate?.name,
+      teamId: (type === 'teamHealth' ? healthTeamIds[0] : undefined) ?? runningTeam.id,
+      teamTemplateId: teamTemplateIdOf(runningTeam),
+      healthTeamIds,
+      start: getDefaultMeetingSlot()
+    })
+  }
+  const onSchedule = props.isWide ? openSchedule : undefined
   const startBar =
     runningTeam && type === 'teamHealth' && pickedTemplate ? (
-      <TeamHealthStartBar teamsRef={teams} teamIds={healthTeamIds} templateId={pickedTemplate.id} />
+      <TeamHealthStartBar
+        teamsRef={teams}
+        teamIds={healthTeamIds}
+        templateId={pickedTemplate.id}
+        onSchedule={onSchedule}
+      />
     ) : runningTeam && type !== 'teamHealth' ? (
       <NewActivityStartBar
         type={type}
         teamRef={runningTeam}
         templateId={pickedTemplate?.id}
         teamTemplateId={teamTemplateIdOf(runningTeam)}
+        onSchedule={onSchedule}
       />
     ) : null
   return (

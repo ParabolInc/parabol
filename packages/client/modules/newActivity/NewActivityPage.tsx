@@ -7,9 +7,11 @@ import useBreakpoint from '../../hooks/useBreakpoint'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
 import {cn} from '../../ui/cn'
 import isTempId from '../../utils/relay/isTempId'
+import MeetingCalendarRoot from './MeetingCalendarRoot'
 import MeetingTypeList from './MeetingTypeList'
 import NewActivityHeader from './NewActivityHeader'
 import NewActivityPanel from './NewActivityPanel'
+import type {PendingMeeting} from './pendingMeeting'
 import TemplateBrowser from './TemplateBrowser'
 import TemplateEditorRoot from './TemplateEditorRoot'
 
@@ -59,6 +61,8 @@ const NewActivityPage = (props: Props) => {
   const [searchQuery, setSearchQuery] = useState('')
   const [isSearchFocused, setIsSearchFocused] = useState(false)
   const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null)
+  // null while the library shows; a pending meeting is one Schedule placed in a slot
+  const [calendar, setCalendar] = useState<{pending: PendingMeeting | null} | null>(null)
   // a template being created shows once the server confirms it, with every field the page reads
   const templates = availableTemplates.edges.map(({node}) => node).filter(({id}) => !isTempId(id))
   const searchableCount = templates.filter((template) => template.type !== 'action').length
@@ -103,6 +107,15 @@ const NewActivityPage = (props: Props) => {
     />
   )
 
+  if (calendar && isWide) {
+    return (
+      <MeetingCalendarRoot
+        pending={calendar.pending}
+        onPendingChange={(pending) => setCalendar({pending})}
+        onClose={() => setCalendar(null)}
+      />
+    )
+  }
   return (
     <div className='flex h-dvh flex-col bg-surface-card text-fg-primary'>
       <NewActivityHeader
@@ -118,6 +131,9 @@ const NewActivityPage = (props: Props) => {
         onCloseSearch={closeBrowser}
         searchPlaceholder={searchPlaceholder}
         onBack={editingTemplateId ? closeEditor : undefined}
+        onOpenCalendar={
+          isWide && !editingTemplateId ? () => setCalendar({pending: null}) : undefined
+        }
         className={cn(isTakeover && 'hidden md:flex')}
       />
       <div className='flex min-h-0 flex-1'>
@@ -140,6 +156,7 @@ const NewActivityPage = (props: Props) => {
           onBrowseAll={() => setBrowseType(type)}
           onEditTemplate={setEditingTemplateId}
           favoriteIds={favoriteTemplates.map(({id}) => id)}
+          onOpenSchedule={(pending) => setCalendar({pending})}
           editor={editor}
           browser={browser}
           isWide={isWide}
