@@ -27,6 +27,10 @@ const waitForService = async (serviceName: string, check: () => Promise<unknown>
 
 const connectRedis = async () => {
   const redis = new RedisInstance('preDeploy_waitForServices')
+  // RedisInstance logs every connection error as an error. Here a Redis that isn't up yet is expected, and
+  // waitForService logs each try. The empty listener keeps ioredis from printing the errors to stderr.
+  redis.removeAllListeners('error')
+  redis.on('error', () => {})
   try {
     await once(redis, 'ready')
   } finally {
