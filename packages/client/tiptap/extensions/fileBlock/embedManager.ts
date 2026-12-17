@@ -82,7 +82,7 @@ const scheduleRetryOrFail = (
 
 const updateMatchingNodes = (editor: Editor, src: string, hostedUrl: string) => {
   const tr = getAttrsUpdateBySrc(editor, ['imageBlock', 'fileBlock'], [src], {src: hostedUrl})
-  if (tr) editor.view.dispatch(tr)
+  if (tr) editor.view.dispatch(tr.setMeta('addToHistory', false))
 }
 
 const executeEmbed = (

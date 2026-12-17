@@ -4,10 +4,12 @@ import useEventCallback from '~/hooks/useEventCallback'
 import type {FileBlockAttrs} from '../../../shared/tiptap/extensions/FileBlockBase'
 import {downloadFile} from './downloadFile'
 import {FileBlockCard} from './FileBlockCard'
+import {FileBlockUpload} from './FileBlockUpload'
 import {FileBlockVideo} from './FileBlockVideo'
 import {isPlayableVideoType} from './isPlayableVideoType'
 import {getEmbedPhase, useEmbedNewUserAsset} from './useEmbedNewUserAsset'
 import {useFileRename} from './useFileRename'
+import {useLocalPoster} from './useLocalPoster'
 
 export const FileBlockView = (props: NodeViewProps) => {
   const {editor, getPos, node, selected, updateAttributes} = props
@@ -20,6 +22,7 @@ export const FileBlockView = (props: NodeViewProps) => {
   const canShowPlayer = isPlayableVideo && !compact && !isBlocked && !isPending && failedSrc !== src
   const showsPlayer = canShowPlayer && displayMode !== 'card'
   const isPosterHosted = !!poster && getEmbedPhase(poster, scopeKey, assetScope) === 'hosted'
+  const localPoster = useLocalPoster(src)
   const rename = useFileRename(name, updateAttributes)
   const setDisplayMode = (nextDisplayMode: FileBlockAttrs['displayMode']) => {
     const pos = getPos()
@@ -60,11 +63,18 @@ export const FileBlockView = (props: NodeViewProps) => {
   }
   return (
     <NodeViewWrapper>
-      {showsPlayer ? (
+      {isPending && !compact && assetScope === 'Page' ? (
+        <FileBlockUpload
+          {...fileProps}
+          src={src}
+          videoAspectRatio={isPlayableVideo && displayMode !== 'card' ? aspectRatio : null}
+          onDownload={onDownload}
+        />
+      ) : showsPlayer ? (
         <FileBlockVideo
           {...fileProps}
           src={src}
-          poster={isPosterHosted ? poster : undefined}
+          poster={isPosterHosted ? poster : localPoster}
           aspectRatio={aspectRatio}
           onDownload={onDownload}
           onError={() => setFailedSrc(src)}
