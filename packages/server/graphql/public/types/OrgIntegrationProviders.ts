@@ -17,14 +17,15 @@ const OrgIntegrationProviders: OrgIntegrationProvidersResolvers = {
     return providers.filter((provider) => provider.scope === 'org')
   },
 
-  mattermostServerUrl: async ({orgId}, _args, {dataLoader}) => {
+  mattermost: async ({orgId}, _args, {dataLoader}) => {
     const providers = await dataLoader
       .get('sharedIntegrationProviders')
       .load({service: 'mattermost', orgIds: [orgId], teamIds: []})
-    const pluginProvider = providers.find(
-      (provider) => provider.scope === 'org' && provider.authStrategy === 'sharedSecret'
+    return (
+      providers.find(
+        (provider) => provider.scope === 'org' && provider.authStrategy === 'sharedSecret'
+      ) ?? null
     )
-    return pluginProvider?.serverBaseUrl ?? null
   }
 }
 

@@ -74,6 +74,9 @@ const removeIntegrationProvider: MutationResolvers['removeIntegrationProvider'] 
           eb.selectFrom('Integration').select('id').where('providerId', '=', providerDbId)
         )
     )
+    .with('removedChannelLinks', (qc) =>
+      qc.deleteFrom('TeamNotificationSettings').where('providerId', '=', providerDbId)
+    )
     .updateTable('IntegrationProvider')
     .set({isActive: false})
     .where('id', '=', providerDbId)

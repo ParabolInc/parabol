@@ -13,21 +13,19 @@ const orgPlugin = {
   serverBaseUrl: 'https://mattermost.example.com'
 }
 
-const resolveServerUrl = (providers: object[]) => {
+const resolveMattermost = (providers: object[]) => {
   const load = jest.fn(async () => providers)
   const context = {dataLoader: {get: () => ({load})}} as unknown as GQLContext
-  const resolve = OrgIntegrationProviders.mattermostServerUrl as (
+  const resolve = OrgIntegrationProviders.mattermost as (
     ...args: [{orgId: string}, object, GQLContext, GraphQLResolveInfo]
-  ) => Promise<string | null>
+  ) => Promise<object | null>
   return resolve({orgId}, {}, context, {} as GraphQLResolveInfo)
 }
 
 test("the org's own plugin server", async () => {
-  expect(await resolveServerUrl([globalPlugin, orgWebhook, orgPlugin])).toBe(
-    'https://mattermost.example.com'
-  )
+  expect(await resolveMattermost([globalPlugin, orgWebhook, orgPlugin])).toBe(orgPlugin)
 })
 
 test('null when only the instance or a webhook has a Mattermost server', async () => {
-  expect(await resolveServerUrl([globalPlugin, orgWebhook])).toBeNull()
+  expect(await resolveMattermost([globalPlugin, orgWebhook])).toBeNull()
 })

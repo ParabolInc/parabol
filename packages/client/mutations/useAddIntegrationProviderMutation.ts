@@ -9,7 +9,7 @@ const mutation = graphql`
     addIntegrationProvider(input: $input) {
       orgIntegrationProviders {
         id
-        mattermostServerUrl
+        ...MattermostProvider_orgIntegrationProviders @relay(mask: false)
       }
     }
   }

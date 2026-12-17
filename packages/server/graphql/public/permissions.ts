@@ -805,8 +805,13 @@ const permissionMap: PermissionMap<Resolvers> = {
     viewerOrganizationUser: allow
   },
   OrgIntegrationProviders: {
-    mattermostServerUrl: redactUnless(
-      hasOrgRole<'OrgIntegrationProviders.mattermostServerUrl'>('source.orgId', 'ORG_ADMIN')
+    mattermost: redactUnless(
+      hasOrgRole<'OrgIntegrationProviders.mattermost'>('source.orgId', 'ORG_ADMIN')
+    )
+  },
+  IntegrationProviderSharedSecret: {
+    serverBaseUrl: redactUnless(
+      hasOrgRole<'IntegrationProviderSharedSecret.serverBaseUrl'>('source.orgId', 'ORG_ADMIN')
     )
   },
   PinnedReport: {

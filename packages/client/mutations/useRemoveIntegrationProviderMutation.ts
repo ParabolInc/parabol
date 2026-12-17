@@ -9,6 +9,10 @@ const mutation = graphql`
   mutation useRemoveIntegrationProviderMutation($providerId: ID!) {
     removeIntegrationProvider(providerId: $providerId) {
       providerId
+      orgIntegrationProviders {
+        id
+        ...MattermostProvider_orgIntegrationProviders @relay(mask: false)
+      }
     }
   }
 `

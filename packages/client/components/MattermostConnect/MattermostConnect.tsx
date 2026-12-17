@@ -1,10 +1,10 @@
 import graphql from 'babel-plugin-relay/macro'
-import {useState} from 'react'
 import {type PreloadedQuery, usePreloadedQuery} from 'react-relay'
 import type {MattermostConnectQuery} from '../../__generated__/MattermostConnectQuery.graphql'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
-import MattermostConnectForm from './MattermostConnectForm'
+import Redirect from '../../routing/Redirect'
 import MattermostConnectNotice from './MattermostConnectNotice'
+import MattermostConnectOrgPicker from './MattermostConnectOrgPicker'
 
 const query = graphql`
   query MattermostConnectQuery {
@@ -13,8 +13,14 @@ const query = graphql`
         id
         name
         isOrgAdmin
+        integrationProviders {
+          id
+          mattermost {
+            id
+            serverBaseUrl
+          }
+        }
       }
-      ...MattermostConnectForm_viewer
     }
   }
 `
@@ -27,7 +33,6 @@ interface Props {
 const MattermostConnect = (props: Props) => {
   const {queryRef, serverUrl} = props
   const {viewer} = usePreloadedQuery<MattermostConnectQuery>(query, queryRef)
-  const [connectedOrgId, setConnectedOrgId] = useState<string | null>(null)
   useDocumentTitle('Connect Mattermost | Parabol', 'Connect Mattermost')
   if (!serverUrl) {
     return (
@@ -40,21 +45,15 @@ const MattermostConnect = (props: Props) => {
       </MattermostConnectNotice>
     )
   }
-  const connectedOrg = viewer.organizations.find(({id}) => id === connectedOrgId)
-  if (connectedOrg) {
-    return (
-      <MattermostConnectNotice title='Mattermost is connected'>
-        <p className='m-0'>
-          <span className='font-semibold'>{connectedOrg.name}</span> is connected to{' '}
-          <span className='font-semibold'>{serverUrl}</span>.
-        </p>
-        <p className='m-0 text-fg-secondary'>
-          Its team members can now link Mattermost channels to their Parabol teams from Mattermost.
-        </p>
-      </MattermostConnectNotice>
-    )
-  }
-  if (!viewer.organizations.some(({isOrgAdmin}) => isOrgAdmin)) {
+  const adminOrgs = viewer.organizations
+    .filter(({isOrgAdmin}) => isOrgAdmin)
+    .map(({id, name, integrationProviders}) => ({
+      id,
+      name,
+      pinnedServerUrl: integrationProviders.mattermost?.serverBaseUrl ?? null
+    }))
+  const [onlyAdminOrg] = adminOrgs
+  if (!onlyAdminOrg) {
     return (
       <MattermostConnectNotice title='You can’t connect Mattermost yet'>
         <p className='m-0'>
@@ -67,13 +66,17 @@ const MattermostConnect = (props: Props) => {
       </MattermostConnectNotice>
     )
   }
-  return (
-    <MattermostConnectForm
-      viewerRef={viewer}
-      serverUrl={serverUrl}
-      onConnected={setConnectedOrgId}
-    />
-  )
+  if (adminOrgs.length === 1) {
+    return (
+      <Redirect
+        to='/me/organizations/$orgId/integrations'
+        params={{orgId: onlyAdminOrg.id}}
+        search={{mattermostServer: serverUrl}}
+        replace
+      />
+    )
+  }
+  return <MattermostConnectOrgPicker adminOrgs={adminOrgs} serverUrl={serverUrl} />
 }
 
 export default MattermostConnect

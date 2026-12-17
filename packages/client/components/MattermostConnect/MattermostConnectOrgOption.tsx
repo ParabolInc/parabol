@@ -16,8 +16,8 @@ const MattermostConnectOrgOption = (props: Props) => {
       ? `Connected to ${pinnedServerUrl}`
       : 'Not connected to Mattermost'
   return (
-    <label className='flex cursor-pointer items-start gap-3 has-[button:disabled]:cursor-not-allowed'>
-      <RadioGroupItem value={orgId} disabled={isPinnedHere} className='mt-1 shrink-0' />
+    <label className='flex cursor-pointer items-start gap-3'>
+      <RadioGroupItem value={orgId} className='mt-1 shrink-0' />
       <span className='flex min-w-0 flex-col'>
         <span className='wrap-anywhere font-semibold text-fg-primary'>{name}</span>
         <span className='wrap-anywhere text-fg-secondary'>{status}</span>

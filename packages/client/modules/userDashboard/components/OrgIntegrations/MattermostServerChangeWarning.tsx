@@ -1,11 +1,11 @@
-import {Warning} from '../../ui/icons'
+import {Warning} from '../../../../ui/icons'
 
 interface Props {
   orgName: string
   pinnedServerUrl: string
 }
 
-const MattermostConnectServerChangeWarning = (props: Props) => {
+const MattermostServerChangeWarning = (props: Props) => {
   const {orgName, pinnedServerUrl} = props
   return (
     <div
@@ -25,4 +25,4 @@ const MattermostConnectServerChangeWarning = (props: Props) => {
   )
 }
 
-export default MattermostConnectServerChangeWarning
+export default MattermostServerChangeWarning
