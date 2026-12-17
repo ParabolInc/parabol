@@ -5,6 +5,18 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 This CHANGELOG follows conventions [outlined here](http://keepachangelog.com/).
 
+## [16.25.0](https://github.com/ParabolInc/parabol/compare/v16.24.0...v16.25.0) (2026-12-17)
+
+
+### Added
+
+* **activities:** start a meeting from one new page behind the newActivity flag ([#14702](https://github.com/ParabolInc/parabol/issues/14702)) ([8b56a7b](https://github.com/ParabolInc/parabol/commit/8b56a7bd23e6b86cde8d117cf2d5ba91d2c8537c))
+* **mattermost:** sign plugin users in with OAuth so the plugin works on SaaS ([#14717](https://github.com/ParabolInc/parabol/issues/14717)) ([fb4bce2](https://github.com/ParabolInc/parabol/commit/fb4bce23cf0ac1c1b512a2051d988f7a18145f98))
+* **pages:** play videos inline in a file block ([#14706](https://github.com/ParabolInc/parabol/issues/14706)) ([38999df](https://github.com/ParabolInc/parabol/commit/38999dfbb8b61f33e29dd7354cfd7f378f1b9e5b))
+* **pages:** show upload progress with time left and a cancel button ([#14715](https://github.com/ParabolInc/parabol/issues/14715)) ([ba5c6fb](https://github.com/ParabolInc/parabol/commit/ba5c6fbccada74b841bf98bcc304f638692ab4cf))
+* **pages:** upload large files straight to storage ([#14707](https://github.com/ParabolInc/parabol/issues/14707)) ([1ed88d8](https://github.com/ParabolInc/parabol/commit/1ed88d804a9f472fc759ba5612fba7ced5e3c0ee))
+* **pages:** video poster frame, steady size and show as file ([#14708](https://github.com/ParabolInc/parabol/issues/14708)) ([45170d4](https://github.com/ParabolInc/parabol/commit/45170d4aaf07d297fc374680d0a79840d936f16c))
+
 ## [16.24.0](https://github.com/ParabolInc/parabol/compare/v16.23.0...v16.24.0) (2026-12-16)
 
 
