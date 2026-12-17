@@ -2,6 +2,7 @@ import type {KeyboardEvent} from 'react'
 import {cn} from '../../../../ui/cn'
 import type {SpectrumEnds} from './SpectrumEndWords'
 import type {SpectrumMarker} from './SpectrumMarker'
+import SpectrumMarkerWords from './SpectrumMarkerWords'
 import SpectrumToken from './SpectrumToken'
 import {SCENE_HEIGHT, SCENE_WIDTH, TRACK_POINTS} from './spectrumScenes'
 import useWalkingPointIndex from './useWalkingPointIndex'
@@ -71,21 +72,7 @@ const SpectrumMarkerSpot = ({marker, ends, isViewer, isDragging, onPick}: Props)
         isFaint={marker.isFaint}
         isViewer={isViewer}
       />
-      {marker.words && (
-        <>
-          <p
-            className='pointer-events-none absolute bottom-[calc(100%+10px)] left-1/2 m-0 @md:line-clamp-3 line-clamp-2 w-max max-w-[80cqw] rounded-xs bg-slate-700 px-2 py-1 text-center font-bold text-white text-xs leading-4'
-            // shifting by the pin's own share of the line keeps the tooltip inside the picture at either end
-            style={{transform: `translateX(-${marker.position * 100}%)`}}
-          >
-            {marker.words}
-          </p>
-          <span
-            aria-hidden
-            className='-translate-x-1/2 pointer-events-none absolute bottom-[calc(100%+4px)] left-1/2 h-0 w-0 border-x-[6px] border-x-transparent border-t-[6px] border-t-slate-700'
-          />
-        </>
-      )}
+      {marker.words && <SpectrumMarkerWords words={marker.words} position={marker.position} />}
     </div>
   )
 }

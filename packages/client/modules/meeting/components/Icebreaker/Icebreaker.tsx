@@ -121,9 +121,20 @@ const Icebreaker = ({meetingRef}: Props) => {
   }, [checkInQuestion])
   if (!stages || !speakerStage || !checkInGreeting || checkInQuestion === undefined) return null
   const turns = toCheckInTurns(stages)
-  // reactions are for whoever has the floor right now, so only that turn shows them, and its speaker can't send any
+  // reactions are for whoever has the floor right now, so only that turn shows them, and its speaker can't send any;
+  // nobody can react to a picture or a pin before it's on the stage, while a spoken answer is there from the start
   const isLiveTurn = !endedAt && speakerStage.id === facilitatorStageId
-  const canReact = isLiveTurn && hasViewerTurn && speakerStage.teamMember.user.id !== viewerId
+  const speakerResponse = speakerStage.response
+  const isAnswerOnStageByKind: Record<CheckInCardKind, boolean> = {
+    question: true,
+    picture: !!speakerResponse?.gif,
+    spectrum: speakerResponse?.spectrumPosition != null
+  }
+  const canReact =
+    isLiveTurn &&
+    isAnswerOnStageByKind[kind] &&
+    hasViewerTurn &&
+    speakerStage.teamMember.user.id !== viewerId
   return (
     <div className='relative flex min-h-0 w-full flex-1 flex-col'>
       <div className='flex min-h-0 w-full flex-1 flex-col overflow-y-auto'>
