@@ -60,6 +60,7 @@ export const getPluginState = (state: GlobalState) =>
 
 export const authToken = (state: GlobalState) => getPluginState(state).authToken
 export const getPluginConfig = (state: GlobalState) => getPluginState(state).pluginConfig
+export const getConnectionCount = (state: GlobalState) => getPluginState(state).connectionCount
 export const isOAuthMode = (state: GlobalState) => getPluginConfig(state)?.authMode === 'oauth'
 export const isAuthorized = (state: GlobalState) =>
   isOAuthMode(state) ? !!getPluginConfig(state)?.connected : !!authToken(state)

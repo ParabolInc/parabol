@@ -20,23 +20,24 @@ import rootReducer, {
   openPushPostAsReflection,
   openStartActivityModal
 } from './reducers'
-import {getAssetsUrl, getPluginServerRoute, isAuthorized} from './selectors'
+import {getAssetsUrl, getConnectionCount, getPluginServerRoute, isAuthorized} from './selectors'
 import type {ContextArgs, PluginRegistry} from './types/mattermost-webapp'
 import './index.css'
 import commands from './plugin-commands.json'
 
 export const init = async (registry: PluginRegistry, store: Store<GlobalState, AnyAction>) => {
   const serverUrl = getPluginServerRoute(store.getState())
-  const environment = createEnvironment(serverUrl, store)
+  const getEnvironment = createEnvironment(serverUrl, store)
+  const getCurrentEnvironment = () => getEnvironment(getConnectionCount(store.getState()))
 
   registry.registerReducer(rootReducer)
   registry.registerRootComponent(() => (
-    <AtmosphereProvider environment={environment}>
+    <AtmosphereProvider getEnvironment={getEnvironment}>
       <AutoLogin />
     </AtmosphereProvider>
   ))
   registry.registerRootComponent(() => (
-    <AtmosphereProvider environment={environment}>
+    <AtmosphereProvider getEnvironment={getEnvironment}>
       <Tooltip.Provider>
         <TipTapProvider
           generateHTML={generateHTML}
@@ -50,11 +51,11 @@ export const init = async (registry: PluginRegistry, store: Store<GlobalState, A
   ))
   const {toggleRHSPlugin, showRHSPlugin} = registry.registerRightHandSidebarComponent(
     () => (
-      <AtmosphereProvider environment={environment}>
+      <AtmosphereProvider getEnvironment={getEnvironment}>
         <SidePanelRoot />
       </AtmosphereProvider>
     ),
-    <AtmosphereProvider environment={environment}>
+    <AtmosphereProvider getEnvironment={getEnvironment}>
       <PanelTitle />
     </AtmosphereProvider>
   )
@@ -68,7 +69,7 @@ export const init = async (registry: PluginRegistry, store: Store<GlobalState, A
     const [command, subcommand] = message.split(/\s+/)
     if (command === '/parabol') {
       if (!isAuthorized(store.getState())) {
-        const loggedIn = await environment.login()
+        const loggedIn = await getCurrentEnvironment().login()
         if (loggedIn) {
           return {}
         }
@@ -81,7 +82,7 @@ export const init = async (registry: PluginRegistry, store: Store<GlobalState, A
       }
       if (subcommand === 'connect') {
         store.dispatch(connect({commands}) as any)
-        environment.login()
+        getCurrentEnvironment().login()
         return {}
       }
     }

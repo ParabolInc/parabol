@@ -55,6 +55,7 @@ const localSlice = createSlice({
   initialState: {
     authToken: null as string | null,
     pluginConfig: null as PluginConfig | null,
+    connectionCount: 0,
     isStartActivityModalVisible: false,
     isCreateTaskModalVisible: false,
     isInviteToTeamModalVisible: false,
@@ -122,6 +123,9 @@ const localSlice = createSlice({
   extraReducers: (builder) => {
     builder
       .addCase(loadPluginConfig.fulfilled, (state, action) => {
+        if (state.pluginConfig?.connected === false && action.payload.connected) {
+          state.connectionCount += 1
+        }
         state.pluginConfig = action.payload
       })
       .addCase(loadPluginConfig.rejected, (state) => {

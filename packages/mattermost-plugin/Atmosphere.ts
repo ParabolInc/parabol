@@ -122,9 +122,23 @@ export class Atmosphere extends Environment {
   }
 }
 
+export type GetEnvironment = (connectionCount: number) => Atmosphere
+
 /**
- * Creates a new Relay environment instance for managing (fetching, storing) GraphQL data.
+ * Hands out one Relay environment per Parabol connection, so a user who reconnects starts with an
+ * empty store instead of the queries that failed while they were disconnected.
  */
-export function createEnvironment(serverUrl: string, reduxStore: Store<GlobalState, AnyAction>) {
-  return new Atmosphere(serverUrl, reduxStore)
+export function createEnvironment(
+  serverUrl: string,
+  reduxStore: Store<GlobalState, AnyAction>
+): GetEnvironment {
+  let environmentConnectionCount = 0
+  let environment = new Atmosphere(serverUrl, reduxStore)
+  return (connectionCount) => {
+    if (connectionCount !== environmentConnectionCount) {
+      environmentConnectionCount = connectionCount
+      environment = new Atmosphere(serverUrl, reduxStore)
+    }
+    return environment
+  }
 }
