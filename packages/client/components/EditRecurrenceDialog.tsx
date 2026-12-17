@@ -1,7 +1,10 @@
 import graphql from 'babel-plugin-relay/macro'
+import dayjs from 'dayjs'
+import {useMemo} from 'react'
 import {useFragment} from 'react-relay'
 import type {EditRecurrenceDialog_series$key} from '../__generated__/EditRecurrenceDialog_series.graphql'
 import useIsNewActivityEnabled from '../hooks/useIsNewActivityEnabled'
+import {hasShownOccurrence} from '../modules/newActivity/meetingCalendarEvents'
 import SeriesCalendarDialog from '../modules/newActivity/SeriesCalendarDialog'
 import {EditMeetingSeriesModal} from './EditMeetingSeriesModal'
 
@@ -11,20 +14,34 @@ interface Props {
   onClose: () => void
 }
 
-// where New Activity is on, a series' recurrence is changed in the calendar, beside every other meeting
+// Where New Activity is on, a series' recurrence is changed in the calendar, beside every other
+// meeting. A series the calendar can't show, as one that meets only on weekends, keeps the modal
 const EditRecurrenceDialog = ({seriesRef, isOpen, onClose}: Props) => {
   const series = useFragment(
     graphql`
       fragment EditRecurrenceDialog_series on MeetingSeries {
         id
+        recurrenceRule
+        groupSeries {
+          id
+        }
         ...EditMeetingSeriesModal_series
       }
     `,
     seriesRef
   )
   const isNewActivityEnabled = useIsNewActivityEnabled(null)
-  return isNewActivityEnabled ? (
-    <SeriesCalendarDialog seriesId={series.id} isOpen={isOpen} onClose={onClose} />
+  const {recurrenceRule} = series
+  const isShownInCalendar = useMemo(
+    () => hasShownOccurrence(recurrenceRule, dayjs()),
+    [recurrenceRule]
+  )
+  return isNewActivityEnabled && isShownInCalendar ? (
+    <SeriesCalendarDialog
+      seriesIds={[series.id, ...series.groupSeries.map(({id}) => id)]}
+      isOpen={isOpen}
+      onClose={onClose}
+    />
   ) : (
     <EditMeetingSeriesModal seriesRef={series} isOpen={isOpen} onClose={onClose} />
   )

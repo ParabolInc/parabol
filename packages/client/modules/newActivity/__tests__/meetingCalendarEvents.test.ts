@@ -1,5 +1,5 @@
 import dayjs from 'dayjs'
-import {getCalendarEvents} from '../meetingCalendarEvents'
+import {getCalendarEvents, getNextSeriesEvent, hasShownOccurrence} from '../meetingCalendarEvents'
 import {buildMeetingRRule, weekdayOf} from '../pendingMeeting'
 
 const teamWith = (
@@ -116,5 +116,30 @@ describe('getCalendarEvents', () => {
       ['m1', '2026-12-16T12:00:00.000Z'],
       ['m2', '2026-12-17T16:00:00.000Z']
     ])
+  })
+})
+
+describe('getNextSeriesEvent', () => {
+  const now = dayjs('2026-12-16T20:00:00Z')
+
+  it('opens on the next weekday meeting, a year out if need be', () => {
+    const rule = 'DTSTART:20261219T170000Z\nRRULE:FREQ=WEEKLY;INTERVAL=52;BYDAY=SA,MO'
+    const nextEvent = getNextSeriesEvent([teamWith(rule)], ['series1'], now, 'user1')
+    expect(nextEvent?.start.toISOString()).toBe('2027-12-13T17:00:00.000Z')
+  })
+
+  it('finds a series scheduled with another team through any of its ids', () => {
+    const rule = 'DTSTART:20261221T170000Z\nRRULE:FREQ=WEEKLY;BYDAY=MO'
+    const nextEvent = getNextSeriesEvent([teamWith(rule)], ['elsewhere', 'series1'], now, 'user1')
+    expect(nextEvent?.series?.id).toBe('series1')
+  })
+
+  it('knows when a rule has no meeting the calendar can show', () => {
+    expect(hasShownOccurrence('DTSTART:20261219T170000Z\nRRULE:FREQ=WEEKLY;BYDAY=SA,SU', now)).toBe(
+      false
+    )
+    expect(hasShownOccurrence('DTSTART:20261219T170000Z\nRRULE:FREQ=WEEKLY;BYDAY=SA,MO', now)).toBe(
+      true
+    )
   })
 })

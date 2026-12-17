@@ -5,14 +5,15 @@ import {DialogOverlay} from '../../ui/Dialog/DialogOverlay'
 import SeriesCalendarRoot from './SeriesCalendarRoot'
 
 interface Props {
-  seriesId: string
+  // a series, and any scheduled with it on other teams
+  seriesIds: readonly string[]
   isOpen: boolean
   onClose: () => void
 }
 
 // Edit recurrence settings where New Activity is on: the calendar fills the window, the whole
 // screen on a phone, so the grid has room for its fortnight
-const SeriesCalendarDialog = ({seriesId, isOpen, onClose}: Props) => (
+const SeriesCalendarDialog = ({seriesIds, isOpen, onClose}: Props) => (
   <Dialog isOpen={isOpen} onClose={onClose}>
     <AnimatePresence>
       {isOpen && (
@@ -31,7 +32,7 @@ const SeriesCalendarDialog = ({seriesId, isOpen, onClose}: Props) => (
               exit={{opacity: 0, y: -8, transition: {duration: 0.15, ease: 'easeOut'}}}
               transition={{duration: 0.25, ease: 'easeIn'}}
             >
-              <SeriesCalendarRoot seriesId={seriesId} />
+              <SeriesCalendarRoot seriesIds={seriesIds} />
             </motion.div>
           </RadixDialog.Content>
         </RadixDialog.Portal>

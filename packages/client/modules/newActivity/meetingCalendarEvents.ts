@@ -143,21 +143,33 @@ export const packEventLanes = (events: readonly CalendarEvent[]) => {
   return {placed, laneCount: Math.max(1, laneEnds.length)}
 }
 
-const NEXT_MEETING_SEARCH_DAYS = 120
+// a series repeats at least every 52 weeks, so a year holds its next meeting
+const NEXT_MEETING_SEARCH_DAYS = 371
 
-// where the calendar opens to show a series: its next meeting in the coming months
+const isWeekday = (date: Dayjs) => date.day() !== 0 && date.day() !== 6
+
+// whether the calendar, which has no weekend days, can show a meeting of this rule
+export const hasShownOccurrence = (recurrenceRule: string, now: Dayjs) =>
+  getOccurrences(recurrenceRule, now, now.add(NEXT_MEETING_SEARCH_DAYS, 'day')).some(isWeekday)
+
+// Where the calendar opens to show a series: the next meeting it can show. A series scheduled
+// across several teams moves as one, so any of them will do
 export const getNextSeriesEvent = (
   teams: readonly CalendarTeam[],
-  seriesId: string,
+  seriesIds: readonly string[],
   now: Dayjs,
   viewerId: string
 ) => {
   const seriesTeams = teams.flatMap((team) => {
-    const activeMeetingSeries = team.activeMeetingSeries.filter(({id}) => id === seriesId)
+    const activeMeetingSeries = team.activeMeetingSeries.filter(({id}) => seriesIds.includes(id))
     return activeMeetingSeries.length > 0
       ? [{...team, activeMeetingSeries, activeMeetings: []}]
       : []
   })
   const until = now.add(NEXT_MEETING_SEARCH_DAYS, 'day')
-  return getCalendarEvents(seriesTeams, now, until, now, viewerId)[0] ?? null
+  return (
+    getCalendarEvents(seriesTeams, now, until, now, viewerId)
+      .filter(({start}) => isWeekday(start))
+      .toSorted((a, b) => a.start.valueOf() - b.start.valueOf())[0] ?? null
+  )
 }

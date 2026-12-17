@@ -20,7 +20,7 @@ const MeetingCalendarEventButton = ({event, className, style, children}: Props) 
   const {isProposing, getSeriesRefs, onSeriesAction, lastDismissalRef} = context
   const {startSeriesDrag, isDragClick, isAgenda, openEventKey, onEventOpenChange} = context
   const isOpen = openEventKey === event.key
-  const setIsOpen = (nextIsOpen: boolean) => onEventOpenChange(event.key, nextIsOpen)
+  const setIsOpen = (nextIsOpen: boolean) => onEventOpenChange(event, nextIsOpen)
   const buttonRef = useRef<HTMLButtonElement>(null)
   // the calendar may open a meeting's details itself, as on one scrolled out of sight
   useEffect(() => {

@@ -55,14 +55,14 @@ interface Props {
   onPickSlot: ((start: Dayjs) => void) | undefined
   leading: ReactNode
   trailing?: ReactNode
-  // opens on this series' next meeting, with its details showing
-  focusedSeriesId?: string
+  // opens on the next meeting of a series, or of any series scheduled with it, showing its details
+  focusedSeriesIds?: readonly string[]
 }
 
 // Every meeting of the viewer's teams, two working weeks at a time. Whoever hosts it decides what
 // a click on an empty hour does and passes in the meeting being placed
 const MeetingCalendarView = (props: Props) => {
-  const {viewerRef, now, initialDate, proposal, onPickSlot, leading, trailing, focusedSeriesId} =
+  const {viewerRef, now, initialDate, proposal, onPickSlot, leading, trailing, focusedSeriesIds} =
     props
   const viewer = useFragment(
     graphql`
@@ -115,19 +115,21 @@ const MeetingCalendarView = (props: Props) => {
     setShownProposalStart(proposalStartValue)
     if (proposal) setFortnightOffset(getFortnightOffset(proposal.start, now))
   }
-  const [openEventKey, setOpenEventKey] = useState<string | null>(null)
-  const [isFocusPending, setIsFocusPending] = useState(!!focusedSeriesId)
-  if (isFocusPending && viewer && focusedSeriesId) {
+  const [openEvent, setOpenEvent] = useState<{key: string; seriesId: string | null} | null>(null)
+  const [focusedEventKey, setFocusedEventKey] = useState<string | null>(null)
+  const [isFocusPending, setIsFocusPending] = useState(!!focusedSeriesIds)
+  if (isFocusPending && viewer && focusedSeriesIds) {
     setIsFocusPending(false)
-    const nextEvent = getNextSeriesEvent(teams, focusedSeriesId, now, viewer.id)
+    const nextEvent = getNextSeriesEvent(teams, focusedSeriesIds, now, viewer.id)
     if (nextEvent) {
       setFortnightOffset(getFortnightOffset(nextEvent.start, now))
-      setOpenEventKey(nextEvent.key)
+      setOpenEvent({key: nextEvent.key, seriesId: nextEvent.series?.id ?? null})
+      setFocusedEventKey(nextEvent.key)
     }
   }
   const showFortnight = (offset: number) => {
     setFortnightOffset(offset)
-    setOpenEventKey(null)
+    setOpenEvent(null)
   }
   const [hiddenTeamIds, setHiddenTeamIds] = useState<ReadonlySet<string>>(new Set())
   const [seriesAction, setSeriesAction] = useState<SeriesAction | null>(null)
@@ -148,6 +150,11 @@ const MeetingCalendarView = (props: Props) => {
       activeMeetingSeries: team.activeMeetingSeries.filter(({cancelledAt}) => !cancelledAt)
     }))
   const events = getCalendarEvents(visibleTeams, firstDay, lastDay, now, viewer?.id ?? '')
+  // a change that moves a series' meeting, as to another day, takes its open details along
+  if (openEvent?.seriesId && !events.some(({key}) => key === openEvent.key)) {
+    const movedEvent = events.find(({series}) => series?.id === openEvent.seriesId)
+    setOpenEvent(movedEvent ? {key: movedEvent.key, seriesId: openEvent.seriesId} : null)
+  }
   const getSeriesRefs = (seriesId: string) => {
     const team = teams.find(({activeMeetingSeries}) =>
       activeMeetingSeries.some(({id}) => id === seriesId)
@@ -191,9 +198,16 @@ const MeetingCalendarView = (props: Props) => {
         startSeriesDrag: isAgenda ? () => {} : startDrag,
         isDragClick,
         movingKey: move?.event.key ?? null,
-        openEventKey,
-        onEventOpenChange: (eventKey, isOpen) =>
-          setOpenEventKey((openKey) => (isOpen ? eventKey : openKey === eventKey ? null : openKey))
+        openEventKey: openEvent?.key ?? null,
+        onEventOpenChange: ({key, series}, isOpen) =>
+          setOpenEvent((shownEvent) =>
+            isOpen
+              ? {key, seriesId: series?.id ?? null}
+              : shownEvent?.key === key
+                ? null
+                : shownEvent
+          ),
+        focusedEventKey
       }}
     >
       <div className='flex min-h-0 flex-1 flex-col'>

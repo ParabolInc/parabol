@@ -17,11 +17,11 @@ const query = graphql`
 
 interface Props {
   queryRef: PreloadedQuery<SeriesCalendarQuery> | null
-  seriesId: string
+  seriesIds: readonly string[]
 }
 
 // every meeting of the viewer's teams, opened on one series' next meeting to change how it repeats
-const SeriesCalendar = ({queryRef, seriesId}: Props) => {
+const SeriesCalendar = ({queryRef, seriesIds}: Props) => {
   const data = usePreloadedQueryOnceLoaded<SeriesCalendarQuery>(query, queryRef)
   return (
     <MeetingCalendarView
@@ -30,7 +30,7 @@ const SeriesCalendar = ({queryRef, seriesId}: Props) => {
       initialDate={null}
       proposal={null}
       onPickSlot={undefined}
-      focusedSeriesId={seriesId}
+      focusedSeriesIds={seriesIds}
       leading={
         <RadixDialog.Title className='m-0 mr-2 font-semibold text-lg'>Calendar</RadixDialog.Title>
       }

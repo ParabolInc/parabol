@@ -27,14 +27,19 @@ const getDaySpan = ({start, end}: CalendarEvent, days: readonly Dayjs[]) => {
 }
 
 const MeetingCalendarAllDayRow = ({days, events, now, maxLanes}: Props) => {
-  const {isProposing} = useContext(MeetingCalendarContext)
+  const {isProposing, focusedEventKey} = useContext(MeetingCalendarContext)
   const laneEnds: number[] = []
   const bars = events
     .flatMap((event) => {
       const span = getDaySpan(event, days)
       return span ? [{event, ...span}] : []
     })
-    .toSorted((a, b) => a.firstIdx - b.firstIdx || b.lastIdx - a.lastIdx)
+    .toSorted(
+      (a, b) =>
+        Number(b.event.key === focusedEventKey) - Number(a.event.key === focusedEventKey) ||
+        a.firstIdx - b.firstIdx ||
+        b.lastIdx - a.lastIdx
+    )
     .map((bar) => {
       const freeLane = laneEnds.findIndex((laneEnd) => laneEnd < bar.firstIdx)
       const lane = freeLane === -1 ? laneEnds.length : freeLane

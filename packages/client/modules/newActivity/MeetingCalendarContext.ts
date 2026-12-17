@@ -26,7 +26,9 @@ interface MeetingCalendarActions {
   movingKey: string | null
   // the one meeting whose details are open, which the calendar can open itself
   openEventKey: string | null
-  onEventOpenChange: (eventKey: string, isOpen: boolean) => void
+  onEventOpenChange: (event: CalendarEvent, isOpen: boolean) => void
+  // the meeting the calendar opened on, kept in sight ahead of others sharing its day
+  focusedEventKey: string | null
 }
 
 const MeetingCalendarContext = createContext<MeetingCalendarActions>({
@@ -40,7 +42,8 @@ const MeetingCalendarContext = createContext<MeetingCalendarActions>({
   isDragClick: () => false,
   movingKey: null,
   openEventKey: null,
-  onEventOpenChange: () => {}
+  onEventOpenChange: () => {},
+  focusedEventKey: null
 })
 
 export default MeetingCalendarContext
