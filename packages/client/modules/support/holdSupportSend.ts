@@ -54,7 +54,9 @@ const settleHeldAttachments = (editor: Editor, localSrcs: string[], droppedSrcs:
     }
     return false
   })
-  if (tr.docChanged) editor.view.dispatch(tr.setMeta(fileUploadSettledMeta, true))
+  if (tr.docChanged) {
+    editor.view.dispatch(tr.setMeta(fileUploadSettledMeta, true).setMeta('addToHistory', false))
+  }
 }
 
 const holdSupportSend = (

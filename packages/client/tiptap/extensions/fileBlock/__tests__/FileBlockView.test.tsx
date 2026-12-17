@@ -5,6 +5,15 @@ import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import type {FileBlockAttrs} from '../../../../shared/tiptap/extensions/FileBlockBase'
 import {happyWindow} from '../../__tests__/installHappyDom'
+import {
+  forgetUploadProgress,
+  handOffUploadFrame,
+  releaseLocalPoster,
+  setUploadFrame,
+  startUploadProgress,
+  updateUploadProgress
+} from '../../fileUpload/uploadProgressStore'
+import {FileBlockUploadProgress} from '../FileBlockUploadProgress'
 import {FileBlockView} from '../FileBlockView'
 
 jest.mock('../../../../hooks/useAtmosphere', () => ({
@@ -223,12 +232,160 @@ test('a video that failed to load gets a player again once its file moves', asyn
   expect(getVideo()!.getAttribute('src')).toBe(movedSrc)
 })
 
-test('a video still uploading in another tab shows the uploading card, then the player when it lands', async () => {
-  await renderFile({...VIDEO_ATTRS, src: 'blob:https://parabol.test/another-tab'})
+const getProgressBar = () => container.querySelector('[role="progressbar"]')
+const getCancelButton = () =>
+  container.querySelector<HTMLElement>('button[aria-label="Cancel upload"]')
+
+test('on a page, a video still uploading in another tab shows an uploading card with no cancel, then the player when it lands', async () => {
+  await renderFile(
+    {...VIDEO_ATTRS, src: 'blob:https://parabol.test/another-tab'},
+    false,
+    false,
+    PAGE_SCOPE
+  )
   expect(getVideo()).toBeNull()
-  expect(getClickTarget().hasAttribute('data-uploading')).toBe(true)
+  expect(getProgressBar()!.getAttribute('aria-valuetext')).toBe('Uploading…')
+  const indeterminateFill = getProgressBar()!.firstElementChild!
+  expect(indeterminateFill.classList.contains('w-1/3')).toBe(true)
+  expect(indeterminateFill.classList.contains('motion-reduce:w-full')).toBe(false)
+  expect(getProgressBar()!.hasAttribute('aria-valuenow')).toBe(false)
+  expect(getClickTarget().textContent).toContain('Uploading…')
+  expect(getCancelButton()).toBeNull()
   await renderFile(VIDEO_ATTRS)
   expect(getVideo()!.getAttribute('src')).toBe(VIDEO_ATTRS.src)
+  expect(getProgressBar()).toBeNull()
+})
+
+test('on a page, a video still uploading in another tab keeps the shape it will play in', async () => {
+  await renderFile(
+    {...VIDEO_ATTRS, src: 'blob:https://parabol.test/another-tab', aspectRatio: 0.5625},
+    false,
+    false,
+    PAGE_SCOPE
+  )
+  expect(container.querySelector('img')).toBeNull()
+  const mediaArea = getProgressBar()!.closest('[contenteditable="false"]')!
+    .firstElementChild as HTMLElement
+  expect(mediaArea.style.aspectRatio).toMatch(/^auto 0\.5625\b/)
+  expect(mediaArea.classList.contains('bg-surface-well')).toBe(true)
+})
+
+test('a file attached to a comment while it uploads keeps the shimmer and shows no progress', async () => {
+  await renderFile({...VIDEO_ATTRS, src: 'blob:https://parabol.test/another-tab'}, true)
+  expect(getClickTarget().hasAttribute('data-uploading')).toBe(true)
+  expect(getProgressBar()).toBeNull()
+})
+
+test('outside a page, a full-size file still uploading keeps the shimmer and shows no progress', async () => {
+  await renderFile({...VIDEO_ATTRS, src: 'blob:https://parabol.test/another-tab'})
+  expect(getClickTarget().hasAttribute('data-uploading')).toBe(true)
+  expect(getProgressBar()).toBeNull()
+})
+
+const LOCAL_SRC = 'blob:https://parabol.test/this-tab'
+const PDF_UPLOAD = {
+  src: LOCAL_SRC,
+  name: 'report.pdf',
+  size: 101_700_000,
+  fileType: 'application/pdf'
+}
+
+test('the uploader sees the upload start, then its progress, and can cancel it without downloading it', async () => {
+  const cancel = jest.fn()
+  startUploadProgress(LOCAL_SRC, {phase: 'starting', total: PDF_UPLOAD.size, cancel})
+  await renderFile(PDF_UPLOAD, false, true, PAGE_SCOPE)
+  expect(getClickTarget().textContent).toContain('Starting upload…')
+  expect(getProgressBar()!.getAttribute('aria-valuetext')).toBe('Starting upload…')
+  await act(async () => {
+    updateUploadProgress(LOCAL_SRC, {phase: 'sending', loaded: 42_700_000, total: PDF_UPLOAD.size})
+  })
+  const progressBar = getProgressBar()!
+  expect(progressBar.getAttribute('aria-valuenow')).toBe('41')
+  expect(progressBar.getAttribute('aria-valuetext')).toBe('41%')
+  expect(progressBar.getAttribute('aria-label')).toBe('Uploading report.pdf')
+  expect(getClickTarget().textContent).toMatch(/41% · 42\.7\sMB of 101\.7\sMB/)
+  await act(async () => {
+    getCancelButton()!.click()
+  })
+  expect(cancel).toHaveBeenCalledTimes(1)
+  expect(fetchSpy).not.toHaveBeenCalled()
+  await act(async () => forgetUploadProgress(LOCAL_SRC))
+})
+
+test('once the store has the file the upload is finishing, and its cancel button stays put but does nothing', async () => {
+  const cancel = jest.fn()
+  startUploadProgress(LOCAL_SRC, {phase: 'starting', total: PDF_UPLOAD.size, cancel})
+  updateUploadProgress(LOCAL_SRC, {phase: 'finishing'})
+  await renderFile(PDF_UPLOAD, false, true, PAGE_SCOPE)
+  expect(getClickTarget().textContent).toContain('Finishing up…')
+  expect(getProgressBar()!.getAttribute('aria-valuenow')).toBe('100')
+  expect(getProgressBar()!.getAttribute('aria-valuetext')).toBe('Finishing up…')
+  const cancelButton = getCancelButton()!
+  expect(cancelButton.getAttribute('aria-disabled')).toBe('true')
+  await act(async () => {
+    cancelButton.click()
+  })
+  expect(cancel).not.toHaveBeenCalled()
+  expect(fetchSpy).not.toHaveBeenCalled()
+  await act(async () => forgetUploadProgress(LOCAL_SRC))
+})
+
+test('time left is read out with the percent sent', async () => {
+  const progress = {
+    phase: 'sending' as const,
+    loaded: 42_700_000,
+    total: 101_700_000,
+    secondsLeft: 38,
+    frameSrc: null,
+    cancel: () => {}
+  }
+  await act(async () =>
+    root.render(<FileBlockUploadProgress name='report.pdf' progress={progress} />)
+  )
+  expect(getProgressBar()!.getAttribute('aria-valuetext')).toBe('41%, about 40 seconds left')
+  expect(container.textContent).toContain('About 40 seconds left')
+  expect(container.querySelector('p')).toBeNull()
+})
+
+test('an upload with no byte count shows it is uploading and can still be canceled', async () => {
+  startUploadProgress(LOCAL_SRC, {phase: 'uploading', total: PDF_UPLOAD.size, cancel: jest.fn()})
+  await renderFile(PDF_UPLOAD, false, true, PAGE_SCOPE)
+  expect(getProgressBar()!.hasAttribute('aria-valuenow')).toBe(false)
+  expect(getClickTarget().textContent).toContain('Uploading…')
+  expect(getCancelButton()).not.toBeNull()
+  await act(async () => forgetUploadProgress(LOCAL_SRC))
+})
+
+test('the uploader sees the video’s first frame in the box the player will take', async () => {
+  const createObjectURL = jest.fn(() => 'blob:https://parabol.test/frame')
+  const revokeObjectURL = jest.fn()
+  Object.assign(URL, {createObjectURL, revokeObjectURL})
+  startUploadProgress(LOCAL_SRC, {phase: 'starting', total: 4096, cancel: jest.fn()})
+  setUploadFrame(LOCAL_SRC, new File(['jpeg'], 'demo-poster.jpg', {type: 'image/jpeg'}))
+  await renderFile({...VIDEO_ATTRS, src: LOCAL_SRC, aspectRatio: 1.7778}, false, true, PAGE_SCOPE)
+  const frame = container.querySelector('img')!
+  expect(frame.getAttribute('src')).toBe('blob:https://parabol.test/frame')
+  expect(frame.style.aspectRatio).toMatch(/^auto 1\.7778\b/)
+  expect(getCancelButton()).not.toBeNull()
+  await act(async () => forgetUploadProgress(LOCAL_SRC))
+  expect(revokeObjectURL).toHaveBeenCalledWith('blob:https://parabol.test/frame')
+})
+
+test('a video that just finished uploading shows its local frame until its hosted poster arrives', async () => {
+  Object.assign(URL, {
+    createObjectURL: () => 'blob:https://parabol.test/frame',
+    revokeObjectURL: jest.fn()
+  })
+  const hostedVideo = {...VIDEO_ATTRS, src: '/assets/Page/1/assets/demo.mp4'}
+  startUploadProgress(LOCAL_SRC, {phase: 'starting', total: 4096, cancel: jest.fn()})
+  setUploadFrame(LOCAL_SRC, new File(['jpeg'], 'demo-poster.jpg', {type: 'image/jpeg'}))
+  handOffUploadFrame(LOCAL_SRC, hostedVideo.src)
+  forgetUploadProgress(LOCAL_SRC)
+  await renderFile(hostedVideo, false, true, PAGE_SCOPE)
+  expect(getVideo()!.getAttribute('poster')).toBe('blob:https://parabol.test/frame')
+  await act(async () => releaseLocalPoster(hostedVideo.src))
+  await renderFile({...hostedVideo, poster: POSTER_SRC}, false, true, PAGE_SCOPE)
+  expect(getVideo()!.getAttribute('poster')).toBe(POSTER_SRC)
 })
 
 test('the player and its menu are named for screen readers', async () => {

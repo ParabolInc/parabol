@@ -1,4 +1,5 @@
 import type {Editor} from '@tiptap/core'
+import {Selection} from '@tiptap/pm/state'
 import type {TierEnum} from '../../../__generated__/useTipTapPageEditor_viewer.graphql'
 import type Atmosphere from '../../../Atmosphere'
 import type {useUploadUserAsset} from '../../../mutations/useUploadUserAsset'
@@ -15,6 +16,15 @@ import {isPlayableVideoType} from '../fileBlock/isPlayableVideoType'
 import {addVideoPoster} from './addVideoPoster'
 import {captureVideoFrame} from './captureVideoFrame'
 import {setVideoAttrs} from './setVideoAttrs'
+import {UploadCanceledError} from './UploadCanceledError'
+import {
+  forgetUploadProgress,
+  handOffUploadFrame,
+  releaseLocalPoster,
+  setUploadFrame,
+  startUploadProgress,
+  updateUploadProgress
+} from './uploadProgressStore'
 import {forgetUploadBySrc, startUpload} from './uploadRegistry'
 import {canUploadDirectly, type DirectUploadMutations, uploadUserFile} from './uploadUserFile'
 
@@ -40,6 +50,7 @@ const setHostedSrc = (editor: Editor, nodeType: string, localSrc: string, hosted
   const tr = editor.state.tr
     .setNodeAttribute(pos, 'src', hostedUrl)
     .setMeta(fileUploadSettledMeta, true)
+    .setMeta('addToHistory', false)
   editor.view.dispatch(tr)
   return true
 }
@@ -51,8 +62,18 @@ const removeUploadNode = (editor: Editor, nodeType: string, localSrc: string) =>
   const tr = editor.state.tr
     .deleteRange(pos, pos + node.nodeSize)
     .setMeta(fileUploadSettledMeta, true)
+    .setMeta('addToHistory', false)
   editor.view.dispatch(tr)
   return true
+}
+
+const focusNear = (editor: Editor, pos: number) => {
+  const {doc, tr} = editor.state
+  const $pos = doc.resolve(Math.min(pos, doc.content.size))
+  const selection =
+    Selection.findFrom($pos, -1, true) ?? Selection.findFrom($pos, 1, true) ?? Selection.near($pos)
+  editor.view.dispatch(tr.setSelection(selection).setMeta('addToHistory', false))
+  editor.view.focus()
 }
 
 const snackUploadError = (atmosphere: Atmosphere, message: string) => {
@@ -151,19 +172,49 @@ export const onUploadTipTapFile =
       }
       return
     }
-    const uploadWithGraphQL = (uploadedFile: File) =>
+    const uploadWithGraphQL = (uploadedFile: File, signal?: AbortSignal) =>
       new Promise<string>((resolve, reject) => {
-        commit({
+        if (signal?.aborted) {
+          reject(new UploadCanceledError())
+          return
+        }
+        const cancelRequest = () => {
+          request.dispose()
+          reject(new UploadCanceledError())
+        }
+        const settle = () => signal?.removeEventListener('abort', cancelRequest)
+        const request = commit({
           variables: {scope: assetScope, scopeKey},
           uploadables: {file: uploadedFile},
-          onError: (error) => reject(new Error(getMutationError(error).message)),
+          onError: (error) => {
+            settle()
+            reject(new Error(getMutationError(error).message))
+          },
           onCompleted: (res, errors) => {
+            settle()
             const message = errors?.[0]?.message
             if (message) reject(new Error(message))
             else resolve(res.uploadUserAsset.url)
           }
         })
+        signal?.addEventListener('abort', cancelRequest, {once: true})
       })
+    const uploadAbort = new AbortController()
+    const {signal} = uploadAbort
+    if (assetScope === 'Page' && targetType === 'file') {
+      startUploadProgress(localSrc, {
+        phase: directUploadMutations ? 'starting' : 'uploading',
+        total: file.size,
+        cancel: () => {
+          uploadAbort.abort()
+          const pos = findUploadPos(editor, nodeType, localSrc)
+          forgetUploadProgress(localSrc)
+          if (pos !== null && removeUploadNode(editor, nodeType, localSrc)) {
+            focusNear(editor, pos)
+          }
+        }
+      })
+    }
     const frameCapture =
       assetScope === 'Page' && targetType === 'file' && isPlayableVideoType(fileType)
         ? captureVideoFrame(file)
@@ -173,21 +224,38 @@ export const onUploadTipTapFile =
       if (!frame) return
       const videoSrcs = hostedUrl ? [localSrc, hostedUrl] : [localSrc]
       setVideoAttrs(editor, videoSrcs, {aspectRatio: frame.aspectRatio})
+      setUploadFrame(localSrc, frame.image)
     })
     try {
-      hostedUrl = directUploadMutations
+      const uploadedUrl = directUploadMutations
         ? await uploadUserFile(
             directUploadMutations,
-            {file, pageId: scopeKey, graphQLSizeLimit: getGraphQLSizeLimit(isFree)},
-            () => uploadWithGraphQL(file)
+            {
+              file,
+              pageId: scopeKey,
+              graphQLSizeLimit: getGraphQLSizeLimit(isFree),
+              signal,
+              onProgress: (update) => updateUploadProgress(localSrc, update)
+            },
+            () => uploadWithGraphQL(file, signal)
           )
-        : await uploadWithGraphQL(file)
-      const isHosted = setHostedSrc(editor, nodeType, localSrc, hostedUrl)
+        : await uploadWithGraphQL(file, signal)
+      hostedUrl = uploadedUrl
+      handOffUploadFrame(localSrc, uploadedUrl)
+      const isHosted = setHostedSrc(editor, nodeType, localSrc, uploadedUrl)
       if (isHosted && frameCapture) {
-        addVideoPoster(editor, frameCapture, hostedUrl, uploadWithGraphQL)
+        addVideoPoster(editor, frameCapture, uploadedUrl, uploadWithGraphQL).finally(() =>
+          releaseLocalPoster(uploadedUrl)
+        )
+      } else {
+        releaseLocalPoster(uploadedUrl)
       }
     } catch (error) {
-      snackUploadError(atmosphere, error instanceof Error ? error.message : 'Upload failed')
+      if (!signal.aborted && !(error instanceof UploadCanceledError)) {
+        snackUploadError(atmosphere, error instanceof Error ? error.message : 'Upload failed')
+      }
       removeUploadNode(editor, nodeType, localSrc)
+    } finally {
+      forgetUploadProgress(localSrc)
     }
   }
