@@ -63,7 +63,7 @@ const MeetingCalendarProposalBlock = (props: Props) => {
           onEscapeKeyDown={onCancel}
           className={cn(
             CALENDAR_POPOVER_CLASS,
-            'max-h-(--radix-popover-content-available-height) w-80 overflow-y-auto'
+            'max-h-(--radix-popover-content-available-height) overflow-y-auto'
           )}
         >
           {children}

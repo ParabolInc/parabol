@@ -2,7 +2,6 @@ import {createBrowserHistory, createRouter, lazyRouteComponent} from '@tanstack/
 import NavigationProgress from '../components/NavigationProgress'
 import type {TeamInviteeResult} from '../hooks/useTeamInviteeDrafts'
 import type {IdleEndResult} from '../modules/activities/idleEndRun'
-import type {CalendarPicks, NewActivitySnapshot} from '../modules/newActivity/newActivitySnapshot'
 import type {NavigateFn} from '../types/relayMutations'
 import matchReportedRoute from '../utils/matchReportedRoute'
 import {noteRouteResolved, startNavigation} from '../utils/navigationTimings'
@@ -67,18 +66,17 @@ declare module '@tanstack/react-router' {
     router: typeof appRouter
   }
   interface HistoryState {
-    calendarPicks?: CalendarPicks
     edit?: boolean
-    fromNewActivity?: boolean
     idleEndResult?: IdleEndResult
     idleRetryMeetingIds?: readonly string[]
     inviteResults?: readonly TeamInviteeResult[]
     isSignInRequired?: boolean
-    newActivity?: NewActivitySnapshot
     notificationsArrivalKey?: string
     notificationsTabFocus?: boolean
     orgJoinRequestId?: string
     prevCategory?: string
+    // New Activity's Schedule pushed this entry, so closing the calendar goes back to the one before
+    openedBySchedule?: boolean
   }
 }
 

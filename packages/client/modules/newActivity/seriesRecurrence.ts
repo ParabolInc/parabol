@@ -1,6 +1,7 @@
 import dayjs from 'dayjs'
 import {RRule} from 'rrule'
 import buildWeeklyRule from '../../components/Recurrence/buildWeeklyRule'
+import {ALL_DAYS} from '../../utils/humanReadableRecurrenceRule'
 
 export interface SeriesRecurrence {
   interval: number
@@ -42,4 +43,12 @@ export const writeSeriesRecurrence = (recurrence: SeriesRecurrence) => {
   const start = dayjs.tz(`${startDate} ${time}`, zone)
   const byweekday = weekdays.map((weekday) => RRULE_WEEKDAYS[weekday]!)
   return buildWeeklyRule(interval, byweekday, start, zone).toString()
+}
+
+export const describeWeekdays = (weekdays: readonly number[]) => {
+  const days = ALL_DAYS.filter(({intVal}) => weekdays.includes(intVal))
+  if (days.length === 1) return days[0]!.name
+  if (days.length === 7) return 'every day'
+  if (days.length === 5 && days.every(({isWeekday}) => isWeekday)) return 'weekdays'
+  return days.map(({shortName}) => shortName).join(', ')
 }

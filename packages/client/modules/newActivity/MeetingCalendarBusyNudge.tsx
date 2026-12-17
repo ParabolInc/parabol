@@ -22,7 +22,7 @@ const MeetingCalendarBusyNudge = ({gcal, isShown, onShow, onHide}: Props) => {
   if (!gcal) return null
   if (gcal.isConnected && isShown) {
     return (
-      <div className='mt-auto flex flex-col gap-2 border-hairline border-t pt-4'>
+      <div className='flex flex-col gap-2'>
         <span className='flex items-center gap-2 text-fg-secondary text-sm'>
           <span className='size-3.5 shrink-0 rounded-sm border border-hairline-strong bg-surface-well' />
           Busy in Google Calendar
@@ -41,7 +41,7 @@ const MeetingCalendarBusyNudge = ({gcal, isShown, onShow, onHide}: Props) => {
     onShow()
   }
   return (
-    <div className='mt-auto flex flex-col gap-2 border-hairline border-t pt-4'>
+    <div className='flex flex-col gap-2'>
       <span className='text-fg-secondary text-sm'>
         Show when you’re busy, from your own calendar.
       </span>

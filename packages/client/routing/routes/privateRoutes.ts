@@ -10,12 +10,6 @@ import activityLibraryQuery, {
 import createNewActivityQuery, {
   type CreateNewActivityQuery
 } from '../../__generated__/CreateNewActivityQuery.graphql'
-import meetingCalendarRouteQuery, {
-  type MeetingCalendarRouteQuery
-} from '../../__generated__/MeetingCalendarRouteQuery.graphql'
-import meetingCalendarRouteTemplateQuery, {
-  type MeetingCalendarRouteTemplateQuery
-} from '../../__generated__/MeetingCalendarRouteTemplateQuery.graphql'
 import meetingSeriesAttendRedirectQuery, {
   type MeetingSeriesAttendRedirectQuery
 } from '../../__generated__/MeetingSeriesAttendRedirectQuery.graphql'
@@ -41,7 +35,6 @@ import type Atmosphere from '../../Atmosphere'
 import parseSupportInboxSearch, {
   SUPPORT_INBOX_PAGE_SIZE
 } from '../../modules/admin/support/parseSupportInboxSearch'
-import {parseCalendarProposal} from '../../modules/newActivity/calendarProposal'
 import getIsNewActivityEnabled from '../../modules/newActivity/getIsNewActivityEnabled'
 import {AuthTokenRole} from '../../types/constEnums'
 import {rootRoute} from './rootRoute'
@@ -187,34 +180,6 @@ export const newActivityPageRoute = createRoute({
     () =>
       import(
         /* webpackChunkName: 'NewActivityRoute' */ '../../modules/newActivity/NewActivityRoute'
-      )
-  )
-})
-// The calendar draws at once from what the store holds and fills in as its query answers, so its
-// loader waits on nothing, not even the flag
-export const meetingCalendarRoute = createRoute({
-  getParentRoute: () => privateLayoutRoute,
-  path: 'calendar',
-  loaderDeps: ({search}) => ({search}),
-  loader: ({context: {queryRefs}, location}) => {
-    const templateId = parseCalendarProposal(location.searchStr)?.templateId
-    return {
-      queryRef: queryRefs.start<MeetingCalendarRouteQuery>(
-        meetingCalendarRouteQuery,
-        {},
-        {fetchPolicy: 'store-and-network'}
-      ),
-      templateQueryRef: templateId
-        ? queryRefs.start<MeetingCalendarRouteTemplateQuery>(meetingCalendarRouteTemplateQuery, {
-            templateId
-          })
-        : null
-    }
-  },
-  component: lazyRouteComponent(
-    () =>
-      import(
-        /* webpackChunkName: 'MeetingCalendarRoute' */ '../../modules/newActivity/MeetingCalendarRoute'
       )
   )
 })

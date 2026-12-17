@@ -6,9 +6,9 @@ import type {MeetingTypeEnum} from '../../__generated__/ActivityDetailsQuery.gra
 import type {MeetingCalendarView_viewer$key} from '../../__generated__/MeetingCalendarView_viewer.graphql'
 import useLocalStorageState from '../../hooks/useLocalStorageState'
 import type {BusyTime} from './calendarBusyTime'
-import MeetingCalendarAside from './MeetingCalendarAside'
 import MeetingCalendarBusyRoot from './MeetingCalendarBusyRoot'
 import MeetingCalendarContext from './MeetingCalendarContext'
+import MeetingCalendarFilters from './MeetingCalendarFilters'
 import MeetingCalendarGrid from './MeetingCalendarGrid'
 import MeetingCalendarSeriesActions, {type SeriesAction} from './MeetingCalendarSeriesActions'
 import MeetingCalendarToolbar from './MeetingCalendarToolbar'
@@ -46,14 +46,16 @@ interface Props {
   // the fortnight it opens on is the one holding this date
   initialDate: Dayjs | null
   proposal: CalendarProposalBlock | null
-  onPickSlot: (start: Dayjs) => void
+  // empty hours start nothing where this is left out
+  onPickSlot: ((start: Dayjs) => void) | undefined
   leading: ReactNode
+  trailing?: ReactNode
 }
 
 // Every meeting of the viewer's teams, two working weeks at a time. Whoever hosts it decides what
 // a click on an empty hour does and passes in the meeting being placed
 const MeetingCalendarView = (props: Props) => {
-  const {viewerRef, now, initialDate, proposal, onPickSlot, leading} = props
+  const {viewerRef, now, initialDate, proposal, onPickSlot, leading, trailing} = props
   const viewer = useFragment(
     graphql`
       fragment MeetingCalendarView_viewer on User {
@@ -86,7 +88,7 @@ const MeetingCalendarView = (props: Props) => {
               }
             }
           }
-          ...MeetingCalendarAside_teams
+          ...MeetingCalendarFilters_teams
           ...MeetingSeriesPopover_team
           ...MeetingCalendarSeriesActions_teams
         }
@@ -98,6 +100,13 @@ const MeetingCalendarView = (props: Props) => {
   const [fortnightOffset, setFortnightOffset] = useState(() =>
     initialDate ? getFortnightOffset(initialDate, now) : 0
   )
+  // a meeting being placed that moves, as to the next day it meets, takes the calendar with it
+  const proposalStartValue = proposal?.start.valueOf() ?? null
+  const [shownProposalStart, setShownProposalStart] = useState(proposalStartValue)
+  if (proposalStartValue !== shownProposalStart) {
+    setShownProposalStart(proposalStartValue)
+    if (proposal) setFortnightOffset(getFortnightOffset(proposal.start, now))
+  }
   const [hiddenTeamIds, setHiddenTeamIds] = useState<ReadonlySet<string>>(new Set())
   const [seriesAction, setSeriesAction] = useState<SeriesAction | null>(null)
   const [isBusyShown, setIsBusyShown] = useLocalStorageState('meetingCalendarBusyShown', true)
@@ -154,16 +163,20 @@ const MeetingCalendarView = (props: Props) => {
           onPrevious={() => setFortnightOffset(fortnightOffset - 1)}
           onNext={() => setFortnightOffset(fortnightOffset + 1)}
           onToday={fortnightOffset === 0 ? undefined : () => setFortnightOffset(0)}
+          trailing={
+            <>
+              <MeetingCalendarFilters
+                teamsRef={teams}
+                hiddenTeamIds={hiddenTeamIds}
+                onHiddenTeamIdsChange={setHiddenTeamIds}
+                isBusyShown={isBusyShown}
+                onBusyShownChange={setIsBusyShown}
+              />
+              {trailing}
+            </>
+          }
         />
         <div className='flex min-h-0 flex-1'>
-          <MeetingCalendarAside
-            teamsRef={teams}
-            visibleTeams={visibleTeams}
-            hiddenTeamIds={hiddenTeamIds}
-            onHiddenTeamIdsChange={setHiddenTeamIds}
-            isBusyShown={isBusyShown}
-            onBusyShownChange={setIsBusyShown}
-          />
           <main className='min-w-0 flex-1 overflow-auto'>
             {busyTeam && isBusyShown ? (
               <MeetingCalendarBusyRoot teamId={busyTeam.id} from={firstDay} to={lastDay}>

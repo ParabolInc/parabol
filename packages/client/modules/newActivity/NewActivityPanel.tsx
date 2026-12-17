@@ -8,13 +8,14 @@ import TeamPickerModal from '../../components/ActivityLibrary/TeamPickerModal'
 import StyledLink from '../../components/StyledLink'
 import sortByTier from '../../utils/sortByTier'
 import ActivityDemo from './ActivityDemo'
-import type {CalendarProposal} from './calendarProposal'
 import FEATURED_TEMPLATE_IDS from './featuredTemplateIds'
+import {getMeetingPickers} from './meetingPickers'
 import {MEETING_TYPE_INFO} from './meetingTypeInfo'
 import NarrowActivityLayout from './NarrowActivityLayout'
+import NewActivityCalendarRoot from './NewActivityCalendarRoot'
 import NewActivitySettings from './NewActivitySettings'
 import NewActivityStartBar from './NewActivityStartBar'
-import type {DemoPlaybackSnapshot} from './newActivitySnapshot'
+import type {NewActivitySearch} from './newActivitySearch'
 import TeamHealthStartBar from './TeamHealthStartBar'
 import TemplateSection from './TemplateSection'
 import {
@@ -23,6 +24,7 @@ import {
   getRunningTeam,
   getTemplateTeams
 } from './templateSelection'
+import useMeetingPlacement from './useMeetingPlacement'
 import useTemplateActions from './useTemplateActions'
 import WideActivityLayout from './WideActivityLayout'
 
@@ -30,6 +32,7 @@ interface Props {
   type: MeetingTypeEnum
   templatesRef: NewActivityPanel_templates$key
   teamsRef: NewActivityPanel_teams$key
+  onSelectType: (type: MeetingTypeEnum) => void
   pickedTemplateId: string | undefined
   onPickTemplate: (templateId: string) => void
   chosenTeamId: string | null | undefined
@@ -37,14 +40,17 @@ interface Props {
   onBrowseAll: () => void
   onEditTemplate: (templateId: string) => void
   favoriteIds: readonly string[]
-  // from xl, Schedule opens the calendar with the meeting in a slot
-  onOpenSchedule: (proposal: CalendarProposal) => void
+  // what the page was opened with, which a shared schedule link fills in
+  link: NewActivitySearch
+  // the calendar lies over the demo, and replaces everything below it where there's no demo
+  isScheduling: boolean
+  onToggleSchedule: () => void
+  onCloseSchedule: () => void
   // each lies over the demo from xl, and replaces everything below it. The editor also hides the
   // template column, since nothing there applies while a template is edited
   editor: ReactNode
   browser: ReactNode
   isWide: boolean
-  demoResumeFrom: DemoPlaybackSnapshot | null
 }
 
 const NewActivityPanel = (props: Props) => {
@@ -91,7 +97,7 @@ const NewActivityPanel = (props: Props) => {
         }
         ...NewActivitySettings_teams
         ...NewActivityStartBar_team
-        ...TeamHealthStartBar_teams
+        ...NewMeetingPopover_team
         ...TeamPickerModal_teams
         ...ActivityDemo_team
       }
@@ -119,7 +125,9 @@ const NewActivityPanel = (props: Props) => {
   const templateTeams = getTemplateTeams(teams, pickedTemplate)
   const runningTeam = getRunningTeam(templateTeams, chosenTeam?.id, pickedTemplate)
   // Team Health starts for several teams of one organization at once
-  const [chosenHealthTeamIds, setChosenHealthTeamIds] = useState<string[] | null>(null)
+  const [chosenHealthTeamIds, setChosenHealthTeamIds] = useState<string[] | null>(() =>
+    props.link.teamIds.length > 0 ? [...props.link.teamIds] : null
+  )
   const healthTeamIds = getHealthTeamIds(chosenHealthTeamIds, templateTeams, runningTeam?.id)
   const onToggleHealthTeam = (teamId: string) =>
     setChosenHealthTeamIds(
@@ -164,24 +172,52 @@ const NewActivityPanel = (props: Props) => {
       <StyledLink to='/newteam'>Create a team</StyledLink>
     </div>
   )
-  const openSchedule = () => {
-    if (!runningTeam) return
-    props.onOpenSchedule({
-      type,
-      templateId: pickedTemplate?.id ?? null,
-      teamIds: type === 'teamHealth' && healthTeamIds.length > 0 ? healthTeamIds : [runningTeam.id],
-      start: null,
-      repeat: null
-    })
-  }
-  const onSchedule = props.isWide ? openSchedule : undefined
+  const scheduleTeamIds =
+    type === 'teamHealth' && healthTeamIds.length > 0
+      ? healthTeamIds
+      : runningTeam
+        ? [runningTeam.id]
+        : []
+  const placement = useMeetingPlacement(props.link, props.isScheduling, {
+    type,
+    template: pickedTemplate,
+    teamId: runningTeam?.id,
+    teamTemplateId: teamTemplateIdOf(runningTeam),
+    teamIds: scheduleTeamIds
+  })
+  const calendar = props.isScheduling && (
+    <NewActivityCalendarRoot
+      pending={placement.pending}
+      teamRef={runningTeam ?? null}
+      pickers={getMeetingPickers(
+        typeTemplates,
+        [
+          pickedTemplate?.id,
+          teamTemplateIdOf(runningTeam),
+          ...props.favoriteIds,
+          ...(FEATURED_TEMPLATE_IDS[type] ?? [])
+        ],
+        templateTeams,
+        {
+          onTypeChange: props.onSelectType,
+          onTemplateChange: onPickTemplate,
+          onTeamChange: props.onChooseTeam,
+          onBrowseTemplates: props.onBrowseAll
+        }
+      )}
+      onPickSlot={placement.pickSlot}
+      onRecurrenceChange={placement.changeRecurrence}
+      onCancelPending={placement.cancel}
+      onClose={props.onCloseSchedule}
+    />
+  )
   const startBar =
     runningTeam && type === 'teamHealth' && pickedTemplate ? (
       <TeamHealthStartBar
-        teamsRef={teams}
         teamIds={healthTeamIds}
         templateId={pickedTemplate.id}
-        onSchedule={onSchedule}
+        onSchedule={props.onToggleSchedule}
+        isScheduling={props.isScheduling}
       />
     ) : runningTeam && type !== 'teamHealth' ? (
       <NewActivityStartBar
@@ -189,7 +225,8 @@ const NewActivityPanel = (props: Props) => {
         teamRef={runningTeam}
         templateId={pickedTemplate?.id}
         teamTemplateId={teamTemplateIdOf(runningTeam)}
-        onSchedule={onSchedule}
+        onSchedule={props.onToggleSchedule}
+        isScheduling={props.isScheduling}
       />
     ) : null
   return (
@@ -204,8 +241,7 @@ const NewActivityPanel = (props: Props) => {
               onEditTemplate={actions.editPickedTemplate}
               isFavorite={!!pickedTemplate && props.favoriteIds.includes(pickedTemplate.id)}
               editor={editor}
-              cover={browser}
-              resumeFrom={props.demoResumeFrom}
+              cover={browser || (!editor && calendar)}
             />
           }
           templateSection={templateSection}
@@ -215,7 +251,8 @@ const NewActivityPanel = (props: Props) => {
         />
       ) : (
         editor ||
-        browser || (
+        browser ||
+        calendar || (
           <NarrowActivityLayout
             title={name}
             line={line}

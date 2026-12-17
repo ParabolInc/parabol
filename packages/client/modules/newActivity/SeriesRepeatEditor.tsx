@@ -7,15 +7,16 @@ import WeeksIntervalInput from './WeeksIntervalInput'
 interface Props {
   recurrence: SeriesRecurrence
   onCommit: (recurrence: SeriesRecurrence) => void
-  // a meeting being placed takes its time from where its block is
-  isTimeFixed?: boolean
+  // a meeting being placed takes its time from where its block is, and meets only on the days the
+  // calendar shows
+  isPlaced?: boolean
 }
 
 const QUARTER_HOURS = Array.from({length: 96}, (_, idx) => idx * 15)
 
 // "Every 2 weeks on Mon, Thu at 6:00 PM", each part changeable where it is. It reads the rule's
 // own clock, and names that zone when it isn't the viewer's
-const SeriesRepeatEditor = ({recurrence, onCommit, isTimeFixed = false}: Props) => {
+const SeriesRepeatEditor = ({recurrence, onCommit, isPlaced = false}: Props) => {
   const {interval, weekdays, minutes, zone} = recurrence
   const viewerZone = Intl.DateTimeFormat().resolvedOptions().timeZone
   const zoneName =
@@ -34,10 +35,11 @@ const SeriesRepeatEditor = ({recurrence, onCommit, isTimeFixed = false}: Props) 
       {plural(interval, 'week')} on{' '}
       <WeekdaysPicker
         weekdays={weekdays}
+        isWorkweekOnly={isPlaced}
         onCommit={(next) => onCommit({...recurrence, weekdays: next})}
       />{' '}
       at{' '}
-      {isTimeFixed ? (
+      {isPlaced ? (
         formatMinutes(minutes)
       ) : (
         <CalendarInlineSelect

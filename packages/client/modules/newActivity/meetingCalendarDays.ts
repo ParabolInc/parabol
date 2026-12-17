@@ -32,4 +32,9 @@ export const getDefaultMeetingSlot = (now: Dayjs = dayjs()) => {
   return day.hour(10)
 }
 
+// the calendar has no weekend columns, so a start that has passed or lands on a weekend here (a
+// Friday evening in one zone is Saturday in another) moves to the next open slot
+export const resolveMeetingStart = (start: Dayjs | null, now: Dayjs) =>
+  start?.isAfter(now) && start.day() !== 0 && start.day() !== 6 ? start : getDefaultMeetingSlot(now)
+
 export const formatSlot = (start: Dayjs) => start.format('ddd, MMM D [at] h:mm A')

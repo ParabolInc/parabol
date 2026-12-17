@@ -15,7 +15,7 @@ interface Props {
   now: Dayjs
   startHour: number
   endHour: number
-  onPickSlot: (start: Dayjs) => void
+  onPickSlot: ((start: Dayjs) => void) | undefined
 }
 
 const QUARTER_MINUTES = [0, 15, 30, 45]
@@ -61,40 +61,41 @@ const MeetingCalendarDay = (props: Props) => {
           {title}
         </div>
       ))}
-      {hours.map((hour) => {
-        const quarters = QUARTER_MINUTES.map((minute) => day.hour(hour).minute(minute))
-        const firstOpenQuarter = quarters.find((quarter) => quarter.isAfter(now))
-        if (!firstOpenQuarter) return null
-        return (
-          <button
-            key={`slot-${hour}`}
-            type='button'
-            aria-label={`${isProposing ? 'Move it to' : 'Schedule a meeting at'} ${formatSlot(firstOpenQuarter)}`}
-            onClick={(e) => {
-              const isPointer = e.detail > 0
-              if (isPointer && e.timeStamp - lastDismissalRef.current < DISMISSAL_CLICK_MS) return
-              // a pointer picks the quarter hour under it; Enter picks the hour's first open one
-              const {top, height} = e.currentTarget.getBoundingClientRect()
-              const pointedQuarter =
-                quarters[Math.min(3, Math.floor(((e.clientY - top) / height) * 4))]
-              const start = isPointer ? pointedQuarter : firstOpenQuarter
-              if (start?.isAfter(now)) onPickSlot(start)
-            }}
-            className='absolute inset-x-0 flex cursor-pointer flex-col border-0 bg-transparent p-0'
-            style={{top: toTop(day.hour(hour)), height: CALENDAR_HOUR_HEIGHT}}
-          >
-            {quarters.map((quarter) => (
-              <span
-                key={quarter.minute()}
-                className={cn(
-                  'w-full flex-1',
-                  quarter.isAfter(now) ? 'hover:bg-surface-hover' : 'cursor-default'
-                )}
-              />
-            ))}
-          </button>
-        )
-      })}
+      {onPickSlot &&
+        hours.map((hour) => {
+          const quarters = QUARTER_MINUTES.map((minute) => day.hour(hour).minute(minute))
+          const firstOpenQuarter = quarters.find((quarter) => quarter.isAfter(now))
+          if (!firstOpenQuarter) return null
+          return (
+            <button
+              key={`slot-${hour}`}
+              type='button'
+              aria-label={`${isProposing ? 'Move it to' : 'Schedule a meeting at'} ${formatSlot(firstOpenQuarter)}`}
+              onClick={(e) => {
+                const isPointer = e.detail > 0
+                if (isPointer && e.timeStamp - lastDismissalRef.current < DISMISSAL_CLICK_MS) return
+                // a pointer picks the quarter hour under it; Enter picks the hour's first open one
+                const {top, height} = e.currentTarget.getBoundingClientRect()
+                const pointedQuarter =
+                  quarters[Math.min(3, Math.floor(((e.clientY - top) / height) * 4))]
+                const start = isPointer ? pointedQuarter : firstOpenQuarter
+                if (start?.isAfter(now)) onPickSlot(start)
+              }}
+              className='absolute inset-x-0 flex cursor-pointer flex-col border-0 bg-transparent p-0'
+              style={{top: toTop(day.hour(hour)), height: CALENDAR_HOUR_HEIGHT}}
+            >
+              {quarters.map((quarter) => (
+                <span
+                  key={quarter.minute()}
+                  className={cn(
+                    'w-full flex-1',
+                    quarter.isAfter(now) ? 'hover:bg-surface-hover' : 'cursor-default'
+                  )}
+                />
+              ))}
+            </button>
+          )
+        })}
       {placed.map(({event, lane}) => (
         <MeetingCalendarEventButton
           key={event.key}

@@ -1,7 +1,6 @@
 import {Link} from '@tanstack/react-router'
-import {Button} from '../../ui/Button/Button'
 import {cn} from '../../ui/cn'
-import {ArrowBack, Close, Event, Search} from '../../ui/icons'
+import {ArrowBack, Close, Search} from '../../ui/icons'
 import TemplateSearchInput from './TemplateSearchInput'
 
 interface Props {
@@ -12,8 +11,6 @@ interface Props {
   searchPlaceholder: string
   // while a template is edited, the corner leaves the editor instead of the page
   onBack: (() => void) | undefined
-  // the calendar's grid needs the full width
-  onOpenCalendar: (() => void) | undefined
   className?: string
 }
 
@@ -47,12 +44,6 @@ const NewActivityHeader = (props: Props) => {
         placeholder={searchPlaceholder}
         className='hidden w-72 md:flex'
       />
-      {props.onOpenCalendar && (
-        <Button variant='outline' size='md' onClick={props.onOpenCalendar} className='gap-1.5'>
-          <Event className='text-lg' />
-          Calendar
-        </Button>
-      )}
       <button
         type='button'
         aria-label='Search templates'

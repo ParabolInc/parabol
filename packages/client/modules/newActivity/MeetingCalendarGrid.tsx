@@ -32,7 +32,7 @@ interface Props {
   now: Dayjs
   maxAllDayLanes: number
   proposal: Proposal | null
-  onPickSlot: (start: Dayjs) => void
+  onPickSlot: ((start: Dayjs) => void) | undefined
   move: SeriesMove | null
   onCloseMove: () => void
 }

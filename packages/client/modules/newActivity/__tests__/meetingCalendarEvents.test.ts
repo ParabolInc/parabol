@@ -1,6 +1,6 @@
 import dayjs from 'dayjs'
 import {getCalendarEvents} from '../meetingCalendarEvents'
-import {buildMeetingRRule} from '../pendingMeeting'
+import {buildMeetingRRule, weekdayOf} from '../pendingMeeting'
 
 const teamWith = (
   recurrenceRule: string,
@@ -43,7 +43,7 @@ describe('getCalendarEvents', () => {
 
   it('reads back a rule Schedule builds at the slot that was picked', () => {
     const slot = dayjs('2026-12-18T14:00:00')
-    const rule = buildMeetingRRule('weekly', slot).toString()
+    const rule = buildMeetingRRule({interval: 1, weekdays: [weekdayOf(slot)]}, slot)!.toString()
     const now = slot.subtract(1, 'day')
     const [first, second] = getCalendarEvents(
       [teamWith(rule)],

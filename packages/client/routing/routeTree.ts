@@ -33,7 +33,6 @@ import {
   graphqlRoute,
   impersonateRoute,
   invitationRequiredRoute,
-  meetingCalendarRoute,
   meetingIndexRoute,
   meetingPhaseRoute,
   meetingRoute,
@@ -134,7 +133,6 @@ export const routeTree = rootRoute.addChildren([
         newActivityRoute
       ]),
       newActivityPageRoute,
-      meetingCalendarRoute,
       newMeetingRoute,
       meetingRoute.addChildren([meetingIndexRoute, meetingPhaseRoute]),
       meetingSeriesManagementRoute,

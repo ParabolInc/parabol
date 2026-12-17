@@ -12,7 +12,6 @@ import DemoPhaseStrip from './DemoPhaseStrip'
 import DemoStage from './DemoStage'
 import {getDemoPhases, TEMPLATE_PHASE_KEYS} from './demoPhases'
 import {MEETING_TYPE_INFO} from './meetingTypeInfo'
-import type {DemoPlaybackSnapshot} from './newActivitySnapshot'
 import TemplateFavoriteButton from './TemplateFavoriteButton'
 import useDemoPlayback from './useDemoPlayback'
 import useRemoveDemoPhase from './useRemoveDemoPhase'
@@ -25,7 +24,6 @@ interface Props {
   isFavorite: boolean
   editor: ReactNode
   cover: ReactNode
-  resumeFrom: DemoPlaybackSnapshot | null
 }
 
 // what a team without settings of its own would run
@@ -88,8 +86,7 @@ const ActivityDemo = (props: Props) => {
     restartKey: type,
     showKey: isEditing ? `${template?.id}:editing` : template?.id,
     showPhaseKey: TEMPLATE_PHASE_KEYS[type],
-    isCovered: !!cover || isEditing,
-    resumeFrom: props.resumeFrom
+    isCovered: !!cover || isEditing
   })
   const removePhase = useRemoveDemoPhase(settings?.id)
   return (
