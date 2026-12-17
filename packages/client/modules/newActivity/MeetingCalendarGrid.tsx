@@ -77,7 +77,7 @@ const MeetingCalendarGrid = (props: Props) => {
       </div>
     ])
   return (
-    <div className='grid min-w-[880px] grid-cols-[56px_minmax(0,1fr)]'>
+    <div className='grid min-w-[760px] grid-cols-[56px_minmax(0,1fr)]'>
       <div className='sticky top-0 z-20 border-hairline border-b bg-surface-card' />
       <div
         className={cn(
@@ -88,7 +88,7 @@ const MeetingCalendarGrid = (props: Props) => {
         {withWeekGap((day) => (
           <span
             className={cn(
-              'mx-1 block rounded-md px-2 py-1 text-sm',
+              'mx-0.5 block whitespace-nowrap rounded-md px-1.5 py-1 text-sm',
               day.isSame(now, 'day')
                 ? 'bg-surface-hover font-semibold text-fg-primary'
                 : day.isBefore(now, 'day')

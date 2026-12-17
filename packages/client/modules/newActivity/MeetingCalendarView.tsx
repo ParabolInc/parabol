@@ -6,6 +6,7 @@ import type {MeetingTypeEnum} from '../../__generated__/ActivityDetailsQuery.gra
 import type {MeetingCalendarView_viewer$key} from '../../__generated__/MeetingCalendarView_viewer.graphql'
 import useLocalStorageState from '../../hooks/useLocalStorageState'
 import type {BusyTime} from './calendarBusyTime'
+import MeetingCalendarAgenda from './MeetingCalendarAgenda'
 import MeetingCalendarBusyRoot from './MeetingCalendarBusyRoot'
 import MeetingCalendarContext from './MeetingCalendarContext'
 import MeetingCalendarFilters from './MeetingCalendarFilters'
@@ -14,6 +15,7 @@ import MeetingCalendarSeriesActions, {type SeriesAction} from './MeetingCalendar
 import MeetingCalendarToolbar from './MeetingCalendarToolbar'
 import {formatCalendarRange, getCalendarDays, getFortnightOffset} from './meetingCalendarDays'
 import {getCalendarEvents} from './meetingCalendarEvents'
+import useContentWidth from './useContentWidth'
 import useSeriesDrag from './useSeriesDrag'
 
 graphql`
@@ -32,6 +34,9 @@ graphql`
     cancelledAt
   }
 `
+
+// the grid's ten day columns stop being readable below this, so the days become a list
+const AGENDA_BELOW_PX = 760
 
 export interface CalendarProposalBlock {
   type: MeetingTypeEnum
@@ -111,6 +116,9 @@ const MeetingCalendarView = (props: Props) => {
   const [seriesAction, setSeriesAction] = useState<SeriesAction | null>(null)
   const [isBusyShown, setIsBusyShown] = useLocalStorageState('meetingCalendarBusyShown', true)
   const lastDismissalRef = useRef(Number.NEGATIVE_INFINITY)
+  const mainRef = useRef<HTMLElement>(null)
+  const mainWidth = useContentWidth(mainRef)
+  const isAgenda = mainWidth !== null && mainWidth < AGENDA_BELOW_PX
   const {move, startDrag, isDragClick, cancelMove} = useSeriesDrag(now)
   const days = getCalendarDays(fortnightOffset, now)
   const firstDay = days[0]!.startOf('day')
@@ -144,14 +152,26 @@ const MeetingCalendarView = (props: Props) => {
     />
   )
   const busyTeam = teams.find(({viewerTeamMember}) => viewerTeamMember?.integrations.gcal?.auth)
+  const filters = (
+    <MeetingCalendarFilters
+      teamsRef={teams}
+      hiddenTeamIds={hiddenTeamIds}
+      onHiddenTeamIdsChange={setHiddenTeamIds}
+      showsBusyTimes={!isAgenda}
+      isBusyShown={isBusyShown}
+      onBusyShownChange={setIsBusyShown}
+    />
+  )
   return (
     <MeetingCalendarContext.Provider
       value={{
-        isProposing: !!proposal,
+        isAgenda,
+        pickSlot: onPickSlot,
+        isProposing: !!proposal && !isAgenda,
         getSeriesRefs,
         onSeriesAction: setSeriesAction,
         lastDismissalRef,
-        startSeriesDrag: startDrag,
+        startSeriesDrag: isAgenda ? () => {} : startDrag,
         isDragClick,
         movingKey: move?.event.key ?? null
       }}
@@ -165,20 +185,24 @@ const MeetingCalendarView = (props: Props) => {
           onToday={fortnightOffset === 0 ? undefined : () => setFortnightOffset(0)}
           trailing={
             <>
-              <MeetingCalendarFilters
-                teamsRef={teams}
-                hiddenTeamIds={hiddenTeamIds}
-                onHiddenTeamIdsChange={setHiddenTeamIds}
-                isBusyShown={isBusyShown}
-                onBusyShownChange={setIsBusyShown}
-              />
+              {!isAgenda && filters}
               {trailing}
             </>
           }
+          isCompact={isAgenda}
         />
         <div className='flex min-h-0 flex-1'>
-          <main className='min-w-0 flex-1 overflow-auto'>
-            {busyTeam && isBusyShown ? (
+          <main ref={mainRef} className='min-w-0 flex-1 overflow-auto'>
+            {mainWidth === null ? null : isAgenda ? (
+              <MeetingCalendarAgenda
+                days={days}
+                events={events}
+                now={now}
+                proposal={proposal}
+                onPickSlot={onPickSlot}
+                footer={filters}
+              />
+            ) : busyTeam && isBusyShown ? (
               <MeetingCalendarBusyRoot teamId={busyTeam.id} from={firstDay} to={lastDay}>
                 {renderGrid}
               </MeetingCalendarBusyRoot>

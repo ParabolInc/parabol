@@ -13,16 +13,19 @@ interface Props {
   teamsRef: MeetingCalendarFilters_teams$key
   hiddenTeamIds: ReadonlySet<string>
   onHiddenTeamIdsChange: (hiddenTeamIds: ReadonlySet<string>) => void
+  // a list of days has nowhere to draw busy times
+  showsBusyTimes: boolean
   isBusyShown: boolean
   onBusyShownChange: (isBusyShown: boolean) => void
 }
 
-const menuClassName = cn(CALENDAR_POPOVER_CLASS, 'w-72 max-w-[calc(100vw-32px)] p-4')
+const menuClassName = cn(CALENDAR_POPOVER_CLASS, 'w-72 p-4')
 
 // Which teams show, and the viewer's own busy times. They sit in the toolbar so the grid keeps
 // its width wherever the calendar is placed
 const MeetingCalendarFilters = (props: Props) => {
   const {teamsRef, hiddenTeamIds, onHiddenTeamIdsChange, isBusyShown, onBusyShownChange} = props
+  const {showsBusyTimes} = props
   const teams = useFragment(
     graphql`
       fragment MeetingCalendarFilters_teams on Team @relay(plural: true) {
@@ -87,7 +90,7 @@ const MeetingCalendarFilters = (props: Props) => {
           </Popover.Portal>
         </Popover.Root>
       )}
-      {gcalTeam && gcal?.cloudProvider && (
+      {showsBusyTimes && gcalTeam && gcal?.cloudProvider && (
         <Popover.Root>
           <Popover.Trigger asChild>
             <Button variant='flat' size='sm' className='gap-1.5 text-fg-secondary'>

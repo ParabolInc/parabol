@@ -1,3 +1,4 @@
+import type {Dayjs} from 'dayjs'
 import {createContext, type PointerEvent, type RefObject} from 'react'
 import type {MeetingSeriesPopover_series$key} from '../../__generated__/MeetingSeriesPopover_series.graphql'
 import type {MeetingSeriesPopover_team$key} from '../../__generated__/MeetingSeriesPopover_team.graphql'
@@ -10,6 +11,9 @@ interface SeriesRefs {
 }
 
 interface MeetingCalendarActions {
+  // too narrow for the grid, so the days are a list and a meeting being placed picks its own time
+  isAgenda: boolean
+  pickSlot: ((start: Dayjs) => void) | undefined
   // while a meeting is being placed, clicks pass through other meetings to the hours under them
   isProposing: boolean
   getSeriesRefs: (seriesId: string) => SeriesRefs | null
@@ -23,6 +27,8 @@ interface MeetingCalendarActions {
 }
 
 const MeetingCalendarContext = createContext<MeetingCalendarActions>({
+  isAgenda: false,
+  pickSlot: undefined,
   isProposing: false,
   getSeriesRefs: () => null,
   onSeriesAction: () => {},

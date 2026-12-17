@@ -1,5 +1,6 @@
 import type {Dayjs} from 'dayjs'
 import type {MeetingTypeEnum} from '../../__generated__/ActivityDetailsQuery.graphql'
+import {CALENDAR_ROW_LEADING} from './meetingCalendarLayout'
 import {canRepeat, getDefaultRecurrence, type MeetingRecurrence} from './pendingMeeting'
 import SeriesRepeatEditor from './SeriesRepeatEditor'
 
@@ -17,10 +18,10 @@ const toggleClassName =
 // The same sentence a series is edited with, its time set by where the block sits. A meeting that
 // doesn't repeat is sent as a Google invite, so that choice needs Google Calendar
 const NewMeetingRepeatRow = ({type, recurrence, start, canInvite, onChange}: Props) => {
-  if (!canRepeat(type)) return <span className='leading-7'>Doesn’t repeat</span>
+  if (!canRepeat(type)) return <span className={CALENDAR_ROW_LEADING}>Doesn’t repeat</span>
   if (recurrence.interval === 0) {
     return (
-      <span className='leading-7'>
+      <span className={CALENDAR_ROW_LEADING}>
         Doesn’t repeat
         <button
           type='button'

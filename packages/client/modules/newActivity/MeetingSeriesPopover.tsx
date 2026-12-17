@@ -11,6 +11,7 @@ import {cn} from '../../ui/cn'
 import {Close, Lock} from '../../ui/icons'
 import type {SeriesAction} from './MeetingCalendarSeriesActions'
 import type {CalendarEvent} from './meetingCalendarEvents'
+import {CALENDAR_ROW_LEADING} from './meetingCalendarLayout'
 import {MEETING_TYPE_INFO} from './meetingTypeInfo'
 import SeriesPeopleRow from './SeriesPeopleRow'
 import SeriesRepeatEditor from './SeriesRepeatEditor'
@@ -34,7 +35,7 @@ interface Props {
 // a retro or standup series builds each meeting from its own template; Team Health from its last
 const SERIES_TEMPLATE_TYPES: readonly string[] = ['retrospective', 'teamPrompt']
 
-const rowLabelClassName = 'text-fg-muted text-xs leading-7'
+const rowLabelClassName = cn('text-fg-muted text-xs', CALENDAR_ROW_LEADING)
 
 const MeetingSeriesPopover = ({event, seriesRef, teamRef, onAction, onClose}: Props) => {
   const series = useFragment(
@@ -109,7 +110,7 @@ const MeetingSeriesPopover = ({event, seriesRef, teamRef, onAction, onClose}: Pr
           type='button'
           aria-label='Close'
           onClick={onClose}
-          className='-mt-1 -mr-1 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0 text-fg-secondary hover:bg-surface-hover'
+          className='-mt-1 -mr-1 flex pointer-coarse:size-11 size-8 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0 text-fg-secondary hover:bg-surface-hover'
         >
           <Close className='text-lg' />
         </button>
@@ -124,7 +125,7 @@ const MeetingSeriesPopover = ({event, seriesRef, teamRef, onAction, onClose}: Pr
       )}
       <div className='grid grid-cols-[64px_minmax(0,1fr)] gap-x-3 border-hairline border-t pt-2 text-sm'>
         <span className={rowLabelClassName}>When</span>
-        <span className='leading-7'>
+        <span className={CALENDAR_ROW_LEADING}>
           {event.start.format('ddd, MMM D')} · {event.start.format('h:mm')} –{' '}
           {event.end.format('h:mm A')}
         </span>
@@ -132,10 +133,10 @@ const MeetingSeriesPopover = ({event, seriesRef, teamRef, onAction, onClose}: Pr
         {canAdmin && recurrence ? (
           <SeriesRepeatEditor recurrence={recurrence} onCommit={saveRecurrence} />
         ) : (
-          <span className='leading-7'>{getSeriesCadence(series.recurrenceRule)}</span>
+          <span className={CALENDAR_ROW_LEADING}>{getSeriesCadence(series.recurrenceRule)}</span>
         )}
         {hasTemplate && <span className={rowLabelClassName}>Template</span>}
-        {hasTemplate && <span className='leading-7'>{series.template?.name}</span>}
+        {hasTemplate && <span className={CALENDAR_ROW_LEADING}>{series.template?.name}</span>}
         <span className={rowLabelClassName}>People</span>
         <span className='py-0.5'>
           <SeriesPeopleRow

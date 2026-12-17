@@ -1,6 +1,7 @@
 import plural from '../../utils/plural'
 import CalendarInlineSelect from './CalendarInlineSelect'
-import {formatMinutes, type SeriesRecurrence} from './seriesRecurrence'
+import {CALENDAR_ROW_LEADING} from './meetingCalendarLayout'
+import {formatMinutes, QUARTER_HOURS, type SeriesRecurrence} from './seriesRecurrence'
 import WeekdaysPicker from './WeekdaysPicker'
 import WeeksIntervalInput from './WeeksIntervalInput'
 
@@ -11,8 +12,6 @@ interface Props {
   // calendar shows
   isPlaced?: boolean
 }
-
-const QUARTER_HOURS = Array.from({length: 96}, (_, idx) => idx * 15)
 
 // "Every 2 weeks on Mon, Thu at 6:00 PM", each part changeable where it is. It reads the rule's
 // own clock, and names that zone when it isn't the viewer's
@@ -26,7 +25,7 @@ const SeriesRepeatEditor = ({recurrence, onCommit, isPlaced = false}: Props) => 
       .find(({type}) => type === 'timeZoneName')?.value
   const times = QUARTER_HOURS.includes(minutes) ? QUARTER_HOURS : [...QUARTER_HOURS, minutes]
   return (
-    <span className='leading-7'>
+    <span className={CALENDAR_ROW_LEADING}>
       Every{' '}
       <WeeksIntervalInput
         interval={interval}

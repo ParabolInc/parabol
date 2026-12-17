@@ -34,6 +34,8 @@ export const readSeriesRecurrence = (recurrenceRule: string): SeriesRecurrence |
   }
 }
 
+export const QUARTER_HOURS = Array.from({length: 96}, (_, idx) => idx * 15)
+
 export const formatMinutes = (minutes: number) =>
   dayjs().startOf('day').add(minutes, 'minute').format('h:mm A')
 

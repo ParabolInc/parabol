@@ -11,8 +11,11 @@ export const getDayLeft = (dayIdx: number) =>
 export const getDaySpanWidth = (firstDayIdx: number, lastDayIdx: number) =>
   `calc(${dayWidth} * ${lastDayIdx - firstDayIdx + 1} + ${firstDayIdx < 5 && lastDayIdx >= 5 ? WEEK_GAP_PX : 0}px)`
 
+// a line of a meeting's details, tall enough to tap on a touch screen
+export const CALENDAR_ROW_LEADING = 'leading-7 pointer-coarse:leading-11'
+
 export const CALENDAR_POPOVER_CLASS =
-  'z-30 rounded-lg border border-hairline bg-surface-raised text-fg-primary shadow-[var(--shadow-card-raised)] outline-hidden'
+  'z-30 max-w-[calc(100vw-32px)] rounded-lg border border-hairline bg-surface-raised text-fg-primary shadow-[var(--shadow-card-raised)] outline-hidden'
 
 // a choice that reads as part of the sentence it sits in until it's opened. The button takes its
 // font from what it sits in

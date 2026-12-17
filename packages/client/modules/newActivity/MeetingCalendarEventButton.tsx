@@ -18,7 +18,7 @@ interface Props {
 const MeetingCalendarEventButton = ({event, className, style, children}: Props) => {
   const context = useContext(MeetingCalendarContext)
   const {isProposing, getSeriesRefs, onSeriesAction, lastDismissalRef} = context
-  const {startSeriesDrag, isDragClick} = context
+  const {startSeriesDrag, isDragClick, isAgenda} = context
   const [isOpen, setIsOpen] = useState(false)
   const side = useCalendarPopoverSide()
   const seriesRefs = event.series && getSeriesRefs(event.series.id)
@@ -47,7 +47,7 @@ const MeetingCalendarEventButton = ({event, className, style, children}: Props) 
           onPointerDownOutside={(e) => {
             lastDismissalRef.current = e.timeStamp
           }}
-          side={side}
+          side={isAgenda ? 'bottom' : side}
           align='start'
           sideOffset={8}
           collisionPadding={16}

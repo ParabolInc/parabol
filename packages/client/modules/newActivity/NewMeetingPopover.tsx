@@ -1,5 +1,6 @@
 import graphql from 'babel-plugin-relay/macro'
-import {type ReactNode, useContext, useState} from 'react'
+import dayjs from 'dayjs'
+import {useContext, useState} from 'react'
 import {useFragment} from 'react-relay'
 import type {NewMeetingPopover_team$key} from '../../__generated__/NewMeetingPopover_team.graphql'
 import StartMeetingUpgradeModal from '../../components/StartMeetingUpgradeModal'
@@ -9,7 +10,9 @@ import {cn} from '../../ui/cn'
 import {Close} from '../../ui/icons'
 import CalendarInlineSelect from './CalendarInlineSelect'
 import MeetingCalendarContext from './MeetingCalendarContext'
+import MeetingSlotPicker from './MeetingSlotPicker'
 import {PENDING_MEETING_MINUTES} from './meetingCalendarDays'
+import {CALENDAR_ROW_LEADING} from './meetingCalendarLayout'
 import type {MeetingPickers} from './meetingPickers'
 import {MEETING_TYPE_INFO} from './meetingTypeInfo'
 import NewMeetingRepeatRow from './NewMeetingRepeatRow'
@@ -30,19 +33,17 @@ interface Props {
   teamRef: NewMeetingPopover_team$key
   pickers: MeetingPickers
   onRecurrenceChange: (recurrence: MeetingRecurrence) => void
-  // where there's no grid to click, as on a phone, the popover picks the day and time itself
-  when?: ReactNode
   onCancel: () => void
   onScheduled: () => void
 }
 
 const MORE_TEMPLATES = '__moreTemplates'
-const labelClassName = 'text-fg-muted text-xs leading-7'
+const labelClassName = cn('text-fg-muted text-xs', CALENDAR_ROW_LEADING)
 
 // a meeting being placed, laid out as a series' popover is, so the two read the same
 const NewMeetingPopover = (props: Props) => {
-  const {pending, teamRef, pickers, onRecurrenceChange, when, onCancel, onScheduled} = props
-  const {onSeriesAction} = useContext(MeetingCalendarContext)
+  const {pending, teamRef, pickers, onRecurrenceChange, onCancel, onScheduled} = props
+  const {onSeriesAction, isAgenda, pickSlot} = useContext(MeetingCalendarContext)
   const team = useFragment(
     graphql`
       fragment NewMeetingPopover_team on Team {
@@ -91,7 +92,7 @@ const NewMeetingPopover = (props: Props) => {
     startMeeting(templateName ?? MEETING_TYPE_INFO[type].placeholder, rrule, gcalInput)
   }
   return (
-    <div className='flex w-90 max-w-full flex-col gap-3 p-4'>
+    <div className={cn('flex max-w-full flex-col gap-3 p-4', isAgenda ? 'w-full' : 'w-90')}>
       <div className='flex items-start gap-3'>
         <span
           className={cn('mt-1.5 size-3.5 shrink-0 rounded-sm', MEETING_TYPE_INFO[type].solid)}
@@ -115,16 +116,18 @@ const NewMeetingPopover = (props: Props) => {
           type='button'
           aria-label='Cancel'
           onClick={onCancel}
-          className='-mt-1 -mr-1 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0 text-fg-secondary hover:bg-surface-hover'
+          className='-mt-1 -mr-1 flex pointer-coarse:size-11 size-8 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0 text-fg-secondary hover:bg-surface-hover'
         >
           <Close className='text-lg' />
         </button>
       </div>
       <div className='grid grid-cols-[64px_minmax(0,1fr)] gap-x-3 border-hairline border-t pt-2 text-sm'>
         <span className={labelClassName}>When</span>
-        {when ?? (
+        {isAgenda && pickSlot ? (
+          <MeetingSlotPicker start={start} now={dayjs()} onChange={pickSlot} />
+        ) : (
           <span className='flex flex-col'>
-            <span className='leading-7'>
+            <span className={CALENDAR_ROW_LEADING}>
               {start.format('ddd, MMM D')} · {start.format('h:mm')} – {end.format('h:mm A')}
             </span>
             <span className='text-fg-secondary text-xs'>Click another time to move it.</span>
@@ -141,7 +144,7 @@ const NewMeetingPopover = (props: Props) => {
         {templateId && pickers.templateOptions.length > 0 && (
           <>
             <span className={labelClassName}>Template</span>
-            <span className='leading-7'>
+            <span className={CALENDAR_ROW_LEADING}>
               <CalendarInlineSelect
                 label='Template'
                 value={templateId}
@@ -159,7 +162,7 @@ const NewMeetingPopover = (props: Props) => {
           </>
         )}
         <span className={labelClassName}>Team</span>
-        <span className='leading-7'>
+        <span className={CALENDAR_ROW_LEADING}>
           {isSeveralTeams ? (
             `${healthTeamIds.length} teams`
           ) : (
