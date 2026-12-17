@@ -13,7 +13,7 @@ type OrgIntegrationProviders {
   gitlab: [IntegrationProviderOAuth2!]!
 
   """
-  The Mattermost server this organization pinned for the Mattermost plugin. Null when it pinned none or the viewer is not an org admin
+  The Mattermost server this organization selected for the Mattermost plugin. Null when it has selected none or the viewer is not an org admin
   """
   mattermost: IntegrationProviderSharedSecret
 }
