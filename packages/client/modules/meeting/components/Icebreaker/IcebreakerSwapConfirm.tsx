@@ -38,7 +38,7 @@ const IcebreakerSwapConfirm = (props: Props) => {
         >
           <h3 className='m-0 font-semibold text-sm'>{`Give everyone a new ${kindLabel}question?`}</h3>
           <p className='m-0 mt-1 text-fg-secondary text-sm'>
-            {`Everyone answers the new one, so this clears ${answerCount} ${plural(answerCount, 'answer')} and the round starts over with ${firstName}. You can undo right after.`}
+            {`Everyone answers the new one, so this clears ${answerCount} ${plural(answerCount, 'answer')} and the round starts over with ${firstName}.`}
           </p>
           <div className='mt-3 flex items-center gap-2'>
             <div className='-space-x-1.5 flex shrink-0'>
@@ -62,7 +62,7 @@ const IcebreakerSwapConfirm = (props: Props) => {
               </Button>
             </Popover.Close>
             <Button variant='primary' size='sm' onClick={confirm}>
-              Clear answers and swap
+              Reset answers
             </Button>
           </div>
         </Popover.Content>
