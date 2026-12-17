@@ -1,3 +1,4 @@
+import TypedText from '../../../../components/TypedText'
 import {RecordVoiceOver} from '../../../../ui/icons'
 
 interface Props {
@@ -21,7 +22,7 @@ const IcebreakerSpeaker = ({isViewerSpeaking, shortAnswer, preferredName}: Props
     )}
     {shortAnswer && (
       <p className='m-0 max-w-[28rem] text-center text-fg-primary text-xl leading-8'>
-        {`“${shortAnswer}”`}
+        <TypedText text={`“${shortAnswer}”`} />
       </p>
     )}
   </div>
