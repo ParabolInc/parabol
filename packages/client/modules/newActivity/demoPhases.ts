@@ -12,6 +12,7 @@ export type DemoPhaseKey =
   | 'scope'
   | 'estimate'
   | 'responses'
+  | 'summary'
   | 'respond'
   | 'results'
   | 'soloUpdates'
@@ -127,6 +128,12 @@ const STANDUP_PHASES: DemoPhase[] = [
     description:
       'Everyone answers on their own time, and anyone can reply in a thread under an update',
     stepDurations: [900, 2100, 1100, 1500, 1100, 1400]
+  },
+  {
+    key: 'summary',
+    label: 'Summary',
+    description: 'Every update is kept in a Page that anyone on the team can search later',
+    stepDurations: [1000, 1800, 1400, 1700, 1500, 2600]
   }
 ]
 

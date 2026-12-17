@@ -39,7 +39,7 @@ test('poker and check-ins follow their settings; the first and last calls stay o
 })
 
 test('standups and Team Health always run the same phases', () => {
-  expect(keysOf('teamPrompt', [], true)).toEqual(['responses'])
+  expect(keysOf('teamPrompt', [], true)).toEqual(['responses', 'summary'])
   expect(keysOf('teamHealth', ['anything'], false)).toEqual(['respond', 'results'])
 })
 

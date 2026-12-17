@@ -12,6 +12,7 @@ import DemoRetroDiscussScene from './DemoRetroDiscussScene'
 import DemoRetroGroupScene from './DemoRetroGroupScene'
 import DemoRetroReflectScene from './DemoRetroReflectScene'
 import DemoStandupScene from './DemoStandupScene'
+import DemoStandupSummaryScene from './DemoStandupSummaryScene'
 import DemoTaskListScene from './DemoTaskListScene'
 import type {DemoPhase} from './demoPhases'
 import {DEMO_HEALTH_QUESTIONS} from './demoSampleData'
@@ -103,6 +104,8 @@ const DemoBoard = (props: Props) => {
         )
       case 'responses':
         return <DemoStandupScene questions={prompts} step={step} />
+      case 'summary':
+        return <DemoStandupSummaryScene questions={prompts} step={step} />
       case 'respond':
       case 'teamHealthCheck':
         return <DemoHealthRespondScene questions={healthQuestions} step={step} />
