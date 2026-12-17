@@ -17,6 +17,15 @@ interface Props {
   footer: ReactNode
 }
 
+// Each meeting is listed once: one in progress under today, anything else under its first day here
+const getListedDay = (event: CalendarEvent, days: readonly Dayjs[], now: Dayjs) => {
+  const coveredDays = days.filter(
+    (day) => event.start.isBefore(day.endOf('day')) && event.end.isAfter(day)
+  )
+  const today = event.meetingId ? coveredDays.find((day) => day.isSame(now, 'day')) : undefined
+  return today ?? coveredDays[0]
+}
+
 // The fortnight as a list of days, where the grid doesn't fit. A meeting being placed comes first,
 // and picks its own day and time
 const MeetingCalendarAgenda = (props: Props) => {
@@ -44,7 +53,7 @@ const MeetingCalendarAgenda = (props: Props) => {
       )}
       {days.map((day) => {
         const dayEvents = events
-          .filter(({start, end}) => start.isBefore(day.endOf('day')) && end.isAfter(day))
+          .filter((event) => getListedDay(event, days, now)?.isSame(day, 'day'))
           .toSorted((a, b) => a.start.valueOf() - b.start.valueOf())
         return (
           <section key={day.valueOf()} className='flex flex-col gap-1.5'>

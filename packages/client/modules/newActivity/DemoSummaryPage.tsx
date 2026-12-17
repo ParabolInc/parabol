@@ -57,6 +57,7 @@ const DemoSummaryPage = (props: Props) => {
         {updates.map((update, idx) => (
           <motion.div
             key={update.person.initials}
+            data-summary-slot={update.person.initials}
             initial={false}
             animate={{opacity: hasLanded ? 1 : 0}}
             transition={{delay: hasLanded ? LANDING_DELAY_S + idx * 0.25 : 0, duration: 0.2}}
