@@ -114,6 +114,25 @@ describe('copyPageDoc', () => {
     const team = `${appOrigin}/assets/Team/t1/assets/b.png`
     expect(getPageScopedAssetSrcs(makeDoc([image(mine), image(team)]), 11)).toEqual([mine])
   })
+  test('copies a video’s hosted src and poster', () => {
+    const src = `${appOrigin}/assets/Page/11/assets/demo.mp4`
+    const poster = `${appOrigin}/assets/Page/11/assets/demo.avif`
+    const hostedSrc = `${appOrigin}/assets/Page/99/assets/demo.mp4`
+    const hostedPoster = `${appOrigin}/assets/Page/99/assets/demo.avif`
+    const video: JSONContent = {type: 'fileBlock', attrs: {src, poster, fileType: 'video/mp4'}}
+    const source = makeDoc([heading('Plan'), video])
+    expect(getPageScopedAssetSrcs(source, 11)).toEqual([src, poster])
+    const copied = readContent(
+      copyPageDoc(source, {
+        childCodes: new Map(),
+        assetSrcs: new Map([
+          [src, hostedSrc],
+          [poster, hostedPoster]
+        ])
+      })
+    ).find((node) => node.type === 'fileBlock')
+    expect(copied?.attrs).toMatchObject({src: hostedSrc, poster: hostedPoster})
+  })
   test('copies a link card’s hosted thumbnail', () => {
     const thumbnail = `${appOrigin}/assets/Page/11/assets/card.png`
     const hosted = `${appOrigin}/assets/Page/99/assets/card.png`

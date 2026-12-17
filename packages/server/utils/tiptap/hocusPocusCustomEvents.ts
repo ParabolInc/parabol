@@ -12,9 +12,9 @@ import type {PageContentEditInput} from '../../graphql/public/resolverTypes'
 import {hocuspocus} from '../../hocusPocus'
 import {applyPageContentEdits} from './applyPageContentEdits'
 import {assertReachablePageLinks} from './assertReachablePageLinks'
+import {getPageAssetAttrs} from './getPageAssetAttrs'
 import {getPageUserMentionElements} from './getPageUserMentionElements'
 import {insertCanonicalLink} from './insertCanonicalLink'
-import {PAGE_ASSET_ATTRS} from './pageAssetAttrs'
 import {setPageLinkTitles} from './setPageLinkTitles'
 import {toYXmlNodes} from './toYXmlNodes'
 import {validatePageDoc} from './validatePageDoc'
@@ -198,14 +198,11 @@ export const replaceAssetSrc = async (
   const {src, hostedSrc} = payload
   await withDoc(documentName, (doc) => {
     const frag = doc.getXmlFragment('default')
-    const walker = frag.createTreeWalker((yxml) => {
-      if (!(yxml instanceof XmlElement)) return false
-      const attr = PAGE_ASSET_ATTRS.get(yxml.nodeName)
-      return !!attr && yxml.getAttribute(attr) === src
-    })
+    const walker = frag.createTreeWalker((yxml) => !!getPageAssetAttrs(yxml))
     for (const node of Array.from(walker) as XmlElement[]) {
-      const attr = PAGE_ASSET_ATTRS.get(node.nodeName)
-      if (attr) node.setAttribute(attr, hostedSrc)
+      getPageAssetAttrs(node)?.forEach((attr) => {
+        if (node.getAttribute(attr) === src) node.setAttribute(attr, hostedSrc)
+      })
     }
   })
 }

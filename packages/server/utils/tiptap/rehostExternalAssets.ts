@@ -24,22 +24,26 @@ const MAX_CONCURRENT_PER_USER = 3
 const isEmbeddable = (node: unknown): node is Y.XmlElement =>
   node instanceof Y.XmlElement && PAGE_ASSET_ATTRS.has(node.nodeName)
 
-const getChangedEmbeds = (e: Y.YEvent<any>) => {
-  const embeds: Y.XmlElement[] = []
+const getChangedAssets = (e: Y.YEvent<any>) => {
+  const assets: {node: Y.XmlElement; attrs: string[]}[] = []
+  const addNode = (node: Y.XmlElement) =>
+    assets.push({node, attrs: PAGE_ASSET_ATTRS.get(node.nodeName) ?? []})
   e.changes.added.forEach((item) => {
     item.content.getContent().forEach((content) => {
       if (!(content instanceof Y.XmlElement)) return
-      if (isEmbeddable(content)) embeds.push(content)
+      if (isEmbeddable(content)) addNode(content)
       for (const node of content.createTreeWalker(isEmbeddable)) {
-        embeds.push(node as Y.XmlElement)
+        addNode(node as Y.XmlElement)
       }
     })
   })
   if (e instanceof Y.YXmlEvent && isEmbeddable(e.target)) {
-    const attr = PAGE_ASSET_ATTRS.get(e.target.nodeName)
-    if (attr && e.attributesChanged.has(attr)) embeds.push(e.target)
+    const attrs = PAGE_ASSET_ATTRS.get(e.target.nodeName)?.filter((attr) =>
+      e.attributesChanged.has(attr)
+    )
+    if (attrs?.length) assets.push({node: e.target, attrs})
   }
-  return embeds
+  return assets
 }
 
 // A drag deletes a block and adds a copy in the same transaction. Moving an asset someone else added isn't adding it
@@ -53,9 +57,10 @@ const getMovedSrcs = (transaction: Y.Transaction) => {
     if (!(struct instanceof Y.Item)) return
     const [node] = struct.content.getContent()
     if (!isEmbeddable(node)) return
-    const attr = PAGE_ASSET_ATTRS.get(node.nodeName)
-    const src = attr && getUnsafeDeletedAttribute(node, attr, true)
-    if (typeof src === 'string') movedSrcs.add(src)
+    PAGE_ASSET_ATTRS.get(node.nodeName)?.forEach((attr) => {
+      const src = getUnsafeDeletedAttribute(node, attr, true)
+      if (typeof src === 'string') movedSrcs.add(src)
+    })
   })
   movedSrcsByTransaction.set(transaction, movedSrcs)
   return movedSrcs
@@ -169,17 +174,18 @@ export const rehostExternalAssets = (e: Y.YEvent<any>, pageId: number) => {
   const {origin} = transaction
   const connection =
     isTransactionOrigin(origin) && origin.source === 'connection' ? origin.connection : undefined
-  const embeds = getChangedEmbeds(e)
-  if (embeds.length === 0) return
+  const assets = getChangedAssets(e)
+  if (assets.length === 0) return
   const pageCode = CipherId.encrypt(pageId)
   const movedSrcs = getMovedSrcs(transaction)
-  embeds.forEach((node) => {
-    const attr = PAGE_ASSET_ATTRS.get(node.nodeName)
-    const src = attr && node.getAttribute(attr)
-    if (typeof src !== 'string' || movedSrcs.has(src)) return
-    const sourceUrl = getSourceUrl(src, pageCode)
-    if (!sourceUrl) return
-    rehostAsset(pageId, src, sourceUrl, userId, grants, scopes, connection)
+  assets.forEach(({node, attrs}) => {
+    attrs.forEach((attr) => {
+      const src = node.getAttribute(attr)
+      if (typeof src !== 'string' || movedSrcs.has(src)) return
+      const sourceUrl = getSourceUrl(src, pageCode)
+      if (!sourceUrl) return
+      rehostAsset(pageId, src, sourceUrl, userId, grants, scopes, connection)
+    })
   })
 }
 
@@ -191,9 +197,9 @@ export const rehostSeededAssets = (
   scopes?: string[]
 ) => {
   const pageCode = CipherId.encrypt(pageId)
-  const srcs = [...PAGE_ASSET_ATTRS].flatMap(([nodeType, attr]) =>
-    getAllNodesAttributesByType<Record<string, unknown>>({content}, nodeType).map(
-      (attrs) => attrs[attr]
+  const srcs = [...PAGE_ASSET_ATTRS].flatMap(([nodeType, assetAttrs]) =>
+    getAllNodesAttributesByType<Record<string, unknown>>({content}, nodeType).flatMap((attrs) =>
+      assetAttrs.map((attr) => attrs[attr])
     )
   )
   srcs.forEach((src) => {

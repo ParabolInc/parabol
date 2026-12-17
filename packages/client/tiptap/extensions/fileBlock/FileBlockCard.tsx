@@ -11,6 +11,7 @@ interface Props {
   isPending: boolean
   rename: FileRename
   onDownload: () => void
+  onShowAsVideo?: () => void
 }
 
 export const FileBlockCard = (props: Props) => {

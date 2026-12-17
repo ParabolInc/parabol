@@ -363,6 +363,39 @@ test('copies an org file only for a token writer that holds orgs:read', async ()
   ])
 })
 
+test("copies a pasted video's poster into the page along with its src", async () => {
+  const otherPageAsset = (name: string) =>
+    `https://parabol.test/assets/Page/${SECRET_PAGE_ID}/assets/${name}`
+  mockPageRoles.set(`${SECRET_PAGE_ID}:${INSERTER_ID}`, 'viewer')
+  const {doc, frag} = makePage()
+  const video = new Y.XmlElement('fileBlock')
+  video.setAttribute('src', otherPageAsset('demo.mp4'))
+  video.setAttribute('poster', otherPageAsset('demo.avif'))
+  doc.transact(() => frag.insert(0, [video]), asConnection(INSERTER_ID).origin)
+  await flush()
+  expect(video.getAttribute('src')).toBe('https://parabol.test/assets/Page/10/assets/demo.mp4')
+  expect(video.getAttribute('poster')).toBe('https://parabol.test/assets/Page/10/assets/demo.avif')
+})
+
+test("copies only the video attribute an editor changed, never another editor's", async () => {
+  const secretSrc = `https://parabol.test/assets/Page/${SECRET_PAGE_ID}/assets/secret.mp4`
+  mockPageRoles.set(`${SECRET_PAGE_ID}:${READER_ID}`, 'viewer')
+  const {doc, frag} = makePage()
+  const video = new Y.XmlElement('fileBlock')
+  video.setAttribute('src', secretSrc)
+  doc.transact(() => frag.insert(0, [video]), asConnection(INSERTER_ID).origin)
+  await flush()
+  expect(mockAccessCheckUserIds).toEqual([INSERTER_ID])
+
+  const poster = 'https://parabol.test/assets/Page/10/assets/poster.avif'
+  doc.transact(() => video.setAttribute('poster', poster), asConnection(READER_ID).origin)
+  await flush()
+  expect(mockAccessCheckUserIds).toEqual([INSERTER_ID])
+  expect(mockCharges).toEqual([])
+  expect(video.getAttribute('src')).toBe(secretSrc)
+  expect(video.getAttribute('poster')).toBe(poster)
+})
+
 test('keeps a src that changed while its old one was being fetched', async () => {
   let release = () => {}
   mockFetchGate.wait = new Promise((resolve) => {

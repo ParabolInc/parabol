@@ -1,4 +1,9 @@
-import {Edit as EditIcon, MoreVert as MoreVertIcon} from '~/ui/icons'
+import {
+  Edit as EditIcon,
+  FilePresent as FileIcon,
+  MoreVert as MoreVertIcon,
+  PlayArrow as PlayIcon
+} from '~/ui/icons'
 import {Button} from '../../../ui/Button/Button'
 import {Menu} from '../../../ui/Menu/Menu'
 import {MenuContent} from '../../../ui/Menu/MenuContent'
@@ -9,9 +14,11 @@ import {TooltipTrigger} from '../../../ui/Tooltip/TooltipTrigger'
 
 interface Props {
   onRename: () => void
+  onShowAsFile?: () => void
+  onShowAsVideo?: () => void
 }
 
-export const FileBlockMenu = ({onRename}: Props) => (
+export const FileBlockMenu = ({onRename, onShowAsFile, onShowAsVideo}: Props) => (
   <Tooltip>
     <Menu
       trigger={
@@ -31,6 +38,18 @@ export const FileBlockMenu = ({onRename}: Props) => (
           <EditIcon className='mr-2 size-4 text-fg-secondary' />
           Rename
         </MenuItem>
+        {onShowAsFile && (
+          <MenuItem onSelect={onShowAsFile}>
+            <FileIcon className='mr-2 size-4 text-fg-secondary' />
+            Show as file
+          </MenuItem>
+        )}
+        {onShowAsVideo && (
+          <MenuItem onSelect={onShowAsVideo}>
+            <PlayIcon className='mr-2 size-4 text-fg-secondary' />
+            Show as video
+          </MenuItem>
+        )}
       </MenuContent>
     </Menu>
     <TooltipContent side='bottom'>More options</TooltipContent>

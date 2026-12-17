@@ -11,6 +11,10 @@ import {checkFileMimeType, SNIFFED_BYTE_COUNT} from '../../../shared/utils/check
 import {MAX_FILE_SIZE_FREE, MAX_FILE_SIZE_PAID, MAX_IMAGE_SIZE} from '../../../utils/constants'
 import jpgWithoutEXIF from '../../../utils/jpgWithoutEXIF'
 import getMutationError from '../../../utils/relay/getMutationError'
+import {isPlayableVideoType} from '../fileBlock/isPlayableVideoType'
+import {addVideoPoster} from './addVideoPoster'
+import {captureVideoFrame} from './captureVideoFrame'
+import {setVideoAttrs} from './setVideoAttrs'
 import {forgetUploadBySrc, startUpload} from './uploadRegistry'
 import {canUploadDirectly, type DirectUploadMutations, uploadUserFile} from './uploadUserFile'
 
@@ -147,11 +151,11 @@ export const onUploadTipTapFile =
       }
       return
     }
-    const uploadWithGraphQL = () =>
+    const uploadWithGraphQL = (uploadedFile: File) =>
       new Promise<string>((resolve, reject) => {
         commit({
           variables: {scope: assetScope, scopeKey},
-          uploadables: {file},
+          uploadables: {file: uploadedFile},
           onError: (error) => reject(new Error(getMutationError(error).message)),
           onCompleted: (res, errors) => {
             const message = errors?.[0]?.message
@@ -160,15 +164,28 @@ export const onUploadTipTapFile =
           }
         })
       })
+    const frameCapture =
+      assetScope === 'Page' && targetType === 'file' && isPlayableVideoType(fileType)
+        ? captureVideoFrame(file)
+        : null
+    let hostedUrl: string | null = null
+    frameCapture?.then((frame) => {
+      if (!frame) return
+      const videoSrcs = hostedUrl ? [localSrc, hostedUrl] : [localSrc]
+      setVideoAttrs(editor, videoSrcs, {aspectRatio: frame.aspectRatio})
+    })
     try {
-      const hostedUrl = directUploadMutations
+      hostedUrl = directUploadMutations
         ? await uploadUserFile(
             directUploadMutations,
             {file, pageId: scopeKey, graphQLSizeLimit: getGraphQLSizeLimit(isFree)},
-            uploadWithGraphQL
+            () => uploadWithGraphQL(file)
           )
-        : await uploadWithGraphQL()
-      setHostedSrc(editor, nodeType, localSrc, hostedUrl)
+        : await uploadWithGraphQL(file)
+      const isHosted = setHostedSrc(editor, nodeType, localSrc, hostedUrl)
+      if (isHosted && frameCapture) {
+        addVideoPoster(editor, frameCapture, hostedUrl, uploadWithGraphQL)
+      }
     } catch (error) {
       snackUploadError(atmosphere, error instanceof Error ? error.message : 'Upload failed')
       removeUploadNode(editor, nodeType, localSrc)

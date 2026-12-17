@@ -5,6 +5,14 @@ export type FileBlockAttrs = {
   name: string
   size: number
   fileType: string
+  poster?: string | null
+  aspectRatio?: number | null
+  displayMode?: 'card' | null
+}
+
+const parseAspectRatio = (element: HTMLElement) => {
+  const aspectRatio = Number(element.getAttribute('data-aspect-ratio'))
+  return Number.isFinite(aspectRatio) && aspectRatio > 0 ? aspectRatio : null
 }
 
 export const FileBlockBase = Node.create({
@@ -51,6 +59,24 @@ export const FileBlockBase = Node.create({
         renderHTML: (attributes) => ({
           'data-size': attributes.size
         })
+      },
+      poster: {
+        default: null,
+        parseHTML: (element) => element.getAttribute('data-poster'),
+        renderHTML: (attributes) => (attributes.poster ? {'data-poster': attributes.poster} : {})
+      },
+      aspectRatio: {
+        default: null,
+        parseHTML: parseAspectRatio,
+        renderHTML: (attributes) =>
+          attributes.aspectRatio ? {'data-aspect-ratio': attributes.aspectRatio} : {}
+      },
+      displayMode: {
+        default: null,
+        parseHTML: (element) =>
+          element.getAttribute('data-display-mode') === 'card' ? 'card' : null,
+        renderHTML: (attributes) =>
+          attributes.displayMode ? {'data-display-mode': attributes.displayMode} : {}
       }
     }
   },
