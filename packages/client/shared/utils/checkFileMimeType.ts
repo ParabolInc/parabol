@@ -1,5 +1,7 @@
 import {filetypeinfo} from 'magic-bytes.js'
 
+export const SNIFFED_BYTE_COUNT = 4100
+
 const isSvgContent = (bytes: Uint8Array): boolean => {
   const text = new TextDecoder().decode(bytes)
   // Strip processing instructions (<?...?>) and DOCTYPE declarations (<!...>)

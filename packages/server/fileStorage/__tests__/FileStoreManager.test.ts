@@ -42,6 +42,19 @@ class RateLimitedFileStore extends FileStoreManager {
     return 0
   }
   async moveFile() {}
+  async createDirectUpload() {
+    return {url: '', headers: {}}
+  }
+  async readUpload() {
+    return null
+  }
+  async closeUpload() {}
+  async cancelUpload() {
+    return true
+  }
+  async closeMissingUpload() {
+    return 'closed' as const
+  }
   async presignUrl() {
     return ''
   }

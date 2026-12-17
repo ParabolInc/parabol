@@ -37,7 +37,8 @@ jest.mock('../../../dataloader/getNewDataLoader', () => ({
           return role
         }
         throw new Error(`Unexpected dataloader ${name}`)
-      }
+      },
+      clear: () => {}
     }),
     dispose: () => {}
   })
@@ -67,7 +68,13 @@ jest.mock('../../../postgres/getKysely', () => ({
         onConflict: () => ({
           execute: async () => {
             mockCharges.push([id, bytesUploaded])
-          }
+          },
+          returning: () => ({
+            executeTakeFirst: async () => {
+              mockCharges.push([id, bytesUploaded])
+              return {id}
+            }
+          })
         })
       })
     })

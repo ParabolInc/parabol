@@ -20,7 +20,7 @@ import {compressImage} from '../../../utils/compressImage'
 import getUserDetail from '../../../utils/getUserDetail'
 import type {DataLoaderWorker} from '../../graphql'
 import type {ResourceGrants} from '../ResourceGrants'
-import type {AssetScopeEnum, MutationResolvers} from '../resolverTypes'
+import type {AssetScopeEnum, MutationResolvers, TierEnum} from '../resolverTypes'
 
 export const incrementUserBytesUploaded = async (userId: string, sizeInBytes: number) => {
   const pg = getKysely()
@@ -34,6 +34,53 @@ export const incrementUserBytesUploaded = async (userId: string, sizeInBytes: nu
     )
     .execute()
 }
+
+const getMaxUserBytes = (viewerTier: TierEnum) =>
+  viewerTier === 'starter' ? MAX_USER_UPLOAD_BYTES_FREE : MAX_USER_UPLOAD_BYTES_PAID
+
+const uploadLimitError = () =>
+  new GraphQLError('Upload limit reached. Please contact sales', {
+    extensions: {code: 'TOO_MANY_REQUESTS'}
+  })
+
+export const checkUserBytesAvailable = async (
+  dataLoader: DataLoaderWorker,
+  userId: string,
+  viewerTier: TierEnum,
+  sizeInBytes = 0
+) => {
+  const bytesUploaded = await getUserDetail(userId, 'bytesUploaded', dataLoader)
+  if (BigInt(bytesUploaded) + BigInt(sizeInBytes) > BigInt(getMaxUserBytes(viewerTier))) {
+    throw uploadLimitError()
+  }
+}
+
+export const reserveUserBytes = async (
+  dataLoader: DataLoaderWorker,
+  userId: string,
+  viewerTier: TierEnum,
+  sizeInBytes: number
+) => {
+  const maxBytes = getMaxUserBytes(viewerTier)
+  const reserved =
+    sizeInBytes <= maxBytes &&
+    (await getKysely()
+      .insertInto('UserDetail')
+      .values({id: userId, bytesUploaded: sizeInBytes})
+      .onConflict((oc) =>
+        oc
+          .column('id')
+          .doUpdateSet((eb) => ({
+            bytesUploaded: eb('UserDetail.bytesUploaded', '+', sizeInBytes)
+          }))
+          .where((eb) => eb(eb('UserDetail.bytesUploaded', '+', sizeInBytes), '<=', maxBytes))
+      )
+      .returning('id')
+      .executeTakeFirst())
+  dataLoader.get('userDetails').clear(userId)
+  if (!reserved) throw uploadLimitError()
+}
+
 const getPageIdFromKey = (pageKey: string) => {
   try {
     return CipherId.fromClient(pageKey)
@@ -141,17 +188,11 @@ const uploadUserAsset: MutationResolvers['uploadUserAsset'] = async (
   const {authToken, dataLoader, resourceGrants} = context
   // VALIDATION
   const viewerId = getUserId(authToken)
-  const [scopeCode, bytesUploaded, viewerTier] = await Promise.all([
+  const [scopeCode, viewerTier] = await Promise.all([
     validateScope(authToken, scope, scopeKey, dataLoader, resourceGrants),
-    getUserDetail(viewerId, 'bytesUploaded', dataLoader),
     dataLoader.get('highestTierForUserId').load(viewerId)
   ])
-  const maxSize = viewerTier === 'starter' ? MAX_USER_UPLOAD_BYTES_FREE : MAX_USER_UPLOAD_BYTES_PAID
-  if (BigInt(bytesUploaded) > BigInt(maxSize)) {
-    throw new GraphQLError('Upload limit reached. Please contact sales', {
-      extensions: {code: 'TOO_MANY_REQUESTS'}
-    })
-  }
+  await checkUserBytesAvailable(dataLoader, viewerId, viewerTier)
 
   const acceptsUntypedFiles = scope === 'Support' || scope === 'SupportNote' || scope === 'User'
   const contentType =
@@ -190,11 +231,14 @@ const uploadUserAsset: MutationResolvers['uploadUserAsset'] = async (
   }
   const hashName = base64url.fromBase64(createHash('sha256').update(fileBuffer).digest('base64'))
   // RESOLUTION
+  await reserveUserBytes(dataLoader, viewerId, viewerTier, fileBuffer.byteLength)
   const manager = await getFileStoreManager()
-  const [url] = await Promise.all([
-    manager.putUserFile(fileBuffer, `${scope}/${scopeCode}/assets/${hashName}.${fileExtension}`),
-    incrementUserBytesUploaded(viewerId, fileBuffer.byteLength)
-  ])
+  const url = await manager
+    .putUserFile(fileBuffer, `${scope}/${scopeCode}/assets/${hashName}.${fileExtension}`)
+    .catch(async (e) => {
+      await incrementUserBytesUploaded(viewerId, -fileBuffer.byteLength)
+      throw e
+    })
   return {
     url,
     name: file.name || hashName,

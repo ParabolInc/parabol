@@ -20,8 +20,8 @@ export const FileUpload = FileUploadBase.extend<FileUploadOptions, FileUploadSto
     }
   },
   addStorage(this) {
-    const {assetScope, scopeKey, atmosphere, commit, highestTier} = this.options
-    const onUpload = onUploadTipTapFile(atmosphere, highestTier, commit)
+    const {assetScope, scopeKey, atmosphere, commit, directUpload, highestTier} = this.options
+    const onUpload = onUploadTipTapFile(atmosphere, highestTier, commit, directUpload)
     return {
       assetScope,
       scopeKey,

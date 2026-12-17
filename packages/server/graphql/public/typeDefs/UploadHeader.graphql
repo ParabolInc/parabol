@@ -1,0 +1,13 @@
+"""
+An HTTP header a direct upload must send
+"""
+type UploadHeader {
+  """
+  The header name
+  """
+  name: String!
+  """
+  The header value
+  """
+  value: String!
+}

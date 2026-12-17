@@ -2664,6 +2664,41 @@ type Mutation {
   ): UploadUserAssetPayload! @scope(ownerFromArg: "scope")
 
   """
+  Start a file upload to a page that goes straight to the file store, which takes larger files than uploadUserAsset.
+  PUT the file to the URL, then call finishUserAssetUpload.
+  Images go through uploadUserAsset, which compresses them
+  """
+  createUserAssetUpload(
+    """
+    The page the file is for
+    """
+    pageId: ID!
+    """
+    The file name to show
+    """
+    name: String!
+    """
+    The MIME type of the file
+    """
+    contentType: String!
+    """
+    The exact size of the file in bytes
+    """
+    size: Int!
+  ): CreateUserAssetUploadPayload! @scope(name: PAGES_WRITE)
+
+  """
+  Check a file sent to the URL from createUserAssetUpload, count it against the upload limit, and get its hosted URL.
+  A file whose content doesn't match its type is deleted
+  """
+  finishUserAssetUpload(
+    """
+    The token from createUserAssetUpload
+    """
+    token: String!
+  ): UploadUserAssetPayload! @scope(name: PAGES_WRITE)
+
+  """
   Upload an image for a user avatar
   """
   uploadUserImage(
