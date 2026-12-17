@@ -5,6 +5,13 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 This CHANGELOG follows conventions [outlined here](http://keepachangelog.com/).
 
+## [16.25.1](https://github.com/ParabolInc/parabol/compare/v16.25.0...v16.25.1) (2026-12-17)
+
+
+### Fixed
+
+* **predeploy:** don't log a Redis that isn't up yet as an error ([#14718](https://github.com/ParabolInc/parabol/issues/14718)) ([7ba0c2b](https://github.com/ParabolInc/parabol/commit/7ba0c2b7ee8c6c92e712d0f19af09d91dc8278b5))
+
 ## [16.25.0](https://github.com/ParabolInc/parabol/compare/v16.24.0...v16.25.0) (2026-12-17)
 
 
