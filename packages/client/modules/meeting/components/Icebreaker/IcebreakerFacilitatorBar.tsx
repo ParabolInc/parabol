@@ -1,16 +1,16 @@
 import {Create, Refresh, VisibilityOff} from '../../../../ui/icons'
-import type {CheckInTurn} from './CheckInTurn'
-import {CHECK_IN_CARD_KINDS, type CheckInCardKind} from './checkInCardKinds'
 import IcebreakerBarTool from './IcebreakerBarTool'
 import IcebreakerKindTab from './IcebreakerKindTab'
-import useSwapCheckInQuestion from './useSwapCheckInQuestion'
+import type {IcebreakerTurn} from './IcebreakerTurn'
+import {ICEBREAKER_CARD_KINDS, type IcebreakerCardKind} from './icebreakerCardKinds'
+import useSwapIcebreakerQuestion from './useSwapIcebreakerQuestion'
 
 interface Props {
   meetingId: string
-  kind: CheckInCardKind
-  swapKinds: CheckInCardKind[]
+  kind: IcebreakerCardKind
+  swapKinds: IcebreakerCardKind[]
   canWriteWithAI: boolean
-  turns: CheckInTurn[]
+  turns: IcebreakerTurn[]
   viewerId: string
   canEdit: boolean
   onEdit: () => void
@@ -19,7 +19,7 @@ interface Props {
 // only the facilitator sees this bar, and it says so; the kind tabs stand in for everyone else's kind label
 const IcebreakerFacilitatorBar = (props: Props) => {
   const {meetingId, kind, swapKinds, canWriteWithAI, turns, viewerId, canEdit, onEdit} = props
-  const [swapQuestion, pendingSwap] = useSwapCheckInQuestion(meetingId)
+  const [swapQuestion, pendingSwap] = useSwapIcebreakerQuestion(meetingId)
   const [firstTurn] = turns
   if (!firstTurn) return null
   const isSwapping = pendingSwap !== null
@@ -27,7 +27,7 @@ const IcebreakerFacilitatorBar = (props: Props) => {
   const confirmation = answeredTurns.length > 0 ? {answeredTurns, firstTurn, viewerId} : null
   // refresh keeps the kind: AI writes a plain or picture question where it can, and the deck deals the rest
   const refreshSwap = {kind, isWrittenByAI: kind !== 'spectrum' && canWriteWithAI}
-  const kindLabel = CHECK_IN_CARD_KINDS[kind].label.toLowerCase()
+  const kindLabel = ICEBREAKER_CARD_KINDS[kind].label.toLowerCase()
   const questionName = kind === 'question' ? 'question' : `${kindLabel} question`
   const refreshTip = pendingSwap?.isWrittenByAI
     ? `Writing a ${questionName}…`

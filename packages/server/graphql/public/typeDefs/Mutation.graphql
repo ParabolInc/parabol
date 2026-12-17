@@ -1203,14 +1203,14 @@ type Mutation {
     checkInQuestion: String!
 
     """
-    Start the Icebreaker over from the first turn, because the turns so far answered the old question. The facilitator can bring back the old question and turns with restoreCheckInRound
+    Start the Icebreaker over from the first turn, because the turns so far answered the old question. The facilitator can bring back the old question and turns with restoreIcebreakerRound
     """
     restartRound: Boolean
 
     """
     The kind of card to deal when checkInQuestion is empty, or with generate, the kind of question AI writes: question or picture. Without it, a question card is dealt, or AI writes a plain question
     """
-    kind: CheckInCardKind
+    kind: IcebreakerCardKind
 
     """
     Write a new question with AI instead of dealing a card, of the kind that kind names. When AI can't write one, because it's off, a Starter team has used its AI meetings, or it fails, the deck deals that kind instead
@@ -1221,20 +1221,21 @@ type Mutation {
   """
   Save the viewer's answer to the Icebreaker question
   """
-  updateCheckInResponse(
+  updateIcebreakerResponse(
     meetingId: ID!
-    response: CheckInResponseInput!
-  ): UpdateCheckInResponsePayload! @scope(name: MEETINGS_WRITE)
+    response: IcebreakerResponseInput!
+  ): UpdateIcebreakerResponsePayload! @scope(name: MEETINGS_WRITE)
 
   """
   Bring back the Icebreaker question and finished turns that the last restart replaced
   """
-  restoreCheckInRound(meetingId: ID!): RestoreCheckInRoundPayload! @scope(name: MEETINGS_WRITE)
+  restoreIcebreakerRound(meetingId: ID!): RestoreIcebreakerRoundPayload!
+    @scope(name: MEETINGS_WRITE)
 
   """
   Send the speaker a reaction that floats across the Icebreaker's stage for everyone in the meeting
   """
-  sendCheckInReaction(
+  sendIcebreakerReaction(
     """
     The meeting in its Icebreaker
     """
@@ -1244,7 +1245,7 @@ type Mutation {
     The emoji to send, by the id the emoji picker gives it, such as tada
     """
     reactji: String!
-  ): SendCheckInReactionPayload! @scope(name: MEETINGS_WRITE)
+  ): SendIcebreakerReactionPayload! @scope(name: MEETINGS_WRITE)
 
   """
   Broadcast the current user's drag position to other meeting participants

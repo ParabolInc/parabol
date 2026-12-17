@@ -354,9 +354,9 @@ export const selectOrganizations = () =>
     ])
     .select(({fn}) => [fn<CreditCard | null>('to_json', ['creditCard']).as('creditCard')])
 
-export const selectCheckInResponses = () =>
+export const selectIcebreakerResponses = () =>
   getKysely()
-    .selectFrom('CheckInResponse')
+    .selectFrom('IcebreakerResponse')
     .select([
       'id',
       'createdAt',

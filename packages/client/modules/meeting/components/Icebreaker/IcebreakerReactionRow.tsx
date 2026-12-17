@@ -1,9 +1,9 @@
 import {useRef} from 'react'
 import useAtmosphere from '../../../../hooks/useAtmosphere'
-import useSendCheckInReactionMutation from '../../../../mutations/useSendCheckInReactionMutation'
+import useSendIcebreakerReactionMutation from '../../../../mutations/useSendIcebreakerReactionMutation'
 import {Button} from '../../../../ui/Button/Button'
-import {QUICK_REACTIONS} from './checkInReactions'
 import IcebreakerMoreReactions from './IcebreakerMoreReactions'
+import {QUICK_REACTIONS} from './icebreakerReactions'
 
 const MIN_GAP_MS = 200
 
@@ -14,13 +14,13 @@ interface Props {
 // sits just above the meeting's bottom bar, the way a video call puts its reactions
 const IcebreakerReactionRow = ({meetingId}: Props) => {
   const atmosphere = useAtmosphere()
-  const [sendReaction] = useSendCheckInReactionMutation()
+  const [sendReaction] = useSendIcebreakerReactionMutation()
   const lastSentAtRef = useRef(0)
   const send = (reactji: string, originX: number) => {
     const now = Date.now()
     if (now - lastSentAtRef.current < MIN_GAP_MS) return
     lastSentAtRef.current = now
-    atmosphere.eventEmitter.emit('checkInReaction', {reactji, senderName: 'You', originX})
+    atmosphere.eventEmitter.emit('icebreakerReaction', {reactji, senderName: 'You', originX})
     sendReaction({variables: {meetingId, reactji}})
   }
   return (

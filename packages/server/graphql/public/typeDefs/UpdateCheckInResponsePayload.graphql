@@ -1,9 +1,0 @@
-"""
-Return value for updateCheckInResponse
-"""
-type UpdateCheckInResponsePayload {
-  """
-  The turn of the person who answered, with their answer
-  """
-  stage: CheckInStage!
-}

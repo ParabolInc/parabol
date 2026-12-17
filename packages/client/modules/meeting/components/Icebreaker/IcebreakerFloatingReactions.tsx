@@ -1,10 +1,10 @@
 import {useEffect, useRef, useState} from 'react'
 import useAtmosphere from '../../../../hooks/useAtmosphere'
 import getReactji from '../../../../utils/getReactji'
-import {type CheckInReactionSent, QUICK_REACTIONS} from './checkInReactions'
 import IcebreakerFloatingReaction, {
-  type FloatingCheckInReaction
+  type FloatingIcebreakerReaction
 } from './IcebreakerFloatingReaction'
+import {type IcebreakerReactionSent, QUICK_REACTIONS} from './icebreakerReactions'
 
 const MAX_FLOATING = 30
 
@@ -25,9 +25,9 @@ const IcebreakerFloatingReactions = () => {
   const atmosphere = useAtmosphere()
   const layerRef = useRef<HTMLDivElement>(null)
   const nextIdRef = useRef(0)
-  const [floatingReactions, setFloatingReactions] = useState<FloatingCheckInReaction[]>([])
+  const [floatingReactions, setFloatingReactions] = useState<FloatingIcebreakerReaction[]>([])
   useEffect(() => {
-    const float = ({reactji, senderName, originX}: CheckInReactionSent) => {
+    const float = ({reactji, senderName, originX}: IcebreakerReactionSent) => {
       const layer = layerRef.current
       const emoji = toEmoji(reactji)
       if (!layer || !emoji) return
@@ -45,9 +45,9 @@ const IcebreakerFloatingReactions = () => {
       }
       setFloatingReactions((current) => [...current.slice(1 - MAX_FLOATING), floatingReaction])
     }
-    atmosphere.eventEmitter.on('checkInReaction', float)
+    atmosphere.eventEmitter.on('icebreakerReaction', float)
     return () => {
-      atmosphere.eventEmitter.off('checkInReaction', float)
+      atmosphere.eventEmitter.off('icebreakerReaction', float)
     }
   }, [atmosphere])
   const remove = (id: number) =>

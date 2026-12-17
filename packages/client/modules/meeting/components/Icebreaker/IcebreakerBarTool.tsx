@@ -3,14 +3,14 @@ import {Button} from '../../../../ui/Button/Button'
 import {Tooltip} from '../../../../ui/Tooltip/Tooltip'
 import {TooltipContent} from '../../../../ui/Tooltip/TooltipContent'
 import {TooltipTrigger} from '../../../../ui/Tooltip/TooltipTrigger'
-import type {CheckInTurn} from './CheckInTurn'
-import type {CheckInCardKind} from './checkInCardKinds'
 import IcebreakerSwapConfirm from './IcebreakerSwapConfirm'
+import type {IcebreakerTurn} from './IcebreakerTurn'
+import type {IcebreakerCardKind} from './icebreakerCardKinds'
 
 export interface SwapConfirmation {
-  kind: CheckInCardKind
-  answeredTurns: CheckInTurn[]
-  firstTurn: CheckInTurn
+  kind: IcebreakerCardKind
+  answeredTurns: IcebreakerTurn[]
+  firstTurn: IcebreakerTurn
   viewerId: string
 }
 

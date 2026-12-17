@@ -3,13 +3,13 @@ import {type ReactElement, useState} from 'react'
 import Avatar from '../../../../components/Avatar/Avatar'
 import {Button} from '../../../../ui/Button/Button'
 import plural from '../../../../utils/plural'
-import type {CheckInTurn} from './CheckInTurn'
-import {CHECK_IN_CARD_KINDS, type CheckInCardKind} from './checkInCardKinds'
+import type {IcebreakerTurn} from './IcebreakerTurn'
+import {ICEBREAKER_CARD_KINDS, type IcebreakerCardKind} from './icebreakerCardKinds'
 
 interface Props {
-  kind: CheckInCardKind
-  answeredTurns: CheckInTurn[]
-  firstTurn: CheckInTurn
+  kind: IcebreakerCardKind
+  answeredTurns: IcebreakerTurn[]
+  firstTurn: IcebreakerTurn
   viewerId: string
   onConfirm: () => void
   children: ReactElement
@@ -17,7 +17,7 @@ interface Props {
 
 const IcebreakerSwapConfirm = (props: Props) => {
   const {kind, answeredTurns, firstTurn, viewerId, onConfirm, children} = props
-  const kindLabel = kind === 'question' ? '' : `${CHECK_IN_CARD_KINDS[kind].label} `
+  const kindLabel = kind === 'question' ? '' : `${ICEBREAKER_CARD_KINDS[kind].label} `
   const [isOpen, setIsOpen] = useState(false)
   const answerCount = answeredTurns.length
   const firstName = firstTurn.userId === viewerId ? 'you' : firstTurn.preferredName

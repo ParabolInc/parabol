@@ -465,7 +465,8 @@ const permissionMap: PermissionMap<Resolvers> = {
       isTeamMemberOfMeeting<'Mutation.resetReflectionGroups'>('args.meetingId'),
     resetRetroMeetingToGroupStage:
       isMeetingFacilitator<'Mutation.resetRetroMeetingToGroupStage'>('args.meetingId'),
-    restoreCheckInRound: isMeetingFacilitator<'Mutation.restoreCheckInRound'>('args.meetingId'),
+    restoreIcebreakerRound:
+      isMeetingFacilitator<'Mutation.restoreIcebreakerRound'>('args.meetingId'),
     revealTeamHealthVotes: isMeetingFacilitator<'Mutation.revealTeamHealthVotes'>('args.meetingId'),
     revokeOAuthAPIGrant: and(
       isAuthenticated,
@@ -473,8 +474,8 @@ const permissionMap: PermissionMap<Resolvers> = {
       isUserViewer<'Mutation.revokeOAuthAPIGrant'>('args.grantId', 'oauthAPIGrants')
     ),
     selectTemplate: isTeamMember<'Mutation.selectTemplate'>('args.teamId'),
-    sendCheckInReaction: and(
-      isMeetingMember<'Mutation.sendCheckInReaction'>('args.meetingId'),
+    sendIcebreakerReaction: and(
+      isMeetingMember<'Mutation.sendIcebreakerReaction'>('args.meetingId'),
       rateLimit({perMinute: 120, perHour: 1200})
     ),
     setJiraDisplayFieldIds: isTeamMember<'Mutation.setJiraDisplayFieldIds'>('args.teamId'),
@@ -597,7 +598,8 @@ const permissionMap: PermissionMap<Resolvers> = {
       'args.meetingId',
       'newMeetings'
     ),
-    updateCheckInResponse: isMeetingMember<'Mutation.updateCheckInResponse'>('args.meetingId'),
+    updateIcebreakerResponse:
+      isMeetingMember<'Mutation.updateIcebreakerResponse'>('args.meetingId'),
     updateNewCheckInQuestion: and(
       isMeetingFacilitator<'Mutation.updateNewCheckInQuestion'>('args.meetingId'),
       rateLimit({perMinute: 30, perHour: 300})

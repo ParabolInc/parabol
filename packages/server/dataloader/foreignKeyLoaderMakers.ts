@@ -2,8 +2,8 @@ import {sql} from 'kysely'
 import getKysely from '../postgres/getKysely'
 import {
   selectAgendaItems,
-  selectCheckInResponses,
   selectComments,
+  selectIcebreakerResponses,
   selectMeetingMembers,
   selectNewMeetings,
   selectOrganizations,
@@ -257,11 +257,11 @@ export const suggestedActionsByUserId = foreignKeyLoaderMaker(
   }
 )
 
-export const checkInResponsesByMeetingId = foreignKeyLoaderMaker(
-  'checkInResponses',
+export const icebreakerResponsesByMeetingId = foreignKeyLoaderMaker(
+  'icebreakerResponses',
   'meetingId',
   async (meetingIds) => {
-    return selectCheckInResponses().where('meetingId', 'in', meetingIds).orderBy('id').execute()
+    return selectIcebreakerResponses().where('meetingId', 'in', meetingIds).orderBy('id').execute()
   }
 )
 

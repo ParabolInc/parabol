@@ -1,7 +1,7 @@
 import useAutoGrowTextArea from '../../../../hooks/useAutoGrowTextArea'
 import {Button} from '../../../../ui/Button/Button'
 import {ArrowUpward} from '../../../../ui/icons'
-import useCheckInWordsDraft from './useCheckInWordsDraft'
+import useIcebreakerWordsDraft from './useIcebreakerWordsDraft'
 
 interface Props {
   meetingId: string
@@ -12,7 +12,7 @@ interface Props {
 }
 
 const IcebreakerWordsField = ({meetingId, savedWords, placeholder, maxLength, onSent}: Props) => {
-  const {draft, changeDraft, send, sendOnEnter} = useCheckInWordsDraft(
+  const {draft, changeDraft, send, sendOnEnter} = useIcebreakerWordsDraft(
     meetingId,
     savedWords,
     onSent

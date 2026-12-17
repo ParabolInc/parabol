@@ -26,8 +26,8 @@ import {setStageTimerMeetingUpdater} from '../mutations/SetStageTimerMutation'
 import {startDraggingReflectionMeetingUpdater} from '../mutations/StartDraggingReflectionMutation'
 import {acceptSuggestedGroupsMeetingOnNext} from '../mutations/useAcceptSuggestedGroupsMutation'
 import {suggestedGroupsMeetingUpdater} from '../mutations/useGenerateSuggestedGroupsMutation'
-import {restoreCheckInRoundMeetingUpdater} from '../mutations/useRestoreCheckInRoundMutation'
-import {sendCheckInReactionMeetingOnNext} from '../mutations/useSendCheckInReactionMutation'
+import {restoreIcebreakerRoundMeetingUpdater} from '../mutations/useRestoreIcebreakerRoundMutation'
+import {sendIcebreakerReactionMeetingOnNext} from '../mutations/useSendIcebreakerReactionMutation'
 import {updateFacilitatorRotationMeetingOnNext} from '../mutations/useUpdateFacilitatorRotationMutation'
 import {updateNewCheckInQuestionMeetingUpdater} from '../mutations/useUpdateNewCheckInQuestionMutation'
 import {createSubscription} from './createSubscription'
@@ -180,14 +180,14 @@ const subscription = graphql`
       UpdateNewCheckInQuestionPayload {
         ...useUpdateNewCheckInQuestionMutation_meeting @relay(mask: false)
       }
-      RestoreCheckInRoundPayload {
-        ...useRestoreCheckInRoundMutation_meeting @relay(mask: false)
+      RestoreIcebreakerRoundPayload {
+        ...useRestoreIcebreakerRoundMutation_meeting @relay(mask: false)
       }
-      UpdateCheckInResponsePayload {
-        ...useUpdateCheckInResponseMutation_stage @relay(mask: false)
+      UpdateIcebreakerResponsePayload {
+        ...useUpdateIcebreakerResponseMutation_stage @relay(mask: false)
       }
-      SendCheckInReactionPayload {
-        ...useSendCheckInReactionMutation_payload @relay(mask: false)
+      SendIcebreakerReactionPayload {
+        ...useSendIcebreakerReactionMutation_payload @relay(mask: false)
       }
       UpdateDragLocationPayload {
         ...UpdateDragLocationMutation_meeting @relay(mask: false)
@@ -223,7 +223,7 @@ const subscription = graphql`
 const onNextHandlers = {
   AcceptSuggestedGroupsPayload: acceptSuggestedGroupsMeetingOnNext,
   EndDraggingReflectionPayload: endDraggingReflectionMeetingOnNext,
-  SendCheckInReactionPayload: sendCheckInReactionMeetingOnNext,
+  SendIcebreakerReactionPayload: sendIcebreakerReactionMeetingOnNext,
   UpdateFacilitatorRotationPayload: updateFacilitatorRotationMeetingOnNext
 } as const
 
@@ -246,7 +246,7 @@ const updateHandlers = {
   SetMeetingMusicPayload: setMeetingMusicMeetingUpdater,
   SuggestedGroupsPayload: suggestedGroupsMeetingUpdater,
   UpdateNewCheckInQuestionPayload: updateNewCheckInQuestionMeetingUpdater,
-  RestoreCheckInRoundPayload: restoreCheckInRoundMeetingUpdater
+  RestoreIcebreakerRoundPayload: restoreIcebreakerRoundMeetingUpdater
 } as const
 
 const invalidator = (environment: Atmosphere, variables: MeetingSubscription$variables) => {

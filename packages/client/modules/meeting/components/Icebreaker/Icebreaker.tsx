@@ -9,14 +9,14 @@ import useAtmosphere from '../../../../hooks/useAtmosphere'
 import useBreakpoint from '../../../../hooks/useBreakpoint'
 import useRightDrawer from '../../../../hooks/useRightDrawer'
 import {Breakpoint, Threshold} from '../../../../types/constEnums'
-import type {CheckInCardKind} from './checkInCardKinds'
 import IcebreakerFloatingReactions from './IcebreakerFloatingReactions'
 import IcebreakerFloor from './IcebreakerFloor'
 import IcebreakerReactionRow from './IcebreakerReactionRow'
-import toCheckInTurns from './toCheckInTurns'
+import type {IcebreakerCardKind} from './icebreakerCardKinds'
+import toIcebreakerTurns from './toIcebreakerTurns'
 
 // a picture is found by searching Klipy, so a server without it offers no Picture swap
-const getSwapKinds = (): CheckInCardKind[] =>
+const getSwapKinds = (): IcebreakerCardKind[] =>
   window.__ACTION__?.GIF_PROVIDER === 'klipy'
     ? ['picture', 'spectrum', 'question']
     : ['spectrum', 'question']
@@ -55,8 +55,8 @@ const Icebreaker = ({meetingRef}: Props) => {
           ... on CheckInPhase {
             checkInQuestion
             clearedTurnCount
-            checkInKind
-            checkInCard {
+            icebreakerKind
+            icebreakerCard {
               id
               spectrumPicture
               spectrumEnds {
@@ -72,7 +72,7 @@ const Icebreaker = ({meetingRef}: Props) => {
               isComplete
               hasResponse
               response {
-                ...useUpdateCheckInResponseMutation_response @relay(mask: false)
+                ...useUpdateIcebreakerResponseMutation_response @relay(mask: false)
               }
               teamMember {
                 user {
@@ -106,9 +106,9 @@ const Icebreaker = ({meetingRef}: Props) => {
   const stages = checkInPhase?.stages
   const speakerIdx = stages?.findIndex(({id}) => id === localStage.id) ?? -1
   const speakerStage = stages?.[speakerIdx]
-  const {checkInQuestion, checkInGreeting, clearedTurnCount, checkInKind, checkInCard} =
+  const {checkInQuestion, checkInGreeting, clearedTurnCount, icebreakerKind, icebreakerCard} =
     checkInPhase ?? {}
-  const kind = checkInKind ?? 'question'
+  const kind = icebreakerKind ?? 'question'
   const viewerResponse = stages?.find(({teamMember}) => teamMember.user.id === viewerId)?.response
   const hasViewerTurn = !!stages?.some(({teamMember}) => teamMember.user.id === viewerId)
   // a picture is only picked in Your answer, so each new one opens it at any width;
@@ -121,12 +121,12 @@ const Icebreaker = ({meetingRef}: Props) => {
     if (isPictureToPick || isPinToPlace) openAnswer()
   }, [checkInQuestion])
   if (!stages || !speakerStage || !checkInGreeting || checkInQuestion === undefined) return null
-  const turns = toCheckInTurns(stages)
+  const turns = toIcebreakerTurns(stages)
   // reactions are for whoever has the floor right now, so only that turn shows them, and its speaker can't send any;
   // nobody can react to a picture or a pin before it's on the stage, while a spoken answer is there from the start
   const isLiveTurn = !endedAt && speakerStage.id === facilitatorStageId
   const speakerResponse = speakerStage.response
-  const isAnswerOnStageByKind: Record<CheckInCardKind, boolean> = {
+  const isAnswerOnStageByKind: Record<IcebreakerCardKind, boolean> = {
     question: true,
     picture: !!speakerResponse?.gif,
     spectrum: speakerResponse?.spectrumPosition != null
@@ -145,8 +145,8 @@ const Icebreaker = ({meetingRef}: Props) => {
           swapKinds={getSwapKinds()}
           canWriteWithAI={getCanWriteWithAI(team)}
           checkInQuestion={checkInQuestion}
-          spectrumPicture={checkInCard?.spectrumPicture ?? null}
-          spectrumEnds={checkInCard?.spectrumEnds ?? null}
+          spectrumPicture={icebreakerCard?.spectrumPicture ?? null}
+          spectrumEnds={icebreakerCard?.spectrumEnds ?? null}
           isFacilitating={facilitatorUserId === viewerId}
           facilitatorUserId={facilitatorUserId}
           turns={turns}

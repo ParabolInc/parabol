@@ -1,6 +1,6 @@
-import type {CheckInTurn} from './CheckInTurn'
 import IcebreakerAnswerCard from './IcebreakerAnswerCard'
 import IcebreakerSpectrumAnswer from './IcebreakerSpectrumAnswer'
+import type {IcebreakerTurn} from './IcebreakerTurn'
 import type {SpectrumEnds} from './SpectrumEndWords'
 import type {SpectrumMarker} from './SpectrumMarker'
 import SpectrumPicture from './SpectrumPicture'
@@ -10,12 +10,12 @@ interface Props {
   meetingId: string
   picture: SpectrumPictureName
   ends: SpectrumEnds
-  speakerTurn: CheckInTurn
-  turns: CheckInTurn[]
+  speakerTurn: IcebreakerTurn
+  turns: IcebreakerTurn[]
   viewerId: string
 }
 
-const toMarker = (turn: CheckInTurn, isFaint: boolean): SpectrumMarker[] =>
+const toMarker = (turn: IcebreakerTurn, isFaint: boolean): SpectrumMarker[] =>
   turn.spectrumPosition === null
     ? []
     : [

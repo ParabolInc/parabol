@@ -4,19 +4,19 @@ import {makeCheckinQuestion} from 'parabol-client/utils/makeCheckinGreeting'
 import startStage_ from 'parabol-client/utils/startStage_'
 import generateUID from '../../../generateUID'
 import getKysely from '../../../postgres/getKysely'
-import {getCheckInRoundId} from '../../../utils/checkInRound'
 import {
-  getCheckInCardIdForQuestion,
-  isSameCheckInQuestion,
-  toStoredCheckInQuestion
-} from '../../../utils/dealCheckInCard'
+  getIcebreakerCardIdForQuestion,
+  isSameIcebreakerQuestion,
+  toStoredIcebreakerQuestion
+} from '../../../utils/dealIcebreakerCard'
 import getPhase from '../../../utils/getPhase'
+import {getIcebreakerRoundId} from '../../../utils/icebreakerRound'
 import publish from '../../../utils/publish'
 import {
-  dealCheckInCardForTeam,
+  dealIcebreakerCardForTeam,
   isGifSearchAvailable
-} from '../../mutations/helpers/dealCheckInCardForTeam'
-import {generateCheckInQuestionForTeam} from '../../mutations/helpers/generateCheckInQuestionForTeam'
+} from '../../mutations/helpers/dealIcebreakerCardForTeam'
+import {generateIcebreakerQuestionForTeam} from '../../mutations/helpers/generateIcebreakerQuestionForTeam'
 import type {MutationResolvers} from '../resolverTypes'
 
 const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = async (
@@ -67,7 +67,7 @@ const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = 
   // AI writes before anything changes. When it can't (it's off, a Starter team has used its AI meetings,
   // or it fails), the deck deals the same kind instead, so asking for one always brings a new question
   const generatedQuestion = generate
-    ? await generateCheckInQuestionForTeam(
+    ? await generateIcebreakerQuestionForTeam(
         teamId,
         checkInPhaseBeforeWriting,
         dataLoader,
@@ -80,14 +80,14 @@ const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = 
   const dealtCard =
     checkInQuestion || generatedQuestion
       ? null
-      : await dealCheckInCardForTeam(
+      : await dealIcebreakerCardForTeam(
           teamId,
           dataLoader,
           [kind ?? 'question'],
           [
-            ...(checkInPhaseBeforeWriting.skippedCheckInCardIds ?? []),
-            ...(checkInPhaseBeforeWriting.checkInCardId
-              ? [checkInPhaseBeforeWriting.checkInCardId]
+            ...(checkInPhaseBeforeWriting.skippedIcebreakerCardIds ?? []),
+            ...(checkInPhaseBeforeWriting.icebreakerCardId
+              ? [checkInPhaseBeforeWriting.icebreakerCardId]
               : [])
           ]
         )
@@ -98,18 +98,18 @@ const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = 
   const replacedQuestion = checkInPhase.checkInQuestion
 
   // RESOLUTION
-  const {checkInCardId, skippedCheckInCardIds = [], stages} = checkInPhase
+  const {icebreakerCardId, skippedIcebreakerCardIds = [], stages} = checkInPhase
   const [firstStage] = stages
   if (restartRound) {
     checkInPhase.replacedRound = {
       checkInQuestion: replacedQuestion,
-      checkInCardId,
-      skippedCheckInCardIds,
+      icebreakerCardId,
+      skippedIcebreakerCardIds,
       completedStageIds: stages.filter(({isComplete}) => isComplete).map(({id}) => id),
-      checkInRoundId: getCheckInRoundId(checkInPhase),
+      icebreakerRoundId: getIcebreakerRoundId(checkInPhase),
       facilitatorStageId,
       isAIWrittenQuestion: checkInPhase.isAIWrittenQuestion,
-      checkInKind: checkInPhase.checkInKind
+      icebreakerKind: checkInPhase.icebreakerKind
     }
     stages.forEach((stage) => {
       stage.isComplete = false
@@ -118,31 +118,32 @@ const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = 
   }
   checkInPhase.checkInQuestion =
     checkInQuestion ||
-    toStoredCheckInQuestion(
+    toStoredIcebreakerQuestion(
       generatedQuestion ??
         dealtCard?.text ??
         makeCheckinQuestion(Math.floor(Math.random() * 1000), teamId)
     )
   // undefined means the meeting began before the deck existed, so a typed question leaves it that way
-  if (checkInCardId !== undefined || dealtCard) {
+  if (icebreakerCardId !== undefined || dealtCard) {
     // the editor sends its words back on blur, so the current card's own words keep the card
     const isCurrentCardsText =
-      !!checkInCardId && getCheckInCardIdForQuestion(checkInPhase.checkInQuestion) === checkInCardId
-    const nextCardId = dealtCard?.id ?? (isCurrentCardsText ? checkInCardId : null)
-    checkInPhase.checkInCardId = nextCardId
-    checkInPhase.skippedCheckInCardIds =
-      checkInCardId && checkInCardId !== nextCardId
-        ? [...skippedCheckInCardIds, checkInCardId]
-        : skippedCheckInCardIds
+      !!icebreakerCardId &&
+      getIcebreakerCardIdForQuestion(checkInPhase.checkInQuestion) === icebreakerCardId
+    const nextCardId = dealtCard?.id ?? (isCurrentCardsText ? icebreakerCardId : null)
+    checkInPhase.icebreakerCardId = nextCardId
+    checkInPhase.skippedIcebreakerCardIds =
+      icebreakerCardId && icebreakerCardId !== nextCardId
+        ? [...skippedIcebreakerCardIds, icebreakerCardId]
+        : skippedIcebreakerCardIds
   }
   // a new question collects a new round of answers, which hides the old round's with its question
-  if (!isSameCheckInQuestion(checkInPhase.checkInQuestion, replacedQuestion)) {
-    checkInPhase.checkInRoundId = generateUID()
+  if (!isSameIcebreakerQuestion(checkInPhase.checkInQuestion, replacedQuestion)) {
+    checkInPhase.icebreakerRoundId = generateUID()
     // an edit of an AI-written question still asks what AI wrote, so it still counts on Starter
     checkInPhase.isAIWrittenQuestion =
       !!generatedQuestion || (!!checkInQuestion && !!checkInPhase.isAIWrittenQuestion)
     // a card says what kind of question it is, so only a question AI wrote keeps a kind of its own
-    checkInPhase.checkInKind = generatedQuestion ? aiKind : undefined
+    checkInPhase.icebreakerKind = generatedQuestion ? aiKind : undefined
   }
   await pg
     .updateTable('NewMeeting')

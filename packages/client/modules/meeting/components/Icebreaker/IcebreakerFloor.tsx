@@ -1,8 +1,6 @@
 import type {NewMeetingCheckInGreeting_checkInGreeting$key} from '../../../../__generated__/NewMeetingCheckInGreeting_checkInGreeting.graphql'
 import type {NewMeetingCheckInGreeting_user$key} from '../../../../__generated__/NewMeetingCheckInGreeting_user.graphql'
 import NewMeetingCheckInGreeting from '../NewMeetingCheckInGreeting'
-import type {CheckInTurn} from './CheckInTurn'
-import type {CheckInCardKind} from './checkInCardKinds'
 import IcebreakerAnswerCard from './IcebreakerAnswerCard'
 import IcebreakerPictureStage from './IcebreakerPictureStage'
 import IcebreakerQuestionCard from './IcebreakerQuestionCard'
@@ -10,20 +8,22 @@ import IcebreakerRestartNotice from './IcebreakerRestartNotice'
 import IcebreakerSpeaker from './IcebreakerSpeaker'
 import IcebreakerSpeakerHeader from './IcebreakerSpeakerHeader'
 import IcebreakerSpectrumStage from './IcebreakerSpectrumStage'
+import type {IcebreakerTurn} from './IcebreakerTurn'
+import type {IcebreakerCardKind} from './icebreakerCardKinds'
 import {type SpectrumEndWords, toSpectrumEnds} from './SpectrumEndWords'
 import type {SpectrumPicture} from './spectrumScenes'
 
 interface Props {
   meetingId: string
-  kind: CheckInCardKind
-  swapKinds: CheckInCardKind[]
+  kind: IcebreakerCardKind
+  swapKinds: IcebreakerCardKind[]
   canWriteWithAI: boolean
   checkInQuestion: string
   spectrumPicture: SpectrumPicture | null
   spectrumEnds: readonly SpectrumEndWords[] | null
   isFacilitating: boolean
   facilitatorUserId: string
-  turns: CheckInTurn[]
+  turns: IcebreakerTurn[]
   speakerIdx: number
   viewerId: string
   isRoundRestarted: boolean

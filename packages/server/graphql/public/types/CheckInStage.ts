@@ -1,8 +1,12 @@
 import TeamMemberId from '../../../../client/shared/gqlIds/TeamMemberId'
 import type {CheckInStage as CheckInStageDB} from '../../../postgres/types/NewMeetingPhase'
 import {getUserId} from '../../../utils/authorization'
-import {getCheckInRoundId, hasAnswer, isCheckInTurnStarted} from '../../../utils/checkInRound'
 import getPhase from '../../../utils/getPhase'
+import {
+  getIcebreakerRoundId,
+  hasAnswer,
+  isIcebreakerTurnStarted
+} from '../../../utils/icebreakerRound'
 import type {DataLoaderWorker} from '../../graphql'
 import type {CheckInStageResolvers} from '../resolverTypes'
 
@@ -18,9 +22,9 @@ const loadCurrentAnswer = async (
 ) => {
   const [meeting, responses] = await Promise.all([
     dataLoader.get('newMeetings').loadNonNull(meetingId),
-    dataLoader.get('checkInResponsesByMeetingId').load(meetingId)
+    dataLoader.get('icebreakerResponsesByMeetingId').load(meetingId)
   ])
-  const roundId = getCheckInRoundId(getPhase(meeting.phases, 'checkin'))
+  const roundId = getIcebreakerRoundId(getPhase(meeting.phases, 'checkin'))
   const {userId} = TeamMemberId.split(teamMemberId)
   const response = responses.find((row) => row.roundId === roundId && row.userId === userId)
   return {facilitatorStageId: meeting.facilitatorStageId, response, userId}
@@ -37,7 +41,7 @@ const CheckInStage: CheckInStageResolvers = {
     )
     if (!response || !hasAnswer(response)) return null
     const isVisible =
-      userId === getUserId(authToken) || isCheckInTurnStarted(stage, facilitatorStageId)
+      userId === getUserId(authToken) || isIcebreakerTurnStarted(stage, facilitatorStageId)
     return isVisible ? response : null
   },
   hasResponse: async ({meetingId, teamMemberId}, _args, {dataLoader}) => {

@@ -1,22 +1,22 @@
 import {useState} from 'react'
 import {useDebouncedSearch} from '../../../../hooks/useDebouncedSearch'
-import useUpdateCheckInResponseMutation from '../../../../mutations/useUpdateCheckInResponseMutation'
-import type {CheckInTurnGif} from './CheckInTurn'
+import useUpdateIcebreakerResponseMutation from '../../../../mutations/useUpdateIcebreakerResponseMutation'
 import type {PickedGif} from './IcebreakerGifResults'
 import IcebreakerGifResultsRoot from './IcebreakerGifResultsRoot'
 import IcebreakerPolaroidComposer from './IcebreakerPolaroidComposer'
+import type {IcebreakerTurnGif} from './IcebreakerTurn'
 
 const MIN_SEARCH_LENGTH = 3
 
 interface Props {
   meetingId: string
-  savedGif: CheckInTurnGif | null
+  savedGif: IcebreakerTurnGif | null
   savedCaption: string
   onSent: () => void
 }
 
 const IcebreakerPicturePicker = ({meetingId, savedGif, savedCaption, onSent}: Props) => {
-  const [updateResponse] = useUpdateCheckInResponseMutation()
+  const [updateResponse] = useUpdateIcebreakerResponseMutation()
   const [searchWords, setSearchWords] = useState('')
   const {debouncedSearch} = useDebouncedSearch(searchWords.trim(), 400)
   // until the words say something, the grid shows Klipy's popular GIFs

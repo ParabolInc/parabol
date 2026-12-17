@@ -19,15 +19,15 @@ graphql`
           ... on CheckInStage {
             hasResponse
             response {
-              ...useUpdateCheckInResponseMutation_response @relay(mask: false)
+              ...useUpdateIcebreakerResponseMutation_response @relay(mask: false)
             }
           }
         }
         ... on CheckInPhase {
           checkInQuestion
           clearedTurnCount
-          checkInKind
-          checkInCard {
+          icebreakerKind
+          icebreakerCard {
             id
             spectrumPicture
             spectrumEnds {
@@ -46,7 +46,7 @@ const mutation = graphql`
     $meetingId: ID!
     $checkInQuestion: String!
     $restartRound: Boolean
-    $kind: CheckInCardKind
+    $kind: IcebreakerCardKind
     $generate: Boolean
   ) {
     updateNewCheckInQuestion(

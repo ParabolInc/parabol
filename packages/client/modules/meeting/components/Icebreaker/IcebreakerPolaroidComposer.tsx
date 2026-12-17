@@ -2,15 +2,15 @@ import {useEffect} from 'react'
 import useAutoGrowTextArea from '../../../../hooks/useAutoGrowTextArea'
 import {Button} from '../../../../ui/Button/Button'
 import {ArrowUpward, Close} from '../../../../ui/icons'
-import type {CheckInTurnGif} from './CheckInTurn'
 import IcebreakerGif from './IcebreakerGif'
-import useCheckInWordsDraft from './useCheckInWordsDraft'
+import type {IcebreakerTurnGif} from './IcebreakerTurn'
+import useIcebreakerWordsDraft from './useIcebreakerWordsDraft'
 
 const MAX_CAPTION_LENGTH = 120
 
 interface Props {
   meetingId: string
-  gif: CheckInTurnGif
+  gif: IcebreakerTurnGif
   savedCaption: string
   autoFocus: boolean
   onRemove: () => void
@@ -20,7 +20,7 @@ interface Props {
 // the caption is written right in the polaroid's margin, and Send sits there too
 const IcebreakerPolaroidComposer = (props: Props) => {
   const {meetingId, gif, savedCaption, autoFocus, onRemove, onSent} = props
-  const {draft, changeDraft, send, sendOnEnter} = useCheckInWordsDraft(
+  const {draft, changeDraft, send, sendOnEnter} = useIcebreakerWordsDraft(
     meetingId,
     savedCaption,
     onSent

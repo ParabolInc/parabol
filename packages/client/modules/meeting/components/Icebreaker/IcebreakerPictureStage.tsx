@@ -1,10 +1,10 @@
 import {Button} from '../../../../ui/Button/Button'
-import type {CheckInTurn} from './CheckInTurn'
 import IcebreakerAnswerCard from './IcebreakerAnswerCard'
 import IcebreakerPolaroid from './IcebreakerPolaroid'
+import type {IcebreakerTurn} from './IcebreakerTurn'
 
 interface Props {
-  speakerTurn: CheckInTurn
+  speakerTurn: IcebreakerTurn
   viewerId: string
   onOpenAnswer: () => void
 }

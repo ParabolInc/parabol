@@ -1,4 +1,4 @@
-import type {CheckInCardKind} from '../../utils/checkInDeck'
+import type {IcebreakerCardKind} from '../../utils/icebreakerDeck'
 
 export interface GenericMeetingStage {
   id: string
@@ -143,28 +143,28 @@ export interface CheckInPhase extends GenericMeetingPhase {
   checkInGreeting: {content: string; language: string}
   checkInQuestion: string
   /** The deck card checkInQuestion holds, null when the facilitator typed it */
-  checkInCardId?: string | null
+  icebreakerCardId?: string | null
   /** Cards swapped away in this meeting, so a swap never deals them again */
-  skippedCheckInCardIds?: string[]
+  skippedIcebreakerCardIds?: string[]
   /** The round of answers the current question collects. The first round is the phase id */
-  checkInRoundId?: string
+  icebreakerRoundId?: string
   /** The current question came from Generate new question rather than the deck or the facilitator */
   isAIWrittenQuestion?: boolean
   /** The kind of question AI wrote, since it has no card to say so */
-  checkInKind?: CheckInCardKind
+  icebreakerKind?: IcebreakerCardKind
   /** What the last restart replaced, so the facilitator can bring it back */
-  replacedRound?: ReplacedCheckInRound | null
+  replacedRound?: ReplacedIcebreakerRound | null
 }
 
-export interface ReplacedCheckInRound {
+export interface ReplacedIcebreakerRound {
   checkInQuestion: string
-  checkInCardId?: string | null
-  skippedCheckInCardIds?: string[]
+  icebreakerCardId?: string | null
+  skippedIcebreakerCardIds?: string[]
   completedStageIds: string[]
-  checkInRoundId?: string
+  icebreakerRoundId?: string
   facilitatorStageId?: string
   isAIWrittenQuestion?: boolean
-  checkInKind?: CheckInCardKind
+  icebreakerKind?: IcebreakerCardKind
 }
 
 export interface DiscussPhase extends GenericMeetingPhase {

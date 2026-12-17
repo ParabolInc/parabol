@@ -1,9 +1,9 @@
 import TypedText from '../../../../components/TypedText'
-import type {CheckInTurnGif} from './CheckInTurn'
 import IcebreakerGif from './IcebreakerGif'
+import type {IcebreakerTurnGif} from './IcebreakerTurn'
 
 interface Props {
-  gif: CheckInTurnGif
+  gif: IcebreakerTurnGif
   caption: string | null
   alt: string
 }

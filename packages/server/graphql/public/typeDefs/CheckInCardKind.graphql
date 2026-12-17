@@ -1,8 +1,0 @@
-"""
-A question everyone answers out loud, a picture each person finds by searching GIFs in their own words, or a spectrum each person places themself on
-"""
-enum CheckInCardKind {
-  question
-  picture
-  spectrum
-}

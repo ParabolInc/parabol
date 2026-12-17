@@ -1,6 +1,6 @@
 import {motion, useReducedMotion} from 'motion/react'
 
-export interface FloatingCheckInReaction {
+export interface FloatingIcebreakerReaction {
   id: number
   emoji: string
   senderName: string
@@ -12,7 +12,7 @@ export interface FloatingCheckInReaction {
 }
 
 interface Props {
-  reaction: FloatingCheckInReaction
+  reaction: FloatingIcebreakerReaction
   onDone: (id: number) => void
 }
 

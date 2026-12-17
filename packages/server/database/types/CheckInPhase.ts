@@ -1,6 +1,6 @@
 import {makeCheckinGreeting, makeCheckinQuestion} from 'parabol-client/utils/makeCheckinGreeting'
-import type {CheckInCard} from '../../utils/checkInDeck'
-import {toStoredCheckInQuestion} from '../../utils/dealCheckInCard'
+import {toStoredIcebreakerQuestion} from '../../utils/dealIcebreakerCard'
+import type {IcebreakerCard} from '../../utils/icebreakerDeck'
 import type CheckInStage from './CheckInStage'
 import GenericMeetingPhase from './GenericMeetingPhase'
 
@@ -8,12 +8,12 @@ interface Input {
   teamId: string
   meetingCount: number
   stages: [CheckInStage, ...CheckInStage[]]
-  card?: CheckInCard | null
+  card?: IcebreakerCard | null
 }
 export default class CheckInPhase extends GenericMeetingPhase {
   checkInGreeting: {content: string; language: string}
   checkInQuestion: string
-  checkInCardId?: string
+  icebreakerCardId?: string
   stages: [CheckInStage, ...CheckInStage[]]
   phaseType = 'checkin' as const
 
@@ -21,10 +21,10 @@ export default class CheckInPhase extends GenericMeetingPhase {
     super('checkin')
     const {teamId, meetingCount, stages, card} = input
     this.checkInGreeting = makeCheckinGreeting(meetingCount, teamId)
-    this.checkInQuestion = toStoredCheckInQuestion(
+    this.checkInQuestion = toStoredIcebreakerQuestion(
       card?.text ?? makeCheckinQuestion(meetingCount, teamId)
     )
-    if (card) this.checkInCardId = card.id
+    if (card) this.icebreakerCardId = card.id
     this.stages = stages
   }
 }

@@ -3,9 +3,9 @@ import OpenAI from 'openai'
 import type {ModifyType} from '../graphql/public/resolverTypes'
 import type {RetroReflection} from '../postgres/types'
 import {AI_MODEL} from './aiModel'
-import type {CheckInCardKind} from './checkInDeck'
 import groupReflections from './groupReflections/groupReflectionsStructured'
 import type {GroupReflectionsInput, GroupReflectionsOptions} from './groupReflections/types'
+import type {IcebreakerCardKind} from './icebreakerDeck'
 import logError from './logError'
 import parseRelatedDiscussionPicks from './parseRelatedDiscussionPicks'
 import parseTeamHealthCategorySummary from './parseTeamHealthCategorySummary'
@@ -30,7 +30,7 @@ const UNCORROBORATED_SENTIMENT_LIMIT = 0.75
 
 const MAX_TOPIC_CHARS = 2000
 
-const CHECK_IN_QUESTION_FORMS = {
+const ICEBREAKER_QUESTION_FORMS = {
   question: {
     noun: 'question',
     answer: 'Everyone answers the same question out loud, one at a time, in under a minute.',
@@ -45,7 +45,7 @@ const CHECK_IN_QUESTION_FORMS = {
   }
 } as const
 
-const CHECK_IN_QUESTION_TOPICS = [
+const ICEBREAKER_QUESTION_TOPICS = [
   'food or cooking',
   'travel or places',
   'childhood',
@@ -296,17 +296,17 @@ Respond in GitHub-flavored markdown. The first line MUST be exactly "**Estimate:
     }
   }
 
-  async generateCheckInQuestion(
+  async generateIcebreakerQuestion(
     questionsAlreadyAsked: string[],
-    kind: Exclude<CheckInCardKind, 'spectrum'>
+    kind: Exclude<IcebreakerCardKind, 'spectrum'>
   ) {
     if (!this.openAIApi) return null
     const maxQuestionLength = 140
     const askedList = questionsAlreadyAsked.map((question) => `- ${question}`).join('\n')
     // the model settles on the same question for the same prompt, so a topic picked at random keeps each one fresh
     const topic =
-      CHECK_IN_QUESTION_TOPICS[Math.floor(Math.random() * CHECK_IN_QUESTION_TOPICS.length)]
-    const {noun, answer, shape} = CHECK_IN_QUESTION_FORMS[kind]
+      ICEBREAKER_QUESTION_TOPICS[Math.floor(Math.random() * ICEBREAKER_QUESTION_TOPICS.length)]
+    const {noun, answer, shape} = ICEBREAKER_QUESTION_FORMS[kind]
     const prompt = `Write one icebreaker ${noun} that opens a work team's meeting. ${answer}
 - Ask about ${topic}.
 - Ask something personal but comfortable, that helps teammates get to know each other. Nothing about politics, religion, money, health or appearance.
@@ -325,7 +325,8 @@ ${askedList}`
       const question = response.choices[0]?.message?.content?.trim().replaceAll('"', '')
       return question && question.length <= maxQuestionLength * 1.5 ? question : null
     } catch (e) {
-      const error = e instanceof Error ? e : new Error('OpenAI failed to generateCheckInQuestion')
+      const error =
+        e instanceof Error ? e : new Error('OpenAI failed to generateIcebreakerQuestion')
       logError(error)
       return null
     }

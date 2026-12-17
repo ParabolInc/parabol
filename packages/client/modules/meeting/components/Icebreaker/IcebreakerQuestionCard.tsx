@@ -1,18 +1,18 @@
 import {useState} from 'react'
-import CheckInCardChip from './CheckInCardChip'
-import type {CheckInTurn} from './CheckInTurn'
-import type {CheckInCardKind} from './checkInCardKinds'
+import IcebreakerCardChip from './IcebreakerCardChip'
 import IcebreakerFacilitatorBar from './IcebreakerFacilitatorBar'
 import IcebreakerQuestionText from './IcebreakerQuestionText'
+import type {IcebreakerTurn} from './IcebreakerTurn'
+import type {IcebreakerCardKind} from './icebreakerCardKinds'
 
 interface Props {
   meetingId: string
-  kind: CheckInCardKind
-  swapKinds: CheckInCardKind[]
+  kind: IcebreakerCardKind
+  swapKinds: IcebreakerCardKind[]
   canWriteWithAI: boolean
   checkInQuestion: string
   isFacilitating: boolean
-  turns: CheckInTurn[]
+  turns: IcebreakerTurn[]
   viewerId: string
 }
 
@@ -41,7 +41,7 @@ const IcebreakerQuestionCard = (props: Props) => {
         />
       ) : (
         <div className='flex text-xs'>
-          <CheckInCardChip kind={kind} />
+          <IcebreakerCardChip kind={kind} />
         </div>
       )}
       <IcebreakerQuestionText

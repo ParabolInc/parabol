@@ -1,0 +1,28 @@
+"""
+One person's answer to the Icebreaker question. Others see it once that person's turn has started
+"""
+type IcebreakerResponse {
+  id: ID!
+
+  """
+  The person who answered
+  """
+  userId: ID!
+
+  """
+  Their line for anyone without sound, or their own words about where they are on a spectrum
+  """
+  text: String
+
+  """
+  Where they put themselves on a spectrum, from 0 at its start to 1 at its end
+  """
+  spectrumPosition: Float
+
+  """
+  The GIF they picked for a picture question
+  """
+  gif: IcebreakerGif
+
+  updatedAt: DateTime!
+}

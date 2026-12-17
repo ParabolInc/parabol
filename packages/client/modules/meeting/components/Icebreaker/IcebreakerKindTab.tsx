@@ -1,11 +1,11 @@
 import {Button} from '../../../../ui/Button/Button'
 import {cn} from '../../../../ui/cn'
-import {CHECK_IN_CARD_KINDS, type CheckInCardKind} from './checkInCardKinds'
 import type {SwapConfirmation} from './IcebreakerBarTool'
 import IcebreakerSwapConfirm from './IcebreakerSwapConfirm'
+import {ICEBREAKER_CARD_KINDS, type IcebreakerCardKind} from './icebreakerCardKinds'
 
 interface Props {
-  kind: CheckInCardKind
+  kind: IcebreakerCardKind
   isSelected: boolean
   disabled: boolean
   confirmation: Omit<SwapConfirmation, 'kind'> | null
@@ -14,7 +14,7 @@ interface Props {
 
 // the card's own kind is the picked tab; another tab deals a card of that kind for everyone
 const IcebreakerKindTab = ({kind, isSelected, disabled, confirmation, onSwap}: Props) => {
-  const {label, Icon} = CHECK_IN_CARD_KINDS[kind]
+  const {label, Icon} = ICEBREAKER_CARD_KINDS[kind]
   const tab = (
     <Button
       variant='ghost'

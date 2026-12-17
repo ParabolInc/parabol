@@ -125,7 +125,7 @@ type CheckInStage implements NewMeetingStage & NewMeetingTeamMemberStage {
   """
   This person's answer to the current question: always for the person themself, and for everyone else once their turn has started
   """
-  response: CheckInResponse
+  response: IcebreakerResponse
 
   """
   Whether this person has an answer to share for the current question, even while it stays face down

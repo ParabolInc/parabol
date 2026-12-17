@@ -1,5 +1,5 @@
 import useWindowHeight from '../../../../hooks/useWindowHeight'
-import type {CheckInTurnGif} from './CheckInTurn'
+import type {IcebreakerTurnGif} from './IcebreakerTurn'
 
 const PANEL_MAX_HEIGHT = 224
 const STAGE_MAX_HEIGHT = 288
@@ -8,7 +8,7 @@ const STAGE_MIN_HEIGHT = 170
 const STAGE_OTHER_PX = 730
 
 interface Props {
-  gif: CheckInTurnGif
+  gif: IcebreakerTurnGif
   alt: string
   size: 'stage' | 'panel'
 }

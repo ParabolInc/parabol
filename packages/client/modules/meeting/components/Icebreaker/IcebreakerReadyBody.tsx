@@ -1,10 +1,10 @@
 import {RecordVoiceOver, VisibilityOff} from '../../../../ui/icons'
-import type {CheckInTurn} from './CheckInTurn'
-import type {CheckInCardKind} from './checkInCardKinds'
 import IcebreakerDrawerNote from './IcebreakerDrawerNote'
 import IcebreakerPicturePicker from './IcebreakerPicturePicker'
 import IcebreakerSpectrumAnswer from './IcebreakerSpectrumAnswer'
+import type {IcebreakerTurn} from './IcebreakerTurn'
 import IcebreakerWordsField from './IcebreakerWordsField'
+import type {IcebreakerCardKind} from './icebreakerCardKinds'
 import {type SpectrumEndWords, toSpectrumEnds} from './SpectrumEndWords'
 import type {SpectrumPicture} from './spectrumScenes'
 
@@ -14,11 +14,11 @@ const SPECTRUM_WORDS_MAX_LENGTH = 60
 
 interface Props {
   meetingId: string
-  kind: CheckInCardKind
+  kind: IcebreakerCardKind
   questionText: string
   spectrumPicture: SpectrumPicture | null
   spectrumEnds: readonly SpectrumEndWords[] | null
-  viewerTurn: CheckInTurn
+  viewerTurn: IcebreakerTurn
   isTurnStarted: boolean
   onSent: () => void
 }

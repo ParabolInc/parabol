@@ -6,7 +6,7 @@ import useAtmosphere from '../../../../hooks/useAtmosphere'
 import useRightDrawer from '../../../../hooks/useRightDrawer'
 import {serverTipTapExtensions} from '../../../../shared/tiptap/serverTipTapExtensions'
 import IcebreakerReadyBody from './IcebreakerReadyBody'
-import toCheckInTurns from './toCheckInTurns'
+import toIcebreakerTurns from './toIcebreakerTurns'
 
 interface Props {
   meetingRef: IcebreakerAnswerTab_meeting$key
@@ -22,8 +22,8 @@ const IcebreakerAnswerTab = ({meetingRef}: Props) => {
           phaseType
           ... on CheckInPhase {
             checkInQuestion
-            checkInKind
-            checkInCard {
+            icebreakerKind
+            icebreakerCard {
               spectrumPicture
               spectrumEnds {
                 label
@@ -35,7 +35,7 @@ const IcebreakerAnswerTab = ({meetingRef}: Props) => {
               isComplete
               hasResponse
               response {
-                ...useUpdateCheckInResponseMutation_response @relay(mask: false)
+                ...useUpdateIcebreakerResponseMutation_response @relay(mask: false)
               }
               teamMember {
                 user {
@@ -54,9 +54,9 @@ const IcebreakerAnswerTab = ({meetingRef}: Props) => {
   const {viewerId} = useAtmosphere()
   const [, , closeDrawer] = useRightDrawer(meeting.id, 'answer', false)
   const checkInPhase = meeting.phases.find(({phaseType}) => phaseType === 'checkin')
-  const {checkInQuestion, checkInKind, checkInCard, stages} = checkInPhase ?? {}
+  const {checkInQuestion, icebreakerKind, icebreakerCard, stages} = checkInPhase ?? {}
   if (!stages || checkInQuestion === undefined) return null
-  const turns = toCheckInTurns(stages)
+  const turns = toIcebreakerTurns(stages)
   const viewerIdx = turns.findIndex(({userId}) => userId === viewerId)
   const viewerTurn = turns[viewerIdx]
   const questionText = generateText(JSON.parse(checkInQuestion), serverTipTapExtensions)
@@ -66,10 +66,10 @@ const IcebreakerAnswerTab = ({meetingRef}: Props) => {
       {viewerTurn ? (
         <IcebreakerReadyBody
           meetingId={meeting.id}
-          kind={checkInKind ?? 'question'}
+          kind={icebreakerKind ?? 'question'}
           questionText={questionText}
-          spectrumPicture={checkInCard?.spectrumPicture ?? null}
-          spectrumEnds={checkInCard?.spectrumEnds ?? null}
+          spectrumPicture={icebreakerCard?.spectrumPicture ?? null}
+          spectrumEnds={icebreakerCard?.spectrumEnds ?? null}
           viewerTurn={viewerTurn}
           isTurnStarted={viewerTurn.isComplete || viewerTurn.stageId === meeting.facilitatorStageId}
           onSent={closeDrawer}
