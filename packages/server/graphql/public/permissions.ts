@@ -815,6 +815,16 @@ const permissionMap: PermissionMap<Resolvers> = {
     ),
     viewerOrganizationUser: allow
   },
+  OrgIntegrationProviders: {
+    mattermost: redactUnless(
+      hasOrgRole<'OrgIntegrationProviders.mattermost'>('source.orgId', 'ORG_ADMIN')
+    )
+  },
+  IntegrationProviderSharedSecret: {
+    serverBaseUrl: redactUnless(
+      hasOrgRole<'IntegrationProviderSharedSecret.serverBaseUrl'>('source.orgId', 'ORG_ADMIN')
+    )
+  },
   PinnedReport: {
     report: rateLimit({perMinute: 120, perHour: 3000})
   },

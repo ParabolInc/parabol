@@ -1814,6 +1814,11 @@ type Mutation {
     The channel to link
     """
     channelId: ID!
+
+    """
+    The token the Mattermost plugin expects on each notification it receives for the channel. Omit it to keep the one already stored
+    """
+    webhookToken: String
   ): LinkMattermostChannelPayload! @scope(name: TEAMS_WRITE)
 
   """

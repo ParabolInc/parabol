@@ -1,4 +1,5 @@
 import {isNotNull} from '../../../../client/utils/predicates'
+import loadMattermostPluginProvider from '../../../integrations/mattermost/loadMattermostPluginProvider'
 import type {DataLoaderWorker} from '../../graphql'
 import type {MattermostIntegrationResolvers} from '../resolverTypes'
 
@@ -8,10 +9,8 @@ export type MattermostIntegrationSource = {
 }
 
 const loadPluginChannelSettings = async (teamId: string, dataLoader: DataLoaderWorker) => {
-  const [mattermostProvider] = await dataLoader
-    .get('sharedIntegrationProviders')
-    .load({service: 'mattermost', orgIds: [], teamIds: []})
-  if (!mattermostProvider || mattermostProvider.authStrategy !== 'sharedSecret') return []
+  const mattermostProvider = await loadMattermostPluginProvider(dataLoader, teamId)
+  if (!mattermostProvider) return []
   const {id: providerId} = mattermostProvider
   return dataLoader.get('teamNotificationSettingsByProviderIdAndTeamId').load({providerId, teamId})
 }

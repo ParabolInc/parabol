@@ -6,6 +6,7 @@ import {useLazyLoadQuery} from 'react-relay'
 import {useConfig} from '../../hooks/useConfig'
 import {useCurrentChannel} from '../../hooks/useCurrentChannel'
 import {useLinkTeam} from '../../hooks/useLinkTeam'
+import PluginRequestError from '../../PluginRequestError'
 import {closeLinkTeamModal} from '../../reducers'
 import {isLinkTeamModalVisible} from '../../selectors'
 import Modal from '../Modal'
@@ -71,7 +72,13 @@ const LinkTeamModal = () => {
       handleClose()
     } catch (error) {
       console.error('Link team failed', error)
-      setError('Failed to link team')
+      setError(
+        error instanceof PluginRequestError && error.code === 'no_post_permission'
+          ? 'You can’t post in this channel, so you can’t link a team to it.'
+          : error instanceof PluginRequestError && error.code === 'not_connected'
+            ? 'Connect to Parabol from the Parabol panel, then try again.'
+            : 'Failed to link team'
+      )
     }
   }
 

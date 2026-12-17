@@ -196,6 +196,7 @@
           "IntegrationProvider": "../../postgres/types/IntegrationProvider#TIntegrationProvider",
           "IntegrationProviderOAuth1": "../../postgres/types/IntegrationProvider#TIntegrationProvider",
           "IntegrationProviderOAuth2": "../../postgres/types/IntegrationProvider#TIntegrationProvider",
+          "IntegrationProviderSharedSecret": "../../postgres/types/IntegrationProvider#TIntegrationProvider",
           "IntegrationProviderWebhook": "../../postgres/types/IntegrationProvider#TIntegrationProvider",
           "InspirationItem": "./types/InspirationItem#InspirationItemSource",
           "InvalidateSessionsPayload": "./types/InvalidateSessionsPayload#InvalidateSessionsPayloadSource",

@@ -68,9 +68,11 @@ const mattermostWebhookHandler = uWSAsyncHandler(async (res, req) => {
 
   const dataLoader = getNewDataLoader('mattermostWebhookHandler')
   try {
-    const [mattermostProvider] = await dataLoader
+    const providers = await dataLoader
       .get('sharedIntegrationProviders')
       .load({service: 'mattermost', orgIds: [], teamIds: []})
+    // An org admin can point an org at any Mattermost server, so only the instance-wide provider may log anyone in
+    const mattermostProvider = providers.find(({scope}) => scope === 'global')
     if (
       !mattermostProvider ||
       mattermostProvider.authStrategy !== 'sharedSecret' ||

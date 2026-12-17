@@ -3,6 +3,7 @@ import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import isMSTeamsAppLink, {MS_TEAMS_APP_LINK_ERROR} from 'parabol-client/utils/isMSTeamsAppLink'
 import {isNotNull} from 'parabol-client/utils/predicates'
 import isRSAPrivateKey from '../../../integrations/jiraServer/isRSAPrivateKey'
+import toMattermostServerUrl from '../../../integrations/mattermost/toMattermostServerUrl'
 import upsertIntegrationProvider from '../../../postgres/queries/upsertIntegrationProvider'
 import {getUserId, isSuperUser, isTeamMember, isUserOrgAdmin} from '../../../utils/authorization'
 import publish from '../../../utils/publish'
@@ -87,6 +88,20 @@ const addIntegrationProvider: MutationResolvers['addIntegrationProvider'] = asyn
       extensions: {code: 'BAD_USER_INPUT'}
     })
   }
+  if (authStrategy === 'sharedSecret' && !sharedSecretMetadataInput) {
+    throw new GraphQLError('Auth strategy sharedSecret requires sharedSecretMetadataInput', {
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
+  }
+  if (
+    authStrategy === 'sharedSecret' &&
+    scope === 'global' &&
+    !sharedSecretMetadataInput?.sharedSecret
+  ) {
+    throw new GraphQLError('Global providers require a sharedSecret', {
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
+  }
   if (authStrategy === 'webhook' && !webhookProviderMetadataInput) {
     throw new GraphQLError('Auth strategy webhook requires webhookProviderMetadataInput', {
       extensions: {code: 'BAD_USER_INPUT'}
@@ -126,6 +141,9 @@ const addIntegrationProvider: MutationResolvers['addIntegrationProvider'] = asyn
     ...oAuth2ProviderMetadataInput,
     ...webhookProviderMetadataInput,
     ...sharedSecretMetadataInput,
+    ...(sharedSecretMetadataInput && {
+      serverBaseUrl: toMattermostServerUrl(sharedSecretMetadataInput.serverBaseUrl)
+    }),
     ...(scope === 'global'
       ? {orgId: null, teamId: null}
       : scope === 'org'

@@ -5,18 +5,21 @@ import {useFragment} from 'react-relay'
 import type {OrgIntegrations_organization$key} from '../../../../__generated__/OrgIntegrations_organization.graphql'
 import {Loader} from '../../../../utils/relay/renderLoader'
 import GitLabProviders from './GitLabProviders'
+import MattermostProvider from './MattermostProvider'
 
 type Props = {
   organizationRef: OrgIntegrations_organization$key
+  linkedMattermostServerUrl: string | null
 }
 
 const OrgIntegrations = (props: Props) => {
-  const {organizationRef} = props
+  const {organizationRef, linkedMattermostServerUrl} = props
   const organization = useFragment(
     graphql`
       fragment OrgIntegrations_organization on Organization {
         id
         ...GitLabProviders_organization
+        ...MattermostProvider_organization
         createdAt
         tier
         viewerOrganizationUser {
@@ -83,6 +86,10 @@ const OrgIntegrations = (props: Props) => {
             </div>
           )}
           <GitLabProviders organizationRef={organization} />
+          <MattermostProvider
+            organizationRef={organization}
+            linkedServerUrl={linkedMattermostServerUrl}
+          />
         </div>
       </div>
     </Suspense>

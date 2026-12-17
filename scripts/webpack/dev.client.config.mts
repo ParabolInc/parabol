@@ -100,7 +100,6 @@ export const devServer: DevServerConfiguration = {
       'health',
       'ready',
       'self-hosted',
-      'mattermost',
       'assets',
       // important terminating / so saml-redirect doesn't get targeted, too
       'saml/',
@@ -116,6 +115,10 @@ export const devServer: DevServerConfiguration = {
       context: [`/${name}`],
       target: `http://localhost:${SOCKET_PORT}`
     })),
+    {
+      context: (pathname: string) => pathname === '/mattermost',
+      target: `http://localhost:${SOCKET_PORT}`
+    },
     {
       context: '/components',
       pathRewrite: {'^/components': ''},

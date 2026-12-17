@@ -11,4 +11,9 @@ type OrgIntegrationProviders {
   Organization specific GitLab integrations
   """
   gitlab: [IntegrationProviderOAuth2!]!
+
+  """
+  The Mattermost server this organization selected for the Mattermost plugin. Null when it has selected none or the viewer is not an org admin
+  """
+  mattermost: IntegrationProviderSharedSecret
 }
