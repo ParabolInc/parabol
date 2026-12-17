@@ -17,6 +17,7 @@ import {toEpochSeconds} from '../../utils/epochTime'
 import MattermostServerManager from '../../utils/MattermostServerManager'
 import {logWebhookError} from '../../utils/postWebhook'
 import type {NotifyCtx} from '../platform/ServerIntegrationDefinition'
+import loadMattermostPluginProvider from './loadMattermostPluginProvider'
 import {
   type Field,
   makeFieldsAttachment,
@@ -33,6 +34,7 @@ const notifyMattermost = async (
     webhookUrl: string | null
     serverBaseUrl: string | null
     sharedSecret: string | null
+    webhookToken: string | null
     channelId: string | null
   },
   user: User,
@@ -40,14 +42,14 @@ const notifyMattermost = async (
   textOrAttachmentsArray: string | unknown[],
   notificationText?: string
 ) => {
-  const {webhookUrl, serverBaseUrl, sharedSecret, channelId} = channel
+  const {webhookUrl, serverBaseUrl, sharedSecret, webhookToken, channelId} = channel
   const notifyUrl = serverBaseUrl
-    ? `${serverBaseUrl.replace(/\/+$/, '')}/plugins/co.parabol.action/notify/${channelId}`
+    ? `${serverBaseUrl.replace(/\/+$/, '')}/plugins/co.parabol.action/notify/${encodeURIComponent(channelId ?? '')}`
     : webhookUrl
   if (!notifyUrl) {
     return 'success'
   }
-  const manager = new MattermostServerManager(notifyUrl, sharedSecret ?? undefined)
+  const manager = new MattermostServerManager(notifyUrl, {sharedSecret, bearerToken: webhookToken})
   const result = await manager.postMessage(textOrAttachmentsArray, notificationText)
   if (result instanceof Error) {
     logWebhookError(result, notifyUrl, {userId: user.id, tags: {teamId, event}})
@@ -121,6 +123,7 @@ type MattermostNotificationAuth = {
   webhookUrl: string | null
   serverBaseUrl: string | null
   sharedSecret: string | null
+  webhookToken: string | null
   channelId: string | null
 }
 
@@ -482,28 +485,28 @@ const MattermostNotificationHelper: NotificationIntegrationHelper<MattermostNoti
 })
 
 const loadPluginNotifiers = async ({dataLoader, teamId, userId, event}: NotifyCtx) => {
-  const [mattermostProvider] = await dataLoader
-    .get('sharedIntegrationProviders')
-    .load({service: 'mattermost', orgIds: [], teamIds: []})
-  if (mattermostProvider && mattermostProvider.authStrategy === 'sharedSecret') {
-    const {id: providerId, serverBaseUrl, sharedSecret} = mattermostProvider
-    const settings = await dataLoader
-      .get('teamNotificationSettingsByProviderIdAndTeamId')
-      .load({providerId, teamId})
-    return settings
-      .filter(({events, channelId}) => channelId && events.includes(event))
-      .map(({channelId}) =>
-        MattermostNotificationHelper({
-          userId,
-          teamId,
-          serverBaseUrl,
-          sharedSecret,
-          webhookUrl: null,
-          channelId
-        })
-      )
-  }
-  return []
+  const mattermostProvider = await loadMattermostPluginProvider(dataLoader, teamId)
+  if (!mattermostProvider) return []
+  const {id: providerId, serverBaseUrl, sharedSecret} = mattermostProvider
+  const settings = await dataLoader
+    .get('teamNotificationSettingsByProviderIdAndTeamId')
+    .load({providerId, teamId})
+  return settings
+    .filter(
+      ({events, channelId, webhookToken}) =>
+        channelId && events.includes(event) && (sharedSecret || webhookToken)
+    )
+    .map(({channelId, webhookToken}) =>
+      MattermostNotificationHelper({
+        userId,
+        teamId,
+        serverBaseUrl,
+        sharedSecret,
+        webhookToken,
+        webhookUrl: null,
+        channelId
+      })
+    )
 }
 
 const loadWebhookNotifiers = async (ctx: NotifyCtx) => {
@@ -515,6 +518,7 @@ const loadWebhookNotifiers = async (ctx: NotifyCtx) => {
       webhookUrl: provider.webhookUrl,
       serverBaseUrl: null,
       sharedSecret: null,
+      webhookToken: null,
       teamId,
       userId,
       channelId: null
