@@ -1,4 +1,9 @@
-import rootReducer, {loadPluginConfig, type PluginConfig, parabolDisconnected} from '../reducers'
+import rootReducer, {
+  disconnectFromParabol,
+  loadPluginConfig,
+  type PluginConfig,
+  parabolDisconnected
+} from '../reducers'
 
 const oauthConfig = (connected: boolean): PluginConfig => ({
   parabolUrl: 'https://parabol.example.com',
@@ -26,4 +31,23 @@ test('reloading the config while connected keeps the connection count', () => {
 test('a cancelled sign-in keeps the connection count', () => {
   const disconnectedState = rootReducer(undefined, configLoaded(false))
   expect(rootReducer(disconnectedState, configLoaded(false)).connectionCount).toBe(0)
+})
+
+test('disconnecting signs the user out and a later sign-in gets a fresh environment', () => {
+  const connectedState = rootReducer(undefined, configLoaded(true))
+  const disconnectedState = rootReducer(
+    connectedState,
+    disconnectFromParabol.fulfilled(undefined, 'request2', undefined)
+  )
+  expect(disconnectedState.pluginConfig?.connected).toBe(false)
+  expect(rootReducer(disconnectedState, configLoaded(true)).connectionCount).toBe(1)
+})
+
+test('a failed disconnect keeps the user signed in', () => {
+  const connectedState = rootReducer(undefined, configLoaded(true))
+  const failedState = rootReducer(
+    connectedState,
+    disconnectFromParabol.rejected(new Error('offline'), 'request2', undefined)
+  )
+  expect(failedState.pluginConfig?.connected).toBe(true)
 })

@@ -4,6 +4,7 @@ import {useConfig} from '../../hooks/useConfig'
 import {getPluginConfig, isAuthorized} from '../../selectors'
 import LoadingSpinner from '../LoadingSpinner'
 import ConnectToParabol from './ConnectToParabol'
+import DisconnectFromParabol from './DisconnectFromParabol'
 import SidePanel from './SidePanel'
 
 const SidePanelRoot = () => {
@@ -16,7 +17,12 @@ const SidePanelRoot = () => {
   return (
     <div className='flex h-full flex-col items-stretch p-4'>
       {loggedIn ? (
-        <SidePanel />
+        <>
+          <div className='min-h-0 flex-1'>
+            <SidePanel />
+          </div>
+          {authMode === 'oauth' && <DisconnectFromParabol />}
+        </>
       ) : !authMode ? (
         <LoadingSpinner />
       ) : authMode === 'oauth' ? (

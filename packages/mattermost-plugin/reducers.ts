@@ -50,6 +50,17 @@ export const loadPluginConfig = createAsyncThunk(
   }
 )
 
+export const disconnectFromParabol = createAsyncThunk(
+  'disconnectFromParabol',
+  async (_: void, thunkApi) => {
+    const serverUrl = getPluginServerRoute(thunkApi.getState() as GlobalState)
+    const res = await fetch(`${serverUrl}/disconnect`, Client4.getOptions({method: 'POST'}))
+    if (!res.ok) {
+      throw new Error(`Failed to disconnect from Parabol: ${res.statusText}`)
+    }
+  }
+)
+
 const localSlice = createSlice({
   name: 'local',
   initialState: {
@@ -127,6 +138,11 @@ const localSlice = createSlice({
           state.connectionCount += 1
         }
         state.pluginConfig = action.payload
+      })
+      .addCase(disconnectFromParabol.fulfilled, (state) => {
+        if (state.pluginConfig) {
+          state.pluginConfig.connected = false
+        }
       })
       .addCase(loadPluginConfig.rejected, (state) => {
         state.pluginConfig ??= {parabolUrl: '', authMode: 'sharedSecret', connected: false}
