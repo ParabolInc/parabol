@@ -804,6 +804,11 @@ const permissionMap: PermissionMap<Resolvers> = {
     ),
     viewerOrganizationUser: allow
   },
+  OrgIntegrationProviders: {
+    mattermostServerUrl: redactUnless(
+      hasOrgRole<'OrgIntegrationProviders.mattermostServerUrl'>('source.orgId', 'ORG_ADMIN')
+    )
+  },
   PinnedReport: {
     report: rateLimit({perMinute: 120, perHour: 3000})
   },

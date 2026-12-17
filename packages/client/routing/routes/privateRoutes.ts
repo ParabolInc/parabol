@@ -10,6 +10,9 @@ import activityLibraryQuery, {
 import createNewActivityQuery, {
   type CreateNewActivityQuery
 } from '../../__generated__/CreateNewActivityQuery.graphql'
+import mattermostConnectQuery, {
+  type MattermostConnectQuery
+} from '../../__generated__/MattermostConnectQuery.graphql'
 import meetingSeriesAttendRedirectQuery, {
   type MeetingSeriesAttendRedirectQuery
 } from '../../__generated__/MeetingSeriesAttendRedirectQuery.graphql'
@@ -29,6 +32,7 @@ import viewerNotOnTeamQuery, {
   type ViewerNotOnTeamQuery
 } from '../../__generated__/ViewerNotOnTeamQuery.graphql'
 import type Atmosphere from '../../Atmosphere'
+import parseMattermostServerUrl from '../../components/MattermostConnect/parseMattermostServerUrl'
 import parseSupportInboxSearch, {
   SUPPORT_INBOX_PAGE_SIZE
 } from '../../modules/admin/support/parseSupportInboxSearch'
@@ -97,7 +101,7 @@ export const privateLayoutRoute = createRoute({
     )
     if (!authObj && isPublicPage) return
     throw redirect({
-      href: `/?redirectTo=${encodeURIComponent(location.pathname)}`,
+      href: `/?redirectTo=${encodeURIComponent(location.href)}`,
       replace: true,
       // an expired session is already ending with a message of its own
       state: {isSignInRequired: !authObj}
@@ -371,6 +375,26 @@ export const authorizeAppRoute = createRoute({
   component: lazyRouteComponent(
     () =>
       import(/* webpackChunkName: 'OAuthAuthorizeRoute' */ '../../components/OAuthAuthorizeRoute')
+  )
+})
+export const mattermostConnectRoute = createRoute({
+  getParentRoute: () => privateLayoutRoute,
+  path: 'mattermost/connect',
+  loaderDeps: ({search}) => ({search}),
+  loader: async ({context: {queryRefs}, location}) => {
+    const server = new URLSearchParams(location.searchStr).get('server')
+    const queryRef = await queryRefs.load<MattermostConnectQuery>(
+      mattermostConnectQuery,
+      {},
+      {fetchPolicy: 'network-only'}
+    )
+    return {queryRef, serverUrl: parseMattermostServerUrl(server)}
+  },
+  component: lazyRouteComponent(
+    () =>
+      import(
+        /* webpackChunkName: 'MattermostConnectRoute' */ '../../components/MattermostConnect/MattermostConnectRoute'
+      )
   )
 })
 export const signoutRoute = createRoute({

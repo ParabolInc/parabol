@@ -15,6 +15,16 @@ const OrgIntegrationProviders: OrgIntegrationProvidersResolvers = {
       .get('sharedIntegrationProviders')
       .load({service: 'gitlab', orgIds: [orgId], teamIds: []})
     return providers.filter((provider) => provider.scope === 'org')
+  },
+
+  mattermostServerUrl: async ({orgId}, _args, {dataLoader}) => {
+    const providers = await dataLoader
+      .get('sharedIntegrationProviders')
+      .load({service: 'mattermost', orgIds: [orgId], teamIds: []})
+    const pluginProvider = providers.find(
+      (provider) => provider.scope === 'org' && provider.authStrategy === 'sharedSecret'
+    )
+    return pluginProvider?.serverBaseUrl ?? null
   }
 }
 

@@ -33,6 +33,7 @@ import {
   graphqlRoute,
   impersonateRoute,
   invitationRequiredRoute,
+  mattermostConnectRoute,
   meetingIndexRoute,
   meetingPhaseRoute,
   meetingRoute,
@@ -141,6 +142,7 @@ export const routeTree = rootRoute.addChildren([
       adminSupportRoute.addChildren([adminSupportIndexRoute, adminSupportThreadRoute]),
       invitationRequiredRoute,
       authorizeAppRoute,
+      mattermostConnectRoute,
       signoutRoute,
       reviewRequestToJoinOrgRoute,
       dashboardLayoutRoute.addChildren([
