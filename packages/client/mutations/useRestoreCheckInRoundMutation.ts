@@ -26,9 +26,9 @@ graphql`
         ... on CheckInPhase {
           checkInQuestion
           clearedTurnCount
+          checkInKind
           checkInCard {
             id
-            kind
             spectrumPicture
             spectrumEnds {
               label

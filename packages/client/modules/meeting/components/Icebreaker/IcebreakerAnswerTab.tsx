@@ -22,8 +22,8 @@ const IcebreakerAnswerTab = ({meetingRef}: Props) => {
           phaseType
           ... on CheckInPhase {
             checkInQuestion
+            checkInKind
             checkInCard {
-              kind
               spectrumPicture
               spectrumEnds {
                 label
@@ -54,7 +54,7 @@ const IcebreakerAnswerTab = ({meetingRef}: Props) => {
   const {viewerId} = useAtmosphere()
   const [, , closeDrawer] = useRightDrawer(meeting.id, 'answer', false)
   const checkInPhase = meeting.phases.find(({phaseType}) => phaseType === 'checkin')
-  const {checkInQuestion, checkInCard, stages} = checkInPhase ?? {}
+  const {checkInQuestion, checkInKind, checkInCard, stages} = checkInPhase ?? {}
   if (!stages || checkInQuestion === undefined) return null
   const turns = toCheckInTurns(stages)
   const viewerIdx = turns.findIndex(({userId}) => userId === viewerId)
@@ -66,7 +66,7 @@ const IcebreakerAnswerTab = ({meetingRef}: Props) => {
       {viewerTurn ? (
         <IcebreakerReadyBody
           meetingId={meeting.id}
-          kind={checkInCard?.kind ?? 'question'}
+          kind={checkInKind ?? 'question'}
           questionText={questionText}
           spectrumPicture={checkInCard?.spectrumPicture ?? null}
           spectrumEnds={checkInCard?.spectrumEnds ?? null}

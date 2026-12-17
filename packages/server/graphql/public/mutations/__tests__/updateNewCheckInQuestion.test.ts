@@ -1,13 +1,22 @@
 import type {GraphQLResolveInfo} from 'graphql'
 import type {CheckInPhase, CheckInStage} from '../../../../postgres/types/NewMeetingPhase'
 import {CHECK_IN_DECK} from '../../../../utils/checkInDeck'
-import {getCheckInCard, toStoredCheckInQuestion} from '../../../../utils/dealCheckInCard'
+import {
+  getCheckInCard,
+  getQuestionText,
+  toStoredCheckInQuestion
+} from '../../../../utils/dealCheckInCard'
 import type {GQLContext} from '../../../graphql'
+import {generateCheckInQuestionForTeam} from '../../../mutations/helpers/generateCheckInQuestionForTeam'
+import CheckInPhaseResolvers from '../../types/CheckInPhase'
 import restoreCheckInRound from '../restoreCheckInRound'
 import updateNewCheckInQuestion from '../updateNewCheckInQuestion'
 
 const mockMeetingUpdates: Record<string, unknown>[] = []
 jest.mock('../../../../utils/publish', () => ({__esModule: true, default: jest.fn()}))
+jest.mock('../../../mutations/helpers/generateCheckInQuestionForTeam', () => ({
+  generateCheckInQuestionForTeam: jest.fn()
+}))
 jest.mock('../../../../postgres/getKysely', () => ({
   __esModule: true,
   default: () => ({
@@ -269,5 +278,94 @@ describe('restarting the round and bringing it back', () => {
 
   it('has nothing to bring back when the round never restarted', async () => {
     await expect(restore(buildPhase())).rejects.toThrow('no restart to undo')
+  })
+})
+
+describe('AI writing the question', () => {
+  const mockGenerate = jest.mocked(generateCheckInQuestionForTeam)
+  const aiPicture = 'Show us your desk at its messiest.'
+  const resolveKind = CheckInPhaseResolvers.checkInKind
+  if (typeof resolveKind !== 'function') throw new Error('checkInKind must be a function')
+  const kindOf = (phase: CheckInPhase) =>
+    resolveKind({...phase, meetingId: 'meeting1', teamId: 'team1'}, {}, buildContext(phase), info)
+  const generate = (phase: CheckInPhase, kind?: 'question' | 'picture' | 'spectrum') =>
+    resolveUpdate(
+      {},
+      {meetingId: 'meeting1', checkInQuestion: '', generate: true, kind},
+      buildContext(phase),
+      info
+    )
+  const deal = (phase: CheckInPhase, kind: 'question' | 'picture', restartRound = false) =>
+    resolveUpdate(
+      {},
+      {meetingId: 'meeting1', checkInQuestion: '', kind, restartRound},
+      buildContext(phase, [], phase.stages.at(-1)!.id),
+      info
+    )
+
+  beforeEach(() => {
+    process.env.GIF_SECRET = 'gif-secret'
+    mockGenerate.mockReset()
+    mockGenerate.mockResolvedValue(aiPicture)
+  })
+  afterAll(() => {
+    delete process.env.GIF_SECRET
+  })
+
+  it('writes a picture question, which stays a picture without a card to say so', async () => {
+    const phase = buildPhase({checkInCardId: 'p03'})
+    await generate(phase, 'picture')
+    expect(mockGenerate).toHaveBeenCalledWith('team1', phase, expect.anything(), 'picture')
+    expect(getQuestionText(phase.checkInQuestion)).toBe(aiPicture)
+    expect(phase.checkInCardId).toBeNull()
+    expect(phase.isAIWrittenQuestion).toBe(true)
+    expect(kindOf(phase)).toBe('picture')
+  })
+
+  it('writes a plain question when no kind is asked for', async () => {
+    mockGenerate.mockResolvedValue('What small thing made your week?')
+    const phase = buildPhase()
+    await generate(phase)
+    expect(mockGenerate).toHaveBeenCalledWith('team1', phase, expect.anything(), 'question')
+    expect(kindOf(phase)).toBe('question')
+  })
+
+  it('refuses to write a spectrum, which needs its drawing', async () => {
+    await expect(generate(buildPhase(), 'spectrum')).rejects.toMatchObject({
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
+    expect(mockGenerate).not.toHaveBeenCalled()
+  })
+
+  it('lets a dealt card or a typed question say its own kind again', async () => {
+    const phase = buildPhase()
+    await generate(phase, 'picture')
+    await deal(phase, 'question')
+    expect(phase.checkInKind).toBeUndefined()
+    expect(kindOf(phase)).toBe('question')
+    await generate(phase, 'picture')
+    await update(toStoredCheckInQuestion('What did you have for breakfast?'), phase)
+    expect(kindOf(phase)).toBe('question')
+  })
+
+  it('brings a picture question AI wrote back as a picture, and one from before the field by its card', async () => {
+    const phase = buildPhase({
+      checkInCardId: 'p03',
+      stages: [buildStage('stage1', true), buildStage('stage2')]
+    })
+    await generate(phase, 'picture')
+    await deal(phase, 'question', true)
+    expect(kindOf(phase)).toBe('question')
+    await resolveRestore({}, {meetingId: 'meeting1'}, buildContext(phase), info)
+    expect(phase.checkInCardId).toBeNull()
+    expect(kindOf(phase)).toBe('picture')
+    const pictureCardPhase = buildPhase({
+      checkInCardId: 'p03',
+      stages: [buildStage('stage1', true), buildStage('stage2')]
+    })
+    await deal(pictureCardPhase, 'question', true)
+    delete pictureCardPhase.replacedRound!.checkInKind
+    await resolveRestore({}, {meetingId: 'meeting1'}, buildContext(pictureCardPhase), info)
+    expect(kindOf(pictureCardPhase)).toBe('picture')
   })
 })

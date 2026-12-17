@@ -10,7 +10,10 @@ export interface CheckInPhaseSource extends CheckInPhaseDB {
 const CheckInPhase: CheckInPhaseResolvers = {
   __isTypeOf: ({phaseType}) => phaseType === 'checkin',
   clearedTurnCount: ({replacedRound}) => replacedRound?.completedStageIds.length ?? 0,
-  checkInCard: ({checkInCardId}) => (checkInCardId ? (getCheckInCard(checkInCardId) ?? null) : null)
+  checkInCard: ({checkInCardId}) =>
+    checkInCardId ? (getCheckInCard(checkInCardId) ?? null) : null,
+  checkInKind: ({checkInCardId, checkInKind}) =>
+    (checkInCardId ? getCheckInCard(checkInCardId)?.kind : undefined) ?? checkInKind ?? 'question'
 }
 
 export default CheckInPhase

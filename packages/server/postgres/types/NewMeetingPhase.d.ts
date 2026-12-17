@@ -1,3 +1,5 @@
+import type {CheckInCardKind} from '../../utils/checkInDeck'
+
 export interface GenericMeetingStage {
   id: string
   isAsync?: boolean | null
@@ -148,6 +150,8 @@ export interface CheckInPhase extends GenericMeetingPhase {
   checkInRoundId?: string
   /** The current question came from Generate new question rather than the deck or the facilitator */
   isAIWrittenQuestion?: boolean
+  /** The kind of question AI wrote, since it has no card to say so */
+  checkInKind?: CheckInCardKind
   /** What the last restart replaced, so the facilitator can bring it back */
   replacedRound?: ReplacedCheckInRound | null
 }
@@ -160,6 +164,7 @@ export interface ReplacedCheckInRound {
   checkInRoundId?: string
   facilitatorStageId?: string
   isAIWrittenQuestion?: boolean
+  checkInKind?: CheckInCardKind
 }
 
 export interface DiscussPhase extends GenericMeetingPhase {

@@ -55,9 +55,9 @@ const Icebreaker = ({meetingRef}: Props) => {
           ... on CheckInPhase {
             checkInQuestion
             clearedTurnCount
+            checkInKind
             checkInCard {
               id
-              kind
               spectrumPicture
               spectrumEnds {
                 label
@@ -106,8 +106,9 @@ const Icebreaker = ({meetingRef}: Props) => {
   const stages = checkInPhase?.stages
   const speakerIdx = stages?.findIndex(({id}) => id === localStage.id) ?? -1
   const speakerStage = stages?.[speakerIdx]
-  const {checkInQuestion, checkInGreeting, clearedTurnCount, checkInCard} = checkInPhase ?? {}
-  const kind = checkInCard?.kind ?? 'question'
+  const {checkInQuestion, checkInGreeting, clearedTurnCount, checkInKind, checkInCard} =
+    checkInPhase ?? {}
+  const kind = checkInKind ?? 'question'
   const viewerResponse = stages?.find(({teamMember}) => teamMember.user.id === viewerId)?.response
   const hasViewerTurn = !!stages?.some(({teamMember}) => teamMember.user.id === viewerId)
   // a picture is only picked in Your answer, so each new one opens it at any width;

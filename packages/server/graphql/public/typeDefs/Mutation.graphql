@@ -1208,12 +1208,12 @@ type Mutation {
     restartRound: Boolean
 
     """
-    The kind of card to deal when checkInQuestion is empty. Without it, a question card is dealt
+    The kind of card to deal when checkInQuestion is empty, or with generate, the kind of question AI writes: question or picture. Without it, a question card is dealt, or AI writes a plain question
     """
     kind: CheckInCardKind
 
     """
-    Write a new plain question with AI instead of dealing a card. A Starter team with none of its AI meetings left gets UPGRADE_REQUIRED
+    Write a new question with AI instead of dealing a card, of the kind that kind names. A Starter team with none of its AI meetings left gets UPGRADE_REQUIRED
     """
     generate: Boolean
   ): UpdateNewCheckInQuestionPayload! @scope(name: MEETINGS_WRITE)

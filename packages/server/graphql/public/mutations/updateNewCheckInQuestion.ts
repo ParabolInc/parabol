@@ -27,11 +27,20 @@ const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = 
   const pg = getKysely()
   const operationId = dataLoader.share()
   const subOptions = {mutatorId, operationId}
-  if (generate && (checkInQuestion || kind)) {
-    throw new GraphQLError('Generate a question, type one or deal a card, but only one', {
+  if (generate && checkInQuestion) {
+    throw new GraphQLError('Generate a question or type one, but not both', {
       extensions: {code: 'BAD_USER_INPUT'}
     })
   }
+  if (generate && kind === 'spectrum') {
+    throw new GraphQLError(
+      'AI writes plain and picture questions, but a spectrum needs its drawing',
+      {
+        extensions: {code: 'BAD_USER_INPUT'}
+      }
+    )
+  }
+  const aiKind = kind === 'picture' ? 'picture' : 'question'
   if (kind === 'picture' && !isGifSearchAvailable()) {
     throw new GraphQLError('This server has no GIF search, so it can’t deal picture cards', {
       extensions: {code: 'NOT_IMPLEMENTED'}
@@ -57,7 +66,7 @@ const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = 
   const {teamId} = meetingBeforeWriting
   // AI writes before anything changes, so a failed attempt leaves the Icebreaker as it was
   const generatedQuestion = generate
-    ? await generateCheckInQuestionForTeam(teamId, checkInPhaseBeforeWriting, dataLoader)
+    ? await generateCheckInQuestionForTeam(teamId, checkInPhaseBeforeWriting, dataLoader, aiKind)
     : null
   const dealtCard =
     checkInQuestion || generatedQuestion
@@ -90,7 +99,8 @@ const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = 
       completedStageIds: stages.filter(({isComplete}) => isComplete).map(({id}) => id),
       checkInRoundId: getCheckInRoundId(checkInPhase),
       facilitatorStageId,
-      isAIWrittenQuestion: checkInPhase.isAIWrittenQuestion
+      isAIWrittenQuestion: checkInPhase.isAIWrittenQuestion,
+      checkInKind: checkInPhase.checkInKind
     }
     stages.forEach((stage) => {
       stage.isComplete = false
@@ -122,6 +132,8 @@ const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = 
     // an edit of an AI-written question still asks what AI wrote, so it still counts on Starter
     checkInPhase.isAIWrittenQuestion =
       !!generatedQuestion || (!!checkInQuestion && !!checkInPhase.isAIWrittenQuestion)
+    // a card says what kind of question it is, so only a question AI wrote keeps a kind of its own
+    checkInPhase.checkInKind = generatedQuestion ? aiKind : undefined
   }
   await pg
     .updateTable('NewMeeting')

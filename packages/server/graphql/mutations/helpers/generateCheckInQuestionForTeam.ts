@@ -1,5 +1,6 @@
 import {GraphQLError} from 'graphql'
 import type {CheckInPhase} from '../../../postgres/types/NewMeetingPhase'
+import type {CheckInCardKind} from '../../../utils/checkInDeck'
 import {
   getAnsweredCheckInQuestions,
   getCheckInCard,
@@ -15,7 +16,8 @@ const MAX_ASKED_QUESTIONS = 40
 export const generateCheckInQuestionForTeam = async (
   teamId: string,
   checkInPhase: CheckInPhase,
-  dataLoader: DataLoaderWorker
+  dataLoader: DataLoaderWorker,
+  kind: Exclude<CheckInCardKind, 'spectrum'>
 ) => {
   if (!process.env.OPEN_AI_API_KEY) {
     throw new GraphQLError('This server has no AI, so it can’t write a question', {
@@ -40,11 +42,14 @@ export const generateCheckInQuestionForTeam = async (
   const skippedQuestions = (checkInPhase.skippedCheckInCardIds ?? []).flatMap(
     (cardId) => getCheckInCard(cardId)?.text ?? []
   )
-  const question = await new OpenAIServerManager().generateCheckInQuestion([
-    getQuestionText(checkInPhase.checkInQuestion),
-    ...skippedQuestions,
-    ...answeredQuestions.slice(0, MAX_ASKED_QUESTIONS)
-  ])
+  const question = await new OpenAIServerManager().generateCheckInQuestion(
+    [
+      getQuestionText(checkInPhase.checkInQuestion),
+      ...skippedQuestions,
+      ...answeredQuestions.slice(0, MAX_ASKED_QUESTIONS)
+    ],
+    kind
+  )
   if (!question) {
     throw new GraphQLError('AI couldn’t write a question just now. Try again, or deal one', {
       extensions: {code: 'SERVICE_UNAVAILABLE'}

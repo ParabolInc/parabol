@@ -43,7 +43,12 @@ type CheckInPhase implements NewMeetingPhase {
   clearedTurnCount: Int!
 
   """
-  The deck card the question came from. null when the facilitator typed the question, or the meeting began before the deck
+  The deck card the question came from. null when the facilitator typed the question, AI wrote it, or the meeting began before the deck
   """
   checkInCard: CheckInCard
+
+  """
+  The kind of question the Icebreaker asks: its card's kind, the kind AI wrote, or question when the facilitator typed it
+  """
+  checkInKind: CheckInCardKind!
 }

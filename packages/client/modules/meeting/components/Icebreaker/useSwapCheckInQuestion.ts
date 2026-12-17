@@ -6,30 +6,36 @@ import plural from '../../../../utils/plural'
 import getMutationError from '../../../../utils/relay/getMutationError'
 import type {CheckInCardKind} from './checkInCardKinds'
 
-export type CheckInSwapChoice = CheckInCardKind | 'generate'
+export interface CheckInSwap {
+  kind: CheckInCardKind
+  /** AI writes the new question instead of the deck dealing one */
+  isWrittenByAI?: boolean
+}
 
 const useSwapCheckInQuestion = (meetingId: string) => {
   const atmosphere = useAtmosphere()
   const [updateQuestion] = useUpdateNewCheckInQuestionMutation()
   const [restoreRound] = useRestoreCheckInRoundMutation()
-  const [pendingChoice, setPendingChoice] = useState<CheckInSwapChoice | null>(null)
+  const [pendingSwap, setPendingSwap] = useState<CheckInSwap | null>(null)
 
   // answers to the old question get cleared with it, so the round starts over from the first turn
-  const swapQuestion = (choice: CheckInSwapChoice, answerCount: number) => {
+  const swapQuestion = (swap: CheckInSwap, answerCount: number) => {
+    const {kind, isWrittenByAI} = swap
     const restartRound = answerCount > 0
-    setPendingChoice(choice)
+    setPendingSwap(swap)
     updateQuestion({
       variables: {
         meetingId,
         checkInQuestion: '',
         restartRound,
-        ...(choice === 'generate' ? {generate: true} : {kind: choice})
+        kind,
+        ...(isWrittenByAI && {generate: true})
       },
       onError: (error) => {
-        setPendingChoice(null)
-        // a Starter team out of AI meetings, or one whose count was stale, still gets the deck's next question
-        if (choice === 'generate' && getMutationError(error).code === 'UPGRADE_REQUIRED') {
-          swapQuestion('question', answerCount)
+        setPendingSwap(null)
+        // a Starter team out of AI meetings, or one whose count was stale, still gets the deck's next one of the same kind
+        if (isWrittenByAI && getMutationError(error).code === 'UPGRADE_REQUIRED') {
+          swapQuestion({kind}, answerCount)
           return
         }
         atmosphere.eventEmitter.emit('addSnackbar', {
@@ -39,7 +45,7 @@ const useSwapCheckInQuestion = (meetingId: string) => {
         })
       },
       onCompleted: (_res, errors) => {
-        setPendingChoice(null)
+        setPendingSwap(null)
         if (errors || !restartRound) return
         atmosphere.eventEmitter.emit('addSnackbar', {
           key: 'checkInRoundRestarted',
@@ -51,7 +57,7 @@ const useSwapCheckInQuestion = (meetingId: string) => {
     })
   }
 
-  return [swapQuestion, pendingChoice] as const
+  return [swapQuestion, pendingSwap] as const
 }
 
 export default useSwapCheckInQuestion

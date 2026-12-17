@@ -3,6 +3,7 @@ import OpenAI from 'openai'
 import type {ModifyType} from '../graphql/public/resolverTypes'
 import type {RetroReflection} from '../postgres/types'
 import {AI_MODEL} from './aiModel'
+import type {CheckInCardKind} from './checkInDeck'
 import groupReflections from './groupReflections/groupReflectionsStructured'
 import type {GroupReflectionsInput, GroupReflectionsOptions} from './groupReflections/types'
 import logError from './logError'
@@ -28,6 +29,21 @@ export interface TeamHealthCategorySummaryInput {
 const UNCORROBORATED_SENTIMENT_LIMIT = 0.75
 
 const MAX_TOPIC_CHARS = 2000
+
+const CHECK_IN_QUESTION_FORMS = {
+  question: {
+    noun: 'question',
+    answer: 'Everyone answers the same question out loud, one at a time, in under a minute.',
+    shape: '- Make it a plain question: no multiple choice, no lists, no scales.'
+  },
+  picture: {
+    noun: 'prompt',
+    answer:
+      'Everyone answers the same prompt by picking a GIF that shows their answer, then says a few words about it, one at a time.',
+    shape:
+      '- Ask for something a GIF can show, like a feeling, a moment, a scene or a reaction, not a fact, a name or a number. Leave GIFs unsaid, since people pick one right under it. Write it the way these are written: "Show us the last thing that made you laugh out loud." "Show us your week as a scene from a film." "Show us the energy you’re bringing today."'
+  }
+} as const
 
 const CHECK_IN_QUESTION_TOPICS = [
   'food or cooking',
@@ -280,19 +296,23 @@ Respond in GitHub-flavored markdown. The first line MUST be exactly "**Estimate:
     }
   }
 
-  async generateCheckInQuestion(questionsAlreadyAsked: string[]) {
+  async generateCheckInQuestion(
+    questionsAlreadyAsked: string[],
+    kind: Exclude<CheckInCardKind, 'spectrum'>
+  ) {
     if (!this.openAIApi) return null
     const maxQuestionLength = 140
     const askedList = questionsAlreadyAsked.map((question) => `- ${question}`).join('\n')
     // the model settles on the same question for the same prompt, so a topic picked at random keeps each one fresh
     const topic =
       CHECK_IN_QUESTION_TOPICS[Math.floor(Math.random() * CHECK_IN_QUESTION_TOPICS.length)]
-    const prompt = `Write one icebreaker question that opens a work team's meeting. Everyone answers the same question out loud, one at a time, in under a minute.
+    const {noun, answer, shape} = CHECK_IN_QUESTION_FORMS[kind]
+    const prompt = `Write one icebreaker ${noun} that opens a work team's meeting. ${answer}
 - Ask about ${topic}.
 - Ask something personal but comfortable, that helps teammates get to know each other. Nothing about politics, religion, money, health or appearance.
 - Use plain, warm words that read well for people whose first language isn't English.
-- Make it a plain question: no multiple choice, no lists, no scales.
-- Keep it under ${maxQuestionLength} characters, and reply with the question alone.
+${shape}
+- Keep it under ${maxQuestionLength} characters, and reply with the ${noun} alone.
 - Don't ask anything close to these, which the team has answered already:
 ${askedList}`
     try {
