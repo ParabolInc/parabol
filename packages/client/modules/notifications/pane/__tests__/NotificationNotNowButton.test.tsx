@@ -44,15 +44,15 @@ afterEach(async () => {
   container.remove()
 })
 
-const renderNotNow = async (isWide: boolean, pagePath = '/notifications') => {
+const renderNotNow = async (isWide: boolean, pagePath = '/inbox') => {
   mockBreakpoint.isWide = isWide
   const router = createTestRouter({
-    routes: {'/notifications': null, '/notifications/history': null},
+    routes: {'/inbox': null, '/inbox/history': null},
     rootComponent: () => (
       <>
         <a
           id={getNotificationRowElementId('notification1')}
-          href='/notifications?notification=notification1'
+          href='/inbox?notification=notification1'
         >
           Accept invitation
         </a>
@@ -103,7 +103,7 @@ test('replaces the entry on a wide screen and pushes on a phone', async () => {
   const wideRouter = await renderNotNow(true)
   await pressNotNow()
   expect(wideRouter.history.length).toBe(1)
-  expect(wideRouter.state.location.href).toBe('/notifications?q=acme')
+  expect(wideRouter.state.location.href).toBe('/inbox?q=acme')
   await act(async () => root.unmount())
   root = createRoot(container)
 
@@ -111,7 +111,7 @@ test('replaces the entry on a wide screen and pushes on a phone', async () => {
   expect(phoneRouter.history.length).toBe(1)
   await pressNotNow()
   expect(phoneRouter.history.length).toBe(2)
-  expect(phoneRouter.state.location.href).toBe('/notifications?q=acme')
+  expect(phoneRouter.state.location.href).toBe('/inbox?q=acme')
 })
 
 test('tells nobody', async () => {
@@ -126,10 +126,10 @@ test('tells nobody', async () => {
 })
 
 test('on History it closes the pane and stays on History', async () => {
-  const router = await renderNotNow(true, '/notifications/history')
+  const router = await renderNotNow(true, '/inbox/history')
 
   await pressNotNow()
 
-  expect(router.state.location.href).toBe('/notifications/history?q=acme')
+  expect(router.state.location.href).toBe('/inbox/history?q=acme')
   expect(router.history.length).toBe(1)
 })

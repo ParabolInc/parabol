@@ -186,8 +186,8 @@ afterEach(async () => {
 const renderPane = async (timelineEvent: object | null) => {
   mockPane.data = {viewer: {timelineEvent}}
   const router = createTestRouter({
-    routes: {'/notifications/history': <PastMeetingPaneAtKey />},
-    initialEntry: '/notifications/history'
+    routes: {'/inbox/history': <PastMeetingPaneAtKey />},
+    initialEntry: '/inbox/history'
   })
   await act(async () => {
     root.render(<RouterProvider router={router} />)

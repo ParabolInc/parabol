@@ -63,7 +63,7 @@ const HistoryPage = ({queryRef, viewerRef, loadedScope}: Props) => {
   useDocumentTitle('History | Parabol', 'History')
   return (
     <div className='flex h-full min-h-0'>
-      <h1 className='sr-only'>Notifications</h1>
+      <h1 className='sr-only'>Inbox</h1>
       <HistoryColumn
         historyRows={historyRows}
         historyFilters={historyFilters}
@@ -77,7 +77,7 @@ const HistoryPage = ({queryRef, viewerRef, loadedScope}: Props) => {
         paneRef={paneRef}
         selectedId={selectedItem?.id ?? null}
         isOpen={!!selectedItem}
-        backLink={<NotificationsBackLink to='/notifications/history' label='History' />}
+        backLink={<NotificationsBackLink to='/inbox/history' label='History' />}
         hint={
           selectedItem?.kind !== 'supportThread' && <NotificationsHotkeyHint listName='History' />
         }

@@ -1,4 +1,5 @@
 import type {SupportStartOrg} from '../../hooks/useSupportStartOrgs'
+import type {CommentAttachmentsConfig} from '../../tiptap/extensions/attachments/getCommentAttachmentExtensions'
 import type {NotificationBurst} from './groupNotificationBursts'
 import NotificationDetailPaneRoot from './pane/NotificationDetailPaneRoot'
 import NotificationPaneNotFound from './pane/NotificationPaneNotFound'
@@ -13,9 +14,13 @@ interface Props {
   selectedBurst: NotificationBurst | null
   leftTeamNotificationIds: ReadonlySet<string>
   startOrgs: SupportStartOrg[]
+  viewerId: string
+  highestTier: CommentAttachmentsConfig['highestTier']
 }
 
-const InboxDetailPane = ({selection, selectedBurst, leftTeamNotificationIds, startOrgs}: Props) => {
+const InboxDetailPane = (props: Props) => {
+  const {selection, selectedBurst, leftTeamNotificationIds, startOrgs, viewerId, highestTier} =
+    props
   const {notificationId, whatsNewEntryId, supportThreadId} = selection
   if (notificationId) {
     if (leftTeamNotificationIds.has(notificationId)) {
@@ -34,7 +39,12 @@ const InboxDetailPane = ({selection, selectedBurst, leftTeamNotificationIds, sta
   }
   if (supportThreadId === NEW_SUPPORT_THREAD_ID) {
     return startOrgs.length > 0 ? (
-      <SupportNewThreadPane key={supportThreadId} startOrgs={startOrgs} />
+      <SupportNewThreadPane
+        key={supportThreadId}
+        startOrgs={startOrgs}
+        viewerId={viewerId}
+        highestTier={highestTier}
+      />
     ) : (
       <NotificationPaneNotFound key={supportThreadId} message='That conversation was not found.' />
     )

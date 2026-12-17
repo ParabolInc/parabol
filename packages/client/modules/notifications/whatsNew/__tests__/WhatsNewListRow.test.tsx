@@ -71,7 +71,7 @@ const renderRow = async ({
       list={list}
     />
   )
-  const pagePath = list === 'history' ? '/notifications/history' : '/notifications'
+  const pagePath = list === 'history' ? '/inbox/history' : '/inbox'
   const router = createTestRouter({
     routes: {[pagePath]: rowElement},
     initialEntry: `${pagePath}${initialSearch}`
@@ -131,18 +131,18 @@ test('links with whatsNew to its own list and clears the other selections', asyn
     row.click()
     await sleep(10)
   })
-  expect(router.state.location.pathname).toBe('/notifications')
+  expect(router.state.location.pathname).toBe('/inbox')
   expect(router.state.location.search).toEqual({whatsNew: whatsNewEntryId})
 })
 
 test('a History row links to its selection in History', async () => {
   const {router, row} = await renderRow({list: 'history', initialSearch: '?meeting=m1'})
-  expect(row.getAttribute('href')).toContain('/notifications/history?')
+  expect(row.getAttribute('href')).toContain('/inbox/history?')
   await act(async () => {
     row.click()
     await sleep(10)
   })
-  expect(router.state.location.pathname).toBe('/notifications/history')
+  expect(router.state.location.pathname).toBe('/inbox/history')
   expect(router.state.location.search).toEqual({whatsNew: whatsNewEntryId})
 })
 

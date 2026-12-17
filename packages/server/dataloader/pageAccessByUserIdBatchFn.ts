@@ -1,12 +1,14 @@
 import {PAGE_ROLES} from '../graphql/public/rules/hasPageAccess'
 import {matchesAnyKey} from '../postgres/matchesAnyKey'
 import {selectPageAccess} from '../postgres/select'
+import type {Pageroleenum} from '../postgres/types/pg'
 
-export const pageAccessByUserIdBatchFn = async (
-  keys: readonly {pageId: number; userId: string}[]
-) => {
-  const pageIds = keys.map((k) => k.pageId)
-  const res = await selectPageAccess()
+type PageUserKey = {pageId: number; userId: string}
+
+// The role each user was granted on each page, and the page's public link role, read in one statement
+export const selectPageRoles = async (keys: readonly PageUserKey[]) => {
+  const pageIds = keys.map(({pageId}) => pageId)
+  const rows = await selectPageAccess()
     .where((eb) => matchesAnyKey(eb, keys, {pageId: 'int4', userId: 'varchar'}))
     .unionAll((eb) =>
       eb.parens(
@@ -18,15 +20,18 @@ export const pageAccessByUserIdBatchFn = async (
       )
     )
     .execute()
-  const publicRules = res.filter(({userId}) => userId === '*')
-  return keys.map((key) => {
-    const rule = res.find(({pageId, userId}) => pageId === key.pageId && userId === key.userId)
-    const userRole = rule?.role ?? null
-    if (userRole === 'owner') return userRole
-    const publicRule = publicRules.find((rule) => rule.pageId === key.pageId)
-    if (!publicRule) return userRole
-    const publicRole = publicRule.role
-    if (!userRole) return publicRole
-    return PAGE_ROLES.indexOf(userRole) < PAGE_ROLES.indexOf(publicRole) ? userRole : publicRole
-  })
+  return keys.map(({pageId, userId}) => ({
+    grantedRole: rows.find((row) => row.pageId === pageId && row.userId === userId)?.role ?? null,
+    publicRole: rows.find((row) => row.pageId === pageId && row.userId === '*')?.role ?? null
+  }))
 }
+
+export const higherPageRole = (role: Pageroleenum | null, otherRole: Pageroleenum | null) => {
+  if (!role || !otherRole) return role ?? otherRole
+  return PAGE_ROLES.indexOf(role) < PAGE_ROLES.indexOf(otherRole) ? role : otherRole
+}
+
+export const pageAccessByUserIdBatchFn = async (keys: readonly PageUserKey[]) =>
+  (await selectPageRoles(keys)).map(({grantedRole, publicRole}) =>
+    higherPageRole(grantedRole, publicRole)
+  )

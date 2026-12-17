@@ -59,7 +59,7 @@ type TeamMember {
     """
     the number of repo integrations to return
     """
-    first: Int!
+    first: PositiveInt!
     after: DateTime
   ): RepoIntegrationQueryPayload!
 
@@ -70,7 +70,7 @@ type TeamMember {
     """
     the number of repo integrations to return
     """
-    first: Int!
+    first: PositiveInt!
     after: DateTime
   ): RepoIntegrationQueryPayload!
 
@@ -78,7 +78,7 @@ type TeamMember {
   Tasks owned by the team member
   """
   tasks(
-    first: Int
+    first: PositiveInt
 
     """
     the datetime cursor

@@ -178,7 +178,7 @@ export const websocketMessagesDropped = new Counter({
 
 export const unexpectedGraphQLErrors = new Counter({
   name: 'parabol_graphql_unexpected_errors_total',
-  help: 'Queries and mutations that returned an error the server did not mean to, by operation type',
+  help: 'Queries and mutations that returned an error the server did not mean to, at most one every 20 minutes per client IP and per user, by operation type',
   labelNames: ['operation_type'] as const,
   registers: [register]
 })

@@ -1,6 +1,6 @@
 const notificationsPagePathByList = {
-  inbox: '/notifications',
-  history: '/notifications/history'
+  inbox: '/inbox',
+  history: '/inbox/history'
 } as const
 
 export default notificationsPagePathByList

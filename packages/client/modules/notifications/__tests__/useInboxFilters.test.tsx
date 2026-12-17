@@ -38,7 +38,7 @@ afterEach(async () => {
 
 const renderProbe = async (initialEntry: string) => {
   const router = createTestRouter({
-    routes: {'/notifications': <InboxFiltersProbe />},
+    routes: {'/inbox': <InboxFiltersProbe />},
     initialEntry
   })
   await act(async () => {
@@ -57,7 +57,7 @@ const settle = (change: () => void) =>
 const everyScope = {kind: 'all'}
 
 test('refining replaces the entry, keeps the selection and other params, and carries the arrival key', async () => {
-  const {router} = await renderProbe('/notifications?notification=n1&other=x')
+  const {router} = await renderProbe('/inbox?notification=n1&other=x')
   const firstEntryKey = router.state.location.state.__TSR_key
   expect(firstEntryKey).toEqual(expect.any(String))
   expect(inboxFilters.rawFilters).toEqual({query: '', scope: everyScope})
@@ -73,9 +73,7 @@ test('refining replaces the entry, keeps the selection and other params, and car
 })
 
 test('picking a scope writes its kind and id, drops every other kind’s id, and reads them back', async () => {
-  const {router} = await renderProbe(
-    '/notifications?notification=n1&about=page&pageId=page%3A1&orgId=o1'
-  )
+  const {router} = await renderProbe('/inbox?notification=n1&about=page&pageId=page%3A1&orgId=o1')
   expect(inboxFilters.rawFilters.scope).toEqual({kind: 'page', id: 'page:1'})
   await settle(() => inboxFilters.refineInbox({scope: {kind: 'team', id: 't1'}}))
   expect(router.state.location.search).toEqual({
@@ -89,14 +87,14 @@ test('picking a scope writes its kind and id, drops every other kind’s id, and
 })
 
 test('picking a scope keeps the search', async () => {
-  const {router} = await renderProbe('/notifications?q=maya&about=team&teamId=t1')
+  const {router} = await renderProbe('/inbox?q=maya&about=team&teamId=t1')
   await settle(() => inboxFilters.refineInbox({scope: {kind: 'page', id: null}}))
   expect(router.state.location.search).toEqual({q: 'maya', about: 'page'})
   expect(inboxFilters.rawFilters).toEqual({query: 'maya', scope: {kind: 'page', id: null}})
 })
 
 test('typing a search keeps the picked scope', async () => {
-  const {router} = await renderProbe('/notifications?about=team&teamId=t1')
+  const {router} = await renderProbe('/inbox?about=team&teamId=t1')
   await settle(() => inboxFilters.refineInbox({q: 'x'}))
   expect(router.state.location.search).toEqual({about: 'team', teamId: 't1', q: 'x'})
   expect(inboxFilters.rawFilters).toEqual({query: 'x', scope: {kind: 'team', id: 't1'}})
@@ -104,7 +102,7 @@ test('typing a search keeps the picked scope', async () => {
 
 test('clearing drops search and scope and keeps the selection', async () => {
   const {router} = await renderProbe(
-    '/notifications?notification=n1&q=ana&about=team&teamId=t1&orgId=o1&pageId=page%3A1'
+    '/inbox?notification=n1&q=ana&about=team&teamId=t1&orgId=o1&pageId=page%3A1'
   )
   expect(inboxFilters.rawFilters).toEqual({query: 'ana', scope: {kind: 'team', id: 't1'}})
   await settle(() => inboxFilters.clearInboxFilters())
@@ -115,7 +113,7 @@ test('clearing drops search and scope and keeps the selection', async () => {
 })
 
 test('only the search and the scope reach the URL, whatever else the changes carry', async () => {
-  const {router} = await renderProbe('/notifications?notification=n1')
+  const {router} = await renderProbe('/inbox?notification=n1')
   const changesWithStrayKeys = {
     q: 'ana',
     scope: {kind: 'team', id: 't1'} as const,

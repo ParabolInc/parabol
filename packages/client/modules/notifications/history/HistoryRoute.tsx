@@ -5,7 +5,7 @@ import type {HistoryRouteQuery} from '../../../__generated__/HistoryRouteQuery.g
 import useQueryRefLease from '../../../routing/useQueryRefLease'
 import HistoryPage from './HistoryPage'
 
-const routeApi = getRouteApi('/tipTapLayout/privateLayout/dashboardLayout/notifications/history')
+const routeApi = getRouteApi('/tipTapLayout/privateLayout/dashboardLayout/inbox/history')
 
 const HistoryRoute = () => {
   const {queryRef} = routeApi.useLoaderData()
@@ -14,9 +14,11 @@ const HistoryRoute = () => {
   const query = usePreloadedQuery<HistoryRouteQuery>(
     graphql`
       query HistoryRouteQuery(
-        $first: Int!
+        $first: PositiveInt!
         $after: String
         $scope: NotificationScopeInput
+        $meetingTypes: [MeetingTypeEnum!]
+        $includeNotifications: Boolean
         $pageSearch: String
       ) {
         ...useHistoryRows_query

@@ -47,7 +47,7 @@ type Query {
     """
     The first n records to return
     """
-    first: Int!
+    first: PositiveInt!
     """
     The pagination cursor, if any
     """

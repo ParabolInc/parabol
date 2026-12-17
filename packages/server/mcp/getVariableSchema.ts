@@ -68,6 +68,8 @@ const getVariableSchema = (
         throw new Error(`${fileName}: a File variable has no JSON Schema form`)
       case 'Int':
         return {type: 'integer'}
+      case 'PositiveInt':
+        return {type: 'integer', minimum: 1}
       case 'Float':
         return {type: 'number'}
       case 'Boolean':

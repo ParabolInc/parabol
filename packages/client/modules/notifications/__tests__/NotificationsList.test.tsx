@@ -161,7 +161,7 @@ const renderList = async ({
   hasMoreThanCap = false,
   query = '',
   isFiltered = query !== '',
-  initialEntry = '/notifications'
+  initialEntry = '/inbox'
 }: RenderOptions) => {
   listProps = {
     sections: {pinned: [], whatsNew: [], unread: [], read: [], readWhatsNew: [], ...sections},
@@ -178,7 +178,7 @@ const renderList = async ({
     })
   } else {
     const listRouter = createTestRouter({
-      routes: {'/notifications': null, '/notifications/history': null},
+      routes: {'/inbox': null, '/inbox/history': null},
       rootComponent: ListUnderTest,
       initialEntry
     })
@@ -299,7 +299,7 @@ const getOlderItemsLink = () =>
 test('offers Older items in History in the Read heading, to History with no params', async () => {
   await renderList({sections: unreadAndReadSections})
   const olderItemsLink = getOlderItemsLink()!
-  expect(olderItemsLink.getAttribute('href')).toBe('/notifications/history')
+  expect(olderItemsLink.getAttribute('href')).toBe('/inbox/history')
   const [unreadHeading, readHeading] = getHeadings()
   expect(readHeading!.parentElement!.contains(olderItemsLink)).toBe(true)
   expect(unreadHeading!.parentElement!.contains(olderItemsLink)).toBe(false)
@@ -311,16 +311,14 @@ test('offers Older items in History in the Read heading, to History with no para
 test('Older items in History opens History with the Inbox’s filters, without its search', async () => {
   await renderList({
     sections: unreadAndReadSections,
-    initialEntry: '/notifications?q=maya&notification=n1&about=team&teamId=t1'
+    initialEntry: '/inbox?q=maya&notification=n1&about=team&teamId=t1'
   })
-  expect(getOlderItemsLink()!.getAttribute('href')).toBe(
-    '/notifications/history?about=team&teamId=t1'
-  )
+  expect(getOlderItemsLink()!.getAttribute('href')).toBe('/inbox/history?about=team&teamId=t1')
   await act(async () => {
     getOlderItemsLink()!.click()
     await sleep(10)
   })
-  expect(router!.state.location.pathname).toBe('/notifications/history')
+  expect(router!.state.location.pathname).toBe('/inbox/history')
   expect(router!.state.location.search).toEqual({about: 'team', teamId: 't1'})
 })
 
@@ -328,14 +326,12 @@ test('the cap line’s History link carries the Inbox’s filters too', async ()
   await renderList({
     sections: unreadAndReadSections,
     hasMoreThanCap: true,
-    initialEntry: '/notifications?q=maya&about=organization&orgId=o1'
+    initialEntry: '/inbox?q=maya&about=organization&orgId=o1'
   })
   const capHistoryLink = Array.from(container.querySelectorAll('a')).find(
     ({textContent}) => textContent === 'History'
   )!
-  expect(capHistoryLink.getAttribute('href')).toBe(
-    '/notifications/history?about=organization&orgId=o1'
-  )
+  expect(capHistoryLink.getAttribute('href')).toBe('/inbox/history?about=organization&orgId=o1')
 })
 
 test('offers Older items in History only with a Read section', async () => {
@@ -356,7 +352,7 @@ test('says the list stops at the newest 500, with History as a link', async () =
   )
   const historyLink = capParagraph!.querySelector('a')!
   expect(historyLink.textContent).toBe('History')
-  expect(historyLink.getAttribute('href')).toBe('/notifications/history')
+  expect(historyLink.getAttribute('href')).toBe('/inbox/history')
   await renderList({sections: unreadAndReadSections, hasMoreThanCap: false})
   expect(container.textContent).not.toContain(capLine)
 })
@@ -399,7 +395,7 @@ test('says nothing matches, and Clear search and filters clears them', async () 
   expect(rows).toEqual([])
   expect(getHeadings()).toHaveLength(0)
   expect(container.textContent).not.toContain('Nothing here yet')
-  expect(container.textContent).toContain('Nothing in Inbox matches')
+  expect(container.textContent).toContain('Nothing in the New tab matches')
   expect(getResultsStatus().textContent).toBe('0 results for “zz”')
   const clearButton = Array.from(container.querySelectorAll('button')).find(
     ({textContent}) => textContent === 'Clear search and filters'
@@ -411,7 +407,9 @@ test('says nothing matches, and Clear search and filters clears them', async () 
 
 test('says nothing matches while filtered with no search text', async () => {
   await renderList({sections: {unread: [], read: []}, isFiltered: true})
-  expect(container.textContent).toBe('0 resultsNothing in Inbox matchesClear search and filters')
+  expect(container.textContent).toBe(
+    '0 resultsNothing in the New tab matchesClear search and filters'
+  )
   expect(getResultsStatus().textContent).toBe('0 results')
 })
 
@@ -425,7 +423,7 @@ test('announces the count when only a scope is on', async () => {
 
 test('no no-match state while a search has results', async () => {
   await renderList({sections: unreadAndReadSections, query: 'Ana'})
-  expect(container.textContent).not.toContain('Nothing in Inbox matches')
+  expect(container.textContent).not.toContain('Nothing in the New tab matches')
   expect(container.querySelector('button')).toBeNull()
 })
 
@@ -530,7 +528,7 @@ test('the results label counts a matching entry', async () => {
     query: 'Embed'
   })
   expect(getResultsStatus().textContent).toBe('3 results for “Embed”')
-  expect(container.textContent).not.toContain('Nothing in Inbox matches')
+  expect(container.textContent).not.toContain('Nothing in the New tab matches')
 })
 
 describe('support conversations', () => {
@@ -584,7 +582,7 @@ describe('support conversations', () => {
       query: 'trial'
     })
     expect(getRowIds(rows)).toEqual(['supportThread:open'])
-    expect(container.textContent).not.toContain('Nothing in Inbox matches')
+    expect(container.textContent).not.toContain('Nothing in the New tab matches')
     expect(getResultsStatus().textContent).toBe('1 result for “trial”')
   })
 })

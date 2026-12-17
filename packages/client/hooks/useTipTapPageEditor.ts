@@ -25,10 +25,12 @@ import type {
 import {LoomExtension} from '../components/TipTapEditor/LoomExtension'
 import {TiptapLinkExtension} from '../components/TipTapEditor/TiptapLinkExtension'
 import {useArchivePageMutation} from '../mutations/useArchivePageMutation'
+import useCreateUserAssetUploadMutation from '../mutations/useCreateUserAssetUploadMutation'
 import {
   type DuplicateExecute,
   useDuplicatePageMutation
 } from '../mutations/useDuplicatePageMutation'
+import useFinishUserAssetUploadMutation from '../mutations/useFinishUserAssetUploadMutation'
 import {useUploadUserAsset} from '../mutations/useUploadUserAsset'
 import {themeBackgroundColors} from '../shared/themeBackgroundColors'
 import {CalloutTitleBase} from '../shared/tiptap/extensions/CalloutTitleBase'
@@ -104,6 +106,8 @@ export const useTipTapPageEditor = (
     viewerRef
   )
   const [commit] = useUploadUserAsset()
+  const [createUpload] = useCreateUserAssetUploadMutation()
+  const [finishUpload] = useFinishUserAssetUploadMutation()
   const preferredName = nested ? nested.preferredName : user?.preferredName
   const hasDatabases = !!user?.organizations?.find((org) => org?.hasDatabases)
   const atmosphere = useAtmosphere()
@@ -170,6 +174,7 @@ export const useTipTapPageEditor = (
           assetScope: 'Page',
           atmosphere,
           commit,
+          directUpload: {createUpload, finishUpload},
           highestTier: nested ? nested.highestTier : user?.highestTier
         }),
         EmbedBlock,

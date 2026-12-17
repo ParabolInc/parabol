@@ -2,6 +2,7 @@ import {GraphQLError} from 'graphql'
 import {sql} from 'kysely'
 import {isEqualWhenSerialized} from 'parabol-client/shared/isEqualWhenSerialized'
 import getKysely from '../../../postgres/getKysely'
+import getSupportAttachmentFolders from '../../../support/getSupportAttachmentFolders'
 import getSupportThreadSubject from '../../../support/getSupportThreadSubject'
 import {SUPPORT_PLAINTEXT_CONTENT_LIMIT} from '../../../support/insertSupportMessage'
 import parseSupportMessageContent from '../../../support/parseSupportMessageContent'
@@ -18,9 +19,12 @@ const updateSupportMessage: MutationResolvers['updateSupportMessage'] = async (
   if (messageId === null) {
     throw new GraphQLError('Support message not found', {extensions: {code: 'NOT_FOUND'}})
   }
-  const parsedMessage = parseSupportMessageContent(content)
   const message = await dataLoader.get('supportMessages').loadNonNull(messageId)
-  const {threadId} = message
+  const {threadId, isInternal} = message
+  const parsedMessage = parseSupportMessageContent(
+    content,
+    getSupportAttachmentFolders(threadId, isInternal)
+  )
   const payloadSource = {threadId, messageId}
   if (isEqualWhenSerialized(parsedMessage.content, message.content)) return payloadSource
 
@@ -45,7 +49,7 @@ const updateSupportMessage: MutationResolvers['updateSupportMessage'] = async (
     })
   dataLoader.clearAll(['supportThreads', 'supportMessages'])
   await publishSupportThreadEvent('UpdateSupportMessagePayload', payloadSource, {
-    isStaffOnly: message.isInternal,
+    isStaffOnly: isInternal,
     dataLoader,
     subOptions: {mutatorId, operationId: dataLoader.share()}
   })

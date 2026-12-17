@@ -46,7 +46,7 @@ const TopBarHelpMenu = (props: Props) => {
       {isMessageParabolShown && (
         <MenuItem asChild className={itemClassName}>
           <Link
-            to='/notifications'
+            to='/inbox'
             search={getSelectionSearch({kind: 'supportThread', id: NEW_SUPPORT_THREAD_ID})}
             className='hover:text-fg-primary focus:text-fg-primary'
           >

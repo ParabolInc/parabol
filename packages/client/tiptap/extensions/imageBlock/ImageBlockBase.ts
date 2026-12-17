@@ -11,6 +11,8 @@ export interface ImageBlockStorage {
   editorWidth: number
   editorHeight: number
   expandButton: boolean
+  compact: boolean
+  isInComposer: boolean
 }
 
 declare module '@tiptap/core' {
@@ -56,7 +58,9 @@ export const ImageBlockBase = Image.extend<ImageBlockStorage, ImageBlockStorage>
     return {
       editorWidth: 300,
       editorHeight: 112,
-      expandButton: false
+      expandButton: false,
+      compact: false,
+      isInComposer: false
     }
   },
 
@@ -64,7 +68,9 @@ export const ImageBlockBase = Image.extend<ImageBlockStorage, ImageBlockStorage>
     return {
       editorWidth: this.options.editorWidth,
       editorHeight: this.options.editorHeight,
-      expandButton: this.options.expandButton
+      expandButton: this.options.expandButton,
+      compact: this.options.compact,
+      isInComposer: this.options.isInComposer
     }
   },
 

@@ -19,8 +19,8 @@ graphql`
 const mutation = graphql`
   mutation UpdateRetroMaxVotesMutation(
     $meetingId: ID!
-    $totalVotes: Int!
-    $maxVotesPerGroup: Int!
+    $totalVotes: PositiveInt!
+    $maxVotesPerGroup: PositiveInt!
   ) {
     updateRetroMaxVotes(
       meetingId: $meetingId

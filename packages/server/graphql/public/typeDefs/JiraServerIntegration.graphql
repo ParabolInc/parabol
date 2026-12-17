@@ -22,7 +22,7 @@ type JiraServerIntegration {
   Null, with a coded error, when Jira Data Center fails the search
   """
   issues(
-    first: Int = 25
+    first: PositiveInt = 25
     after: String = "-1"
 
     """

@@ -7,7 +7,7 @@ import {Logger} from './Logger'
 import recordUserActivity from './recordUserActivity'
 
 const getAPIAuthToken = async (grant: APIGrant, dataLoader: DataLoaderWorker) => {
-  const {userId, scopes, aud, resourceGrants} = grant
+  const {userId, scopes, aud, resourceGrants, clientId} = grant
   const [teamIds, user] = await Promise.all([
     dataLoader.get('teamIdsByUserId').load(userId),
     dataLoader.get('users').load(userId)
@@ -25,7 +25,8 @@ const getAPIAuthToken = async (grant: APIGrant, dataLoader: DataLoaderWorker) =>
     tms,
     scope: scopes,
     lifespan_ms: ms('1h'),
-    aud
+    aud,
+    client_id: clientId
   })
 }
 

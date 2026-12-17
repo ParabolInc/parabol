@@ -5,7 +5,8 @@ import type {AssetScopeEnum} from '../graphql/public/resolverTypes'
 import isContentHashed from '../utils/isContentHashed'
 import getUserFileContentType from './getUserFileContentType'
 
-export type FileAssetDir = 'store' | 'build'
+// /assets serves only the store; a direct upload waits in the upload dir until finishing moves it
+export type FileAssetDir = 'store' | 'build' | 'upload'
 
 export type AssetType = 'assets' | 'atlassian' | 'picture' | 'metadata' | 'template'
 export type PartialPath =
@@ -13,6 +14,16 @@ export type PartialPath =
   | `Organization/${string}/idpMetadata/${string}.xml`
   | `__debug__/${string}`
   | `build/${string}`
+
+export type DirectUpload = {
+  url: string
+  headers: Record<string, string>
+}
+
+export type StagedUpload = {
+  size: number
+  firstBytes: Uint8Array
+}
 
 export type PutFileOptions = {
   contentDisposition?: string
@@ -42,8 +53,24 @@ export default abstract class FileStoreManager {
 
   abstract copyFile(oldKey: PartialPath, newKey: PartialPath): Promise<string>
   abstract getFileSize(partialPath: PartialPath): Promise<number>
-  abstract moveFile(oldKey: PartialPath, newKey: PartialPath): Promise<void>
+  abstract moveFile(
+    oldKey: PartialPath,
+    newKey: PartialPath,
+    fromAssetDir?: FileAssetDir
+  ): Promise<void>
   abstract presignUrl(partialPath: PartialPath, expiresIn?: number): Promise<string>
+  abstract createDirectUpload(
+    partialPath: PartialPath,
+    size: number,
+    uploadToken: string
+  ): Promise<DirectUpload>
+  abstract readUpload(partialPath: PartialPath, byteCount: number): Promise<StagedUpload | null>
+  // leaves the upload key unable to take another upload, so a finished or refused one can't be sent again
+  abstract closeUpload(partialPath: PartialPath): Promise<void>
+  // true once nothing more can arrive for the upload, so its hold can be dropped
+  abstract cancelUpload(partialPath: PartialPath): Promise<boolean>
+  // closes an upload that has not arrived, unless it arrives first or is still being sent
+  abstract closeMissingUpload(partialPath: PartialPath): Promise<'closed' | 'arrived' | 'sending'>
   // in seconds. S3 refuses to sign for longer than 7 days
   async getPresignedUrlMaxLifetime() {
     return 604800
@@ -73,6 +100,10 @@ export default abstract class FileStoreManager {
       contentDisposition: 'attachment',
       contentType: getUserFileContentType(partialPath)
     })
+    return this.getUserFileUrl(partialPath)
+  }
+
+  getUserFileUrl(partialPath: PartialPath) {
     return makeAppURL(appOrigin, `/assets/${partialPath}`)
   }
   async putUserAvatar(

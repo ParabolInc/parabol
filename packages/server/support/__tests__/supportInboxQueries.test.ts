@@ -18,7 +18,7 @@ import {cleanUpSupportSeeds, insertSupportOrg, insertSupportUser} from './suppor
 
 const pg = getKysely()
 const insertedThreadIds: number[] = []
-const helloMessage = parseSupportMessageContent(doc('Hello'))
+const helloMessage = parseSupportMessageContent(doc('Hello'), [])
 
 class RollBack extends Error {}
 

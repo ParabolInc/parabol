@@ -48,7 +48,7 @@ const openMenu = async (action: SupportAction, isMessageParabolShown = false) =>
           />
         </Menu>
       ),
-      '/notifications': <div>Inbox</div>
+      '/inbox': <div>Inbox</div>
     },
     initialEntry: '/meetings'
   })
@@ -149,7 +149,7 @@ test('Message Parabol is a link to the new conversation, with a Comment icon', a
     ({textContent}) => textContent === 'Message Parabol'
   )!
   expect(messageParabol.tagName).toBe('A')
-  expect(messageParabol.getAttribute('href')).toBe('/notifications?supportThread=new')
+  expect(messageParabol.getAttribute('href')).toBe('/inbox?supportThread=new')
   expect(messageParabol.querySelector('svg')!.innerHTML).toContain('M21.99 4c0-1.1-.89-2-1.99-2')
 })
 
@@ -169,6 +169,6 @@ test('choosing Message Parabol opens the new conversation in Inbox', async () =>
     messageParabol.click()
     await sleep(10)
   })
-  expect(router.state.location.pathname).toBe('/notifications')
+  expect(router.state.location.pathname).toBe('/inbox')
   expect(router.state.location.searchStr).toBe('?supportThread=new')
 })

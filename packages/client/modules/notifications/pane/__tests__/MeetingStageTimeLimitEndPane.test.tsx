@@ -114,8 +114,8 @@ const renderPane = async (meeting: object = retroMeeting) => {
     meeting
   } as unknown as MeetingStageTimeLimitEndPane_notification$key
   const router = createTestRouter({
-    routes: {'/notifications': <MeetingStageTimeLimitEndPane notification={notification} />},
-    initialEntry: '/notifications'
+    routes: {'/inbox': <MeetingStageTimeLimitEndPane notification={notification} />},
+    initialEntry: '/inbox'
   })
   await act(async () => {
     root.render(<RouterProvider router={router} />)

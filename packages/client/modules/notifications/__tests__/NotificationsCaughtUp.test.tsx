@@ -44,10 +44,10 @@ afterEach(async () => {
 const renderCaughtUp = async () => {
   const router = createTestRouter({
     routes: {
-      '/notifications': <NotificationsCaughtUp viewerRef={viewerRef} />,
+      '/inbox': <NotificationsCaughtUp viewerRef={viewerRef} />,
       '/meetings': <div />
     },
-    initialEntry: '/notifications'
+    initialEntry: '/inbox'
   })
   await act(async () => {
     root.render(<RouterProvider router={router} />)

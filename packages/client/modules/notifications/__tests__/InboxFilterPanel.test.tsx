@@ -84,9 +84,9 @@ afterEach(async () => {
   document.body.replaceChildren()
 })
 
-const renderPanel = async (initialEntry = '/notifications') => {
+const renderPanel = async (initialEntry = '/inbox') => {
   const router = createTestRouter({
-    routes: {'/notifications': <PanelWithUrlFilters />},
+    routes: {'/inbox': <PanelWithUrlFilters />},
     initialEntry
   })
   await act(async () => {
@@ -136,7 +136,7 @@ test('pressing Team picks the kind and opens the team picker', async () => {
 })
 
 test('pressing Page from a picked team drops the team and focuses the Page search', async () => {
-  const {router} = await renderPanel('/notifications?about=team&teamId=t3')
+  const {router} = await renderPanel('/inbox?about=team&teamId=t3')
   expect(getMenu()).toBeNull()
   await settle(() => getPill('Page').click())
   expect(inboxWrites).toEqual([{scope: {kind: 'page', id: null}}])
@@ -188,7 +188,7 @@ test('picking a team writes its id', async () => {
 })
 
 test('the X shows every team again', async () => {
-  const {router} = await renderPanel('/notifications?about=team&teamId=t3')
+  const {router} = await renderPanel('/inbox?about=team&teamId=t3')
   expect(getPickerLabel()).toBe('C Team')
   const clearButton = getClearButton('Show all teams')!
   await act(async () => clearButton.focus())
@@ -202,7 +202,7 @@ test('the X shows every team again', async () => {
 })
 
 test('All clears the kind', async () => {
-  const {router} = await renderPanel('/notifications?q=maya&about=team&teamId=t3')
+  const {router} = await renderPanel('/inbox?q=maya&about=team&teamId=t3')
   const allPill = getPill('All')
   await act(async () => allPill.focus())
   await settle(() => allPill.click())
@@ -220,13 +220,13 @@ test('no picker under All or a one-organization Org', async () => {
   expect(getPickerTrigger()).toBeNull()
   await act(async () => root.unmount())
   root = createRoot(container)
-  await renderPanel('/notifications?about=organization')
+  await renderPanel('/inbox?about=organization')
   expect(getPill('Org').getAttribute('aria-pressed')).toBe('true')
   expect(getPickerTrigger()).toBeNull()
 })
 
 test('pressing the pressed pill keeps the pick and opens the picker again', async () => {
-  const {router} = await renderPanel('/notifications?about=team&teamId=t3')
+  const {router} = await renderPanel('/inbox?about=team&teamId=t3')
   await settle(() => getPill('Team').click())
   expect(inboxWrites).toEqual([])
   expect(router.state.location.search).toEqual({about: 'team', teamId: 't3'})
@@ -242,7 +242,7 @@ const dispatchOnTrigger = async (event: Event) => {
 }
 
 test('a pointer open on the trigger focuses the menu, not All teams, as the team picker does', async () => {
-  await renderPanel('/notifications?about=team')
+  await renderPanel('/inbox?about=team')
   await dispatchOnTrigger(
     new happyWindow.PointerEvent('pointerdown', {
       bubbles: true,
@@ -256,7 +256,7 @@ test('a pointer open on the trigger focuses the menu, not All teams, as the team
 })
 
 test('a keyboard open on the trigger focuses All teams', async () => {
-  await renderPanel('/notifications?about=team')
+  await renderPanel('/inbox?about=team')
   await act(async () => getPickerTrigger()!.focus())
   await dispatchOnTrigger(
     new happyWindow.KeyboardEvent('keydown', {

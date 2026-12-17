@@ -3,6 +3,7 @@ import {Button} from '../../../../ui/Button/Button'
 import {cn} from '../../../../ui/cn'
 
 interface Props {
+  'aria-label'?: string
   children?: ReactNode
   className?: string
   disabled?: boolean
@@ -11,9 +12,10 @@ interface Props {
 }
 
 const ProviderRowActionButton = (props: Props) => {
-  const {children, className, disabled, onClick, waiting} = props
+  const {'aria-label': ariaLabel, children, className, disabled, onClick, waiting} = props
   return (
     <Button
+      aria-label={ariaLabel}
       variant='outline'
       size='md'
       onClick={onClick}

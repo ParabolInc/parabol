@@ -6,6 +6,7 @@ import type {
 } from '../../../__generated__/useEmbedUserAssetMutation.graphql'
 import useEmbedUserAssetMutation from '../../../__generated__/useEmbedUserAssetMutation.graphql'
 import type Atmosphere from '../../../Atmosphere'
+import {getAttrsUpdateBySrc} from './getAttrsUpdateBySrc'
 
 type EmbedStatus = 'queued' | 'pending' | 'success' | 'error'
 
@@ -80,24 +81,8 @@ const scheduleRetryOrFail = (
 }
 
 const updateMatchingNodes = (editor: Editor, src: string, hostedUrl: string) => {
-  const {state, view} = editor
-  const positions: number[] = []
-  state.doc.descendants((node, pos) => {
-    if (
-      (node.type.name === 'imageBlock' || node.type.name === 'fileBlock') &&
-      node.attrs.src === src
-    ) {
-      positions.push(pos)
-    }
-    return true
-  })
-  if (positions.length > 0) {
-    let tr = state.tr
-    for (const pos of positions) {
-      tr = tr.setNodeAttribute(pos, 'src', hostedUrl)
-    }
-    view.dispatch(tr)
-  }
+  const tr = getAttrsUpdateBySrc(editor, ['imageBlock', 'fileBlock'], [src], {src: hostedUrl})
+  if (tr) editor.view.dispatch(tr.setMeta('addToHistory', false))
 }
 
 const executeEmbed = (
@@ -138,8 +123,8 @@ const executeEmbed = (
       }
 
       entry.status = 'success'
-      notifyListeners()
       updateMatchingNodes(editor, src, hostedUrl)
+      notifyListeners()
       processQueue()
     },
     onError: () => {
@@ -157,7 +142,7 @@ export const requestEmbed = (
   editor: Editor
 ) => {
   const existing = embedEntries.get(src)
-  if (existing) return
+  if (existing && existing.status !== 'success') return false
 
   const entry: EmbedEntry = {
     status: 'queued',
@@ -173,6 +158,7 @@ export const requestEmbed = (
       execute: () => executeEmbed(src, scope, scopeKey, atmosphere, editor)
     })
   }
+  return true
 }
 
 /** Clear all entries and pending queue. Call when navigating to a different page. */

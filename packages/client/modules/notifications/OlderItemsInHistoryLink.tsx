@@ -9,10 +9,10 @@ interface Props {
 }
 
 const OlderItemsInHistoryLink = ({children = 'Older items in History'}: Props) => {
-  const scopeFilterSearch = useScopeFilterSearch('/notifications')
+  const scopeFilterSearch = useScopeFilterSearch('/inbox')
   return (
     <Link
-      to='/notifications/history'
+      to='/inbox/history'
       search={scopeFilterSearch}
       className={cn(accentTextLinkClassName, 'text-xs')}
     >

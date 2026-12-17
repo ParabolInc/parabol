@@ -11,7 +11,7 @@ interface Props {
 }
 
 const query = graphql`
-  query NewSupportThreadOrgSearchQuery($search: String!, $first: Int!) {
+  query NewSupportThreadOrgSearchQuery($search: String!, $first: PositiveInt!) {
     viewer {
       search(query: $search, first: $first, type: organization) {
         edges {

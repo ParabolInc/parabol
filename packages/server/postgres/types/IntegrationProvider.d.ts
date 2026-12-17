@@ -35,7 +35,7 @@ export interface IntegrationProviderMattermostPlugin extends IntegrationProvider
   service: 'mattermost'
   authStrategy: 'sharedSecret'
   serverBaseUrl: string
-  sharedSecret: string
+  sharedSecret: string | null
 }
 
 export interface IntegrationProviderMattermostWebhook

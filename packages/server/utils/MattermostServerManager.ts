@@ -14,13 +14,18 @@ export interface MattermostApiResponse {
   error?: string
 }
 
+interface MattermostCredentials {
+  sharedSecret?: string | null
+  bearerToken?: string | null
+}
+
 class MattermostServerManager {
   webhookUrl: string
-  secret?: string
+  credentials: MattermostCredentials
 
-  constructor(webhookUrl: string, secret?: string) {
+  constructor(webhookUrl: string, credentials: MattermostCredentials = {}) {
     this.webhookUrl = webhookUrl
-    this.secret = secret
+    this.credentials = credentials
   }
 
   // See: https://developers.mattermost.com/integrate/incoming-webhooks/
@@ -39,8 +44,9 @@ class MattermostServerManager {
       'Content-Digest': 'SHA-256=' + digest
     } as Record<string, string>
 
-    if (this.secret) {
-      const key = createSigner(this.secret, 'hmac-sha256', 'foo')
+    const {sharedSecret, bearerToken} = this.credentials
+    if (sharedSecret) {
+      const key = createSigner(sharedSecret, 'hmac-sha256', 'foo')
       const signedRequest = await httpbis.signMessage(
         {
           key,
@@ -56,6 +62,8 @@ class MattermostServerManager {
       )
       headers['Signature'] = signedRequest.headers['Signature']!
       headers['Signature-Input'] = signedRequest.headers['Signature-Input']!
+    } else if (bearerToken) {
+      headers['Authorization'] = `Bearer ${bearerToken}`
     }
 
     return postWebhook('Mattermost', url, {headers, body})

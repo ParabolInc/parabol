@@ -14,10 +14,10 @@ import {
   visitWithTypeInfo
 } from 'graphql'
 import type {Plugin} from 'graphql-yoga'
-import {unexpectedGraphQLErrors} from '../metricsHandler'
 import getOperationSpan from '../tracing/getOperationSpan'
 import getSpanLogContext from '../tracing/getSpanLogContext'
 import type {ServerContext} from '../yoga'
+import countUnexpectedGraphQLError from './countUnexpectedGraphQLError'
 import getTraceLogContext from './getTraceLogContext'
 import isExpectedError from './isExpectedError'
 import {type GraphQLLogContext, Logger, markErrorAsLogged} from './Logger'
@@ -139,7 +139,7 @@ export const useErrorLogging = (): Plugin<LoggableContext> => ({
           )
           if (hasUnexpectedError && !isCountedAsFailed) {
             isCountedAsFailed = true
-            unexpectedGraphQLErrors.inc({operation_type: logContext.operationKind ?? 'unknown'})
+            void countUnexpectedGraphQLError(logContext)
           }
         })
       }

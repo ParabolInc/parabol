@@ -5,6 +5,7 @@ import type {AssetScopeEnum} from '../../../__generated__/useUploadUserAssetMuta
 import type Atmosphere from '../../../Atmosphere'
 import type {useUploadUserAsset} from '../../../mutations/useUploadUserAsset'
 import type {onUploadTipTapFile} from '../../../tiptap/extensions/fileUpload/onUploadTipTapFile'
+import type {DirectUploadMutations} from '../../../tiptap/extensions/fileUpload/uploadUserFile'
 import type {FileBlockAttrs} from './FileBlockBase'
 export type FileUploadTargetType = 'file' | 'image'
 export type FileUploadAttrs = {
@@ -16,6 +17,7 @@ export interface FileUploadOptions {
   scopeKey: string
   atmosphere: Atmosphere
   commit: ReturnType<typeof useUploadUserAsset>[0]
+  directUpload?: DirectUploadMutations
   highestTier: TierEnum
 }
 

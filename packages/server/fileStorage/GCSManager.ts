@@ -4,17 +4,22 @@ import makeAppURL from 'parabol-client/utils/makeAppURL'
 import path from 'path'
 import appOrigin from '../appOrigin'
 import fetchRetryingTransientErrors from '../utils/fetchRetryingTransientErrors'
+import getRedis from '../utils/getRedis'
+import {DIRECT_UPLOAD_SESSION_LIFETIME_MS} from './directUploadToken'
 import FileStoreManager, {
   type FileAssetDir,
   type PartialPath,
   type PutFileOptions
 } from './FileStoreManager'
+import getUserFileContentType from './getUserFileContentType'
 
 interface CloudKey {
   clientEmail: string
   privateKeyId: string
   privateKey: string
 }
+
+const getUploadSessionKey = (partialPath: PartialPath) => `gcsUploadSession:${partialPath}`
 
 export default class GCSManager extends FileStoreManager {
   static GOOGLE_EXPIRY = 3600
@@ -216,9 +221,13 @@ export default class GCSManager extends FileStoreManager {
     return Number(size)
   }
 
-  async moveFile(oldPartialPath: PartialPath, newPartialPath: PartialPath): Promise<void> {
+  async moveFile(
+    oldPartialPath: PartialPath,
+    newPartialPath: PartialPath,
+    fromAssetDir: FileAssetDir = 'store'
+  ): Promise<void> {
     const accessToken = await this.getAccessToken()
-    const oldFullPath = encodeURIComponent(this.prependPath(oldPartialPath))
+    const oldFullPath = encodeURIComponent(this.prependPath(oldPartialPath, fromAssetDir))
     const newFullPath = encodeURIComponent(this.prependPath(newPartialPath))
     const moveURL = `https://storage.googleapis.com/storage/v1/b/${this.bucket}/o/${oldFullPath}/moveTo/o/${newFullPath}`
     const moveRes = await fetchRetryingTransientErrors(moveURL, {
@@ -235,6 +244,113 @@ export default class GCSManager extends FileStoreManager {
       throw new Error(`GCS Move Error: ${moveRes.status} ${text}. ${moveURL}`)
     }
   }
+  private getUploadUrl(partialPath: PartialPath) {
+    const fullPath = encodeURIComponent(this.prependPath(partialPath, 'upload'))
+    return `https://storage.googleapis.com/storage/v1/b/${this.bucket}/o/${fullPath}`
+  }
+
+  async createDirectUpload(partialPath: PartialPath, size: number) {
+    const contentType = getUserFileContentType(partialPath)
+    const url = new URL(`https://storage.googleapis.com/upload/storage/v1/b/${this.bucket}/o`)
+    url.searchParams.append('uploadType', 'resumable')
+    url.searchParams.append('name', this.prependPath(partialPath, 'upload'))
+    url.searchParams.append('ifGenerationMatch', '0')
+    const accessToken = await this.getAccessToken()
+    const res = await fetchRetryingTransientErrors(url, {
+      method: 'POST',
+      body: JSON.stringify({contentType, contentDisposition: 'attachment'}),
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json; charset=UTF-8',
+        'X-Upload-Content-Type': contentType,
+        'X-Upload-Content-Length': String(size),
+        // GCS answers the browser's PUT to the session with CORS headers for this origin
+        Origin: appOrigin,
+        'User-Agent': 'parabol'
+      },
+      logLabel: `GCS resumable upload start of ${partialPath}`
+    })
+    const sessionUrl = res.headers.get('location')
+    if (!res.ok || !sessionUrl) {
+      throw new Error(`GCS Upload Session Error: ${res.status} ${await res.text()}. ${partialPath}`)
+    }
+    await getRedis().set(
+      getUploadSessionKey(partialPath),
+      sessionUrl,
+      'PX',
+      DIRECT_UPLOAD_SESSION_LIFETIME_MS
+    )
+    return {url: sessionUrl, headers: {'Content-Type': contentType}}
+  }
+
+  async readUpload(partialPath: PartialPath, byteCount: number) {
+    const accessToken = await this.getAccessToken()
+    const res = await fetchRetryingTransientErrors(`${this.getUploadUrl(partialPath)}?alt=media`, {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        Range: `bytes=0-${byteCount - 1}`,
+        'User-Agent': 'parabol'
+      },
+      logLabel: `GCS read of ${partialPath}`
+    })
+    if (res.status === 404) return null
+    if (res.status === 416) return {size: 0, firstBytes: new Uint8Array()}
+    if (!res.ok) {
+      throw new Error(`GCS Read Error: ${res.status} ${await res.text()}. ${partialPath}`)
+    }
+    const totalSize = res.headers.get('content-range')?.split('/')[1]
+    return {
+      size: Number(totalSize ?? res.headers.get('content-length')),
+      firstBytes: new Uint8Array(await res.arrayBuffer()).subarray(0, byteCount)
+    }
+  }
+
+  private async writeEmptyUpload(partialPath: PartialPath, onlyIfMissing: boolean) {
+    const url = new URL(`https://storage.googleapis.com/upload/storage/v1/b/${this.bucket}/o`)
+    url.searchParams.append('uploadType', 'media')
+    url.searchParams.append('name', this.prependPath(partialPath, 'upload'))
+    if (onlyIfMissing) url.searchParams.append('ifGenerationMatch', '0')
+    const accessToken = await this.getAccessToken()
+    const res = await fetchRetryingTransientErrors(url, {
+      method: 'POST',
+      body: '',
+      headers: {Authorization: `Bearer ${accessToken}`, 'User-Agent': 'parabol'},
+      logLabel: `GCS close of upload ${partialPath}`
+    })
+    if (!res.ok && res.status !== 412) {
+      throw new Error(`GCS Close Error: ${res.status} ${await res.text()}. ${partialPath}`)
+    }
+    return res.ok
+  }
+
+  async cancelUpload(partialPath: PartialPath) {
+    const sessionKey = getUploadSessionKey(partialPath)
+    const sessionUrl = await getRedis().get(sessionKey)
+    if (!sessionUrl) return true
+    const res = await fetchRetryingTransientErrors(sessionUrl, {
+      method: 'DELETE',
+      headers: {'Content-Length': '0', 'User-Agent': 'parabol'},
+      logLabel: `GCS cancel of upload ${partialPath}`
+    })
+    // GCS answers a cancel with 499
+    if (!res.ok && ![404, 410, 499].includes(res.status)) return false
+    await getRedis().del(sessionKey)
+    return true
+  }
+
+  async closeMissingUpload(partialPath: PartialPath) {
+    if (!(await this.cancelUpload(partialPath))) {
+      throw new Error(`GCS Cancel Error: ${partialPath}`)
+    }
+    return (await this.writeEmptyUpload(partialPath, true))
+      ? ('closed' as const)
+      : ('arrived' as const)
+  }
+
+  async closeUpload(partialPath: PartialPath) {
+    await this.writeEmptyUpload(partialPath, false)
+  }
+
   prependPath(partialPath: string, assetDir: FileAssetDir = 'store') {
     return path.join(this.envSubDir, assetDir, partialPath)
   }

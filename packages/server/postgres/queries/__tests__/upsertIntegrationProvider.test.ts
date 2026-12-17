@@ -220,3 +220,50 @@ test('a new server also signs out a login that was still being saved', async () 
 
   expect(await readLogins(providerId)).toEqual([inactiveLogin])
 })
+
+describe('an org’s Mattermost plugin server', () => {
+  const mattermostOrgProvider = {
+    service: 'mattermost',
+    authStrategy: 'sharedSecret',
+    scope: 'org',
+    orgId,
+    teamId: null,
+    serverBaseUrl: 'https://mattermost.example.com'
+  } as const satisfies Provider
+
+  const saveChannelLink = (providerId: number) =>
+    pg
+      .insertInto('TeamNotificationSettings')
+      .values({providerId, teamId, channelId: 'channel1', webhookToken: 'channel-token'})
+      .execute()
+
+  const readChannelLinks = (providerId: number) =>
+    pg
+      .selectFrom('TeamNotificationSettings')
+      .select(['channelId', 'webhookToken'])
+      .where('providerId', '=', providerId)
+      .execute()
+
+  test('a new server drops the channels the old one issued, with their tokens', async () => {
+    const providerId = await saveProvider(mattermostOrgProvider)
+    await saveChannelLink(providerId)
+
+    await saveProvider({...mattermostOrgProvider, serverBaseUrl: 'https://evil.example.com'})
+
+    expect(await readChannelLinks(providerId)).toEqual([])
+  })
+
+  test.each(['https://mattermost.example.com', 'https://mattermost.example.com/'])(
+    'saving the same server again as %s keeps its channels',
+    async (serverBaseUrl) => {
+      const providerId = await saveProvider(mattermostOrgProvider)
+      await saveChannelLink(providerId)
+
+      await saveProvider({...mattermostOrgProvider, serverBaseUrl})
+
+      expect(await readChannelLinks(providerId)).toEqual([
+        {channelId: 'channel1', webhookToken: 'channel-token'}
+      ])
+    }
+  )
+})

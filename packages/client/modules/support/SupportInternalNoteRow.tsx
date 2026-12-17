@@ -9,10 +9,11 @@ import useSupportMessageEditing from './useSupportMessageEditing'
 
 interface Props {
   message: SupportInternalNoteRow_message$key
+  threadId: string
   editableAuthorId?: string
 }
 
-const SupportInternalNoteRow = ({message: messageRef, editableAuthorId}: Props) => {
+const SupportInternalNoteRow = ({message: messageRef, threadId, editableAuthorId}: Props) => {
   const message = useFragment(
     graphql`
       fragment SupportInternalNoteRow_message on SupportMessage {
@@ -33,7 +34,13 @@ const SupportInternalNoteRow = ({message: messageRef, editableAuthorId}: Props) 
   const {editor, isEditing, startEditing, error, actionsTriggerRef} = useSupportMessageEditing({
     messageId,
     content,
-    canEdit
+    canEdit,
+    attachments: {
+      assetScope: 'SupportNote',
+      scopeKey: threadId,
+      highestTier: 'starter',
+      acceptsFiles: true
+    }
   })
   if (!editor) return null
   return (

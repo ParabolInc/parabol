@@ -1,6 +1,7 @@
 import {GraphQLError} from 'graphql'
 import TeamNotificationSettingsId from '../../../../client/shared/gqlIds/TeamNotificationSettingsId'
 import {isNotNull} from '../../../../client/utils/predicates'
+import loadMattermostPluginProvider from '../../../integrations/mattermost/loadMattermostPluginProvider'
 import getKysely from '../../../postgres/getKysely'
 import type {MutationResolvers} from '../resolverTypes'
 
@@ -13,10 +14,8 @@ const unlinkMattermostChannel: MutationResolvers['unlinkMattermostChannel'] = as
   const pg = getKysely()
 
   // VALIDATION
-  const [mattermostProvider] = await dataLoader
-    .get('sharedIntegrationProviders')
-    .load({service: 'mattermost', orgIds: [], teamIds: []})
-  if (!mattermostProvider || mattermostProvider.authStrategy !== 'sharedSecret') {
+  const mattermostProvider = await loadMattermostPluginProvider(dataLoader, teamId)
+  if (!mattermostProvider) {
     throw new GraphQLError('Mattermost integration not found', {extensions: {code: 'NOT_FOUND'}})
   }
   const {id: providerId} = mattermostProvider

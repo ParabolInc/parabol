@@ -1,7 +1,7 @@
 import {HOST, PROTOCOL, sendPublic, signUp} from './common'
 
 const TASKS_WITH_DEFAULT_FIRST = `
-  query VariableDefaultsTasks($first: Int = 50) {
+  query VariableDefaultsTasks($first: PositiveInt = 50) {
     viewer {
       tasks(first: $first) {
         edges {

@@ -21,7 +21,7 @@ export const BubbleMenuButton = (props: Props) => {
           onClick={onClick}
           data-active={isActive ? '' : undefined}
           className={cn(
-            'flex cursor-pointer items-center justify-center rounded-sm p-1 transition-colors hover:bg-surface-hover data-active:bg-surface-hover',
+            'flex cursor-pointer items-center justify-center rounded-sm p-1 outline-hidden transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent data-active:bg-surface-hover',
             className
           )}
         >

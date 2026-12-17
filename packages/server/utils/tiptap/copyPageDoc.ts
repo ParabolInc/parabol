@@ -1,6 +1,6 @@
 import * as Y from 'yjs'
 import {isPageLink} from '../../../client/shared/tiptap/isPageLink'
-import {getPageAssetAttr} from './getPageAssetAttr'
+import {getPageAssetAttrs} from './getPageAssetAttrs'
 
 export type CopyPageDocRewrite = {
   childCodes: ReadonlyMap<number, number>
@@ -14,7 +14,9 @@ export const copyPageDoc = (sourceState: Uint8Array, rewrite: CopyPageDocRewrite
   Y.applyUpdate(doc, sourceState)
   const fragment = doc.getXmlFragment('default')
   doc.transact(() => {
-    const walker = fragment.createTreeWalker((yxml) => isPageLink(yxml) || !!getPageAssetAttr(yxml))
+    const walker = fragment.createTreeWalker(
+      (yxml) => isPageLink(yxml) || !!getPageAssetAttrs(yxml)
+    )
     for (const node of walker) {
       if (isPageLink(node)) {
         if (node.getAttribute('canonical') !== true) continue
@@ -23,11 +25,13 @@ export const copyPageDoc = (sourceState: Uint8Array, rewrite: CopyPageDocRewrite
         else node.setAttribute('pageCode', copyCode)
         continue
       }
-      const attr = getPageAssetAttr(node)
-      if (!attr || !(node instanceof Y.XmlElement)) continue
-      const src = node.getAttribute(attr)
-      const copySrc = typeof src === 'string' ? assetSrcs.get(src) : undefined
-      if (copySrc) node.setAttribute(attr, copySrc)
+      const attrs = getPageAssetAttrs(node)
+      if (!attrs || !(node instanceof Y.XmlElement)) continue
+      attrs.forEach((attr) => {
+        const src = node.getAttribute(attr)
+        const copySrc = typeof src === 'string' ? assetSrcs.get(src) : undefined
+        if (copySrc) node.setAttribute(attr, copySrc)
+      })
     }
     if (rootTitle !== undefined) {
       const rootHeading = fragment

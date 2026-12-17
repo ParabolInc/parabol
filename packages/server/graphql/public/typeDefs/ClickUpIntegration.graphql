@@ -17,7 +17,7 @@ type ClickUpIntegration {
     """
     How many matching tasks to look for before returning. A page may hold more
     """
-    first: Int! = 50
+    first: PositiveInt! = 50
 
     """
     The endCursor of the previous page

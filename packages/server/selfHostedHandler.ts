@@ -31,8 +31,9 @@ export const createSelfHostedHandler = (rootDir: string) => {
       sendStatus(res, '400 Bad Request')
       return
     }
-    // a .. or an encoded %2e%2e must not climb out of the store, e.g. to the .env beside it
-    if (!pathname.startsWith(root + path.sep)) {
+    // a .. or an encoded %2e%2e must not climb out of the store, e.g. to the .env beside it,
+    // and a direct upload in .upload is served only once finishing moves it into the store
+    if (!pathname.startsWith(root + path.sep) || path.relative(root, pathname).startsWith('.')) {
       sendStatus(res, '404 Not Found')
       return
     }

@@ -75,14 +75,14 @@ const renderPane = async (viewer: object = viewerOnAcme, archivedTeam = archived
   } as unknown as TeamArchivedPane_notification$key
   const router = createTestRouter({
     routes: {
-      '/notifications': (
+      '/inbox': (
         <TeamArchivedPane
           notification={notification}
           viewer={viewer as unknown as TeamArchivedPane_viewer$key}
         />
       )
     },
-    initialEntry: '/notifications'
+    initialEntry: '/inbox'
   })
   await act(async () => {
     root.render(<RouterProvider router={router} />)

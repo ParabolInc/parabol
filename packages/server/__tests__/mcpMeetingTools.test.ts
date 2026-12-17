@@ -177,7 +177,7 @@ const SPECTATE = `
 `
 
 const RESPOND = `
-  mutation SetTeamHealthResponse($meetingId: ID!, $stageId: ID!, $score: Int, $comment: String) {
+  mutation SetTeamHealthResponse($meetingId: ID!, $stageId: ID!, $score: PositiveInt, $comment: String) {
     setTeamHealthResponse(
       meetingId: $meetingId
       stageId: $stageId

@@ -125,7 +125,7 @@ test('a thread leaves waiting on us once staff reply, and shows under resolved o
       authorId: staffer.userId,
       isStaffAuthor: true,
       isInternal: false,
-      ...parseSupportMessageContent(doc(STAFF_REPLY_TEXT))
+      ...parseSupportMessageContent(doc(STAFF_REPLY_TEXT), [])
     })
   )
   expect(listedThreads(await inbox('waitingOnUs'))).toEqual([])
@@ -335,7 +335,7 @@ test('a made-up cursor and a first outside 1 to 50 are refused', async () => {
     extensions: {code: 'BAD_USER_INPUT'}
   })
   expect(firstZeroResult.errors?.[0]).toMatchObject({
-    message: 'first must be from 1 to 50',
+    message: expect.stringContaining('PositiveInt must be a whole number from 1'),
     extensions: {code: 'BAD_USER_INPUT'}
   })
   expect(firstOverLimitResult.errors?.[0]).toMatchObject({

@@ -5,14 +5,14 @@ import type {NotificationsRouteQuery} from '../../__generated__/NotificationsRou
 import useQueryRefLease from '../../routing/useQueryRefLease'
 import NotificationsPage from './NotificationsPage'
 
-const routeApi = getRouteApi('/tipTapLayout/privateLayout/dashboardLayout/notifications')
+const routeApi = getRouteApi('/tipTapLayout/privateLayout/dashboardLayout/inbox')
 
 const NotificationsRoute = () => {
   const {queryRef} = routeApi.useLoaderData()
   useQueryRefLease(queryRef)
   const {viewer} = usePreloadedQuery<NotificationsRouteQuery>(
     graphql`
-      query NotificationsRouteQuery($first: Int!, $readAfter: DateTime!) {
+      query NotificationsRouteQuery($first: PositiveInt!, $readAfter: DateTime!) {
         viewer {
           ...useIsNotificationsEnabled_viewer @relay(mask: false)
           ...NotificationsPage_viewer

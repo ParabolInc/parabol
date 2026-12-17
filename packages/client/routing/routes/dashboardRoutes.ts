@@ -36,7 +36,9 @@ import findReportPin from '../../modules/reports/findReportPin'
 import loadReportPageQuery from '../../modules/reports/loadReportPageQuery'
 import {parseReportPeriodParam} from '../../modules/reports/reportPeriodParam'
 import {readReportSpecParams} from '../../modules/reports/reportSpecParam'
+import toReportsHomeVariables from '../../modules/reports/toReportsHomeVariables'
 import {GQLID} from '../../utils/GQLID'
+import {getStoredReportsOrgId} from '../../utils/reportsOrgPreference'
 import {hasStoredThemePreference} from '../../utils/themePreference'
 import {privateLayoutRoute} from './privateRoutes'
 
@@ -97,7 +99,7 @@ export const meetingsIdleRoute = createRoute({
 })
 export const notificationsRoute = createRoute({
   getParentRoute: () => dashboardLayoutRoute,
-  path: 'notifications',
+  path: 'inbox',
   loaderDeps: () => ({}),
   loader: async ({context: {atmosphere, queryRefs}}) => {
     const variables = {first: INBOX_FIRST, readAfter: getInboxReadAfter(new Date())}
@@ -126,10 +128,16 @@ export const notificationsRoute = createRoute({
 })
 export const notificationsHistoryRoute = createRoute({
   getParentRoute: () => dashboardLayoutRoute,
-  path: 'notifications/history',
+  path: 'inbox/history',
   loaderDeps: ({search}) => getHistoryScopeVariables(search),
   loader: async ({context: {atmosphere, queryRefs}, deps}) => {
-    const variables = {first: HISTORY_FIRST, scope: deps.scope, pageSearch: null}
+    const variables = {
+      first: HISTORY_FIRST,
+      scope: deps.scope,
+      meetingTypes: deps.meetingTypes,
+      includeNotifications: deps.includeNotifications,
+      pageSearch: null
+    }
     const queryRef = await queryRefs.load<HistoryRouteQuery>(historyRouteQuery, variables, {
       fetchPolicy: 'network-only'
     })
@@ -210,9 +218,17 @@ export const pageRoute = createRoute({
 export const reportsRoute = createRoute({
   getParentRoute: () => dashboardLayoutRoute,
   path: 'reports',
-  loader: async ({context: {queryRefs}}) => ({
-    queryRef: await queryRefs.load<ReportsRedirectQuery>(reportsRedirectQuery, {})
-  }),
+  loader: async ({context: {queryRefs}, location}) => {
+    // The redirect nearly always lands on the org last viewed, so its reports load while the redirect looks it up
+    const storedOrgId = getStoredReportsOrgId()
+    if (storedOrgId) {
+      queryRefs.start<ReportsHomeQuery>(
+        reportsHomeQuery,
+        toReportsHomeVariables(storedOrgId, location.searchStr)
+      )
+    }
+    return {queryRef: await queryRefs.load<ReportsRedirectQuery>(reportsRedirectQuery, {})}
+  },
   component: lazyRouteComponent(
     () => import(/* webpackChunkName: 'ReportsRoute' */ '../../modules/reports/ReportsRoute')
   )
@@ -221,12 +237,12 @@ export const reportsHomeRoute = createRoute({
   getParentRoute: () => dashboardLayoutRoute,
   path: 'reports/$orgId',
   loaderDeps: ({search}) => ({search}),
-  loader: async ({context: {queryRefs}, params: {orgId}, location}) => {
-    const period = new URLSearchParams(location.searchStr).get('period')
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
-    const variables = {orgId, timeZone, pagePeriod: parseReportPeriodParam(period)}
-    return {queryRef: await queryRefs.load<ReportsHomeQuery>(reportsHomeQuery, variables)}
-  },
+  loader: async ({context: {queryRefs}, params: {orgId}, location}) => ({
+    queryRef: await queryRefs.load<ReportsHomeQuery>(
+      reportsHomeQuery,
+      toReportsHomeVariables(orgId, location.searchStr)
+    )
+  }),
   // The last period's numbers stay up while the next period loads
   pendingMs: Number.POSITIVE_INFINITY,
   component: lazyRouteComponent(

@@ -35,14 +35,14 @@ const renderLink = async (
   loaders: Record<string, () => Promise<unknown>> = {}
 ) => {
   const router = createTestRouter({
-    routes: {'/notifications': null, '/team/$teamId': null},
+    routes: {'/inbox': null, '/team/$teamId': null},
     rootComponent: () => (
       <>
         <GoToTeamLink teamId='team1' teamName={teamName} />
         <Outlet />
       </>
     ),
-    initialEntry: '/notifications',
+    initialEntry: '/inbox',
     loaders
   })
   router.update({defaultPreload: 'intent', defaultPreloadDelay: 0})

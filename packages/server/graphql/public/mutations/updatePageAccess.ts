@@ -330,6 +330,9 @@ const updatePageAccess: MutationResolvers['updatePageAccess'] = async (
     }
   })
   dataLoader.get('pages').clear(dbPageId)
+  // the payload's PageAccess.viewer and PageAccess.public read the access just written. pageAccessByPageIdUserId keeps
+  // the viewer's role from before the change, so the payload still shows a page they just left
+  dataLoader.get('pageRolesByPageIdUserId').clearAll()
   await revalidateYjsConnections({pageTreeIds: [dbPageId]})
 
   // notifications

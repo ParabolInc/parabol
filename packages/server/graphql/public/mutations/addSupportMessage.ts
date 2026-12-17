@@ -1,5 +1,6 @@
 import {GraphQLError} from 'graphql'
 import getKysely from '../../../postgres/getKysely'
+import getSupportAttachmentFolders from '../../../support/getSupportAttachmentFolders'
 import insertSupportMessage from '../../../support/insertSupportMessage'
 import isSupportStaffWriter from '../../../support/isSupportStaffWriter'
 import parseSupportMessageContent from '../../../support/parseSupportMessageContent'
@@ -20,7 +21,10 @@ const addSupportMessage: MutationResolvers['addSupportMessage'] = async (
     throw new GraphQLError('Support thread not found', {extensions: {code: 'NOT_FOUND'}})
   }
   const isStaffAuthor = await isSupportStaffWriter(threadId, viewerId, authToken, dataLoader)
-  const message = parseSupportMessageContent(content)
+  const message = parseSupportMessageContent(
+    content,
+    getSupportAttachmentFolders(threadId, !!isInternal)
+  )
   const pg = getKysely()
   const {messageId, isReplay} = await pg.transaction().execute((trx) =>
     insertSupportMessage(trx, {

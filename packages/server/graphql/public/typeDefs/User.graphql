@@ -29,7 +29,7 @@ type User {
   """
   notificationSettings: NotificationSettings!
   archivedTasks(
-    first: Int!
+    first: PositiveInt!
 
     """
     the datetime cursor
@@ -74,7 +74,7 @@ type User {
   """
   inactive: Boolean
   invoices(
-    first: Int!
+    first: PositiveInt!
 
     """
     the datetime cursor
@@ -154,7 +154,7 @@ type User {
     """
     the number of timeline events to return
     """
-    first: Int!
+    first: PositiveInt!
 
     """
     a list of team Ids that you want timeline events for. if null, will return timeline events for all possible active teams
@@ -238,7 +238,7 @@ type User {
     """
     How many to return, from 1 to 500
     """
-    first: Int!
+    first: PositiveInt!
 
     """
     The endCursor of the page before
@@ -278,7 +278,7 @@ type User {
     """
     How many to return, from 1 to 100
     """
-    first: Int!
+    first: PositiveInt!
 
     """
     The endCursor of the page before
@@ -289,6 +289,16 @@ type User {
     Only notifications about these teams, organizations or Pages, or only support conversations. Scoped to teams, History also keeps those teams' past meetings. A scope leaves What's new entries out. An organization scope keeps that organization's support conversations; team and Page scopes leave them out. Leave it out for everything
     """
     scope: NotificationScopeInput
+
+    """
+    With a team or organization scope only: the kinds of past meeting to show, from the viewer's teams in that scope; for a team, a notification about a meeting shows only when its kind is listed. Leave it out for the scope's default: every kind for a team, none for an organization
+    """
+    meetingTypes: [MeetingTypeEnum!]
+
+    """
+    With a team or organization scope only: false leaves out the notifications that belong to no meeting, and an organization's support conversations. Leave it out to keep them
+    """
+    includeNotifications: Boolean
   ): HistoryConnection!
 
   """
@@ -303,7 +313,7 @@ type User {
     "Only Pages whose title contains this text. Synced blocks are left out of a search"
     search: String
     "How many to return, from 1 to 50"
-    first: Int!
+    first: PositiveInt!
   ): [Page!]!
 
   """
@@ -319,7 +329,11 @@ type User {
   """
   all the notifications for a single user
   """
-  notifications(first: Int!, after: DateTime, types: [NotificationEnum!]): NotificationConnection!
+  notifications(
+    first: PositiveInt!
+    after: DateTime
+    types: [NotificationEnum!]
+  ): NotificationConnection!
 
   """
   The What's new entries the viewer can see, newest first: unread ones until they expire, and every one they opened
@@ -384,7 +398,7 @@ type User {
     """
     the number of tasks to return
     """
-    first: Int!
+    first: PositiveInt!
 
     """
     the datetime cursor
@@ -541,7 +555,7 @@ type User {
   A connection of activities available to the user
   """
   availableTemplates(
-    first: Int!
+    first: PositiveInt!
 
     """
     The cursor, which is the templateId
@@ -607,7 +621,7 @@ type User {
     """
     The max number of meetings to return
     """
-    first: Int!
+    first: PositiveInt!
     "Filter to meetings belonging to these teams. Omit for every team the viewer is on"
     teamIds: [ID!]
     "Filter to these meeting types"
@@ -633,7 +647,7 @@ type User {
     """
     The first n records to return
     """
-    first: Int!
+    first: PositiveInt!
     """
     The pagination cursor, if any
     """
@@ -654,7 +668,7 @@ type User {
   search(
     "The string to search for"
     query: String!
-    first: Int!
+    first: PositiveInt!
     "The pageInfo.endCursor of a previous request with the same query, type, filters and alpha"
     after: String
     type: SearchTypeEnum!

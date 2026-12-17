@@ -38,7 +38,7 @@ const WhatsNewCard = (props: Props) => {
   return (
     <Link
       id={getNotificationRowElementId(id)}
-      to='/notifications'
+      to='/inbox'
       search={(prev) => ({...prev, ...getSelectionSearch({kind: 'whatsNew', id})})}
       replace={replace}
       aria-current={isSelected ? 'page' : undefined}

@@ -3,9 +3,7 @@ jest.mock('../../../dataloader/getNewDataLoader', () => ({
   getNewDataLoader: () => ({
     get: (loaderName: string) => ({
       load: async () =>
-        loaderName === 'sharedIntegrationProviders'
-          ? [{authStrategy: 'sharedSecret', sharedSecret: mockSharedSecret}]
-          : mockLoadTeamIds()
+        loaderName === 'sharedIntegrationProviders' ? mockLoadProviders() : mockLoadTeamIds()
     }),
     dispose: () => {}
   })
@@ -21,6 +19,11 @@ import mattermostWebhookHandler from '../mattermostWebhookHandler'
 
 const mockSharedSecret = 'mattermost-test-shared-secret'
 const mockLoadTeamIds = jest.fn(async (): Promise<string[]> => [])
+const mockLoadProviders = jest.fn(
+  async (): Promise<Record<string, string | null>[]> => [
+    {scope: 'global', orgId: null, authStrategy: 'sharedSecret', sharedSecret: mockSharedSecret}
+  ]
+)
 
 const pg = getKysely()
 const userIds: string[] = []
@@ -114,4 +117,15 @@ test('Mattermost gets no session when the account is removed while signing in', 
     return []
   })
   expect(await requestSession(email)).toEqual({status: '401', body: 'Unknown user'})
+})
+
+test('Mattermost gets no session from a server an org pinned, even one signing with the shared secret', async () => {
+  const {email} = await createUser(false)
+  mockLoadProviders.mockImplementationOnce(async () => [
+    {scope: 'org', orgId: 'org1', authStrategy: 'sharedSecret', sharedSecret: mockSharedSecret}
+  ])
+  expect(await requestSession(email)).toEqual({
+    status: '401',
+    body: 'Mattermost integration not found'
+  })
 })

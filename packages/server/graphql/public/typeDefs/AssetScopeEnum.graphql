@@ -39,4 +39,21 @@ enum AssetScopeEnum {
   Use this scope for org-wide resources such as template illustrations or branding assets.
   """
   Organization
+
+  """
+  Asset is attached to a support thread. The members of the thread and Parabol staff can
+  read it. The uploader must be a member of the thread or a Parabol superuser. The scopeKey
+  must be the support thread id. Access tokens (PATs and OAuth access tokens) cannot read or
+  write this scope.
+  Use this scope for images and files in a support conversation.
+  """
+  Support
+
+  """
+  Asset is attached to an internal staff note on a support thread. Only Parabol superusers
+  can read or upload it. The scopeKey must be the support thread id. Access tokens (PATs and
+  OAuth access tokens) cannot read or write this scope.
+  Use this scope for images and files in a note the customer never sees.
+  """
+  SupportNote
 }

@@ -20,6 +20,7 @@ graphql`
     }
     orgIntegrationProviders {
       ...GitLabProviders_orgIntegrationProviders @relay(mask: false)
+      ...MattermostProvider_orgIntegrationProviders @relay(mask: false)
     }
   }
 `

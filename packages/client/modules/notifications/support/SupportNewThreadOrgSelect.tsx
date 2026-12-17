@@ -12,16 +12,17 @@ interface Props {
   startOrgs: SupportStartOrg[]
   orgId: string
   onChange: (orgId: string) => void
+  disabled?: boolean
 }
 
-const SupportNewThreadOrgSelect = ({startOrgs, orgId, onChange}: Props) => {
+const SupportNewThreadOrgSelect = ({startOrgs, orgId, onChange, disabled = false}: Props) => {
   const triggerId = useId()
   return (
     <div className='mb-3 flex items-center gap-3'>
       <label htmlFor={triggerId} className='shrink-0 font-semibold text-fg-secondary text-sm'>
         {SCOPE_KIND_COPY.organization.label}
       </label>
-      <Select value={orgId} onValueChange={onChange}>
+      <Select value={orgId} onValueChange={onChange} disabled={disabled}>
         <SelectTrigger id={triggerId} className='h-9'>
           <SelectValue />
         </SelectTrigger>

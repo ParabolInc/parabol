@@ -45,6 +45,8 @@ After setting the `FILE_STORE_PROVIDER` env var, there are a couple other env va
 
 After these vars are set correctly, all should be good to go to begin uploading images to the configured S3 bucket.
 
+Large files on Pages go from the browser straight to `:instance/upload/`. Let the bucket's CORS rule allow `PUT` from the app's origin with the `Content-Type`, `Content-Disposition` and `If-None-Match` headers, and add a lifecycle rule that deletes `:instance/upload/` objects after 1 day.
+
 Within the bucket, the directory structure will be as follows:
 
 ```

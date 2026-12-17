@@ -93,3 +93,25 @@ export const createCode = (
     },
     cookie
   })
+
+export const getOAuthAccessToken = async (cookie: string, scope: string) => {
+  const {clientId, redirectUri} = await createClient()
+  const {codeVerifier, codeChallenge} = createPKCEPair()
+  const approved = await createCode({clientId, redirectUri, scope, codeChallenge}, cookie)
+  expect(approved.errors).toBeUndefined()
+  const code = new URL(approved.data.createOAuthAPICode.redirectUri).searchParams.get('code')!
+  const tokenResponse = await fetch(`${PROTOCOL}://${HOST}/oauth/token`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+    body: new URLSearchParams({
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: redirectUri,
+      client_id: clientId,
+      code_verifier: codeVerifier
+    })
+  })
+  expect(tokenResponse.status).toBe(200)
+  const {access_token} = await tokenResponse.json()
+  return access_token as string
+}

@@ -12,7 +12,7 @@ const FIRST_N_NOTIFICATIONS = 30
 const MAX_EMAIL_NOTIFICATIONS = 5
 
 const query = graphql`
-  query NotificationSummaryEmailRootQuery($first: Int!, $after: DateTime) {
+  query NotificationSummaryEmailRootQuery($first: PositiveInt!, $after: DateTime) {
     viewer {
       notifications(first: $first, after: $after)
         @connection(key: "NotificationDropdown_notifications") {

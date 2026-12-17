@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {makeExecutableSchema} from '@graphql-tools/schema'
+import {execute, parse} from 'graphql'
 import {applyScopeDirective} from '../graphql/public/applyScopeDirective'
 import {createOrgAdmin, getTestEmail, getUserTeams, sendPublic, signUp} from './common'
 
@@ -185,7 +186,7 @@ const buildSchemaWith = (mutationField: string) =>
       typeDefs: `
         ${scopeDirectiveSDL}
         enum OAuthScopeEnum { PAGES_WRITE }
-        enum AssetScopeEnum { Page Team Organization User }
+        enum AssetScopeEnum { Page Team Organization User Support SupportNote }
         type Query { ok: Boolean }
         type Mutation { ${mutationField} }
       `
@@ -221,3 +222,27 @@ test('ownerFromArg naming an argument that is not an AssetScopeEnum fails the sc
     buildSchemaWith('doIt(scope: String!): Boolean @scope(ownerFromArg: "scope")')
   ).toThrow('Mutation.doIt')
 })
+
+test.each(['Support', 'SupportNote'])(
+  'an ownerFromArg of %s is refused for access tokens and passes for sessions',
+  async (scope) => {
+    const schema = buildSchemaWith(
+      'doIt(scope: AssetScopeEnum!): Boolean @scope(ownerFromArg: "scope")'
+    )
+    const run = (aud: string) =>
+      execute({
+        schema,
+        document: parse(`mutation { doIt(scope: ${scope}) }`),
+        rootValue: {doIt: true},
+        contextValue: {authToken: {aud, scope: ['pages:write']}}
+      })
+    for (const aud of ['action-pat', 'action-oauth2']) {
+      const refused = await run(aud)
+      expect(refused.errors?.[0]?.message).toBe("Access tokens can't use support attachments")
+      expect(refused.errors?.[0]?.extensions?.code).toBe('FORBIDDEN')
+    }
+    const session = await run('action')
+    expect(session.errors).toBeUndefined()
+    expect(session.data).toEqual({doIt: true})
+  }
+)

@@ -12,7 +12,7 @@ type SupportInbox {
     "Matches the subject, the organization's name or id, or the name or email of anyone in the conversation"
     search: String
     "From 1 to 50"
-    first: Int!
+    first: PositiveInt!
     "The endCursor of the page before"
     after: String
   ): SupportThreadConnection!

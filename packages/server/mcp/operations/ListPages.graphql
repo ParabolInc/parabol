@@ -5,7 +5,7 @@ query ListPages(
   # Only list the top-level pages of this team, from get_me
   $teamId: ID
   # Most pages to return
-  $first: Int = 50
+  $first: PositiveInt = 50
 ) {
   viewer {
     pages(parentPageId: $parentPageId, teamId: $teamId, first: $first) {

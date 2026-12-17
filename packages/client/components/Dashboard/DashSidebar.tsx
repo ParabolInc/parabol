@@ -9,8 +9,8 @@ import {
   Forum as ForumIcon,
   Group as GroupIcon,
   Groups as GroupsIcon,
+  Inbox as InboxIcon,
   Key as KeyIcon,
-  Notifications as NotificationsIcon,
   PlaylistAddCheck as PlaylistAddCheckIcon,
   PollOutlined as PollOutlinedIcon,
   Timeline as TimelineIcon,
@@ -170,9 +170,9 @@ const DashSidebar = (props: Props) => {
             />
             {isNotificationsEnabled && (
               <LeftDashNavItem
-                Icon={NotificationsIcon}
-                href={'/notifications'}
-                label={'Notifications'}
+                Icon={InboxIcon}
+                href={'/inbox'}
+                label={'Inbox'}
                 count={
                   viewer
                     ? {

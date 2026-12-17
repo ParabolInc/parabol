@@ -7,7 +7,7 @@ query ListMeetings(
   # Only list meetings created at or after this ISO date-time
   $after: DateTime
   # Most meetings to return
-  $first: Int = 20
+  $first: PositiveInt = 20
   # Only list meetings of these kinds
   $meetingTypes: [MeetingTypeEnum!]! = [action, retrospective, poker, teamPrompt, teamHealth]
 ) {

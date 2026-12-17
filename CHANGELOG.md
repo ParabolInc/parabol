@@ -5,6 +5,59 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 This CHANGELOG follows conventions [outlined here](http://keepachangelog.com/).
 
+## [16.24.0](https://github.com/ParabolInc/parabol/compare/v16.23.0...v16.24.0) (2026-12-16)
+
+
+### Added
+
+* **notifications:** call Notifications "Inbox" and its first tab "New" ([#14712](https://github.com/ParabolInc/parabol/issues/14712)) ([226965e](https://github.com/ParabolInc/parabol/commit/226965ea5293b8310b5dfb4ad3fae32c359100da))
+
+
+### Fixed
+
+* **graphql:** take a PositiveInt wherever an argument must be at least 1 ([#14711](https://github.com/ParabolInc/parabol/issues/14711)) ([54cb992](https://github.com/ParabolInc/parabol/commit/54cb992dcceff36a47662b6d6d62951493dc91a8))
+* **metrics:** count one unexpected error per client IP and user every 20 minutes ([#14713](https://github.com/ParabolInc/parabol/issues/14713)) ([4b63301](https://github.com/ParabolInc/parabol/commit/4b63301918306b9c4bc8e69aac3806631edca5da))
+
+## [16.23.0](https://github.com/ParabolInc/parabol/compare/v16.22.0...v16.23.0) (2026-12-15)
+
+
+### Added
+
+* **notifications:** choose which meetings and notifications History shows for a team or org ([#14688](https://github.com/ParabolInc/parabol/issues/14688)) ([fd5c3d1](https://github.com/ParabolInc/parabol/commit/fd5c3d16b455fdd4c47b60f07f9c04047c702f24))
+* **notifications:** let History pick which meetings and notifications a team or org shows ([#14687](https://github.com/ParabolInc/parabol/issues/14687)) ([0020004](https://github.com/ParabolInc/parabol/commit/00200046ebb57a290e15a22f0771ae2dbae620f2))
+* **support:** add images to a support reply ([#14691](https://github.com/ParabolInc/parabol/issues/14691)) ([d638710](https://github.com/ParabolInc/parabol/commit/d638710cbb4ce69842defca888d1c573a19bd9ae))
+* **support:** attach files and start a conversation with attachments ([#14692](https://github.com/ParabolInc/parabol/issues/14692)) ([661f63d](https://github.com/ParabolInc/parabol/commit/661f63ddde4ddbc7d5409dfd36f061e637130b13))
+* **support:** server side of images and files in support conversations ([#14689](https://github.com/ParabolInc/parabol/issues/14689)) ([42686d1](https://github.com/ParabolInc/parabol/commit/42686d1787c1b6ab5673f05f21b56bf9ac0177d1))
+* **support:** show images and files in support conversations ([#14690](https://github.com/ParabolInc/parabol/issues/14690)) ([fbd9f9b](https://github.com/ParabolInc/parabol/commit/fbd9f9b845c2f918912e82da946afe7a5edd48f0))
+
+## [16.22.0](https://github.com/ParabolInc/parabol/compare/v16.21.0...v16.22.0) (2026-12-15)
+
+
+### Added
+
+* **integrations:** manage chat tools from My Settings and drop the team Integrations tab ([#14679](https://github.com/ParabolInc/parabol/issues/14679)) ([4660615](https://github.com/ParabolInc/parabol/commit/466061532b8543b7bca06450a6d99d56060e9b54))
+* **meeting:** ring the invite button while the viewer is alone on the team ([#14675](https://github.com/ParabolInc/parabol/issues/14675)) ([235c4ae](https://github.com/ParabolInc/parabol/commit/235c4ae64cc451520c6b0023a103a6c8d7a864a8))
+* **support:** find an organization by its domain ([#14683](https://github.com/ParabolInc/parabol/issues/14683)) ([be69166](https://github.com/ParabolInc/parabol/commit/be69166bb837251659a513601a120312d0dcc4e1))
+* **support:** let staff edit their own replies and notes ([#14681](https://github.com/ParabolInc/parabol/issues/14681)) ([1848465](https://github.com/ParabolInc/parabol/commit/1848465adcac17adc75c18570c232377d05d412f))
+* **support:** let staff edit their own replies and notes from the inbox ([#14682](https://github.com/ParabolInc/parabol/issues/14682)) ([f1e3e68](https://github.com/ParabolInc/parabol/commit/f1e3e68bf11751160120c3c10e2734a8b10e8b3c))
+
+
+### Fixed
+
+* **client:** send the impersonation mutation over HTTP so it can set the auth cookie ([#14680](https://github.com/ParabolInc/parabol/issues/14680)) ([c7c4146](https://github.com/ParabolInc/parabol/commit/c7c4146386170e9c1225a065d3e86ed00b2f1366))
+* **client:** start a tab over as the new account when the browser signs in as someone else ([#14678](https://github.com/ParabolInc/parabol/issues/14678)) ([31a2251](https://github.com/ParabolInc/parabol/commit/31a2251c66d78732f7df09e594225368592fa11e))
+* **notifications:** load each pane in one request ([#14685](https://github.com/ParabolInc/parabol/issues/14685)) ([24b2de8](https://github.com/ParabolInc/parabol/commit/24b2de89feb4abfadd3fc10d7165e002377bfef5))
+* **notifications:** load the items above and below so moving to them is instant ([#14686](https://github.com/ParabolInc/parabol/issues/14686)) ([7de1e99](https://github.com/ParabolInc/parabol/commit/7de1e99f63d15ae4028e8ed65d32c8ef4315c979))
+* **reports:** index team lookups and stop reading whole histories on a first load ([#14701](https://github.com/ParabolInc/parabol/issues/14701)) ([0e23900](https://github.com/ParabolInc/parabol/commit/0e2390029a4a3fb7714561f5684bea92cae217c6))
+* **server:** match pair-keyed dataloaders through one unnest helper, and batch the ones that read a pair at a time ([#14698](https://github.com/ParabolInc/parabol/issues/14698)) ([6f317be](https://github.com/ParabolInc/parabol/commit/6f317bef5dfe0339a4611062667e0dc33607bfc4))
+* **server:** read a page's rule, viewer role and public link from one statement ([#14700](https://github.com/ParabolInc/parabol/issues/14700)) ([a9c10a3](https://github.com/ParabolInc/parabol/commit/a9c10a3a04ce57b72abe86b9a781c679cdd4da36))
+* **server:** stop crashing when a socket opens or closes while Postgres is down ([#14693](https://github.com/ParabolInc/parabol/issues/14693)) ([1c76dab](https://github.com/ParabolInc/parabol/commit/1c76dab852cddc5531c8b8473e45c82631b04099))
+
+
+### Changed
+
+* **integrations:** make Slack, Mattermost and Teams ordinary integrations with a notify capability ([#14699](https://github.com/ParabolInc/parabol/issues/14699)) ([cd5ced6](https://github.com/ParabolInc/parabol/commit/cd5ced6e0c470cdd5d2a50605bb68ecf92f36638))
+
 ## [16.21.0](https://github.com/ParabolInc/parabol/compare/v16.20.0...v16.21.0) (2026-12-11)
 
 

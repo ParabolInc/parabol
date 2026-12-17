@@ -39,7 +39,7 @@ const getNotificationPushMessage = (
       ? `/pages/${CipherId.encrypt(pageId)}`
       : event === 'TASK_ASSIGNED'
         ? '/me/tasks'
-        : '/notifications'
+        : '/inbox'
   return {
     title: getTitle(event, type),
     ...(meetingName && {body: meetingName}),

@@ -300,7 +300,7 @@ Requires: `meetings:write`
 Each question is a `TeamHealthResponseStage`. A `score` of `null` skips the question. Set `isAnonymous: true` to have the comment paraphrased by AI before the team reads it, so writing style cannot identify the author.
 
 ```graphql
-mutation SetTeamHealthResponse($meetingId: ID!, $stageId: ID!, $score: Int, $comment: String, $isAnonymous: Boolean!) {
+mutation SetTeamHealthResponse($meetingId: ID!, $stageId: ID!, $score: PositiveInt, $comment: String, $isAnonymous: Boolean!) {
   setTeamHealthResponse(meetingId: $meetingId, stageId: $stageId, score: $score, comment: $comment, isAnonymous: $isAnonymous) {
     meeting {
       id
@@ -409,7 +409,7 @@ A failed integration search (e.g. Jira issues) makes only that list `null` and a
 
 ## Pagination
 
-List fields on `viewer` (e.g. meetings, tasks) follow the Relay Connections spec with `first`, `after`, `edges`, `node`, and `pageInfo`.
+List fields on `viewer` (e.g. meetings, tasks) follow the Relay Connections spec with `first`, `after`, `edges`, `node`, and `pageInfo`. `first` is a `PositiveInt`, a whole number from 1, so declare its variable as `$first: PositiveInt!`, not `Int!`.
 
 ## Rich Text Content
 

@@ -8,7 +8,7 @@ import {Button} from '../../../ui/Button/Button'
 import {Tooltip} from '../../../ui/Tooltip/Tooltip'
 import {TooltipContent} from '../../../ui/Tooltip/TooltipContent'
 import {TooltipTrigger} from '../../../ui/Tooltip/TooltipTrigger'
-import {downloadImage} from './downloadImage'
+import {downloadFile} from '../fileBlock/downloadFile'
 
 interface Props {
   index: number
@@ -36,7 +36,7 @@ export const ImageLightboxHeader = (props: Props) => {
             shape='icon'
             className={ICON_BUTTON}
             aria-label='Download'
-            onClick={() => downloadImage(src)}
+            onClick={() => downloadFile(src)}
           >
             <DownloadIcon className='text-xl' />
           </Button>

@@ -6,6 +6,7 @@ import {createRoot, type Root} from 'react-dom/client'
 import type {NotificationListRow_notification$key} from '../../../__generated__/NotificationListRow_notification.graphql'
 import type {NotificationsPage_viewer$key} from '../../../__generated__/NotificationsPage_viewer.graphql'
 import type {NotificationStatusEnum} from '../../../__generated__/useInboxNotifications_viewer.graphql'
+import useDocumentTitle from '../../../hooks/useDocumentTitle'
 import type {SupportStartOrg} from '../../../hooks/useSupportStartOrgs'
 import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
@@ -248,7 +249,7 @@ const renderPage = async ({
   notifications = mixedNotifications,
   viewerTeamIds = new Set(),
   leftTeamNotificationIds = new Set(),
-  initialEntry = '/notifications',
+  initialEntry = '/inbox',
   loaders
 }: RenderOptions) => {
   mockBreakpoint.isWide = isWide
@@ -257,7 +258,7 @@ const renderPage = async ({
   mockInbox.leftTeamNotificationIds = leftTeamNotificationIds
   const router = createTestRouter({
     routes: {
-      '/notifications': <NotificationsPage viewerRef={viewerRef} readAfter={readAfter} />,
+      '/inbox': <NotificationsPage viewerRef={viewerRef} readAfter={readAfter} />,
       '/meetings': <div />,
       '/team/$teamId': <div />,
       '/organization-join-request/$requestId': <div />
@@ -294,7 +295,7 @@ const changeInbox = async (notifications: InboxNotification[]) => {
 
 const goToBarePage = async (router: ReturnType<typeof createTestRouter>) => {
   await act(async () => {
-    await router.navigate({to: '/notifications'})
+    await router.navigate({to: '/inbox'})
     await sleep(10)
   })
 }
@@ -333,7 +334,7 @@ const goBackWithBrowserBack = async (router: ReturnType<typeof createTestRouter>
 
 test('selects the newest unread notification on arrival at 1024 px and wider', async () => {
   const {router} = await renderPage({isWide: true})
-  expect(router.state.location.href).toBe('/notifications?notification=n2')
+  expect(router.state.location.href).toBe('/inbox?notification=n2')
   expect(router.history.length).toBe(1)
   expect(getPane()!.getAttribute('data-pane')).toBe('n2')
   expect(getRow('n2').getAttribute('aria-current')).toBe('page')
@@ -342,7 +343,7 @@ test('selects the newest unread notification on arrival at 1024 px and wider', a
 
 test('selects nothing on arrival below 1024 px', async () => {
   const {router} = await renderPage({isWide: false})
-  expect(router.state.location.href).toBe('/notifications')
+  expect(router.state.location.href).toBe('/inbox')
   expect(router.history.length).toBe(1)
   expect(container.querySelectorAll('[id^=notification-row-]')).toHaveLength(3)
   expect(getPane()).toBeNull()
@@ -359,13 +360,13 @@ test.each([
   expect(router.history.length).toBe(1)
   await clickAndSettle(getRow('n1'))
   expect(router.history.length).toBe(expectedHistoryLength)
-  expect(router.state.location.href).toBe('/notifications?notification=n1')
+  expect(router.state.location.href).toBe('/inbox?notification=n1')
   expect(getPane()!.getAttribute('data-pane')).toBe('n1')
 })
 
 test('shows the caught-up pane when nothing is selected and nothing is unread', async () => {
   const {router} = await renderPage({isWide: true, notifications: readNotifications})
-  expect(router.state.location.href).toBe('/notifications')
+  expect(router.state.location.href).toBe('/inbox')
   expect(getCaughtUpHeading()).toBeDefined()
   expect(getPaneColumn().contains(getCaughtUpHeading()!)).toBe(true)
   expect(getPane()).toBeNull()
@@ -379,27 +380,27 @@ test('does not draw the caught-up pane below 1024 px', async () => {
 })
 
 test('below 1024 px a selection hides the list and Back returns to it', async () => {
-  const {router} = await renderPage({isWide: false, initialEntry: '/notifications?notification=n1'})
+  const {router} = await renderPage({isWide: false, initialEntry: '/inbox?notification=n1'})
   expect(getListColumn().classList.contains('hidden')).toBe(true)
   expect(getPaneColumn().classList.contains('hidden')).toBe(false)
   expect(getPane()!.getAttribute('data-pane')).toBe('n1')
   const backLink = getPaneColumn().querySelector('a')!
-  expect(backLink.textContent).toBe('Back to Notifications')
+  expect(backLink.textContent).toBe('Back to Inbox')
   expect(backLink.querySelector('.sr-only')!.textContent).toBe('Back to ')
-  expect(backLink.getAttribute('href')).toBe('/notifications')
+  expect(backLink.getAttribute('href')).toBe('/inbox')
   expect(backLink.getAttribute('aria-current')).toBeNull()
   expect(backLink.className).toBe(`${backLinkClassName} ${focusOutlineClassName}`)
   expect(backLink.parentElement!.className).toBe('sidebar-left:hidden px-4 pt-4')
   await clickAndSettle(backLink)
-  expect(router.state.location.href).toBe('/notifications')
+  expect(router.state.location.href).toBe('/inbox')
   expect(getListColumn().classList.contains('hidden')).toBe(false)
   expect(getPaneColumn().classList.contains('hidden')).toBe(true)
   expect(getPane()).toBeNull()
 })
 
 test('a deep link to an older notification opens its pane without auto-selecting another', async () => {
-  const {router} = await renderPage({isWide: true, initialEntry: '/notifications?notification=n1'})
-  expect(router.state.location.href).toBe('/notifications?notification=n1')
+  const {router} = await renderPage({isWide: true, initialEntry: '/inbox?notification=n1'})
+  expect(router.state.location.href).toBe('/inbox?notification=n1')
   expect(router.history.length).toBe(1)
   expect(getPane()!.getAttribute('data-pane')).toBe('n1')
   expect(mockPaneMounts).toEqual(['n1'])
@@ -410,7 +411,7 @@ test('a deep link to an older notification opens its pane without auto-selecting
 test('an open What’s new entry is not a bare arrival', async () => {
   const {router} = await renderPage({
     isWide: true,
-    initialEntry: '/notifications?whatsNew=WhatsNew:fixtureEntry'
+    initialEntry: '/inbox?whatsNew=WhatsNew:fixtureEntry'
   })
   expect(router.state.location.search).toEqual({whatsNew: 'WhatsNew:fixtureEntry'})
   expect(router.history.length).toBe(1)
@@ -420,7 +421,7 @@ test('an open What’s new entry is not a bare arrival', async () => {
 })
 
 test('?whatsNew= opens the What’s new pane on Inbox', async () => {
-  await renderPage({isWide: false, initialEntry: '/notifications?whatsNew=WhatsNew:fixtureEntry'})
+  await renderPage({isWide: false, initialEntry: '/inbox?whatsNew=WhatsNew:fixtureEntry'})
   expect(mockWhatsNewPaneMounts).toEqual(['WhatsNew:fixtureEntry'])
   const whatsNewPane = container.querySelector('[data-whats-new-pane]')!
   expect(getPaneColumn().contains(whatsNewPane)).toBe(true)
@@ -432,7 +433,7 @@ test('?whatsNew= opens the What’s new pane on Inbox', async () => {
 test('arrival leaves a selected conversation alone', async () => {
   const {router} = await renderPage({
     isWide: true,
-    initialEntry: '/notifications?supportThread=supportThread1'
+    initialEntry: '/inbox?supportThread=supportThread1'
   })
   expect(router.state.location.search).toEqual({supportThread: 'supportThread1'})
   expect(router.history.length).toBe(1)
@@ -444,18 +445,18 @@ test('arrival leaves a selected conversation alone', async () => {
 test('a selected conversation opens the detail column on a phone', async () => {
   const {router} = await renderPage({
     isWide: false,
-    initialEntry: '/notifications?supportThread=supportThread1'
+    initialEntry: '/inbox?supportThread=supportThread1'
   })
   expect(getPaneColumn().classList.contains('hidden')).toBe(false)
   expect(getListColumn().classList.contains('hidden')).toBe(true)
   await goBackWithTheBackLink()
-  expect(router.state.location.href).toBe('/notifications')
+  expect(router.state.location.href).toBe('/inbox')
   expect(getListColumn().classList.contains('hidden')).toBe(false)
   expect(getPaneColumn().classList.contains('hidden')).toBe(true)
 })
 
 test('mounts the conversation Root with the id', async () => {
-  await renderPage({isWide: true, initialEntry: '/notifications?supportThread=supportThread1'})
+  await renderPage({isWide: true, initialEntry: '/inbox?supportThread=supportThread1'})
   const supportThreadPane = getPaneColumn().querySelector('[data-support-thread-pane]')!
   expect(supportThreadPane.getAttribute('data-support-thread-pane')).toBe('supportThread1')
   expect(getPane()).toBeNull()
@@ -463,7 +464,7 @@ test('mounts the conversation Root with the id', async () => {
 })
 
 test('a selected conversation draws no J and K hint, so its reply box ends the pane', async () => {
-  await renderPage({isWide: true, initialEntry: '/notifications?supportThread=supportThread1'})
+  await renderPage({isWide: true, initialEntry: '/inbox?supportThread=supportThread1'})
   expect(getHotkeyHint()).toBeUndefined()
   expect(getPaneFrame().lastElementChild!.getAttribute('data-support-thread-pane')).toBe(
     'supportThread1'
@@ -475,7 +476,7 @@ test('the open notification reads as not found once the viewer leaves its team',
   expect(getPane()!.getAttribute('data-pane')).toBe('n2')
   mockInbox.leftTeamNotificationIds = new Set(['n2'])
   await changeInbox([makeNotification('n1', 'READ'), makeNotification('n3', 'UNREAD')])
-  expect(router.state.location.href).toBe('/notifications?notification=n2')
+  expect(router.state.location.href).toBe('/inbox?notification=n2')
   expect(getPane()).toBeNull()
   expect(getPaneColumn().textContent).toContain('That notification was not found.')
   expect(getPaneColumn().querySelector('button')).toBeNull()
@@ -486,7 +487,7 @@ test('below 1024 px a left-team notification param takes focus on its not-found 
   const {router} = await renderPage({
     isWide: false,
     leftTeamNotificationIds: new Set(['n8', 'n9']),
-    initialEntry: '/notifications?notification=n8'
+    initialEntry: '/inbox?notification=n8'
   })
   const message = getPaneFrame().firstElementChild!
   expect(message.textContent).toBe('That notification was not found.')
@@ -494,7 +495,7 @@ test('below 1024 px a left-team notification param takes focus on its not-found 
   await act(async () => getPaneColumn().querySelector('a')!.focus())
   expect(document.activeElement).not.toBe(message)
   await act(async () => {
-    await router.navigate({to: '/notifications', search: {notification: 'n9'}})
+    await router.navigate({to: '/inbox', search: {notification: 'n9'}})
     await sleep(10)
   })
   const nextMessage = getPaneFrame().firstElementChild!
@@ -506,15 +507,15 @@ test('at 1024 px and wider a left-team notification param leaves focus alone', a
   await renderPage({
     isWide: true,
     leftTeamNotificationIds: new Set(['n9']),
-    initialEntry: '/notifications?notification=n9'
+    initialEntry: '/inbox?notification=n9'
   })
   expect(getPaneColumn().textContent).toContain('That notification was not found.')
   expect(document.activeElement).toBe(document.body)
 })
 
 test('a deep link keeps its selection when the id is in no row', async () => {
-  const {router} = await renderPage({isWide: true, initialEntry: '/notifications?notification=old'})
-  expect(router.state.location.href).toBe('/notifications?notification=old')
+  const {router} = await renderPage({isWide: true, initialEntry: '/inbox?notification=old'})
+  expect(router.state.location.href).toBe('/inbox?notification=old')
   expect(getPane()!.getAttribute('data-pane')).toBe('old')
   expect(container.querySelectorAll('[aria-current=page]')).toHaveLength(0)
 })
@@ -541,32 +542,32 @@ test('moving the selection mounts a fresh pane for the new notification', async 
 
 test('a second navigation to the bare page selects the newest unread again', async () => {
   const {router} = await renderPage({isWide: true})
-  expect(router.state.location.href).toBe('/notifications?notification=n2')
+  expect(router.state.location.href).toBe('/inbox?notification=n2')
   await changeInbox([
     makeNotification('n1', 'READ'),
     makeNotification('n2', 'READ'),
     makeNotification('n3', 'UNREAD')
   ])
-  expect(router.state.location.href).toBe('/notifications?notification=n2')
+  expect(router.state.location.href).toBe('/inbox?notification=n2')
   await goToBarePage(router)
-  expect(router.state.location.href).toBe('/notifications?notification=n3')
+  expect(router.state.location.href).toBe('/inbox?notification=n3')
   expect(router.history.length).toBe(2)
   expect(getPane()!.getAttribute('data-pane')).toBe('n3')
   expect(mockPaneMounts).toEqual(['n2', 'n3'])
 })
 
 test('a navigation to the bare page selects the newest unread after a deep link too', async () => {
-  const {router} = await renderPage({isWide: true, initialEntry: '/notifications?notification=n1'})
+  const {router} = await renderPage({isWide: true, initialEntry: '/inbox?notification=n1'})
   expect(mockPaneMounts).toEqual(['n1'])
   await goToBarePage(router)
-  expect(router.state.location.href).toBe('/notifications?notification=n2')
+  expect(router.state.location.href).toBe('/inbox?notification=n2')
   expect(mockPaneMounts).toEqual(['n1', 'n2'])
 })
 
 test('a navigation to the bare page below 1024 px selects nothing', async () => {
-  const {router} = await renderPage({isWide: false, initialEntry: '/notifications?notification=n1'})
+  const {router} = await renderPage({isWide: false, initialEntry: '/inbox?notification=n1'})
   await goToBarePage(router)
-  expect(router.state.location.href).toBe('/notifications')
+  expect(router.state.location.href).toBe('/inbox')
   expect(getPane()).toBeNull()
   expect(mockPaneMounts).toEqual(['n1'])
 })
@@ -575,7 +576,7 @@ test.each(['/meetings', '/team/team1'])(
   'leaving a wide page with unread notifications for %s lands there and selects nothing',
   async (destination) => {
     const {router} = await renderPage({isWide: true})
-    expect(router.state.location.href).toBe('/notifications?notification=n2')
+    expect(router.state.location.href).toBe('/inbox?notification=n2')
     await act(async () => {
       await router.navigate({href: destination})
       await sleep(10)
@@ -589,7 +590,7 @@ test.each(['/meetings', '/team/team1'])(
 test('clicking the selected Inbox tab on a wide page with nothing picked does nothing', async () => {
   const {router} = await renderPage({isWide: true, notifications: readNotifications})
   await changeInbox(mixedNotifications)
-  expect(router.state.location.href).toBe('/notifications')
+  expect(router.state.location.href).toBe('/inbox')
   const historyLength = router.history.length
   const locationState = router.state.location.state
   const inboxTab = container.querySelector<HTMLElement>('#notifications-inbox-tab')!
@@ -597,7 +598,7 @@ test('clicking the selected Inbox tab on a wide page with nothing picked does no
   await act(async () => {
     await sleep(READ_DWELL_MS + 50)
   })
-  expect(router.state.location.href).toBe('/notifications')
+  expect(router.state.location.href).toBe('/inbox')
   expect(router.history.length).toBe(historyLength)
   expect(router.state.location.state).toEqual(locationState)
   expect(mockPaneMounts).toEqual([])
@@ -607,7 +608,7 @@ test('clicking the selected Inbox tab on a wide page with nothing picked does no
 test('leaving the bare page while wide and unread lands on the next page and selects nothing', async () => {
   const {router} = await renderPage({isWide: true, notifications: readNotifications})
   await changeInbox(mixedNotifications)
-  expect(router.state.location.href).toBe('/notifications')
+  expect(router.state.location.href).toBe('/inbox')
   await act(async () => {
     await router.navigate({to: '/meetings'})
     await sleep(10)
@@ -620,7 +621,7 @@ test('selects nothing while the router has settled on another page', async () =>
   mockBreakpoint.isWide = true
   mockInbox.notifications = mixedNotifications
   const router = createTestRouter({
-    routes: {'/notifications': null, '/meetings': null},
+    routes: {'/inbox': null, '/meetings': null},
     rootComponent: () => (
       <>
         <NotificationsPage viewerRef={viewerRef} readAfter={readAfter} />
@@ -653,7 +654,7 @@ test.each([
   })
   const {router} = await renderPage({
     isWide,
-    initialEntry: '/notifications?notification=n1',
+    initialEntry: '/inbox?notification=n1',
     loaders: {'/team/$teamId': () => teamLoading}
   })
   let teamNavigation = Promise.resolve()
@@ -662,7 +663,7 @@ test.each([
     await sleep(10)
   })
   expect(router.state.location.href).toBe('/team/team1')
-  expect(router.state.resolvedLocation!.href).toBe('/notifications?notification=n1')
+  expect(router.state.resolvedLocation!.href).toBe('/inbox?notification=n1')
   expect(getPane()!.getAttribute('data-pane')).toBe('n1')
   expect(getPaneColumn().classList.contains('hidden')).toBe(false)
   expect(getListColumn().classList.contains('hidden')).toBe(true)
@@ -679,7 +680,7 @@ test.each([
 test('browser Back from a wide page with unread notifications returns to the page before', async () => {
   const {router} = await renderPage({isWide: true, initialEntry: '/meetings'})
   await goToBarePage(router)
-  expect(router.state.location.href).toBe('/notifications?notification=n2')
+  expect(router.state.location.href).toBe('/inbox?notification=n2')
   expect(router.history.length).toBe(2)
   await act(async () => {
     router.history.back()
@@ -694,7 +695,7 @@ test('a list change alone selects nothing', async () => {
   const {router} = await renderPage({isWide: true, notifications: readNotifications})
   expect(getCaughtUpHeading()).toBeDefined()
   await changeInbox([makeNotification('n9', 'UNREAD'), ...readNotifications])
-  expect(router.state.location.href).toBe('/notifications')
+  expect(router.state.location.href).toBe('/inbox')
   expect(router.history.length).toBe(1)
   expect(getPane()).toBeNull()
   expect(mockPaneMounts).toEqual([])
@@ -705,16 +706,16 @@ test('resizing back to wide at the same location selects nothing after a list ch
   await changeInbox([makeNotification('n9', 'UNREAD'), ...readNotifications])
   await resizeTo(false)
   await resizeTo(true)
-  expect(router.state.location.href).toBe('/notifications')
+  expect(router.state.location.href).toBe('/inbox')
   expect(getPane()).toBeNull()
   expect(mockPaneMounts).toEqual([])
 })
 
 test('selects on arrival when a narrow page becomes wide with nothing selected', async () => {
   const {router} = await renderPage({isWide: false})
-  expect(router.state.location.href).toBe('/notifications')
+  expect(router.state.location.href).toBe('/inbox')
   await resizeTo(true)
-  expect(router.state.location.href).toBe('/notifications?notification=n2')
+  expect(router.state.location.href).toBe('/inbox?notification=n2')
   expect(router.history.length).toBe(1)
   expect(getPane()!.getAttribute('data-pane')).toBe('n2')
 })
@@ -726,7 +727,7 @@ test('a notification arriving on a caught-up wide page shows the pick prompt and
   await changeInbox([makeNotification('n9', 'UNREAD'), ...readNotifications])
   expect(getPaneColumn().contains(getPickPrompt())).toBe(true)
   expect(getCaughtUpHeading()).toBeUndefined()
-  expect(router.state.location.href).toBe('/notifications')
+  expect(router.state.location.href).toBe('/inbox')
   expect(router.history.length).toBe(1)
   expect(getPane()).toBeNull()
   expect(mockPaneMounts).toEqual([])
@@ -738,18 +739,18 @@ test('shows no pick prompt below 1024 px', async () => {
 })
 
 test.each([
-  {arrival: 'on first load', isWide: true, initialEntry: '/notifications', arrive: async () => {}},
+  {arrival: 'on first load', isWide: true, initialEntry: '/inbox', arrive: async () => {}},
   {arrival: 'from another page', isWide: true, initialEntry: '/meetings', arrive: goToBarePage},
   {
     arrival: 'from a selected notification',
     isWide: true,
-    initialEntry: '/notifications?notification=n1',
+    initialEntry: '/inbox?notification=n1',
     arrive: goToBarePage
   },
   {
     arrival: 'when a narrow page becomes wide',
     isWide: false,
-    initialEntry: '/notifications',
+    initialEntry: '/inbox',
     arrive: () => resizeTo(true)
   }
 ])(
@@ -757,17 +758,17 @@ test.each([
   async ({isWide, initialEntry, arrive}) => {
     const {router} = await renderPage({isWide, initialEntry})
     await arrive(router)
-    expect(router.state.location.href).toBe('/notifications?notification=n2')
+    expect(router.state.location.href).toBe('/inbox?notification=n2')
     expect(mockPickPrompt.mounts).toBe(0)
   }
 )
 
 test.each([
-  {spelling: 'with a trailing slash', initialEntry: '/notifications/'},
-  {spelling: 'in another letter case', initialEntry: '/Notifications'}
+  {spelling: 'with a trailing slash', initialEntry: '/inbox/'},
+  {spelling: 'in another letter case', initialEntry: '/Inbox'}
 ])('selects the newest unread on arrival at the page $spelling', async ({initialEntry}) => {
   const {router} = await renderPage({isWide: true, initialEntry})
-  expect(router.state.location.href).toBe('/notifications?notification=n2')
+  expect(router.state.location.href).toBe('/inbox?notification=n2')
   expect(router.history.length).toBe(1)
   expect(getPane()!.getAttribute('data-pane')).toBe('n2')
 })
@@ -814,7 +815,7 @@ const closeReviewWithBack = (router: ReturnType<typeof createTestRouter>) => rou
 test('opening the join-request review on a bare wide page with unread notifications is not an arrival', async () => {
   const {router} = await openReviewOverPickPrompt()
   const {location} = router.state
-  expect(location.href).toBe('/notifications')
+  expect(location.href).toBe('/inbox')
   expect(location.maskedLocation?.pathname).toBe('/organization-join-request/request1')
   expect(location.state.orgJoinRequestId).toBe('request1')
   expect(getPane()).toBeNull()
@@ -834,7 +835,7 @@ test.each([
       await sleep(10)
     })
     const {location} = router.state
-    expect(location.href).toBe('/notifications')
+    expect(location.href).toBe('/inbox')
     expect(location.maskedLocation).toBeUndefined()
     expect(getPane()).toBeNull()
     expect(mockPaneMounts).toEqual([])
@@ -851,7 +852,7 @@ test('a navigation to the bare page after the review closed selects the newest u
   })
   await clickAndSettle(getRow('n1'))
   await goToBarePage(router)
-  expect(router.state.location.href).toBe('/notifications?notification=n9')
+  expect(router.state.location.href).toBe('/inbox?notification=n9')
   expect(mockPaneMounts).toEqual(['n1', 'n9'])
 })
 
@@ -881,7 +882,7 @@ test('rows show unread first, then read', async () => {
 
 test('reading a notification keeps its place, so J moves on to the next unread', async () => {
   const {router} = await renderPage({isWide: true})
-  expect(router.state.location.href).toBe('/notifications?notification=n2')
+  expect(router.state.location.href).toBe('/inbox?notification=n2')
   await changeInbox([
     makeNotification('n1', 'READ'),
     makeNotification('n2', 'READ'),
@@ -889,7 +890,7 @@ test('reading a notification keeps its place, so J moves on to the next unread',
   ])
   expect(getRowIds()).toEqual(['n2', 'n3', 'n1'])
   await pressLetterKey('j')
-  expect(router.state.location.href).toBe('/notifications?notification=n3')
+  expect(router.state.location.href).toBe('/inbox?notification=n3')
 })
 
 test('a notification read in place loses its dot and leaves the Unread count', async () => {
@@ -910,24 +911,29 @@ test('a notification read in place loses its dot and leaves the Unread count', a
 })
 
 test.each([
-  {isWide: false, initialEntry: '/notifications'},
-  {isWide: false, initialEntry: '/notifications?notification=n1'},
-  {isWide: true, initialEntry: '/notifications'}
+  {isWide: false, initialEntry: '/inbox'},
+  {isWide: false, initialEntry: '/inbox?notification=n1'},
+  {isWide: true, initialEntry: '/inbox'}
 ])(
   'keeps the page heading outside the list column when isWide=$isWide at $initialEntry',
   async ({isWide, initialEntry}) => {
     await renderPage({isWide, initialEntry})
     const headings = container.querySelectorAll('h1')
     expect(headings).toHaveLength(1)
-    expect(headings[0]!.textContent).toBe('Notifications')
+    expect(headings[0]!.textContent).toBe('Inbox')
     expect(headings[0]!.classList.contains('sr-only')).toBe(true)
     expect(getListColumn().contains(headings[0]!)).toBe(false)
     expect(headings[0]!.closest('.hidden')).toBeNull()
   }
 )
 
+test('names the page Inbox in the browser tab', async () => {
+  await renderPage({isWide: true, initialEntry: '/inbox'})
+  expect(useDocumentTitle).toHaveBeenCalledWith('Inbox | Parabol', 'Inbox')
+})
+
 test('draws the pane in its frame with the J and K hint after it', async () => {
-  await renderPage({isWide: true, initialEntry: '/notifications?notification=n1'})
+  await renderPage({isWide: true, initialEntry: '/inbox?notification=n1'})
   const hint = getHotkeyHint()!
   expect(hint.textContent).toBe('Press J and K to move through notifications.')
   const frame = getPane()!.parentElement!
@@ -941,7 +947,7 @@ test('draws the pane in its frame with the J and K hint after it', async () => {
 })
 
 test('keeps the J and K hint mounted across a selection change', async () => {
-  await renderPage({isWide: true, initialEntry: '/notifications?notification=n1'})
+  await renderPage({isWide: true, initialEntry: '/inbox?notification=n1'})
   const hint = getHotkeyHint()!
   await clickAndSettle(getRow('n3'))
   expect(getPane()!.getAttribute('data-pane')).toBe('n3')
@@ -961,13 +967,13 @@ test.each([
   {layout: 'below 1024 px', isWide: false},
   {layout: 'at 1024 px and wider', isWide: true}
 ])('J and K move through the Inbox rows by replace $layout', async ({isWide}) => {
-  const {router} = await renderPage({isWide, initialEntry: '/notifications?notification=n2'})
+  const {router} = await renderPage({isWide, initialEntry: '/inbox?notification=n2'})
   await pressLetterKey('j')
-  expect(router.state.location.href).toBe('/notifications?notification=n3')
+  expect(router.state.location.href).toBe('/inbox?notification=n3')
   await pressLetterKey('j')
-  expect(router.state.location.href).toBe('/notifications?notification=n1')
+  expect(router.state.location.href).toBe('/inbox?notification=n1')
   await pressLetterKey('k')
-  expect(router.state.location.href).toBe('/notifications?notification=n3')
+  expect(router.state.location.href).toBe('/inbox?notification=n3')
   expect(router.history.length).toBe(1)
   expect(getPane()!.getAttribute('data-pane')).toBe('n3')
 })
@@ -975,18 +981,18 @@ test.each([
 test('below 1024 px J from the list pushes, and browser Back returns to the list with that row focused', async () => {
   const {router} = await renderPage({isWide: false})
   await pressLetterKey('j')
-  expect(router.state.location.href).toBe('/notifications?notification=n2')
+  expect(router.state.location.href).toBe('/inbox?notification=n2')
   expect(router.history.length).toBe(2)
   expect(getPane()!.getAttribute('data-pane')).toBe('n2')
   await goBackWithBrowserBack(router)
-  expect(router.state.location.href).toBe('/notifications')
+  expect(router.state.location.href).toBe('/inbox')
   expect(getListColumn().classList.contains('hidden')).toBe(false)
   expect(getPane()).toBeNull()
   expect(document.activeElement).toBe(getRow('n2'))
 })
 
 test('at 1024 px and wider J from the pane’s action moves focus to the new row', async () => {
-  await renderPage({isWide: true, initialEntry: '/notifications?notification=n2'})
+  await renderPage({isWide: true, initialEntry: '/inbox?notification=n2'})
   act(() => getPane()!.querySelector('button')!.focus())
   await pressLetterKey('j')
   expect(getPane()!.getAttribute('data-pane')).toBe('n3')
@@ -1000,11 +1006,11 @@ test('holding J marks only the notification it stops on', async () => {
   const {router} = await renderPage({
     isWide: true,
     notifications: unreadNotifications,
-    initialEntry: '/notifications?notification=n1'
+    initialEntry: '/inbox?notification=n1'
   })
   for (const nextId of ['n2', 'n3', 'n4', 'n5']) {
     await pressLetterKey('j')
-    expect(router.state.location.href).toBe(`/notifications?notification=${nextId}`)
+    expect(router.state.location.href).toBe(`/inbox?notification=${nextId}`)
   }
   expect(mockPaneMounts).toEqual(['n1', 'n2', 'n3', 'n4', 'n5'])
   expect(mockExecute).not.toHaveBeenCalled()
@@ -1023,10 +1029,10 @@ test.each([
   async ({goBack}) => {
     const {router} = await renderPage({isWide: false})
     await clickAndSettle(getRow('n2'))
-    expect(router.state.location.href).toBe('/notifications?notification=n2')
+    expect(router.state.location.href).toBe('/inbox?notification=n2')
     scrollIntoViewMock.mockClear()
     await goBack(router)
-    expect(router.state.location.href).toBe('/notifications')
+    expect(router.state.location.href).toBe('/inbox')
     expect(getListColumn().classList.contains('hidden')).toBe(false)
     expect(document.activeElement).toBe(getRow('n2'))
     expect(scrollIntoViewMock).toHaveBeenCalledTimes(1)
@@ -1040,7 +1046,7 @@ test('below 1024 px going back after the open notification left the Inbox moves 
   await clickAndSettle(getRow('n2'))
   await changeInbox([makeNotification('n1', 'READ'), makeNotification('n3', 'UNREAD')])
   await goBackWithTheBackLink()
-  expect(router.state.location.href).toBe('/notifications')
+  expect(router.state.location.href).toBe('/inbox')
   expect(getListColumn().contains(document.activeElement)).toBe(false)
 })
 
@@ -1087,7 +1093,7 @@ test('J from an opened notification moves on to the next unread one, past one re
       makeNotification('n4', 'READ')
     ]
   })
-  expect(router.state.location.href).toBe('/notifications?notification=n1')
+  expect(router.state.location.href).toBe('/inbox?notification=n1')
   await changeInbox([
     makeNotification('n1', 'READ'),
     makeNotification('n2', 'READ'),
@@ -1099,7 +1105,7 @@ test('J from an opened notification moves on to the next unread one, past one re
     'Read · last 30 days': ['n2', 'n4']
   })
   await pressLetterKey('j')
-  expect(router.state.location.href).toBe('/notifications?notification=n3')
+  expect(router.state.location.href).toBe('/inbox?notification=n3')
 })
 
 type MarkAllReadCompletion = (response: object, errors: readonly {message: string}[] | null) => void
@@ -1119,7 +1125,7 @@ const markAllReadAfterOpeningBoth = async () => {
   ])
   expect(getRowIdsBySection()).toEqual({'Unread · 1': ['n2', 'n3'], 'Read · last 30 days': ['n1']})
   await pressLetterKey('j')
-  expect(router.state.location.href).toBe('/notifications?notification=n3')
+  expect(router.state.location.href).toBe('/inbox?notification=n3')
   await clickAndSettle(getMarkAllReadButton()!)
   const markAllReadCalls = mockExecute.mock.calls.filter(([{variables}]) => 'before' in variables)
   expect(markAllReadCalls).toHaveLength(1)
@@ -1199,7 +1205,7 @@ const searchableNotifications = [
 const searchInbox = async (router: ReturnType<typeof createTestRouter>, query?: string) => {
   await act(async () => {
     await router.navigate({
-      to: '/notifications',
+      to: '/inbox',
       search: (prev) => ({...prev, q: query}),
       replace: true,
       state: keepNotificationsArrival
@@ -1233,14 +1239,14 @@ test('a search on a bare wide page selects and marks nothing', async () => {
 test('the nav link after a search is a fresh arrival', async () => {
   const {router} = await searchOverPickPrompt()
   await goToBarePage(router)
-  expect(router.state.location.href).toBe('/notifications?notification=n9')
+  expect(router.state.location.href).toBe('/inbox?notification=n9')
   expect(getPane()!.getAttribute('data-pane')).toBe('n9')
   expect(mockPaneMounts).toEqual(['n9'])
 })
 
 test('a search typed while a notification is open keeps it open', async () => {
   const {router} = await renderPage({isWide: true, notifications: searchableNotifications})
-  expect(router.state.location.href).toBe('/notifications?notification=n2')
+  expect(router.state.location.href).toBe('/inbox?notification=n2')
   await searchInbox(router, 'maya')
   expect(router.state.location.search).toEqual({notification: 'n2', q: 'maya'})
   expect(router.history.length).toBe(1)
@@ -1253,7 +1259,7 @@ test('opening the page on a search link is an arrival among the matches', async 
   const {router} = await renderPage({
     isWide: true,
     notifications: searchableNotifications,
-    initialEntry: '/notifications?q=maya'
+    initialEntry: '/inbox?q=maya'
   })
   expect(router.state.location.search).toEqual({q: 'maya', notification: 'n3'})
   expect(router.history.length).toBe(1)
@@ -1264,7 +1270,7 @@ test('results keep their sections', async () => {
   await renderPage({
     isWide: false,
     notifications: searchableNotifications,
-    initialEntry: '/notifications?q=maya'
+    initialEntry: '/inbox?q=maya'
   })
   expect(getRowIdsBySection()).toEqual({'Unread · 1': ['n3'], 'Read · last 30 days': ['n1']})
 })
@@ -1273,7 +1279,7 @@ test('a held row hidden by a search is back in Unread when the search clears', a
   const {router} = await renderPage({
     isWide: true,
     notifications: searchableNotifications,
-    initialEntry: '/notifications?notification=n2&q=maya'
+    initialEntry: '/inbox?notification=n2&q=maya'
   })
   expect(getRowIds()).toEqual(['n3', 'n1'])
   await changeInbox([
@@ -1290,7 +1296,7 @@ test('a held row hidden by a search is back in Unread when the search clears', a
 })
 
 const getFilterToggle = () =>
-  container.querySelector<HTMLButtonElement>('button[aria-label="Search and filter Inbox"]')!
+  container.querySelector<HTMLButtonElement>('button[aria-label="Search and filter the New tab"]')!
 const getSearchBox = () => container.querySelector<HTMLInputElement>('input[type=search]')!
 const getSearchBoxCount = () => container.querySelectorAll('input[type=search]').length
 const getUnreadHeading = () => getSectionHeadings().find((heading) => heading?.startsWith('Unread'))
@@ -1318,22 +1324,22 @@ test('a live notification that doesn’t match the search stays hidden', async (
   await renderPage({
     isWide: false,
     notifications: searchableNotifications,
-    initialEntry: '/notifications?q=maya'
+    initialEntry: '/inbox?q=maya'
   })
   expect(getRowIds()).toEqual(['n3', 'n1'])
   expect(getUnreadHeading()).toBe('Unread · 1')
-  expect(getInboxTabText()).toBe('Inbox · 2 2 unread')
+  expect(getInboxTabText()).toBe('New · 2 2 unread')
   await changeInbox([makeNotification('n4', 'UNREAD', 'Ana Ruiz'), ...searchableNotifications])
   expect(getRowIds()).toEqual(['n3', 'n1'])
   expect(getUnreadHeading()).toBe('Unread · 1')
-  expect(getInboxTabText()).toBe('Inbox · 3 3 unread')
+  expect(getInboxTabText()).toBe('New · 3 3 unread')
 })
 
 test('clearing the search on a bare wide page selects and marks nothing', async () => {
   const {router} = await renderPage({
     isWide: true,
     notifications: searchableNotifications,
-    initialEntry: '/notifications?q=lopez'
+    initialEntry: '/inbox?q=lopez'
   })
   expect(router.state.location.search).toEqual({q: 'lopez'})
   expect(getRowIds()).toEqual(['n1'])
@@ -1359,7 +1365,7 @@ test('a filtered mark releases only the shown rows, with the panel open', async 
   const {router} = await renderPage({
     isWide: true,
     notifications: searchableNotifications,
-    initialEntry: '/notifications?notification=n2&q=maya'
+    initialEntry: '/inbox?notification=n2&q=maya'
   })
   await clickAndSettle(getFilterToggle())
   expect(getSearchBox().value).toBe('maya')
@@ -1399,7 +1405,7 @@ test.each([
     const {router} = await renderPage({
       isWide: true,
       notifications: searchableNotifications,
-      initialEntry: '/notifications?q=maya'
+      initialEntry: '/inbox?q=maya'
     })
     if (isPanelOpen) await clickAndSettle(getFilterToggle())
     expect(getSearchBoxCount()).toBe(isPanelOpen ? 1 : 0)
@@ -1495,7 +1501,7 @@ test('with a team picked, marks only that team’s unread notifications', async 
     isWide: true,
     notifications: scopedNotifications,
     viewerTeamIds: cTeamAndPlatformIds,
-    initialEntry: '/notifications?about=team&teamId=t1'
+    initialEntry: '/inbox?about=team&teamId=t1'
   })
   expect(getRowIds()).toEqual(['n2', 'n5', 'n4'])
   await clickAndSettle(getMarkAllReadButton()!)
@@ -1519,7 +1525,7 @@ test('removed from the picked team, the viewer sees every team, and nothing is s
       makeScopedNotification('n5', 'READ', cTeamScope)
     ],
     viewerTeamIds: cTeamAndPlatformIds,
-    initialEntry: '/notifications?about=team&teamId=t1'
+    initialEntry: '/inbox?about=team&teamId=t1'
   })
   expect(getRowIds()).toEqual(['n4', 'n5'])
   expect(getFilteredByText()).toBe('Filtered by Team: C TeamClear')
@@ -1546,7 +1552,7 @@ test('Clear search and filters resets search and scope', async () => {
     isWide: false,
     notifications: scopedNotifications,
     viewerTeamIds: cTeamAndPlatformIds,
-    initialEntry: '/notifications?q=zz&about=team&teamId=t1'
+    initialEntry: '/inbox?q=zz&about=team&teamId=t1'
   })
   expect(getRowIds()).toEqual([])
   await clickAndSettle(getButtonByText('Clear search and filters'))
@@ -1561,7 +1567,7 @@ test('J and K stay inert while the scope picker is open', async () => {
     isWide: true,
     notifications: scopedNotifications,
     viewerTeamIds: cTeamAndPlatformIds,
-    initialEntry: '/notifications?notification=n2'
+    initialEntry: '/inbox?notification=n2'
   })
   await clickAndSettle(getFilterToggle())
   await clickAndSettle(getButtonByText('Team'))
@@ -1618,22 +1624,22 @@ test('a link to a burst member highlights the burst row and J moves past the bur
   const {router} = await renderPage({
     isWide: true,
     notifications: [...designResearchOpsRemovals(), makeNotification('n4', 'UNREAD')],
-    initialEntry: '/notifications?notification=k2'
+    initialEntry: '/inbox?notification=k2'
   })
   expect(getRowIds()).toEqual(['k1', 'n4'])
   expect(getRow('k1').getAttribute('aria-current')).toBe('page')
   expect(getPane()!.getAttribute('data-pane')).toBe('k2')
   await pressLetterKey('j')
-  expect(router.state.location.href).toBe('/notifications?notification=n4')
+  expect(router.state.location.href).toBe('/inbox?notification=n4')
   await pressLetterKey('k')
-  expect(router.state.location.href).toBe('/notifications?notification=k1')
+  expect(router.state.location.href).toBe('/inbox?notification=k1')
 })
 
 test('the pane gets the selected burst, which reads as one after the dwell', async () => {
   await renderPage({
     isWide: true,
     notifications: designResearchOpsRemovals(),
-    initialEntry: '/notifications?notification=k3'
+    initialEntry: '/inbox?notification=k3'
   })
   expect(mockPaneBurst.latest!.notificationIds).toEqual(['k1', 'k2', 'k3'])
   await act(async () => {
@@ -1649,10 +1655,10 @@ test('below 1024 px going back from a burst member focuses the burst row', async
   const {router} = await renderPage({
     isWide: false,
     notifications: designResearchOpsRemovals(),
-    initialEntry: '/notifications?notification=k2'
+    initialEntry: '/inbox?notification=k2'
   })
   await goBackWithTheBackLink()
-  expect(router.state.location.href).toBe('/notifications')
+  expect(router.state.location.href).toBe('/inbox')
   expect(document.activeElement).toBe(getRow('k1'))
 })
 
@@ -1660,7 +1666,7 @@ test('a removal that joins the open burst keeps its row, focus and selection', a
   const {router} = await renderPage({
     isWide: true,
     notifications: [makeRemoval('k1', 30, 'Design'), makeRemoval('k2', 28, 'Research')],
-    initialEntry: '/notifications?notification=k1'
+    initialEntry: '/inbox?notification=k1'
   })
   const burstRow = getRow('k1')
   act(() => burstRow.focus())
@@ -1675,7 +1681,7 @@ test('a removal that joins the open burst keeps its row, focus and selection', a
     isFocused: document.activeElement === burstRow
   }).toEqual({isSameRow: true, isFocused: true})
   expect(getRow('k0').getAttribute('aria-current')).toBe('page')
-  expect(router.state.location.href).toBe('/notifications?notification=k1')
+  expect(router.state.location.href).toBe('/inbox?notification=k1')
   expect(mockPaneBurst.latest!.notificationIds).toEqual(['k0', 'k1', 'k2'])
 })
 
@@ -1687,7 +1693,7 @@ const openBurstWithOldestAboutToLeave = () =>
       makeRemoval('k2', -25, 'Research'),
       makeNotification('n4', 'UNREAD')
     ],
-    initialEntry: '/notifications?notification=k1'
+    initialEntry: '/inbox?notification=k1'
   })
 const pushOldestOutOfBurst = () =>
   changeInbox([
@@ -1705,7 +1711,7 @@ test('a removal that pushes the oldest out of the open burst moves focus with th
   const selectedRow = container.querySelector('[aria-current=page]')!
   expect(selectedRow.id).toBe('notification-row-k0')
   expect(document.activeElement!.id).toBe(selectedRow.id)
-  expect(router.state.location.href).toBe('/notifications?notification=k1')
+  expect(router.state.location.href).toBe('/inbox?notification=k1')
   expect(mockPaneBurst.latest!.notificationIds).toEqual(['k0', 'k1'])
 })
 
@@ -1733,10 +1739,10 @@ test('browser Back from one burst to another leaves focus on the row it was on',
       makeRemoval('m1', -100, 'Sales'),
       makeRemoval('m2', -102, 'Support')
     ],
-    initialEntry: '/notifications?notification=m1'
+    initialEntry: '/inbox?notification=m1'
   })
   await act(async () => {
-    await router.navigate({href: '/notifications?notification=k1'})
+    await router.navigate({href: '/inbox?notification=k1'})
     await sleep(10)
   })
   act(() => getRow('k1').focus())
@@ -1759,7 +1765,7 @@ describe('What’s new entries', () => {
     mockWhatsNew.entries = [unreadEntry, olderReadEntry]
     const {router} = await renderPage({
       isWide: false,
-      initialEntry: '/notifications?whatsNew=WhatsNew:fixtureEntry'
+      initialEntry: '/inbox?whatsNew=WhatsNew:fixtureEntry'
     })
     await pressLetterKey('j')
     expect(router.state.location.search).toEqual({notification: 'n2'})
@@ -1771,12 +1777,12 @@ describe('What’s new entries', () => {
     mockWhatsNew.entries = [unreadEntry, olderReadEntry]
     const {router} = await renderPage({
       isWide: false,
-      initialEntry: '/notifications?whatsNew=WhatsNew:olderEntry'
+      initialEntry: '/inbox?whatsNew=WhatsNew:olderEntry'
     })
     await pressLetterKey('k')
     expect(router.state.location.search).toEqual({notification: 'n1'})
     await pressLetterKey('j')
-    expect(router.state.location.href).toBe('/notifications?whatsNew=WhatsNew%3AolderEntry')
+    expect(router.state.location.href).toBe('/inbox?whatsNew=WhatsNew%3AolderEntry')
     expect(router.state.location.search).toEqual({whatsNew: 'WhatsNew:olderEntry'})
     expect(router.history.length).toBe(1)
     expect(mockWhatsNewPaneMounts).toEqual(['WhatsNew:olderEntry', 'WhatsNew:olderEntry'])
@@ -1786,7 +1792,7 @@ describe('What’s new entries', () => {
     mockWhatsNew.entries = [unreadEntry]
     const {router} = await renderPage({
       isWide: false,
-      initialEntry: '/notifications?notification=n2'
+      initialEntry: '/inbox?notification=n2'
     })
     await pressLetterKey('k')
     expect(router.state.location.search).toEqual({whatsNew: 'WhatsNew:fixtureEntry'})
@@ -1797,7 +1803,7 @@ describe('What’s new entries', () => {
   test('an unread entry shows the pick prompt, not caught up', async () => {
     mockWhatsNew.entries = [unreadEntry]
     const {router} = await renderPage({isWide: true, notifications: readNotifications})
-    expect(router.state.location.href).toBe('/notifications')
+    expect(router.state.location.href).toBe('/inbox')
     expect(getPaneColumn().contains(getPickPrompt())).toBe(true)
     expect(getCaughtUpHeading()).toBeUndefined()
   })
@@ -1805,7 +1811,7 @@ describe('What’s new entries', () => {
   test('arrival never selects an entry', async () => {
     mockWhatsNew.entries = [unreadEntry]
     const {router} = await renderPage({isWide: true, notifications: readNotifications})
-    expect(router.state.location.href).toBe('/notifications')
+    expect(router.state.location.href).toBe('/inbox')
     expect(router.history.length).toBe(1)
     expect(mockWhatsNewPaneMounts).toEqual([])
     expect(getPane()).toBeNull()
@@ -1837,7 +1843,7 @@ describe('support conversations', () => {
     mockSupport.threads = [unreadConversation]
     mockSupport.unreadMessageCount = 2
     const {router} = await renderPage({isWide: true, notifications: readNotifications})
-    expect(router.state.location.href).toBe('/notifications')
+    expect(router.state.location.href).toBe('/inbox')
     expect(router.history.length).toBe(1)
     expect(getSupportThreadPane()).toBeNull()
     expect(getRow('supportThread1').getAttribute('aria-current')).toBeNull()
@@ -1870,7 +1876,7 @@ describe('support conversations', () => {
     mockSupport.threads = [unreadConversation]
     const {router} = await renderPage({
       isWide: false,
-      initialEntry: '/notifications?supportThread=supportThread1'
+      initialEntry: '/inbox?supportThread=supportThread1'
     })
     expect(getSupportThreadPane()!.getAttribute('data-support-thread-pane')).toBe('supportThread1')
     expect(getRow('supportThread1').getAttribute('aria-current')).toBe('page')
@@ -1885,7 +1891,7 @@ describe('support conversations', () => {
 describe('starting a support conversation', () => {
   const acme: SupportStartOrg = {id: 'org-acme', name: 'Acme'}
   const globex: SupportStartOrg = {id: 'org-globex', name: 'Globex'}
-  const newConversationEntry = '/notifications?supportThread=new'
+  const newConversationEntry = '/inbox?supportThread=new'
   const getNewThreadPane = () => container.querySelector('[data-support-new-thread-pane]')
   const getSupportThreadPane = () => container.querySelector('[data-support-thread-pane]')
 
@@ -1943,7 +1949,7 @@ describe('starting a support conversation', () => {
     expect(getPaneColumn().classList.contains('hidden')).toBe(false)
     expect(getListColumn().classList.contains('hidden')).toBe(true)
     await goBackWithTheBackLink()
-    expect(router.state.location.href).toBe('/notifications')
+    expect(router.state.location.href).toBe('/inbox')
     expect(getListColumn().classList.contains('hidden')).toBe(false)
   })
 

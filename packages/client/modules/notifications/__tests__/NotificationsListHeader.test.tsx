@@ -108,9 +108,9 @@ const HeaderHarness = ({initialInbox, isFilterPanelOpen}: HarnessProps) => {
 const renderHeader = async (inbox: InboxView, isFilterPanelOpen = false) => {
   const router = createTestRouter({
     routes: {
-      '/notifications': <HeaderHarness initialInbox={inbox} isFilterPanelOpen={isFilterPanelOpen} />
+      '/inbox': <HeaderHarness initialInbox={inbox} isFilterPanelOpen={isFilterPanelOpen} />
     },
-    initialEntry: '/notifications'
+    initialEntry: '/inbox'
   })
   await act(async () => {
     root.render(
@@ -125,7 +125,7 @@ const renderHeader = async (inbox: InboxView, isFilterPanelOpen = false) => {
 }
 
 const getFilterToggle = () =>
-  container.querySelector<HTMLButtonElement>('button[aria-label="Search and filter Inbox"]')
+  container.querySelector<HTMLButtonElement>('button[aria-label="Search and filter the New tab"]')
 
 const getMarkAllReadButton = () =>
   Array.from(container.querySelectorAll('button')).find(
@@ -198,7 +198,7 @@ test('hands focus to the Inbox tab when Mark all read goes away after use', asyn
   await render(makeInbox(0))
   expect(getMarkAllReadButton()).toBeUndefined()
   expect(document.activeElement).toBe(container.querySelector('[role=tab]'))
-  expect(document.activeElement?.textContent).toBe('Inbox')
+  expect(document.activeElement?.textContent).toBe('New')
 })
 
 test('leaves focus alone when the last unread row is read some other way', async () => {

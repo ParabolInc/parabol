@@ -35,7 +35,7 @@ const ClickUpScopingResultsAdapter = (
   >(
     graphql`
       fragment ClickUpScopingResultsAdapter_query on Query
-      @argumentDefinitions(first: {type: "Int", defaultValue: 25}, after: {type: "String"})
+      @argumentDefinitions(first: {type: "PositiveInt", defaultValue: 25}, after: {type: "String"})
       @refetchable(queryName: "ClickUpScopingResultsAdapterPaginationQuery") {
         viewer {
           teamMember(teamId: $teamId) {

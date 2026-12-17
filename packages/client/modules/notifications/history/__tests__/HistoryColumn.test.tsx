@@ -111,10 +111,10 @@ const renderColumnInRouter = async (columnState: ColumnState, isMailOn: boolean)
   })
   const router = createTestRouter({
     routes: {
-      '/notifications/history': <HistoryColumn {...makeColumnProps(columnState)} />,
-      '/notifications': <div>Inbox</div>
+      '/inbox/history': <HistoryColumn {...makeColumnProps(columnState)} />,
+      '/inbox': <div>Inbox</div>
     },
-    initialEntry: '/notifications/history?about=team&teamId=t1&meeting=event1'
+    initialEntry: '/inbox/history?about=team&teamId=t1&meeting=event1'
   })
   await act(async () => {
     root.render(<RouterProvider router={router} />)
@@ -218,6 +218,6 @@ test('Message Parabol opens the new conversation in Inbox, from History', async 
     getMessageParabol()!.click()
     await sleep(10)
   })
-  expect(router.state.location.pathname).toBe('/notifications')
+  expect(router.state.location.pathname).toBe('/inbox')
   expect(router.state.location.searchStr).toBe('?supportThread=new')
 })

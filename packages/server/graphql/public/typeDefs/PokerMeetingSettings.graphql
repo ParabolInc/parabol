@@ -43,7 +43,7 @@ type PokerMeetingSettings implements TeamMeetingSettings {
   The list of templates shared across the organization to start a Poker meeting
   """
   organizationTemplates(
-    first: Int!
+    first: PositiveInt!
 
     """
     The cursor, which is the templateId
@@ -55,7 +55,7 @@ type PokerMeetingSettings implements TeamMeetingSettings {
   The list of templates shared across the organization to start a Poker meeting
   """
   publicTemplates(
-    first: Int!
+    first: PositiveInt!
 
     """
     The cursor, which is the templateId

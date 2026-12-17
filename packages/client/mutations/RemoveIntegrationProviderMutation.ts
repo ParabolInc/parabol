@@ -7,6 +7,7 @@ graphql`
   fragment RemoveIntegrationProviderMutation_organization on RemoveIntegrationProviderPayload {
     orgIntegrationProviders {
       ...GitLabProviders_orgIntegrationProviders @relay(mask: false)
+      ...MattermostProvider_orgIntegrationProviders @relay(mask: false)
     }
   }
 `

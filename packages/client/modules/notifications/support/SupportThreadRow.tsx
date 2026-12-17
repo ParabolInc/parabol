@@ -63,7 +63,7 @@ const SupportThreadRow = (props: Props) => {
   return (
     <Link
       id={getNotificationRowElementId(id)}
-      to='/notifications'
+      to='/inbox'
       search={(prev) => ({...prev, ...getSelectionSearch({kind: 'supportThread', id})})}
       replace={replace}
       aria-current={isSelected ? 'page' : undefined}

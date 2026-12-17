@@ -1,5 +1,7 @@
 import {filetypeinfo} from 'magic-bytes.js'
 
+export const SNIFFED_BYTE_COUNT = 4100
+
 const isSvgContent = (bytes: Uint8Array): boolean => {
   const text = new TextDecoder().decode(bytes)
   // Strip processing instructions (<?...?>) and DOCTYPE declarations (<!...>)
@@ -26,7 +28,12 @@ export const checkFileMimeType = (bytes: Uint8Array, declaredMime: string): stri
       info.some((i) => i.mime === 'image/svg+xml') ||
       (info.some((i) => i.mime?.includes('xml')) && isSvgContent(bytes))
   } else {
-    isMatch = info.some((i) => i.mime === declaredMime)
+    // WebM and Matroska share the EBML header, and magic-bytes only lists webm as audio/webm
+    isMatch = info.some(
+      (i) =>
+        i.mime === declaredMime ||
+        (i.typename === 'webm' && (declaredMime === 'video/webm' || declaredMime === 'audio/webm'))
+    )
   }
 
   if (!isMatch) {

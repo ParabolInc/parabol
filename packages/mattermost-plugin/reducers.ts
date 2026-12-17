@@ -1,3 +1,4 @@
+import type {GlobalState} from '@mattermost/types/store'
 import {createAsyncThunk, createSlice, type PayloadAction} from '@reduxjs/toolkit'
 import {Client4} from 'mattermost-redux/client'
 import {getPluginServerRoute} from './selectors'
@@ -26,10 +27,46 @@ export const connect = createAsyncThunk('connect', async (config: ClientConfig, 
   return
 })
 
+export type PluginConfig = {
+  parabolUrl: string
+  authMode: 'oauth' | 'sharedSecret'
+  connected: boolean
+}
+
+export const loadPluginConfig = createAsyncThunk(
+  'loadPluginConfig',
+  async (_: void, thunkApi): Promise<PluginConfig> => {
+    const serverUrl = getPluginServerRoute(thunkApi.getState() as GlobalState)
+    const res = await fetch(`${serverUrl}/config`, Client4.getOptions({method: 'GET'}))
+    if (!res.ok) {
+      throw new Error(`Failed to load the plugin config: ${res.statusText}`)
+    }
+    const body = await res.json()
+    return {
+      parabolUrl: body.parabolUrl,
+      authMode: body.authMode === 'oauth' ? 'oauth' : 'sharedSecret',
+      connected: body.connected === true
+    }
+  }
+)
+
+export const disconnectFromParabol = createAsyncThunk(
+  'disconnectFromParabol',
+  async (_: void, thunkApi) => {
+    const serverUrl = getPluginServerRoute(thunkApi.getState() as GlobalState)
+    const res = await fetch(`${serverUrl}/disconnect`, Client4.getOptions({method: 'POST'}))
+    if (!res.ok) {
+      throw new Error(`Failed to disconnect from Parabol: ${res.statusText}`)
+    }
+  }
+)
+
 const localSlice = createSlice({
   name: 'local',
   initialState: {
     authToken: null as string | null,
+    pluginConfig: null as PluginConfig | null,
+    connectionCount: 0,
     isStartActivityModalVisible: false,
     isCreateTaskModalVisible: false,
     isInviteToTeamModalVisible: false,
@@ -45,6 +82,11 @@ const localSlice = createSlice({
     },
     logout: (state) => {
       state.authToken = null
+    },
+    parabolDisconnected: (state) => {
+      if (state.pluginConfig) {
+        state.pluginConfig.connected = false
+      }
     },
     openStartActivityModal: (state) => {
       state.isStartActivityModalVisible = true
@@ -88,12 +130,30 @@ const localSlice = createSlice({
     closeConfigureNotificationsModal: (state) => {
       state.configureNotificationsTeam = null
     }
+  },
+  extraReducers: (builder) => {
+    builder
+      .addCase(loadPluginConfig.fulfilled, (state, action) => {
+        if (state.pluginConfig?.connected === false && action.payload.connected) {
+          state.connectionCount += 1
+        }
+        state.pluginConfig = action.payload
+      })
+      .addCase(disconnectFromParabol.fulfilled, (state) => {
+        if (state.pluginConfig) {
+          state.pluginConfig.connected = false
+        }
+      })
+      .addCase(loadPluginConfig.rejected, (state) => {
+        state.pluginConfig ??= {parabolUrl: '', authMode: 'sharedSecret', connected: false}
+      })
   }
 })
 
 export const {
   login,
   logout,
+  parabolDisconnected,
   openStartActivityModal,
   closeStartActivityModal,
   openCreateTaskModal,

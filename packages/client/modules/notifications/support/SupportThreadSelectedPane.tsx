@@ -13,7 +13,7 @@ const SupportThreadSelectedPane = ({queryRef}: Props) => {
   const {viewer} = usePreloadedQuery<SupportThreadPaneQuery>(supportThreadPaneQuery, queryRef)
   const {id: viewerId, supportThread} = viewer
   return supportThread ? (
-    <SupportThreadPane thread={supportThread} viewerId={viewerId} />
+    <SupportThreadPane thread={supportThread} viewerId={viewerId} viewer={viewer} />
   ) : (
     <NotificationPaneNotFound message='That conversation was not found.' />
   )

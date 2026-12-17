@@ -1,7 +1,11 @@
 import {generateText, type JSONContent} from '@tiptap/core'
 import {GraphQLError} from 'graphql'
+import SUPPORT_MESSAGE_NODE_TYPES from 'parabol-client/shared/tiptap/SUPPORT_MESSAGE_NODE_TYPES'
 import {serverTipTapExtensions} from 'parabol-client/shared/tiptap/serverTipTapExtensions'
 import {convertToTipTap} from '../utils/convertToTipTap'
+import type {SupportAssetFolder} from './getSupportAttachmentFolders'
+import getSupportAttachmentNodes from './getSupportAttachmentNodes'
+import parseSupportAssetSrc from './parseSupportAssetSrc'
 
 export const SUPPORT_MESSAGE_CONTENT_LIMIT = 100_000
 
@@ -49,10 +53,49 @@ const removeNulBeforeValidation = (content: string) => {
   return JSON.stringify(withoutNul(parsed))
 }
 
-export default function parseSupportMessageContent(content: string): ParsedSupportMessage {
+const assertSupportNodeTypes = (node: JSONContent) => {
+  if (node.type === 'fileUpload') {
+    throw refuse("This message has an attachment that hasn't finished uploading")
+  }
+  if (!node.type || !SUPPORT_MESSAGE_NODE_TYPES.has(node.type)) {
+    throw refuse("This message has content a support conversation can't show")
+  }
+  node.content?.forEach(assertSupportNodeTypes)
+}
+
+const isInAttachmentFolder = (src: unknown, attachmentFolders: SupportAssetFolder[]) => {
+  const asset = parseSupportAssetSrc(src)
+  if (!asset) return false
+  return attachmentFolders.some(
+    (folder) => folder.scope === asset.scope && folder.scopeCode === asset.scopeCode
+  )
+}
+
+const getPlaintextContent = (content: JSONContent, attachmentNodes: JSONContent[]) => {
+  const text = generateText(content, serverTipTapExtensions, {
+    textSerializers: {
+      imageBlock: () => '',
+      fileBlock: ({node}) => (typeof node.attrs.name === 'string' ? node.attrs.name : '')
+    }
+  }).trim()
+  if (text) return text
+  const imageCount = attachmentNodes.filter(({type}) => type === 'imageBlock').length
+  if (imageCount === 1) return 'Sent an image'
+  if (imageCount > 1) return `Sent ${imageCount} images`
+  throw refuse('A message needs some text or an attachment')
+}
+
+export default function parseSupportMessageContent(
+  content: string,
+  attachmentFolders: SupportAssetFolder[]
+): ParsedSupportMessage {
   if (content.length > SUPPORT_MESSAGE_CONTENT_LIMIT) throw refuse('This message is too long')
   const tipTapContent = convertToTipTap(removeNulBeforeValidation(content))
-  const plaintextContent = generateText(tipTapContent, serverTipTapExtensions)
-  if (!plaintextContent.trim()) throw refuse('A message needs some text')
+  assertSupportNodeTypes(tipTapContent)
+  const attachmentNodes = getSupportAttachmentNodes(tipTapContent)
+  if (!attachmentNodes.every((node) => isInAttachmentFolder(node.attrs?.src, attachmentFolders))) {
+    throw refuse('This message has an attachment from somewhere else. Attach the file again.')
+  }
+  const plaintextContent = getPlaintextContent(tipTapContent, attachmentNodes)
   return {content: tipTapContent, plaintextContent}
 }

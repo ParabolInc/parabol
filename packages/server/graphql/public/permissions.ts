@@ -1,6 +1,7 @@
 import {allow, and, not, or} from 'graphql-shield'
 import {redactUnless, type ShieldRule} from '../composeResolvers'
 import type {Resolvers} from './resolverTypes'
+import {forAssetScope} from './rules/forAssetScope'
 import {forSearchType} from './rules/forSearchType'
 import {hasOrgRole} from './rules/hasOrgRole'
 import {hasPageAccess} from './rules/hasPageAccess'
@@ -25,6 +26,7 @@ import {isRestoringOwnTrashedPage} from './rules/isRestoringOwnTrashedPage'
 import {isSet} from './rules/isSet'
 import isSuperUser from './rules/isSuperUser'
 import {isSupportMessageVisible} from './rules/isSupportMessageVisible'
+import {isSupportNoteUploader} from './rules/isSupportNoteUploader'
 import {isSupportThreadMember} from './rules/isSupportThreadMember'
 import {isTaskVisibleToViewer} from './rules/isTaskVisibleToViewer'
 import {isTeamMember} from './rules/isTeamMember'
@@ -32,6 +34,7 @@ import {isTeamMemberOfMeeting} from './rules/isTeamMemberOfMeeting'
 import {isTeamMemberOrOrgLeader} from './rules/isTeamMemberOrOrgLeader'
 import {isTrue} from './rules/isTrue'
 import {isUser} from './rules/isUser'
+import {isUserAssetUploadViewer} from './rules/isUserAssetUploadViewer'
 import {isUserOnSupportThreadOrg} from './rules/isUserOnSupportThreadOrg'
 import {isUserViewer} from './rules/isUserViewer'
 import {isViewerBillingLeader} from './rules/isViewerBillingLeader'
@@ -656,6 +659,38 @@ const permissionMap: PermissionMap<Resolvers> = {
       or(not(isTrue<'Mutation.setSupportTyping'>('args.isInternal')), isSuperUser),
       rateLimit({perMinute: 60, perHour: 1200})
     ),
+    uploadUserAsset: and(
+      isAuthenticated,
+      forAssetScope(
+        'Support',
+        and(
+          canWriteSupportThreads,
+          or(isSupportThreadMember<'Mutation.uploadUserAsset'>('args.scopeKey'), isSuperUser)
+        )
+      ),
+      forAssetScope('SupportNote', and(canWriteSupportThreads, isSupportNoteUploader))
+    ),
+    createUserAssetUpload: and(
+      isAuthenticated,
+      hasPageAccess<'Mutation.createUserAssetUpload'>('args.pageId', 'commenter'),
+      rateLimit({perMinute: 30, perHour: 300})
+    ),
+    finishUserAssetUpload: and(
+      isAuthenticated,
+      isUserAssetUploadViewer<'Mutation.finishUserAssetUpload'>('args.token'),
+      rateLimit({perMinute: 60, perHour: 600})
+    ),
+    embedUserAsset: and(
+      isAuthenticated,
+      forAssetScope(
+        'Support',
+        and(
+          canWriteSupportThreads,
+          or(isSupportThreadMember<'Mutation.embedUserAsset'>('args.scopeKey'), isSuperUser)
+        )
+      ),
+      forAssetScope('SupportNote', and(canWriteSupportThreads, isSupportNoteUploader))
+    ),
     updatePage: and(isAuthenticated, hasPageAccess<'Mutation.updatePage'>('args.pageId', 'viewer')),
     updatePageAccess: and(
       isAuthenticated,
@@ -779,6 +814,16 @@ const permissionMap: PermissionMap<Resolvers> = {
       isOrgTier<'Organization.samls'>('source.id', 'enterprise')
     ),
     viewerOrganizationUser: allow
+  },
+  OrgIntegrationProviders: {
+    mattermost: redactUnless(
+      hasOrgRole<'OrgIntegrationProviders.mattermost'>('source.orgId', 'ORG_ADMIN')
+    )
+  },
+  IntegrationProviderSharedSecret: {
+    serverBaseUrl: redactUnless(
+      hasOrgRole<'IntegrationProviderSharedSecret.serverBaseUrl'>('source.orgId', 'ORG_ADMIN')
+    )
   },
   PinnedReport: {
     report: rateLimit({perMinute: 120, perHour: 3000})

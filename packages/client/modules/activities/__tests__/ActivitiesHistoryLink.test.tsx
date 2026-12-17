@@ -36,19 +36,19 @@ const renderFooter = (viewerRef: useIsNotificationsEnabled_viewer$key) =>
   renderAtRoute('/meetings', {
     '/meetings': <ActivitiesHistoryLink viewerRef={viewerRef} />,
     '/me': null,
-    '/notifications/history': null
+    '/inbox/history': null
   })
 
 test.each([
   {
     who: 'people with Notifications',
     viewerRef: makeViewerRef(true),
-    href: '/notifications/history'
+    href: '/inbox/history'
   },
   {
     who: 'people with Notifications in one of their organizations',
     viewerRef: makeViewerRef(false, true),
-    href: '/notifications/history'
+    href: '/inbox/history'
   },
   {who: 'people without Notifications', viewerRef: makeViewerRef(false), href: '/me'}
 ])('sends $who to $href, with the line unchanged', async ({viewerRef, href}) => {
@@ -75,7 +75,7 @@ test.each([
   {
     who: 'people with Notifications',
     viewerRef: makeViewerRef(true),
-    path: '/notifications/history'
+    path: '/inbox/history'
   },
   {who: 'people without Notifications', viewerRef: makeViewerRef(false), path: '/me'}
 ])('opens $path for $who', async ({viewerRef, path}) => {

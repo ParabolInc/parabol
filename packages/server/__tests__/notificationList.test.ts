@@ -25,7 +25,7 @@ afterAll(async () => {
 
 const notificationListQuery = (extraNodeSelections = '') => `
   query NotificationList(
-    $first: Int!
+    $first: PositiveInt!
     $after: String
     $readAfter: DateTime
     $scope: NotificationScopeInput
@@ -73,7 +73,7 @@ const NOTIFICATION_LIST_WITH_RESPONSE = notificationListQuery(`
 `)
 
 const BELL_SHAPED_PAGE = `
-  query BellShapedNotificationPage($after: DateTime, $first: Int!) {
+  query BellShapedNotificationPage($after: DateTime, $first: PositiveInt!) {
     viewer {
       notifications(first: $first, after: $after) {
         edges {
@@ -290,7 +290,10 @@ test('one broken notification leaves the rest of the list', async () => {
   expect(res.errors).toHaveLength(1)
 })
 
-test.each([0, 501])('first: %i is refused', async (first) => {
+test.each([
+  [0, expect.stringContaining('PositiveInt must be a whole number from 1')],
+  [501, 'first must be between 1 and 500']
+])('first: %i is refused', async (first, message) => {
   const viewer = await signUp()
 
   const res = await sendPublic({
@@ -300,7 +303,7 @@ test.each([0, 501])('first: %i is refused', async (first) => {
   })
 
   expect(res.errors?.[0]).toMatchObject({
-    message: 'first must be between 1 and 500',
+    message,
     extensions: {code: 'BAD_USER_INPUT'}
   })
 })
