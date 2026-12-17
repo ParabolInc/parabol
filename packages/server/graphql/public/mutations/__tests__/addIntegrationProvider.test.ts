@@ -53,3 +53,56 @@ describe('addIntegrationProvider', () => {
     expect(upsertIntegrationProvider).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('addIntegrationProvider for the Mattermost plugin', () => {
+  const superUserContext = {
+    ...context,
+    authToken: {sub: 'superUser1', tms: [], rol: 'su'}
+  } as unknown as GQLContext
+  const addMattermostPlugin = (
+    scope: 'global' | 'org',
+    sharedSecretMetadataInput: {serverBaseUrl: string; sharedSecret?: string}
+  ) =>
+    resolve(
+      {},
+      {
+        input: {
+          scope,
+          service: 'mattermost',
+          orgId: scope === 'org' ? 'org1' : undefined,
+          authStrategy: 'sharedSecret',
+          sharedSecretMetadataInput
+        }
+      },
+      superUserContext,
+      info
+    )
+
+  it('pins an org to a Mattermost server without a shared secret', async () => {
+    await addMattermostPlugin('org', {serverBaseUrl: 'https://mattermost.example.com'})
+    expect(upsertIntegrationProvider).toHaveBeenCalledWith(
+      expect.objectContaining({
+        scope: 'org',
+        orgId: 'org1',
+        serverBaseUrl: 'https://mattermost.example.com'
+      })
+    )
+  })
+
+  it('refuses a global provider without a shared secret', async () => {
+    await expect(
+      addMattermostPlugin('global', {serverBaseUrl: 'https://mattermost.example.com'})
+    ).rejects.toMatchObject({extensions: {code: 'BAD_USER_INPUT'}})
+    expect(upsertIntegrationProvider).not.toHaveBeenCalled()
+  })
+
+  it('saves a global provider with a shared secret', async () => {
+    await addMattermostPlugin('global', {
+      serverBaseUrl: 'https://mattermost.example.com',
+      sharedSecret: 'secret'
+    })
+    expect(upsertIntegrationProvider).toHaveBeenCalledWith(
+      expect.objectContaining({scope: 'global', sharedSecret: 'secret'})
+    )
+  })
+})

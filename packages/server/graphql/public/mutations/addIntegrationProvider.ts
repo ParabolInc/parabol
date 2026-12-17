@@ -87,6 +87,20 @@ const addIntegrationProvider: MutationResolvers['addIntegrationProvider'] = asyn
       extensions: {code: 'BAD_USER_INPUT'}
     })
   }
+  if (authStrategy === 'sharedSecret' && !sharedSecretMetadataInput) {
+    throw new GraphQLError('Auth strategy sharedSecret requires sharedSecretMetadataInput', {
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
+  }
+  if (
+    authStrategy === 'sharedSecret' &&
+    scope === 'global' &&
+    !sharedSecretMetadataInput?.sharedSecret
+  ) {
+    throw new GraphQLError('Global providers require a sharedSecret', {
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
+  }
   if (authStrategy === 'webhook' && !webhookProviderMetadataInput) {
     throw new GraphQLError('Auth strategy webhook requires webhookProviderMetadataInput', {
       extensions: {code: 'BAD_USER_INPUT'}

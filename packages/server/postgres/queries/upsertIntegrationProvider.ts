@@ -14,7 +14,7 @@ interface IUpsertIntegrationProviderInput {
   tenantId?: string | null
   clientSecret?: string
   serverBaseUrl?: string
-  sharedSecret?: string
+  sharedSecret?: string | null
   webhookUrl?: string
   teamId?: string | null
   orgId?: string | null
