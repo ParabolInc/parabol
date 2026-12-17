@@ -14,7 +14,7 @@ import MeetingCalendarGrid from './MeetingCalendarGrid'
 import MeetingCalendarSeriesActions, {type SeriesAction} from './MeetingCalendarSeriesActions'
 import MeetingCalendarToolbar from './MeetingCalendarToolbar'
 import {formatCalendarRange, getCalendarDays, getFortnightOffset} from './meetingCalendarDays'
-import {getCalendarEvents} from './meetingCalendarEvents'
+import {getCalendarEvents, getNextSeriesEvent} from './meetingCalendarEvents'
 import useContentWidth from './useContentWidth'
 import useSeriesDrag from './useSeriesDrag'
 
@@ -55,12 +55,15 @@ interface Props {
   onPickSlot: ((start: Dayjs) => void) | undefined
   leading: ReactNode
   trailing?: ReactNode
+  // opens on this series' next meeting, with its details showing
+  focusedSeriesId?: string
 }
 
 // Every meeting of the viewer's teams, two working weeks at a time. Whoever hosts it decides what
 // a click on an empty hour does and passes in the meeting being placed
 const MeetingCalendarView = (props: Props) => {
-  const {viewerRef, now, initialDate, proposal, onPickSlot, leading, trailing} = props
+  const {viewerRef, now, initialDate, proposal, onPickSlot, leading, trailing, focusedSeriesId} =
+    props
   const viewer = useFragment(
     graphql`
       fragment MeetingCalendarView_viewer on User {
@@ -111,6 +114,20 @@ const MeetingCalendarView = (props: Props) => {
   if (proposalStartValue !== shownProposalStart) {
     setShownProposalStart(proposalStartValue)
     if (proposal) setFortnightOffset(getFortnightOffset(proposal.start, now))
+  }
+  const [openEventKey, setOpenEventKey] = useState<string | null>(null)
+  const [isFocusPending, setIsFocusPending] = useState(!!focusedSeriesId)
+  if (isFocusPending && viewer && focusedSeriesId) {
+    setIsFocusPending(false)
+    const nextEvent = getNextSeriesEvent(teams, focusedSeriesId, now, viewer.id)
+    if (nextEvent) {
+      setFortnightOffset(getFortnightOffset(nextEvent.start, now))
+      setOpenEventKey(nextEvent.key)
+    }
+  }
+  const showFortnight = (offset: number) => {
+    setFortnightOffset(offset)
+    setOpenEventKey(null)
   }
   const [hiddenTeamIds, setHiddenTeamIds] = useState<ReadonlySet<string>>(new Set())
   const [seriesAction, setSeriesAction] = useState<SeriesAction | null>(null)
@@ -173,16 +190,19 @@ const MeetingCalendarView = (props: Props) => {
         lastDismissalRef,
         startSeriesDrag: isAgenda ? () => {} : startDrag,
         isDragClick,
-        movingKey: move?.event.key ?? null
+        movingKey: move?.event.key ?? null,
+        openEventKey,
+        onEventOpenChange: (eventKey, isOpen) =>
+          setOpenEventKey((openKey) => (isOpen ? eventKey : openKey === eventKey ? null : openKey))
       }}
     >
       <div className='flex min-h-0 flex-1 flex-col'>
         <MeetingCalendarToolbar
           leading={leading}
           range={formatCalendarRange(days)}
-          onPrevious={() => setFortnightOffset(fortnightOffset - 1)}
-          onNext={() => setFortnightOffset(fortnightOffset + 1)}
-          onToday={fortnightOffset === 0 ? undefined : () => setFortnightOffset(0)}
+          onPrevious={() => showFortnight(fortnightOffset - 1)}
+          onNext={() => showFortnight(fortnightOffset + 1)}
+          onToday={fortnightOffset === 0 ? undefined : () => showFortnight(0)}
           trailing={
             <>
               {!isAgenda && filters}

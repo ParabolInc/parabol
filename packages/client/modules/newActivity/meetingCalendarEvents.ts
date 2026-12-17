@@ -142,3 +142,22 @@ export const packEventLanes = (events: readonly CalendarEvent[]) => {
     })
   return {placed, laneCount: Math.max(1, laneEnds.length)}
 }
+
+const NEXT_MEETING_SEARCH_DAYS = 120
+
+// where the calendar opens to show a series: its next meeting in the coming months
+export const getNextSeriesEvent = (
+  teams: readonly CalendarTeam[],
+  seriesId: string,
+  now: Dayjs,
+  viewerId: string
+) => {
+  const seriesTeams = teams.flatMap((team) => {
+    const activeMeetingSeries = team.activeMeetingSeries.filter(({id}) => id === seriesId)
+    return activeMeetingSeries.length > 0
+      ? [{...team, activeMeetingSeries, activeMeetings: []}]
+      : []
+  })
+  const until = now.add(NEXT_MEETING_SEARCH_DAYS, 'day')
+  return getCalendarEvents(seriesTeams, now, until, now, viewerId)[0] ?? null
+}

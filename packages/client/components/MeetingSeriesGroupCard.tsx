@@ -33,7 +33,7 @@ import {
   meetingTypeToIllustration,
   meetingTypeToLabelClass
 } from '../utils/meetings/lookups'
-import {EditMeetingSeriesModal} from './EditMeetingSeriesModal'
+import EditRecurrenceDialog from './EditRecurrenceDialog'
 import ManageMeetingSeriesGroupModalRoot from './ManageMeetingSeriesGroupModalRoot'
 import StartMeetingSeriesNowDialog from './StartMeetingSeriesNowDialog'
 
@@ -80,7 +80,7 @@ const MeetingSeriesGroupCard = (props: Props) => {
           id
           teamId
         }
-        ...EditMeetingSeriesModal_series
+        ...EditRecurrenceDialog_series
       }
     `,
     seriesRefs
@@ -232,7 +232,7 @@ const MeetingSeriesGroupCard = (props: Props) => {
             isSubmitting={isStarting}
             teamCount={teamCount}
           />
-          <EditMeetingSeriesModal
+          <EditRecurrenceDialog
             isOpen={isEditOpen}
             onClose={() => setIsEditOpen(false)}
             seriesRef={firstSeries}

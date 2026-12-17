@@ -28,7 +28,7 @@ import {
 import reportClientError from '../utils/reportClientError'
 import AvatarList from './AvatarList'
 import CardButton from './CardButton'
-import {EditMeetingSeriesModal} from './EditMeetingSeriesModal'
+import EditRecurrenceDialog from './EditRecurrenceDialog'
 import IconLabel from './IconLabel'
 import MeetingCardOptionsMenuRoot from './MeetingCardOptionsMenuRoot'
 import MeetingCardPresence from './MeetingCardPresence'
@@ -89,7 +89,7 @@ const MeetingCard = (props: Props) => {
           owner {
             ...MeetingSeriesManager_user
           }
-          ...EditMeetingSeriesModal_series
+          ...EditRecurrenceDialog_series
         }
         ... on TeamHealthMeeting {
           isViewerComplete
@@ -368,7 +368,7 @@ const MeetingCard = (props: Props) => {
             />
           )}
           {isRecurring && (
-            <EditMeetingSeriesModal
+            <EditRecurrenceDialog
               seriesRef={meetingSeries}
               isOpen={isRecurrenceSettingsOpen}
               onClose={() => setIsRecurrenceSettingsOpen(false)}

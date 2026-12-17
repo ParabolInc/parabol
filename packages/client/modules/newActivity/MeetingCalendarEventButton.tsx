@@ -1,5 +1,5 @@
 import * as Popover from '@radix-ui/react-popover'
-import {type CSSProperties, type ReactNode, useContext, useState} from 'react'
+import {type CSSProperties, type ReactNode, useContext, useEffect, useRef} from 'react'
 import {cn} from '../../ui/cn'
 import MeetingCalendarContext from './MeetingCalendarContext'
 import MeetingCalendarEventDetails from './MeetingCalendarEventDetails'
@@ -18,14 +18,21 @@ interface Props {
 const MeetingCalendarEventButton = ({event, className, style, children}: Props) => {
   const context = useContext(MeetingCalendarContext)
   const {isProposing, getSeriesRefs, onSeriesAction, lastDismissalRef} = context
-  const {startSeriesDrag, isDragClick, isAgenda} = context
-  const [isOpen, setIsOpen] = useState(false)
+  const {startSeriesDrag, isDragClick, isAgenda, openEventKey, onEventOpenChange} = context
+  const isOpen = openEventKey === event.key
+  const setIsOpen = (nextIsOpen: boolean) => onEventOpenChange(event.key, nextIsOpen)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  // the calendar may open a meeting's details itself, as on one scrolled out of sight
+  useEffect(() => {
+    if (isOpen) buttonRef.current?.scrollIntoView({block: 'nearest', inline: 'nearest'})
+  }, [isOpen])
   const side = useCalendarPopoverSide()
   const seriesRefs = event.series && getSeriesRefs(event.series.id)
   return (
     <Popover.Root open={isOpen} onOpenChange={setIsOpen}>
       <Popover.Trigger asChild>
         <button
+          ref={buttonRef}
           type='button'
           aria-label={`${event.title}, ${event.teamName}`}
           onPointerDown={(e) => startSeriesDrag(event, e)}

@@ -24,6 +24,9 @@ interface MeetingCalendarActions {
   // the click that ends a drag, which mustn't open the meeting it dropped
   isDragClick: () => boolean
   movingKey: string | null
+  // the one meeting whose details are open, which the calendar can open itself
+  openEventKey: string | null
+  onEventOpenChange: (eventKey: string, isOpen: boolean) => void
 }
 
 const MeetingCalendarContext = createContext<MeetingCalendarActions>({
@@ -35,7 +38,9 @@ const MeetingCalendarContext = createContext<MeetingCalendarActions>({
   lastDismissalRef: {current: Number.NEGATIVE_INFINITY},
   startSeriesDrag: () => {},
   isDragClick: () => false,
-  movingKey: null
+  movingKey: null,
+  openEventKey: null,
+  onEventOpenChange: () => {}
 })
 
 export default MeetingCalendarContext
