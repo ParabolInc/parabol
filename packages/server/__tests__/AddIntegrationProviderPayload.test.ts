@@ -2,11 +2,11 @@ import {readFileSync} from 'node:fs'
 import path from 'node:path'
 import {addResolversToSchema} from '@graphql-tools/schema'
 import {buildSchema, type ExecutionResult, parse, subscribe} from 'graphql'
-import AddIntegrationProviderPayload from '../AddIntegrationProviderPayload'
-import IntegrationProviderOAuth1 from '../IntegrationProviderOAuth1'
-import IntegrationProviderOAuth2 from '../IntegrationProviderOAuth2'
-import IntegrationProviderSharedSecret from '../IntegrationProviderSharedSecret'
-import IntegrationProviderWebhook from '../IntegrationProviderWebhook'
+import AddIntegrationProviderPayload from '../graphql/public/types/AddIntegrationProviderPayload'
+import IntegrationProviderOAuth1 from '../graphql/public/types/IntegrationProviderOAuth1'
+import IntegrationProviderOAuth2 from '../graphql/public/types/IntegrationProviderOAuth2'
+import IntegrationProviderSharedSecret from '../graphql/public/types/IntegrationProviderSharedSecret'
+import IntegrationProviderWebhook from '../graphql/public/types/IntegrationProviderWebhook'
 
 const mattermostPluginProvider = {
   id: 7,
@@ -23,7 +23,9 @@ const mattermostPluginProvider = {
 }
 
 const schema = addResolversToSchema({
-  schema: buildSchema(readFileSync(path.join(__dirname, '../../schema.graphql'), 'utf8')),
+  schema: buildSchema(
+    readFileSync(path.join(__dirname, '../graphql/public/schema.graphql'), 'utf8')
+  ),
   resolvers: {
     AddIntegrationProviderPayload,
     IntegrationProviderOAuth1,
