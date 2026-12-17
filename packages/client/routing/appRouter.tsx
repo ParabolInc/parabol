@@ -75,6 +75,8 @@ declare module '@tanstack/react-router' {
     notificationsTabFocus?: boolean
     orgJoinRequestId?: string
     prevCategory?: string
+    // New Activity's Schedule pushed this entry, so closing the calendar goes back to the one before
+    openedBySchedule?: boolean
   }
 }
 

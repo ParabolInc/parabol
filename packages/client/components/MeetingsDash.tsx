@@ -11,6 +11,7 @@ import useAtmosphere from '../hooks/useAtmosphere'
 import useBreakpoint from '../hooks/useBreakpoint'
 import useCardsPerRow from '../hooks/useCardsPerRow'
 import useDocumentTitle from '../hooks/useDocumentTitle'
+import useIsNewActivityEnabled from '../hooks/useIsNewActivityEnabled'
 import {Breakpoint, EmptyMeetingViewMessage} from '../types/constEnums'
 import {cn} from '../ui/cn'
 import getMeetingSeriesGroups from '../utils/getMeetingSeriesGroups'
@@ -45,10 +46,12 @@ const MeetingsDash = (props: Props) => {
           ...MeetingsDashActiveMeetings @relay(mask: false)
         }
         ...MeetingsDashHeader_viewer
+        ...useIsNewActivityEnabled_viewer
       }
     `,
     viewerRef
   )
+  const isNewActivityEnabled = useIsNewActivityEnabled(viewer)
   const atmosphere = useAtmosphere()
   const {teamIds: teamFilterIds} = useQueryParameterParser(atmosphere.viewerId)
   const {teams = [], preferredName = '', dashSearch} = viewer ?? {}
@@ -216,7 +219,7 @@ const MeetingsDash = (props: Props) => {
           ) : null}
         </div>
       )}
-      <StartMeetingFAB />
+      <StartMeetingFAB isNewActivityEnabled={isNewActivityEnabled} />
     </>
   )
 }

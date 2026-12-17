@@ -5,6 +5,7 @@ import {type PreloadedQuery, usePreloadedQuery} from 'react-relay'
 import type {TeamDashMainQuery} from '~/__generated__/TeamDashMainQuery.graphql'
 import StartMeetingFAB from '../../../../components/StartMeetingFAB'
 import useDocumentTitle from '../../../../hooks/useDocumentTitle'
+import useIsNewActivityEnabled from '../../../../hooks/useIsNewActivityEnabled'
 import TeamTasksHeaderContainer from '../../containers/TeamTasksHeader/TeamTasksHeaderContainer'
 import TeamDrawer from './TeamDrawer'
 import {TeamDashMainOutletContext} from './useTeamDashMainOutlet'
@@ -25,6 +26,7 @@ const TeamDashMain = (props: Props) => {
             ...TeamDashActivityTab_team
           }
           ...TeamDrawer_viewer
+          ...useIsNewActivityEnabled_viewer
         }
       }
     `,
@@ -32,6 +34,7 @@ const TeamDashMain = (props: Props) => {
   )
 
   const {viewer} = data
+  const isNewActivityEnabled = useIsNewActivityEnabled(viewer)
   const team = viewer.team!
   const {name: teamName} = team
   useDocumentTitle(`Team Dashboard | ${teamName}`, teamName)
@@ -46,7 +49,7 @@ const TeamDashMain = (props: Props) => {
         <TeamDashMainOutletContext.Provider value={teamDashMainOutlet}>
           <Outlet />
         </TeamDashMainOutletContext.Provider>
-        <StartMeetingFAB className='absolute' />
+        <StartMeetingFAB className='absolute' isNewActivityEnabled={isNewActivityEnabled} />
       </div>
       <TeamDrawer viewer={viewer} />
     </div>

@@ -15,7 +15,7 @@ const getFlags = (featureName: string, cookie: string) =>
     cookie
   })
 
-test.each(['Activities', 'Notifications', 'SupportRollout'])(
+test.each(['Activities', 'Notifications', 'SupportRollout', 'newActivity'])(
   'an organization granted %s has it, and other organizations do not',
   async (flagName) => {
     const flaggedAccount = await signUp()

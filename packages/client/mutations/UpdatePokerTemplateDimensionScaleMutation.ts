@@ -7,6 +7,7 @@ graphql`
   fragment UpdatePokerTemplateDimensionScaleMutation_dimension on UpdatePokerTemplateDimensionScalePayload {
     dimension {
       ...SelectScaleDropdown_dimension
+      ...PokerDimensionColumn_dimension
     }
   }
 `

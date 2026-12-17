@@ -2,6 +2,7 @@ import EditableText from '../../../components/EditableText'
 import useAtmosphere from '../../../hooks/useAtmosphere'
 import useMutationProps from '../../../hooks/useMutationProps'
 import UpdateTemplatePromptDescriptionMutation from '../../../mutations/UpdateTemplatePromptDescriptionMutation'
+import {cn} from '../../../ui/cn'
 import Legitity from '../../../validation/Legitity'
 
 interface Props {
@@ -9,10 +10,11 @@ interface Props {
   description: string
   promptId: string
   onEditingChange: (isEditing: boolean) => void
+  className?: string
 }
 
 const EditableTemplateDescription = (props: Props) => {
-  const {isOwner, description, promptId, onEditingChange} = props
+  const {isOwner, description, promptId, onEditingChange, className} = props
   const atmosphere = useAtmosphere()
   const {onError, error, onCompleted, submitMutation, submitting} = useMutationProps({
     errorDisplay: 'inline'
@@ -52,7 +54,7 @@ const EditableTemplateDescription = (props: Props) => {
 
   return (
     <EditableText
-      className='text-xs leading-6'
+      className={cn('text-xs leading-6', className)}
       isWrap
       disabled={!isOwner}
       error={error?.message}

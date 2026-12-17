@@ -28,6 +28,20 @@ const ToggleFavoriteTemplateMutation: StandardMutation<TToggleFavoriteTemplateMu
   return commitMutation<TToggleFavoriteTemplateMutation>(atmosphere, {
     mutation,
     variables,
+    optimisticUpdater: (store) => {
+      const {templateId} = variables
+      const viewer = store.getRoot().getLinkedRecord('viewer')
+      const template = store.get(templateId)
+      const favoriteTemplates = viewer?.getLinkedRecords('favoriteTemplates')
+      if (!viewer || !template || !favoriteTemplates) return
+      const isFavorite = favoriteTemplates.some((favorite) => favorite?.getDataID() === templateId)
+      viewer.setLinkedRecords(
+        isFavorite
+          ? favoriteTemplates.filter((favorite) => favorite?.getDataID() !== templateId)
+          : [...favoriteTemplates, template],
+        'favoriteTemplates'
+      )
+    },
     onCompleted,
     onError
   })

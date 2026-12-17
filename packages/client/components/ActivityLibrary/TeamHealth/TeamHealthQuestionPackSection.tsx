@@ -125,7 +125,7 @@ const TeamHealthQuestionPackSection = (props: Props) => {
         <Collapsible.Trigger asChild>
           <button
             type='button'
-            className='flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 text-left sm:flex-initial sm:flex-nowrap'
+            className='flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 text-left sm:flex-none sm:flex-nowrap'
           >
             <span className='min-w-0 font-semibold text-fg-primary text-sm sm:shrink-0'>
               {title ?? pack.name}

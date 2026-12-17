@@ -72,7 +72,8 @@ const startRetrospective: MutationResolvers['startRetrospective'] = async (
       title: meetingSeriesName,
       recurrenceRule: rrule,
       teamId,
-      facilitatorId: viewerId
+      facilitatorId: viewerId,
+      templateId: selectedTemplateId
     })
     const {error: gcalError, gcalSeriesId} = await createGcalEvent({
       name: meetingSeriesName,

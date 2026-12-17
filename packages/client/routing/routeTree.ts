@@ -39,6 +39,7 @@ import {
   meetingRoute,
   meetingSeriesAttendRoute,
   meetingSeriesManagementRoute,
+  newActivityPageRoute,
   newActivityRoute,
   newMeetingRoute,
   notFoundRoute,
@@ -132,6 +133,7 @@ export const routeTree = rootRoute.addChildren([
         activityDetailsRoute,
         newActivityRoute
       ]),
+      newActivityPageRoute,
       newMeetingRoute,
       meetingRoute.addChildren([meetingIndexRoute, meetingPhaseRoute]),
       meetingSeriesManagementRoute,

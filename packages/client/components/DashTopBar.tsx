@@ -3,6 +3,7 @@ import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {DashTopBar_query$key} from '~/__generated__/DashTopBar_query.graphql'
 import useFeatureLaunch from '~/hooks/useFeatureLaunch'
+import useIsNewActivityEnabled from '~/hooks/useIsNewActivityEnabled'
 import useIsNotificationsEnabled from '~/hooks/useIsNotificationsEnabled'
 import useSupportStartOrgs from '~/hooks/useSupportStartOrgs'
 import {Menu} from '~/ui/icons'
@@ -34,6 +35,7 @@ const DashTopBar = (props: Props) => {
           ...TopBarAvatar_viewer
           ...TopBarSearch_viewer
           ...useIsNotificationsEnabled_viewer
+          ...useIsNewActivityEnabled_viewer
           ...useSupportStartOrgs_viewer
           picture
           lastMetAt
@@ -44,6 +46,8 @@ const DashTopBar = (props: Props) => {
   )
   const [reportsLaunch] = useFeatureLaunch('reports', !!data?.viewer?.lastMetAt)
   const isNotificationsEnabled = useIsNotificationsEnabled(data?.viewer)
+  // learned here because this bar is on every dashboard page, and layouts without the viewer need it
+  useIsNewActivityEnabled(data?.viewer)
   const startOrgs = useSupportStartOrgs(data?.viewer)
   const menuLaunch = isSidebarOpen ? 'off' : reportsLaunch
   const navigate = useNavigate()

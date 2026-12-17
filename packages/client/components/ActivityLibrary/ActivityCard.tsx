@@ -21,12 +21,14 @@ export interface CardTheme {
 
 type ActivityCardImageProps = {
   className?: string
+  backgroundClassName?: string
+  illustrationClassName?: string
   src: string
   category: CategoryID
 }
 
 export const ActivityCardImage = (props: PropsWithChildren<ActivityCardImageProps>) => {
-  const {className, src, category} = props
+  const {className, backgroundClassName, illustrationClassName, src, category} = props
   const backgroundSrc = backgroundImgMap[category]
   const resolvedTheme = useResolvedTheme()
   const hasDarkSurface = category === 'teamHealth'
@@ -40,14 +42,19 @@ export const ActivityCardImage = (props: PropsWithChildren<ActivityCardImageProp
       )}
     >
       <img
-        className={cn('object-contain dark:brightness-[.94]', hasDarkSurface && 'dark:invisible')}
+        className={cn(
+          'object-contain dark:brightness-[.94]',
+          hasDarkSurface && 'dark:invisible',
+          backgroundClassName
+        )}
         src={backgroundSrc}
         alt=''
       />
       <img
         className={cn(
           'absolute top-0 left-0 h-full w-full object-contain p-10',
-          !hasDarkSurface && 'dark:brightness-[.94]'
+          !hasDarkSurface && 'dark:brightness-[.94]',
+          illustrationClassName
         )}
         src={illustrationSrc}
         alt='Card Illustration'

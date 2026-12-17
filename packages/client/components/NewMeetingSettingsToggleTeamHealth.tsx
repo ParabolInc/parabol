@@ -5,15 +5,17 @@ import useAtmosphere from '../hooks/useAtmosphere'
 import useFeatureLaunch from '../hooks/useFeatureLaunch'
 import useMutationProps from '../hooks/useMutationProps'
 import SetMeetingSettingsMutation from '../mutations/SetMeetingSettingsMutation'
+import NewMeetingSettingsSwitchRow from './NewMeetingSettingsSwitchRow'
 import NewMeetingSettingsToggleRow from './NewMeetingSettingsToggleRow'
 
 interface Props {
   settingsRef: NewMeetingSettingsToggleTeamHealth_settings$key
   className?: string
+  variant?: 'card' | 'switch'
 }
 
 const NewMeetingSettingsToggleTeamHealth = (props: Props) => {
-  const {settingsRef, className} = props
+  const {settingsRef, className, variant = 'card'} = props
   const settings = useFragment(
     graphql`
       fragment NewMeetingSettingsToggleTeamHealth_settings on TeamMeetingSettings {
@@ -38,11 +40,12 @@ const NewMeetingSettingsToggleTeamHealth = (props: Props) => {
       {onError, onCompleted}
     )
   }
+  const Row = variant === 'switch' ? NewMeetingSettingsSwitchRow : NewMeetingSettingsToggleRow
   return (
-    <NewMeetingSettingsToggleRow
+    <Row
       active={hasTeamHealth}
       className={className}
-      label='Embed Team Health Check'
+      label={variant === 'switch' ? 'Team Health' : 'Embed Team Health Check'}
       tooltip='Answer your team’s open Team Health check in the retro and talk through new results. Answers stay private.'
       launch={launch}
       onClick={toggleTeamHealth}

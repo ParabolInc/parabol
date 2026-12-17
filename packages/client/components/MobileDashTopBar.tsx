@@ -3,6 +3,7 @@ import {useFragment} from 'react-relay'
 import {Menu} from '~/ui/icons'
 import type {MobileDashTopBar_query$key} from '../__generated__/MobileDashTopBar_query.graphql'
 import useFeatureLaunch from '../hooks/useFeatureLaunch'
+import useIsNewActivityEnabled from '../hooks/useIsNewActivityEnabled'
 import useIsNotificationsEnabled from '../hooks/useIsNotificationsEnabled'
 import useSupportStartOrgs from '../hooks/useSupportStartOrgs'
 import LaunchMenuGlow from './LaunchMenuGlow'
@@ -25,6 +26,7 @@ const MobileDashTopBar = (props: Props) => {
         ...TopBarNotifications_query
         viewer {
           ...useIsNotificationsEnabled_viewer
+          ...useIsNewActivityEnabled_viewer
           ...useSupportStartOrgs_viewer
           pageName
           lastMetAt
@@ -37,6 +39,8 @@ const MobileDashTopBar = (props: Props) => {
   const pageName = viewer?.pageName ?? 'Parabol'
   const [reportsLaunch] = useFeatureLaunch('reports', !!viewer?.lastMetAt)
   const isNotificationsEnabled = useIsNotificationsEnabled(viewer)
+  // learned here because this bar is on every dashboard page, and layouts without the viewer need it
+  useIsNewActivityEnabled(viewer)
   const startOrgs = useSupportStartOrgs(viewer)
   return (
     <div className='flex h-14 max-w-full bg-surface-topbar print:hidden'>

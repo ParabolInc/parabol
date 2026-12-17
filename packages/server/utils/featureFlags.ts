@@ -62,6 +62,15 @@ export const FEATURE_FLAGS = {
     createdAt: new Date('2026-12-09T00:00:00+00:00'),
     updatedAt: new Date('2026-12-09T00:00:00+00:00'),
     isPublic: false
+  },
+  newActivity: {
+    featureName: 'newActivity',
+    scope: 'Organization',
+    description: 'Add Meeting opens the new Start a meeting page instead of the activity library',
+    expiresAt: new Date('2027-06-30T00:00:00+00:00'),
+    createdAt: new Date('2026-12-14T00:00:00+00:00'),
+    updatedAt: new Date('2026-12-14T00:00:00+00:00'),
+    isPublic: false
   }
 } as const satisfies Record<string, FeatureFlag>
 

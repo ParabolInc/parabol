@@ -85,3 +85,43 @@ test('goes from the stored answer to the real one once it arrives', () => {
   expect(shownAnswer()).toBe('false')
   expect(storedAnswer()).toBe(false)
 })
+
+test('a copy without an answer takes the one another copy learns', () => {
+  const ViewerlessProbe = () => {
+    const isEnabled = useRememberedFlag(STORAGE_KEY, null)
+    return <i data-is-enabled={String(isEnabled)} />
+  }
+  const Page = ({answer}: {answer: boolean | null}) => (
+    <>
+      <ViewerlessProbe />
+      <Probe answer={answer} />
+    </>
+  )
+  act(() => {
+    root.render(<Page answer={null} />)
+  })
+  const viewerlessAnswer = () => container.querySelector<HTMLElement>('i')?.dataset.isEnabled
+  expect(viewerlessAnswer()).toBe('false')
+  act(() => {
+    root.render(<Page answer={true} />)
+  })
+  expect(viewerlessAnswer()).toBe('true')
+})
+
+test('a copy that mounts after the answer was learned asks for it', () => {
+  const ViewerlessProbe = () => {
+    const isEnabled = useRememberedFlag(STORAGE_KEY, null)
+    return <i data-is-enabled={String(isEnabled)} />
+  }
+  render(true)
+  window.localStorage.clear()
+  act(() => {
+    root.render(
+      <>
+        <Probe answer={true} />
+        <ViewerlessProbe />
+      </>
+    )
+  })
+  expect(container.querySelector<HTMLElement>('i')?.dataset.isEnabled).toBe('true')
+})

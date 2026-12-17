@@ -4,15 +4,17 @@ import type {NewMeetingSettingsToggleAnonymity_settings$key} from '~/__generated
 import useAtmosphere from '../hooks/useAtmosphere'
 import useMutationProps from '../hooks/useMutationProps'
 import SetMeetingSettingsMutation from '../mutations/SetMeetingSettingsMutation'
+import NewMeetingSettingsSwitchRow from './NewMeetingSettingsSwitchRow'
 import NewMeetingSettingsToggleRow from './NewMeetingSettingsToggleRow'
 
 interface Props {
   settingsRef: NewMeetingSettingsToggleAnonymity_settings$key
   className?: string
+  variant?: 'card' | 'switch'
 }
 
 const NewMeetingSettingsToggleAnonymity = (props: Props) => {
-  const {settingsRef, className} = props
+  const {settingsRef, className, variant = 'card'} = props
 
   const settings = useFragment(
     graphql`
@@ -38,8 +40,9 @@ const NewMeetingSettingsToggleAnonymity = (props: Props) => {
       {onError, onCompleted}
     )
   }
+  const Row = variant === 'switch' ? NewMeetingSettingsSwitchRow : NewMeetingSettingsToggleRow
   return (
-    <NewMeetingSettingsToggleRow
+    <Row
       active={!disableAnonymity}
       className={className}
       label='Anonymous reflections'

@@ -2,6 +2,7 @@ import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {TeamHealthTemplateQuestionEditor_template$key} from '../../../__generated__/TeamHealthTemplateQuestionEditor_template.graphql'
 import useAtmosphere from '../../../hooks/useAtmosphere'
+import {cn} from '../../../ui/cn'
 import AddTeamHealthQuestion from './AddTeamHealthQuestion'
 import {getOrderedTeamHealthCategories} from './getTeamHealthCategoryColor'
 import TeamHealthMeetingPreview from './TeamHealthMeetingPreview'
@@ -13,10 +14,11 @@ interface Props {
   isEditing: boolean
   // absent when the viewer can't edit this template
   onEdit?: () => void
+  bankClassName?: string
 }
 
 const TeamHealthTemplateQuestionEditor = (props: Props) => {
-  const {templateRef, isEditing, onEdit} = props
+  const {templateRef, isEditing, onEdit, bankClassName} = props
   const template = useFragment(
     graphql`
       fragment TeamHealthTemplateQuestionEditor_template on TeamHealthTemplate {
@@ -72,7 +74,7 @@ const TeamHealthTemplateQuestionEditor = (props: Props) => {
       {isEditing ? (
         // from xl the illustration card sits to the left with nothing beneath it; pull the bank out
         // under it, flush with its left edge, so questions get the full row before they wrap
-        <div className='xl:-ml-96'>
+        <div className={cn('xl:-ml-96', bankClassName)}>
           <h2 className='mb-2 font-semibold text-fg-primary text-sm'>Question Bank</h2>
           {!myPackId && (
             <div className='border-hairline border-b pb-2'>

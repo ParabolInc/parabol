@@ -5,6 +5,7 @@ import EditableText from '../../../components/EditableText'
 import useAtmosphere from '../../../hooks/useAtmosphere'
 import useMutationProps from '../../../hooks/useMutationProps'
 import RenamePokerTemplateScaleMutation from '../../../mutations/RenamePokerTemplateScaleMutation'
+import {cn} from '../../../ui/cn'
 import Legitity from '../../../validation/Legitity'
 
 interface Props {
@@ -12,10 +13,11 @@ interface Props {
   scaleId: string
   scales: EditableTemplateScaleName_scales$key
   isOwner: boolean
+  className?: string
 }
 
 const EditableTemplateScaleName = (props: Props) => {
-  const {name, scaleId, scales: scalesRef, isOwner} = props
+  const {name, scaleId, scales: scalesRef, isOwner, className} = props
   const scales = useFragment(
     graphql`
       fragment EditableTemplateScaleName_scales on TemplateScale @relay(plural: true) {
@@ -64,7 +66,7 @@ const EditableTemplateScaleName = (props: Props) => {
   }
 
   return (
-    <div className='flex-1 pt-1 font-semibold text-[20px] leading-6'>
+    <div className={cn('flex-1 pt-1 font-semibold text-[20px] leading-6', className)}>
       <EditableText
         className='leading-6'
         disabled={!isOwner}

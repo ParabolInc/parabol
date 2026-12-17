@@ -4,15 +4,17 @@ import type {NewMeetingSettingsToggleCheckIn_settings$key} from '~/__generated__
 import useAtmosphere from '../hooks/useAtmosphere'
 import useMutationProps from '../hooks/useMutationProps'
 import SetMeetingSettingsMutation from '../mutations/SetMeetingSettingsMutation'
+import NewMeetingSettingsSwitchRow from './NewMeetingSettingsSwitchRow'
 import NewMeetingSettingsToggleRow from './NewMeetingSettingsToggleRow'
 
 interface Props {
   settingsRef: NewMeetingSettingsToggleCheckIn_settings$key
   className?: string
+  variant?: 'card' | 'switch'
 }
 
 const NewMeetingSettingsToggleCheckIn = (props: Props) => {
-  const {settingsRef, className} = props
+  const {settingsRef, className, variant = 'card'} = props
   const settings = useFragment(
     graphql`
       fragment NewMeetingSettingsToggleCheckIn_settings on TeamMeetingSettings {
@@ -35,11 +37,12 @@ const NewMeetingSettingsToggleCheckIn = (props: Props) => {
       {onError, onCompleted}
     )
   }
+  const Row = variant === 'switch' ? NewMeetingSettingsSwitchRow : NewMeetingSettingsToggleRow
   return (
-    <NewMeetingSettingsToggleRow
+    <Row
       active={hasCheckIn}
       className={className}
-      label='Include Icebreaker'
+      label={variant === 'switch' ? 'Icebreaker' : 'Include Icebreaker'}
       tooltip='Open with a warm-up question everyone answers'
       onClick={toggleCheckIn}
     />

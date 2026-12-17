@@ -8,6 +8,7 @@ import useAtmosphere from '../../hooks/useAtmosphere'
 import useBreakpoint from '../../hooks/useBreakpoint'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
 import useFocusRescue from '../../hooks/useFocusRescue'
+import useIsNewActivityEnabled from '../../hooks/useIsNewActivityEnabled'
 import {Breakpoint} from '../../types/constEnums'
 import {cn} from '../../ui/cn'
 import {useQueryParameterParser} from '../../utils/useQueryParameterParser'
@@ -36,10 +37,12 @@ const Activities = (props: Props) => {
         }
         ...MeetingsDashHeader_viewer
         ...useIsNotificationsEnabled_viewer
+        ...useIsNewActivityEnabled_viewer
       }
     `,
     viewerRef
   )
+  const isNewActivityEnabled = useIsNewActivityEnabled(viewer)
   const {preferredName, teams} = viewer
   const {viewerId} = useAtmosphere()
   const {teamIds} = useQueryParameterParser(viewerId)
@@ -80,7 +83,7 @@ const Activities = (props: Props) => {
         <ActivitiesEmpty name={preferredName} isTeamFilterSelected={!!teamIds} />
       )}
       <ActivitiesHistoryLink viewerRef={viewer} />
-      <StartMeetingFAB />
+      <StartMeetingFAB isNewActivityEnabled={isNewActivityEnabled} />
     </div>
   )
 }

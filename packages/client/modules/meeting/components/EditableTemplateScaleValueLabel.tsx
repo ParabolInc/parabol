@@ -6,10 +6,9 @@ import UpdatePokerTemplateScaleValueMutation from '~/mutations/UpdatePokerTempla
 import EditableText from '../../../components/EditableText'
 import useAtmosphere from '../../../hooks/useAtmosphere'
 import useMutationProps from '../../../hooks/useMutationProps'
-import {Threshold} from '../../../types/constEnums'
 import {cn} from '../../../ui/cn'
 import isSpecialPokerLabel from '../../../utils/isSpecialPokerLabel'
-import Legitity from '../../../validation/Legitity'
+import {legitifyScaleValueLabel} from './scaleValueRules'
 
 interface Props {
   isHover: boolean
@@ -64,25 +63,11 @@ const EditableTemplateScaleValueLabel = (props: Props) => {
     )
   }
 
-  const legitify = (value: string) => {
-    return new Legitity(value)
-      .trim()
-      .required('Please enter a value')
-      .max(
-        Threshold.POKER_SCALE_VALUE_MAX_LENGTH,
-        `Value cannot be longer than ${Threshold.POKER_SCALE_VALUE_MAX_LENGTH} characters`
-      )
-      .test((mVal) => {
-        const isDupe = mVal
-          ? scale.values.find(
-              (aScaleValue) =>
-                aScaleValue.id !== scaleValueId &&
-                aScaleValue.label.toLowerCase() === mVal.toLowerCase()
-            )
-          : undefined
-        return isDupe ? 'That value already exists' : undefined
-      })
-  }
+  const legitify = (value: string) =>
+    legitifyScaleValueLabel(
+      value,
+      scale.values.filter(({id}) => id !== scaleValueId).map(({label}) => label)
+    )
 
   const validate = (rawValue: string) => {
     const res = legitify(rawValue)

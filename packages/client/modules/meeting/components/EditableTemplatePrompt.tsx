@@ -5,6 +5,7 @@ import EditableText from '../../../components/EditableText'
 import useAtmosphere from '../../../hooks/useAtmosphere'
 import useMutationProps from '../../../hooks/useMutationProps'
 import RenameTemplatePromptMutation from '../../../mutations/RenameTemplatePromptMutation'
+import {cn} from '../../../ui/cn'
 import Legitity from '../../../validation/Legitity'
 
 interface Props {
@@ -14,10 +15,12 @@ interface Props {
   question: string
   promptId: string
   prompts: EditableTemplatePrompt_prompts$key
+  className?: string
 }
 
 const EditableTemplatePrompt = (props: Props) => {
   const {isOwner, promptId, isHover, question, isEditingDescription, prompts: promptsRef} = props
+  const {className} = props
   const prompts = useFragment(
     graphql`
       fragment EditableTemplatePrompt_prompts on TemplatePrompt @relay(plural: true) {
@@ -65,7 +68,7 @@ const EditableTemplatePrompt = (props: Props) => {
 
   return (
     <EditableText
-      className='p-0 text-[16px] leading-6'
+      className={cn('p-0 text-[16px] leading-6', className)}
       autoFocus={question.startsWith('New prompt #')}
       disabled={!isOwner}
       error={error?.message}

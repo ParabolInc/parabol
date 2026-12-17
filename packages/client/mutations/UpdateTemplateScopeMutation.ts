@@ -31,6 +31,8 @@ graphql`
     clonedTemplate {
       ...TemplateSharing_template
       ...ActivityLibrary_template @relay(mask: false)
+      ...NewActivityPanel_templates
+      ...TemplateBrowser_templates
       orgId
     }
   }

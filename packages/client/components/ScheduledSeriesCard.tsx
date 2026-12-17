@@ -21,7 +21,7 @@ import {
   meetingTypeToIllustration,
   meetingTypeToLabelClass
 } from '../utils/meetings/lookups'
-import {EditMeetingSeriesModal} from './EditMeetingSeriesModal'
+import EditRecurrenceDialog from './EditRecurrenceDialog'
 import MeetingSeriesManager from './MeetingSeriesManager'
 
 const STACK_CLASSES = {
@@ -73,7 +73,7 @@ const ScheduledSeriesCard = (props: Props) => {
         owner {
           ...MeetingSeriesManager_user
         }
-        ...EditMeetingSeriesModal_series
+        ...EditRecurrenceDialog_series
       }
     `,
     seriesRef
@@ -216,7 +216,7 @@ const ScheduledSeriesCard = (props: Props) => {
               </span>
             )}
           </div>
-          <EditMeetingSeriesModal
+          <EditRecurrenceDialog
             isOpen={isEditOpen}
             onClose={() => setIsEditOpen(false)}
             seriesRef={series}

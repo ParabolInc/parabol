@@ -33,6 +33,7 @@ import {
   FAVORITE_CATEGORY_ID,
   QUICK_START_CATEGORY_ID
 } from './Categories'
+import CATEGORY_KEYWORDS from './categoryKeywords'
 import SearchBar from './SearchBar'
 
 graphql`
@@ -121,12 +122,6 @@ const query = graphql`
 
 interface Props {
   queryRef: PreloadedQuery<ActivityLibraryQuery>
-}
-
-const CATEGORY_KEYWORDS: Partial<Record<CategoryID, string[]>> = {
-  strategy: ['okrs', 'goalsetting', 'goal-setting', 'planning'],
-  estimation: ['sprint'],
-  premortem: ['kickoff']
 }
 
 // Generate a string of concatenated keywords that we can match against for each template.

@@ -8,10 +8,11 @@ import FloatingActionButton from './FloatingActionButton'
 
 interface Props {
   className?: string
+  isNewActivityEnabled: boolean
 }
 
 const StartMeetingFAB = (props: Props) => {
-  const {className} = props
+  const {className, isNewActivityEnabled} = props
   const isDesktop = useBreakpoint(Breakpoint.SIDEBAR_LEFT)
   const navigate = useNavigate()
   const [isExpanded, setIsExpanded] = useState(true)
@@ -46,7 +47,7 @@ const StartMeetingFAB = (props: Props) => {
     }
   }
   const onClick = () => {
-    navigate({to: '/activity-library'})
+    navigate({to: isNewActivityEnabled ? '/new-activity' : '/activity-library'})
   }
   // We use the SideBarStartMeetingButton in this case
   if (isDesktop) {

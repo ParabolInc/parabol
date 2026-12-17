@@ -25,10 +25,15 @@ interface MultipleProps {
   restrictToOneOrg?: boolean
 }
 
-type Props = {teamsRef: TeamPicker_teams$key; header?: ReactNode} & (SingleProps | MultipleProps)
+type Props = {
+  teamsRef: TeamPicker_teams$key
+  header?: ReactNode
+  // field is a one-line control for forms that sit beside other settings
+  variant?: 'card' | 'field'
+} & (SingleProps | MultipleProps)
 
 const TeamPicker = (props: Props) => {
-  const {teamsRef, header} = props
+  const {teamsRef, header, variant = 'card'} = props
   const atmosphere = useAtmosphere()
   const teams = useFragment(
     graphql`
@@ -66,21 +71,34 @@ const TeamPicker = (props: Props) => {
   return (
     <Menu
       trigger={
-        <button
-          type='button'
-          className='flex h-auto w-full cursor-pointer items-center rounded-sm border-0 bg-surface-well p-2 text-left hover:bg-surface-hover'
-        >
-          {soleTeam && (
-            <div className='p-2'>
-              <TeamPickerAvatars teamRef={soleTeam} />
+        variant === 'field' ? (
+          <button
+            type='button'
+            className='flex h-10 w-full cursor-pointer items-center gap-1.5 rounded-md border border-hairline-field bg-surface-card px-3 text-left text-fg-primary text-sm hover:bg-surface-hover data-[state=open]:border-accent'
+          >
+            <span className='shrink-0 text-fg-secondary'>
+              {props.isMultiple ? 'Teams' : 'Team'}
+            </span>
+            <span className='min-w-0 flex-1 truncate font-semibold'>{summary}</span>
+            <KeyboardArrowDownIcon className='shrink-0 text-fg-secondary text-lg' />
+          </button>
+        ) : (
+          <button
+            type='button'
+            className='flex h-auto w-full cursor-pointer items-center rounded-sm border-0 bg-surface-well p-2 text-left hover:bg-surface-hover'
+          >
+            {soleTeam && (
+              <div className='p-2'>
+                <TeamPickerAvatars teamRef={soleTeam} />
+              </div>
+            )}
+            <div className='min-w-0 grow pl-2'>
+              <div className='text-sm leading-4'>{props.isMultiple ? 'Teams' : 'Team'}</div>
+              <div className='truncate font-semibold text-xl leading-5'>{summary}</div>
             </div>
-          )}
-          <div className='min-w-0 grow pl-2'>
-            <div className='text-sm leading-4'>{props.isMultiple ? 'Teams' : 'Team'}</div>
-            <div className='truncate font-semibold text-xl leading-5'>{summary}</div>
-          </div>
-          <KeyboardArrowDownIcon className='mr-2 shrink-0' />
-        </button>
+            <KeyboardArrowDownIcon className='mr-2 shrink-0' />
+          </button>
+        )
       }
     >
       {shareToOrg ? (

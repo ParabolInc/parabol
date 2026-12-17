@@ -19,6 +19,7 @@ import {
 import type {DashSidebar_viewer$key} from '../../__generated__/DashSidebar_viewer.graphql'
 import useFeatureLaunch from '../../hooks/useFeatureLaunch'
 import useIsActivitiesEnabled from '../../hooks/useIsActivitiesEnabled'
+import useIsNewActivityEnabled from '../../hooks/useIsNewActivityEnabled'
 import useIsNotificationsEnabled from '../../hooks/useIsNotificationsEnabled'
 import getMeetingsNavLabel from '../../modules/activities/getMeetingsNavLabel'
 import getUnreadCountLabel from '../../modules/notifications/getUnreadCountLabel'
@@ -63,6 +64,7 @@ const DashSidebar = (props: Props) => {
         ...StandardHub_viewer
         ...DashNavList_viewer
         ...useIsActivitiesEnabled_viewer
+        ...useIsNewActivityEnabled_viewer
         ...useIsNotificationsEnabled_viewer
         lastMetAt
         unreadNotificationCount
@@ -75,6 +77,7 @@ const DashSidebar = (props: Props) => {
     viewerRef
   )
   const isActivitiesEnabled = useIsActivitiesEnabled(viewer)
+  const isNewActivityEnabled = useIsNewActivityEnabled(viewer)
   const isNotificationsEnabled = useIsNotificationsEnabled(viewer)
   const [reportsLaunch, dismissReportsLaunch] = useFeatureLaunch('reports', !!viewer?.lastMetAt)
 
@@ -83,7 +86,7 @@ const DashSidebar = (props: Props) => {
     const name = viewer?.organizations.find((org) => org.id === orgId)?.name
     return (
       <div className='flex flex-col bg-surface-app print:hidden'>
-        <SideBarStartMeetingButton isOpen={isOpen} />
+        <SideBarStartMeetingButton isOpen={isOpen} isNewActivityEnabled={isNewActivityEnabled} />
         <nav className={navClassName(isOpen)}>
           <div className='flex h-full w-64 flex-col p-0'>
             <div className='px-3'>
@@ -140,7 +143,7 @@ const DashSidebar = (props: Props) => {
   if (isMySettings) {
     return (
       <div className='flex flex-col bg-surface-app print:hidden'>
-        <SideBarStartMeetingButton isOpen={isOpen} />
+        <SideBarStartMeetingButton isOpen={isOpen} isNewActivityEnabled={isNewActivityEnabled} />
         <nav className={navClassName(isOpen)}>
           <div className='flex h-full w-64 flex-col p-0'>
             <div className='px-3'>
@@ -156,7 +159,7 @@ const DashSidebar = (props: Props) => {
 
   return (
     <div className='flex flex-col bg-surface-app print:hidden'>
-      <SideBarStartMeetingButton isOpen={isOpen} />
+      <SideBarStartMeetingButton isOpen={isOpen} isNewActivityEnabled={isNewActivityEnabled} />
       <nav className={navClassName(isOpen)}>
         <div className='flex h-full w-64 flex-col p-0'>
           <div className='px-3'>
