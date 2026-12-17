@@ -3,6 +3,7 @@ import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import isMSTeamsAppLink, {MS_TEAMS_APP_LINK_ERROR} from 'parabol-client/utils/isMSTeamsAppLink'
 import {isNotNull} from 'parabol-client/utils/predicates'
 import isRSAPrivateKey from '../../../integrations/jiraServer/isRSAPrivateKey'
+import toMattermostServerUrl from '../../../integrations/mattermost/toMattermostServerUrl'
 import upsertIntegrationProvider from '../../../postgres/queries/upsertIntegrationProvider'
 import {getUserId, isSuperUser, isTeamMember, isUserOrgAdmin} from '../../../utils/authorization'
 import publish from '../../../utils/publish'
@@ -132,7 +133,6 @@ const addIntegrationProvider: MutationResolvers['addIntegrationProvider'] = asyn
   }
 
   // RESOLUTION
-  const serverUrl = sharedSecretMetadataInput && new URL(sharedSecretMetadataInput.serverBaseUrl)
   const providerId = await upsertIntegrationProvider({
     authStrategy,
     ...rest,
@@ -141,7 +141,9 @@ const addIntegrationProvider: MutationResolvers['addIntegrationProvider'] = asyn
     ...oAuth2ProviderMetadataInput,
     ...webhookProviderMetadataInput,
     ...sharedSecretMetadataInput,
-    ...(serverUrl && {serverBaseUrl: serverUrl.origin + serverUrl.pathname.replace(/\/+$/, '')}),
+    ...(sharedSecretMetadataInput && {
+      serverBaseUrl: toMattermostServerUrl(sharedSecretMetadataInput.serverBaseUrl)
+    }),
     ...(scope === 'global'
       ? {orgId: null, teamId: null}
       : scope === 'org'

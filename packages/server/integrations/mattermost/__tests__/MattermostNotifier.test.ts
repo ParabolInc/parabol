@@ -19,8 +19,19 @@ const teamId = 'team1'
 const user = {id: 'user1'} as User
 const serverBaseUrl = 'https://mattermost.example.com'
 const channelSettings = [
-  {channelId: 'channelWithToken', events: ['meetingEnd'], webhookToken: 'channel-token'},
-  {channelId: 'channelWithoutToken', events: ['meetingEnd'], webhookToken: null}
+  {
+    channelId: 'channelWithToken',
+    events: ['meetingEnd'],
+    webhookToken: 'channel-token',
+    serverBaseUrl
+  },
+  {channelId: 'channelWithoutToken', events: ['meetingEnd'], webhookToken: null, serverBaseUrl},
+  {
+    channelId: 'channelFromPreviousServer',
+    events: ['meetingEnd'],
+    webhookToken: 'previous-server-token',
+    serverBaseUrl: 'https://previous-mattermost.example.com'
+  }
 ]
 const dataLoader = {
   get: () => ({load: async () => channelSettings})
@@ -61,6 +72,7 @@ test('without a shared secret, each channel gets its own bearer token', async ()
 test('with a shared secret, every channel is signed and no bearer token is sent', async () => {
   const requests = await notifyChannels('shared-secret')
   expect(requests.map(({url}) => url).toSorted()).toEqual([
+    `${serverBaseUrl}/plugins/co.parabol.action/notify/channelFromPreviousServer`,
     `${serverBaseUrl}/plugins/co.parabol.action/notify/channelWithToken`,
     `${serverBaseUrl}/plugins/co.parabol.action/notify/channelWithoutToken`
   ])
@@ -68,4 +80,14 @@ test('with a shared secret, every channel is signed and no bearer token is sent'
     expect(headers.Signature).toEqual(expect.any(String))
     expect(headers.Authorization).toBeUndefined()
   }
+})
+
+test('skips a channel linked from the server the org pinned before', async () => {
+  const requests = await notifyChannels(null)
+  expect(requests.map(({url}) => url)).not.toContain(
+    `${serverBaseUrl}/plugins/co.parabol.action/notify/channelFromPreviousServer`
+  )
+  expect(requests.map(({headers}) => headers.Authorization)).not.toContain(
+    'Bearer previous-server-token'
+  )
 })

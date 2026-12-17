@@ -487,14 +487,17 @@ const MattermostNotificationHelper: NotificationIntegrationHelper<MattermostNoti
 const loadPluginNotifiers = async ({dataLoader, teamId, userId, event}: NotifyCtx) => {
   const mattermostProvider = await loadMattermostPluginProvider(dataLoader, teamId)
   if (!mattermostProvider) return []
-  const {id: providerId, serverBaseUrl, sharedSecret} = mattermostProvider
+  const {id: providerId, scope, serverBaseUrl, sharedSecret} = mattermostProvider
   const settings = await dataLoader
     .get('teamNotificationSettingsByProviderIdAndTeamId')
     .load({providerId, teamId})
   return settings
     .filter(
-      ({events, channelId, webhookToken}) =>
-        channelId && events.includes(event) && (sharedSecret || webhookToken)
+      (setting) =>
+        setting.channelId &&
+        setting.events.includes(event) &&
+        (sharedSecret || setting.webhookToken) &&
+        (scope === 'global' || setting.serverBaseUrl === serverBaseUrl)
     )
     .map(({channelId, webhookToken}) =>
       MattermostNotificationHelper({
