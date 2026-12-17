@@ -12,8 +12,10 @@ import {
   Store as RelayModernStore,
   type RequestParameters
 } from 'relay-runtime'
-import {login as onLogin} from './reducers'
-import {authToken as getAuthToken} from './selectors'
+import getPluginGraphQLRequest from './getPluginGraphQLRequest'
+import PluginRequestError from './PluginRequestError'
+import {login as onLogin, parabolDisconnected} from './reducers'
+import {authToken as getAuthToken, isAuthorized, isOAuthMode} from './selectors'
 
 RelayFeatureFlags.ENABLE_RELAY_RESOLVERS = true
 
@@ -25,27 +27,31 @@ type State = {
 const fetchGraphQL = (state: State) => (params: RequestParameters, variables: Variables) => {
   return Observable.create((sink) => {
     const {serverUrl, store} = state
+    const isOAuth = isOAuthMode(store.getState())
     const authToken = getAuthToken(store.getState())
+    const {path, headers, body} = getPluginGraphQLRequest(params, variables, isOAuth, authToken)
     const response = fetch(
-      serverUrl + '/graphql',
+      serverUrl + path,
       Client4.getOptions({
         method: 'POST',
         headers: {
           accept: 'application/json',
           'content-type': 'application/json',
-          'x-application-authorization': authToken ? `Bearer ${authToken}` : ''
+          ...headers
         },
-        body: JSON.stringify({
-          docId: params.id,
-          query: params.text,
-          variables
-        })
+        body: JSON.stringify(body)
       })
     )
 
     response
       .then(async (data) => {
         const json = await data.json()
+        if (isOAuth && !data.ok && typeof json?.error === 'string') {
+          if (data.status === 401 && json.error === 'not_connected') {
+            store.dispatch(parabolDisconnected())
+          }
+          throw new PluginRequestError(data.status, json.error)
+        }
         sink.next(json)
         sink.complete()
       })
@@ -58,6 +64,9 @@ const fetchGraphQL = (state: State) => (params: RequestParameters, variables: Va
 
 const login = (state: State) => async () => {
   const {serverUrl, store} = state
+  if (isOAuthMode(store.getState())) {
+    return isAuthorized(store.getState())
+  }
   const response = await fetch(
     serverUrl + '/login',
     Client4.getOptions({

@@ -15,8 +15,8 @@ export const useLinkTeam = () => {
   const currentChannel = useCurrentChannel()
 
   const [mutation, isLoading] = useMutation<useLinkTeamMutation>(graphql`
-    mutation useLinkTeamMutation($teamId: ID!, $channelId: ID!) {
-      linkMattermostChannel(teamId: $teamId, channelId: $channelId) {
+    mutation useLinkTeamMutation($teamId: ID!, $channelId: ID!, $webhookToken: String) {
+      linkMattermostChannel(teamId: $teamId, channelId: $channelId, webhookToken: $webhookToken) {
         ...useLinkTeam_success @alias
       }
     }

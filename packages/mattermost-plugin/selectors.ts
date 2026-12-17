@@ -59,7 +59,10 @@ export const getPluginState = (state: GlobalState) =>
   ((state as any)[`plugins-${id}`] ?? {}) as PluginState
 
 export const authToken = (state: GlobalState) => getPluginState(state).authToken
-export const isAuthorized = (state: GlobalState) => !!authToken(state)
+export const getPluginConfig = (state: GlobalState) => getPluginState(state).pluginConfig
+export const isOAuthMode = (state: GlobalState) => getPluginConfig(state)?.authMode === 'oauth'
+export const isAuthorized = (state: GlobalState) =>
+  isOAuthMode(state) ? !!getPluginConfig(state)?.connected : !!authToken(state)
 
 export const isStartActivityModalVisible = (state: GlobalState) =>
   getPluginState(state).isStartActivityModalVisible
