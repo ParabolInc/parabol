@@ -1,7 +1,10 @@
 import '../../__tests__/installHappyDom'
+import {Provider as TooltipProvider} from '@radix-ui/react-tooltip'
 import type {NodeViewProps} from '@tiptap/react'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
+import type {FileBlockAttrs} from '../../../../shared/tiptap/extensions/FileBlockBase'
+import {happyWindow} from '../../__tests__/installHappyDom'
 import {FileBlockView} from '../FileBlockView'
 
 jest.mock('../../../../hooks/useAtmosphere', () => ({
@@ -10,14 +13,21 @@ jest.mock('../../../../hooks/useAtmosphere', () => ({
 }))
 
 const FILE_SRC = 'https://parabol.test/assets/Support/abc/assets/report.pdf'
+const VIDEO_ATTRS = {
+  src: 'https://parabol.test/assets/Support/abc/assets/demo.mp4',
+  name: 'demo.mp4',
+  size: 4096,
+  fileType: 'video/mp4'
+}
 
 let root: Root
 let container: HTMLElement
 let fetchSpy: jest.Mock
+let updateAttributes: jest.Mock
 
-const render = async (compact: boolean, name = 'report.pdf') => {
+const renderFile = async (attrs: FileBlockAttrs, compact = false, isEditable = false) => {
   const editor = {
-    isEditable: false,
+    isEditable,
     on: () => {},
     off: () => {},
     extensionStorage: {fileUpload: {scopeKey: 'abc', assetScope: 'Support'}},
@@ -25,12 +35,21 @@ const render = async (compact: boolean, name = 'report.pdf') => {
   }
   const props = {
     editor,
-    node: {attrs: {src: FILE_SRC, name, size: 2048, fileType: 'application/pdf'}},
+    node: {attrs},
     selected: false,
-    updateAttributes: () => {}
+    updateAttributes
   } as unknown as NodeViewProps
-  await act(async () => root.render(<FileBlockView {...props} />))
+  await act(async () =>
+    root.render(
+      <TooltipProvider>
+        <FileBlockView {...props} />
+      </TooltipProvider>
+    )
+  )
 }
+
+const render = (compact: boolean, name = 'report.pdf') =>
+  renderFile({src: FILE_SRC, name, size: 2048, fileType: 'application/pdf'}, compact)
 
 const getClickTarget = () => container.querySelector<HTMLElement>('[contenteditable="false"]')!
 
@@ -41,8 +60,12 @@ const clickTarget = async () => {
 }
 
 beforeEach(() => {
+  jest
+    .spyOn(happyWindow.HTMLMediaElement.prototype, 'canPlayType')
+    .mockImplementation((type: string) => (type === 'video/mp4' ? 'maybe' : ''))
   fetchSpy = jest.fn(() => new Promise(() => {}))
   Object.assign(globalThis, {fetch: fetchSpy})
+  updateAttributes = jest.fn()
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -51,6 +74,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount())
   container.remove()
+  jest.restoreAllMocks()
 })
 
 test('with compact images, the part of a file row that downloads on click is only as wide as the row', async () => {
@@ -116,4 +140,111 @@ test('a read-only compact file row never looks selected, since a message opens w
 test('a file row in a full-size editor still shows when it is selected', async () => {
   await render(false)
   expect(getClickTarget().firstElementChild!.classList.contains(selectedRowClass)).toBe(true)
+})
+
+const getVideo = () => container.querySelector('video')
+
+test('a video the browser can play shows a player, its name and a download button', async () => {
+  await renderFile(VIDEO_ATTRS)
+  const video = getVideo()!
+  expect(video.getAttribute('src')).toBe(VIDEO_ATTRS.src)
+  expect(video.hasAttribute('controls')).toBe(true)
+  expect(video.getAttribute('preload')).toBe('metadata')
+  expect(video.hasAttribute('playsinline')).toBe(true)
+  expect(container.textContent).toContain('demo.mp4')
+  await act(async () => {
+    container.querySelector<HTMLElement>('button[aria-label="Download"]')!.click()
+  })
+  expect(fetchSpy).toHaveBeenCalledWith(VIDEO_ATTRS.src)
+})
+
+test('a click on the player does not download the video', async () => {
+  await renderFile(VIDEO_ATTRS)
+  await act(async () => {
+    getVideo()!.click()
+  })
+  expect(fetchSpy).not.toHaveBeenCalled()
+})
+
+test('a video type the browser cannot play keeps the file card', async () => {
+  await renderFile({...VIDEO_ATTRS, name: 'demo.avi', fileType: 'video/x-msvideo'})
+  expect(getVideo()).toBeNull()
+  expect(getClickTarget().textContent).toContain('demo.avi')
+})
+
+test('a video that fails to load turns back into the file card', async () => {
+  await renderFile(VIDEO_ATTRS)
+  await act(async () => {
+    getVideo()!.dispatchEvent(new Event('error'))
+  })
+  expect(getVideo()).toBeNull()
+  await clickTarget()
+  expect(fetchSpy).toHaveBeenCalledWith(VIDEO_ATTRS.src)
+})
+
+test('a video that failed to load gets a player again once its file moves', async () => {
+  await renderFile(VIDEO_ATTRS)
+  await act(async () => {
+    getVideo()!.dispatchEvent(new Event('error'))
+  })
+  const movedSrc = 'https://parabol.test/assets/Support/abc/assets/demo-2.mp4'
+  await renderFile({...VIDEO_ATTRS, src: movedSrc})
+  expect(getVideo()!.getAttribute('src')).toBe(movedSrc)
+})
+
+test('a video still uploading in another tab shows the uploading card, then the player when it lands', async () => {
+  await renderFile({...VIDEO_ATTRS, src: 'blob:https://parabol.test/another-tab'})
+  expect(getVideo()).toBeNull()
+  expect(getClickTarget().hasAttribute('data-uploading')).toBe(true)
+  await renderFile(VIDEO_ATTRS)
+  expect(getVideo()!.getAttribute('src')).toBe(VIDEO_ATTRS.src)
+})
+
+test('the player and its menu are named for screen readers', async () => {
+  await renderFile(VIDEO_ATTRS, false, true)
+  expect(getVideo()!.getAttribute('aria-label')).toBe('demo.mp4')
+  expect(container.querySelector('button[aria-label="More options"]')).not.toBeNull()
+})
+
+test('a video attached to a comment or support message stays a file row', async () => {
+  await renderFile(VIDEO_ATTRS, true)
+  expect(getVideo()).toBeNull()
+})
+
+test('a video on another site is never loaded into a player', async () => {
+  await renderFile({...VIDEO_ATTRS, src: 'https://elsewhere.test/demo.mp4'})
+  expect(getVideo()).toBeNull()
+})
+
+const pressKey = async (target: Element, key: string) => {
+  await act(async () => {
+    target.dispatchEvent(new KeyboardEvent('keydown', {key, bubbles: true}))
+    await new Promise((resolve) => setTimeout(resolve))
+  })
+}
+
+test('a rename typed while a video uploads survives the switch to the player', async () => {
+  const uploadingVideo = {...VIDEO_ATTRS, src: 'blob:https://parabol.test/another-tab'}
+  await renderFile(uploadingVideo, false, true)
+  await pressKey(container.querySelector('button[aria-label="More options"]')!, 'Enter')
+  await act(async () => {
+    document.querySelector<HTMLElement>('[role="menuitem"]')!.click()
+  })
+  const typedName = 'Sprint demo'
+  await act(async () => {
+    const input = container.querySelector('input')!
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
+      input,
+      typedName
+    )
+    input.dispatchEvent(new Event('input', {bubbles: true}))
+  })
+  await renderFile(VIDEO_ATTRS, false, true)
+  expect(getVideo()).not.toBeNull()
+  const input = container.querySelector('input')!
+  expect(input.value).toBe(typedName)
+  expect(document.activeElement).toBe(input)
+  expect(updateAttributes).not.toHaveBeenCalled()
+  await pressKey(input, 'Enter')
+  expect(updateAttributes).toHaveBeenCalledWith({name: typedName})
 })

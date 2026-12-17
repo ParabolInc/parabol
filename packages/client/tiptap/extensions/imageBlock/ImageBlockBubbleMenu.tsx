@@ -14,8 +14,8 @@ import {
 import {Tooltip} from '../../../ui/Tooltip/Tooltip'
 import {TooltipContent} from '../../../ui/Tooltip/TooltipContent'
 import {TooltipTrigger} from '../../../ui/Tooltip/TooltipTrigger'
+import {downloadFile} from '../fileBlock/downloadFile'
 import {BubbleMenuButton} from './BubbleMenuButton'
-import {downloadImage} from './downloadImage'
 import useBubbleMenuKeyboard from './useBubbleMenuKeyboard'
 
 interface Props {
@@ -56,7 +56,7 @@ export const ImageBlockBubbleMenu = (props: Props) => {
     <BubbleMenuButton
       onClick={() => {
         const src = editor.getAttributes('imageBlock').src
-        if (src) downloadImage(src)
+        if (src) downloadFile(src)
       }}
       Icon={DownloadIcon}
       title='Download'
