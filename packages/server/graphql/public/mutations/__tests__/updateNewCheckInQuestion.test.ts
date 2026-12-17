@@ -1,4 +1,4 @@
-import type {GraphQLResolveInfo} from 'graphql'
+import {GraphQLError, type GraphQLResolveInfo} from 'graphql'
 import type {CheckInPhase, CheckInStage} from '../../../../postgres/types/NewMeetingPhase'
 import {CHECK_IN_DECK} from '../../../../utils/checkInDeck'
 import {
@@ -328,6 +328,36 @@ describe('AI writing the question', () => {
     await generate(phase)
     expect(mockGenerate).toHaveBeenCalledWith('team1', phase, expect.anything(), 'question')
     expect(kindOf(phase)).toBe('question')
+  })
+
+  it('deals the next card of the same kind when AI can’t write one', async () => {
+    for (const code of [
+      'SERVICE_UNAVAILABLE',
+      'UPGRADE_REQUIRED',
+      'FORBIDDEN',
+      'NOT_IMPLEMENTED'
+    ] as const) {
+      mockGenerate.mockRejectedValueOnce(new GraphQLError('AI can’t', {extensions: {code}}))
+      const phase = buildPhase({checkInCardId: 'p03'})
+      await generate(phase, 'picture')
+      expect(phase.checkInCardId).not.toBe('p03')
+      expect(getCheckInCard(phase.checkInCardId!)?.kind).toBe('picture')
+      expect(phase.isAIWrittenQuestion).toBe(false)
+      expect(kindOf(phase)).toBe('picture')
+    }
+    mockGenerate.mockRejectedValueOnce(
+      new GraphQLError('AI couldn’t', {extensions: {code: 'SERVICE_UNAVAILABLE'}})
+    )
+    const plainPhase = buildPhase({checkInCardId: 'q003'})
+    await generate(plainPhase)
+    expect(getCheckInCard(plainPhase.checkInCardId!)?.kind).toBe('question')
+  })
+
+  it('still fails on an error that isn’t AI declining', async () => {
+    mockGenerate.mockRejectedValueOnce(new Error('a bug'))
+    const phase = buildPhase({checkInCardId: 'p03'})
+    await expect(generate(phase, 'picture')).rejects.toThrow('a bug')
+    expect(phase.checkInCardId).toBe('p03')
   })
 
   it('refuses to write a spectrum, which needs its drawing', async () => {

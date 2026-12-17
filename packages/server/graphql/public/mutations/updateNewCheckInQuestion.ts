@@ -64,9 +64,18 @@ const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = 
   const {meeting: meetingBeforeWriting, checkInPhase: checkInPhaseBeforeWriting} =
     await loadCheckIn()
   const {teamId} = meetingBeforeWriting
-  // AI writes before anything changes, so a failed attempt leaves the Icebreaker as it was
+  // AI writes before anything changes. When it can't (it's off, a Starter team has used its AI meetings,
+  // or it fails), the deck deals the same kind instead, so asking for one always brings a new question
   const generatedQuestion = generate
-    ? await generateCheckInQuestionForTeam(teamId, checkInPhaseBeforeWriting, dataLoader, aiKind)
+    ? await generateCheckInQuestionForTeam(
+        teamId,
+        checkInPhaseBeforeWriting,
+        dataLoader,
+        aiKind
+      ).catch((error: unknown) => {
+        if (error instanceof GraphQLError) return null
+        throw error
+      })
     : null
   const dealtCard =
     checkInQuestion || generatedQuestion

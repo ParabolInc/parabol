@@ -1213,7 +1213,7 @@ type Mutation {
     kind: CheckInCardKind
 
     """
-    Write a new question with AI instead of dealing a card, of the kind that kind names. A Starter team with none of its AI meetings left gets UPGRADE_REQUIRED
+    Write a new question with AI instead of dealing a card, of the kind that kind names. When AI can't write one, because it's off, a Starter team has used its AI meetings, or it fails, the deck deals that kind instead
     """
     generate: Boolean
   ): UpdateNewCheckInQuestionPayload! @scope(name: MEETINGS_WRITE)
