@@ -132,6 +132,7 @@ const addIntegrationProvider: MutationResolvers['addIntegrationProvider'] = asyn
   }
 
   // RESOLUTION
+  const serverUrl = sharedSecretMetadataInput && new URL(sharedSecretMetadataInput.serverBaseUrl)
   const providerId = await upsertIntegrationProvider({
     authStrategy,
     ...rest,
@@ -140,6 +141,7 @@ const addIntegrationProvider: MutationResolvers['addIntegrationProvider'] = asyn
     ...oAuth2ProviderMetadataInput,
     ...webhookProviderMetadataInput,
     ...sharedSecretMetadataInput,
+    ...(serverUrl && {serverBaseUrl: serverUrl.origin + serverUrl.pathname.replace(/\/+$/, '')}),
     ...(scope === 'global'
       ? {orgId: null, teamId: null}
       : scope === 'org'

@@ -6,6 +6,9 @@ interface NewProvider {
   serverBaseUrl?: string | null
 }
 
+const isServerChanged = (serverBaseUrl: string | null) =>
+  sql<boolean>`rtrim("serverBaseUrl", '/') is distinct from rtrim(${serverBaseUrl}, '/')`
+
 // Add this to the statement that saves the provider, after locking currentProviderQuery in its own statement of the
 // same transaction. Waiting for that lock first lets this statement see a login that was still being saved, and a lock
 // taken in this statement would skip the provider, because the statement also updates it
@@ -24,13 +27,27 @@ const deactivateAuthsOnServerChange = (
       'in',
       currentProviderQuery
         .where('authStrategy', 'in', ['oauth1', 'oauth2'])
-        .where(
-          ({ref}) =>
-            sql<boolean>`rtrim(${ref('serverBaseUrl')}, '/') is distinct from rtrim(${serverBaseUrl}, '/')`
-        )
+        .where(isServerChanged(serverBaseUrl))
         // every deploy saves the global providers again, so they keep their logins
         .$if(scope === 'global', (qb) => qb.where('scope', '!=', 'global'))
     )
+}
+
+// A channel's id and its token belong to the Mattermost server that issued them, so they must never reach another one
+export const dropChannelLinksOnServerChange = (
+  qc: QueryCreator<DB>,
+  currentProviderQuery: SelectQueryBuilder<DB, 'IntegrationProvider', {id: number}>,
+  newProvider: NewProvider
+) => {
+  const {scope, serverBaseUrl = null} = newProvider
+  return qc.deleteFrom('TeamNotificationSettings').where(
+    'providerId',
+    'in',
+    currentProviderQuery
+      .where('authStrategy', '=', 'sharedSecret')
+      .where(isServerChanged(serverBaseUrl))
+      .$if(scope === 'global', (qb) => qb.where('scope', '!=', 'global'))
+  )
 }
 
 export default deactivateAuthsOnServerChange

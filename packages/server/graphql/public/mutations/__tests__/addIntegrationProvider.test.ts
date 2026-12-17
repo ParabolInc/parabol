@@ -106,3 +106,27 @@ describe('addIntegrationProvider for the Mattermost plugin', () => {
     )
   })
 })
+
+test('saves the Mattermost server as its origin and path, so the same server always compares equal', async () => {
+  const superUserContext = {
+    ...context,
+    authToken: {sub: 'superUser1', tms: [], rol: 'su'}
+  } as unknown as GQLContext
+  await resolve(
+    {},
+    {
+      input: {
+        scope: 'org',
+        service: 'mattermost',
+        orgId: 'org1',
+        authStrategy: 'sharedSecret',
+        sharedSecretMetadataInput: {serverBaseUrl: 'HTTPS://Mattermost.Example.com:443/chat/?x=1#y'}
+      }
+    },
+    superUserContext,
+    info
+  )
+  expect(upsertIntegrationProvider).toHaveBeenCalledWith(
+    expect.objectContaining({serverBaseUrl: 'https://mattermost.example.com/chat'})
+  )
+})
