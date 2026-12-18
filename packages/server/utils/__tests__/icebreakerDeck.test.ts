@@ -3,7 +3,7 @@ import getKysely from '../../postgres/getKysely'
 import {selectIcebreakerCards} from '../../postgres/select'
 import type {IcebreakerCard} from '../../postgres/types'
 import type {CheckInPhase} from '../../postgres/types/NewMeetingPhase'
-import {isSameIcebreakerQuestion, toStoredIcebreakerQuestion} from '../dealIcebreakerCard'
+import {isSameIcebreakerQuestion, toStoredIcebreakerQuestion} from '../icebreakerQuestion'
 import {getIcebreakerKind} from '../icebreakerRound'
 
 let deck: IcebreakerCard[]

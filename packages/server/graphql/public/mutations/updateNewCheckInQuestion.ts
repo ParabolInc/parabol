@@ -1,4 +1,4 @@
-import {isSameIcebreakerQuestion} from '../../../utils/dealIcebreakerCard'
+import {isSameIcebreakerQuestion} from '../../../utils/icebreakerQuestion'
 import {
   dealQuestion,
   loadIcebreaker,
@@ -26,7 +26,7 @@ const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = 
         kind: 'question' as const,
         isAIWritten: round.isAIWritten
       }
-    : await dealQuestion(state, 'question', context.dataLoader)
+    : await dealQuestion(state, 'question')
   return replaceIcebreakerQuestion(state, next, context)
 }
 

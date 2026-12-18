@@ -3,14 +3,14 @@ import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import startStage_ from 'parabol-client/utils/startStage_'
 import generateUID from '../../../generateUID'
 import getKysely from '../../../postgres/getKysely'
+import dealIcebreakerCard from '../../../postgres/queries/dealIcebreakerCard'
 import type {AnyMeeting} from '../../../postgres/types/Meeting'
 import type {IcebreakerRound} from '../../../postgres/types/NewMeetingPhase'
-import {toStoredIcebreakerQuestion} from '../../../utils/dealIcebreakerCard'
 import getPhase from '../../../utils/getPhase'
+import {toStoredIcebreakerQuestion} from '../../../utils/icebreakerQuestion'
 import {getIcebreakerRound, hasAnswer, setIcebreakerRound} from '../../../utils/icebreakerRound'
 import publish from '../../../utils/publish'
 import type {DataLoaderWorker, GQLContext} from '../../graphql'
-import {dealIcebreakerCardForTeam} from './dealIcebreakerCardForTeam'
 
 // Older clients can still edit or deal a plain question without identifying a round.
 export const loadIcebreaker = async (
@@ -47,12 +47,10 @@ type Icebreaker = Awaited<ReturnType<typeof loadIcebreaker>>
 
 export const dealQuestion = async (
   {meeting, phase, round}: Icebreaker,
-  kind: IcebreakerRound['kind'],
-  dataLoader: DataLoaderWorker
+  kind: IcebreakerRound['kind']
 ) => {
-  const {id, text} = await dealIcebreakerCardForTeam(
+  const {id, text} = await dealIcebreakerCard(
     meeting.teamId,
-    dataLoader,
     [kind],
     [...(phase.skippedIcebreakerCardIds ?? []), ...(round.cardId ? [round.cardId] : [])]
   )

@@ -1,5 +1,6 @@
+import getAnsweredIcebreakerQuestions from '../../../../postgres/queries/getAnsweredIcebreakerQuestions'
 import type {CheckInPhase} from '../../../../postgres/types/NewMeetingPhase'
-import {toStoredIcebreakerQuestion} from '../../../../utils/dealIcebreakerCard'
+import {toStoredIcebreakerQuestion} from '../../../../utils/icebreakerQuestion'
 import type {DataLoaderWorker} from '../../../graphql'
 import canAccessAI from '../canAccessAI'
 import {generateIcebreakerQuestionForTeam} from '../generateIcebreakerQuestionForTeam'
@@ -10,6 +11,10 @@ jest.mock('../../../../utils/OpenAIServerManager', () => ({
   default: jest.fn().mockImplementation(() => ({generateIcebreakerQuestion: mockWriteQuestion}))
 }))
 jest.mock('../canAccessAI', () => ({__esModule: true, default: jest.fn()}))
+jest.mock('../../../../postgres/queries/getAnsweredIcebreakerQuestions', () => ({
+  __esModule: true,
+  default: jest.fn()
+}))
 
 const checkInPhase = {
   id: 'phase1',
@@ -24,9 +29,7 @@ const loaders: Record<string, unknown> = {
       ids.map((id) => (id === 'p01' ? {text: 'A skipped card'} : undefined))
   },
   teams: {loadNonNull: async () => ({id: 'team1', orgId: 'org1', qualAIMeetingsCount: 0})},
-  organizations: {loadNonNull: async () => ({id: 'org1', useAI: true, tier: 'team'})},
-  completedMeetingsByTeamId: {load: async () => []},
-  activeMeetingsByTeamId: {load: async () => []}
+  organizations: {loadNonNull: async () => ({id: 'org1', useAI: true, tier: 'team'})}
 }
 const dataLoader = {get: (name: string) => loaders[name]} as unknown as DataLoaderWorker
 const writePicture = () =>
@@ -37,6 +40,7 @@ describe('generateIcebreakerQuestionForTeam', () => {
   beforeEach(() => {
     process.env.OPEN_AI_API_KEY = 'test-key'
     jest.mocked(canAccessAI).mockResolvedValue(true)
+    jest.mocked(getAnsweredIcebreakerQuestions).mockResolvedValue([])
     mockWriteQuestion.mockReset()
   })
   afterAll(() => {
@@ -66,6 +70,17 @@ describe('generateIcebreakerQuestionForTeam', () => {
     await generateIcebreakerQuestionForTeam('team1', phase, dataLoader, 'picture')
     expect(mockWriteQuestion).toHaveBeenCalledWith(
       ['What did you have for breakfast?', 'A skipped card'],
+      'picture'
+    )
+  })
+
+  it('steers clear of the 40 questions the team answered most recently, after the skipped ones', async () => {
+    jest.mocked(getAnsweredIcebreakerQuestions).mockResolvedValue(['Where did you grow up?'])
+    const phase = {...checkInPhase, skippedIcebreakerCardIds: ['p01']}
+    await generateIcebreakerQuestionForTeam('team1', phase, dataLoader, 'picture')
+    expect(getAnsweredIcebreakerQuestions).toHaveBeenCalledWith('team1', 40)
+    expect(mockWriteQuestion).toHaveBeenCalledWith(
+      ['What did you have for breakfast?', 'A skipped card', 'Where did you grow up?'],
       'picture'
     )
   })

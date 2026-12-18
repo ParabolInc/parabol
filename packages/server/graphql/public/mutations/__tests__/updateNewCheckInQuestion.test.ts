@@ -1,7 +1,8 @@
 import type {GraphQLResolveInfo} from 'graphql'
+import dealIcebreakerCard from '../../../../postgres/queries/dealIcebreakerCard'
 import type {IcebreakerCard, IcebreakerResponse} from '../../../../postgres/types'
 import type {CheckInPhase, CheckInStage} from '../../../../postgres/types/NewMeetingPhase'
-import {getQuestionText, toStoredIcebreakerQuestion} from '../../../../utils/dealIcebreakerCard'
+import {getQuestionText, toStoredIcebreakerQuestion} from '../../../../utils/icebreakerQuestion'
 import {getIcebreakerRoundId} from '../../../../utils/icebreakerRound'
 import publish from '../../../../utils/publish'
 import type {GQLContext} from '../../../graphql'
@@ -11,8 +12,15 @@ import nextIcebreakerQuestion from '../nextIcebreakerQuestion'
 import restoreIcebreakerRound from '../restoreIcebreakerRound'
 import updateNewCheckInQuestion from '../updateNewCheckInQuestion'
 
-jest.mock('../../../../postgres/select', () => ({
-  selectIcebreakerCards: () => ({execute: async () => mockDeck})
+// Which card the team's history deals is tested against the database in dealIcebreakerCard.test.ts
+jest.mock('../../../../postgres/queries/dealIcebreakerCard', () => ({
+  __esModule: true,
+  default: jest.fn(
+    async (_teamId: string, kinds: readonly string[], skippedCardIds: readonly string[] = []) => {
+      const cards = mockDeck.filter(({kind}) => kinds.includes(kind))
+      return cards.find(({id}) => !skippedCardIds.includes(id)) ?? cards[0]
+    }
+  )
 }))
 const mockMeetingUpdates: Record<string, unknown>[] = []
 jest.mock('../../../../utils/publish', () => ({__esModule: true, default: jest.fn()}))
@@ -77,11 +85,6 @@ const buildPhase = (fields: Partial<CheckInPhase> = {}): CheckInPhase => ({
   ...fields
 })
 
-interface PastMeeting {
-  createdAt: Date
-  phases: CheckInPhase[]
-}
-
 // what can change while AI writes: the facilitator moving on, or someone answering
 interface Meanwhile {
   facilitatorStageId: string
@@ -90,7 +93,6 @@ interface Meanwhile {
 
 const buildContext = (
   phase: CheckInPhase,
-  pastMeetings: PastMeeting[] = [],
   facilitatorStageId = phase.stages[0].id,
   meanwhile: Meanwhile = {facilitatorStageId, responses: []}
 ) => {
@@ -106,8 +108,6 @@ const buildContext = (
       }),
       clear: () => {}
     },
-    completedMeetingsByTeamId: {load: async () => pastMeetings},
-    activeMeetingsByTeamId: {load: async () => [], clear: () => {}},
     icebreakerResponsesByMeetingId: {load: async () => meanwhile.responses, clear: () => {}}
   }
   return {
@@ -129,48 +129,18 @@ if (
   throw new Error('resolvers must be functions')
 }
 
-const update = (checkInQuestion: string, phase: CheckInPhase, pastMeetings: PastMeeting[] = []) =>
-  resolveUpdate(
-    {},
-    {meetingId: 'meeting1', checkInQuestion},
-    buildContext(phase, pastMeetings),
-    info
-  )
-
-const questionCardIds = mockDeck.filter(({kind}) => kind === 'question').map(({id}) => id)
-
-const finishedMeetingWithCard = (icebreakerCardId: string, createdAt: number): PastMeeting => ({
-  createdAt: new Date(createdAt),
-  phases: [buildPhase({icebreakerCardId, stages: [buildStage('pastStage', true)]})]
-})
+const update = (checkInQuestion: string, phase: CheckInPhase) =>
+  resolveUpdate({}, {meetingId: 'meeting1', checkInQuestion}, buildContext(phase), info)
 
 describe('updateNewCheckInQuestion', () => {
   it('deals the next card from the deck and remembers the one swapped away', async () => {
-    const phase = buildPhase({icebreakerCardId: 'q003'})
+    const phase = buildPhase({icebreakerCardId: 'q003', skippedIcebreakerCardIds: ['q002']})
     await update('', phase)
+    expect(dealIcebreakerCard).toHaveBeenCalledWith('team1', ['question'], ['q002', 'q003'])
     const card = getIcebreakerCard(phase.icebreakerCardId!)
     expect(card?.kind).toBe('question')
-    expect(card?.id).not.toBe('q003')
     expect(phase.checkInQuestion).toBe(toStoredIcebreakerQuestion(card!.text))
-    expect(phase.skippedIcebreakerCardIds).toEqual(['q003'])
-  })
-
-  it('deals the one card the team has neither played nor swapped away', async () => {
-    const pastMeetings = questionCardIds
-      .filter((cardId) => cardId !== 'q002' && cardId !== 'q003')
-      .map((cardId, idx) => finishedMeetingWithCard(cardId, 1000 + idx))
-    const phase = buildPhase({icebreakerCardId: 'q003'})
-    await update('', phase, pastMeetings)
-    expect(phase.icebreakerCardId).toBe('q002')
-  })
-
-  it('once the team has played every card, deals the one played longest ago', async () => {
-    const pastMeetings = questionCardIds.map((cardId, idx) =>
-      finishedMeetingWithCard(cardId, cardId === 'q010' ? 1 : 1000 + idx)
-    )
-    const phase = buildPhase({icebreakerCardId: 'q003'})
-    await update('', phase, pastMeetings)
-    expect(phase.icebreakerCardId).toBe('q010')
+    expect(phase.skippedIcebreakerCardIds).toEqual(['q002', 'q003'])
   })
 
   it('replaces the card with a typed question, which never counts as a card', async () => {
@@ -276,7 +246,7 @@ describe('restarting the round and bringing it back', () => {
         kind: 'question',
         confirmReset: true
       },
-      buildContext(phase, [], facilitatorStageId),
+      buildContext(phase, facilitatorStageId),
       info
     )
   const restore = (phase: CheckInPhase) =>
@@ -371,7 +341,7 @@ describe('restarting the round and bringing it back', () => {
     const restoreAfterMovingOn = resolveRestore(
       {},
       {meetingId: 'meeting1', roundId: getIcebreakerRoundId(phase)},
-      buildContext(phase, [], 'reflectStage'),
+      buildContext(phase, 'reflectStage'),
       info
     )
     await expect(restoreAfterMovingOn).rejects.toThrow('moved past the Icebreaker')
@@ -404,7 +374,7 @@ describe('nextIcebreakerQuestion', () => {
     resolveNext(
       {},
       {meetingId: 'meeting1', roundId: getIcebreakerRoundId(phase), kind, confirmReset},
-      buildContext(phase, [], phase.stages.at(-1)!.id),
+      buildContext(phase, phase.stages.at(-1)!.id),
       info
     )
 
@@ -472,7 +442,7 @@ describe('nextIcebreakerQuestion', () => {
     return resolveNext(
       {},
       {meetingId: 'meeting1', roundId, confirmReset},
-      buildContext(phase, [], phase.stages[0].id, meanwhile),
+      buildContext(phase, phase.stages[0].id, meanwhile),
       info
     )
   }
@@ -487,7 +457,7 @@ describe('nextIcebreakerQuestion', () => {
 
   it('checks for existing answers before asking AI to refresh', async () => {
     const phase = buildPhase()
-    const context = buildContext(phase, [], 'stage1', {
+    const context = buildContext(phase, 'stage1', {
       facilitatorStageId: 'stage1',
       responses: [priyaAnswer]
     })

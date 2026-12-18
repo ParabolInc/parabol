@@ -2,15 +2,15 @@ import {GraphQLError} from 'graphql'
 import {
   isSameIcebreakerQuestion,
   toStoredIcebreakerQuestion
-} from '../../../utils/dealIcebreakerCard'
+} from '../../../utils/icebreakerQuestion'
 import {
   dealQuestion,
   getRoundToReset,
   loadIcebreaker,
   replaceIcebreakerQuestion
 } from '../../mutations/helpers/changeIcebreakerQuestion'
-import {isGifSearchAvailable} from '../../mutations/helpers/dealIcebreakerCardForTeam'
 import {generateIcebreakerQuestionForTeam} from '../../mutations/helpers/generateIcebreakerQuestionForTeam'
+import {isGifSearchAvailable} from '../../mutations/helpers/getOpeningIcebreakerCardKinds'
 import type {MutationResolvers} from '../resolverTypes'
 
 const nextIcebreakerQuestion: MutationResolvers['nextIcebreakerQuestion'] = async (
@@ -41,7 +41,7 @@ const nextIcebreakerQuestion: MutationResolvers['nextIcebreakerQuestion'] = asyn
           cardId: null,
           isAIWritten: true
         }
-      : await dealQuestion(state, nextKind, dataLoader)
+      : await dealQuestion(state, nextKind)
 
   // Someone may have joined, answered, advanced, or changed the question while AI wrote.
   dataLoader.get('newMeetings').clear(meetingId)

@@ -1,6 +1,6 @@
 import {makeCheckinGreeting} from 'parabol-client/utils/makeCheckinGreeting'
 import type {IcebreakerCard} from '../../postgres/types'
-import {toStoredIcebreakerQuestion} from '../../utils/dealIcebreakerCard'
+import {toStoredIcebreakerQuestion} from '../../utils/icebreakerQuestion'
 import type CheckInStage from './CheckInStage'
 import GenericMeetingPhase from './GenericMeetingPhase'
 
