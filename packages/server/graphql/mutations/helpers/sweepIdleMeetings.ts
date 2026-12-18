@@ -82,8 +82,8 @@ export const markIdleMeetings = async (): Promise<MarkedMeeting[]> => {
     .set({autoEndsAt: sql<Date>`CURRENT_TIMESTAMP + ${days(AUTO_END_GRACE_DAYS)}`})
     // the subquery only bounds the batch. Every predicate is repeated here, where the write happens,
     // because that is what Postgres re-checks when a rescue commits while this statement is blocked.
-    // Ordering by team keeps a team's meetings together, so draining a backlog does not split one
-    // team over several runs and tell it a different count and date each time
+    // Ordering by team bounds, but does not remove, the splitting: a backlog drain leaves at most one
+    // team straddling the batch boundary, instead of telling several of them a different count a run
     .where('id', 'in', ({selectFrom}) =>
       selectFrom('NewMeeting')
         .select('id')

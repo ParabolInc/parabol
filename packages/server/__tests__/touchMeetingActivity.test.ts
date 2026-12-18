@@ -7,8 +7,14 @@ import getPhase from '../utils/getPhase'
 import {Logger} from '../utils/Logger'
 import {addTeammate, sendPublic, signUp, subscribeToNotifications} from './common'
 
-const touchMeetingActivity = (meetingId: string) =>
-  touchMeetingActivityWithLoader(getNewDataLoader('touchMeetingActivityTest'), meetingId)
+const touchMeetingActivity = async (meetingId: string) => {
+  const dataLoader = getNewDataLoader('touchMeetingActivityTest')
+  try {
+    return await touchMeetingActivityWithLoader(dataLoader, meetingId)
+  } finally {
+    dataLoader.dispose()
+  }
+}
 
 type Viewer = {teamId: string; userId: string; cookie: string}
 type Scenario = (
@@ -949,7 +955,8 @@ test('the team is told when activity rescues a marked meeting, and the meeting a
 test('activity on a meeting that was never marked tells the team nothing', async () => {
   const viewer = await signUp()
   const [unmarkedMeeting, markedMeeting] = [await startRetro(viewer), await startRetro(viewer)]
-  await seedIdleClock(unmarkedMeeting.meetingId, {lastActivityAt: daysAgo(70), autoEndsAt: null})
+  // past the throttle but nowhere near the mark, so a sweep in a parallel suite cannot mark it
+  await seedIdleClock(unmarkedMeeting.meetingId, {lastActivityAt: minutesAgo(6), autoEndsAt: null})
   await seedIdleClock(markedMeeting.meetingId, {
     lastActivityAt: daysAgo(70),
     autoEndsAt: daysFromNow(20)
@@ -1013,9 +1020,13 @@ test('touching an ended meeting changes nothing', async () => {
 
 const touchAndWatchLoader = async (meetingId: string) => {
   const dataLoader = getNewDataLoader('touchMeetingActivityTest')
-  const clearAll = jest.spyOn(dataLoader, 'clearAll')
-  await touchMeetingActivityWithLoader(dataLoader, meetingId)
-  return clearAll
+  try {
+    const clearAll = jest.spyOn(dataLoader, 'clearAll')
+    await touchMeetingActivityWithLoader(dataLoader, meetingId)
+    return clearAll
+  } finally {
+    dataLoader.dispose()
+  }
 }
 
 test('a touch that writes nothing leaves the cached meetings alone', async () => {

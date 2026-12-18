@@ -209,10 +209,11 @@ const processRecurrence: MutationResolvers['processRecurrence'] = checkSequentia
       )
     )
 
-    // the sweep runs last and swallows its own failures: its statements are the slowest in this
-    // mutation and the only ones nothing downstream guards, so a lock wait or statement timeout in
-    // them must not cost this run the meetings it exists to start. Marking before ending is still
-    // safe by construction: a deadline set a grace period out cannot have passed in the same run
+    // the sweep runs last and swallows its own failures: its statements are the slowest here, so a
+    // lock wait or statement timeout in them must not cost this run the meetings it exists to start.
+    // The two selects above are uncaught too, and a throw in either now skips the sweep for the run,
+    // which is the cheap direction. Marking before ending is still safe by construction: a deadline
+    // set a grace period out cannot have passed in the same run
     const markedMeetings = await traceAsync('processRecurrence.markIdleMeetings', () =>
       markIdleMeetings()
     ).catch((e) => {

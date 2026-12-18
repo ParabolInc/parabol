@@ -50,13 +50,13 @@ import {signUp} from './common'
 if (typeof processRecurrence !== 'function') throw new Error('processRecurrence is not a resolver')
 const runResolver = processRecurrence
 
-const markedMeetings = jest.mocked(markIdleMeetings)
-const endedIdleMeetings = jest.mocked(endMarkedMeetings)
+const markIdleMeetingsMock = jest.mocked(markIdleMeetings)
+const endMarkedMeetingsMock = jest.mocked(endMarkedMeetings)
 
 // checkSequential locks on info.fieldName, so the probe field carries the real name to stay mutually
 // exclusive with the processRecurrence calls other suites make over HTTP
 const getResolveInfo = async () => {
-  const captured: GraphQLResolveInfo[] = []
+  const resolveInfos: GraphQLResolveInfo[] = []
   const schema = new GraphQLSchema({
     query: new GraphQLObjectType({
       name: 'Query',
@@ -64,7 +64,7 @@ const getResolveInfo = async () => {
         processRecurrence: {
           type: GraphQLString,
           resolve: (_source, _args, _context, info) => {
-            captured.push(info)
+            resolveInfos.push(info)
             return null
           }
         }
@@ -72,7 +72,7 @@ const getResolveInfo = async () => {
     })
   })
   await graphql({schema, source: '{processRecurrence}'})
-  return captured[0]!
+  return resolveInfos[0]!
 }
 
 // starts two days ago & recurs daily, so an occurrence is always due
@@ -126,8 +126,8 @@ const runProcessRecurrence = async () => {
 }
 
 beforeEach(() => {
-  markedMeetings.mockReset().mockResolvedValue([])
-  endedIdleMeetings.mockReset().mockResolvedValue([])
+  markIdleMeetingsMock.mockReset().mockResolvedValue([])
+  endMarkedMeetingsMock.mockReset().mockResolvedValue([])
 })
 
 afterAll(() => {
@@ -136,15 +136,15 @@ afterAll(() => {
   ;[publisher, subscriber, getRedis()].forEach((redis) => redis?.stream.unref())
 })
 
-// Regression: the sweep's two statements are the only uncaught ones in this mutation, and they used
-// to run before the block that starts the series, so a lock wait or statement timeout in either one
-// skipped every recurring meeting that run
+// Regression: the sweep's two statements used to run before the block that starts the series, and
+// nothing caught them, so a lock wait or statement timeout in either one skipped every recurring
+// meeting that run
 test.each([
-  ['marks the idle meetings', markedMeetings],
-  ['ends the marked ones', endedIdleMeetings]
+  ['marks the idle meetings', markIdleMeetingsMock, 'markIdleMeetings'],
+  ['ends the marked ones', endMarkedMeetingsMock, 'endMarkedMeetings']
 ])(
   'a run whose sweep throws where it %s still starts the recurring meetings',
-  async (_phaseName, failingPhase) => {
+  async (_phaseName, failingPhase, op) => {
     const lead = await signUp()
     const series = await createDueSeries(lead.teamId, lead.userId)
     failingPhase.mockRejectedValue(new Error('canceling statement due to statement timeout'))
@@ -153,7 +153,10 @@ test.each([
       const res = await runProcessRecurrence()
       expect(res.idleMeetingsMarked).toBe(0)
       expect(res.idleMeetingsEnded).toBe(0)
-      expect(loggedFailures).toHaveBeenCalled()
+      expect(loggedFailures).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({tags: {op}})
+      )
     } finally {
       loggedFailures.mockRestore()
     }

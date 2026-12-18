@@ -413,15 +413,15 @@ test('one run marks at most a batch and leaves the rest to the next run', async 
   expect(everyRun).toEqual(expect.arrayContaining(backlogIds))
 })
 
-test('a run takes whole teams, so a team is not told a different count twice', async () => {
+test('a run leaves at most one of two teams straddling the batch boundary', async () => {
   // draining first gives the batch to the teams seeded below, whatever order they were created in
   await markedIds()
   const otherOwner = await signUp()
   const backlogTeamIds = [sweepOwner.teamId, otherOwner.teamId]
   const backlogIdsByTeamId = new Map(backlogTeamIds.map((teamId) => [teamId, [] as string[]]))
   // interleaved, so the insertion order a plain scan would follow splits both teams
-  for (let seeded = 0; seeded < SWEEP_BATCH_SIZE + 5; seeded++) {
-    const teamId = backlogTeamIds[seeded % backlogTeamIds.length]!
+  for (let seededCount = 0; seededCount < SWEEP_BATCH_SIZE + 5; seededCount++) {
+    const teamId = backlogTeamIds[seededCount % backlogTeamIds.length]!
     const meetingId = await seedBareMeeting(teamId, {lastActivityAt: daysAgo(70)})
     backlogIdsByTeamId.get(teamId)!.push(meetingId)
   }
