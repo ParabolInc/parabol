@@ -1,3 +1,5 @@
+import type {IcebreakerCardKind} from './index'
+
 export interface GenericMeetingStage {
   id: string
   isAsync?: boolean | null
@@ -140,6 +142,38 @@ export interface CheckInPhase extends GenericMeetingPhase {
   stages: [CheckInStage, ...CheckInStage[]]
   checkInGreeting: {content: string; language: string}
   checkInQuestion: string
+  /** The deck card checkInQuestion holds, null when the facilitator typed it */
+  icebreakerCardId?: string | null
+  /** Cards swapped away in this meeting, so a swap never deals them again */
+  skippedIcebreakerCardIds?: string[]
+  /** The round of answers the current question collects. The first round is the phase id */
+  icebreakerRoundId?: string
+  /** The current question came from Generate new question rather than the deck or the facilitator */
+  isAIWrittenQuestion?: boolean
+  /** The kind of question AI wrote, since it has no card to say so */
+  icebreakerKind?: IcebreakerCardKind
+  /** What the last restart replaced, so the facilitator can bring it back */
+  replacedRound?: ReplacedIcebreakerRound | null
+}
+
+/** A question the Icebreaker asks and the round of answers it collects, read and written through getIcebreakerRound and setIcebreakerRound */
+export interface IcebreakerRound {
+  /** The answers to this question are saved under it */
+  id: string
+  /** Stored like checkInQuestion */
+  question: string
+  /** The deck card it came from: null when typed or written by AI, undefined in a meeting from before the deck */
+  cardId?: string | null
+  kind: IcebreakerCardKind
+  /** AI wrote it, or the facilitator edited what AI wrote, so it counts toward a Starter team's AI meetings */
+  isAIWritten: boolean
+}
+
+export interface ReplacedIcebreakerRound {
+  round: IcebreakerRound
+  /** The turns finished in that round, which finish again if it comes back */
+  completedStageIds: string[]
+  facilitatorStageId: string
 }
 
 export interface DiscussPhase extends GenericMeetingPhase {

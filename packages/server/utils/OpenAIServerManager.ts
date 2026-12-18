@@ -1,7 +1,7 @@
 import ms from 'ms'
 import OpenAI from 'openai'
 import type {ModifyType} from '../graphql/public/resolverTypes'
-import type {RetroReflection} from '../postgres/types'
+import type {IcebreakerCardKind, RetroReflection} from '../postgres/types'
 import {AI_MODEL} from './aiModel'
 import groupReflections from './groupReflections/groupReflectionsStructured'
 import type {GroupReflectionsInput, GroupReflectionsOptions} from './groupReflections/types'
@@ -28,6 +28,40 @@ export interface TeamHealthCategorySummaryInput {
 const UNCORROBORATED_SENTIMENT_LIMIT = 0.75
 
 const MAX_TOPIC_CHARS = 2000
+
+const ICEBREAKER_QUESTION_FORMS = {
+  question: {
+    noun: 'question',
+    answer: 'Everyone answers the same question out loud, one at a time, in under a minute.',
+    shape: '- Make it a plain question: no multiple choice, no lists, no scales.'
+  },
+  picture: {
+    noun: 'prompt',
+    answer:
+      'Everyone answers the same prompt by picking a GIF that shows their answer, then says a few words about it, one at a time.',
+    shape:
+      '- Ask for something a GIF can show, like a feeling, a moment, a scene or a reaction, not a fact, a name or a number. Leave GIFs unsaid, since people pick one right under it. Write it the way these are written: "Show us the last thing that made you laugh out loud." "Show us your week as a scene from a film." "Show us the energy you’re bringing today."'
+  }
+} as const
+
+const ICEBREAKER_QUESTION_TOPICS = [
+  'food or cooking',
+  'travel or places',
+  'childhood',
+  'hobbies',
+  'music, books or shows',
+  'how they like to work',
+  'learning something new',
+  'small everyday joys',
+  'the outdoors or nature',
+  'their home or neighborhood',
+  'games or sports',
+  'habits and routines',
+  'a skill or talent',
+  'firsts or memories',
+  'plans or wishes',
+  'their week so far'
+]
 
 class OpenAIServerManager {
   openAIApi
@@ -256,6 +290,42 @@ Respond in GitHub-flavored markdown. The first line MUST be exactly "**Estimate:
       return (response.choices[0]?.message?.content?.trim() as string).replaceAll(`"`, '') ?? null
     } catch (e) {
       const error = e instanceof Error ? e : new Error('OpenAI failed to modifyCheckInQuestion')
+      logError(error)
+      return null
+    }
+  }
+
+  async generateIcebreakerQuestion(
+    questionsAlreadyAsked: string[],
+    kind: Exclude<IcebreakerCardKind, 'spectrum'>
+  ) {
+    if (!this.openAIApi) return null
+    const maxQuestionLength = 140
+    const askedList = questionsAlreadyAsked.map((question) => `- ${question}`).join('\n')
+    // the model settles on the same question for the same prompt, so a topic picked at random keeps each one fresh
+    const topic =
+      ICEBREAKER_QUESTION_TOPICS[Math.floor(Math.random() * ICEBREAKER_QUESTION_TOPICS.length)]
+    const {noun, answer, shape} = ICEBREAKER_QUESTION_FORMS[kind]
+    const prompt = `Write one icebreaker ${noun} that opens a work team's meeting. ${answer}
+- Ask about ${topic}.
+- Ask something personal but comfortable, that helps teammates get to know each other. Nothing about politics, religion, money, health or appearance.
+- Use plain, warm words that read well for people whose first language isn't English.
+${shape}
+- Keep it under ${maxQuestionLength} characters, and reply with the ${noun} alone.
+- Don't ask anything close to these, which the team has answered already:
+${askedList}`
+    try {
+      const response = await this.openAIApi.chat.completions.create({
+        model: AI_MODEL,
+        messages: [{role: 'user', content: prompt}],
+        reasoning_effort: 'low',
+        max_completion_tokens: 2000
+      })
+      const question = response.choices[0]?.message?.content?.trim().replaceAll('"', '')
+      return question && question.length <= maxQuestionLength * 1.5 ? question : null
+    } catch (e) {
+      const error =
+        e instanceof Error ? e : new Error('OpenAI failed to generateIcebreakerQuestion')
       logError(error)
       return null
     }

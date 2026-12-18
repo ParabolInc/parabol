@@ -3,6 +3,7 @@ import getKysely from '../postgres/getKysely'
 import {
   selectAgendaItems,
   selectComments,
+  selectIcebreakerResponses,
   selectMeetingMembers,
   selectNewMeetings,
   selectOrganizations,
@@ -253,6 +254,14 @@ export const suggestedActionsByUserId = foreignKeyLoaderMaker(
   'userId',
   async (userIds) => {
     return selectSuggestedAction().where('userId', 'in', userIds).execute()
+  }
+)
+
+export const icebreakerResponsesByMeetingId = foreignKeyLoaderMaker(
+  'icebreakerResponses',
+  'meetingId',
+  async (meetingIds) => {
+    return selectIcebreakerResponses().where('meetingId', 'in', meetingIds).orderBy('id').execute()
   }
 )
 

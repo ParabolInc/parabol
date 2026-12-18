@@ -1,5 +1,5 @@
 """
-Return value for updateNewCheckInQuestion mutation
+The meeting after the facilitator edits, replaces or restores the Icebreaker question
 """
 type UpdateNewCheckInQuestionPayload {
   "The updated meeting"

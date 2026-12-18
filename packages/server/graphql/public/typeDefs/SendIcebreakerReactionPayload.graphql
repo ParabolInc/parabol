@@ -1,0 +1,14 @@
+"""
+A reaction that floats across the Icebreaker's stage for everyone in the meeting. Nothing keeps it
+"""
+type SendIcebreakerReactionPayload {
+  """
+  The emoji that was sent, by the id the emoji picker gives it, such as tada
+  """
+  reactji: String!
+
+  """
+  The person who sent it
+  """
+  user: User!
+}

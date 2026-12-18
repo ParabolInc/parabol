@@ -26,10 +26,12 @@ import UpdatesPhase from '../../../database/types/UpdatesPhase'
 import UpdatesStage from '../../../database/types/UpdatesStage'
 import type {DataLoaderInstance} from '../../../dataloader/RootDataLoader'
 import getKysely from '../../../postgres/getKysely'
+import dealIcebreakerCard from '../../../postgres/queries/dealIcebreakerCard'
 import type {MeetingTypeEnum} from '../../../postgres/types/Meeting'
 import type {NewMeetingPhase, NewMeetingStage} from '../../../postgres/types/NewMeetingPhase'
 import type {DB} from '../../../postgres/types/pg'
 import type {DataLoaderWorker} from '../../graphql'
+import {getOpeningIcebreakerCardKinds} from './getOpeningIcebreakerCardKinds'
 
 export const primePhases = (phases: GenericMeetingPhase[], startIndex = 0) => {
   const [firstPhase, secondPhase] = [phases[startIndex], phases[startIndex + 1]]
@@ -95,7 +97,8 @@ const createNewMeetingPhases = async <T extends NewMeetingPhase = NewMeetingPhas
           return new CheckInPhase({
             teamId,
             meetingCount,
-            stages: [new CheckInStage(facilitatorTeamMemberId, positionAfter(''))]
+            stages: [new CheckInStage(facilitatorTeamMemberId, positionAfter(''))],
+            card: await dealIcebreakerCard(teamId, getOpeningIcebreakerCardKinds())
           })
         case 'TEAM_HEALTH':
           // the one-question pulse is retired: with no question and no labels to vote on, the stage

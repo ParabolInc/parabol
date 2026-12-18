@@ -29,6 +29,7 @@ import gatherInsights from '../../mutations/helpers/gatherInsights'
 import {IntegrationNotifier} from '../../mutations/helpers/notifications/IntegrationNotifier'
 import removeEmptyTasks from '../../mutations/helpers/removeEmptyTasks'
 import {publishSummaryPage} from '../../mutations/helpers/summaryPage/publishSummaryPage'
+import updateQualAIMeetingsCount from '../../mutations/helpers/updateQualAIMeetingsCount'
 import type {MutationResolvers} from '../resolverTypes'
 
 type SortOrderTask = Pick<Task, 'id' | 'sortOrder'>
@@ -226,6 +227,8 @@ const endCheckIn: MutationResolvers['endCheckIn'] = async (_source, {meetingId},
     removeTryCheckInSuggestedAction()
   ])
   if (page) meeting.summaryPageId = page.id
+  // it loads the meeting into the shared cache, so it waits until the summary page is saved
+  updateQualAIMeetingsCount(meetingId, teamId, dataLoader).catch(Logger.log)
   const data = {
     meetingId,
     teamId,

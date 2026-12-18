@@ -1,0 +1,11 @@
+"""
+The scale on which participants place their pins
+"""
+type IcebreakerSpectrum {
+  """
+  Clients that don't recognize the illustration can draw a plain line
+  """
+  artworkKey: String!
+  start: IcebreakerSpectrumEnd!
+  end: IcebreakerSpectrumEnd!
+}

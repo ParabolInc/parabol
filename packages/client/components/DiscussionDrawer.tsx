@@ -22,6 +22,8 @@ interface Props {
   meetingId?: string
   // Content passed inside the thread above thread items (e.g. TeamPrompt's prompt + reactjis).
   threadHeader?: ReactNode
+  // When provided a Your answer tab comes first: the Icebreaker's answer, picked while others speak
+  answerContent?: ReactNode
   // When provided a Your Work tab is inserted between Discussion and Transcription.
   workContent?: ReactNode
   // When provided a Settings tab follows Transcription.
@@ -46,6 +48,7 @@ const DiscussionDrawer = ({
   meetingRef,
   meetingId,
   threadHeader,
+  answerContent,
   workContent,
   settingsContent,
   activeTab,
@@ -55,12 +58,13 @@ const DiscussionDrawer = ({
   showLastTopicLine
 }: Props) => {
   const tabs = [
+    ...(answerContent ? [{id: 'answer', label: 'Your answer'}] : []),
     ...(hideDiscussion ? [] : [{id: 'discussion', label: 'Discussion'}]),
     ...(workContent ? [{id: 'inspiration', label: 'Inspiration'}] : []),
     {id: 'transcription', label: 'Transcription'},
     ...(settingsContent ? [{id: 'settings', label: 'Settings'}] : [])
   ]
-  const defaultTabId = hideDiscussion ? 'inspiration' : 'discussion'
+  const defaultTabId = answerContent ? 'answer' : hideDiscussion ? 'inspiration' : 'discussion'
   const [storedTabId, setStoredTabId] = useSessionStorageState<string>(
     meetingId ? `DiscussionDrawer:tab:${meetingId}` : null,
     defaultTabId
@@ -107,7 +111,9 @@ const DiscussionDrawer = ({
           <Close className='cursor-pointer text-fg-secondary hover:opacity-50' />
         </PlainButton>
       </div>
-      {activeTabId === 'inspiration' ? (
+      {activeTabId === 'answer' ? (
+        answerContent
+      ) : activeTabId === 'inspiration' ? (
         workContent
       ) : activeTabId === 'settings' ? (
         settingsContent

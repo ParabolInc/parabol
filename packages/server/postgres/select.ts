@@ -2,6 +2,7 @@ import type {JSONContent} from '@tiptap/core'
 import type {ControlledTransaction, Kysely, QueryCreator} from 'kysely'
 import {type NotNull, type SelectQueryBuilder, sql} from 'kysely'
 import type {AnyTaskIntegration} from '../../client/shared/types/TaskIntegration'
+import type {IcebreakerSpectrum} from '../graphql/public/resolverTypes'
 import type {DegradedItem, PageExportPageState} from '../utils/confluence/types'
 import getKysely from './getKysely'
 import type {
@@ -353,6 +354,15 @@ export const selectOrganizations = () =>
       'couponId'
     ])
     .select(({fn}) => [fn<CreditCard | null>('to_json', ['creditCard']).as('creditCard')])
+
+export const selectIcebreakerCards = () =>
+  getKysely()
+    .selectFrom('IcebreakerCard')
+    .selectAll()
+    .$narrowType<{spectrum: IcebreakerSpectrum | null}>()
+
+export const selectIcebreakerResponses = () =>
+  getKysely().selectFrom('IcebreakerResponse').selectAll()
 
 export const selectTeamPromptResponses = () => {
   const query = getKysely()

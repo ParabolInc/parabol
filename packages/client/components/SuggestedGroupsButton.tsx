@@ -49,7 +49,7 @@ const SuggestedGroupsButton = (props: Props) => {
   const aiDisabledReason = !useAI
     ? 'AI features are turned off for your organization.'
     : teamOverLimit
-      ? 'You have used all your AI retros. Upgrade to a paid plan to keep going.'
+      ? 'You have used all your AI meetings. Upgrade to a paid plan to keep going.'
       : null
 
   // Nothing generated yet falls back to the ambient default the group phase computes on its own

@@ -1189,19 +1189,67 @@ type Mutation {
   ): UpdatePokerTemplateScaleValuePayload! @scope(name: TEMPLATES_WRITE)
 
   """
-  Update a Team's Icebreaker in a new meeting
+  Edit the Icebreaker question as the facilitator. Older clients send an empty string to deal a plain question.
   """
   updateNewCheckInQuestion(
+    meetingId: ID!
+    checkInQuestion: String!
     """
-    ID of the Team which will have its Icebreaker updated
+    The round being edited. Omitted by older clients.
+    """
+    roundId: ID
+  ): UpdateNewCheckInQuestionPayload! @scope(name: MEETINGS_WRITE)
+
+  """
+  Change the question for everyone. Only the facilitator can do this during the Icebreaker.
+  """
+  nextIcebreakerQuestion(
+    meetingId: ID!
+    roundId: ID!
+    """
+    Specify a kind to deal from the deck. Omit it to refresh the current kind, using AI for plain
+    and picture questions when available and falling back to the deck.
+    """
+    kind: IcebreakerCardKind
+    """
+    Allow resetting answers and finished turns if any exist
+    """
+    confirmReset: Boolean! = false
+  ): UpdateNewCheckInQuestionPayload! @scope(name: MEETINGS_WRITE)
+
+  """
+  Save the viewer's answer to the Icebreaker question
+  """
+  updateIcebreakerResponse(
+    meetingId: ID!
+
+    """
+    The round the answer is for, from CheckInPhase.roundId. An answer for a question no longer asked is refused, so it never lands on the next one
+    """
+    roundId: ID!
+    response: IcebreakerResponseInput!
+  ): UpdateIcebreakerResponsePayload! @scope(name: MEETINGS_WRITE)
+
+  """
+  Bring back the Icebreaker question and finished turns that the last restart replaced
+  """
+  restoreIcebreakerRound(meetingId: ID!, roundId: ID!): UpdateNewCheckInQuestionPayload!
+    @scope(name: MEETINGS_WRITE)
+
+  """
+  Send the speaker a reaction that floats across the Icebreaker's stage for everyone in the meeting
+  """
+  sendIcebreakerReaction(
+    """
+    The meeting in its Icebreaker
     """
     meetingId: ID!
 
     """
-    The Team's new Icebreaker
+    The emoji to send, by the id the emoji picker gives it, such as tada
     """
-    checkInQuestion: String!
-  ): UpdateNewCheckInQuestionPayload! @scope(name: MEETINGS_WRITE)
+    reactji: String!
+  ): SendIcebreakerReactionPayload! @scope(name: MEETINGS_WRITE)
 
   """
   Broadcast the current user's drag position to other meeting participants
@@ -1945,7 +1993,12 @@ type Mutation {
     meetingId: ID!
     checkInQuestion: String!
     modifyType: ModifyType!
-  ): ModifyCheckInQuestionPayload! @scope(name: MEETINGS_WRITE)
+  ): ModifyCheckInQuestionPayload!
+    @scope(name: MEETINGS_WRITE)
+    @deprecated(
+      reason: "The Icebreaker no longer rewords its question with AI. Kept so clients loaded before the new Icebreaker keep working."
+      deletionDate: "2027-03-01"
+    )
   """
   Save a search query for a team's integration provider for reuse in sprint poker
   """

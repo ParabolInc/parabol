@@ -121,4 +121,14 @@ type CheckInStage implements NewMeetingStage & NewMeetingTeamMemberStage {
   The team member that is the focus for this phase item
   """
   teamMember: TeamMember!
+
+  """
+  This person's answer to the current question: always for the person themself, and for everyone else once their turn has started
+  """
+  response: IcebreakerResponse
+
+  """
+  Whether this person has an answer to share for the current question, even while it stays face down
+  """
+  hasResponse: Boolean!
 }

@@ -85,6 +85,57 @@ describe('MeetingSubscription', () => {
     )
   })
 
+  it('follows the facilitator and restores the answer through the shared question payload', () => {
+    const gifUrl = 'https://static.klipy.com/ii/cat'
+    const phase = {
+      id: 'checkin',
+      __typename: 'CheckInPhase',
+      roundId: 'restored',
+      checkInQuestion: '{}',
+      icebreakerKind: 'picture',
+      spectrum: null,
+      wasRestarted: false,
+      stages: [
+        {
+          id: 'restored-stage',
+          __typename: 'CheckInStage',
+          isComplete: false,
+          hasResponse: true,
+          response: {id: 'answer', gifUrl, text: 'A cat', spectrumPosition: null},
+          teamMember: {id: 'member', user: {id: 'user', preferredName: 'Sam', picture: ''}}
+        }
+      ]
+    }
+    const atmosphere = createTestAtmosphere({
+      meetingSubscription: {
+        ...selectedPayloadFields,
+        fieldName: 'UpdateNewCheckInQuestionPayload',
+        UpdateNewCheckInQuestionPayload: {
+          meeting: {
+            id: meetingId,
+            __typename: 'RetrospectiveMeeting',
+            facilitatorStageId: 'restored-stage',
+            phases: [phase]
+          }
+        }
+      }
+    })
+    atmosphere.commitUpdate((store) => {
+      const stage = store.create('first', 'CheckInStage').setValue('first', 'id')
+      store
+        .create(meetingId, 'RetrospectiveMeeting')
+        .setValue('first', 'facilitatorStageId')
+        .setLinkedRecord(stage, 'localStage')
+    })
+    MeetingSubscription(atmosphere, {meetingId}, {navigate: jest.fn()})
+    const source = atmosphere.getStore().getSource()
+    expect(source.get('checkin')?.roundId).toBe('restored')
+    expect(source.get('answer')?.gifUrl).toBe(gifUrl)
+    expect(source.get(meetingId)?.localStage).toEqual({__ref: 'restored-stage'})
+    expect(errorSpy).not.toHaveBeenCalled()
+    expect(warnSpy).not.toHaveBeenCalled()
+  })
+
   it('only warns of a payload a newer server publishes under a field this client never selected', async () => {
     setConnectedServerVersion('3.0.0')
     const atmosphere = createTestAtmosphere({

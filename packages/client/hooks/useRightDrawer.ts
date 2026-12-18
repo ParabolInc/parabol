@@ -42,7 +42,7 @@ const useRightDrawer = (meetingId: string, defaultTab = 'discussion', autoToggle
     }
   }, [isDesktop, autoToggle])
 
-  return [toggleDrawer, setActiveTab] as const
+  return [toggleDrawer, setActiveTab, () => setDrawerOpen(false)] as const
 }
 
 export default useRightDrawer

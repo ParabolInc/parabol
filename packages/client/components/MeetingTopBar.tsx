@@ -1,5 +1,5 @@
 import type {ComponentPropsWithoutRef, ReactElement, ReactNode} from 'react'
-import {Forum, Transcribe, Tune} from '~/ui/icons'
+import {Create, Forum, Transcribe, Tune} from '~/ui/icons'
 import {cn} from '../ui/cn'
 import hasToken from '../utils/hasToken'
 import isDemoRoute from '../utils/isDemoRoute'
@@ -30,6 +30,7 @@ export const IconGroupBlock = ({className, ...props}: ComponentPropsWithoutRef<'
 )
 
 const drawerButtons = {
+  answer: {icon: Create, label: 'Your answer'},
   discussion: {icon: Forum, label: 'Discussion'},
   inspiration: {icon: 'task_alt', label: 'Inspiration'},
   settings: {icon: Tune, label: 'Settings'},

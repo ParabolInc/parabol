@@ -26,7 +26,9 @@ import {setStageTimerMeetingUpdater} from '../mutations/SetStageTimerMutation'
 import {startDraggingReflectionMeetingUpdater} from '../mutations/StartDraggingReflectionMutation'
 import {acceptSuggestedGroupsMeetingOnNext} from '../mutations/useAcceptSuggestedGroupsMutation'
 import {suggestedGroupsMeetingUpdater} from '../mutations/useGenerateSuggestedGroupsMutation'
+import {sendIcebreakerReactionMeetingOnNext} from '../mutations/useSendIcebreakerReactionMutation'
 import {updateFacilitatorRotationMeetingOnNext} from '../mutations/useUpdateFacilitatorRotationMutation'
+import {updateNewCheckInQuestionMeetingUpdater} from '../mutations/useUpdateNewCheckInQuestionMutation'
 import {createSubscription} from './createSubscription'
 
 const subscription = graphql`
@@ -175,7 +177,13 @@ const subscription = graphql`
         ...UpdateCommentContentMutation_meeting @relay(mask: false)
       }
       UpdateNewCheckInQuestionPayload {
-        ...UpdateNewCheckInQuestionMutation_meeting @relay(mask: false)
+        ...useUpdateNewCheckInQuestionMutation_meeting @relay(mask: false)
+      }
+      UpdateIcebreakerResponsePayload {
+        ...useUpdateIcebreakerResponseMutation_stage @relay(mask: false)
+      }
+      SendIcebreakerReactionPayload {
+        ...useSendIcebreakerReactionMutation_payload @relay(mask: false)
       }
       UpdateDragLocationPayload {
         ...UpdateDragLocationMutation_meeting @relay(mask: false)
@@ -211,6 +219,7 @@ const subscription = graphql`
 const onNextHandlers = {
   AcceptSuggestedGroupsPayload: acceptSuggestedGroupsMeetingOnNext,
   EndDraggingReflectionPayload: endDraggingReflectionMeetingOnNext,
+  SendIcebreakerReactionPayload: sendIcebreakerReactionMeetingOnNext,
   UpdateFacilitatorRotationPayload: updateFacilitatorRotationMeetingOnNext
 } as const
 
@@ -231,7 +240,8 @@ const updateHandlers = {
   UpsertTeamPromptResponsePayload: upsertTeamPromptResponseMeetingUpdater,
   ShareTeamPromptResponsesPayload: shareTeamPromptResponsesMeetingUpdater,
   SetMeetingMusicPayload: setMeetingMusicMeetingUpdater,
-  SuggestedGroupsPayload: suggestedGroupsMeetingUpdater
+  SuggestedGroupsPayload: suggestedGroupsMeetingUpdater,
+  UpdateNewCheckInQuestionPayload: updateNewCheckInQuestionMeetingUpdater
 } as const
 
 const invalidator = (environment: Atmosphere, variables: MeetingSubscription$variables) => {

@@ -56,6 +56,12 @@ graphql`
           }
         }
       }
+      ... on CheckInStage {
+        hasResponse
+        response {
+          ...useUpdateIcebreakerResponseMutation_response @relay(mask: false)
+        }
+      }
       ... on TeamPromptResponseStage {
         meetingId
         teamId

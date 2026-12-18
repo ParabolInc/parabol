@@ -359,6 +359,10 @@ const permissionMap: PermissionMap<Resolvers> = {
       )
     ),
     navigateMeeting: isMeetingFacilitator<'Mutation.navigateMeeting'>('args.meetingId'),
+    nextIcebreakerQuestion: and(
+      isMeetingFacilitator<'Mutation.nextIcebreakerQuestion'>('args.meetingId'),
+      rateLimit({perMinute: 30, perHour: 300})
+    ),
     patchPageContent: and(
       isAuthenticated,
       hasPageAccess<'Mutation.patchPageContent'>('args.pageId', 'editor'),
@@ -468,6 +472,8 @@ const permissionMap: PermissionMap<Resolvers> = {
       isTeamMemberOfMeeting<'Mutation.resetReflectionGroups'>('args.meetingId'),
     resetRetroMeetingToGroupStage:
       isMeetingFacilitator<'Mutation.resetRetroMeetingToGroupStage'>('args.meetingId'),
+    restoreIcebreakerRound:
+      isMeetingFacilitator<'Mutation.restoreIcebreakerRound'>('args.meetingId'),
     revealTeamHealthVotes: isMeetingFacilitator<'Mutation.revealTeamHealthVotes'>('args.meetingId'),
     revokeOAuthAPIGrant: and(
       isAuthenticated,
@@ -475,6 +481,10 @@ const permissionMap: PermissionMap<Resolvers> = {
       isUserViewer<'Mutation.revokeOAuthAPIGrant'>('args.grantId', 'oauthAPIGrants')
     ),
     selectTemplate: isTeamMember<'Mutation.selectTemplate'>('args.teamId'),
+    sendIcebreakerReaction: and(
+      isMeetingMember<'Mutation.sendIcebreakerReaction'>('args.meetingId'),
+      rateLimit({perMinute: 120, perHour: 1200})
+    ),
     setJiraDisplayFieldIds: isTeamMember<'Mutation.setJiraDisplayFieldIds'>('args.teamId'),
     setMeetingMusic: isMeetingFacilitator<'Mutation.setMeetingMusic'>('args.meetingId'),
     setMeetingSettings: isTeamMember<'Mutation.setMeetingSettings'>(
@@ -595,9 +605,11 @@ const permissionMap: PermissionMap<Resolvers> = {
       'args.meetingId',
       'newMeetings'
     ),
-    updateNewCheckInQuestion: isTeamMember<'Mutation.updateNewCheckInQuestion'>(
-      'args.meetingId',
-      'newMeetings'
+    updateIcebreakerResponse:
+      isMeetingMember<'Mutation.updateIcebreakerResponse'>('args.meetingId'),
+    updateNewCheckInQuestion: and(
+      isMeetingFacilitator<'Mutation.updateNewCheckInQuestion'>('args.meetingId'),
+      rateLimit({perMinute: 30, perHour: 300})
     ),
     updateOrg: isViewerBillingLeader<'Mutation.updateOrg'>('args.updatedOrg.id'),
     exportPagesToConfluence: and(

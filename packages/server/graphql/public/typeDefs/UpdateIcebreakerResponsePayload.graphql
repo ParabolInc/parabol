@@ -1,0 +1,9 @@
+"""
+Return value for updateIcebreakerResponse
+"""
+type UpdateIcebreakerResponsePayload {
+  """
+  The turn of the person who answered, with their answer
+  """
+  stage: CheckInStage!
+}
