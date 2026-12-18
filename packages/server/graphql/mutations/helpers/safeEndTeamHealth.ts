@@ -23,9 +23,13 @@ import updateQualAIMeetingsCount from './updateQualAIMeetingsCount'
 const summarizeTeamHealth = async (meeting: TeamHealthMeeting, context: InternalContext) => {
   const {dataLoader} = context
   // wait for the meeting to be marked as ended before updating qualAIMeetingCount
-  updateQualAIMeetingsCount(meeting.id, meeting.teamId, dataLoader)
+  await updateQualAIMeetingsCount(meeting.id, meeting.teamId, dataLoader).catch((e) =>
+    logError(e instanceof Error ? e : new Error(`updateQualAIMeetingsCount failed: ${e}`), {
+      tags: {meetingId: meeting.id, op: 'updateQualAIMeetingsCount'}
+    })
+  )
   // wait for meeting stats to be generated before sending Slack notification
-  IntegrationNotifier.endMeeting(dataLoader, meeting.id, meeting.teamId)
+  await IntegrationNotifier.endMeeting(dataLoader, meeting.id, meeting.teamId).catch(Logger.log)
 }
 
 const safeEndTeamHealth = async ({

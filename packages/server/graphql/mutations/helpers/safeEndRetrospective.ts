@@ -46,9 +46,13 @@ const summarizeRetroMeeting = async (meeting: RetrospectiveMeeting, context: Int
   }
   dataLoader.clearAll('newMeetings')
   // wait for whole meeting summary to be generated before sending summary email and updating qualAIMeetingCount
-  updateQualAIMeetingsCount(meetingId, teamId, dataLoader)
+  await updateQualAIMeetingsCount(meetingId, teamId, dataLoader).catch((e) =>
+    logError(e instanceof Error ? e : new Error(`updateQualAIMeetingsCount failed: ${e}`), {
+      tags: {meetingId, op: 'updateQualAIMeetingsCount'}
+    })
+  )
   // wait for meeting stats to be generated before sending Slack notification
-  IntegrationNotifier.endMeeting(dataLoader, meetingId, teamId)
+  await IntegrationNotifier.endMeeting(dataLoader, meetingId, teamId).catch(Logger.log)
 }
 
 const safeEndRetrospective = async ({

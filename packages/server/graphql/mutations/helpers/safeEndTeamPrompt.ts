@@ -24,9 +24,13 @@ const summarizeTeamPrompt = async (meeting: TeamPromptMeeting, context: Internal
   await pg.updateTable('NewMeeting').set({summary}).where('id', '=', meeting.id).execute()
 
   // wait for whole meeting summary to be generated before sending summary email and updating qualAIMeetingCount
-  updateQualAIMeetingsCount(meeting.id, meeting.teamId, dataLoader)
+  await updateQualAIMeetingsCount(meeting.id, meeting.teamId, dataLoader).catch((e) =>
+    logError(e instanceof Error ? e : new Error(`updateQualAIMeetingsCount failed: ${e}`), {
+      tags: {meetingId: meeting.id, op: 'updateQualAIMeetingsCount'}
+    })
+  )
   // wait for meeting stats to be generated before sending Slack notification
-  IntegrationNotifier.endMeeting(dataLoader, meeting.id, meeting.teamId)
+  await IntegrationNotifier.endMeeting(dataLoader, meeting.id, meeting.teamId).catch(Logger.log)
   return summary
 }
 
