@@ -80,7 +80,6 @@ const standup = {
   locked: false,
   endedAt: null,
   autoEndsAt: null,
-  lastActivityAt: dayjs(NOW).subtract(73, 'day').toISOString(),
   phases: [],
   facilitatorStageId: 'stage1',
   team: {id: 'team1', name: 'Design', orgId: 'org1'},
@@ -122,15 +121,26 @@ afterEach(() => {
   jest.useRealTimers()
 })
 
-test('a meeting that will end itself shows its end date and how long it has been idle', () => {
+test('a meeting that will end itself shows its end date and says it has gone idle', () => {
   const text = textOf(render({...standup, autoEndsAt: daysFromNow(30)}))
   expect(text).toContain('Ends Jan 16')
-  expect(text).toContain('Idle 73 days')
+  expect(text).toContain('Gone idle')
+})
+
+test('the idle line names no length of time, even for a meeting last touched over a year ago', () => {
+  const longIdleStandup = {
+    ...standup,
+    autoEndsAt: daysFromNow(30),
+    lastActivityAt: dayjs(NOW).subtract(430, 'day').toISOString()
+  }
+  const text = textOf(render(longIdleStandup))
+  expect(text).toContain('Gone idle')
+  expect(text).not.toMatch(/\d+ ?(days?|weeks?|months?|years?)/i)
 })
 
 test('a meeting that is not marked shows neither', () => {
   const text = textOf(render(standup))
-  expect(text).not.toMatch(/Ends |Idle /)
+  expect(text).not.toMatch(/Ends |[Ii]dle/)
 })
 
 test('a completed meeting shows neither, even though its end date was never cleared', () => {
@@ -141,7 +151,7 @@ test('a completed meeting shows neither, even though its end date was never clea
   }
   const text = textOf(render(autoEndedStandup))
   expect(text).toContain('Completed')
-  expect(text).not.toMatch(/Ends |Idle /)
+  expect(text).not.toMatch(/Ends |[Ii]dle/)
 })
 
 test('a meeting someone ended before its date shows no future date either', () => {
@@ -152,13 +162,13 @@ test('a meeting someone ended before its date shows no future date either', () =
   }
   const text = textOf(render(handEndedStandup))
   expect(text).toContain('Completed')
-  expect(text).not.toMatch(/Ends |Idle /)
+  expect(text).not.toMatch(/Ends |[Ii]dle/)
 })
 
 test('on the viewer’s turn the Respond button stays, beside the idle line', () => {
   const markup = render({...standup, autoEndsAt: daysFromNow(30)}, {isViewerTurn: true})
   expect(markup).toContain('aria-label="Respond to Design daily"')
-  expect(textOf(markup)).toContain('Idle 73 days')
+  expect(textOf(markup)).toContain('Gone idle')
 })
 
 test('a team health check is answered at its own respond page, with the idle line beside it', () => {
@@ -167,12 +177,12 @@ test('a team health check is answered at its own respond page, with the idle lin
     {isViewerTurn: true}
   )
   expect(markup).toContain('href="/meet/standup1/respond"')
-  expect(textOf(markup)).toContain('Idle 73 days')
+  expect(textOf(markup)).toContain('Gone idle')
 })
 
 test('with no turn to take, the idle line stands alone and there is no Respond', () => {
   const markup = render({...standup, autoEndsAt: daysFromNow(30)})
-  expect(textOf(markup)).toContain('Idle 73 days')
+  expect(textOf(markup)).toContain('Gone idle')
   expect(markup).not.toContain('Respond')
 })
 

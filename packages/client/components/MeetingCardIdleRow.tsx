@@ -1,8 +1,9 @@
 import type {MeetingTypeEnum} from '~/__generated__/MeetingCard_meeting.graphql'
 import MeetingCardYourTurn from './MeetingCardYourTurn'
 
+const IDLE_LABEL = 'Gone idle'
+
 interface Props {
-  idleLabel: string
   canRespond: boolean
   meetingId: string
   meetingName: string
@@ -10,7 +11,7 @@ interface Props {
 }
 
 const MeetingCardIdleRow = (props: Props) => {
-  const {idleLabel, canRespond, meetingId, meetingName, meetingType} = props
+  const {canRespond, meetingId, meetingName, meetingType} = props
   return (
     <div className='flex min-h-8 items-center font-semibold text-[13px] text-fg-secondary'>
       {canRespond ? (
@@ -18,10 +19,10 @@ const MeetingCardIdleRow = (props: Props) => {
           meetingId={meetingId}
           meetingName={meetingName}
           meetingType={meetingType}
-          label={idleLabel}
+          label={IDLE_LABEL}
         />
       ) : (
-        idleLabel
+        IDLE_LABEL
       )}
     </div>
   )

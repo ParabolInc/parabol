@@ -10,7 +10,6 @@ import useMeetingMemberAvatars from '../hooks/useMeetingMemberAvatars'
 import {useMeetingSeriesDate} from '../hooks/useMeetingSeriesDate'
 import useMeetingTurnStatus from '../hooks/useMeetingTurnStatus'
 import useStartSeriesNow from '../hooks/useStartSeriesNow'
-import getIdleCauseLabel from '../modules/activities/getIdleCauseLabel'
 import isMeetingEndingSoon from '../modules/activities/isMeetingEndingSoon'
 import MeetingEndingSoonPill from '../modules/activities/MeetingEndingSoonPill'
 import {Breakpoint, ElementWidth} from '../types/constEnums'
@@ -64,7 +63,6 @@ const MeetingCard = (props: Props) => {
         locked
         endedAt
         autoEndsAt
-        lastActivityAt
         phases {
           phaseType
           stages {
@@ -114,7 +112,6 @@ const MeetingCard = (props: Props) => {
     meetingSeries,
     endedAt,
     autoEndsAt,
-    lastActivityAt,
     locked,
     isViewerComplete
   } = meeting
@@ -348,7 +345,6 @@ const MeetingCard = (props: Props) => {
             </Link>
             {isEndingSoon && connectedUsers.length === 0 ? (
               <MeetingCardIdleRow
-                idleLabel={getIdleCauseLabel(new Date(lastActivityAt), new Date())}
                 canRespond={showViewerTurn && isViewerTurn}
                 meetingId={meetingId}
                 meetingName={isRecurring ? meetingSeries.title : name}

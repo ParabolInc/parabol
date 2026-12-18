@@ -65,7 +65,6 @@ const subscription = graphql`
       MeetingRescuedPayload {
         meeting {
           autoEndsAt
-          lastActivityAt
         }
       }
       AddPokerTemplateDimensionPayload {
