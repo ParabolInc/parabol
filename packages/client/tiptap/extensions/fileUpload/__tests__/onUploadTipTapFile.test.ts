@@ -82,6 +82,10 @@ beforeEach(() => {
   emit.mockClear()
 })
 
+afterEach(() => {
+  jest.restoreAllMocks()
+})
+
 test('in a support thread, a file the browser gives no type is uploaded for the server to name', async () => {
   const editor = makeEditor('Support', 'supportThread:abc')
   await act(async () => {
@@ -245,7 +249,7 @@ const trackVideoAttrHistory = (editor: Editor) => {
 }
 
 test('on a page, a playable video gets its shape at once, and its poster once the video and frame upload', async () => {
-  const canPlayType = playMp4()
+  playMp4()
   captureVideoFrame.mockResolvedValueOnce({image: posterImage, aspectRatio: 0.5625})
   const videoUpload = deferred<string>()
   uploadUserFile.mockReturnValueOnce(videoUpload.promise)
@@ -275,12 +279,11 @@ test('on a page, a playable video gets its shape at once, and its poster once th
     expect.objectContaining({src: HOSTED_VIDEO_URL, aspectRatio: 0.5625, poster: POSTER_URL})
   ])
   expect(addToHistoryMetas).toEqual([false, false])
-  canPlayType.mockRestore()
   editor.destroy()
 })
 
 test('on a page, a frame captured after its video lands still gives the hosted video its shape and poster', async () => {
-  const canPlayType = playMp4()
+  playMp4()
   const frameCapture = deferred<VideoFrame | null>()
   captureVideoFrame.mockReturnValueOnce(frameCapture.promise)
   uploadUserFile.mockResolvedValueOnce(HOSTED_VIDEO_URL)
@@ -303,12 +306,11 @@ test('on a page, a frame captured after its video lands still gives the hosted v
     expect.objectContaining({src: HOSTED_VIDEO_URL, aspectRatio: 1.7778, poster: POSTER_URL})
   ])
   expect(addToHistoryMetas).toEqual([false, false])
-  canPlayType.mockRestore()
   editor.destroy()
 })
 
 test('on a page, a video that fails to upload never uploads its poster', async () => {
-  const canPlayType = playMp4()
+  playMp4()
   captureVideoFrame.mockResolvedValueOnce({image: posterImage, aspectRatio: 0.5625})
   uploadUserFile.mockRejectedValueOnce(new Error('Upload limit reached'))
   const commit = jest.fn()
@@ -319,12 +321,11 @@ test('on a page, a video that fails to upload never uploads its poster', async (
   })
   expect(getFileRows(editor)).toEqual([])
   expect(commit).not.toHaveBeenCalled()
-  canPlayType.mockRestore()
   editor.destroy()
 })
 
 test('on a page, a video deleted while it uploads never uploads its poster', async () => {
-  const canPlayType = playMp4()
+  playMp4()
   captureVideoFrame.mockResolvedValueOnce({image: posterImage, aspectRatio: 0.5625})
   const videoUpload = deferred<string>()
   uploadUserFile.mockReturnValueOnce(videoUpload.promise)
@@ -340,12 +341,11 @@ test('on a page, a video deleted while it uploads never uploads its poster', asy
   })
   expect(getFileRows(editor)).toEqual([])
   expect(commit).not.toHaveBeenCalled()
-  canPlayType.mockRestore()
   editor.destroy()
 })
 
 test('on a page, a video whose frame can’t be captured uploads with no poster', async () => {
-  const canPlayType = playMp4()
+  playMp4()
   const commit = jest.fn()
   const createUpload = jest.fn()
   const editor = makeEditor('Page', 'page:1', commit, {createUpload, finishUpload: jest.fn()})
@@ -358,19 +358,17 @@ test('on a page, a video whose frame can’t be captured uploads with no poster'
     expect.objectContaining({name: 'clip.mp4', aspectRatio: null, poster: null})
   ])
   expect(createUpload).toHaveBeenCalledTimes(1)
-  canPlayType.mockRestore()
   editor.destroy()
 })
 
 test('in a support thread, a video gets no poster', async () => {
-  const canPlayType = playMp4()
+  playMp4()
   const editor = makeEditor('Support', 'supportThread:abc')
   await act(async () => {
     editor.storage.fileUpload.onUpload(makeVideo(1_000), editor, 'file')
   })
   expect(commitMutation).toHaveBeenCalledTimes(1)
   expect(captureVideoFrame).not.toHaveBeenCalled()
-  canPlayType.mockRestore()
   editor.destroy()
 })
 
@@ -504,16 +502,15 @@ test('outside a page, an upload gets no progress entry or cancel', async () => {
 
 const trackObjectUrls = () => {
   let objectUrlCount = 0
-  const createObjectURL = jest
+  jest
     .spyOn(URL, 'createObjectURL')
     .mockImplementation(() => `blob:https://parabol.test/object-${++objectUrlCount}`)
-  const revokeObjectURL = jest.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
-  return {createObjectURL, revokeObjectURL}
+  return {revokeObjectURL: jest.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})}
 }
 
 test('on a page, a finished video shows its local frame as its poster from the moment it is swapped in', async () => {
-  const canPlayType = playMp4()
-  const {revokeObjectURL, createObjectURL} = trackObjectUrls()
+  playMp4()
+  const {revokeObjectURL} = trackObjectUrls()
   captureVideoFrame.mockResolvedValueOnce({image: posterImage, aspectRatio: 0.5625})
   const videoUpload = deferred<string>()
   uploadUserFile.mockReturnValueOnce(videoUpload.promise)
@@ -541,15 +538,12 @@ test('on a page, a finished video shows its local frame as its poster from the m
   })
   expect(getLocalPoster(HOSTED_VIDEO_URL)).toBeUndefined()
   expect(revokeObjectURL).toHaveBeenCalledWith(frameUrl)
-  createObjectURL.mockRestore()
-  revokeObjectURL.mockRestore()
-  canPlayType.mockRestore()
   editor.destroy()
 })
 
 test('on a page, a video deleted before its upload lands frees its local frame', async () => {
-  const canPlayType = playMp4()
-  const {revokeObjectURL, createObjectURL} = trackObjectUrls()
+  playMp4()
+  const {revokeObjectURL} = trackObjectUrls()
   captureVideoFrame.mockResolvedValueOnce({image: posterImage, aspectRatio: 0.5625})
   const videoUpload = deferred<string>()
   uploadUserFile.mockReturnValueOnce(videoUpload.promise)
@@ -566,9 +560,6 @@ test('on a page, a video deleted before its upload lands frees its local frame',
   })
   expect(getLocalPoster(HOSTED_VIDEO_URL)).toBeUndefined()
   expect(revokeObjectURL).toHaveBeenCalledWith('blob:https://parabol.test/object-2')
-  createObjectURL.mockRestore()
-  revokeObjectURL.mockRestore()
-  canPlayType.mockRestore()
   editor.destroy()
 })
 
