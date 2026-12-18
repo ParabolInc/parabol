@@ -66,6 +66,7 @@ const MyNotifications = ({queryRef}: Props) => {
             connectionId
             name
             accountName
+            accountId
             directChannelId
             accessToken
           }

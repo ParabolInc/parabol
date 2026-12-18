@@ -15,6 +15,7 @@ import {useConfig} from '../../hooks/useConfig'
 import {useCurrentChannel} from '../../hooks/useCurrentChannel'
 import {useCurrentUser} from '../../hooks/useCurrentUser'
 import {useTipTapTaskEditor} from '../../hooks/useTipTapTaskEditor'
+import isTeamLinkedToChannel from '../../isTeamLinkedToChannel'
 import {closePushPostAsReflection, openLinkTeamModal, openStartActivityModal} from '../../reducers'
 import {getPostURL, pushPostAsReflection} from '../../selectors'
 import Modal from '../Modal'
@@ -39,14 +40,7 @@ const PushReflectionModal = () => {
         viewer {
           teams {
             id
-            viewerTeamMember {
-              id
-              integrations {
-                mattermost {
-                  linkedChannels
-                }
-              }
-            }
+            ...isTeamLinkedToChannel_team
             activeMeetings {
               id
               name
@@ -75,11 +69,7 @@ const PushReflectionModal = () => {
   )
   const linkedTeams = useMemo(() => {
     const {viewer} = data
-    return viewer.teams.filter(
-      (team) =>
-        channel &&
-        team.viewerTeamMember?.integrations.mattermost.linkedChannels.includes(channel.id)
-    )
+    return viewer.teams.filter((team) => channel && isTeamLinkedToChannel(team, channel.id))
   }, [data, channel])
 
   const retroMeetings = useMemo(

@@ -5,6 +5,7 @@ import {useDispatch} from 'react-redux'
 import {useLazyLoadQuery} from 'react-relay'
 import {useCurrentChannel} from '../../hooks/useCurrentChannel'
 import {useInviteToMeeting} from '../../hooks/useInviteToMeeting'
+import isTeamLinkedToChannel from '../../isTeamLinkedToChannel'
 import {closeInviteToMeetingModal} from '../../reducers'
 import LoadingSpinner from '../LoadingSpinner'
 import Modal from '../Modal'
@@ -19,14 +20,7 @@ const InviteToMeetingModal = () => {
         viewer {
           teams {
             id
-            viewerTeamMember {
-              id
-              integrations {
-                mattermost {
-                  linkedChannels
-                }
-              }
-            }
+            ...isTeamLinkedToChannel_team
             activeMeetings {
               ...useInviteToMeeting_meeting
               id
@@ -41,11 +35,7 @@ const InviteToMeetingModal = () => {
 
   const linkedTeams = useMemo(() => {
     const {viewer} = data
-    return viewer.teams.filter(
-      (team) =>
-        channel &&
-        team.viewerTeamMember?.integrations.mattermost.linkedChannels.includes(channel.id)
-    )
+    return viewer.teams.filter((team) => channel && isTeamLinkedToChannel(team, channel.id))
   }, [data, channel])
 
   const {viewer} = data

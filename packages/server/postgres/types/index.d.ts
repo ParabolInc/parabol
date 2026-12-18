@@ -260,12 +260,16 @@ export type JiraAuthMeta = {cloudIds: string[]}
 /** A Slack login is a workspace, so the person's own id in it and the workspace's name ride along here */
 export type SlackAuthMeta = {slackTeamName: string; slackUserId: string; botUserId: string}
 
+/** A login the Mattermost plugin made is the one channel it was linked from, so that channel's name rides along. A webhook's login has none */
+export type MattermostAuthMeta = {channelName: string}
+
 /** What a service's login carries as meta on a team, from Integration.meta or the team's IntegrationRepoAccess.meta; services absent here have meta: null.
  * This map is the only place to extend when a new integration stores auth meta. */
 export type IntegrationAuthMetaByService = {
   jira: JiraAuthMeta
   azureDevOps: RepoAccessMeta | null
   slack: SlackAuthMeta
+  mattermost: MattermostAuthMeta | null
 }
 
 export type AtlassianAuth = ExtractTypeFromQueryBuilderSelect<typeof selectAtlassianAuth>

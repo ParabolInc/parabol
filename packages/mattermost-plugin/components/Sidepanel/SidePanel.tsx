@@ -6,6 +6,7 @@ import {Suspense, useEffect, useMemo, useState} from 'react'
 import {useLazyLoadQuery} from 'react-relay'
 import Tabs from '~/components/Tabs/Tabs'
 import {useCurrentChannel} from '../../hooks/useCurrentChannel'
+import isTeamLinkedToChannel from '../../isTeamLinkedToChannel'
 import {openLinkTeamModal, openStartActivityModal} from '../../reducers'
 import ActiveMeetings from './ActiveMeetings'
 import LinkedTeams from './LinkedTeams'
@@ -35,14 +36,7 @@ const SidePanel = () => {
         viewer {
           teams {
             id
-            viewerTeamMember {
-              id
-              integrations {
-                mattermost {
-                  linkedChannels
-                }
-              }
-            }
+            ...isTeamLinkedToChannel_team
           }
         }
       }
@@ -51,11 +45,7 @@ const SidePanel = () => {
   )
   const linkedTeams = useMemo(() => {
     const {viewer} = data
-    return viewer.teams.filter(
-      (team) =>
-        channel &&
-        team.viewerTeamMember?.integrations.mattermost.linkedChannels.includes(channel.id)
-    )
+    return viewer.teams.filter((team) => channel && isTeamLinkedToChannel(team, channel.id))
   }, [data, channel])
 
   const [activePanel, setActivePanel] = useState<keyof typeof panels>('meetings')

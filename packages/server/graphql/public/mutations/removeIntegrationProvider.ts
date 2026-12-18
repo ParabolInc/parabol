@@ -59,11 +59,13 @@ const removeIntegrationProvider: MutationResolvers['removeIntegrationProvider'] 
   }
 
   // RESOLUTION
+  // a channel the Mattermost plugin linked carries a token for that channel, which goes with its server
+  const isChannelLogin = provider.authStrategy === 'sharedSecret'
   await getKysely()
     .with('removedTokens', (eb) =>
       eb
         .updateTable('Integration')
-        .set({isActive: false})
+        .set(isChannelLogin ? {isActive: false, accessToken: null, meta: null} : {isActive: false})
         .where('providerId', '=', providerDbId)
         .where('isActive', '=', true)
     )
@@ -73,9 +75,6 @@ const removeIntegrationProvider: MutationResolvers['removeIntegrationProvider'] 
         .where('integrationId', 'in', (eb) =>
           eb.selectFrom('Integration').select('id').where('providerId', '=', providerDbId)
         )
-    )
-    .with('removedChannelLinks', (qc) =>
-      qc.deleteFrom('TeamNotificationSettings').where('providerId', '=', providerDbId)
     )
     .updateTable('IntegrationProvider')
     .set({isActive: false})

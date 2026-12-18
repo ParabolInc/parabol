@@ -1,4 +1,3 @@
-import {sql} from 'kysely'
 import getKysely from '../postgres/getKysely'
 import {getDomainJoinRequestsByIds} from '../postgres/queries/getDomainJoinRequestsByIds'
 import {getUsersByIds} from '../postgres/queries/getUsersByIds'
@@ -46,7 +45,6 @@ import {
   selectTimelineEvent,
   selectUserDetails
 } from '../postgres/select'
-import type {TeamNotificationSettings} from '../postgres/types/pg'
 import {primaryKeyLoaderMaker} from './primaryKeyLoaderMaker'
 
 export const users = primaryKeyLoaderMaker(getUsersByIds)
@@ -211,18 +209,6 @@ export const notifications = primaryKeyLoaderMaker((ids: readonly string[]) => {
 
 export const integrations = primaryKeyLoaderMaker((ids: readonly number[]) => {
   return selectIntegration().where('id', 'in', ids).execute()
-})
-
-export const teamNotificationSettings = primaryKeyLoaderMaker((ids: readonly number[]) => {
-  return (
-    getKysely()
-      .selectFrom('TeamNotificationSettings')
-      .selectAll()
-      // convert to text[] as kysely would otherwise not parse the array
-      .select(sql<TeamNotificationSettings['events']>`events::text[]`.as('events'))
-      .where('id', 'in', ids)
-      .execute()
-  )
 })
 
 export const pages = primaryKeyLoaderMaker((ids: readonly number[]) => {

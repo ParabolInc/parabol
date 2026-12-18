@@ -6,6 +6,7 @@ import {useLazyLoadQuery} from 'react-relay'
 import {useConfig} from '../../hooks/useConfig'
 import {useCurrentChannel} from '../../hooks/useCurrentChannel'
 import useStartMeeting from '../../hooks/useStartMeeting'
+import isTeamLinkedToChannel from '../../isTeamLinkedToChannel'
 import {closeStartActivityModal} from '../../reducers'
 import LoadingSpinner from '../LoadingSpinner'
 import Modal from '../Modal'
@@ -38,14 +39,7 @@ const StartActivityModal = () => {
             id
             name
             orgId
-            viewerTeamMember {
-              id
-              integrations {
-                mattermost {
-                  linkedChannels
-                }
-              }
-            }
+            ...isTeamLinkedToChannel_team
           }
         }
       }
@@ -55,11 +49,7 @@ const StartActivityModal = () => {
 
   const linkedTeams = useMemo(() => {
     const {viewer} = data
-    return viewer.teams.filter(
-      (team) =>
-        channel &&
-        team.viewerTeamMember?.integrations.mattermost.linkedChannels.includes(channel.id)
-    )
+    return viewer.teams.filter((team) => channel && isTeamLinkedToChannel(team, channel.id))
   }, [data, channel])
 
   const {viewer} = data

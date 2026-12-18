@@ -1,5 +1,4 @@
 import DataLoader from 'dataloader'
-import {type Selectable, sql} from 'kysely'
 import getKysely from '../postgres/getKysely'
 import {matchesAnyKey} from '../postgres/matchesAnyKey'
 import {
@@ -10,7 +9,7 @@ import {
 } from '../postgres/select'
 import type {Integration, IntegrationAuth, TeamMemberIntegrationAuth} from '../postgres/types'
 import type {TIntegrationProvider} from '../postgres/types/IntegrationProvider'
-import type {Integrationproviderserviceenum, TeamNotificationSettings} from '../postgres/types/pg'
+import type {Integrationproviderserviceenum} from '../postgres/types/pg'
 import NullableDataLoader from './NullableDataLoader'
 import type RootDataLoader from './RootDataLoader'
 import type {RegisterDependsOn} from './RootDataLoader'
@@ -277,37 +276,6 @@ export const teamMemberIntegrationAuthsByTeamIdAndService = (parent: RootDataLoa
     {
       ...parent.dataLoaderOptions,
       cacheKeyFn: ({teamId, service}) => `${teamId}-${service}`
-    }
-  )
-}
-
-export const teamNotificationSettingsByProviderIdAndTeamId = (
-  parent: RootDataLoader,
-  dependsOn: RegisterDependsOn
-) => {
-  dependsOn('teamNotificationSettings')
-  return new DataLoader<
-    {providerId: number; teamId: string},
-    Selectable<TeamNotificationSettings>[],
-    string
-  >(
-    async (keys) => {
-      const pg = getKysely()
-      const res = await pg
-        .selectFrom('TeamNotificationSettings')
-        .selectAll()
-        // convert to text[] as kysely would otherwise not parse the array
-        .select(sql<TeamNotificationSettings['events']>`events::text[]`.as('events'))
-        .where((eb) => matchesAnyKey(eb, keys, {providerId: 'int4', teamId: 'varchar'}))
-        .execute()
-
-      return keys.map((key) =>
-        res.filter(({providerId, teamId}) => providerId === key.providerId && teamId === key.teamId)
-      )
-    },
-    {
-      ...parent.dataLoaderOptions,
-      cacheKeyFn: ({providerId, teamId}) => `${providerId}-${teamId}`
     }
   )
 }

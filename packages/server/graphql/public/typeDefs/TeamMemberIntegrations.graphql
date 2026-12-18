@@ -39,6 +39,10 @@ type TeamMemberIntegrations {
   The channels the Mattermost plugin linked to the team
   """
   mattermost: MattermostIntegration!
+    @deprecated(
+      reason: "Read MattermostIntegrationService.linkedChannelIds. Kept so Mattermost tabs that loaded the plugin before it moved there keep working."
+      deletionDate: "2027-02-01"
+    )
 
   """
   All things associated with an Azure DevOps integration for a team member

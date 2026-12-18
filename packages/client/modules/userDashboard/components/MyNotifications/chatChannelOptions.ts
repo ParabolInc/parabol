@@ -42,7 +42,7 @@ type ChannelPlace = Pick<NotificationChannel, 'service' | 'connectionId' | 'chan
 export const getChatChannelKey = ({service, connectionId, channelId}: ChannelPlace) =>
   `${service}:${connectionId}:${channelId ?? ''}`
 
-/** A webhook only posts to the channel it was made for, so it has none to list or choose */
+/** A webhook only posts to the channel it was made for, so it has none to list or choose. Nor has a channel the Mattermost plugin linked */
 export const isWebhookService = (service: string) =>
   !!getNotifierClientIntegration(service)?.capabilities.notify.webhook
 
@@ -50,7 +50,7 @@ export const getConnectionOptions = (
   connection: ChatConnection,
   listedChannels: readonly ChatChannel[]
 ) => {
-  const {service, connectionId, name, directChannelId} = connection
+  const {service, connectionId, name, accountId, directChannelId} = connection
   const toOption = (channelId: string | null, channelName: string | null, label: string) => ({
     key: getChatChannelKey({service, connectionId, channelId}),
     service,
@@ -59,7 +59,8 @@ export const getConnectionOptions = (
     channelName,
     label
   })
-  if (isWebhookService(service)) return [toOption(null, null, name)]
+  // a webhook has no account, and a channel the plugin linked is its own account
+  if (isWebhookService(service)) return [toOption(accountId ?? null, null, name)]
   const directMessage = directChannelId ? [toOption(directChannelId, null, 'Direct message')] : []
   return [
     ...directMessage,

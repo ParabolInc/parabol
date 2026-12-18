@@ -4,6 +4,7 @@ import React, {useEffect, useMemo} from 'react'
 import {useDispatch, useSelector} from 'react-redux'
 import {useLazyLoadQuery} from 'react-relay'
 import {useCurrentChannel} from '../../hooks/useCurrentChannel'
+import isTeamLinkedToChannel from '../../isTeamLinkedToChannel'
 import {closeConfigureNotificationsModal} from '../../reducers'
 import {
   configureNotificationsModalTeam,
@@ -13,6 +14,7 @@ import Modal from '../Modal'
 import NoLinkedTeamsModal from '../NoLinkedTeamsModal'
 import Select from '../Select'
 import NotificationSettings from './NotificationSettings'
+import OwnLinkPrompt from './OwnLinkPrompt'
 
 const ConfigureNotificationsModal = () => {
   const isVisible = useSelector(isConfigureNotificationsModalVisible)
@@ -20,20 +22,23 @@ const ConfigureNotificationsModal = () => {
   const channel = useCurrentChannel()
   const data = useLazyLoadQuery<ConfigureNotificationsModalQuery>(
     graphql`
-      query ConfigureNotificationsModalQuery($channel: ID!) {
+      query ConfigureNotificationsModalQuery {
         viewer {
           teams {
             id
             name
+            ...isTeamLinkedToChannel_team
             viewerTeamMember {
               id
-              integrations {
-                mattermost {
-                  linkedChannels
-                  teamNotificationSettings(channel: $channel) {
+              services {
+                __typename
+                id
+                ... on MattermostIntegrationService {
+                  notificationChannel {
                     id
-                    ...NotificationSettings_teamSettings
+                    channelId
                   }
+                  ...NotificationSettings_service
                 }
               }
             }
@@ -41,23 +46,21 @@ const ConfigureNotificationsModal = () => {
         }
       }
     `,
-    {
-      channel: channel?.id ?? ''
-    }
+    {}
   )
 
   const linkedTeams = useMemo(() => {
     const {viewer} = data
-    return viewer.teams.filter(
-      (team) =>
-        channel &&
-        team.viewerTeamMember?.integrations.mattermost.linkedChannels.includes(channel.id)
-    )
+    return viewer.teams.filter((team) => channel && isTeamLinkedToChannel(team, channel.id))
   }, [data, channel])
 
   const [selectedTeam, setSelectedTeam] = React.useState<(typeof data.viewer.teams)[number]>()
-  const teamSettings =
-    selectedTeam?.viewerTeamMember?.integrations.mattermost.teamNotificationSettings
+  const currentTeam = data.viewer.teams.find(({id}) => id === selectedTeam?.id)
+  const [mattermostService] =
+    currentTeam?.viewerTeamMember?.services.flatMap((service) =>
+      service.__typename === 'MattermostIntegrationService' ? [service] : []
+    ) ?? []
+  const isViewerLink = !!channel && mattermostService?.notificationChannel?.channelId === channel.id
 
   useEffect(() => {
     if (!selectedTeam && linkedTeams && linkedTeams.length > 0) {
@@ -102,7 +105,13 @@ const ConfigureNotificationsModal = () => {
         options={linkedTeams}
         onChange={setSelectedTeam}
       />
-      {teamSettings && <NotificationSettings settings={teamSettings} />}
+      {currentTeam &&
+        mattermostService &&
+        (isViewerLink ? (
+          <NotificationSettings serviceRef={mattermostService} teamId={currentTeam.id} />
+        ) : (
+          <OwnLinkPrompt teamId={currentTeam.id} teamName={currentTeam.name} />
+        ))}
     </Modal>
   )
 }

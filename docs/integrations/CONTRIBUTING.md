@@ -169,7 +169,7 @@ On the server, extend [`NotifierIntegrationDefinition`](../../packages/server/in
 | Function | What it does | Example |
 | --- | --- | --- |
 | `loadNotifiers` | Returns one notifier per place the tool posts an event for a team. Get the places from `loadNotifyTargets`, which finds each member's channel, checks they want the event there and posts to each place once | `slack/SlackServerIntegration.ts` |
-| `getConnectionName` | Names a connection in the settings: a workspace, or the host a webhook posts to | `mattermost/MattermostServerIntegration.ts` |
+| `getConnectionName` | Names a connection in the settings: a workspace, the host a webhook posts to, or the channel a plugin linked | `mattermost/MattermostServerIntegration.ts` |
 | `getDirectChannelId` | The channel that reaches a login's owner alone. Leave it out for a tool that can only post to a channel. With it, a timer running out is sent to the member directly, and `sendNotificationToUser` is required | `slack/SlackServerIntegration.ts` |
 | `getFirstChannelId` | The channel a team starts posting to when someone connects from it, given the one they picked while signing in. Leave it out for a webhook | `slack/SlackServerIntegration.ts` |
 
@@ -177,6 +177,8 @@ The two auth strategies differ only in how a connection is made:
 
 - **OAuth2** (Slack). Add an OAuth2 manager as for any other service. A login is whatever the tool hands a token out for, so return that from `authorize` as `providerUserId`: Slack gives one bot token per workspace, so its login is the workspace. Return the channel the person picked during consent as `pickedChannelId`. The client definition's `connect` opens the popup, and its `notify.fetchChannels` lists the channels a connection can post to.
 - **Webhook** (Mattermost, Microsoft Teams). There is no sign-in, so the client definition's `connect` returns `false` and its `notify.webhook` says where to find the URL. The settings page saves the URL as a team's provider with `addIntegrationProvider`, then turns it on with `addIntegration`.
+
+Mattermost has a second kind of login: a channel the Parabol plugin on a Mattermost server linked to a team. The plugin calls `linkMattermostChannel`, which saves a login for that one channel (the channel's id as `providerUserId`, the token the plugin gave for it as `accessToken`) under the server's `sharedSecret` provider, and makes it the linker's Mattermost channel for the team. Like a webhook it posts to one channel only, so it keeps posting after its owner leaves the team, and `unlinkMattermostChannel` stops it for everyone on the team. The plugin reads the team's links from `MattermostIntegrationService.linkedChannelIds`, and its settings change the viewer's own events with `setNotificationWay`, which [`permissions.ts`](../../packages/server/graphql/public/permissions.ts) lets the plugin call for its own way and a team.
 
 On the client, add the definition to [`registry.ts`](../../packages/client/integrations/platform/registry.ts) after the existing chat tools.
 
@@ -189,8 +191,6 @@ Each chat tool is also a way to be notified, and that list is spelled out per se
 - on the Notifications page: `notificationWays.ts` and `NotificationWayIcon.tsx`
 
 The conformance suites check most of these for every definition that has a `notify` capability.
-
-One part is not generic yet. The Mattermost plugin links channels to a team with `linkMattermostChannel`, `unlinkMattermostChannel` and `setTeamNotificationSetting`, and keeps them in `TeamNotificationSettings`: a team can have several, and they belong to nobody.
 
 ## Testing
 

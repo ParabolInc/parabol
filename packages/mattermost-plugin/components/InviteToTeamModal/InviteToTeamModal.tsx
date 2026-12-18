@@ -5,6 +5,7 @@ import {useDispatch} from 'react-redux'
 import {useLazyLoadQuery} from 'react-relay'
 import {useCurrentChannel} from '../../hooks/useCurrentChannel'
 import {useInviteToTeam} from '../../hooks/useInviteToTeam'
+import isTeamLinkedToChannel from '../../isTeamLinkedToChannel'
 import {closeInviteToTeamModal} from '../../reducers'
 import LoadingSpinner from '../LoadingSpinner'
 import Modal from '../Modal'
@@ -20,14 +21,7 @@ const InviteToTeamModal = () => {
             ...useInviteToTeam_team
             id
             name
-            viewerTeamMember {
-              id
-              integrations {
-                mattermost {
-                  linkedChannels
-                }
-              }
-            }
+            ...isTeamLinkedToChannel_team
           }
         }
       }
@@ -37,11 +31,7 @@ const InviteToTeamModal = () => {
 
   const linkedTeams = useMemo(() => {
     const {viewer} = data
-    return viewer.teams.filter(
-      (team) =>
-        channel &&
-        team.viewerTeamMember?.integrations.mattermost.linkedChannels.includes(channel.id)
-    )
+    return viewer.teams.filter((team) => channel && isTeamLinkedToChannel(team, channel.id))
   }, [data, channel])
 
   const [selectedTeam, setSelectedTeam] = useState<NonNullable<typeof linkedTeams>[number]>()

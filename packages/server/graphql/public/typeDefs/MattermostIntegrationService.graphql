@@ -1,5 +1,5 @@
 """
-Mattermost webhooks, for one of the viewer's teams
+Mattermost webhooks and the channels the Parabol plugin linked, for one of the viewer's teams
 """
 type MattermostIntegrationService implements IntegrationService & NotifierIntegrationService {
   id: ID!
@@ -48,4 +48,8 @@ type MattermostIntegrationService implements IntegrationService & NotifierIntegr
   The events the viewer gets from this team through this service
   """
   notificationEvents: [NotificationEventEnum!]!
+  """
+  The channels the Parabol plugin linked to the team, whoever on the team linked them
+  """
+  linkedChannelIds: [ID!]!
 }

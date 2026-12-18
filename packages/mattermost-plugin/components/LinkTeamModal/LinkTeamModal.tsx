@@ -3,10 +3,11 @@ import type {LinkTeamModalQuery} from 'parabol-client/__generated__/LinkTeamModa
 import React, {useEffect, useMemo} from 'react'
 import {useDispatch, useSelector} from 'react-redux'
 import {useLazyLoadQuery} from 'react-relay'
+import getLinkTeamErrorMessage from '../../getLinkTeamErrorMessage'
 import {useConfig} from '../../hooks/useConfig'
 import {useCurrentChannel} from '../../hooks/useCurrentChannel'
 import {useLinkTeam} from '../../hooks/useLinkTeam'
-import PluginRequestError from '../../PluginRequestError'
+import isTeamLinkedToChannel from '../../isTeamLinkedToChannel'
 import {closeLinkTeamModal} from '../../reducers'
 import {isLinkTeamModalVisible} from '../../selectors'
 import Modal from '../Modal'
@@ -23,14 +24,7 @@ const LinkTeamModal = () => {
           teams {
             id
             name
-            viewerTeamMember {
-              id
-              integrations {
-                mattermost {
-                  linkedChannels
-                }
-              }
-            }
+            ...isTeamLinkedToChannel_team
           }
         }
       }
@@ -39,11 +33,7 @@ const LinkTeamModal = () => {
   )
   const unlinkedTeams = useMemo(() => {
     const {viewer} = data
-    return viewer.teams.filter(
-      (team) =>
-        channel &&
-        !team.viewerTeamMember?.integrations.mattermost.linkedChannels.includes(channel.id)
-    )
+    return viewer.teams.filter((team) => channel && !isTeamLinkedToChannel(team, channel.id))
   }, [data, channel])
   const [linkTeam, isLoading] = useLinkTeam()
   const [error, setError] = React.useState<string>()
@@ -72,13 +62,7 @@ const LinkTeamModal = () => {
       handleClose()
     } catch (error) {
       console.error('Link team failed', error)
-      setError(
-        error instanceof PluginRequestError && error.code === 'no_post_permission'
-          ? 'You can’t post in this channel, so you can’t link a team to it.'
-          : error instanceof PluginRequestError && error.code === 'not_connected'
-            ? 'Connect to Parabol from the Parabol panel, then try again.'
-            : 'Failed to link team'
-      )
+      setError(getLinkTeamErrorMessage(error))
     }
   }
 

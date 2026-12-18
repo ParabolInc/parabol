@@ -1,5 +1,5 @@
 """
-A chat tool a user connected: a Slack workspace, or a Mattermost or Microsoft Teams webhook
+A chat tool a user connected: a Slack workspace, a Mattermost or Microsoft Teams webhook, or a channel the Mattermost plugin linked
 """
 type ChatConnection {
   """
@@ -13,7 +13,7 @@ type ChatConnection {
   connectionId: ID!
 
   """
-  The Slack workspace's name, or the host the webhook posts to
+  The Slack workspace's name, the host the webhook posts to, or the name of the channel the Mattermost plugin linked
   """
   name: String!
 
@@ -23,7 +23,7 @@ type ChatConnection {
   accountName: String
 
   """
-  What the chat tool calls the account the connection signs in to, such as a Slack workspace's id. Null for a webhook
+  What the chat tool calls the account the connection signs in to, such as a Slack workspace's id, or the id of the channel the Mattermost plugin linked. Null for a webhook
   """
   accountId: ID
 
@@ -33,12 +33,12 @@ type ChatConnection {
   directChannelId: ID
 
   """
-  Parabol's token for the connection, which lists its channels. Null for a webhook
+  Parabol's token for the connection, which lists its channels. Null for a webhook, or a channel the Mattermost plugin linked
   """
   accessToken: ID
 
   """
-  The webhook's provider, which holds its URL and the team it posts for. Null for Slack
+  The webhook's provider, which holds its URL and the team it posts for. Null for anything but a webhook
   """
   provider: IntegrationProviderWebhook
 }

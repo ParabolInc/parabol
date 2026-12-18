@@ -4,20 +4,25 @@ import {useCallback} from 'react'
 import {useMutation} from 'react-relay'
 import {useCurrentChannel} from './useCurrentChannel'
 
-graphql`
-  fragment useUnlinkTeam_success on UnlinkMattermostChannelPayload {
-    teamId
-    linkedChannels
-  }
-`
-
 export const useUnlinkTeam = () => {
   const currentChannel = useCurrentChannel()
 
   const [mutation, isLoading] = useMutation<useUnlinkTeamMutation>(graphql`
     mutation useUnlinkTeamMutation($teamId: ID!, $channelId: ID!) {
       unlinkMattermostChannel(teamId: $teamId, channelId: $channelId) {
-        ...useUnlinkTeam_success @alias
+        teamMember {
+          id
+          services {
+            id
+            ... on MattermostIntegrationService {
+              linkedChannelIds
+              notificationChannel {
+                id
+                channelId
+              }
+            }
+          }
+        }
       }
     }
   `)
@@ -35,19 +40,6 @@ export const useUnlinkTeam = () => {
           variables: {
             teamId,
             channelId: currentChannel.id
-          },
-          updater: (store) => {
-            const payload = store.getRootField('unlinkMattermostChannel')
-            if (!payload) return
-            const teamId = payload.getValue('teamId') as string
-            const linkedChannels = payload.getValue('linkedChannels')
-            const team = store.get(teamId)
-            if (!team || !linkedChannels) return
-            team
-              .getLinkedRecord('viewerTeamMember')
-              ?.getLinkedRecord('integrations')
-              ?.getLinkedRecord('mattermost')
-              ?.setValue(linkedChannels, 'linkedChannels')
           },
           onCompleted: (data) => {
             resolve(data)

@@ -24,7 +24,6 @@ type TeamSubscriptionPayload {
   RemoveTeamMemberPayload: RemoveTeamMemberPayload
   RenameMeetingPayload: RenameMeetingPayload
   SelectTemplatePayload: SelectTemplatePayload
-  SetTeamNotificationSettingPayload: SetTeamNotificationSettingPayload
   StartCheckInPayload: StartCheckInPayload
   StartRetrospectivePayload: StartRetrospectivePayload
   StartTeamHealthPayload: StartTeamHealthPayload

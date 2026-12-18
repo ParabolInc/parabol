@@ -4,6 +4,7 @@ import formatWeekday from 'parabol-client/utils/date/formatWeekday'
 import makeAppURL from 'parabol-client/utils/makeAppURL'
 import findStageById from 'parabol-client/utils/meetings/findStageById'
 import {phaseLabelLookup} from 'parabol-client/utils/meetings/lookups'
+import {isNotNull} from 'parabol-client/utils/predicates'
 import appOrigin from '../../appOrigin'
 import getSummaryText from '../../graphql/mutations/helpers/notifications/getSummaryText'
 import {getTeamHealthQuestionCount} from '../../graphql/mutations/helpers/notifications/getTeamHealthQuestionCount'
@@ -16,8 +17,7 @@ import type {AnyMeeting, MeetingTypeEnum} from '../../postgres/types/Meeting'
 import {toEpochSeconds} from '../../utils/epochTime'
 import MattermostServerManager from '../../utils/MattermostServerManager'
 import {logWebhookError} from '../../utils/postWebhook'
-import type {NotifyCtx} from '../platform/ServerIntegrationDefinition'
-import loadMattermostPluginProvider from './loadMattermostPluginProvider'
+import type {NotifyCtx, NotifyTarget} from '../platform/ServerIntegrationDefinition'
 import {
   type Field,
   makeFieldsAttachment,
@@ -28,28 +28,24 @@ import {
 export const isMattermostWebhookDisabled =
   process.env.MATTERMOST_WEBHOOK_INTEGRATION_DISABLED === 'true'
 
+/** Where a post goes: a webhook's URL, or the plugin's endpoint for the channel it linked, with what that endpoint checks */
+type MattermostDestination = {
+  teamId: string
+  notifyUrl: string
+  sharedSecret: string | null
+  bearerToken: string | null
+}
+
 const notifyMattermost = async (
   event: ChatNotificationEvent,
-  channel: {
-    webhookUrl: string | null
-    serverBaseUrl: string | null
-    sharedSecret: string | null
-    webhookToken: string | null
-    channelId: string | null
-  },
+  destination: MattermostDestination,
   user: User,
   teamId: string,
   textOrAttachmentsArray: string | unknown[],
   notificationText?: string
 ) => {
-  const {webhookUrl, serverBaseUrl, sharedSecret, webhookToken, channelId} = channel
-  const notifyUrl = serverBaseUrl
-    ? `${serverBaseUrl.replace(/\/+$/, '')}/plugins/co.parabol.action/notify/${encodeURIComponent(channelId ?? '')}`
-    : webhookUrl
-  if (!notifyUrl) {
-    return 'success'
-  }
-  const manager = new MattermostServerManager(notifyUrl, {sharedSecret, bearerToken: webhookToken})
+  const {notifyUrl, sharedSecret, bearerToken} = destination
+  const manager = new MattermostServerManager(notifyUrl, {sharedSecret, bearerToken})
   const result = await manager.postMessage(textOrAttachmentsArray, notificationText)
   if (result instanceof Error) {
     logWebhookError(result, notifyUrl, {userId: user.id, tags: {teamId, event}})
@@ -115,16 +111,6 @@ const makeEndMeetingButtons = (meeting: AnyMeeting) => {
     default:
       throw new GraphQLError('Invalid meeting type', {extensions: {code: 'INTERNAL_SERVER_ERROR'}})
   }
-}
-
-type MattermostNotificationAuth = {
-  userId: string
-  teamId: string
-  webhookUrl: string | null
-  serverBaseUrl: string | null
-  sharedSecret: string | null
-  webhookToken: string | null
-  channelId: string | null
 }
 
 const makeTeamPromptStartMeetingNotification = (
@@ -253,7 +239,7 @@ const makeStartMeetingNotificationLookup: Record<
   teamHealth: makeTeamHealthStartMeetingNotification
 }
 
-const MattermostNotificationHelper: NotificationIntegrationHelper<MattermostNotificationAuth> = (
+const MattermostNotificationHelper: NotificationIntegrationHelper<MattermostDestination> = (
   notificationChannel
 ) => ({
   async startMeeting(meeting, team, user) {
@@ -484,56 +470,32 @@ const MattermostNotificationHelper: NotificationIntegrationHelper<MattermostNoti
   }
 })
 
-const loadPluginNotifiers = async ({dataLoader, teamId, userId, event}: NotifyCtx) => {
-  const mattermostProvider = await loadMattermostPluginProvider(dataLoader, teamId)
-  if (!mattermostProvider) return []
-  const {id: providerId, scope, serverBaseUrl, sharedSecret} = mattermostProvider
-  const settings = await dataLoader
-    .get('teamNotificationSettingsByProviderIdAndTeamId')
-    .load({providerId, teamId})
-  return settings
-    .filter(
-      (setting) =>
-        setting.channelId &&
-        setting.events.includes(event) &&
-        (sharedSecret || setting.webhookToken) &&
-        (scope === 'global' || setting.serverBaseUrl === serverBaseUrl)
-    )
-    .map(({channelId, webhookToken}) =>
-      MattermostNotificationHelper({
-        userId,
-        teamId,
-        serverBaseUrl,
-        sharedSecret,
-        webhookToken,
-        webhookUrl: null,
-        channelId
-      })
-    )
+/** A webhook posts to its own URL. A channel the plugin linked goes through the plugin, which checks the request was signed
+ * with its server's shared secret or carries the token it gave for that channel */
+const toDestination = (
+  {auth, provider, channelId}: NotifyTarget,
+  teamId: string
+): MattermostDestination | null => {
+  if (provider.authStrategy === 'webhook') {
+    if (isMattermostWebhookDisabled) return null
+    return {teamId, notifyUrl: provider.webhookUrl, sharedSecret: null, bearerToken: null}
+  }
+  if (provider.authStrategy !== 'sharedSecret' || !channelId) return null
+  const {serverBaseUrl, sharedSecret} = provider
+  if (!sharedSecret && !auth.accessToken) return null
+  return {
+    teamId,
+    notifyUrl: `${serverBaseUrl.replace(/\/+$/, '')}/plugins/co.parabol.action/notify/${encodeURIComponent(channelId)}`,
+    sharedSecret,
+    bearerToken: auth.accessToken
+  }
 }
 
-const loadWebhookNotifiers = async (ctx: NotifyCtx) => {
-  if (isMattermostWebhookDisabled) return []
-  const {teamId, userId} = ctx
-  const targets = await loadNotifyTargets(ctx, 'mattermost')
-  return targets.map(({provider}) =>
-    MattermostNotificationHelper({
-      webhookUrl: provider.webhookUrl,
-      serverBaseUrl: null,
-      sharedSecret: null,
-      webhookToken: null,
-      teamId,
-      userId,
-      channelId: null
-    })
-  )
-}
-
-/** The channels the Mattermost plugin linked to the team, then each webhook a member turned on for it */
+/** Each webhook and each channel the plugin linked that a member of the team wants the event in */
 export const loadMattermostNotifiers = async (ctx: NotifyCtx) => {
-  const [pluginNotifiers, webhookNotifiers] = await Promise.all([
-    loadPluginNotifiers(ctx),
-    loadWebhookNotifiers(ctx)
-  ])
-  return [...pluginNotifiers, ...webhookNotifiers]
+  const targets = await loadNotifyTargets(ctx, 'mattermost')
+  return targets
+    .map((target) => toDestination(target, ctx.teamId))
+    .filter(isNotNull)
+    .map(MattermostNotificationHelper)
 }

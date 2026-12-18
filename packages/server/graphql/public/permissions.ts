@@ -12,6 +12,7 @@ import {hasTokenAudience} from './rules/hasTokenAudience'
 import {hasUnrestrictedGrant} from './rules/hasUnrestrictedGrant'
 import isAuthenticated from './rules/isAuthenticated'
 import isEnvVarTrue from './rules/isEnvVarTrue'
+import {isEqual} from './rules/isEqual'
 import {isMeetingFacilitator} from './rules/isMeetingFacilitator'
 import {isMeetingMember} from './rules/isMeetingMember'
 import {isNotFormerTeamMember} from './rules/isNotFormerTeamMember'
@@ -29,6 +30,7 @@ import {isSupportMessageVisible} from './rules/isSupportMessageVisible'
 import {isSupportNoteUploader} from './rules/isSupportNoteUploader'
 import {isSupportThreadMember} from './rules/isSupportThreadMember'
 import {isTaskVisibleToViewer} from './rules/isTaskVisibleToViewer'
+import {isTeamMattermostPlugin} from './rules/isTeamMattermostPlugin'
 import {isTeamMember} from './rules/isTeamMember'
 import {isTeamMemberOfMeeting} from './rules/isTeamMemberOfMeeting'
 import {isTeamMemberOrOrgLeader} from './rules/isTeamMemberOrOrgLeader'
@@ -324,7 +326,10 @@ const permissionMap: PermissionMap<Resolvers> = {
     ),
     joinMeeting: isTeamMemberOfMeeting<'Mutation.joinMeeting'>('args.meetingId'),
     joinTeam: isViewerOnOrg<'Mutation.joinTeam'>('args.teamId', 'teams'),
-    linkMattermostChannel: isTeamMember<'Mutation.linkMattermostChannel'>('args.teamId'),
+    linkMattermostChannel: and(
+      isTeamMember<'Mutation.linkMattermostChannel'>('args.teamId'),
+      isTeamMattermostPlugin<'Mutation.linkMattermostChannel'>('args.teamId')
+    ),
     loginWithGoogle: and(
       not(isEnvVarTrue('AUTH_GOOGLE_DISABLED')),
       rateLimit({perMinute: 50, perHour: 500})
@@ -514,8 +519,15 @@ const permissionMap: PermissionMap<Resolvers> = {
         isNotificationOwner<'Mutation.setNotificationStatus'>('args.notificationId')
       )
     ),
+    // the Mattermost plugin's own settings change what the viewer's Mattermost posts for one team
     setNotificationWay: and(
-      hasTokenAudience(['action']),
+      or(
+        hasTokenAudience(['action']),
+        and(
+          isEqual<'Mutation.setNotificationWay'>('args.way', 'mattermost'),
+          isTeamMattermostPlugin<'Mutation.setNotificationWay'>('args.teamId')
+        )
+      ),
       or(
         isNull<'Mutation.setNotificationWay'>('args.teamId'),
         isTeamMember<'Mutation.setNotificationWay'>('args.teamId')
