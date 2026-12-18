@@ -1,3 +1,4 @@
+import '../../../tiptap/extensions/__tests__/installHappyDom'
 import dayjs from 'dayjs'
 import {renderToStaticMarkup} from 'react-dom/server'
 import MeetingEndingSoonPill from '../MeetingEndingSoonPill'
@@ -16,7 +17,11 @@ afterEach(() => {
 const render = (days: number) =>
   renderToStaticMarkup(<MeetingEndingSoonPill autoEndsAt={endsInDays(days)} />)
 const classesOf = (markup: string) => markup.match(/class="([^"]*)"/)?.[1]?.split(' ') ?? []
-const textOf = (markup: string) => markup.replace(/<svg.*?<\/svg>/g, '').replace(/<[^>]+>/g, '')
+const textOf = (markup: string) => {
+  const host = document.createElement('div')
+  host.innerHTML = markup
+  return host.textContent ?? ''
+}
 
 test('reads the date with a clock beside it, so the warning is words and a shape, not a color', () => {
   const markup = render(30)
