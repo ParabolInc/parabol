@@ -758,10 +758,12 @@ const teamHealthResponseScenario: Scenario = async (viewer) => {
   }
 }
 
+// the deadline is ahead, not behind: these tests only need the mark to be present, and a date already
+// passed would let a sweep running in a parallel suite end the meeting out from under them
 const startedIdleMeeting = async (scenario: Scenario) => {
   const viewer = await signUp()
   const {meetingId, act} = await scenario(viewer)
-  await seedIdleClock(meetingId, {lastActivityAt: daysAgo(70), autoEndsAt: daysAgo(10)})
+  await seedIdleClock(meetingId, {lastActivityAt: daysAgo(70), autoEndsAt: daysFromNow(20)})
   return {viewer, meetingId, act}
 }
 
@@ -976,7 +978,7 @@ test('joining a marked meeting tells the team nothing, because the mark stands',
 test('a mutation that is refused leaves the clock alone', async () => {
   const viewer = await signUp()
   const {meetingId} = await startRetro(viewer)
-  await seedIdleClock(meetingId, {lastActivityAt: daysAgo(70), autoEndsAt: daysAgo(10)})
+  await seedIdleClock(meetingId, {lastActivityAt: daysAgo(70), autoEndsAt: daysFromNow(20)})
   const res = await createReflection(viewer, meetingId, 'notThisMeetingsPrompt')
   expect(res.errors).toBeDefined()
   expect(await idleDays(meetingId)).toBe(70)
@@ -986,7 +988,7 @@ test('a mutation that is refused leaves the clock alone', async () => {
 test('touching a meeting resets only that meeting', async () => {
   const viewer = await signUp()
   const [touchedMeeting, bystander] = [await startRetro(viewer), await startRetro(viewer)]
-  const clock = {lastActivityAt: daysAgo(70), autoEndsAt: daysAgo(10)}
+  const clock = {lastActivityAt: daysAgo(70), autoEndsAt: daysFromNow(20)}
   await seedIdleClock(touchedMeeting.meetingId, clock)
   await seedIdleClock(bystander.meetingId, clock)
   await touchMeetingActivity(touchedMeeting.meetingId)
