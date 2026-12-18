@@ -1000,7 +1000,7 @@ test('touching a meeting resets only that meeting', async () => {
 test('touching an ended meeting changes nothing', async () => {
   const viewer = await signUp()
   const {meetingId} = await startRetro(viewer)
-  await seedIdleClock(meetingId, {lastActivityAt: daysAgo(70), autoEndsAt: daysAgo(10)})
+  await seedIdleClock(meetingId, {lastActivityAt: daysAgo(70), autoEndsAt: daysFromNow(20)})
   await getKysely()
     .updateTable('NewMeeting')
     .set({endedAt: new Date()})
@@ -1029,7 +1029,7 @@ test('a touch that writes nothing leaves the cached meetings alone', async () =>
 test('a touch on a meeting that has ended leaves the cached meetings alone', async () => {
   const viewer = await signUp()
   const {meetingId} = await startRetro(viewer)
-  await seedIdleClock(meetingId, {lastActivityAt: daysAgo(70), autoEndsAt: daysAgo(10)})
+  await seedIdleClock(meetingId, {lastActivityAt: daysAgo(70), autoEndsAt: daysFromNow(20)})
   await getKysely()
     .updateTable('NewMeeting')
     .set({endedAt: new Date()})
@@ -1070,7 +1070,7 @@ test('touching a meeting that does not exist resolves without error', async () =
 test('touching a meeting twice leaves it fresh and unmarked', async () => {
   const viewer = await signUp()
   const {meetingId} = await startRetro(viewer)
-  await seedIdleClock(meetingId, {lastActivityAt: daysAgo(70), autoEndsAt: daysAgo(10)})
+  await seedIdleClock(meetingId, {lastActivityAt: daysAgo(70), autoEndsAt: daysFromNow(20)})
   await touchMeetingActivity(meetingId)
   await touchMeetingActivity(meetingId)
   expect(await idleDays(meetingId)).toBe(0)
