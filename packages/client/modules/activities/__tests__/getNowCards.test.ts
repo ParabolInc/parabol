@@ -2,7 +2,6 @@ import getNowCards, {type NowCard} from '../getNowCards'
 import {nowMeeting, nowSeries, nowTeam, viewerId} from './nowCardFixtures'
 
 const keysOf = (cards: NowCard[]) => cards.map((card) => card.key)
-const isNeverIdle = () => false
 
 test('orders series groups, then scheduled series, then series meetings, then other meetings, newest first', () => {
   const seriesMeeting = nowMeeting('seriesMeeting', 'teamA', '2026-02-01', null)
@@ -28,7 +27,7 @@ test('orders series groups, then scheduled series, then series meetings, then ot
     ),
     nowTeam([], [nowSeries('groupedB', 'teamB', '2026-01-02', {groupId: 'g1'})])
   ]
-  const cards = getNowCards({teams, viewerId, teamFilterIds: null, isIdle: isNeverIdle})
+  const cards = getNowCards({teams, viewerId, teamFilterIds: null})
   expect(keysOf(cards)).toEqual([
     'group-g1',
     'series-scheduledNew',
@@ -53,9 +52,7 @@ test('drops a cancelled series but keeps its open meeting as a meeting card', ()
       ]
     )
   ]
-  expect(keysOf(getNowCards({teams, viewerId, teamFilterIds: null, isIdle: isNeverIdle}))).toEqual([
-    'lastMeeting'
-  ])
+  expect(keysOf(getNowCards({teams, viewerId, teamFilterIds: null}))).toEqual(['lastMeeting'])
 })
 
 test('gives a series group card only to its owner', () => {
@@ -76,7 +73,7 @@ test('gives a series group card only to its owner', () => {
       [nowSeries('groupedB', 'teamB', '2026-01-02', {groupId: 'g1', ownerUserId: 'someoneElse'})]
     )
   ]
-  expect(keysOf(getNowCards({teams, viewerId, teamFilterIds: null, isIdle: isNeverIdle}))).toEqual([
+  expect(keysOf(getNowCards({teams, viewerId, teamFilterIds: null}))).toEqual([
     'series-groupedB',
     'groupMeeting'
   ])
@@ -97,7 +94,7 @@ test('adds the sibling series the owner is not on to the group, once each', () =
     ),
     nowTeam([], [groupedB])
   ]
-  const cards = getNowCards({teams, viewerId, teamFilterIds: null, isIdle: isNeverIdle})
+  const cards = getNowCards({teams, viewerId, teamFilterIds: null})
   expect(cards).toHaveLength(1)
   const [groupCard] = cards
   if (groupCard?.kind !== 'seriesGroup') throw new Error('expected a series group card')
@@ -121,7 +118,7 @@ test('leaves a cancelled sibling series out of the group', () => {
       ]
     )
   ]
-  const cards = getNowCards({teams, viewerId, teamFilterIds: null, isIdle: isNeverIdle})
+  const cards = getNowCards({teams, viewerId, teamFilterIds: null})
   expect(cards).toHaveLength(1)
   const [groupCard] = cards
   if (groupCard?.kind !== 'seriesGroup') throw new Error('expected a series group card')
@@ -153,14 +150,17 @@ test('narrows every card to the team filter, and a group left with one series be
       ]
     )
   ]
-  expect(
-    keysOf(getNowCards({teams, viewerId, teamFilterIds: ['teamB'], isIdle: isNeverIdle}))
-  ).toEqual(['series-groupedB2', 'groupMeetingB', 'series-scheduledB', 'oneOffB'])
+  expect(keysOf(getNowCards({teams, viewerId, teamFilterIds: ['teamB']}))).toEqual([
+    'series-groupedB2',
+    'groupMeetingB',
+    'series-scheduledB',
+    'oneOffB'
+  ])
 })
 
 test('keeps a series as a normal card when the viewer sees only one series of its group', () => {
   const teams = [nowTeam([], [nowSeries('loneGrouped', 'teamA', '2026-01-01', {groupId: 'g1'})])]
-  expect(keysOf(getNowCards({teams, viewerId, teamFilterIds: null, isIdle: isNeverIdle}))).toEqual([
+  expect(keysOf(getNowCards({teams, viewerId, teamFilterIds: null}))).toEqual([
     'series-loneGrouped'
   ])
 })
@@ -172,19 +172,13 @@ test("a team filter that matches none of the viewer's teams leaves no cards", ()
       [nowSeries('scheduledA', 'teamA', '2026-01-05')]
     )
   ]
-  expect(
-    getNowCards({teams, viewerId, teamFilterIds: ['teamTheViewerLeft'], isIdle: isNeverIdle})
-  ).toEqual([])
+  expect(getNowCards({teams, viewerId, teamFilterIds: ['teamTheViewerLeft']})).toEqual([])
 })
 
 test('no teams, no cards', () => {
-  expect(getNowCards({teams: [], viewerId, teamFilterIds: null, isIdle: isNeverIdle})).toEqual([])
+  expect(getNowCards({teams: [], viewerId, teamFilterIds: null})).toEqual([])
 })
 
-const makeIsIdle =
-  (...idleMeetingIds: string[]) =>
-  (candidate: {id: string}) =>
-    idleMeetingIds.includes(candidate.id)
 const groupedTeams = (groupMeeting: ReturnType<typeof nowMeeting>) => [
   nowTeam(
     [groupMeeting],
@@ -192,39 +186,19 @@ const groupedTeams = (groupMeeting: ReturnType<typeof nowMeeting>) => [
   ),
   nowTeam([], [nowSeries('groupedB', 'teamB', '2026-01-02', {groupId: 'g1'})])
 ]
+const endingGroupMeeting = {
+  ...nowMeeting('groupMeeting', 'teamA', '2026-02-05', null),
+  autoEndsAt: '2026-12-20T10:00:00.000Z'
+}
 
-test('leaves idle meetings out of Now and keeps the rest in order', () => {
-  const seriesMeeting = nowMeeting('seriesMeeting', 'teamA', '2026-02-01', null)
-  const teams = [
-    nowTeam(
-      [
-        seriesMeeting,
-        nowMeeting('oneOffOld', 'teamA', '2026-02-02'),
-        nowMeeting('oneOffNew', 'teamA', '2026-02-03')
-      ],
-      [
-        nowSeries('scheduled', 'teamA', '2026-01-05'),
-        nowSeries('withMeeting', 'teamA', '2026-01-01', {mostRecentMeeting: seriesMeeting})
-      ]
-    )
-  ]
-  const isIdle = makeIsIdle('seriesMeeting', 'oneOffNew')
-  expect(keysOf(getNowCards({teams, viewerId, teamFilterIds: null, isIdle}))).toEqual([
-    'series-scheduled',
-    'oneOffOld'
-  ])
+test('guard: keeps a series group card when a meeting in its group has an end date', () => {
+  const teams = groupedTeams(endingGroupMeeting)
+  expect(keysOf(getNowCards({teams, viewerId, teamFilterIds: null}))).toEqual(['group-g1'])
 })
 
-test('guard: keeps a series group card when a meeting in its group is idle', () => {
-  const teams = groupedTeams(nowMeeting('groupMeeting', 'teamA', '2026-02-05', null))
-  const isIdle = makeIsIdle('groupMeeting')
-  expect(keysOf(getNowCards({teams, viewerId, teamFilterIds: null, isIdle}))).toEqual(['group-g1'])
-})
-
-test('a group narrowed to one series by the team filter drops that series’ idle meeting', () => {
-  const teams = groupedTeams(nowMeeting('groupMeeting', 'teamA', '2026-02-05', null))
-  const isIdle = makeIsIdle('groupMeeting')
-  expect(keysOf(getNowCards({teams, viewerId, teamFilterIds: ['teamA'], isIdle}))).toEqual([])
+test('a group narrowed to one series by the team filter drops that series’ meeting with an end date', () => {
+  const teams = groupedTeams(endingGroupMeeting)
+  expect(keysOf(getNowCards({teams, viewerId, teamFilterIds: ['teamA']}))).toEqual([])
 })
 
 test('leaves a meeting with an end date to Ending soon and keeps the rest in order', () => {
@@ -249,9 +223,7 @@ test('leaves a meeting with an end date to Ending soon and keeps the rest in ord
       ]
     )
   ]
-  expect(keysOf(getNowCards({teams, viewerId, teamFilterIds: null, isIdle: isNeverIdle}))).toEqual([
-    'liveOneOff'
-  ])
+  expect(keysOf(getNowCards({teams, viewerId, teamFilterIds: null}))).toEqual(['liveOneOff'])
 })
 
 test('keeps a series’ last meeting that Parabol already ended, which is completed, not ending', () => {
@@ -263,7 +235,5 @@ test('keeps a series’ last meeting that Parabol already ended, which is comple
   const teams = [
     nowTeam([], [nowSeries('weekly', 'teamA', '2026-01-01', {mostRecentMeeting: autoEndedMeeting})])
   ]
-  expect(keysOf(getNowCards({teams, viewerId, teamFilterIds: null, isIdle: isNeverIdle}))).toEqual([
-    'autoEndedMeeting'
-  ])
+  expect(keysOf(getNowCards({teams, viewerId, teamFilterIds: null}))).toEqual(['autoEndedMeeting'])
 })

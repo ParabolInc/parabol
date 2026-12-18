@@ -4,7 +4,7 @@ import {
   meetingSummaryActionRoute,
   meetingSummaryIndexRoute,
   meetingSummaryRoute,
-  meetingsIdleRoute,
+  meetingsIdleRedirectRoute,
   meetingsRoute,
   newTeamIndexRoute,
   newTeamInOrgRoute,
@@ -149,7 +149,7 @@ export const routeTree = rootRoute.addChildren([
       reviewRequestToJoinOrgRoute,
       dashboardLayoutRoute.addChildren([
         meetingsRoute,
-        meetingsIdleRoute,
+        meetingsIdleRedirectRoute,
         notificationsRoute,
         notificationsHistoryRoute,
         meRoute.addChildren([

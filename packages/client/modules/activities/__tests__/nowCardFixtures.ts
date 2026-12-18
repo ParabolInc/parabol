@@ -1,5 +1,4 @@
 import type {NowTeam} from '../getNowCards'
-import {retroPhases} from './idleMeetingFixtures'
 
 type TeamMeeting = NowTeam['activeMeetings'][number]
 type TeamSeries = NowTeam['activeMeetingSeries'][number]
@@ -18,13 +17,8 @@ export const nowMeeting = (
   teamId,
   createdAt,
   name: id,
-  updatedAt: null,
-  scheduledEndTime: null,
   autoEndsAt: null,
   endedAt: null,
-  meetingType: 'retrospective',
-  facilitatorStageId: 'topic1',
-  phases: retroPhases(false),
   meetingSeries: seriesCancelledAt === undefined ? null : {cancelledAt: seriesCancelledAt},
   ' $fragmentSpreads': meetingRefs
 })
