@@ -1,4 +1,4 @@
-import type {IcebreakerCardKind} from '../../utils/icebreakerDeck'
+import type {IcebreakerCardKind} from './index'
 
 export interface GenericMeetingStage {
   id: string

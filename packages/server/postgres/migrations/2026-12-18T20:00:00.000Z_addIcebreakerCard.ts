@@ -1,42 +1,30 @@
-export type IcebreakerCardKind = 'question' | 'picture' | 'spectrum'
+import {type Kysely, sql} from 'kysely'
 
-export type SpectrumPicture =
-  | 'recharge'
-  | 'decisions'
-  | 'focus'
-  | 'battery'
-  | 'stuck'
-  | 'feedback'
-  | 'trip'
-  | 'learning'
-  | 'desk'
-  | 'weather'
-  | 'bestWork'
-  | 'noise'
-  | 'food'
-  | 'replies'
-  | 'surprises'
-  | 'beachOrMountains'
-  | 'weekend'
-  | 'pressure'
-
-export interface SpectrumEnd {
-  label: string
-  /** Says what the end means, so nobody has to guess whether "boiling" is about weather or temper */
-  description: string
+// Keep the initial deck in this migration. Future edits belong in new migrations.
+export async function up(db: Kysely<any>): Promise<void> {
+  await sql`
+    CREATE TYPE "IcebreakerCardKind" AS ENUM ('question', 'picture', 'spectrum');
+    CREATE TABLE "IcebreakerCard" (
+      id TEXT PRIMARY KEY,
+      kind "IcebreakerCardKind" NOT NULL,
+      text TEXT NOT NULL UNIQUE,
+      "legacyTexts" TEXT[] NOT NULL DEFAULT '{}',
+      spectrum JSONB,
+      CHECK ((kind = 'spectrum') = (spectrum IS NOT NULL))
+    );
+  `.execute(db)
+  await db.insertInto('IcebreakerCard').values(cards).execute()
 }
 
-export interface IcebreakerCard {
-  id: string
-  kind: IcebreakerCardKind
-  text: string
-  /** Earlier wordings that past meetings saved, so those meetings count as plays of this card */
-  legacyTexts?: readonly string[]
-  spectrum?: {picture: SpectrumPicture; ends: readonly [SpectrumEnd, SpectrumEnd]}
+export async function down(db: Kysely<any>): Promise<void> {
+  await sql`
+    DROP TABLE "IcebreakerCard";
+    DROP TYPE "IcebreakerCardKind";
+  `.execute(db)
 }
 
 /** Card ids are permanent: a team's history is stored by id, so never renumber or reuse one */
-export const ICEBREAKER_DECK: readonly IcebreakerCard[] = [
+const cards = [
   {id: 'q002', kind: 'question', text: 'What’s something you’re looking forward to, and why?'},
   {id: 'q003', kind: 'question', text: 'What’s something you’re worried about?'},
   {
@@ -928,11 +916,9 @@ export const ICEBREAKER_DECK: readonly IcebreakerCard[] = [
     kind: 'spectrum',
     text: 'Where do you recharge?',
     spectrum: {
-      picture: 'recharge',
-      ends: [
-        {label: 'Alone', description: 'A quiet room and time to yourself'},
-        {label: 'With people', description: 'A full table and plenty of talk'}
-      ]
+      artworkKey: 'recharge',
+      start: {label: 'Alone', description: 'A quiet room and time to yourself'},
+      end: {label: 'With people', description: 'A full table and plenty of talk'}
     }
   },
   {
@@ -940,11 +926,9 @@ export const ICEBREAKER_DECK: readonly IcebreakerCard[] = [
     kind: 'spectrum',
     text: 'How do you make big decisions?',
     spectrum: {
-      picture: 'decisions',
-      ends: [
-        {label: 'Gut feeling', description: 'You just know, and you go with it'},
-        {label: 'Spreadsheet', description: 'Every pro and con, written down and scored'}
-      ]
+      artworkKey: 'decisions',
+      start: {label: 'Gut feeling', description: 'You just know, and you go with it'},
+      end: {label: 'Spreadsheet', description: 'Every pro and con, written down and scored'}
     }
   },
   {
@@ -952,11 +936,9 @@ export const ICEBREAKER_DECK: readonly IcebreakerCard[] = [
     kind: 'spectrum',
     text: 'How’s your focus this week?',
     spectrum: {
-      picture: 'focus',
-      ends: [
-        {label: 'Laser', description: 'One thing at a time, start to finish'},
-        {label: 'All over the place', description: 'Ten tabs open and nothing finished'}
-      ]
+      artworkKey: 'focus',
+      start: {label: 'Laser', description: 'One thing at a time, start to finish'},
+      end: {label: 'All over the place', description: 'Ten tabs open and nothing finished'}
     }
   },
   {
@@ -964,11 +946,9 @@ export const ICEBREAKER_DECK: readonly IcebreakerCard[] = [
     kind: 'spectrum',
     text: 'How full is your battery today?',
     spectrum: {
-      picture: 'battery',
-      ends: [
-        {label: 'Empty', description: 'Running on fumes'},
-        {label: 'Fully charged', description: 'Ready for anything'}
-      ]
+      artworkKey: 'battery',
+      start: {label: 'Empty', description: 'Running on fumes'},
+      end: {label: 'Fully charged', description: 'Ready for anything'}
     }
   },
   {
@@ -976,11 +956,9 @@ export const ICEBREAKER_DECK: readonly IcebreakerCard[] = [
     kind: 'spectrum',
     text: 'When you’re stuck, what do you do?',
     spectrum: {
-      picture: 'stuck',
-      ends: [
-        {label: 'Push through alone', description: 'You keep digging until it works'},
-        {label: 'Ask right away', description: 'You ask someone before you lose an hour'}
-      ]
+      artworkKey: 'stuck',
+      start: {label: 'Push through alone', description: 'You keep digging until it works'},
+      end: {label: 'Ask right away', description: 'You ask someone before you lose an hour'}
     }
   },
   {
@@ -988,11 +966,9 @@ export const ICEBREAKER_DECK: readonly IcebreakerCard[] = [
     kind: 'spectrum',
     text: 'How do you like your feedback?',
     spectrum: {
-      picture: 'feedback',
-      ends: [
-        {label: 'Gentle', description: 'Kind words first, then the point'},
-        {label: 'Blunt', description: 'Straight to the point, no wrapping'}
-      ]
+      artworkKey: 'feedback',
+      start: {label: 'Gentle', description: 'Kind words first, then the point'},
+      end: {label: 'Blunt', description: 'Straight to the point, no wrapping'}
     }
   },
   {
@@ -1000,11 +976,9 @@ export const ICEBREAKER_DECK: readonly IcebreakerCard[] = [
     kind: 'spectrum',
     text: 'How do you plan a trip?',
     spectrum: {
-      picture: 'trip',
-      ends: [
-        {label: 'Every minute booked', description: 'A plan for each hour, tickets printed'},
-        {label: 'No plan at all', description: 'You’ll figure it out when you land'}
-      ]
+      artworkKey: 'trip',
+      start: {label: 'Every minute booked', description: 'A plan for each hour, tickets printed'},
+      end: {label: 'No plan at all', description: 'You’ll figure it out when you land'}
     }
   },
   {
@@ -1012,11 +986,9 @@ export const ICEBREAKER_DECK: readonly IcebreakerCard[] = [
     kind: 'spectrum',
     text: 'How do you learn something new?',
     spectrum: {
-      picture: 'learning',
-      ends: [
-        {label: 'Read the manual', description: 'Instructions first, cover to cover'},
-        {label: 'Break it and see', description: 'Press every button and see what happens'}
-      ]
+      artworkKey: 'learning',
+      start: {label: 'Read the manual', description: 'Instructions first, cover to cover'},
+      end: {label: 'Break it and see', description: 'Press every button and see what happens'}
     }
   },
   {
@@ -1024,11 +996,9 @@ export const ICEBREAKER_DECK: readonly IcebreakerCard[] = [
     kind: 'spectrum',
     text: 'How tidy is your desk right now?',
     spectrum: {
-      picture: 'desk',
-      ends: [
-        {label: 'Spotless', description: 'Nothing out but what you need'},
-        {label: 'Disaster', description: 'Mugs, cables and notes from last month'}
-      ]
+      artworkKey: 'desk',
+      start: {label: 'Spotless', description: 'Nothing out but what you need'},
+      end: {label: 'Disaster', description: 'Mugs, cables and notes from last month'}
     }
   },
   {
@@ -1036,11 +1006,9 @@ export const ICEBREAKER_DECK: readonly IcebreakerCard[] = [
     kind: 'spectrum',
     text: 'What’s the weather in your head today?',
     spectrum: {
-      picture: 'weather',
-      ends: [
-        {label: 'Sunny', description: 'Clear skies, all good'},
-        {label: 'Stormy', description: 'Thunder and a bit of rain'}
-      ]
+      artworkKey: 'weather',
+      start: {label: 'Sunny', description: 'Clear skies, all good'},
+      end: {label: 'Stormy', description: 'Thunder and a bit of rain'}
     }
   },
   {
@@ -1048,11 +1016,9 @@ export const ICEBREAKER_DECK: readonly IcebreakerCard[] = [
     kind: 'spectrum',
     text: 'When do you do your best work?',
     spectrum: {
-      picture: 'bestWork',
-      ends: [
-        {label: 'Early bird', description: 'Sharpest before lunch'},
-        {label: 'Night owl', description: 'Just getting going when everyone logs off'}
-      ]
+      artworkKey: 'bestWork',
+      start: {label: 'Early bird', description: 'Sharpest before lunch'},
+      end: {label: 'Night owl', description: 'Just getting going when everyone logs off'}
     }
   },
   {
@@ -1060,11 +1026,9 @@ export const ICEBREAKER_DECK: readonly IcebreakerCard[] = [
     kind: 'spectrum',
     text: 'How much noise do you need to focus?',
     spectrum: {
-      picture: 'noise',
-      ends: [
-        {label: 'Total silence', description: 'Door closed, phone face down'},
-        {label: 'Music up loud', description: 'Headphones on, volume high'}
-      ]
+      artworkKey: 'noise',
+      start: {label: 'Total silence', description: 'Door closed, phone face down'},
+      end: {label: 'Music up loud', description: 'Headphones on, volume high'}
     }
   },
   {
@@ -1072,11 +1036,9 @@ export const ICEBREAKER_DECK: readonly IcebreakerCard[] = [
     kind: 'spectrum',
     text: 'How adventurous are you with food?',
     spectrum: {
-      picture: 'food',
-      ends: [
-        {label: 'Same order every time', description: 'You know what you like'},
-        {label: 'I’ll try anything', description: 'The stranger the dish, the better'}
-      ]
+      artworkKey: 'food',
+      start: {label: 'Same order every time', description: 'You know what you like'},
+      end: {label: 'I’ll try anything', description: 'The stranger the dish, the better'}
     }
   },
   {
@@ -1084,11 +1046,9 @@ export const ICEBREAKER_DECK: readonly IcebreakerCard[] = [
     kind: 'spectrum',
     text: 'How fast do you reply to messages?',
     spectrum: {
-      picture: 'replies',
-      ends: [
-        {label: 'Right away', description: 'Read it, answered it, done'},
-        {label: 'Days later', description: 'You’ll get to it, eventually'}
-      ]
+      artworkKey: 'replies',
+      start: {label: 'Right away', description: 'Read it, answered it, done'},
+      end: {label: 'Days later', description: 'You’ll get to it, eventually'}
     }
   },
   {
@@ -1096,11 +1056,9 @@ export const ICEBREAKER_DECK: readonly IcebreakerCard[] = [
     kind: 'spectrum',
     text: 'How do you feel about surprises?',
     spectrum: {
-      picture: 'surprises',
-      ends: [
-        {label: 'Tell me everything', description: 'You like to know what’s coming'},
-        {label: 'Surprise me', description: 'The less you know, the better'}
-      ]
+      artworkKey: 'surprises',
+      start: {label: 'Tell me everything', description: 'You like to know what’s coming'},
+      end: {label: 'Surprise me', description: 'The less you know, the better'}
     }
   },
   {
@@ -1109,11 +1067,9 @@ export const ICEBREAKER_DECK: readonly IcebreakerCard[] = [
     text: 'Beach or mountains: where would you rather be?',
     legacyTexts: ['Which do you prefer, oceans or mountains? Why?'],
     spectrum: {
-      picture: 'beachOrMountains',
-      ends: [
-        {label: 'Beach', description: 'Sand, sun and the sound of waves'},
-        {label: 'Mountains', description: 'Trails, pine trees and cool air'}
-      ]
+      artworkKey: 'beachOrMountains',
+      start: {label: 'Beach', description: 'Sand, sun and the sound of waves'},
+      end: {label: 'Mountains', description: 'Trails, pine trees and cool air'}
     }
   },
   {
@@ -1121,11 +1077,9 @@ export const ICEBREAKER_DECK: readonly IcebreakerCard[] = [
     kind: 'spectrum',
     text: 'How big are your plans this weekend?',
     spectrum: {
-      picture: 'weekend',
-      ends: [
-        {label: 'Down to earth', description: 'The couch, a book, maybe groceries'},
-        {label: 'Out of this world', description: 'A trip, a concert or a big project'}
-      ]
+      artworkKey: 'weekend',
+      start: {label: 'Down to earth', description: 'The couch, a book, maybe groceries'},
+      end: {label: 'Out of this world', description: 'A trip, a concert or a big project'}
     }
   },
   {
@@ -1133,11 +1087,9 @@ export const ICEBREAKER_DECK: readonly IcebreakerCard[] = [
     kind: 'spectrum',
     text: 'How’s the pressure this week?',
     spectrum: {
-      picture: 'pressure',
-      ends: [
-        {label: 'Cool as ice', description: 'Calm, with time to spare'},
-        {label: 'Boiling over', description: 'More is due than you can get done'}
-      ]
+      artworkKey: 'pressure',
+      start: {label: 'Cool as ice', description: 'Calm, with time to spare'},
+      end: {label: 'Boiling over', description: 'More is due than you can get done'}
     }
   }
 ]

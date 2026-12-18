@@ -1,22 +1,27 @@
+import type {DataLoaderWorker} from '../graphql/graphql'
 import type {IcebreakerResponse} from '../postgres/types'
 import type {CheckInPhase, IcebreakerRound} from '../postgres/types/NewMeetingPhase'
-import {getIcebreakerCard} from './dealIcebreakerCard'
 
-// the phase keeps its round in flat fields, which a meeting from before the deck only has checkInQuestion of,
-// so its first round takes the phase's own id
-export const getIcebreakerRound = (phase: CheckInPhase): IcebreakerRound => {
-  const {id, icebreakerRoundId, checkInQuestion, icebreakerCardId, icebreakerKind} = phase
-  return {
-    id: icebreakerRoundId ?? id,
-    question: checkInQuestion,
-    cardId: icebreakerCardId,
-    kind:
-      (icebreakerCardId ? getIcebreakerCard(icebreakerCardId)?.kind : undefined) ??
-      icebreakerKind ??
-      'question',
-    isAIWritten: !!phase.isAIWrittenQuestion
-  }
+// Meetings from before the deck use the phase id for their first round.
+export const getIcebreakerRoundId = (phase: CheckInPhase) => phase.icebreakerRoundId ?? phase.id
+
+export const getIcebreakerKind = async (phase: CheckInPhase, dataLoader: DataLoaderWorker) => {
+  const {icebreakerCardId, icebreakerKind} = phase
+  if (!icebreakerCardId) return icebreakerKind ?? 'question'
+  const card = await dataLoader.get('icebreakerCards').load(icebreakerCardId)
+  return card?.kind ?? 'question'
 }
+
+export const getIcebreakerRound = async (
+  phase: CheckInPhase,
+  dataLoader: DataLoaderWorker
+): Promise<IcebreakerRound> => ({
+  id: getIcebreakerRoundId(phase),
+  question: phase.checkInQuestion,
+  cardId: phase.icebreakerCardId,
+  kind: await getIcebreakerKind(phase, dataLoader),
+  isAIWritten: !!phase.isAIWrittenQuestion
+})
 
 export const setIcebreakerRound = (phase: CheckInPhase, round: IcebreakerRound) => {
   phase.icebreakerRoundId = round.id

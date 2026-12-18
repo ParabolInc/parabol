@@ -6,6 +6,7 @@ import {
   selectAgendaItems,
   selectComments,
   selectDiscussion,
+  selectIcebreakerCards,
   selectIcebreakerResponses,
   selectIntegration,
   selectIntegrationSearchQuery,
@@ -62,6 +63,9 @@ export const templateRefs = primaryKeyLoaderMaker((ids: readonly string[]) => {
 
 export const templateScaleRefs = primaryKeyLoaderMaker((ids: readonly string[]) => {
   return selectTemplateScaleRef().where('id', 'in', ids).execute()
+})
+export const icebreakerCards = primaryKeyLoaderMaker((ids: readonly string[]) => {
+  return selectIcebreakerCards().where('id', 'in', ids).execute()
 })
 export const icebreakerResponses = primaryKeyLoaderMaker(async (ids: readonly number[]) => {
   return selectIcebreakerResponses().where('id', 'in', ids).execute()

@@ -1,5 +1,6 @@
+import {selectIcebreakerCards} from '../../../postgres/select'
+import type {IcebreakerCardKind} from '../../../postgres/types'
 import {dealIcebreakerCard, getIcebreakerHistory} from '../../../utils/dealIcebreakerCard'
-import type {IcebreakerCardKind} from '../../../utils/icebreakerDeck'
 import type {DataLoaderWorker} from '../../graphql'
 
 // picture cards are answered by searching Klipy, so a server without it deals none
@@ -16,15 +17,16 @@ export const dealIcebreakerCardForTeam = async (
   kinds: readonly IcebreakerCardKind[],
   skippedCardIds: string[] = []
 ) => {
-  const [completedMeetings, activeMeetings] = await Promise.all([
+  const [deck, completedMeetings, activeMeetings] = await Promise.all([
+    selectIcebreakerCards().execute(),
     dataLoader.get('completedMeetingsByTeamId').load(teamId),
     dataLoader.get('activeMeetingsByTeamId').load(teamId)
   ])
   // a meeting starts right after its card is dealt, so the team's active meetings must be read again after it's saved
   dataLoader.get('activeMeetingsByTeamId').clear(teamId)
-  const {lastPlayedAt, previousKind} = getIcebreakerHistory([
-    ...completedMeetings,
-    ...activeMeetings
-  ])
-  return dealIcebreakerCard({kinds, lastPlayedAt, skippedCardIds, previousKind})
+  const {lastPlayedAt, previousKind} = getIcebreakerHistory(
+    [...completedMeetings, ...activeMeetings],
+    deck
+  )
+  return dealIcebreakerCard({deck, kinds, lastPlayedAt, skippedCardIds, previousKind})
 }

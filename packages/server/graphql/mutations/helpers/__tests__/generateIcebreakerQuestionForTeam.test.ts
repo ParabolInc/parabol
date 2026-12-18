@@ -19,6 +19,10 @@ const checkInPhase = {
   checkInQuestion: toStoredIcebreakerQuestion('What did you have for breakfast?')
 } as unknown as CheckInPhase
 const loaders: Record<string, unknown> = {
+  icebreakerCards: {
+    loadMany: async (ids: string[]) =>
+      ids.map((id) => (id === 'p01' ? {text: 'A skipped card'} : undefined))
+  },
   teams: {loadNonNull: async () => ({id: 'team1', orgId: 'org1', qualAIMeetingsCount: 0})},
   organizations: {loadNonNull: async () => ({id: 'org1', useAI: true, tier: 'team'})},
   completedMeetingsByTeamId: {load: async () => []},
@@ -55,6 +59,15 @@ describe('generateIcebreakerQuestionForTeam', () => {
   it('writes nothing, and raises nothing, when AI fails', async () => {
     mockWriteQuestion.mockResolvedValue(null)
     expect(await writePicture()).toBeNull()
+  })
+
+  it('avoids previously skipped cards even if another card is no longer in the deck', async () => {
+    const phase = {...checkInPhase, skippedIcebreakerCardIds: ['p01', 'removed']}
+    await generateIcebreakerQuestionForTeam('team1', phase, dataLoader, 'picture')
+    expect(mockWriteQuestion).toHaveBeenCalledWith(
+      ['What did you have for breakfast?', 'A skipped card'],
+      'picture'
+    )
   })
 
   it('asks for the kind of question wanted, steering clear of the one it replaces', async () => {

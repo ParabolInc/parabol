@@ -1,54 +1,48 @@
-import {getIcebreakerCardIdForQuestion, toStoredIcebreakerQuestion} from '../dealIcebreakerCard'
-import {ICEBREAKER_DECK} from '../icebreakerDeck'
-import {legacyIcebreakerQuestions} from './legacyIcebreakerQuestions'
+import getKysely from '../../postgres/getKysely'
+import {selectIcebreakerCards} from '../../postgres/select'
+import type {IcebreakerCard} from '../../postgres/types'
+import {indexIcebreakerQuestions, toStoredIcebreakerQuestion} from '../dealIcebreakerCard'
 
-const retiredQuestions = [
-  'You’ve died but instead of entering the afterlife, you’ve entered Earth 2.0. What is something that makes Earth 2.0 better?',
-  'If you could rid the world of one thing, what would it be?',
-  'What’s something you would change if you ran the world?',
-  'What’s a cause or purpose you deeply believe in?',
-  'Are there any aspects of your personality that hold you back? How do you adapt?',
-  'If you could do something that you don’t do because it’s bad for you, but you could do it without any repercussions — what would you do?',
-  'If you were a cocktail, which would you be today?',
-  'Make a choice: Never hear music again or lose the ability to read?',
-  'What are you looking forward to?',
-  'What’s something people don’t know about you?',
-  'What’s a TV show you recommend to everyone?',
-  'What’s your guilty pleasure right now?'
-]
+let deck: IcebreakerCard[]
+let getIcebreakerCardIdForQuestion: ReturnType<typeof indexIcebreakerQuestions>
+
+beforeAll(async () => {
+  deck = await selectIcebreakerCards().execute()
+  getIcebreakerCardIdForQuestion = indexIcebreakerQuestions(deck)
+})
+afterAll(async () => {
+  await getKysely().destroy()
+})
 
 test('every card has its own id and its own text', () => {
-  const ids = ICEBREAKER_DECK.map(({id}) => id)
-  const texts = ICEBREAKER_DECK.map(({text}) => text.toLowerCase())
+  const ids = deck.map(({id}) => id)
+  const texts = deck.map(({text}) => text.toLowerCase())
   expect(new Set(ids).size).toBe(ids.length)
   expect(new Set(texts).size).toBe(texts.length)
 })
 
 test('the deck holds 304 cards: 264 questions, 22 pictures and 18 spectrums', () => {
-  const countOf = (kind: string) => ICEBREAKER_DECK.filter((card) => card.kind === kind).length
-  expect(ICEBREAKER_DECK).toHaveLength(304)
+  const countOf = (kind: string) => deck.filter((card) => card.kind === kind).length
+  expect(deck).toHaveLength(304)
   expect(countOf('question')).toBe(264)
   expect(countOf('picture')).toBe(22)
   expect(countOf('spectrum')).toBe(18)
 })
 
-test('a question saved by a past meeting counts as a play of its card, unless it was retired', () => {
-  expect(legacyIcebreakerQuestions).toHaveLength(254)
-  legacyIcebreakerQuestions.forEach((text) => {
-    const cardId = getIcebreakerCardIdForQuestion(toStoredIcebreakerQuestion(text))
-    if (retiredQuestions.includes(text)) {
-      expect(cardId).toBeNull()
-    } else {
-      expect(cardId).not.toBeNull()
+test('the wording of each card and its aliases point to the same permanent id', () => {
+  for (const {id, text, legacyTexts} of deck) {
+    for (const wording of [text, ...legacyTexts]) {
+      expect(getIcebreakerCardIdForQuestion(toStoredIcebreakerQuestion(wording))).toBe(id)
     }
-  })
+  }
+  expect(getIcebreakerCardIdForQuestion('What’s your guilty pleasure right now?')).toBeUndefined()
 })
 
 test('a question matches its card in every format meetings have saved it in', () => {
   const cardId = getIcebreakerCardIdForQuestion(
     toStoredIcebreakerQuestion('What’s something you’re worried about?')
   )
-  expect(cardId).not.toBeNull()
+  expect(cardId).toBe('q003')
   const draftJs = JSON.stringify({
     blocks: [{key: 'a1b2c', text: "What's something you're worried about", type: 'unstyled'}],
     entityMap: {}
@@ -66,8 +60,8 @@ test('a question matches its card in every format meetings have saved it in', ()
   expect(getIcebreakerCardIdForQuestion(draftJs)).toBe(cardId)
   expect(getIcebreakerCardIdForQuestion(tipTapWithAttrs)).toBe(cardId)
   expect(getIcebreakerCardIdForQuestion('What’s something you’re worried about?')).toBe(cardId)
-  expect(getIcebreakerCardIdForQuestion(undefined)).toBeNull()
-  expect(getIcebreakerCardIdForQuestion('')).toBeNull()
+  expect(getIcebreakerCardIdForQuestion(undefined)).toBeUndefined()
+  expect(getIcebreakerCardIdForQuestion('')).toBeUndefined()
 })
 
 test('older wordings from the question list’s history count as plays of their cards', () => {
@@ -87,19 +81,19 @@ test('older wordings from the question list’s history count as plays of their 
 })
 
 test('spectrum cards, and only spectrum cards, have a picture and two ends that say what they mean', () => {
-  ICEBREAKER_DECK.forEach(({kind, spectrum}) => {
+  deck.forEach(({kind, spectrum}) => {
     expect(!!spectrum).toBe(kind === 'spectrum')
     if (!spectrum) return
-    spectrum.ends.forEach(({label, description}) => {
+    for (const {label, description} of [spectrum.start, spectrum.end]) {
       expect(label.length).toBeGreaterThan(0)
       expect(label.length).toBeLessThanOrEqual(24)
       expect(description.length).toBeGreaterThan(label.length)
       expect(description.length).toBeLessThanOrEqual(48)
-    })
+    }
   })
 })
 
 test('every spectrum has a picture of its own', () => {
-  const pictures = ICEBREAKER_DECK.flatMap(({spectrum}) => (spectrum ? [spectrum.picture] : []))
+  const pictures = deck.flatMap(({spectrum}) => (spectrum ? [spectrum.artworkKey] : []))
   expect(new Set(pictures).size).toBe(pictures.length)
 })

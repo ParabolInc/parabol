@@ -1,12 +1,9 @@
+import type {IcebreakerCardKind} from '../../../postgres/types'
 import type {CheckInPhase} from '../../../postgres/types/NewMeetingPhase'
-import {
-  getAnsweredIcebreakerQuestions,
-  getIcebreakerCard,
-  getQuestionText
-} from '../../../utils/dealIcebreakerCard'
-import type {IcebreakerCardKind} from '../../../utils/icebreakerDeck'
+import {getAnsweredIcebreakerQuestions, getQuestionText} from '../../../utils/dealIcebreakerCard'
 import OpenAIServerManager from '../../../utils/OpenAIServerManager'
 import type {DataLoaderWorker} from '../../graphql'
+import isValid from '../../isValid'
 import canAccessAI from './canAccessAI'
 
 // the questions the team answered most recently, so AI writes something new
@@ -22,17 +19,16 @@ export const generateIcebreakerQuestionForTeam = async (
   if (!process.env.OPEN_AI_API_KEY) return null
   const team = await dataLoader.get('teams').loadNonNull(teamId)
   if (!(await canAccessAI(team, dataLoader))) return null
-  const [completedMeetings, activeMeetings] = await Promise.all([
+  const [completedMeetings, activeMeetings, skippedCards] = await Promise.all([
     dataLoader.get('completedMeetingsByTeamId').load(teamId),
-    dataLoader.get('activeMeetingsByTeamId').load(teamId)
+    dataLoader.get('activeMeetingsByTeamId').load(teamId),
+    dataLoader.get('icebreakerCards').loadMany(checkInPhase.skippedIcebreakerCardIds ?? [])
   ])
   const answeredQuestions = getAnsweredIcebreakerQuestions([
     ...completedMeetings,
     ...activeMeetings
   ])
-  const skippedQuestions = (checkInPhase.skippedIcebreakerCardIds ?? []).flatMap(
-    (cardId) => getIcebreakerCard(cardId)?.text ?? []
-  )
+  const skippedQuestions = skippedCards.filter(isValid).map(({text}) => text)
   return new OpenAIServerManager().generateIcebreakerQuestion(
     [
       getQuestionText(checkInPhase.checkInQuestion),

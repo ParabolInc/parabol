@@ -1,13 +1,8 @@
 import type {GraphQLResolveInfo} from 'graphql'
-import type {IcebreakerResponse} from '../../../../postgres/types'
+import type {IcebreakerCard, IcebreakerResponse} from '../../../../postgres/types'
 import type {CheckInPhase, CheckInStage} from '../../../../postgres/types/NewMeetingPhase'
-import {
-  getIcebreakerCard,
-  getQuestionText,
-  toStoredIcebreakerQuestion
-} from '../../../../utils/dealIcebreakerCard'
-import {ICEBREAKER_DECK} from '../../../../utils/icebreakerDeck'
-import {getIcebreakerRound} from '../../../../utils/icebreakerRound'
+import {getQuestionText, toStoredIcebreakerQuestion} from '../../../../utils/dealIcebreakerCard'
+import {getIcebreakerRoundId} from '../../../../utils/icebreakerRound'
 import publish from '../../../../utils/publish'
 import type {GQLContext} from '../../../graphql'
 import {generateIcebreakerQuestionForTeam} from '../../../mutations/helpers/generateIcebreakerQuestionForTeam'
@@ -16,6 +11,9 @@ import nextIcebreakerQuestion from '../nextIcebreakerQuestion'
 import restoreIcebreakerRound from '../restoreIcebreakerRound'
 import updateNewCheckInQuestion from '../updateNewCheckInQuestion'
 
+jest.mock('../../../../postgres/select', () => ({
+  selectIcebreakerCards: () => ({execute: async () => mockDeck})
+}))
 const mockMeetingUpdates: Record<string, unknown>[] = []
 jest.mock('../../../../utils/publish', () => ({__esModule: true, default: jest.fn()}))
 jest.mock('../../../mutations/helpers/generateIcebreakerQuestionForTeam', () => ({
@@ -34,6 +32,32 @@ jest.mock('../../../../postgres/getKysely', () => ({
 }))
 
 const worriedQuestion = 'What’s something you’re worried about?'
+
+const mockCard = (id: string, kind: IcebreakerCard['kind'], text = id): IcebreakerCard => ({
+  id,
+  kind,
+  text,
+  legacyTexts: [],
+  spectrum:
+    kind === 'spectrum'
+      ? {
+          artworkKey: 'weather',
+          start: {label: 'Sunny', description: 'Clear skies'},
+          end: {label: 'Rainy', description: 'Need an umbrella'}
+        }
+      : null
+})
+const mockDeck = [
+  mockCard('q002', 'question'),
+  mockCard('q003', 'question', worriedQuestion),
+  mockCard('q004', 'question'),
+  mockCard('q010', 'question'),
+  mockCard('p01', 'picture'),
+  mockCard('p03', 'picture'),
+  mockCard('s01', 'spectrum'),
+  mockCard('s02', 'spectrum')
+]
+const getIcebreakerCard = (cardId: string) => mockDeck.find(({id}) => id === cardId)
 
 const buildStage = (id: string, isComplete = false): CheckInStage => ({
   id,
@@ -72,6 +96,7 @@ const buildContext = (
   meanwhile: Meanwhile = {facilitatorStageId, responses: []}
 ) => {
   const loaders: Record<string, unknown> = {
+    icebreakerCards: {load: async (id: string) => getIcebreakerCard(id)},
     newMeetings: {
       load: async () => ({
         id: 'meeting1',
@@ -113,7 +138,7 @@ const update = (checkInQuestion: string, phase: CheckInPhase, pastMeetings: Past
     info
   )
 
-const questionCardIds = ICEBREAKER_DECK.filter(({kind}) => kind === 'question').map(({id}) => id)
+const questionCardIds = mockDeck.filter(({kind}) => kind === 'question').map(({id}) => id)
 
 const finishedMeetingWithCard = (icebreakerCardId: string, createdAt: number): PastMeeting => ({
   createdAt: new Date(createdAt),
@@ -248,7 +273,7 @@ describe('restarting the round and bringing it back', () => {
       {},
       {
         meetingId: 'meeting1',
-        roundId: getIcebreakerRound(phase).id,
+        roundId: getIcebreakerRoundId(phase),
         kind: 'question',
         confirmReset: true
       },
@@ -258,7 +283,7 @@ describe('restarting the round and bringing it back', () => {
   const restore = (phase: CheckInPhase) =>
     resolveRestore(
       {},
-      {meetingId: 'meeting1', roundId: getIcebreakerRound(phase).id},
+      {meetingId: 'meeting1', roundId: getIcebreakerRoundId(phase)},
       buildContext(phase),
       info
     )
@@ -272,13 +297,13 @@ describe('restarting the round and bringing it back', () => {
   it('rejects Undo from an earlier restart and preserves the most recent round', async () => {
     const phase = buildPhase({stages: [buildStage('stage1', true)]})
     await restart(phase)
-    const roundId = getIcebreakerRound(phase).id
+    const roundId = getIcebreakerRoundId(phase)
     phase.stages[0].isComplete = true
     await restart(phase)
-    const latest = getIcebreakerRound(phase)
+    const latest = getIcebreakerRoundId(phase)
     const undo = resolveRestore({}, {meetingId: 'meeting1', roundId}, buildContext(phase), info)
     await expect(undo).rejects.toMatchObject({extensions: {code: 'CONFLICT'}})
-    expect(getIcebreakerRound(phase)).toEqual(latest)
+    expect(getIcebreakerRoundId(phase)).toBe(latest)
     expect(phase.replacedRound?.round.id).toBe(roundId)
   })
 
@@ -346,7 +371,7 @@ describe('restarting the round and bringing it back', () => {
     await restart(phase)
     const restoreAfterMovingOn = resolveRestore(
       {},
-      {meetingId: 'meeting1', roundId: getIcebreakerRound(phase).id},
+      {meetingId: 'meeting1', roundId: getIcebreakerRoundId(phase)},
       buildContext(phase, [], 'reflectStage'),
       info
     )
@@ -368,7 +393,7 @@ describe('nextIcebreakerQuestion', () => {
   const refresh = (phase: CheckInPhase) =>
     resolveNext(
       {},
-      {meetingId: 'meeting1', roundId: getIcebreakerRound(phase).id, confirmReset: false},
+      {meetingId: 'meeting1', roundId: getIcebreakerRoundId(phase), confirmReset: false},
       buildContext(phase),
       info
     )
@@ -379,7 +404,7 @@ describe('nextIcebreakerQuestion', () => {
   ) =>
     resolveNext(
       {},
-      {meetingId: 'meeting1', roundId: getIcebreakerRound(phase).id, kind, confirmReset},
+      {meetingId: 'meeting1', roundId: getIcebreakerRoundId(phase), kind, confirmReset},
       buildContext(phase, [], phase.stages.at(-1)!.id),
       info
     )
@@ -400,7 +425,7 @@ describe('nextIcebreakerQuestion', () => {
     expect(getQuestionText(phase.checkInQuestion)).toBe(aiPicture)
     expect(phase.icebreakerCardId).toBeNull()
     expect(phase.isAIWrittenQuestion).toBe(true)
-    expect(kindOf(phase)).toBe('picture')
+    expect(await kindOf(phase)).toBe('picture')
   })
 
   it('writes a plain question when no kind is asked for', async () => {
@@ -408,7 +433,7 @@ describe('nextIcebreakerQuestion', () => {
     const phase = buildPhase()
     await refresh(phase)
     expect(mockGenerate).toHaveBeenCalledWith('team1', phase, expect.anything(), 'question')
-    expect(kindOf(phase)).toBe('question')
+    expect(await kindOf(phase)).toBe('question')
   })
 
   it('deals the next card of the same kind when AI can’t write one', async () => {
@@ -418,7 +443,7 @@ describe('nextIcebreakerQuestion', () => {
     expect(phase.icebreakerCardId).not.toBe('p03')
     expect(getIcebreakerCard(phase.icebreakerCardId!)?.kind).toBe('picture')
     expect(phase.isAIWrittenQuestion).toBe(false)
-    expect(kindOf(phase)).toBe('picture')
+    expect(await kindOf(phase)).toBe('picture')
     mockGenerate.mockResolvedValueOnce(null)
     const plainPhase = buildPhase({icebreakerCardId: 'q003'})
     await refresh(plainPhase)
@@ -437,7 +462,7 @@ describe('nextIcebreakerQuestion', () => {
     changeMeanwhile: (meanwhile: Meanwhile) => void,
     {
       confirmReset = false,
-      roundId = getIcebreakerRound(phase).id
+      roundId = getIcebreakerRoundId(phase)
     }: {confirmReset?: boolean; roundId?: string} = {}
   ) => {
     const meanwhile: Meanwhile = {facilitatorStageId: phase.stages[0].id, responses: []}
@@ -530,7 +555,7 @@ describe('nextIcebreakerQuestion', () => {
     mockGenerate.mockResolvedValueOnce(worriedQuestion)
     await refresh(phase)
     expect(phase.icebreakerCardId).not.toBe('q003')
-    expect(kindOf(phase)).toBe('question')
+    expect(await kindOf(phase)).toBe('question')
     expect(phase.isAIWrittenQuestion).toBe(false)
   })
 
@@ -549,14 +574,10 @@ describe('nextIcebreakerQuestion', () => {
     expect(phase.icebreakerCardId).not.toBe('s01')
     const card = getIcebreakerCard(phase.icebreakerCardId!)!
     expect(card.kind).toBe('spectrum')
-    expect(spectrum()).toEqual({
-      artworkKey: card.spectrum!.picture,
-      start: card.spectrum!.ends[0],
-      end: card.spectrum!.ends[1]
-    })
+    expect(await spectrum()).toEqual(card.spectrum)
     await deal(phase, 'picture')
-    expect(kindOf(phase)).toBe('picture')
-    expect(spectrum()).toBeNull()
+    expect(await kindOf(phase)).toBe('picture')
+    expect(await spectrum()).toBeNull()
     expect(mockGenerate).not.toHaveBeenCalled()
   })
 
@@ -565,11 +586,11 @@ describe('nextIcebreakerQuestion', () => {
     await refresh(phase)
     await deal(phase, 'question')
     expect(phase.icebreakerKind).toBeUndefined()
-    expect(kindOf(phase)).toBe('question')
+    expect(await kindOf(phase)).toBe('question')
     await deal(phase, 'picture')
     await refresh(phase)
     await update(toStoredIcebreakerQuestion('What did you have for breakfast?'), phase)
-    expect(kindOf(phase)).toBe('question')
+    expect(await kindOf(phase)).toBe('question')
   })
 
   it('brings a picture question AI wrote back as a picture', async () => {
@@ -580,14 +601,14 @@ describe('nextIcebreakerQuestion', () => {
     await refresh(phase)
     phase.stages[0].isComplete = true
     await deal(phase, 'question', true)
-    expect(kindOf(phase)).toBe('question')
+    expect(await kindOf(phase)).toBe('question')
     await resolveRestore(
       {},
-      {meetingId: 'meeting1', roundId: getIcebreakerRound(phase).id},
+      {meetingId: 'meeting1', roundId: getIcebreakerRoundId(phase)},
       buildContext(phase),
       info
     )
     expect(phase.icebreakerCardId).toBeNull()
-    expect(kindOf(phase)).toBe('picture')
+    expect(await kindOf(phase)).toBe('picture')
   })
 })

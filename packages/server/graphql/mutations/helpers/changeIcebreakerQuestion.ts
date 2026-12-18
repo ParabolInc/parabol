@@ -27,7 +27,7 @@ export const loadIcebreaker = async (
   if (!phase) {
     throw new GraphQLError('This meeting has no Icebreaker', {extensions: {code: 'BAD_USER_INPUT'}})
   }
-  const round = getIcebreakerRound(phase)
+  const round = await getIcebreakerRound(phase, dataLoader)
   if (roundId != null) {
     if (!phase.stages.some(({id}) => id === meeting.facilitatorStageId)) {
       throw new GraphQLError('The meeting has moved past the Icebreaker', {

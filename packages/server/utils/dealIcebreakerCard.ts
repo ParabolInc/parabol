@@ -1,7 +1,7 @@
 import {GraphQLError} from 'graphql'
 import {plaintextToTipTap} from '../../client/shared/tiptap/plaintextToTipTap'
+import type {IcebreakerCard, IcebreakerCardKind} from '../postgres/types'
 import type {CheckInPhase, NewMeetingPhase} from '../postgres/types/NewMeetingPhase'
-import {ICEBREAKER_DECK, type IcebreakerCard, type IcebreakerCardKind} from './icebreakerDeck'
 
 export const toStoredIcebreakerQuestion = (text: string) => JSON.stringify(plaintextToTipTap(text))
 
@@ -23,38 +23,29 @@ export const getQuestionText = (storedQuestion: string) => {
   }
 }
 
-const toQuestionKey = (storedQuestion: unknown) => {
-  if (typeof storedQuestion !== 'string') return ''
-  let questionText = storedQuestion
-  try {
-    questionText = textOfContent(JSON.parse(storedQuestion))
-  } catch {
-    // a plain string, saved before the question had rich text
-  }
-  return questionText
+const normalizeQuestion = (text: string) =>
+  text
     .toLowerCase()
     .replace(/[‘’]/g, "'")
     .replace(/[“”]/g, '"')
     .replace(/\s+/g, ' ')
     .replace(/[\s?.!]+$/, '')
     .trim()
-}
 
-const cardsById = new Map(ICEBREAKER_DECK.map((card) => [card.id, card]))
-
-const cardIdsByQuestionKey = new Map(
-  ICEBREAKER_DECK.flatMap((card) =>
-    [card.text, ...(card.legacyTexts ?? [])].map((text) => [toQuestionKey(text), card.id] as const)
-  )
-)
-
-export const getIcebreakerCard = (cardId: string) => cardsById.get(cardId)
+const toQuestionKey = (storedQuestion: unknown) =>
+  typeof storedQuestion === 'string' ? normalizeQuestion(getQuestionText(storedQuestion)) : ''
 
 export const isSameIcebreakerQuestion = (storedQuestion: string, otherStoredQuestion: string) =>
   toQuestionKey(storedQuestion) === toQuestionKey(otherStoredQuestion)
 
-export const getIcebreakerCardIdForQuestion = (storedQuestion: string | null | undefined) =>
-  cardIdsByQuestionKey.get(toQuestionKey(storedQuestion)) ?? null
+export const indexIcebreakerQuestions = (deck: readonly IcebreakerCard[]) => {
+  const ids = new Map<string, string>()
+  for (const {id, text, legacyTexts} of deck) {
+    ids.set(normalizeQuestion(text), id)
+    for (const alias of legacyTexts) ids.set(normalizeQuestion(alias), id)
+  }
+  return (question: string | null | undefined) => ids.get(toQuestionKey(question))
+}
 
 interface TeamMeeting {
   createdAt: Date
@@ -73,15 +64,19 @@ const hasIcebreakerEnded = (phases: NewMeetingPhase[], checkInPhase: CheckInPhas
   return isPastIcebreaker || checkInPhase.stages.every((stage) => stage.isComplete)
 }
 
-export const getIcebreakerHistory = (teamMeetings: readonly TeamMeeting[]) => {
+export const getIcebreakerHistory = (
+  teamMeetings: readonly TeamMeeting[],
+  deck: readonly IcebreakerCard[]
+) => {
+  const getCardId = indexIcebreakerQuestions(deck)
   const lastPlayedAt = new Map<string, number>()
   let previousCardId: string | null = null
   let previousPlayedAt = 0
   for (const {createdAt, phases} of teamMeetings) {
     const checkInPhase = phases.find(isCheckInPhase)
     if (!checkInPhase || !hasIcebreakerEnded(phases, checkInPhase)) continue
-    const cardId =
-      checkInPhase.icebreakerCardId ?? getIcebreakerCardIdForQuestion(checkInPhase.checkInQuestion)
+    // Only older meetings lack this field. Explicit null means a custom question.
+    const {icebreakerCardId: cardId = getCardId(checkInPhase.checkInQuestion)} = checkInPhase
     if (!cardId) continue
     const playedAt = new Date(createdAt).getTime()
     lastPlayedAt.set(cardId, Math.max(lastPlayedAt.get(cardId) ?? 0, playedAt))
@@ -92,7 +87,7 @@ export const getIcebreakerHistory = (teamMeetings: readonly TeamMeeting[]) => {
   }
   return {
     lastPlayedAt,
-    previousKind: previousCardId ? (getIcebreakerCard(previousCardId)?.kind ?? null) : null
+    previousKind: deck.find(({id}) => id === previousCardId)?.kind ?? null
   }
 }
 
@@ -106,9 +101,11 @@ export const getAnsweredIcebreakerQuestions = (teamMeetings: readonly TeamMeetin
   for (const {phases} of newestFirst) {
     const checkInPhase = phases.find(isCheckInPhase)
     if (!checkInPhase || !hasIcebreakerEnded(phases, checkInPhase)) continue
-    const questionKey = toQuestionKey(checkInPhase.checkInQuestion)
+    if (typeof checkInPhase.checkInQuestion !== 'string') continue
+    const question = getQuestionText(checkInPhase.checkInQuestion)
+    const questionKey = normalizeQuestion(question)
     if (!questionKey || questionsByKey.has(questionKey)) continue
-    questionsByKey.set(questionKey, getQuestionText(checkInPhase.checkInQuestion))
+    questionsByKey.set(questionKey, question)
   }
   return [...questionsByKey.values()]
 }
@@ -119,7 +116,7 @@ interface DealOptions {
   skippedCardIds?: readonly string[]
   previousKind?: IcebreakerCardKind | null
   random?: () => number
-  deck?: readonly IcebreakerCard[]
+  deck: readonly IcebreakerCard[]
 }
 
 export const dealIcebreakerCard = (options: DealOptions) => {
@@ -129,7 +126,7 @@ export const dealIcebreakerCard = (options: DealOptions) => {
     skippedCardIds = [],
     previousKind = null,
     random = Math.random,
-    deck = ICEBREAKER_DECK
+    deck
   } = options
   const skippedIds = new Set(skippedCardIds)
   const showableCards = deck.filter((card) => kinds.includes(card.kind))

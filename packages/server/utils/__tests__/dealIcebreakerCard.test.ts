@@ -1,3 +1,4 @@
+import type {IcebreakerCard} from '../../postgres/types'
 import type {
   CheckInPhase,
   CheckInStage,
@@ -10,22 +11,26 @@ import {
   getIcebreakerHistory,
   toStoredIcebreakerQuestion
 } from '../dealIcebreakerCard'
-import type {IcebreakerCard} from '../icebreakerDeck'
 
 const deck: IcebreakerCard[] = [
-  {id: 'q1', kind: 'question', text: 'First question?'},
-  {id: 'q2', kind: 'question', text: 'Second question?'},
-  {id: 'p1', kind: 'picture', text: 'Show us your week.'},
+  {
+    spectrum: null,
+    legacyTexts: ['Old first question?'],
+    id: 'q1',
+    kind: 'question',
+    text: 'First question?'
+  },
+  {spectrum: null, legacyTexts: [], id: 'q2', kind: 'question', text: 'Second question?'},
+  {spectrum: null, legacyTexts: [], id: 'p1', kind: 'picture', text: 'Show us your week.'},
   {
     id: 's1',
     kind: 'spectrum',
     text: 'Where do you recharge?',
+    legacyTexts: [],
     spectrum: {
-      picture: 'recharge',
-      ends: [
-        {label: 'Alone', description: 'A quiet room and time to yourself'},
-        {label: 'With people', description: 'A full table and plenty of talk'}
-      ]
+      artworkKey: 'recharge',
+      start: {label: 'Alone', description: 'A quiet room and time to yourself'},
+      end: {label: 'With people', description: 'A full table and plenty of talk'}
     }
   }
 ]
@@ -178,38 +183,41 @@ const meeting = (createdAt: number, phases: NewMeetingPhase[]) => ({
   phases
 })
 
-test('history reads card ids, and the question text of meetings from before the deck', () => {
-  const {lastPlayedAt, previousKind} = getIcebreakerHistory([
-    meeting(2000, [
-      checkInPhase({
-        checkInQuestion: toStoredIcebreakerQuestion('What’s something you’re worried about?')
-      })
-    ]),
-    meeting(3000, [checkInPhase({icebreakerCardId: 'p01'})]),
-    meeting(1000, [
-      checkInPhase({checkInQuestion: toStoredIcebreakerQuestion('A question someone typed')})
-    ]),
-    meeting(4000, [])
-  ])
+test('history reads card ids and old wording, ignoring a custom question matching a card', () => {
+  const {lastPlayedAt, previousKind} = getIcebreakerHistory(
+    [
+      meeting(2000, [
+        checkInPhase({checkInQuestion: toStoredIcebreakerQuestion('Old first question?')})
+      ]),
+      meeting(3000, [checkInPhase({icebreakerCardId: 'p1'})]),
+      meeting(1000, [checkInPhase({checkInQuestion: 'A question someone typed'})]),
+      meeting(4000, []),
+      meeting(5000, [checkInPhase({icebreakerCardId: null, checkInQuestion: 'Second question?'})])
+    ],
+    deck
+  )
   expect([...lastPlayedAt.entries()]).toEqual([
-    ['q003', 2000],
-    ['p01', 3000]
+    ['q1', 2000],
+    ['p1', 3000]
   ])
   expect(previousKind).toBe('picture')
 })
 
 test('a card counts as played only once the Icebreaker ended', () => {
-  const {lastPlayedAt} = getIcebreakerHistory([
-    meeting(1000, [checkInPhase({icebreakerCardId: 'q002'}, [stage(true), stage(false)])]),
-    meeting(2000, [
-      checkInPhase({icebreakerCardId: 'q003'}, [stage(true), stage(false)]),
-      reflectPhase(new Date(2500))
-    ]),
-    meeting(3000, [
-      checkInPhase({icebreakerCardId: 'q004'}, [stage(true), stage(true)]),
-      reflectPhase()
-    ])
-  ])
+  const {lastPlayedAt} = getIcebreakerHistory(
+    [
+      meeting(1000, [checkInPhase({icebreakerCardId: 'q002'}, [stage(true), stage(false)])]),
+      meeting(2000, [
+        checkInPhase({icebreakerCardId: 'q003'}, [stage(true), stage(false)]),
+        reflectPhase(new Date(2500))
+      ]),
+      meeting(3000, [
+        checkInPhase({icebreakerCardId: 'q004'}, [stage(true), stage(true)]),
+        reflectPhase()
+      ])
+    ],
+    deck
+  )
   expect([...lastPlayedAt.keys()]).toEqual(['q003', 'q004'])
 })
 

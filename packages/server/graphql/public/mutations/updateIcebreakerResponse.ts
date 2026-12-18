@@ -4,7 +4,7 @@ import TeamMemberId from '../../../../client/shared/gqlIds/TeamMemberId'
 import getKysely from '../../../postgres/getKysely'
 import {getUserId} from '../../../utils/authorization'
 import getPhase from '../../../utils/getPhase'
-import {getIcebreakerRound} from '../../../utils/icebreakerRound'
+import {getIcebreakerRoundId} from '../../../utils/icebreakerRound'
 import publish from '../../../utils/publish'
 import type {MutationResolvers} from '../resolverTypes'
 
@@ -43,7 +43,7 @@ const updateIcebreakerResponse: MutationResolvers['updateIcebreakerResponse'] = 
   }
   // an answer is stamped with its question's round when it's given, so a pin still saving as the question
   // changes is refused instead of landing on the next question
-  if (roundId !== getIcebreakerRound(checkInPhase).id) {
+  if (roundId !== getIcebreakerRoundId(checkInPhase)) {
     throw new GraphQLError(
       'The question changed, so this answer is for one that’s no longer asked',
       {
