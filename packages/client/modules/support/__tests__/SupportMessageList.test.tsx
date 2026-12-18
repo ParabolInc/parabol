@@ -11,9 +11,9 @@ import staffThreadViewQuery, {
 import type Atmosphere from '../../../Atmosphere'
 import {useTipTapCommentEditor} from '../../../hooks/useTipTapCommentEditor'
 import {plaintextToTipTap} from '../../../shared/tiptap/plaintextToTipTap'
+import waitUntilInAct from '../../../utils/__tests__/waitUntilInAct'
 import SupportMessageList from '../SupportMessageList'
 import {discardPendingMessage, enqueueSupportMessage, getPendingMessages} from '../supportSendQueue'
-import settleUntil from './settleUntil'
 
 jest.mock('babel-plugin-relay/macro', () => ({
   __esModule: true,
@@ -341,9 +341,9 @@ const startEditing = async (text: string, threadData = threadWithStaffMessages) 
     Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
       ({textContent}) => textContent === 'Edit'
     )
-  await settleUntil(() => !!findEditItem())
+  await waitUntilInAct(() => !!findEditItem())
   act(() => findEditItem()!.click())
-  await settleUntil(() => isEditingIn(row) && editorIn(row).contains(document.activeElement))
+  await waitUntilInAct(() => isEditingIn(row) && editorIn(row).contains(document.activeElement))
   const editorElement = editorIn(row)
   const {editor} = editorElement
   const typeAtEnd = (addedText: string) =>

@@ -22,10 +22,10 @@ import {
 } from '../../../tiptap/extensions/fileBlock/embedManager'
 import {fileUploadSettledMeta} from '../../../tiptap/extensions/fileUpload/onUploadTipTapFile'
 import {getUpload, startUpload} from '../../../tiptap/extensions/fileUpload/uploadRegistry'
+import waitUntilInAct from '../../../utils/__tests__/waitUntilInAct'
 import SupportComposer from '../SupportComposer'
 import {discardPendingMessage, getPendingMessages} from '../supportSendQueue'
 import type {SupportComposerQueueOptions} from '../useSupportComposerQueue'
-import settleUntil from './settleUntil'
 
 jest.mock('babel-plugin-relay/macro', () => ({
   __esModule: true,
@@ -660,7 +660,9 @@ const pickFiles = async (editor: Editor, files: File[]) => {
   await act(async () => {
     input.dispatchEvent(new Event('change', {bubbles: true}))
   })
-  await settleUntil(() => getAttachmentList(editor).length === attachmentCountBefore + files.length)
+  await waitUntilInAct(
+    () => getAttachmentList(editor).length === attachmentCountBefore + files.length
+  )
 }
 
 const getAttachmentList = (editor: Editor) => {
@@ -785,7 +787,7 @@ test('a PNG and a ZIP dropped together are both added, in drop order', async () 
   await act(async () => {
     container.querySelector('.ProseMirror')!.parentElement!.dispatchEvent(dropEvent)
   })
-  await settleUntil(() => getAttachmentList(editor).length === 2)
+  await waitUntilInAct(() => getAttachmentList(editor).length === 2)
   expect(getAttachmentList(editor)).toEqual([
     'image blob:https://parabol.test/shot.png',
     'file logs.zip'
@@ -918,7 +920,7 @@ describe('sending through the queue', () => {
     const screenshot = beginUpload()
     await setDoc(editor, [{type: 'imageBlock', attrs: {src: screenshot.localSrc}}])
     act(() => root.unmount())
-    await settleUntil(() => !getUpload(screenshot.localSrc))
+    await waitUntilInAct(() => !getUpload(screenshot.localSrc))
     expect(getUpload(screenshot.localSrc)).toBeUndefined()
     root = createRoot(container)
   })
@@ -1097,14 +1099,14 @@ describe('sending through the queue', () => {
     act(() => {
       uploadCommentAttachmentFiles(editor, [makeImage('one.png'), makeImage('two.png')], false)
     })
-    await settleUntil(() => commitsOf('useUploadUserAssetMutation').length > 0)
+    await waitUntilInAct(() => commitsOf('useUploadUserAssetMutation').length > 0)
     const [firstUpload] = commitsOf('useUploadUserAssetMutation')
     await pressEnter()
     expect(editor.isEditable).toBe(false)
     await act(async () => firstUpload!.onCompleted(null, [{message: 'Upload failed'}]))
     expect(findImagePos(editor)).toBeGreaterThan(-1)
     act(() => landSecondImage())
-    await settleUntil(() => editor.isEmpty)
+    await waitUntilInAct(() => editor.isEmpty)
     expect(editor.isEmpty).toBe(true)
     const [queuedMessage] = getPendingMessages(sendQueue.threadId)
     expect(queuedMessage!.localSrcs).toHaveLength(2)

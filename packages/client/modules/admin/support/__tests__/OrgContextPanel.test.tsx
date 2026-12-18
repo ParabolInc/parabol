@@ -2,7 +2,7 @@ import '../../../../tiptap/extensions/__tests__/installHappyDom'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import type {OrgContextPanel_thread$key} from '../../../../__generated__/OrgContextPanel_thread.graphql'
-import settleUntil from '../../../support/__tests__/settleUntil'
+import waitUntilInAct from '../../../../utils/__tests__/waitUntilInAct'
 import OrgContextPanel from '../OrgContextPanel'
 
 jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
@@ -62,7 +62,7 @@ test('an organization without a picture shows the same glyph as the inbox row, n
 
 test('a picture that never loads falls back to the same glyph', async () => {
   const avatar = renderPanel('https://parabol.test/acme.png')
-  await settleUntil(() => avatar.querySelectorAll('img').length === 2)
+  await waitUntilInAct(() => avatar.querySelectorAll('img').length === 2)
   const [picture, fallbackGlyph] = Array.from(avatar.querySelectorAll('img'))
   expect(picture!.getAttribute('src')).toBe('https://parabol.test/acme.png')
   expect(fallbackGlyph!.getAttribute('src')).toBe('avatar-organization.svg')

@@ -2,7 +2,7 @@ import '../../../../tiptap/extensions/__tests__/installHappyDom'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import type {OrgUserRole} from '../../../../__generated__/StaffThreadHeader_thread.graphql'
-import settleUntil from '../../../support/__tests__/settleUntil'
+import waitUntilInAct from '../../../../utils/__tests__/waitUntilInAct'
 import SupportThreadPersonRow from '../SupportThreadPersonRow'
 
 let root: Root
@@ -39,7 +39,7 @@ test('a person with a role reads their name, then role and email, and their init
   expect(text).toContain('Billing Leader · ana@acme.co')
   const avatar = container.querySelector('[aria-hidden="true"]')!
   expect(avatar.textContent).toBe('')
-  await settleUntil(() => avatar.textContent !== '')
+  await waitUntilInAct(() => avatar.textContent !== '')
   expect(avatar.textContent).toBe('AL')
 })
 

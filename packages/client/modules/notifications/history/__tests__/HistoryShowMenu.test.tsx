@@ -5,10 +5,10 @@ import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
+import waitUntilInAct from '../../../../utils/__tests__/waitUntilInAct'
 import sleep from '../../../../utils/sleep'
 import HistoryShowMenu from '../HistoryShowMenu'
 import type {HistoryShowKind} from '../historyShowChoices'
-import waitUntilInAct from './waitUntilInAct'
 
 let root: Root
 let container: HTMLElement

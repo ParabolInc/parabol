@@ -13,10 +13,10 @@ import {
 } from 'relay-runtime'
 import seedHistoryPage, {seededRetroEvent} from '../../../../mutations/__tests__/seedHistoryPage'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
+import waitUntilInAct from '../../../../utils/__tests__/waitUntilInAct'
 import GraphQLServerError from '../../../../utils/relay/GraphQLServerError'
 import sleep from '../../../../utils/sleep'
 import PastMeetingMoreMenu from '../PastMeetingMoreMenu'
-import waitUntilInAct from './waitUntilInAct'
 
 const mockEmit = jest.fn()
 

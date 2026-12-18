@@ -3,8 +3,8 @@ import * as RadixTooltip from '@radix-ui/react-tooltip'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
+import waitUntilInAct from '../../../../utils/__tests__/waitUntilInAct'
 import sleep from '../../../../utils/sleep'
-import waitUntilInAct from '../../history/__tests__/waitUntilInAct'
 import ScopePicker from '../ScopePicker'
 
 const TEAMS = [

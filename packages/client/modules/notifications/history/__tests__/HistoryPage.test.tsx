@@ -12,6 +12,7 @@ import type {SupportStartOrg} from '../../../../hooks/useSupportStartOrgs'
 import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
 import typeIntoInput from '../../../../utils/__tests__/typeIntoInput'
+import waitUntilInAct from '../../../../utils/__tests__/waitUntilInAct'
 import sleep from '../../../../utils/sleep'
 import makeInboxNotification from '../../__tests__/makeInboxNotification'
 import pressLetterKey from '../../__tests__/pressLetterKey'
@@ -28,7 +29,6 @@ import type {
   HistoryWhatsNewRowData
 } from '../HistoryRow'
 import {getHistoryScopeVariables} from '../historyQueryVariables'
-import waitUntilInAct from './waitUntilInAct'
 
 interface MockLoadedHistory {
   rows: readonly HistoryRow[]

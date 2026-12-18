@@ -13,8 +13,8 @@ import {
   type Variables
 } from 'relay-runtime'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
+import waitUntilInAct from '../../../../utils/__tests__/waitUntilInAct'
 import sleep from '../../../../utils/sleep'
-import waitUntilInAct from '../../history/__tests__/waitUntilInAct'
 import SupportThreadAddPerson from '../SupportThreadAddPerson'
 
 jest.mock('babel-plugin-relay/macro', () => ({

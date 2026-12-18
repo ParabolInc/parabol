@@ -8,9 +8,9 @@ import type {MeetingTypeEnum} from '../../../../__generated__/SummarySheet_meeti
 import type {useArchiveTimelineEventMutation} from '../../../../__generated__/useArchiveTimelineEventMutation.graphql'
 import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
+import waitUntilInAct from '../../../../utils/__tests__/waitUntilInAct'
 import sleep from '../../../../utils/sleep'
 import PastMeetingPane from '../PastMeetingPane'
-import waitUntilInAct from './waitUntilInAct'
 
 type ArchiveConfig = UseMutationConfig<useArchiveTimelineEventMutation>
 

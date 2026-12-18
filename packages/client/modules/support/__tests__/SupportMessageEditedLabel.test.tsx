@@ -2,9 +2,9 @@ import '../../../tiptap/extensions/__tests__/installHappyDom'
 import {Provider as TooltipProvider} from '@radix-ui/react-tooltip'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
+import waitUntilInAct from '../../../utils/__tests__/waitUntilInAct'
 import absoluteDate from '../../../utils/date/absoluteDate'
 import SupportMessageEditedLabel from '../SupportMessageEditedLabel'
-import settleUntil from './settleUntil'
 
 let root: Root
 let container: HTMLElement
@@ -38,7 +38,7 @@ test('a message with editedAt reads "· Edited" after its time, and its tooltip 
   act(() => {
     label.dispatchEvent(new PointerEvent('pointermove', {bubbles: true}))
   })
-  await settleUntil(() => !!document.querySelector('[role=tooltip]'))
+  await waitUntilInAct(() => !!document.querySelector('[role=tooltip]'))
   expect(document.querySelector('[role=tooltip]')?.textContent).toBe(absoluteDate(editedAt))
 })
 

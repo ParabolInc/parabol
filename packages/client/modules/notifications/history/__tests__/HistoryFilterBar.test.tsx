@@ -7,13 +7,13 @@ import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests_
 import Redirect from '../../../../routing/Redirect'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
 import typeIntoInput from '../../../../utils/__tests__/typeIntoInput'
+import waitUntilInAct from '../../../../utils/__tests__/waitUntilInAct'
 import sleep from '../../../../utils/sleep'
 import makeInboxNotification from '../../__tests__/makeInboxNotification'
 import type {ScopeOption, ScopeOptionsByKind} from '../../scope/ScopeFilterValue'
 import HistoryFilterBar from '../HistoryFilterBar'
 import type {HistoryRow} from '../HistoryRow'
 import useHistoryFilters from '../useHistoryFilters'
-import waitUntilInAct from './waitUntilInAct'
 
 jest.mock('../../../../routing/Redirect', () => ({
   __esModule: true,
