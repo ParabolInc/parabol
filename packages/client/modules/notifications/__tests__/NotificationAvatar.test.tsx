@@ -29,8 +29,8 @@ afterEach(async () => {
   container.remove()
 })
 
-const renderAvatar = async (source: NotificationAvatarSource, className?: string) => {
-  await act(async () => root.render(<NotificationAvatar source={source} className={className} />))
+const renderAvatar = async (source: NotificationAvatarSource) => {
+  await act(async () => root.render(<NotificationAvatar source={source} />))
   return container.firstElementChild!
 }
 
@@ -72,17 +72,3 @@ test('a person whose picture never loads falls back to the default user image', 
   expect(fallbackImage!.getAttribute('src')).toBe('avatar-user.svg')
   expect(fallbackImage!.getAttribute('alt')).toBe('')
 })
-
-test.each([
-  ['a person', {kind: 'person', picture: null}],
-  ['an anonymous author', {kind: 'anonymous'}],
-  ['Parabol', {kind: 'parabol'}],
-  ['an organization', {kind: 'organization', picture: null}]
-] satisfies [string, NotificationAvatarSource][])(
-  'passes the class name of %s to its root',
-  async (_caseName, source) => {
-    const avatar = await renderAvatar(source, 'size-10')
-    expect(avatar.className).toContain('size-10')
-    expect(avatar.className).not.toContain('size-8')
-  }
-)

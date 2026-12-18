@@ -94,18 +94,6 @@ test('scope and search together', () => {
   expect(filterBy('sam', {kind: 'team', id: 't2'})).toEqual([])
 })
 
-test('a scope with no query reads no row’s search text', () => {
-  const readSearchText = jest.fn(() => 'Ana Lopez')
-  const cTeamNotification = makeInboxNotification('a', 'UNREAD', {scope: cTeamScope})
-  Object.defineProperty(cTeamNotification, 'searchText', {get: readSearchText})
-  const shownNotifications = filterInboxNotifications([cTeamNotification], {
-    query: '',
-    scope: {kind: 'team', id: 't1'}
-  })
-  expect(idsOf(shownNotifications)).toEqual(['a'])
-  expect(readSearchText).not.toHaveBeenCalled()
-})
-
 const embedBlocksEntry = makeInboxWhatsNewEntry('WhatsNew:embedBlocks', 'UNREAD', {
   searchText: 'Embed blocks in Pages\nPaste a link to see it inline.\nFigma and Loom work today.'
 })

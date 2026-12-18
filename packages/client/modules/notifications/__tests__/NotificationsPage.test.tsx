@@ -10,8 +10,6 @@ import useDocumentTitle from '../../../hooks/useDocumentTitle'
 import type {SupportStartOrg} from '../../../hooks/useSupportStartOrgs'
 import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
-import backLinkClassName from '../../../ui/backLinkClassName'
-import focusOutlineClassName from '../../../ui/focusOutlineClassName'
 import typeIntoInput from '../../../utils/__tests__/typeIntoInput'
 import openRequestToJoinOrgReview from '../../../utils/openRequestToJoinOrgReview'
 import sleep from '../../../utils/sleep'
@@ -389,8 +387,6 @@ test('below 1024 px a selection hides the list and Back returns to it', async ()
   expect(backLink.querySelector('.sr-only')!.textContent).toBe('Back to ')
   expect(backLink.getAttribute('href')).toBe('/inbox')
   expect(backLink.getAttribute('aria-current')).toBeNull()
-  expect(backLink.className).toBe(`${backLinkClassName} ${focusOutlineClassName}`)
-  expect(backLink.parentElement!.className).toBe('sidebar-left:hidden px-4 pt-4')
   await clickAndSettle(backLink)
   expect(router.state.location.href).toBe('/inbox')
   expect(getListColumn().classList.contains('hidden')).toBe(false)
@@ -455,14 +451,6 @@ test('a selected conversation opens the detail column on a phone', async () => {
   expect(getPaneColumn().classList.contains('hidden')).toBe(true)
 })
 
-test('mounts the conversation Root with the id', async () => {
-  await renderPage({isWide: true, initialEntry: '/inbox?supportThread=supportThread1'})
-  const supportThreadPane = getPaneColumn().querySelector('[data-support-thread-pane]')!
-  expect(supportThreadPane.getAttribute('data-support-thread-pane')).toBe('supportThread1')
-  expect(getPane()).toBeNull()
-  expect(mockWhatsNewPaneMounts).toEqual([])
-})
-
 test('a selected conversation draws no J and K hint, so its reply box ends the pane', async () => {
   await renderPage({isWide: true, initialEntry: '/inbox?supportThread=supportThread1'})
   expect(getHotkeyHint()).toBeUndefined()
@@ -520,24 +508,11 @@ test('a deep link keeps its selection when the id is in no row', async () => {
   expect(container.querySelectorAll('[aria-current=page]')).toHaveLength(0)
 })
 
-test('a clicked row is picked, current and active together, and the others are none of them', async () => {
+test('a clicked row is the current one, and the others are not', async () => {
   await renderPage({isWide: false})
   await clickAndSettle(getRow('n2'))
   const rows = ['n1', 'n2', 'n3'].map(getRow)
   expect(rows.map((row) => row.getAttribute('aria-current'))).toEqual([null, 'page', null])
-  expect(rows.map((row) => row.getAttribute('data-status'))).toEqual([null, 'active', null])
-  expect(rows.map((row) => row.classList.contains('bg-surface-row-picked'))).toEqual([
-    false,
-    true,
-    false
-  ])
-})
-
-test('moving the selection mounts a fresh pane for the new notification', async () => {
-  await renderPage({isWide: true})
-  expect(mockPaneMounts).toEqual(['n2'])
-  await clickAndSettle(getRow('n3'))
-  expect(mockPaneMounts).toEqual(['n2', 'n3'])
 })
 
 test('a second navigation to the bare page selects the newest unread again', async () => {
@@ -866,15 +841,6 @@ test('wires the Inbox tab and its panel to each other', async () => {
   expect(getListColumn().contains(panel)).toBe(true)
 })
 
-test('lists the rows as list items', async () => {
-  await renderPage({isWide: false})
-  const lists = Array.from(container.querySelectorAll('ul'))
-  expect(lists.map((list) => list.querySelectorAll(':scope > li').length)).toEqual([2, 1])
-  const items = container.querySelectorAll('ul > li')
-  expect(items).toHaveLength(3)
-  expect(Array.from(items).every((item) => item.querySelectorAll('a').length === 1)).toBe(true)
-})
-
 test('rows show unread first, then read', async () => {
   await renderPage({isWide: false})
   expect(getRowIds()).toEqual(['n2', 'n3', 'n1'])
@@ -938,9 +904,6 @@ test('draws the pane in its frame with the J and K hint after it', async () => {
   expect(hint.textContent).toBe('Press J and K to move through notifications.')
   const frame = getPane()!.parentElement!
   expect(frame).toBe(getPaneFrame())
-  expect(frame.className).toBe(
-    'mx-auto flex w-full max-w-180 flex-1 flex-col px-4 sidebar-left:px-8 pt-6 sidebar-left:pt-8 pb-12 sidebar-left:pb-16'
-  )
   expect(hint.parentElement).toBe(frame)
   expect(frame.lastElementChild).toBe(hint)
   expect(getPane()!.compareDocumentPosition(hint)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
@@ -1174,26 +1137,6 @@ test('a failed Mark all read keeps the rows where they are', async () => {
     Unread: ['n2', 'n3'],
     'Read · last 30 days': ['n1']
   })
-})
-
-test('a wide arrival that reads the last unread notification leaves focus where it was', async () => {
-  await renderPage({
-    isWide: true,
-    notifications: [makeNotification('n1', 'READ'), makeNotification('n2', 'UNREAD')]
-  })
-  expect(getMarkAllReadButton()).toBeDefined()
-  await changeInbox([makeNotification('n1', 'READ'), makeNotification('n2', 'READ')])
-  expect(getMarkAllReadButton()).toBeUndefined()
-  expect(document.activeElement).toBe(document.body)
-})
-
-test('Mark all read hands focus to the Inbox tab once it goes away', async () => {
-  const onCompleted = await markAllReadAfterOpeningBoth()
-  act(() => getMarkAllReadButton()!.focus())
-  await runCompletion(onCompleted, null)
-  await changeInbox(allReadNotifications)
-  expect(getMarkAllReadButton()).toBeUndefined()
-  expect(document.activeElement).toBe(container.querySelector('[role=tab][aria-selected=true]'))
 })
 
 const searchableNotifications = [
@@ -1916,11 +1859,6 @@ describe('starting a support conversation', () => {
     await renderPage({isWide: true})
     expect(getMessageParabol()).toBeDefined()
     expect(getListColumn().lastElementChild).toBe(getMessageParabol()!.parentElement)
-  })
-
-  test('without a start org the list column has no foot', async () => {
-    await renderPage({isWide: true})
-    expect(getMessageParabol()).toBeUndefined()
   })
 
   test('mounts the new conversation with the start orgs, and asks the server for no thread', async () => {

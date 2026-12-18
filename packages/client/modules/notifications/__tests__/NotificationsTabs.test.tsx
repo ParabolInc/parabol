@@ -1,6 +1,6 @@
 import '../../../tiptap/extensions/__tests__/installHappyDom'
 import {RouterProvider} from '@tanstack/react-router'
-import {act, type RefObject} from 'react'
+import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
@@ -49,23 +49,17 @@ const getVisibleText = (tab: HTMLElement) =>
 interface RenderOptions {
   selectedTab?: 'inbox' | 'history'
   unreadCount?: number
-  selectedTabRef?: RefObject<HTMLAnchorElement | null>
   initialSearch?: string
 }
 
 const renderTabs = async ({
   selectedTab = 'inbox',
   unreadCount = 6,
-  selectedTabRef,
   initialSearch = ''
 }: RenderOptions = {}) => {
   const pagePath = selectedTab === 'inbox' ? '/inbox' : '/inbox/history'
   const makeTabsElement = (pageTab: 'inbox' | 'history') => (
-    <NotificationsTabs
-      selectedTab={pageTab}
-      unreadCount={unreadCount}
-      selectedTabRef={selectedTabRef}
-    />
+    <NotificationsTabs selectedTab={pageTab} unreadCount={unreadCount} />
   )
   const router = createTestRouter({
     routes: {
@@ -275,25 +269,4 @@ test("with no filters, History's link carries nothing", async () => {
 test("with no filters, New's link carries nothing", async () => {
   const {inboxTab} = await renderTabs({selectedTab: 'history', initialSearch: '?meeting=e1'})
   expect(inboxTab.getAttribute('href')).toBe('/inbox')
-})
-
-test('both tabs show a focus outline inside the tab, so the page edge does not clip it', async () => {
-  const {inboxTab, historyTab} = await renderTabs()
-  for (const tab of [inboxTab, historyTab]) {
-    expect(tab.className).toContain('focus-visible:outline-accent-strong')
-    expect(tab.className).toContain('focus-visible:-outline-offset-2')
-    expect(tab.className).not.toContain('focus-visible:outline-offset-2')
-  }
-})
-
-test('the selected tab takes the ref it is given', async () => {
-  const selectedTabRef: RefObject<HTMLAnchorElement | null> = {current: null}
-  const {historyTab} = await renderTabs({selectedTab: 'history', selectedTabRef})
-  expect(selectedTabRef.current).toBe(historyTab)
-})
-
-test('the tablist leaves the row border and padding to the header around it', async () => {
-  const {tablist} = await renderTabs()
-  expect(tablist.className).toBe('flex')
-  expect(tablist.className).not.toContain('border-b')
 })

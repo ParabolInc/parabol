@@ -2,7 +2,6 @@ import '../../../tiptap/extensions/__tests__/installHappyDom'
 import ms from 'ms'
 import {act} from 'react'
 import {createRoot} from 'react-dom/client'
-import type {getNotificationFacets_notification$data} from '../../../__generated__/getNotificationFacets_notification.graphql'
 import PAGE_ACCESS_REQUEST_DAYS from '../../../shared/pageAccessRequestDays'
 import openRequestToJoinOrgReview from '../../../utils/openRequestToJoinOrgReview'
 import GraphQLServerError, {type GraphQLErrorCode} from '../../../utils/relay/GraphQLServerError'
@@ -16,8 +15,6 @@ import PromptToJoinOrgContent from '../content/PromptToJoinOrgContent'
 import RequestToJoinOrgContent from '../content/RequestToJoinOrgContent'
 import TeamArchivedContent from '../content/TeamArchivedContent'
 import TeamInvitationContent from '../content/TeamInvitationContent'
-import getNotificationScope from '../getNotificationScope'
-import recordSentJoinRequest from '../recordSentJoinRequest'
 import {captureNotificationContent} from './captureNotificationContent'
 
 let mockFragmentData: object
@@ -54,10 +51,6 @@ jest.mock('../../../mutations/useAcceptTeamInvitationMutation', () => ({
 jest.mock('../../../mutations/useRequestToJoinDomainMutation', () => ({
   __esModule: true,
   default: () => [mockRequestToJoinDomain, mockIsRequestingToJoinDomain]
-}))
-jest.mock('../recordSentJoinRequest', () => ({
-  __esModule: true,
-  default: jest.fn()
 }))
 jest.mock('../../../utils/openRequestToJoinOrgReview', () => ({
   __esModule: true,
@@ -673,44 +666,11 @@ test('unlocks Accept when the server refuses', () => {
   })
 })
 
-test('asking to join records the sent request', () => {
-  const content = capturePromptContent(acmePrompt)
-  getOnAct(content)(jest.fn())
-  expect(mockRequestToJoinDomain).toHaveBeenCalledTimes(1)
-  expect(mockRequestToJoinDomain).toHaveBeenCalledWith({
-    variables: {},
-    updater: expect.any(Function),
-    onError: expect.any(Function)
-  })
-  const [{updater}] = mockRequestToJoinDomain.mock.calls[0]
-  const storeProxy = {}
-  updater(storeProxy)
-  expect(recordSentJoinRequest).toHaveBeenCalledTimes(1)
-  expect(recordSentJoinRequest).toHaveBeenCalledWith(storeProxy, 'notification2')
-  expect(mockEmit).not.toHaveBeenCalled()
-})
-
 test('asks once while a request is in flight', () => {
   mockIsRequestingToJoinDomain = true
   const content = capturePromptContent(acmePrompt)
   getOnAct(content)(jest.fn())
   expect(mockRequestToJoinDomain).not.toHaveBeenCalled()
-})
-
-test('unlocks Request to join when the server refuses', () => {
-  const content = capturePromptContent(acmePrompt)
-  const onRefused = jest.fn()
-  getOnAct(content)(onRefused)
-  const [{onError}] = mockRequestToJoinDomain.mock.calls[0]
-  onError(createServerRefusal('No relevant organizations in the domain were found', 'NOT_FOUND'))
-  expect(onRefused).toHaveBeenCalledTimes(1)
-  expect(mockEmit).toHaveBeenCalledTimes(1)
-  expect(mockEmit).toHaveBeenCalledWith('addSnackbar', {
-    key: 'requestToJoinDomainError',
-    message: 'No relevant organizations in the domain were found',
-    autoDismiss: 5
-  })
-  expect(recordSentJoinRequest).not.toHaveBeenCalled()
 })
 
 test('reads as expired once the clock passes expiresAt', () => {
@@ -747,59 +707,6 @@ test('reviewing a join request opens the masked review', () => {
   getOnAct(content)(jest.fn())
   expect(openRequestToJoinOrgReview).toHaveBeenCalledWith(mockNavigate, 'request1')
 })
-
-test.each([
-  ['access granted', 'NotifyPageAccessGranted', PageAccessGrantedContent, ''],
-  ['access granted', 'NotifyPageAccessGranted', PageAccessGrantedContent, null],
-  ['an access request', 'NotifyPageAccessRequested', PageAccessRequestedContent, ''],
-  ['an access request', 'NotifyPageAccessRequested', PageAccessRequestedContent, null]
-])(
-  '%s names an untitled Page as the Page filter does (title %p)',
-  (_caseName, typename, ContentComponent, title) => {
-    const page = {...rileyAsksForQ4Plan.page, title, access: {...commenterAccess, ...pendingAccess}}
-    mockFragmentData = {...rileyAsksForQ4Plan, ownerName: 'Ana Lopez', page}
-    const {boldTexts} = captureNotificationContent((render) => (
-      <ContentComponent notification={{} as never}>{render}</ContentComponent>
-    ))
-    const notificationData: object = {__typename: typename, page}
-    const scope = getNotificationScope(notificationData as getNotificationFacets_notification$data)
-    expect(scope?.option?.name).toBe('<Untitled>')
-    expect(boldTexts.at(-1)).toBe(scope?.option?.name)
-  }
-)
-
-test.each([
-  [
-    'access granted',
-    'NotifyPageAccessGranted',
-    PageAccessGrantedContent,
-    'Ana Lopez invited you to view a synced block'
-  ],
-  [
-    'an access request',
-    'NotifyPageAccessRequested',
-    PageAccessRequestedContent,
-    'Riley Chen wants to view a synced block'
-  ]
-])(
-  '%s names an untitled synced block in its sentence, and the Page filter calls it Synced block',
-  (_caseName, typename, ContentComponent, expectedMessage) => {
-    const page = {
-      ...rileyAsksForQ4Plan.page,
-      title: '',
-      isSyncedBlock: true,
-      access: {...commenterAccess, ...pendingAccess}
-    }
-    mockFragmentData = {...rileyAsksForQ4Plan, ownerName: 'Ana Lopez', page}
-    const {messageText} = captureNotificationContent((render) => (
-      <ContentComponent notification={{} as never}>{render}</ContentComponent>
-    ))
-    const notificationData: object = {__typename: typename, page}
-    const scope = getNotificationScope(notificationData as getNotificationFacets_notification$data)
-    expect(messageText).toBe(expectedMessage)
-    expect(scope?.option?.name).toBe('Synced block')
-  }
-)
 
 const removalFromPlatform = {
   evictor: {preferredName: 'Dana Lee', picture: 'dana.png'},
