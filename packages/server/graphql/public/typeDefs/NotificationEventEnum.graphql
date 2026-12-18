@@ -20,4 +20,6 @@ enum NotificationEventEnum {
   TEAM_HEALTH_RESPONSE_DUE
   "A page is shared with the user"
   PAGE_SHARED
+  "Meetings the user took part in are about to end on their own"
+  MEETING_ENDING_SOON
 }

@@ -21,6 +21,13 @@ export interface KickedOutNotification extends BaseNotification {
   evictorUserId: string
 }
 
+export interface MeetingEndingSoonNotification extends BaseNotification {
+  type: 'MEETING_ENDING_SOON'
+  meetingId: string
+  teamId: string
+  meetingCount: number
+}
+
 export interface MeetingStageTimeLimitEndNotification extends BaseNotification {
   type: 'MEETING_STAGE_TIME_LIMIT_END'
   meetingId: string
@@ -139,6 +146,7 @@ export interface TeamHealthResponseDueNotification extends BaseNotification {
 export type AnyNotification =
   | DiscussionMentionedNotification
   | KickedOutNotification
+  | MeetingEndingSoonNotification
   | MeetingStageTimeLimitEndNotification
   | MentionedNotification
   | PageMentionedNotification

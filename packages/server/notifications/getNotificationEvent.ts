@@ -14,6 +14,7 @@ const getNotificationEvent = ({type, involvement}: NotificationKind): Notificati
       return 'MENTIONED'
     case 'TASK_INVOLVES':
       return involvement === 'ASSIGNEE' ? 'TASK_ASSIGNED' : 'MENTIONED'
+    case 'MEETING_ENDING_SOON':
     case 'MEETING_STAGE_TIME_LIMIT_END':
     case 'TEAM_HEALTH_RESPONSE_DUE':
       return type

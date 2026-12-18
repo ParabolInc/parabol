@@ -23,6 +23,16 @@ jest.mock('../graphql/mutations/helpers/notifications/IntegrationNotifier', () =
   IntegrationNotifier: {endMeeting: jest.fn().mockResolvedValue(undefined)}
 }))
 
+jest.mock('../graphql/mutations/helpers/getIdleMeetingRecipients', () => {
+  const actual = jest.requireActual('../graphql/mutations/helpers/getIdleMeetingRecipients')
+  return {__esModule: true, default: jest.fn(actual.default)}
+})
+
+jest.mock('../notifications/insertAndPublishNotifications', () => {
+  const actual = jest.requireActual('../notifications/insertAndPublishNotifications')
+  return {__esModule: true, default: jest.fn(actual.default)}
+})
+
 jest.mock('../../client/shared/meetings/idleThresholds', () => ({
   get IDLE_DAYS_TO_MARK() {
     return idleDaysToMark
@@ -46,6 +56,7 @@ import {getNewDataLoader} from '../dataloader/getNewDataLoader'
 import {sendSummaryEmail} from '../email/sendSummaryEmail'
 import generateUID from '../generateUID'
 import claimMeetingEnd from '../graphql/mutations/helpers/claimMeetingEnd'
+import getIdleMeetingRecipients from '../graphql/mutations/helpers/getIdleMeetingRecipients'
 import {IntegrationNotifier} from '../graphql/mutations/helpers/notifications/IntegrationNotifier'
 import safeEndCheckIn from '../graphql/mutations/helpers/safeEndCheckIn'
 import safeEndRetrospective from '../graphql/mutations/helpers/safeEndRetrospective'
@@ -56,12 +67,13 @@ import {
   SWEEP_BATCH_SIZE
 } from '../graphql/mutations/helpers/sweepIdleMeetings'
 import touchMeetingActivity from '../graphql/mutations/helpers/touchMeetingActivity'
+import insertAndPublishNotifications from '../notifications/insertAndPublishNotifications'
 import getKysely from '../postgres/getKysely'
 import {selectNewMeetings, selectTasks} from '../postgres/select'
 import getPubSub from '../utils/getPubSub'
 import getRedis from '../utils/getRedis'
 import {Logger} from '../utils/Logger'
-import {sendIntranet, sendPublic, signUp} from './common'
+import {sendIntranet, sendPublic, signUp, toAuthCookie} from './common'
 
 let idleDaysToMark = 60
 let autoEndGraceDays = 30
@@ -896,4 +908,550 @@ test('processRecurrence marks and ends on the same schedule it already runs on',
   expect(res.data.processRecurrence.idleMeetingsMarked).toBeGreaterThanOrEqual(1)
   expect(res.data.processRecurrence.idleMeetingsEnded).toBeGreaterThanOrEqual(0)
   expect(await getAutoEndsAt(meetingId)).not.toBeNull()
+}, 60000)
+
+const JOIN_MEETING = `
+  mutation JoinMeeting($meetingId: ID!) {
+    joinMeeting(meetingId: $meetingId) {
+      meetingId
+    }
+  }
+`
+
+const CREATE_REFLECTION = `
+  mutation CreateReflection($input: CreateReflectionInput!) {
+    createReflection(input: $input) {
+      reflectionId
+    }
+  }
+`
+
+const SEND_BATCH_NOTIFICATION_EMAILS = `
+  mutation SendBatchNotificationEmails {
+    sendBatchNotificationEmails
+  }
+`
+
+const ENDING_SOON_NOTIFICATION = `
+  query EndingSoonNotification($id: ID!) {
+    viewer {
+      notification(id: $id) {
+        __typename
+        id
+        type
+        status
+        ... on NotifyMeetingEndingSoon {
+          meetingCount
+          meeting {
+            id
+            autoEndsAt
+            endedAt
+          }
+        }
+      }
+    }
+  }
+`
+
+const endingSoonNotifications = (teamId: string) =>
+  getKysely()
+    .selectFrom('Notification')
+    .select(['id', 'userId', 'teamId', 'meetingId', 'meetingCount', 'status'])
+    .where('type', '=', 'MEETING_ENDING_SOON')
+    .where('teamId', '=', teamId)
+    .orderBy('createdAt')
+    .execute()
+
+const notifiedUserIds = async (teamId: string) =>
+  (await endingSoonNotifications(teamId)).map(({userId}) => userId).sort()
+
+const addTeammate = async (owner: Member): Promise<Member> => {
+  const teammate = await signUp()
+  await getKysely()
+    .insertInto('TeamMember')
+    .values({
+      id: TeamMemberId.join(owner.teamId, teammate.userId),
+      teamId: owner.teamId,
+      userId: teammate.userId,
+      isLead: false
+    })
+    .execute()
+  const authToken = new AuthToken({sub: teammate.userId, tms: [teammate.teamId, owner.teamId]})
+  return {...teammate, cookie: toAuthCookie(authToken)}
+}
+
+const getFirstPromptId = async (meetingId: string) => {
+  const {id} = await getKysely()
+    .selectFrom('TemplatePrompt')
+    .innerJoin('NewMeeting', 'NewMeeting.templateId', 'TemplatePrompt.templateId')
+    .select('TemplatePrompt.id')
+    .where('NewMeeting.id', '=', meetingId)
+    .where('TemplatePrompt.removedAt', 'is', null)
+    .orderBy('TemplatePrompt.sortOrder')
+    .executeTakeFirstOrThrow()
+  return id
+}
+
+const joinAndReflect = async (teammate: Member, meetingId: string, promptId: string) => {
+  await send(teammate.cookie, JOIN_MEETING, {meetingId})
+  await send(teammate.cookie, CREATE_REFLECTION, {
+    input: {content: paragraph('Deploys are slow'), meetingId, promptId, sortOrder: 0}
+  })
+}
+
+const setFacilitator = (meetingIds: string[], userId: string) =>
+  getKysely()
+    .updateTable('NewMeeting')
+    .set({facilitatorUserId: userId})
+    .where('id', 'in', meetingIds)
+    .execute()
+
+const insertTeammate = async (teamId: string) => {
+  const userId = `local|${generateUID()}`
+  const pg = getKysely()
+  await pg
+    .insertInto('User')
+    .values({
+      id: userId,
+      email: `${generateUID()}@example.com`,
+      picture: 'https://example.com/pic.png',
+      preferredName: 'Teammate',
+      identities: []
+    })
+    .execute()
+  await pg
+    .insertInto('TeamMember')
+    .values({id: TeamMemberId.join(teamId, userId), teamId, userId, isLead: false})
+    .execute()
+  return userId
+}
+
+const insertTeamWithFacilitator = async () => {
+  const teamId = generateUID()
+  await getKysely()
+    .insertInto('Team')
+    .values({id: teamId, name: 'Idle team', orgId: sweepOwner.orgId})
+    .execute()
+  return {teamId, userId: await insertTeammate(teamId)}
+}
+
+const setPhases = (meetingId: string, phases: object[]) =>
+  getKysely()
+    .updateTable('NewMeeting')
+    .set({phases: JSON.stringify(phases)})
+    .where('id', '=', meetingId)
+    .execute()
+
+test('everything a person can put into a meeting makes them a recipient, and looking does not', async () => {
+  const owner = await signUp()
+  const pg = getKysely()
+  const [
+    reflector,
+    groupVoter,
+    responder,
+    commenter,
+    taskCreator,
+    agendaWriter,
+    pokerVoter,
+    healthVoter,
+    bystander
+  ] = (await Promise.all(Array.from({length: 9}, () => insertTeammate(owner.teamId)))) as [
+    string,
+    string,
+    string,
+    string,
+    string,
+    string,
+    string,
+    string,
+    string
+  ]
+  const retroId = await startRetro(owner)
+  const retroPromptId = await getFirstPromptId(retroId)
+  const groupId = generateUID()
+  await pg
+    .insertInto('RetroReflectionGroup')
+    .values({id: groupId, meetingId: retroId, promptId: retroPromptId, voterIds: [groupVoter]})
+    .execute()
+  await pg
+    .insertInto('RetroReflection')
+    .values({
+      id: generateUID(),
+      meetingId: retroId,
+      promptId: retroPromptId,
+      reflectionGroupId: groupId,
+      creatorId: reflector,
+      content: paragraph('Deploys are slow'),
+      plaintextContent: 'Deploys are slow'
+    })
+    .execute()
+  await pg
+    .insertInto('Task')
+    .values({
+      id: generateUID(),
+      teamId: owner.teamId,
+      meetingId: retroId,
+      createdBy: taskCreator,
+      userId: taskCreator,
+      content: paragraph('Fix deploys'),
+      plaintextContent: 'Fix deploys'
+    })
+    .execute()
+  await pg
+    .insertInto('AgendaItem')
+    .values({
+      id: generateUID(),
+      teamId: owner.teamId,
+      meetingId: retroId,
+      teamMemberId: TeamMemberId.join(owner.teamId, agendaWriter),
+      content: 'Hiring plan',
+      sortOrder: 'a0'
+    })
+    .execute()
+  const standupId = await startMeeting(owner, 'teamPrompt')
+  await pg
+    .insertInto('TeamPromptResponse')
+    .values({
+      meetingId: standupId,
+      promptId: await getFirstPromptId(standupId),
+      userId: responder,
+      sortOrder: 0,
+      content: paragraph('Shipped it'),
+      plaintextContent: 'Shipped it'
+    })
+    .execute()
+  const {id: discussionId} = await pg
+    .selectFrom('Discussion')
+    .select('id')
+    .where('meetingId', '=', standupId)
+    .executeTakeFirstOrThrow()
+  await pg
+    .insertInto('Comment')
+    .values({
+      id: generateUID(),
+      discussionId,
+      createdBy: commenter,
+      threadSortOrder: 0,
+      content: paragraph('Nice'),
+      plaintextContent: 'Nice'
+    })
+    .execute()
+  const pokerId = await seedBareMeeting(owner.teamId, {})
+  await setPhases(pokerId, [{phaseType: 'ESTIMATE', stages: [{scores: [{userId: pokerVoter}]}]}])
+  const healthId = await seedBareMeeting(owner.teamId, {})
+  await setPhases(healthId, [
+    {phaseType: 'TEAM_HEALTH', stages: [{votes: [{userId: healthVoter}]}]}
+  ])
+  const dataLoader = getNewDataLoader('sweepIdleMeetings.test')
+  try {
+    const recipients = await getIdleMeetingRecipients(
+      [retroId, standupId, pokerId, healthId],
+      dataLoader
+    )
+    expect(Object.fromEntries(recipients)).toEqual({
+      [owner.userId]: expect.arrayContaining([retroId, standupId]),
+      [reflector]: [retroId],
+      [groupVoter]: [retroId],
+      [taskCreator]: [retroId],
+      [agendaWriter]: [retroId],
+      [responder]: [standupId],
+      [commenter]: [standupId],
+      [pokerVoter]: [pokerId],
+      [healthVoter]: [healthId]
+    })
+    expect(recipients.has(bystander)).toBe(false)
+  } finally {
+    dataLoader.dispose()
+  }
+}, 60000)
+
+test('marking notifies the facilitator once, and a second sweep does not', async () => {
+  const owner = await signUp()
+  const meetingId = await startRetro(owner)
+  await setIdleClock(meetingId, {lastActivityAt: daysAgo(70)})
+  expect(await markedIds()).toContain(meetingId)
+  expect(await endingSoonNotifications(owner.teamId)).toEqual([
+    {
+      id: expect.any(String),
+      userId: owner.userId,
+      teamId: owner.teamId,
+      meetingId,
+      meetingCount: 1,
+      status: 'UNREAD'
+    }
+  ])
+  await markedIds()
+  expect(await endingSoonNotifications(owner.teamId)).toHaveLength(1)
+}, 60000)
+
+test('a rescued meeting is notified again when it is marked again', async () => {
+  const owner = await signUp()
+  const meetingId = await startRetro(owner)
+  await setIdleClock(meetingId, {lastActivityAt: daysAgo(70)})
+  await markedIds()
+  expect(await endingSoonNotifications(owner.teamId)).toHaveLength(1)
+  await touchMeetingActivity(meetingId)
+  expect(await getAutoEndsAt(meetingId)).toBeNull()
+  await setIdleClock(meetingId, {lastActivityAt: daysAgo(61)})
+  expect(await markedIds()).toContain(meetingId)
+  expect(await endingSoonNotifications(owner.teamId)).toHaveLength(2)
+}, 60000)
+
+test('notifies the facilitator and the teammates who contributed, not the whole team', async () => {
+  const owner = await signUp()
+  const [firstWriter, secondWriter, firstBystander, secondBystander] = (await Promise.all(
+    Array.from({length: 4}, () => addTeammate(owner))
+  )) as [Member, Member, Member, Member]
+  const meetingId = await startRetro(owner)
+  const promptId = await getFirstPromptId(meetingId)
+  await joinAndReflect(firstWriter, meetingId, promptId)
+  await joinAndReflect(secondWriter, meetingId, promptId)
+  await send(firstBystander.cookie, JOIN_MEETING, {meetingId})
+  await send(secondBystander.cookie, JOIN_MEETING, {meetingId})
+  await setIdleClock(meetingId, {lastActivityAt: daysAgo(70)})
+  await markedIds()
+  expect(await notifiedUserIds(owner.teamId)).toEqual(
+    [owner.userId, firstWriter.userId, secondWriter.userId].sort()
+  )
+}, 120000)
+
+test('one notification per recipient per team, however many meetings were marked', async () => {
+  const owner = await insertTeamWithFacilitator()
+  await markedIds()
+  const meetingIds = await Promise.all(
+    Array.from({length: 9}, () => seedBareMeeting(owner.teamId, {lastActivityAt: daysAgo(70)}))
+  )
+  await setFacilitator(meetingIds, owner.userId)
+  expect(await markIdleMeetings()).toEqual(
+    expect.arrayContaining(meetingIds.map((id) => expect.objectContaining({id})))
+  )
+  const notifications = await endingSoonNotifications(owner.teamId)
+  expect(notifications).toHaveLength(1)
+  expect(notifications[0]).toMatchObject({userId: owner.userId, meetingCount: 9})
+  expect(meetingIds).toContain(notifications[0]!.meetingId)
+}, 60000)
+
+test('each team is told about its own meetings', async () => {
+  const firstOwner = await insertTeamWithFacilitator()
+  const secondOwner = await insertTeamWithFacilitator()
+  await markedIds()
+  const firstMeetingIds = await Promise.all(
+    [70, 80].map((days) => seedBareMeeting(firstOwner.teamId, {lastActivityAt: daysAgo(days)}))
+  )
+  const [secondMeetingId] = await Promise.all([
+    seedBareMeeting(secondOwner.teamId, {lastActivityAt: daysAgo(70)})
+  ])
+  await setFacilitator(firstMeetingIds, firstOwner.userId)
+  await setFacilitator([secondMeetingId!], secondOwner.userId)
+  await markIdleMeetings()
+  expect(await endingSoonNotifications(firstOwner.teamId)).toEqual([
+    expect.objectContaining({userId: firstOwner.userId, meetingCount: 2})
+  ])
+  expect(await endingSoonNotifications(secondOwner.teamId)).toEqual([
+    expect.objectContaining({
+      userId: secondOwner.userId,
+      meetingCount: 1,
+      meetingId: secondMeetingId
+    })
+  ])
+}, 60000)
+
+test('the notification names the meeting that has been idle longest', async () => {
+  const owner = await insertTeamWithFacilitator()
+  await markedIds()
+  const [newerMeetingId, oldestMeetingId, middleMeetingId] = await Promise.all(
+    [65, 400, 120].map((days) => seedBareMeeting(owner.teamId, {lastActivityAt: daysAgo(days)}))
+  )
+  await setFacilitator([newerMeetingId!, oldestMeetingId!, middleMeetingId!], owner.userId)
+  await markIdleMeetings()
+  expect(await endingSoonNotifications(owner.teamId)).toEqual([
+    expect.objectContaining({meetingId: oldestMeetingId, meetingCount: 3})
+  ])
+}, 60000)
+
+test('a meeting rescued after it was marked but before the notice is written is left out', async () => {
+  const owner = await insertTeamWithFacilitator()
+  await markedIds()
+  const meetingId = await seedBareMeeting(owner.teamId, {lastActivityAt: daysAgo(70)})
+  const otherMeetingId = await seedBareMeeting(owner.teamId, {lastActivityAt: daysAgo(70)})
+  await setFacilitator([meetingId, otherMeetingId], owner.userId)
+  const {default: actualRecipients} = jest.requireActual(
+    '../graphql/mutations/helpers/getIdleMeetingRecipients'
+  )
+  ;(getIdleMeetingRecipients as jest.Mock).mockImplementationOnce(async (...args) => {
+    const recipients = await actualRecipients(...args)
+    await touchMeetingActivity(meetingId)
+    return recipients
+  })
+  const marked = await markIdleMeetings()
+  const returnedIds = marked.map(({id}) => id)
+  expect(returnedIds).toContain(otherMeetingId)
+  expect(returnedIds).not.toContain(meetingId)
+  expect(await endingSoonNotifications(owner.teamId)).toEqual([
+    expect.objectContaining({meetingId: otherMeetingId, meetingCount: 1})
+  ])
+}, 60000)
+
+test('a team whose every marked meeting was rescued is told nothing', async () => {
+  const owner = await insertTeamWithFacilitator()
+  await markedIds()
+  const meetingId = await seedBareMeeting(owner.teamId, {lastActivityAt: daysAgo(70)})
+  await setFacilitator([meetingId], owner.userId)
+  const {default: actualRecipients} = jest.requireActual(
+    '../graphql/mutations/helpers/getIdleMeetingRecipients'
+  )
+  ;(getIdleMeetingRecipients as jest.Mock).mockImplementationOnce(async (...args) => {
+    const recipients = await actualRecipients(...args)
+    await touchMeetingActivity(meetingId)
+    return recipients
+  })
+  await markIdleMeetings()
+  expect(await endingSoonNotifications(owner.teamId)).toEqual([])
+}, 60000)
+
+const failNoticesFor = (...teamIds: string[]) => {
+  const {default: actualInsert} = jest.requireActual(
+    '../notifications/insertAndPublishNotifications'
+  )
+  ;(insertAndPublishNotifications as jest.Mock).mockImplementation(
+    async (notifications: {teamId: string}[], ...rest: unknown[]) => {
+      if (notifications.some(({teamId}) => teamIds.includes(teamId))) {
+        throw new Error('insert failed')
+      }
+      return actualInsert(notifications, ...rest)
+    }
+  )
+  return () => (insertAndPublishNotifications as jest.Mock).mockImplementation(actualInsert)
+}
+
+test('a notice that cannot be written takes the mark back, and the next run recovers', async () => {
+  const owner = await insertTeamWithFacilitator()
+  await markedIds()
+  const meetingId = await seedBareMeeting(owner.teamId, {lastActivityAt: daysAgo(70)})
+  await setFacilitator([meetingId], owner.userId)
+  const restoreInsert = failNoticesFor(owner.teamId)
+  const loggedFailures = jest.spyOn(Logger, 'error').mockImplementation(() => {})
+  try {
+    const marked = await markIdleMeetings()
+    expect(marked.map(({id}) => id)).not.toContain(meetingId)
+    expect(loggedFailures).toHaveBeenCalled()
+  } finally {
+    restoreInsert()
+    loggedFailures.mockRestore()
+  }
+  expect(await getAutoEndsAt(meetingId)).toBeNull()
+  expect(await endingSoonNotifications(owner.teamId)).toEqual([])
+  expect(await markedIds()).toContain(meetingId)
+  expect(await getAutoEndsAt(meetingId)).not.toBeNull()
+  expect(await endingSoonNotifications(owner.teamId)).toEqual([
+    expect.objectContaining({userId: owner.userId, meetingId, meetingCount: 1})
+  ])
+}, 60000)
+
+test('a team that cannot be told does not stop the others', async () => {
+  const brokenOwner = await insertTeamWithFacilitator()
+  const owner = await insertTeamWithFacilitator()
+  await markedIds()
+  const brokenMeetingId = await seedBareMeeting(brokenOwner.teamId, {lastActivityAt: daysAgo(70)})
+  const meetingId = await seedBareMeeting(owner.teamId, {lastActivityAt: daysAgo(70)})
+  await setFacilitator([brokenMeetingId], brokenOwner.userId)
+  await setFacilitator([meetingId], owner.userId)
+  const restoreInsert = failNoticesFor(brokenOwner.teamId)
+  const loggedFailures = jest.spyOn(Logger, 'error').mockImplementation(() => {})
+  try {
+    await markIdleMeetings()
+  } finally {
+    restoreInsert()
+    loggedFailures.mockRestore()
+  }
+  expect(await getAutoEndsAt(brokenMeetingId)).toBeNull()
+  expect(await getAutoEndsAt(meetingId)).not.toBeNull()
+  expect(await endingSoonNotifications(owner.teamId)).toHaveLength(1)
+  expect(await endingSoonNotifications(brokenOwner.teamId)).toEqual([])
+}, 60000)
+
+test('someone who has left the team is not notified', async () => {
+  const owner = await signUp()
+  const [writer, departedWriter] = await Promise.all([addTeammate(owner), addTeammate(owner)])
+  const meetingId = await startRetro(owner)
+  const promptId = await getFirstPromptId(meetingId)
+  await joinAndReflect(writer, meetingId, promptId)
+  await joinAndReflect(departedWriter, meetingId, promptId)
+  await getKysely()
+    .updateTable('TeamMember')
+    .set({isNotRemoved: false})
+    .where('id', '=', TeamMemberId.join(owner.teamId, departedWriter.userId))
+    .execute()
+  await setIdleClock(meetingId, {lastActivityAt: daysAgo(70)})
+  await markedIds()
+  expect(await notifiedUserIds(owner.teamId)).toEqual([owner.userId, writer.userId].sort())
+}, 120000)
+
+test('a meeting nobody facilitates or contributed to is marked without telling anyone', async () => {
+  const owner = await insertTeamWithFacilitator()
+  await markedIds()
+  const meetingId = await seedBareMeeting(owner.teamId, {lastActivityAt: daysAgo(70)})
+  await markIdleMeetings()
+  expect(await getAutoEndsAt(meetingId)).not.toBeNull()
+  expect(await endingSoonNotifications(owner.teamId)).toEqual([])
+}, 60000)
+
+test('the notification carries the live deadline, which a rescue clears', async () => {
+  const owner = await signUp()
+  const meetingId = await startRetro(owner)
+  await setIdleClock(meetingId, {lastActivityAt: daysAgo(70)})
+  await markedIds()
+  const [notification] = await endingSoonNotifications(owner.teamId)
+  const notificationId = notification!.id
+  const markedAutoEndsAt = (await getAutoEndsAt(meetingId))!
+  const read = async () =>
+    (await send(owner.cookie, ENDING_SOON_NOTIFICATION, {id: notificationId})).viewer.notification
+  expect(await read()).toEqual({
+    __typename: 'NotifyMeetingEndingSoon',
+    id: notificationId,
+    type: 'MEETING_ENDING_SOON',
+    status: 'UNREAD',
+    meetingCount: 1,
+    meeting: {id: meetingId, autoEndsAt: markedAutoEndsAt.toISOString(), endedAt: null}
+  })
+  await touchMeetingActivity(meetingId)
+  expect((await read()).meeting).toEqual({id: meetingId, autoEndsAt: null, endedAt: null})
+}, 60000)
+
+test('the email digest leaves the notice out', async () => {
+  const owner = await signUp()
+  const meetingId = await startRetro(owner)
+  await setIdleClock(meetingId, {lastActivityAt: daysAgo(70)})
+  await markedIds()
+  expect(await notifiedUserIds(owner.teamId)).toEqual([owner.userId])
+  const control = await signUp()
+  const controlMeetingId = await startRetro(control)
+  await getKysely()
+    .insertInto('Notification')
+    .values({
+      id: generateUID(),
+      type: 'MEETING_STAGE_TIME_LIMIT_END',
+      userId: control.userId,
+      meetingId: controlMeetingId
+    })
+    .execute()
+  const digest = await sendIntranet({query: SEND_BATCH_NOTIFICATION_EMAILS})
+  expect(digest.errors).toBeUndefined()
+  const digestEmails = (digest.data.sendBatchNotificationEmails as string[]).filter((email) =>
+    [owner.email, control.email].includes(email)
+  )
+  expect(digestEmails).toEqual([control.email])
+}, 60000)
+
+test('choosing not to hear about it in the app silences the notice', async () => {
+  const owner = await signUp()
+  const meetingId = await startRetro(owner)
+  await getKysely()
+    .insertInto('NotificationPreference')
+    .values({userId: owner.userId, teamId: null, event: 'MEETING_ENDING_SOON', ways: []})
+    .execute()
+  await setIdleClock(meetingId, {lastActivityAt: daysAgo(70)})
+  await markedIds()
+  expect(await getAutoEndsAt(meetingId)).not.toBeNull()
+  expect(await endingSoonNotifications(owner.teamId)).toEqual([])
 }, 60000)

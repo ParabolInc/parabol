@@ -14,6 +14,7 @@ const getNotificationScope = (
 ): NotificationScope | null => {
   switch (notification.__typename) {
     case 'NotificationMeetingStageTimeLimitEnd':
+    case 'NotifyMeetingEndingSoon':
     case 'NotifyTeamHealthResponseDue':
     case 'NotifyDiscussionMentioned':
     case 'NotifyResponseMentioned':

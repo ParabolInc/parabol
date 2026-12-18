@@ -40,6 +40,11 @@ const scopeCases: {type: string; notification: object; scope: NotificationScope}
     scope: cTeamScope
   },
   {
+    type: 'MEETING_ENDING_SOON',
+    notification: {__typename: 'NotifyMeetingEndingSoon', meeting: sprintRetro},
+    scope: cTeamScope
+  },
+  {
     type: 'TEAM_HEALTH_RESPONSE_DUE',
     notification: {__typename: 'NotifyTeamHealthResponseDue', meeting: sprintRetro},
     scope: cTeamScope

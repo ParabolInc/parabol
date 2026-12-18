@@ -1,4 +1,5 @@
 import DiscussionMentionedContent from '../content/DiscussionMentionedContent'
+import MeetingEndingSoonContent from '../content/MeetingEndingSoonContent'
 import MeetingStageTimeLimitEndContent from '../content/MeetingStageTimeLimitEndContent'
 import ResponseMentionedContent from '../content/ResponseMentionedContent'
 import ResponseRepliedContent from '../content/ResponseRepliedContent'
@@ -20,6 +21,85 @@ jest.mock('../../../utils/meetings/fromStageIdToUrl', () => ({
   __esModule: true,
   default: () => '/meet/meeting1/discuss/1'
 }))
+
+const endingSoonMeeting = {
+  id: 'idle1',
+  name: 'Sprint 12 Retro',
+  autoEndsAt: '2027-01-17T12:00:00',
+  endedAt: null,
+  team: {name: 'C Team'}
+}
+
+test.each([
+  [
+    'a meeting that will end on its own',
+    {meetingCount: 1, meeting: endingSoonMeeting},
+    {
+      messageText:
+        'Sprint 12 Retro on C Team will end on Jan 17, 2027 unless someone does something in it. Opening it isn’t enough.',
+      boldTexts: ['Sprint 12 Retro'],
+      place: 'C Team',
+      action: {label: 'Go to meeting', href: '/meet/idle1'}
+    }
+  ],
+  [
+    'several meetings that will end on their own',
+    {meetingCount: 3, meeting: endingSoonMeeting},
+    {
+      messageText:
+        'Sprint 12 Retro and 2 other meetings on C Team will end on Jan 17, 2027 unless someone does something in them. Opening them isn’t enough.',
+      place: 'C Team',
+      action: {label: 'See your meetings', href: '/meetings'}
+    }
+  ],
+  [
+    'one other meeting that will end on its own',
+    {meetingCount: 2, meeting: endingSoonMeeting},
+    {
+      messageText:
+        'Sprint 12 Retro and 1 other meeting on C Team will end on Jan 17, 2027 unless someone does something in them. Opening them isn’t enough.'
+    }
+  ],
+  [
+    'a meeting that has had activity since',
+    {meetingCount: 1, meeting: {...endingSoonMeeting, autoEndsAt: null}},
+    {
+      messageText: 'Sprint 12 Retro had activity, so it will stay open.',
+      action: {label: 'Go to meeting', href: '/meet/idle1'}
+    }
+  ],
+  [
+    'several meetings, the named one having had activity since',
+    {meetingCount: 3, meeting: {...endingSoonMeeting, autoEndsAt: null}},
+    {
+      messageText:
+        'Sprint 12 Retro had activity, so it will stay open. The 2 other meetings in this notice may still end.',
+      action: {label: 'See your meetings', href: '/meetings'}
+    }
+  ],
+  [
+    'a meeting that has ended',
+    {
+      meetingCount: 1,
+      meeting: {...endingSoonMeeting, autoEndsAt: null, endedAt: '2027-01-17T12:00:00'}
+    },
+    {messageText: 'Sprint 12 Retro has ended.', action: null}
+  ]
+])('the ending-soon notice for %s', (_name, fragmentData, expected) => {
+  mockFragmentData = fragmentData
+  const {content, messageText, boldTexts} = captureNotificationContent((render) => (
+    <MeetingEndingSoonContent notification={{} as never}>{render}</MeetingEndingSoonContent>
+  ))
+  expect({...content, messageText, boldTexts}).toMatchObject(expected)
+})
+
+test('an ending-soon notice names no number of days and no month in the future', () => {
+  mockFragmentData = {meetingCount: 1, meeting: endingSoonMeeting}
+  const {messageText} = captureNotificationContent((render) => (
+    <MeetingEndingSoonContent notification={{} as never}>{render}</MeetingEndingSoonContent>
+  ))
+  expect(messageText).not.toMatch(/\d+ days|next month|60|90/)
+})
 
 test.each([
   [

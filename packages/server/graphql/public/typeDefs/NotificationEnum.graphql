@@ -96,4 +96,9 @@ enum NotificationEnum {
   A Team Health cycle the viewer has not finished responding to is about to close
   """
   TEAM_HEALTH_RESPONSE_DUE
+
+  """
+  Meetings the viewer facilitated or contributed to will end on their own unless someone changes something in them
+  """
+  MEETING_ENDING_SOON
 }

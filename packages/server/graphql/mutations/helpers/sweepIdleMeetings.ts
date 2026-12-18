@@ -15,6 +15,7 @@ import logError from '../../../utils/logError'
 import type {InternalContext} from '../../graphql'
 import getDefaultTeamFacilitator from './getDefaultTeamFacilitator'
 import logMeetingEndFailure from './logMeetingEndFailure'
+import notifyMarkedMeetings from './notifyMarkedMeetings'
 import safeEndCheckIn from './safeEndCheckIn'
 import safeEndRetrospective from './safeEndRetrospective'
 import safeEndSprintPoker from './safeEndSprintPoker'
@@ -58,6 +59,10 @@ const SWEEP_CONCURRENCY = 5
  *
  * A meeting whose team has nobody left never enters the machine at all. It is in no one's meeting
  * list, so there is nothing to clean up, and there would be nobody to tell about a deadline either.
+ *
+ * The mark and the notice are one event: the notice is written before this returns, and a mark whose
+ * notice failed is taken back, so what is returned is the meetings that carry a deadline and whose
+ * people were told.
  */
 export const markIdleMeetings = async (): Promise<MarkedMeeting[]> => {
   const isIdleAndUnmarked = sql<boolean>`
@@ -81,7 +86,9 @@ export const markIdleMeetings = async (): Promise<MarkedMeeting[]> => {
     .where(isIdleAndUnmarked)
     .returning(['id', 'teamId', 'meetingType', 'name', 'autoEndsAt'])
     .execute()
-  return markedMeetings.map((meeting) => ({...meeting, autoEndsAt: meeting.autoEndsAt!}))
+  return notifyMarkedMeetings(
+    markedMeetings.map((meeting) => ({...meeting, autoEndsAt: meeting.autoEndsAt!}))
+  )
 }
 
 /**
