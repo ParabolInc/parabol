@@ -1,14 +1,13 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
-import {RouterProvider} from '@tanstack/react-router'
 import {act, type ReactNode} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import type {PageAccessGrantedPane_notification$key} from '../../../../__generated__/PageAccessGrantedPane_notification.graphql'
 import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
 import {HOUR} from '../../../../utils/date/relativeDate'
-import sleep from '../../../../utils/sleep'
 import type {NotificationContentRender} from '../../content/NotificationContent'
 import PageAccessGrantedPane from '../PageAccessGrantedPane'
+import {renderRouter} from './setUpPaneInRouter'
 
 jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
 jest.mock('react-relay', () => ({
@@ -85,10 +84,7 @@ const renderPane = async (access: object, sharedPage: object = roadmapPage) => {
     routes: {'/inbox': <PageAccessGrantedPane notification={notification} />},
     initialEntry: '/inbox'
   })
-  await act(async () => {
-    root.render(<RouterProvider router={router} />)
-    await sleep(10)
-  })
+  await renderRouter(root, router)
 }
 
 const previewCard = () => container.querySelector('[data-preview-card]')

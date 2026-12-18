@@ -1,10 +1,9 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
-import {RouterProvider} from '@tanstack/react-router'
+import {type AnyRouter, RouterProvider} from '@tanstack/react-router'
 import {act, createElement, type ReactNode} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
-import sleep from '../../../../utils/sleep'
 import type {NotificationContentRender} from '../../content/NotificationContent'
 
 interface ContentPickerProps {
@@ -18,30 +17,61 @@ export const contentPickerRendering = (contentPath: string) => ({
     createElement(jest.requireActual(contentPath).default, {notification, children})
 })
 
+export const renderRouter = async (root: Root, router: AnyRouter) => {
+  await router.load()
+  await act(async () => root.render(<RouterProvider router={router} />))
+}
+
+const NAVIGATION_LIMIT_MS = 2000
+
+export const clickThroughRouter = async (router: AnyRouter, link: HTMLElement) => {
+  let unsubscribe = () => {}
+  let timeoutId: ReturnType<typeof setTimeout> | undefined
+  const navigation = new Promise<void>((resolve, reject) => {
+    unsubscribe = router.subscribe('onResolved', () => resolve())
+    timeoutId = setTimeout(
+      () => reject(new Error(`The click did not navigate within ${NAVIGATION_LIMIT_MS} ms`)),
+      NAVIGATION_LIMIT_MS
+    )
+  })
+  try {
+    await act(async () => {
+      link.click()
+      await navigation
+    })
+  } finally {
+    unsubscribe()
+    clearTimeout(timeoutId)
+  }
+}
+
+export const fakeOnlyDate = (frozenNow: number | Date) =>
+  jest.useFakeTimers({
+    now: frozenNow,
+    doNotFake: [
+      'hrtime',
+      'nextTick',
+      'performance',
+      'queueMicrotask',
+      'requestAnimationFrame',
+      'cancelAnimationFrame',
+      'requestIdleCallback',
+      'cancelIdleCallback',
+      'setImmediate',
+      'clearImmediate',
+      'setInterval',
+      'clearInterval',
+      'setTimeout',
+      'clearTimeout'
+    ]
+  })
+
 const setUpPaneInRouter = (frozenNow: number) => {
   const container = document.createElement('div')
   let root: Root
   beforeAll(() => {
     Object.assign(globalThis, {self: happyWindow})
-    jest.useFakeTimers({
-      now: frozenNow,
-      doNotFake: [
-        'hrtime',
-        'nextTick',
-        'performance',
-        'queueMicrotask',
-        'requestAnimationFrame',
-        'cancelAnimationFrame',
-        'requestIdleCallback',
-        'cancelIdleCallback',
-        'setImmediate',
-        'clearImmediate',
-        'setInterval',
-        'clearInterval',
-        'setTimeout',
-        'clearTimeout'
-      ]
-    })
+    fakeOnlyDate(frozenNow)
   })
   afterAll(async () => {
     jest.useRealTimers()
@@ -59,10 +89,7 @@ const setUpPaneInRouter = (frozenNow: number) => {
   })
   const renderPaneInRouter = async (element: ReactNode, initialEntry = '/inbox') => {
     const router = createTestRouter({routes: {'/inbox': element}, initialEntry})
-    await act(async () => {
-      root.render(<RouterProvider router={router} />)
-      await sleep(10)
-    })
+    await renderRouter(root, router)
     return router
   }
   const resolvedLine = () => container.querySelector('[role="status"]')

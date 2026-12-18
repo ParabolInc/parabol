@@ -1,5 +1,4 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
-import {RouterProvider} from '@tanstack/react-router'
 import {act, type ComponentProps} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import type {NotificationGenericPane_notification$key} from '../../../../__generated__/NotificationGenericPane_notification.graphql'
@@ -7,9 +6,9 @@ import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests_
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
 import {CALLOUT_TONE_STYLES} from '../../../../tiptap/extensions/callout/calloutToneStyles'
 import {HOUR} from '../../../../utils/date/relativeDate'
-import sleep from '../../../../utils/sleep'
 import type {NotificationContent} from '../../content/NotificationContent'
 import NotificationGenericPane from '../NotificationGenericPane'
+import {renderRouter} from './setUpPaneInRouter'
 
 let mockContent: NotificationContent
 let mockContentBurst: unknown
@@ -90,10 +89,7 @@ const renderPane = async (
     routes: {'/inbox': <NotificationGenericPane notification={notification} {...slots} />},
     initialEntry: '/inbox'
   })
-  await act(async () => {
-    root.render(<RouterProvider router={router} />)
-    await sleep(10)
-  })
+  await renderRouter(root, router)
 }
 
 const mainActions = () => container.querySelectorAll('.bg-surface-cta')

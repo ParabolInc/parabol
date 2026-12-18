@@ -1,12 +1,12 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
-import {Outlet, RouterProvider} from '@tanstack/react-router'
+import {Outlet} from '@tanstack/react-router'
 import {act, type ReactNode} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import type {PagePreviewCard_page$key} from '../../../../__generated__/PagePreviewCard_page.graphql'
 import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
-import sleep from '../../../../utils/sleep'
 import PagePreviewCard from '../PagePreviewCard'
+import {clickThroughRouter, fakeOnlyDate, renderRouter} from './setUpPaneInRouter'
 
 const mockSetNotificationStatus = jest.fn()
 
@@ -37,11 +37,7 @@ let container: HTMLElement
 
 beforeAll(() => {
   Object.assign(globalThis, {self: happyWindow})
-  jest.useFakeTimers({
-    now: frozenNow,
-    doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick'],
-    advanceTimers: true
-  })
+  fakeOnlyDate(frozenNow)
 })
 
 afterAll(async () => {
@@ -95,23 +91,13 @@ const renderCard = async ({
     initialEntry: '/inbox',
     loaders: {'/pages/$pageSlug': loadPage}
   })
-  await act(async () => {
-    root.render(<RouterProvider router={router} />)
-    await sleep(10)
-  })
+  await renderRouter(root, router)
   const card = container.firstElementChild!
   const [crumbRow, body, foot] = Array.from(card.children)
   return {router, card, crumbRow: crumbRow!, body: body!, foot: foot!}
 }
 
 const openPageLink = () => container.querySelector('a')!
-
-const click = async (element: HTMLElement) => {
-  await act(async () => {
-    element.click()
-    await sleep(10)
-  })
-}
 
 test('draws the breadcrumb, the aside, the title and the excerpt slot', async () => {
   const {card, crumbRow, body} = await renderCard()
@@ -139,7 +125,7 @@ test('says when it was last edited and links to the Page', async () => {
   const link = openPageLink()
   expect(link.getAttribute('href')).toBe('/pages/q4-plan-9')
 
-  await click(link)
+  await clickThroughRouter(router, link)
   expect(loadPage).toHaveBeenCalledTimes(1)
   expect(router.state.location.pathname).toBe('/pages/q4-plan-9')
 })
@@ -175,7 +161,7 @@ test('reads <Untitled> for a Page with no title and still links to it', async ()
 
 test('the Open page link marks nothing', async () => {
   const {router} = await renderCard()
-  await click(openPageLink())
+  await clickThroughRouter(router, openPageLink())
   expect(router.state.location.pathname).toBe('/pages/q4-plan-9')
   expect(mockSetNotificationStatus).not.toHaveBeenCalled()
 })

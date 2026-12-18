@@ -1,12 +1,12 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
-import {Outlet, RouterProvider} from '@tanstack/react-router'
+import {Outlet} from '@tanstack/react-router'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
-import sleep from '../../../../utils/sleep'
 import type {NotificationContentAction} from '../../content/NotificationContent'
 import NotificationPaneAction from '../NotificationPaneAction'
+import {clickThroughRouter, renderRouter} from './setUpPaneInRouter'
 
 const mockExecute = jest.fn()
 
@@ -57,18 +57,12 @@ const renderAction = async (
     loaders
   })
   router.update({defaultPreload: 'intent', defaultPreloadDelay: 0})
-  await act(async () => {
-    root.render(<RouterProvider router={router} />)
-    await sleep(10)
-  })
+  await renderRouter(root, router)
   return router
 }
 
-const click = async (element: HTMLElement) => {
-  await act(async () => {
-    element.click()
-    await sleep(10)
-  })
+const pressButton = async (button: HTMLElement) => {
+  await act(async () => button.click())
 }
 
 describe('a link action', () => {
@@ -80,7 +74,7 @@ describe('a link action', () => {
     expect(link.getAttribute('href')).toBe('/meet/meeting1')
     expect(link.textContent).toBe('Open discussion')
 
-    await click(link)
+    await clickThroughRouter(router, link)
 
     expect(mockExecute).toHaveBeenCalledTimes(1)
     expect(mockExecute).toHaveBeenCalledWith(clickedVariables)
@@ -89,12 +83,12 @@ describe('a link action', () => {
 
   test('never locks, so it opens its page and marks it clicked every time', async () => {
     const router = await renderAction(linkAction)
-    await click(container.querySelector('a')!)
+    await clickThroughRouter(router, container.querySelector('a')!)
     await act(async () => router.navigate({to: '/inbox'}))
     const link = container.querySelector('a')!
     expect(link.hasAttribute('aria-disabled')).toBe(false)
 
-    await click(link)
+    await clickThroughRouter(router, link)
 
     expect(mockExecute).toHaveBeenCalledTimes(2)
     expect(mockExecute).toHaveBeenLastCalledWith(clickedVariables)
@@ -105,22 +99,24 @@ describe('a link action', () => {
 describe('a link action on a router that preloads on intent', () => {
   test('loads its page only when clicked, so a link to billing never pulls in Stripe on hover or focus', async () => {
     const loadMeeting = jest.fn(async () => null)
-    await renderAction(
+    const router = await renderAction(
       {label: 'Update payment method', href: '/meet/meeting1'},
       {'/meet/meeting1': loadMeeting}
     )
+    const preloadRoute = jest.spyOn(router, 'preloadRoute')
     const link = container.querySelector('a')!
 
-    await act(async () => {
+    act(() => {
       link.dispatchEvent(new MouseEvent('mouseover', {bubbles: true}))
       link.focus()
       link.dispatchEvent(new Event('touchstart', {bubbles: true}))
-      await sleep(50)
     })
+    expect(preloadRoute).not.toHaveBeenCalled()
     expect(loadMeeting).not.toHaveBeenCalled()
 
-    await click(link)
+    await clickThroughRouter(router, link)
     expect(loadMeeting).toHaveBeenCalledTimes(1)
+    preloadRoute.mockRestore()
   })
 })
 
@@ -133,7 +129,7 @@ describe('a button action', () => {
     const button = container.querySelector('button')!
     expect(container.querySelector('a')).toBeNull()
 
-    await click(button)
+    await pressButton(button)
 
     expect(mockExecute).toHaveBeenCalledWith(clickedVariables)
     expect(onAct).toHaveBeenCalledTimes(1)
@@ -145,10 +141,10 @@ describe('a button action', () => {
     await renderAction({label: 'Accept invitation', onAct})
     const button = container.querySelector('button')!
 
-    await click(button)
+    await pressButton(button)
     expect(button.getAttribute('aria-disabled')).toBe('true')
-    await click(button)
-    await click(button)
+    await pressButton(button)
+    await pressButton(button)
 
     expect(mockExecute).toHaveBeenCalledTimes(1)
     expect(onAct).toHaveBeenCalledTimes(1)
@@ -159,7 +155,7 @@ describe('a button action', () => {
     const button = container.querySelector('button')!
     act(() => button.focus())
 
-    await click(button)
+    await pressButton(button)
 
     expect(button.disabled).toBe(false)
     expect(button.getAttribute('aria-disabled')).toBe('true')
@@ -175,13 +171,13 @@ describe('a button action', () => {
     const button = container.querySelector('button')!
     act(() => button.focus())
 
-    await click(button)
+    await pressButton(button)
     expect(button.getAttribute('aria-disabled')).toBe('true')
     await act(async () => refusalCallbacks[0]!())
 
     expect(button.getAttribute('aria-disabled')).toBe('false')
     expect(document.activeElement).toBe(button)
-    await click(button)
+    await pressButton(button)
     expect(onAct).toHaveBeenCalledTimes(2)
   })
 })

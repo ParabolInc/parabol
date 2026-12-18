@@ -8,12 +8,26 @@ import createHandAnsweredEnvironment from '../../../../mutations/__tests__/creat
 import sleep from '../../../../utils/sleep'
 import NotificationDetailPane from '../NotificationDetailPane'
 
+const SETTLE_LIMIT_MS = 2000
+
+const waitForPaneToSettle = async (container: HTMLElement) => {
+  const deadline = performance.now() + SETTLE_LIMIT_MS
+  let previousMarkup: string | null = null
+  while (performance.now() < deadline) {
+    await act(() => sleep(10))
+    const markup = container.innerHTML
+    if (container.querySelector('h2') && markup === previousMarkup) return
+    previousMarkup = markup
+  }
+  throw new Error(`The pane did not settle within ${SETTLE_LIMIT_MS} ms`)
+}
+
 const renderNotificationPaneAnswered = async (
   renderPaneInRouter: (element: ReactNode) => Promise<unknown>,
   container: HTMLElement,
   response: GraphQLResponse
 ) => {
-  const {environment, sentVariables, answer} = createHandAnsweredEnvironment({})
+  const {environment, answer} = createHandAnsweredEnvironment({})
   const queryRef = loadQuery<NotificationDetailPaneQuery>(
     environment,
     notificationDetailPaneQuery,
@@ -27,11 +41,8 @@ const renderNotificationPaneAnswered = async (
     </RelayEnvironmentProvider>
   )
   expect(container.innerHTML).toBe('')
-  await act(async () => {
-    answer(response)
-    await sleep(10)
-  })
-  return sentVariables
+  await act(async () => answer(response))
+  await waitForPaneToSettle(container)
 }
 
 export default renderNotificationPaneAnswered
