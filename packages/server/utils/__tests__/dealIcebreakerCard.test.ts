@@ -32,6 +32,27 @@ const deck: IcebreakerCard[] = [
 const firstCandidate = () => 0
 const lastCandidate = () => 0.999
 
+test('deals an unplayed card before repeating one, even of the kind the team played last', () => {
+  const secondSpectrum: IcebreakerCard = {
+    ...deck[3]!,
+    id: 's2',
+    text: 'Where do you do your best work?'
+  }
+  const card = dealIcebreakerCard({
+    deck: [...deck, secondSpectrum],
+    kinds: ['question', 'picture', 'spectrum'],
+    lastPlayedAt: new Map([
+      ['q1', 1],
+      ['q2', 2],
+      ['p1', 3],
+      ['s1', 4]
+    ]),
+    previousKind: 'spectrum',
+    random: firstCandidate
+  })
+  expect(card?.id).toBe('s2')
+})
+
 test('deals only the kinds this server can show', () => {
   const card = dealIcebreakerCard({
     deck,

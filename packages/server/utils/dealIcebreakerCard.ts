@@ -137,14 +137,16 @@ export const dealIcebreakerCard = (options: DealOptions) => {
   const showableCards = deck.filter((card) => kinds.includes(card.kind))
   const unskippedCards = showableCards.filter((card) => !skippedIds.has(card.id))
   const cardPool = unskippedCards.length > 0 ? unskippedCards : showableCards
-  const otherKindCards =
-    previousKind && previousKind !== 'question'
-      ? cardPool.filter((card) => card.kind !== previousKind)
-      : cardPool
-  const candidateCards = otherKindCards.length > 0 ? otherKindCards : cardPool
-  if (candidateCards.length === 0) return null
-  const unplayedCards = candidateCards.filter((card) => !lastPlayedAt.has(card.id))
-  if (unplayedCards.length > 0) return pickOne(unplayedCards, random)
+  if (cardPool.length === 0) return null
+  // a kind other than the one played last, but never at the cost of repeating a card while unplayed ones remain
+  const preferOtherKind = (cards: readonly IcebreakerCard[]) => {
+    if (!previousKind || previousKind === 'question') return cards
+    const otherKindCards = cards.filter((card) => card.kind !== previousKind)
+    return otherKindCards.length > 0 ? otherKindCards : cards
+  }
+  const unplayedCards = cardPool.filter((card) => !lastPlayedAt.has(card.id))
+  if (unplayedCards.length > 0) return pickOne(preferOtherKind(unplayedCards), random)
+  const candidateCards = preferOtherKind(cardPool)
   const longestAgoPlayedAt = Math.min(...candidateCards.map((card) => lastPlayedAt.get(card.id)!))
   return pickOne(
     candidateCards.filter((card) => lastPlayedAt.get(card.id) === longestAgoPlayedAt),
