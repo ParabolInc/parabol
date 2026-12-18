@@ -19,6 +19,8 @@ import AddSupportThreadMemberPayload, {
 import SupportMessage from '../SupportMessage'
 import SupportThread from '../SupportThread'
 
+jest.mock('../../../../utils/publish', () => ({__esModule: true, default: jest.fn()}))
+
 const pg = getKysely()
 const info = {} as GraphQLResolveInfo
 const originalSupportChatEnabled = process.env.SUPPORT_CHAT_ENABLED
@@ -26,7 +28,7 @@ const originalSupportChatEnabled = process.env.SUPPORT_CHAT_ENABLED
 const addMember = addSupportThreadMember as ResolverFn<
   AddSupportThreadMemberPayloadSource,
   {},
-  Pick<GQLContext, 'dataLoader' | 'socketId'>,
+  Pick<GQLContext, 'authToken' | 'dataLoader' | 'socketId'>,
   MutationAddSupportThreadMemberArgs
 >
 
@@ -142,60 +144,68 @@ test.each([
       .where('userId', '=', teammateId)
       .execute()
     const suDataLoader = getNewDataLoader('AddSupportThreadMemberPayload.test')
-    await suDataLoader.get('supportThreadMembersByThreadId').load(threadId)
-    await addMember(
-      {},
-      {threadId: SupportThreadId.join(threadId), userId: teammateId},
-      {dataLoader: suDataLoader, socketId: 'superuserSocket'},
-      info
-    )
-    const suNotes = await suDataLoader.get('supportMessagesByThreadId').load(threadId)
-    expect(suNotes.map(({isInternal}) => isInternal)).toEqual([false, false, true])
+    let subscriberDataLoader: SuperUserDataLoader | undefined
+    try {
+      await suDataLoader.get('supportThreadMembersByThreadId').load(threadId)
+      await addMember(
+        {},
+        {threadId: SupportThreadId.join(threadId), userId: teammateId},
+        {
+          authToken: new AuthToken({sub: staffId, tms: [], rol: 'su'}),
+          dataLoader: suDataLoader,
+          socketId: 'superuserSocket'
+        },
+        info
+      )
+      const suNotes = await suDataLoader.get('supportMessagesByThreadId').load(threadId)
+      expect(suNotes.map(({isInternal}) => isInternal)).toEqual([false, false, true])
 
-    const subscriberDataLoader = await getSubscriberDataLoader(suDataLoader)
-    const result = await execute({
-      schema,
-      document: SUBSCRIPTION_EVENT,
-      rootValue: {
-        notificationSubscription: {
-          fieldName: 'AddSupportThreadMemberPayload',
-          AddSupportThreadMemberPayload: {threadId}
+      subscriberDataLoader = await getSubscriberDataLoader(suDataLoader)
+      const result = await execute({
+        schema,
+        document: SUBSCRIPTION_EVENT,
+        rootValue: {
+          notificationSubscription: {
+            fieldName: 'AddSupportThreadMemberPayload',
+            AddSupportThreadMemberPayload: {threadId}
+          }
+        },
+        contextValue: {
+          authToken: new AuthToken({sub: teammateId, tms: []}),
+          dataLoader: subscriberDataLoader
         }
-      },
-      contextValue: {
-        authToken: new AuthToken({sub: teammateId, tms: []}),
-        dataLoader: subscriberDataLoader
-      }
-    })
-    expect(result.errors).toBeUndefined()
-    const {thread, user} = (
-      result.data as {
-        notificationSubscription: {
-          AddSupportThreadMemberPayload: {
-            thread: {
-              unreadCount: number
-              members: {userId: string | null; picture: string; isStaff: boolean}[]
-              messages: {plaintextContent: string; isInternal: boolean}[]
+      })
+      expect(result.errors).toBeUndefined()
+      const {thread, user} = (
+        result.data as {
+          notificationSubscription: {
+            AddSupportThreadMemberPayload: {
+              thread: {
+                unreadCount: number
+                members: {userId: string | null; picture: string; isStaff: boolean}[]
+                messages: {plaintextContent: string; isInternal: boolean}[]
+              }
+              user: {id: string}
             }
-            user: {id: string}
           }
         }
-      }
-    ).notificationSubscription.AddSupportThreadMemberPayload
-    expect(user).toEqual({id: teammateId})
-    expect(thread.unreadCount).toBe(2)
-    expect(thread.messages.map(({isInternal}) => isInternal)).toEqual([false, false])
-    expect(thread.members).toHaveLength(3)
-    expect(thread.members).toContainEqual({
-      userId: null,
-      picture: expect.stringMatching(/mark-color@3x\.png$/),
-      isStaff: true
-    })
-    const serialized = JSON.stringify(result)
-    expect(serialized).not.toContain(NOTE_TEXT)
-    expect(serialized).not.toContain(staffId)
-    expect(serialized).not.toContain(STAFF_PICTURE)
-    suDataLoader.dispose()
-    subscriberDataLoader.dispose()
+      ).notificationSubscription.AddSupportThreadMemberPayload
+      expect(user).toEqual({id: teammateId})
+      expect(thread.unreadCount).toBe(2)
+      expect(thread.messages.map(({isInternal}) => isInternal)).toEqual([false, false])
+      expect(thread.members).toHaveLength(3)
+      expect(thread.members).toContainEqual({
+        userId: null,
+        picture: expect.stringMatching(/mark-color@3x\.png$/),
+        isStaff: true
+      })
+      const serialized = JSON.stringify(result)
+      expect(serialized).not.toContain(NOTE_TEXT)
+      expect(serialized).not.toContain(staffId)
+      expect(serialized).not.toContain(STAFF_PICTURE)
+    } finally {
+      suDataLoader.dispose()
+      subscriberDataLoader?.dispose()
+    }
   }
 )

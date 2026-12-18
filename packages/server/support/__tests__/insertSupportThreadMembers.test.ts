@@ -47,7 +47,7 @@ const isEmployeeStaffWriter = async (authToken: AuthToken) => {
 }
 
 const waitUntilBackendWaitsOnALock = async (getPid: () => number) => {
-  for (let attempt = 0; attempt < 200; attempt++) {
+  for (let attempt = 0; attempt < 80; attempt++) {
     const {rows} = await sql<{waiting: number}>`
       SELECT count(*)::int AS waiting FROM pg_stat_activity
       WHERE pid = ${getPid()} AND wait_event_type = 'Lock'`.execute(pg)

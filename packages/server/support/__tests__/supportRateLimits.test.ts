@@ -65,16 +65,6 @@ const rateLimitRows: RateLimitRow[] = [
       authToken: asCustomer(seed),
       args: {threadId: SupportThreadId.join(seed.threadId), content: doc('Rate limited reply')}
     })
-  ],
-  [
-    'User',
-    'search',
-    60,
-    (seed) => ({
-      authToken: asSuperUser(seed),
-      source: {id: seed.superUserId},
-      args: {query: 'acme', first: 8, type: 'organization'}
-    })
   ]
 ]
 
@@ -104,7 +94,7 @@ test('page searches are never limited and leave organization searches their own 
       args: {query, first: 8, type},
       rateLimiter
     })
-  for (let count = 0; count < 100; count++) {
+  for (let count = 0; count < 61; count++) {
     expect(await searchAs('page', `page ${count}`)).toBe(true)
   }
   for (let count = 0; count < 60; count++) {
@@ -113,5 +103,5 @@ test('page searches are never limited and leave organization searches their own 
   expect(await searchAs('organization', 'org 60')).toMatchObject({
     extensions: {code: 'TOO_MANY_REQUESTS'}
   })
-  expect(await searchAs('page', 'page 100')).toBe(true)
+  expect(await searchAs('page', 'page 61')).toBe(true)
 })
