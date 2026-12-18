@@ -56,6 +56,7 @@ const Icebreaker = ({meetingRef}: Props) => {
             checkInQuestion
             clearedTurnCount
             icebreakerKind
+            icebreakerRoundId
             icebreakerCard {
               id
               spectrumPicture
@@ -106,8 +107,14 @@ const Icebreaker = ({meetingRef}: Props) => {
   const stages = checkInPhase?.stages
   const speakerIdx = stages?.findIndex(({id}) => id === localStage.id) ?? -1
   const speakerStage = stages?.[speakerIdx]
-  const {checkInQuestion, checkInGreeting, clearedTurnCount, icebreakerKind, icebreakerCard} =
-    checkInPhase ?? {}
+  const {
+    checkInQuestion,
+    checkInGreeting,
+    clearedTurnCount,
+    icebreakerKind,
+    icebreakerRoundId,
+    icebreakerCard
+  } = checkInPhase ?? {}
   const kind = icebreakerKind ?? 'question'
   const viewerResponse = stages?.find(({teamMember}) => teamMember.user.id === viewerId)?.response
   const hasViewerTurn = !!stages?.some(({teamMember}) => teamMember.user.id === viewerId)
@@ -120,7 +127,14 @@ const Icebreaker = ({meetingRef}: Props) => {
       kind === 'spectrum' && isDesktop && viewerResponse?.spectrumPosition == null
     if (isPictureToPick || isPinToPlace) openAnswer()
   }, [checkInQuestion])
-  if (!stages || !speakerStage || !checkInGreeting || checkInQuestion === undefined) return null
+  if (
+    !stages ||
+    !speakerStage ||
+    !checkInGreeting ||
+    checkInQuestion === undefined ||
+    !icebreakerRoundId
+  )
+    return null
   const turns = toIcebreakerTurns(stages)
   // reactions are for whoever has the floor right now, so only that turn shows them, and its speaker can't send any;
   // nobody can react to a picture or a pin before it's on the stage, while a spoken answer is there from the start
@@ -141,6 +155,7 @@ const Icebreaker = ({meetingRef}: Props) => {
       <div className='flex min-h-0 w-full flex-1 flex-col overflow-y-auto'>
         <IcebreakerFloor
           meetingId={meetingId}
+          roundId={icebreakerRoundId}
           kind={kind}
           swapKinds={getSwapKinds()}
           canWriteWithAI={getCanWriteWithAI(team)}

@@ -8,6 +8,7 @@ import type {SpectrumPicture as SpectrumPictureName} from './spectrumScenes'
 
 interface Props {
   meetingId: string
+  roundId: string
   picture: SpectrumPictureName
   ends: SpectrumEnds
   speakerTurn: IcebreakerTurn
@@ -30,7 +31,7 @@ const toMarker = (turn: IcebreakerTurn, isFaint: boolean): SpectrumMarker[] =>
       ]
 
 const IcebreakerSpectrumStage = (props: Props) => {
-  const {meetingId, picture, ends, speakerTurn, turns, viewerId} = props
+  const {meetingId, roundId, picture, ends, speakerTurn, turns, viewerId} = props
   const isViewerSpeaking = speakerTurn.userId === viewerId
   const fadedMarkers = turns
     .filter(({stageId, isComplete}) => isComplete && stageId !== speakerTurn.stageId)
@@ -48,6 +49,7 @@ const IcebreakerSpectrumStage = (props: Props) => {
         {isViewerSpeaking ? (
           <IcebreakerSpectrumAnswer
             meetingId={meetingId}
+            roundId={roundId}
             picture={picture}
             ends={ends}
             viewerTurn={speakerTurn}

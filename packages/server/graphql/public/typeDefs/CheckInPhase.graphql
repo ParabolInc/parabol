@@ -51,4 +51,9 @@ type CheckInPhase implements NewMeetingPhase {
   The kind of question the Icebreaker asks: its card's kind, the kind AI wrote, or question when the facilitator typed it
   """
   icebreakerKind: IcebreakerCardKind!
+
+  """
+  The round of answers the current question collects. An answer names it, so one meant for an earlier question is refused
+  """
+  icebreakerRoundId: ID!
 }

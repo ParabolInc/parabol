@@ -1223,6 +1223,11 @@ type Mutation {
   """
   updateIcebreakerResponse(
     meetingId: ID!
+
+    """
+    The round the answer is for, from CheckInPhase.icebreakerRoundId. An answer for a question no longer asked is refused, so it never lands on the next one
+    """
+    roundId: ID!
     response: IcebreakerResponseInput!
   ): UpdateIcebreakerResponsePayload! @scope(name: MEETINGS_WRITE)
 

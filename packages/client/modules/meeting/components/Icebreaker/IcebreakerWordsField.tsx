@@ -5,15 +5,24 @@ import useIcebreakerWordsDraft from './useIcebreakerWordsDraft'
 
 interface Props {
   meetingId: string
+  roundId: string
   savedWords: string
   placeholder: string
   maxLength: number
   onSent: () => void
 }
 
-const IcebreakerWordsField = ({meetingId, savedWords, placeholder, maxLength, onSent}: Props) => {
+const IcebreakerWordsField = ({
+  meetingId,
+  roundId,
+  savedWords,
+  placeholder,
+  maxLength,
+  onSent
+}: Props) => {
   const {draft, changeDraft, send, sendOnEnter} = useIcebreakerWordsDraft(
     meetingId,
+    roundId,
     savedWords,
     onSent
   )

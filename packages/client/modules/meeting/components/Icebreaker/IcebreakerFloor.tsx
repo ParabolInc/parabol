@@ -15,6 +15,7 @@ import type {SpectrumPicture} from './spectrumScenes'
 
 interface Props {
   meetingId: string
+  roundId: string
   kind: IcebreakerCardKind
   swapKinds: IcebreakerCardKind[]
   canWriteWithAI: boolean
@@ -42,7 +43,8 @@ const IcebreakerFloor = (props: Props) => {
     canWriteWithAI,
     checkInQuestion,
     spectrumPicture,
-    spectrumEnds
+    spectrumEnds,
+    roundId
   } = props
   const {isFacilitating, facilitatorUserId, turns, speakerIdx, viewerId, isRoundRestarted} = props
   const {isLiveTurn} = props
@@ -93,6 +95,7 @@ const IcebreakerFloor = (props: Props) => {
         <IcebreakerSpectrumStage
           key={checkInQuestion}
           meetingId={meetingId}
+          roundId={roundId}
           picture={spectrumPicture}
           ends={ends}
           speakerTurn={speakerTurn}

@@ -136,8 +136,8 @@ describe('who sees an Icebreaker answer', () => {
 })
 
 describe('updateIcebreakerResponse', () => {
-  const update = (viewerId: string, response: Record<string, unknown>) =>
-    resolveUpdate({}, {meetingId: 'meeting1', response}, buildContext(viewerId), info)
+  const update = (viewerId: string, response: Record<string, unknown>, roundId = 'round2') =>
+    resolveUpdate({}, {meetingId: 'meeting1', roundId, response}, buildContext(viewerId), info)
 
   beforeEach(() => {
     mockSavedAnswers.length = 0
@@ -164,6 +164,14 @@ describe('updateIcebreakerResponse', () => {
     await update('priya', {gif: pickedPicture})
     expect(mockSavedAnswers[0]?.values).toMatchObject({gifId: 'gif1', gifUrl: pickedPicture.url})
     expect(mockSavedAnswers[0]?.values).not.toHaveProperty('gifSearch')
+  })
+
+  it('refuses an answer to a question no longer asked, like a pin still saving as the question changed', async () => {
+    await expect(update('priya', {spectrumPosition: 0.4}, 'round1')).rejects.toMatchObject({
+      extensions: {code: 'CONFLICT'}
+    })
+    expect(mockSavedAnswers).toHaveLength(0)
+    expect(publish).not.toHaveBeenCalled()
   })
 
   it('clears a field from blank words', async () => {

@@ -10,6 +10,7 @@ const MAX_CAPTION_LENGTH = 120
 
 interface Props {
   meetingId: string
+  roundId: string
   gif: IcebreakerTurnGif
   savedCaption: string
   autoFocus: boolean
@@ -19,9 +20,10 @@ interface Props {
 
 // the caption is written right in the polaroid's margin, and Send sits there too
 const IcebreakerPolaroidComposer = (props: Props) => {
-  const {meetingId, gif, savedCaption, autoFocus, onRemove, onSent} = props
+  const {meetingId, roundId, gif, savedCaption, autoFocus, onRemove, onSent} = props
   const {draft, changeDraft, send, sendOnEnter} = useIcebreakerWordsDraft(
     meetingId,
+    roundId,
     savedCaption,
     onSent
   )

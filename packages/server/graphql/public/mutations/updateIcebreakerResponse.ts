@@ -34,7 +34,7 @@ const isKlipyUrl = (url: string) => {
 
 const updateIcebreakerResponse: MutationResolvers['updateIcebreakerResponse'] = async (
   _source,
-  {meetingId, response},
+  {meetingId, roundId, response},
   {authToken, dataLoader, socketId: mutatorId}
 ) => {
   const viewerId = getUserId(authToken)
@@ -50,6 +50,16 @@ const updateIcebreakerResponse: MutationResolvers['updateIcebreakerResponse'] = 
   )
   if (!viewerStage) {
     throw new GraphQLError('Join the Icebreaker to answer it', {extensions: {code: 'CONFLICT'}})
+  }
+  // an answer is stamped with its question's round when it's given, so a pin still saving as the question
+  // changes is refused instead of landing on the next question
+  if (roundId !== getIcebreakerRound(checkInPhase).id) {
+    throw new GraphQLError(
+      'The question changed, so this answer is for one that’s no longer asked',
+      {
+        extensions: {code: 'CONFLICT'}
+      }
+    )
   }
 
   // VALIDATION
@@ -78,7 +88,7 @@ const updateIcebreakerResponse: MutationResolvers['updateIcebreakerResponse'] = 
   // RESOLUTION
   await getKysely()
     .insertInto('IcebreakerResponse')
-    .values({meetingId, userId: viewerId, roundId: getIcebreakerRound(checkInPhase).id, ...answer})
+    .values({meetingId, userId: viewerId, roundId, ...answer})
     .onConflict((oc) => oc.columns(['meetingId', 'roundId', 'userId']).doUpdateSet(answer))
     .execute()
   dataLoader.clearAll('icebreakerResponses')

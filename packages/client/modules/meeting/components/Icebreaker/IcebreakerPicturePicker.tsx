@@ -10,12 +10,13 @@ const MIN_SEARCH_LENGTH = 3
 
 interface Props {
   meetingId: string
+  roundId: string
   savedGif: IcebreakerTurnGif | null
   savedCaption: string
   onSent: () => void
 }
 
-const IcebreakerPicturePicker = ({meetingId, savedGif, savedCaption, onSent}: Props) => {
+const IcebreakerPicturePicker = ({meetingId, roundId, savedGif, savedCaption, onSent}: Props) => {
   const [updateResponse] = useUpdateIcebreakerResponseMutation()
   const [searchWords, setSearchWords] = useState('')
   const {debouncedSearch} = useDebouncedSearch(searchWords.trim(), 400)
@@ -26,16 +27,17 @@ const IcebreakerPicturePicker = ({meetingId, savedGif, savedCaption, onSent}: Pr
   const pick = (gif: PickedGif) => {
     setPickedGif(gif)
     setIsJustPicked(true)
-    updateResponse({variables: {meetingId, response: {gif}}})
+    updateResponse({variables: {meetingId, roundId, response: {gif}}})
   }
   const remove = () => {
     setPickedGif(null)
-    updateResponse({variables: {meetingId, response: {gif: null}}})
+    updateResponse({variables: {meetingId, roundId, response: {gif: null}}})
   }
   if (pickedGif) {
     return (
       <IcebreakerPolaroidComposer
         meetingId={meetingId}
+        roundId={roundId}
         gif={pickedGif}
         savedCaption={savedCaption}
         autoFocus={isJustPicked}

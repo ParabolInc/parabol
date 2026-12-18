@@ -3,21 +3,32 @@ import useUpdateIcebreakerResponseMutation from '../../../../mutations/useUpdate
 
 const SAVE_DELAY_MS = 250
 
+interface SpectrumPick {
+  position: number
+  roundId: string
+}
+
 // a spot saves right after the person settles on it, so arrow-key steps don't each send one
-const useIcebreakerSpectrumPosition = (meetingId: string, savedPosition: number | null) => {
+const useIcebreakerSpectrumPosition = (
+  meetingId: string,
+  roundId: string,
+  savedPosition: number | null
+) => {
   const [updateResponse] = useUpdateIcebreakerResponseMutation()
   const [position, setPosition] = useState(savedPosition)
-  const pendingPositionRef = useRef<number | null>(null)
+  // a pick carries the round it was made in, so one still waiting to save when the question changes
+  // is refused by the server, quietly, instead of landing on the next question
+  const pendingPickRef = useRef<SpectrumPick | null>(null)
   const savesInFlightRef = useRef(0)
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const save = (spectrumPosition: number) => {
-    pendingPositionRef.current = null
+  const save = (pick: SpectrumPick) => {
+    pendingPickRef.current = null
     savesInFlightRef.current += 1
     const settle = () => {
       savesInFlightRef.current -= 1
     }
     updateResponse({
-      variables: {meetingId, response: {spectrumPosition}},
+      variables: {meetingId, roundId: pick.roundId, response: {spectrumPosition: pick.position}},
       onCompleted: settle,
       onError: settle
     })
@@ -27,21 +38,22 @@ const useIcebreakerSpectrumPosition = (meetingId: string, savedPosition: number 
   useEffect(
     () => () => {
       clearTimeout(timerRef.current)
-      if (pendingPositionRef.current !== null) saveRef.current(pendingPositionRef.current)
+      if (pendingPickRef.current) saveRef.current(pendingPickRef.current)
     },
     []
   )
   // the stage and the drawer both place the viewer's pin, so a spot saved by either moves it in both,
   // though not while this one's own saves are out, whose late answers would pull the pin back a step
   useEffect(() => {
-    if (pendingPositionRef.current !== null || savesInFlightRef.current > 0) return
+    if (pendingPickRef.current || savesInFlightRef.current > 0) return
     setPosition(savedPosition)
   }, [savedPosition])
   const pickPosition = (nextPosition: number) => {
     setPosition(nextPosition)
-    pendingPositionRef.current = nextPosition
+    const pick = {position: nextPosition, roundId}
+    pendingPickRef.current = pick
     clearTimeout(timerRef.current)
-    timerRef.current = setTimeout(() => save(nextPosition), SAVE_DELAY_MS)
+    timerRef.current = setTimeout(() => save(pick), SAVE_DELAY_MS)
   }
   return [position, pickPosition] as const
 }

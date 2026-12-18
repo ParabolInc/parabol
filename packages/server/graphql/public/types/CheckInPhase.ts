@@ -15,7 +15,8 @@ const CheckInPhase: CheckInPhaseResolvers = {
     const {cardId} = getIcebreakerRound(phase)
     return cardId ? (getIcebreakerCard(cardId) ?? null) : null
   },
-  icebreakerKind: (phase) => getIcebreakerRound(phase).kind
+  icebreakerKind: (phase) => getIcebreakerRound(phase).kind,
+  icebreakerRoundId: (phase) => getIcebreakerRound(phase).id
 }
 
 export default CheckInPhase

@@ -32,8 +32,12 @@ graphql`
 `
 
 const mutation = graphql`
-  mutation useUpdateIcebreakerResponseMutation($meetingId: ID!, $response: IcebreakerResponseInput!) {
-    updateIcebreakerResponse(meetingId: $meetingId, response: $response) {
+  mutation useUpdateIcebreakerResponseMutation(
+    $meetingId: ID!
+    $roundId: ID!
+    $response: IcebreakerResponseInput!
+  ) {
+    updateIcebreakerResponse(meetingId: $meetingId, roundId: $roundId, response: $response) {
       ...useUpdateIcebreakerResponseMutation_stage @relay(mask: false)
     }
   }

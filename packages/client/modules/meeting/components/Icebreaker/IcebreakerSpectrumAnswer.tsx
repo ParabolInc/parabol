@@ -7,6 +7,7 @@ import useIcebreakerSpectrumPosition from './useIcebreakerSpectrumPosition'
 
 interface Props {
   meetingId: string
+  roundId: string
   picture: SpectrumPictureName
   ends: SpectrumEnds
   viewerTurn: IcebreakerTurn
@@ -14,10 +15,11 @@ interface Props {
 }
 
 const IcebreakerSpectrumAnswer = (props: Props) => {
-  const {meetingId, picture, ends, viewerTurn, fadedMarkers} = props
+  const {meetingId, roundId, picture, ends, viewerTurn, fadedMarkers} = props
   const {userId, preferredName, picture: avatar, responseText} = viewerTurn
   const [position, pickPosition] = useIcebreakerSpectrumPosition(
     meetingId,
+    roundId,
     viewerTurn.spectrumPosition
   )
   const viewerMarker = {

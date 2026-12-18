@@ -27,6 +27,7 @@ graphql`
           checkInQuestion
           clearedTurnCount
           icebreakerKind
+          icebreakerRoundId
           icebreakerCard {
             id
             spectrumPicture

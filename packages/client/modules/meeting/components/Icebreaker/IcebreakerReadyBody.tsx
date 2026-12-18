@@ -14,6 +14,8 @@ const SPECTRUM_WORDS_MAX_LENGTH = 60
 
 interface Props {
   meetingId: string
+  /** the round answers are saved in, so one still saving as the question changes is refused */
+  roundId: string
   kind: IcebreakerCardKind
   questionText: string
   spectrumPicture: SpectrumPicture | null
@@ -25,7 +27,7 @@ interface Props {
 
 // Your answer is where every answer is written; the stage only shows it
 const IcebreakerReadyBody = (props: Props) => {
-  const {meetingId, kind, questionText, spectrumPicture, spectrumEnds, viewerTurn} = props
+  const {meetingId, roundId, kind, questionText, spectrumPicture, spectrumEnds, viewerTurn} = props
   const {isTurnStarted, onSent} = props
   const savedWords = viewerTurn.responseText ?? ''
   const hiddenUntilTurnNote = !isTurnStarted && (
@@ -39,6 +41,7 @@ const IcebreakerReadyBody = (props: Props) => {
         {hiddenUntilTurnNote}
         <IcebreakerPicturePicker
           meetingId={meetingId}
+          roundId={roundId}
           savedGif={viewerTurn.gif}
           savedCaption={savedWords}
           onSent={onSent}
@@ -54,6 +57,7 @@ const IcebreakerReadyBody = (props: Props) => {
         <p className='m-0 text-fg-secondary text-sm'>Drag your pin to your spot</p>
         <IcebreakerSpectrumAnswer
           meetingId={meetingId}
+          roundId={roundId}
           picture={spectrumPicture}
           ends={ends}
           viewerTurn={viewerTurn}
@@ -61,6 +65,7 @@ const IcebreakerReadyBody = (props: Props) => {
         />
         <IcebreakerWordsField
           meetingId={meetingId}
+          roundId={roundId}
           savedWords={savedWords}
           placeholder='Why there?'
           maxLength={SPECTRUM_WORDS_MAX_LENGTH}
@@ -79,6 +84,7 @@ const IcebreakerReadyBody = (props: Props) => {
       </IcebreakerDrawerNote>
       <IcebreakerWordsField
         meetingId={meetingId}
+        roundId={roundId}
         savedWords={savedWords}
         placeholder='A short answer'
         maxLength={SHORT_ANSWER_MAX_LENGTH}
