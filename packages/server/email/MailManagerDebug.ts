@@ -13,6 +13,7 @@ export default class MailManagerDebug extends MailManager {
     const toStr = to.toString()
 
     const {html} = options
+    if (!html) return true
     // limit filename length so it does not exceed filesystem limits
     const filename = `${toStr.slice(0, 50)}-${subject.replaceAll(' ', '-').slice(0, 180)}.html`
     const folder = '/tmp'

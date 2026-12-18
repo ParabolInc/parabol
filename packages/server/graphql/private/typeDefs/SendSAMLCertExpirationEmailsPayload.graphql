@@ -1,11 +1,11 @@
 type SendSAMLCertExpirationEmailsPayload {
   """
-  The SAML connections whose org admins and billing leaders were emailed
+  The SAML connections whose IdP signing certificate expires between now and `expiresBefore`
   """
   samls: [SAML!]!
 
   """
-  The number of emails sent
+  The number of emails sent: one per org admin or billing leader, however many of their connections are expiring
   """
   emailCount: Int!
 }

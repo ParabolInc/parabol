@@ -9,7 +9,7 @@ export interface MailManagerOptions {
   to: string | string[]
   subject: string
   body: string
-  html: string
+  html?: string
   attachments?: Attachment[]
   tags?: string[]
 }
