@@ -163,9 +163,10 @@ const endMarkedMeeting = async (
     const sweepFacilitatorId =
       facilitatorUserId ?? (await getDefaultTeamFacilitator(teamId, dataLoader))
     if (!sweepFacilitatorId) {
-      // the last member left during the grace period. Nobody was ever told a date, because the mark
-      // skips a team with no members, so dropping the meeting out of the machine promises nothing.
-      // It only re-enters if the team is revived, and then its clock resumes
+      // the meeting names no facilitator and the team has nobody left to stand in for one. Dropping
+      // it out of the machine promises nothing: it only re-enters if the team is revived, and then
+      // its clock resumes. A meeting that still names a facilitator is ended even on an emptied
+      // team, which is harmless, since it is in nobody's meeting list either way
       await getKysely()
         .updateTable('NewMeeting')
         .set({autoEndsAt: null})

@@ -16,6 +16,7 @@ const MeetingEndingSoonPill = (props: Props) => {
     <span
       className={cn(
         'inline-flex items-center gap-1 rounded-[64px] px-2 py-1 font-semibold text-[11px] leading-3',
+        // the plan's tinted pill measured 2.89-3.39:1 on four meeting types; slate on white instead
         isFinalWeek ? 'bg-tomato-700 text-white' : 'bg-[#fffc] text-slate-700'
       )}
     >
