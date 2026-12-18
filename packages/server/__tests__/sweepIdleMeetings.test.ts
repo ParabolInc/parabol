@@ -83,8 +83,14 @@ let autoEndGraceDays = 30
 type Member = Awaited<ReturnType<typeof signUp>>
 type MeetingTypeEnum = 'action' | 'poker' | 'retrospective' | 'teamHealth' | 'teamPrompt'
 
-const touchMeetingActivity = (meetingId: string) =>
-  touchMeetingActivityWithLoader(getNewDataLoader('sweepIdleMeetingsTest'), meetingId)
+const touchMeetingActivity = async (meetingId: string) => {
+  const dataLoader = getNewDataLoader('sweepIdleMeetingsTest')
+  try {
+    return await touchMeetingActivityWithLoader(dataLoader, meetingId)
+  } finally {
+    dataLoader.dispose()
+  }
+}
 
 const daysAgo = (days: number) => sql<Date>`now() - ${days}::int * interval '1 day'`
 const daysFromNow = (days: number) => sql<Date>`now() + ${days}::int * interval '1 day'`

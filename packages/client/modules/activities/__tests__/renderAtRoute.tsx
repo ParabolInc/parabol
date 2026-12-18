@@ -41,9 +41,4 @@ const renderAtRoute = async (initialEntry: string, routes: Record<string, ReactN
   return {router, container}
 }
 
-export const linkHref = (text: string) =>
-  [...(mountedContainer?.querySelectorAll('a') ?? [])]
-    .find((link) => link.textContent?.includes(text))
-    ?.getAttribute('href')
-
 export default renderAtRoute

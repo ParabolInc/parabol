@@ -985,12 +985,12 @@ test('a mutation that is refused leaves the clock alone', async () => {
 
 test('touching a meeting resets only that meeting', async () => {
   const viewer = await signUp()
-  const [touched, bystander] = [await startRetro(viewer), await startRetro(viewer)]
+  const [touchedMeeting, bystander] = [await startRetro(viewer), await startRetro(viewer)]
   const clock = {lastActivityAt: daysAgo(70), autoEndsAt: daysAgo(10)}
-  await seedIdleClock(touched.meetingId, clock)
+  await seedIdleClock(touchedMeeting.meetingId, clock)
   await seedIdleClock(bystander.meetingId, clock)
-  await touchMeetingActivity(touched.meetingId)
-  expect(await idleDays(touched.meetingId)).toBe(0)
+  await touchMeetingActivity(touchedMeeting.meetingId)
+  expect(await idleDays(touchedMeeting.meetingId)).toBe(0)
   expect(await idleDays(bystander.meetingId)).toBe(70)
   expect(await getAutoEndsAt(bystander.meetingId)).not.toBeNull()
 })
