@@ -49,8 +49,8 @@ export const OPTIONAL_PHASE_OFF: Partial<
 const ICEBREAKER = {
   key: 'checkin',
   label: 'Icebreaker',
-  description: 'Warm up with one question',
-  stepDurations: [800, 700, 700, 700, 600]
+  description: 'Everyone answers one question in turn',
+  stepDurations: [900, 1200, 600, 3300, 900, 1500]
 } as const satisfies DemoPhase
 
 // the phases each meeting type runs, keyed by the phase type its settings list
