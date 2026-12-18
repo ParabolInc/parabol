@@ -18,8 +18,8 @@ beforeEach(() => {
   drawImage.mockClear()
   frameBlob = new Blob(['jpeg'], {type: 'image/jpeg'})
   createdVideo = undefined
-  URL.createObjectURL = jest.fn(() => 'blob:https://parabol.test/frame-source')
-  URL.revokeObjectURL = jest.fn()
+  jest.spyOn(URL, 'createObjectURL').mockReturnValue('blob:https://parabol.test/frame-source')
+  jest.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
   const canvas = {
     width: 0,
     height: 0,
