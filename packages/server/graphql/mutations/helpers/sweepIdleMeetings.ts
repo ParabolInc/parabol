@@ -81,9 +81,15 @@ export const markIdleMeetings = async (): Promise<MarkedMeeting[]> => {
     .updateTable('NewMeeting')
     .set({autoEndsAt: sql<Date>`CURRENT_TIMESTAMP + ${days(AUTO_END_GRACE_DAYS)}`})
     // the subquery only bounds the batch. Every predicate is repeated here, where the write happens,
-    // because that is what Postgres re-checks when a rescue commits while this statement is blocked
+    // because that is what Postgres re-checks when a rescue commits while this statement is blocked.
+    // Ordering by team keeps a team's meetings together, so draining a backlog does not split one
+    // team over several runs and tell it a different count and date each time
     .where('id', 'in', ({selectFrom}) =>
-      selectFrom('NewMeeting').select('id').where(isIdleAndUnmarked).limit(SWEEP_BATCH_SIZE)
+      selectFrom('NewMeeting')
+        .select('id')
+        .where(isIdleAndUnmarked)
+        .orderBy('teamId')
+        .limit(SWEEP_BATCH_SIZE)
     )
     .where(isIdleAndUnmarked)
     .returning(['id', 'teamId', 'meetingType', 'name', 'autoEndsAt'])

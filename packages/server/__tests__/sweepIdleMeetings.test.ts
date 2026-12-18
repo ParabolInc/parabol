@@ -413,6 +413,27 @@ test('one run marks at most a batch and leaves the rest to the next run', async 
   expect(everyRun).toEqual(expect.arrayContaining(backlogIds))
 })
 
+test('a run takes whole teams, so a team is not told a different count twice', async () => {
+  // draining first gives the batch to the teams seeded below, whatever order they were created in
+  await markedIds()
+  const otherOwner = await signUp()
+  const backlogTeamIds = [sweepOwner.teamId, otherOwner.teamId]
+  const backlogIdsByTeamId = new Map(backlogTeamIds.map((teamId) => [teamId, [] as string[]]))
+  // interleaved, so the insertion order a plain scan would follow splits both teams
+  for (let seeded = 0; seeded < SWEEP_BATCH_SIZE + 5; seeded++) {
+    const teamId = backlogTeamIds[seeded % backlogTeamIds.length]!
+    const meetingId = await seedBareMeeting(teamId, {lastActivityAt: daysAgo(70)})
+    backlogIdsByTeamId.get(teamId)!.push(meetingId)
+  }
+  const firstRun = await markIdleMeetings()
+  expect(firstRun).toHaveLength(SWEEP_BATCH_SIZE)
+  const firstRunIds = new Set(firstRun.map(({id}) => id))
+  const wholeTeamIds = backlogTeamIds.filter((teamId) =>
+    backlogIdsByTeamId.get(teamId)!.every((meetingId) => firstRunIds.has(meetingId))
+  )
+  expect(wholeTeamIds.length).toBeGreaterThanOrEqual(1)
+}, 60000)
+
 test('marks at 60 idle days, not at 59', async () => {
   const freshMeetingId = await seedBareMeeting(sweepOwner.teamId, {lastActivityAt: daysAgo(59)})
   expect(await markedIds()).not.toContain(freshMeetingId)
