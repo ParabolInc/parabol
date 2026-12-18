@@ -10,6 +10,7 @@ import {getNewDataLoader} from '../../../dataloader/getNewDataLoader'
 import getKysely from '../../../postgres/getKysely'
 import {selectNewMeetings} from '../../../postgres/select'
 import type {AnyMeeting} from '../../../postgres/types/Meeting'
+import {Logger} from '../../../utils/Logger'
 import logError from '../../../utils/logError'
 import type {InternalContext} from '../../graphql'
 import getDefaultTeamFacilitator from './getDefaultTeamFacilitator'
@@ -54,6 +55,9 @@ const SWEEP_CONCURRENCY = 5
  * could notice; re-checking lastActivityAt in the statement that writes is what closes that window.
  * The autoEndsAt IS NULL clause is the whole of the idempotency: a date already promised is never
  * recomputed, so a change to the grace period cannot move a date somebody was already told.
+ *
+ * A meeting whose team has nobody left never enters the machine at all. It is in no one's meeting
+ * list, so there is nothing to clean up, and there would be nobody to tell about a deadline either.
  */
 export const markIdleMeetings = async (): Promise<MarkedMeeting[]> => {
   const isIdleAndUnmarked = sql<boolean>`
@@ -61,6 +65,10 @@ export const markIdleMeetings = async (): Promise<MarkedMeeting[]> => {
     AND "autoEndsAt" IS NULL
     AND "lastActivityAt" < CURRENT_TIMESTAMP - ${days(IDLE_DAYS_TO_MARK)}
     AND ("scheduledEndTime" IS NULL OR "scheduledEndTime" < CURRENT_TIMESTAMP)
+    AND EXISTS (
+      SELECT 1 FROM "TeamMember"
+      WHERE "TeamMember"."teamId" = "NewMeeting"."teamId" AND "TeamMember"."isNotRemoved"
+    )
   `
   const markedMeetings = await getKysely()
     .updateTable('NewMeeting')
@@ -131,9 +139,17 @@ const endMarkedMeeting = async (
     const sweepFacilitatorId =
       facilitatorUserId ?? (await getDefaultTeamFacilitator(teamId, dataLoader))
     if (!sweepFacilitatorId) {
-      throw new GraphQLError('No team member is left to auto end the meeting', {
-        extensions: {code: 'INTERNAL_SERVER_ERROR'}
-      })
+      // the last member left during the grace period. Nobody was ever told a date, because the mark
+      // skips a team with no members, so dropping the meeting out of the machine promises nothing.
+      // It only re-enters if the team is revived, and then its clock resumes
+      await getKysely()
+        .updateTable('NewMeeting')
+        .set({autoEndsAt: null})
+        .where('id', '=', meetingId)
+        .where('endedAt', 'is', null)
+        .execute()
+      Logger.info('Left an idle meeting open, its team has no members', {tags})
+      return null
     }
     const facilitatorTeams = await dataLoader.get('teamMembersByUserId').load(sweepFacilitatorId)
     const authToken = new AuthToken({

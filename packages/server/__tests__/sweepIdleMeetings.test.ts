@@ -479,6 +479,76 @@ test('a rescued meeting gets a fresh grace period when it is marked again', asyn
   expect(Number(days)).toBe(30)
 })
 
+const setTeamMembership = async (teamId: string, isNotRemoved: boolean) =>
+  getKysely().updateTable('TeamMember').set({isNotRemoved}).where('teamId', '=', teamId).execute()
+
+const abandonMeeting = async (owner: Member) => {
+  // a meeting on a team nobody is left on, which is how an abandoned onboarding team ends up: the
+  // facilitator row was never filled in, and the last member's departure leaves nobody to hand it to
+  const meetingId = await startRetro(owner)
+  await getKysely()
+    .updateTable('NewMeeting')
+    .set({facilitatorUserId: null})
+    .where('id', '=', meetingId)
+    .execute()
+  return meetingId
+}
+
+test('never marks a meeting on a team nobody is left on', async () => {
+  const owner = await signUp()
+  const meetingId = await seedBareMeeting(owner.teamId, {lastActivityAt: daysAgo(400)})
+  await setTeamMembership(owner.teamId, false)
+  expect(await markedIds()).not.toContain(meetingId)
+})
+
+test('gives up the deadline when the last member leaves during the grace period', async () => {
+  const owner = await signUp()
+  const meetingId = await abandonMeeting(owner)
+  await setIdleClock(meetingId, {lastActivityAt: daysAgo(400)})
+  expect(await markedIds()).toContain(meetingId)
+  await setTeamMembership(owner.teamId, false)
+  await setIdleClock(meetingId, {autoEndsAt: daysAgo(1)})
+  const meetingTags = {tags: expect.objectContaining({meetingId})}
+  const loggedNotices = jest.spyOn(Logger, 'info').mockImplementation(() => {})
+  const loggedFailures = jest.spyOn(Logger, 'error').mockImplementation(() => {})
+  try {
+    expect(await endedIds()).not.toContain(meetingId)
+    expect(loggedNotices).toHaveBeenCalledWith(expect.any(String), meetingTags)
+    expect(loggedFailures).not.toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining(meetingTags)
+    )
+  } finally {
+    loggedNotices.mockRestore()
+    loggedFailures.mockRestore()
+  }
+  const {endedAt, autoEndsAt} = await getMeetingClock(meetingId)
+  expect(endedAt).toBeNull()
+  expect(autoEndsAt).toBeNull()
+  // and it stays out of the machine instead of being marked again every grace period
+  expect(await markedIds()).not.toContain(meetingId)
+}, 60000)
+
+test('marks the meeting again, with a fresh deadline, once somebody rejoins', async () => {
+  const owner = await signUp()
+  const meetingId = await abandonMeeting(owner)
+  await setIdleClock(meetingId, {lastActivityAt: daysAgo(400)})
+  expect(await markedIds()).toContain(meetingId)
+  await setTeamMembership(owner.teamId, false)
+  await setIdleClock(meetingId, {autoEndsAt: daysAgo(1)})
+  const loggedNotices = jest.spyOn(Logger, 'info').mockImplementation(() => {})
+  try {
+    await endMarkedMeetings(resolveInfo)
+  } finally {
+    loggedNotices.mockRestore()
+  }
+  expect((await getMeetingClock(meetingId)).autoEndsAt).toBeNull()
+  await setTeamMembership(owner.teamId, true)
+  expect(await markedIds()).toContain(meetingId)
+  const {autoEndsAt} = await getMeetingClock(meetingId)
+  expect(autoEndsAt!.getTime()).toBeGreaterThan(Date.now())
+}, 60000)
+
 test('never ends an unmarked meeting, however old', async () => {
   const meetingId = await seedBareMeeting(sweepOwner.teamId, {lastActivityAt: daysAgo(900)})
   // the mark phase would give it a deadline, so the end phase is asked on its own
@@ -600,41 +670,25 @@ test('the auto-end claim refuses a meeting whose deadline was cleared', async ()
   expect(await getEndedAt(meetingId)).not.toBeNull()
 })
 
-test('a meeting that fails before it is claimed is skipped, and the others still end', async () => {
-  // nothing was written, so the meeting stays open and a later run can try again
+test('a meeting the sweep gives up on does not stop the others', async () => {
   const owner = await signUp()
-  const ownerlessMeetingId = await startRetro(owner)
-  await getKysely()
-    .updateTable('NewMeeting')
-    .set({facilitatorUserId: null})
-    .where('id', '=', ownerlessMeetingId)
-    .execute()
-  await getKysely()
-    .updateTable('TeamMember')
-    .set({isNotRemoved: false})
-    .where('teamId', '=', owner.teamId)
-    .execute()
-  await setIdleClock(ownerlessMeetingId, {lastActivityAt: daysAgo(400), autoEndsAt: daysAgo(1)})
+  const abandonedMeetingId = await abandonMeeting(owner)
+  await setTeamMembership(owner.teamId, false)
+  await setIdleClock(abandonedMeetingId, {lastActivityAt: daysAgo(400), autoEndsAt: daysAgo(1)})
   const otherOwner = await signUp()
-  const meetingId = await startRetro(otherOwner)
+  const meetingId = await abandonMeeting(otherOwner)
   await setIdleClock(meetingId, {lastActivityAt: daysAgo(400), autoEndsAt: daysAgo(1)})
-  const loggedFailures = jest.spyOn(Logger, 'error').mockImplementation(() => {})
+  const loggedNotices = jest.spyOn(Logger, 'info').mockImplementation(() => {})
   try {
     const ended = await endedIds()
-    expect(ended).not.toContain(ownerlessMeetingId)
+    expect(ended).not.toContain(abandonedMeetingId)
     expect(ended).toContain(meetingId)
-    expect(await getEndedAt(ownerlessMeetingId)).toBeNull()
-    expect(loggedFailures).toHaveBeenCalled()
-    // still open and still due, so the next run tries it again
-    expect(await endMarkedMeetings(resolveInfo)).not.toContainEqual(
-      expect.objectContaining({id: ownerlessMeetingId})
-    )
-    expect(await getEndedAt(ownerlessMeetingId)).toBeNull()
   } finally {
-    loggedFailures.mockRestore()
+    loggedNotices.mockRestore()
   }
-  // retried forever is the right production behaviour and the wrong thing to leave for later tests
-  await setIdleClock(ownerlessMeetingId, {autoEndsAt: null})
+  const {endedAt, autoEndsAt} = await getMeetingClock(abandonedMeetingId)
+  expect(endedAt).toBeNull()
+  expect(autoEndsAt).toBeNull()
 }, 60000)
 
 test('a meeting that fails after it is claimed still gets a summary page and is reported', async () => {
