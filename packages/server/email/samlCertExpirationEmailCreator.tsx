@@ -34,11 +34,12 @@ const samlCertExpirationEmailCreator = (props: Props) => {
       ssoSettingsURL={ssoSettingsURL}
     />
   )
-  const subject = `Your Parabol SSO certificate for ${orgName} expires on ${expirationDate}`
+  const subject = `Your identity provider’s certificate for ${orgName} expires on ${expirationDate}`
+  const previewText = `Your identity provider’s certificate for Parabol single sign-on expires on ${expirationDate}`
   const html = emailTemplate({
     bodyContent,
-    title: subject,
-    previewText: subject,
+    title: previewText,
+    previewText,
     bgColor: PALETTE.SLATE_200
   })
   const body = `The certificate your identity provider uses for Parabol single sign-on expires on ${expirationDate}.
