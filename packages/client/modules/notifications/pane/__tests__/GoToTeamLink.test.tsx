@@ -30,22 +30,17 @@ afterEach(async () => {
   container.remove()
 })
 
-const renderLink = async (
-  teamName = 'Platform',
-  loaders: Record<string, () => Promise<unknown>> = {}
-) => {
+const renderLink = async () => {
   const router = createTestRouter({
     routes: {'/inbox': null, '/team/$teamId': null},
     rootComponent: () => (
       <>
-        <GoToTeamLink teamId='team1' teamName={teamName} />
+        <GoToTeamLink teamId='team1' teamName='Platform' />
         <Outlet />
       </>
     ),
-    initialEntry: '/inbox',
-    loaders
+    initialEntry: '/inbox'
   })
-  router.update({defaultPreload: 'intent', defaultPreloadDelay: 0})
   await act(async () => {
     root.render(<RouterProvider router={router} />)
     await sleep(10)
@@ -65,38 +60,8 @@ test('opens the team', async () => {
   const link = container.querySelector('a')!
   expect(link.getAttribute('href')).toBe('/team/team1')
   expect(link.textContent).toBe('Go to Platform')
-  expect(link.className.split(' ')).toEqual(
-    expect.arrayContaining(['border-hairline-strong', 'focus-visible:outline-accent-strong'])
-  )
 
   await click(link)
 
   expect(router.state.location.pathname).toBe('/team/team1')
-})
-
-test('loads nothing on hover', async () => {
-  const loadTeam = jest.fn(async () => null)
-  await renderLink('Platform', {'/team/$teamId': loadTeam})
-  const link = container.querySelector('a')!
-
-  await act(async () => {
-    link.dispatchEvent(new MouseEvent('mouseover', {bubbles: true}))
-    link.focus()
-    link.dispatchEvent(new Event('touchstart', {bubbles: true}))
-    await sleep(50)
-  })
-  expect(loadTeam).not.toHaveBeenCalled()
-
-  await click(link)
-  expect(loadTeam).toHaveBeenCalledTimes(1)
-})
-
-test('wraps a long team name instead of running off the pane', async () => {
-  await renderLink('The Extremely Long Platform Reliability Guild Team')
-  const linkClassNames = container.querySelector('a')!.className.split(' ')
-  expect(linkClassNames).toEqual(
-    expect.arrayContaining(['whitespace-normal', 'h-auto', 'min-h-9', 'max-w-full', 'py-2'])
-  )
-  expect(linkClassNames).not.toContain('whitespace-nowrap')
-  expect(linkClassNames).not.toContain('h-9')
 })

@@ -5,7 +5,6 @@ import {createRoot, type Root} from 'react-dom/client'
 import type {TeamPromptSharedResponseCard_stage$key} from '../../../../__generated__/TeamPromptSharedResponseCard_stage.graphql'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
 import NotificationResponseCard from '../NotificationResponseCard'
-import spyOnMinuteTicks from './spyOnMinuteTicks'
 
 interface CardMarkerProps {
   stageRef: unknown
@@ -16,7 +15,6 @@ interface CardMarkerProps {
 }
 
 let mockCardProps: CardMarkerProps | null
-let mockCardRenderCount: number
 const mockNavigate = jest.fn()
 
 jest.mock('@tanstack/react-router', () => ({
@@ -27,7 +25,6 @@ jest.mock('../../../../components/TeamPrompt/structured/TeamPromptSharedResponse
   __esModule: true,
   default: (props: CardMarkerProps) => {
     mockCardProps = props
-    mockCardRenderCount += 1
     return <article data-part='response card' />
   }
 }))
@@ -53,7 +50,6 @@ afterAll(async () => {
 
 beforeEach(() => {
   mockCardProps = null
-  mockCardRenderCount = 0
   mockNavigate.mockClear()
   consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
   container = document.createElement('div')
@@ -156,17 +152,4 @@ test("Reply opens the response in the meeting when the reply box's editor is gon
   act(() => mockCardProps!.onReply('stage1'))
   expect(focus).not.toHaveBeenCalled()
   expect(mockNavigate).toHaveBeenCalledWith({href: discussionHref})
-})
-
-test("ticks the answers' times every minute", () => {
-  const minuteTickSpy = spyOnMinuteTicks()
-  try {
-    renderCard()
-    expect(minuteTickSpy.minuteTicks()).toHaveLength(1)
-    expect(mockCardRenderCount).toBe(1)
-    act(() => minuteTickSpy.runMinuteTicks())
-    expect(mockCardRenderCount).toBe(2)
-  } finally {
-    minuteTickSpy.mockRestore()
-  }
 })

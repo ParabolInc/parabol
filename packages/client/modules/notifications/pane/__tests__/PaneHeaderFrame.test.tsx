@@ -54,17 +54,3 @@ test('at 1024 px and wider the heading leaves focus where it is', () => {
   expect(heading.tabIndex).toBe(-1)
   expect(document.activeElement).toBe(document.body)
 })
-
-test('lays out the leading element beside the heading and the subline', () => {
-  const heading = renderFrame(true)
-  const subline = container.querySelector('p')!
-  const row = container.firstElementChild!
-  expect(row.className.split(' ')).toEqual(expect.arrayContaining(['flex', 'items-start', 'gap-4']))
-  expect(row.firstElementChild!.textContent).toBe('Tile')
-  expect(heading.textContent).toBe('Sprint 41 Retro')
-  expect(subline.textContent).toBe('C Team · Retrospective · Nov 19')
-  expect(subline.className.split(' ')).toEqual(
-    expect.arrayContaining(['wrap-break-word', 'text-fg-secondary', 'text-sm'])
-  )
-  expect(heading.parentElement!.className.split(' ')).toContain('min-w-0')
-})

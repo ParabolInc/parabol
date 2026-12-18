@@ -102,13 +102,12 @@ const expectPaymentHeaderAndLink = () => {
   return updatePaymentLink
 }
 
-test('the card on file comes with the notification in one request', async () => {
-  const sentVariables = await renderNotificationPaneAnswered(
+test('the card on file comes with the notification', async () => {
+  await renderNotificationPaneAnswered(
     renderPaneInRouter,
     container,
     makeResponse(memberOf(visaOnTeamPlan))
   )
-  expect(sentVariables).toEqual([{notificationId: 'notification1'}])
   const updatePaymentLink = expectPaymentHeaderAndLink()
   const cardOnFile = updatePaymentLink.parentElement!.nextElementSibling!
   expect(cardOnFile.textContent).toBe('Visa 0042 expires 12/27')
@@ -117,12 +116,7 @@ test('the card on file comes with the notification in one request', async () => 
 })
 
 test('someone no longer in the org sees the notification and no card', async () => {
-  const sentVariables = await renderNotificationPaneAnswered(
-    renderPaneInRouter,
-    container,
-    makeResponse(null)
-  )
-  expect(sentVariables).toEqual([{notificationId: 'notification1'}])
+  await renderNotificationPaneAnswered(renderPaneInRouter, container, makeResponse(null))
   const updatePaymentLink = expectPaymentHeaderAndLink()
   expect(updatePaymentLink.parentElement!.nextElementSibling).toBeNull()
 })

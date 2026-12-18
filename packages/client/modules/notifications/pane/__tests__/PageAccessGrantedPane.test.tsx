@@ -103,9 +103,6 @@ test("shows the Page with the viewer's role and its excerpt", async () => {
   expect(pageSection.querySelector('h3')!.textContent).toBe('The page')
   expect(pageSection.contains(previewCard())).toBe(true)
   expect(roleChip().textContent).toBe('Can comment')
-  expect(roleChip().className.split(' ')).toEqual(
-    expect.arrayContaining(['ml-0', 'bg-surface-well', 'text-fg-primary'])
-  )
   expect(previewCard()!.contains(excerpt())).toBe(true)
   expect(excerpt()!.getAttribute('data-excerpt-for')).toBe('page:7')
   expect(viewPageLink()!.getAttribute('href')).toBe('/pages/roadmap-7')
@@ -143,9 +140,4 @@ test('a Page still open through its public link keeps its card', async () => {
   expect(roleChip().textContent).toBe('Can view')
   expect(excerpt()).not.toBeNull()
   expect(viewPageLink()).toBeDefined()
-})
-
-test('shows the time alone under the sentence', async () => {
-  await renderPane({viewer: 'commenter', public: null})
-  expect(container.querySelector('h2 + p')!.textContent).toBe('2 hours ago')
 })

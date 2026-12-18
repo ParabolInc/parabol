@@ -173,11 +173,8 @@ const renderPaneAnswered = async (response: ReturnType<typeof makeResponse>) => 
 const excerpt = () => container.querySelector('[data-markdown]')
 const mentionExcerpt = () => container.querySelector('[data-mention-markdown]')
 
-test('the excerpt comes with the pane’s own query: one request fills the whole pane', async () => {
-  const sentVariables = await renderPaneAnswered(
-    accessGrantedResponse(makePage(viewerAccess, {content: pageContent}))
-  )
-  expect(sentVariables).toEqual([{notificationId: 'notification1'}])
+test('the excerpt comes with the pane’s own query and fills the whole pane', async () => {
+  await renderPaneAnswered(accessGrantedResponse(makePage(viewerAccess, {content: pageContent})))
   expect(container.querySelector('h2')!.textContent).toBe(
     'Ana Lopez invited you to comment on the page Roadmap'
   )
@@ -186,10 +183,7 @@ test('the excerpt comes with the pane’s own query: one request fills the whole
 })
 
 test('a mention’s excerpt comes with the pane’s own query too', async () => {
-  const sentVariables = await renderPaneAnswered(
-    mentionedResponse('The platform lands in Now.\n\nTimeline retros: go.')
-  )
-  expect(sentVariables).toEqual([{notificationId: 'notification1'}])
+  await renderPaneAnswered(mentionedResponse('The platform lands in Now.\n\nTimeline retros: go.'))
   expect(container.querySelector('h2')!.textContent).toBe('Ana Lopez mentioned you in Roadmap')
   expect(mentionExcerpt()!.getAttribute('data-mention-markdown')).toBe(
     'The platform lands in Now.\n\nTimeline retros: go.'

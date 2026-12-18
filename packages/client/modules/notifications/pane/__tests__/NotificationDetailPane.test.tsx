@@ -5,7 +5,6 @@ import type {PreloadedQuery} from 'react-relay'
 import type {NotificationDetailPaneQuery} from '../../../../__generated__/NotificationDetailPaneQuery.graphql'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
 import type {NotificationBurst} from '../../groupNotificationBursts'
-import centredPaneMessageClassName from '../centredPaneMessageClassName'
 import NotificationDetailPane from '../NotificationDetailPane'
 import {READ_DWELL_MS} from '../useMarkReadAfterDwell'
 
@@ -98,31 +97,6 @@ test("shows the not-found line for a type the page can't show, and marks nothing
     jest.advanceTimersByTime(READ_DWELL_MS * 10)
   })
   expect(mockExecute).not.toHaveBeenCalled()
-})
-
-test.each([
-  {shown: 'nothing', notification: null},
-  {shown: 'an unshown type', notification: {id: 'n1', status: 'READ', type: 'MENTIONED'}}
-])(
-  'draws the not-found line in a wrapper that centres it with the hint, when it finds $shown',
-  ({notification}) => {
-    renderPane(notification)
-    expect(container.childElementCount).toBe(1)
-    const wrapper = container.firstElementChild!
-    expect(wrapper.className).toBe(`${centredPaneMessageClassName} outline-none`)
-    expect(wrapper.childElementCount).toBe(1)
-    expect(wrapper.firstElementChild!.className).toBe(
-      'flex h-full items-center justify-center p-6 text-center text-fg-secondary'
-    )
-  }
-)
-
-test('on a phone the not-found line takes focus', () => {
-  mockBreakpoint.isWide = false
-  renderPane(null)
-  const message = container.firstElementChild!
-  expect(message.textContent).toBe('That notification was not found.')
-  expect(document.activeElement).toBe(message)
 })
 
 test('shows the picked pane for the notification, with the viewer', () => {

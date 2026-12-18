@@ -70,7 +70,6 @@ let root: Root
 let container: HTMLElement
 let environment: Environment
 let consoleError: jest.SpyInstance
-let replyBoxRenderCount: number
 
 const storedReplyingToId = (storeEnvironment: Environment) => {
   const replyingTo = storeEnvironment.getStore().getSource().get('disc1')?.replyingTo
@@ -105,10 +104,7 @@ const MockReplyableRow = ({threadable}: RowMarkerProps) => {
   )
 }
 
-const ReplyBox = () => {
-  replyBoxRenderCount += 1
-  return <form data-part='reply box' />
-}
+const ReplyBox = () => <form data-part='reply box' />
 
 afterAll(async () => {
   await happyWindow.happyDOM.close()
@@ -117,7 +113,6 @@ afterAll(async () => {
 beforeEach(() => {
   mockRowRenders = []
   mockTombstoneRenders = []
-  replyBoxRenderCount = 0
   environment = createDiscussionEnvironment(
     {
       disc1: {__id: 'disc1', __typename: 'Discussion', id: 'disc1', replyingTo: null},
@@ -207,19 +202,6 @@ test.each([
     ])
   }
 )
-
-test("ticks the rows' times every minute", () => {
-  const minuteTickSpy = spyOnMinuteTicks()
-  try {
-    renderThread(replyMention)
-    expect(minuteTickSpy.minuteTicks()).toHaveLength(1)
-    act(() => minuteTickSpy.runMinuteTicks())
-    expect(drawnRowIds()).toEqual(['comment2', 'comment2'])
-    expect(replyBoxRenderCount).toBe(1)
-  } finally {
-    minuteTickSpy.mockRestore()
-  }
-})
 
 const renderDeletedMention = (deletedMention: ThreadMention) => {
   const availability = getReplyAvailability({

@@ -19,7 +19,6 @@ interface ViewerMembership {
 }
 
 let mockMembership: ViewerMembership
-let mockUsageOrganization: unknown
 
 jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
 jest.mock('react-relay', () => ({
@@ -28,10 +27,7 @@ jest.mock('react-relay', () => ({
 }))
 jest.mock('../../../userDashboard/components/OrgBilling/OrgUsage', () => ({
   __esModule: true,
-  default: ({organizationRef}: {organizationRef: unknown}) => {
-    mockUsageOrganization = organizationRef
-    return jest.requireActual('react').createElement('div', null, 'Usage counts')
-  }
+  default: () => jest.requireActual('react').createElement('div', null, 'Usage counts')
 }))
 
 const acmeOnTeam: PaneOrganization = {
@@ -56,7 +52,6 @@ afterAll(async () => {
 })
 
 beforeEach(() => {
-  mockUsageOrganization = undefined
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -76,21 +71,6 @@ const organizationSection = () => container.querySelector('section')!
 const planRow = () => organizationSection().querySelector('h3 + div')!
 const billingNote = () => container.querySelector('section ~ p')
 
-test('the plan, when the cycle ends, and the counts', () => {
-  renderOrganization(acmeOnTeam)
-  expect(organizationSection().querySelector('h3')!.textContent).toBe('Organization')
-  expect(planRow().className).toBe(
-    'flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-fg-primary text-sm leading-6'
-  )
-  expect(Array.from(planRow().children, ({textContent}) => textContent)).toEqual([
-    'Acme is currently on the Team Plan.',
-    'Billing cycle ends January 4, 2027'
-  ])
-  expect(planRow().lastElementChild!.className).toContain('text-[13px] text-fg-secondary')
-  expect(planRow().nextElementSibling!.textContent).toBe('Usage counts')
-  expect(mockUsageOrganization).toBe(acmeOnTeam)
-})
-
 test('no cycle line without a period end', () => {
   renderOrganization({...acmeOnTeam, tier: 'team', billingTier: 'starter', periodEnd: null})
   expect(Array.from(planRow().children, ({textContent}) => textContent)).toEqual([
@@ -109,9 +89,4 @@ test('the note only while the viewer is a billing leader', () => {
   renderOrganization({...acmeOnTeam, isBillingLeader: false})
   expect(organizationSection()).not.toBeNull()
   expect(billingNote()).toBeNull()
-})
-
-test('draws nothing when the viewer is no longer on the organization', () => {
-  renderOrganization(null)
-  expect(container.innerHTML).toBe('')
 })

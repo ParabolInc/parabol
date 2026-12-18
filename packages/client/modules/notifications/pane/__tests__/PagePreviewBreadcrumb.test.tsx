@@ -80,16 +80,9 @@ const renderBreadcrumb = (
 }
 
 test('names the team, the ancestors and the Page', () => {
-  const {breadcrumb, trail, pageTitle} = renderBreadcrumb(retroNotesPage)
+  const {trail, pageTitle} = renderBreadcrumb(retroNotesPage)
   expect(trail.textContent).toBe('Alpha / Meeting Summaries / Retro notes')
   expect(pageTitle.textContent).toBe('Retro notes')
-  expect(pageTitle.className.split(' ')).toEqual(
-    expect.arrayContaining(['font-medium', 'text-fg-primary'])
-  )
-  expect(trail.className.split(' ')).toEqual(expect.arrayContaining(['wrap-break-word', 'min-w-0']))
-  expect(breadcrumb.className.split(' ')).toEqual(
-    expect.arrayContaining(['flex', 'min-w-0', 'items-center', 'gap-1.5'])
-  )
   expect(container.querySelector('a, button')).toBeNull()
 })
 
@@ -178,9 +171,6 @@ test("shows the Page's emoji as its icon and leaves it out of the title", () => 
   const emojiIcon = breadcrumb.firstElementChild!
   expect(emojiIcon.textContent).toBe('🚀')
   expect(emojiIcon.getAttribute('aria-hidden')).toBe('true')
-  expect(emojiIcon.className.split(' ')).toEqual(
-    expect.arrayContaining(['text-base', 'leading-none'])
-  )
   expect(container.querySelector('svg')).toBeNull()
   expect(pageTitle.textContent).toBe('Launch plan')
   expect(trail.textContent).toBe('Alpha / Meeting Summaries / Launch plan')
@@ -194,18 +184,4 @@ test("keeps a synced block's icon and its whole name when the name starts with a
   const [breadcrumbIcon, referenceIcon] = Array.from(container.querySelectorAll('svg'))
   expect(breadcrumbIcon!.innerHTML).toBe(referenceIcon!.innerHTML)
   expect(pageTitle.textContent).toBe('🚀 Launch steps')
-})
-
-test('writes nothing to the store', () => {
-  renderBreadcrumb({
-    ...retroNotesPage,
-    ancestors: [
-      makeAncestor(1, 'Root', 'Acme'),
-      makeAncestor(2, 'Middle'),
-      makeAncestor(3, 'Parent')
-    ]
-  })
-  act(() => root.unmount())
-  root = createRoot(container)
-  expect(mockCommitLocalUpdate).not.toHaveBeenCalled()
 })

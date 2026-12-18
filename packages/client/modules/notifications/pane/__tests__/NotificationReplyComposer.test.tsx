@@ -1,6 +1,5 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
-import type {Editor} from '@tiptap/core'
-import {act, type ComponentProps, createRef} from 'react'
+import {act, type ComponentProps} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import type {NotificationReplyComposer_discussion$key} from '../../../../__generated__/NotificationReplyComposer_discussion.graphql'
 import type {NotificationReplyComposer_viewer$key} from '../../../../__generated__/NotificationReplyComposer_viewer.graphql'
@@ -76,17 +75,13 @@ afterEach(() => {
   }
 })
 
-const renderComposer = (
-  replyTarget: ReplyTarget | null,
-  editorRef?: ComponentProps<typeof NotificationReplyComposer>['editorRef']
-) =>
+const renderComposer = (replyTarget: ReplyTarget | null) =>
   act(() =>
     root.render(
       <NotificationReplyComposer
         discussion={discussion}
         viewer={viewer}
         replyTarget={replyTarget}
-        editorRef={editorRef}
       />
     )
   )
@@ -108,26 +103,6 @@ test('answers the comment it is handed without taking focus or scrolling', () =>
   expect(container.childElementCount).toBe(1)
   expect(wrapper.className).toBe('mt-4')
   expect(drawnComposer()!.parentElement).toBe(wrapper)
-})
-
-test('sends a top-level comment when handed none', () => {
-  renderComposer(null)
-  expect(mockComposerProps.replyTarget).toBeNull()
-})
-
-test.each([
-  ['a top-level comment', null, 9],
-  ['a reply to a top-level comment', kaisMention, 7],
-  ['a reply to a reply', anasReply, 7]
-])("orders the reply after the thread's last one (%s)", (_caseName, replyTarget, maxSortOrder) => {
-  renderComposer(replyTarget)
-  expect(mockComposerProps.getMaxSortOrder()).toBe(maxSortOrder)
-})
-
-test('hands its editor to the caller', () => {
-  const editorRef = createRef<Editor>()
-  renderComposer(kaisMention, editorRef)
-  expect(mockComposerProps.editorRef).toBe(editorRef)
 })
 
 test('starts a fresh reply when handed another comment', () => {

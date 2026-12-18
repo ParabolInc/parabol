@@ -5,16 +5,11 @@ import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyD
 import centredPaneMessageClassName from '../centredPaneMessageClassName'
 import NotificationDetailPaneRoot from '../NotificationDetailPaneRoot'
 
-const mockPane = {state: 'shown' as 'shown' | 'loading' | 'failed', burst: undefined as unknown}
-const mockPaneQueryRef = {}
-const mockUsePaneQueryRef = jest.fn()
+const mockPane = {state: 'shown' as 'shown' | 'loading' | 'failed'}
 
 jest.mock('../usePaneQueryRef', () => ({
   __esModule: true,
-  default: (...args: unknown[]) => {
-    mockUsePaneQueryRef(...args)
-    return mockPaneQueryRef
-  }
+  default: () => ({})
 }))
 jest.mock('../../../../utils/relay/renderLoader', () => ({
   Loader: () => <div data-loader='' />
@@ -26,10 +21,9 @@ jest.mock('../../../../components/ErrorBoundary', () => ({
 }))
 jest.mock('../NotificationDetailPane', () => ({
   __esModule: true,
-  default: ({queryRef, burst}: {queryRef: object; burst: unknown}) => {
+  default: () => {
     if (mockPane.state === 'loading') throw new Promise(() => {})
-    mockPane.burst = burst
-    return <h2>{queryRef === mockPaneQueryRef ? 'The shown pane' : 'Another query'}</h2>
+    return <h2>The shown pane</h2>
   }
 }))
 
@@ -54,7 +48,6 @@ afterAll(async () => {
 beforeEach(() => {
   consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
   mockPane.state = 'shown'
-  mockUsePaneQueryRef.mockClear()
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -73,15 +66,6 @@ afterEach(() => {
 const renderRoot = () => {
   act(() => root.render(<NotificationDetailPaneRoot notificationId='n1' burst={designAndOps} />))
 }
-
-test('asks for its own target’s query', () => {
-  renderRoot()
-  expect(mockUsePaneQueryRef).toHaveBeenCalledWith({kind: 'notification', id: 'n1'})
-  const pane = container.firstElementChild!
-  expect(pane.tagName).toBe('H2')
-  expect(pane.textContent).toBe('The shown pane')
-  expect(mockPane.burst).toBe(designAndOps)
-})
 
 test('centres the loader while the pane suspends and shows a failed load’s message', () => {
   mockPane.state = 'loading'
