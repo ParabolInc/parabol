@@ -1,25 +1,31 @@
 import {motion} from 'motion/react'
 import {cn} from '../../ui/cn'
 import DemoCursor from './DemoCursor'
-import type {RevealButtonInteraction} from './DemoPokerRevealButton'
+
+export type DemoPressInteraction = 'idle' | 'hovered' | 'pressed'
 
 interface Props {
-  interaction: RevealButtonInteraction
+  interaction: DemoPressInteraction
+  // where the pointer glides in from, measured from the spot it presses
+  from: {x: number; y: number}
+  // places the spot it presses
+  className: string
 }
 
-// the facilitator's own pointer comes up from their card in the deck onto Reveal Votes and clicks it
-const DemoPokerRevealPointer = ({interaction}: Props) => {
+// your own pointer glides onto a control and clicks it
+const DemoPressPointer = ({interaction, from, className}: Props) => {
   const isOverButton = interaction !== 'idle'
   return (
     <motion.span
       className={cn(
-        'pointer-events-none absolute top-[34px] left-[118px] z-30 origin-top-left',
+        'pointer-events-none absolute z-30 origin-top-left',
+        className,
         !isOverButton && 'hidden'
       )}
       initial={false}
       animate={{
-        x: isOverButton ? 0 : 290,
-        y: isOverButton ? 0 : 170,
+        x: isOverButton ? 0 : from.x,
+        y: isOverButton ? 0 : from.y,
         opacity: isOverButton ? 1 : 0,
         scale: interaction === 'pressed' ? [1, 0.8, 1] : 1
       }}
@@ -38,4 +44,4 @@ const DemoPokerRevealPointer = ({interaction}: Props) => {
   )
 }
 
-export default DemoPokerRevealPointer
+export default DemoPressPointer

@@ -2,12 +2,11 @@ import CircularProgress from '../../components/CircularProgress'
 import {Button} from '../../ui/Button/Button'
 import {cn} from '../../ui/cn'
 import {Check} from '../../ui/icons'
-
-export type RevealButtonInteraction = 'idle' | 'hovered' | 'pressed'
+import type {DemoPressInteraction} from './DemoPressPointer'
 
 interface Props {
   votePercent: number
-  interaction: RevealButtonInteraction
+  interaction: DemoPressInteraction
 }
 
 const DemoPokerRevealButton = ({votePercent, interaction}: Props) => {

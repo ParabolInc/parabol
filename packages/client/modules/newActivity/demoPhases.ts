@@ -49,7 +49,7 @@ export const OPTIONAL_PHASE_OFF: Partial<
 const ICEBREAKER = {
   key: 'checkin',
   label: 'Icebreaker',
-  description: 'Everyone answers one question in turn',
+  description: 'Warm up with one question',
   stepDurations: [900, 1200, 600, 3300, 900, 1500]
 } as const satisfies DemoPhase
 

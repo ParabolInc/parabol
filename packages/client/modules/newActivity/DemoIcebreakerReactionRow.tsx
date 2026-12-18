@@ -1,15 +1,13 @@
 import {cn} from '../../ui/cn'
 import {MoreHoriz} from '../../ui/icons'
 import {QUICK_REACTIONS} from '../meeting/components/Icebreaker/icebreakerReactions'
-import DemoIcebreakerReactionPointer, {
-  type ReactionInteraction
-} from './DemoIcebreakerReactionPointer'
+import DemoPressPointer, {type DemoPressInteraction} from './DemoPressPointer'
 
 const BUTTON_CLASS =
   'relative flex h-11 w-11 items-center justify-center rounded-md transition-colors'
 
 interface Props {
-  interaction: ReactionInteraction
+  interaction: DemoPressInteraction
 }
 
 // production's row, with your pointer on its first reaction; a sent reaction leaves no fill behind
@@ -25,7 +23,13 @@ const DemoIcebreakerReactionRow = ({interaction}: Props) => (
         )}
       >
         {emoji}
-        {idx === 0 && <DemoIcebreakerReactionPointer interaction={interaction} />}
+        {idx === 0 && (
+          <DemoPressPointer
+            interaction={interaction}
+            from={{x: 150, y: -130}}
+            className='top-1/2 left-1/2'
+          />
+        )}
       </span>
     ))}
     <span className={cn(BUTTON_CLASS, 'text-fg-secondary')}>
