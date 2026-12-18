@@ -42,7 +42,8 @@ const chronos = (leaderRunner: LeaderRunner) => {
     CHRONOS_BATCH_EMAILS,
     CHRONOS_SCHEDULE_JOBS,
     CHRONOS_UPDATE_TOKENS,
-    CHRONOS_PROCESS_RECURRENCE
+    CHRONOS_PROCESS_RECURRENCE,
+    CHRONOS_SAML_CERT_EXPIRATION
   } = process.env
   const jobs: Record<string, PossibleJob> = {
     autoPause: {
@@ -126,6 +127,14 @@ const chronos = (leaderRunner: LeaderRunner) => {
         return callGQL(query, {})
       },
       cronTime: CHRONOS_PROCESS_RECURRENCE
+    },
+    samlCertExpiration: {
+      onTick: () => {
+        const query = `mutation SendSAMLCertExpirationEmails($expiresBefore: DateTime!) { sendSAMLCertExpirationEmails(expiresBefore: $expiresBefore) { emailCount } }`
+        const sixtyDaysFromNow = new Date(Date.now() + 1000 * 60 * 60 * 24 * 60).toJSON()
+        return callGQL(query, {expiresBefore: sixtyDaysFromNow})
+      },
+      cronTime: CHRONOS_SAML_CERT_EXPIRATION
     }
   }
   Object.entries(jobs).forEach(([name, {onTick, cronTime}]) => {
