@@ -1,7 +1,7 @@
 import {sql} from 'kysely'
 import ms from 'ms'
 import getKysely from '../postgres/getKysely'
-import {down, up} from '../postgres/migrations/2026-12-18T04:10:00.000Z_meetingIdleClock'
+import {down, up} from '../postgres/migrations/2026-12-18T22:00:00.000Z_meetingIdleClock'
 
 const TEST_SCHEMA = 'meetingIdleClockTest'
 const daysAgo = (days: number) => new Date(Date.now() - days * ms('1d'))
