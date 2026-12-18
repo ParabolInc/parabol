@@ -6,6 +6,7 @@ import getKysely from '../../../postgres/getKysely'
 import {getUserId} from '../../../utils/authorization'
 import publish from '../../../utils/publish'
 import {IntegrationNotifier} from '../../mutations/helpers/notifications/IntegrationNotifier'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 import createTeamPromptMentionNotifications from './helpers/publishTeamPromptMentions'
 
@@ -50,6 +51,7 @@ const shareTeamPromptResponses: MutationResolvers['shareTeamPromptResponses'] = 
   const updatedIds = new Set(updatedRows.map(({id}) => id))
   const sharedResponses = drafts.filter(({id}) => updatedIds.has(id))
   if (sharedResponses.length > 0) {
+    await touchMeetingActivity(meetingId)
     const notifications = (
       await Promise.all(
         sharedResponses.map((response) =>

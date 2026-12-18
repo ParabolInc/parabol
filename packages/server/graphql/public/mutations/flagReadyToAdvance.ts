@@ -4,6 +4,7 @@ import findStageById from 'parabol-client/utils/meetings/findStageById'
 import getKysely from '../../../postgres/getKysely'
 import {getUserId} from '../../../utils/authorization'
 import publish from '../../../utils/publish'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 
 const flagReadyToAdvance: MutationResolvers['flagReadyToAdvance'] = async (
@@ -51,6 +52,7 @@ const flagReadyToAdvance: MutationResolvers['flagReadyToAdvance'] = async (
     .where('id', '=', meetingId)
     .execute()
   dataLoader.clearAll('newMeetings')
+  await touchMeetingActivity(meetingId)
   const data = {meetingId, stageId}
   publish(SubscriptionChannel.MEETING, meetingId, 'FlagReadyToAdvancePayload', data, subOptions)
   return data

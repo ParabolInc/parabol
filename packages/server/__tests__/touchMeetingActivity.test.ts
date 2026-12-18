@@ -12,6 +12,7 @@ type Scenario = (
 
 const daysAgo = (days: number) => sql<Date>`now() - ${days}::int * interval '1 day'`
 const daysFromNow = (days: number) => sql<Date>`now() + ${days}::int * interval '1 day'`
+const minutesAgo = (minutes: number) => sql<Date>`now() - ${minutes}::int * interval '1 minute'`
 
 const paragraph = (text: string) =>
   JSON.stringify({type: 'doc', content: [{type: 'paragraph', content: [{type: 'text', text}]}]})
@@ -28,6 +29,24 @@ const idleDays = async (meetingId: string) => {
     .where('id', '=', meetingId)
     .executeTakeFirstOrThrow()
   return Number(days)
+}
+
+const idleSeconds = async (meetingId: string) => {
+  const {seconds} = await getKysely()
+    .selectFrom('NewMeeting')
+    .select(sql<string>`floor(extract(epoch from now() - "lastActivityAt"))`.as('seconds'))
+    .where('id', '=', meetingId)
+    .executeTakeFirstOrThrow()
+  return Number(seconds)
+}
+
+const getRowVersion = async (meetingId: string) => {
+  const {rowVersion} = await getKysely()
+    .selectFrom('NewMeeting')
+    .select(sql<string>`xmin::text`.as('rowVersion'))
+    .where('id', '=', meetingId)
+    .executeTakeFirstOrThrow()
+  return rowVersion
 }
 
 const getAutoEndsAt = async (meetingId: string) => {
@@ -186,8 +205,139 @@ const UPDATE_POKER_SCOPE = `
         id
         dimensionRef {
           name
+          scale {
+            values {
+              label
+            }
+          }
         }
       }
+    }
+  }
+`
+
+const VOTE_FOR_POKER_STORY = `
+  mutation VoteForPokerStory($meetingId: ID!, $stageId: ID!, $score: String) {
+    voteForPokerStory(meetingId: $meetingId, stageId: $stageId, score: $score) {
+      __typename
+    }
+  }
+`
+
+const UPDATE_REFLECTION_CONTENT = `
+  mutation UpdateReflectionContent($reflectionId: ID!, $content: String!) {
+    updateReflectionContent(reflectionId: $reflectionId, content: $content) {
+      __typename
+    }
+  }
+`
+
+const REMOVE_REFLECTION = `
+  mutation RemoveReflection($reflectionId: ID!) {
+    removeReflection(reflectionId: $reflectionId) {
+      __typename
+    }
+  }
+`
+
+const END_DRAGGING_REFLECTION = `
+  mutation EndDraggingReflection(
+    $reflectionId: ID!
+    $dropTargetType: DragReflectionDropTargetTypeEnum
+    $dropTargetId: ID
+    $dragId: ID
+  ) {
+    endDraggingReflection(
+      reflectionId: $reflectionId
+      dropTargetType: $dropTargetType
+      dropTargetId: $dropTargetId
+      dragId: $dragId
+    ) {
+      __typename
+    }
+  }
+`
+
+const UNGROUP_REFLECTION = `
+  mutation UngroupReflection($reflectionId: ID) {
+    ungroupReflection(reflectionId: $reflectionId) {
+      __typename
+    }
+  }
+`
+
+const RESET_REFLECTION_GROUPS = `
+  mutation ResetReflectionGroups($meetingId: ID!) {
+    resetReflectionGroups(meetingId: $meetingId) {
+      __typename
+    }
+  }
+`
+
+const UPDATE_REFLECTION_GROUP_TITLE = `
+  mutation UpdateReflectionGroupTitle($reflectionGroupId: ID!, $title: String!) {
+    updateReflectionGroupTitle(reflectionGroupId: $reflectionGroupId, title: $title) {
+      __typename
+    }
+  }
+`
+
+const RENAME_MEETING = `
+  mutation RenameMeeting($meetingId: ID!, $name: String!) {
+    renameMeeting(meetingId: $meetingId, name: $name) {
+      __typename
+    }
+  }
+`
+
+const UPDATE_RETRO_MAX_VOTES = `
+  mutation UpdateRetroMaxVotes($meetingId: ID!, $totalVotes: PositiveInt!, $maxVotesPerGroup: PositiveInt!) {
+    updateRetroMaxVotes(
+      meetingId: $meetingId
+      totalVotes: $totalVotes
+      maxVotesPerGroup: $maxVotesPerGroup
+    ) {
+      __typename
+    }
+  }
+`
+
+const SET_PHASE_FOCUS = `
+  mutation SetPhaseFocus($meetingId: ID!, $focusedPromptId: ID) {
+    setPhaseFocus(meetingId: $meetingId, focusedPromptId: $focusedPromptId) {
+      __typename
+    }
+  }
+`
+
+const START_STANDALONE_TEAM_HEALTH = `
+  mutation StartTeamHealth($teamIds: [ID!]!, $templateId: ID!) {
+    startTeamHealth(teamIds: $teamIds, templateId: $templateId) {
+      meetings {
+        id
+        phases {
+          phaseType
+          stages {
+            id
+          }
+        }
+      }
+    }
+  }
+`
+
+const SET_TEAM_HEALTH_SPECTATE = `
+  mutation SetTeamHealthSpectate($meetingId: ID!, $isSpectating: Boolean!) {
+    setTeamHealthSpectate(meetingId: $meetingId, isSpectating: $isSpectating) {
+      __typename
+    }
+  }
+`
+
+const SET_TEAM_HEALTH_RESPONSE = `
+  mutation SetTeamHealthResponse($meetingId: ID!, $stageId: ID!, $score: PositiveInt) {
+    setTeamHealthResponse(meetingId: $meetingId, stageId: $stageId, score: $score, isAnonymous: false) {
+      __typename
     }
   }
 `
@@ -286,26 +436,71 @@ const commentScenario: Scenario = async (viewer) => {
   }
 }
 
-const estimateScenario: Scenario = async (viewer) => {
+const startPoker = async (viewer: Viewer) => {
   const [started, created] = await Promise.all([
     send(viewer, START_SPRINT_POKER, {teamId: viewer.teamId}),
     createTask(viewer)
   ])
-  const meetingId = started.startSprintPoker.meetingId as string
-  const taskId = created.data.createTask.task.id as string
+  return {
+    meetingId: started.startSprintPoker.meetingId as string,
+    taskId: created.data.createTask.task.id as string
+  }
+}
+
+const pokerScopeUpdates = (taskId: string) => [
+  {service: 'PARABOL', serviceTaskId: taskId, action: 'ADD'}
+]
+
+const startPokerWithScopedStory = async (viewer: Viewer) => {
+  const {meetingId, taskId} = await startPoker(viewer)
   const scoped = await send(viewer, UPDATE_POKER_SCOPE, {
     meetingId,
-    updates: [{service: 'PARABOL', serviceTaskId: taskId, action: 'ADD'}]
+    updates: pokerScopeUpdates(taskId)
   })
   const [stage] = scoped.updatePokerScope.newStages
+  return {
+    meetingId,
+    taskId,
+    stageId: stage.id as string,
+    dimensionName: stage.dimensionRef.name as string,
+    firstScoreLabel: stage.dimensionRef.scale.values[0].label as string
+  }
+}
+
+const estimateScenario: Scenario = async (viewer) => {
+  const {meetingId, taskId, dimensionName} = await startPokerWithScopedStory(viewer)
   return {
     meetingId,
     act: () =>
       sendPublic({
         query: SET_TASK_ESTIMATE,
-        variables: {
-          taskEstimate: {taskId, meetingId, dimensionName: stage.dimensionRef.name, value: '3'}
-        },
+        variables: {taskEstimate: {taskId, meetingId, dimensionName, value: '3'}},
+        cookie: viewer.cookie
+      })
+  }
+}
+
+const pokerScopeScenario: Scenario = async (viewer) => {
+  const {meetingId, taskId} = await startPoker(viewer)
+  return {
+    meetingId,
+    act: () =>
+      sendPublic({
+        query: UPDATE_POKER_SCOPE,
+        variables: {meetingId, updates: pokerScopeUpdates(taskId)},
+        cookie: viewer.cookie
+      })
+  }
+}
+
+const pokerVoteScenario: Scenario = async (viewer) => {
+  const {meetingId, stageId, firstScoreLabel} = await startPokerWithScopedStory(viewer)
+  return {
+    meetingId,
+    act: () =>
+      sendPublic({
+        query: VOTE_FOR_POKER_STORY,
+        variables: {meetingId, stageId, score: firstScoreLabel},
         cookie: viewer.cookie
       })
   }
@@ -371,6 +566,193 @@ const navigateScenario: Scenario = async (viewer) => {
   }
 }
 
+const startRetroWithReflections = async (viewer: Viewer, reflectionCount: number) => {
+  const retro = await startRetro(viewer)
+  const reflectionIds: string[] = []
+  for (let count = 0; count < reflectionCount; count++) {
+    const created = await createReflection(viewer, retro.meetingId, retro.promptId)
+    reflectionIds.push(created.data.createReflection.reflectionId as string)
+  }
+  return {...retro, reflectionIds}
+}
+
+const getReflectionGroupId = async (reflectionId: string) => {
+  const {reflectionGroupId} = await getKysely()
+    .selectFrom('RetroReflection')
+    .select('reflectionGroupId')
+    .where('id', '=', reflectionId)
+    .executeTakeFirstOrThrow()
+  return reflectionGroupId
+}
+
+const groupReflections = async (
+  viewer: Viewer,
+  draggedReflectionId: string,
+  targetReflectionId: string
+) =>
+  sendPublic({
+    query: END_DRAGGING_REFLECTION,
+    variables: {
+      reflectionId: draggedReflectionId,
+      dropTargetType: 'REFLECTION_GROUP',
+      dropTargetId: await getReflectionGroupId(targetReflectionId),
+      dragId: 'drag'
+    },
+    cookie: viewer.cookie
+  })
+
+const reflectionEditScenario: Scenario = async (viewer) => {
+  const {meetingId, reflectionIds} = await startRetroWithReflections(viewer, 1)
+  return {
+    meetingId,
+    act: () =>
+      sendPublic({
+        query: UPDATE_REFLECTION_CONTENT,
+        variables: {
+          reflectionId: reflectionIds[0],
+          content: paragraph('Deploys are painfully slow')
+        },
+        cookie: viewer.cookie
+      })
+  }
+}
+
+const reflectionRemovalScenario: Scenario = async (viewer) => {
+  const {meetingId, reflectionIds} = await startRetroWithReflections(viewer, 1)
+  return {
+    meetingId,
+    act: () =>
+      sendPublic({
+        query: REMOVE_REFLECTION,
+        variables: {reflectionId: reflectionIds[0]},
+        cookie: viewer.cookie
+      })
+  }
+}
+
+const reflectionDropScenario: Scenario = async (viewer) => {
+  const {meetingId, reflectionIds} = await startRetroWithReflections(viewer, 2)
+  const [draggedReflectionId, targetReflectionId] = reflectionIds
+  const reflectionGroupId = await getReflectionGroupId(targetReflectionId!)
+  return {
+    meetingId,
+    act: () =>
+      sendPublic({
+        query: END_DRAGGING_REFLECTION,
+        variables: {
+          reflectionId: draggedReflectionId,
+          dropTargetType: 'REFLECTION_GROUP',
+          dropTargetId: reflectionGroupId,
+          dragId: 'drag'
+        },
+        cookie: viewer.cookie
+      })
+  }
+}
+
+const reflectionUngroupScenario: Scenario = async (viewer) => {
+  const {meetingId, reflectionIds} = await startRetroWithReflections(viewer, 2)
+  const [draggedReflectionId, targetReflectionId] = reflectionIds
+  await groupReflections(viewer, draggedReflectionId!, targetReflectionId!)
+  return {
+    meetingId,
+    act: () =>
+      sendPublic({
+        query: UNGROUP_REFLECTION,
+        variables: {reflectionId: draggedReflectionId},
+        cookie: viewer.cookie
+      })
+  }
+}
+
+const reflectionGroupsResetScenario: Scenario = async (viewer) => {
+  const {meetingId} = await startRetro(viewer)
+  await getKysely()
+    .updateTable('NewMeeting')
+    .set({resetReflectionGroups: JSON.stringify([])})
+    .where('id', '=', meetingId)
+    .execute()
+  return {
+    meetingId,
+    act: () =>
+      sendPublic({query: RESET_REFLECTION_GROUPS, variables: {meetingId}, cookie: viewer.cookie})
+  }
+}
+
+const groupTitleScenario: Scenario = async (viewer) => {
+  const {meetingId, reflectionIds} = await startRetroWithReflections(viewer, 1)
+  const reflectionGroupId = await getReflectionGroupId(reflectionIds[0]!)
+  return {
+    meetingId,
+    act: () =>
+      sendPublic({
+        query: UPDATE_REFLECTION_GROUP_TITLE,
+        variables: {reflectionGroupId, title: 'Slow deploys'},
+        cookie: viewer.cookie
+      })
+  }
+}
+
+const renameScenario: Scenario = async (viewer) => {
+  const {meetingId} = await startRetro(viewer)
+  return {
+    meetingId,
+    act: () =>
+      sendPublic({
+        query: RENAME_MEETING,
+        variables: {meetingId, name: 'Sprint 42 retro'},
+        cookie: viewer.cookie
+      })
+  }
+}
+
+const maxVotesScenario: Scenario = async (viewer) => {
+  const {meetingId} = await startRetro(viewer)
+  return {
+    meetingId,
+    act: () =>
+      sendPublic({
+        query: UPDATE_RETRO_MAX_VOTES,
+        variables: {meetingId, totalVotes: 4, maxVotesPerGroup: 2},
+        cookie: viewer.cookie
+      })
+  }
+}
+
+const phaseFocusScenario: Scenario = async (viewer) => {
+  const {meetingId, promptId} = await startRetro(viewer)
+  return {
+    meetingId,
+    act: () =>
+      sendPublic({
+        query: SET_PHASE_FOCUS,
+        variables: {meetingId, focusedPromptId: promptId},
+        cookie: viewer.cookie
+      })
+  }
+}
+
+const teamHealthResponseScenario: Scenario = async (viewer) => {
+  const started = await send(viewer, START_STANDALONE_TEAM_HEALTH, {
+    teamIds: [viewer.teamId],
+    templateId: 'googleProjectAristotleTemplate'
+  })
+  const {id: meetingId, phases} = started.startTeamHealth.meetings[0]
+  const [firstQuestionStage] = phases.find(
+    (phase: {phaseType: string}) => phase.phaseType === 'TEAM_HEALTH_RESPONSE'
+  ).stages
+  await send(viewer, SET_TEAM_HEALTH_SPECTATE, {meetingId, isSpectating: false})
+  return {
+    meetingId: meetingId as string,
+    act: () =>
+      sendPublic({
+        query: SET_TEAM_HEALTH_RESPONSE,
+        variables: {meetingId, stageId: firstQuestionStage.id, score: 3},
+        cookie: viewer.cookie
+      })
+  }
+}
+
 const startedIdleMeeting = async (scenario: Scenario) => {
   const viewer = await signUp()
   const {meetingId, act} = await scenario(viewer)
@@ -386,13 +768,46 @@ test.each([
   ['an estimate', estimateScenario],
   ['a standup response', standupResponseScenario],
   ['a team health vote', teamHealthVoteScenario],
-  ['a phase advance', navigateScenario]
+  ['a phase advance', navigateScenario],
+  ['a standalone team health response', teamHealthResponseScenario],
+  ['a poker vote', pokerVoteScenario],
+  ['a poker scope change', pokerScopeScenario],
+  ['a reflection edit', reflectionEditScenario],
+  ['a reflection removal', reflectionRemovalScenario],
+  ['a reflection dropped on a group', reflectionDropScenario],
+  ['a reflection ungrouped', reflectionUngroupScenario],
+  ['a reflection group reset', reflectionGroupsResetScenario],
+  ['a group rename', groupTitleScenario],
+  ['a meeting rename', renameScenario],
+  ['a max votes change', maxVotesScenario],
+  ['a phase focus', phaseFocusScenario]
 ])('%s resets the clock and clears the mark', async (_label, scenario) => {
   const {meetingId, act} = await startedIdleMeeting(scenario)
   const res = await act()
   expect(res.errors).toBeUndefined()
   expect(await idleDays(meetingId)).toBe(0)
   expect(await getAutoEndsAt(meetingId)).toBeNull()
+})
+
+const reflectionDropOnNothingScenario: Scenario = async (viewer) => {
+  const {meetingId, reflectionIds} = await startRetroWithReflections(viewer, 1)
+  return {
+    meetingId,
+    act: () =>
+      sendPublic({
+        query: END_DRAGGING_REFLECTION,
+        variables: {reflectionId: reflectionIds[0], dropTargetType: null, dragId: 'drag'},
+        cookie: viewer.cookie
+      })
+  }
+}
+
+test('a drag that lands on no target moves neither column', async () => {
+  const {meetingId, act} = await startedIdleMeeting(reflectionDropOnNothingScenario)
+  const res = await act()
+  expect(res.errors).toBeUndefined()
+  expect(await idleDays(meetingId)).toBe(70)
+  expect(await getAutoEndsAt(meetingId)).not.toBeNull()
 })
 
 test('joining a meeting moves neither column', async () => {
@@ -465,4 +880,64 @@ test('touching a meeting twice leaves it fresh and unmarked', async () => {
   await touchMeetingActivity(meetingId)
   expect(await idleDays(meetingId)).toBe(0)
   expect(await getAutoEndsAt(meetingId)).toBeNull()
+})
+
+test('a second touch inside the throttle window writes nothing', async () => {
+  const viewer = await signUp()
+  const {meetingId} = await startRetro(viewer)
+  await seedIdleClock(meetingId, {lastActivityAt: daysAgo(70), autoEndsAt: null})
+  await touchMeetingActivity(meetingId)
+  const rowVersionAfterFirstTouch = await getRowVersion(meetingId)
+  await touchMeetingActivity(meetingId)
+  expect(await getRowVersion(meetingId)).toBe(rowVersionAfterFirstTouch)
+})
+
+test('a clock last moved 4 minutes ago is left alone', async () => {
+  const viewer = await signUp()
+  const {meetingId} = await startRetro(viewer)
+  await seedIdleClock(meetingId, {lastActivityAt: minutesAgo(4), autoEndsAt: null})
+  const rowVersionBefore = await getRowVersion(meetingId)
+  await touchMeetingActivity(meetingId)
+  expect(await getRowVersion(meetingId)).toBe(rowVersionBefore)
+  expect(await idleSeconds(meetingId)).toBeGreaterThanOrEqual(4 * 60)
+})
+
+test('a clock last moved 6 minutes ago is refreshed', async () => {
+  const viewer = await signUp()
+  const {meetingId} = await startRetro(viewer)
+  await seedIdleClock(meetingId, {lastActivityAt: minutesAgo(6), autoEndsAt: null})
+  const rowVersionBefore = await getRowVersion(meetingId)
+  await touchMeetingActivity(meetingId)
+  expect(await getRowVersion(meetingId)).not.toBe(rowVersionBefore)
+  expect(await idleSeconds(meetingId)).toBeLessThan(30)
+})
+
+test('a marked meeting is rescued at once, even inside the throttle window', async () => {
+  const viewer = await signUp()
+  const {meetingId} = await startRetro(viewer)
+  await seedIdleClock(meetingId, {lastActivityAt: minutesAgo(1), autoEndsAt: daysFromNow(1)})
+  const rowVersionBefore = await getRowVersion(meetingId)
+  await touchMeetingActivity(meetingId)
+  expect(await getRowVersion(meetingId)).not.toBe(rowVersionBefore)
+  expect(await getAutoEndsAt(meetingId)).toBeNull()
+  expect(await idleSeconds(meetingId)).toBeLessThan(30)
+})
+
+test('a mutation rescues a marked meeting whose clock moved a minute ago', async () => {
+  const viewer = await signUp()
+  const {meetingId, promptId} = await startRetro(viewer)
+  await seedIdleClock(meetingId, {lastActivityAt: minutesAgo(1), autoEndsAt: daysFromNow(1)})
+  const res = await createReflection(viewer, meetingId, promptId)
+  expect(res.errors).toBeUndefined()
+  expect(await getAutoEndsAt(meetingId)).toBeNull()
+})
+
+test('a mutation inside the throttle window leaves the meeting row alone', async () => {
+  const viewer = await signUp()
+  const {meetingId} = await startRetro(viewer)
+  await seedIdleClock(meetingId, {lastActivityAt: minutesAgo(1), autoEndsAt: null})
+  const rowVersionBefore = await getRowVersion(meetingId)
+  const res = await createTask(viewer, meetingId)
+  expect(res.errors).toBeUndefined()
+  expect(await getRowVersion(meetingId)).toBe(rowVersionBefore)
 })

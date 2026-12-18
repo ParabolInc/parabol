@@ -4,6 +4,7 @@ import {isNotNull} from 'parabol-client/utils/predicates'
 import getKysely from '../../../postgres/getKysely'
 import type {MeetingSettings} from '../../../postgres/types'
 import publish from '../../../utils/publish'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 import applyRetroMeetingSettings from './helpers/applyRetroMeetingSettings'
 import getNextMeetingSettings from './helpers/getNextMeetingSettings'
@@ -87,6 +88,7 @@ const setMeetingSettings: MutationResolvers['setMeetingSettings'] = async (
     })
   }
 
+  await touchMeetingActivity(meetingId)
   const data = {settingsId, meetingId}
   publish(SubscriptionChannel.MEETING, meetingId, 'SetMeetingSettingsPayload', data, subOptions)
   if (hasSettingsChange && isRecurring) {

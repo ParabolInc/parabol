@@ -4,6 +4,7 @@ import isPhaseComplete from 'parabol-client/utils/meetings/isPhaseComplete'
 import unlockAllStagesForPhase from 'parabol-client/utils/unlockAllStagesForPhase'
 import getKysely from '../../../postgres/getKysely'
 import publish from '../../../utils/publish'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 
 const removeReflection: MutationResolvers['removeReflection'] = async (
@@ -61,6 +62,7 @@ const removeReflection: MutationResolvers['removeReflection'] = async (
       .where('id', '=', meetingId)
       .execute()
   }
+  await touchMeetingActivity(meetingId)
   const data = {meetingId, reflectionId, unlockedStageIds}
   publish(SubscriptionChannel.MEETING, meetingId, 'RemoveReflectionPayload', data, subOptions)
   return data

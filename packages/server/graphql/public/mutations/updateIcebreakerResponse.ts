@@ -6,6 +6,7 @@ import {getUserId} from '../../../utils/authorization'
 import getPhase from '../../../utils/getPhase'
 import {getIcebreakerRoundId} from '../../../utils/icebreakerRound'
 import publish from '../../../utils/publish'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 
 const MAX_TEXT_LENGTH = 500
@@ -77,6 +78,7 @@ const updateIcebreakerResponse: MutationResolvers['updateIcebreakerResponse'] = 
     .onConflict((oc) => oc.columns(['meetingId', 'roundId', 'userId']).doUpdateSet(answer))
     .execute()
   dataLoader.clearAll('icebreakerResponses')
+  await touchMeetingActivity(meetingId)
   const data = {meetingId, stageId: viewerStage.id}
   publish(SubscriptionChannel.MEETING, meetingId, 'UpdateIcebreakerResponsePayload', data, {
     mutatorId,

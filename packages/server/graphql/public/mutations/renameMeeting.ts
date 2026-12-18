@@ -4,6 +4,7 @@ import linkify from 'parabol-client/utils/linkify'
 import getKysely from '../../../postgres/getKysely'
 import publish from '../../../utils/publish'
 import {IntegrationNotifier} from '../../mutations/helpers/notifications/IntegrationNotifier'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 
 const renameMeeting: MutationResolvers['renameMeeting'] = async (
@@ -34,6 +35,7 @@ const renameMeeting: MutationResolvers['renameMeeting'] = async (
   // RESOLUTION
   meeting.name = name
   await getKysely().updateTable('NewMeeting').set({name}).where('id', '=', meetingId).execute()
+  await touchMeetingActivity(meetingId)
   const data = {meetingId}
   IntegrationNotifier.updateMeeting?.(dataLoader, meetingId, teamId).catch(() => {
     // The message may not exist

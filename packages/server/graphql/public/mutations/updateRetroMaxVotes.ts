@@ -4,6 +4,7 @@ import isPhaseComplete from 'parabol-client/utils/meetings/isPhaseComplete'
 import mode from '../../../../client/utils/mode'
 import getKysely from '../../../postgres/getKysely'
 import publish from '../../../utils/publish'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 
 const updateRetroMaxVotes: MutationResolvers['updateRetroMaxVotes'] = async (
@@ -95,6 +96,7 @@ const updateRetroMaxVotes: MutationResolvers['updateRetroMaxVotes'] = async (
       .execute()
   })
   dataLoader.get('newMeetings').clear(meetingId)
+  await touchMeetingActivity(meetingId)
   const data = {meetingId}
   publish(SubscriptionChannel.MEETING, meetingId, 'UpdateRetroMaxVotesPayload', data, subOptions)
   return data

@@ -4,6 +4,7 @@ import {Polls, SubscriptionChannel} from 'parabol-client/types/constEnums'
 import getKysely from '../../../postgres/getKysely'
 import {getUserId} from '../../../utils/authorization'
 import publish from '../../../utils/publish'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 
 const createPoll: MutationResolvers['createPoll'] = async (
@@ -94,6 +95,7 @@ const createPoll: MutationResolvers['createPoll'] = async (
 
   const {pollId} = insertPollResult[0]!
 
+  await touchMeetingActivity(meetingId)
   const data = {pollId}
   publish(SubscriptionChannel.MEETING, meetingId, 'CreatePollPayload', data, subOptions)
   return data

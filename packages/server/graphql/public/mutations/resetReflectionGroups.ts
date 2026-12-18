@@ -5,6 +5,7 @@ import type {ResetReflectionGroupType} from '../../../postgres/types'
 import getPhase from '../../../utils/getPhase'
 import publish from '../../../utils/publish'
 import type {GQLContext} from '../../graphql'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 
 type ExactSnapshotEntry = ResetReflectionGroupType &
@@ -97,6 +98,7 @@ const resetReflectionGroups: MutationResolvers['resetReflectionGroups'] = async 
     })
 
   dataLoader.clearAll(['newMeetings', 'retroReflections', 'retroReflectionGroups'])
+  await touchMeetingActivity(meetingId)
   const data = {meetingId}
   const operationId = dataLoader.share()
   publish(SubscriptionChannel.MEETING, meetingId, 'ResetReflectionGroupsPayload', data, {

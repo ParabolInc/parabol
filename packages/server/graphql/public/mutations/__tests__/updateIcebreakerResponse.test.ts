@@ -8,6 +8,12 @@ import CheckInStageResolvers from '../../types/CheckInStage'
 import updateIcebreakerResponse from '../updateIcebreakerResponse'
 
 const mockSavedAnswers: {values: Record<string, unknown>; set: Record<string, unknown>}[] = []
+// the DB is a stub here, so the idle-clock write it makes has nothing to run against;
+// meetingActivityMutations.test.ts is what holds these resolvers to recording activity
+jest.mock('../../../mutations/helpers/touchMeetingActivity', () => ({
+  __esModule: true,
+  default: jest.fn().mockResolvedValue(undefined)
+}))
 jest.mock('../../../../utils/publish', () => ({__esModule: true, default: jest.fn()}))
 jest.mock('../../../../postgres/getKysely', () => ({
   __esModule: true,

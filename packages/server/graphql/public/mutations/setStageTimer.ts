@@ -6,6 +6,7 @@ import getKysely from '../../../postgres/getKysely'
 import publish from '../../../utils/publish'
 import {IntegrationNotifier} from '../../mutations/helpers/notifications/IntegrationNotifier'
 import removeScheduledJobs from '../../mutations/helpers/removeScheduledJobs'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 
 const BAD_CLOCK_THRESH = 2000
@@ -69,6 +70,7 @@ const setStageTimer: MutationResolvers['setStageTimer'] = async (
     .set({phases: JSON.stringify(phases)})
     .where('id', '=', meetingId)
     .execute()
+  await touchMeetingActivity(meetingId)
   const data = {meetingId, stageId: facilitatorStageId}
   publish(SubscriptionChannel.MEETING, meetingId, 'SetStageTimerPayload', data, subOptions)
   return data

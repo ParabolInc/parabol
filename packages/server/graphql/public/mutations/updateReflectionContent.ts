@@ -8,6 +8,7 @@ import {getUserId} from '../../../utils/authorization'
 import {convertToTipTap} from '../../../utils/convertToTipTap'
 import publish from '../../../utils/publish'
 import {embedRetroReflection} from '../../mutations/helpers/embedRetroReflection'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import updateGroupTitle from '../../mutations/helpers/updateGroupTitle'
 import type {MutationResolvers} from '../resolverTypes'
 
@@ -64,6 +65,7 @@ const updateReflectionContent: MutationResolvers['updateReflectionContent'] = as
   })
   embedRetroReflection(reflectionId, meetingId, teamId, new Date()).catch(console.error)
 
+  await touchMeetingActivity(meetingId)
   const data = {meetingId, reflectionId}
   publish(
     SubscriptionChannel.MEETING,

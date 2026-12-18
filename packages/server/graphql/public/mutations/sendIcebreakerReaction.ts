@@ -4,6 +4,7 @@ import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import type {CheckInPhase, NewMeetingPhase} from '../../../postgres/types/NewMeetingPhase'
 import {getUserId} from '../../../utils/authorization'
 import publish from '../../../utils/publish'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 
 const isCheckInPhase = (phase: NewMeetingPhase): phase is CheckInPhase =>
@@ -43,6 +44,7 @@ const sendIcebreakerReaction: MutationResolvers['sendIcebreakerReaction'] = asyn
       extensions: {code: 'FORBIDDEN'}
     })
   }
+  await touchMeetingActivity(meetingId)
   const data = {reactji, userId: viewerId}
   publish(SubscriptionChannel.MEETING, meetingId, 'SendIcebreakerReactionPayload', data, {
     mutatorId,
