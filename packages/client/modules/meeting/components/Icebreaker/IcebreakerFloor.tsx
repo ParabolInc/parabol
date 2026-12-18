@@ -73,6 +73,7 @@ const IcebreakerFloor = (props: Props) => {
       />
       <IcebreakerQuestionCard
         meetingId={meetingId}
+        roundId={roundId}
         kind={kind}
         swapKinds={swapKinds}
         canWriteWithAI={canWriteWithAI}

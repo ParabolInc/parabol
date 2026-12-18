@@ -7,13 +7,15 @@ import {cn} from '../../../../ui/cn'
 
 interface Props {
   meetingId: string
+  roundId: string
   checkInQuestion: string
   isEditable: boolean
   // bumped by the facilitator's pencil, to start editing
   editRequest: number
 }
 
-const IcebreakerQuestionText = ({meetingId, checkInQuestion, isEditable, editRequest}: Props) => {
+const IcebreakerQuestionText = (props: Props) => {
+  const {meetingId, roundId, checkInQuestion, isEditable, editRequest} = props
   const {editor} = useTipTapIcebreakerEditor(checkInQuestion, {readOnly: !isEditable})
   useEffect(() => {
     if (editRequest > 0 && isEditable) editor?.commands.focus('end')
@@ -23,7 +25,9 @@ const IcebreakerQuestionText = ({meetingId, checkInQuestion, isEditable, editReq
     if (!editor || editor.isFocused) return
     const typedQuestion = editor.getJSON()
     if (isEqualWhenSerialized(typedQuestion, JSON.parse(checkInQuestion))) return
-    updateQuestion({variables: {meetingId, checkInQuestion: JSON.stringify(typedQuestion)}})
+    updateQuestion({
+      variables: {meetingId, roundId, checkInQuestion: JSON.stringify(typedQuestion)}
+    })
   }
   return (
     <EditorContent

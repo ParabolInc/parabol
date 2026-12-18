@@ -7,6 +7,8 @@ import useSwapIcebreakerQuestion from './useSwapIcebreakerQuestion'
 
 interface Props {
   meetingId: string
+  /** the round a new question replaces, so one chosen after the question changed elsewhere is refused */
+  roundId: string
   kind: IcebreakerCardKind
   swapKinds: IcebreakerCardKind[]
   canWriteWithAI: boolean
@@ -18,8 +20,9 @@ interface Props {
 
 // only the facilitator sees this bar, and it says so; the kind tabs stand in for everyone else's kind label
 const IcebreakerFacilitatorBar = (props: Props) => {
-  const {meetingId, kind, swapKinds, canWriteWithAI, turns, viewerId, canEdit, onEdit} = props
-  const [swapQuestion, pendingSwap] = useSwapIcebreakerQuestion(meetingId)
+  const {meetingId, roundId, kind, swapKinds, canWriteWithAI, turns, viewerId, canEdit, onEdit} =
+    props
+  const [swapQuestion, pendingSwap] = useSwapIcebreakerQuestion(meetingId, roundId)
   const [firstTurn] = turns
   if (!firstTurn) return null
   const isSwapping = pendingSwap !== null

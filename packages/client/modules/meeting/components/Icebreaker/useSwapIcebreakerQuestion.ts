@@ -11,7 +11,7 @@ export interface IcebreakerSwap {
   isWrittenByAI?: boolean
 }
 
-const useSwapIcebreakerQuestion = (meetingId: string) => {
+const useSwapIcebreakerQuestion = (meetingId: string, roundId: string) => {
   const atmosphere = useAtmosphere()
   const [updateQuestion] = useUpdateNewCheckInQuestionMutation()
   const [restoreRound] = useRestoreIcebreakerRoundMutation()
@@ -25,6 +25,7 @@ const useSwapIcebreakerQuestion = (meetingId: string) => {
     updateQuestion({
       variables: {
         meetingId,
+        roundId,
         checkInQuestion: '',
         restartRound,
         kind,

@@ -45,6 +45,7 @@ graphql`
 const mutation = graphql`
   mutation useUpdateNewCheckInQuestionMutation(
     $meetingId: ID!
+    $roundId: ID
     $checkInQuestion: String!
     $restartRound: Boolean
     $kind: IcebreakerCardKind
@@ -52,6 +53,7 @@ const mutation = graphql`
   ) {
     updateNewCheckInQuestion(
       meetingId: $meetingId
+      roundId: $roundId
       checkInQuestion: $checkInQuestion
       restartRound: $restartRound
       kind: $kind

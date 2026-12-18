@@ -7,6 +7,7 @@ import type {IcebreakerCardKind} from './icebreakerCardKinds'
 
 interface Props {
   meetingId: string
+  roundId: string
   kind: IcebreakerCardKind
   swapKinds: IcebreakerCardKind[]
   canWriteWithAI: boolean
@@ -17,7 +18,8 @@ interface Props {
 }
 
 const IcebreakerQuestionCard = (props: Props) => {
-  const {meetingId, kind, swapKinds, canWriteWithAI, checkInQuestion, isFacilitating} = props
+  const {meetingId, roundId, kind, swapKinds, canWriteWithAI, checkInQuestion, isFacilitating} =
+    props
   const {turns, viewerId} = props
   const [editRequest, setEditRequest] = useState(0)
   // once someone has answered, only a new question changes it, so everyone answers the same one
@@ -31,6 +33,7 @@ const IcebreakerQuestionCard = (props: Props) => {
       {isFacilitating ? (
         <IcebreakerFacilitatorBar
           meetingId={meetingId}
+          roundId={roundId}
           kind={kind}
           swapKinds={swapKinds}
           canWriteWithAI={canWriteWithAI}
@@ -46,6 +49,7 @@ const IcebreakerQuestionCard = (props: Props) => {
       )}
       <IcebreakerQuestionText
         meetingId={meetingId}
+        roundId={roundId}
         checkInQuestion={checkInQuestion}
         isEditable={isEditable}
         editRequest={editRequest}

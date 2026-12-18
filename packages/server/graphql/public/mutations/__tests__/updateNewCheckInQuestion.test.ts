@@ -1,4 +1,5 @@
 import type {GraphQLResolveInfo} from 'graphql'
+import type {IcebreakerResponse} from '../../../../postgres/types'
 import type {CheckInPhase, CheckInStage} from '../../../../postgres/types/NewMeetingPhase'
 import {
   getIcebreakerCard,
@@ -55,10 +56,17 @@ interface PastMeeting {
   phases: CheckInPhase[]
 }
 
+// what can change while AI writes: the facilitator moving on, or someone answering
+interface Meanwhile {
+  facilitatorStageId: string
+  responses: IcebreakerResponse[]
+}
+
 const buildContext = (
   phase: CheckInPhase,
   pastMeetings: PastMeeting[] = [],
-  facilitatorStageId = phase.stages[0].id
+  facilitatorStageId = phase.stages[0].id,
+  meanwhile: Meanwhile = {facilitatorStageId, responses: []}
 ) => {
   const loaders: Record<string, unknown> = {
     newMeetings: {
@@ -66,13 +74,14 @@ const buildContext = (
         id: 'meeting1',
         endedAt: null,
         teamId: 'team1',
-        facilitatorStageId,
+        facilitatorStageId: meanwhile.facilitatorStageId,
         phases: [phase]
       }),
       clear: () => {}
     },
     completedMeetingsByTeamId: {load: async () => pastMeetings},
-    activeMeetingsByTeamId: {load: async () => [], clear: () => {}}
+    activeMeetingsByTeamId: {load: async () => [], clear: () => {}},
+    icebreakerResponsesByMeetingId: {load: async () => meanwhile.responses, clear: () => {}}
   }
   return {
     authToken: {sub: 'facilitator1'},
@@ -193,14 +202,14 @@ describe('updateNewCheckInQuestion', () => {
     expect(phase.isAIWrittenQuestion).toBe(false)
   })
 
-  it('leaves finished turns alone unless the round restarts', async () => {
+  it('leaves finished turns alone, refusing a new question nobody agreed would reset them', async () => {
     const phase = buildPhase({
       icebreakerCardId: 'q003',
       stages: [buildStage('stage1', true), buildStage('stage2')]
     })
-    await update('', phase)
+    await expect(update('', phase)).rejects.toMatchObject({extensions: {code: 'CONFLICT'}})
     expect(phase.stages.map(({isComplete}) => isComplete)).toEqual([true, false])
-    expect(phase.replacedRound).toBeUndefined()
+    expect(phase.icebreakerCardId).toBe('q003')
   })
 })
 
@@ -354,6 +363,87 @@ describe('AI writing the question', () => {
     expect(phase.icebreakerCardId).toBe('p03')
   })
 
+  const generateWhile = (
+    phase: CheckInPhase,
+    changeMeanwhile: (meanwhile: Meanwhile) => void,
+    {restartRound = false, roundId}: {restartRound?: boolean; roundId?: string} = {}
+  ) => {
+    const meanwhile: Meanwhile = {facilitatorStageId: phase.stages[0].id, responses: []}
+    mockGenerate.mockImplementationOnce(async () => {
+      changeMeanwhile(meanwhile)
+      return aiPicture
+    })
+    return resolveUpdate(
+      {},
+      {
+        meetingId: 'meeting1',
+        checkInQuestion: '',
+        generate: true,
+        kind: 'picture',
+        restartRound,
+        roundId
+      },
+      buildContext(phase, [], phase.stages[0].id, meanwhile),
+      info
+    )
+  }
+  const priyaAnswer = {
+    meetingId: 'meeting1',
+    userId: 'priya',
+    roundId: 'phase1',
+    text: 'A cat at a keyboard',
+    spectrumPosition: null,
+    gifUrl: null
+  } as IcebreakerResponse
+
+  it('changes nothing once the facilitator has left the Icebreaker while AI wrote', async () => {
+    const phase = buildPhase({icebreakerCardId: 'p03'})
+    const leftIcebreaker = generateWhile(phase, (meanwhile) => {
+      meanwhile.facilitatorStageId = 'reflectStage'
+    })
+    await expect(leftIcebreaker).rejects.toMatchObject({extensions: {code: 'CONFLICT'}})
+    expect(phase.icebreakerCardId).toBe('p03')
+  })
+
+  it('clears no answer given while AI wrote, unless the facilitator agreed to reset answers', async () => {
+    const answeredPhase = buildPhase({icebreakerCardId: 'p03'})
+    const answeredMeanwhile = generateWhile(answeredPhase, (meanwhile) => {
+      meanwhile.responses.push(priyaAnswer)
+    })
+    await expect(answeredMeanwhile).rejects.toMatchObject({extensions: {code: 'CONFLICT'}})
+    expect(answeredPhase.icebreakerCardId).toBe('p03')
+    const finishedPhase = buildPhase({icebreakerCardId: 'p03'})
+    const finishedMeanwhile = generateWhile(finishedPhase, () => {
+      finishedPhase.stages[0].isComplete = true
+    })
+    await expect(finishedMeanwhile).rejects.toMatchObject({extensions: {code: 'CONFLICT'}})
+    const agreedPhase = buildPhase({icebreakerCardId: 'p03'})
+    await generateWhile(agreedPhase, (meanwhile) => meanwhile.responses.push(priyaAnswer), {
+      restartRound: true
+    })
+    expect(getQuestionText(agreedPhase.checkInQuestion)).toBe(aiPicture)
+    expect(agreedPhase.replacedRound?.round.cardId).toBe('p03')
+  })
+
+  it('leaves alone a question someone else changed while AI wrote', async () => {
+    const phase = buildPhase({icebreakerCardId: 'p03'})
+    const swappedMeanwhile = generateWhile(phase, () => {
+      phase.icebreakerRoundId = 'otherSwap'
+      phase.icebreakerCardId = 'p01'
+    })
+    await expect(swappedMeanwhile).rejects.toMatchObject({extensions: {code: 'CONFLICT'}})
+    expect(phase.icebreakerRoundId).toBe('otherSwap')
+    expect(phase.icebreakerCardId).toBe('p01')
+  })
+
+  it('refuses a swap of a question the facilitator no longer sees, before asking AI', async () => {
+    const phase = buildPhase({icebreakerCardId: 'p03'})
+    const staleSwap = generateWhile(phase, () => {}, {roundId: 'roundSeenEarlier'})
+    await expect(staleSwap).rejects.toMatchObject({extensions: {code: 'CONFLICT'}})
+    expect(mockGenerate).not.toHaveBeenCalled()
+    expect(phase.icebreakerCardId).toBe('p03')
+  })
+
   it('refuses to write a spectrum, which needs its drawing', async () => {
     await expect(generate(buildPhase(), 'spectrum')).rejects.toMatchObject({
       extensions: {code: 'BAD_USER_INPUT'}
@@ -375,9 +465,10 @@ describe('AI writing the question', () => {
   it('brings a picture question AI wrote back as a picture', async () => {
     const phase = buildPhase({
       icebreakerCardId: 'p03',
-      stages: [buildStage('stage1', true), buildStage('stage2')]
+      stages: [buildStage('stage1'), buildStage('stage2')]
     })
     await generate(phase, 'picture')
+    phase.stages[0].isComplete = true
     await deal(phase, 'question', true)
     expect(kindOf(phase)).toBe('question')
     await resolveRestore({}, {meetingId: 'meeting1'}, buildContext(phase), info)

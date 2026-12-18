@@ -3,12 +3,13 @@ import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import startStage_ from 'parabol-client/utils/startStage_'
 import generateUID from '../../../generateUID'
 import getKysely from '../../../postgres/getKysely'
+import type {CheckInPhase} from '../../../postgres/types/NewMeetingPhase'
 import {
   isSameIcebreakerQuestion,
   toStoredIcebreakerQuestion
 } from '../../../utils/dealIcebreakerCard'
 import getPhase from '../../../utils/getPhase'
-import {getIcebreakerRound, setIcebreakerRound} from '../../../utils/icebreakerRound'
+import {getIcebreakerRound, hasAnswer, setIcebreakerRound} from '../../../utils/icebreakerRound'
 import publish from '../../../utils/publish'
 import {
   dealIcebreakerCardForTeam,
@@ -19,7 +20,7 @@ import type {MutationResolvers} from '../resolverTypes'
 
 const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = async (
   _source,
-  {meetingId, checkInQuestion, restartRound, kind, generate},
+  {meetingId, roundId, checkInQuestion, restartRound, kind, generate},
   {dataLoader, socketId: mutatorId}
 ) => {
   const pg = getKysely()
@@ -50,18 +51,51 @@ const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = 
     if (meeting.endedAt) {
       throw new GraphQLError('Meeting has already ended', {extensions: {code: 'CONFLICT'}})
     }
-    const checkInPhase = getPhase(meeting.phases, 'checkin')
-    if (restartRound && !checkInPhase.stages.some(({id}) => id === meeting.facilitatorStageId)) {
-      throw new GraphQLError(
-        'The meeting has moved past the Icebreaker, so its round can’t start over',
-        {extensions: {code: 'CONFLICT'}}
-      )
-    }
-    return {meeting, checkInPhase}
+    return {meeting, checkInPhase: getPhase(meeting.phases, 'checkin')}
   }
   const {meeting: meetingBeforeWriting, checkInPhase: checkInPhaseBeforeWriting} =
     await loadCheckIn()
   const {teamId} = meetingBeforeWriting
+  const roundBeforeWriting = getIcebreakerRound(checkInPhaseBeforeWriting)
+  const replacedRoundId = roundId ?? roundBeforeWriting.id
+  // the editor sends its words back on blur, and words the question already has only tweak it
+  const isNewQuestion =
+    !checkInQuestion || !isSameIcebreakerQuestion(checkInQuestion, roundBeforeWriting.question)
+  // a new question clears the answers and finished turns the old one collected, so it replaces only the question
+  // the facilitator saw, only while the Icebreaker is on, and only once they agreed to reset any answers.
+  // AI takes seconds, so this is checked again on the meeting as it is when the new question is ready
+  const assertCanReplace = async (
+    {facilitatorStageId}: {facilitatorStageId: string},
+    phase: CheckInPhase
+  ) => {
+    if (!phase.stages.some(({id}) => id === facilitatorStageId)) {
+      throw new GraphQLError(
+        'The meeting has moved past the Icebreaker, so its question can’t change',
+        {
+          extensions: {code: 'CONFLICT'}
+        }
+      )
+    }
+    const {id: currentRoundId} = getIcebreakerRound(phase)
+    if (currentRoundId !== replacedRoundId) {
+      throw new GraphQLError('The question changed in the meantime, so it’s been left as it is', {
+        extensions: {code: 'CONFLICT'}
+      })
+    }
+    if (restartRound) return
+    dataLoader.get('icebreakerResponsesByMeetingId').clear(meetingId)
+    const responses = await dataLoader.get('icebreakerResponsesByMeetingId').load(meetingId)
+    const isAnswered =
+      phase.stages.some(({isComplete}) => isComplete) ||
+      responses.some((response) => response.roundId === currentRoundId && hasAnswer(response))
+    if (isAnswered) {
+      throw new GraphQLError(
+        'Someone has answered, so a new question would clear their answer. Try again to reset answers',
+        {extensions: {code: 'CONFLICT'}}
+      )
+    }
+  }
+  if (isNewQuestion) await assertCanReplace(meetingBeforeWriting, checkInPhaseBeforeWriting)
   // AI writes before anything changes, and where it can't, the deck deals the same kind instead
   const generatedQuestion = generate
     ? await generateIcebreakerQuestionForTeam(teamId, checkInPhaseBeforeWriting, dataLoader, aiKind)
@@ -83,6 +117,7 @@ const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = 
   // people join and the facilitator moves on while AI writes, so the meeting is read again before it's written
   dataLoader.get('newMeetings').clear(meetingId)
   const {meeting, checkInPhase} = await loadCheckIn()
+  if (isNewQuestion) await assertCanReplace(meeting, checkInPhase)
   const {facilitatorStageId, phases} = meeting
   const currentRound = getIcebreakerRound(checkInPhase)
 
