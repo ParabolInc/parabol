@@ -5,6 +5,19 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 This CHANGELOG follows conventions [outlined here](http://keepachangelog.com/).
 
+## [16.26.0](https://github.com/ParabolInc/parabol/compare/v16.25.1...v16.26.0) (2026-12-18)
+
+
+### Added
+
+* **checkin:** Icebreaker deck that never repeats, one question for everyone, kept answers and AI questions ([#14703](https://github.com/ParabolInc/parabol/issues/14703)) ([6c1b6b7](https://github.com/ParabolInc/parabol/commit/6c1b6b769f918167043b41895ec6a2fcf11a0b58))
+* **saml:** email org admins weekly when their SAML certificate expires within 60 days ([#14727](https://github.com/ParabolInc/parabol/issues/14727)) ([4235b6d](https://github.com/ParabolInc/parabol/commit/4235b6d101fbefd470d655aef7adcb18177eb308))
+
+
+### Fixed
+
+* **pages:** stop upload tests leaking a stubbed URL.createObjectURL into other test files ([#14728](https://github.com/ParabolInc/parabol/issues/14728)) ([2fd94f0](https://github.com/ParabolInc/parabol/commit/2fd94f0150a75a2f2a2f5d4e75eaab8093d06ee2))
+
 ## [16.25.1](https://github.com/ParabolInc/parabol/compare/v16.25.0...v16.25.1) (2026-12-17)
 
 
