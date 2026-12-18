@@ -17,11 +17,13 @@ const updateQualAIMeetingsCount = async (
   ])
   if (meetingMembers.length < 3 || !team) return
   const usedAISummary = !!meeting.summary && reflections.length >= 5
-  // an Icebreaker question AI wrote counts once enough people answered it, and a meeting counts once
+  // an Icebreaker question AI wrote counts once enough people answered it, and a meeting counts once.
+  // Someone who joins after the Icebreaker gets a turn that finishes without ever starting, so only started turns count
   const checkInPhase = getPhase(meeting.phases, 'checkin')
   const answeredAIQuestion =
     !!checkInPhase?.isAIWrittenQuestion &&
-    checkInPhase.stages.filter(({isComplete}) => isComplete).length >= MIN_AI_QUESTION_ANSWERS
+    checkInPhase.stages.filter(({isComplete, startAt}) => isComplete && startAt).length >=
+      MIN_AI_QUESTION_ANSWERS
   if (!usedAISummary && !answeredAIQuestion) return
   const {qualAIMeetingsCount} = team
   const updates = {
