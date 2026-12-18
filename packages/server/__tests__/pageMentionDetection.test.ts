@@ -1,24 +1,18 @@
 import type {Doc} from 'yjs'
-import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
+import {insertSupportOrg, insertSupportUser} from '../support/__tests__/supportSeed'
 import {CipherId} from '../utils/CipherId'
 import {mentionElement, paragraphElement} from '../utils/tiptap/__tests__/yjsMentionFixtures'
 import {
   applyOrganizationFeatureFlag,
   readPageContent,
   sendTipTap,
-  signUp,
   subscribeToNotifications,
   waitUntil
 } from './common'
+import {send, tokenFor, waitForNotificationPayload} from './notificationFixtures'
 import {
-  joinNewTeam,
-  send,
-  type TestUser,
-  tokenFor,
-  waitForNotificationPayload
-} from './notificationFixtures'
-import {
+  insertOrgMate,
   type PageNode,
   pageMentionRowsOf,
   pageUserMention,
@@ -75,18 +69,12 @@ type AddedNotificationPayload = {
 
 const setUpPageMentionDetection = async () => {
   const {author, orgMate, pageId, dbPageId} = await setUpPageMention()
-  const [secondInvitee, thirdInvitee, plainOrgMate, outsider] = await Promise.all([
-    signUp(),
-    signUp(),
-    signUp(),
-    signUp()
+  const [secondOrgMate, plainOrgMateId, outsiderId] = await Promise.all([
+    insertOrgMate(author, 'SecondOrgMate'),
+    insertSupportUser('PlainOrgMate'),
+    insertSupportUser('Outsider')
   ])
-  const {teammate: secondOrgMate} = await joinNewTeam(author, secondInvitee)
-  const {teammate: thirdOrgMate} = await joinNewTeam(author, thirdInvitee)
-  await getKysely()
-    .insertInto('OrganizationUser')
-    .values({id: generateUID(), orgId: plainOrgMate.orgId, userId: author.userId})
-    .execute()
+  await insertSupportOrg([{userId: plainOrgMateId}, {userId: author.userId}])
   expect(await applyOrganizationFeatureFlag('Notifications', [author.orgId])).toEqual({
     data: {applyFeatureFlag: {organizations: [{id: author.orgId}]}}
   })
@@ -95,15 +83,23 @@ const setUpPageMentionDetection = async () => {
     {pageId, subjectId: secondOrgMate.userId, role: 'editor'},
     {cookie: author.cookie}
   )
-  return {author, orgMate, secondOrgMate, thirdOrgMate, plainOrgMate, outsider, pageId, dbPageId}
+  return {
+    author,
+    orgMate,
+    secondOrgMate,
+    plainOrgMate: {userId: plainOrgMateId},
+    outsider: {userId: outsiderId},
+    pageId,
+    dbPageId
+  }
 }
 
-const mentionParagraph = (...mentioned: TestUser[]): PageNode => ({
+const mentionParagraph = (...mentioned: {userId: string}[]): PageNode => ({
   type: 'paragraph',
   content: mentioned.map(({userId}) => pageUserMention(userId, 'Teammate'))
 })
 
-const pageJsonOf = (editor: TestUser, pageId: string) =>
+const pageJsonOf = (editor: {cookie: string}, pageId: string) =>
   readPageContent({cookie: editor.cookie}, pageId, 'json')
 
 const markPageMentionsRead = (userId: string, dbPageId: number) =>
@@ -199,8 +195,8 @@ test("an edit over the Page's live connection is credited to that editor", async
 })
 
 test('two editors in one save are each credited', async () => {
-  const {author, orgMate, secondOrgMate, thirdOrgMate, pageId, dbPageId} =
-    await setUpPageMentionDetection()
+  const {author, orgMate, secondOrgMate, pageId, dbPageId} = await setUpPageMentionDetection()
+  const thirdOrgMate = await insertOrgMate(author, 'ThirdOrgMate')
 
   await sendTipTap({cookie: secondOrgMate.cookie, pageId}, async (document: Doc) => {
     document

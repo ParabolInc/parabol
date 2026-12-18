@@ -85,8 +85,13 @@ const createToken = async (cookie: string, scopes: string[], grants: Grants) => 
   return res.data.createPersonalAccessToken.token as string
 }
 
+let viewer: Awaited<ReturnType<typeof signUp>>
+beforeAll(async () => {
+  viewer = await signUp()
+})
+
 test('a new person has read none of the entries they see', async () => {
-  const {cookie} = await signUp()
+  const {cookie} = viewer
   const res = await sendPublic({query: WHATS_NEW, cookie})
   expect(res.errors).toBeUndefined()
   const entries: {readAt: string | null}[] = res.data.viewer.whatsNew
@@ -97,7 +102,7 @@ test('a new person has read none of the entries they see', async () => {
 })
 
 test("an unrestricted users:read token can read What's new, like notifications", async () => {
-  const {cookie} = await signUp()
+  const {cookie} = viewer
   const bearerToken = await createToken(cookie, ['USERS_READ'], {
     grantedOrgIds: null,
     grantedTeamIds: null,
@@ -109,7 +114,7 @@ test("an unrestricted users:read token can read What's new, like notifications",
 })
 
 test("a token limited to a team cannot read What's new", async () => {
-  const {cookie, teamId} = await signUp()
+  const {cookie, teamId} = viewer
   const bearerToken = await createToken(cookie, ['USERS_READ'], {
     grantedOrgIds: [],
     grantedTeamIds: [teamId],
@@ -120,7 +125,7 @@ test("a token limited to a team cannot read What's new", async () => {
 })
 
 test('marking an entry the viewer cannot see is NOT_FOUND and writes nothing', async () => {
-  const {cookie, userId} = await signUp()
+  const {cookie, userId} = viewer
   const res = await sendPublic({
     query: MARK_READ,
     variables: {entryId: 'WhatsNew:noSuchEntry'},
@@ -137,7 +142,7 @@ test('marking an entry the viewer cannot see is NOT_FOUND and writes nothing', a
 })
 
 test('a token limited to a team cannot mark entries read', async () => {
-  const {cookie, teamId} = await signUp()
+  const {cookie, teamId} = viewer
   const bearerToken = await createToken(cookie, ['USERS_READ', 'USERS_WRITE'], {
     grantedOrgIds: [],
     grantedTeamIds: [teamId],
@@ -152,7 +157,7 @@ test('a token limited to a team cannot mark entries read', async () => {
 })
 
 test('a token without users:write cannot mark entries read', async () => {
-  const {cookie} = await signUp()
+  const {cookie} = viewer
   const bearerToken = await createToken(cookie, ['USERS_READ'], {
     grantedOrgIds: null,
     grantedTeamIds: null,

@@ -1,8 +1,9 @@
 import sleep from 'parabol-client/utils/sleep'
+import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
 import {CipherId} from '../utils/CipherId'
 import {createPage, sendPublic, signUp} from './common'
-import {insertNotifications, joinNewTeam, type TestUser} from './notificationFixtures'
+import {insertNotifications, insertSessionUser, type TestUser} from './notificationFixtures'
 
 export type PageNode = {
   type: string
@@ -67,10 +68,21 @@ export const writePageBlocks = async (author: TestUser, pageId: string, blocks: 
   expect(res.errors).toBeUndefined()
 }
 
+export const insertOrgMate = async (owner: TestUser, label: string, teamIds: string[] = []) => {
+  const orgMate = await insertSessionUser(label, teamIds)
+  await getKysely()
+    .insertInto('OrganizationUser')
+    .values({id: generateUID(), orgId: owner.orgId, userId: orgMate.userId})
+    .execute()
+  return orgMate
+}
+
 export const setUpPageMention = async () => {
-  const [author, invitee] = await Promise.all([signUp(), signUp()])
-  const {teamId, teammate: orgMate} = await joinNewTeam(author, invitee)
-  const pageId = await createPage(author.cookie, teamId)
+  const author = await signUp()
+  const [orgMate, pageId] = await Promise.all([
+    insertOrgMate(author, 'OrgMate', [author.teamId]),
+    createPage(author.cookie, author.teamId)
+  ])
   return {author, orgMate, pageId, dbPageId: CipherId.fromClient(pageId)[0]}
 }
 

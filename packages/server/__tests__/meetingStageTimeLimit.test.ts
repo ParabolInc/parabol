@@ -1,5 +1,8 @@
-import {sendIntranet, sendPublic, signUp, subscribeToNotifications} from './common'
+import getKysely from '../postgres/getKysely'
+import {getSocketToken, sendIntranet, sendPublic, signUp, subscribeToNotifications} from './common'
 import {waitForNotificationPayload} from './notificationFixtures'
+
+afterAll(() => getKysely().destroy())
 
 const NOTIFICATION_SUBSCRIPTION = `
   subscription MeetingStageTimeLimitNotificationSubscription {
@@ -45,9 +48,10 @@ const startRetro = async (teamId: string, cookie: string) => {
 
 test('the facilitator receives a meeting stage time limit notification when the timer ends', async () => {
   const {cookie, teamId} = await signUp()
-  const token = cookie.split('__Host-Http-authToken=')[1]!.split(';')[0]!
-  const meetingId = await startRetro(teamId, cookie)
-  const {socket, waitFor} = await subscribeToNotifications(token, NOTIFICATION_SUBSCRIPTION)
+  const [meetingId, {socket, waitFor}] = await Promise.all([
+    startRetro(teamId, cookie),
+    subscribeToNotifications(getSocketToken(cookie), NOTIFICATION_SUBSCRIPTION)
+  ])
 
   const timer = await sendPublic({
     query: `
@@ -57,7 +61,7 @@ test('the facilitator receives a meeting stage time limit notification when the 
         }
       }
     `,
-    variables: {meetingId, scheduledEndTime: new Date(Date.now() + 1000).toJSON()},
+    variables: {meetingId, scheduledEndTime: new Date(Date.now() + 500).toJSON()},
     cookie
   })
   expect(timer.errors).toBeUndefined()
@@ -68,19 +72,14 @@ test('the facilitator receives a meeting stage time limit notification when the 
         runScheduledJobs(seconds: $seconds)
       }
     `,
-    variables: {seconds: 10}
+    variables: {seconds: 1}
   })
   expect(run.errors).toBeUndefined()
 
-  const message = await waitFor(
-    ({type, payload}) =>
-      type === 'next' &&
-      payload?.data?.notificationSubscription?.fieldName === 'MeetingStageTimeLimitPayload'
+  const timeLimitPayload = await waitForNotificationPayload<{notification: {id: string}}>(
+    waitFor,
+    'MeetingStageTimeLimitPayload'
   )
-
-  expect(message.payload.errors).toBeUndefined()
-  const timeLimitPayload =
-    message.payload.data.notificationSubscription.MeetingStageTimeLimitPayload
   expect(timeLimitPayload).toEqual({
     notification: {
       id: expect.any(String),
@@ -93,7 +92,10 @@ test('the facilitator receives a meeting stage time limit notification when the 
   const addedPayload = await waitForNotificationPayload(waitFor, 'AddedNotification')
   socket.close()
   expect(addedPayload).toEqual({
-    addedNotification: {id: timeLimitPayload.notification.id, type: 'MEETING_STAGE_TIME_LIMIT_END'},
+    addedNotification: {
+      id: timeLimitPayload!.notification.id,
+      type: 'MEETING_STAGE_TIME_LIMIT_END'
+    },
     user: {unreadNotificationCount: 1}
   })
-}, 20_000)
+})

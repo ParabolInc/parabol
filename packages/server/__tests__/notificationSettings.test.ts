@@ -242,6 +242,10 @@ type Credentials = {cookie: string} | {bearerToken: string}
 
 const pg = getKysely()
 
+afterAll(async () => {
+  await pg.destroy()
+})
+
 /** Connects a Slack workspace through a provider of the organization's own, and gives the connection's id */
 const connectSlack = async (userId: string, orgId: string) => {
   const slackTeamId = `T${generateUID()}`

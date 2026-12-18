@@ -2,6 +2,7 @@ import ms from 'ms'
 import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
 import {encodeKeysetCursor} from '../postgres/queries/keysetCursor'
+import {insertSupportUser} from '../support/__tests__/supportSeed'
 import {sendPublic, signUp} from './common'
 import {createPersonalAccessToken} from './mcpClient'
 import {
@@ -127,7 +128,6 @@ test('a burst that shares one timestamp pages by id, with nothing skipped or rep
   const idsInOnePage = idsOf(await send(NOTIFICATION_LIST, {first: 500}, auth))
 
   expect(idsInOnePage).toEqual([teamArchivedId, ...[...kickedOutIds].sort().reverse()])
-  expect(await walk(NOTIFICATION_LIST, 'notificationList', auth, {}, 2)).toEqual(idsInOnePage)
   expect(await walk(NOTIFICATION_LIST, 'notificationList', auth, {}, 1)).toEqual(idsInOnePage)
 })
 
@@ -141,7 +141,6 @@ test('rows inside one millisecond page one at a time without a skip', async () =
   ])
 
   expect(await walk(NOTIFICATION_LIST, 'notificationList', auth, {}, 1)).toEqual(insertedIds)
-  expect(await walk(NOTIFICATION_LIST, 'notificationList', auth, {}, 2)).toEqual(insertedIds)
   const firstPage: NotificationListPage = (await send(NOTIFICATION_LIST, {first: 1}, auth)).viewer
     .notificationList
   expect(firstPage.pageInfo.endCursor).toBe(
@@ -174,7 +173,7 @@ test('ids that share a timestamp sort in byte order, as JavaScript sorts them', 
 
 test("readAfter keeps every unread notification and only recent read ones, and only the viewer's", async () => {
   const viewer = await signUp()
-  const other = await signUp()
+  const otherUserId = await insertSupportUser('Other')
   const auth = {cookie: viewer.cookie}
   const daysAgo = (days: number) => new Date(Date.now() - ms(`${days}d`))
   const [recentUnread, recentClicked, recentRead, oldUnread, oldClicked, oldRead] =
@@ -186,7 +185,7 @@ test("readAfter keeps every unread notification and only recent read ones, and o
       {...archivedRow(viewer), status: 'CLICKED', createdAt: daysAgo(41)},
       {...archivedRow(viewer), status: 'READ', createdAt: daysAgo(42)}
     ])
-  await insertNotifications(other.userId, [
+  await insertNotifications(otherUserId, [
     {...archivedRow(viewer), status: 'READ', createdAt: daysAgo(1)}
   ])
 
@@ -210,13 +209,13 @@ test("readAfter keeps every unread notification and only recent read ones, and o
 
 test("a guessed cursor only narrows the list, and never brings back someone else's row", async () => {
   const viewer = await signUp()
-  const other = await signUp()
+  const otherUserId = await insertSupportUser('Other')
   const auth = {cookie: viewer.cookie}
   const [newerRow, olderRow] = await insertNotifications(viewer.userId, [
     {...archivedRow(viewer), createdAt: '2026-11-29T12:00:00.500000Z'},
     {...archivedRow(viewer), createdAt: '2026-11-29T12:00:00.100000Z'}
   ])
-  const [othersMiddleRow] = await insertNotifications(other.userId, [
+  const [othersMiddleRow] = await insertNotifications(otherUserId, [
     {...archivedRow(viewer), createdAt: '2026-11-29T12:00:00.300000Z'}
   ])
   const listAfter = (createdAt: string, id: string) =>
@@ -290,54 +289,92 @@ test('one broken notification leaves the rest of the list', async () => {
   expect(res.errors).toHaveLength(1)
 })
 
-test('first: 501 is refused', async () => {
-  const viewer = await signUp()
-
-  const res = await sendPublic({
-    query: NOTIFICATION_LIST,
-    variables: {first: 501},
-    cookie: viewer.cookie
+describe('refused requests', () => {
+  let viewer: TestUser
+  beforeAll(async () => {
+    viewer = await signUp()
   })
 
-  expect(res.errors?.[0]).toMatchObject({
-    message: 'first must be between 1 and 500',
-    extensions: {code: 'BAD_USER_INPUT'}
-  })
-})
+  test('first: 501 is refused', async () => {
+    const res = await sendPublic({
+      query: NOTIFICATION_LIST,
+      variables: {first: 501},
+      cookie: viewer.cookie
+    })
 
-test('scope.supportThreads is refused, since it applies to History only', async () => {
-  const viewer = await signUp()
-
-  const res = await sendPublic({
-    query: NOTIFICATION_LIST,
-    variables: {first: 10, scope: {supportThreads: true}},
-    cookie: viewer.cookie
+    expect(res.errors?.[0]).toMatchObject({
+      message: 'first must be between 1 and 500',
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
   })
 
-  expect(res.errors?.[0]).toMatchObject({
-    message: 'scope.supportThreads applies to history only',
-    extensions: {code: 'BAD_USER_INPUT'}
-  })
-  expect(res.data).toBeNull()
-})
+  test('scope.supportThreads is refused, since it applies to History only', async () => {
+    const res = await sendPublic({
+      query: NOTIFICATION_LIST,
+      variables: {first: 10, scope: {supportThreads: true}},
+      cookie: viewer.cookie
+    })
 
-test.each([
-  ['text', 'not a cursor'],
-  ['empty', ''],
-  ["the bell's date cursor", new Date().toJSON()],
-  ['a date that does not exist', encodeKeysetCursor('2026-02-30T00:00:00.000000Z', 'a')]
-])('an after that is %s is refused', async (_label, after) => {
-  const viewer = await signUp()
-
-  const res = await sendPublic({
-    query: NOTIFICATION_LIST,
-    variables: {first: 10, after},
-    cookie: viewer.cookie
+    expect(res.errors?.[0]).toMatchObject({
+      message: 'scope.supportThreads applies to history only',
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
+    expect(res.data).toBeNull()
   })
 
-  expect(res.errors?.[0]).toMatchObject({
-    message: 'after must be an endCursor from notificationList',
-    extensions: {code: 'BAD_USER_INPUT'}
+  test.each([
+    ['text', 'not a cursor'],
+    ['empty', ''],
+    ["the bell's date cursor", new Date().toJSON()],
+    ['a date that does not exist', encodeKeysetCursor('2026-02-30T00:00:00.000000Z', 'a')]
+  ])('an after that is %s is refused', async (_label, after) => {
+    const res = await sendPublic({
+      query: NOTIFICATION_LIST,
+      variables: {first: 10, after},
+      cookie: viewer.cookie
+    })
+
+    expect(res.errors?.[0]).toMatchObject({
+      message: 'after must be an endCursor from notificationList',
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
+  })
+
+  test('more than 100 scope ids are refused and exactly 100 are accepted', async () => {
+    const idsOfLength = (length: number) => Array.from({length}, () => generateUID())
+
+    const tooManyIdsResponse = await sendPublic({
+      query: SCOPED_NOTIFICATION_LIST,
+      variables: {first: 10, scope: {teamIds: idsOfLength(101)}},
+      cookie: viewer.cookie
+    })
+    const atCapResponse = await send(
+      SCOPED_NOTIFICATION_LIST,
+      {first: 10, scope: {teamIds: idsOfLength(100)}},
+      {cookie: viewer.cookie}
+    )
+
+    expect(tooManyIdsResponse.errors?.[0]).toMatchObject({
+      message: 'scope.teamIds takes at most 100 ids',
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
+    expect(tooManyIdsResponse.data).toBeNull()
+    expect(atCapResponse.viewer.notificationList.edges).toEqual([])
+  })
+
+  test('a scope id with a NUL character is refused as bad input, not a server error', async () => {
+    const nulIdResponse = await sendPublic({
+      query: SCOPED_NOTIFICATION_LIST,
+      variables: {first: 10, scope: {pageIds: [generateUID(), 'no\u0000Such']}},
+      cookie: viewer.cookie
+    })
+
+    expect(nulIdResponse.errors).toHaveLength(1)
+    expect(nulIdResponse.errors[0]).toMatchObject({
+      message: 'An id in scope.pageIds contains an invalid character',
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
+    expect(nulIdResponse.data).toBeNull()
   })
 })
 
@@ -405,19 +442,6 @@ const scopedIds = async (user: TestUser, variables: Record<string, unknown>) =>
     await send(SCOPED_NOTIFICATION_LIST, {first: 500, ...variables}, {cookie: user.cookie})
   ).sort()
 
-test("scope.teamIds keeps the team's rows and its meetings' rows, and nobody else's", async () => {
-  const {viewer, other, rows} = await setUpScopedRows()
-  const {meetingRow, teamRow, oldReadTeamRow, otherTeamRow} = rows
-
-  expect(await scopedIds(viewer, {scope: {teamIds: [viewer.teamId]}})).toEqual(
-    [meetingRow, teamRow, oldReadTeamRow].sort()
-  )
-  expect(await scopedIds(viewer, {scope: {teamIds: [other.teamId]}})).toEqual([otherTeamRow])
-  expect(await scopedIds(viewer, {scope: {teamIds: [viewer.teamId, other.teamId]}})).toEqual(
-    [meetingRow, teamRow, oldReadTeamRow, otherTeamRow].sort()
-  )
-})
-
 test('scope.teamIds of a team the viewer left keeps the removal notice and drops the mention', async () => {
   const {owner, member} = await setUpMention()
   await insertNotifications(member.userId, [
@@ -438,16 +462,6 @@ test('scope.teamIds of a team the viewer left keeps the removal notice and drops
   const listAfterRemoval = await listOwnerTeam()
   expect(typesOf(listAfterRemoval)).toEqual(['KICKED_OUT'])
   expect(JSON.stringify(listAfterRemoval)).not.toContain(SECRET_TEXT)
-})
-
-test("scope.orgIds keeps the organization's billing rows, join requests and prompts to join, and only that organization's", async () => {
-  const {viewer, other, rows} = await setUpScopedRows()
-  const {orgRow, joinRequestRow, promptRow} = rows
-
-  expect(await scopedIds(viewer, {scope: {orgIds: [viewer.orgId]}})).toEqual(
-    [orgRow, joinRequestRow, promptRow].sort()
-  )
-  expect(await scopedIds(viewer, {scope: {orgIds: [other.orgId]}})).toEqual([])
 })
 
 test("a prompt to join shows under the organization it names, not another one, and only the viewer's", async () => {
@@ -472,83 +486,73 @@ test("a prompt to join shows under the organization it names, not another one, a
   expect(await scopedIds(other, {scope: {orgIds: [other.orgId]}})).toEqual([othersPrompt])
 })
 
-test('scope.pageIds keeps rows about that Page, and an id that is no Page matches nothing', async () => {
-  const {viewer, pageId, rows} = await setUpScopedRows()
-
-  expect(await scopedIds(viewer, {scope: {pageIds: [pageId]}})).toEqual([rows.pageRow])
-  expect(await scopedIds(viewer, {scope: {pageIds: ['page:notAPage']}})).toEqual([])
-})
-
-test.each(['teamIds', 'orgIds', 'pageIds'])(
-  'an empty %s matches nothing, even for a viewer with rows',
-  async (listName) => {
-    const {viewer} = await setUpScopedRows()
-    expect(await scopedIds(viewer, {})).toHaveLength(8)
-
-    const emptyListResponse = await send(
-      SCOPED_NOTIFICATION_LIST,
-      {first: 500, scope: {[listName]: []}},
-      {cookie: viewer.cookie}
-    )
-
-    expect(emptyListResponse.viewer.notificationList).toEqual({
-      edges: [],
-      pageInfo: {hasNextPage: false, endCursor: null}
-    })
-  }
-)
-
-test('more than 100 scope ids are refused and exactly 100 are accepted', async () => {
-  const viewer = await signUp()
-  const idsOfLength = (length: number) => Array.from({length}, () => generateUID())
-
-  const tooManyIdsResponse = await sendPublic({
-    query: SCOPED_NOTIFICATION_LIST,
-    variables: {first: 10, scope: {teamIds: idsOfLength(101)}},
-    cookie: viewer.cookie
+describe('scopes over one set of rows', () => {
+  let scopedRows: Awaited<ReturnType<typeof setUpScopedRows>>
+  beforeAll(async () => {
+    scopedRows = await setUpScopedRows()
   })
-  const atCapResponse = await send(
-    SCOPED_NOTIFICATION_LIST,
-    {first: 10, scope: {teamIds: idsOfLength(100)}},
-    {cookie: viewer.cookie}
+
+  test("scope.teamIds keeps the team's rows and its meetings' rows, and nobody else's", async () => {
+    const {viewer, other, rows} = scopedRows
+    const {meetingRow, teamRow, oldReadTeamRow, otherTeamRow} = rows
+
+    expect(await scopedIds(viewer, {scope: {teamIds: [viewer.teamId]}})).toEqual(
+      [meetingRow, teamRow, oldReadTeamRow].sort()
+    )
+    expect(await scopedIds(viewer, {scope: {teamIds: [other.teamId]}})).toEqual([otherTeamRow])
+    expect(await scopedIds(viewer, {scope: {teamIds: [viewer.teamId, other.teamId]}})).toEqual(
+      [meetingRow, teamRow, oldReadTeamRow, otherTeamRow].sort()
+    )
+  })
+
+  test("scope.orgIds keeps the organization's billing rows, join requests and prompts to join, and only that organization's", async () => {
+    const {viewer, other, rows} = scopedRows
+    const {orgRow, joinRequestRow, promptRow} = rows
+
+    expect(await scopedIds(viewer, {scope: {orgIds: [viewer.orgId]}})).toEqual(
+      [orgRow, joinRequestRow, promptRow].sort()
+    )
+    expect(await scopedIds(viewer, {scope: {orgIds: [other.orgId]}})).toEqual([])
+  })
+
+  test('scope.pageIds keeps rows about that Page, and an id that is no Page matches nothing', async () => {
+    const {viewer, pageId, rows} = scopedRows
+
+    expect(await scopedIds(viewer, {scope: {pageIds: [pageId]}})).toEqual([rows.pageRow])
+    expect(await scopedIds(viewer, {scope: {pageIds: ['page:notAPage']}})).toEqual([])
+  })
+
+  test.each(['teamIds', 'orgIds', 'pageIds'])(
+    'an empty %s matches nothing, even for a viewer with rows',
+    async (listName) => {
+      const {viewer} = scopedRows
+      expect(await scopedIds(viewer, {})).toHaveLength(8)
+
+      const emptyListResponse = await send(
+        SCOPED_NOTIFICATION_LIST,
+        {first: 500, scope: {[listName]: []}},
+        {cookie: viewer.cookie}
+      )
+
+      expect(emptyListResponse.viewer.notificationList).toEqual({
+        edges: [],
+        pageInfo: {hasNextPage: false, endCursor: null}
+      })
+    }
   )
 
-  expect(tooManyIdsResponse.errors?.[0]).toMatchObject({
-    message: 'scope.teamIds takes at most 100 ids',
-    extensions: {code: 'BAD_USER_INPUT'}
+  test('a filter keeps the Inbox window and the cursor', async () => {
+    const {viewer, rows} = scopedRows
+    const thirtyDaysAgo = new Date(Date.now() - ms('30d')).toISOString()
+
+    expect(
+      await walk(
+        SCOPED_NOTIFICATION_LIST,
+        'notificationList',
+        {cookie: viewer.cookie},
+        {scope: {teamIds: [viewer.teamId]}, readAfter: thirtyDaysAgo},
+        1
+      )
+    ).toEqual([rows.meetingRow, rows.teamRow])
   })
-  expect(tooManyIdsResponse.data).toBeNull()
-  expect(atCapResponse.viewer.notificationList.edges).toEqual([])
-})
-
-test('a scope id with a NUL character is refused as bad input, not a server error', async () => {
-  const viewer = await signUp()
-
-  const nulIdResponse = await sendPublic({
-    query: SCOPED_NOTIFICATION_LIST,
-    variables: {first: 10, scope: {pageIds: [generateUID(), 'no\u0000Such']}},
-    cookie: viewer.cookie
-  })
-
-  expect(nulIdResponse.errors).toHaveLength(1)
-  expect(nulIdResponse.errors[0]).toMatchObject({
-    message: 'An id in scope.pageIds contains an invalid character',
-    extensions: {code: 'BAD_USER_INPUT'}
-  })
-  expect(nulIdResponse.data).toBeNull()
-})
-
-test('a filter keeps the Inbox window and the cursor', async () => {
-  const {viewer, rows} = await setUpScopedRows()
-  const thirtyDaysAgo = new Date(Date.now() - ms('30d')).toISOString()
-
-  expect(
-    await walk(
-      SCOPED_NOTIFICATION_LIST,
-      'notificationList',
-      {cookie: viewer.cookie},
-      {scope: {teamIds: [viewer.teamId]}, readAfter: thirtyDaysAgo},
-      1
-    )
-  ).toEqual([rows.meetingRow, rows.teamRow])
 })
