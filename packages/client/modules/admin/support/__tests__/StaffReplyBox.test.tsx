@@ -18,6 +18,7 @@ import type Atmosphere from '../../../../Atmosphere'
 import uploadCommentAttachmentFiles from '../../../../tiptap/extensions/attachments/uploadCommentAttachmentFiles'
 import {startUpload} from '../../../../tiptap/extensions/fileUpload/uploadRegistry'
 import addedReply from '../../../support/__tests__/addSupportMessageResponse'
+import settleUntil from '../../../support/__tests__/settleUntil'
 import {discardPendingMessage, getPendingMessages} from '../../../support/supportSendQueue'
 import StaffReplyBox from '../StaffReplyBox'
 
@@ -335,12 +336,11 @@ describe('a message that waits for its image', () => {
     })
   const pasteImage = (editor: Editor) =>
     act(async () => {
-      uploadCommentAttachmentFiles(
+      await uploadCommentAttachmentFiles(
         editor,
         [new File(['png'], 'shot.png', {type: 'image/png'})],
         false
       )
-      await new Promise((resolve) => setTimeout(resolve))
     })
   const lockedCopy = 'Remove the attachments to switch. Notes and replies keep their files apart.'
   const panelLabel = () => container.querySelector('[role="tabpanel"]')!.getAttribute('aria-label')
@@ -503,8 +503,8 @@ describe('a message that waits for its image', () => {
     })
     await act(async () => {
       input.dispatchEvent(new Event('change', {bubbles: true}))
-      await new Promise((resolve) => setTimeout(resolve, 10))
     })
+    await settleUntil(() => commitVariables('useUploadUserAssetMutation').length > 0)
     expect(commitVariables('useUploadUserAssetMutation')).toEqual([
       expect.objectContaining({scope: 'SupportNote', scopeKey: 't'})
     ])
@@ -533,11 +533,11 @@ describe('a message that waits for its image', () => {
     expect(tabs()).toEqual(lockedTabs)
     clickButton('Reply')
     expect(panelLabel()).toBe('Internal note')
-    await act(async () => {
+    act(() => {
       const tablist = container.querySelector('[role="tablist"]')!
       tablist.dispatchEvent(new PointerEvent('pointermove', {bubbles: true, pointerType: 'mouse'}))
-      await new Promise((resolve) => setTimeout(resolve))
     })
+    await settleUntil(() => !!document.querySelector('[role="tooltip"]'))
     expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(lockedCopy)
     await deleteImages(editor)
     expect(tabs()).toEqual(unlockedTabs)

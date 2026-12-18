@@ -4,6 +4,7 @@ import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import absoluteDate from '../../../utils/date/absoluteDate'
 import SupportMessageEditedLabel from '../SupportMessageEditedLabel'
+import settleUntil from './settleUntil'
 
 let root: Root
 let container: HTMLElement
@@ -34,10 +35,10 @@ test('a message with editedAt reads "· Edited" after its time, and its tooltip 
   renderLabel(editedAt)
   const label = container.querySelector('span')!
   expect(label.textContent).toBe(' · Edited')
-  await act(async () => {
+  act(() => {
     label.dispatchEvent(new PointerEvent('pointermove', {bubbles: true}))
-    await new Promise((resolve) => setTimeout(resolve, 20))
   })
+  await settleUntil(() => !!document.querySelector('[role=tooltip]'))
   expect(document.querySelector('[role=tooltip]')?.textContent).toBe(absoluteDate(editedAt))
 })
 
