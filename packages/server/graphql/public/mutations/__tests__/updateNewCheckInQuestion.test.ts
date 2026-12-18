@@ -1,4 +1,4 @@
-import {GraphQLError, type GraphQLResolveInfo} from 'graphql'
+import type {GraphQLResolveInfo} from 'graphql'
 import type {CheckInPhase, CheckInStage} from '../../../../postgres/types/NewMeetingPhase'
 import {
   getIcebreakerCard,
@@ -331,23 +331,14 @@ describe('AI writing the question', () => {
   })
 
   it('deals the next card of the same kind when AI can’t write one', async () => {
-    for (const code of [
-      'SERVICE_UNAVAILABLE',
-      'UPGRADE_REQUIRED',
-      'FORBIDDEN',
-      'NOT_IMPLEMENTED'
-    ] as const) {
-      mockGenerate.mockRejectedValueOnce(new GraphQLError('AI can’t', {extensions: {code}}))
-      const phase = buildPhase({icebreakerCardId: 'p03'})
-      await generate(phase, 'picture')
-      expect(phase.icebreakerCardId).not.toBe('p03')
-      expect(getIcebreakerCard(phase.icebreakerCardId!)?.kind).toBe('picture')
-      expect(phase.isAIWrittenQuestion).toBe(false)
-      expect(kindOf(phase)).toBe('picture')
-    }
-    mockGenerate.mockRejectedValueOnce(
-      new GraphQLError('AI couldn’t', {extensions: {code: 'SERVICE_UNAVAILABLE'}})
-    )
+    mockGenerate.mockResolvedValueOnce(null)
+    const phase = buildPhase({icebreakerCardId: 'p03'})
+    await generate(phase, 'picture')
+    expect(phase.icebreakerCardId).not.toBe('p03')
+    expect(getIcebreakerCard(phase.icebreakerCardId!)?.kind).toBe('picture')
+    expect(phase.isAIWrittenQuestion).toBe(false)
+    expect(kindOf(phase)).toBe('picture')
+    mockGenerate.mockResolvedValueOnce(null)
     const plainPhase = buildPhase({icebreakerCardId: 'q003'})
     await generate(plainPhase)
     expect(getIcebreakerCard(plainPhase.icebreakerCardId!)?.kind).toBe('question')
