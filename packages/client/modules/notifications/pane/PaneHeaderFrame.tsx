@@ -4,7 +4,7 @@ import useFocusOnNarrowMount from '../useFocusOnNarrowMount'
 interface Props {
   leading: ReactNode
   heading: ReactNode
-  subline: string
+  subline: ReactNode
   headingRef?: RefObject<HTMLHeadingElement | null>
 }
 

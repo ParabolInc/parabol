@@ -74,6 +74,7 @@ const PastMeetingPaneBody = ({timelineEvent: timelineEventRef}: Props) => {
         meetingType
         endedAt
         locked
+        ...MeetingEndedByParabol_meeting
         summaryPageId
         meetingMembers {
           id
@@ -107,6 +108,7 @@ const PastMeetingPaneBody = ({timelineEvent: timelineEventRef}: Props) => {
         meetingName={name}
         teamName={teamName}
         endedAt={endedAt ?? null}
+        meetingRef={meeting}
         memberCount={meeting.meetingMembers.length}
         eventCreatedAt={createdAt}
         headingRef={headingRef}

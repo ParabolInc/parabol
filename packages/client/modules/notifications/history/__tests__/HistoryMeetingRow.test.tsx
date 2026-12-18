@@ -29,6 +29,11 @@ const retroBoardEvent = {
   }
 }
 
+const meetingEndedBySweep = {
+  autoEndsAt: '2026-11-19T09:00:00',
+  endedAt: '2026-11-19T09:05:00'
+}
+
 const teamHealthEvent = {
   id: 'event2',
   createdAt: '2026-11-02T10:00:00',
@@ -136,4 +141,35 @@ test('the row links to its meeting in History, dropping a selected notification'
   })
   expect(router.state.location.pathname).toBe('/inbox/history')
   expect(router.state.location.search).toEqual({meeting: 'event1'})
+})
+
+test('a meeting Parabol ended says so under the counts, with the mark beside it', async () => {
+  const {row, textLines} = await renderRow({
+    timelineEvent: {
+      ...retroBoardEvent,
+      meeting: {...retroBoardEvent.meeting, ...meetingEndedBySweep}
+    }
+  })
+  expect(textLines).toEqual([
+    'Sprint 41 Retro',
+    'C Team · Retrospective · Nov 19',
+    '38 reflections · 12 topics · 5 tasks'
+  ])
+  expect(row.textContent!.endsWith('5 tasksEnded by Parabol')).toBe(true)
+  expect(row.querySelector('img')!.getAttribute('alt')).toBe('')
+})
+
+test.each([
+  [
+    'a person ended before its date',
+    {autoEndsAt: '2026-11-20T09:00:00', endedAt: '2026-11-19T09:05:00'}
+  ],
+  ['it never had an end date', {autoEndsAt: null, endedAt: '2026-11-19T09:05:00'}],
+  ['the meeting predates the idle clock', {endedAt: '2026-11-19T09:05:00'}]
+])('a meeting with no Parabol end has no byline: %s', async (_label, meetingEnd) => {
+  const {row} = await renderRow({
+    timelineEvent: {...retroBoardEvent, meeting: {...retroBoardEvent.meeting, ...meetingEnd}}
+  })
+  expect(row.textContent).not.toContain('Parabol')
+  expect(row.querySelector('img')).toBeNull()
 })
