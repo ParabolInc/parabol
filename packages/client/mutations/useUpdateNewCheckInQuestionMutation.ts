@@ -13,29 +13,8 @@ graphql`
       facilitatorStageId
       phases {
         id
-        stages {
-          id
-          isComplete
-          ... on CheckInStage {
-            hasResponse
-            response {
-              ...useUpdateIcebreakerResponseMutation_response @relay(mask: false)
-            }
-          }
-        }
         ... on CheckInPhase {
-          checkInQuestion
-          clearedTurnCount
-          icebreakerKind
-          icebreakerRoundId
-          icebreakerCard {
-            id
-            spectrumPicture
-            spectrumEnds {
-              label
-              description
-            }
-          }
+          ...IcebreakerPhaseFrag @relay(mask: false)
         }
       }
     }

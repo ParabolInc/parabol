@@ -21,31 +21,7 @@ const IcebreakerAnswerTab = ({meetingRef}: Props) => {
         phases {
           phaseType
           ... on CheckInPhase {
-            checkInQuestion
-            icebreakerKind
-            icebreakerRoundId
-            icebreakerCard {
-              spectrumPicture
-              spectrumEnds {
-                label
-                description
-              }
-            }
-            stages {
-              id
-              isComplete
-              hasResponse
-              response {
-                ...useUpdateIcebreakerResponseMutation_response @relay(mask: false)
-              }
-              teamMember {
-                user {
-                  id
-                  preferredName
-                  picture
-                }
-              }
-            }
+            ...IcebreakerPhaseFrag @relay(mask: false)
           }
         }
       }

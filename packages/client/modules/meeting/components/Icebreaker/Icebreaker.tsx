@@ -53,33 +53,13 @@ const Icebreaker = ({meetingRef}: Props) => {
         phases {
           phaseType
           ... on CheckInPhase {
-            checkInQuestion
-            clearedTurnCount
-            icebreakerKind
-            icebreakerRoundId
-            icebreakerCard {
-              id
-              spectrumPicture
-              spectrumEnds {
-                label
-                description
-              }
-            }
+            ...IcebreakerPhaseFrag @relay(mask: false)
             checkInGreeting {
               ...NewMeetingCheckInGreeting_checkInGreeting
             }
             stages {
-              id
-              isComplete
-              hasResponse
-              response {
-                ...useUpdateIcebreakerResponseMutation_response @relay(mask: false)
-              }
               teamMember {
                 user {
-                  id
-                  preferredName
-                  picture
                   ...NewMeetingCheckInGreeting_user
                 }
               }

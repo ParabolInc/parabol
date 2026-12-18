@@ -1,25 +1,7 @@
+import type {IcebreakerPhaseFrag$data} from '../../../../__generated__/IcebreakerPhaseFrag.graphql'
 import type {IcebreakerTurn} from './IcebreakerTurn'
 
-// the fields both the stage and the answer drawer read, so either fragment's stages become turns
-interface CheckInStageWithAnswer {
-  readonly id: string
-  readonly isComplete: boolean
-  readonly hasResponse?: boolean | null
-  readonly response?: {
-    readonly text?: string | null
-    readonly spectrumPosition?: number | null
-    readonly gif?: {
-      readonly url: string
-      readonly width?: number | null
-      readonly height?: number | null
-    } | null
-  } | null
-  readonly teamMember: {
-    readonly user: {readonly id: string; readonly preferredName: string; readonly picture: string}
-  }
-}
-
-const toIcebreakerTurns = (stages: readonly CheckInStageWithAnswer[]): IcebreakerTurn[] =>
+const toIcebreakerTurns = (stages: IcebreakerPhaseFrag$data['stages']): IcebreakerTurn[] =>
   stages.map(({id, isComplete, hasResponse, response, teamMember: {user}}) => ({
     stageId: id,
     userId: user.id,
