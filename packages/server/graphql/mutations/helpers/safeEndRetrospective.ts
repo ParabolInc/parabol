@@ -139,7 +139,7 @@ const safeEndRetrospective = async ({
   const [page, updatedTaskIds] = await Promise.all([
     // the promise only creates the initial page, the page blocks are generated and sent after resolving
     publishSummaryPage(meetingId, context, info, {
-      lastActivityAt: meeting.updatedAt,
+      lastActivityAt: meeting.lastActivityAt,
       isSeriesEnd,
       contentReady: doneTasksArchived
     }).catch((e) => {

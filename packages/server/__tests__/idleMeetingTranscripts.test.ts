@@ -1,5 +1,4 @@
 import dayjs from 'dayjs'
-import {sql} from 'kysely'
 import ms from 'ms'
 import {toDateTime} from 'parabol-client/shared/rruleUtil'
 import getKysely from '../postgres/getKysely'
@@ -30,6 +29,60 @@ const START_RETROSPECTIVE = `
       meeting {
         id
       }
+    }
+  }
+`
+
+const START_CHECK_IN = `
+  mutation StartCheckIn($teamId: ID!) {
+    startCheckIn(teamId: $teamId) {
+      meeting {
+        id
+      }
+    }
+  }
+`
+
+const START_TEAM_PROMPT = `
+  mutation StartTeamPrompt($teamId: ID!) {
+    startTeamPrompt(teamId: $teamId) {
+      meeting {
+        id
+      }
+    }
+  }
+`
+
+const START_TEAM_HEALTH = `
+  mutation StartTeamHealth($teamIds: [ID!]!, $templateId: ID!) {
+    startTeamHealth(teamIds: $teamIds, templateId: $templateId) {
+      meetings {
+        id
+      }
+    }
+  }
+`
+
+const END_CHECK_IN = `
+  mutation EndCheckIn($meetingId: ID!) {
+    endCheckIn(meetingId: $meetingId) {
+      __typename
+    }
+  }
+`
+
+const END_TEAM_PROMPT = `
+  mutation EndTeamPrompt($meetingId: ID!) {
+    endTeamPrompt(meetingId: $meetingId) {
+      __typename
+    }
+  }
+`
+
+const END_TEAM_HEALTH = `
+  mutation EndTeamHealth($meetingId: ID!) {
+    endTeamHealth(meetingId: $meetingId) {
+      __typename
     }
   }
 `
@@ -93,6 +146,44 @@ const startSprintPoker = async (owner: Member) => {
   return started.data.startSprintPoker.meetingId as string
 }
 
+const startCheckIn = async (owner: Member) => {
+  const started = await sendPublic({
+    query: START_CHECK_IN,
+    variables: {teamId: owner.teamId},
+    cookie: owner.cookie
+  })
+  expect(started.errors).toBeUndefined()
+  return started.data.startCheckIn.meeting.id as string
+}
+
+const startTeamPrompt = async (owner: Member) => {
+  const started = await sendPublic({
+    query: START_TEAM_PROMPT,
+    variables: {teamId: owner.teamId},
+    cookie: owner.cookie
+  })
+  expect(started.errors).toBeUndefined()
+  return started.data.startTeamPrompt.meeting.id as string
+}
+
+const startTeamHealth = async (owner: Member) => {
+  const started = await sendPublic({
+    query: START_TEAM_HEALTH,
+    variables: {teamIds: [owner.teamId], templateId: 'googleProjectAristotleTemplate'},
+    cookie: owner.cookie
+  })
+  expect(started.errors).toBeUndefined()
+  return started.data.startTeamHealth.meetings[0].id as string
+}
+
+const meetingKinds = [
+  {meetingType: 'retrospective', start: startRetrospective, endQuery: END_RETROSPECTIVE},
+  {meetingType: 'action', start: startCheckIn, endQuery: END_CHECK_IN},
+  {meetingType: 'poker', start: startSprintPoker, endQuery: END_SPRINT_POKER},
+  {meetingType: 'teamPrompt', start: startTeamPrompt, endQuery: END_TEAM_PROMPT},
+  {meetingType: 'teamHealth', start: startTeamHealth, endQuery: END_TEAM_HEALTH}
+]
+
 const connectGmeet = (userId: string) =>
   connectIntegration(userId, {
     service: 'gmeet',
@@ -101,19 +192,13 @@ const connectGmeet = (userId: string) =>
 
 const setLastActivity = async (meetingId: string, daysAgo: number, scheduledEndTime?: Date) => {
   await getKysely()
-    .transaction()
-    .execute(async (trx) => {
-      await sql`ALTER TABLE "NewMeeting" DISABLE TRIGGER "update_NewMeeting_updatedAt"`.execute(trx)
-      await trx
-        .updateTable('NewMeeting')
-        .set({
-          updatedAt: new Date(Date.now() - daysAgo * DAY),
-          ...(scheduledEndTime ? {scheduledEndTime} : {})
-        })
-        .where('id', '=', meetingId)
-        .execute()
-      await sql`ALTER TABLE "NewMeeting" ENABLE TRIGGER "update_NewMeeting_updatedAt"`.execute(trx)
+    .updateTable('NewMeeting')
+    .set({
+      lastActivityAt: new Date(Date.now() - daysAgo * DAY),
+      ...(scheduledEndTime ? {scheduledEndTime} : {})
     })
+    .where('id', '=', meetingId)
+    .execute()
 }
 
 const countTranscriptJobs = async (meetingId: string) => {
@@ -134,36 +219,41 @@ const waitForTranscriptJob = async (meetingId: string) => {
   expect(await countTranscriptJobs(meetingId)).toBe(1)
 }
 
-test('a meeting a person ends 8 days after its last update schedules no Meet transcript; one ended 6 days after still does', async () => {
-  const owner = await signUp()
-  await connectGmeet(owner.userId)
-  const idleMeetingId = await startRetrospective(owner)
-  const recentMeetingId = await startSprintPoker(owner)
-  await setLastActivity(idleMeetingId, 8)
-  await setLastActivity(recentMeetingId, 6)
+test.each(meetingKinds)(
+  '$meetingType idle for 8 days schedules no Meet transcript even though it was just edited; one idle for 6 days still does',
+  async ({start, endQuery}) => {
+    const idleOwner = await signUp()
+    const recentOwner = await signUp()
+    await Promise.all([connectGmeet(idleOwner.userId), connectGmeet(recentOwner.userId)])
+    const idleMeetingId = await start(idleOwner)
+    const recentMeetingId = await start(recentOwner)
+    await setLastActivity(idleMeetingId, 8)
+    await setLastActivity(recentMeetingId, 6)
 
-  const idleEnd = await sendPublic({
-    query: END_RETROSPECTIVE,
-    variables: {meetingId: idleMeetingId},
-    cookie: owner.cookie
-  })
-  const recentEnd = await sendPublic({
-    query: END_SPRINT_POKER,
-    variables: {meetingId: recentMeetingId},
-    cookie: owner.cookie
-  })
-  expect(idleEnd.errors).toBeUndefined()
-  expect(recentEnd.errors).toBeUndefined()
+    const idleEnd = await sendPublic({
+      query: endQuery,
+      variables: {meetingId: idleMeetingId},
+      cookie: idleOwner.cookie
+    })
+    const recentEnd = await sendPublic({
+      query: endQuery,
+      variables: {meetingId: recentMeetingId},
+      cookie: recentOwner.cookie
+    })
+    expect(idleEnd.errors).toBeUndefined()
+    expect(recentEnd.errors).toBeUndefined()
 
-  await waitForTranscriptJob(recentMeetingId)
-  expect(await countTranscriptJobs(idleMeetingId)).toBe(0)
-  await getKysely()
-    .deleteFrom('ScheduledJob')
-    .where('meetingId', 'in', [idleMeetingId, recentMeetingId])
-    .execute()
-}, 60000)
+    await waitForTranscriptJob(recentMeetingId)
+    expect(await countTranscriptJobs(idleMeetingId)).toBe(0)
+    await getKysely()
+      .deleteFrom('ScheduledJob')
+      .where('meetingId', 'in', [idleMeetingId, recentMeetingId])
+      .execute()
+  },
+  60000
+)
 
-test('a meeting the recurrence job ends 8 days after its last update still looks for a Meet transcript', async () => {
+test('a meeting the recurrence job ends 8 days after its last activity still looks for a Meet transcript', async () => {
   const owner = await signUp()
   await connectGmeet(owner.userId)
   const meetingId = await startRetrospective(owner)
@@ -173,7 +263,7 @@ test('a meeting the recurrence job ends 8 days after its last update still looks
   await getKysely().deleteFrom('ScheduledJob').where('meetingId', '=', meetingId).execute()
 }, 60000)
 
-test('a meeting Start now ends 8 days after its last update still looks for a Meet transcript', async () => {
+test('a meeting Start now ends 8 days after its last activity still looks for a Meet transcript', async () => {
   const owner = await signUp()
   await connectGmeet(owner.userId)
   const started = await sendPublic({
