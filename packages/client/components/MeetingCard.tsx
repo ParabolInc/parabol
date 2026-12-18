@@ -11,6 +11,7 @@ import {useMeetingSeriesDate} from '../hooks/useMeetingSeriesDate'
 import useMeetingTurnStatus from '../hooks/useMeetingTurnStatus'
 import useStartSeriesNow from '../hooks/useStartSeriesNow'
 import getIdleCauseLabel from '../modules/activities/getIdleCauseLabel'
+import isMeetingEndingSoon from '../modules/activities/isMeetingEndingSoon'
 import MeetingEndingSoonPill from '../modules/activities/MeetingEndingSoonPill'
 import {Breakpoint, ElementWidth} from '../types/constEnums'
 import {cn} from '../ui/cn'
@@ -32,6 +33,7 @@ import AvatarList from './AvatarList'
 import CardButton from './CardButton'
 import EditRecurrenceDialog from './EditRecurrenceDialog'
 import IconLabel from './IconLabel'
+import MeetingCardIdleRow from './MeetingCardIdleRow'
 import MeetingCardOptionsMenuRoot from './MeetingCardOptionsMenuRoot'
 import MeetingCardPresence from './MeetingCardPresence'
 import MeetingSeriesManager from './MeetingSeriesManager'
@@ -148,6 +150,7 @@ const MeetingCard = (props: Props) => {
 
   const isRecurring = !!(meetingSeries && !meetingSeries.cancelledAt)
   const isCompleted = !!endedAt
+  const isEndingSoon = isMeetingEndingSoon({autoEndsAt, endedAt})
   const meetingPhase = getMeetingPhase(phases, facilitatorStageId)
   const meetingPhaseLabel = isCompleted
     ? 'Completed'
@@ -232,9 +235,9 @@ const MeetingCard = (props: Props) => {
             <span className='absolute top-2 left-2 font-semibold text-white text-xs'>
               {MeetingTypeToReadable[meetingType]}
             </span>
-            {(isRecurring || autoEndsAt) && (
+            {(isRecurring || isEndingSoon) && (
               <div className='absolute top-2 right-2 flex items-center gap-1'>
-                {autoEndsAt && <MeetingEndingSoonPill autoEndsAt={autoEndsAt} />}
+                {isEndingSoon && autoEndsAt && <MeetingEndingSoonPill autoEndsAt={autoEndsAt} />}
                 {isRecurring && (
                   <span
                     className={cn(
@@ -343,10 +346,14 @@ const MeetingCard = (props: Props) => {
                 )}
               </span>
             </Link>
-            {autoEndsAt && connectedUsers.length === 0 ? (
-              <div className='flex min-h-8 items-center font-semibold text-[13px] text-fg-secondary'>
-                {getIdleCauseLabel(new Date(lastActivityAt), new Date())}
-              </div>
+            {isEndingSoon && connectedUsers.length === 0 ? (
+              <MeetingCardIdleRow
+                idleLabel={getIdleCauseLabel(new Date(lastActivityAt), new Date())}
+                canRespond={showViewerTurn && isViewerTurn}
+                meetingId={meetingId}
+                meetingName={isRecurring ? meetingSeries.title : name}
+                meetingType={meetingType}
+              />
             ) : showViewerTurn ? (
               <MeetingCardPresence
                 users={connectedUsers}

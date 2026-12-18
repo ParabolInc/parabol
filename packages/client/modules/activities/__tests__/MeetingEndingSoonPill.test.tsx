@@ -50,6 +50,11 @@ test('says tomorrow and today in the filled treatment', () => {
   expect(textOf(render(0))).toBe('Ends today')
 })
 
+test('a date the sweep has already passed reads Ends soon in the filled treatment', () => {
+  expect(textOf(render(-2))).toBe('Ends soon')
+  expect(classesOf(render(-2))).toContain('bg-tomato-700')
+})
+
 test('has no button or link, so there is nothing to dismiss or hide', () => {
   const markup = render(30)
   expect(markup).not.toMatch(/<(button|a)[\s>]/)

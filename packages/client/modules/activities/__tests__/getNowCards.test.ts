@@ -253,3 +253,17 @@ test('leaves a meeting with an end date to Ending soon and keeps the rest in ord
     'liveOneOff'
   ])
 })
+
+test('keeps a series’ last meeting that Parabol already ended, which is completed, not ending', () => {
+  const autoEndedMeeting = {
+    ...nowMeeting('autoEndedMeeting', 'teamA', '2026-02-01', null),
+    autoEndsAt: '2026-12-10T10:00:00.000Z',
+    endedAt: '2026-12-10T10:05:00.000Z'
+  }
+  const teams = [
+    nowTeam([], [nowSeries('weekly', 'teamA', '2026-01-01', {mostRecentMeeting: autoEndedMeeting})])
+  ]
+  expect(keysOf(getNowCards({teams, viewerId, teamFilterIds: null, isIdle: isNeverIdle}))).toEqual([
+    'autoEndedMeeting'
+  ])
+})

@@ -1,5 +1,6 @@
 import type {MeetingsDashActiveMeetings$data} from '~/__generated__/MeetingsDashActiveMeetings.graphql'
 import getMeetingSeriesGroups, {type MeetingSeriesGroup} from '~/utils/getMeetingSeriesGroups'
+import isMeetingEndingSoon from './isMeetingEndingSoon'
 
 export type NowTeam = Omit<MeetingsDashActiveMeetings$data, ' $fragmentType'>
 type OwnSeries = NowTeam['activeMeetingSeries'][number]
@@ -89,7 +90,10 @@ const getNowCards = ({teams, viewerId, teamFilterIds, isIdle}: NowCardsInput): N
     ...filteredGroups.map(toGroupCard),
     ...scheduledSeries.filter(isInFilteredTeam).map(toScheduledSeriesCard),
     ...meetings.filter(isInFilteredTeam).map(toMeetingCard)
-  ].filter((card) => card.kind !== 'meeting' || (!isIdle(card.meeting) && !card.meeting.autoEndsAt))
+  ].filter(
+    (card) =>
+      card.kind !== 'meeting' || (!isIdle(card.meeting) && !isMeetingEndingSoon(card.meeting))
+  )
 }
 
 export default getNowCards

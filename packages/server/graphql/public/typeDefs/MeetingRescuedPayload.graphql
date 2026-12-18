@@ -1,5 +1,5 @@
 """
-A meeting that was due to end itself has had activity, so it is no longer due to
+A meeting that was due to end itself has had activity, so Parabol will no longer end it
 """
 type MeetingRescuedPayload {
   """

@@ -21,6 +21,7 @@ export const nowMeeting = (
   updatedAt: null,
   scheduledEndTime: null,
   autoEndsAt: null,
+  endedAt: null,
   meetingType: 'retrospective',
   facilitatorStageId: 'topic1',
   phases: retroPhases(false),

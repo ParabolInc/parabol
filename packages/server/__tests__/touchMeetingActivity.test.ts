@@ -4,6 +4,7 @@ import touchMeetingActivityWithLoader from '../graphql/mutations/helpers/touchMe
 import getKysely from '../postgres/getKysely'
 import type {NewMeetingPhase} from '../postgres/types/NewMeetingPhase.d'
 import getPhase from '../utils/getPhase'
+import {Logger} from '../utils/Logger'
 import {addTeammate, sendPublic, signUp, subscribeToNotifications} from './common'
 
 const touchMeetingActivity = (meetingId: string) =>
@@ -936,26 +937,29 @@ test('the team is told when activity rescues a marked meeting, and the meeting a
   const teammateStream = await subscribeToNotifications(teammate.bearerToken, MEETING_RESCUED)
   const res = await createReflection(viewer, meetingId, promptId)
   expect(res.errors).toBeUndefined()
-  const heard = await teammateStream.waitFor((message) => rescuedMeetingOf(message)?.id)
+  const rescueMessage = await teammateStream.waitFor((message) => rescuedMeetingOf(message)?.id)
   teammateStream.socket.close()
-  const rescued = rescuedMeetingOf(heard)
-  expect(rescued.autoEndsAt).toBeNull()
-  expect(Date.now() - new Date(rescued.lastActivityAt).getTime()).toBeLessThan(60_000)
+  const rescuedMeeting = rescuedMeetingOf(rescueMessage)
+  expect(rescuedMeeting.autoEndsAt).toBeNull()
+  expect(Date.now() - new Date(rescuedMeeting.lastActivityAt).getTime()).toBeLessThan(60_000)
 })
 
 test('activity on a meeting that was never marked tells the team nothing', async () => {
   const viewer = await signUp()
-  const [unmarked, marked] = [await startRetro(viewer), await startRetro(viewer)]
-  await seedIdleClock(unmarked.meetingId, {lastActivityAt: daysAgo(70), autoEndsAt: null})
-  await seedIdleClock(marked.meetingId, {lastActivityAt: daysAgo(70), autoEndsAt: daysFromNow(20)})
+  const [unmarkedMeeting, markedMeeting] = [await startRetro(viewer), await startRetro(viewer)]
+  await seedIdleClock(unmarkedMeeting.meetingId, {lastActivityAt: daysAgo(70), autoEndsAt: null})
+  await seedIdleClock(markedMeeting.meetingId, {
+    lastActivityAt: daysAgo(70),
+    autoEndsAt: daysFromNow(20)
+  })
   const token = viewer.cookie.split('__Host-Http-authToken=')[1]!.split(';')[0]!
   const stream = await subscribeToNotifications(token, MEETING_RESCUED)
-  await createReflection(viewer, unmarked.meetingId, unmarked.promptId)
-  await createReflection(viewer, marked.meetingId, marked.promptId)
+  await createReflection(viewer, unmarkedMeeting.meetingId, unmarkedMeeting.promptId)
+  await createReflection(viewer, markedMeeting.meetingId, markedMeeting.promptId)
   await stream.waitFor((message) => rescuedMeetingOf(message)?.id)
   stream.socket.close()
-  const heardAbout = stream.messages.map(rescuedMeetingOf).filter(Boolean)
-  expect(heardAbout).toHaveLength(1)
+  const rescuedMeetingsHeard = stream.messages.map(rescuedMeetingOf).filter(Boolean)
+  expect(rescuedMeetingsHeard).toHaveLength(1)
 })
 
 test('joining a marked meeting tells the team nothing, because the mark stands', async () => {
@@ -1003,6 +1007,58 @@ test('touching an ended meeting changes nothing', async () => {
   await touchMeetingActivity(meetingId)
   expect(await idleDays(meetingId)).toBe(70)
   expect(await getAutoEndsAt(meetingId)).not.toBeNull()
+})
+
+const touchAndWatchLoader = async (meetingId: string) => {
+  const dataLoader = getNewDataLoader('touchMeetingActivityTest')
+  const clearAll = jest.spyOn(dataLoader, 'clearAll')
+  await touchMeetingActivityWithLoader(dataLoader, meetingId)
+  return clearAll
+}
+
+test('a touch that writes nothing leaves the cached meetings alone', async () => {
+  const viewer = await signUp()
+  const {meetingId} = await startRetro(viewer)
+  await seedIdleClock(meetingId, {lastActivityAt: minutesAgo(1), autoEndsAt: null})
+  const clearAll = await touchAndWatchLoader(meetingId)
+  expect(clearAll).not.toHaveBeenCalled()
+})
+
+test('a touch on a meeting that has ended leaves the cached meetings alone', async () => {
+  const viewer = await signUp()
+  const {meetingId} = await startRetro(viewer)
+  await seedIdleClock(meetingId, {lastActivityAt: daysAgo(70), autoEndsAt: daysAgo(10)})
+  await getKysely()
+    .updateTable('NewMeeting')
+    .set({endedAt: new Date()})
+    .where('id', '=', meetingId)
+    .execute()
+  const clearAll = await touchAndWatchLoader(meetingId)
+  expect(clearAll).not.toHaveBeenCalled()
+})
+
+test('a touch whose write fails leaves the cached meetings alone', async () => {
+  const logError = jest.spyOn(Logger, 'error').mockImplementation(() => {})
+  const clearAll = await touchAndWatchLoader('not\u0000a meeting id')
+  expect(logError).toHaveBeenCalledTimes(1)
+  expect(clearAll).not.toHaveBeenCalled()
+  logError.mockRestore()
+})
+
+test('a touch that moves the clock drops the cached meetings, which now hold an old clock', async () => {
+  const viewer = await signUp()
+  const {meetingId} = await startRetro(viewer)
+  await seedIdleClock(meetingId, {lastActivityAt: minutesAgo(6), autoEndsAt: null})
+  const clearAll = await touchAndWatchLoader(meetingId)
+  expect(clearAll).toHaveBeenCalledWith('newMeetings')
+})
+
+test('a rescue drops the cached meetings, which now hold the mark', async () => {
+  const viewer = await signUp()
+  const {meetingId} = await startRetro(viewer)
+  await seedIdleClock(meetingId, {lastActivityAt: minutesAgo(1), autoEndsAt: daysFromNow(1)})
+  const clearAll = await touchAndWatchLoader(meetingId)
+  expect(clearAll).toHaveBeenCalledWith('newMeetings')
 })
 
 test('touching a meeting that does not exist resolves without error', async () => {

@@ -18,8 +18,7 @@ const EndingSoonSection = (props: Props) => {
           Ending soon
         </h2>
         <span className='text-fg-secondary text-sm leading-5'>
-          Parabol ends each of these on the date shown unless someone does something in it. Opening
-          one isn’t enough.
+          Parabol ends each of these unless someone does something in it. Opening one isn’t enough.
         </span>
       </div>
       <div className='relative flex flex-wrap px-2'>

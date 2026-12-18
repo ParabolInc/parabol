@@ -9,8 +9,8 @@ import type {DataLoaderWorker} from '../../graphql'
 const THROTTLE_SECONDS = ms('5m') / 1000
 
 const touchMeetingActivity = async (dataLoader: DataLoaderWorker, meetingId: string) => {
-  const touched = await getKysely()
-    .with('previous', (qb) =>
+  const updatedMeeting = await getKysely()
+    .with('meetingBeforeUpdate', (qb) =>
       qb.selectFrom('NewMeeting').select('autoEndsAt').where('id', '=', meetingId)
     )
     .updateTable('NewMeeting')
@@ -29,15 +29,16 @@ const touchMeetingActivity = async (dataLoader: DataLoaderWorker, meetingId: str
     )
     .returning([
       'teamId',
-      sql<boolean>`(SELECT "autoEndsAt" FROM previous) IS NOT NULL`.as('wasMarked')
+      sql<boolean>`(SELECT "autoEndsAt" FROM "meetingBeforeUpdate") IS NOT NULL`.as('wasMarked')
     ])
     .executeTakeFirst()
     .catch((error) => {
       Logger.error(`Failed to record activity for meeting ${meetingId}`, error)
     })
+  if (!updatedMeeting) return
   dataLoader.clearAll('newMeetings')
-  if (touched?.wasMarked) {
-    publish(SubscriptionChannel.TEAM, touched.teamId, 'MeetingRescuedPayload', {meetingId})
+  if (updatedMeeting.wasMarked) {
+    publish(SubscriptionChannel.TEAM, updatedMeeting.teamId, 'MeetingRescuedPayload', {meetingId})
   }
 }
 

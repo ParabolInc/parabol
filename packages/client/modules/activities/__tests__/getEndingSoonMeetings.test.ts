@@ -68,3 +68,19 @@ test('has nothing to hold when no meeting has an end date', () => {
   const teams = [nowTeam([nowMeeting('live', 'teamA', '2026-01-01')], [])]
   expect(getEndingSoonMeetings({teams, teamFilterIds: null})).toEqual([])
 })
+
+test('leaves out a meeting that has ended, even though its end date was never cleared', () => {
+  const teams = [
+    nowTeam(
+      [
+        endingOn('ending', 'teamA', '2026-01-01', '2027-01-02T09:00:00.000Z'),
+        {
+          ...endingOn('autoEnded', 'teamA', '2026-01-02', '2026-12-10T09:00:00.000Z'),
+          endedAt: '2026-12-10T09:05:00.000Z'
+        }
+      ],
+      []
+    )
+  ]
+  expect(idsOf(getEndingSoonMeetings({teams, teamFilterIds: null}))).toEqual(['ending'])
+})

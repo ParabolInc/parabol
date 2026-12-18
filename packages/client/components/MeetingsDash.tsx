@@ -233,6 +233,7 @@ graphql`
     createdAt
     updatedAt
     autoEndsAt
+    endedAt
     scheduledEndTime
     meetingType
     facilitatorStageId

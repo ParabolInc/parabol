@@ -1,4 +1,5 @@
 import type {NowMeeting, NowTeam} from './getNowCards'
+import isMeetingEndingSoon from './isMeetingEndingSoon'
 
 interface EndingSoonMeetingsInput {
   teams: readonly NowTeam[]
@@ -13,7 +14,7 @@ const soonestFirst = (a: NowMeeting, b: NowMeeting) => {
 const getEndingSoonMeetings = ({teams, teamFilterIds}: EndingSoonMeetingsInput) =>
   teams
     .flatMap((team) => team.activeMeetings)
-    .filter((meeting) => !!meeting.autoEndsAt)
+    .filter(isMeetingEndingSoon)
     .filter((meeting) => !teamFilterIds || teamFilterIds.includes(meeting.teamId))
     .sort(soonestFirst)
 

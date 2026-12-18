@@ -17,8 +17,13 @@ test('names the section Ending soon and says what ends it and what keeps a meeti
   const markup = renderToStaticMarkup(<EndingSoonSection endingSoonMeetings={meetings} />)
   expect(markup).toMatch(/<h2[^>]*>Ending soon<\/h2>/)
   expect(markup).toContain(
-    'Parabol ends each of these on the date shown unless someone does something in it. Opening one isn’t enough.'
+    'Parabol ends each of these unless someone does something in it. Opening one isn’t enough.'
   )
+})
+
+test('promises no date, since a card whose date has passed shows none', () => {
+  const markup = renderToStaticMarkup(<EndingSoonSection endingSoonMeetings={meetings} />)
+  expect(markup).not.toMatch(/date shown|on the date/)
 })
 
 test('draws a card for each meeting, in the order given, with the same card Now uses', () => {

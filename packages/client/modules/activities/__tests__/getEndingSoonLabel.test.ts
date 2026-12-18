@@ -31,6 +31,7 @@ test('counts calendar days, so a deadline later today is today', () => {
   expect(getEndingSoonLabel(lateEvening, earlyMorning)).toBe('Ends today')
 })
 
-test('a deadline the sweep has not reached yet still reads as today, never a past date', () => {
-  expect(getEndingSoonLabel(daysFromNow(-3), NOW)).toBe('Ends today')
+test('a deadline the sweep has not reached yet makes no claim about a date, past or today', () => {
+  expect(getEndingSoonLabel(daysFromNow(-3), NOW)).toBe('Ends soon')
+  expect(getEndingSoonLabel(daysFromNow(-1), NOW)).toBe('Ends soon')
 })
