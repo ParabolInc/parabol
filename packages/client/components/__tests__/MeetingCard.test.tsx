@@ -1,3 +1,4 @@
+import '../../tiptap/extensions/__tests__/installHappyDom'
 import {Provider as TooltipProvider} from '@radix-ui/react-tooltip'
 import dayjs from 'dayjs'
 import type {ReactNode} from 'react'
@@ -105,11 +106,25 @@ const render = (meeting: object, {showViewerTurn = true, isViewerTurn = false} =
     </TooltipProvider>
   )
 }
-const textOf = (markup: string) =>
-  markup
-    .replace(/<svg.*?<\/svg>/g, '')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
+// icons are dropped rather than read: a future one carrying a <title> would otherwise
+// feed words to the assertions below that say the card names no length of time.
+// Side-by-side elements are joined with a space so their words cannot run together
+const textOf = (markup: string) => {
+  const host = document.createElement('div')
+  host.innerHTML = markup
+  host.querySelectorAll('svg').forEach((icon) => icon.remove())
+  const words: string[] = []
+  const collect = (node: ChildNode) => {
+    if (node.nodeType === 3) {
+      const text = node.textContent?.trim()
+      if (text) words.push(text)
+      return
+    }
+    node.childNodes.forEach(collect)
+  }
+  host.childNodes.forEach(collect)
+  return words.join(' ')
+}
 
 beforeEach(() => {
   jest.useFakeTimers({now: NOW})
