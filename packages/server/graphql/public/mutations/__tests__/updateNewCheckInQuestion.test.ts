@@ -7,6 +7,7 @@ import {
   toStoredIcebreakerQuestion
 } from '../../../../utils/dealIcebreakerCard'
 import {ICEBREAKER_DECK} from '../../../../utils/icebreakerDeck'
+import {getIcebreakerRound} from '../../../../utils/icebreakerRound'
 import type {GQLContext} from '../../../graphql'
 import {generateIcebreakerQuestionForTeam} from '../../../mutations/helpers/generateIcebreakerQuestionForTeam'
 import CheckInPhaseResolvers from '../../types/CheckInPhase'
@@ -202,14 +203,23 @@ describe('updateNewCheckInQuestion', () => {
     expect(phase.isAIWrittenQuestion).toBe(false)
   })
 
-  it('leaves finished turns alone, refusing a new question nobody agreed would reset them', async () => {
+  it('needs the app, which names the round, to reset finished turns, while an old caller still swaps around them', async () => {
     const phase = buildPhase({
       icebreakerCardId: 'q003',
       stages: [buildStage('stage1', true), buildStage('stage2')]
     })
-    await expect(update('', phase)).rejects.toMatchObject({extensions: {code: 'CONFLICT'}})
-    expect(phase.stages.map(({isComplete}) => isComplete)).toEqual([true, false])
+    const appSwap = resolveUpdate(
+      {},
+      {meetingId: 'meeting1', roundId: 'phase1', checkInQuestion: ''},
+      buildContext(phase),
+      info
+    )
+    await expect(appSwap).rejects.toMatchObject({extensions: {code: 'CONFLICT'}})
     expect(phase.icebreakerCardId).toBe('q003')
+    await update('', phase)
+    expect(phase.icebreakerCardId).not.toBe('q003')
+    expect(phase.stages.map(({isComplete}) => isComplete)).toEqual([true, false])
+    expect(phase.replacedRound).toBeUndefined()
   })
 })
 
@@ -366,7 +376,10 @@ describe('AI writing the question', () => {
   const generateWhile = (
     phase: CheckInPhase,
     changeMeanwhile: (meanwhile: Meanwhile) => void,
-    {restartRound = false, roundId}: {restartRound?: boolean; roundId?: string} = {}
+    {
+      restartRound = false,
+      roundId = getIcebreakerRound(phase).id
+    }: {restartRound?: boolean; roundId?: string} = {}
   ) => {
     const meanwhile: Meanwhile = {facilitatorStageId: phase.stages[0].id, responses: []}
     mockGenerate.mockImplementationOnce(async () => {

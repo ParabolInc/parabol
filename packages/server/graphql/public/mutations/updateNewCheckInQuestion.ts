@@ -57,27 +57,27 @@ const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = 
     await loadCheckIn()
   const {teamId} = meetingBeforeWriting
   const roundBeforeWriting = getIcebreakerRound(checkInPhaseBeforeWriting)
-  const replacedRoundId = roundId ?? roundBeforeWriting.id
   // the editor sends its words back on blur, and words the question already has only tweak it
   const isNewQuestion =
     !checkInQuestion || !isSameIcebreakerQuestion(checkInQuestion, roundBeforeWriting.question)
-  // a new question clears the answers and finished turns the old one collected, so it replaces only the question
-  // the facilitator saw, only while the Icebreaker is on, and only once they agreed to reset any answers.
-  // AI takes seconds, so this is checked again on the meeting as it is when the new question is ready
+  // a new question clears the answers and finished turns the old one collected. So when the caller names the
+  // round it replaces, as the app does, it replaces only that round, only while the Icebreaker is on, and only
+  // once the facilitator agreed to reset any answers. AI takes seconds, so this is checked again once the
+  // question is ready. Old tabs and API callers that name no round keep the behavior they had
   const assertCanReplace = async (
     {facilitatorStageId}: {facilitatorStageId: string},
     phase: CheckInPhase
   ) => {
-    if (!phase.stages.some(({id}) => id === facilitatorStageId)) {
+    const isInIcebreaker = phase.stages.some(({id}) => id === facilitatorStageId)
+    if (!isInIcebreaker && (roundId || restartRound)) {
       throw new GraphQLError(
         'The meeting has moved past the Icebreaker, so its question can’t change',
-        {
-          extensions: {code: 'CONFLICT'}
-        }
+        {extensions: {code: 'CONFLICT'}}
       )
     }
+    if (!roundId) return
     const {id: currentRoundId} = getIcebreakerRound(phase)
-    if (currentRoundId !== replacedRoundId) {
+    if (currentRoundId !== roundId) {
       throw new GraphQLError('The question changed in the meantime, so it’s been left as it is', {
         extensions: {code: 'CONFLICT'}
       })
@@ -90,8 +90,10 @@ const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = 
       responses.some((response) => response.roundId === currentRoundId && hasAnswer(response))
     if (isAnswered) {
       throw new GraphQLError(
-        'Someone has answered, so a new question would clear their answer. Try again to reset answers',
-        {extensions: {code: 'CONFLICT'}}
+        'Someone answered in the meantime, so the question was left as it is',
+        {
+          extensions: {code: 'CONFLICT'}
+        }
       )
     }
   }

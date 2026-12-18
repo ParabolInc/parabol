@@ -1203,12 +1203,12 @@ type Mutation {
     checkInQuestion: String!
 
     """
-    The facilitator agreed to reset answers: the Icebreaker starts over from the first turn, and restoreIcebreakerRound can bring back the old question and turns. Without it, a new question that would clear an answer or a finished turn is refused
+    The facilitator agreed to reset answers: the Icebreaker starts over from the first turn, and restoreIcebreakerRound can bring back the old question and turns. When roundId is given and this isn't, a new question that would clear an answer or a finished turn is refused
     """
     restartRound: Boolean
 
     """
-    The round the facilitator means to replace, from CheckInPhase.icebreakerRoundId. A new question is refused once the question has changed since
+    The round the facilitator means to replace, from CheckInPhase.icebreakerRoundId. With it, a new question is refused once the question has changed since, the facilitator has left the Icebreaker, or someone answered and restartRound isn't set. Without it, none of these are checked
     """
     roundId: ID
 
