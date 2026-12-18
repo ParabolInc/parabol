@@ -11,6 +11,7 @@ import getKysely from '../../../postgres/getKysely'
 import {selectNewMeetings} from '../../../postgres/select'
 import traceAsync from '../../../tracing/traceAsync'
 import {toUTCDateTime} from '../../../utils/getNextRRuleDate'
+import logError from '../../../utils/logError'
 import getDefaultTeamFacilitator from '../../mutations/helpers/getDefaultTeamFacilitator'
 import logMeetingEndFailure from '../../mutations/helpers/logMeetingEndFailure'
 import remindTeamHealthResponders from '../../mutations/helpers/remindTeamHealthResponders'
@@ -86,15 +87,6 @@ const processRecurrence: MutationResolvers['processRecurrence'] = checkSequentia
 
     const remindersSent = await traceAsync('processRecurrence.remindTeamHealthResponders', () =>
       remindTeamHealthResponders(mutatorId)
-    )
-
-    // marking first is safe by construction: a deadline set a grace period out cannot have passed,
-    // so nothing marked in this run can also end in it
-    const markedMeetings = await traceAsync('processRecurrence.markIdleMeetings', () =>
-      markIdleMeetings()
-    )
-    const endedIdleMeetings = await traceAsync('processRecurrence.endMarkedMeetings', () =>
-      endMarkedMeetings(info, mutatorId)
     )
 
     let meetingsStarted = 0
@@ -216,6 +208,27 @@ const processRecurrence: MutationResolvers['processRecurrence'] = checkSequentia
         })
       )
     )
+
+    // the sweep runs last and swallows its own failures: its statements are the slowest in this
+    // mutation and the only ones nothing downstream guards, so a lock wait or statement timeout in
+    // them must not cost this run the meetings it exists to start. Marking before ending is still
+    // safe by construction: a deadline set a grace period out cannot have passed in the same run
+    const markedMeetings = await traceAsync('processRecurrence.markIdleMeetings', () =>
+      markIdleMeetings()
+    ).catch((e) => {
+      logError(e instanceof Error ? e : new Error(`markIdleMeetings failed: ${e}`), {
+        tags: {op: 'markIdleMeetings'}
+      })
+      return []
+    })
+    const endedIdleMeetings = await traceAsync('processRecurrence.endMarkedMeetings', () =>
+      endMarkedMeetings(info, mutatorId)
+    ).catch((e) => {
+      logError(e instanceof Error ? e : new Error(`endMarkedMeetings failed: ${e}`), {
+        tags: {op: 'endMarkedMeetings'}
+      })
+      return []
+    })
 
     const data = {
       meetingsStarted,
