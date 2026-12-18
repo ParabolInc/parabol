@@ -2,6 +2,8 @@ import fs from 'fs'
 import {Kind, parse, type TypeNode} from 'graphql'
 import path from 'path'
 
+// the line is a deliberate act by a person, not a write: sendIcebreakerReaction writes nothing and
+// counts, while pokerAnnounceDeckHover and updateDragLocation are pointer telemetry and do not
 const MEETING_ACTIVITY_MUTATIONS = [
   'acceptSuggestedGroups',
   'addAgendaItem',
