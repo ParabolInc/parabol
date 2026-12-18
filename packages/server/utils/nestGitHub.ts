@@ -3,7 +3,10 @@ import nestGraphQLEndpoint, {
   type EndpointExecutionResult,
   type Executor
 } from 'nest-graphql-endpoint'
-import {PROVIDER_UNAVAILABLE} from '../integrations/platform/toNestedRequestError'
+import {
+  PROVIDER_REFUSED_TOKEN,
+  PROVIDER_UNAVAILABLE
+} from '../integrations/platform/toNestedRequestError'
 import githubSchema from './githubSchema.graphql'
 
 // Resolvers from SDL first definitions
@@ -39,11 +42,11 @@ const executor: Executor<{accessToken: string; headers?: Record<string, string>}
     clearTimeout(timeout)
     const resJSON = (await result.json()) as EndpointExecutionResult | {message?: string}
     if ('data' in resJSON) return resJSON
-    const message = String(resJSON.message) || JSON.stringify(resJSON)
+    const message = resJSON.message ? String(resJSON.message) : JSON.stringify(resJSON)
     return {
       errors: [
         {
-          type: 'GitHub Gateway Error',
+          type: result.status === 401 ? PROVIDER_REFUSED_TOKEN : 'GitHub Gateway Error',
           message
         }
       ],

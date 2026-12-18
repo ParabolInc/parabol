@@ -26,13 +26,16 @@ const acceptRequestToJoinDomain: MutationResolvers['acceptRequestToJoinDomain'] 
   const now = new Date()
   const pg = getKysely()
 
+  const domainJoinRequestId = DomainJoinRequestId.split(requestId)
   // Fetch the request that is not expired
-  const request = await pg
-    .selectFrom('DomainJoinRequest')
-    .selectAll()
-    .where('id', '=', DomainJoinRequestId.split(requestId))
-    .where('expiresAt', '>', now)
-    .executeTakeFirst()
+  const request = Number.isSafeInteger(domainJoinRequestId)
+    ? await pg
+        .selectFrom('DomainJoinRequest')
+        .selectAll()
+        .where('id', '=', domainJoinRequestId)
+        .where('expiresAt', '>', now)
+        .executeTakeFirst()
+    : undefined
 
   if (!request) {
     throw new GraphQLError('Request expired', {extensions: {code: 'CONFLICT'}})

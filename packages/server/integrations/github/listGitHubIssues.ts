@@ -1,12 +1,13 @@
 import type {SearchIssuesQuery} from '../../types/githubTypes'
 import searchIssues from '../../utils/githubQueries/searchIssues.graphql'
-import {Logger} from '../../utils/Logger'
+import logError from '../../utils/logError'
 import {
   type InspirationIssue,
   type IssuePage,
   MAX_ISSUE_COMMENTS
 } from '../platform/InspirationIssue'
 import type {GqlIntegrationCtx} from '../platform/ServerIntegrationDefinition'
+import {NestedRequestRefusedError} from '../platform/toNestedRequestError'
 import getGitHubRequest from './getGitHubRequest'
 
 const UPDATED_RANGE = /\bupdated:(\S+?)\.\.\S+/
@@ -41,7 +42,7 @@ const listGitHubIssues = async (
     commentLast: MAX_ISSUE_COMMENTS
   })
   if (error) {
-    Logger.error(error.message)
+    if (!(error instanceof NestedRequestRefusedError)) logError(error, {userId})
     return []
   }
   const nodes = data.search.nodes ?? []

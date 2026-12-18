@@ -24,6 +24,22 @@ import {SCIMContext} from './SCIMContext'
 // current members
 const MAX_GROUP_MEMBERS = 100
 
+// The members SCIM lists for a group, which a PATCH's member list starts from
+const countSCIMMembers = async (
+  teamId: string | undefined,
+  saml: SAMLSource,
+  dataLoader: DataLoaderWorker
+) => {
+  if (!teamId) return 0
+  const teamMembers = await dataLoader.get('teamMembersByTeamId').load(teamId)
+  const visibleUserIds = await getVisibleUserIds(
+    teamMembers.map(({userId}) => userId),
+    saml,
+    dataLoader
+  )
+  return visibleUserIds.length
+}
+
 const createEmptyTeam = async (team: Team) => {
   const pg = getKysely()
   const {id: teamId} = team
@@ -156,8 +172,13 @@ SCIMMY.Resources.declare(SCIMMY.Resources.Group).ingress(
     if (displayName && displayName.length > USER_PREFERRED_NAME_LIMIT) {
       throw new SCIMMY.Types.Error(400, 'invalidValue', 'displayName is too long')
     }
-    // checked before any write, so a group that's too big isn't half created or renamed
-    if (members && members.length > MAX_GROUP_MEMBERS) {
+    // checked before any write, so a group that's too big isn't half created or renamed. A group already past the
+    // limit, with members added in Parabol, can still lose them, or the IdP could never remove anyone
+    if (
+      members &&
+      members.length > MAX_GROUP_MEMBERS &&
+      members.length > (await countSCIMMembers(teamId, saml, dataLoader))
+    ) {
       throw new SCIMMY.Types.Error(
         400,
         'invalidValue',

@@ -3,6 +3,7 @@ import refreshAzureDevOpsEstimates from '../../../integrations/azureDevOps/refre
 import getGitHubRequest from '../../../integrations/github/getGitHubRequest'
 import {estimatePushColumns} from '../../../integrations/platform/estimatePushColumns'
 import {previousPushLabelName} from '../../../integrations/platform/previousPushLabel'
+import {NestedRequestRefusedError} from '../../../integrations/platform/toNestedRequestError'
 import getKysely from '../../../postgres/getKysely'
 import {selectTaskEstimate} from '../../../postgres/select'
 import type {GetIssueLabelsQuery, GetIssueLabelsQueryVariables} from '../../../types/githubTypes'
@@ -89,7 +90,7 @@ const Task: Omit<ReqResolvers<'Task'>, 'replies'> = {
         issueNumber
       })
       if (!labelsData) {
-        if (labelsError) {
+        if (labelsError && !(labelsError instanceof NestedRequestRefusedError)) {
           logError(labelsError, {userId: accessUserId})
         }
         return estimates

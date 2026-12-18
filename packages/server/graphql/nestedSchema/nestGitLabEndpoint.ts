@@ -4,7 +4,10 @@ import nestGraphQLEndpoint, {
   type Executor,
   type NestGraphQLEndpointParams
 } from 'nest-graphql-endpoint'
-import {PROVIDER_UNAVAILABLE} from '../../integrations/platform/toNestedRequestError'
+import {
+  PROVIDER_REFUSED_TOKEN,
+  PROVIDER_UNAVAILABLE
+} from '../../integrations/platform/toNestedRequestError'
 import {requestUntrusted} from '../../utils/fetchUntrusted'
 
 const defaultExecutor: Executor<{
@@ -37,11 +40,11 @@ const defaultExecutor: Executor<{
     clearTimeout(timeout)
     const resJSON = (await result.json()) as EndpointExecutionResult | {message?: string}
     if ('errors' in resJSON || 'data' in resJSON) return resJSON
-    const message = String(resJSON.message) || JSON.stringify(resJSON)
+    const message = resJSON.message ? String(resJSON.message) : JSON.stringify(resJSON)
     return {
       errors: [
         {
-          type: 'GitLab Gateway Error',
+          type: result.status === 401 ? PROVIDER_REFUSED_TOKEN : 'GitLab Gateway Error',
           message
         }
       ],
