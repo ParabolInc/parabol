@@ -30,6 +30,9 @@ const typePicker = {
   TEAM_INVITATION: lazyPreload(
     () => import(/* webpackChunkName: 'TeamInvitation' */ './TeamInvitationNotification')
   ),
+  MEETING_AUTO_ENDED: lazyPreload(
+    () => import(/* webpackChunkName: 'MeetingAutoEnded' */ './MeetingAutoEnded')
+  ),
   MEETING_ENDING_SOON: lazyPreload(
     () => import(/* webpackChunkName: 'MeetingEndingSoon' */ './MeetingEndingSoon')
   ),
@@ -71,6 +74,7 @@ const NotificationPicker = (props: Props) => {
         ...PromoteToBillingLeader_notification @alias
         ...TeamArchived_notification @alias
         ...TeamInvitationNotification_notification @alias
+        ...MeetingAutoEnded_notification @alias
         ...MeetingEndingSoon_notification @alias
         ...MeetingStageTimeLimitEnd_notification @alias
         ...ResponseMentioned_notification @alias
@@ -93,6 +97,7 @@ const NotificationPicker = (props: Props) => {
       PromoteToBillingLeader_notification: promoteToBillingLeader,
       TeamArchived_notification: teamArchived,
       TeamInvitationNotification_notification: teamInvitation,
+      MeetingAutoEnded_notification: meetingAutoEnded,
       MeetingEndingSoon_notification: meetingEndingSoon,
       MeetingStageTimeLimitEnd_notification: meetingStageTimeLimitEnd,
       ResponseMentioned_notification: responseMentioned,
@@ -112,6 +117,7 @@ const NotificationPicker = (props: Props) => {
       return <typePicker.PROMOTE_TO_BILLING_LEADER notification={promoteToBillingLeader} />
     if (teamArchived) return <typePicker.TEAM_ARCHIVED notification={teamArchived} />
     if (teamInvitation) return <typePicker.TEAM_INVITATION notification={teamInvitation} />
+    if (meetingAutoEnded) return <typePicker.MEETING_AUTO_ENDED notification={meetingAutoEnded} />
     if (meetingEndingSoon)
       return <typePicker.MEETING_ENDING_SOON notification={meetingEndingSoon} />
     if (meetingStageTimeLimitEnd)

@@ -230,6 +230,7 @@
           "NotificationTeamInvitation": "../../postgres/types/Notification.d#TeamInvitationNotification as TeamInvitationNotificationDB",
           "NotifyDiscussionMentioned": "../../postgres/types/Notification.d#DiscussionMentionedNotification as DiscussionMentionedNotificationDB",
           "NotifyKickedOut": "../../postgres/types/Notification.d#KickedOutNotification as KickedOutNotificationDB",
+          "NotifyMeetingAutoEnded": "../../postgres/types/Notification.d#MeetingAutoEndedNotification as MeetingAutoEndedNotificationDB",
           "NotifyMeetingEndingSoon": "../../postgres/types/Notification.d#MeetingEndingSoonNotification as MeetingEndingSoonNotificationDB",
           "NotifyMentioned": "../../postgres/types/Notification.d#MentionedNotification as MentionedNotificationDB",
           "NotifyPageAccessGranted": "../../postgres/types/Notification.d#PageAccessGrantedNotification as PageAccessGrantedNotificationDB",

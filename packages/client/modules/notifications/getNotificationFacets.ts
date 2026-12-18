@@ -30,6 +30,15 @@ const getNotificationFacets = (
             }
           }
         }
+        ... on NotifyMeetingAutoEnded {
+          meeting {
+            name
+            team {
+              id
+              name
+            }
+          }
+        }
         ... on NotifyMeetingEndingSoon {
           meeting {
             name
@@ -186,6 +195,7 @@ const getNotificationFacets = (
   const burstCandidate = getNotificationBurstCandidate(notification)
   switch (notification.__typename) {
     case 'NotificationMeetingStageTimeLimitEnd':
+    case 'NotifyMeetingAutoEnded':
     case 'NotifyMeetingEndingSoon':
     case 'NotifyTeamHealthResponseDue':
     case 'NotifyDiscussionMentioned':

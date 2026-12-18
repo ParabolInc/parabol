@@ -53,6 +53,13 @@ const contentFixtureByType: Record<string, {aliasName: string; content: object}>
     aliasName: 'KickedOutContent_notification',
     content: {evictor: person, organization: {name: 'Globex'}, team: {name: 'Platform'}}
   },
+  MEETING_AUTO_ENDED: {
+    aliasName: 'MeetingAutoEndedContent_notification',
+    content: {
+      meetingCount: 1,
+      meeting: {...meeting, summaryPageId: 'page:7'}
+    }
+  },
   MEETING_ENDING_SOON: {
     aliasName: 'MeetingEndingSoonContent_notification',
     content: {

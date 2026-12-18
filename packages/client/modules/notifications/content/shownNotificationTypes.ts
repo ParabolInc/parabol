@@ -3,6 +3,7 @@ import type {NotificationEnum} from '~/__generated__/NotificationContentPicker_n
 const SHOWN_NOTIFICATION_TYPES: ReadonlySet<NotificationEnum> = new Set<NotificationEnum>([
   'DISCUSSION_MENTIONED',
   'KICKED_OUT',
+  'MEETING_AUTO_ENDED',
   'MEETING_ENDING_SOON',
   'MEETING_STAGE_TIME_LIMIT_END',
   'PAGE_ACCESS_GRANTED',

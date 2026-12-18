@@ -1,8 +1,8 @@
 import {getNewDataLoader} from '../../../dataloader/getNewDataLoader'
-import generateUID from '../../../generateUID'
 import insertAndPublishNotifications from '../../../notifications/insertAndPublishNotifications'
 import getKysely from '../../../postgres/getKysely'
 import logError from '../../../utils/logError'
+import buildIdleMeetingNotifications from './buildIdleMeetingNotifications'
 import getIdleMeetingRecipients from './getIdleMeetingRecipients'
 import type {MarkedMeeting} from './sweepIdleMeetings'
 
@@ -53,21 +53,12 @@ const notifyMarkedMeetings = async (markedMeetings: MarkedMeeting[]): Promise<Ma
     const stillMarkedMeetingsByTeamId = Map.groupBy(stillMarkedMeetings, ({teamId}) => teamId)
     const takenBackMeetingIds = new Set<string>()
     for (const [teamId, teamMeetings] of stillMarkedMeetingsByTeamId) {
-      const notifications = [...meetingIdsByRecipient].flatMap(([userId, recipientMeetingIds]) => {
-        const recipientMeetings = teamMeetings.filter(({id}) => recipientMeetingIds.includes(id))
-        const [oldestMeeting] = recipientMeetings
-        if (!oldestMeeting) return []
-        return [
-          {
-            id: generateUID(),
-            type: 'MEETING_ENDING_SOON' as const,
-            userId,
-            teamId,
-            meetingId: oldestMeeting.id,
-            meetingCount: recipientMeetings.length
-          }
-        ]
-      })
+      const notifications = buildIdleMeetingNotifications(
+        'MEETING_ENDING_SOON',
+        teamId,
+        teamMeetings,
+        meetingIdsByRecipient
+      )
       if (notifications.length === 0) continue
       try {
         await insertAndPublishNotifications(notifications)

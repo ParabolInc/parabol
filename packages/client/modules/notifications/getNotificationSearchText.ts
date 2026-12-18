@@ -14,6 +14,7 @@ const getSearchableNames = (
     case 'NotifyResponseMentioned':
       return [notification.response.user.preferredName, ...getMeetingNames(notification.meeting)]
     case 'NotificationMeetingStageTimeLimitEnd':
+    case 'NotifyMeetingAutoEnded':
     case 'NotifyMeetingEndingSoon':
     case 'NotifyTeamHealthResponseDue':
       return getMeetingNames(notification.meeting)

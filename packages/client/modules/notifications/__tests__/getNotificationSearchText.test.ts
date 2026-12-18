@@ -46,6 +46,11 @@ const searchTextCases: {
     names: ['Sprint 42 Retro', 'C Team']
   },
   {
+    type: 'MEETING_AUTO_ENDED',
+    notification: {__typename: 'NotifyMeetingAutoEnded', meeting: sprintRetro},
+    names: ['Sprint 42 Retro', 'C Team']
+  },
+  {
     type: 'MEETING_ENDING_SOON',
     notification: {__typename: 'NotifyMeetingEndingSoon', meeting: sprintRetro},
     names: ['Sprint 42 Retro', 'C Team']

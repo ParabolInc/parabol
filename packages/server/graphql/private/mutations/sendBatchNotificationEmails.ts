@@ -11,7 +11,11 @@ import {Logger} from '../../../utils/Logger'
 import isValid from '../../isValid'
 import type {MutationResolvers} from '../resolverTypes'
 
-const DIGEST_EXCLUDED_TYPES = ['PAGE_MENTIONED', 'MEETING_ENDING_SOON'] as const
+const DIGEST_EXCLUDED_TYPES = [
+  'PAGE_MENTIONED',
+  'MEETING_ENDING_SOON',
+  'MEETING_AUTO_ENDED'
+] as const
 
 const sendBatchNotificationEmails: MutationResolvers['sendBatchNotificationEmails'] = async (
   _source,

@@ -101,4 +101,9 @@ enum NotificationEnum {
   Meetings the viewer facilitated or contributed to will end on their own unless someone changes something in them
   """
   MEETING_ENDING_SOON
+
+  """
+  Meetings the viewer facilitated or contributed to were ended because nobody had done anything in them
+  """
+  MEETING_AUTO_ENDED
 }

@@ -1,0 +1,35 @@
+"""
+Meetings on one team that Parabol ended because nobody had done anything in them
+"""
+type NotifyMeetingAutoEnded implements Notification & HistoryItem {
+  """
+  A shortid for the notification
+  """
+  id: ID!
+
+  """
+  UNREAD if new, READ if viewer has seen it, CLICKED if viewed clicked it
+  """
+  status: NotificationStatusEnum!
+
+  """
+  The datetime to activate the notification & send it to the client
+  """
+  createdAt: DateTime!
+  type: NotificationEnum!
+
+  """
+  The ID of the user who should see this notification
+  """
+  userId: ID!
+
+  """
+  The meeting this notification names: of the meetings it covers, the one that had been idle longest
+  """
+  meeting: NewMeeting!
+
+  """
+  How many meetings on the team the notification covers, including the one it names
+  """
+  meetingCount: Int!
+}

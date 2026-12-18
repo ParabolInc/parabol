@@ -15,6 +15,7 @@ import logError from '../../../utils/logError'
 import type {InternalContext} from '../../graphql'
 import getDefaultTeamFacilitator from './getDefaultTeamFacilitator'
 import logMeetingEndFailure from './logMeetingEndFailure'
+import notifyEndedMeetings from './notifyEndedMeetings'
 import notifyMarkedMeetings from './notifyMarkedMeetings'
 import safeEndCheckIn from './safeEndCheckIn'
 import safeEndRetrospective from './safeEndRetrospective'
@@ -36,6 +37,7 @@ export interface EndedMeeting {
   teamId: string
   meetingType: AnyMeeting['meetingType']
   name: string
+  lastActivityAt: Date
   summaryPageId: number | null
 }
 
@@ -137,6 +139,7 @@ const finalizeClaimedMeeting = async (
     teamId,
     meetingType,
     name,
+    lastActivityAt,
     summaryPageId: claimedMeeting.summaryPageId ?? page?.id ?? null
   }
 }
@@ -146,7 +149,7 @@ const endMarkedMeeting = async (
   info: GraphQLResolveInfo,
   mutatorId: string | undefined
 ): Promise<EndedMeeting | null> => {
-  const {id: meetingId, teamId, meetingType, name, facilitatorUserId} = meeting
+  const {id: meetingId, teamId, meetingType, name, lastActivityAt, facilitatorUserId} = meeting
   const tags = {meetingId, meetingType}
   const dataLoader = getNewDataLoader('sweepIdleMeetings.endMarkedMeetings')
   try {
@@ -205,7 +208,14 @@ const endMarkedMeeting = async (
       if (isClaimRefusal(e)) return null
       return await finalizeClaimedMeeting(meeting, context, info)
     }
-    return {id: meetingId, teamId, meetingType, name, summaryPageId: meeting.summaryPageId}
+    return {
+      id: meetingId,
+      teamId,
+      meetingType,
+      name,
+      lastActivityAt,
+      summaryPageId: meeting.summaryPageId
+    }
   } catch (e) {
     logMeetingEndFailure(e, {tags})
     return null
@@ -220,6 +230,8 @@ const endMarkedMeeting = async (
  * The select cannot be the guard: a rescue between it and the end clears autoEndsAt, and a meeting
  * cannot be reopened. Each end claims its row with that condition carried into the atomic claim, so
  * a meeting rescued in that window claims nothing and is skipped instead of ended.
+ *
+ * The meetings that did end are announced to the people they mattered to before this returns.
  */
 export const endMarkedMeetings = async (
   info: GraphQLResolveInfo,
@@ -242,5 +254,6 @@ export const endMarkedMeetings = async (
     )
     endedMeetings.push(...batchResults.filter(isNotNull))
   }
+  await notifyEndedMeetings(endedMeetings)
   return endedMeetings
 }

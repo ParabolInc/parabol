@@ -370,6 +370,15 @@ const markedIds = () => drain(markIdleMeetings)
 
 const endedIds = () => drain(() => endMarkedMeetings(resolveInfo))
 
+const autoEndedNotifications = (teamId: string) =>
+  getKysely()
+    .selectFrom('Notification')
+    .select(['id', 'userId', 'teamId', 'meetingId', 'meetingCount', 'status'])
+    .where('type', '=', 'MEETING_AUTO_ENDED')
+    .where('teamId', '=', teamId)
+    .orderBy('createdAt')
+    .execute()
+
 test('the first sweep over a backlog marks everything and ends nothing', async () => {
   const backlogIds = await Promise.all(
     [61, 200, 400].map((days) =>
@@ -574,6 +583,7 @@ test('gives up the deadline when the last member leaves during the grace period'
   const {endedAt, autoEndsAt} = await getMeetingClock(meetingId)
   expect(endedAt).toBeNull()
   expect(autoEndsAt).toBeNull()
+  expect(await autoEndedNotifications(owner.teamId)).toEqual([])
   // and it stays out of the machine instead of being marked again every grace period
   expect(await markedIds()).not.toContain(meetingId)
 }, 60000)
@@ -612,6 +622,7 @@ test('leaves a meeting whose deadline is tomorrow', async () => {
   })
   expect(await endedIds()).not.toContain(meetingId)
   expect(await getEndedAt(meetingId)).toBeNull()
+  expect(await autoEndedNotifications(sweepOwner.teamId)).toEqual([])
 })
 
 test('ends a meeting whose deadline has passed, whatever its idle age', async () => {
@@ -627,6 +638,7 @@ test('ends a meeting whose deadline has passed, whatever its idle age', async ()
     teamId: owner.teamId,
     meetingType: 'retrospective',
     name: expect.any(String),
+    lastActivityAt: expect.any(Date),
     summaryPageId
   })
 }, 60000)
@@ -699,6 +711,7 @@ test('a meeting rescued while the end claim waits on its row is not ended', asyn
     })
     expect(await sweep).not.toContain(meetingId)
     expect(await getEndedAt(meetingId)).toBeNull()
+    expect(await autoEndedNotifications(owner.teamId)).toEqual([])
     expect(quietSkips).toHaveBeenCalledWith(
       expect.objectContaining({message: 'Meeting is no longer due to auto end'}),
       {tags: {meetingId, meetingType: 'retrospective'}}
@@ -745,6 +758,7 @@ test('a meeting ended by hand while the end claim waits on its row is left to th
   }
   // the page belongs to the end that claimed the meeting, which is still publishing it
   expect((await getMeetingClock(meetingId)).summaryPageId).toBeNull()
+  expect(await autoEndedNotifications(owner.teamId)).toEqual([])
 }, 60000)
 
 test('the auto-end claim refuses a meeting whose deadline was cleared', async () => {
@@ -806,6 +820,9 @@ test('a meeting that fails after it is claimed still gets a summary page and is 
   const {endedAt, summaryPageId} = await getMeetingClock(unreadableMeetingId)
   expect(endedAt).not.toBeNull()
   expect(summaryPageId).not.toBeNull()
+  expect(await autoEndedNotifications(owner.teamId)).toEqual([
+    expect.objectContaining({userId: owner.userId, meetingCount: 2})
+  ])
 }, 60000)
 
 test('a swept check-in leaves the team and its summary email alone', async () => {
@@ -1527,6 +1544,226 @@ test('the notice is not an event a user can opt out of', async () => {
   await setIdleClock(meetingId, {lastActivityAt: daysAgo(70)})
   await markedIds()
   expect(await endingSoonNotifications(owner.teamId)).toEqual([
+    expect.objectContaining({userId: owner.userId, meetingId, meetingCount: 1})
+  ])
+}, 60000)
+
+const AUTO_ENDED_NOTIFICATION = `
+  query AutoEndedNotification($id: ID!) {
+    viewer {
+      notification(id: $id) {
+        __typename
+        id
+        type
+        status
+        ... on NotifyMeetingAutoEnded {
+          meetingCount
+          meeting {
+            id
+            endedAt
+            summaryPageId
+          }
+        }
+      }
+    }
+  }
+`
+
+const makeMeetingsDue = (meetingIds: string[], lastActivityAt: RawBuilder<Date> = daysAgo(400)) =>
+  Promise.all(
+    meetingIds.map((meetingId) => setIdleClock(meetingId, {lastActivityAt, autoEndsAt: daysAgo(1)}))
+  )
+
+test('ending a meeting notifies its facilitator once, and a second sweep does not', async () => {
+  const owner = await signUp()
+  const meetingId = await startRetro(owner)
+  await makeMeetingsDue([meetingId])
+  expect(await endedIds()).toContain(meetingId)
+  expect(await autoEndedNotifications(owner.teamId)).toEqual([
+    {
+      id: expect.any(String),
+      userId: owner.userId,
+      teamId: owner.teamId,
+      meetingId,
+      meetingCount: 1,
+      status: 'UNREAD'
+    }
+  ])
+  await endedIds()
+  expect(await autoEndedNotifications(owner.teamId)).toHaveLength(1)
+}, 60000)
+
+test('a sweep that ends nothing notifies no one', async () => {
+  const owner = await signUp()
+  const meetingId = await startRetro(owner)
+  await setIdleClock(meetingId, {lastActivityAt: daysAgo(10)})
+  await endedIds()
+  expect(await getEndedAt(meetingId)).toBeNull()
+  expect(await autoEndedNotifications(owner.teamId)).toEqual([])
+}, 60000)
+
+test('notifies the facilitator and the teammates who contributed, not the whole team', async () => {
+  const owner = await signUp()
+  const [writer, bystander] = await Promise.all([addTeammate(owner), addTeammate(owner)])
+  const meetingId = await startRetro(owner)
+  await joinAndReflect(writer, meetingId, await getFirstPromptId(meetingId))
+  await send(bystander.cookie, JOIN_MEETING, {meetingId})
+  await makeMeetingsDue([meetingId])
+  await endedIds()
+  const notifications = await autoEndedNotifications(owner.teamId)
+  expect(notifications.map(({userId}) => userId).sort()).toEqual(
+    [owner.userId, writer.userId].sort()
+  )
+}, 120000)
+
+test('one notice per person per team, naming their longest idle meeting and counting only their own', async () => {
+  const owner = await signUp()
+  const teammate = await addTeammate(owner)
+  const [retroId, teamPromptId, checkInId] = await Promise.all([
+    startMeeting(owner, 'retrospective'),
+    startMeeting(owner, 'teamPrompt'),
+    startMeeting(owner, 'action')
+  ])
+  await setFacilitator([checkInId], teammate.userId)
+  await Promise.all([
+    makeMeetingsDue([retroId], daysAgo(200)),
+    makeMeetingsDue([teamPromptId], daysAgo(500)),
+    makeMeetingsDue([checkInId], daysAgo(300))
+  ])
+  expect(await endedIds()).toEqual(expect.arrayContaining([retroId, teamPromptId, checkInId]))
+  const notifications = await autoEndedNotifications(owner.teamId)
+  expect(notifications).toHaveLength(2)
+  expect(notifications).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({userId: owner.userId, meetingId: teamPromptId, meetingCount: 2}),
+      expect.objectContaining({userId: teammate.userId, meetingId: checkInId, meetingCount: 1})
+    ])
+  )
+}, 120000)
+
+test('each team is told about its own meetings', async () => {
+  const [firstOwner, secondOwner] = await Promise.all([signUp(), signUp()])
+  const firstMeetingId = await startRetro(firstOwner)
+  const secondMeetingId = await startRetro(secondOwner)
+  await makeMeetingsDue([firstMeetingId, secondMeetingId])
+  await endedIds()
+  expect(await autoEndedNotifications(firstOwner.teamId)).toEqual([
+    expect.objectContaining({
+      userId: firstOwner.userId,
+      meetingId: firstMeetingId,
+      meetingCount: 1
+    })
+  ])
+  expect(await autoEndedNotifications(secondOwner.teamId)).toEqual([
+    expect.objectContaining({
+      userId: secondOwner.userId,
+      meetingId: secondMeetingId,
+      meetingCount: 1
+    })
+  ])
+}, 120000)
+
+test('a meeting nobody facilitates is told to the default facilitator of its team once it has ended', async () => {
+  const owner = await signUp()
+  const meetingId = await abandonMeeting(owner)
+  await makeMeetingsDue([meetingId])
+  expect(await endedIds()).toContain(meetingId)
+  expect(await autoEndedNotifications(owner.teamId)).toEqual([
+    expect.objectContaining({userId: owner.userId, meetingId, meetingCount: 1})
+  ])
+}, 60000)
+
+test('a notice that cannot be written leaves the meeting ended and the others told', async () => {
+  const [brokenOwner, owner] = await Promise.all([signUp(), signUp()])
+  const brokenMeetingId = await startRetro(brokenOwner)
+  const meetingId = await startRetro(owner)
+  await makeMeetingsDue([brokenMeetingId, meetingId])
+  const restoreInsert = failNoticesFor(brokenOwner.teamId)
+  const loggedFailures = jest.spyOn(Logger, 'error').mockImplementation(() => {})
+  let ended: string[] = []
+  try {
+    ended = await endedIds()
+    expect(loggedFailures).toHaveBeenCalled()
+  } finally {
+    restoreInsert()
+    loggedFailures.mockRestore()
+  }
+  expect(ended).toEqual(expect.arrayContaining([brokenMeetingId, meetingId]))
+  expect(await getEndedAt(brokenMeetingId)).not.toBeNull()
+  expect(await autoEndedNotifications(brokenOwner.teamId)).toEqual([])
+  expect(await autoEndedNotifications(owner.teamId)).toHaveLength(1)
+}, 120000)
+
+test('the notification carries the meeting as it is shown, with its summary', async () => {
+  const owner = await signUp()
+  const meetingId = await startRetro(owner)
+  await makeMeetingsDue([meetingId])
+  await endedIds()
+  const [notification] = await autoEndedNotifications(owner.teamId)
+  const {summaryPageId} = await getMeetingClock(meetingId)
+  expect(summaryPageId).not.toBeNull()
+  const {viewer} = await send(owner.cookie, AUTO_ENDED_NOTIFICATION, {id: notification!.id})
+  expect(viewer.notification).toEqual({
+    __typename: 'NotifyMeetingAutoEnded',
+    id: notification!.id,
+    type: 'MEETING_AUTO_ENDED',
+    status: 'UNREAD',
+    meetingCount: 1,
+    meeting: {id: meetingId, endedAt: expect.any(String), summaryPageId: expect.any(String)}
+  })
+}, 60000)
+
+test('the email digest leaves the auto-ended notice out', async () => {
+  const owner = await signUp()
+  const meetingId = await startRetro(owner)
+  await makeMeetingsDue([meetingId])
+  await endedIds()
+  expect((await autoEndedNotifications(owner.teamId)).map(({userId}) => userId)).toEqual([
+    owner.userId
+  ])
+  const control = await signUp()
+  const controlMeetingId = await startRetro(control)
+  await getKysely()
+    .insertInto('Notification')
+    .values({
+      id: generateUID(),
+      type: 'MEETING_STAGE_TIME_LIMIT_END',
+      userId: control.userId,
+      meetingId: controlMeetingId
+    })
+    .execute()
+  const digest = await sendIntranet({query: SEND_BATCH_NOTIFICATION_EMAILS})
+  expect(digest.errors).toBeUndefined()
+  const digestEmails = (digest.data.sendBatchNotificationEmails as string[]).filter((email) =>
+    [owner.email, control.email].includes(email)
+  )
+  expect(digestEmails).toEqual([control.email])
+}, 60000)
+
+test('the auto-ended notice is not an event a user can opt out of', async () => {
+  expect(getNotificationEvent({type: 'MEETING_AUTO_ENDED', involvement: null})).toBeNull()
+  const owner = await signUp()
+  const meetingId = await startRetro(owner)
+  const pg = getKysely()
+  await pg
+    .updateTable('TeamMember')
+    .set({isNotificationMuted: true})
+    .where('id', '=', TeamMemberId.join(owner.teamId, owner.userId))
+    .execute()
+  await pg
+    .insertInto('NotificationPreference')
+    .values(
+      Object.keys(notificationEventWays).map((event) => ({
+        userId: owner.userId,
+        teamId: null,
+        event: event as keyof typeof notificationEventWays,
+        ways: []
+      }))
+    )
+    .execute()
+  await makeMeetingsDue([meetingId])
+  await endedIds()
+  expect(await autoEndedNotifications(owner.teamId)).toEqual([
     expect.objectContaining({userId: owner.userId, meetingId, meetingCount: 1})
   ])
 }, 60000)

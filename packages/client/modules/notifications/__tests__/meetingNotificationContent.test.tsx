@@ -1,4 +1,5 @@
 import DiscussionMentionedContent from '../content/DiscussionMentionedContent'
+import MeetingAutoEndedContent from '../content/MeetingAutoEndedContent'
 import MeetingEndingSoonContent from '../content/MeetingEndingSoonContent'
 import MeetingStageTimeLimitEndContent from '../content/MeetingStageTimeLimitEndContent'
 import ResponseMentionedContent from '../content/ResponseMentionedContent'
@@ -100,6 +101,74 @@ test('an ending-soon notice names no number of days and no month in the future',
   ))
   expect(messageText).not.toMatch(/\d+ days|next month|60|90/)
 })
+
+const autoEndedMeeting = {
+  id: 'idle1',
+  name: 'Sprint 12 Retro',
+  summaryPageId: 'page:7',
+  team: {name: 'C Team'}
+}
+
+test.each([
+  [
+    'a meeting that was ended',
+    {meetingCount: 1, meeting: autoEndedMeeting},
+    {
+      messageText:
+        'Parabol ended Sprint 12 Retro on C Team because nobody had done anything in it. Its summary is filed under Meeting Summaries.',
+      boldTexts: ['Sprint 12 Retro'],
+      place: 'C Team',
+      action: {label: 'Read the summary', href: '/pages/7'}
+    }
+  ],
+  [
+    'several meetings that were ended',
+    {meetingCount: 3, meeting: autoEndedMeeting},
+    {
+      messageText:
+        'Parabol ended Sprint 12 Retro and 2 other meetings on C Team because nobody had done anything in them. Their summaries are filed under Meeting Summaries.',
+      action: {label: 'Read the summaries', href: '/pages/7'}
+    }
+  ],
+  [
+    'one other meeting that was ended',
+    {meetingCount: 2, meeting: autoEndedMeeting},
+    {
+      messageText:
+        'Parabol ended Sprint 12 Retro and 1 other meeting on C Team because nobody had done anything in them. Their summaries are filed under Meeting Summaries.'
+    }
+  ],
+  [
+    'a meeting whose summary page was never made',
+    {meetingCount: 1, meeting: {...autoEndedMeeting, summaryPageId: null}},
+    {
+      messageText:
+        'Parabol ended Sprint 12 Retro on C Team because nobody had done anything in it.',
+      action: {label: 'Read the summary', href: '/new-summary/idle1'}
+    }
+  ]
+])('the auto-ended notice for %s', (_name, fragmentData, expected) => {
+  mockFragmentData = fragmentData
+  const {content, messageText, boldTexts} = captureNotificationContent((render) => (
+    <MeetingAutoEndedContent notification={{} as never}>{render}</MeetingAutoEndedContent>
+  ))
+  expect({...content, messageText, boldTexts}).toMatchObject(expected)
+})
+
+test.each([
+  ['one meeting', 1],
+  ['several meetings', 5]
+])(
+  'an auto-ended notice for %s says nothing false about how long it was idle or what the end did',
+  (_name, meetingCount) => {
+    mockFragmentData = {meetingCount, meeting: autoEndedMeeting}
+    const {messageText, content} = captureNotificationContent((render) => (
+      <MeetingAutoEndedContent notification={{} as never}>{render}</MeetingAutoEndedContent>
+    ))
+    expect(messageText).not.toMatch(/\d+ days|\b60\b|\b90\b|month|year|archiv|clear|agenda|undo/i)
+    expect(content.action).not.toBeNull()
+  }
+)
 
 test.each([
   [

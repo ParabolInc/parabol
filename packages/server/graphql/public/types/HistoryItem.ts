@@ -15,6 +15,7 @@ export type HistoryItemSource =
 export const NOTIFICATION_TYPENAMES = {
   DISCUSSION_MENTIONED: 'NotifyDiscussionMentioned',
   KICKED_OUT: 'NotifyKickedOut',
+  MEETING_AUTO_ENDED: 'NotifyMeetingAutoEnded',
   MEETING_ENDING_SOON: 'NotifyMeetingEndingSoon',
   MEETING_STAGE_TIME_LIMIT_END: 'NotificationMeetingStageTimeLimitEnd',
   MENTIONED: 'NotifyMentioned',
