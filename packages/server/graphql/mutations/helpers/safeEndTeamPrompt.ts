@@ -16,7 +16,11 @@ import {IntegrationNotifier} from './notifications/IntegrationNotifier'
 import {publishSummaryPage} from './summaryPage/publishSummaryPage'
 import updateQualAIMeetingsCount from './updateQualAIMeetingsCount'
 
-const summarizeTeamPrompt = async (meeting: TeamPromptMeeting, context: InternalContext) => {
+const summarizeTeamPrompt = async (
+  meeting: TeamPromptMeeting,
+  context: InternalContext,
+  isAutoEnd: boolean
+) => {
   const {dataLoader} = context
   const pg = getKysely()
 
@@ -24,13 +28,13 @@ const summarizeTeamPrompt = async (meeting: TeamPromptMeeting, context: Internal
   await pg.updateTable('NewMeeting').set({summary}).where('id', '=', meeting.id).execute()
 
   // wait for whole meeting summary to be generated before sending summary email and updating qualAIMeetingCount
-  await updateQualAIMeetingsCount(meeting.id, meeting.teamId, dataLoader).catch((e) =>
+  updateQualAIMeetingsCount(meeting.id, meeting.teamId, dataLoader).catch((e) =>
     logError(e instanceof Error ? e : new Error(`updateQualAIMeetingsCount failed: ${e}`), {
       tags: {meetingId: meeting.id, op: 'updateQualAIMeetingsCount'}
     })
   )
   // wait for meeting stats to be generated before sending Slack notification
-  await IntegrationNotifier.endMeeting(dataLoader, meeting.id, meeting.teamId).catch(Logger.log)
+  if (!isAutoEnd) IntegrationNotifier.endMeeting(dataLoader, meeting.id, meeting.teamId)
   return summary
 }
 
@@ -107,13 +111,12 @@ const safeEndTeamPrompt = async ({
   )
   publish(SubscriptionChannel.TEAM, teamId, 'EndTeamPromptPayload', data, subOptions)
   // the AI summary can take seconds, so the meeting ends without it, like a retro does
-  summarizeTeamPrompt(meeting, context).catch((e) => {
+  summarizeTeamPrompt(meeting, context, isAutoEnd).catch((e) => {
     logError(e instanceof Error ? e : new Error(`summarizeTeamPrompt failed: ${e}`), {
       tags: {meetingId, op: 'summarizeTeamPrompt'}
     })
   })
   // do not await sending the email
-  // nobody has touched this meeting for months, so a summary in everyone's inbox is noise
   if (page && !isAutoEnd) sendSummaryEmail(meetingId, page.id, context, info).catch(Logger.log)
   return data
 }

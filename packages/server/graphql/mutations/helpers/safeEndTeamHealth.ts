@@ -20,16 +20,20 @@ import {publishSummaryPage} from './summaryPage/publishSummaryPage'
 import syncRetrosWithTeamHealthCheck from './syncRetrosWithTeamHealthCheck'
 import updateQualAIMeetingsCount from './updateQualAIMeetingsCount'
 
-const summarizeTeamHealth = async (meeting: TeamHealthMeeting, context: InternalContext) => {
+const summarizeTeamHealth = (
+  meeting: TeamHealthMeeting,
+  context: InternalContext,
+  isAutoEnd: boolean
+) => {
   const {dataLoader} = context
   // wait for the meeting to be marked as ended before updating qualAIMeetingCount
-  await updateQualAIMeetingsCount(meeting.id, meeting.teamId, dataLoader).catch((e) =>
+  updateQualAIMeetingsCount(meeting.id, meeting.teamId, dataLoader).catch((e) =>
     logError(e instanceof Error ? e : new Error(`updateQualAIMeetingsCount failed: ${e}`), {
       tags: {meetingId: meeting.id, op: 'updateQualAIMeetingsCount'}
     })
   )
   // wait for meeting stats to be generated before sending Slack notification
-  await IntegrationNotifier.endMeeting(dataLoader, meeting.id, meeting.teamId).catch(Logger.log)
+  if (!isAutoEnd) IntegrationNotifier.endMeeting(dataLoader, meeting.id, meeting.teamId)
 }
 
 const safeEndTeamHealth = async ({
@@ -109,7 +113,7 @@ const safeEndTeamHealth = async ({
     categorySummariesQueued
   ])
   if (page) meeting.summaryPageId = page.id
-  await summarizeTeamHealth(meeting, context)
+  summarizeTeamHealth(meeting, context, isAutoEnd)
   const data = {
     meetingId,
     teamId
@@ -124,7 +128,6 @@ const safeEndTeamHealth = async ({
   publish(SubscriptionChannel.TEAM, teamId, 'EndTeamHealthPayload', data, subOptions)
   syncRetrosWithTeamHealthCheck(meetingId).catch(logError)
   // do not await sending the email
-  // nobody has touched this meeting for months, so a summary in everyone's inbox is noise
   if (page && !isAutoEnd) sendSummaryEmail(meetingId, page.id, context, info).catch(Logger.log)
   return data
 }

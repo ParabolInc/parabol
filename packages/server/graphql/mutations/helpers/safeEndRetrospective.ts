@@ -26,7 +26,11 @@ import {publishSummaryPage} from './summaryPage/publishSummaryPage'
 import updateQualAIMeetingsCount from './updateQualAIMeetingsCount'
 import updateTeamGroupingBriefing from './updateTeamGroupingBriefing'
 
-const summarizeRetroMeeting = async (meeting: RetrospectiveMeeting, context: InternalContext) => {
+const summarizeRetroMeeting = async (
+  meeting: RetrospectiveMeeting,
+  context: InternalContext,
+  isAutoEnd: boolean
+) => {
   const {dataLoader} = context
   const {id: meetingId, teamId} = meeting
   const pg = getKysely()
@@ -46,13 +50,13 @@ const summarizeRetroMeeting = async (meeting: RetrospectiveMeeting, context: Int
   }
   dataLoader.clearAll('newMeetings')
   // wait for whole meeting summary to be generated before sending summary email and updating qualAIMeetingCount
-  await updateQualAIMeetingsCount(meetingId, teamId, dataLoader).catch((e) =>
+  updateQualAIMeetingsCount(meetingId, teamId, dataLoader).catch((e) =>
     logError(e instanceof Error ? e : new Error(`updateQualAIMeetingsCount failed: ${e}`), {
       tags: {meetingId, op: 'updateQualAIMeetingsCount'}
     })
   )
   // wait for meeting stats to be generated before sending Slack notification
-  await IntegrationNotifier.endMeeting(dataLoader, meetingId, teamId).catch(Logger.log)
+  if (!isAutoEnd) IntegrationNotifier.endMeeting(dataLoader, meetingId, teamId)
 }
 
 const safeEndRetrospective = async ({
@@ -174,10 +178,9 @@ const safeEndRetrospective = async ({
   publish(SubscriptionChannel.TEAM, teamId, 'EndRetrospectivePayload', data, subOptions)
   // wait for removeEmptyTasks before summarizeRetroMeeting
   // don't await these, but put them after both "publish" calls so the dataloader has the same data
-  summarizeRetroMeeting(meeting, context).catch(Logger.log)
+  summarizeRetroMeeting(meeting, context, isAutoEnd).catch(Logger.log)
   updateTeamGroupingBriefing(teamId).catch(Logger.log)
   // do not await sending the email
-  // nobody has touched this meeting for months, so a summary in everyone's inbox is noise
   if (page && !isAutoEnd) sendSummaryEmail(meetingId, page.id, context, info).catch(Logger.log)
   meetingsEnded.inc({meeting_type: meeting.meetingType})
 

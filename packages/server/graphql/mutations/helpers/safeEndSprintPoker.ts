@@ -115,9 +115,8 @@ const safeEndSprintPoker = async ({
   )
   const data = {meetingId, teamId, isKill, removedTaskIds}
   publish(SubscriptionChannel.TEAM, teamId, 'EndSprintPokerPayload', data, subOptions)
-  // nobody has touched this meeting for months, so a summary in everyone's inbox is noise
   if (page && !isAutoEnd) sendSummaryEmail(meetingId, page.id, context, info).catch(Logger.log)
-  IntegrationNotifier.endMeeting(dataLoader, meetingId, teamId).catch(Logger.log)
+  if (!isAutoEnd) IntegrationNotifier.endMeeting(dataLoader, meetingId, teamId).catch(Logger.log)
   meetingsEnded.inc({meeting_type: meeting.meetingType})
   return data
 }

@@ -19,6 +19,10 @@ jest.mock('../hocusPocus', () => ({
 
 jest.mock('../utils/embeddingResponder', () => ({embeddingResponder: {}}))
 
+jest.mock('../graphql/mutations/helpers/notifications/IntegrationNotifier', () => ({
+  IntegrationNotifier: {endMeeting: jest.fn().mockResolvedValue(undefined)}
+}))
+
 jest.mock('../../client/shared/meetings/idleThresholds', () => ({
   get IDLE_DAYS_TO_MARK() {
     return idleDaysToMark
@@ -42,8 +46,13 @@ import {getNewDataLoader} from '../dataloader/getNewDataLoader'
 import {sendSummaryEmail} from '../email/sendSummaryEmail'
 import generateUID from '../generateUID'
 import claimMeetingEnd from '../graphql/mutations/helpers/claimMeetingEnd'
+import {IntegrationNotifier} from '../graphql/mutations/helpers/notifications/IntegrationNotifier'
 import safeEndCheckIn from '../graphql/mutations/helpers/safeEndCheckIn'
-import {endMarkedMeetings, markIdleMeetings} from '../graphql/mutations/helpers/sweepIdleMeetings'
+import {
+  endMarkedMeetings,
+  markIdleMeetings,
+  SWEEP_BATCH_SIZE
+} from '../graphql/mutations/helpers/sweepIdleMeetings'
 import touchMeetingActivity from '../graphql/mutations/helpers/touchMeetingActivity'
 import getKysely from '../postgres/getKysely'
 import {selectNewMeetings, selectTasks} from '../postgres/select'
@@ -56,6 +65,7 @@ let idleDaysToMark = 60
 let autoEndGraceDays = 30
 
 type Member = Awaited<ReturnType<typeof signUp>>
+type MeetingTypeEnum = 'action' | 'poker' | 'retrospective' | 'teamHealth' | 'teamPrompt'
 
 const daysAgo = (days: number) => sql<Date>`now() - ${days}::int * interval '1 day'`
 const daysFromNow = (days: number) => sql<Date>`now() + ${days}::int * interval '1 day'`
@@ -191,6 +201,34 @@ const CREATE_TASK = `
   }
 `
 
+const START_SPRINT_POKER = `
+  mutation StartSprintPoker($teamId: ID!) {
+    startSprintPoker(teamId: $teamId) {
+      meetingId
+    }
+  }
+`
+
+const START_TEAM_PROMPT = `
+  mutation StartTeamPrompt($teamId: ID!) {
+    startTeamPrompt(teamId: $teamId) {
+      meeting {
+        id
+      }
+    }
+  }
+`
+
+const START_TEAM_HEALTH = `
+  mutation StartTeamHealth($teamIds: [ID!]!, $templateId: ID!) {
+    startTeamHealth(teamIds: $teamIds, templateId: $templateId) {
+      meetings {
+        id
+      }
+    }
+  }
+`
+
 const PROCESS_RECURRENCE = `
   mutation {
     processRecurrence {
@@ -209,6 +247,27 @@ const send = async (cookie: string, query: string, variables: Record<string, unk
 const startRetro = async (owner: Member) => {
   const data = await send(owner.cookie, START_RETROSPECTIVE, {teamId: owner.teamId})
   return data.startRetrospective.meeting.id as string
+}
+
+const startMeeting = async (owner: Member, meetingType: MeetingTypeEnum) => {
+  const {cookie, teamId} = owner
+  switch (meetingType) {
+    case 'action':
+      return (await send(cookie, START_CHECK_IN, {teamId})).startCheckIn.meeting.id as string
+    case 'poker':
+      return (await send(cookie, START_SPRINT_POKER, {teamId})).startSprintPoker.meetingId as string
+    case 'retrospective':
+      return await startRetro(owner)
+    case 'teamPrompt':
+      return (await send(cookie, START_TEAM_PROMPT, {teamId})).startTeamPrompt.meeting.id as string
+    case 'teamHealth':
+      return (
+        await send(cookie, START_TEAM_HEALTH, {
+          teamIds: [teamId],
+          templateId: 'googleProjectAristotleTemplate'
+        })
+      ).startTeamHealth.meetings[0].id as string
+  }
 }
 
 // Done tasks are archived and the agenda is cleared only once a check-in reaches First Call, so the
@@ -279,9 +338,21 @@ afterAll(() => {
   ;[pubSub.publisher, pubSub.subscriber, getRedis()].forEach((redis) => redis.stream.unref())
 })
 
-const markedIds = async () => (await markIdleMeetings()).map(({id}) => id)
+// each run takes one capped bite, so a test that wants the whole backlog keeps running the phase
+// until a run touches nothing
+const drain = async <T extends {id: string}>(sweep: () => Promise<T[]>) => {
+  const sweptIds: string[] = []
+  for (let run = 0; run < 40; run++) {
+    const swept = await sweep()
+    if (swept.length === 0) return sweptIds
+    sweptIds.push(...swept.map(({id}) => id))
+  }
+  throw new Error('the sweep never drained')
+}
 
-const endedIds = async () => (await endMarkedMeetings(resolveInfo)).map(({id}) => id)
+const markedIds = () => drain(markIdleMeetings)
+
+const endedIds = () => drain(() => endMarkedMeetings(resolveInfo))
 
 test('the first sweep over a backlog marks everything and ends nothing', async () => {
   const backlogIds = await Promise.all(
@@ -292,6 +363,20 @@ test('the first sweep over a backlog marks everything and ends nothing', async (
   expect(await markedIds()).toEqual(expect.arrayContaining(backlogIds))
   const ended = await endedIds()
   backlogIds.forEach((meetingId) => expect(ended).not.toContain(meetingId))
+})
+
+test('one run marks at most a batch and leaves the rest to the next run', async () => {
+  // the cap is what staggers the backlog's deadlines, so they never all come due in one later run
+  await markedIds()
+  const backlogIds = await Promise.all(
+    Array.from({length: SWEEP_BATCH_SIZE + 3}, () =>
+      seedBareMeeting(sweepOwner.teamId, {lastActivityAt: daysAgo(70)})
+    )
+  )
+  const firstRun = await markIdleMeetings()
+  expect(firstRun).toHaveLength(SWEEP_BATCH_SIZE)
+  const everyRun = [...firstRun.map(({id}) => id), ...(await markedIds())]
+  expect(everyRun).toEqual(expect.arrayContaining(backlogIds))
 })
 
 test('marks at 60 idle days, not at 59', async () => {
@@ -515,7 +600,46 @@ test('the auto-end claim refuses a meeting whose deadline was cleared', async ()
   expect(await getEndedAt(meetingId)).not.toBeNull()
 })
 
-test('one meeting that cannot be ended does not stop the others', async () => {
+test('a meeting that fails before it is claimed is skipped, and the others still end', async () => {
+  // nothing was written, so the meeting stays open and a later run can try again
+  const owner = await signUp()
+  const ownerlessMeetingId = await startRetro(owner)
+  await getKysely()
+    .updateTable('NewMeeting')
+    .set({facilitatorUserId: null})
+    .where('id', '=', ownerlessMeetingId)
+    .execute()
+  await getKysely()
+    .updateTable('TeamMember')
+    .set({isNotRemoved: false})
+    .where('teamId', '=', owner.teamId)
+    .execute()
+  await setIdleClock(ownerlessMeetingId, {lastActivityAt: daysAgo(400), autoEndsAt: daysAgo(1)})
+  const otherOwner = await signUp()
+  const meetingId = await startRetro(otherOwner)
+  await setIdleClock(meetingId, {lastActivityAt: daysAgo(400), autoEndsAt: daysAgo(1)})
+  const loggedFailures = jest.spyOn(Logger, 'error').mockImplementation(() => {})
+  try {
+    const ended = await endedIds()
+    expect(ended).not.toContain(ownerlessMeetingId)
+    expect(ended).toContain(meetingId)
+    expect(await getEndedAt(ownerlessMeetingId)).toBeNull()
+    expect(loggedFailures).toHaveBeenCalled()
+    // still open and still due, so the next run tries it again
+    expect(await endMarkedMeetings(resolveInfo)).not.toContainEqual(
+      expect.objectContaining({id: ownerlessMeetingId})
+    )
+    expect(await getEndedAt(ownerlessMeetingId)).toBeNull()
+  } finally {
+    loggedFailures.mockRestore()
+  }
+  // retried forever is the right production behaviour and the wrong thing to leave for later tests
+  await setIdleClock(ownerlessMeetingId, {autoEndsAt: null})
+}, 60000)
+
+test('a meeting that fails after it is claimed still gets a summary page and is reported', async () => {
+  // the row can never be selected again, so nothing else would ever finish it, and leaving it out
+  // of the result would mean nobody is ever told the meeting ended
   const owner = await signUp()
   const unreadableMeetingId = await seedBareMeeting(owner.teamId, {
     lastActivityAt: daysAgo(400),
@@ -531,12 +655,15 @@ test('one meeting that cannot be ended does not stop the others', async () => {
   const loggedFailures = jest.spyOn(Logger, 'error').mockImplementation(() => {})
   try {
     const ended = await endedIds()
-    expect(ended).not.toContain(unreadableMeetingId)
+    expect(ended).toContain(unreadableMeetingId)
     expect(ended).toContain(meetingId)
     expect(loggedFailures).toHaveBeenCalled()
   } finally {
     loggedFailures.mockRestore()
   }
+  const {endedAt, summaryPageId} = await getMeetingClock(unreadableMeetingId)
+  expect(endedAt).not.toBeNull()
+  expect(summaryPageId).not.toBeNull()
 }, 60000)
 
 test('a swept check-in leaves the team and its summary email alone', async () => {
@@ -552,6 +679,11 @@ test('a swept check-in leaves the team and its summary email alone', async () =>
     expect.anything(),
     expect.anything(),
     expect.anything()
+  )
+  expect(IntegrationNotifier.endMeeting).not.toHaveBeenCalledWith(
+    expect.anything(),
+    meetingId,
+    owner.teamId
   )
 }, 60000)
 
@@ -581,7 +713,29 @@ test('a check-in ended by hand still resets the team and mails the summary', asy
     expect.anything(),
     resolveInfo
   )
+  expect(IntegrationNotifier.endMeeting).toHaveBeenCalledWith(
+    expect.anything(),
+    meetingId,
+    owner.teamId
+  )
 }, 60000)
+
+test.each(['action', 'poker', 'retrospective', 'teamHealth', 'teamPrompt'] as const)(
+  'the sweep ends a %s, with no summary email and no notification to the team',
+  async (meetingType) => {
+    const owner = await signUp()
+    const meetingId = await startMeeting(owner, meetingType)
+    await setIdleClock(meetingId, {lastActivityAt: daysAgo(400), autoEndsAt: daysAgo(1)})
+    expect(await endedIds()).toContain(meetingId)
+    const {endedAt, summaryPageId, summarySentAt} = await getMeetingClock(meetingId)
+    expect(endedAt).not.toBeNull()
+    expect(summaryPageId).not.toBeNull()
+    expect(summarySentAt).toBeNull()
+    expect(sendSummaryEmail).not.toHaveBeenCalled()
+    expect(IntegrationNotifier.endMeeting).not.toHaveBeenCalled()
+  },
+  60000
+)
 
 test('processRecurrence marks and ends on the same schedule it already runs on', async () => {
   const meetingId = await seedBareMeeting(sweepOwner.teamId, {lastActivityAt: daysAgo(70)})

@@ -10,6 +10,8 @@ import {getNewDataLoader} from '../../../dataloader/getNewDataLoader'
 import getKysely from '../../../postgres/getKysely'
 import {selectNewMeetings} from '../../../postgres/select'
 import type {AnyMeeting} from '../../../postgres/types/Meeting'
+import logError from '../../../utils/logError'
+import type {InternalContext} from '../../graphql'
 import getDefaultTeamFacilitator from './getDefaultTeamFacilitator'
 import logMeetingEndFailure from './logMeetingEndFailure'
 import safeEndCheckIn from './safeEndCheckIn'
@@ -17,6 +19,7 @@ import safeEndRetrospective from './safeEndRetrospective'
 import safeEndSprintPoker from './safeEndSprintPoker'
 import safeEndTeamHealth from './safeEndTeamHealth'
 import safeEndTeamPrompt from './safeEndTeamPrompt'
+import {publishSummaryPage} from './summaryPage/publishSummaryPage'
 
 export interface MarkedMeeting {
   id: string
@@ -36,6 +39,13 @@ export interface EndedMeeting {
 
 const days = (count: number) => sql`${count}::int * interval '1 day'`
 
+// processRecurrence runs every 5 minutes and checkSequential makes a slow run block every later one,
+// so both phases take the same small bite and leave the remainder to the next run, which the
+// predicates still match. The mark is capped for a reason beyond its own cost: giving the backlog
+// its deadlines a batch at a time staggers them, so they never all come due in one run 30 days later
+export const SWEEP_BATCH_SIZE = 25
+const SWEEP_CONCURRENCY = 5
+
 /**
  * Promises an end date to every meeting nobody has touched for IDLE_DAYS_TO_MARK.
  *
@@ -46,21 +56,66 @@ const days = (count: number) => sql`${count}::int * interval '1 day'`
  * recomputed, so a change to the grace period cannot move a date somebody was already told.
  */
 export const markIdleMeetings = async (): Promise<MarkedMeeting[]> => {
+  const isIdleAndUnmarked = sql<boolean>`
+    "endedAt" IS NULL
+    AND "autoEndsAt" IS NULL
+    AND "lastActivityAt" < CURRENT_TIMESTAMP - ${days(IDLE_DAYS_TO_MARK)}
+    AND ("scheduledEndTime" IS NULL OR "scheduledEndTime" < CURRENT_TIMESTAMP)
+  `
   const markedMeetings = await getKysely()
     .updateTable('NewMeeting')
     .set({autoEndsAt: sql<Date>`CURRENT_TIMESTAMP + ${days(AUTO_END_GRACE_DAYS)}`})
-    .where('endedAt', 'is', null)
-    .where('autoEndsAt', 'is', null)
-    .where('lastActivityAt', '<', sql<Date>`CURRENT_TIMESTAMP - ${days(IDLE_DAYS_TO_MARK)}`)
-    .where(({eb, or}) =>
-      or([
-        eb('scheduledEndTime', 'is', null),
-        eb('scheduledEndTime', '<', sql<Date>`CURRENT_TIMESTAMP`)
-      ])
+    // the subquery only bounds the batch. Every predicate is repeated here, where the write happens,
+    // because that is what Postgres re-checks when a rescue commits while this statement is blocked
+    .where('id', 'in', ({selectFrom}) =>
+      selectFrom('NewMeeting').select('id').where(isIdleAndUnmarked).limit(SWEEP_BATCH_SIZE)
     )
+    .where(isIdleAndUnmarked)
     .returning(['id', 'teamId', 'meetingType', 'name', 'autoEndsAt'])
     .execute()
   return markedMeetings.map((meeting) => ({...meeting, autoEndsAt: meeting.autoEndsAt!}))
+}
+
+/**
+ * Rescues a meeting the end path abandoned after claiming it.
+ *
+ * `claimMeetingEnd` is the end path's first write, so a row still open means the claim was refused
+ * and there is nothing to finish. A row already ended means the end path threw afterwards, and that
+ * row will never match `endedAt IS NULL` again: no later run, and no human, would ever give it a
+ * summary page. So the page is created here and the meeting is still reported as ended, which is
+ * what lets the notification reach the team instead of the meeting vanishing silently.
+ */
+const finalizeClaimedMeeting = async (
+  meeting: AnyMeeting,
+  context: InternalContext,
+  info: GraphQLResolveInfo
+): Promise<EndedMeeting | null> => {
+  const {id: meetingId, teamId, meetingType, name, lastActivityAt} = meeting
+  const claimedMeeting = await getKysely()
+    .selectFrom('NewMeeting')
+    .select(['endedAt', 'summaryPageId'])
+    .where('id', '=', meetingId)
+    .executeTakeFirst()
+  if (!claimedMeeting?.endedAt) return null
+  const page =
+    claimedMeeting.summaryPageId === null
+      ? await publishSummaryPage(meetingId, context, info, {
+          lastActivityAt,
+          isSeriesEnd: false
+        }).catch((e) => {
+          logError(e instanceof Error ? e : new Error(`publishSummaryPage failed: ${e}`), {
+            tags: {meetingId, op: 'publishSummaryPage'}
+          })
+          return null
+        })
+      : null
+  return {
+    id: meetingId,
+    teamId,
+    meetingType,
+    name,
+    summaryPageId: claimedMeeting.summaryPageId ?? page?.id ?? null
+  }
 }
 
 const endMarkedMeeting = async (
@@ -87,27 +142,39 @@ const endMarkedMeeting = async (
       rol: 'impersonate'
     })
     const context = {authToken, dataLoader, ip: '127.0.0.1', socketId: mutatorId}
+    // isAutoEnd suppresses what belongs to a person ending a meeting rather than to a sweep: the
+    // team reset, the summary email and the chat & push notifications announcing the end
     const endArgs = {context, info, isSeriesEnd: false, isAutoEnd: true}
-    switch (meeting.meetingType) {
-      case 'action':
-        await safeEndCheckIn({...endArgs, meeting})
-        break
-      case 'poker':
-        await safeEndSprintPoker({...endArgs, meeting})
-        break
-      case 'retrospective':
-        await safeEndRetrospective({...endArgs, meeting})
-        break
-      case 'teamHealth':
-        await safeEndTeamHealth({...endArgs, meeting})
-        break
-      case 'teamPrompt':
-        await safeEndTeamPrompt({...endArgs, meeting})
-        break
+    try {
+      switch (meeting.meetingType) {
+        case 'action':
+          await safeEndCheckIn({...endArgs, meeting})
+          break
+        case 'poker':
+          await safeEndSprintPoker({...endArgs, meeting})
+          break
+        case 'retrospective':
+          await safeEndRetrospective({...endArgs, meeting})
+          break
+        case 'teamHealth':
+          await safeEndTeamHealth({...endArgs, meeting})
+          break
+        case 'teamPrompt':
+          await safeEndTeamPrompt({...endArgs, meeting})
+          break
+        default:
+          // a new meeting type with no end path would otherwise be reported as ended every run
+          throw new GraphQLError(`Unhandled meeting type: ${meetingType}`, {
+            extensions: {code: 'INTERNAL_SERVER_ERROR'}
+          })
+      }
+    } catch (e) {
+      // a meeting rescued between the select and the claim throws CONFLICT, which is logged at info
+      logMeetingEndFailure(e, {tags})
+      return await finalizeClaimedMeeting(meeting, context, info)
     }
     return {id: meetingId, teamId, meetingType, name, summaryPageId: meeting.summaryPageId}
   } catch (e) {
-    // a meeting rescued between the select and the claim throws CONFLICT, which is logged at info
     logMeetingEndFailure(e, {tags})
     return null
   } finally {
@@ -130,10 +197,18 @@ export const endMarkedMeetings = async (
     .where('endedAt', 'is', null)
     .where('autoEndsAt', 'is not', null)
     .where('autoEndsAt', '<', sql<Date>`CURRENT_TIMESTAMP`)
+    .orderBy('autoEndsAt')
+    .limit(SWEEP_BATCH_SIZE)
     .execute()
-  // one meeting that cannot be ended must not stop the rest of the sweep
-  const endedMeetings = await Promise.all(
-    dueMeetings.map((meeting) => endMarkedMeeting(meeting, info, mutatorId))
-  )
-  return endedMeetings.filter(isNotNull)
+  const endedMeetings: EndedMeeting[] = []
+  // one meeting that cannot be ended must not stop the rest of the sweep, and no run may fan out
+  // over the whole backlog at once
+  for (let index = 0; index < dueMeetings.length; index += SWEEP_CONCURRENCY) {
+    const batch = dueMeetings.slice(index, index + SWEEP_CONCURRENCY)
+    const batchResults = await Promise.all(
+      batch.map((meeting) => endMarkedMeeting(meeting, info, mutatorId))
+    )
+    endedMeetings.push(...batchResults.filter(isNotNull))
+  }
+  return endedMeetings
 }
