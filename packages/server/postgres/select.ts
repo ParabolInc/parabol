@@ -362,19 +362,7 @@ export const selectIcebreakerCards = () =>
     .$narrowType<{spectrum: IcebreakerSpectrum | null}>()
 
 export const selectIcebreakerResponses = () =>
-  getKysely()
-    .selectFrom('IcebreakerResponse')
-    .select([
-      'id',
-      'createdAt',
-      'updatedAt',
-      'meetingId',
-      'userId',
-      'roundId',
-      'text',
-      'spectrumPosition',
-      'gifUrl'
-    ])
+  getKysely().selectFrom('IcebreakerResponse').selectAll()
 
 export const selectTeamPromptResponses = () => {
   const query = getKysely()
