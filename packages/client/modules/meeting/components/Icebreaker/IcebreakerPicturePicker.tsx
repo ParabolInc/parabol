@@ -24,10 +24,9 @@ const IcebreakerPicturePicker = ({meetingId, savedGif, savedCaption, onSent}: Pr
   const [pickedGif, setPickedGif] = useState(savedGif)
   const [isJustPicked, setIsJustPicked] = useState(false)
   const pick = (gif: PickedGif) => {
-    const gifWithSearch = {...gif, search: query}
-    setPickedGif(gifWithSearch)
+    setPickedGif(gif)
     setIsJustPicked(true)
-    updateResponse({variables: {meetingId, response: {gif: gifWithSearch}}})
+    updateResponse({variables: {meetingId, response: {gif}}})
   }
   const remove = () => {
     setPickedGif(null)

@@ -14,7 +14,6 @@ graphql`
       url
       width
       height
-      search
     }
     updatedAt
   }

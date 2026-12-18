@@ -65,7 +65,6 @@ const answer = (userId: string, roundId: string, fields: Partial<IcebreakerRespo
     gifUrl: null,
     gifWidth: null,
     gifHeight: null,
-    gifSearch: null,
     createdAt: new Date(),
     updatedAt: new Date(),
     ...fields
@@ -155,6 +154,18 @@ describe('updateIcebreakerResponse', () => {
     expect(publish).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps a picture without the words used to find it', async () => {
+    const pickedPicture = {
+      id: 'gif1',
+      url: 'https://static.klipy.com/ii/cat',
+      width: 266,
+      height: 200
+    }
+    await update('priya', {gif: pickedPicture})
+    expect(mockSavedAnswers[0]?.values).toMatchObject({gifId: 'gif1', gifUrl: pickedPicture.url})
+    expect(mockSavedAnswers[0]?.values).not.toHaveProperty('gifSearch')
+  })
+
   it('clears a field from blank words', async () => {
     await update('priya', {text: '   '})
     expect(mockSavedAnswers[0]?.set).toMatchObject({text: null})
@@ -167,8 +178,7 @@ describe('updateIcebreakerResponse', () => {
       id: 'g',
       url: 'https://example.org/pixel.gif',
       width: 1,
-      height: 1,
-      search: 'x'
+      height: 1
     }
     await expect(update('priya', {gif: trackingPixel})).rejects.toThrow('searchGifs')
     await expect(update('priya', {})).rejects.toThrow('nothing to save')

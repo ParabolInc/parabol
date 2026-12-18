@@ -10,7 +10,6 @@ interface CheckInStageWithAnswer {
     readonly spectrumPosition?: number | null
     readonly gif?: {
       readonly url: string
-      readonly search: string
       readonly width?: number | null
       readonly height?: number | null
     } | null
@@ -33,7 +32,6 @@ const toIcebreakerTurns = (stages: readonly CheckInStageWithAnswer[]): Icebreake
     gif: response?.gif
       ? {
           url: response.gif.url,
-          search: response.gif.search,
           width: response.gif.width ?? null,
           height: response.gif.height ?? null
         }

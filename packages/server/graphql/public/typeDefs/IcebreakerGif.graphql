@@ -5,9 +5,4 @@ type IcebreakerGif {
   url: String!
   width: Int
   height: Int
-
-  """
-  What they searched for, or empty when they picked one of the popular GIFs shown before searching
-  """
-  search: String!
 }

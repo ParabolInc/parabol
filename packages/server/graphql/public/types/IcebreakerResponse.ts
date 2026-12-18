@@ -3,15 +3,8 @@ import type {IcebreakerResponseResolvers} from '../resolverTypes'
 
 const IcebreakerResponse: IcebreakerResponseResolvers = {
   id: ({id}) => CipherId.toClient(id, 'icebreakerResponse'),
-  gif: ({gifId, gifUrl, gifWidth, gifHeight, gifSearch}) => {
-    if (!gifId || !gifUrl) return null
-    return {
-      url: gifUrl,
-      width: gifWidth,
-      height: gifHeight,
-      search: gifSearch ?? ''
-    }
-  }
+  gif: ({gifId, gifUrl, gifWidth, gifHeight}) =>
+    gifId && gifUrl ? {url: gifUrl, width: gifWidth, height: gifHeight} : null
 }
 
 export default IcebreakerResponse

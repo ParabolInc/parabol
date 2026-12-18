@@ -9,7 +9,6 @@ import publish from '../../../utils/publish'
 import type {MutationResolvers} from '../resolverTypes'
 
 const MAX_TEXT_LENGTH = 500
-const MAX_GIF_SEARCH_LENGTH = 100
 
 const badUserInput = (message: string) =>
   new GraphQLError(message, {extensions: {code: 'BAD_USER_INPUT'}})
@@ -66,8 +65,7 @@ const updateIcebreakerResponse: MutationResolvers['updateIcebreakerResponse'] = 
           gifId: gif?.id ?? null,
           gifUrl: gif?.url ?? null,
           gifWidth: gif?.width ?? null,
-          gifHeight: gif?.height ?? null,
-          gifSearch: gif ? toWords(gif.search, MAX_GIF_SEARCH_LENGTH, 'gif.search') : null
+          gifHeight: gif?.height ?? null
         }
   const answer = {
     text: toWords(response.text, MAX_TEXT_LENGTH, 'text'),

@@ -369,8 +369,7 @@ export const selectIcebreakerResponses = () =>
       'gifId',
       'gifUrl',
       'gifWidth',
-      'gifHeight',
-      'gifSearch'
+      'gifHeight'
     ])
 
 export const selectTeamPromptResponses = () => {

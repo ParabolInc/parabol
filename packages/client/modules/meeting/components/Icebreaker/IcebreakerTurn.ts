@@ -12,7 +12,6 @@ export interface IcebreakerTurn {
 
 export interface IcebreakerTurnGif {
   url: string
-  search: string
   width: number | null
   height: number | null
 }
