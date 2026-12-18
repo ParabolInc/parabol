@@ -32,12 +32,14 @@ const safeEndTeamHealth = async ({
   meeting,
   context,
   info,
-  isSeriesEnd
+  isSeriesEnd,
+  isAutoEnd = false
 }: {
   meeting: TeamHealthMeeting
   context: InternalContext
   info: GraphQLResolveInfo
   isSeriesEnd: boolean
+  isAutoEnd?: boolean
 }) => {
   const pg = getKysely()
   const {socketId: mutatorId, dataLoader} = context
@@ -46,7 +48,7 @@ const safeEndTeamHealth = async ({
   const {id: meetingId, teamId} = meeting
 
   // RESOLUTION
-  await claimMeetingEnd(meetingId)
+  await claimMeetingEnd(meetingId, isAutoEnd)
   await saveRevealedTeamHealthMeeting(meeting, dataLoader)
   const [insights, phases, team, teamMembers] = await Promise.all([
     gatherInsights(meeting, dataLoader),
@@ -99,7 +101,7 @@ const safeEndTeamHealth = async ({
       })
       return null
     }),
-    pg.insertInto('TimelineEvent').values(events).execute(),
+    events.length ? pg.insertInto('TimelineEvent').values(events).execute() : undefined,
     categorySummariesQueued
   ])
   if (page) meeting.summaryPageId = page.id
@@ -118,7 +120,8 @@ const safeEndTeamHealth = async ({
   publish(SubscriptionChannel.TEAM, teamId, 'EndTeamHealthPayload', data, subOptions)
   syncRetrosWithTeamHealthCheck(meetingId).catch(logError)
   // do not await sending the email
-  if (page) sendSummaryEmail(meetingId, page.id, context, info).catch(Logger.log)
+  // nobody has touched this meeting for months, so a summary in everyone's inbox is noise
+  if (page && !isAutoEnd) sendSummaryEmail(meetingId, page.id, context, info).catch(Logger.log)
   return data
 }
 

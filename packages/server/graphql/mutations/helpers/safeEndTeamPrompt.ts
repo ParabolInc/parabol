@@ -34,12 +34,14 @@ const safeEndTeamPrompt = async ({
   meeting,
   context,
   info,
-  isSeriesEnd
+  isSeriesEnd,
+  isAutoEnd = false
 }: {
   meeting: TeamPromptMeeting
   context: InternalContext
   info: GraphQLResolveInfo
   isSeriesEnd: boolean
+  isAutoEnd?: boolean
 }) => {
   const pg = getKysely()
   const {socketId: mutatorId, dataLoader} = context
@@ -48,7 +50,7 @@ const safeEndTeamPrompt = async ({
   const {id: meetingId, teamId} = meeting
 
   // RESOLUTION
-  await claimMeetingEnd(meetingId)
+  await claimMeetingEnd(meetingId, isAutoEnd)
   const [insights, team, teamMembers] = await Promise.all([
     gatherInsights(meeting, dataLoader),
     dataLoader.get('teams').loadNonNull(teamId),
@@ -85,7 +87,7 @@ const safeEndTeamPrompt = async ({
       })
       return null
     }),
-    pg.insertInto('TimelineEvent').values(events).execute()
+    events.length ? pg.insertInto('TimelineEvent').values(events).execute() : undefined
   ])
   if (page) meeting.summaryPageId = page.id
   const data = {
@@ -107,7 +109,8 @@ const safeEndTeamPrompt = async ({
     })
   })
   // do not await sending the email
-  if (page) sendSummaryEmail(meetingId, page.id, context, info).catch(Logger.log)
+  // nobody has touched this meeting for months, so a summary in everyone's inbox is noise
+  if (page && !isAutoEnd) sendSummaryEmail(meetingId, page.id, context, info).catch(Logger.log)
   return data
 }
 

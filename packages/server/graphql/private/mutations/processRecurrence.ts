@@ -19,6 +19,7 @@ import safeEndRetrospective from '../../mutations/helpers/safeEndRetrospective'
 import safeEndTeamHealth from '../../mutations/helpers/safeEndTeamHealth'
 import safeEndTeamPrompt from '../../mutations/helpers/safeEndTeamPrompt'
 import startRecurringMeeting from '../../mutations/helpers/startRecurringMeeting'
+import {endMarkedMeetings, markIdleMeetings} from '../../mutations/helpers/sweepIdleMeetings'
 import {
   selectGroupSeriesIds,
   stopMeetingSeries
@@ -85,6 +86,15 @@ const processRecurrence: MutationResolvers['processRecurrence'] = checkSequentia
 
     const remindersSent = await traceAsync('processRecurrence.remindTeamHealthResponders', () =>
       remindTeamHealthResponders(mutatorId)
+    )
+
+    // marking first is safe by construction: a deadline set a grace period out cannot have passed,
+    // so nothing marked in this run can also end in it
+    const markedMeetings = await traceAsync('processRecurrence.markIdleMeetings', () =>
+      markIdleMeetings()
+    )
+    const endedIdleMeetings = await traceAsync('processRecurrence.endMarkedMeetings', () =>
+      endMarkedMeetings(info, mutatorId)
     )
 
     let meetingsStarted = 0
@@ -207,7 +217,13 @@ const processRecurrence: MutationResolvers['processRecurrence'] = checkSequentia
       )
     )
 
-    const data = {meetingsStarted, meetingsEnded, remindersSent}
+    const data = {
+      meetingsStarted,
+      meetingsEnded,
+      remindersSent,
+      idleMeetingsMarked: markedMeetings.length,
+      idleMeetingsEnded: endedIdleMeetings.length
+    }
     return data
   }
 )

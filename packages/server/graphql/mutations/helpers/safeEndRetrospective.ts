@@ -55,12 +55,14 @@ const safeEndRetrospective = async ({
   meeting,
   context,
   info,
-  isSeriesEnd
+  isSeriesEnd,
+  isAutoEnd = false
 }: {
   meeting: RetrospectiveMeeting
   context: InternalContext
   info: GraphQLResolveInfo
   isSeriesEnd: boolean
+  isAutoEnd?: boolean
 }) => {
   const {socketId: mutatorId, dataLoader} = context
   const {id: meetingId, phases, facilitatorStageId, teamId} = meeting
@@ -68,7 +70,7 @@ const safeEndRetrospective = async ({
   const subOptions = {mutatorId, operationId}
 
   // RESOLUTION
-  await claimMeetingEnd(meetingId)
+  await claimMeetingEnd(meetingId, isAutoEnd)
   // a retro that reached Team Health keeps the check it showed, completed or not
   const teamHealthStage = getRetroTeamHealthPhase(phases)?.stages[0]
   if (teamHealthStage?.startAt && !teamHealthStage.isComplete) {
@@ -108,9 +110,12 @@ const safeEndRetrospective = async ({
     .where('id', '=', meetingId)
     .executeTakeFirst()
   dataLoader.clearAll('newMeetings')
-  const doneTasksArchived = archivesDoneTasks
-    ? archiveDoneTasksForMeeting(teamId, meetingId)
-    : Promise.resolve<string[]>([])
+  // archiveDoneTasksForMeeting reaches every done task the team owns, not just this meeting's, so a
+  // team that is busy elsewhere keeps its work when one dormant retro is swept away
+  const doneTasksArchived =
+    archivesDoneTasks && !isAutoEnd
+      ? archiveDoneTasksForMeeting(teamId, meetingId)
+      : Promise.resolve<string[]>([])
   const events = teamMembers.map(
     (teamMember) =>
       new TimelineEventRetroComplete({
@@ -122,8 +127,10 @@ const safeEndRetrospective = async ({
   )
   const removeTryRetroSuggestedAction = async () => {
     if (!team.isOnboardTeam) return
-    const teamLead = teamMembers.find((teamMember) => teamMember.isLead)!
-    const teamLeadUserId = teamLead.userId
+    // an onboarding team that never finished onboarding can have no lead, and throwing here would
+    // leave the meeting ended with no summary page
+    const teamLeadUserId = teamMembers.find((teamMember) => teamMember.isLead)?.userId
+    if (!teamLeadUserId) return
 
     const removedSuggestedActionId = await removeSuggestedAction(teamLeadUserId, 'tryRetroMeeting')
     if (removedSuggestedActionId) {
@@ -149,7 +156,7 @@ const safeEndRetrospective = async ({
       return null
     }),
     doneTasksArchived,
-    getKysely().insertInto('TimelineEvent').values(events).execute(),
+    events.length ? getKysely().insertInto('TimelineEvent').values(events).execute() : undefined,
     removeTryRetroSuggestedAction()
   ])
   if (page) meeting.summaryPageId = page.id
@@ -166,7 +173,8 @@ const safeEndRetrospective = async ({
   summarizeRetroMeeting(meeting, context).catch(Logger.log)
   updateTeamGroupingBriefing(teamId).catch(Logger.log)
   // do not await sending the email
-  if (page) sendSummaryEmail(meetingId, page.id, context, info).catch(Logger.log)
+  // nobody has touched this meeting for months, so a summary in everyone's inbox is noise
+  if (page && !isAutoEnd) sendSummaryEmail(meetingId, page.id, context, info).catch(Logger.log)
   meetingsEnded.inc({meeting_type: meeting.meetingType})
 
   return data

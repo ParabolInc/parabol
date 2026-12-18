@@ -33,6 +33,7 @@ import updateQualAIMeetingsCount from './updateQualAIMeetingsCount'
 
 type SortOrderTask = Pick<Task, 'id' | 'sortOrder'>
 const updateTaskSortOrders = async (userIds: string[], tasks: SortOrderTask[]) => {
+  if (userIds.length === 0 || tasks.length === 0) return tasks
   const pg = getKysely()
   const taskMaxRes = await pg
     .selectFrom('Task')
@@ -135,12 +136,14 @@ const safeEndCheckIn = async ({
   meeting,
   context,
   info,
-  isSeriesEnd
+  isSeriesEnd,
+  isAutoEnd = false
 }: {
   meeting: CheckInMeeting
   context: InternalContext
   info: GraphQLResolveInfo
   isSeriesEnd: boolean
+  isAutoEnd?: boolean
 }) => {
   const {socketId: mutatorId, dataLoader} = context
   const pg = getKysely()
@@ -149,14 +152,21 @@ const safeEndCheckIn = async ({
   const now = new Date()
   const {id: meetingId, facilitatorStageId, phases, teamId} = meeting
 
-  await claimMeetingEnd(meetingId)
+  await claimMeetingEnd(meetingId, isAutoEnd)
   const currentStageRes = findStageById(phases, facilitatorStageId)
   if (currentStageRes) {
     const {stage} = currentStageRes
     stage.isComplete = true
     stage.endAt = now
   }
-  const endMeetingEffects = getEndMeetingEffects(meeting)
+  // the team reset reaches every done task and agenda item the team owns, not just this meeting's,
+  // so a team that is busy elsewhere keeps its work when one dormant check-in is swept away
+  const {isKill, archivesDoneTasks, clearsAgenda} = getEndMeetingEffects(meeting)
+  const endMeetingEffects = {
+    isKill,
+    archivesDoneTasks: archivesDoneTasks && !isAutoEnd,
+    clearsAgenda: clearsAgenda && !isAutoEnd
+  }
   const [insights, team, teamMembers, removedTaskIds] = await Promise.all([
     gatherInsights(meeting, dataLoader),
     dataLoader.get('teams').loadNonNull(teamId),
@@ -194,8 +204,10 @@ const safeEndCheckIn = async ({
   )
   const removeTryCheckInSuggestedAction = async () => {
     if (!team.isOnboardTeam) return
-    const teamLeader = teamMembers.find(({isLead}) => isLead)!
-    const {userId: teamLeadUserId} = teamLeader
+    // an onboarding team that never finished onboarding can have no lead, and throwing here would
+    // leave the meeting ended with no summary page
+    const teamLeadUserId = teamMembers.find(({isLead}) => isLead)?.userId
+    if (!teamLeadUserId) return
 
     const removedSuggestedActionId = await removeSuggestedAction(teamLeadUserId, 'tryActionMeeting')
     if (removedSuggestedActionId) {
@@ -221,7 +233,7 @@ const safeEndCheckIn = async ({
       return null
     }),
     teamReset,
-    pg.insertInto('TimelineEvent').values(events).execute(),
+    events.length ? pg.insertInto('TimelineEvent').values(events).execute() : undefined,
     removeTryCheckInSuggestedAction()
   ])
   if (page) meeting.summaryPageId = page.id
@@ -239,7 +251,8 @@ const safeEndCheckIn = async ({
     removedTaskIds
   }
   publish(SubscriptionChannel.TEAM, teamId, 'EndCheckInPayload', data, subOptions)
-  if (page) sendSummaryEmail(meetingId, page.id, context, info).catch(Logger.log)
+  // nobody has touched this meeting for months, so a summary in everyone's inbox is noise
+  if (page && !isAutoEnd) sendSummaryEmail(meetingId, page.id, context, info).catch(Logger.log)
   IntegrationNotifier.endMeeting(dataLoader, meetingId, teamId).catch(Logger.log)
   meetingsEnded.inc({meeting_type: meeting.meetingType})
   return data

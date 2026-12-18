@@ -2,15 +2,23 @@ import {GraphQLError} from 'graphql'
 import {sql} from 'kysely'
 import getKysely from '../../../postgres/getKysely'
 
-const claimMeetingEnd = async (meetingId: string) => {
+// A sweep claims against the promised end date too, so a meeting rescued between the sweep's select
+// and this claim is left open. Ending it cannot be undone, so the claim itself has to be the guard
+const claimMeetingEnd = async (meetingId: string, requireAutoEndDue = false) => {
   const {numUpdatedRows} = await getKysely()
     .updateTable('NewMeeting')
     .set({endedAt: sql`CURRENT_TIMESTAMP`})
     .where('id', '=', meetingId)
     .where('endedAt', 'is', null)
+    .$if(requireAutoEndDue, (qb) =>
+      qb.where('autoEndsAt', 'is not', null).where('autoEndsAt', '<', sql<Date>`CURRENT_TIMESTAMP`)
+    )
     .executeTakeFirst()
   if (numUpdatedRows === 0n) {
-    throw new GraphQLError('Meeting already ended', {extensions: {code: 'CONFLICT'}})
+    const message = requireAutoEndDue
+      ? 'Meeting is no longer due to auto end'
+      : 'Meeting already ended'
+    throw new GraphQLError(message, {extensions: {code: 'CONFLICT'}})
   }
 }
 

@@ -1,5 +1,15 @@
 type ProcessRecurrencePayload {
   """
+  Number of idle meetings that were given an end date because of this mutation.
+  """
+  idleMeetingsMarked: Int!
+
+  """
+  Number of idle meetings whose end date had passed, so this mutation ended them.
+  """
+  idleMeetingsEnded: Int!
+
+  """
   Number of meetings that were ended because of this mutation.
   """
   meetingsEnded: Int!

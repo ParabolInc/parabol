@@ -26,12 +26,14 @@ const safeEndSprintPoker = async ({
   meeting,
   context,
   info,
-  isSeriesEnd
+  isSeriesEnd,
+  isAutoEnd = false
 }: {
   meeting: PokerMeeting
   context: InternalContext
   info: GraphQLResolveInfo
   isSeriesEnd: boolean
+  isAutoEnd?: boolean
 }) => {
   const {socketId: mutatorId, dataLoader} = context
   const operationId = dataLoader.share()
@@ -39,13 +41,19 @@ const safeEndSprintPoker = async ({
   const now = new Date()
   const {id: meetingId, facilitatorStageId, phases, teamId} = meeting
 
-  await claimMeetingEnd(meetingId)
+  await claimMeetingEnd(meetingId, isAutoEnd)
   const estimatePhase = getPhase(phases, 'ESTIMATE')
   const {stages: estimateStages} = estimatePhase
   if (estimateStages.length > 0) {
     const redisKeys = estimateStages.map((stage) => `pokerHover:${stage.id}`)
-    const redis = getRedis()
-    redis.del(...redisKeys)
+    // an unhandled rejection in a cron context can take the whole process down
+    await getRedis()
+      .del(...redisKeys)
+      .catch((e) =>
+        logError(e instanceof Error ? e : new Error(`pokerHover cleanup failed: ${e}`), {
+          tags: {meetingId, op: 'pokerHoverCleanup'}
+        })
+      )
   }
   const currentStageRes = findStageById(phases, facilitatorStageId)
   if (currentStageRes) {
@@ -96,7 +104,7 @@ const safeEndSprintPoker = async ({
       })
       return null
     }),
-    pg.insertInto('TimelineEvent').values(events).execute()
+    events.length ? pg.insertInto('TimelineEvent').values(events).execute() : undefined
   ])
   if (page) meeting.summaryPageId = page.id
   // it loads the meeting into the shared cache, so it waits until the summary page is saved
@@ -107,7 +115,8 @@ const safeEndSprintPoker = async ({
   )
   const data = {meetingId, teamId, isKill, removedTaskIds}
   publish(SubscriptionChannel.TEAM, teamId, 'EndSprintPokerPayload', data, subOptions)
-  if (page) sendSummaryEmail(meetingId, page.id, context, info).catch(Logger.log)
+  // nobody has touched this meeting for months, so a summary in everyone's inbox is noise
+  if (page && !isAutoEnd) sendSummaryEmail(meetingId, page.id, context, info).catch(Logger.log)
   IntegrationNotifier.endMeeting(dataLoader, meetingId, teamId).catch(Logger.log)
   meetingsEnded.inc({meeting_type: meeting.meetingType})
   return data
