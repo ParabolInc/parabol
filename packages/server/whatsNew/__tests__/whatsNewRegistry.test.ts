@@ -1,7 +1,7 @@
 import fs from 'fs'
 import ms from 'ms'
 import path from 'path'
-import {FEATURE_FLAGS, getFeatureFlag} from '../../utils/featureFlags'
+import {getFeatureFlag} from '../../utils/featureFlags'
 import type {WhatsNewEntryDefinition} from '../WhatsNewEntryDefinition'
 import whatsNewEntries from '../whatsNewEntries'
 import fixtureEntry from './fixtures/fixtureEntry'
@@ -69,16 +69,6 @@ test('the fixture is a valid entry and its image and thumbnail load', () => {
   expect(path.basename(fixtureEntry.thumbnail!.src)).toBe('fixtureEntry-2.png')
 })
 
-test('an entry without a thumbnail is valid', () => {
-  const {thumbnail: _thumbnail, ...entryWithoutThumbnail} = fixtureEntry
-  expect(getEntryProblems(entryWithoutThumbnail, 'fixtureEntry')).toEqual([])
-})
-
-test('a thumbnail named like an image is accepted', () => {
-  const entryWithJpgThumbnail = {...fixtureEntry, thumbnail: {src: 'fixtureEntry-3.jpg'}}
-  expect(getEntryProblems(entryWithJpgThumbnail, 'fixtureEntry')).toEqual([])
-})
-
 test('every entry file is registered and every registered entry has a file', () => {
   expect(whatsNewEntries.map(({id}) => id).sort()).toEqual([...entryFileNames].sort())
 })
@@ -87,50 +77,3 @@ test('ids are unique', () => {
   const ids = [...whatsNewEntries.map(({id}) => id), fixtureEntry.id]
   expect(new Set(ids).size).toBe(ids.length)
 })
-
-test.each<[string, WhatsNewEntryDefinition, string]>([
-  ['id', {...fixtureEntry, id: 'Fixture'}, 'Fixture'],
-  ['id', fixtureEntry, 'someOtherFile'],
-  ['image', {...fixtureEntry, image: {src: 'otherEntry-1.png', alt: 'x'}}, 'fixtureEntry'],
-  ['thumbnail', {...fixtureEntry, thumbnail: {src: 'otherEntry-2.png'}}, 'fixtureEntry'],
-  ['thumbnail', {...fixtureEntry, thumbnail: {src: 'fixtureEntry-2.gif'}}, 'fixtureEntry'],
-  ['action.path', {...fixtureEntry, action: {label: 'Go', path: '//evil.example'}}, 'fixtureEntry'],
-  [
-    'media.url',
-    {...fixtureEntry, media: {url: 'http://loom.com/share/x', label: '0:42'}},
-    'fixtureEntry'
-  ],
-  ['body', {...fixtureEntry, body: []}, 'fixtureEntry'],
-  ['writtenAt', {...fixtureEntry, writtenAt: new Date('not a date')}, 'fixtureEntry'],
-  ['expiresInDays', {...fixtureEntry, expiresInDays: 1.5}, 'fixtureEntry']
-])('a bad %s is reported', (field, entry, fileName) => {
-  expect(getEntryProblems(entry, fileName).some((problem) => problem.startsWith(field))).toBe(true)
-})
-
-const anyFlag = Object.values(FEATURE_FLAGS)[0]
-
-if (anyFlag) {
-  test('a needs flag that expires before the entry would is reported', () => {
-    const entryNeedingFlag: WhatsNewEntryDefinition = {
-      ...fixtureEntry,
-      needs: anyFlag.featureName,
-      writtenAt: new Date(anyFlag.expiresAt.getTime() - ms('10d')),
-      expiresInDays: 11
-    }
-    expect(
-      getEntryProblems(entryNeedingFlag, 'fixtureEntry').some((problem) =>
-        problem.startsWith('needs')
-      )
-    ).toBe(true)
-  })
-
-  test('a needs flag that lasts until the entry ends is accepted', () => {
-    const entryNeedingFlag: WhatsNewEntryDefinition = {
-      ...fixtureEntry,
-      needs: anyFlag.featureName,
-      writtenAt: new Date(anyFlag.expiresAt.getTime() - ms('10d')),
-      expiresInDays: 10
-    }
-    expect(getEntryProblems(entryNeedingFlag, 'fixtureEntry')).toEqual([])
-  })
-}

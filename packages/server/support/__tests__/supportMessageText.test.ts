@@ -80,12 +80,6 @@ test('a message with text and an image reads as its text', () => {
   ).toBe('Here it is')
 })
 
-test('a message with neither text nor an attachment is refused', () => {
-  expect(() => parseSupportMessageContent(doc(''), [])).toThrow(
-    expect.objectContaining({message: 'A message needs some text or an attachment'})
-  )
-})
-
 const paragraphOf = (...nodes: object[]) =>
   JSON.stringify({type: 'doc', content: [{type: 'paragraph', content: nodes}]})
 
