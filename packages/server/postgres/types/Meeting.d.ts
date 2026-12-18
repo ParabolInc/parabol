@@ -20,6 +20,8 @@ type BaseNewMeeting = Pick<
   | 'isLegacy'
   | 'createdAt'
   | 'updatedAt'
+  | 'lastActivityAt'
+  | 'autoEndsAt'
   | 'createdBy'
   | 'endedAt'
   | 'facilitatorStageId'

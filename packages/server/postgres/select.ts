@@ -448,6 +448,8 @@ export const selectNewMeetings = () => {
       'isLegacy',
       'createdAt',
       'updatedAt',
+      'lastActivityAt',
+      'autoEndsAt',
       'createdBy',
       'endedAt',
       'facilitatorStageId',
