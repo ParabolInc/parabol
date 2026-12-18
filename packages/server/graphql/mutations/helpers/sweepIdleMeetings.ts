@@ -85,13 +85,21 @@ export const markIdleMeetings = async (): Promise<MarkedMeeting[]> => {
 }
 
 /**
+ * The claim is the end path's only refusal, and it is also its first write, so its CONFLICT means
+ * nothing was written. The row cannot say that: the claim reports both of its reasons as CONFLICT,
+ * and one of them is a person having ended the meeting first, which leaves the same ended row a
+ * throw after the claim would. Only the error tells them apart.
+ */
+const isClaimRefusal = (error: unknown) =>
+  error instanceof GraphQLError && error.extensions.code === 'CONFLICT'
+
+/**
  * Rescues a meeting the end path abandoned after claiming it.
  *
- * `claimMeetingEnd` is the end path's first write, so a row still open means the claim was refused
- * and there is nothing to finish. A row already ended means the end path threw afterwards, and that
- * row will never match `endedAt IS NULL` again: no later run, and no human, would ever give it a
- * summary page. So the page is created here and the meeting is still reported as ended, which is
- * what lets the notification reach the team instead of the meeting vanishing silently.
+ * Called only for a throw that is not the claim's, so the claim did happen. A row ended with no
+ * summary page will never match `endedAt IS NULL` again: no later run, and no human, would ever give
+ * it one. So the page is created here and the meeting is still reported as ended, which is what lets
+ * the notification reach the team instead of the meeting vanishing silently.
  */
 const finalizeClaimedMeeting = async (
   meeting: AnyMeeting,
@@ -185,8 +193,9 @@ const endMarkedMeeting = async (
           })
       }
     } catch (e) {
-      // a meeting rescued between the select and the claim throws CONFLICT, which is logged at info
+      // a refused claim is logged at info, and leaves the meeting to whoever rescued or ended it
       logMeetingEndFailure(e, {tags})
+      if (isClaimRefusal(e)) return null
       return await finalizeClaimedMeeting(meeting, context, info)
     }
     return {id: meetingId, teamId, meetingType, name, summaryPageId: meeting.summaryPageId}

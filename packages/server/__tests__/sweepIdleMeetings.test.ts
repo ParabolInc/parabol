@@ -48,6 +48,8 @@ import generateUID from '../generateUID'
 import claimMeetingEnd from '../graphql/mutations/helpers/claimMeetingEnd'
 import {IntegrationNotifier} from '../graphql/mutations/helpers/notifications/IntegrationNotifier'
 import safeEndCheckIn from '../graphql/mutations/helpers/safeEndCheckIn'
+import safeEndRetrospective from '../graphql/mutations/helpers/safeEndRetrospective'
+import safeEndTeamPrompt from '../graphql/mutations/helpers/safeEndTeamPrompt'
 import {
   endMarkedMeetings,
   markIdleMeetings,
@@ -479,6 +481,39 @@ test('a rescued meeting gets a fresh grace period when it is marked again', asyn
   expect(Number(days)).toBe(30)
 })
 
+const notifiedMeetingIds = () =>
+  (IntegrationNotifier.endMeeting as jest.Mock).mock.calls.map(([, meetingId]) => meetingId)
+
+const waitForNotifier = async (meetingId: string) => {
+  for (let attempt = 0; attempt < 250; attempt++) {
+    if (notifiedMeetingIds().includes(meetingId)) return true
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+  return false
+}
+
+const endByHand = async (meetingId: string) => {
+  const meeting = await selectNewMeetings().where('id', '=', meetingId).executeTakeFirstOrThrow()
+  const dataLoader = getNewDataLoader('sweepIdleMeetings.test')
+  try {
+    const authToken = new AuthToken({
+      sub: meeting.facilitatorUserId!,
+      tms: [meeting.teamId],
+      rol: 'impersonate'
+    })
+    const endArgs = {
+      context: {authToken, dataLoader, ip: '127.0.0.1'},
+      info: resolveInfo,
+      isSeriesEnd: false
+    }
+    if (meeting.meetingType === 'retrospective') await safeEndRetrospective({...endArgs, meeting})
+    else if (meeting.meetingType === 'teamPrompt') await safeEndTeamPrompt({...endArgs, meeting})
+    else throw new Error(`endByHand does not cover a ${meeting.meetingType}`)
+  } finally {
+    dataLoader.dispose()
+  }
+}
+
 const setTeamMembership = async (teamId: string, isNotRemoved: boolean) =>
   getKysely().updateTable('TeamMember').set({isNotRemoved}).where('teamId', '=', teamId).execute()
 
@@ -659,6 +694,45 @@ test('a meeting rescued while the end claim waits on its row is not ended', asyn
   }
 }, 60000)
 
+test('a meeting ended by hand while the end claim waits on its row is left to that end', async () => {
+  // the claim reports both of its refusals as CONFLICT, so the row cannot say which happened: an
+  // ended row looks the same whether a person ended it or the end path threw after claiming. Report
+  // this one as auto ended and the team is told a meeting they ended on purpose was swept away, on
+  // top of a second summary page racing the one their own end is publishing
+  const owner = await signUp()
+  const meetingId = await startRetro(owner)
+  await setIdleClock(meetingId, {lastActivityAt: daysAgo(400), autoEndsAt: daysAgo(1)})
+  const pg = getKysely()
+  const quietSkips = jest.spyOn(Logger, 'info').mockImplementation(() => {})
+  let sweep = Promise.resolve<string[]>([])
+  try {
+    await pg.transaction().execute(async (trx) => {
+      await trx
+        .selectFrom('NewMeeting')
+        .select('id')
+        .where('id', '=', meetingId)
+        .forUpdate()
+        .execute()
+      sweep = endedIds()
+      await waitForBlockedWrite('set "endedAt"')
+      await trx
+        .updateTable('NewMeeting')
+        .set({endedAt: sql<Date>`CURRENT_TIMESTAMP`})
+        .where('id', '=', meetingId)
+        .execute()
+    })
+    expect(await sweep).not.toContain(meetingId)
+    expect(quietSkips).toHaveBeenCalledWith(
+      expect.objectContaining({message: 'Meeting is no longer due to auto end'}),
+      {tags: {meetingId, meetingType: 'retrospective'}}
+    )
+  } finally {
+    quietSkips.mockRestore()
+  }
+  // the page belongs to the end that claimed the meeting, which is still publishing it
+  expect((await getMeetingClock(meetingId)).summaryPageId).toBeNull()
+}, 60000)
+
 test('the auto-end claim refuses a meeting whose deadline was cleared', async () => {
   const meetingId = await seedBareMeeting(sweepOwner.teamId, {lastActivityAt: daysAgo(400)})
   await expect(claimMeetingEnd(meetingId, true)).rejects.toThrow(
@@ -786,7 +860,27 @@ test.each(['action', 'poker', 'retrospective', 'teamHealth', 'teamPrompt'] as co
     expect(summaryPageId).not.toBeNull()
     expect(summarySentAt).toBeNull()
     expect(sendSummaryEmail).not.toHaveBeenCalled()
-    expect(IntegrationNotifier.endMeeting).not.toHaveBeenCalled()
+    // scoped to this meeting: another type's detached tail can land during this case
+    expect(notifiedMeetingIds()).not.toContain(meetingId)
+  },
+  60000
+)
+
+test.each(['retrospective', 'teamPrompt'] as const)(
+  'a swept %s tells the team nothing, while an end by hand still does',
+  async (meetingType) => {
+    const sweptOwner = await signUp()
+    const sweptMeetingId = await startMeeting(sweptOwner, meetingType)
+    await setIdleClock(sweptMeetingId, {lastActivityAt: daysAgo(400), autoEndsAt: daysAgo(1)})
+    expect(await endedIds()).toContain(sweptMeetingId)
+    // in these two types the notification is detached behind the summary, so an assertion made now
+    // would pass before an ungated call could arrive. The meeting ended by hand is the control: it
+    // starts later and still arrives, which is what makes the swept meeting's silence evidence
+    const handOwner = await signUp()
+    const handMeetingId = await startMeeting(handOwner, meetingType)
+    await endByHand(handMeetingId)
+    expect(await waitForNotifier(handMeetingId)).toBe(true)
+    expect(notifiedMeetingIds()).not.toContain(sweptMeetingId)
   },
   60000
 )
