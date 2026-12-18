@@ -10,6 +10,7 @@ import {getUserId} from '../../../utils/authorization'
 import {parseEditorDoc} from '../../../utils/convertToTipTap'
 import publish from '../../../utils/publish'
 import {IntegrationNotifier} from '../../mutations/helpers/notifications/IntegrationNotifier'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 import createTeamPromptMentionNotifications from './helpers/publishTeamPromptMentions'
 
@@ -60,6 +61,7 @@ const upsertTeamPromptResponse: MutationResolvers['upsertTeamPromptResponse'] = 
     )
     .returning('id')
     .executeTakeFirstOrThrow()
+  await touchMeetingActivity(meetingId)
 
   dataLoader.clearAll('teamPromptResponses')
   const newResponse = await dataLoader.get('teamPromptResponses').loadNonNull(responseId)

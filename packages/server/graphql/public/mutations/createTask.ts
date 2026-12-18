@@ -21,6 +21,7 @@ import publish from '../../../utils/publish'
 import type {DataLoaderWorker} from '../../graphql'
 import createIntegrationIssue from '../../mutations/helpers/createIntegrationIssue'
 import getUsersToIgnore from '../../mutations/helpers/getUsersToIgnore'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {ResourceGrants} from '../ResourceGrants'
 import type {MutationResolvers} from '../resolverTypes'
 import getNextThreadSortOrder from './helpers/getNextThreadSortOrder'
@@ -233,6 +234,7 @@ const createTask: MutationResolvers['createTask'] = async (
   const {id: taskId} = task
   const teamMembers = await dataLoader.get('teamMembersByTeamId').load(teamId)
   await pg.insertInto('Task').values(task).execute()
+  if (meetingId) await touchMeetingActivity(meetingId)
 
   const notificationIds = await handleAddTaskNotifications(
     teamMembers,

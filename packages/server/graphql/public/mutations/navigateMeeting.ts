@@ -8,6 +8,7 @@ import {Logger} from '../../../utils/Logger'
 import publish from '../../../utils/publish'
 import handleCompletedStage from '../../mutations/helpers/handleCompletedStage'
 import removeScheduledJobs from '../../mutations/helpers/removeScheduledJobs'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 
 const navigateMeeting: MutationResolvers['navigateMeeting'] = async (
@@ -85,6 +86,7 @@ const navigateMeeting: MutationResolvers['navigateMeeting'] = async (
     })
     .where('id', '=', meetingId)
     .execute()
+  await touchMeetingActivity(meetingId)
   dataLoader.clearAll('newMeetings')
 
   const data = {

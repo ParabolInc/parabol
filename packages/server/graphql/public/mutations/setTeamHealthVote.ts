@@ -6,6 +6,7 @@ import type {NewMeetingPhase} from '../../../postgres/types/NewMeetingPhase.d'
 import {getUserId} from '../../../utils/authorization'
 import getPhase from '../../../utils/getPhase'
 import publish from '../../../utils/publish'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 
 const upsertVote = async (meetingId: string, newVote: TeamHealthVote) => {
@@ -70,6 +71,7 @@ const setTeamHealthVote: MutationResolvers['setTeamHealthVote'] = async (
     throw new GraphQLError('Invalid label provided', {extensions: {code: 'BAD_USER_INPUT'}})
   }
   await upsertVote(meetingId, {userId: viewerId, vote})
+  await touchMeetingActivity(meetingId)
   // update dataloader
   const existingVote = stage.votes.find((vote) => vote.userId === viewerId)
   if (existingVote) {
