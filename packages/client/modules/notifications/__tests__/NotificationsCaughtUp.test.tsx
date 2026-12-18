@@ -5,7 +5,6 @@ import {createRoot, type Root} from 'react-dom/client'
 import type {useIsActivitiesEnabled_viewer$key} from '../../../__generated__/useIsActivitiesEnabled_viewer.graphql'
 import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
-import sleep from '../../../utils/sleep'
 import NotificationsCaughtUp from '../NotificationsCaughtUp'
 
 jest.mock('../../../hooks/useIsActivitiesEnabled', () => ({
@@ -48,7 +47,6 @@ const renderCaughtUp = async () => {
   })
   await act(async () => {
     root.render(<RouterProvider router={router} />)
-    await sleep(10)
   })
 }
 

@@ -78,7 +78,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => {
     root.unmount()
-    await sleep(30)
+    await sleep(0)
   })
   destroyTestRouters()
   document.body.replaceChildren()
@@ -95,7 +95,6 @@ const renderPanel = async (initialEntry = '/inbox') => {
         <RouterProvider router={router} />
       </RadixTooltip.Provider>
     )
-    await sleep(10)
   })
   return {router}
 }
@@ -103,7 +102,6 @@ const renderPanel = async (initialEntry = '/inbox') => {
 const settle = async (change: () => void) => {
   await act(async () => {
     change()
-    await sleep(60)
   })
 }
 
@@ -121,6 +119,13 @@ const getMenuItems = () =>
   Array.from(document.querySelectorAll<HTMLElement>('[role=menuitemradio]'))
 const getMenuItem = (name: string) => getMenuItems().find(({textContent}) => textContent === name)!
 const getMenuSearch = () => document.querySelector<HTMLInputElement>('input[name=search]')
+
+const waitForFocusBackOnTrigger = async () => {
+  await act(async () => {
+    const deadline = Date.now() + 1000
+    while (document.activeElement !== getPickerTrigger() && Date.now() < deadline) await sleep(5)
+  })
+}
 
 test('pressing Team picks the kind and opens the team picker', async () => {
   const {router} = await renderPanel()
@@ -177,6 +182,7 @@ test('picking a team writes its id', async () => {
   const {router} = await renderPanel()
   await settle(() => getPill('Team').click())
   await settle(() => getMenuItem('C Team').click())
+  await waitForFocusBackOnTrigger()
   expect(inboxWrites).toEqual([
     {scope: {kind: 'team', id: null}},
     {scope: {kind: 'team', id: 't3'}}
@@ -237,7 +243,6 @@ test('pressing the pressed pill keeps the pick and opens the picker again', asyn
 const dispatchOnTrigger = async (event: Event) => {
   await act(async () => {
     getPickerTrigger()!.dispatchEvent(event)
-    await sleep(60)
   })
 }
 
@@ -276,7 +281,6 @@ test('typing a team’s name and Enter filters to it', async () => {
   expect(document.activeElement).toBe(getMenuSearch())
   await act(async () => {
     typeIntoInput(getMenuSearch()!, 'N8 Team 3')
-    await sleep(10)
   })
   expect(getMenuItems().map(({textContent}) => textContent)).toEqual(['N8 Team 3'])
   await settle(() =>
@@ -288,6 +292,7 @@ test('typing a team’s name and Enter filters to it', async () => {
       }) as unknown as Event
     )
   )
+  await waitForFocusBackOnTrigger()
   expect(inboxWrites.at(-1)).toEqual({scope: {kind: 'team', id: 'n8t3'}})
   expect(router.state.location.search).toEqual({about: 'team', teamId: 'n8t3'})
   expect(getMenu()).toBeNull()

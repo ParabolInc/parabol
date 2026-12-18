@@ -6,7 +6,6 @@ import useRefreshInterval from '../../../hooks/useRefreshInterval'
 import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
 import {MIN} from '../../../utils/date/relativeDate'
-import sleep from '../../../utils/sleep'
 import getInboxRowIds from '../getInboxRowIds'
 import type {InboxSections} from '../getInboxSections'
 import NotificationsList from '../NotificationsList'
@@ -119,7 +118,25 @@ let router: ReturnType<typeof createTestRouter> | undefined
 
 beforeAll(() => {
   Object.assign(globalThis, {self: happyWindow})
-  jest.useFakeTimers({now: clockTime, doNotFake: ['setTimeout', 'clearTimeout']})
+  jest.useFakeTimers({
+    now: clockTime,
+    doNotFake: [
+      'hrtime',
+      'nextTick',
+      'performance',
+      'queueMicrotask',
+      'requestAnimationFrame',
+      'cancelAnimationFrame',
+      'requestIdleCallback',
+      'cancelIdleCallback',
+      'setImmediate',
+      'clearImmediate',
+      'setInterval',
+      'clearInterval',
+      'setTimeout',
+      'clearTimeout'
+    ]
+  })
 })
 
 afterAll(async () => {
@@ -185,7 +202,6 @@ const renderList = async ({
     router = listRouter
     await act(async () => {
       root.render(<RouterProvider router={listRouter} />)
-      await sleep(10)
     })
   }
   return Array.from(container.querySelectorAll<HTMLElement>('[data-row]'))
@@ -286,7 +302,6 @@ test('Older items in History opens History with the Inbox’s filters, without i
   expect(getOlderItemsLink()!.getAttribute('href')).toBe('/inbox/history?about=team&teamId=t1')
   await act(async () => {
     getOlderItemsLink()!.click()
-    await sleep(10)
   })
   expect(router!.state.location.pathname).toBe('/inbox/history')
   expect(router!.state.location.search).toEqual({about: 'team', teamId: 't1'})

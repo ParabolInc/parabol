@@ -5,7 +5,6 @@ import {createRoot, type Root} from 'react-dom/client'
 import type {useIsActivitiesEnabled_viewer$key} from '../../../__generated__/useIsActivitiesEnabled_viewer.graphql'
 import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
-import sleep from '../../../utils/sleep'
 import GoToMeetingsButton from '../GoToMeetingsButton'
 
 let mockIsActivitiesEnabled = true
@@ -51,7 +50,6 @@ const renderButton = async () => {
   })
   await act(async () => {
     root.render(<RouterProvider router={router} />)
-    await sleep(10)
   })
   return {router}
 }
@@ -71,7 +69,6 @@ test.each([
     expect(meetingsLink.className).toContain('focus-visible:outline-accent-strong')
     await act(async () => {
       meetingsLink.click()
-      await sleep(10)
     })
     expect(router.state.location.pathname).toBe('/meetings')
   }

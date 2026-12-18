@@ -5,7 +5,6 @@ import {createRoot, type Root} from 'react-dom/client'
 import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
 import getAccessibleText, {collectText} from '../../../utils/__tests__/getAccessibleText'
-import sleep from '../../../utils/sleep'
 import NotificationsTabs, {
   HISTORY_PANEL_ID,
   HISTORY_TAB_ID,
@@ -70,7 +69,6 @@ const renderTabs = async ({
   })
   await act(async () => {
     root.render(<RouterProvider router={router} />)
-    await sleep(10)
   })
   const tabs = Array.from(container.querySelectorAll<HTMLAnchorElement>('[role="tab"]'))
   const getTabLabelled = (label: string) => {
@@ -144,7 +142,6 @@ test.each([
     const historyLength = router.history.length
     await act(async () => {
       selectedTabLink.click()
-      await sleep(10)
     })
     expect(router.state.location.href).toBe(href)
     expect(router.state.location.state).toEqual(state)
@@ -156,7 +153,6 @@ test('the tab that switches pages asks the next page to focus its tab', async ()
   const {router, historyTab} = await renderTabs({selectedTab: 'inbox'})
   await act(async () => {
     historyTab.click()
-    await sleep(10)
   })
   expect(router.state.location.state.notificationsTabFocus).toBe(true)
 })
@@ -212,7 +208,6 @@ test('Space on a focused tab opens it without scrolling the page', async () => {
   const spaceKeyDown = new KeyboardEvent('keydown', {key: ' ', bubbles: true, cancelable: true})
   await act(async () => {
     historyTab.dispatchEvent(spaceKeyDown)
-    await sleep(10)
   })
   expect(spaceKeyDown.defaultPrevented).toBe(true)
   expect(router.state.location.pathname).toBe('/inbox/history')
@@ -227,7 +222,6 @@ test('Space on the selected tab stays put, adding no history entry', async () =>
   const spaceKeyDown = new KeyboardEvent('keydown', {key: ' ', bubbles: true, cancelable: true})
   await act(async () => {
     inboxTab.dispatchEvent(spaceKeyDown)
-    await sleep(10)
   })
   expect(spaceKeyDown.defaultPrevented).toBe(true)
   expect(router.state.location.href).toBe(href)
@@ -241,7 +235,6 @@ test("History's link carries New's filters and drops its search and selection", 
   expect(historyTab.getAttribute('href')).toBe('/inbox/history?about=team&teamId=t1')
   await act(async () => {
     historyTab.click()
-    await sleep(10)
   })
   expect(router.state.location.pathname).toBe('/inbox/history')
   expect(router.state.location.search).toEqual({about: 'team', teamId: 't1'})
@@ -255,7 +248,6 @@ test("New's link carries History's filters and drops its selection", async () =>
   expect(inboxTab.getAttribute('href')).toBe('/inbox?about=page&pageId=p1')
   await act(async () => {
     inboxTab.click()
-    await sleep(10)
   })
   expect(router.state.location.pathname).toBe('/inbox')
   expect(router.state.location.search).toEqual({about: 'page', pageId: 'p1'})

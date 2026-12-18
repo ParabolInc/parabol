@@ -10,7 +10,6 @@ import type {useInboxSupportThreads_viewer$key} from '../../../__generated__/use
 import type {useInboxWhatsNew_viewer$key} from '../../../__generated__/useInboxWhatsNew_viewer.graphql'
 import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
-import sleep from '../../../utils/sleep'
 import makeInboxSupportThread from '../support/__tests__/makeInboxSupportThread'
 import type {InboxSupportThread} from '../support/useInboxSupportThreads'
 import useInbox, {type InboxView} from '../useInbox'
@@ -143,7 +142,6 @@ const readInbox = async (initialEntry: string) => {
   const router = createTestRouter({routes: {'/inbox': <InboxProbe />}, initialEntry})
   await act(async () => {
     root.render(<RouterProvider router={router} />)
-    await sleep(10)
   })
   return inboxViews.at(-1)!
 }

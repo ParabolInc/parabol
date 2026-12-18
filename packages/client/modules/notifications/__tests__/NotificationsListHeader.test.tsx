@@ -5,7 +5,6 @@ import {act, createRef, useState} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
-import sleep from '../../../utils/sleep'
 import NotificationsListHeader from '../NotificationsListHeader'
 import type {InboxView} from '../useInbox'
 import type {InboxNotification} from '../useInboxNotifications'
@@ -118,7 +117,6 @@ const renderHeader = async (inbox: InboxView, isFilterPanelOpen = false) => {
         <RouterProvider router={router} />
       </RadixTooltip.Provider>
     )
-    await sleep(10)
   })
   const render = (nextInbox: InboxView) => act(async () => showInbox(nextInbox))
   return {render}
