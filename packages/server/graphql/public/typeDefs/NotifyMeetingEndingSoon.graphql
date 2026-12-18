@@ -1,5 +1,5 @@
 """
-Meetings on one team will end on their own, on the date each carries in autoEndsAt, unless someone changes something in them
+Meetings on one team will end on their own, on the date each carries in autoEndsAt, unless someone changes something in them. Once the meeting it names has ended it is no longer returned, whether or not the NotifyMeetingAutoEnded that stands in for it was written. If that one could not be written, nobody is told the meeting ended
 """
 type NotifyMeetingEndingSoon implements Notification & HistoryItem {
   """

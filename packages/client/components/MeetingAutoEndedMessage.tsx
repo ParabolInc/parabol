@@ -13,7 +13,7 @@ const MeetingAutoEndedMessage = (props: Props) => {
     <>
       Parabol ended <b>{meetingName}</b>
       {isPlural && ` and ${otherCount} other ${otherCount === 1 ? 'meeting' : 'meetings'}`} on{' '}
-      {teamName} because nobody had done anything in {isPlural ? 'them' : 'it'}.
+      {teamName} because {isPlural ? 'they' : 'it'} had gone idle.
       {hasSummaryPage &&
         ` ${isPlural ? 'Their summaries are' : 'Its summary is'} filed under Meeting Summaries.`}
     </>

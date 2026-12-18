@@ -7,6 +7,17 @@ const RETIRED_NOTIFICATION_TYPES = [
   'TEAMS_LIMIT_EXCEEDED'
 ] as const
 
+/**
+ * Which of a viewer's notifications they may read: not a retired type, and a notification about a
+ * meeting only when the meeting is on one of the viewer's teams.
+ *
+ * A MEETING_ENDING_SOON row is hidden, not deleted, once its meeting has ended, because
+ * MEETING_AUTO_ENDED says so from then on. The hide does not look for that notice. If it was never
+ * written (its insert failed and was only logged, the recipient lookup threw, or the process died
+ * between the ends and the notice) nothing is left to show that the meeting ended. That is accepted:
+ * tying the hide to a matching MEETING_AUTO_ENDED row cannot work for a warning that covers several
+ * meetings, since it names only one, and would leave two rows for one event.
+ */
 export default function isNotificationVisible(viewerTeamIds: string[]) {
   return (eb: ExpressionBuilder<DB, 'Notification'>): Expression<SqlBool> => {
     const isNotRetired = eb('Notification.type', 'not in', RETIRED_NOTIFICATION_TYPES)

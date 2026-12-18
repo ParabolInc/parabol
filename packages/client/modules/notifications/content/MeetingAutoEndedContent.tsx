@@ -1,8 +1,9 @@
+import {useNavigate} from '@tanstack/react-router'
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {MeetingAutoEndedContent_notification$key} from '~/__generated__/MeetingAutoEndedContent_notification.graphql'
 import MeetingAutoEndedMessage from '../../../components/MeetingAutoEndedMessage'
-import getPagePath from '../../../tiptap/getPagePath'
+import getMeetingSummaryLinkOptions from '../../../utils/meetings/getMeetingSummaryLinkOptions'
 import type {NotificationContentRender} from './NotificationContent'
 
 interface Props {
@@ -27,6 +28,7 @@ const MeetingAutoEndedContent = ({notification: notificationRef, children}: Prop
     `,
     notificationRef
   )
+  const navigate = useNavigate()
   const {id: meetingId, name, summaryPageId, team} = meeting
   return children({
     avatar: {kind: 'parabol'},
@@ -41,7 +43,7 @@ const MeetingAutoEndedContent = ({notification: notificationRef, children}: Prop
     place: team.name,
     action: {
       label: meetingCount > 1 ? 'Read the summaries' : 'Read the summary',
-      href: summaryPageId ? getPagePath(summaryPageId, null).path : `/new-summary/${meetingId}`
+      onAct: () => navigate(getMeetingSummaryLinkOptions(meetingId, summaryPageId))
     }
   })
 }

@@ -231,7 +231,8 @@ const endMarkedMeeting = async (
  * cannot be reopened. Each end claims its row with that condition carried into the atomic claim, so
  * a meeting rescued in that window claims nothing and is skipped instead of ended.
  *
- * The meetings that did end are announced to the people they mattered to before this returns.
+ * Before this returns it tries to tell the people the ended meetings mattered to. A failure to do so
+ * is logged and takes nothing back, since the meetings are already ended.
  */
 export const endMarkedMeetings = async (
   info: GraphQLResolveInfo,

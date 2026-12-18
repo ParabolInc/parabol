@@ -9,6 +9,7 @@ import TeamHealthResponseDueContent from '../content/TeamHealthResponseDueConten
 import {captureNotificationContent} from './captureNotificationContent'
 
 let mockFragmentData: object
+const mockNavigate = jest.fn()
 
 jest.mock('babel-plugin-relay/macro', () => ({
   __esModule: true,
@@ -17,6 +18,10 @@ jest.mock('babel-plugin-relay/macro', () => ({
 jest.mock('react-relay', () => ({
   ...jest.requireActual('react-relay'),
   useFragment: () => mockFragmentData
+}))
+jest.mock('@tanstack/react-router', () => ({
+  ...jest.requireActual('@tanstack/react-router'),
+  useNavigate: () => mockNavigate
 }))
 jest.mock('../../../utils/meetings/fromStageIdToUrl', () => ({
   __esModule: true,
@@ -106,10 +111,10 @@ test.each([
     {meetingCount: 1, meeting: autoEndedMeeting},
     {
       messageText:
-        'Parabol ended Sprint 12 Retro on C Team because nobody had done anything in it. Its summary is filed under Meeting Summaries.',
+        'Parabol ended Sprint 12 Retro on C Team because it had gone idle. Its summary is filed under Meeting Summaries.',
       boldTexts: ['Sprint 12 Retro'],
       place: 'C Team',
-      action: {label: 'Read the summary', href: '/pages/7'}
+      action: {label: 'Read the summary', onAct: expect.any(Function)}
     }
   ],
   [
@@ -117,8 +122,8 @@ test.each([
     {meetingCount: 3, meeting: autoEndedMeeting},
     {
       messageText:
-        'Parabol ended Sprint 12 Retro and 2 other meetings on C Team because nobody had done anything in them. Their summaries are filed under Meeting Summaries.',
-      action: {label: 'Read the summaries', href: '/pages/7'}
+        'Parabol ended Sprint 12 Retro and 2 other meetings on C Team because they had gone idle. Their summaries are filed under Meeting Summaries.',
+      action: {label: 'Read the summaries', onAct: expect.any(Function)}
     }
   ],
   [
@@ -126,16 +131,15 @@ test.each([
     {meetingCount: 2, meeting: autoEndedMeeting},
     {
       messageText:
-        'Parabol ended Sprint 12 Retro and 1 other meeting on C Team because nobody had done anything in them. Their summaries are filed under Meeting Summaries.'
+        'Parabol ended Sprint 12 Retro and 1 other meeting on C Team because they had gone idle. Their summaries are filed under Meeting Summaries.'
     }
   ],
   [
     'a meeting whose summary page was never made',
     {meetingCount: 1, meeting: {...autoEndedMeeting, summaryPageId: null}},
     {
-      messageText:
-        'Parabol ended Sprint 12 Retro on C Team because nobody had done anything in it.',
-      action: {label: 'Read the summary', href: '/new-summary/idle1'}
+      messageText: 'Parabol ended Sprint 12 Retro on C Team because it had gone idle.',
+      action: {label: 'Read the summary', onAct: expect.any(Function)}
     }
   ]
 ])('the auto-ended notice for %s', (_name, fragmentData, expected) => {
@@ -160,6 +164,38 @@ test.each([
     expect(content.action).not.toBeNull()
   }
 )
+
+test.each([
+  ['one meeting', 1],
+  ['several meetings', 5]
+])(
+  'an auto-ended notice for %s does not claim nobody did anything in it',
+  (_name, meetingCount) => {
+    mockFragmentData = {meetingCount, meeting: autoEndedMeeting}
+    const {messageText} = captureNotificationContent((render) => (
+      <MeetingAutoEndedContent notification={{} as never}>{render}</MeetingAutoEndedContent>
+    ))
+    expect(messageText).not.toMatch(/nobody|no one|anything/i)
+  }
+)
+
+test.each([
+  ['the summary page', autoEndedMeeting, {to: '/pages/$pageSlug', params: {pageSlug: '7'}}],
+  [
+    'the summary route when the page was never made',
+    {...autoEndedMeeting, summaryPageId: null},
+    {to: '/new-summary/$meetingId', params: {meetingId: 'idle1'}}
+  ]
+])('the auto-ended notice opens %s through the shared summary link', (_name, meeting, expected) => {
+  mockNavigate.mockClear()
+  mockFragmentData = {meetingCount: 1, meeting}
+  const {content} = captureNotificationContent((render) => (
+    <MeetingAutoEndedContent notification={{} as never}>{render}</MeetingAutoEndedContent>
+  ))
+  if (!content.action || !('onAct' in content.action)) throw new Error('expected an onAct action')
+  content.action.onAct(() => {})
+  expect(mockNavigate).toHaveBeenCalledWith(expected)
+})
 
 test.each([
   [

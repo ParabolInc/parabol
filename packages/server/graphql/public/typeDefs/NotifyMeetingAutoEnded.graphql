@@ -1,5 +1,5 @@
 """
-Meetings on one team that Parabol ended because nobody had done anything in them
+Meetings on one team that Parabol ended because they had gone idle. It is written after the meetings have ended, so if it could not be written the meetings are still ended and nobody is told
 """
 type NotifyMeetingAutoEnded implements Notification & HistoryItem {
   """

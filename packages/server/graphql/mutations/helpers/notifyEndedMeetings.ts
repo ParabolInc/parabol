@@ -8,11 +8,11 @@ import type {EndedMeeting} from './sweepIdleMeetings'
 /**
  * Tells each recipient, once per team in a run, which meetings the sweep just ended. By then the
  * meetings are ended for good, so the notice is a record and a failure to write it takes nothing
- * back: it is logged, and the other teams are still told. It never throws, so it cannot hide that
- * the meetings ended.
+ * back. A failed write is logged and the other teams are still told; a failed recipient lookup is
+ * logged and nobody is. Neither is thrown, so neither can hide that the meetings ended.
  *
- * A meeting leaves the sweep when it ends, so each is announced by exactly one run. A process that
- * dies between the end and the notice leaves a meeting nobody is told about.
+ * A meeting leaves the sweep when it ends, so it is announced by at most one run. A failure here, or
+ * a process that dies between the end and the notice, leaves a meeting nobody is told about.
  */
 const notifyEndedMeetings = async (endedMeetings: EndedMeeting[]) => {
   if (endedMeetings.length === 0) return

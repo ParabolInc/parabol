@@ -98,12 +98,12 @@ enum NotificationEnum {
   TEAM_HEALTH_RESPONSE_DUE
 
   """
-  Meetings the viewer facilitated or contributed to will end on their own unless someone changes something in them
+  Meetings will end on their own unless someone changes something in them. Sent to each meeting's facilitator and anyone who added something to it, or, when none of them is still on the team, the team's lead (otherwise its longest-standing member)
   """
   MEETING_ENDING_SOON
 
   """
-  Meetings the viewer facilitated or contributed to were ended because nobody had done anything in them
+  Meetings were ended because they had gone idle. Sent to each meeting's facilitator and anyone who added something to it, or, when none of them is still on the team, the team's lead (otherwise its longest-standing member)
   """
   MEETING_AUTO_ENDED
 }

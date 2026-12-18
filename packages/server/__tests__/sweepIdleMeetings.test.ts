@@ -1626,9 +1626,9 @@ test('one notice per person per team, naming their longest idle meeting and coun
   ])
   await setFacilitator([checkInId], teammate.userId)
   await Promise.all([
-    makeMeetingsDue([retroId], daysAgo(200)),
-    makeMeetingsDue([teamPromptId], daysAgo(500)),
-    makeMeetingsDue([checkInId], daysAgo(300))
+    setIdleClock(retroId, {lastActivityAt: daysAgo(200), autoEndsAt: daysAgo(3)}),
+    setIdleClock(checkInId, {lastActivityAt: daysAgo(300), autoEndsAt: daysAgo(2)}),
+    setIdleClock(teamPromptId, {lastActivityAt: daysAgo(500), autoEndsAt: daysAgo(1)})
   ])
   expect(await endedIds()).toEqual(expect.arrayContaining([retroId, teamPromptId, checkInId]))
   const notifications = await autoEndedNotifications(owner.teamId)
@@ -1776,6 +1776,36 @@ test('a rescued meeting keeps its ending-soon notice', async () => {
     isFetchable: true,
     listedTypes: ['MEETING_ENDING_SOON']
   })
+}, 60000)
+
+test('someone who has left the team can no longer read the auto-ended notice', async () => {
+  const owner = await signUp()
+  const teammate = await addTeammate(owner)
+  const meetingId = await startRetro(owner)
+  await setFacilitator([meetingId], teammate.userId)
+  await makeMeetingsDue([meetingId])
+  await endedIds()
+  const notification = (await autoEndedNotifications(owner.teamId)).find(
+    ({userId}) => userId === teammate.userId
+  )
+  const notificationId = notification!.id
+  const whileOnTeam = await readVisibleNotifications(teammate, notificationId)
+  expect(whileOnTeam.isFetchable).toBe(true)
+  expect(whileOnTeam.listedTypes).toContain('MEETING_AUTO_ENDED')
+
+  await getKysely()
+    .updateTable('TeamMember')
+    .set({isNotRemoved: false})
+    .where('id', '=', TeamMemberId.join(owner.teamId, teammate.userId))
+    .execute()
+  const leaverSession = {
+    ...teammate,
+    cookie: toAuthCookie(new AuthToken({sub: teammate.userId, tms: [teammate.teamId]}))
+  }
+  const readingAfterLeaving = await readVisibleNotifications(leaverSession, notificationId)
+  expect(readingAfterLeaving.isFetchable).toBe(false)
+  expect(readingAfterLeaving.listedTypes).not.toContain('MEETING_AUTO_ENDED')
+  expect(readingAfterLeaving.unreadCount).toBe(whileOnTeam.unreadCount - 1)
 }, 60000)
 
 test('the email digest leaves the auto-ended notice out', async () => {
