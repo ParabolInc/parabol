@@ -128,8 +128,10 @@ test('once every card is played, the one played longest ago comes back first', (
   expect(card?.id).toBe('q2')
 })
 
-test('deals nothing when the deck has no card of the kinds asked for', () => {
-  expect(dealIcebreakerCard({deck: [], kinds: ['question'], lastPlayedAt: new Map()})).toBeNull()
+test('reports a deck with no card of the kinds asked for as a bug, rather than dealing nothing', () => {
+  expect(() =>
+    dealIcebreakerCard({deck: [], kinds: ['question'], lastPlayedAt: new Map()})
+  ).toThrow('has no question cards')
 })
 
 const stage = (isComplete: boolean): CheckInStage => ({

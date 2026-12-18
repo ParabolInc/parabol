@@ -1,6 +1,5 @@
 import {GraphQLError} from 'graphql'
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
-import {makeCheckinQuestion} from 'parabol-client/utils/makeCheckinGreeting'
 import startStage_ from 'parabol-client/utils/startStage_'
 import generateUID from '../../../generateUID'
 import getKysely from '../../../postgres/getKysely'
@@ -107,13 +106,11 @@ const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = 
     })
     startStage_(firstStage)
   }
-  checkInPhase.checkInQuestion =
-    checkInQuestion ||
-    toStoredIcebreakerQuestion(
-      generatedQuestion ??
-        dealtCard?.text ??
-        makeCheckinQuestion(Math.floor(Math.random() * 1000), teamId)
-    )
+  checkInPhase.checkInQuestion = dealtCard
+    ? toStoredIcebreakerQuestion(dealtCard.text)
+    : generatedQuestion
+      ? toStoredIcebreakerQuestion(generatedQuestion)
+      : checkInQuestion
   // undefined means the meeting began before the deck existed, so a typed question leaves it that way
   if (icebreakerCardId !== undefined || dealtCard) {
     // the editor sends its words back on blur, so the current card's own words keep the card

@@ -1,6 +1,6 @@
-import {checkInQuestions} from 'parabol-client/utils/makeCheckinGreeting'
 import {getIcebreakerCardIdForQuestion, toStoredIcebreakerQuestion} from '../dealIcebreakerCard'
 import {ICEBREAKER_DECK} from '../icebreakerDeck'
+import {legacyIcebreakerQuestions} from './legacyIcebreakerQuestions'
 
 const retiredQuestions = [
   'You’ve died but instead of entering the afterlife, you’ve entered Earth 2.0. What is something that makes Earth 2.0 better?',
@@ -33,8 +33,8 @@ test('the deck holds 304 cards: 264 questions, 22 pictures and 18 spectrums', ()
 })
 
 test('a question saved by a past meeting counts as a play of its card, unless it was retired', () => {
-  expect(checkInQuestions).toHaveLength(254)
-  checkInQuestions.forEach((text) => {
+  expect(legacyIcebreakerQuestions).toHaveLength(254)
+  legacyIcebreakerQuestions.forEach((text) => {
     const cardId = getIcebreakerCardIdForQuestion(toStoredIcebreakerQuestion(text))
     if (retiredQuestions.includes(text)) {
       expect(cardId).toBeNull()

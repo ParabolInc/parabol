@@ -1,3 +1,4 @@
+import {GraphQLError} from 'graphql'
 import {plaintextToTipTap} from '../../client/shared/tiptap/plaintextToTipTap'
 import type {CheckInPhase, NewMeetingPhase} from '../postgres/types/NewMeetingPhase'
 import {ICEBREAKER_DECK, type IcebreakerCard, type IcebreakerCardKind} from './icebreakerDeck'
@@ -121,9 +122,6 @@ interface DealOptions {
   deck?: readonly IcebreakerCard[]
 }
 
-const pickOne = <T>(items: readonly T[], random: () => number) =>
-  items[Math.floor(random() * items.length)] ?? null
-
 export const dealIcebreakerCard = (options: DealOptions) => {
   const {
     kinds,
@@ -137,7 +135,6 @@ export const dealIcebreakerCard = (options: DealOptions) => {
   const showableCards = deck.filter((card) => kinds.includes(card.kind))
   const unskippedCards = showableCards.filter((card) => !skippedIds.has(card.id))
   const cardPool = unskippedCards.length > 0 ? unskippedCards : showableCards
-  if (cardPool.length === 0) return null
   // a kind other than the one played last, but never at the cost of repeating a card while unplayed ones remain
   const preferOtherKind = (cards: readonly IcebreakerCard[]) => {
     if (!previousKind || previousKind === 'question') return cards
@@ -145,11 +142,19 @@ export const dealIcebreakerCard = (options: DealOptions) => {
     return otherKindCards.length > 0 ? otherKindCards : cards
   }
   const unplayedCards = cardPool.filter((card) => !lastPlayedAt.has(card.id))
-  if (unplayedCards.length > 0) return pickOne(preferOtherKind(unplayedCards), random)
-  const candidateCards = preferOtherKind(cardPool)
-  const longestAgoPlayedAt = Math.min(...candidateCards.map((card) => lastPlayedAt.get(card.id)!))
-  return pickOne(
-    candidateCards.filter((card) => lastPlayedAt.get(card.id) === longestAgoPlayedAt),
-    random
-  )
+  const longestAgoPlayed = (cards: readonly IcebreakerCard[]) => {
+    const longestAgoPlayedAt = Math.min(...cards.map((card) => lastPlayedAt.get(card.id)!))
+    return cards.filter((card) => lastPlayedAt.get(card.id) === longestAgoPlayedAt)
+  }
+  const candidateCards =
+    unplayedCards.length > 0
+      ? preferOtherKind(unplayedCards)
+      : longestAgoPlayed(preferOtherKind(cardPool))
+  const card = candidateCards[Math.floor(random() * candidateCards.length)]
+  if (!card) {
+    throw new GraphQLError(`The Icebreaker deck has no ${kinds.join(' or ')} cards`, {
+      extensions: {code: 'INTERNAL_SERVER_ERROR'}
+    })
+  }
+  return card
 }
