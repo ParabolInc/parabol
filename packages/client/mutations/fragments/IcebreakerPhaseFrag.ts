@@ -4,13 +4,16 @@ import graphql from 'babel-plugin-relay/macro'
 graphql`
   fragment IcebreakerPhaseFrag on CheckInPhase {
     checkInQuestion
-    clearedTurnCount
+    roundId
+    wasRestarted
     icebreakerKind
-    icebreakerRoundId
-    icebreakerCard {
-      id
-      spectrumPicture
-      spectrumEnds {
+    spectrum {
+      artworkKey
+      start {
+        label
+        description
+      }
+      end {
         label
         description
       }

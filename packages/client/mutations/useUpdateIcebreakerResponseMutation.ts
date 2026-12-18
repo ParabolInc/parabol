@@ -7,15 +7,9 @@ import {snackOnError} from './handlers/snackOnError'
 graphql`
   fragment useUpdateIcebreakerResponseMutation_response on IcebreakerResponse {
     id
-    userId
     text
     spectrumPosition
-    gif {
-      url
-      width
-      height
-    }
-    updatedAt
+    gifUrl
   }
 `
 

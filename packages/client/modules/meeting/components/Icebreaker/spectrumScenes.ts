@@ -20,46 +20,26 @@ import tripImage from '../../../../../../static/images/icebreaker/trip.svg'
 import weatherImage from '../../../../../../static/images/icebreaker/weather.svg'
 import weekendImage from '../../../../../../static/images/icebreaker/weekend.svg'
 
-export type SpectrumPicture =
-  | 'recharge'
-  | 'decisions'
-  | 'focus'
-  | 'battery'
-  | 'stuck'
-  | 'feedback'
-  | 'trip'
-  | 'learning'
-  | 'desk'
-  | 'weather'
-  | 'bestWork'
-  | 'noise'
-  | 'food'
-  | 'replies'
-  | 'surprises'
-  | 'beachOrMountains'
-  | 'weekend'
-  | 'pressure'
-
-export const SPECTRUM_IMAGES: Record<SpectrumPicture, string> = {
-  recharge: rechargeImage,
-  decisions: decisionsImage,
-  focus: focusImage,
-  battery: batteryImage,
-  stuck: stuckImage,
-  feedback: feedbackImage,
-  trip: tripImage,
-  learning: learningImage,
-  desk: deskImage,
-  weather: weatherImage,
-  bestWork: bestWorkImage,
-  noise: noiseImage,
-  food: foodImage,
-  replies: repliesImage,
-  surprises: surprisesImage,
-  beachOrMountains: beachOrMountainsImage,
-  weekend: weekendImage,
-  pressure: pressureImage
-}
+export const SPECTRUM_IMAGES = new Map([
+  ['recharge', rechargeImage],
+  ['decisions', decisionsImage],
+  ['focus', focusImage],
+  ['battery', batteryImage],
+  ['stuck', stuckImage],
+  ['feedback', feedbackImage],
+  ['trip', tripImage],
+  ['learning', learningImage],
+  ['desk', deskImage],
+  ['weather', weatherImage],
+  ['bestWork', bestWorkImage],
+  ['noise', noiseImage],
+  ['food', foodImage],
+  ['replies', repliesImage],
+  ['surprises', surprisesImage],
+  ['beachOrMountains', beachOrMountainsImage],
+  ['weekend', weekendImage],
+  ['pressure', pressureImage]
+])
 
 export const SCENE_WIDTH = 720
 export const SCENE_HEIGHT = 200

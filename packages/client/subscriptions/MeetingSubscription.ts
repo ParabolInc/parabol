@@ -26,7 +26,6 @@ import {setStageTimerMeetingUpdater} from '../mutations/SetStageTimerMutation'
 import {startDraggingReflectionMeetingUpdater} from '../mutations/StartDraggingReflectionMutation'
 import {acceptSuggestedGroupsMeetingOnNext} from '../mutations/useAcceptSuggestedGroupsMutation'
 import {suggestedGroupsMeetingUpdater} from '../mutations/useGenerateSuggestedGroupsMutation'
-import {restoreIcebreakerRoundMeetingUpdater} from '../mutations/useRestoreIcebreakerRoundMutation'
 import {sendIcebreakerReactionMeetingOnNext} from '../mutations/useSendIcebreakerReactionMutation'
 import {updateFacilitatorRotationMeetingOnNext} from '../mutations/useUpdateFacilitatorRotationMutation'
 import {updateNewCheckInQuestionMeetingUpdater} from '../mutations/useUpdateNewCheckInQuestionMutation'
@@ -180,9 +179,6 @@ const subscription = graphql`
       UpdateNewCheckInQuestionPayload {
         ...useUpdateNewCheckInQuestionMutation_meeting @relay(mask: false)
       }
-      RestoreIcebreakerRoundPayload {
-        ...useRestoreIcebreakerRoundMutation_meeting @relay(mask: false)
-      }
       UpdateIcebreakerResponsePayload {
         ...useUpdateIcebreakerResponseMutation_stage @relay(mask: false)
       }
@@ -245,8 +241,7 @@ const updateHandlers = {
   ShareTeamPromptResponsesPayload: shareTeamPromptResponsesMeetingUpdater,
   SetMeetingMusicPayload: setMeetingMusicMeetingUpdater,
   SuggestedGroupsPayload: suggestedGroupsMeetingUpdater,
-  UpdateNewCheckInQuestionPayload: updateNewCheckInQuestionMeetingUpdater,
-  RestoreIcebreakerRoundPayload: restoreIcebreakerRoundMeetingUpdater
+  UpdateNewCheckInQuestionPayload: updateNewCheckInQuestionMeetingUpdater
 } as const
 
 const invalidator = (environment: Atmosphere, variables: MeetingSubscription$variables) => {

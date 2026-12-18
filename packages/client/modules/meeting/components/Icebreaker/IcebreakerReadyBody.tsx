@@ -4,9 +4,7 @@ import IcebreakerPicturePicker from './IcebreakerPicturePicker'
 import IcebreakerSpectrumAnswer from './IcebreakerSpectrumAnswer'
 import type {IcebreakerTurn} from './IcebreakerTurn'
 import IcebreakerWordsField from './IcebreakerWordsField'
-import type {IcebreakerCardKind} from './icebreakerCardKinds'
-import {type SpectrumEndWords, toSpectrumEnds} from './SpectrumEndWords'
-import type {SpectrumPicture} from './spectrumScenes'
+import type {IcebreakerCardKind, IcebreakerSpectrum} from './icebreakerCardKinds'
 
 const SHORT_ANSWER_MAX_LENGTH = 280
 // a spectrum's words ride above the pin, so they stay short enough to fit there on a phone
@@ -17,9 +15,7 @@ interface Props {
   /** the round answers are saved in, so one still saving as the question changes is refused */
   roundId: string
   kind: IcebreakerCardKind
-  questionText: string
-  spectrumPicture: SpectrumPicture | null
-  spectrumEnds: readonly SpectrumEndWords[] | null
+  spectrum: IcebreakerSpectrum | null | undefined
   viewerTurn: IcebreakerTurn
   isTurnStarted: boolean
   onSent: () => void
@@ -27,7 +23,7 @@ interface Props {
 
 // Your answer is where every answer is written; the stage only shows it
 const IcebreakerReadyBody = (props: Props) => {
-  const {meetingId, roundId, kind, questionText, spectrumPicture, spectrumEnds, viewerTurn} = props
+  const {meetingId, roundId, kind, spectrum, viewerTurn} = props
   const {isTurnStarted, onSent} = props
   const savedWords = viewerTurn.responseText ?? ''
   const hiddenUntilTurnNote = !isTurnStarted && (
@@ -37,29 +33,27 @@ const IcebreakerReadyBody = (props: Props) => {
   )
   if (kind === 'picture') {
     return (
-      <div key={questionText} className='flex flex-col gap-3'>
+      <div className='flex flex-col gap-3'>
         {hiddenUntilTurnNote}
         <IcebreakerPicturePicker
           meetingId={meetingId}
           roundId={roundId}
-          savedGif={viewerTurn.gif}
+          savedGifUrl={viewerTurn.gifUrl}
           savedCaption={savedWords}
           onSent={onSent}
         />
       </div>
     )
   }
-  const ends = toSpectrumEnds(spectrumEnds)
-  if (kind === 'spectrum' && spectrumPicture && ends) {
+  if (kind === 'spectrum' && spectrum) {
     return (
-      <div key={questionText} className='flex flex-col gap-3'>
+      <div className='flex flex-col gap-3'>
         {hiddenUntilTurnNote}
         <p className='m-0 text-fg-secondary text-sm'>Drag your pin to your spot</p>
         <IcebreakerSpectrumAnswer
           meetingId={meetingId}
           roundId={roundId}
-          picture={spectrumPicture}
-          ends={ends}
+          spectrum={spectrum}
           viewerTurn={viewerTurn}
           fadedMarkers={[]}
         />
@@ -75,7 +69,7 @@ const IcebreakerReadyBody = (props: Props) => {
     )
   }
   return (
-    <div key={questionText} className='flex flex-col gap-3'>
+    <div className='flex flex-col gap-3'>
       <IcebreakerDrawerNote
         icon={<RecordVoiceOver />}
         title='You’ll answer this out loud on your turn'

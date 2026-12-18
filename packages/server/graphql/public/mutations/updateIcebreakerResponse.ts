@@ -13,16 +13,6 @@ const MAX_TEXT_LENGTH = 500
 const badUserInput = (message: string) =>
   new GraphQLError(message, {extensions: {code: 'BAD_USER_INPUT'}})
 
-// blank words clear a field, so they save as null
-const toWords = (words: string | null | undefined, maxLength: number, fieldName: string) => {
-  if (words === undefined) return undefined
-  const trimmedWords = words?.trim() || null
-  if (trimmedWords && trimmedWords.length > maxLength) {
-    throw badUserInput(`${fieldName} can be at most ${maxLength} characters`)
-  }
-  return trimmedWords
-}
-
 const isKlipyUrl = (url: string) => {
   try {
     const {protocol, hostname} = new URL(url)
@@ -63,27 +53,22 @@ const updateIcebreakerResponse: MutationResolvers['updateIcebreakerResponse'] = 
   }
 
   // VALIDATION
-  const {spectrumPosition, gif} = response
+  const {spectrumPosition, gifUrl, text} = response
+  if (text === undefined && spectrumPosition === undefined && gifUrl === undefined) {
+    throw badUserInput('The answer has nothing to save')
+  }
+  const words = text === undefined ? undefined : text?.trim() || null
+  if (words && words.length > MAX_TEXT_LENGTH) {
+    throw badUserInput(`text can be at most ${MAX_TEXT_LENGTH} characters`)
+  }
   if (spectrumPosition != null && !(spectrumPosition >= 0 && spectrumPosition <= 1)) {
     throw badUserInput('spectrumPosition must be between 0 and 1')
   }
-  if (gif && !isKlipyUrl(gif.url)) throw badUserInput('gif must be a result from searchGifs')
-  const gifFields =
-    gif === undefined
-      ? {}
-      : {
-          gifId: gif?.id ?? null,
-          gifUrl: gif?.url ?? null,
-          gifWidth: gif?.width ?? null,
-          gifHeight: gif?.height ?? null
-        }
-  const answer = {
-    text: toWords(response.text, MAX_TEXT_LENGTH, 'text'),
-    spectrumPosition,
-    ...gifFields
+  if (gifUrl != null && (gifUrl.length > 1000 || !isKlipyUrl(gifUrl))) {
+    throw badUserInput('gifUrl must be a result from searchGifs')
   }
-  const changedFields = Object.entries(answer).filter(([, value]) => value !== undefined)
-  if (changedFields.length === 0) throw badUserInput('The answer has nothing to save')
+  // Kysely skips undefined fields on update. Explicit null clears a saved field.
+  const answer = {text: words, spectrumPosition, gifUrl}
 
   // RESOLUTION
   await getKysely()

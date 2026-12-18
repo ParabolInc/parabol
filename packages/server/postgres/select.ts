@@ -366,10 +366,7 @@ export const selectIcebreakerResponses = () =>
       'roundId',
       'text',
       'spectrumPosition',
-      'gifId',
-      'gifUrl',
-      'gifWidth',
-      'gifHeight'
+      'gifUrl'
     ])
 
 export const selectTeamPromptResponses = () => {

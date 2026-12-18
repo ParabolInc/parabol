@@ -5,11 +5,6 @@ type IcebreakerResponse {
   id: ID!
 
   """
-  The person who answered
-  """
-  userId: ID!
-
-  """
   Their line for anyone without sound, or their own words about where they are on a spectrum
   """
   text: String
@@ -22,7 +17,5 @@ type IcebreakerResponse {
   """
   The GIF they picked for a picture question
   """
-  gif: IcebreakerGif
-
-  updatedAt: DateTime!
+  gifUrl: String
 }

@@ -2,11 +2,11 @@ import {Suspense} from 'react'
 import type {IcebreakerGifResultsQuery} from '../../../../__generated__/IcebreakerGifResultsQuery.graphql'
 import icebreakerGifResultsQuery from '../../../../__generated__/IcebreakerGifResultsQuery.graphql'
 import useQueryLoaderNow from '../../../../hooks/useQueryLoaderNow'
-import IcebreakerGifResults, {type PickedGif} from './IcebreakerGifResults'
+import IcebreakerGifResults from './IcebreakerGifResults'
 
 interface Props {
   searchWords: string
-  onPick: (gif: PickedGif) => void
+  onPick: (gifUrl: string) => void
 }
 
 const IcebreakerGifResultsRoot = ({searchWords, onPick}: Props) => {

@@ -11,10 +11,10 @@ interface Props {
 
 // pictures are picked and captioned in Your answer, so the stage shows the one picked, captioned like a photo
 const IcebreakerPictureStage = ({speakerTurn, viewerId, onOpenAnswer}: Props) => {
-  const {gif, responseText, preferredName, userId} = speakerTurn
+  const {gifUrl, responseText, preferredName, userId} = speakerTurn
   const isViewerSpeaking = userId === viewerId
   const firstName = preferredName.split(' ')[0]
-  if (!gif) {
+  if (!gifUrl) {
     return (
       <IcebreakerAnswerCard className='max-w-[30rem]'>
         <div className='flex flex-col items-center gap-3 py-6'>
@@ -37,7 +37,7 @@ const IcebreakerPictureStage = ({speakerTurn, viewerId, onOpenAnswer}: Props) =>
   return (
     <div className='flex w-full flex-col items-center gap-4'>
       <IcebreakerPolaroid
-        gif={gif}
+        gifUrl={gifUrl}
         caption={responseText}
         alt={responseText || `${firstName}’s picture`}
       />

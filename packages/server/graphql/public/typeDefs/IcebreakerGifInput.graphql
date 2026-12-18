@@ -1,9 +1,0 @@
-"""
-A GIF from searchGifs, picked to answer a picture question
-"""
-input IcebreakerGifInput {
-  id: ID!
-  url: String!
-  width: Int
-  height: Int
-}

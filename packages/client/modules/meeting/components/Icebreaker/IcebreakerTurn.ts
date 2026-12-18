@@ -7,11 +7,5 @@ export interface IcebreakerTurn {
   hasResponse: boolean
   responseText: string | null
   spectrumPosition: number | null
-  gif: IcebreakerTurnGif | null
-}
-
-export interface IcebreakerTurnGif {
-  url: string
-  width: number | null
-  height: number | null
+  gifUrl: string | null
 }

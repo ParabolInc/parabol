@@ -1,47 +1,47 @@
 import {useState} from 'react'
 import {useDebouncedSearch} from '../../../../hooks/useDebouncedSearch'
 import useUpdateIcebreakerResponseMutation from '../../../../mutations/useUpdateIcebreakerResponseMutation'
-import type {PickedGif} from './IcebreakerGifResults'
 import IcebreakerGifResultsRoot from './IcebreakerGifResultsRoot'
 import IcebreakerPolaroidComposer from './IcebreakerPolaroidComposer'
-import type {IcebreakerTurnGif} from './IcebreakerTurn'
 
 const MIN_SEARCH_LENGTH = 3
 
 interface Props {
   meetingId: string
   roundId: string
-  savedGif: IcebreakerTurnGif | null
+  savedGifUrl: string | null
   savedCaption: string
   onSent: () => void
 }
 
-const IcebreakerPicturePicker = ({meetingId, roundId, savedGif, savedCaption, onSent}: Props) => {
+const IcebreakerPicturePicker = ({
+  meetingId,
+  roundId,
+  savedGifUrl,
+  savedCaption,
+  onSent
+}: Props) => {
   const [updateResponse] = useUpdateIcebreakerResponseMutation()
   const [searchWords, setSearchWords] = useState('')
   const {debouncedSearch} = useDebouncedSearch(searchWords.trim(), 400)
   // until the words say something, the grid shows Klipy's popular GIFs
   const query = debouncedSearch.length >= MIN_SEARCH_LENGTH ? debouncedSearch : ''
-  const [pickedGif, setPickedGif] = useState(savedGif)
+  const [pickedUrl, setPickedUrl] = useState(savedGifUrl)
   const [isJustPicked, setIsJustPicked] = useState(false)
-  const pick = (gif: PickedGif) => {
-    setPickedGif(gif)
-    setIsJustPicked(true)
-    updateResponse({variables: {meetingId, roundId, response: {gif}}})
+  const pick = (gifUrl: string | null) => {
+    setPickedUrl(gifUrl)
+    setIsJustPicked(!!gifUrl)
+    updateResponse({variables: {meetingId, roundId, response: {gifUrl}}})
   }
-  const remove = () => {
-    setPickedGif(null)
-    updateResponse({variables: {meetingId, roundId, response: {gif: null}}})
-  }
-  if (pickedGif) {
+  if (pickedUrl) {
     return (
       <IcebreakerPolaroidComposer
         meetingId={meetingId}
         roundId={roundId}
-        gif={pickedGif}
+        gifUrl={pickedUrl}
         savedCaption={savedCaption}
         autoFocus={isJustPicked}
-        onRemove={remove}
+        onRemove={() => pick(null)}
         onSent={onSent}
       />
     )

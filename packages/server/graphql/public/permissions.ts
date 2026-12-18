@@ -356,6 +356,10 @@ const permissionMap: PermissionMap<Resolvers> = {
       )
     ),
     navigateMeeting: isMeetingFacilitator<'Mutation.navigateMeeting'>('args.meetingId'),
+    nextIcebreakerQuestion: and(
+      isMeetingFacilitator<'Mutation.nextIcebreakerQuestion'>('args.meetingId'),
+      rateLimit({perMinute: 30, perHour: 300})
+    ),
     patchPageContent: and(
       isAuthenticated,
       hasPageAccess<'Mutation.patchPageContent'>('args.pageId', 'editor'),

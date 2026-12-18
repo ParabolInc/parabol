@@ -8,16 +8,10 @@ const toIcebreakerTurns = (stages: IcebreakerPhaseFrag$data['stages']): Icebreak
     preferredName: user.preferredName,
     picture: user.picture,
     isComplete,
-    hasResponse: hasResponse ?? false,
+    hasResponse,
     responseText: response?.text ?? null,
     spectrumPosition: response?.spectrumPosition ?? null,
-    gif: response?.gif
-      ? {
-          url: response.gif.url,
-          width: response.gif.width ?? null,
-          height: response.gif.height ?? null
-        }
-      : null
+    gifUrl: response?.gifUrl ?? null
   }))
 
 export default toIcebreakerTurns

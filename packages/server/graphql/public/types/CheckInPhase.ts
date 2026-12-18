@@ -10,13 +10,18 @@ export interface CheckInPhaseSource extends CheckInPhaseDB {
 
 const CheckInPhase: CheckInPhaseResolvers = {
   __isTypeOf: ({phaseType}) => phaseType === 'checkin',
-  clearedTurnCount: ({replacedRound}) => replacedRound?.completedStageIds.length ?? 0,
-  icebreakerCard: (phase) => {
-    const {cardId} = getIcebreakerRound(phase)
-    return cardId ? (getIcebreakerCard(cardId) ?? null) : null
-  },
+  roundId: (phase) => getIcebreakerRound(phase).id,
   icebreakerKind: (phase) => getIcebreakerRound(phase).kind,
-  icebreakerRoundId: (phase) => getIcebreakerRound(phase).id
+  wasRestarted: ({replacedRound}) => !!replacedRound,
+  spectrum: ({icebreakerCardId}) => {
+    const spectrum = icebreakerCardId && getIcebreakerCard(icebreakerCardId)?.spectrum
+    if (!spectrum) return null
+    const {
+      picture,
+      ends: [start, end]
+    } = spectrum
+    return {artworkKey: picture, start, end}
+  }
 }
 
 export default CheckInPhase

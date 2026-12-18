@@ -3,6 +3,7 @@ import type {IcebreakerResponse as IcebreakerResponseDB} from '../../../../postg
 import type {CheckInPhase, CheckInStage} from '../../../../postgres/types/NewMeetingPhase'
 import publish from '../../../../utils/publish'
 import type {GQLContext} from '../../../graphql'
+import type {IcebreakerResponseInput} from '../../resolverTypes'
 import CheckInStageResolvers from '../../types/CheckInStage'
 import updateIcebreakerResponse from '../updateIcebreakerResponse'
 
@@ -61,10 +62,7 @@ const answer = (userId: string, roundId: string, fields: Partial<IcebreakerRespo
     roundId,
     text: null,
     spectrumPosition: null,
-    gifId: null,
     gifUrl: null,
-    gifWidth: null,
-    gifHeight: null,
     createdAt: new Date(),
     updatedAt: new Date(),
     ...fields
@@ -136,7 +134,7 @@ describe('who sees an Icebreaker answer', () => {
 })
 
 describe('updateIcebreakerResponse', () => {
-  const update = (viewerId: string, response: Record<string, unknown>, roundId = 'round2') =>
+  const update = (viewerId: string, response: IcebreakerResponseInput, roundId = 'round2') =>
     resolveUpdate({}, {meetingId: 'meeting1', roundId, response}, buildContext(viewerId), info)
 
   beforeEach(() => {
@@ -154,16 +152,19 @@ describe('updateIcebreakerResponse', () => {
     expect(publish).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps a picture without the words used to find it', async () => {
-    const pickedPicture = {
-      id: 'gif1',
-      url: 'https://static.klipy.com/ii/cat',
-      width: 266,
-      height: 200
-    }
-    await update('priya', {gif: pickedPicture})
-    expect(mockSavedAnswers[0]?.values).toMatchObject({gifId: 'gif1', gifUrl: pickedPicture.url})
-    expect(mockSavedAnswers[0]?.values).not.toHaveProperty('gifSearch')
+  it('saves and clears just the picture URL without changing the caption', async () => {
+    const gifUrl = 'https://static.klipy.com/ii/cat'
+    await update('priya', {gifUrl})
+    expect(mockSavedAnswers[0]?.values).toEqual({
+      meetingId: 'meeting1',
+      userId: 'priya',
+      roundId: 'round2',
+      gifUrl
+    })
+    await update('priya', {gifUrl: null})
+    expect(mockSavedAnswers[1]?.set).toEqual({gifUrl: null})
+    await update('priya', {text: 'A cat'})
+    expect(mockSavedAnswers[2]?.set).toEqual({text: 'A cat'})
   })
 
   it('refuses an answer to a question no longer asked, like a pin still saving as the question changed', async () => {
@@ -182,13 +183,13 @@ describe('updateIcebreakerResponse', () => {
   it('refuses answers it can’t store or show', async () => {
     await expect(update('priya', {text: 'x'.repeat(501)})).rejects.toThrow('at most 500')
     await expect(update('priya', {spectrumPosition: 1.5})).rejects.toThrow('between 0 and 1')
-    const trackingPixel = {
-      id: 'g',
-      url: 'https://example.org/pixel.gif',
-      width: 1,
-      height: 1
+    for (const gifUrl of [
+      '',
+      'https://example.org/pixel.gif',
+      'https://klipy.com/' + 'x'.repeat(1000)
+    ]) {
+      await expect(update('priya', {gifUrl})).rejects.toThrow('searchGifs')
     }
-    await expect(update('priya', {gif: trackingPixel})).rejects.toThrow('searchGifs')
     await expect(update('priya', {})).rejects.toThrow('nothing to save')
   })
 

@@ -1189,38 +1189,32 @@ type Mutation {
   ): UpdatePokerTemplateScaleValuePayload! @scope(name: TEMPLATES_WRITE)
 
   """
-  Update a Team's Icebreaker in a new meeting
+  Edit the Icebreaker question as the facilitator. Older clients send an empty string to deal a plain question.
   """
   updateNewCheckInQuestion(
-    """
-    ID of the Team which will have its Icebreaker updated
-    """
     meetingId: ID!
-
-    """
-    The Team's new Icebreaker. An empty string deals the next card from the deck
-    """
     checkInQuestion: String!
-
     """
-    The facilitator agreed to reset answers: the Icebreaker starts over from the first turn, and restoreIcebreakerRound can bring back the old question and turns. When roundId is given and this isn't, a new question that would clear an answer or a finished turn is refused
-    """
-    restartRound: Boolean
-
-    """
-    The round the facilitator means to replace, from CheckInPhase.icebreakerRoundId. With it, a new question is refused once the question has changed since, the facilitator has left the Icebreaker, or someone answered and restartRound isn't set. Without it, none of these are checked
+    The round being edited. Omitted by older clients.
     """
     roundId: ID
+  ): UpdateNewCheckInQuestionPayload! @scope(name: MEETINGS_WRITE)
 
+  """
+  Change the question for everyone. Only the facilitator can do this during the Icebreaker.
+  """
+  nextIcebreakerQuestion(
+    meetingId: ID!
+    roundId: ID!
     """
-    The kind of card to deal when checkInQuestion is empty, or with generate, the kind of question AI writes: question or picture. Without it, a question card is dealt, or AI writes a plain question
+    Specify a kind to deal from the deck. Omit it to refresh the current kind, using AI for plain
+    and picture questions when available and falling back to the deck.
     """
     kind: IcebreakerCardKind
-
     """
-    Write a new question with AI instead of dealing a card, of the kind that kind names. When AI can't write one, because it's off, a Starter team has used its AI meetings, or it fails, the deck deals that kind instead
+    Allow resetting answers and finished turns if any exist
     """
-    generate: Boolean
+    confirmReset: Boolean! = false
   ): UpdateNewCheckInQuestionPayload! @scope(name: MEETINGS_WRITE)
 
   """
@@ -1230,7 +1224,7 @@ type Mutation {
     meetingId: ID!
 
     """
-    The round the answer is for, from CheckInPhase.icebreakerRoundId. An answer for a question no longer asked is refused, so it never lands on the next one
+    The round the answer is for, from CheckInPhase.roundId. An answer for a question no longer asked is refused, so it never lands on the next one
     """
     roundId: ID!
     response: IcebreakerResponseInput!
@@ -1239,7 +1233,7 @@ type Mutation {
   """
   Bring back the Icebreaker question and finished turns that the last restart replaced
   """
-  restoreIcebreakerRound(meetingId: ID!): RestoreIcebreakerRoundPayload!
+  restoreIcebreakerRound(meetingId: ID!, roundId: ID!): UpdateNewCheckInQuestionPayload!
     @scope(name: MEETINGS_WRITE)
 
   """

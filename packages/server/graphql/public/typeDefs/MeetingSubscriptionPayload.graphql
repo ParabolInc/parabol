@@ -48,7 +48,6 @@ type MeetingSubscriptionPayload {
   VoteForPokerStoryPayload: VoteForPokerStoryPayload
   PokerRevealVotesPayload: PokerRevealVotesPayload
   PokerResetDimensionPayload: PokerResetDimensionPayload
-  RestoreIcebreakerRoundPayload: RestoreIcebreakerRoundPayload
   UpdateIcebreakerResponsePayload: UpdateIcebreakerResponsePayload
   SendIcebreakerReactionPayload: SendIcebreakerReactionPayload
   PokerAnnounceDeckHoverPayload: PokerAnnounceDeckHoverPayload

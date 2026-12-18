@@ -1,58 +1,52 @@
-import {useState} from 'react'
+import graphql from 'babel-plugin-relay/macro'
+import {useMutation} from 'react-relay'
+import type {useSwapIcebreakerQuestionMutation} from '../../../../__generated__/useSwapIcebreakerQuestionMutation.graphql'
 import useAtmosphere from '../../../../hooks/useAtmosphere'
+import followFacilitatorStage from '../../../../mutations/handlers/followFacilitatorStage'
+import {snackOnError} from '../../../../mutations/handlers/snackOnError'
 import useRestoreIcebreakerRoundMutation from '../../../../mutations/useRestoreIcebreakerRoundMutation'
-import useUpdateNewCheckInQuestionMutation from '../../../../mutations/useUpdateNewCheckInQuestionMutation'
-import plural from '../../../../utils/plural'
 import type {IcebreakerCardKind} from './icebreakerCardKinds'
 
-export interface IcebreakerSwap {
-  kind: IcebreakerCardKind
-  /** AI writes the new question, and the deck deals one when it can't */
-  isWrittenByAI?: boolean
-}
+const mutation = graphql`
+  mutation useSwapIcebreakerQuestionMutation(
+    $meetingId: ID!
+    $roundId: ID!
+    $kind: IcebreakerCardKind
+    $confirmReset: Boolean!
+  ) {
+    nextIcebreakerQuestion(meetingId: $meetingId, roundId: $roundId, kind: $kind, confirmReset: $confirmReset) {
+      ...useUpdateNewCheckInQuestionMutation_meeting @relay(mask: false)
+    }
+  }
+`
 
-const useSwapIcebreakerQuestion = (meetingId: string, roundId: string) => {
+const useSwapIcebreakerQuestion = (meetingId: string, roundId: string, confirmReset: boolean) => {
   const atmosphere = useAtmosphere()
-  const [updateQuestion] = useUpdateNewCheckInQuestionMutation()
+  const [nextQuestion, isSwapping] = useMutation<useSwapIcebreakerQuestionMutation>(mutation)
   const [restoreRound] = useRestoreIcebreakerRoundMutation()
-  const [pendingSwap, setPendingSwap] = useState<IcebreakerSwap | null>(null)
-
-  // answers to the old question get cleared with it, so the round starts over from the first turn
-  const swapQuestion = (swap: IcebreakerSwap, answerCount: number) => {
-    const {kind, isWrittenByAI} = swap
-    const restartRound = answerCount > 0
-    setPendingSwap(swap)
-    updateQuestion({
-      variables: {
-        meetingId,
-        roundId,
-        checkInQuestion: '',
-        restartRound,
-        kind,
-        ...(isWrittenByAI && {generate: true})
-      },
-      onError: (error) => {
-        setPendingSwap(null)
-        atmosphere.eventEmitter.emit('addSnackbar', {
-          key: 'icebreakerSwapError',
-          autoDismiss: 8,
-          message: error.message
-        })
-      },
-      onCompleted: (_res, errors) => {
-        setPendingSwap(null)
-        if (errors || !restartRound) return
+  const swapQuestion = (kind?: IcebreakerCardKind) => {
+    nextQuestion({
+      variables: {meetingId, roundId, kind, confirmReset},
+      updater: (store) => followFacilitatorStage(store, store.get(meetingId)),
+      onError: snackOnError(atmosphere, 'icebreakerSwapError'),
+      onCompleted: (data, errors) => {
+        if (errors?.length) return
+        const phase = data.nextIcebreakerQuestion.meeting?.phases.find(({roundId}) => roundId)
+        const newRoundId = phase?.roundId
+        if (!newRoundId || !phase.wasRestarted) return
         atmosphere.eventEmitter.emit('addSnackbar', {
           key: 'icebreakerRoundRestarted',
           autoDismiss: 10,
-          message: `New question for everyone. ${answerCount} ${plural(answerCount, 'answer')} cleared.`,
-          action: {label: 'Undo', callback: () => restoreRound({variables: {meetingId}})}
+          message: 'New question for everyone. Previous answers cleared.',
+          action: {
+            label: 'Undo',
+            callback: () => restoreRound({variables: {meetingId, roundId: newRoundId}})
+          }
         })
       }
     })
   }
-
-  return [swapQuestion, pendingSwap] as const
+  return [swapQuestion, isSwapping] as const
 }
 
 export default useSwapIcebreakerQuestion

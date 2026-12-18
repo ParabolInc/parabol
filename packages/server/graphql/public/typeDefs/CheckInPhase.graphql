@@ -1,5 +1,5 @@
 """
-The icebreaker phase that opens Action and Retrospective meetings. Each team member gets their own CheckInStage and responds to a shared question of the week before the substantive meeting work begins. The phase includes a rotating multilingual greeting and a randomly-selected icebreaker question, both seeded by the team ID and meeting count so they vary across meetings.
+The Icebreaker opens a meeting with one question for the team and a turn for each participant.
 """
 type CheckInPhase implements NewMeetingPhase {
   """
@@ -33,27 +33,27 @@ type CheckInPhase implements NewMeetingPhase {
   checkInGreeting: MeetingGreeting!
 
   """
-  The icebreaker question posed to every team member during check-in, stored as a stringified TipTap JSON document. Rotates each meeting based on the team ID and meeting count. Parse and render this with a TipTap-compatible renderer. The trailing "?" is typically appended by the UI component.
+  The shared question as a stringified TipTap document
   """
   checkInQuestion: String!
 
   """
-  How many finished turns the last restart cleared, because they answered the question it replaced. 0 when the round never restarted, or the restart was undone
+  Identifies the question being answered, including after Undo
   """
-  clearedTurnCount: Int!
+  roundId: ID!
 
   """
-  The deck card the question came from. null when the facilitator typed the question, AI wrote it, or the meeting began before the deck
-  """
-  icebreakerCard: IcebreakerCard
-
-  """
-  The kind of question the Icebreaker asks: its card's kind, the kind AI wrote, or question when the facilitator typed it
+  How participants answer the question
   """
   icebreakerKind: IcebreakerCardKind!
 
   """
-  The round of answers the current question collects. An answer names it, so one meant for an earlier question is refused
+  The two endpoints and artwork for a spectrum question
   """
-  icebreakerRoundId: ID!
+  spectrum: IcebreakerSpectrum
+
+  """
+  Whether the facilitator reset answers or completed turns when changing the question
+  """
+  wasRestarted: Boolean!
 }

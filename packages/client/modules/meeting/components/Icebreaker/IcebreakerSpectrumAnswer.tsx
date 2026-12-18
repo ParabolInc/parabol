@@ -1,21 +1,19 @@
 import type {IcebreakerTurn} from './IcebreakerTurn'
-import type {SpectrumEnds} from './SpectrumEndWords'
+import type {IcebreakerSpectrum} from './icebreakerCardKinds'
 import type {SpectrumMarker} from './SpectrumMarker'
 import SpectrumPicture from './SpectrumPicture'
-import type {SpectrumPicture as SpectrumPictureName} from './spectrumScenes'
 import useIcebreakerSpectrumPosition from './useIcebreakerSpectrumPosition'
 
 interface Props {
   meetingId: string
   roundId: string
-  picture: SpectrumPictureName
-  ends: SpectrumEnds
+  spectrum: IcebreakerSpectrum
   viewerTurn: IcebreakerTurn
   fadedMarkers: SpectrumMarker[]
 }
 
 const IcebreakerSpectrumAnswer = (props: Props) => {
-  const {meetingId, roundId, picture, ends, viewerTurn, fadedMarkers} = props
+  const {meetingId, roundId, spectrum, viewerTurn, fadedMarkers} = props
   const {userId, preferredName, picture: avatar, responseText} = viewerTurn
   const [position, pickPosition] = useIcebreakerSpectrumPosition(
     meetingId,
@@ -32,8 +30,7 @@ const IcebreakerSpectrumAnswer = (props: Props) => {
   }
   return (
     <SpectrumPicture
-      picture={picture}
-      ends={ends}
+      spectrum={spectrum}
       markers={[...fadedMarkers, viewerMarker]}
       viewerId={userId}
       onPick={pickPosition}

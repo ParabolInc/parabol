@@ -1,7 +1,0 @@
-"""
-Return value for restoreIcebreakerRound
-"""
-type RestoreIcebreakerRoundPayload {
-  "The meeting whose Icebreaker got its old question and turns back"
-  meeting: NewMeeting!
-}

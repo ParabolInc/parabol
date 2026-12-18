@@ -1,14 +1,11 @@
 import graphql from 'babel-plugin-relay/macro'
 import {useEffect} from 'react'
 import {useFragment} from 'react-relay'
-import type {
-  Icebreaker_meeting$data,
-  Icebreaker_meeting$key
-} from '../../../../__generated__/Icebreaker_meeting.graphql'
+import type {Icebreaker_meeting$key} from '../../../../__generated__/Icebreaker_meeting.graphql'
 import useAtmosphere from '../../../../hooks/useAtmosphere'
 import useBreakpoint from '../../../../hooks/useBreakpoint'
 import useRightDrawer from '../../../../hooks/useRightDrawer'
-import {Breakpoint, Threshold} from '../../../../types/constEnums'
+import {Breakpoint} from '../../../../types/constEnums'
 import IcebreakerFloatingReactions from './IcebreakerFloatingReactions'
 import IcebreakerFloor from './IcebreakerFloor'
 import IcebreakerReactionRow from './IcebreakerReactionRow'
@@ -25,13 +22,6 @@ interface Props {
   meetingRef: Icebreaker_meeting$key
 }
 
-// AI writes questions where the server has a key, the organization allows it and a Starter team has AI meetings left
-const getCanWriteWithAI = (team: Icebreaker_meeting$data['team']) => {
-  const {qualAIMeetingsCount, organization} = team
-  if (!window.__ACTION__?.hasOpenAI || !organization.useAI) return false
-  return organization.tier !== 'starter' || qualAIMeetingsCount < Threshold.MAX_QUAL_AI_MEETINGS
-}
-
 const Icebreaker = ({meetingRef}: Props) => {
   const meeting = useFragment(
     graphql`
@@ -40,13 +30,6 @@ const Icebreaker = ({meetingRef}: Props) => {
         endedAt
         facilitatorUserId
         facilitatorStageId
-        team {
-          qualAIMeetingsCount
-          organization {
-            tier
-            useAI
-          }
-        }
         localStage {
           id
         }
@@ -78,8 +61,7 @@ const Icebreaker = ({meetingRef}: Props) => {
     facilitatorUserId,
     facilitatorStageId,
     localStage,
-    phases,
-    team
+    phases
   } = meeting
   const [, setDrawerTab] = useRightDrawer(meetingId, 'answer', false)
   const openAnswer = () => setDrawerTab('answer')
@@ -87,14 +69,8 @@ const Icebreaker = ({meetingRef}: Props) => {
   const stages = checkInPhase?.stages
   const speakerIdx = stages?.findIndex(({id}) => id === localStage.id) ?? -1
   const speakerStage = stages?.[speakerIdx]
-  const {
-    checkInQuestion,
-    checkInGreeting,
-    clearedTurnCount,
-    icebreakerKind,
-    icebreakerRoundId,
-    icebreakerCard
-  } = checkInPhase ?? {}
+  const {checkInQuestion, checkInGreeting, wasRestarted, icebreakerKind, roundId, spectrum} =
+    checkInPhase ?? {}
   const kind = icebreakerKind ?? 'question'
   const viewerResponse = stages?.find(({teamMember}) => teamMember.user.id === viewerId)?.response
   const hasViewerTurn = !!stages?.some(({teamMember}) => teamMember.user.id === viewerId)
@@ -102,18 +78,12 @@ const Icebreaker = ({meetingRef}: Props) => {
   // a pin also moves on the stage, so only a wide screen opens it for a spectrum
   useEffect(() => {
     if (!hasViewerTurn) return
-    const isPictureToPick = kind === 'picture' && !viewerResponse?.gif
+    const isPictureToPick = kind === 'picture' && !viewerResponse?.gifUrl
     const isPinToPlace =
       kind === 'spectrum' && isDesktop && viewerResponse?.spectrumPosition == null
     if (isPictureToPick || isPinToPlace) openAnswer()
-  }, [checkInQuestion])
-  if (
-    !stages ||
-    !speakerStage ||
-    !checkInGreeting ||
-    checkInQuestion === undefined ||
-    !icebreakerRoundId
-  )
+  }, [roundId])
+  if (!stages || !speakerStage || !checkInGreeting || checkInQuestion === undefined || !roundId)
     return null
   const turns = toIcebreakerTurns(stages)
   // reactions are for whoever has the floor right now, so only that turn shows them, and its speaker can't send any;
@@ -122,7 +92,7 @@ const Icebreaker = ({meetingRef}: Props) => {
   const speakerResponse = speakerStage.response
   const isAnswerOnStageByKind: Record<IcebreakerCardKind, boolean> = {
     question: true,
-    picture: !!speakerResponse?.gif,
+    picture: !!speakerResponse?.gifUrl,
     spectrum: speakerResponse?.spectrumPosition != null
   }
   const canReact =
@@ -135,19 +105,17 @@ const Icebreaker = ({meetingRef}: Props) => {
       <div className='flex min-h-0 w-full flex-1 flex-col overflow-y-auto'>
         <IcebreakerFloor
           meetingId={meetingId}
-          roundId={icebreakerRoundId}
+          roundId={roundId}
           kind={kind}
           swapKinds={getSwapKinds()}
-          canWriteWithAI={getCanWriteWithAI(team)}
           checkInQuestion={checkInQuestion}
-          spectrumPicture={icebreakerCard?.spectrumPicture ?? null}
-          spectrumEnds={icebreakerCard?.spectrumEnds ?? null}
+          spectrum={spectrum}
           isFacilitating={facilitatorUserId === viewerId}
           facilitatorUserId={facilitatorUserId}
           turns={turns}
           speakerIdx={speakerIdx}
           viewerId={viewerId}
-          isRoundRestarted={!!clearedTurnCount && turns.every(({isComplete}) => !isComplete)}
+          isRoundRestarted={!!wasRestarted && turns.every(({isComplete}) => !isComplete)}
           isLiveTurn={isLiveTurn}
           checkInGreetingRef={checkInGreeting}
           speakerUserRef={speakerStage.teamMember.user}

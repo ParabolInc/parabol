@@ -1,7 +1,12 @@
 import type {ComponentType, SVGProps} from 'react'
+import type {
+  IcebreakerCardKind,
+  IcebreakerPhaseFrag$data
+} from '../../../../__generated__/IcebreakerPhaseFrag.graphql'
 import {Chat, Image, LinearScale} from '../../../../ui/icons'
 
-export type IcebreakerCardKind = 'question' | 'picture' | 'spectrum'
+export type {IcebreakerCardKind}
+export type IcebreakerSpectrum = NonNullable<IcebreakerPhaseFrag$data['spectrum']>
 
 interface IcebreakerCardKindLook {
   label: string

@@ -1,8 +1,0 @@
-"""
-A GIF someone picked to answer a picture question
-"""
-type IcebreakerGif {
-  url: String!
-  width: Int
-  height: Int
-}

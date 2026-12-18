@@ -2,16 +2,9 @@ import graphql from 'babel-plugin-relay/macro'
 import {type PreloadedQuery, usePreloadedQuery} from 'react-relay'
 import type {IcebreakerGifResultsQuery} from '../../../../__generated__/IcebreakerGifResultsQuery.graphql'
 
-export interface PickedGif {
-  id: string
-  url: string
-  width: number
-  height: number
-}
-
 interface Props {
   queryRef: PreloadedQuery<IcebreakerGifResultsQuery>
-  onPick: (gif: PickedGif) => void
+  onPick: (gifUrl: string) => void
 }
 
 const IcebreakerGifResults = ({queryRef, onPick}: Props) => {
@@ -42,15 +35,7 @@ const IcebreakerGifResults = ({queryRef, onPick}: Props) => {
           key={id}
           type='button'
           className='aspect-square cursor-pointer overflow-hidden rounded-sm border-0 bg-surface-well p-0'
-          onClick={(e) => {
-            const preview = e.currentTarget.querySelector('img')
-            onPick({
-              id,
-              url,
-              width: preview?.naturalWidth ?? 0,
-              height: preview?.naturalHeight ?? 0
-            })
-          }}
+          onClick={() => onPick(url)}
         >
           <img src={previewUrl} alt='' loading='lazy' className='h-full w-full object-cover' />
         </button>

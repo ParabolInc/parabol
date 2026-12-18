@@ -1,15 +1,10 @@
 import {type PointerEvent, type SyntheticEvent, useState} from 'react'
 import {cn} from '../../../../ui/cn'
-import type {SpectrumEnds} from './SpectrumEndWords'
+import type {IcebreakerSpectrum} from './icebreakerCardKinds'
 import type {SpectrumMarker} from './SpectrumMarker'
 import SpectrumMarkerSpot from './SpectrumMarkerSpot'
 import SpectrumWords from './SpectrumWords'
-import {
-  SCENE_WIDTH,
-  SPECTRUM_IMAGES,
-  type SpectrumPicture as SpectrumPictureName,
-  TRACK_POINTS
-} from './spectrumScenes'
+import {SCENE_WIDTH, SPECTRUM_IMAGES, TRACK_POINTS} from './spectrumScenes'
 
 const LAST_POINT_IDX = TRACK_POINTS.length - 1
 const TRACK_START_X = TRACK_POINTS[0]?.[0] ?? 0
@@ -27,14 +22,13 @@ const toPosition = (e: PointerEvent<HTMLDivElement>) => {
 }
 
 interface Props {
-  picture: SpectrumPictureName
-  ends: SpectrumEnds
+  spectrum: IcebreakerSpectrum
   markers: SpectrumMarker[]
   viewerId: string
   onPick?: (position: number) => void
 }
 
-const SpectrumPicture = ({picture, ends, markers, viewerId, onPick}: Props) => {
+const SpectrumPicture = ({spectrum, markers, viewerId, onPick}: Props) => {
   const [isDragging, setIsDragging] = useState(false)
   const startDrag = (e: PointerEvent<HTMLDivElement>) => {
     if (!onPick || e.button !== 0) return
@@ -46,7 +40,8 @@ const SpectrumPicture = ({picture, ends, markers, viewerId, onPick}: Props) => {
     if (isDragging) onPick?.(toPosition(e))
   }
   const endDrag = () => setIsDragging(false)
-  const [start, end] = ends
+  const {start, end, artworkKey} = spectrum
+  const image = SPECTRUM_IMAGES.get(artworkKey)
   return (
     <div
       role='group'
@@ -67,19 +62,26 @@ const SpectrumPicture = ({picture, ends, markers, viewerId, onPick}: Props) => {
           isDragging && 'cursor-grabbing'
         )}
       >
-        <img
-          src={SPECTRUM_IMAGES[picture]}
-          alt=''
-          draggable={false}
-          className='pointer-events-none absolute inset-0 h-full w-full'
-        />
+        {image ? (
+          <img
+            src={image}
+            alt=''
+            draggable={false}
+            className='pointer-events-none absolute inset-0 h-full w-full'
+          />
+        ) : (
+          <div
+            aria-hidden
+            className='pointer-events-none absolute inset-x-[4%] bottom-[7%] border-slate-500 border-t-2'
+          />
+        )}
         {markers.map((marker) => {
           const isViewer = marker.userId === viewerId
           return (
             <SpectrumMarkerSpot
               key={marker.userId}
               marker={marker}
-              ends={ends}
+              spectrum={spectrum}
               isViewer={isViewer}
               isDragging={isViewer && isDragging}
               onPick={isViewer ? onPick : undefined}
@@ -87,7 +89,7 @@ const SpectrumPicture = ({picture, ends, markers, viewerId, onPick}: Props) => {
           )
         })}
       </div>
-      <SpectrumWords ends={ends} />
+      <SpectrumWords spectrum={spectrum} />
     </div>
   )
 }

@@ -3,7 +3,6 @@ import useAutoGrowTextArea from '../../../../hooks/useAutoGrowTextArea'
 import {Button} from '../../../../ui/Button/Button'
 import {ArrowUpward, Close} from '../../../../ui/icons'
 import IcebreakerGif from './IcebreakerGif'
-import type {IcebreakerTurnGif} from './IcebreakerTurn'
 import useIcebreakerWordsDraft from './useIcebreakerWordsDraft'
 
 const MAX_CAPTION_LENGTH = 120
@@ -11,7 +10,7 @@ const MAX_CAPTION_LENGTH = 120
 interface Props {
   meetingId: string
   roundId: string
-  gif: IcebreakerTurnGif
+  gifUrl: string
   savedCaption: string
   autoFocus: boolean
   onRemove: () => void
@@ -20,7 +19,7 @@ interface Props {
 
 // the caption is written right in the polaroid's margin, and Send sits there too
 const IcebreakerPolaroidComposer = (props: Props) => {
-  const {meetingId, roundId, gif, savedCaption, autoFocus, onRemove, onSent} = props
+  const {meetingId, roundId, gifUrl, savedCaption, autoFocus, onRemove, onSent} = props
   const {draft, changeDraft, send, sendOnEnter} = useIcebreakerWordsDraft(
     meetingId,
     roundId,
@@ -40,7 +39,7 @@ const IcebreakerPolaroidComposer = (props: Props) => {
       className='m-0 w-fit max-w-full self-center rounded-xs bg-white px-2.5 pt-2.5 pb-2 shadow-[0_3px_14px_rgba(45,45,57,0.2)]'
     >
       <div className='relative'>
-        <IcebreakerGif gif={gif} alt='Your picture' size='panel' />
+        <IcebreakerGif gifUrl={gifUrl} alt='Your picture' size='panel' />
         <button
           type='button'
           aria-label='Remove this picture'

@@ -24,20 +24,10 @@ graphql`
 const mutation = graphql`
   mutation useUpdateNewCheckInQuestionMutation(
     $meetingId: ID!
-    $roundId: ID
+    $roundId: ID!
     $checkInQuestion: String!
-    $restartRound: Boolean
-    $kind: IcebreakerCardKind
-    $generate: Boolean
   ) {
-    updateNewCheckInQuestion(
-      meetingId: $meetingId
-      roundId: $roundId
-      checkInQuestion: $checkInQuestion
-      restartRound: $restartRound
-      kind: $kind
-      generate: $generate
-    ) {
+    updateNewCheckInQuestion(meetingId: $meetingId, roundId: $roundId, checkInQuestion: $checkInQuestion) {
       ...useUpdateNewCheckInQuestionMutation_meeting @relay(mask: false)
     }
   }

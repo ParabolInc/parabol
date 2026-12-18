@@ -31,9 +31,8 @@ const IcebreakerAnswerTab = ({meetingRef}: Props) => {
   const {viewerId} = useAtmosphere()
   const [, , closeDrawer] = useRightDrawer(meeting.id, 'answer', false)
   const checkInPhase = meeting.phases.find(({phaseType}) => phaseType === 'checkin')
-  const {checkInQuestion, icebreakerKind, icebreakerRoundId, icebreakerCard, stages} =
-    checkInPhase ?? {}
-  if (!stages || checkInQuestion === undefined || !icebreakerRoundId) return null
+  const {checkInQuestion, icebreakerKind, roundId, spectrum, stages} = checkInPhase ?? {}
+  if (!stages || checkInQuestion === undefined || !roundId) return null
   const turns = toIcebreakerTurns(stages)
   const viewerIdx = turns.findIndex(({userId}) => userId === viewerId)
   const viewerTurn = turns[viewerIdx]
@@ -44,11 +43,10 @@ const IcebreakerAnswerTab = ({meetingRef}: Props) => {
       {viewerTurn ? (
         <IcebreakerReadyBody
           meetingId={meeting.id}
-          roundId={icebreakerRoundId}
+          roundId={roundId}
           kind={icebreakerKind ?? 'question'}
-          questionText={questionText}
-          spectrumPicture={icebreakerCard?.spectrumPicture ?? null}
-          spectrumEnds={icebreakerCard?.spectrumEnds ?? null}
+          key={roundId}
+          spectrum={spectrum}
           viewerTurn={viewerTurn}
           isTurnStarted={viewerTurn.isComplete || viewerTurn.stageId === meeting.facilitatorStageId}
           onSent={closeDrawer}

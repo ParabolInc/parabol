@@ -14,10 +14,7 @@ export async function up(db: Kysely<any>): Promise<void> {
       "roundId" VARCHAR(100) NOT NULL,
       "text" VARCHAR(500),
       "spectrumPosition" REAL,
-      "gifId" VARCHAR(100),
       "gifUrl" VARCHAR(1000),
-      "gifWidth" INT,
-      "gifHeight" INT,
       CONSTRAINT "IcebreakerResponse_meetingId_roundId_userId_unique" UNIQUE ("meetingId", "roundId", "userId")
     );
     CREATE INDEX IF NOT EXISTS "idx_IcebreakerResponse_userId" ON "IcebreakerResponse" ("userId");

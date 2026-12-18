@@ -4,5 +4,8 @@ The parts of an Icebreaker answer to save. A field left out stays as it was, and
 input IcebreakerResponseInput {
   text: String
   spectrumPosition: Float
-  gif: IcebreakerGifInput
+  """
+  The URL from searchGifs, or null to remove the picture
+  """
+  gifUrl: String
 }
