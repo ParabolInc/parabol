@@ -1,4 +1,4 @@
-import type {DataLoaderWorker} from '../../graphql'
+import type {DataLoaderInstance} from '../../../dataloader/RootDataLoader'
 
 /**
  * The user who runs a team's recurring meetings when the obvious candidate cannot: the person
@@ -10,7 +10,10 @@ import type {DataLoaderWorker} from '../../graphql'
  *
  * Null only when the team has nobody left, which is the one case with no successor to hand it to.
  */
-const getDefaultTeamFacilitator = async (teamId: string, dataLoader: DataLoaderWorker) => {
+const getDefaultTeamFacilitator = async (
+  teamId: string,
+  dataLoader: Pick<DataLoaderInstance, 'get'>
+) => {
   // the loader already filters out removed members
   const teamMembers = await dataLoader.get('teamMembersByTeamId').load(teamId)
   const candidates = [...teamMembers].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())

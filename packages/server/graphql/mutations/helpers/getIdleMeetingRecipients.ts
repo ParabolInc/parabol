@@ -3,6 +3,7 @@ import TeamMemberId from 'parabol-client/shared/gqlIds/TeamMemberId'
 import type {DataLoaderInstance} from '../../../dataloader/RootDataLoader'
 import getKysely from '../../../postgres/getKysely'
 import isValid from '../../isValid'
+import getDefaultTeamFacilitator from './getDefaultTeamFacilitator'
 
 interface Contribution {
   meetingId: string
@@ -49,6 +50,8 @@ const getContributions = async (meetingIds: string[]) => {
  * The people an idle meeting's fate matters to: whoever facilitates it, and whoever put something in it.
  * Joining or opening a meeting is neither, so a teammate who only ever looked at it is left out.
  * Only people still on the meeting's team are returned, since anyone else can no longer reach it.
+ * A meeting with none of those left on the team goes to the team's default facilitator, the same
+ * fallback the end path uses, so while anyone is left on the team somebody is told.
  * Maps each recipient to the given meetings they are a recipient for
  */
 const getIdleMeetingRecipients = async (
@@ -80,6 +83,16 @@ const getIdleMeetingRecipients = async (
     const recipientMeetingIds = meetingIdsByRecipient.get(userId) ?? []
     if (recipientMeetingIds.includes(meetingId)) return
     meetingIdsByRecipient.set(userId, [...recipientMeetingIds, meetingId])
+  })
+  const meetingIdsWithRecipient = new Set([...meetingIdsByRecipient.values()].flat())
+  const orphanedMeetings = meetings.filter(({id}) => !meetingIdsWithRecipient.has(id))
+  const defaultFacilitatorIds = await Promise.all(
+    orphanedMeetings.map(({teamId}) => getDefaultTeamFacilitator(teamId, dataLoader))
+  )
+  orphanedMeetings.forEach(({id: meetingId}, idx) => {
+    const userId = defaultFacilitatorIds[idx]
+    if (!userId) return
+    meetingIdsByRecipient.set(userId, [...(meetingIdsByRecipient.get(userId) ?? []), meetingId])
   })
   return meetingIdsByRecipient
 }

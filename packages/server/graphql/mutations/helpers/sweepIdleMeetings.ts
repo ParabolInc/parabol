@@ -60,9 +60,9 @@ const SWEEP_CONCURRENCY = 5
  * A meeting whose team has nobody left never enters the machine at all. It is in no one's meeting
  * list, so there is nothing to clean up, and there would be nobody to tell about a deadline either.
  *
- * The mark and the notice are one event: the notice is written before this returns, and a mark whose
- * notice failed is taken back, so what is returned is the meetings that carry a deadline and whose
- * people were told.
+ * The notice is written before this returns, and a mark whose notice failed is taken back. What is
+ * returned is the meetings that still carry a deadline: those whose notices were written, and those
+ * with nobody left on their team to tell.
  */
 export const markIdleMeetings = async (): Promise<MarkedMeeting[]> => {
   const isIdleAndUnmarked = sql<boolean>`

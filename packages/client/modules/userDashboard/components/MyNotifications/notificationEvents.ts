@@ -47,11 +47,6 @@ export const notificationEventCopy: Record<NotificationEvent, EventCopy> = {
     label: 'A page is shared with me',
     when: 'when a page is shared with me',
     summary: 'shared pages'
-  },
-  MEETING_ENDING_SOON: {
-    label: 'A meeting I took part in is about to end on its own',
-    when: 'when a meeting I took part in is about to end on its own',
-    summary: 'meetings ending'
   }
 }
 

@@ -67,7 +67,9 @@ import {
   SWEEP_BATCH_SIZE
 } from '../graphql/mutations/helpers/sweepIdleMeetings'
 import touchMeetingActivity from '../graphql/mutations/helpers/touchMeetingActivity'
+import getNotificationEvent from '../notifications/getNotificationEvent'
 import insertAndPublishNotifications from '../notifications/insertAndPublishNotifications'
+import notificationEventWays from '../notifications/notificationEventWays'
 import getKysely from '../postgres/getKysely'
 import {selectNewMeetings, selectTasks} from '../postgres/select'
 import getPubSub from '../utils/getPubSub'
@@ -1387,13 +1389,71 @@ test('someone who has left the team is not notified', async () => {
   expect(await notifiedUserIds(owner.teamId)).toEqual([owner.userId, writer.userId].sort())
 }, 120000)
 
-test('a meeting nobody facilitates or contributed to is marked without telling anyone', async () => {
-  const owner = await insertTeamWithFacilitator()
+test('a meeting nobody facilitates or contributed to is told to the lead of its team', async () => {
+  const oldestMember = await insertTeamWithFacilitator()
+  const lead = await insertTeammate(oldestMember.teamId)
+  await getKysely()
+    .updateTable('TeamMember')
+    .set({isLead: true})
+    .where('id', '=', TeamMemberId.join(oldestMember.teamId, lead))
+    .execute()
   await markedIds()
-  const meetingId = await seedBareMeeting(owner.teamId, {lastActivityAt: daysAgo(70)})
+  const meetingId = await seedBareMeeting(oldestMember.teamId, {lastActivityAt: daysAgo(70)})
   await markIdleMeetings()
   expect(await getAutoEndsAt(meetingId)).not.toBeNull()
-  expect(await endingSoonNotifications(owner.teamId)).toEqual([])
+  expect(await endingSoonNotifications(oldestMember.teamId)).toEqual([
+    expect.objectContaining({userId: lead, meetingId, meetingCount: 1})
+  ])
+}, 60000)
+
+test('when everyone who facilitated or contributed has left the team, the default facilitator is told', async () => {
+  const departedFacilitator = await insertTeamWithFacilitator()
+  const {teamId} = departedFacilitator
+  const departedContributor = await insertTeammate(teamId)
+  const remainingMember = await insertTeammate(teamId)
+  await markedIds()
+  const meetingId = await seedBareMeeting(teamId, {lastActivityAt: daysAgo(70)})
+  await setFacilitator([meetingId], departedFacilitator.userId)
+  await setPhases(meetingId, [
+    {phaseType: 'ESTIMATE', stages: [{scores: [{userId: departedContributor}]}]}
+  ])
+  await getKysely()
+    .updateTable('TeamMember')
+    .set({isNotRemoved: false})
+    .where('id', 'in', [
+      TeamMemberId.join(teamId, departedFacilitator.userId),
+      TeamMemberId.join(teamId, departedContributor)
+    ])
+    .execute()
+  await markIdleMeetings()
+  expect(await getAutoEndsAt(meetingId)).not.toBeNull()
+  expect(await endingSoonNotifications(teamId)).toEqual([
+    expect.objectContaining({userId: remainingMember, meetingId, meetingCount: 1})
+  ])
+}, 60000)
+
+test("a recipient's count is of their own meetings, not of every meeting marked for the team", async () => {
+  const facilitator = await insertTeamWithFacilitator()
+  const {teamId} = facilitator
+  const otherFacilitator = await insertTeammate(teamId)
+  await markedIds()
+  const [firstId, secondId, thirdId, otherId] = (await Promise.all(
+    [70, 80, 65, 400].map((days) => seedBareMeeting(teamId, {lastActivityAt: daysAgo(days)}))
+  )) as [string, string, string, string]
+  await setFacilitator([firstId, secondId, thirdId], facilitator.userId)
+  await setFacilitator([otherId], otherFacilitator)
+  await setPhases(firstId, [
+    {phaseType: 'ESTIMATE', stages: [{scores: [{userId: otherFacilitator}]}]}
+  ])
+  await markIdleMeetings()
+  const notifications = await endingSoonNotifications(teamId)
+  expect(notifications).toHaveLength(2)
+  expect(notifications).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({userId: facilitator.userId, meetingId: secondId, meetingCount: 3}),
+      expect.objectContaining({userId: otherFacilitator, meetingId: otherId, meetingCount: 2})
+    ])
+  )
 }, 60000)
 
 test('the notification carries the live deadline, which a rescue clears', async () => {
@@ -1443,15 +1503,30 @@ test('the email digest leaves the notice out', async () => {
   expect(digestEmails).toEqual([control.email])
 }, 60000)
 
-test('choosing not to hear about it in the app silences the notice', async () => {
+test('the notice is not an event a user can opt out of', async () => {
+  expect(getNotificationEvent({type: 'MEETING_ENDING_SOON', involvement: null})).toBeNull()
   const owner = await signUp()
   const meetingId = await startRetro(owner)
-  await getKysely()
+  const pg = getKysely()
+  await pg
+    .updateTable('TeamMember')
+    .set({isNotificationMuted: true})
+    .where('id', '=', TeamMemberId.join(owner.teamId, owner.userId))
+    .execute()
+  await pg
     .insertInto('NotificationPreference')
-    .values({userId: owner.userId, teamId: null, event: 'MEETING_ENDING_SOON', ways: []})
+    .values(
+      Object.keys(notificationEventWays).map((event) => ({
+        userId: owner.userId,
+        teamId: null,
+        event: event as keyof typeof notificationEventWays,
+        ways: []
+      }))
+    )
     .execute()
   await setIdleClock(meetingId, {lastActivityAt: daysAgo(70)})
   await markedIds()
-  expect(await getAutoEndsAt(meetingId)).not.toBeNull()
-  expect(await endingSoonNotifications(owner.teamId)).toEqual([])
+  expect(await endingSoonNotifications(owner.teamId)).toEqual([
+    expect.objectContaining({userId: owner.userId, meetingId, meetingCount: 1})
+  ])
 }, 60000)

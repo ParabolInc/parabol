@@ -58,10 +58,6 @@ const notificationEventWays = {
   PAGE_SHARED: {
     defaultWays: ['app', 'email'],
     deliverableWays: ['app', 'email', 'push']
-  },
-  MEETING_ENDING_SOON: {
-    defaultWays: ['app'],
-    deliverableWays: ['app']
   }
 } as const satisfies Record<NotificationEvent, EventWays>
 
