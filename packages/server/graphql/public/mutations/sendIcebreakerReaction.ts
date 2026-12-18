@@ -44,7 +44,7 @@ const sendIcebreakerReaction: MutationResolvers['sendIcebreakerReaction'] = asyn
       extensions: {code: 'FORBIDDEN'}
     })
   }
-  await touchMeetingActivity(meetingId)
+  await touchMeetingActivity(dataLoader, meetingId)
   const data = {reactji, userId: viewerId}
   publish(SubscriptionChannel.MEETING, meetingId, 'SendIcebreakerReactionPayload', data, {
     mutatorId,

@@ -297,6 +297,7 @@
           "RemoveTeamMemberIntegrationAuthPayload": "./types/RemoveTeamMemberIntegrationAuthPayload#RemoveTeamMemberIntegrationAuthPayloadSource",
           "RemoveTeamMemberPayload": "./types/RemoveTeamMemberPayload#RemoveTeamMemberPayloadSource",
           "RemovePromptTemplatePayload": "./types/RemovePromptTemplatePayload#RemovePromptTemplatePayloadSource",
+          "MeetingRescuedPayload": "./types/MeetingRescuedPayload#MeetingRescuedPayloadSource",
           "RenameMeetingPayload": "./types/RenameMeetingPayload#RenameMeetingPayloadSource",
           "RenameMeetingTemplatePayload": "./types/RenameMeetingTemplatePayload#RenameMeetingTemplatePayloadSource",
           "RenamePokerTemplateDimensionPayload": "./types/RenamePokerTemplateDimensionPayload#RenamePokerTemplateDimensionPayloadSource",

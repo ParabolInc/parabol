@@ -51,7 +51,7 @@ const voteForReflectionGroup: MutationResolvers['voteForReflectionGroup'] = asyn
     await safelyCastVote(meetingId, viewerId, reflectionGroupId)
   }
   dataLoader.clearAll('meetingMembers')
-  await touchMeetingActivity(meetingId)
+  await touchMeetingActivity(dataLoader, meetingId)
 
   const data = {meetingId, userId: viewerId, reflectionGroupId}
   publish(SubscriptionChannel.MEETING, meetingId, 'VoteForReflectionGroupPayload', data, subOptions)

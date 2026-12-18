@@ -1,9 +1,13 @@
 import {type RawBuilder, sql} from 'kysely'
-import touchMeetingActivity from '../graphql/mutations/helpers/touchMeetingActivity'
+import {getNewDataLoader} from '../dataloader/getNewDataLoader'
+import touchMeetingActivityWithLoader from '../graphql/mutations/helpers/touchMeetingActivity'
 import getKysely from '../postgres/getKysely'
 import type {NewMeetingPhase} from '../postgres/types/NewMeetingPhase.d'
 import getPhase from '../utils/getPhase'
-import {addTeammate, sendPublic, signUp} from './common'
+import {addTeammate, sendPublic, signUp, subscribeToNotifications} from './common'
+
+const touchMeetingActivity = (meetingId: string) =>
+  touchMeetingActivityWithLoader(getNewDataLoader('touchMeetingActivityTest'), meetingId)
 
 type Viewer = {teamId: string; userId: string; cookie: string}
 type Scenario = (
@@ -830,6 +834,139 @@ test('activity on a marked meeting clears its end date entirely', async () => {
   const res = await createReflection(viewer, meetingId, promptId)
   expect(res.errors).toBeUndefined()
   expect(await getAutoEndsAt(meetingId)).toBeNull()
+})
+
+const RENAME_MEETING_PAYLOAD_CLOCK = `
+  mutation RenameMeeting($meetingId: ID!, $name: String!) {
+    renameMeeting(meetingId: $meetingId, name: $name) {
+      meeting {
+        autoEndsAt
+        lastActivityAt
+      }
+    }
+  }
+`
+
+const UPDATE_RETRO_MAX_VOTES_PAYLOAD_CLOCK = `
+  mutation UpdateRetroMaxVotes($meetingId: ID!, $totalVotes: PositiveInt!, $maxVotesPerGroup: PositiveInt!) {
+    updateRetroMaxVotes(
+      meetingId: $meetingId
+      totalVotes: $totalVotes
+      maxVotesPerGroup: $maxVotesPerGroup
+    ) {
+      meeting {
+        autoEndsAt
+        lastActivityAt
+      }
+    }
+  }
+`
+
+const SET_PHASE_FOCUS_PAYLOAD_CLOCK = `
+  mutation SetPhaseFocus($meetingId: ID!, $focusedPromptId: ID) {
+    setPhaseFocus(meetingId: $meetingId, focusedPromptId: $focusedPromptId) {
+      meeting {
+        autoEndsAt
+        lastActivityAt
+      }
+    }
+  }
+`
+
+test.each([
+  [
+    'a meeting rename',
+    RENAME_MEETING_PAYLOAD_CLOCK,
+    () => ({name: 'Sprint 42 retro'}),
+    'renameMeeting'
+  ],
+  [
+    'a max votes change',
+    UPDATE_RETRO_MAX_VOTES_PAYLOAD_CLOCK,
+    () => ({totalVotes: 4, maxVotesPerGroup: 2}),
+    'updateRetroMaxVotes'
+  ],
+  [
+    'a phase focus',
+    SET_PHASE_FOCUS_PAYLOAD_CLOCK,
+    (promptId: string) => ({focusedPromptId: promptId}),
+    'setPhaseFocus'
+  ]
+])(
+  '%s answers with the meeting already unmarked, not the mark it just cleared',
+  async (_label, query, getVariables, field) => {
+    const viewer = await signUp()
+    const {meetingId, promptId} = await startRetro(viewer)
+    await seedIdleClock(meetingId, {lastActivityAt: daysAgo(70), autoEndsAt: daysFromNow(20)})
+    const res = await sendPublic({
+      query,
+      variables: {meetingId, ...getVariables(promptId)},
+      cookie: viewer.cookie
+    })
+    expect(res.errors).toBeUndefined()
+    const {autoEndsAt, lastActivityAt} = res.data[field].meeting
+    expect(autoEndsAt).toBeNull()
+    expect(Date.now() - new Date(lastActivityAt).getTime()).toBeLessThan(60_000)
+  }
+)
+
+const MEETING_RESCUED = `
+  subscription MeetingRescued {
+    teamSubscription {
+      fieldName
+      MeetingRescuedPayload {
+        meeting {
+          id
+          autoEndsAt
+          lastActivityAt
+        }
+      }
+    }
+  }
+`
+
+const rescuedMeetingOf = (message: {payload?: any}) =>
+  message.payload?.data?.teamSubscription?.MeetingRescuedPayload?.meeting
+
+test('the team is told when activity rescues a marked meeting, and the meeting arrives unmarked', async () => {
+  const viewer = await signUp()
+  const teammate = await addTeammate(viewer.teamId)
+  const {meetingId, promptId} = await startRetro(viewer)
+  await seedIdleClock(meetingId, {lastActivityAt: daysAgo(70), autoEndsAt: daysFromNow(20)})
+  const teammateStream = await subscribeToNotifications(teammate.bearerToken, MEETING_RESCUED)
+  const res = await createReflection(viewer, meetingId, promptId)
+  expect(res.errors).toBeUndefined()
+  const heard = await teammateStream.waitFor((message) => rescuedMeetingOf(message)?.id)
+  teammateStream.socket.close()
+  const rescued = rescuedMeetingOf(heard)
+  expect(rescued.autoEndsAt).toBeNull()
+  expect(Date.now() - new Date(rescued.lastActivityAt).getTime()).toBeLessThan(60_000)
+})
+
+test('activity on a meeting that was never marked tells the team nothing', async () => {
+  const viewer = await signUp()
+  const [unmarked, marked] = [await startRetro(viewer), await startRetro(viewer)]
+  await seedIdleClock(unmarked.meetingId, {lastActivityAt: daysAgo(70), autoEndsAt: null})
+  await seedIdleClock(marked.meetingId, {lastActivityAt: daysAgo(70), autoEndsAt: daysFromNow(20)})
+  const token = viewer.cookie.split('__Host-Http-authToken=')[1]!.split(';')[0]!
+  const stream = await subscribeToNotifications(token, MEETING_RESCUED)
+  await createReflection(viewer, unmarked.meetingId, unmarked.promptId)
+  await createReflection(viewer, marked.meetingId, marked.promptId)
+  await stream.waitFor((message) => rescuedMeetingOf(message)?.id)
+  stream.socket.close()
+  const heardAbout = stream.messages.map(rescuedMeetingOf).filter(Boolean)
+  expect(heardAbout).toHaveLength(1)
+})
+
+test('joining a marked meeting tells the team nothing, because the mark stands', async () => {
+  const {viewer, meetingId} = await startedIdleMeeting(standupResponseScenario)
+  const token = viewer.cookie.split('__Host-Http-authToken=')[1]!.split(';')[0]!
+  const stream = await subscribeToNotifications(token, MEETING_RESCUED)
+  const teammate = await addTeammate(viewer.teamId)
+  await sendPublic({query: JOIN_MEETING, variables: {meetingId}, bearerToken: teammate.bearerToken})
+  await new Promise((resolve) => setTimeout(resolve, 500))
+  stream.socket.close()
+  expect(stream.messages.map(rescuedMeetingOf).filter(Boolean)).toHaveLength(0)
 })
 
 test('a mutation that is refused leaves the clock alone', async () => {

@@ -51,7 +51,7 @@ const updateCommentContent: MutationResolvers['updateCommentContent'] = async (
   // :TODO: (jmtaber129): diff new and old comment content for mentions and handle notifications
   // appropriately.
 
-  await touchMeetingActivity(meetingId)
+  await touchMeetingActivity(dataLoader, meetingId)
   const data = {commentId}
   if (meetingId) {
     publish(SubscriptionChannel.MEETING, meetingId, 'UpdateCommentContentPayload', data, subOptions)

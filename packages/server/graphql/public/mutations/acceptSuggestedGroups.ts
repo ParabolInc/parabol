@@ -41,7 +41,7 @@ const acceptSuggestedGroups: MutationResolvers['acceptSuggestedGroups'] = async 
     if (acceptedCount === 0) {
       throw new GraphQLError("There's nothing left to accept", {extensions: {code: 'CONFLICT'}})
     }
-    await touchMeetingActivity(meetingId)
+    await touchMeetingActivity(dataLoader, meetingId)
     const data = {meetingId, acceptedCount}
     const operationId = dataLoader.share()
     publish(SubscriptionChannel.MEETING, meetingId, 'AcceptSuggestedGroupsPayload', data, {

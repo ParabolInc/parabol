@@ -56,7 +56,7 @@ const updateFacilitatorRotation: MutationResolvers['updateFacilitatorRotation'] 
       .where('id', '=', meetingId)
       .execute()
     dataLoader.clearAll('newMeetings')
-    await touchMeetingActivity(meetingId)
+    await touchMeetingActivity(dataLoader, meetingId)
   }
 
   const data = {teamId, meetingId: isHandoff ? meetingId : null}

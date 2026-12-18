@@ -52,7 +52,7 @@ const addAgendaItem: MutationResolvers['addAgendaItem'] = async (
     })
     .execute()
   const meetingId = await addAgendaItemToActiveActionMeeting(agendaItemId, teamId, dataLoader)
-  if (meetingId) await touchMeetingActivity(meetingId)
+  if (meetingId) await touchMeetingActivity(dataLoader, meetingId)
   const data = {agendaItemId, meetingId}
   publish(SubscriptionChannel.TEAM, teamId, 'AddAgendaItemPayload', data, subOptions)
   return data

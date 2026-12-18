@@ -35,7 +35,7 @@ const renameMeeting: MutationResolvers['renameMeeting'] = async (
   // RESOLUTION
   meeting.name = name
   await getKysely().updateTable('NewMeeting').set({name}).where('id', '=', meetingId).execute()
-  await touchMeetingActivity(meetingId)
+  await touchMeetingActivity(dataLoader, meetingId)
   const data = {meetingId}
   IntegrationNotifier.updateMeeting?.(dataLoader, meetingId, teamId).catch(() => {
     // The message may not exist

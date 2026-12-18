@@ -154,3 +154,44 @@ test('keeps a series meeting whose scheduled end is ahead on Now, neither idle n
   expect(cardKeysOf(teams)).toEqual(['seriesRetro'])
   expect(activitiesNowOf(teams)).toMatchObject({idleMeetingCount: 0, idleNudgeCounts: null})
 })
+
+const endingSoonMeeting = (id: string, teamId: string, autoEndsAt: string) => ({
+  ...nowMeeting(id, teamId, '2026-06-01'),
+  autoEndsAt
+})
+
+test('hands the meetings with an end date to Ending soon and keeps them off Now', () => {
+  const teams = [
+    nowTeam(
+      [
+        nowMeeting('fresh', 'teamA', '2026-12-01'),
+        endingSoonMeeting('laterEnd', 'teamA', '2027-01-10T09:00:00.000Z'),
+        endingSoonMeeting('sooner', 'teamA', '2027-01-02T09:00:00.000Z')
+      ],
+      []
+    )
+  ]
+  const {nowCards, endingSoonMeetings} = activitiesNowOf(teams)
+  expect(nowCards.map(({key}) => key)).toEqual(['fresh'])
+  expect(endingSoonMeetings.map(({id}) => id)).toEqual(['sooner', 'laterEnd'])
+})
+
+test('calls Now quiet when every open meeting is ending soon, even with a team filter', () => {
+  const teams = [nowTeam([endingSoonMeeting('ending', 'teamA', '2027-01-02T09:00:00.000Z')], [])]
+  expect(activitiesNowOf(teams).isNowQuiet).toBe(true)
+  expect(activitiesNowOf(teams, {teamFilterIds: ['teamA']}).isNowQuiet).toBe(true)
+})
+
+test('does not call Now quiet while a meeting is on it, or when nothing is ending soon', () => {
+  const withFresh = [
+    nowTeam(
+      [
+        nowMeeting('fresh', 'teamA', '2026-12-01'),
+        endingSoonMeeting('ending', 'teamA', '2027-01-02T09:00:00.000Z')
+      ],
+      []
+    )
+  ]
+  expect(activitiesNowOf(withFresh).isNowQuiet).toBe(false)
+  expect(activitiesNowOf([nowTeam([], [])]).isNowQuiet).toBe(false)
+})

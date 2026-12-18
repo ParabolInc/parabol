@@ -119,7 +119,7 @@ const voteForPokerStory: MutationResolvers['voteForPokerStory'] = async (
   }
   dataLoader.get('newMeetings').clear(meetingId)
 
-  await touchMeetingActivity(meetingId)
+  await touchMeetingActivity(dataLoader, meetingId)
   const data = {meetingId, stageId}
   publish(SubscriptionChannel.MEETING, meetingId, 'VoteForPokerStoryPayload', data, subOptions)
   return data

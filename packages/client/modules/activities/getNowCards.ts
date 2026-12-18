@@ -89,7 +89,7 @@ const getNowCards = ({teams, viewerId, teamFilterIds, isIdle}: NowCardsInput): N
     ...filteredGroups.map(toGroupCard),
     ...scheduledSeries.filter(isInFilteredTeam).map(toScheduledSeriesCard),
     ...meetings.filter(isInFilteredTeam).map(toMeetingCard)
-  ].filter((card) => card.kind !== 'meeting' || !isIdle(card.meeting))
+  ].filter((card) => card.kind !== 'meeting' || (!isIdle(card.meeting) && !card.meeting.autoEndsAt))
 }
 
 export default getNowCards

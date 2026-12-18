@@ -1,5 +1,6 @@
 import type {RefObject} from 'react'
 import IdleMeetingsLink from './IdleMeetingsLink'
+import sectionHeadingClassName from './sectionHeadingClassName'
 
 interface Props {
   isNowQuiet: boolean
@@ -12,12 +13,8 @@ const NowHeader = (props: Props) => {
   const {isNowQuiet, idleMeetingCount, isIdleLinkShown, headingRef} = props
   return (
     <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-5 pt-4'>
-      <h2
-        ref={headingRef}
-        tabIndex={-1}
-        className='m-0 font-semibold text-[13px] text-fg-secondary uppercase leading-5 tracking-[.04em] outline-none'
-      >
-        Now
+      <h2 ref={headingRef} tabIndex={-1} className={sectionHeadingClassName}>
+        In progress
       </h2>
       {(isNowQuiet || isIdleLinkShown) && (
         <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>

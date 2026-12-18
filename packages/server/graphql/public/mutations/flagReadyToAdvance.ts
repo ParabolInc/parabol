@@ -52,7 +52,7 @@ const flagReadyToAdvance: MutationResolvers['flagReadyToAdvance'] = async (
     .where('id', '=', meetingId)
     .execute()
   dataLoader.clearAll('newMeetings')
-  await touchMeetingActivity(meetingId)
+  await touchMeetingActivity(dataLoader, meetingId)
   const data = {meetingId, stageId}
   publish(SubscriptionChannel.MEETING, meetingId, 'FlagReadyToAdvancePayload', data, subOptions)
   return data

@@ -20,7 +20,7 @@ const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = 
   if (checkInQuestion && isSameIcebreakerQuestion(checkInQuestion, round.question)) {
     phase.checkInQuestion = checkInQuestion
     const sameQuestionData = await saveIcebreaker(meeting, context)
-    await touchMeetingActivity(meetingId)
+    await touchMeetingActivity(dataLoader, meetingId)
     return sameQuestionData
   }
   const next = checkInQuestion
@@ -32,7 +32,7 @@ const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = 
       }
     : await dealQuestion(state, 'question')
   const replacedQuestionData = await replaceIcebreakerQuestion(state, next, context)
-  await touchMeetingActivity(meetingId)
+  await touchMeetingActivity(dataLoader, meetingId)
   return replacedQuestionData
 }
 

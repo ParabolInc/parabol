@@ -111,7 +111,7 @@ const createReflection: MutationResolvers['createReflection'] = async (
       .execute()
     dataLoader.clearAll('newMeetings')
   }
-  await touchMeetingActivity(meetingId)
+  await touchMeetingActivity(dataLoader, meetingId)
 
   const data = {
     meetingId,

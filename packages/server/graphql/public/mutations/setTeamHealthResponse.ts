@@ -123,7 +123,7 @@ const setTeamHealthResponse: MutationResolvers['setTeamHealthResponse'] = async 
     }).catch(logError)
   }
 
-  await touchMeetingActivity(meetingId)
+  await touchMeetingActivity(dataLoader, meetingId)
   const data = {
     meetingId,
     teamId,

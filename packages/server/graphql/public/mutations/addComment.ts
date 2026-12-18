@@ -89,7 +89,7 @@ const addComment: MutationResolvers['addComment'] = async (
     })
     .returning('id')
     .execute()
-  await touchMeetingActivity(meetingId)
+  await touchMeetingActivity(dataLoader, meetingId)
 
   if (discussion.discussionTopicType === 'teamPromptResponse') {
     const {userId: responseUserId} = TeamMemberId.split(discussion.discussionTopicId)

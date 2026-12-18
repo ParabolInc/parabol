@@ -66,7 +66,7 @@ import {
   markIdleMeetings,
   SWEEP_BATCH_SIZE
 } from '../graphql/mutations/helpers/sweepIdleMeetings'
-import touchMeetingActivity from '../graphql/mutations/helpers/touchMeetingActivity'
+import touchMeetingActivityWithLoader from '../graphql/mutations/helpers/touchMeetingActivity'
 import getNotificationEvent from '../notifications/getNotificationEvent'
 import insertAndPublishNotifications from '../notifications/insertAndPublishNotifications'
 import notificationEventWays from '../notifications/notificationEventWays'
@@ -82,6 +82,9 @@ let autoEndGraceDays = 30
 
 type Member = Awaited<ReturnType<typeof signUp>>
 type MeetingTypeEnum = 'action' | 'poker' | 'retrospective' | 'teamHealth' | 'teamPrompt'
+
+const touchMeetingActivity = (meetingId: string) =>
+  touchMeetingActivityWithLoader(getNewDataLoader('sweepIdleMeetingsTest'), meetingId)
 
 const daysAgo = (days: number) => sql<Date>`now() - ${days}::int * interval '1 day'`
 const daysFromNow = (days: number) => sql<Date>`now() + ${days}::int * interval '1 day'`

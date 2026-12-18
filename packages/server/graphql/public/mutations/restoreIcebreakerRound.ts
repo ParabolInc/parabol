@@ -40,7 +40,7 @@ const restoreIcebreakerRound: MutationResolvers['restoreIcebreakerRound'] = asyn
     meeting.facilitatorStageId = replacedRound.facilitatorStageId
   }
   const data = await saveIcebreaker(meeting, context)
-  await touchMeetingActivity(meetingId)
+  await touchMeetingActivity(context.dataLoader, meetingId)
   return data
 }
 

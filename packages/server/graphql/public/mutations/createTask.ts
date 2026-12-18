@@ -234,7 +234,7 @@ const createTask: MutationResolvers['createTask'] = async (
   const {id: taskId} = task
   const teamMembers = await dataLoader.get('teamMembersByTeamId').load(teamId)
   await pg.insertInto('Task').values(task).execute()
-  if (meetingId) await touchMeetingActivity(meetingId)
+  if (meetingId) await touchMeetingActivity(dataLoader, meetingId)
 
   const notificationIds = await handleAddTaskNotifications(
     teamMembers,

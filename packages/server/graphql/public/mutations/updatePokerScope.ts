@@ -176,7 +176,7 @@ const updatePokerScope: MutationResolvers['updatePokerScope'] = async (
       await getKysely().insertInto('Discussion').values(newDiscussions).execute()
     }
     dataLoader.clearAll(['newMeetings'])
-    await touchMeetingActivity(meetingId)
+    await touchMeetingActivity(dataLoader, meetingId)
     const data = {meetingId, newStageIds}
     publish(SubscriptionChannel.MEETING, meetingId, 'UpdatePokerScopePayload', data, subOptions)
     return data

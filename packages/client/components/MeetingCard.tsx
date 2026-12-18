@@ -10,6 +10,8 @@ import useMeetingMemberAvatars from '../hooks/useMeetingMemberAvatars'
 import {useMeetingSeriesDate} from '../hooks/useMeetingSeriesDate'
 import useMeetingTurnStatus from '../hooks/useMeetingTurnStatus'
 import useStartSeriesNow from '../hooks/useStartSeriesNow'
+import getIdleCauseLabel from '../modules/activities/getIdleCauseLabel'
+import MeetingEndingSoonPill from '../modules/activities/MeetingEndingSoonPill'
 import {Breakpoint, ElementWidth} from '../types/constEnums'
 import {cn} from '../ui/cn'
 import {Menu} from '../ui/Menu/Menu'
@@ -59,6 +61,8 @@ const MeetingCard = (props: Props) => {
         meetingType
         locked
         endedAt
+        autoEndsAt
+        lastActivityAt
         phases {
           phaseType
           stages {
@@ -107,6 +111,8 @@ const MeetingCard = (props: Props) => {
     facilitatorStageId,
     meetingSeries,
     endedAt,
+    autoEndsAt,
+    lastActivityAt,
     locked,
     isViewerComplete
   } = meeting
@@ -226,15 +232,20 @@ const MeetingCard = (props: Props) => {
             <span className='absolute top-2 left-2 font-semibold text-white text-xs'>
               {MeetingTypeToReadable[meetingType]}
             </span>
-            {isRecurring && (
-              <span
-                className={cn(
-                  'absolute top-2 right-2 rounded-[64px] bg-[#fffc] px-2 py-1 font-medium text-[11px] leading-3',
-                  meetingTypeToLabelClass[meetingType]
+            {(isRecurring || autoEndsAt) && (
+              <div className='absolute top-2 right-2 flex items-center gap-1'>
+                {autoEndsAt && <MeetingEndingSoonPill autoEndsAt={autoEndsAt} />}
+                {isRecurring && (
+                  <span
+                    className={cn(
+                      'rounded-[64px] bg-[#fffc] px-2 py-1 font-medium text-[11px] leading-3',
+                      meetingTypeToLabelClass[meetingType]
+                    )}
+                  >
+                    Recurring
+                  </span>
                 )}
-              >
-                Recurring
-              </span>
+              </div>
             )}
             <Link to='/meet/$meetingId' params={{meetingId}} tabIndex={-1} aria-hidden='true'>
               <img
@@ -332,7 +343,11 @@ const MeetingCard = (props: Props) => {
                 )}
               </span>
             </Link>
-            {showViewerTurn ? (
+            {autoEndsAt && connectedUsers.length === 0 ? (
+              <div className='flex min-h-8 items-center font-semibold text-[13px] text-fg-secondary'>
+                {getIdleCauseLabel(new Date(lastActivityAt), new Date())}
+              </div>
+            ) : showViewerTurn ? (
               <MeetingCardPresence
                 users={connectedUsers}
                 isViewerTurn={isViewerTurn}

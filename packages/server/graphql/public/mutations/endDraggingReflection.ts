@@ -39,7 +39,7 @@ const endDraggingReflection: MutationResolvers['endDraggingReflection'] = async 
   } else if (dropTargetType === 'REFLECTION_GROUP' && dropTargetId) {
     newReflectionGroupId = await addReflectionToGroup(reflectionId, dropTargetId, context)
   }
-  if (newReflectionGroupId) await touchMeetingActivity(meetingId)
+  if (newReflectionGroupId) await touchMeetingActivity(dataLoader, meetingId)
   const data = {
     meetingId,
     reflectionId,

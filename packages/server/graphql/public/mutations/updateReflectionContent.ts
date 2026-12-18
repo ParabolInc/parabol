@@ -65,7 +65,7 @@ const updateReflectionContent: MutationResolvers['updateReflectionContent'] = as
   })
   embedRetroReflection(reflectionId, meetingId, teamId, new Date()).catch(console.error)
 
-  await touchMeetingActivity(meetingId)
+  await touchMeetingActivity(dataLoader, meetingId)
   const data = {meetingId, reflectionId}
   publish(
     SubscriptionChannel.MEETING,

@@ -70,7 +70,7 @@ const ungroupReflection: MutationResolvers['ungroupReflection'] = async (
     await removeReflectionFromGroup(reflectionId!, context)
   }
 
-  await touchMeetingActivity(meetingId)
+  await touchMeetingActivity(dataLoader, meetingId)
   const data = {meetingId}
   publish(SubscriptionChannel.MEETING, meetingId, 'UngroupReflectionPayload', data, subOptions)
   return data

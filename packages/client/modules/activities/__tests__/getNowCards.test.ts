@@ -226,3 +226,30 @@ test('a group narrowed to one series by the team filter drops that series’ idl
   const isIdle = makeIsIdle('groupMeeting')
   expect(keysOf(getNowCards({teams, viewerId, teamFilterIds: ['teamA'], isIdle}))).toEqual([])
 })
+
+test('leaves a meeting with an end date to Ending soon and keeps the rest in order', () => {
+  const endingSeriesMeeting = {
+    ...nowMeeting('endingSeriesMeeting', 'teamA', '2026-02-01', null),
+    autoEndsAt: '2026-12-20T10:00:00.000Z'
+  }
+  const teams = [
+    nowTeam(
+      [
+        endingSeriesMeeting,
+        {
+          ...nowMeeting('endingOneOff', 'teamA', '2026-02-02'),
+          autoEndsAt: '2026-12-21T10:00:00.000Z'
+        },
+        nowMeeting('liveOneOff', 'teamA', '2026-02-03')
+      ],
+      [
+        nowSeries('withEndingMeeting', 'teamA', '2026-01-01', {
+          mostRecentMeeting: endingSeriesMeeting
+        })
+      ]
+    )
+  ]
+  expect(keysOf(getNowCards({teams, viewerId, teamFilterIds: null, isIdle: isNeverIdle}))).toEqual([
+    'liveOneOff'
+  ])
+})

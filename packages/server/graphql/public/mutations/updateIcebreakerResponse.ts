@@ -78,7 +78,7 @@ const updateIcebreakerResponse: MutationResolvers['updateIcebreakerResponse'] = 
     .onConflict((oc) => oc.columns(['meetingId', 'roundId', 'userId']).doUpdateSet(answer))
     .execute()
   dataLoader.clearAll('icebreakerResponses')
-  await touchMeetingActivity(meetingId)
+  await touchMeetingActivity(dataLoader, meetingId)
   const data = {meetingId, stageId: viewerStage.id}
   publish(SubscriptionChannel.MEETING, meetingId, 'UpdateIcebreakerResponsePayload', data, {
     mutatorId,

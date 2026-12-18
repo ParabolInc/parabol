@@ -62,7 +62,7 @@ const removeReflection: MutationResolvers['removeReflection'] = async (
       .where('id', '=', meetingId)
       .execute()
   }
-  await touchMeetingActivity(meetingId)
+  await touchMeetingActivity(dataLoader, meetingId)
   const data = {meetingId, reflectionId, unlockedStageIds}
   publish(SubscriptionChannel.MEETING, meetingId, 'RemoveReflectionPayload', data, subOptions)
   return data

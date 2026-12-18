@@ -61,7 +61,7 @@ const upsertTeamPromptResponse: MutationResolvers['upsertTeamPromptResponse'] = 
     )
     .returning('id')
     .executeTakeFirstOrThrow()
-  await touchMeetingActivity(meetingId)
+  await touchMeetingActivity(dataLoader, meetingId)
 
   dataLoader.clearAll('teamPromptResponses')
   const newResponse = await dataLoader.get('teamPromptResponses').loadNonNull(responseId)

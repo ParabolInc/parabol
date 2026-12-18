@@ -14,6 +14,7 @@ import {cn} from '../../ui/cn'
 import {useQueryParameterParser} from '../../utils/useQueryParameterParser'
 import ActivitiesEmpty from './ActivitiesEmpty'
 import ActivitiesHistoryLink from './ActivitiesHistoryLink'
+import EndingSoonSection from './EndingSoonSection'
 import getActivitiesNow from './getActivitiesNow'
 import IdleEndedBanner from './IdleEndedBanner'
 import IdleNudge from './IdleNudge'
@@ -49,7 +50,14 @@ const Activities = (props: Props) => {
   const {idleEndResult, hasLandedWithResult, dismissIdleEndResult} = useIdleEndResult()
   const nowHeadingRef = useFocusRescue<HTMLHeadingElement>(!!idleEndResult)
   const isIdleEndRunning = !!useIdleEndRun()
-  const {nowCards, idleMeetingCount, isNowQuiet, idleNudgeCounts, isIdleLinkShown} = useMemo(
+  const {
+    nowCards,
+    endingSoonMeetings,
+    idleMeetingCount,
+    isNowQuiet,
+    idleNudgeCounts,
+    isIdleLinkShown
+  } = useMemo(
     () =>
       getActivitiesNow({
         teams,
@@ -81,6 +89,9 @@ const Activities = (props: Props) => {
       {nowCards.length > 0 && <NowCardList nowCards={nowCards} />}
       {nowCards.length === 0 && !isNowQuiet && (
         <ActivitiesEmpty name={preferredName} isTeamFilterSelected={!!teamIds} />
+      )}
+      {endingSoonMeetings.length > 0 && (
+        <EndingSoonSection endingSoonMeetings={endingSoonMeetings} />
       )}
       <ActivitiesHistoryLink viewerRef={viewer} />
       <StartMeetingFAB isNewActivityEnabled={isNewActivityEnabled} />

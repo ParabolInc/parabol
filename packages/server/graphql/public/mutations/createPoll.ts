@@ -95,7 +95,7 @@ const createPoll: MutationResolvers['createPoll'] = async (
 
   const {pollId} = insertPollResult[0]!
 
-  await touchMeetingActivity(meetingId)
+  await touchMeetingActivity(dataLoader, meetingId)
   const data = {pollId}
   publish(SubscriptionChannel.MEETING, meetingId, 'CreatePollPayload', data, subOptions)
   return data

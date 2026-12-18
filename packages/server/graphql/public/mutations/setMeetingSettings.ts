@@ -88,7 +88,7 @@ const setMeetingSettings: MutationResolvers['setMeetingSettings'] = async (
     })
   }
 
-  await touchMeetingActivity(meetingId)
+  await touchMeetingActivity(dataLoader, meetingId)
   const data = {settingsId, meetingId}
   publish(SubscriptionChannel.MEETING, meetingId, 'SetMeetingSettingsPayload', data, subOptions)
   if (hasSettingsChange && isRecurring) {

@@ -154,7 +154,7 @@ describe('updatePokerScope', () => {
     expect(writtenStages().map(({id}) => id)).toEqual(['stageParabol'])
     expect(res).toEqual({meetingId, newStageIds: []})
     expect(touchMeetingActivity).toHaveBeenCalledTimes(1)
-    expect(touchMeetingActivity).toHaveBeenCalledWith(meetingId)
+    expect(touchMeetingActivity).toHaveBeenCalledWith(expect.anything(), meetingId)
   })
 
   it('moves the facilitator to a surviving stage when consecutive stages are removed', async () => {

@@ -157,7 +157,7 @@ const setTaskEstimate: MutationResolvers['setTaskEstimate'] = async (
         userId: viewerId
       })
       .execute()
-    await touchMeetingActivity(meetingId)
+    await touchMeetingActivity(dataLoader, meetingId)
 
     const data = {meetingId, stageId, taskId, exportCount}
     publish(SubscriptionChannel.MEETING, meetingId, 'SetTaskEstimatePayload', data, subOptions)

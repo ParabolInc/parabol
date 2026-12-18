@@ -44,7 +44,7 @@ const deleteComment: MutationResolvers['deleteComment'] = async (
     .where('id', '=', commentId)
     .execute()
   dataLoader.clearAll('comments')
-  await touchMeetingActivity(meetingId)
+  await touchMeetingActivity(dataLoader, meetingId)
   const data = {commentId}
 
   if (meetingId) {

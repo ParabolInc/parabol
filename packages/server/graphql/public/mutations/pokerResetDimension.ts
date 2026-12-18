@@ -64,7 +64,7 @@ const pokerResetDimension: MutationResolvers['pokerResetDimension'] = async (
   ])
   dataLoader.clearAll('newMeetings')
 
-  await touchMeetingActivity(meetingId)
+  await touchMeetingActivity(dataLoader, meetingId)
   const data = {meetingId, stageId}
   publish(SubscriptionChannel.MEETING, meetingId, 'PokerResetDimensionPayload', data, subOptions)
   return data

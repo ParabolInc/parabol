@@ -49,7 +49,7 @@ const nextIcebreakerQuestion: MutationResolvers['nextIcebreakerQuestion'] = asyn
   dataLoader.get('icebreakerResponsesByMeetingId').clear(meetingId)
   const current = await loadIcebreaker(meetingId, roundId, dataLoader)
   const data = await replaceIcebreakerQuestion(current, next, context, confirmReset)
-  await touchMeetingActivity(meetingId)
+  await touchMeetingActivity(dataLoader, meetingId)
   return data
 }
 

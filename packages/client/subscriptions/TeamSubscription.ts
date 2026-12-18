@@ -62,6 +62,12 @@ const subscription = graphql`
       AddAgendaItemPayload {
         ...AddAgendaItemMutation_team @relay(mask: false)
       }
+      MeetingRescuedPayload {
+        meeting {
+          autoEndsAt
+          lastActivityAt
+        }
+      }
       AddPokerTemplateDimensionPayload {
         ...AddPokerTemplateDimensionMutation_dimension @relay(mask: false)
       }

@@ -1,12 +1,18 @@
 import {sql} from 'kysely'
 import ms from 'ms'
+import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import getKysely from '../../../postgres/getKysely'
 import {Logger} from '../../../utils/Logger'
+import publish from '../../../utils/publish'
+import type {DataLoaderWorker} from '../../graphql'
 
 const THROTTLE_SECONDS = ms('5m') / 1000
 
-const touchMeetingActivity = async (meetingId: string) => {
-  await getKysely()
+const touchMeetingActivity = async (dataLoader: DataLoaderWorker, meetingId: string) => {
+  const touched = await getKysely()
+    .with('previous', (qb) =>
+      qb.selectFrom('NewMeeting').select('autoEndsAt').where('id', '=', meetingId)
+    )
     .updateTable('NewMeeting')
     .set({lastActivityAt: sql<Date>`CURRENT_TIMESTAMP`, autoEndsAt: null})
     .where('id', '=', meetingId)
@@ -21,8 +27,18 @@ const touchMeetingActivity = async (meetingId: string) => {
         )
       ])
     )
-    .execute()
-    .catch((error) => Logger.error(`Failed to record activity for meeting ${meetingId}`, error))
+    .returning([
+      'teamId',
+      sql<boolean>`(SELECT "autoEndsAt" FROM previous) IS NOT NULL`.as('wasMarked')
+    ])
+    .executeTakeFirst()
+    .catch((error) => {
+      Logger.error(`Failed to record activity for meeting ${meetingId}`, error)
+    })
+  dataLoader.clearAll('newMeetings')
+  if (touched?.wasMarked) {
+    publish(SubscriptionChannel.TEAM, touched.teamId, 'MeetingRescuedPayload', {meetingId})
+  }
 }
 
 export default touchMeetingActivity

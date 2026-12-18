@@ -70,7 +70,7 @@ const setStageTimer: MutationResolvers['setStageTimer'] = async (
     .set({phases: JSON.stringify(phases)})
     .where('id', '=', meetingId)
     .execute()
-  await touchMeetingActivity(meetingId)
+  await touchMeetingActivity(dataLoader, meetingId)
   const data = {meetingId, stageId: facilitatorStageId}
   publish(SubscriptionChannel.MEETING, meetingId, 'SetStageTimerPayload', data, subOptions)
   return data

@@ -1,6 +1,7 @@
 import getDefaultIdlePicks from './getDefaultIdlePicks'
+import getEndingSoonMeetings from './getEndingSoonMeetings'
 import getIdleMeetings from './getIdleMeetings'
-import getNowCards, {type NowCard, type NowCardsInput} from './getNowCards'
+import getNowCards, {type NowCard, type NowCardsInput, type NowMeeting} from './getNowCards'
 
 export interface IdleNudgeCounts {
   readyCount: number
@@ -15,6 +16,7 @@ export interface ActivitiesNowInput extends Omit<NowCardsInput, 'isIdle'> {
 
 export interface ActivitiesNow {
   nowCards: NowCard[]
+  endingSoonMeetings: NowMeeting[]
   idleMeetingCount: number
   isNowQuiet: boolean
   idleNudgeCounts: IdleNudgeCounts | null
@@ -31,6 +33,7 @@ const getActivitiesNow = (input: ActivitiesNowInput): ActivitiesNow => {
     teamFilterIds,
     isIdle: ({id}) => idleMeetingIds.has(id)
   })
+  const endingSoonMeetings = getEndingSoonMeetings({teams, teamFilterIds})
   const idleMeetingCount = idleMeetingIds.size
   const {pickedIds, needsLookIds} = getDefaultIdlePicks(idleMeetings)
   const isIdleNudgeHeld = hasLandedWithResult || isIdleEndRunning
@@ -40,8 +43,11 @@ const getActivitiesNow = (input: ActivitiesNowInput): ActivitiesNow => {
       : null
   return {
     nowCards,
+    endingSoonMeetings,
     idleMeetingCount,
-    isNowQuiet: nowCards.length === 0 && idleMeetingCount > 0 && !teamFilterIds,
+    isNowQuiet:
+      nowCards.length === 0 &&
+      ((idleMeetingCount > 0 && !teamFilterIds) || endingSoonMeetings.length > 0),
     idleNudgeCounts,
     isIdleLinkShown: idleMeetingCount > 0 && !idleNudgeCounts
   }

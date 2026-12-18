@@ -35,7 +35,7 @@ const dragTeamHealthResultStage: MutationResolvers['dragTeamHealthResultStage'] 
     .execute()
   dataLoader.clearAll('newMeetings')
 
-  await touchMeetingActivity(meetingId)
+  await touchMeetingActivity(dataLoader, meetingId)
   const data = {meetingId, teamId, stage: {...draggedStage, meetingId, teamId}}
   publish(
     SubscriptionChannel.MEETING,

@@ -96,7 +96,7 @@ const updateRetroMaxVotes: MutationResolvers['updateRetroMaxVotes'] = async (
       .execute()
   })
   dataLoader.get('newMeetings').clear(meetingId)
-  await touchMeetingActivity(meetingId)
+  await touchMeetingActivity(dataLoader, meetingId)
   const data = {meetingId}
   publish(SubscriptionChannel.MEETING, meetingId, 'UpdateRetroMaxVotesPayload', data, subOptions)
   return data

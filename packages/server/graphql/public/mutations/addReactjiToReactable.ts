@@ -102,7 +102,7 @@ const addReactjiToReactable: MutationResolvers['addReactjiToReactable'] = async 
   await updatePG(tableName)
   dataLoader.clearAll(['comments', 'teamPromptResponses', 'retroReflections'])
 
-  if (meetingId) await touchMeetingActivity(meetingId)
+  if (meetingId) await touchMeetingActivity(dataLoader, meetingId)
   const data = {reactableId: reactableDBId as any, reactableType}
 
   if (meetingId) {

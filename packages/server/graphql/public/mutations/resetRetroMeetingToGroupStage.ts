@@ -121,7 +121,7 @@ const resetRetroMeetingToGroupStage: MutationResolvers['resetRetroMeetingToGroup
     'tasks',
     'meetingMembers'
   ])
-  await touchMeetingActivity(meetingId)
+  await touchMeetingActivity(dataLoader, meetingId)
   const data = {meetingId}
   publish(
     SubscriptionChannel.MEETING,

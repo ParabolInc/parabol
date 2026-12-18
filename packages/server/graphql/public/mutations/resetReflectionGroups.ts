@@ -98,7 +98,7 @@ const resetReflectionGroups: MutationResolvers['resetReflectionGroups'] = async 
     })
 
   dataLoader.clearAll(['newMeetings', 'retroReflections', 'retroReflectionGroups'])
-  await touchMeetingActivity(meetingId)
+  await touchMeetingActivity(dataLoader, meetingId)
   const data = {meetingId}
   const operationId = dataLoader.share()
   publish(SubscriptionChannel.MEETING, meetingId, 'ResetReflectionGroupsPayload', data, {

@@ -51,7 +51,7 @@ const shareTeamPromptResponses: MutationResolvers['shareTeamPromptResponses'] = 
   const updatedIds = new Set(updatedRows.map(({id}) => id))
   const sharedResponses = drafts.filter(({id}) => updatedIds.has(id))
   if (sharedResponses.length > 0) {
-    await touchMeetingActivity(meetingId)
+    await touchMeetingActivity(dataLoader, meetingId)
     const notifications = (
       await Promise.all(
         sharedResponses.map((response) =>

@@ -86,7 +86,7 @@ const navigateMeeting: MutationResolvers['navigateMeeting'] = async (
     })
     .where('id', '=', meetingId)
     .execute()
-  await touchMeetingActivity(meetingId)
+  await touchMeetingActivity(dataLoader, meetingId)
   dataLoader.clearAll('newMeetings')
 
   const data = {

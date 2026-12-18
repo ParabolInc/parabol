@@ -104,7 +104,7 @@ const generateSuggestedGroups: MutationResolvers['generateSuggestedGroups'] = as
       dataLoader
     )
 
-    await touchMeetingActivity(meetingId)
+    await touchMeetingActivity(dataLoader, meetingId)
     suggestedGroupsDuration.observe(
       {mode, cache: cacheHit ? 'hit' : 'miss'},
       (Date.now() - startedAt) / 1000

@@ -143,7 +143,7 @@ describe('shareTeamPromptResponses', () => {
     )
     expect(res).toEqual({meetingId, userId: viewerId})
     expect(touchMeetingActivity).toHaveBeenCalledTimes(1)
-    expect(touchMeetingActivity).toHaveBeenCalledWith(meetingId)
+    expect(touchMeetingActivity).toHaveBeenCalledWith(expect.anything(), meetingId)
   })
 
   it('fires nothing when every answer is already shared', async () => {

@@ -1,0 +1,9 @@
+"""
+A meeting that was due to end itself has had activity, so it is no longer due to
+"""
+type MeetingRescuedPayload {
+  """
+  The meeting, no longer marked to end
+  """
+  meeting: NewMeeting!
+}

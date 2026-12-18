@@ -65,7 +65,7 @@ const dragEstimatingTask: MutationResolvers['dragEstimatingTask'] = async (
     .where('id', '=', meetingId)
     .execute()
   dataLoader.clearAll('newMeetings')
-  await touchMeetingActivity(meetingId)
+  await touchMeetingActivity(dataLoader, meetingId)
   const data = {meetingId, stageIds}
   publish(SubscriptionChannel.MEETING, meetingId, 'DragEstimatingTaskPayload', data, subOptions)
   return data
