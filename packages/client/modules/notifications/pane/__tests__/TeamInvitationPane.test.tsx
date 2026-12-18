@@ -223,7 +223,7 @@ test('reads as expired on the next minute tick', async () => {
   try {
     await renderPane({...openInvitation, expiresAt: '2026-12-05T10:00:30'})
     expect(objectCardLine()).toBe('Invited by Ana Lopez · the invitation expires Dec 5')
-    jest.mocked(Date.now).mockReturnValue(frozenNow + MIN)
+    jest.setSystemTime(frozenNow + MIN)
     await act(async () => minuteTickSpy.runMinuteTicks())
     expect(acceptButtons()).toHaveLength(0)
     expect(objectCardLine()).toBe('Invited by Ana Lopez · the invitation expired Dec 5')
@@ -232,6 +232,6 @@ test('reads as expired on the next minute tick', async () => {
     )
   } finally {
     minuteTickSpy.mockRestore()
-    jest.mocked(Date.now).mockReturnValue(frozenNow)
+    jest.setSystemTime(frozenNow)
   }
 })

@@ -288,12 +288,12 @@ test('the joined times move on with the minute tick', async () => {
   const minuteTickSpy = spyOnMinuteTicks()
   try {
     await renderPane(joinedRequest)
-    jest.mocked(Date.now).mockReturnValue(frozenNow + 2 * MIN)
+    jest.setSystemTime(frozenNow + 2 * MIN)
     await act(async () => minuteTickSpy.runMinuteTicks())
     expect(teamOptions()).toEqual(['C TeamJoined 2 minutes ago', 'PlatformJoined 2 minutes ago'])
   } finally {
     minuteTickSpy.mockRestore()
-    jest.mocked(Date.now).mockReturnValue(frozenNow)
+    jest.setSystemTime(frozenNow)
   }
 })
 
