@@ -3,9 +3,9 @@ import * as RadixTooltip from '@radix-ui/react-tooltip'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
+import sleep from '../../../../utils/sleep'
+import waitUntilInAct from '../../history/__tests__/waitUntilInAct'
 import ScopePicker from '../ScopePicker'
-
-const tick = (ms = 30) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const TEAMS = [
   {id: 't1', name: 'A Team'},
@@ -38,10 +38,8 @@ beforeEach(() => {
 })
 
 afterEach(async () => {
-  await act(async () => {
-    root.unmount()
-    await tick()
-  })
+  await act(async () => root.unmount())
+  await act(() => sleep(0))
   container.remove()
   document.body.replaceChildren()
 })
@@ -115,10 +113,7 @@ test('opens and closes through isOpen', async () => {
   await renderPicker({pickedId: null, isOpen: false})
   expect(menu()).toBeNull()
   await renderPicker({pickedId: null, isOpen: true})
-  await act(async () => {
-    await tick(60)
-  })
-  expect(menu()).not.toBeNull()
+  await waitUntilInAct(() => menu() !== null)
   expect(trigger().getAttribute('aria-expanded')).toBe('true')
   await act(async () => {
     document.activeElement!.dispatchEvent(
@@ -128,14 +123,11 @@ test('opens and closes through isOpen', async () => {
         cancelable: true
       }) as unknown as Event
     )
-    await tick(60)
   })
+  await waitUntilInAct(() => onOpenChange.mock.calls.length > 0)
   expect(onOpenChange).toHaveBeenCalledWith(false)
   await renderPicker({pickedId: null, isOpen: false})
-  await act(async () => {
-    await tick(60)
-  })
-  expect(menu()).toBeNull()
+  await waitUntilInAct(() => menu() === null)
 })
 
 test('pressing Enter on the trigger asks to open', async () => {
@@ -149,8 +141,8 @@ test('pressing Enter on the trigger asks to open', async () => {
         cancelable: true
       }) as unknown as Event
     )
-    await tick(60)
   })
+  await waitUntilInAct(() => onOpenChange.mock.calls.length > 0)
   expect(onOpenChange).toHaveBeenCalledWith(true)
 })
 
@@ -165,8 +157,6 @@ test.each([
 ])('passes the first-item focus on: focus lands on $focusTarget', async (focusCase) => {
   const {shouldFocusFirstItem, getFocusTarget} = focusCase
   await renderPicker({pickedId: null, isOpen: true, shouldFocusFirstItem})
-  await act(async () => {
-    await tick(60)
-  })
+  await waitUntilInAct(() => !!menu()?.contains(document.activeElement))
   expect(document.activeElement).toBe(getFocusTarget())
 })

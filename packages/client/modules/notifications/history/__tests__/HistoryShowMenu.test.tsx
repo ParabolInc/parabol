@@ -8,6 +8,7 @@ import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyD
 import sleep from '../../../../utils/sleep'
 import HistoryShowMenu from '../HistoryShowMenu'
 import type {HistoryShowKind} from '../historyShowChoices'
+import waitUntilInAct from './waitUntilInAct'
 
 let root: Root
 let container: HTMLElement
@@ -27,10 +28,8 @@ beforeEach(() => {
 })
 
 afterEach(async () => {
-  await act(async () => {
-    root.unmount()
-    await sleep(30)
-  })
+  await act(async () => root.unmount())
+  await act(() => sleep(0))
   destroyTestRouters()
   document.body.replaceChildren()
 })
@@ -54,16 +53,10 @@ const renderMenu = async (kind: HistoryShowKind, initialEntry: string) => {
   return {router, navigations}
 }
 
-const settle = async (change: () => void) => {
-  await act(async () => {
-    change()
-    await sleep(60)
-  })
-}
-
 const getTrigger = () => container.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!
+const getMenu = () => document.querySelector<HTMLElement>('[role=menu]')
 const pressKey = (key: string) =>
-  settle(() => {
+  act(async () => {
     document.activeElement!.dispatchEvent(
       new happyWindow.KeyboardEvent('keydown', {
         key,
@@ -73,10 +66,14 @@ const pressKey = (key: string) =>
     )
   })
 const openMenu = async () => {
-  await settle(() => getTrigger().focus())
+  await act(async () => getTrigger().focus())
   await pressKey('Enter')
+  await waitUntilInAct(() => {
+    const menu = getMenu()
+    return !!menu && menu !== document.activeElement && menu.contains(document.activeElement)
+  })
 }
-const getMenuChildren = () => Array.from(document.querySelector('[role=menu]')!.children)
+const getMenuChildren = () => Array.from(getMenu()!.children)
 const getItems = () => Array.from(document.querySelectorAll<HTMLElement>('[role=menuitemcheckbox]'))
 const getItem = (label: string) => getItems().find(({textContent}) => textContent === label)!
 const getCheckedLabels = () =>
@@ -84,6 +81,12 @@ const getCheckedLabels = () =>
     .filter((item) => item.getAttribute('aria-checked') === 'true')
     .map(({textContent}) => textContent)
 const getTooltipText = () => document.querySelector('[role=tooltip]')?.textContent ?? null
+const waitForTooltip = () => waitUntilInAct(() => getTooltipText() !== null)
+const clickItem = async (label: string, isDone: () => boolean) => {
+  await act(async () => getItem(label).click())
+  await waitUntilInAct(isDone)
+}
+const expectNoNavigation = () => act(() => sleep(10))
 
 const TEAM_ENTRY = '/inbox/history?about=team&teamId=t1&meeting=e1'
 
@@ -124,14 +127,20 @@ test('an organization offers Notifications, checked, and "Meetings from teams yo
   ])
   expect(document.querySelector('[role=separator]')).toBeNull()
   expect(getCheckedLabels()).toEqual(['Notifications'])
-  await settle(() => getItem("Meetings from teams you're on").click())
+  await clickItem(
+    "Meetings from teams you're on",
+    () => getTrigger().textContent !== 'Show: Notifications'
+  )
   expect(getTrigger().textContent).toBe('Show: Notifications, Meetings')
 })
 
 test('unchecking a kind writes show= and keeps the selected item', async () => {
   const {router, navigations} = await renderMenu('team', TEAM_ENTRY)
   await openMenu()
-  await settle(() => getItem('Sprint Poker').click())
+  await clickItem(
+    'Sprint Poker',
+    () => getItem('Sprint Poker').getAttribute('aria-checked') === 'false'
+  )
   expect(router.state.location.search).toEqual({
     about: 'team',
     teamId: 't1',
@@ -143,7 +152,6 @@ test('unchecking a kind writes show= and keeps the selected item', async () => {
     '/inbox/history?about=team&teamId=t1&meeting=e1&show=retrospective%2Caction%2CteamPrompt%2CteamHealth%2Cnotifications'
   )
   expect(getItems()).toHaveLength(6)
-  expect(getItem('Sprint Poker').getAttribute('aria-checked')).toBe('false')
   expect(getTrigger().textContent).toBe('Show: Retros, Check-ins +3')
 })
 
@@ -151,16 +159,17 @@ test('the last checked box is disabled and says why', async () => {
   const {router} = await renderMenu('team', `${TEAM_ENTRY}&show=retrospective,poker`)
   await openMenu()
   expect(getItem('Retrospective').hasAttribute('aria-disabled')).toBe(false)
-  await settle(() => getItem('Retrospective').click())
-  expect(router.state.location.search.show).toBe('poker')
+  await clickItem('Retrospective', () => router.state.location.search.show === 'poker')
   const lastItem = getItem('Sprint Poker')
   expect(lastItem.getAttribute('aria-disabled')).toBe('true')
   expect(getTooltipText()).toBeNull()
-  await settle(() => lastItem.focus())
+  await act(async () => lastItem.focus())
+  await waitForTooltip()
   expect(getTooltipText()).toBe('Keep at least one on')
   const tooltipId = document.querySelector('[role=tooltip]')!.id
   expect(lastItem.getAttribute('aria-describedby')).toBe(tooltipId)
-  await settle(() => lastItem.click())
+  await act(async () => lastItem.click())
+  await expectNoNavigation()
   expect(router.state.location.search.show).toBe('poker')
   expect(getCheckedLabels()).toEqual(['Sprint Poker'])
   expect(getTrigger().textContent).toBe('Show: Poker')
@@ -171,8 +180,10 @@ test('the last box can be reached from the keyboard, and Space on it changes not
   await openMenu()
   expect(document.activeElement).toBe(getItem('Notifications'))
   expect(getItem('Notifications').getAttribute('aria-disabled')).toBe('true')
+  await waitForTooltip()
   expect(getTooltipText()).toBe('Keep at least one on')
   await pressKey(' ')
+  await expectNoNavigation()
   expect(router.state.location.search.show).toBeUndefined()
   expect(getCheckedLabels()).toEqual(['Notifications'])
 })
@@ -184,7 +195,7 @@ test('checking everything again removes show from the URL', async () => {
   )
   expect(getTrigger().textContent).toBe('Show: Retros, Check-ins +3')
   await openMenu()
-  await settle(() => getItem('Sprint Poker').click())
+  await clickItem('Sprint Poker', () => router.state.location.search.show === undefined)
   expect(router.state.location.search).toEqual({about: 'team', teamId: 't1', meeting: 'e1'})
   expect(router.state.location.searchStr).toBe('?about=team&teamId=t1&meeting=e1')
   expect(getTrigger().textContent).toBe('Show: All activity')
@@ -194,14 +205,13 @@ const expectOneEscapeToClose = async (kind: HistoryShowKind, initialEntry: strin
   await renderMenu(kind, initialEntry)
   await openMenu()
   const lockedItem = getItems().find((item) => item.getAttribute('aria-disabled') === 'true')!
-  await settle(() => lockedItem.focus())
+  await act(async () => lockedItem.focus())
+  await waitForTooltip()
   expect(document.activeElement).toBe(lockedItem)
   expect(getTooltipText()).toBe('Keep at least one on')
   await pressKey('Escape')
-  await settle(() => {})
-  expect(document.querySelector('[role=menu]')).toBeNull()
+  await waitUntilInAct(() => getMenu() === null && document.activeElement === getTrigger())
   expect(getTooltipText()).toBeNull()
-  expect(document.activeElement).toBe(getTrigger())
 }
 
 test('one Escape closes the default Org menu from its locked item and puts focus back on the trigger', async () => {

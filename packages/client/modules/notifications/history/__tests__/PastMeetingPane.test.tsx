@@ -10,6 +10,7 @@ import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests_
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
 import sleep from '../../../../utils/sleep'
 import PastMeetingPane from '../PastMeetingPane'
+import waitUntilInAct from './waitUntilInAct'
 
 type ArchiveConfig = UseMutationConfig<useArchiveTimelineEventMutation>
 
@@ -173,6 +174,7 @@ beforeEach(() => {
 afterEach(async () => {
   try {
     await act(async () => root.unmount())
+    await act(() => sleep(0))
     destroyTestRouters()
     document.body.replaceChildren()
     expect(consoleError.mock.calls).toEqual([])
@@ -201,7 +203,7 @@ const changePane = async (change: Partial<{data: object; paneKey: string}>) => {
   })
 }
 
-const settleTimers = () => act(async () => sleep(30))
+const waitForFocusToLand = () => waitUntilInAct(() => document.activeElement !== document.body)
 
 const heading = () => container.querySelector('h2')!
 const subline = () => container.querySelector('h2 + p')!.textContent
@@ -309,26 +311,24 @@ test('once archived: the resolved line above the header, and no actions row', as
   expect(document.activeElement === document.body).toBe(true)
 })
 
-const pressKey = async (key: string) => {
+const getArchiveItem = () => document.querySelector<HTMLElement>('[role="menuitem"]')
+
+const chooseArchive = async () => {
+  await act(async () => moreButton()!.focus())
   await act(async () => {
     document.activeElement!.dispatchEvent(
       new happyWindow.KeyboardEvent('keydown', {
-        key,
+        key: 'Enter',
         bubbles: true,
         cancelable: true
       }) as unknown as Event
     )
   })
-  await settleTimers()
-}
-
-const chooseArchive = async () => {
-  await act(async () => moreButton()!.focus())
-  await pressKey('Enter')
-  const archiveItem = document.querySelector<HTMLElement>('[role="menuitem"]')!
+  await waitUntilInAct(() => document.activeElement === getArchiveItem())
+  const archiveItem = getArchiveItem()!
   expect(archiveItem.textContent).toBe('Archive for C Team')
   await act(async () => archiveItem.click())
-  await settleTimers()
+  await waitUntilInAct(() => !getArchiveItem() && document.activeElement === moreButton())
   expect(mockArchive).toHaveBeenCalledTimes(1)
   const [archiveConfig] = mockArchive.mock.calls[0]!
   expect(archiveConfig.variables).toEqual({timelineEventId: 'e1'})
@@ -344,7 +344,7 @@ test('after this tab’s Archive, focus stays on More until the store archives t
   expect(resolvedLine()).toBeNull()
   expect(document.activeElement === moreButton()).toBe(true)
   await archiveInStore()
-  await settleTimers()
+  await waitForFocusToLand()
   expect(document.activeElement === resolvedLine()).toBe(true)
   expect(moreButton()).toBeNull()
 })
@@ -354,7 +354,7 @@ test('archived elsewhere while focus is in the actions row: focus moves to the r
   await act(async () => getLink('Open summary')!.focus())
   expect(document.activeElement === getLink('Open summary')).toBe(true)
   await archiveInStore()
-  await settleTimers()
+  await waitForFocusToLand()
   expect(mockArchive).not.toHaveBeenCalled()
   expect(document.activeElement === resolvedLine()).toBe(true)
 })
@@ -364,7 +364,7 @@ test('archived elsewhere while focus is outside the pane leaves focus alone', as
   await renderPane(makeTimelineEvent())
   await act(async () => focusedOutside.focus())
   await archiveInStore()
-  await settleTimers()
+  await waitForFocusToLand()
   expect(resolvedLine()).not.toBeNull()
   expect(document.activeElement === focusedOutside).toBe(true)
 })
@@ -379,7 +379,7 @@ test.each([
     await renderPane(makeTimelineEvent())
     await act(async () => getLink('Open summary')!.focus())
     await changePane({data: {viewer: {timelineEvent: makeTimelineEvent(fixture)}}})
-    await settleTimers()
+    await waitForFocusToLand()
     expect(getLink('Open summary')).toBeUndefined()
     expect(resolvedLine()).toBeNull()
     expect(document.activeElement === heading()).toBe(true)
@@ -392,7 +392,7 @@ test('archived and locked at once while focus is in the actions row: focus moves
   await changePane({
     data: {viewer: {timelineEvent: makeTimelineEvent({isActive: false, locked: true})}}
   })
-  await settleTimers()
+  await waitForFocusToLand()
   expect(document.activeElement === resolvedLine()).toBe(true)
 })
 

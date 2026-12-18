@@ -14,6 +14,7 @@ import {
 } from 'relay-runtime'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
 import sleep from '../../../../utils/sleep'
+import waitUntilInAct from '../../history/__tests__/waitUntilInAct'
 import SupportThreadAddPerson from '../SupportThreadAddPerson'
 
 jest.mock('babel-plugin-relay/macro', () => ({
@@ -113,10 +114,8 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
-  await act(async () => {
-    root.unmount()
-    await sleep(30)
-  })
+  await act(async () => root.unmount())
+  await act(() => sleep(0))
   document.body.replaceChildren()
 })
 
@@ -137,17 +136,15 @@ test('Add someone from Acme lists people not in the thread and adds the one pick
         button: 0
       }) as unknown as Event
     )
-    await sleep(30)
   })
+  await waitUntilInAct(() => menuItems().length > 0)
   expect(variablesSentBy('AddSupportPersonMenuQuery')).toEqual([{orgId: 'org-acme'}])
   const shownPeople = menuItems().map(({textContent}) => textContent)
   expect(shownPeople).toHaveLength(2)
   expect(shownPeople[0]).toContain('Ana Lopez')
   expect(shownPeople[1]).toContain('Bryan Lee')
-  await act(async () => {
-    menuItems()[1]!.click()
-    await sleep(30)
-  })
+  await act(async () => menuItems()[1]!.click())
+  await waitUntilInAct(() => variablesSentBy('useAddSupportThreadMemberMutation').length > 0)
   expect(variablesSentBy('useAddSupportThreadMemberMutation')).toEqual([
     {threadId: 'supportThread:open', userId: 'user-bryan'}
   ])

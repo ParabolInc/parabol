@@ -13,6 +13,7 @@ import type {ScopeOption, ScopeOptionsByKind} from '../../scope/ScopeFilterValue
 import HistoryFilterBar from '../HistoryFilterBar'
 import type {HistoryRow} from '../HistoryRow'
 import useHistoryFilters from '../useHistoryFilters'
+import waitUntilInAct from './waitUntilInAct'
 
 jest.mock('../../../../routing/Redirect', () => ({
   __esModule: true,
@@ -105,10 +106,8 @@ beforeEach(() => {
 })
 
 afterEach(async () => {
-  await act(async () => {
-    root.unmount()
-    await sleep(30)
-  })
+  await act(async () => root.unmount())
+  await act(() => sleep(0))
   destroyTestRouters()
   document.body.replaceChildren()
   Reflect.deleteProperty(happyWindow, '__ACTION__')
@@ -137,11 +136,9 @@ const renderBar = async (initialEntry = '/inbox/history') => {
   return {router, navigations}
 }
 
-const settle = async (change: () => void) => {
-  await act(async () => {
-    change()
-    await sleep(60)
-  })
+const settle = async (change: () => void, isDone: () => boolean) => {
+  await act(async () => change())
+  await waitUntilInAct(isDone)
 }
 
 const getPill = (name: string) =>
@@ -157,6 +154,21 @@ const getMenu = () => document.querySelector<HTMLElement>('[role=menu]')
 const getMenuItems = () =>
   Array.from(document.querySelectorAll<HTMLElement>('[role=menuitemradio]'))
 const getMenuItem = (name: string) => getMenuItems().find(({textContent}) => textContent === name)!
+const isFocusInOpenMenu = () => {
+  const menu = getMenu()
+  return !!menu && menu !== document.activeElement && menu.contains(document.activeElement)
+}
+const openPicker = (pillName: string) => settle(() => getPill(pillName).click(), isFocusInOpenMenu)
+const pressPill = (pillName: string) =>
+  settle(
+    () => getPill(pillName).click(),
+    () => getPill(pillName).getAttribute('aria-pressed') === 'true' && !getMenu()
+  )
+const pickMenuItem = (name: string) =>
+  settle(
+    () => getMenuItem(name).click(),
+    () => !getMenu()
+  )
 
 test('the bar is a bordered block with the pills at its top, All pressed with nothing picked', async () => {
   await renderBar()
@@ -169,7 +181,7 @@ test('the bar is a bordered block with the pills at its top, All pressed with no
 
 test('pressing Team opens the team picker from the pill, with focus on its first item', async () => {
   const {router} = await renderBar('/inbox/history?notification=n1')
-  await settle(() => getPill('Team').click())
+  await openPicker('Team')
   expect(router.state.location.search).toEqual({notification: 'n1', about: 'team'})
   expect(getMenu()!.getAttribute('aria-label')).toBe('Teams')
   expect(document.activeElement).toBe(getMenuItem('All teams'))
@@ -183,12 +195,14 @@ test('pressing Team opens the team picker from the pill, with focus on its first
 
 test('picking a team writes its id and shows its name; the X clears to All teams', async () => {
   const {router} = await renderBar()
-  await settle(() => getPill('Team').click())
-  await settle(() => getMenuItem('Zeta').click())
+  await openPicker('Team')
+  await pickMenuItem('Zeta')
   expect(router.state.location.search).toEqual({about: 'team', teamId: 't2'})
   expect(getPickerLabel()).toBe('Zeta')
-  await settle(() =>
-    container.querySelector<HTMLButtonElement>('button[aria-label="Show all teams"]')!.click()
+  await settle(
+    () =>
+      container.querySelector<HTMLButtonElement>('button[aria-label="Show all teams"]')!.click(),
+    () => getPickerLabel() === 'All teams'
   )
   expect(router.state.location.search).toEqual({about: 'team'})
   expect(getPickerLabel()).toBe('All teams')
@@ -197,7 +211,7 @@ test('picking a team writes its id and shows its name; the X clears to All teams
 test('with one organization, Org filters by kind and has no picker', async () => {
   scopeOptionsByKind = optionsWithOneOrganization
   const {router} = await renderBar()
-  await settle(() => getPill('Org').click())
+  await pressPill('Org')
   expect(router.state.location.search).toEqual({about: 'organization'})
   expect(getPill('Org').getAttribute('aria-pressed')).toBe('true')
   expect(getPickerTrigger()).toBeNull()
@@ -206,7 +220,7 @@ test('with one organization, Org filters by kind and has no picker', async () =>
 
 test('with two organizations, Org opens a picker with both', async () => {
   await renderBar()
-  await settle(() => getPill('Org').click())
+  await openPicker('Org')
   expect(getMenuItems().map(({textContent}) => textContent)).toEqual([
     'All organizations',
     'Acme',
@@ -234,8 +248,8 @@ test('an id in neither the options nor the rows heals once to its kind, replacin
 
 test('picking a team keeps an open meeting and an open notification', async () => {
   const {router} = await renderBar('/inbox/history?about=team&meeting=e1&notification=n1')
-  await settle(() => getPill('Team').click())
-  await settle(() => getMenuItem('Zeta').click())
+  await openPicker('Team')
+  await pickMenuItem('Zeta')
   expect(router.state.location.search).toEqual({
     about: 'team',
     teamId: 't2',
@@ -253,7 +267,7 @@ test('an id the rows don’t know is not healed while those rows belong to anoth
 })
 
 const changeOptions = async (nextOptionsByKind: ScopeOptionsByKind) => {
-  await settle(() => {
+  await act(async () => {
     scopeOptionsByKind = nextOptionsByKind
     optionListeners.forEach((notify) => notify())
   })
@@ -273,15 +287,15 @@ const launchNotes = {id: 'p7', name: 'Launch notes', detail: 'Platform', isLocke
 test('a Page picked from a search keeps its name once the search resets, and never heals', async () => {
   scopeOptionsByKind = {...optionsWithTwoOrganizations, page: [launchNotes]}
   const {router, navigations} = await renderBar()
-  await settle(() => getPill('Page').click())
-  await settle(() => getMenuItem('Launch notesPlatformNo access').click())
+  await openPicker('Page')
+  await pickMenuItem('Launch notesPlatformNo access')
   expect(router.state.location.search).toEqual({about: 'page', pageId: 'p7'})
   expect(getPickerLabel()).toBe('Launch notes')
   await changeOptions(optionsWithTwoOrganizations)
   expect(getPickerLabel()).toBe('Launch notes')
   expect(router.state.location.search).toEqual({about: 'page', pageId: 'p7'})
   expect(navigations).toHaveLength(3)
-  await settle(() => getPill('Page').click())
+  await openPicker('Page')
   expect(getMenuItem('Launch notesPlatformNo access').getAttribute('aria-checked')).toBe('true')
 })
 
@@ -302,16 +316,19 @@ test.each([
     ]
     await renderBar('/inbox/history?about=team&teamId=t9')
     expect(getPickerLabel()).toBe('Delta')
-    await settle(() => getPill('Team').click())
+    await openPicker('Team')
     expect(getGroupItemNames(group)).toContain('Delta')
   }
 )
 
 test('typing in the Page picker searches Pages, capped at 200 characters', async () => {
   await renderBar()
-  await settle(() => getPill('Page').click())
+  await openPicker('Page')
   expect(getSearchBox()!.getAttribute('maxlength')).toBe('200')
-  await settle(() => typeIntoInput(getSearchBox()!, 'road'))
+  await settle(
+    () => typeIntoInput(getSearchBox()!, 'road'),
+    () => onSearchPages.mock.calls.length > 0
+  )
   expect(onSearchPages).toHaveBeenLastCalledWith('road')
 })
 
@@ -321,9 +338,12 @@ test('typing in the Team picker searches nothing on the server and has no cap', 
     team: Array.from({length: 9}, (_, index) => ({id: `t${index}`, name: `Team ${index}`}))
   }
   await renderBar()
-  await settle(() => getPill('Team').click())
+  await openPicker('Team')
   expect(getSearchBox()!.hasAttribute('maxlength')).toBe(false)
-  await settle(() => typeIntoInput(getSearchBox()!, 'Team 1'))
+  await settle(
+    () => typeIntoInput(getSearchBox()!, 'Team 1'),
+    () => getMenuItems().length === 1
+  )
   expect(onSearchPages).not.toHaveBeenCalled()
 })
 
@@ -353,13 +373,13 @@ test('with support chat on, Support comes last, writes about=support and has no 
   setSupportChat(true)
   const {router} = await renderBar('/inbox/history?about=team&teamId=t1&supportThread=s1')
   expect(getPillNames()).toEqual(['All', 'Org', 'Team', 'Page', 'Support'])
-  await settle(() => getPill('Support').click())
+  await pressPill('Support')
   expect(router.state.location.search).toEqual({about: 'support', supportThread: 's1'})
   expect(getPill('Support').getAttribute('aria-pressed')).toBe('true')
   expect(getPill('All').getAttribute('aria-pressed')).toBe('false')
   expect(getPickerTrigger()).toBeNull()
   expect(getMenu()).toBeNull()
-  await settle(() => getPill('All').click())
+  await pressPill('All')
   expect(router.state.location.search).toEqual({supportThread: 's1'})
 })
 
@@ -405,18 +425,18 @@ test.each([
 test('picking another scope resets the menu to that scope’s default', async () => {
   const {router} = await renderBar('/inbox/history?about=team&teamId=t1&show=poker')
   expect(getShowTrigger()!.textContent).toBe('Show: Poker')
-  await settle(() => getPill('Team').click())
-  await settle(() => getMenuItem('Zeta').click())
+  await openPicker('Team')
+  await pickMenuItem('Zeta')
   expect(router.state.location.search).toEqual({about: 'team', teamId: 't2'})
   expect(getShowTrigger()!.textContent).toBe('Show: All activity')
-  await settle(() => getPill('Org').click())
-  await settle(() => getMenuItem('Acme').click())
+  await openPicker('Org')
+  await pickMenuItem('Acme')
   expect(router.state.location.search).toEqual({about: 'organization', orgId: 'o1'})
   expect(getShowTrigger()!.textContent).toBe('Show: Notifications')
 })
 
 const openShowMenu = async () => {
-  await settle(() => getShowTrigger()!.focus())
+  await act(async () => getShowTrigger()!.focus())
   await settle(() => {
     document.activeElement!.dispatchEvent(
       new happyWindow.KeyboardEvent('keydown', {
@@ -425,7 +445,7 @@ const openShowMenu = async () => {
         cancelable: true
       }) as unknown as Event
     )
-  })
+  }, isFocusInOpenMenu)
 }
 const getShowItems = () =>
   Array.from(document.querySelectorAll<HTMLElement>('[role=menuitemcheckbox]'), (item) => ({
@@ -436,11 +456,13 @@ const getShowItem = (label: string) =>
   Array.from(document.querySelectorAll<HTMLElement>('[role=menuitemcheckbox]')).find(
     ({textContent}) => textContent === label
   )!
+const clickShowItem = (label: string, isDone: () => boolean) =>
+  settle(() => getShowItem(label).click(), isDone)
 
 test('a one-org viewer on the Org pill gets the Show menu for that org, with no picker', async () => {
   scopeOptionsByKind = optionsWithOneOrganization
   const {router, navigations} = await renderBar()
-  await settle(() => getPill('Org').click())
+  await pressPill('Org')
   expect(router.state.location.search).toEqual({about: 'organization'})
   expect(getPickerTrigger()).toBeNull()
   expect(getShowTrigger()!.textContent).toBe('Show: Notifications')
@@ -449,7 +471,7 @@ test('a one-org viewer on the Org pill gets the Show menu for that org, with no 
     {label: 'Notifications', checked: 'true'},
     {label: "Meetings from teams you're on", checked: 'false'}
   ])
-  await settle(() => getShowItem("Meetings from teams you're on").click())
+  await clickShowItem("Meetings from teams you're on", () => !!router.state.location.search.show)
   expect(router.state.location.search).toEqual({
     about: 'organization',
     orgId: 'o1',
@@ -469,8 +491,8 @@ test('an orgId already in the URL stays when a one-org viewer goes back to the d
   const {router, navigations} = await renderBar(initialEntry)
   expect(getShowTrigger()!.textContent).toBe('Show: Meetings')
   await openShowMenu()
-  await settle(() => getShowItem('Notifications').click())
-  await settle(() => getShowItem("Meetings from teams you're on").click())
+  await clickShowItem('Notifications', () => router.state.location.search.show !== 'meetings')
+  await clickShowItem("Meetings from teams you're on", () => !router.state.location.search.show)
   expect(router.state.location.search).toEqual({about: 'organization', orgId: 'o1'})
   expect(router.state.location.searchStr).toBe('?about=organization&orgId=o1')
   expect(getShowTrigger()!.textContent).toBe('Show: Notifications')
@@ -495,15 +517,15 @@ test('a two-org viewer with no org picked sees the picker and no Show menu', asy
 test('a one-org viewer who turns Meetings on then off is back on the bare Org pill', async () => {
   scopeOptionsByKind = optionsWithOneOrganization
   const {router} = await renderBar()
-  await settle(() => getPill('Org').click())
+  await pressPill('Org')
   await openShowMenu()
-  await settle(() => getShowItem("Meetings from teams you're on").click())
+  await clickShowItem("Meetings from teams you're on", () => !!router.state.location.search.show)
   expect(router.state.location.search).toEqual({
     about: 'organization',
     orgId: 'o1',
     show: 'notifications,meetings'
   })
-  await settle(() => getShowItem("Meetings from teams you're on").click())
+  await clickShowItem("Meetings from teams you're on", () => !router.state.location.search.show)
   expect(router.state.location.searchStr).toBe('?about=organization')
   expect(getShowTrigger()!.textContent).toBe('Show: Notifications')
   expect(getPickerTrigger()).toBeNull()

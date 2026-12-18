@@ -60,6 +60,7 @@ beforeEach(() => {
 afterEach(async () => {
   try {
     await act(async () => root.unmount())
+    await act(() => sleep(0))
     destroyTestRouters()
     container.remove()
     expect(consoleError.mock.calls).toEqual([])

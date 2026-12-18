@@ -8,7 +8,11 @@ import type Atmosphere from '../../../../Atmosphere'
 import type {SupportStartOrg} from '../../../../hooks/useSupportStartOrgs'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
 import uploadCommentAttachmentFiles from '../../../../tiptap/extensions/attachments/uploadCommentAttachmentFiles'
-import {getUpload, startUpload} from '../../../../tiptap/extensions/fileUpload/uploadRegistry'
+import {
+  forgetUpload,
+  getUpload,
+  startUpload
+} from '../../../../tiptap/extensions/fileUpload/uploadRegistry'
 import sleep from '../../../../utils/sleep'
 import setUpPaneInRouter from '../../pane/__tests__/setUpPaneInRouter'
 import SupportNewThreadPane from '../SupportNewThreadPane'
@@ -286,8 +290,13 @@ describe('attachments in a new conversation', () => {
       onCompleted: (response: unknown, errors: unknown) => void
     }[]
   let uploadCount = 0
+  const startedLocalSrcs: string[] = []
+  afterEach(() => {
+    startedLocalSrcs.splice(0).forEach(forgetUpload)
+  })
   const beginUpload = (name = 'screenshot.png') => {
     const localSrc = `blob:https://parabol.test/new-thread-${++uploadCount}`
+    startedLocalSrcs.push(localSrc)
     const file = new File(['png'], name, {type: 'image/png'})
     startUpload(atmosphere, {
       localSrc,
