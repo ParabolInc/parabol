@@ -2,6 +2,11 @@ import {GraphQLError} from 'graphql'
 import {sql} from 'kysely'
 import getKysely from '../../../postgres/getKysely'
 
+export const isAutoEndDue = sql<boolean>`
+  "autoEndsAt" < CURRENT_TIMESTAMP
+  AND ("scheduledEndTime" IS NULL OR "scheduledEndTime" < CURRENT_TIMESTAMP)
+`
+
 // A sweep claims against the promised end date too, so a meeting rescued between the sweep's select
 // and this claim is left open. Ending it cannot be undone, so the claim itself has to be the guard.
 // Every other claim clears the date, so one still on an ended meeting says the sweep ended it
@@ -12,9 +17,7 @@ const claimMeetingEnd = async (meetingId: string, requireAutoEndDue = false) => 
     .$if(!requireAutoEndDue, (qb) => qb.set({autoEndsAt: null}))
     .where('id', '=', meetingId)
     .where('endedAt', 'is', null)
-    .$if(requireAutoEndDue, (qb) =>
-      qb.where('autoEndsAt', 'is not', null).where('autoEndsAt', '<', sql<Date>`CURRENT_TIMESTAMP`)
-    )
+    .$if(requireAutoEndDue, (qb) => qb.where(isAutoEndDue))
     .executeTakeFirst()
   if (numUpdatedRows === 0n) {
     const message = requireAutoEndDue

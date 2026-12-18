@@ -22,11 +22,14 @@ const MEETING_ACTIVITY_MUTATIONS = [
   'navigateMeeting',
   'nextIcebreakerQuestion',
   'pokerResetDimension',
+  'pokerRevealVotes',
+  'removeAgendaItem',
   'removeReflection',
   'renameMeeting',
   'resetReflectionGroups',
   'resetRetroMeetingToGroupStage',
   'restoreIcebreakerRound',
+  'revealTeamHealthVotes',
   'sendIcebreakerReaction',
   'setMeetingSettings',
   'setPhaseFocus',
@@ -36,11 +39,14 @@ const MEETING_ACTIVITY_MUTATIONS = [
   'setTeamHealthVote',
   'shareTeamPromptResponses',
   'ungroupReflection',
+  'updateAgendaItem',
   'updateCommentContent',
   'updateFacilitatorRotation',
   'updateIcebreakerResponse',
+  'updateMeetingSeries',
   'updateNewCheckInQuestion',
   'updatePokerScope',
+  'updateRecurrenceSettings',
   'updateReflectionContent',
   'updateReflectionGroupTitle',
   'updateRetroMaxVotes',
@@ -64,9 +70,7 @@ const NOT_MEETING_ACTIVITY_MUTATIONS = [
   'joinMeeting',
   'modifyCheckInQuestion',
   'pokerAnnounceDeckHover',
-  'pokerRevealVotes',
   'pushInvitation',
-  'revealTeamHealthVotes',
   'setMeetingMusic',
   'setPokerSpectate',
   'setTaskHighlight',
@@ -80,9 +84,7 @@ const NOT_MEETING_ACTIVITY_MUTATIONS = [
   'startTeamHealth',
   'startTeamPrompt',
   'updateDragLocation',
-  'updateIntegrationDimensionField',
-  'updateMeetingSeries',
-  'updateRecurrenceSettings'
+  'updateIntegrationDimensionField'
 ]
 
 const TYPE_DEFS_DIR = path.resolve(__dirname, '../../typeDefs')
@@ -168,7 +170,9 @@ describe('meeting activity classification', () => {
   })
 
   test.each(MEETING_ACTIVITY_MUTATIONS)('%s records activity on its meeting', (mutationName) => {
-    expect(readResolverSource(mutationName)).toContain('touchMeetingActivity(')
+    const activityCall =
+      mutationName === 'updateMeetingSeries' ? 'applySeriesRecurrence(' : 'touchMeetingActivity('
+    expect(readResolverSource(mutationName)).toContain(activityCall)
   })
 
   test.each(NOT_MEETING_ACTIVITY_MUTATIONS)(

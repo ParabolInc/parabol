@@ -130,10 +130,10 @@ beforeEach(() => {
   endMarkedMeetingsMock.mockReset().mockResolvedValue([])
 })
 
-afterAll(() => {
-  // a run that threw before it published never built the pubSub clients, so each one is optional
-  const {publisher, subscriber} = getPubSub()
-  ;[publisher, subscriber, getRedis()].forEach((redis) => redis?.stream.unref())
+afterAll(async () => {
+  const pubSub = getPubSub()
+  pubSub.destroy()
+  await Promise.all([pubSub.publisher.quit(), pubSub.subscriber.quit(), getRedis().quit()])
 })
 
 // Regression: the sweep's two statements used to run before the block that starts the series, and

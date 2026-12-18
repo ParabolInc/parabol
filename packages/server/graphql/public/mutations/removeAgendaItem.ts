@@ -4,6 +4,7 @@ import type AgendaItemsStage from '../../../database/types/AgendaItemsStage'
 import getKysely from '../../../postgres/getKysely'
 import publish from '../../../utils/publish'
 import removeStagesFromMeetings from '../../mutations/helpers/removeStagesFromMeetings'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 
 const removeAgendaItem: MutationResolvers['removeAgendaItem'] = async (
@@ -29,7 +30,9 @@ const removeAgendaItem: MutationResolvers['removeAgendaItem'] = async (
   }
   const filterFn = (stage: AgendaItemsStage) => stage.agendaItemId === agendaItemId
   await removeStagesFromMeetings(filterFn, teamId, dataLoader)
-  const data = {agendaItemId, meetingId: agendaItem.meetingId}
+  const {meetingId} = agendaItem
+  if (meetingId) await touchMeetingActivity(dataLoader, meetingId)
+  const data = {agendaItemId, meetingId}
   publish(SubscriptionChannel.TEAM, teamId, 'RemoveAgendaItemPayload', data, subOptions)
   return data
 }

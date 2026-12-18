@@ -4,7 +4,6 @@ import {
   AUTO_END_GRACE_DAYS,
   IDLE_DAYS_TO_MARK
 } from '../../../../client/shared/meetings/idleThresholds'
-import {isNotNull} from '../../../../client/utils/predicates'
 import AuthToken from '../../../database/types/AuthToken'
 import {getNewDataLoader} from '../../../dataloader/getNewDataLoader'
 import getKysely from '../../../postgres/getKysely'
@@ -13,6 +12,7 @@ import type {AnyMeeting} from '../../../postgres/types/Meeting'
 import {Logger} from '../../../utils/Logger'
 import logError from '../../../utils/logError'
 import type {InternalContext} from '../../graphql'
+import {isAutoEndDue} from './claimMeetingEnd'
 import getDefaultTeamFacilitator from './getDefaultTeamFacilitator'
 import logMeetingEndFailure from './logMeetingEndFailure'
 import notifyEndedMeetings from './notifyEndedMeetings'
@@ -247,20 +247,24 @@ export const endMarkedMeetings = async (
 ): Promise<EndedMeeting[]> => {
   const dueMeetings = await selectNewMeetings()
     .where('endedAt', 'is', null)
-    .where('autoEndsAt', 'is not', null)
-    .where('autoEndsAt', '<', sql<Date>`CURRENT_TIMESTAMP`)
+    .where(isAutoEndDue)
     .orderBy('autoEndsAt')
     .limit(SWEEP_BATCH_SIZE)
     .execute()
   const endedMeetings: EndedMeeting[] = []
-  // one meeting that cannot be ended must not stop the rest of the sweep, and no run may fan out
-  // over the whole backlog at once
-  for (let index = 0; index < dueMeetings.length; index += SWEEP_CONCURRENCY) {
-    const batch = dueMeetings.slice(index, index + SWEEP_CONCURRENCY)
-    const batchResults = await Promise.all(
-      batch.map((meeting) => endMarkedMeeting(meeting, info, mutatorId))
+  // A team's first summaries would race to create separate Meeting Summaries pages.
+  // End one meeting at a time per team, with up to SWEEP_CONCURRENCY teams in flight.
+  const meetingsByTeam = [...Map.groupBy(dueMeetings, ({teamId}) => teamId).values()]
+  for (let index = 0; index < meetingsByTeam.length; index += SWEEP_CONCURRENCY) {
+    const batch = meetingsByTeam.slice(index, index + SWEEP_CONCURRENCY)
+    await Promise.all(
+      batch.map(async (teamMeetings) => {
+        for (const meeting of teamMeetings) {
+          const endedMeeting = await endMarkedMeeting(meeting, info, mutatorId)
+          if (endedMeeting) endedMeetings.push(endedMeeting)
+        }
+      })
     )
-    endedMeetings.push(...batchResults.filter(isNotNull))
   }
   await notifyEndedMeetings(endedMeetings)
   return endedMeetings

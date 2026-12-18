@@ -159,14 +159,7 @@ const safeEndCheckIn = async ({
     stage.isComplete = true
     stage.endAt = now
   }
-  // the team reset reaches every done task and agenda item the team owns, not just this meeting's,
-  // so a team that is busy elsewhere keeps its work when one dormant check-in is swept away
-  const {isKill, archivesDoneTasks, clearsAgenda} = getEndMeetingEffects(meeting)
-  const endMeetingEffects = {
-    isKill,
-    archivesDoneTasks: archivesDoneTasks && !isAutoEnd,
-    clearsAgenda: clearsAgenda && !isAutoEnd
-  }
+  const endMeetingEffects = getEndMeetingEffects(meeting)
   const [insights, team, teamMembers, removedTaskIds] = await Promise.all([
     gatherInsights(meeting, dataLoader),
     dataLoader.get('teams').loadNonNull(teamId),
@@ -190,8 +183,10 @@ const safeEndCheckIn = async ({
     .execute()
   dataLoader.clearAll('newMeetings')
 
-  const teamReset = resetTeamAfterCheckIn(meeting, summary, endMeetingEffects, dataLoader)
-  const updatedTaskIds = [...tasks, ...doneTasks].map(({id}) => id)
+  const teamReset = isAutoEnd
+    ? undefined
+    : resetTeamAfterCheckIn(meeting, summary, endMeetingEffects, dataLoader)
+  const updatedTaskIds = isAutoEnd ? [] : [...tasks, ...doneTasks].map(({id}) => id)
 
   const events = teamMembers.map(
     (teamMember) =>

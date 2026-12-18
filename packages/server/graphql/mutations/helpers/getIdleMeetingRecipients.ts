@@ -2,7 +2,6 @@ import {sql} from 'kysely'
 import TeamMemberId from 'parabol-client/shared/gqlIds/TeamMemberId'
 import type {DataLoaderInstance} from '../../../dataloader/RootDataLoader'
 import getKysely from '../../../postgres/getKysely'
-import isValid from '../../isValid'
 import getDefaultTeamFacilitator from './getDefaultTeamFacilitator'
 
 interface Contribution {
@@ -60,15 +59,15 @@ const getIdleMeetingRecipients = async (
 ): Promise<Map<string, string[]>> => {
   const meetingIdsByRecipient = new Map<string, string[]>()
   if (meetingIds.length === 0) return meetingIdsByRecipient
-  const [meetingResults, contributions] = await Promise.all([
-    dataLoader.get('newMeetings').loadMany(meetingIds),
+  // loadMany returns errors as values. A failed lookup must reject so the sweep retries the warning.
+  const [meetings, contributions] = await Promise.all([
+    Promise.all(meetingIds.map((id) => dataLoader.get('newMeetings').loadNonNull(id))),
     getContributions(meetingIds)
   ])
-  const meetings = meetingResults.filter(isValid)
   const teamIds = [...new Set(meetings.map(({teamId}) => teamId))]
-  const teamMembers = (await dataLoader.get('teamMembersByTeamId').loadMany(teamIds))
-    .filter(isValid)
-    .flat()
+  const teamMembers = (
+    await Promise.all(teamIds.map((id) => dataLoader.get('teamMembersByTeamId').load(id)))
+  ).flat()
   const teamMemberIds = new Set(teamMembers.map(({id}) => id))
   const candidates = [
     ...meetings.flatMap(({id: meetingId, facilitatorUserId}) =>

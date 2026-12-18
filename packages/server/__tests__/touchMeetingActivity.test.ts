@@ -4,8 +4,15 @@ import touchMeetingActivityWithLoader from '../graphql/mutations/helpers/touchMe
 import getKysely from '../postgres/getKysely'
 import type {NewMeetingPhase} from '../postgres/types/NewMeetingPhase.d'
 import getPhase from '../utils/getPhase'
+import getPubSub from '../utils/getPubSub'
 import {Logger} from '../utils/Logger'
 import {addTeammate, sendPublic, signUp, subscribeToNotifications} from './common'
+
+afterAll(async () => {
+  const pubSub = getPubSub()
+  pubSub.destroy()
+  await Promise.all([pubSub.publisher.quit(), pubSub.subscriber.quit(), getKysely().destroy()])
+})
 
 const touchMeetingActivity = async (meetingId: string) => {
   const dataLoader = getNewDataLoader('touchMeetingActivityTest')
@@ -504,6 +511,48 @@ const pokerScopeScenario: Scenario = async (viewer) => {
   }
 }
 
+const SCHEDULE_RETRO = `
+  mutation ScheduleRetro($meetingId: ID!, $rrule: RRule!) {
+    updateRecurrenceSettings(meetingId: $meetingId, rrule: $rrule) {
+      meeting { meetingSeries { id } }
+    }
+  }
+`
+
+const weeklySchedule = 'DTSTART;TZID=UTC:20260105T120000\nRRULE:FREQ=WEEKLY;INTERVAL=1;BYDAY=MO'
+
+const scheduleScenario: Scenario = async (viewer) => {
+  const {meetingId} = await startRetro(viewer)
+  return {
+    meetingId,
+    act: () =>
+      sendPublic({
+        query: SCHEDULE_RETRO,
+        variables: {meetingId, rrule: weeklySchedule},
+        cookie: viewer.cookie
+      })
+  }
+}
+
+const rescheduleScenario: Scenario = async (viewer) => {
+  const {meetingId} = await startRetro(viewer)
+  const data = await send(viewer, SCHEDULE_RETRO, {meetingId, rrule: weeklySchedule})
+  const meetingSeriesId = data.updateRecurrenceSettings.meeting.meetingSeries.id
+  return {
+    meetingId,
+    act: () =>
+      sendPublic({
+        query: `mutation RescheduleRetro($meetingSeriesId: ID!, $rrule: RRule!) {
+          updateMeetingSeries(meetingSeriesId: $meetingSeriesId, rrule: $rrule) {
+            meetingSeries { id }
+          }
+        }`,
+        variables: {meetingSeriesId, rrule: weeklySchedule.replace('INTERVAL=1', 'INTERVAL=2')},
+        cookie: viewer.cookie
+      })
+  }
+}
+
 const pokerVoteScenario: Scenario = async (viewer) => {
   const {meetingId, stageId, firstScoreLabel} = await startPokerWithScopedStory(viewer)
   return {
@@ -512,6 +561,22 @@ const pokerVoteScenario: Scenario = async (viewer) => {
       sendPublic({
         query: VOTE_FOR_POKER_STORY,
         variables: {meetingId, stageId, score: firstScoreLabel},
+        cookie: viewer.cookie
+      })
+  }
+}
+
+const pokerRevealScenario: Scenario = async (viewer) => {
+  const {meetingId, stageId, firstScoreLabel} = await startPokerWithScopedStory(viewer)
+  await send(viewer, VOTE_FOR_POKER_STORY, {meetingId, stageId, score: firstScoreLabel})
+  return {
+    meetingId,
+    act: () =>
+      sendPublic({
+        query: `mutation RevealPokerVotes($meetingId: ID!, $stageId: ID!) {
+          pokerRevealVotes(meetingId: $meetingId, stageId: $stageId) { __typename }
+        }`,
+        variables: {meetingId, stageId},
         cookie: viewer.cookie
       })
   }
@@ -532,12 +597,31 @@ const standupResponseScenario: Scenario = async (viewer) => {
 
 const PULSE_LABELS = ['Great', 'Fine', 'Rough']
 
-const teamHealthVoteScenario: Scenario = async (viewer) => {
+const startRetroWithTeamHealth = async (viewer: Viewer) => {
   const settings = await send(viewer, RETRO_SETTINGS, {teamId: viewer.teamId})
   await send(viewer, ENABLE_TEAM_HEALTH_SETTING, {
     settingsId: settings.viewer.team.meetingSettings.id
   })
-  const {meetingId, teamHealthStageId} = await startRetro(viewer)
+  return startRetro(viewer)
+}
+
+const teamHealthRevealScenario: Scenario = async (viewer) => {
+  const {meetingId, teamHealthStageId} = await startRetroWithTeamHealth(viewer)
+  return {
+    meetingId,
+    act: () =>
+      sendPublic({
+        query: `mutation RevealHealthVotes($meetingId: ID!, $stageId: ID!) {
+          revealTeamHealthVotes(meetingId: $meetingId, stageId: $stageId) { __typename }
+        }`,
+        variables: {meetingId, stageId: teamHealthStageId},
+        cookie: viewer.cookie
+      })
+  }
+}
+
+const teamHealthVoteScenario: Scenario = async (viewer) => {
+  const {meetingId, teamHealthStageId} = await startRetroWithTeamHealth(viewer)
   const {phases} = await getKysely()
     .selectFrom('NewMeeting')
     .select(({fn}) => fn<NewMeetingPhase[]>('to_json', ['phases']).as('phases'))
@@ -783,7 +867,11 @@ test.each([
   ['a team health vote', teamHealthVoteScenario],
   ['a phase advance', navigateScenario],
   ['a standalone team health response', teamHealthResponseScenario],
+  ['a new meeting schedule', scheduleScenario],
+  ['a series schedule change', rescheduleScenario],
   ['a poker vote', pokerVoteScenario],
+  ['revealing poker votes', pokerRevealScenario],
+  ['revealing team health votes', teamHealthRevealScenario],
   ['a poker scope change', pokerScopeScenario],
   ['a reflection edit', reflectionEditScenario],
   ['a reflection removal', reflectionRemovalScenario],
@@ -943,19 +1031,23 @@ test('the team is told when activity rescues a marked meeting, and the meeting a
   const {meetingId, promptId} = await startRetro(viewer)
   await seedIdleClock(meetingId, {lastActivityAt: daysAgo(70), autoEndsAt: daysFromNow(20)})
   const teammateStream = await subscribeToNotifications(teammate.bearerToken, MEETING_RESCUED)
-  const res = await createReflection(viewer, meetingId, promptId)
-  expect(res.errors).toBeUndefined()
-  const rescueMessage = await teammateStream.waitFor((message) => rescuedMeetingOf(message)?.id)
-  teammateStream.socket.close()
-  const rescuedMeeting = rescuedMeetingOf(rescueMessage)
-  expect(rescuedMeeting.autoEndsAt).toBeNull()
-  expect(Date.now() - new Date(rescuedMeeting.lastActivityAt).getTime()).toBeLessThan(60_000)
+  try {
+    const res = await createReflection(viewer, meetingId, promptId)
+    expect(res.errors).toBeUndefined()
+    const rescueMessage = await teammateStream.waitFor(
+      (message) => rescuedMeetingOf(message)?.id === meetingId
+    )
+    const rescuedMeeting = rescuedMeetingOf(rescueMessage)
+    expect(rescuedMeeting.autoEndsAt).toBeNull()
+    expect(Date.now() - new Date(rescuedMeeting.lastActivityAt).getTime()).toBeLessThan(60_000)
+  } finally {
+    teammateStream.socket.close()
+  }
 })
 
-test('activity on a meeting that was never marked tells the team nothing', async () => {
+test('only the marked meeting sends a rescue when both meetings get activity', async () => {
   const viewer = await signUp()
   const [unmarkedMeeting, markedMeeting] = [await startRetro(viewer), await startRetro(viewer)]
-  // past the throttle but nowhere near the mark, so a sweep in a parallel suite cannot mark it
   await seedIdleClock(unmarkedMeeting.meetingId, {lastActivityAt: minutesAgo(6), autoEndsAt: null})
   await seedIdleClock(markedMeeting.meetingId, {
     lastActivityAt: daysAgo(70),
@@ -963,23 +1055,44 @@ test('activity on a meeting that was never marked tells the team nothing', async
   })
   const token = viewer.cookie.split('__Host-Http-authToken=')[1]!.split(';')[0]!
   const stream = await subscribeToNotifications(token, MEETING_RESCUED)
-  await createReflection(viewer, unmarkedMeeting.meetingId, unmarkedMeeting.promptId)
-  await createReflection(viewer, markedMeeting.meetingId, markedMeeting.promptId)
-  await stream.waitFor((message) => rescuedMeetingOf(message)?.id)
-  stream.socket.close()
-  const rescuedMeetingsHeard = stream.messages.map(rescuedMeetingOf).filter(Boolean)
-  expect(rescuedMeetingsHeard).toHaveLength(1)
+  try {
+    for (const {meetingId, promptId} of [unmarkedMeeting, markedMeeting]) {
+      const res = await createReflection(viewer, meetingId, promptId)
+      expect(res.errors).toBeUndefined()
+    }
+    await stream.waitFor((message) => rescuedMeetingOf(message)?.id === markedMeeting.meetingId)
+    expect(stream.messages.map(rescuedMeetingOf).filter(Boolean)).toHaveLength(1)
+  } finally {
+    stream.socket.close()
+  }
 })
 
-test('joining a marked meeting tells the team nothing, because the mark stands', async () => {
+test('joining a marked meeting sends no rescue', async () => {
   const {viewer, meetingId} = await startedIdleMeeting(standupResponseScenario)
+  const controlMeeting = await startRetro(viewer)
+  await seedIdleClock(controlMeeting.meetingId, {
+    lastActivityAt: daysAgo(70),
+    autoEndsAt: daysFromNow(20)
+  })
   const token = viewer.cookie.split('__Host-Http-authToken=')[1]!.split(';')[0]!
-  const stream = await subscribeToNotifications(token, MEETING_RESCUED)
   const teammate = await addTeammate(viewer.teamId)
-  await sendPublic({query: JOIN_MEETING, variables: {meetingId}, bearerToken: teammate.bearerToken})
-  await new Promise((resolve) => setTimeout(resolve, 500))
-  stream.socket.close()
-  expect(stream.messages.map(rescuedMeetingOf).filter(Boolean)).toHaveLength(0)
+  const stream = await subscribeToNotifications(token, MEETING_RESCUED)
+  try {
+    const joinResult = await sendPublic({
+      query: JOIN_MEETING,
+      variables: {meetingId},
+      bearerToken: teammate.bearerToken
+    })
+    expect(joinResult.errors).toBeUndefined()
+    const {promptId, meetingId: controlId} = controlMeeting
+    const reflectionResult = await createReflection(viewer, controlId, promptId)
+    expect(reflectionResult.errors).toBeUndefined()
+    await stream.waitFor((message) => rescuedMeetingOf(message)?.id === controlId)
+    expect(stream.messages.map(rescuedMeetingOf).filter(Boolean)).toHaveLength(1)
+    expect(await getAutoEndsAt(meetingId)).not.toBeNull()
+  } finally {
+    stream.socket.close()
+  }
 })
 
 test('a mutation that is refused leaves the clock alone', async () => {

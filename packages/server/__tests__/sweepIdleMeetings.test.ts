@@ -129,6 +129,11 @@ const seedBareMeeting = async (teamId: string, clock: IdleClock) => {
   return meetingId
 }
 
+const makeMeetingsDue = (meetingIds: string[], lastActivityAt: RawBuilder<Date> = daysAgo(400)) =>
+  Promise.all(
+    meetingIds.map((meetingId) => setIdleClock(meetingId, {lastActivityAt, autoEndsAt: daysAgo(1)}))
+  )
+
 const getMeetingClock = (meetingId: string) =>
   getKysely()
     .selectFrom('NewMeeting')
@@ -301,7 +306,7 @@ const startCheckInAtFirstCall = async (owner: Member) => {
   const {teamId, userId, cookie} = owner
   const data = await send(cookie, START_CHECK_IN, {teamId})
   const meetingId = data.startCheckIn.meeting.id as string
-  await send(cookie, ADD_AGENDA_ITEM, {
+  const {addAgendaItem} = await send(cookie, ADD_AGENDA_ITEM, {
     newAgendaItem: {
       content: 'Hiring plan',
       pinned: false,
@@ -337,7 +342,7 @@ const startCheckInAtFirstCall = async (owner: Member) => {
     .set({phases: JSON.stringify(checkInPhases), facilitatorStageId: firstCallStage.id})
     .where('id', '=', meetingId)
     .execute()
-  return {meetingId, taskId}
+  return {meetingId, taskId, agendaItemId: addAgendaItem.agendaItem.id as string}
 }
 
 const readTeamAfterEnd = async (teamId: string, taskId: string) => {
@@ -358,9 +363,10 @@ beforeAll(async () => {
   resolveInfo = await getResolveInfo()
 }, 60000)
 
-afterAll(() => {
+afterAll(async () => {
   const pubSub = getPubSub()
-  ;[pubSub.publisher, pubSub.subscriber, getRedis()].forEach((redis) => redis.stream.unref())
+  pubSub.destroy()
+  await Promise.all([pubSub.publisher.quit(), pubSub.subscriber.quit(), getRedis().quit()])
 })
 
 // each run takes one capped bite, so a test that wants the whole backlog keeps running the phase
@@ -804,6 +810,32 @@ test('the auto-end claim refuses a meeting whose deadline was cleared', async ()
   expect(await getEndedAt(meetingId)).not.toBeNull()
 })
 
+test('a future scheduled end takes precedence over a previously promised idle deadline', async () => {
+  const owner = await signUp()
+  const meetingId = await startRetro(owner)
+  await setIdleClock(meetingId, {
+    lastActivityAt: daysAgo(100),
+    autoEndsAt: daysAgo(1),
+    scheduledEndTime: daysFromNow(10)
+  })
+  await expect(claimMeetingEnd(meetingId, true)).rejects.toThrow('Meeting is no longer due')
+  expect(await endedIds()).not.toContain(meetingId)
+  expect(await getEndedAt(meetingId)).toBeNull()
+}, 60000)
+
+test.each([
+  ['editing', 'updateAgendaItem(updatedAgendaItem: {id: $id, content: "New topic"})'],
+  ['removing', 'removeAgendaItem(agendaItemId: $id)']
+])('%s an agenda item rescues the check-in', async (_action, mutation) => {
+  const owner = await signUp()
+  const {meetingId, agendaItemId} = await startCheckInAtFirstCall(owner)
+  await setIdleClock(meetingId, {lastActivityAt: daysAgo(70), autoEndsAt: daysFromNow(20)})
+  await send(owner.cookie, `mutation ChangeAgenda($id: ID!) { ${mutation} { meetingId } }`, {
+    id: agendaItemId
+  })
+  expect(await getAutoEndsAt(meetingId)).toBeNull()
+})
+
 test('a meeting a person ends after its date has passed no longer carries the date', async () => {
   const owner = await signUp()
   const meetingId = await startRetro(owner)
@@ -896,12 +928,46 @@ test('a meeting that fails after it is claimed still gets a summary page and is 
   ])
 }, 60000)
 
+test('meetings swept together share the team’s first summary index', async () => {
+  const owner = await signUp()
+  const meetingIds = await Promise.all([
+    startMeeting(owner, 'action'),
+    startMeeting(owner, 'retrospective'),
+    startMeeting(owner, 'teamPrompt')
+  ])
+  await makeMeetingsDue(meetingIds)
+  expect(await endedIds()).toEqual(expect.arrayContaining(meetingIds))
+  const summaryPages = await getKysely()
+    .selectFrom('Page')
+    .innerJoin('Team', 'Team.meetingTOCpageId', 'Page.parentPageId')
+    .select('Page.summaryMeetingId')
+    .where('Team.id', '=', owner.teamId)
+    .execute()
+  expect(summaryPages.map(({summaryMeetingId}) => summaryMeetingId)).toEqual(
+    expect.arrayContaining(meetingIds)
+  )
+}, 60000)
+
 test('a swept check-in leaves the team and its summary email alone', async () => {
   const owner = await signUp()
   const {meetingId, taskId} = await startCheckInAtFirstCall(owner)
+  const {createTask} = await send(owner.cookie, CREATE_TASK, {
+    newTask: {
+      status: 'active',
+      teamId: owner.teamId,
+      userId: owner.userId,
+      meetingId,
+      sortOrder: 42,
+      content: paragraph('Follow up')
+    }
+  })
   await setIdleClock(meetingId, {lastActivityAt: daysAgo(400), autoEndsAt: daysAgo(1)})
   expect(await endedIds()).toContain(meetingId)
   const {taskTags, agendaItemActiveStates} = await readTeamAfterEnd(owner.teamId, taskId)
+  const meetingTask = await selectTasks()
+    .where('id', '=', createTask.task.id)
+    .executeTakeFirstOrThrow()
+  expect(meetingTask.sortOrder).toBe(42)
   expect(taskTags).not.toContain('archived')
   expect(agendaItemActiveStates).toEqual([true])
   expect(sendSummaryEmail).not.toHaveBeenCalledWith(
@@ -987,7 +1053,9 @@ test.each(['retrospective', 'teamPrompt'] as const)(
   60000
 )
 
-test('processRecurrence marks and ends on the same schedule it already runs on', async () => {
+test('processRecurrence marks an idle meeting and ends a different meeting that is due', async () => {
+  const dueMeetingId = await startRetro(await signUp())
+  await makeMeetingsDue([dueMeetingId])
   const meetingId = await seedBareMeeting(sweepOwner.teamId, {lastActivityAt: daysAgo(70)})
   let res = await sendIntranet({query: PROCESS_RECURRENCE})
   while (res.errors?.[0]?.message === 'Mutation processRecurrence is already running') {
@@ -996,8 +1064,10 @@ test('processRecurrence marks and ends on the same schedule it already runs on',
   }
   expect(res.errors).toBeUndefined()
   expect(res.data.processRecurrence.idleMeetingsMarked).toBeGreaterThanOrEqual(1)
-  expect(res.data.processRecurrence.idleMeetingsEnded).toBeGreaterThanOrEqual(0)
+  expect(res.data.processRecurrence.idleMeetingsEnded).toBeGreaterThanOrEqual(1)
   expect(await getAutoEndsAt(meetingId)).not.toBeNull()
+  expect(await getEndedAt(meetingId)).toBeNull()
+  expect(await getEndedAt(dueMeetingId)).not.toBeNull()
 }, 60000)
 
 const JOIN_MEETING = `
@@ -1414,6 +1484,30 @@ const failNoticesFor = (...teamIds: string[]) => {
   return () => (insertAndPublishNotifications as jest.Mock).mockImplementation(actualInsert)
 }
 
+test('a failed meeting lookup rolls back the deadline so the warning can be retried', async () => {
+  const owner = await insertTeamWithFacilitator()
+  await markedIds()
+  const meetingId = await seedBareMeeting(owner.teamId, {lastActivityAt: daysAgo(70)})
+  await setFacilitator([meetingId], owner.userId)
+  const {default: getRecipients} = jest.requireActual<
+    typeof import('../graphql/mutations/helpers/getIdleMeetingRecipients')
+  >('../graphql/mutations/helpers/getIdleMeetingRecipients')
+  jest.mocked(getIdleMeetingRecipients).mockImplementationOnce((meetingIds, dataLoader) => {
+    dataLoader.get('newMeetings').prime(meetingId, new Error('meeting lookup failed'))
+    return getRecipients(meetingIds, dataLoader)
+  })
+  const loggedFailures = jest.spyOn(Logger, 'error').mockImplementation(() => {})
+  try {
+    await markIdleMeetings()
+    expect(await getAutoEndsAt(meetingId)).toBeNull()
+    expect(await endingSoonNotifications(owner.teamId)).toEqual([])
+  } finally {
+    loggedFailures.mockRestore()
+  }
+  expect(await markedIds()).toContain(meetingId)
+  expect(await endingSoonNotifications(owner.teamId)).toHaveLength(1)
+}, 60000)
+
 test('a notice that cannot be written takes the mark back, and the next run recovers', async () => {
   const owner = await insertTeamWithFacilitator()
   await markedIds()
@@ -1639,11 +1733,6 @@ const AUTO_ENDED_NOTIFICATION = `
     }
   }
 `
-
-const makeMeetingsDue = (meetingIds: string[], lastActivityAt: RawBuilder<Date> = daysAgo(400)) =>
-  Promise.all(
-    meetingIds.map((meetingId) => setIdleClock(meetingId, {lastActivityAt, autoEndsAt: daysAgo(1)}))
-  )
 
 test('ending a meeting notifies its facilitator once, and a second sweep does not', async () => {
   const owner = await signUp()

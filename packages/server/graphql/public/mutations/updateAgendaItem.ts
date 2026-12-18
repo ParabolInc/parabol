@@ -4,6 +4,7 @@ import type AgendaItemsStage from '../../../database/types/AgendaItemsStage'
 import getKysely from '../../../postgres/getKysely'
 import getPhase from '../../../utils/getPhase'
 import publish from '../../../utils/publish'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 
 const updateAgendaItem: MutationResolvers['updateAgendaItem'] = async (
@@ -54,6 +55,7 @@ const updateAgendaItem: MutationResolvers['updateAgendaItem'] = async (
       .set({phases: JSON.stringify(phases)})
       .where('id', '=', meetingId)
       .execute()
+    await touchMeetingActivity(dataLoader, meetingId)
   }
   const data = {agendaItemId, meetingId}
   publish(SubscriptionChannel.TEAM, teamId, 'UpdateAgendaItemPayload', data, subOptions)

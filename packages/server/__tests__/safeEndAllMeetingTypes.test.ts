@@ -6,6 +6,8 @@ jest.mock('../graphql/public/rootSchema', () => ({
   linearRequest: jest.fn()
 }))
 
+jest.mock('../utils/publish', () => jest.fn())
+
 jest.mock('../email/sendSummaryEmail', () => ({
   sendSummaryEmail: jest.fn().mockResolvedValue(undefined)
 }))
@@ -35,7 +37,6 @@ import safeEndTeamHealth from '../graphql/mutations/helpers/safeEndTeamHealth'
 import safeEndTeamPrompt from '../graphql/mutations/helpers/safeEndTeamPrompt'
 import getKysely from '../postgres/getKysely'
 import {selectNewMeetings} from '../postgres/select'
-import getPubSub from '../utils/getPubSub'
 import getRedis from '../utils/getRedis'
 import {sendPublic, signUp} from './common'
 
@@ -162,9 +163,8 @@ const endMeetingHeadlessly = async (meetingId: string) => {
   }
 }
 
-afterAll(() => {
-  const pubSub = getPubSub()
-  ;[pubSub.publisher, pubSub.subscriber, getRedis()].forEach((redis) => redis.stream.unref())
+afterAll(async () => {
+  await getRedis().quit()
 })
 
 const getEndedMeeting = (meetingId: string) =>
