@@ -1,5 +1,4 @@
 import '../../__tests__/installHappyDom'
-import type {HocuspocusProvider} from '@hocuspocus/provider'
 import type {Editor} from '@tiptap/core'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
@@ -7,51 +6,12 @@ import {
   lookupPageViewerAccess,
   subscribeToPageViewerAccess
 } from '../../../../hooks/usePageViewerAccess'
+import '../../../__tests__/mockWebSocket'
 import {providerManager} from '../../../providerManager'
 import {SyncedBlockContent} from '../SyncedBlockContent'
 import {SyncedBlockState} from '../SyncedBlockState'
 import {SYNCED_BLOCK_LOAD_TIMEOUT_MS, useSyncedBlockProvider} from '../useSyncedBlockProvider'
 
-jest.mock('@hocuspocus/provider', () => {
-  type Listener = (payload?: unknown) => void
-  class HocuspocusProvider {
-    synced = false
-    awareness = null
-    document: unknown
-    onAuthenticationFailed: (payload: {reason: string}) => void
-    listeners: Record<string, Set<Listener>> = {}
-    constructor({
-      document,
-      onAuthenticationFailed
-    }: {
-      document: unknown
-      onAuthenticationFailed: (payload: {reason: string}) => void
-    }) {
-      this.document = document
-      this.onAuthenticationFailed = onAuthenticationFailed
-    }
-    failAuthentication(reason: string) {
-      this.onAuthenticationFailed({reason})
-      this.emit('authenticationFailed', {reason})
-    }
-    on(eventName: string, listener: Listener) {
-      this.listeners[eventName] ??= new Set()
-      this.listeners[eventName].add(listener)
-    }
-    off(eventName: string, listener: Listener) {
-      this.listeners[eventName]?.delete(listener)
-    }
-    emit(eventName: string, payload?: unknown) {
-      this.listeners[eventName]?.forEach((listener) => listener(payload))
-    }
-    attach() {}
-    destroy() {
-      this.listeners = {}
-    }
-  }
-  class HocuspocusProviderWebsocket {}
-  return {HocuspocusProvider, HocuspocusProviderWebsocket}
-})
 jest.mock('../../../../Atmosphere', () => ({
   __esModule: true,
   default: {closeHandlers: new Set(), current: null}
@@ -70,11 +30,6 @@ jest.mock('../../../../hooks/usePageViewerAccess', () => ({
   lookupPageViewerAccess: jest.fn()
 }))
 
-type EmittingProvider = HocuspocusProvider & {
-  emit: (eventName: string, payload?: unknown) => void
-  failAuthentication: (reason: string) => void
-}
-
 const SECRET_TEXT = 'Sev 1'
 
 const Harness = ({pageCode}: {pageCode: number}) => {
@@ -89,8 +44,7 @@ const Harness = ({pageCode}: {pageCode: number}) => {
 
 let root: Root
 let container: HTMLElement
-const providerFor = (pageCode: number) =>
-  providerManager.providers[`page:${pageCode}`]!.provider as EmittingProvider
+const providerFor = (pageCode: number) => providerManager.providers[`page:${pageCode}`]!.provider
 const screenText = () => container.textContent ?? ''
 const statusOf = () => container.querySelector('[data-status]')?.getAttribute('data-status')
 const getCount = (pageCode: number) => providerManager.providers[`page:${pageCode}`]?.count ?? 0
@@ -127,14 +81,16 @@ test('starts loading and becomes ready when the provider syncs', () => {
     'Loading synced block'
   )
   expect(screenText()).not.toContain(SECRET_TEXT)
-  act(() => providerFor(1).emit('synced'))
+  act(() => {
+    providerFor(1).synced = true
+  })
   expect(statusOf()).toBe('ready')
   expect(screenText()).toContain(SECRET_TEXT)
 })
 
 test('an authentication failure shows the locked panel', () => {
   render(2)
-  act(() => providerFor(2).emit('authenticationFailed', {reason: 'Unauthorized'}))
+  act(() => providerFor(2).permissionDeniedHandler('Unauthorized'))
   expect(statusOf()).toBe('locked')
   expect(screenText()).toContain("You don't have access to this synced block.")
   expect(screenText()).not.toContain(SECRET_TEXT)
@@ -167,7 +123,9 @@ test('retry after the provider was destroyed re-acquires it and can sync', () =>
     container.querySelector('button')!.click()
   })
   expect(statusOf()).toBe('loading')
-  act(() => providerFor(4).emit('synced'))
+  act(() => {
+    providerFor(4).synced = true
+  })
   expect(statusOf()).toBe('ready')
 })
 
@@ -187,7 +145,7 @@ test('unregisters the provider on unmount', () => {
 
 test('a block mounting after the page was already denied shows the locked panel at once', () => {
   providerManager.register('page:7')
-  act(() => providerFor(7).failAuthentication('Unauthorized'))
+  act(() => providerFor(7).permissionDeniedHandler('Unauthorized'))
   render(7)
   expect(statusOf()).toBe('locked')
   expect(screenText()).toContain("You don't have access to this synced block.")
@@ -195,23 +153,23 @@ test('a block mounting after the page was already denied shows the locked panel 
 
 test('a non-Unauthorized failure shows the error at once', () => {
   render(8)
-  act(() => providerFor(8).failAuthentication('Forbidden'))
+  act(() => providerFor(8).permissionDeniedHandler('Forbidden'))
   expect(statusOf()).toBe('error')
   expect(screenText()).toContain("This synced block didn't load.")
 })
 
 test('a stored non-Unauthorized failure shows the error at once on mount', () => {
   providerManager.register('page:9')
-  act(() => providerFor(9).failAuthentication('Forbidden'))
+  act(() => providerFor(9).permissionDeniedHandler('Forbidden'))
   render(9)
   expect(statusOf()).toBe('error')
 })
 
 test('a successful authentication clears the stored failure', () => {
   providerManager.register('page:10')
-  providerFor(10).failAuthentication('Unauthorized')
+  providerFor(10).permissionDeniedHandler('Unauthorized')
   expect(providerManager.getAuthenticationFailure('page:10')).toBe('Unauthorized')
-  providerFor(10).emit('authenticated', {scope: 'readonly'})
+  providerFor(10).authenticatedHandler('readonly')
   expect(providerManager.getAuthenticationFailure('page:10')).toBeUndefined()
 })
 
@@ -230,28 +188,28 @@ describe('an invalid document', () => {
 
   test('shows the error in a synced block and stays on the page', () => {
     render(12)
-    act(() => providerFor(12).failAuthentication('InvalidDocument'))
+    act(() => providerFor(12).permissionDeniedHandler('InvalidDocument'))
     expect(statusOf()).toBe('error')
     expect(hrefSetter).not.toHaveBeenCalled()
   })
 
   test('still sends the routed page home', () => {
     providerManager.register('page:13')
-    providerFor(13).failAuthentication('InvalidDocument')
+    providerFor(13).permissionDeniedHandler('InvalidDocument')
     expect(hrefSetter).toHaveBeenCalledWith('/')
   })
 
   test('sends the routed page home when a block opened its document first', () => {
     render(14)
     providerManager.register('page:14')
-    act(() => providerFor(14).failAuthentication('InvalidDocument'))
+    act(() => providerFor(14).permissionDeniedHandler('InvalidDocument'))
     expect(hrefSetter).toHaveBeenCalledWith('/')
   })
 })
 
 test('destroying the provider clears the stored failure', () => {
   providerManager.register('page:11')
-  providerFor(11).failAuthentication('Unauthorized')
+  providerFor(11).permissionDeniedHandler('Unauthorized')
   providerManager.providers['page:11']!.count = 0
   providerManager.destroy('page:11')
   expect(providerManager.getAuthenticationFailure('page:11')).toBeUndefined()
@@ -259,9 +217,11 @@ test('destroying the provider clears the stored failure', () => {
 
 test('a locked block shows its text once it syncs again', () => {
   render(15)
-  act(() => providerFor(15).emit('authenticationFailed', {reason: 'Unauthorized'}))
+  act(() => providerFor(15).permissionDeniedHandler('Unauthorized'))
   expect(statusOf()).toBe('locked')
-  act(() => providerFor(15).emit('synced'))
+  act(() => {
+    providerFor(15).synced = true
+  })
   expect(statusOf()).toBe('ready')
   expect(screenText()).toContain(SECRET_TEXT)
 })
@@ -277,7 +237,7 @@ test('a block that mounted ready locks when access is revoked', () => {
   providerManager.get('page:17').synced = true
   render(17)
   expect(statusOf()).toBe('ready')
-  act(() => providerFor(17).emit('authenticationFailed', {reason: 'Unauthorized'}))
+  act(() => providerFor(17).permissionDeniedHandler('Unauthorized'))
   expect(statusOf()).toBe('locked')
   expect(screenText()).not.toContain(SECRET_TEXT)
 })
@@ -297,7 +257,7 @@ test('the block hears when its placements change', () => {
       />
     )
   )
-  const stateless = (payload: string) => act(() => providerFor(18).emit('stateless', {payload}))
+  const stateless = (payload: string) => act(() => providerFor(18).receiveStateless(payload))
   stateless('not json')
   stateless(JSON.stringify({type: 'assetNotHosted', src: 'https://example.com/a.png'}))
   expect(onPlacementsChange).not.toHaveBeenCalled()
@@ -324,7 +284,7 @@ describe('watching access while locked', () => {
 
   test('re-authenticates once when the viewer gains access', () => {
     render(11)
-    act(() => providerFor(11).emit('authenticationFailed', {reason: 'Unauthorized'}))
+    act(() => providerFor(11).permissionDeniedHandler('Unauthorized'))
     expect(statusOf()).toBe('locked')
     act(() => onChange!())
     expect(reauthenticate).not.toHaveBeenCalled()
@@ -337,7 +297,9 @@ describe('watching access while locked', () => {
 
   test('a block that loads never watches access', () => {
     render(18)
-    act(() => providerFor(18).emit('synced'))
+    act(() => {
+      providerFor(18).synced = true
+    })
     expect(statusOf()).toBe('ready')
     expect(subscribeToPageViewerAccess).not.toHaveBeenCalled()
   })

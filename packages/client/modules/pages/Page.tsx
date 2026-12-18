@@ -9,6 +9,7 @@ import {DatabaseEditor} from './DatabaseEditor'
 import {PageEditor} from './PageEditor'
 import {PageHeader} from './PageHeader'
 import {PageHeaderPublic} from './PageHeaderPublic'
+import {PageNoAccess} from './PageNoAccess'
 import {useIsPageStreaming} from './useEditablePage'
 import {usePrintShortcut} from './usePrintShortcut'
 
@@ -56,9 +57,10 @@ export const Page = (props: Props) => {
   const showConfluenceExport = !!viewer?.organizations.some((org) => org.hasConfluenceExport)
   const documentTitle = title || 'Untitled'
   useDocumentTitle(`${documentTitle} | Parabol`, documentTitle)
-  const {provider, synced} = usePageProvider(pageId)
+  const {provider, synced, isDenied} = usePageProvider(pageId)
   const isPageGenerating = useIsPageStreaming(provider)
   usePrintShortcut()
+  if (isDenied) return <PageNoAccess pageId={pageId} />
   // The editor is conditionally loaded only after syncing so the forced schema is not injected before
   // The yjs document loads
   return (

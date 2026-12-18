@@ -73,35 +73,36 @@ export const usePageProvider = (pageId: string) => {
   const headerBlockObserverRef = useRef<(() => void) | null>(null)
   const currentHeaderBlockRef = useRef<Y.XmlElement | null>(null)
   const provider = useMemo(() => providerManager.get(pageId), [pageId])
-  // the page's route opens its doc early, so the doc can be synced before the page first renders
-  const [syncedProvider, setSyncedProvider] = useState<HocuspocusProvider | null>(() =>
-    provider.synced ? provider : null
-  )
-  // registering in an effect keeps renders React throws away from holding the provider open
+  // A cached provider can be ready on first render. After a denial, wait for the new sync
+  // before mounting the editor, which writes default content to an empty document.
+  const [providerStatus, setProviderStatus] = useState<{
+    provider: HocuspocusProvider
+    status: 'ready' | 'denied'
+  } | null>(() => (provider.synced ? {provider, status: 'ready'} : null))
+
   useEffect(() => {
+    const setStatus = (status: 'ready' | 'denied') =>
+      setProviderStatus((previousProviderStatus) =>
+        previousProviderStatus?.provider === provider && previousProviderStatus.status === status
+          ? previousProviderStatus
+          : {provider, status}
+      )
+    const onSynced = () => setStatus('ready')
+    const onFailed = ({reason}: {reason: string}) => {
+      if (reason === 'Unauthorized') setStatus('denied')
+    }
+    provider.on('synced', onSynced)
+    provider.on('authenticationFailed', onFailed)
+    if (provider.synced) onSynced()
+    // Only committed renders register, so a render discarded by React holds no reference.
     providerManager.register(pageId)
     return () => {
+      provider.off('synced', onSynced)
+      provider.off('authenticationFailed', onFailed)
       providerManager.unregister(pageId)
     }
-  }, [pageId])
-
-  // Gate the editor on the provider's actual sync state, not on cache presence:
-  // a cached-but-pre-sync provider lets the editor mount on an empty Y.Doc and
-  // commit its schema-default content as a local CRDT write, which the server's
-  // later state then merges behind rather than replaces.
-  useEffect(() => {
-    if (provider.synced) {
-      setSyncedProvider(provider)
-      return
-    }
-    const handler = () => setSyncedProvider(provider)
-    provider.on('synced', handler)
-    return () => {
-      provider.off('synced', handler)
-    }
-  }, [provider])
-
-  const isSynced = syncedProvider === provider
+  }, [provider, pageId])
+  const status = providerStatus?.provider === provider ? providerStatus.status : 'loading'
 
   // Register the fragment observer in useEffect so it gets cleaned up properly
   useEffect(() => {
@@ -128,5 +129,5 @@ export const usePageProvider = (pageId: string) => {
       }
     }
   }, [provider])
-  return {provider, synced: isSynced}
+  return {provider, synced: status === 'ready', isDenied: status === 'denied'}
 }
