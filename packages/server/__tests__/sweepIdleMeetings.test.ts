@@ -633,9 +633,11 @@ test('ends a meeting whose deadline has passed, whatever its idle age', async ()
   const meetingId = await startRetro(owner)
   await setIdleClock(meetingId, {lastActivityAt: daysAgo(400), autoEndsAt: daysAgo(1)})
   const [endedMeeting] = (await endMarkedMeetings(resolveInfo)).filter(({id}) => id === meetingId)
-  const {endedAt, summaryPageId} = await getMeetingClock(meetingId)
+  const {endedAt, summaryPageId, autoEndsAt} = await getMeetingClock(meetingId)
   expect(endedAt).not.toBeNull()
   expect(summaryPageId).not.toBeNull()
+  expect(autoEndsAt).not.toBeNull()
+  expect(endedAt!.getTime()).toBeGreaterThanOrEqual(autoEndsAt!.getTime())
   expect(endedMeeting).toEqual({
     id: meetingId,
     teamId: owner.teamId,
@@ -774,6 +776,45 @@ test('the auto-end claim refuses a meeting whose deadline was cleared', async ()
   await claimMeetingEnd(meetingId, true)
   expect(await getEndedAt(meetingId)).not.toBeNull()
 })
+
+test('a meeting a person ends after its date has passed no longer carries the date', async () => {
+  const owner = await signUp()
+  const meetingId = await startRetro(owner)
+  await setIdleClock(meetingId, {lastActivityAt: daysAgo(400), autoEndsAt: daysAgo(1)})
+  await endByHand(meetingId)
+  const {endedAt, autoEndsAt} = await getMeetingClock(meetingId)
+  expect(endedAt).not.toBeNull()
+  expect(autoEndsAt).toBeNull()
+}, 60000)
+
+test('a person whose end claim loses to the sweep leaves the date the sweep kept', async () => {
+  const meetingId = await seedBareMeeting(sweepOwner.teamId, {
+    lastActivityAt: daysAgo(400),
+    autoEndsAt: daysAgo(1)
+  })
+  const {autoEndsAt: promisedDate} = await getMeetingClock(meetingId)
+  const pg = getKysely()
+  let personClaim = Promise.resolve<unknown>(null)
+  await pg.transaction().execute(async (trx) => {
+    await trx
+      .selectFrom('NewMeeting')
+      .select('id')
+      .where('id', '=', meetingId)
+      .forUpdate()
+      .execute()
+    personClaim = claimMeetingEnd(meetingId).catch((error: unknown) => error)
+    await waitForBlockedWrite('set "endedAt"')
+    await trx
+      .updateTable('NewMeeting')
+      .set({endedAt: sql<Date>`CURRENT_TIMESTAMP`})
+      .where('id', '=', meetingId)
+      .execute()
+  })
+  expect(await personClaim).toEqual(expect.objectContaining({message: 'Meeting already ended'}))
+  const {endedAt, autoEndsAt} = await getMeetingClock(meetingId)
+  expect(endedAt).not.toBeNull()
+  expect(autoEndsAt).toEqual(promisedDate)
+}, 60000)
 
 test('a meeting the sweep gives up on does not stop the others', async () => {
   const owner = await signUp()

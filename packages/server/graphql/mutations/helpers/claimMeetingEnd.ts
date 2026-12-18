@@ -3,11 +3,13 @@ import {sql} from 'kysely'
 import getKysely from '../../../postgres/getKysely'
 
 // A sweep claims against the promised end date too, so a meeting rescued between the sweep's select
-// and this claim is left open. Ending it cannot be undone, so the claim itself has to be the guard
+// and this claim is left open. Ending it cannot be undone, so the claim itself has to be the guard.
+// Every other claim clears the date, so one still on an ended meeting says the sweep ended it
 const claimMeetingEnd = async (meetingId: string, requireAutoEndDue = false) => {
   const {numUpdatedRows} = await getKysely()
     .updateTable('NewMeeting')
     .set({endedAt: sql`CURRENT_TIMESTAMP`})
+    .$if(!requireAutoEndDue, (qb) => qb.set({autoEndsAt: null}))
     .where('id', '=', meetingId)
     .where('endedAt', 'is', null)
     .$if(requireAutoEndDue, (qb) =>

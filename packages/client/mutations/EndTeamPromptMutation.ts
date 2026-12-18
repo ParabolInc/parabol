@@ -21,6 +21,7 @@ graphql`
     meeting {
       id
       endedAt
+      autoEndsAt
       summaryPageId
       ...TeamPromptMeetingStatus_meeting
       ...TeamPromptMeeting_meeting

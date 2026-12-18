@@ -27,6 +27,7 @@ graphql`
     meeting {
       id
       endedAt
+      autoEndsAt
       teamId
       agendaItemCount
       commentCount

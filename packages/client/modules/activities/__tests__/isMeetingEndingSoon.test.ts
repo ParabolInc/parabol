@@ -9,8 +9,8 @@ test('a meeting without an end date is not', () => {
 })
 
 test.each([
-  ['Parabol ended it', '2026-12-10T09:00:00.000Z'],
-  ['someone ended it before its date', '2027-01-02T09:00:00.000Z']
+  ['Parabol ended it on its date', '2027-01-02T09:05:00.000Z'],
+  ['someone ended it before its date', '2027-01-01T09:00:00.000Z']
 ])('a meeting that has ended is not, whether %s', (_label, endedAt) => {
   expect(isMeetingEndingSoon({autoEndsAt: '2027-01-02T09:00:00.000Z', endedAt})).toBe(false)
 })
