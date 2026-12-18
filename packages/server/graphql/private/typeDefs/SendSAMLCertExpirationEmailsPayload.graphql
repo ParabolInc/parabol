@@ -1,0 +1,11 @@
+type SendSAMLCertExpirationEmailsPayload {
+  """
+  The SAML connections whose org admins and billing leaders were emailed
+  """
+  samls: [SAML!]!
+
+  """
+  The number of emails sent
+  """
+  emailCount: Int!
+}

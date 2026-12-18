@@ -187,6 +187,11 @@ type Mutation {
   sendBatchNotificationEmails: [String]
 
   """
+  Email the org admins and billing leaders of every SAML connection whose IdP signing certificate expires between now and `expiresBefore`
+  """
+  sendSAMLCertExpirationEmails(expiresBefore: DateTime!): SendSAMLCertExpirationEmailsPayload!
+
+  """
   send an email to organizations including all the users that were added in the current billing cycle
   """
   sendUpcomingInvoiceEmails: [String]
