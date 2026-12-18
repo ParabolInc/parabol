@@ -6,17 +6,12 @@ import useAtmosphere from '../../../../hooks/useAtmosphere'
 import useBreakpoint from '../../../../hooks/useBreakpoint'
 import useRightDrawer from '../../../../hooks/useRightDrawer'
 import {Breakpoint} from '../../../../types/constEnums'
+import getIcebreakerSwapKinds from './getIcebreakerSwapKinds'
 import IcebreakerFloatingReactions from './IcebreakerFloatingReactions'
 import IcebreakerFloor from './IcebreakerFloor'
 import IcebreakerReactionRow from './IcebreakerReactionRow'
 import type {IcebreakerCardKind} from './icebreakerCardKinds'
 import toIcebreakerTurns from './toIcebreakerTurns'
-
-// a picture is found by searching Klipy, so a server without it offers no Picture swap
-const getSwapKinds = (): IcebreakerCardKind[] =>
-  window.__ACTION__?.GIF_PROVIDER === 'klipy'
-    ? ['picture', 'spectrum', 'question']
-    : ['spectrum', 'question']
 
 interface Props {
   meetingRef: Icebreaker_meeting$key
@@ -107,7 +102,7 @@ const Icebreaker = ({meetingRef}: Props) => {
           meetingId={meetingId}
           roundId={roundId}
           kind={kind}
-          swapKinds={getSwapKinds()}
+          swapKinds={getIcebreakerSwapKinds()}
           checkInQuestion={checkInQuestion}
           spectrum={spectrum}
           isFacilitating={facilitatorUserId === viewerId}

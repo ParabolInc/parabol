@@ -10,8 +10,6 @@ export const DEMO_PEOPLE = [
 
 export type DemoPerson = (typeof DEMO_PEOPLE)[number]
 
-export const DEMO_ICEBREAKER = 'What’s something you’re looking forward to this month?'
-
 export const DEMO_RETRO = {
   cards: [
     'Shipping felt calmer this time',
