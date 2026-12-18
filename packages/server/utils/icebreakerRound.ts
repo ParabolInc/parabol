@@ -7,7 +7,8 @@ export const getIcebreakerRoundId = (phase: CheckInPhase) => phase.icebreakerRou
 
 export const getIcebreakerKind = async (phase: CheckInPhase, dataLoader: DataLoaderWorker) => {
   const {icebreakerCardId, icebreakerKind} = phase
-  if (!icebreakerCardId) return icebreakerKind ?? 'question'
+  if (icebreakerKind) return icebreakerKind
+  if (!icebreakerCardId) return 'question'
   const card = await dataLoader.get('icebreakerCards').load(icebreakerCardId)
   return card?.kind ?? 'question'
 }

@@ -8,7 +8,6 @@ export async function up(db: Kysely<any>): Promise<void> {
       id TEXT PRIMARY KEY,
       kind "IcebreakerCardKind" NOT NULL,
       text TEXT NOT NULL UNIQUE,
-      "legacyTexts" TEXT[] NOT NULL DEFAULT '{}',
       spectrum JSONB,
       CHECK ((kind = 'spectrum') = (spectrum IS NOT NULL))
     );
@@ -52,10 +51,7 @@ const cards = [
   {
     id: 'q014',
     kind: 'question',
-    text: 'If you could get advice from anyone in the world today, whom would you ask, and what would you ask them?',
-    legacyTexts: [
-      'If you could get advice from anyone in the world today, whom would you ask, and what?'
-    ]
+    text: 'If you could get advice from anyone in the world today, whom would you ask, and what would you ask them?'
   },
   {
     id: 'q015',
@@ -280,10 +276,7 @@ const cards = [
   {
     id: 'q098',
     kind: 'question',
-    text: 'If you could instantly know any other language, which would it be and why?',
-    legacyTexts: [
-      'If you could be fluent in another language instantly, which would you choose, and why?'
-    ]
+    text: 'If you could instantly know any other language, which would it be and why?'
   },
   {
     id: 'q099',
@@ -467,8 +460,7 @@ const cards = [
   {
     id: 'q148',
     kind: 'question',
-    text: 'What’s an adventurous thing you’ve done recently?',
-    legacyTexts: ['What’s an adventurous thing you’ve done?']
+    text: 'What’s an adventurous thing you’ve done recently?'
   },
   {id: 'q150', kind: 'question', text: 'What age do you wish you could be permanently?'},
   {
@@ -632,8 +624,7 @@ const cards = [
   {
     id: 'q201',
     kind: 'question',
-    text: 'What’s a food that reminds you of childhood?',
-    legacyTexts: ['What’s a food that always reminds you of childhood?']
+    text: 'What’s a food that reminds you of childhood?'
   },
   {id: 'q202', kind: 'question', text: 'What’s something our team is good at?'},
   {id: 'q203', kind: 'question', text: 'What’s something you’ve drawn inspiration from recently?'},
@@ -661,11 +652,7 @@ const cards = [
   {
     id: 'q209',
     kind: 'question',
-    text: 'What does your family think you do for work?',
-    legacyTexts: [
-      'What do your family think you do for work?',
-      'What do your parents think you do for work?'
-    ]
+    text: 'What does your family think you do for work?'
   },
   {
     id: 'q210',
@@ -1065,7 +1052,6 @@ const cards = [
     id: 's16',
     kind: 'spectrum',
     text: 'Beach or mountains: where would you rather be?',
-    legacyTexts: ['Which do you prefer, oceans or mountains? Why?'],
     spectrum: {
       artworkKey: 'beachOrMountains',
       start: {label: 'Beach', description: 'Sand, sun and the sound of waves'},

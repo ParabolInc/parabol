@@ -37,7 +37,6 @@ const mockCard = (id: string, kind: IcebreakerCard['kind'], text = id): Icebreak
   id,
   kind,
   text,
-  legacyTexts: [],
   spectrum:
     kind === 'spectrum'
       ? {

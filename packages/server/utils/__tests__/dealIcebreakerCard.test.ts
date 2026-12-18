@@ -13,20 +13,13 @@ import {
 } from '../dealIcebreakerCard'
 
 const deck: IcebreakerCard[] = [
-  {
-    spectrum: null,
-    legacyTexts: ['Old first question?'],
-    id: 'q1',
-    kind: 'question',
-    text: 'First question?'
-  },
-  {spectrum: null, legacyTexts: [], id: 'q2', kind: 'question', text: 'Second question?'},
-  {spectrum: null, legacyTexts: [], id: 'p1', kind: 'picture', text: 'Show us your week.'},
+  {spectrum: null, id: 'q1', kind: 'question', text: 'First question?'},
+  {spectrum: null, id: 'q2', kind: 'question', text: 'Second question?'},
+  {spectrum: null, id: 'p1', kind: 'picture', text: 'Show us your week.'},
   {
     id: 's1',
     kind: 'spectrum',
     text: 'Where do you recharge?',
-    legacyTexts: [],
     spectrum: {
       artworkKey: 'recharge',
       start: {label: 'Alone', description: 'A quiet room and time to yourself'},
@@ -183,11 +176,12 @@ const meeting = (createdAt: number, phases: NewMeetingPhase[]) => ({
   phases
 })
 
-test('history reads card ids and old wording, ignoring a custom question matching a card', () => {
+test('history reads card ids alone, ignoring a question with no card that matches one', () => {
   const {lastPlayedAt, previousKind} = getIcebreakerHistory(
     [
-      meeting(2000, [
-        checkInPhase({checkInQuestion: toStoredIcebreakerQuestion('Old first question?')})
+      meeting(2000, [checkInPhase({icebreakerCardId: 'q1'})]),
+      meeting(2500, [
+        checkInPhase({checkInQuestion: toStoredIcebreakerQuestion('First question?')})
       ]),
       meeting(3000, [checkInPhase({icebreakerCardId: 'p1'})]),
       meeting(1000, [checkInPhase({checkInQuestion: 'A question someone typed'})]),

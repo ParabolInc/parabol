@@ -5,8 +5,7 @@ import type {CheckInPhase, NewMeetingPhase} from '../postgres/types/NewMeetingPh
 
 export const toStoredIcebreakerQuestion = (text: string) => JSON.stringify(plaintextToTipTap(text))
 
-// Past meetings saved the question as DraftJS (before Dec 2024) or TipTap JSON, and the list's
-// wording and quote marks changed over the years, so match on the words alone
+// Past meetings saved the question as DraftJS (before Dec 2024) or TipTap JSON, so compare the words alone
 const textOfContent = (node: unknown): string => {
   if (!node || typeof node !== 'object') return ''
   const {text, content, blocks} = node as {text?: unknown; content?: unknown; blocks?: unknown}
@@ -38,15 +37,6 @@ const toQuestionKey = (storedQuestion: unknown) =>
 export const isSameIcebreakerQuestion = (storedQuestion: string, otherStoredQuestion: string) =>
   toQuestionKey(storedQuestion) === toQuestionKey(otherStoredQuestion)
 
-export const indexIcebreakerQuestions = (deck: readonly IcebreakerCard[]) => {
-  const ids = new Map<string, string>()
-  for (const {id, text, legacyTexts} of deck) {
-    ids.set(normalizeQuestion(text), id)
-    for (const alias of legacyTexts) ids.set(normalizeQuestion(alias), id)
-  }
-  return (question: string | null | undefined) => ids.get(toQuestionKey(question))
-}
-
 interface TeamMeeting {
   createdAt: Date
   phases: NewMeetingPhase[]
@@ -68,15 +58,13 @@ export const getIcebreakerHistory = (
   teamMeetings: readonly TeamMeeting[],
   deck: readonly IcebreakerCard[]
 ) => {
-  const getCardId = indexIcebreakerQuestions(deck)
   const lastPlayedAt = new Map<string, number>()
   let previousCardId: string | null = null
   let previousPlayedAt = 0
   for (const {createdAt, phases} of teamMeetings) {
     const checkInPhase = phases.find(isCheckInPhase)
     if (!checkInPhase || !hasIcebreakerEnded(phases, checkInPhase)) continue
-    // Only older meetings lack this field. Explicit null means a custom question.
-    const {icebreakerCardId: cardId = getCardId(checkInPhase.checkInQuestion)} = checkInPhase
+    const {icebreakerCardId: cardId} = checkInPhase
     if (!cardId) continue
     const playedAt = new Date(createdAt).getTime()
     lastPlayedAt.set(cardId, Math.max(lastPlayedAt.get(cardId) ?? 0, playedAt))

@@ -12,8 +12,10 @@ const CheckInPhase: CheckInPhaseResolvers = {
   roundId: getIcebreakerRoundId,
   icebreakerKind: (phase, _args, {dataLoader}) => getIcebreakerKind(phase, dataLoader),
   wasRestarted: ({replacedRound}) => !!replacedRound,
-  spectrum: async ({icebreakerCardId}, _args, {dataLoader}) => {
-    if (!icebreakerCardId) return null
+  spectrum: async (phase, _args, {dataLoader}) => {
+    const {icebreakerCardId} = phase
+    if (!icebreakerCardId || (await getIcebreakerKind(phase, dataLoader)) !== 'spectrum')
+      return null
     const card = await dataLoader.get('icebreakerCards').load(icebreakerCardId)
     return card?.spectrum ?? null
   }
