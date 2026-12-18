@@ -21,7 +21,6 @@ const MeetingEndingSoon = (props: Props) => {
           id
           name
           autoEndsAt
-          endedAt
           team {
             name
           }
@@ -32,7 +31,7 @@ const MeetingEndingSoon = (props: Props) => {
   )
   const navigate = useNavigate()
   const {meetingCount, meeting} = notification
-  const {id: meetingId, name, autoEndsAt, endedAt, team} = meeting
+  const {id: meetingId, name, autoEndsAt, team} = meeting
   const goThere = () => {
     if (meetingCount > 1) navigate({to: '/meetings'})
     else navigate({to: '/meet/$meetingId', params: {meetingId}})
@@ -46,17 +45,14 @@ const MeetingEndingSoon = (props: Props) => {
           teamName={team.name}
           meetingCount={meetingCount}
           autoEndsAt={autoEndsAt}
-          endedAt={endedAt}
         />
       }
       notification={notification}
       action={
-        endedAt ? undefined : (
-          <NotificationAction
-            label={meetingCount > 1 ? 'See your meetings' : 'Go to meeting'}
-            onClick={goThere}
-          />
-        )
+        <NotificationAction
+          label={meetingCount > 1 ? 'See your meetings' : 'Go to meeting'}
+          onClick={goThere}
+        />
       }
     />
   )

@@ -27,7 +27,6 @@ const endingSoonMeeting = {
   id: 'idle1',
   name: 'Sprint 12 Retro',
   autoEndsAt: '2027-01-17T12:00:00',
-  endedAt: null,
   team: {name: 'C Team'}
 }
 
@@ -77,14 +76,6 @@ test.each([
         'Sprint 12 Retro had activity, so it will stay open. The 2 other meetings in this notice may still end.',
       action: {label: 'See your meetings', href: '/meetings'}
     }
-  ],
-  [
-    'a meeting that has ended',
-    {
-      meetingCount: 1,
-      meeting: {...endingSoonMeeting, autoEndsAt: null, endedAt: '2027-01-17T12:00:00'}
-    },
-    {messageText: 'Sprint 12 Retro has ended.', action: null}
   ]
 ])('the ending-soon notice for %s', (_name, fragmentData, expected) => {
   mockFragmentData = fragmentData

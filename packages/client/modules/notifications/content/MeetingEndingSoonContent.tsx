@@ -18,7 +18,6 @@ const MeetingEndingSoonContent = ({notification: notificationRef, children}: Pro
           id
           name
           autoEndsAt
-          endedAt
           team {
             name
           }
@@ -27,10 +26,9 @@ const MeetingEndingSoonContent = ({notification: notificationRef, children}: Pro
     `,
     notificationRef
   )
-  const {id: meetingId, name, autoEndsAt, endedAt, team} = meeting
-  const action: NotificationContentAction | null = endedAt
-    ? null
-    : meetingCount > 1
+  const {id: meetingId, name, autoEndsAt, team} = meeting
+  const action: NotificationContentAction =
+    meetingCount > 1
       ? {label: 'See your meetings', href: '/meetings'}
       : {label: 'Go to meeting', href: `/meet/${meetingId}`}
   return children({
@@ -41,7 +39,6 @@ const MeetingEndingSoonContent = ({notification: notificationRef, children}: Pro
         teamName={team.name}
         meetingCount={meetingCount}
         autoEndsAt={autoEndsAt}
-        endedAt={endedAt}
       />
     ),
     place: team.name,

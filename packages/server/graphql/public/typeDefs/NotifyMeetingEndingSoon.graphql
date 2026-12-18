@@ -24,7 +24,7 @@ type NotifyMeetingEndingSoon implements Notification & HistoryItem {
   userId: ID!
 
   """
-  The meeting this notification names: of the meetings it covers, the one that had been idle longest. Its autoEndsAt is null if it has had activity since, and its endedAt is set if it has ended
+  The meeting this notification names: of the meetings it covers, the one that had been idle longest. Its autoEndsAt is null if it has had activity since. The notification is no longer returned once that meeting has ended
   """
   meeting: NewMeeting!
 

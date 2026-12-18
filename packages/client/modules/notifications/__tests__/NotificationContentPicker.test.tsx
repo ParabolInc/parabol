@@ -64,7 +64,7 @@ const contentFixtureByType: Record<string, {aliasName: string; content: object}>
     aliasName: 'MeetingEndingSoonContent_notification',
     content: {
       meetingCount: 1,
-      meeting: {...meeting, autoEndsAt: '2027-01-17T12:00:00Z', endedAt: null}
+      meeting: {...meeting, autoEndsAt: '2027-01-17T12:00:00Z'}
     }
   },
   MEETING_STAGE_TIME_LIMIT_END: {

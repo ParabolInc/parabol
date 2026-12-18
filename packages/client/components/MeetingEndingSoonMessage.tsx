@@ -5,21 +5,12 @@ interface Props {
   teamName: string
   meetingCount: number
   autoEndsAt?: string | null
-  endedAt?: string | null
 }
 
 const MeetingEndingSoonMessage = (props: Props) => {
-  const {meetingName, teamName, meetingCount, autoEndsAt, endedAt} = props
+  const {meetingName, teamName, meetingCount, autoEndsAt} = props
   const otherCount = meetingCount - 1
   const otherMeetings = `${otherCount} other ${otherCount === 1 ? 'meeting' : 'meetings'}`
-  if (endedAt) {
-    return (
-      <>
-        <b>{meetingName}</b> has ended.
-        {otherCount > 0 && ` The ${otherMeetings} in this notice may have ended too.`}
-      </>
-    )
-  }
   if (!autoEndsAt) {
     return (
       <>

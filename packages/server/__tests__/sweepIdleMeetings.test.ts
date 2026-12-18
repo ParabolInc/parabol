@@ -1713,6 +1713,71 @@ test('the notification carries the meeting as it is shown, with its summary', as
   })
 }, 60000)
 
+const VISIBLE_NOTIFICATIONS = `
+  query VisibleNotifications($id: ID!) {
+    viewer {
+      unreadNotificationCount
+      notification(id: $id) {
+        id
+      }
+      notificationList(first: 50) {
+        edges {
+          node {
+            type
+          }
+        }
+      }
+    }
+  }
+`
+
+const readVisibleNotifications = async (owner: Member, notificationId: string) => {
+  const {viewer} = await send(owner.cookie, VISIBLE_NOTIFICATIONS, {id: notificationId})
+  return {
+    unreadCount: viewer.unreadNotificationCount as number,
+    isFetchable: viewer.notification !== null,
+    listedTypes: viewer.notificationList.edges.map(
+      ({node}: {node: {type: string}}) => node.type
+    ) as string[]
+  }
+}
+
+test('once a meeting has ended, its ending-soon notice is hidden and the auto-ended notice stands alone', async () => {
+  const owner = await signUp()
+  const meetingId = await startRetro(owner)
+  await setIdleClock(meetingId, {lastActivityAt: daysAgo(70)})
+  await markedIds()
+  const [warning] = await endingSoonNotifications(owner.teamId)
+  const warningId = warning!.id
+  const whileMarked = await readVisibleNotifications(owner, warningId)
+  expect(whileMarked.listedTypes).toEqual(['MEETING_ENDING_SOON'])
+  expect(whileMarked.isFetchable).toBe(true)
+
+  await makeMeetingsDue([meetingId], daysAgo(70))
+  await endedIds()
+  const afterEnd = await readVisibleNotifications(owner, warningId)
+  expect(afterEnd.listedTypes).toEqual(['MEETING_AUTO_ENDED'])
+  expect(afterEnd.isFetchable).toBe(false)
+  expect(afterEnd.unreadCount).toBe(whileMarked.unreadCount)
+  expect(await endingSoonNotifications(owner.teamId)).toHaveLength(1)
+}, 60000)
+
+test('a rescued meeting keeps its ending-soon notice', async () => {
+  const owner = await signUp()
+  const meetingId = await startRetro(owner)
+  await setIdleClock(meetingId, {lastActivityAt: daysAgo(70)})
+  await markedIds()
+  const [warning] = await endingSoonNotifications(owner.teamId)
+  const before = await readVisibleNotifications(owner, warning!.id)
+  await touchMeetingActivity(meetingId)
+  expect(await getAutoEndsAt(meetingId)).toBeNull()
+  expect(await readVisibleNotifications(owner, warning!.id)).toEqual({
+    ...before,
+    isFetchable: true,
+    listedTypes: ['MEETING_ENDING_SOON']
+  })
+}, 60000)
+
 test('the email digest leaves the auto-ended notice out', async () => {
   const owner = await signUp()
   const meetingId = await startRetro(owner)
