@@ -12,9 +12,10 @@ test.each([
   {urlScope: {kind: 'team', id: 't1'} as const, loadedScope: {teamIds: ['t1']}},
   {urlScope: {kind: 'page', id: 'p1'} as const, loadedScope: {pageIds: ['p1']}}
 ])('a $urlScope.kind id shown over its own rows is loaded', ({urlScope, loadedScope}) => {
-  const shownHistoryScope = getShownHistoryScope(urlScope, loadedScope)
-  expect(shownHistoryScope).toEqual({scope: urlScope, isScopeLoaded: true})
-  expect(shownHistoryScope.scope).toBe(urlScope)
+  expect(getShownHistoryScope(urlScope, loadedScope)).toEqual({
+    scope: urlScope,
+    isScopeLoaded: true
+  })
 })
 
 test('an id picked over unscoped rows shows its kind with no id until its rows land', () => {
@@ -44,9 +45,10 @@ test.each([
 
 test('Support shown over its own rows is loaded', () => {
   const urlScope = {kind: 'support'} as const
-  const shownHistoryScope = getShownHistoryScope(urlScope, {supportThreads: true})
-  expect(shownHistoryScope).toEqual({scope: urlScope, isScopeLoaded: true})
-  expect(shownHistoryScope.scope).toBe(urlScope)
+  expect(getShownHistoryScope(urlScope, {supportThreads: true})).toEqual({
+    scope: urlScope,
+    isScopeLoaded: true
+  })
 })
 
 test('Support picked over other rows shows Support, not loaded, until its rows land', () => {

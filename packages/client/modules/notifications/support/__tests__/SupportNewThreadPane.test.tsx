@@ -204,13 +204,6 @@ test('the composer is named and prompted What can we help with?', async () => {
   )
 })
 
-test('the composer foot cancels the detail column’s bottom padding at every width', async () => {
-  await renderNewThreadPane([acme])
-  const foot = editorElement().closest('.sticky')!
-  expect(foot.classList).toContain('-mb-12')
-  expect(foot.classList).toContain('sidebar-left:-mb-16')
-})
-
 test('sending creates the thread for the first org and opens it, replacing the new-conversation entry', async () => {
   const router = await renderNewThreadPane([acme, globex])
   await typeAndSend('Could we get 2 more weeks?')

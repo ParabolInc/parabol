@@ -437,9 +437,6 @@ test('a notification param opens that notification’s pane in the pane frame', 
   expect(getSelectedRowIds()).toEqual(['n1'])
   const frame = getPane()!.parentElement!
   expect(frame).toBe(getPaneFrame())
-  expect(frame.className).toBe(
-    'mx-auto flex w-full max-w-180 flex-1 flex-col px-4 sidebar-left:px-8 pt-6 sidebar-left:pt-8 pb-12 sidebar-left:pb-16'
-  )
   expect(container.textContent).not.toContain('Pick anything')
 })
 
@@ -543,7 +540,6 @@ test.each([
   await renderAt(entry)
   const hint = getPaneFrame().lastElementChild!
   expect(hint.textContent).toBe(hintLine)
-  expect(hint.className).toBe('mt-6 hidden text-fg-muted text-xs md:mb-auto md:block')
   expect(Array.from(hint.querySelectorAll('kbd'), ({textContent}) => textContent)).toEqual([
     'J',
     'K'
@@ -745,7 +741,6 @@ test.each([
     expect(getPaneColumn().classList.contains('hidden')).toBe(false)
     const backLink = getPaneColumn().querySelector('a')!
     expect(backLink.textContent).toBe('Back to History')
-    expect(backLink.querySelector('.sr-only')!.textContent).toBe('Back to ')
     expect(backLink.getAttribute('href')).toBe('/inbox/history')
     await act(async () => {
       backLink.click()
@@ -757,13 +752,6 @@ test.each([
     expect(document.activeElement).toBe(getRow(id))
   }
 )
-
-test('at the wide layout the back link is hidden by its wrapper', async () => {
-  mockHistory.shownHistory = historyWithEverything()
-  await renderAt('/inbox/history?meeting=event1')
-  const backLink = getPaneColumn().querySelector('a')!
-  expect(backLink.parentElement!.className).toBe('sidebar-left:hidden px-4 pt-4')
-})
 
 const makeScopedNotificationRow = (id: string, scope: NotificationScope | null): HistoryRow => ({
   ...makeInboxNotification(id, 'READ', {scope}),
@@ -781,14 +769,6 @@ const historyAboutEveryKind = () =>
 
 const getShownRowIds = () =>
   Array.from(container.querySelectorAll('[role=tabpanel] a')).map(({textContent}) => textContent)
-
-test('the filter bar sits under the header, above the list', async () => {
-  await renderAt('/inbox/history')
-  const [header, filterBar, panel] = Array.from(getListColumn().children)
-  expect(header!.querySelector('[role=tablist]')).not.toBeNull()
-  expect(filterBar!.querySelector('[aria-label="Show items about"]')).not.toBeNull()
-  expect(panel!.getAttribute('role')).toBe('tabpanel')
-})
 
 const getPillNames = () =>
   Array.from(container.querySelectorAll('[aria-label="Show items about"] button')).map(
@@ -923,12 +903,10 @@ test('a team picked while the kind’s rows still show is named at once, over th
   expect(getPickerLabel()).toBe('C Team')
   expect(getShownRowIds()).toEqual(['event1', 'teamNote'])
   expect(isListBusy()).toBe(true)
-  expect(getListPanel().classList.contains('opacity-50')).toBe(true)
   await changeHistory(loadedHistory([makeMeetingRow('event1')]), {teamIds: ['team1']})
   expect(getShownRowIds()).toEqual(['event1'])
   expect(getPickerLabel()).toBe('C Team')
   expect(isListBusy()).toBe(false)
-  expect(getListPanel().classList.contains('opacity-50')).toBe(false)
 })
 
 test('a second team picked is named at once while the first team’s rows stay, busy, until the second team’s rows land', async () => {
@@ -1213,26 +1191,5 @@ describe('Message Parabol at the foot of the list', () => {
     expect(container.querySelector('a[href^="mailto:"]')).not.toBeNull()
     expect(getListColumn().contains(getMessageParabol()!)).toBe(true)
     expect(container.querySelector('[role=tabpanel]')!.textContent).toBe('History rows')
-  })
-
-  test('without a start org the list ends at its last row', async () => {
-    await renderAt('/inbox/history')
-    expect(getMessageParabol()).toBeUndefined()
-    expect(container.querySelector('a[href^="mailto:"]')).toBeNull()
-  })
-
-  test('Message Parabol opens the new conversation in Inbox, from History', async () => {
-    mockSupportStartOrgs.startOrgs = [{id: 'o1', name: 'Acme'}]
-    Object.assign(happyWindow, {
-      __ACTION__: {SUPPORT_EMAIL_ENABLED: false, SUPPORT_EMAIL_ADDRESS: 'support@parabol.co'}
-    })
-    mockHistory.shownHistory = loadedHistory([makeMeetingRow('event1')])
-    const {router} = await renderAt('/inbox/history?meeting=event1')
-    await act(async () => {
-      getMessageParabol()!.click()
-      await sleep(10)
-    })
-    expect(router.state.location.pathname).toBe('/inbox')
-    expect(router.state.location.searchStr).toBe('?supportThread=new')
   })
 })

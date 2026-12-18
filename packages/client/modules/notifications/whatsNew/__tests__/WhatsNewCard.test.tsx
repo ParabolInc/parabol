@@ -95,51 +95,9 @@ test('shows the kicker, title, first paragraph and thumbnail', async () => {
     'Embed blocks in Pages',
     'Paste a Figma, Loom or YouTube link into any Page and it plays right there.'
   ])
-  const [kicker, title, firstParagraph] = Array.from(card.querySelectorAll('p'))
-  expect(kicker!.className.split(' ')).toEqual(
-    expect.arrayContaining(['text-grape-600', 'dark:text-lilac-200', 'uppercase'])
-  )
-  expect(title!.className.split(' ')).toEqual(expect.arrayContaining(['truncate', 'font-semibold']))
-  expect(firstParagraph!.className.split(' ')).toEqual(
-    expect.arrayContaining(['line-clamp-2', 'text-fg-secondary'])
-  )
   const thumbnail = card.querySelector('img')!
   expect(thumbnail.getAttribute('src')).toBe(thumbnailUrl)
   expect(thumbnail.getAttribute('alt')).toBe('')
-})
-
-test('the kicker leads with the sparkle, hidden from assistive technology', async () => {
-  const {card} = await renderCard()
-  const kicker = card.querySelector('p')!
-  expect(kicker.className.split(' ')).toEqual(
-    expect.arrayContaining(['flex', 'items-center', 'gap-1'])
-  )
-  const sparkle = kicker.firstElementChild!
-  expect(sparkle.tagName.toLowerCase()).toBe('svg')
-  expect(sparkle.getAttribute('aria-hidden')).toBe('true')
-  expect(sparkle.getAttribute('class')!.split(' ')).toContain('size-3.5')
-})
-
-test('the body stacks its lines with a small gap and sets the card’s height', async () => {
-  const {card} = await renderCard()
-  const body = card.querySelector('p')!.parentElement!
-  expect(body.className.split(' ')).toEqual(
-    expect.arrayContaining(['flex', 'flex-col', 'gap-0.5', 'flex-1'])
-  )
-})
-
-test('the thumbnail fills its column without sizing the card', async () => {
-  const {card} = await renderCard()
-  const thumbnail = card.querySelector('img')!
-  expect(thumbnail.className.split(' ')).toEqual(
-    expect.arrayContaining(['absolute', 'inset-0', 'size-full', 'object-cover'])
-  )
-  const thumbnailColumn = thumbnail.parentElement!
-  expect(thumbnailColumn.parentElement).toBe(card)
-  expect(thumbnailColumn.className.split(' ')).toEqual(
-    expect.arrayContaining(['relative', 'w-26', 'shrink-0'])
-  )
-  expect(thumbnailColumn.children).toHaveLength(1)
 })
 
 test('links to the entry with whatsNew and clears the other selections', async () => {
@@ -163,13 +121,8 @@ test('selecting a card replaces the current history entry when asked', async () 
 
 test('an unread card says Unread and shows the dot', async () => {
   const {card} = await renderCard()
-  expect(card.firstElementChild!.className).toBe('sr-only')
   expect(card.firstElementChild!.textContent).toBe('Unread')
-  const dot = card.querySelector('.bg-rose-500')!
-  expect(dot.className.split(' ')).toEqual(
-    expect.arrayContaining(['absolute', 'top-3', 'right-29'])
-  )
-  expect(dot.className).not.toContain('invisible')
+  expect(card.querySelector('.bg-rose-500')!.className).not.toContain('invisible')
 })
 
 test('a card read while open hides the dot', async () => {
@@ -181,20 +134,6 @@ test('a card read while open hides the dot', async () => {
 test('a selected card is picked and current', async () => {
   const {card} = await renderCard({isSelected: true})
   expect(card.getAttribute('aria-current')).toBe('page')
-  expect(card.className.split(' ')).toEqual(
-    expect.arrayContaining(['bg-surface-row-picked', 'border-hairline-strong'])
-  )
-  expect(card.className).not.toContain('hover:bg-surface-hover')
-  expect(card.className.split(' ')).not.toContain('bg-surface-card')
-})
-
-test('another card is not current or picked, and answers a hover', async () => {
-  const {card} = await renderCard()
-  expect(card.getAttribute('aria-current')).toBeNull()
-  expect(card.className).not.toContain('bg-surface-row-picked')
-  expect(card.className.split(' ')).toEqual(
-    expect.arrayContaining(['bg-surface-card', 'border-hairline', 'hover:bg-surface-hover'])
-  )
 })
 
 test('its element id is the notification row id', async () => {

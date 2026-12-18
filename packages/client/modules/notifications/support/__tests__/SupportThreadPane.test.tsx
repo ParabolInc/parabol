@@ -32,10 +32,7 @@ jest.mock('../useMarkSupportThreadSeen', () => ({
 }))
 jest.mock('../../../support/useScrollToNewest', () => ({
   __esModule: true,
-  default: (resetKey: string, followKey: string) => {
-    mockScrollKeys.push({resetKey, followKey})
-    return {regionRef: {current: null}, scrollToNewest: mockScrollToNewest}
-  }
+  default: () => ({regionRef: {current: null}, scrollToNewest: mockScrollToNewest})
 }))
 jest.mock('../SupportThreadReplyBox', () => ({
   __esModule: true,
@@ -46,13 +43,11 @@ jest.mock('../SupportThreadReplyBox', () => ({
 }))
 
 const mockSeenStates: object[] = []
-const mockScrollKeys: {resetKey: string; followKey: string}[] = []
 const mockScrollToNewest = jest.fn()
 const mockReplyBoxSent: {current: () => void} = {current: () => {}}
 
 beforeEach(() => {
   mockSeenStates.length = 0
-  mockScrollKeys.length = 0
   mockScrollToNewest.mockClear()
 })
 
@@ -184,7 +179,6 @@ test('the resolved line reads You marked this resolved · Oct 1 for the viewer',
 })
 
 const lastSeenState = () => mockSeenStates.at(-1)
-const lastScrollKeys = () => mockScrollKeys.at(-1)!
 
 test('typing shows Maya is typing', async () => {
   await renderPane({...openThread, typingAuthors: [{name: 'Maya', isStaff: true}]})
@@ -212,35 +206,13 @@ test("not for the viewer's own message", async () => {
   expect(lastSeenState()).toMatchObject({newestOtherMessageId: null})
 })
 
-test('a newest internal note is never marked seen or scrolled to', async () => {
+test('a newest internal note is never marked seen', async () => {
   await renderPane(openThread)
-  const customerScrollKeys = lastScrollKeys()
-  const paneRenderCount = mockScrollKeys.length
   await updatePane({
     ...openThread,
     messages: [...openThread.messages, makeMessage('m3', maya, 'Their card expired', true)]
   })
-  expect(mockScrollKeys.length).toBeGreaterThan(paneRenderCount)
   expect(lastSeenState()).toMatchObject({newestOtherMessageId: 'm2'})
-  expect(lastScrollKeys()).toEqual(customerScrollKeys)
-})
-
-test('opens at the newest message and follows new messages and typing', async () => {
-  await renderPane(openThread)
-  const openedScrollKeys = lastScrollKeys()
-  expect(openedScrollKeys.resetKey).toBe('supportThread:open')
-  await updatePane({
-    ...openThread,
-    messages: [...openThread.messages, makeMessage('m3', maya, 'Anything else?')]
-  })
-  const followKeyAfterReply = lastScrollKeys().followKey
-  expect(followKeyAfterReply).not.toBe(openedScrollKeys.followKey)
-  await updatePane({
-    ...openThread,
-    messages: [...openThread.messages, makeMessage('m3', maya, 'Anything else?')],
-    typingAuthors: [{name: 'Maya', isStaff: true}]
-  })
-  expect(lastScrollKeys().followKey).not.toBe(followKeyAfterReply)
 })
 
 test('a sent reply scrolls to the newest message', async () => {

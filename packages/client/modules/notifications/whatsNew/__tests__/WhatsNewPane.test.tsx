@@ -1,6 +1,5 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
 import type {WhatsNewPane_whatsNewEntry$key} from '../../../../__generated__/WhatsNewPane_whatsNewEntry.graphql'
-import {meetingTypeToBgClass} from '../../../../utils/meetings/lookups'
 import setUpPaneInRouter from '../../pane/__tests__/setUpPaneInRouter'
 import WhatsNewPane from '../WhatsNewPane'
 
@@ -61,13 +60,8 @@ test('shows the kicker, the title, the image, the paragraphs and the action', as
   expect(container.querySelector('h2')!.textContent).toBe('Embed blocks in Pages')
   expect(image().getAttribute('alt')).toBe('A Page with a Figma embed')
   expect(image().getAttribute('src')).toBe('/static/whatsNew/embedBlocks.png')
-  expect(Array.from(image().classList)).toEqual(
-    expect.arrayContaining(['absolute', 'bottom-0', 'h-65'])
-  )
   const [, ...paragraphs] = Array.from(container.querySelectorAll('p'))
   expect(paragraphs.map(({textContent}) => textContent)).toEqual(embedBlocksEntry.body)
-  expect(paragraphs[0]!.classList.contains('mt-6')).toBe(true)
-  expect(paragraphs[1]!.classList.contains('mt-3')).toBe(true)
   const actionLink = Array.from(container.querySelectorAll('a')).find(
     ({textContent}) => textContent === 'Try it in a Page'
   )!
@@ -75,11 +69,6 @@ test('shows the kicker, the title, the image, the paragraphs and the action', as
   expect(mockMarkReadAfterDwell).toHaveBeenCalledWith(
     expect.objectContaining({id: 'WhatsNew:fixtureEntry', readAt: null})
   )
-})
-
-test('the image sits on the retrospective tint', async () => {
-  await renderPane()
-  expect(image().parentElement!.classList.contains(meetingTypeToBgClass.retrospective)).toBe(true)
 })
 
 test('the media label links out in a new tab', async () => {

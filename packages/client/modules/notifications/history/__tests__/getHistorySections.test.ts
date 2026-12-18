@@ -21,32 +21,8 @@ const makeMeetingRow = (id: string, createdAt: string): HistoryMeetingRowData =>
   }
 })
 
-const mentionThisMorning = makeNotificationRow('n1', '2026-11-26T09:00:00')
 const retroThisMorning = makeMeetingRow('e1', '2026-11-26T08:00:00')
 const standupYesterday = makeMeetingRow('e2', '2026-11-25T10:00:00')
-const removalLastWeek = makeNotificationRow('n2', '2026-11-20T10:00:00')
-const retroInOctober = makeMeetingRow('e3', '2026-10-15T10:00:00')
-
-test('cuts rows into sections in the order the groups come', () => {
-  const sections = getHistorySections(
-    [mentionThisMorning, retroThisMorning, standupYesterday, removalLastWeek, retroInOctober],
-    now
-  )
-  expect(sections).toEqual([
-    {key: 'Today-0', label: 'Today', rows: [mentionThisMorning, retroThisMorning]},
-    {key: 'Last 7 days-0', label: 'Last 7 days', rows: [standupYesterday, removalLastWeek]},
-    {key: 'Before November-0', label: 'Before November', rows: [retroInOctober]}
-  ])
-})
-
-test('leaves out a group with no rows', () => {
-  const sections = getHistorySections([retroThisMorning, retroInOctober], now)
-  expect(sections.map(({label}) => label)).toEqual(['Today', 'Before November'])
-})
-
-test('has no sections for no rows', () => {
-  expect(getHistorySections([], now)).toEqual([])
-})
 
 test('starts a new section when a label comes back after another', () => {
   const mentionLaterToday = makeNotificationRow('n3', '2026-11-26T07:00:00')

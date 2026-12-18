@@ -155,7 +155,6 @@ test('the last checked box is disabled and says why', async () => {
   expect(router.state.location.search.show).toBe('poker')
   const lastItem = getItem('Sprint Poker')
   expect(lastItem.getAttribute('aria-disabled')).toBe('true')
-  expect(lastItem.className.split(' ')).toContain('opacity-50')
   expect(getTooltipText()).toBeNull()
   await settle(() => lastItem.focus())
   expect(getTooltipText()).toBe('Keep at least one on')

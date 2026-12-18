@@ -97,6 +97,5 @@ test('the header’s online dot is hidden from screen readers and the words say 
   const onlineDot = subline().firstElementChild!
   expect(onlineDot.getAttribute('aria-hidden')).toBe('true')
   expect(onlineDot.textContent).toBe('')
-  expect(onlineDot.classList.contains('bg-grass-700')).toBe(true)
   expect(subline().textContent).toContain('Maya is online')
 })

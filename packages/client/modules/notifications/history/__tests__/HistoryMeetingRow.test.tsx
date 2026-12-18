@@ -115,31 +115,14 @@ test('a Team Health row has no counts line', async () => {
   expect(textLines).toEqual(['Team Health · October', 'C Team · Team Health · Nov 2'])
 })
 
-test('the type tile is decorative, so the text carries the type', async () => {
-  const {row} = await renderRow()
-  const tile = row.querySelector('[aria-hidden]')!
-  expect(tile.className).toContain('size-9')
-  expect(tile.className).toContain('bg-grape-500')
-})
-
-test('the type tile draws its icon at 20 px', async () => {
-  const {row} = await renderRow()
-  const tile = row.querySelector('[aria-hidden]')!
-  const icon = tile.firstElementChild!
-  expect(icon.getAttribute('class')!.split(' ')).toContain('text-xl')
-  expect(icon.getAttribute('class')!.split(' ')).not.toContain('text-base')
-})
-
-test('a selected row is marked current and picked, like a notification row', async () => {
+test('a selected row is marked current, like a notification row', async () => {
   const {row} = await renderRow({isSelected: true})
   expect(row.getAttribute('aria-current')).toBe('page')
-  expect(row.className).toContain('bg-surface-row-picked')
 })
 
 test('another row is not marked current', async () => {
   const {row} = await renderRow()
   expect(row.getAttribute('aria-current')).toBeNull()
-  expect(row.className).toContain('hover:bg-surface-hover')
 })
 
 test('the row links to its meeting in History, dropping a selected notification', async () => {

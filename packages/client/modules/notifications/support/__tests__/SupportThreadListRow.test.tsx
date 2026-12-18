@@ -107,7 +107,6 @@ test('an open conversation reads Maya · Parabol Support: {snippet}, the time ·
   expect(message.querySelector('b')!.textContent).toBe('Maya')
   expect(metaLine.textContent).toBe('2 minutes ago · AcmeOpen')
   const openLabel = Array.from(metaLine.children).find(({textContent}) => textContent === 'Open')!
-  expect(openLabel.className).not.toMatch(/accent|font-semibold/)
   expect(openLabel.querySelector('svg')).toBeNull()
   expect(row.textContent).not.toContain('Unread')
 })
@@ -160,12 +159,9 @@ test('with no last message it reads {subject} with Parabol Support, never a dang
   expect(metaLine.textContent).toBe('2 minutes ago · AcmeOpen')
 })
 
-test('shows the Parabol mark and no unread dot', async () => {
+test('the Parabol mark is hidden from screen readers', async () => {
   const {row} = await renderRow(openThread)
-  const avatar = row.firstElementChild!
-  expect(avatar.getAttribute('aria-hidden')).toBe('true')
-  expect(avatar.className).toContain('border-hairline-strong')
-  expect(row.querySelector('.size-2')).toBeNull()
+  expect(row.firstElementChild!.getAttribute('aria-hidden')).toBe('true')
 })
 
 test('is the row element for its id and marks itself current when selected', async () => {

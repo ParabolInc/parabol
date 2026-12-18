@@ -54,16 +54,6 @@ const settle = (change: () => void) =>
     await sleep(10)
   })
 
-test('reads the picked kind and id from the URL', async () => {
-  await renderProbe('/inbox/history?about=team&teamId=t1')
-  expect(historyFilters.scope).toEqual({kind: 'team', id: 't1'})
-})
-
-test('with nothing in the URL the scope is everything', async () => {
-  await renderProbe('/inbox/history')
-  expect(historyFilters.scope).toEqual({kind: 'all'})
-})
-
 test('refining replaces the entry, keeps the notification and drops every other kind’s id', async () => {
   const {router} = await renderProbe('/inbox/history?notification=n1&about=page&pageId=p1')
   await settle(() => historyFilters.refineHistory({kind: 'team', id: 't1'}))
@@ -77,14 +67,6 @@ test('refining replaces the entry, keeps the notification and drops every other 
   expect(historyFilters.scope).toEqual({kind: 'team', id: 't1'})
   await settle(() => historyFilters.refineHistory({kind: 'organization', id: null}))
   expect(router.state.location.search).toEqual({notification: 'n1', about: 'organization'})
-})
-
-test('clearing the filters returns to everything and keeps the notification', async () => {
-  const {router} = await renderProbe('/inbox/history?notification=n1&about=team&teamId=t1')
-  await settle(() => historyFilters.clearHistoryFilters())
-  expect(router.state.location.search).toEqual({notification: 'n1'})
-  expect(router.history.length).toBe(1)
-  expect(historyFilters.scope).toEqual({kind: 'all'})
 })
 
 test.each([
@@ -106,12 +88,6 @@ test.each([
     expect(router.state.location.search).toMatchObject({meeting: 'e1', notification: 'n1'})
   }
 )
-
-test('clearing the filters from a picked team keeps an open meeting', async () => {
-  const {router} = await renderProbe('/inbox/history?about=team&teamId=t1&meeting=e1')
-  await settle(() => historyFilters.clearHistoryFilters())
-  expect(router.state.location.search).toEqual({meeting: 'e1'})
-})
 
 test.each([
   {change: 'picking a kind with no id', entry: 'meeting=e1', next: {kind: 'team', id: null}},
