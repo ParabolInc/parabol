@@ -357,9 +357,8 @@ test('an upload with no byte count shows it is uploading and can still be cancel
 })
 
 test('the uploader sees the video’s first frame in the box the player will take', async () => {
-  const createObjectURL = jest.fn(() => 'blob:https://parabol.test/frame')
-  const revokeObjectURL = jest.fn()
-  Object.assign(URL, {createObjectURL, revokeObjectURL})
+  jest.spyOn(URL, 'createObjectURL').mockReturnValue('blob:https://parabol.test/frame')
+  const revokeObjectURL = jest.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
   startUploadProgress(LOCAL_SRC, {phase: 'starting', total: 4096, cancel: jest.fn()})
   setUploadFrame(LOCAL_SRC, new File(['jpeg'], 'demo-poster.jpg', {type: 'image/jpeg'}))
   await renderFile({...VIDEO_ATTRS, src: LOCAL_SRC, aspectRatio: 1.7778}, false, true, PAGE_SCOPE)
@@ -372,10 +371,8 @@ test('the uploader sees the video’s first frame in the box the player will tak
 })
 
 test('a video that just finished uploading shows its local frame until its hosted poster arrives', async () => {
-  Object.assign(URL, {
-    createObjectURL: () => 'blob:https://parabol.test/frame',
-    revokeObjectURL: jest.fn()
-  })
+  jest.spyOn(URL, 'createObjectURL').mockReturnValue('blob:https://parabol.test/frame')
+  jest.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
   const hostedVideo = {...VIDEO_ATTRS, src: '/assets/Page/1/assets/demo.mp4'}
   startUploadProgress(LOCAL_SRC, {phase: 'starting', total: 4096, cancel: jest.fn()})
   setUploadFrame(LOCAL_SRC, new File(['jpeg'], 'demo-poster.jpg', {type: 'image/jpeg'}))

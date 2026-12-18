@@ -36,6 +36,7 @@ afterEach(() => {
   forgetUploadProgress(SRC)
   unsubscribe()
   jest.useRealTimers()
+  jest.restoreAllMocks()
 })
 
 test('the first bytes move a starting upload to sending', async () => {
@@ -94,8 +95,8 @@ test('an upload that falls back to GraphQL drops its time left and takes no more
 })
 
 test('a forgotten upload stops its stall timer and frees its frame, unless the player still shows it', async () => {
-  const revokeObjectURL = jest.fn()
-  Object.assign(URL, {createObjectURL: () => 'blob:https://parabol.test/frame', revokeObjectURL})
+  jest.spyOn(URL, 'createObjectURL').mockReturnValue('blob:https://parabol.test/frame')
+  const revokeObjectURL = jest.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
   setUploadFrame(SRC, new File(['jpeg'], 'frame.jpg', {type: 'image/jpeg'}))
   await sendAt(0, 0)
   await sendSteadily(2000)
