@@ -425,6 +425,14 @@ describe('a meeting Parabol ended', () => {
     const body = container.querySelector('.pb-4')!
     expect(body.firstElementChild!.textContent).toBe('Ended by Parabol because it had gone idle')
     expect(body.firstElementChild!.querySelector('img')!.getAttribute('alt')).toBe('')
+    expect(body.textContent).not.toMatch(/lasted|\d+ (second|minute|hour|day|week|month|year)/)
+  })
+
+  test('the check-in card gives its totals, not how long the meeting lasted', () => {
+    renderMarkup(cards[1][1], {team, meeting: {...baseMeeting, ...endedBySweep}})
+    expect(container.querySelector('.pb-4')!.textContent).toContain(
+      'Ended by Parabol because it had gone idleIt generated 0 tasks, 1 agenda item and 0 comments.'
+    )
   })
 
   test.each(cards)('the %s card says nothing when a person ended it', (_label, card) => {
