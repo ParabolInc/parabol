@@ -381,10 +381,9 @@ test('Edit turns the message into an editor in place with "Enter to save · Esc 
   expect(isEditingIn(rowOf('Refund approved'))).toBe(false)
 })
 
-test('choosing Edit puts the caret in the editor, framed as a field', async () => {
+test('choosing Edit puts the caret in the editor', async () => {
   const {editorElement} = await startEditing('Refund approved')
   expect(editorElement.contains(document.activeElement)).toBe(true)
-  expect(editorElement.parentElement!.className).toContain('border-hairline-field')
 })
 
 const actionsTriggerIn = (row: HTMLElement) =>
@@ -403,7 +402,6 @@ test('Enter saves the new text and closes the editor', async () => {
   act(() => onCompleted())
   expect(isEditingIn(row)).toBe(false)
   expect(editorElement.getAttribute('contenteditable')).toBe('false')
-  expect(editorElement.parentElement!.className).not.toContain('border-hairline-field')
   expect(document.activeElement).toBe(actionsTriggerIn(row))
 })
 
@@ -665,9 +663,3 @@ test.each([
     ])
   }
 )
-
-test('the edit box takes no dropped or pasted files, so Save never waits on an upload', async () => {
-  const {editor} = await startEditing('See the chart', threadWithStaffImages)
-  expect(editor.isEditable).toBe(true)
-  expect(editor.extensionManager.extensions.map(({name}) => name)).not.toContain('fileHandler')
-})

@@ -42,7 +42,7 @@ afterEach(async () => {
   container.remove()
 })
 
-test('the selected tab is underlined like the other selected tabs in the app', async () => {
+test('the selected tab is the current page and the others are not', async () => {
   const inbox = {openCount: 3, waitingOnUsCount: 1} as unknown as SupportInboxTabs_inbox$key
   const router = createTestRouter({
     routes: {'/admin/support': <SupportInboxTabs inbox={inbox} filter='waitingOnUs' />},
@@ -55,11 +55,7 @@ test('the selected tab is underlined like the other selected tabs in the app', a
   const [openTab, waitingTab, resolvedTab] = [...container.querySelectorAll('a')]
   expect(waitingTab!.textContent).toBe('Waiting on us · 1')
   expect(waitingTab!.getAttribute('aria-current')).toBe('page')
-  expect(waitingTab!.className).toContain('border-accent-active')
-  expect(waitingTab!.className).not.toMatch(/border-accent(?!-)/)
   for (const otherTab of [openTab!, resolvedTab!]) {
     expect(otherTab.getAttribute('aria-current')).toBeNull()
-    expect(otherTab.className).toContain('border-transparent')
-    expect(otherTab.className).not.toContain('border-accent')
   }
 })

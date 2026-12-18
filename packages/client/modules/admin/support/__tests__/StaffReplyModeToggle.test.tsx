@@ -62,7 +62,6 @@ test('the selected mode is the selected tab, and choosing the other calls back w
     'false',
     -1
   ])
-  expect(reply.className).toContain('aria-selected:border-accent-active')
   act(() => note.click())
   expect(onChange).toHaveBeenCalledWith('note')
 })

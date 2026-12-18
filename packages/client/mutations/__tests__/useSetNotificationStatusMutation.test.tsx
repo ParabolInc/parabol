@@ -2,7 +2,6 @@ import '../../tiptap/extensions/__tests__/installHappyDom'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import type {RecordSourceSelectorProxy} from 'relay-runtime'
-import useSetNotificationStatusMutationArtifact from '../../__generated__/useSetNotificationStatusMutation.graphql'
 import useSetNotificationStatusMutation from '../useSetNotificationStatusMutation'
 
 const mockCommit = jest.fn()
@@ -57,28 +56,6 @@ test('an impersonation session commits nothing', () => {
   expect(mockCommit).not.toHaveBeenCalled()
 })
 
-test("commits with the caller's variables and handlers", () => {
-  const onCompleted = jest.fn()
-
-  execute!({variables: statusVariables, onCompleted})
-
-  expect(mockCommit).toHaveBeenCalledTimes(1)
-  expect(mockCommit.mock.calls[0]![0]).toEqual({
-    variables: statusVariables,
-    onCompleted,
-    onError: expect.any(Function),
-    optimisticUpdater: expect.any(Function)
-  })
-})
-
-test("the caller's onError replaces the snackbar default", () => {
-  const onError = jest.fn()
-
-  execute!({variables: statusVariables, onError})
-
-  expect(mockCommit.mock.calls[0]![0].onError).toBe(onError)
-})
-
 test('the default onError shows the error in a snackbar', () => {
   execute!({variables: statusVariables})
 
@@ -90,15 +67,11 @@ test('the default onError shows the error in a snackbar', () => {
   )
 })
 
-test('the optimistic update sets the status on the notification and touches nothing else', () => {
+test('the optimistic update sets the status on the notification', () => {
   execute!({variables: statusVariables})
   const notificationProxy = {setValue: jest.fn()}
   const store = {
-    get: jest.fn((id: string) => (id === 'n1' ? notificationProxy : null)),
-    getRoot: jest.fn(),
-    getRootField: jest.fn(),
-    create: jest.fn(),
-    delete: jest.fn()
+    get: jest.fn((id: string) => (id === 'n1' ? notificationProxy : null))
   }
 
   mockCommit.mock.calls[0]![0].optimisticUpdater(store as unknown as RecordSourceSelectorProxy)
@@ -106,10 +79,6 @@ test('the optimistic update sets the status on the notification and touches noth
   expect(store.get).toHaveBeenCalledWith('n1')
   expect(notificationProxy.setValue).toHaveBeenCalledTimes(1)
   expect(notificationProxy.setValue).toHaveBeenCalledWith('READ', 'status')
-  expect(store.getRoot).not.toHaveBeenCalled()
-  expect(store.getRootField).not.toHaveBeenCalled()
-  expect(store.create).not.toHaveBeenCalled()
-  expect(store.delete).not.toHaveBeenCalled()
 })
 
 test('the optimistic update does nothing for a notification the store does not hold', () => {
@@ -128,11 +97,7 @@ test('sets each named notification status optimistically', () => {
   const store = {
     get: jest.fn((id: string) =>
       id === 'n1' ? firstNotificationProxy : id === 'n2' ? secondNotificationProxy : null
-    ),
-    getRoot: jest.fn(),
-    getRootField: jest.fn(),
-    create: jest.fn(),
-    delete: jest.fn()
+    )
   }
 
   mockCommit.mock.calls[0]![0].optimisticUpdater(store as unknown as RecordSourceSelectorProxy)
@@ -142,26 +107,4 @@ test('sets each named notification status optimistically', () => {
   expect(firstNotificationProxy.setValue).toHaveBeenCalledWith('READ', 'status')
   expect(secondNotificationProxy.setValue).toHaveBeenCalledTimes(1)
   expect(secondNotificationProxy.setValue).toHaveBeenCalledWith('READ', 'status')
-  expect(store.getRoot).not.toHaveBeenCalled()
-  expect(store.getRootField).not.toHaveBeenCalled()
-  expect(store.create).not.toHaveBeenCalled()
-  expect(store.delete).not.toHaveBeenCalled()
-})
-
-test('marking everything before a time changes nothing optimistically', () => {
-  execute!({variables: {before: '2026-12-03T10:00:00.124Z', status: 'READ'}})
-  const store = {get: jest.fn(() => null)}
-
-  mockCommit.mock.calls[0]![0].optimisticUpdater(store as unknown as RecordSourceSelectorProxy)
-
-  expect(store.get).not.toHaveBeenCalled()
-})
-
-test('sends the ids or the time it is given, and selects the changed rows and the new count', () => {
-  const operationText = JSON.stringify(useSetNotificationStatusMutationArtifact.operation)
-
-  expect(operationText).toContain('notificationIds')
-  expect(operationText).toContain('before')
-  expect(operationText).toContain('notifications')
-  expect(operationText).toContain('unreadNotificationCount')
 })

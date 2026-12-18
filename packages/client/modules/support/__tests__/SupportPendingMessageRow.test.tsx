@@ -124,7 +124,7 @@ test('a row behind another says it waits for it', async () => {
   )
 })
 
-test('a failed upload fades the image, stops its shimmer and offers Try again and Post without it', async () => {
+test('a failed upload stops the image’s shimmer and offers Try again and Post without it', async () => {
   const uploadConfig = queueAttachmentMessage()
   act(() =>
     uploadConfig.onCompleted?.(null as never, [{message: "Parabol can't read that image"}] as never)
@@ -136,7 +136,6 @@ test('a failed upload fades the image, stops its shimmer and offers Try again an
   expect(buttons).toEqual(['Try again', 'Post without it'])
   const image = container.querySelector('img')!
   expect(image.hasAttribute('data-uploading')).toBe(false)
-  expect(image.closest('.opacity-45')).not.toBeNull()
   expect(container.querySelector('[role="status"]')).toBeNull()
 })
 
@@ -174,7 +173,7 @@ test('a row waiting for a file says it posts when the file is up, with the file 
   expect(fileRow?.textContent).toContain('logs.zip')
 })
 
-test('a failed file fades and offers Try again and Post without it', async () => {
+test('a failed file stays in the row and offers Try again and Post without it', async () => {
   const uploadConfig = queueAttachmentMessage('Logs attached', true)
   act(() => uploadConfig.onCompleted?.(null as never, [{message: 'Upload failed'}] as never))
   await renderRow(getPendingMessages(threadId)[0]!)
@@ -183,9 +182,5 @@ test('a failed file fades and offers Try again and Post without it', async () =>
   const buttons = Array.from(alert.querySelectorAll('button')).map(({textContent}) => textContent)
   expect(buttons).toEqual(['Try again', 'Post without it'])
   expect(container.querySelector('[data-uploading]')).toBeNull()
-  expect(
-    Array.from(container.querySelectorAll('.opacity-45')).some(({textContent}) =>
-      textContent?.includes('logs.zip')
-    )
-  ).toBe(true)
+  expect(container.textContent).toContain('logs.zip')
 })

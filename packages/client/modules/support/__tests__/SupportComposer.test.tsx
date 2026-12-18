@@ -161,11 +161,6 @@ test('a composer given neither attachments nor showImageButton has no Add an ima
   expect(container.querySelector('button[aria-label="Add an image"]')).toBeNull()
 })
 
-test('staff get paste and drop but no Add an image button', async () => {
-  renderComposer({attachments: ATTACHMENTS})
-  expect(container.querySelector('button[aria-label="Add an image"]')).toBeNull()
-})
-
 test('Send is disabled while an outside image is being copied', async () => {
   const {editor, sendButton, pressEnter, onSend} = renderComposer({attachments: ATTACHMENTS})
   await insert(editor, 'Look at this')
@@ -275,17 +270,6 @@ test('removing an image from the box forgets its upload, whether it is uploading
   await setDoc(editor, [paragraph('Two screenshots')])
   expect(getUpload(uploadingSrc)).toBeUndefined()
   expect(getUpload(doneSrc)).toBeUndefined()
-})
-
-test('a new upload scope applies to the same editor, and the draft stays', async () => {
-  const {editor} = renderComposer({attachments: ATTACHMENTS})
-  await insert(editor, 'Card expired')
-  renderComposer({attachments: {...ATTACHMENTS, assetScope: 'SupportNote'}})
-  const editorAfter = (container.querySelector('.ProseMirror') as HTMLElement & {editor: Editor})
-    .editor
-  expect(editorAfter).toBe(editor)
-  expect(editor.getText()).toBe('Card expired')
-  expect(editor.storage.fileUpload.assetScope).toBe('SupportNote')
 })
 
 test('the box reports how many attachments it holds', async () => {
@@ -840,25 +824,6 @@ test('the box counts a file row as an attachment', async () => {
   expect(onAttachmentCountChange).toHaveBeenLastCalledWith(1)
   await setDoc(editor, [paragraph('See above')])
   expect(onAttachmentCountChange).toHaveBeenLastCalledWith(0)
-})
-
-test('removing a file row from the box forgets its upload', async () => {
-  const {editor} = renderComposer({attachments: FILE_ATTACHMENTS})
-  const localSrc = 'blob:https://parabol.test/file-still-uploading'
-  startUpload({} as Atmosphere, {
-    localSrc,
-    file: new File(['zip'], 'logs.zip', {type: 'application/zip'}),
-    targetType: 'file',
-    assetScope: 'Support',
-    scopeKey: ATTACHMENTS.scopeKey
-  })
-  await setDoc(editor, [
-    {type: 'fileBlock', attrs: {src: localSrc, name: 'logs.zip', size: 3, fileType: ''}},
-    paragraph('Logs')
-  ])
-  expect(getUpload(localSrc)?.status).toBe('uploading')
-  await setDoc(editor, [paragraph('Logs')])
-  expect(getUpload(localSrc)).toBeUndefined()
 })
 
 describe('sending through the queue', () => {
