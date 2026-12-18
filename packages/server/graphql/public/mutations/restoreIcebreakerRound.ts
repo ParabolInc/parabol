@@ -2,6 +2,7 @@ import {GraphQLError} from 'graphql'
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import getKysely from '../../../postgres/getKysely'
 import getPhase from '../../../utils/getPhase'
+import {getIcebreakerRound, setIcebreakerRound} from '../../../utils/icebreakerRound'
 import publish from '../../../utils/publish'
 import type {MutationResolvers} from '../resolverTypes'
 
@@ -18,7 +19,7 @@ const restoreIcebreakerRound: MutationResolvers['restoreIcebreakerRound'] = asyn
   const {endedAt, facilitatorStageId, phases} = meeting
   if (endedAt) throw new GraphQLError('Meeting has already ended', {extensions: {code: 'CONFLICT'}})
   const checkInPhase = getPhase(phases, 'checkin')
-  const {replacedRound, icebreakerCardId, skippedIcebreakerCardIds = [], stages} = checkInPhase
+  const {replacedRound, skippedIcebreakerCardIds = [], stages} = checkInPhase
   if (!replacedRound) {
     throw new GraphQLError('The Icebreaker has no restart to undo', {
       extensions: {code: 'CONFLICT'}
@@ -34,27 +35,23 @@ const restoreIcebreakerRound: MutationResolvers['restoreIcebreakerRound'] = asyn
   }
 
   // RESOLUTION
-  const restoredCardId = replacedRound.icebreakerCardId
+  const {round: restoredRound, completedStageIds} = replacedRound
+  const {cardId: undoneCardId} = getIcebreakerRound(checkInPhase)
   // nothing swapped away in this meeting is dealt again, including the question the undo replaces
   const skippedCardIds = new Set([
-    ...(replacedRound.skippedIcebreakerCardIds ?? []),
     ...skippedIcebreakerCardIds,
-    ...(icebreakerCardId ? [icebreakerCardId] : [])
+    ...(undoneCardId ? [undoneCardId] : [])
   ])
-  if (restoredCardId) skippedCardIds.delete(restoredCardId)
-  const completedStageIds = new Set(replacedRound.completedStageIds)
-  checkInPhase.checkInQuestion = replacedRound.checkInQuestion
-  checkInPhase.icebreakerCardId = restoredCardId
+  if (restoredRound.cardId) skippedCardIds.delete(restoredRound.cardId)
+  setIcebreakerRound(checkInPhase, restoredRound)
   checkInPhase.skippedIcebreakerCardIds = [...skippedCardIds]
-  checkInPhase.icebreakerRoundId = replacedRound.icebreakerRoundId ?? checkInPhase.icebreakerRoundId
-  checkInPhase.isAIWrittenQuestion = replacedRound.isAIWrittenQuestion
-  checkInPhase.icebreakerKind = replacedRound.icebreakerKind
   checkInPhase.replacedRound = null
+  const finishedStageIds = new Set(completedStageIds)
   stages.forEach((stage) => {
-    stage.isComplete = completedStageIds.has(stage.id)
+    stage.isComplete = finishedStageIds.has(stage.id)
   })
   const restoredFacilitatorStageId = stages.some(({id}) => id === replacedRound.facilitatorStageId)
-    ? replacedRound.facilitatorStageId!
+    ? replacedRound.facilitatorStageId
     : facilitatorStageId
   await pg
     .updateTable('NewMeeting')

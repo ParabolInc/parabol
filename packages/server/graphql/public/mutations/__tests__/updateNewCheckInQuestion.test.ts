@@ -225,11 +225,14 @@ describe('restarting the round and bringing it back', () => {
     expect(phase.stages.map(({isComplete}) => isComplete)).toEqual([false, false, false])
     expect(phase.icebreakerCardId).not.toBe('q003')
     expect(phase.replacedRound).toEqual({
-      checkInQuestion: toStoredIcebreakerQuestion(worriedQuestion),
-      icebreakerCardId: 'q003',
-      skippedIcebreakerCardIds: [],
+      round: {
+        id: 'phase1',
+        question: toStoredIcebreakerQuestion(worriedQuestion),
+        cardId: 'q003',
+        kind: 'question',
+        isAIWritten: false
+      },
       completedStageIds: ['stage1', 'stage2'],
-      icebreakerRoundId: 'phase1',
       facilitatorStageId: 'stage3'
     })
     expect(mockMeetingUpdates[0]?.facilitatorStageId).toBe('stage1')
@@ -369,7 +372,7 @@ describe('AI writing the question', () => {
     expect(kindOf(phase)).toBe('question')
   })
 
-  it('brings a picture question AI wrote back as a picture, and one from before the field by its card', async () => {
+  it('brings a picture question AI wrote back as a picture', async () => {
     const phase = buildPhase({
       icebreakerCardId: 'p03',
       stages: [buildStage('stage1', true), buildStage('stage2')]
@@ -380,13 +383,5 @@ describe('AI writing the question', () => {
     await resolveRestore({}, {meetingId: 'meeting1'}, buildContext(phase), info)
     expect(phase.icebreakerCardId).toBeNull()
     expect(kindOf(phase)).toBe('picture')
-    const pictureCardPhase = buildPhase({
-      icebreakerCardId: 'p03',
-      stages: [buildStage('stage1', true), buildStage('stage2')]
-    })
-    await deal(pictureCardPhase, 'question', true)
-    delete pictureCardPhase.replacedRound!.icebreakerKind
-    await resolveRestore({}, {meetingId: 'meeting1'}, buildContext(pictureCardPhase), info)
-    expect(kindOf(pictureCardPhase)).toBe('picture')
   })
 })

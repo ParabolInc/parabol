@@ -3,7 +3,7 @@ import type {CheckInStage as CheckInStageDB} from '../../../postgres/types/NewMe
 import {getUserId} from '../../../utils/authorization'
 import getPhase from '../../../utils/getPhase'
 import {
-  getIcebreakerRoundId,
+  getIcebreakerRound,
   hasAnswer,
   isIcebreakerTurnStarted
 } from '../../../utils/icebreakerRound'
@@ -24,7 +24,7 @@ const loadCurrentAnswer = async (
     dataLoader.get('newMeetings').loadNonNull(meetingId),
     dataLoader.get('icebreakerResponsesByMeetingId').load(meetingId)
   ])
-  const roundId = getIcebreakerRoundId(getPhase(meeting.phases, 'checkin'))
+  const roundId = getIcebreakerRound(getPhase(meeting.phases, 'checkin')).id
   const {userId} = TeamMemberId.split(teamMemberId)
   const response = responses.find((row) => row.roundId === roundId && row.userId === userId)
   return {facilitatorStageId: meeting.facilitatorStageId, response, userId}

@@ -1,5 +1,6 @@
 import getKysely from '../../../postgres/getKysely'
 import getPhase from '../../../utils/getPhase'
+import {getIcebreakerRound} from '../../../utils/icebreakerRound'
 import type {DataLoaderWorker} from '../../graphql'
 
 const MIN_AI_QUESTION_ANSWERS = 3
@@ -21,7 +22,8 @@ const updateQualAIMeetingsCount = async (
   // Someone who joins after the Icebreaker gets a turn that finishes without ever starting, so only started turns count
   const checkInPhase = getPhase(meeting.phases, 'checkin')
   const answeredAIQuestion =
-    !!checkInPhase?.isAIWrittenQuestion &&
+    !!checkInPhase &&
+    getIcebreakerRound(checkInPhase).isAIWritten &&
     checkInPhase.stages.filter(({isComplete, startAt}) => isComplete && startAt).length >=
       MIN_AI_QUESTION_ANSWERS
   if (!usedAISummary && !answeredAIQuestion) return

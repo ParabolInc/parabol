@@ -4,12 +4,11 @@ import startStage_ from 'parabol-client/utils/startStage_'
 import generateUID from '../../../generateUID'
 import getKysely from '../../../postgres/getKysely'
 import {
-  getIcebreakerCardIdForQuestion,
   isSameIcebreakerQuestion,
   toStoredIcebreakerQuestion
 } from '../../../utils/dealIcebreakerCard'
 import getPhase from '../../../utils/getPhase'
-import {getIcebreakerRoundId} from '../../../utils/icebreakerRound'
+import {getIcebreakerRound, setIcebreakerRound} from '../../../utils/icebreakerRound'
 import publish from '../../../utils/publish'
 import {
   dealIcebreakerCardForTeam,
@@ -85,54 +84,50 @@ const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = 
   dataLoader.get('newMeetings').clear(meetingId)
   const {meeting, checkInPhase} = await loadCheckIn()
   const {facilitatorStageId, phases} = meeting
-  const replacedQuestion = checkInPhase.checkInQuestion
+  const currentRound = getIcebreakerRound(checkInPhase)
 
   // RESOLUTION
-  const {icebreakerCardId, skippedIcebreakerCardIds = [], stages} = checkInPhase
+  const {skippedIcebreakerCardIds = [], stages} = checkInPhase
   const [firstStage] = stages
   if (restartRound) {
     checkInPhase.replacedRound = {
-      checkInQuestion: replacedQuestion,
-      icebreakerCardId,
-      skippedIcebreakerCardIds,
+      round: currentRound,
       completedStageIds: stages.filter(({isComplete}) => isComplete).map(({id}) => id),
-      icebreakerRoundId: getIcebreakerRoundId(checkInPhase),
-      facilitatorStageId,
-      isAIWrittenQuestion: checkInPhase.isAIWrittenQuestion,
-      icebreakerKind: checkInPhase.icebreakerKind
+      facilitatorStageId
     }
     stages.forEach((stage) => {
       stage.isComplete = false
     })
     startStage_(firstStage)
   }
-  checkInPhase.checkInQuestion = dealtCard
+  const nextQuestion = dealtCard
     ? toStoredIcebreakerQuestion(dealtCard.text)
     : generatedQuestion
       ? toStoredIcebreakerQuestion(generatedQuestion)
       : checkInQuestion
-  // undefined means the meeting began before the deck existed, so a typed question leaves it that way
-  if (icebreakerCardId !== undefined || dealtCard) {
-    // the editor sends its words back on blur, so the current card's own words keep the card
-    const isCurrentCardsText =
-      !!icebreakerCardId &&
-      getIcebreakerCardIdForQuestion(checkInPhase.checkInQuestion) === icebreakerCardId
-    const nextCardId = dealtCard?.id ?? (isCurrentCardsText ? icebreakerCardId : null)
-    checkInPhase.icebreakerCardId = nextCardId
+  const isSameQuestion = isSameIcebreakerQuestion(nextQuestion, currentRound.question)
+  // a meeting from before the deck keeps no card, nor cards to skip, until its first card is dealt
+  if (currentRound.cardId !== undefined || dealtCard) {
     checkInPhase.skippedIcebreakerCardIds =
-      icebreakerCardId && icebreakerCardId !== nextCardId
-        ? [...skippedIcebreakerCardIds, icebreakerCardId]
+      currentRound.cardId && !isSameQuestion
+        ? [...skippedIcebreakerCardIds, currentRound.cardId]
         : skippedIcebreakerCardIds
   }
-  // a new question collects a new round of answers, which hides the old round's with its question
-  if (!isSameIcebreakerQuestion(checkInPhase.checkInQuestion, replacedQuestion)) {
-    checkInPhase.icebreakerRoundId = generateUID()
-    // an edit of an AI-written question still asks what AI wrote, so it still counts on Starter
-    checkInPhase.isAIWrittenQuestion =
-      !!generatedQuestion || (!!checkInQuestion && !!checkInPhase.isAIWrittenQuestion)
-    // a card says what kind of question it is, so only a question AI wrote keeps a kind of its own
-    checkInPhase.icebreakerKind = generatedQuestion ? aiKind : undefined
-  }
+  setIcebreakerRound(
+    checkInPhase,
+    isSameQuestion
+      ? // the editor sends its words back on blur, and a tweak like a question mark keeps the round and its answers
+        {...currentRound, question: nextQuestion}
+      : // a new question collects a new round of answers, which hides the old round's with its question
+        {
+          id: generateUID(),
+          question: nextQuestion,
+          cardId: dealtCard?.id ?? (currentRound.cardId === undefined ? undefined : null),
+          kind: dealtCard?.kind ?? (generatedQuestion ? aiKind : 'question'),
+          // an edit of an AI-written question still asks what AI wrote, so it still counts on Starter
+          isAIWritten: !!generatedQuestion || (!!checkInQuestion && currentRound.isAIWritten)
+        }
+  )
   await pg
     .updateTable('NewMeeting')
     .set({

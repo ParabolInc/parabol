@@ -156,15 +156,24 @@ export interface CheckInPhase extends GenericMeetingPhase {
   replacedRound?: ReplacedIcebreakerRound | null
 }
 
+/** A question the Icebreaker asks and the round of answers it collects, read and written through getIcebreakerRound and setIcebreakerRound */
+export interface IcebreakerRound {
+  /** The answers to this question are saved under it */
+  id: string
+  /** Stored like checkInQuestion */
+  question: string
+  /** The deck card it came from: null when typed or written by AI, undefined in a meeting from before the deck */
+  cardId?: string | null
+  kind: IcebreakerCardKind
+  /** AI wrote it, or the facilitator edited what AI wrote, so it counts toward a Starter team's AI meetings */
+  isAIWritten: boolean
+}
+
 export interface ReplacedIcebreakerRound {
-  checkInQuestion: string
-  icebreakerCardId?: string | null
-  skippedIcebreakerCardIds?: string[]
+  round: IcebreakerRound
+  /** The turns finished in that round, which finish again if it comes back */
   completedStageIds: string[]
-  icebreakerRoundId?: string
-  facilitatorStageId?: string
-  isAIWrittenQuestion?: boolean
-  icebreakerKind?: IcebreakerCardKind
+  facilitatorStageId: string
 }
 
 export interface DiscussPhase extends GenericMeetingPhase {

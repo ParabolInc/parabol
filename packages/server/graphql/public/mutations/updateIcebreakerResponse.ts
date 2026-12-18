@@ -4,7 +4,7 @@ import TeamMemberId from '../../../../client/shared/gqlIds/TeamMemberId'
 import getKysely from '../../../postgres/getKysely'
 import {getUserId} from '../../../utils/authorization'
 import getPhase from '../../../utils/getPhase'
-import {getIcebreakerRoundId} from '../../../utils/icebreakerRound'
+import {getIcebreakerRound} from '../../../utils/icebreakerRound'
 import publish from '../../../utils/publish'
 import type {MutationResolvers} from '../resolverTypes'
 
@@ -78,7 +78,7 @@ const updateIcebreakerResponse: MutationResolvers['updateIcebreakerResponse'] = 
   // RESOLUTION
   await getKysely()
     .insertInto('IcebreakerResponse')
-    .values({meetingId, userId: viewerId, roundId: getIcebreakerRoundId(checkInPhase), ...answer})
+    .values({meetingId, userId: viewerId, roundId: getIcebreakerRound(checkInPhase).id, ...answer})
     .onConflict((oc) => oc.columns(['meetingId', 'roundId', 'userId']).doUpdateSet(answer))
     .execute()
   dataLoader.clearAll('icebreakerResponses')
