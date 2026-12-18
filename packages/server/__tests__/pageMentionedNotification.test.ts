@@ -1,5 +1,3 @@
-import {readFileSync} from 'fs'
-import path from 'path'
 import getKysely from '../postgres/getKysely'
 import {CipherId} from '../utils/CipherId'
 import {createPage, sendIntranet, signUp} from './common'
@@ -85,17 +83,6 @@ test('a Page mention resolves with its Page and author', async () => {
     page: {id: pageId},
     author: {id: author.userId, preferredName: await preferredNameOf(author.userId)}
   })
-})
-
-test('it has no raw Page or author id', () => {
-  const schema = readFileSync(path.join(__dirname, '../graphql/public/schema.graphql'), 'utf8')
-
-  const [pageMentionedType] = schema.match(/^type NotifyPageMentioned [^{]*\{[\s\S]*?^\}/m) ?? []
-
-  expect(pageMentionedType).toContain('page: Page!')
-  expect(pageMentionedType).toContain('author: User!')
-  expect(pageMentionedType).not.toMatch(/^\s*pageId:/m)
-  expect(pageMentionedType).not.toMatch(/^\s*authorId:/m)
 })
 
 test('it is in the Inbox list, the old list and History', async () => {

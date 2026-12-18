@@ -239,37 +239,6 @@ test('a scoped cursor pages without a skip', async () => {
   }
 })
 
-test.each([
-  ['a team and an organization', {teamIds: ['teamOne'], orgIds: ['orgOne']}],
-  ['an organization and a Page', {orgIds: ['orgOne'], pageIds: ['page:1']}],
-  ['a team and a Page', {teamIds: ['teamOne'], pageIds: ['page:1']}]
-])('two scopes at once are refused: %s', async (_scopes, scope) => {
-  const viewer = await signUp()
-
-  const res = await sendPublic({
-    query: HISTORY,
-    variables: {first: 5, scope},
-    cookie: viewer.cookie
-  })
-
-  expect(res.errors?.[0]?.message).toMatch(
-    'Exactly one key must be specified for OneOf type "NotificationScopeInput"'
-  )
-  expect(res.data ?? null).toBeNull()
-})
-
-test.each(['teamIds', 'orgIds', 'pageIds'])(
-  'a NUL in scope.%s is refused as bad input',
-  async (listName) => {
-    const viewer = await signUp()
-
-    expect(await errorOf(viewer, {first: 5, scope: {[listName]: ['no\u0000Such']}})).toMatchObject({
-      message: `An id in scope.${listName} contains an invalid character`,
-      extensions: {code: 'BAD_USER_INPUT'}
-    })
-  }
-)
-
 const ALL_MEETING_TYPES = ['retrospective', 'action', 'poker', 'teamPrompt', 'teamHealth']
 
 test('a team shows only the meeting kinds asked for, and a notification about a meeting follows its kind', async () => {

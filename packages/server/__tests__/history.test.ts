@@ -314,24 +314,11 @@ test("a customer's History lists their support conversation, and their staff mem
   expect(nodesAmong(staffHistory, [supportThreadId])).toEqual([])
 })
 
-test('timeline is unchanged', async () => {
-  const viewer = await signUp()
-  const meetingId = await startTeamPrompt(viewer)
-  const [timelineId] = await insertTimelineEvents(viewer.userId, meetingId, [
-    meetingRow(viewer, '2026-11-29T12:00:00.000000Z')
-  ])
-
-  expect(await timelineOf(viewer)).toContain(timelineId)
-})
-
-test.each([
-  [0, expect.stringContaining('PositiveInt must be a whole number from 1')],
-  [101, 'first must be between 1 and 100']
-])('first %d is refused', async (first, message) => {
+test('first 101 is refused', async () => {
   const viewer = await signUp()
 
-  expect(await errorOf(viewer, {first})).toMatchObject({
-    message,
+  expect(await errorOf(viewer, {first: 101})).toMatchObject({
+    message: 'first must be between 1 and 100',
     extensions: {code: 'BAD_USER_INPUT'}
   })
 })

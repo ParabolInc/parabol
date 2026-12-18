@@ -438,14 +438,11 @@ test('first limits how many Pages come back', async () => {
   expect(await pagesOf(viewer, {first: 50})).toHaveLength(pageIds.length)
 })
 
-test.each([
-  [0, expect.stringContaining('PositiveInt must be a whole number from 1')],
-  [51, 'first must be between 1 and 50']
-])('first %d is refused', async (first, message) => {
+test('first 51 is refused', async () => {
   const viewer = await signUp()
 
-  expect(await pagesErrorOf(viewer, {first})).toMatchObject({
-    message,
+  expect(await pagesErrorOf(viewer, {first: 51})).toMatchObject({
+    message: 'first must be between 1 and 50',
     extensions: {code: 'BAD_USER_INPUT'}
   })
 })

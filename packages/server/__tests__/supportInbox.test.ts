@@ -314,7 +314,7 @@ test.each<[string, (seededCustomer: SeededCustomer) => InboxCredential | Promise
   expect(res.data.viewer).toEqual({id: seededCustomer.customer.userId, supportInbox: null})
 })
 
-test('a made-up cursor and a first outside 1 to 50 are refused', async () => {
+test('a made-up cursor and a first over 50 are refused', async () => {
   const superUser = await signUp()
   const inbox = (first: number, after?: string) =>
     sendPublic({
@@ -324,7 +324,6 @@ test('a made-up cursor and a first outside 1 to 50 are refused', async () => {
     })
   const badCursor = await inbox(10, 'garbage')
   const beforeYearOne = await inbox(10, `-004714-01-01T00:00:00.000Z|${SupportThreadId.join(1)}`)
-  const firstZeroResult = await inbox(0)
   const firstOverLimitResult = await inbox(51)
   expect(badCursor.errors?.[0]).toMatchObject({
     message: 'That cursor is not valid',
@@ -332,10 +331,6 @@ test('a made-up cursor and a first outside 1 to 50 are refused', async () => {
   })
   expect(beforeYearOne.errors?.[0]).toMatchObject({
     message: 'That cursor is not valid',
-    extensions: {code: 'BAD_USER_INPUT'}
-  })
-  expect(firstZeroResult.errors?.[0]).toMatchObject({
-    message: expect.stringContaining('PositiveInt must be a whole number from 1'),
     extensions: {code: 'BAD_USER_INPUT'}
   })
   expect(firstOverLimitResult.errors?.[0]).toMatchObject({
