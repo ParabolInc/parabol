@@ -2,12 +2,13 @@ import {readdirSync, readFileSync} from 'node:fs'
 import path from 'node:path'
 import {addResolversToSchema} from '@graphql-tools/schema'
 import {buildSchema, type GraphQLSchema} from 'graphql'
-import composeResolvers from '../../graphql/composeResolvers'
-import permissions from '../../graphql/public/permissions'
+import composeResolvers from '../composeResolvers'
+import permissions from '../public/permissions'
 
-const typeDefsDir = path.join(__dirname, '../../graphql/public/typeDefs')
+const typeDefsDir = path.join(__dirname, '../public/typeDefs')
 
-const buildSupportTestSchema = (resolvers: Record<string, object>): GraphQLSchema => {
+/** The public schema from its typeDefs, which unlike the generated schema.graphql exist before a build, with these resolvers behind the real permissions */
+const buildTestSchema = (resolvers: Record<string, object>): GraphQLSchema => {
   const typeDefsSdl = readdirSync(typeDefsDir)
     .filter((fileName) => fileName.endsWith('.graphql') && !fileName.startsWith('_x'))
     .map((fileName) => readFileSync(path.join(typeDefsDir, fileName), 'utf8'))
@@ -21,4 +22,4 @@ const buildSupportTestSchema = (resolvers: Record<string, object>): GraphQLSchem
   })
 }
 
-export default buildSupportTestSchema
+export default buildTestSchema

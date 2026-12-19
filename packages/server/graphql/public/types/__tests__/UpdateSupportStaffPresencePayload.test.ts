@@ -2,7 +2,6 @@ import {execute, parse} from 'graphql'
 import AuthToken from '../../../../database/types/AuthToken'
 import {getNewDataLoader} from '../../../../dataloader/getNewDataLoader'
 import getKysely from '../../../../postgres/getKysely'
-import buildSupportTestSchema from '../../../../support/__tests__/buildSupportTestSchema'
 import {
   cleanUpSupportSeeds,
   insertSupportOrg,
@@ -10,6 +9,7 @@ import {
   seedSupportThread
 } from '../../../../support/__tests__/supportSeed'
 import {getUserSocketCount} from '../../../../utils/getUserSocketCount'
+import buildTestSchema from '../../../__tests__/buildTestSchema'
 import SupportThread from '../SupportThread'
 import UpdateSupportStaffPresencePayload, {
   type UpdateSupportStaffPresencePayloadSource
@@ -19,7 +19,7 @@ jest.mock('../../../../utils/getUserSocketCount', () => ({getUserSocketCount: je
 
 const pg = getKysely()
 const originalSupportChatEnabled = process.env.SUPPORT_CHAT_ENABLED
-const schema = buildSupportTestSchema({UpdateSupportStaffPresencePayload, SupportThread})
+const schema = buildTestSchema({UpdateSupportStaffPresencePayload, SupportThread})
 const PRESENCE_EVENT = parse(`subscription {
   notificationSubscription {
     fieldName

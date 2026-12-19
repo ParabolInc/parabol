@@ -1,35 +1,22 @@
-import {readFileSync} from 'node:fs'
-import path from 'node:path'
-import {addResolversToSchema} from '@graphql-tools/schema'
-import {buildSchema, execute, parse} from 'graphql'
+import {execute, parse} from 'graphql'
 import toTeamMemberId from '../../../../../client/utils/relay/toTeamMemberId'
 import AuthToken from '../../../../database/types/AuthToken'
 import {getNewDataLoader} from '../../../../dataloader/getNewDataLoader'
 import generateUID from '../../../../generateUID'
 import getKysely from '../../../../postgres/getKysely'
 import upsertIntegrationProvider from '../../../../postgres/queries/upsertIntegrationProvider'
-import composeResolvers from '../../../composeResolvers'
-import permissions from '../../permissions'
+import buildTestSchema from '../../../__tests__/buildTestSchema'
 import LinkMattermostChannelPayload from '../../types/LinkMattermostChannelPayload'
 import UnlinkMattermostChannelPayload from '../../types/UnlinkMattermostChannelPayload'
 import linkMattermostChannel from '../linkMattermostChannel'
 import setNotificationWay from '../setNotificationWay'
 import unlinkMattermostChannel from '../unlinkMattermostChannel'
 
-// rootSchema loads its resolvers with webpack's require.context, so compose the parts this test needs onto the built SDL
-const typeDefs = buildSchema(readFileSync(path.join(__dirname, '../../schema.graphql'), 'utf8'))
-const schema = addResolversToSchema({
-  schema: typeDefs,
-  resolvers: composeResolvers(
-    {
-      Mutation: {linkMattermostChannel, unlinkMattermostChannel, setNotificationWay},
-      LinkMattermostChannelPayload,
-      UnlinkMattermostChannelPayload
-    },
-    permissions,
-    typeDefs
-  ),
-  inheritResolversFromInterfaces: true
+// rootSchema loads its resolvers with webpack's require.context, so compose the parts this test needs onto the typeDefs
+const schema = buildTestSchema({
+  Mutation: {linkMattermostChannel, unlinkMattermostChannel, setNotificationWay},
+  LinkMattermostChannelPayload,
+  UnlinkMattermostChannelPayload
 })
 
 const pg = getKysely()
