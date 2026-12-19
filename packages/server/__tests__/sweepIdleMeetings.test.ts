@@ -19,6 +19,11 @@ jest.mock('../hocusPocus', () => ({
 
 jest.mock('../utils/embeddingResponder', () => ({embeddingResponder: {}}))
 
+// A retro can request an AI briefing that writes to Postgres after the sweep finishes.
+jest.mock('../graphql/mutations/helpers/updateTeamGroupingBriefing', () =>
+  jest.fn().mockResolvedValue(undefined)
+)
+
 jest.mock('../graphql/mutations/helpers/notifications/IntegrationNotifier', () => ({
   IntegrationNotifier: {endMeeting: jest.fn().mockResolvedValue(undefined)}
 }))

@@ -8,6 +8,10 @@ jest.mock('../graphql/public/rootSchema', () => ({
 
 jest.mock('../utils/publish', () => jest.fn())
 
+jest.mock('../graphql/mutations/helpers/syncRetrosWithTeamHealthCheck', () =>
+  jest.fn(jest.requireActual('../graphql/mutations/helpers/syncRetrosWithTeamHealthCheck').default)
+)
+
 jest.mock('../email/sendSummaryEmail', () => ({
   sendSummaryEmail: jest.fn().mockResolvedValue(undefined)
 }))
@@ -35,6 +39,7 @@ import safeEndRetrospective from '../graphql/mutations/helpers/safeEndRetrospect
 import safeEndSprintPoker from '../graphql/mutations/helpers/safeEndSprintPoker'
 import safeEndTeamHealth from '../graphql/mutations/helpers/safeEndTeamHealth'
 import safeEndTeamPrompt from '../graphql/mutations/helpers/safeEndTeamPrompt'
+import syncRetrosWithTeamHealthCheck from '../graphql/mutations/helpers/syncRetrosWithTeamHealthCheck'
 import getKysely from '../postgres/getKysely'
 import {selectNewMeetings} from '../postgres/select'
 import getRedis from '../utils/getRedis'
@@ -162,6 +167,11 @@ const endMeetingHeadlessly = async (meetingId: string) => {
     dataLoader.dispose()
   }
 }
+
+// Team Health updates open retros in the background. Let those queries finish before Jest closes the pool.
+afterEach(async () => {
+  await Promise.all(jest.mocked(syncRetrosWithTeamHealthCheck).mock.results.map(({value}) => value))
+})
 
 afterAll(async () => {
   await getRedis().quit()
