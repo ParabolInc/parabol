@@ -2,9 +2,9 @@ import {GraphQLError} from 'graphql'
 import {sql} from 'kysely'
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import getKysely from '../../../postgres/getKysely'
+import {CipherId} from '../../../utils/CipherId'
 import publish from '../../../utils/publish'
 import type {MutationResolvers} from '../resolverTypes'
-import {loadPollFromClientId} from '../rules/loadPollFromClientId'
 
 const deletePoll: MutationResolvers['deletePoll'] = async (
   _source,
@@ -13,12 +13,9 @@ const deletePoll: MutationResolvers['deletePoll'] = async (
 ) => {
   const operationId = dataLoader.share()
   const subOptions = {mutatorId, operationId}
-  const poll = await loadPollFromClientId(pollClientId, dataLoader)
-  if (poll instanceof GraphQLError) throw poll
-  const {id: pollId, meetingId} = poll
-  if (!meetingId) {
-    throw new GraphQLError('Poll is not in a meeting', {extensions: {code: 'NOT_FOUND'}})
-  }
+  const [pollId] = CipherId.fromClient(pollClientId)
+  const poll = await dataLoader.get('polls').loadNonNull(pollId)
+  const meetingId = poll.meetingId!
 
   const deletedPoll = await getKysely()
     .updateTable('Poll')
