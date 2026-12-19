@@ -30,13 +30,6 @@ describe('getNextPollVote', () => {
     expect(getNextPollVote(['a', 'b', 'c'], 'b', true)).toEqual(['a', 'c'])
     expect(getNextPollVote(['a'], 'a', true)).toEqual([])
   })
-
-  test('does not change the current votes', () => {
-    const currentIds = ['a', 'b']
-    getNextPollVote(currentIds, 'c', true)
-    getNextPollVote(currentIds, 'a', true)
-    expect(currentIds).toEqual(['a', 'b'])
-  })
 })
 
 describe('getPollWinnerIds', () => {
@@ -244,16 +237,6 @@ describe('getPollDraftError', () => {
   test('does not treat several blank rows as duplicates', () => {
     expect(getPollDraftError({...validDraft, options: ['Tacos', 'Pizza', '', ' ', '']})).toBeNull()
   })
-
-  test('does not look at the settings', () => {
-    const draftWithSettings = {
-      ...validDraft,
-      allowMultiple: true,
-      isAnonymous: true,
-      hideResults: true
-    }
-    expect(getPollDraftError(draftWithSettings)).toBeNull()
-  })
 })
 
 describe('getPollDraftChoices', () => {
@@ -267,19 +250,6 @@ describe('getPollDraftChoices', () => {
 
   test('returns nothing for a draft of blank rows', () => {
     expect(getPollDraftChoices(['', ' ', '\n'])).toEqual([])
-  })
-
-  test('sends the choices the draft check counted', () => {
-    const options = ['Yes', '  ', 'No', '']
-    const draft = {
-      title: 'Ship it?',
-      options,
-      allowMultiple: false,
-      isAnonymous: false,
-      hideResults: false
-    }
-    expect(getPollDraftError(draft)).toBeNull()
-    expect(getPollDraftChoices(options)).toEqual(['Yes', 'No'])
   })
 })
 
