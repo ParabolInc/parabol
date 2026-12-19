@@ -23,9 +23,28 @@ const setUpPaneInRouter = (frozenNow: number) => {
   let root: Root
   beforeAll(() => {
     Object.assign(globalThis, {self: happyWindow})
-    jest.spyOn(Date, 'now').mockReturnValue(frozenNow)
+    jest.useFakeTimers({
+      now: frozenNow,
+      doNotFake: [
+        'hrtime',
+        'nextTick',
+        'performance',
+        'queueMicrotask',
+        'requestAnimationFrame',
+        'cancelAnimationFrame',
+        'requestIdleCallback',
+        'cancelIdleCallback',
+        'setImmediate',
+        'clearImmediate',
+        'setInterval',
+        'clearInterval',
+        'setTimeout',
+        'clearTimeout'
+      ]
+    })
   })
   afterAll(async () => {
+    jest.useRealTimers()
     jest.restoreAllMocks()
     await happyWindow.happyDOM.close()
   })
