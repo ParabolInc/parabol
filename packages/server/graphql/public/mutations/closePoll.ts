@@ -3,9 +3,9 @@ import {sql} from 'kysely'
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import getKysely from '../../../postgres/getKysely'
 import {getUserId} from '../../../utils/authorization'
+import {CipherId} from '../../../utils/CipherId'
 import publish from '../../../utils/publish'
 import type {MutationResolvers} from '../resolverTypes'
-import {loadPollFromClientId} from '../rules/loadPollFromClientId'
 
 const closePoll: MutationResolvers['closePoll'] = async (
   _source,
@@ -15,37 +15,23 @@ const closePoll: MutationResolvers['closePoll'] = async (
   const viewerId = getUserId(authToken)
   const operationId = dataLoader.share()
   const subOptions = {mutatorId, operationId}
-  const poll = await loadPollFromClientId(pollClientId, dataLoader)
-  if (poll instanceof GraphQLError) throw poll
-  const {id: pollId, meetingId} = poll
-  if (!meetingId) {
-    throw new GraphQLError('Poll is not in a meeting', {extensions: {code: 'NOT_FOUND'}})
-  }
+  const [pollId] = CipherId.fromClient(pollClientId)
+  const poll = await dataLoader.get('polls').loadNonNull(pollId)
+  const meetingId = poll.meetingId!
 
-  await getKysely()
-    .transaction()
-    .execute(async (trx) => {
-      const lockedPoll = await trx
-        .selectFrom('Poll')
-        .select(['endedAt', 'deletedAt'])
-        .where('id', '=', pollId)
-        .forUpdate()
-        .executeTakeFirst()
-      if (!lockedPoll) {
-        throw new GraphQLError('Poll not found', {extensions: {code: 'NOT_FOUND'}})
-      }
-      if (lockedPoll.deletedAt) {
-        throw new GraphQLError('Poll was deleted', {extensions: {code: 'CONFLICT'}})
-      }
-      if (lockedPoll.endedAt) {
-        throw new GraphQLError('Poll is already closed', {extensions: {code: 'CONFLICT'}})
-      }
-      await trx
-        .updateTable('Poll')
-        .set({endedAt: sql`CURRENT_TIMESTAMP`, closedById: viewerId})
-        .where('id', '=', pollId)
-        .execute()
+  const closedPoll = await getKysely()
+    .updateTable('Poll')
+    .set({endedAt: sql`CURRENT_TIMESTAMP`, closedById: viewerId})
+    .where('id', '=', pollId)
+    .where('endedAt', 'is', null)
+    .where('deletedAt', 'is', null)
+    .returning('id')
+    .executeTakeFirst()
+  if (!closedPoll) {
+    throw new GraphQLError('Poll is already closed or was deleted', {
+      extensions: {code: 'CONFLICT'}
     })
+  }
   dataLoader.get('polls').clear(pollId)
 
   const data = {pollId}

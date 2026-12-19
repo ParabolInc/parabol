@@ -44,6 +44,12 @@ export const handleRemoveReply = (
   if (isParentComment && !isParentActive) {
     handleDeleteComment(threadParent as any, store)
   }
+  const isDeletedPoll =
+    threadParent.getValue('__typename') === 'Poll' && !!threadParent.getValue('deletedAt')
+  if (isDeletedPoll && !threadParent.getLinkedRecords('replies')?.length) {
+    const discussionId = threadParent.getValue('discussionId') as string
+    safeRemoveNodeFromConn(threadParentId, getDiscussionThreadConn(store, discussionId))
+  }
 }
 
 const handleDeleteComment = (
