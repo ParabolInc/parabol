@@ -64,7 +64,7 @@ const PollCardMenu = (props: Props) => {
         <button
           type='button'
           aria-label='Poll options'
-          className='absolute top-2 right-1.5 flex size-7 cursor-pointer items-center justify-center rounded-md text-fg-secondary hover:bg-surface-hover data-[state=open]:bg-surface-hover'
+          className='absolute top-1.5 right-1 flex size-8 cursor-pointer items-center justify-center rounded-md text-fg-secondary hover:bg-surface-hover data-[state=open]:bg-surface-hover md:top-2 md:right-1.5 md:size-7'
         >
           <MoreVert className='size-[18px]' />
         </button>

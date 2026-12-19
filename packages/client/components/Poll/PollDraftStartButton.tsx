@@ -20,7 +20,7 @@ const PollDraftStartButton = (props: Props) => {
           size='sm'
           aria-disabled={isDisabled}
           onClick={isDisabled ? undefined : onStart}
-          className='aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-sky-500'
+          className='h-8 aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-sky-500 md:h-7'
         >
           Start poll
         </Button>

@@ -74,7 +74,7 @@ const PollMakeTaskButton = ({pollRef, discussionRef, getMaxSortOrder}: Props) =>
     <Button
       variant='outline'
       size='sm'
-      className='ml-auto'
+      className='ml-auto h-8 md:h-7'
       disabled={isCreating}
       onClick={() => makeTask(onlyChoice.title)}
     >

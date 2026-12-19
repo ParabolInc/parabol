@@ -69,7 +69,7 @@ const PollDraftChoices = (props: Props) => {
             aria-label={`Remove choice ${index + 1}`}
             onClick={() => onChange(options.filter((_, i) => i !== index))}
             className={cn(
-              'flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-fg-secondary hover:bg-surface-hover',
+              'flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-fg-secondary hover:bg-surface-hover md:size-7',
               !canRemove && 'invisible'
             )}
           >
@@ -81,7 +81,7 @@ const PollDraftChoices = (props: Props) => {
         <button
           type='button'
           onClick={addChoice}
-          className='inline-flex h-7 cursor-pointer items-center gap-1 self-start rounded-md pr-1.5 pl-5 font-semibold text-[13px] text-accent-strong hover:bg-surface-hover'
+          className='inline-flex h-8 cursor-pointer items-center gap-1 self-start rounded-md pr-1.5 pl-5 font-semibold text-[13px] text-accent-strong hover:bg-surface-hover md:h-7'
         >
           <Add className='h-[18px] w-[18px]' />
           Add a choice

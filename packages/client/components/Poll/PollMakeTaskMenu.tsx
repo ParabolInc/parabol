@@ -12,7 +12,7 @@ interface Props {
 const PollMakeTaskMenu = ({choices, isCreating, onPick}: Props) => (
   <Menu
     trigger={
-      <Button variant='outline' size='sm' className='ml-auto' disabled={isCreating}>
+      <Button variant='outline' size='sm' className='ml-auto h-8 md:h-7' disabled={isCreating}>
         Make a task
       </Button>
     }
