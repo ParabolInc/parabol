@@ -6,8 +6,8 @@ import type {PollCard_poll$key} from '~/__generated__/PollCard_poll.graphql'
 import useAtmosphere from '~/hooks/useAtmosphere'
 import {cn} from '~/ui/cn'
 import {PollOutlined} from '~/ui/icons'
+import getPollClosedNote from '~/utils/polls/getPollClosedNote'
 import getPollKindLabel from '~/utils/polls/getPollKindLabel'
-import getPollStatusNote from '~/utils/polls/getPollStatusNote'
 import PollChoiceList from './PollChoiceList'
 import PollStatusChip from './PollStatusChip'
 import PollTurnout from './PollTurnout'
@@ -28,14 +28,11 @@ const PollCard = (props: Props) => {
         title
         allowMultiple
         isAnonymous
-        hideResults
         closedAt
         closedBy {
           id
           preferredName
         }
-        pollAuthorId: createdBy
-        viewerOptionIds
         options {
           title
         }
@@ -52,22 +49,13 @@ const PollCard = (props: Props) => {
     meetingRef
   )
   const {viewerId} = useAtmosphere()
-  const {title, allowMultiple, isAnonymous, hideResults, closedBy, options} = poll
+  const {title, allowMultiple, isAnonymous, closedBy, options} = poll
   const isClosed = !!poll.closedAt
   const kindLabel = getPollKindLabel(
     options.map((option) => option.title),
     allowMultiple
   )
   const status = isClosed ? 'closed' : isAnonymous ? 'anonymous' : 'live'
-  const statusNote = getPollStatusNote({
-    isClosed,
-    closedByName: closedBy?.preferredName ?? null,
-    isClosedByViewer: closedBy?.id === viewerId,
-    isViewerAuthor: poll.pollAuthorId === viewerId,
-    areResultsHeldUntilClose: isAnonymous || hideResults,
-    allowMultiple,
-    hasViewerVoted: poll.viewerOptionIds.length > 0
-  })
   return (
     <div
       role='group'
@@ -89,7 +77,7 @@ const PollCard = (props: Props) => {
       <div className='flex flex-wrap items-center gap-x-2 gap-y-1 border-hairline border-t pt-2.5 text-fg-secondary text-xs'>
         <PollTurnout pollRef={poll} meetingRef={meeting ?? null} />
         {footer}
-        <span className='basis-full'>{statusNote}</span>
+        {isClosed && <span className='basis-full'>{getPollClosedNote(closedBy, viewerId)}</span>}
       </div>
     </div>
   )

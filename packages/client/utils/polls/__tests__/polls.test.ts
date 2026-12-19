@@ -1,10 +1,10 @@
 import formatPollResults from '../formatPollResults'
 import getNextPollVote from '../getNextPollVote'
+import getPollClosedNote from '../getPollClosedNote'
 import getPollDraftChoices from '../getPollDraftChoices'
 import getPollDraftError, {type PollDraftValues} from '../getPollDraftError'
 import getPollDraftSummary from '../getPollDraftSummary'
 import getPollKindLabel from '../getPollKindLabel'
-import getPollStatusNote from '../getPollStatusNote'
 import getPollWinnerIds from '../getPollWinnerIds'
 import isScalePoll from '../isScalePoll'
 
@@ -147,46 +147,14 @@ describe('getPollKindLabel', () => {
   })
 })
 
-describe('getPollStatusNote', () => {
-  const openPoll = {
-    isClosed: false,
-    closedByName: null,
-    isClosedByViewer: false,
-    isViewerAuthor: false,
-    areResultsHeldUntilClose: false,
-    allowMultiple: false,
-    hasViewerVoted: false
-  }
-
-  test('asks for a vote before the viewer has voted', () => {
-    expect(getPollStatusNote(openPoll)).toBe('Vote to see results')
-  })
-
-  test('explains changing a vote once the viewer has voted', () => {
-    expect(getPollStatusNote({...openPoll, hasViewerVoted: true})).toBe(
-      'Pick another to change your vote'
-    )
-  })
-
-  test('tells a pick-any voter they can pick several', () => {
-    expect(getPollStatusNote({...openPoll, allowMultiple: true})).toBe('Pick as many as you like')
-  })
-
-  test('says when held results show', () => {
-    const heldPoll = {...openPoll, areResultsHeldUntilClose: true, hasViewerVoted: true}
-    expect(getPollStatusNote(heldPoll)).toBe('Results show when the poll closes')
-    expect(getPollStatusNote({...heldPoll, isViewerAuthor: true})).toBe(
-      'Results show when you close it'
-    )
-  })
-
+describe('getPollClosedNote', () => {
   test('says who closed the poll', () => {
-    const closedPoll = {...openPoll, isClosed: true}
-    expect(getPollStatusNote({...closedPoll, isClosedByViewer: true, closedByName: 'Dana'})).toBe(
-      'Closed by you'
-    )
-    expect(getPollStatusNote({...closedPoll, closedByName: 'Sam'})).toBe('Closed by Sam')
-    expect(getPollStatusNote(closedPoll)).toBe('Closed when the meeting ended')
+    expect(getPollClosedNote({id: 'dana', preferredName: 'Dana'}, 'dana')).toBe('Closed by you')
+    expect(getPollClosedNote({id: 'sam', preferredName: 'Sam'}, 'dana')).toBe('Closed by Sam')
+  })
+
+  test('says the meeting closed a poll nobody closed', () => {
+    expect(getPollClosedNote(null, 'dana')).toBe('Closed when the meeting ended')
   })
 })
 
