@@ -40,12 +40,12 @@ export const deletePollMeetingUpdater: SharedUpdater<useDeletePollMutation_meeti
 ) => {
   const poll = payload.getLinkedRecord('poll')
   if (!poll) return
-  const replies = poll.getLinkedRecords('replies')
-  if (replies && replies.length > 0) return
   const pollId = poll.getValue('id')
   const discussionId = poll.getValue('discussionId')
   if (!discussionId) return
-  safeRemoveNodeFromConn(pollId, getDiscussionThreadConn(store, discussionId))
+  if (!poll.getLinkedRecords('replies')?.length) {
+    safeRemoveNodeFromConn(pollId, getDiscussionThreadConn(store, discussionId))
+  }
   const discussion = store.get(discussionId)
   if (discussion?.getLinkedRecord('replyingTo')?.getDataID() === pollId) {
     discussion.setValue(null, 'replyingTo')

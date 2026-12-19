@@ -11,7 +11,7 @@ const lonePollId = 'pollLone'
 const repliedPollId = 'pollReplied'
 const replyId = 'comment1'
 
-const createEnvironment = () => {
+const createEnvironment = (replyingTo = lonePollId) => {
   const nodeIds = [lonePollId, repliedPollId]
   const edgeIds = nodeIds.map((nodeId) => `${connId}:edge:${nodeId}`)
   const pollRecord = (id: string, replyIds: string[]) => ({
@@ -32,7 +32,7 @@ const createEnvironment = () => {
           __id: discussionId,
           __typename: 'Discussion',
           id: discussionId,
-          replyingTo: {__ref: lonePollId},
+          replyingTo: {__ref: replyingTo},
           __DiscussionThread_thread_connection: {__ref: connId}
         },
         [connId]: {__id: connId, __typename: 'ThreadableConnection', edges: {__refs: edgeIds}},
@@ -68,9 +68,10 @@ describe('deletePollMeetingUpdater', () => {
     expect(environment.getStore().getSource().get(discussionId)?.replyingTo).toBeNull()
   })
 
-  it('keeps a poll with replies in the thread so it shows as deleted', () => {
-    const environment = createEnvironment()
+  it('keeps existing replies but closes the reply box when the poll is deleted', () => {
+    const environment = createEnvironment(repliedPollId)
     deletePoll(environment, repliedPollId)
+    expect(environment.getStore().getSource().get(discussionId)?.replyingTo).toBeNull()
     expect(getConnectionNodeIds(environment, connId)).toEqual([lonePollId, repliedPollId])
     expect(environment.getStore().getSource().get(repliedPollId)?.deletedAt).toBe(
       '2026-12-19T10:00:00.000Z'
