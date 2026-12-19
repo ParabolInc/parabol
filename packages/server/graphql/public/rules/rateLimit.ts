@@ -6,7 +6,7 @@ import type {RuleContext} from '../../graphql'
 interface RateLimitOptions {
   perMinute: number
   perHour: number
-  cache?: 'contextual' | 'strict'
+  cache?: 'contextual' | 'strict' | 'no_cache'
 }
 
 const rateLimit = ({perMinute, perHour, cache = 'contextual'}: RateLimitOptions) =>
