@@ -1,0 +1,9 @@
+"""
+The payload returned by the closePoll mutation
+"""
+type ClosePollPayload {
+  """
+  The closed poll, with its results
+  """
+  poll: Poll!
+}

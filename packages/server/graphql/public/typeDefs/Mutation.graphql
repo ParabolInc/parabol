@@ -1558,6 +1558,26 @@ type Mutation {
   ): VotePollPayload! @scope(name: COMMENTS_WRITE)
 
   """
+  Close a poll so nobody can vote and everyone sees the results. Only the poll author or the meeting facilitator can close it
+  """
+  closePoll(
+    """
+    The id of the poll
+    """
+    pollId: ID!
+  ): ClosePollPayload! @scope(name: COMMENTS_WRITE)
+
+  """
+  Delete a poll. Only the poll author or the meeting facilitator can delete it
+  """
+  deletePoll(
+    """
+    The id of the poll
+    """
+    pollId: ID!
+  ): DeletePollPayload! @scope(name: COMMENTS_WRITE)
+
+  """
   Adds a new Integration Provider configuration
   """
   addIntegrationProvider(

@@ -884,3 +884,318 @@ test('on an open anonymous poll, the payload another member receives has null co
     {voteCount: null, voteUserIds: [], voters: null}
   ])
 })
+
+const POLL_ACTION_FIELDS = `
+  poll {
+    id
+    title
+    closedAt
+    closedBy {
+      id
+    }
+    deletedAt
+    viewerOptionIds
+    voters {
+      id
+    }
+    options {
+      id
+      voteCount
+    }
+  }
+`
+
+const CLOSE_POLL = `
+  mutation ClosePoll($pollId: ID!) {
+    closePoll(pollId: $pollId) {
+      ${POLL_ACTION_FIELDS}
+    }
+  }
+`
+
+const DELETE_POLL = `
+  mutation DeletePoll($pollId: ID!) {
+    deletePoll(pollId: $pollId) {
+      ${POLL_ACTION_FIELDS}
+    }
+  }
+`
+
+const closePoll = (viewerAuth: ViewerAuth, pollId: string) =>
+  sendPublic({query: CLOSE_POLL, variables: {pollId}, ...viewerAuth})
+
+const deletePoll = (viewerAuth: ViewerAuth, pollId: string) =>
+  sendPublic({query: DELETE_POLL, variables: {pollId}, ...viewerAuth})
+
+const readStoredPoll = (pollId: number) =>
+  getKysely()
+    .selectFrom('Poll')
+    .select(['endedAt', 'closedById', 'deletedAt'])
+    .where('id', '=', pollId)
+    .executeTakeFirstOrThrow()
+
+const startMeetingWithMembers = async () => {
+  const discussion = await startCheckInDiscussion()
+  const [author, bystander] = await Promise.all([
+    addTeammate(discussion.teamId),
+    addTeammate(discussion.teamId)
+  ])
+  const joins = await Promise.all(
+    [author, bystander].map(({bearerToken}) =>
+      sendPublic({query: JOIN_MEETING, variables: {meetingId: discussion.meetingId}, bearerToken})
+    )
+  )
+  joins.forEach((joined) => expect(joined.errors).toBeUndefined())
+  const authorPoll = async (threadSortOrder: number, overrides: Record<string, unknown> = {}) => {
+    const created = await createPoll(
+      {discussionId: discussion.discussionId, bearerToken: author.bearerToken},
+      {threadSortOrder, ...overrides}
+    )
+    expect(created.errors).toBeUndefined()
+    const pollClientId: string = created.data.createPoll.poll.id
+    const pollId = CipherId.fromClient(pollClientId)[0]
+    return {pollClientId, pollId, optionIds: await readOptionIds(pollId)}
+  }
+  return {
+    discussion,
+    facilitatorId: discussion.userId,
+    facilitatorAuth: {cookie: discussion.cookie},
+    authorId: author.userId,
+    authorAuth: {bearerToken: author.bearerToken},
+    bystanderId: bystander.userId,
+    bystanderAuth: {bearerToken: bystander.bearerToken},
+    authorPoll
+  }
+}
+
+test('the author and the facilitator can close; another member is FORBIDDEN', async () => {
+  const {facilitatorId, facilitatorAuth, authorId, authorAuth, bystanderAuth, authorPoll} =
+    await startMeetingWithMembers()
+  const closedByAuthor = await authorPoll(1)
+  const closedByFacilitator = await authorPoll(2)
+  const keptOpen = await authorPoll(3)
+
+  const authorClose = await closePoll(authorAuth, closedByAuthor.pollClientId)
+  const facilitatorClose = await closePoll(facilitatorAuth, closedByFacilitator.pollClientId)
+  const bystanderClose = await closePoll(bystanderAuth, keptOpen.pollClientId)
+
+  expect(authorClose.errors).toBeUndefined()
+  expect(authorClose.data.closePoll.poll.closedAt).not.toBeNull()
+  expect(authorClose.data.closePoll.poll.closedBy).toEqual({id: authorId})
+  expect(facilitatorClose.errors).toBeUndefined()
+  expect(facilitatorClose.data.closePoll.poll.closedBy).toEqual({id: facilitatorId})
+  expect(getErrorCode(bystanderClose)).toBe('FORBIDDEN')
+  expect(await readStoredPoll(keptOpen.pollId)).toEqual({
+    endedAt: null,
+    closedById: null,
+    deletedAt: null
+  })
+})
+
+test('the author and the facilitator can delete; another member is FORBIDDEN', async () => {
+  const {facilitatorAuth, authorAuth, bystanderAuth, authorPoll} = await startMeetingWithMembers()
+  const deletedByAuthor = await authorPoll(1)
+  const deletedByFacilitator = await authorPoll(2)
+  const kept = await authorPoll(3)
+
+  const authorDelete = await deletePoll(authorAuth, deletedByAuthor.pollClientId)
+  const facilitatorDelete = await deletePoll(facilitatorAuth, deletedByFacilitator.pollClientId)
+  const bystanderDelete = await deletePoll(bystanderAuth, kept.pollClientId)
+
+  expect(authorDelete.errors).toBeUndefined()
+  expect(facilitatorDelete.errors).toBeUndefined()
+  expect(getErrorCode(bystanderDelete)).toBe('FORBIDDEN')
+  expect((await readStoredPoll(deletedByFacilitator.pollId)).deletedAt).not.toBeNull()
+  expect((await readStoredPoll(kept.pollId)).deletedAt).toBeNull()
+})
+
+test('an author who left the meeting is FORBIDDEN; a malformed poll id is NOT_FOUND', async () => {
+  const {discussion, authorId, authorAuth, authorPoll, facilitatorAuth} =
+    await startMeetingWithMembers()
+  const {pollClientId, pollId, optionIds} = await authorPoll(1)
+  await getKysely()
+    .deleteFrom('MeetingMember')
+    .where('meetingId', '=', discussion.meetingId)
+    .where('userId', '=', authorId)
+    .execute()
+
+  const codes = {
+    closeAfterLeaving: getErrorCode(await closePoll(authorAuth, pollClientId)),
+    deleteAfterLeaving: getErrorCode(await deletePoll(authorAuth, pollClientId)),
+    closeMalformed: getErrorCode(await closePoll(facilitatorAuth, 'poll:not-a-number')),
+    deleteWrongEntity: getErrorCode(await deletePoll(facilitatorAuth, optionIds[0]!))
+  }
+
+  expect(codes).toEqual({
+    closeAfterLeaving: 'FORBIDDEN',
+    deleteAfterLeaving: 'FORBIDDEN',
+    closeMalformed: 'NOT_FOUND',
+    deleteWrongEntity: 'NOT_FOUND'
+  })
+  expect(await readStoredPoll(pollId)).toEqual({endedAt: null, closedById: null, deletedAt: null})
+})
+
+test('closing twice is CONFLICT; closing or deleting a deleted poll is CONFLICT', async () => {
+  const closedPoll = await startLonePoll({threadSortOrder: 1})
+  const {discussion, viewerId, viewerAuth} = closedPoll
+  const deletedPoll = await createPollIn(discussion, {threadSortOrder: 2})
+
+  const firstClose = await closePoll(viewerAuth, closedPoll.pollClientId)
+  const storedAfterFirstClose = await readStoredPoll(closedPoll.pollId)
+  const secondClose = await closePoll(viewerAuth, closedPoll.pollClientId)
+  const firstDelete = await deletePoll(viewerAuth, deletedPoll.pollClientId)
+  const secondDelete = await deletePoll(viewerAuth, deletedPoll.pollClientId)
+  const closeAfterDelete = await closePoll(viewerAuth, deletedPoll.pollClientId)
+
+  expect(firstClose.errors).toBeUndefined()
+  expect(storedAfterFirstClose.closedById).toBe(viewerId)
+  expect({
+    secondClose: getErrorCode(secondClose),
+    firstDelete: getErrorCode(firstDelete),
+    secondDelete: getErrorCode(secondDelete),
+    closeAfterDelete: getErrorCode(closeAfterDelete)
+  }).toEqual({
+    secondClose: 'CONFLICT',
+    firstDelete: undefined,
+    secondDelete: 'CONFLICT',
+    closeAfterDelete: 'CONFLICT'
+  })
+  expect(await readStoredPoll(closedPoll.pollId)).toEqual(storedAfterFirstClose)
+  expect((await readStoredPoll(deletedPoll.pollId)).endedAt).toBeNull()
+})
+
+test('a poll left open when the meeting ended can still be closed', async () => {
+  const {discussion, viewerId, viewerAuth, pollClientId, pollId} = await startLonePoll()
+  await getKysely()
+    .updateTable('NewMeeting')
+    .set({endedAt: new Date()})
+    .where('id', '=', discussion.meetingId)
+    .execute()
+
+  const res = await closePoll(viewerAuth, pollClientId)
+
+  expect(res.errors).toBeUndefined()
+  expect(res.data.closePoll.poll.closedAt).not.toBeNull()
+  const storedPoll = await readStoredPoll(pollId)
+  expect(storedPoll.endedAt).not.toBeNull()
+  expect(storedPoll.closedById).toBe(viewerId)
+})
+
+test('after closing, every member sees counts', async () => {
+  const {
+    discussion,
+    facilitatorId,
+    facilitatorAuth,
+    authorId,
+    authorAuth,
+    bystanderAuth,
+    authorPoll
+  } = await startMeetingWithMembers()
+  const {pollClientId, pollId, optionIds} = await authorPoll(1, {hideResults: true})
+  const vote = await votePoll(authorAuth, pollClientId, [optionIds[0]!])
+  expect(vote.errors).toBeUndefined()
+  const countsBeforeClose = (await readPollAs(authorAuth, discussion.discussionId, pollId)).options
+  const close = await closePoll(facilitatorAuth, pollClientId)
+  expect(close.errors).toBeUndefined()
+
+  const pollsAfterClose = await Promise.all(
+    [facilitatorAuth, authorAuth, bystanderAuth].map((viewerAuth) =>
+      readPollAs(viewerAuth, discussion.discussionId, pollId)
+    )
+  )
+
+  expect(countsBeforeClose.map(({voteCount}) => voteCount)).toEqual([null, null])
+  pollsAfterClose.forEach((poll) => {
+    expect(poll.options.map(({voteCount}) => voteCount)).toEqual([1, 0])
+    expect(poll.options[0]!.voters?.map(({id}) => id)).toEqual([authorId])
+    expect(poll.closedBy).toEqual({id: facilitatorId})
+  })
+})
+
+test('delete hides a poll with no replies from the thread', async () => {
+  const {discussion, viewerId, viewerAuth, pollClientId, pollId, optionIds} = await startLonePoll()
+  const vote = await votePoll(viewerAuth, pollClientId, [optionIds[0]!])
+  expect(vote.errors).toBeUndefined()
+
+  const res = await deletePoll(viewerAuth, pollClientId)
+  const thread = await readThreadAs(viewerAuth, discussion.discussionId)
+
+  expect(res.errors).toBeUndefined()
+  const deletedPoll = res.data.deletePoll.poll
+  expect(deletedPoll.id).toBe(pollClientId)
+  expect(deletedPoll.deletedAt).not.toBeNull()
+  expect({
+    title: deletedPoll.title,
+    options: deletedPoll.options,
+    voters: deletedPoll.voters,
+    viewerOptionIds: deletedPoll.viewerOptionIds
+  }).toEqual({title: '[deleted]', options: [], voters: [], viewerOptionIds: []})
+  expect(thread).toEqual([])
+  expect(await readStoredVotes(pollId)).toEqual([[viewerId], []])
+})
+
+test('a deleted poll with a reply still shows in the thread as deleted', async () => {
+  const {discussion, viewerAuth, pollClientId} = await startLonePoll()
+  const replyId = await replyTo(discussion, pollClientId)
+
+  const res = await deletePoll(viewerAuth, pollClientId)
+  const thread = await readThreadAs(viewerAuth, discussion.discussionId)
+
+  expect(res.errors).toBeUndefined()
+  expect(
+    thread.map(({id, title, replies, deletedAt}) => ({
+      id,
+      title,
+      replies,
+      isDeleted: deletedAt !== null
+    }))
+  ).toEqual([
+    {
+      id: pollClientId,
+      title: '[deleted]',
+      replies: [{__typename: 'Comment', id: replyId}],
+      isDeleted: true
+    }
+  ])
+})
+
+test('another member receives the close and the delete on the meeting channel', async () => {
+  const {discussion, facilitatorAuth, bystanderAuth, authorPoll} = await startMeetingWithMembers()
+  const {pollClientId} = await authorPoll(1)
+  const bystanderStream = await subscribeToNotifications(
+    bystanderAuth.bearerToken,
+    `
+      subscription PollActions {
+        meetingSubscription(meetingId: "${discussion.meetingId}") {
+          fieldName
+          ClosePollPayload {
+            ${POLL_ACTION_FIELDS}
+          }
+          DeletePollPayload {
+            ${POLL_ACTION_FIELDS}
+          }
+        }
+      }
+    `
+  )
+
+  const close = await closePoll(facilitatorAuth, pollClientId)
+  const closeMessage = await bystanderStream.waitFor(
+    ({payload}) => !!payload?.data?.meetingSubscription?.ClosePollPayload
+  )
+  const remove = await deletePoll(facilitatorAuth, pollClientId)
+  const deleteMessage = await bystanderStream.waitFor(
+    ({payload}) => !!payload?.data?.meetingSubscription?.DeletePollPayload
+  )
+  bystanderStream.socket.close()
+
+  expect(close.errors).toBeUndefined()
+  expect(remove.errors).toBeUndefined()
+  const closedPoll = closeMessage.payload.data.meetingSubscription.ClosePollPayload.poll
+  expect(closedPoll.id).toBe(pollClientId)
+  expect(closedPoll.closedAt).not.toBeNull()
+  expect(closedPoll.options.map(({voteCount}: {voteCount: number}) => voteCount)).toEqual([0, 0])
+  const deletedPoll = deleteMessage.payload.data.meetingSubscription.DeletePollPayload.poll
+  expect(deletedPoll.id).toBe(pollClientId)
+  expect(deletedPoll.title).toBe('[deleted]')
+})
