@@ -6,6 +6,7 @@ type MeetingSubscriptionPayload {
   AddTranscriptionBotPayload: AddTranscriptionBotPayload
   AddCommentPayload: AddCommentPayload
   CreatePollPayload: CreatePollPayload
+  VotePollPayload: VotePollPayload
   AddReactjiToReactablePayload: AddReactjiToReactablePayload
   CreateReflectionPayload: CreateReflectionPayload
   DeleteCommentPayload: DeleteCommentPayload

@@ -1540,7 +1540,22 @@ type Mutation {
     The new poll including title and poll options
     """
     newPoll: CreatePollInput!
-  ): CreatePollPayload! @scope(name: MEETINGS_WRITE)
+  ): CreatePollPayload! @scope(name: COMMENTS_WRITE)
+
+  """
+  Set the viewer's vote on a poll. The choices given replace any earlier vote; an empty list takes the vote back
+  """
+  votePoll(
+    """
+    The id of the poll
+    """
+    pollId: ID!
+
+    """
+    Every choice the viewer picks. A pick-one poll takes at most one
+    """
+    optionIds: [ID!]!
+  ): VotePollPayload! @scope(name: COMMENTS_WRITE)
 
   """
   Adds a new Integration Provider configuration

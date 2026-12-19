@@ -80,6 +80,22 @@ const subscription = graphql`
       CreatePollPayload {
         ...CreatePollMutation_meeting @relay(mask: false)
       }
+      VotePollPayload {
+        poll {
+          id
+          viewerOptionIds
+          voters {
+            id
+          }
+          options {
+            id
+            voteCount
+            voters {
+              id
+            }
+          }
+        }
+      }
       CreateReflectionPayload {
         ...CreateReflectionMutation_meeting @relay(mask: false)
       }
