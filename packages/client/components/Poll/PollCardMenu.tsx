@@ -70,7 +70,7 @@ const PollCardMenu = (props: Props) => {
         </button>
       }
     >
-      <MenuContent align='end' aria-label='Poll options' className='z-menu min-w-[232px]'>
+      <MenuContent align='end' aria-label='Poll options' className='min-w-[232px]'>
         {actions.canEdit && (
           <MenuItem onSelect={editPoll}>
             <Edit className={MENU_ITEM_ICON} />

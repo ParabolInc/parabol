@@ -17,7 +17,7 @@ const PollMakeTaskMenu = ({choices, isCreating, onPick}: Props) => (
       </Button>
     }
   >
-    <MenuContent align='end' aria-label='Make a task' className='z-menu max-w-[280px]'>
+    <MenuContent align='end' aria-label='Make a task' className='max-w-[280px]'>
       {choices.map(({id, title}) => (
         <MenuItem key={id} className='wrap-anywhere' onSelect={() => onPick(title)}>
           {title}

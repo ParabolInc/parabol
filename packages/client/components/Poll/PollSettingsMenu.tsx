@@ -24,12 +24,7 @@ const PollSettingsMenu = (props: Props) => {
         </button>
       }
     >
-      <MenuContent
-        align='start'
-        side='top'
-        aria-label='Poll settings'
-        className='z-menu min-w-[240px]'
-      >
+      <MenuContent align='start' side='top' aria-label='Poll settings' className='min-w-[240px]'>
         <MenuItemCheckbox
           checked={allowMultiple}
           onCheckedChange={(isChecked) => onChange({...draft, allowMultiple: isChecked === true})}
