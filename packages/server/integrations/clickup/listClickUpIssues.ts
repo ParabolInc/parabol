@@ -1,4 +1,5 @@
 import {Logger} from '../../utils/Logger'
+import logError from '../../utils/logError'
 import type {InspirationIssue, IssuePage} from '../platform/InspirationIssue'
 import type {GqlIntegrationCtx} from '../platform/ServerIntegrationDefinition'
 import searchClickUpTasks from './searchClickUpTasks'
@@ -43,7 +44,7 @@ const listClickUpIssues = async (
     minResults: first
   })
   if (res instanceof Error) {
-    Logger.error(res.message)
+    logError(res, {userId: ctx.userId})
     return []
   }
   return res.tasks.slice(0, first).map(

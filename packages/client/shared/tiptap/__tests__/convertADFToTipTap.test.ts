@@ -216,16 +216,12 @@ describe('convertADFToTipTap', () => {
 
   test.each<[string, AdfNode, string, string[]]>([
     [
-      'bodiedExtension',
-      {
-        type: 'bodiedExtension',
-        attrs: {extensionKey: 'macro'},
-        content: [paragraph('inside')]
-      },
+      'container',
+      {type: 'madeUpContainer', content: [paragraph('inside')]},
       'inside',
-      ['bodiedExtension']
+      ['madeUpContainer']
     ],
-    ['extension', {type: 'extension', attrs: {extensionKey: 'macro'}}, '', ['extension']]
+    ['atom', {type: 'madeUpAtom', attrs: {key: 'value'}}, '', ['madeUpAtom']]
   ])(
     'keeps the text of an unsupported %s node and reports its type once',
     (_label, node, text, unsupportedTypes) => {
@@ -242,6 +238,48 @@ describe('convertADFToTipTap', () => {
       )
     }
   )
+
+  test.each<[string, AdfNode, string[]]>([
+    [
+      'a bodiedExtension',
+      {type: 'bodiedExtension', attrs: {extensionKey: 'macro'}, content: [paragraph('inside')]},
+      ['inside']
+    ],
+    [
+      'the frames of a multiBodiedExtension',
+      {
+        type: 'multiBodiedExtension',
+        attrs: {extensionKey: 'tabs'},
+        content: [
+          {type: 'extensionFrame', content: [paragraph('first tab')]},
+          {type: 'extensionFrame', content: [paragraph('second tab')]}
+        ]
+      },
+      ['first tab', 'second tab']
+    ],
+    [
+      'the text an extension gives in place of itself',
+      {type: 'extension', attrs: {extensionKey: 'macro', text: 'Roadmap macro'}},
+      ['Roadmap macro']
+    ],
+    [
+      'nothing of an extension with no text',
+      {type: 'extension', attrs: {extensionKey: 'macro'}},
+      []
+    ]
+  ])('keeps %s without reporting it as unsupported', (_label, node, texts) => {
+    const onUnsupportedNodeType = jest.fn()
+    const tipTapDoc = convertADFToTipTap(
+      doc([paragraph('before'), node, paragraph('after')]),
+      'Title',
+      onUnsupportedNodeType
+    )
+    expect(onUnsupportedNodeType).not.toHaveBeenCalled()
+    expect(() => getSchema(serverTipTapExtensions).nodeFromJSON(tipTapDoc).check()).not.toThrow()
+    expect(generateText(tipTapDoc, serverTipTapExtensions)).toBe(
+      ['Title', 'before', ...texts, 'after'].join('\n\n')
+    )
+  })
 
   test('reports nothing for node types it converts or drops on purpose', () => {
     const onUnsupportedNodeType = jest.fn()

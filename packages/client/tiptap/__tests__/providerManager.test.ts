@@ -50,6 +50,21 @@ jest.mock('../../Atmosphere', () => ({
   __esModule: true,
   default: {closeHandlers: new Set(), current: null}
 }))
+const mockPersistences: {destroy: jest.Mock; connectionListeners: Map<string, () => void>}[] = []
+jest.mock('y-indexeddb', () => ({
+  IndexeddbPersistence: class {
+    destroy = jest.fn(async () => {})
+    connectionListeners = new Map<string, () => void>()
+    _db = Promise.resolve({
+      addEventListener: (eventName: string, listener: () => void) => {
+        this.connectionListeners.set(eventName, listener)
+      }
+    })
+    constructor() {
+      mockPersistences.push(this)
+    }
+  }
+}))
 
 type FakeProvider = {
   emit: (eventName: string, payload?: unknown) => void
@@ -119,6 +134,19 @@ test('meetings keep their behavior on an access change', async () => {
   await flushPromises()
   expect(provider.sendToken).not.toHaveBeenCalled()
 })
+
+test.each(['versionchange', 'close'])(
+  'stops keeping a page in IndexedDB once its connection gets %s',
+  async (eventName) => {
+    const provider = providerManager.get('page:7') as unknown as FakeProvider
+    provider.emit('authenticated', {scope: 'read-write'})
+    const persistence = mockPersistences.at(-1)!
+    await flushPromises()
+    expect(persistence.destroy).not.toHaveBeenCalled()
+    persistence.connectionListeners.get(eventName)?.()
+    expect(persistence.destroy).toHaveBeenCalledTimes(1)
+  }
+)
 
 test('a background write opens the page as nested so a missing page never navigates away', () => {
   providerManager.openSynced('page:7', 1000)

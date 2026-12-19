@@ -5,6 +5,7 @@ import removeIntegrations from '../../../postgres/queries/removeIntegrations'
 import type {Team, TeamMemberIntegrationAuth, User} from '../../../postgres/types'
 import type {AnyMeeting} from '../../../postgres/types/Meeting'
 import getRedis from '../../../utils/getRedis'
+import {Logger} from '../../../utils/Logger'
 import logError from '../../../utils/logError'
 import SlackServerManager from '../../../utils/SlackServerManager'
 import {SlackSingleChannelNotifier, sendSlackNotificationToUser} from '../SlackNotifier'
@@ -105,6 +106,21 @@ describe('SlackSingleChannelNotifier', () => {
       expect(logError).not.toHaveBeenCalled()
     }
   )
+
+  it('keeps the Slack workspace and logs no app error when Slack answers invalid_auth', async () => {
+    const warn = jest.spyOn(Logger, 'warn').mockImplementation(() => {})
+    mockPostMessage.mockResolvedValue({ok: false, error: 'invalid_auth'})
+    const res = await SlackSingleChannelNotifier(notificationChannel).startMeeting(
+      meeting,
+      team,
+      user
+    )
+    expect(res).toEqual({error: new Error('invalid_auth')})
+    expect(removeIntegrations).not.toHaveBeenCalled()
+    expect(logError).not.toHaveBeenCalled()
+    expect(warn).toHaveBeenCalledTimes(1)
+    warn.mockRestore()
+  })
 
   it('logs unexpected errors and keeps the channel', async () => {
     mockPostMessage.mockResolvedValue({ok: false, error: 'ratelimited'})

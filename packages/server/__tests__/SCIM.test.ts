@@ -4,6 +4,7 @@ import {InvoiceItemType, SubscriptionChannel} from '../../client/types/constEnum
 import adjustUserCount from '../billing/helpers/adjustUserCount'
 import {getNewDataLoader} from '../dataloader/getNewDataLoader'
 import getKysely from '../postgres/getKysely'
+import acceptTeamInvitation from '../safeMutations/acceptTeamInvitation'
 import getPubSub from '../utils/getPubSub'
 import {
   createOrgAdmin,
@@ -2756,6 +2757,38 @@ describe('Groups', () => {
         detail: expect.stringContaining('Too many members')
       })
     })
+
+    test('A group that members joined in Parabol past the limit can still lose members, but not grow', async () => {
+      const joinedInParabolIds = await Promise.all(
+        Array.from({length: 2}, async () => {
+          const email = getTestEmail()
+          const res = await scimFetch('/Users', 'POST', {
+            schemas: ['urn:ietf:params:scim:schemas:core:2.0:User'],
+            userName: email,
+            active: true,
+            emails: [{type: 'work', value: email}]
+          })
+          expect(res.status).toBe(201)
+          return (await res.json()).id as string
+        })
+      )
+      const dataLoader = getNewDataLoader('test-loader')
+      const team = await dataLoader.get('teams').loadNonNull(groupId)
+      for (const userId of joinedInParabolIds) {
+        await acceptTeamInvitation(team, userId, dataLoader)
+      }
+      dataLoader.dispose()
+
+      const growRes = await addMembers(['sso|not-a-user'])
+      expect(growRes.status).toBe(400)
+
+      const removeRes = await scimFetch(`/Groups/${groupId}`, 'PATCH', {
+        schemas: ['urn:ietf:params:scim:api:messages:2.0:PatchOp'],
+        Operations: [{op: 'remove', path: `members[value eq "${memberIds[0]}"]`}]
+      })
+      expect(removeRes.status).toBe(200)
+      expect((await removeRes.json()).members).toHaveLength(101)
+    }, 60_000)
   })
 })
 

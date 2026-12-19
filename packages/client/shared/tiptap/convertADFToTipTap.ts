@@ -267,6 +267,18 @@ function transformNode(
     case 'layoutColumn':
       return transformChildren(node.content, unsupportedTypes)
 
+    // Macros an Atlassian app renders: keep what they hold, or the text an extension gives in place of itself
+    case 'bodiedExtension':
+    case 'multiBodiedExtension':
+    case 'extensionFrame':
+      return transformChildren(node.content, unsupportedTypes)
+
+    case 'extension': {
+      const text = node.attrs?.text
+      if (typeof text !== 'string' || !text) return null
+      return {type: 'paragraph', content: [{type: 'text', text}]}
+    }
+
     // -------------------------------------------------------------------------
     // Inline nodes at block level (technically invalid ADF, but happens in the
     // wild) — wrap in a paragraph so the doc stays valid.

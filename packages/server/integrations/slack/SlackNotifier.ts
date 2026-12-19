@@ -22,6 +22,7 @@ import type {IntegrationAuth, Team, User} from '../../postgres/types'
 import type {AnyMeeting, MeetingTypeEnum} from '../../postgres/types/Meeting'
 import {toEpochSeconds} from '../../utils/epochTime'
 import getRedis from '../../utils/getRedis'
+import {Logger} from '../../utils/Logger'
 import logError from '../../utils/logError'
 import SlackServerManager from '../../utils/SlackServerManager'
 import {convertToMarkdown} from '../../utils/tiptap/convertToMarkdown'
@@ -88,7 +89,7 @@ const handleError = async (
         error: new Error(error)
       }
     } else if (error === 'invalid_auth') {
-      logError(new Error(`Slack Channel Notification Error: ${teamId}, ${channelId}, ${auth.id}`))
+      Logger.warn(`Slack refused the workspace's token: ${teamId}, ${channelId}, ${auth.id}`)
       return {
         error: new Error(error)
       }
