@@ -1,5 +1,5 @@
 module.exports = {
-  testEnvironment: 'node',
+  testEnvironment: './__tests__/ServerTestEnvironment.ts',
   transform: {
     '\\.(png|jpg)$': '<rootDir>/../client/jest-transform-svg.js',
     '\\.(gql|graphql)$': './__tests__/jest-transform-graphql-shim.js',
