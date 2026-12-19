@@ -161,7 +161,7 @@ export const insertNotifications = async (userId: string, rows: NotificationFixt
 
 export const waitForSubscriptionPayload = async <T = Record<string, unknown>>(
   waitFor: Awaited<ReturnType<typeof subscribeToNotifications>>['waitFor'],
-  subscriptionName: 'notificationSubscription' | 'teamSubscription',
+  subscriptionName: 'notificationSubscription' | 'teamSubscription' | 'meetingSubscription',
   fieldName: string,
   matches: (payload: T) => boolean = () => true,
   timeoutMs = 5000

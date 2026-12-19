@@ -13,14 +13,14 @@ type Poll implements Threadable {
   createdAt: DateTime!
 
   """
-  The userId that created the item
+  The poll author’s ID, or null if their account was deleted.
   """
   createdBy: ID
 
   """
-  The user that created the item. Null when their account was deleted
+  The poll author, or the system placeholder if their account was deleted.
   """
-  createdByUser: User
+  createdByUser: User!
 
   """
   the replies to this threadable item
@@ -28,7 +28,7 @@ type Poll implements Threadable {
   replies: [Threadable!]!
 
   """
-  The FK of the discussion this task was created in. Null if task was not created in a discussion
+  The discussion this poll belongs to.
   """
   discussionId: ID
 
