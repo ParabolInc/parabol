@@ -114,11 +114,11 @@ describe('suggestPoll', () => {
     expect(sentComments.join('').length).toBe(4000)
   })
 
-  it('a choice list that dedupes to fewer than 2 is INTERNAL_SERVER_ERROR', async () => {
+  it('a choice list that dedupes to fewer than 2 is SERVICE_UNAVAILABLE', async () => {
     mockSuggestPoll.mockResolvedValueOnce({title: 'Ship it?', options: ['Yes', ' yes', '  ']})
     await expect(
       resolve({}, {discussionId: 'discussion1'}, buildContext(), info)
-    ).rejects.toMatchObject({extensions: {code: 'INTERNAL_SERVER_ERROR'}})
+    ).rejects.toMatchObject({extensions: {code: 'SERVICE_UNAVAILABLE'}})
   })
 
   it('an org with useAI false is FORBIDDEN, and the error says AI is off for the organization', async () => {
@@ -130,22 +130,22 @@ describe('suggestPoll', () => {
     expect(mockSuggestPoll).not.toHaveBeenCalled()
   })
 
-  it('no OPEN_AI_API_KEY is FORBIDDEN', async () => {
+  it('no OPEN_AI_API_KEY is NOT_IMPLEMENTED', async () => {
     delete process.env.OPEN_AI_API_KEY
     await expect(
       resolve({}, {discussionId: 'discussion1'}, buildContext(), info)
     ).rejects.toMatchObject({
-      message: 'AI is turned off for this Parabol instance',
-      extensions: {code: 'FORBIDDEN'}
+      message: 'AI isn’t set up on this Parabol server',
+      extensions: {code: 'NOT_IMPLEMENTED'}
     })
     expect(mockSuggestPoll).not.toHaveBeenCalled()
   })
 
-  it('a null model answer is INTERNAL_SERVER_ERROR', async () => {
+  it('a null model answer is SERVICE_UNAVAILABLE', async () => {
     mockSuggestPoll.mockResolvedValueOnce(null)
     await expect(
       resolve({}, {discussionId: 'discussion1'}, buildContext(), info)
-    ).rejects.toMatchObject({extensions: {code: 'INTERNAL_SERVER_ERROR'}})
+    ).rejects.toMatchObject({extensions: {code: 'SERVICE_UNAVAILABLE'}})
   })
 
   it('an ended meeting is CONFLICT', async () => {

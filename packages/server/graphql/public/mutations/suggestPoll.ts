@@ -57,8 +57,8 @@ const suggestPoll: MutationResolvers['suggestPoll'] = async (
     throw new GraphQLError('Meeting has already ended', {extensions: {code: 'CONFLICT'}})
   }
   if (!process.env.OPEN_AI_API_KEY) {
-    throw new GraphQLError('AI is turned off for this Parabol instance', {
-      extensions: {code: 'FORBIDDEN'}
+    throw new GraphQLError('AI isn’t set up on this Parabol server', {
+      extensions: {code: 'NOT_IMPLEMENTED'}
     })
   }
   const team = await dataLoader.get('teams').loadNonNull(teamId)
@@ -94,7 +94,7 @@ const suggestPoll: MutationResolvers['suggestPoll'] = async (
   const options = [...optionTitlesByLowerCase.values()].slice(0, MAX_SUGGESTED_OPTIONS)
   if (title.length < Polls.MIN_TITLE_LENGTH || options.length < Polls.MIN_OPTIONS) {
     throw new GraphQLError('The AI could not suggest a poll. Try again', {
-      extensions: {code: 'INTERNAL_SERVER_ERROR'}
+      extensions: {code: 'SERVICE_UNAVAILABLE'}
     })
   }
   return {title, options}
