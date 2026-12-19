@@ -32,17 +32,21 @@ const PollCardMenu = (props: Props) => {
           title
           voteCount
         }
+        voters {
+          id
+        }
       }
     `,
     pollRef
   )
   const atmosphere = useAtmosphere()
   const [deletePoll] = useDeletePollMutation()
-  const {id: pollId, title, options} = poll
+  const {id: pollId, title, options, voters} = poll
   const copyResults = () => {
     const results = formatPollResults(
       title,
-      options.map((option) => ({title: option.title, voteCount: option.voteCount ?? null}))
+      options.map((option) => ({title: option.title, voteCount: option.voteCount ?? null})),
+      voters.length
     )
     navigator.clipboard.writeText(results).then(
       () => {
