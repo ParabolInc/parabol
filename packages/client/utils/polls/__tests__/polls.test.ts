@@ -81,9 +81,25 @@ describe('getPollWinnerIds', () => {
 })
 
 describe('isScalePoll', () => {
-  test('is true when every choice is a number', () => {
+  test('is true for consecutive numbers starting at 0 or 1', () => {
     expect(isScalePoll(['1', '2', '3', '4', '5'])).toBe(true)
-    expect(isScalePoll(['0', '10'])).toBe(true)
+    expect(isScalePoll(['0', '1', '2', '3', '4'])).toBe(true)
+    expect(isScalePoll(['1', '2', '3'])).toBe(true)
+    expect(isScalePoll(['1', '2'])).toBe(true)
+  })
+
+  test('is false for numbers that are not a small scale', () => {
+    expect(isScalePoll(['2024', '2025'])).toBe(false)
+    expect(isScalePoll(['0', '10'])).toBe(false)
+    expect(isScalePoll(['2', '3', '4'])).toBe(false)
+    expect(isScalePoll(['1', '3', '5'])).toBe(false)
+    expect(isScalePoll(['5', '4', '3', '2', '1'])).toBe(false)
+    expect(isScalePoll(['01', '02'])).toBe(false)
+    expect(isScalePoll(['12345678901234567890', '12345678901234567891'])).toBe(false)
+  })
+
+  test('is false past 10', () => {
+    expect(isScalePoll(['6', '7', '8', '9', '10', '11'])).toBe(false)
   })
 
   test('is false when any choice has other text', () => {
@@ -147,6 +163,10 @@ describe('getPollKindLabel', () => {
 
   test('names a numeric poll by its range', () => {
     expect(getPollKindLabel(['1', '2', '3', '4', '5'], false)).toBe('1 to 5')
+  })
+
+  test('names a poll of years like any other list', () => {
+    expect(getPollKindLabel(['2024', '2025'], false)).toBe('Pick one')
   })
 })
 
@@ -407,38 +427,49 @@ describe('getPollTaskChoices', () => {
 })
 
 describe('getPollScaleAverage', () => {
-  const scale = (counts: (number | null)[]) =>
-    counts.map((voteCount, index) => ({title: String(index + 1), voteCount}))
+  const scale = (counts: (number | null)[], start = 1) =>
+    counts.map((voteCount, index) => ({title: String(index + start), voteCount}))
 
   test('is null for a poll with no votes', () => {
-    expect(getPollScaleAverage(scale([0, 0, 0, 0, 0]))).toBeNull()
+    expect(getPollScaleAverage(scale([0, 0, 0, 0, 0]), false)).toBeNull()
   })
 
   test('is null while counts are hidden', () => {
-    expect(getPollScaleAverage(scale([null, null, null, null, null]))).toBeNull()
+    expect(getPollScaleAverage(scale([null, null, null, null, null]), false)).toBeNull()
   })
 
   test('shows a single vote with one decimal', () => {
-    expect(getPollScaleAverage(scale([0, 0, 0, 1, 0]))).toBe('4.0')
+    expect(getPollScaleAverage(scale([0, 0, 0, 1, 0]), false)).toBe('4.0')
   })
 
   test('weights each number by its votes', () => {
-    expect(getPollScaleAverage(scale([0, 1, 1, 2, 1]))).toBe('3.6')
-    expect(getPollScaleAverage(scale([1, 0, 0, 0, 1]))).toBe('3.0')
+    expect(getPollScaleAverage(scale([0, 1, 1, 2, 1]), false)).toBe('3.6')
+    expect(getPollScaleAverage(scale([1, 0, 0, 0, 1]), false)).toBe('3.0')
   })
 
   test('rounds halves up', () => {
-    expect(getPollScaleAverage(scale([0, 0, 11, 9, 0]))).toBe('3.5')
-    expect(getPollScaleAverage(scale([0, 0, 3, 1, 0]))).toBe('3.3')
-    expect(getPollScaleAverage(scale([1, 2, 0, 0, 0]))).toBe('1.7')
+    expect(getPollScaleAverage(scale([0, 0, 11, 9, 0]), false)).toBe('3.5')
+    expect(getPollScaleAverage(scale([0, 0, 3, 1, 0]), false)).toBe('3.3')
+    expect(getPollScaleAverage(scale([1, 2, 0, 0, 0]), false)).toBe('1.7')
   })
 
   test('uses the numbers in the choice titles', () => {
+    expect(getPollScaleAverage(scale([1, 0, 0, 0, 1], 0), false)).toBe('2.0')
+  })
+
+  test('is null on a pick-any poll, where one person can pick several numbers', () => {
+    expect(getPollScaleAverage(scale([0, 1, 1, 2, 1]), true)).toBeNull()
+  })
+
+  test('is null when the choices are not a scale', () => {
     expect(
-      getPollScaleAverage([
-        {title: '0', voteCount: 1},
-        {title: '10', voteCount: 1}
-      ])
-    ).toBe('5.0')
+      getPollScaleAverage(
+        [
+          {title: '2024', voteCount: 1},
+          {title: '2025', voteCount: 1}
+        ],
+        false
+      )
+    ).toBeNull()
   })
 })

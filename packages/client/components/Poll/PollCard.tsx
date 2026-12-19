@@ -9,7 +9,6 @@ import {PollOutlined} from '~/ui/icons'
 import getPollClosedNote from '~/utils/polls/getPollClosedNote'
 import getPollKindLabel from '~/utils/polls/getPollKindLabel'
 import getPollScaleAverage from '~/utils/polls/getPollScaleAverage'
-import isScalePoll from '~/utils/polls/isScalePoll'
 import PollCardMenu from './PollCardMenu'
 import PollChoiceList from './PollChoiceList'
 import PollCloseButton from './PollCloseButton'
@@ -68,13 +67,14 @@ const PollCard = (props: Props) => {
   const {actions, editPoll, closePoll, isClosing} = usePollCardActions(poll, meeting, hasReplies)
   const {title, allowMultiple, isAnonymous, closedBy, options} = poll
   const isClosed = !!poll.closedAt
-  const optionTitles = options.map((option) => option.title)
-  const kindLabel = getPollKindLabel(optionTitles, allowMultiple)
-  const scaleAverage = isScalePoll(optionTitles)
-    ? getPollScaleAverage(
-        options.map((option) => ({title: option.title, voteCount: option.voteCount ?? null}))
-      )
-    : null
+  const kindLabel = getPollKindLabel(
+    options.map((option) => option.title),
+    allowMultiple
+  )
+  const scaleAverage = getPollScaleAverage(
+    options.map((option) => ({title: option.title, voteCount: option.voteCount ?? null})),
+    allowMultiple
+  )
   const status = isClosed ? 'closed' : isAnonymous ? 'anonymous' : 'live'
   return (
     <div

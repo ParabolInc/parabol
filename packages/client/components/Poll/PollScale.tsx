@@ -1,3 +1,4 @@
+import {useId} from 'react'
 import {cn} from '~/ui/cn'
 import plural from '~/utils/plural'
 
@@ -16,6 +17,7 @@ interface Props {
 
 const PollScale = (props: Props) => {
   const {title, options, viewerOptionIds, isClosed, isMultiple, onVote} = props
+  const countIdPrefix = useId()
   const hasResults = options.every(({voteCount}) => voteCount !== null)
   const maxCount = Math.max(...options.map(({voteCount}) => voteCount ?? 0))
   const hasEndLabels = options.map((option) => option.title).join(',') === ONE_TO_FIVE_TITLES
@@ -26,7 +28,8 @@ const PollScale = (props: Props) => {
         aria-label={title}
         className='grid auto-cols-fr grid-flow-col items-end gap-1.5'
       >
-        {options.map((option) => {
+        {options.map((option, index) => {
+          const countId = `${countIdPrefix}-count-${index}`
           const isSelected = viewerOptionIds.includes(option.id)
           const voteCount = option.voteCount ?? 0
           const barHeight =
@@ -42,11 +45,14 @@ const PollScale = (props: Props) => {
                       style={{height: barHeight}}
                       className={cn(
                         'w-full rounded-t',
-                        isSelected ? 'bg-accent-strong' : 'bg-fg-muted'
+                        isSelected ? 'bg-accent-strong' : 'bg-surface-hover'
                       )}
                     />
                   </div>
-                  <div className='text-center font-semibold text-[11px] text-fg-secondary tabular-nums leading-3.5'>
+                  <div
+                    id={countId}
+                    className='text-center font-semibold text-[11px] text-fg-secondary tabular-nums leading-3.5'
+                  >
                     {`${voteCount} ${plural(voteCount, 'vote')}`}
                   </div>
                 </>
@@ -56,13 +62,14 @@ const PollScale = (props: Props) => {
                 role={isMultiple ? 'checkbox' : 'radio'}
                 aria-checked={isSelected}
                 aria-label={isSelected ? `${option.title}, your vote` : option.title}
+                aria-describedby={hasResults ? countId : undefined}
                 disabled={isClosed}
                 onClick={() => onVote(option.id)}
                 className={cn(
-                  'flex h-9 items-center justify-center rounded-md border border-hairline-strong bg-surface-card font-semibold text-[15px] text-fg-primary tabular-nums focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-1',
+                  'flex h-9 items-center justify-center rounded-md border border-hairline-strong bg-surface-card text-[15px] text-fg-primary tabular-nums focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-1',
                   isClosed ? 'cursor-default' : 'cursor-pointer hover:bg-surface-hover',
                   isSelected &&
-                    'border-accent text-accent-strong shadow-[inset_0_0_0_1px_var(--color-accent)]'
+                    'border-accent font-semibold text-accent-strong shadow-[inset_0_0_0_1px_var(--color-accent)]'
                 )}
               >
                 {option.title}

@@ -1,6 +1,10 @@
+import isScalePoll from './isScalePoll'
+
 const getPollScaleAverage = (
-  options: readonly {title: string; voteCount: number | null}[]
+  options: readonly {title: string; voteCount: number | null}[],
+  allowMultiple: boolean
 ): string | null => {
+  if (allowMultiple || !isScalePoll(options.map(({title}) => title))) return null
   if (options.some(({voteCount}) => voteCount === null)) return null
   const totalVotes = options.reduce((sum, {voteCount}) => sum + (voteCount ?? 0), 0)
   if (totalVotes === 0) return null
