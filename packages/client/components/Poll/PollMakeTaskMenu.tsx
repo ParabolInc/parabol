@@ -12,14 +12,18 @@ interface Props {
 const PollMakeTaskMenu = ({choices, isCreating, onPick}: Props) => (
   <Menu
     trigger={
-      <Button variant='outline' size='sm' className='ml-auto' disabled={isCreating}>
+      <Button variant='outline' size='sm' className='ml-auto h-8 md:h-7' disabled={isCreating}>
         Make a task
       </Button>
     }
   >
-    <MenuContent align='end' aria-label='Make a task' className='z-menu max-w-[280px]'>
+    <MenuContent align='end' aria-label='Make a task' className='max-w-[280px]'>
       {choices.map(({id, title}) => (
-        <MenuItem key={id} className='wrap-anywhere' onSelect={() => onPick(title)}>
+        <MenuItem
+          key={id}
+          className='wrap-anywhere min-h-8 md:min-h-7'
+          onSelect={() => onPick(title)}
+        >
           {title}
         </MenuItem>
       ))}

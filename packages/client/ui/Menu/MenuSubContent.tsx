@@ -15,7 +15,7 @@ export const MenuSubContent = forwardRadix<typeof DropdownMenu.SubContent>(
           alignOffset={-4}
           className={cn(
             'max-h-56 min-w-[160px] max-w-[400px] overflow-auto rounded-md py-1 shadow-[var(--shadow-card-raised)] outline-hidden',
-            isNested ? 'z-40 bg-surface-modal-nested' : 'z-10 bg-surface-modal',
+            isNested ? 'z-40 bg-surface-modal-nested' : 'z-menu bg-surface-modal',
             className
           )}
           {...props}

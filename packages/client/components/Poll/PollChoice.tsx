@@ -61,44 +61,44 @@ const PollChoice = (props: Props) => {
       >
         {isSelected && <Check className='text-[14px]' />}
       </span>
-      <span
-        className={cn(
-          'wrap-anywhere relative min-w-0 flex-1',
-          (isSelected || isWinner) && 'font-semibold'
-        )}
-      >
-        {label}
-        {isWinner && <span className='sr-only'>, most votes</span>}
-      </span>
-      {hasResults && (
-        <span className='relative inline-flex shrink-0 items-center gap-2 text-fg-secondary text-xs tabular-nums'>
-          {voters && voters.length > 0 && (
-            <span className='inline-flex items-center'>
-              {voters.slice(0, MAX_SHOWN_VOTERS).map(({id, picture, preferredName}) => (
-                <Avatar
-                  key={id}
-                  picture={picture}
-                  alt={preferredName}
-                  className='-ml-1.25 size-5 ring-2 ring-surface-card first:ml-0'
-                />
-              ))}
-              {voters.length > MAX_SHOWN_VOTERS && (
-                <span aria-hidden className='ml-1 font-semibold'>
-                  {`+${voters.length - MAX_SHOWN_VOTERS}`}
-                </span>
-              )}
-            </span>
-          )}
-          <span
-            className={cn(
-              'min-w-8 text-right',
-              isDimmed ? 'text-fg-secondary' : 'font-semibold text-fg-primary'
-            )}
-          >
-            {resultText}
-          </span>
+      <span className='relative flex min-w-0 flex-1 flex-wrap items-center justify-end gap-x-2.5 gap-y-1'>
+        <span
+          style={{flexBasis: `min(${label.length}ch, 10rem)`}}
+          className={cn('wrap-anywhere min-w-0 grow', (isSelected || isWinner) && 'font-semibold')}
+        >
+          {label}
+          {isWinner && <span className='sr-only'>, most votes</span>}
         </span>
-      )}
+        {hasResults && (
+          <span className='inline-flex shrink-0 items-center gap-2 text-fg-secondary text-xs tabular-nums'>
+            {voters && voters.length > 0 && (
+              <span className='inline-flex items-center'>
+                {voters.slice(0, MAX_SHOWN_VOTERS).map(({id, picture, preferredName}) => (
+                  <Avatar
+                    key={id}
+                    picture={picture}
+                    alt={preferredName}
+                    className='-ml-1.25 size-5 ring-2 ring-surface-card first:ml-0'
+                  />
+                ))}
+                {voters.length > MAX_SHOWN_VOTERS && (
+                  <span aria-hidden className='ml-1 font-semibold'>
+                    {`+${voters.length - MAX_SHOWN_VOTERS}`}
+                  </span>
+                )}
+              </span>
+            )}
+            <span
+              className={cn(
+                'min-w-8 text-right',
+                isDimmed ? 'text-fg-secondary' : 'font-semibold text-fg-primary'
+              )}
+            >
+              {resultText}
+            </span>
+          </span>
+        )}
+      </span>
     </button>
   )
 }

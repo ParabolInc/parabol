@@ -56,7 +56,7 @@ const PollDraft = (props: Props) => {
       ref={formRef}
       role='tabpanel'
       aria-label='Poll'
-      className='flex flex-col gap-2 px-3 pt-2.5 pb-3'
+      className='flex max-h-[calc(100dvh-8rem)] flex-col gap-2 overflow-y-auto px-3 pt-2.5 pb-3 *:shrink-0'
     >
       <Input
         ref={questionRef}

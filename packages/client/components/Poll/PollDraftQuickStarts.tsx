@@ -3,7 +3,7 @@ import LinearScale from '../../ui/icons/LinearScale'
 import ThumbsUpDown from '../../ui/icons/ThumbsUpDown'
 
 export const pollQuickStartClassName =
-  'inline-flex h-[26px] cursor-pointer items-center gap-1 rounded-md border border-hairline-strong bg-surface-input px-2.5 font-semibold text-fg-primary text-xs hover:bg-surface-hover disabled:cursor-default disabled:opacity-50'
+  'inline-flex h-8 cursor-pointer items-center gap-1 rounded-md border border-hairline-strong bg-surface-input px-2.5 font-semibold text-fg-primary text-xs hover:bg-surface-hover disabled:cursor-default disabled:opacity-50 md:h-[26px]'
 
 const YES_NO_CHOICES = ['Yes', 'No']
 const ONE_TO_FIVE_CHOICES = ['1', '2', '3', '4', '5']

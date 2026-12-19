@@ -17,19 +17,14 @@ const PollSettingsMenu = (props: Props) => {
       trigger={
         <button
           type='button'
-          className='inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 font-semibold text-fg-secondary text-xs hover:bg-surface-hover data-[state=open]:bg-surface-hover'
+          className='inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 font-semibold text-fg-secondary text-xs hover:bg-surface-hover data-[state=open]:bg-surface-hover md:h-7'
         >
           <Tune className='h-4 w-4' />
           Settings
         </button>
       }
     >
-      <MenuContent
-        align='start'
-        side='top'
-        aria-label='Poll settings'
-        className='z-menu min-w-[240px]'
-      >
+      <MenuContent align='start' side='top' aria-label='Poll settings' className='min-w-[240px]'>
         <MenuItemCheckbox
           checked={allowMultiple}
           onCheckedChange={(isChecked) => onChange({...draft, allowMultiple: isChecked === true})}

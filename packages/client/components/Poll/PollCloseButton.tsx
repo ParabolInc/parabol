@@ -6,7 +6,13 @@ interface Props {
 }
 
 const PollCloseButton = ({isClosing, onClose}: Props) => (
-  <Button variant='outline' size='sm' className='ml-auto' disabled={isClosing} onClick={onClose}>
+  <Button
+    variant='outline'
+    size='sm'
+    className='ml-auto h-8 md:h-7'
+    disabled={isClosing}
+    onClick={onClose}
+  >
     Close poll
   </Button>
 )

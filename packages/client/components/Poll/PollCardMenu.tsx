@@ -64,33 +64,36 @@ const PollCardMenu = (props: Props) => {
         <button
           type='button'
           aria-label='Poll options'
-          className='absolute top-2 right-1.5 flex size-7 cursor-pointer items-center justify-center rounded-md text-fg-secondary hover:bg-surface-hover data-[state=open]:bg-surface-hover'
+          className='absolute top-1.5 right-1 flex size-8 cursor-pointer items-center justify-center rounded-md text-fg-secondary hover:bg-surface-hover data-[state=open]:bg-surface-hover md:top-2 md:right-1.5 md:size-7'
         >
           <MoreVert className='size-[18px]' />
         </button>
       }
     >
-      <MenuContent align='end' aria-label='Poll options' className='z-menu min-w-[232px]'>
+      <MenuContent align='end' aria-label='Poll options' className='min-w-[232px]'>
         {actions.canEdit && (
-          <MenuItem onSelect={editPoll}>
+          <MenuItem className='min-h-8 md:min-h-7' onSelect={editPoll}>
             <Edit className={MENU_ITEM_ICON} />
             Edit poll
           </MenuItem>
         )}
         {actions.canClose && (
-          <MenuItem isDisabled={isClosing} onSelect={onClose}>
+          <MenuItem className='min-h-8 md:min-h-7' isDisabled={isClosing} onSelect={onClose}>
             <Lock className={MENU_ITEM_ICON} />
             Close poll
           </MenuItem>
         )}
-        <MenuItem onSelect={copyResults}>
+        <MenuItem className='min-h-8 md:min-h-7' onSelect={copyResults}>
           <ContentCopy className={MENU_ITEM_ICON} />
           Copy results
         </MenuItem>
         {actions.canDelete && (
           <>
             <MenuSeparator />
-            <MenuItem onSelect={() => deletePoll({variables: {pollId}})}>
+            <MenuItem
+              className='min-h-8 md:min-h-7'
+              onSelect={() => deletePoll({variables: {pollId}})}
+            >
               <DeleteOutline className={cn(MENU_ITEM_ICON, 'text-fg-error')} />
               Delete poll
             </MenuItem>
