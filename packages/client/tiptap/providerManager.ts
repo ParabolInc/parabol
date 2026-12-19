@@ -24,14 +24,31 @@ class ProviderManager {
     return this.authenticationFailures.get(documentName)
   }
   getSocket() {
-    if (!this.socket) {
-      const wsProtocol = window.location.protocol.replace('http', 'ws')
-      const url = `${wsProtocol}//${window.location.host}/yjs?sessionId=${getTabSessionId()}`
-      this.socket = new HocuspocusProviderWebsocket({
-        url
-      })
+    if (this.socket) return this.socket
+    const wsProtocol = window.location.protocol.replace('http', 'ws')
+    const url = `${wsProtocol}//${window.location.host}/yjs?sessionId=${getTabSessionId()}`
+    const socket = new HocuspocusProviderWebsocket({url})
+    this.socket = socket
+
+    // The server reads the cookie at upgrade. A different viewer needs a fresh socket.
+    const atmosphere = Atmosphere.current
+    let viewerId = atmosphere?.authObj?.sub
+    const retryDenied = () => {
+      socket.off('open', retryDenied)
+      for (const {provider} of Object.values(this.providers)) {
+        if (!provider.isAttached) this.attach(provider)
+      }
     }
-    return this.socket
+    atmosphere?.eventEmitter.on('authChanged', () => {
+      const nextId = atmosphere.authObj?.sub
+      if (viewerId === nextId) return
+      viewerId = nextId
+      if (!viewerId) return
+      if (!socket.shouldConnect) return retryDenied()
+      socket.on('open', retryDenied)
+      socket.webSocket?.close()
+    })
+    return socket
   }
   get(documentName: string, options: {nested?: boolean} = {}) {
     const isNested = !!options.nested
@@ -41,7 +58,6 @@ class ProviderManager {
       return existing.provider
     }
     const doc = new Y.Doc()
-    // update the URL to match the title
     const provider = new HocuspocusProvider({
       websocketProvider: this.getSocket(),
       name: documentName,
@@ -49,7 +65,6 @@ class ProviderManager {
       // can remove after debugging server websocket auth on hocuspocus
       token: window.document.cookie,
       onAuthenticationFailed: ({reason}) => {
-        console.log('fail', reason)
         this.authenticationFailures.set(documentName, reason)
         if (reason === 'Unauthorized') {
           const entry = this.providers[documentName]
@@ -57,8 +72,11 @@ class ProviderManager {
             entry.persistence?.destroy()
             entry.persistence = undefined
           }
-          // A denied meeting would retry on every reconnect, and Hocuspocus queues its awareness renewals until the socket resets
-          if (documentName.startsWith('meeting:')) provider.detach()
+          // A normal detach sends Close, which the server queues and replays on the next grant.
+          const {websocketProvider: socket} = provider.configuration
+          socket.configuration.providerMap.delete(provider.effectiveName)
+          provider.detach()
+          this.disconnectIfIdle()
         }
         if (reason === 'InvalidDocument') {
           // The documentName they passed in cannot exist (DBID out of bounds)
@@ -70,7 +88,7 @@ class ProviderManager {
         }
       }
     })
-    provider.attach()
+    this.attach(provider)
     this.providers[documentName] = {count: 0, provider, isNestedOnly: isNested}
     // a render React throws away never registers, so collect the provider unless something does
     setTimeout(() => {
@@ -98,13 +116,27 @@ class ProviderManager {
     const entry = this.providers[documentName]
     if (!entry) return
     const {provider} = entry
+    if (!provider.isAttached) return this.attach(provider)
     if (provider.configuration.websocketProvider.status !== WebSocketStatus.Connected) return
     this.authenticationFailures.delete(documentName)
     provider.sendToken().then(() => provider.startSync())
   }
+  private disconnectIfIdle() {
+    if (this.socket?.configuration.providerMap.size === 0) this.socket.disconnect()
+  }
+  private attach(provider: HocuspocusProvider) {
+    this.authenticationFailures.delete(provider.configuration.name)
+    // attach connects a disconnected socket when shouldConnect is set.
+    provider.configuration.websocketProvider.shouldConnect = true
+    provider.attach()
+  }
   register(documentName: string, options: {nested?: boolean} = {}) {
     const provider = this.get(documentName, options)
     this.providers[documentName]!.count++
+    // Retry an explicit page open. Scrolling a meeting card or a synced block into view can happen repeatedly.
+    if (!provider.isAttached && !options.nested && documentName.startsWith('page:')) {
+      this.attach(provider)
+    }
     return provider
   }
   unregister(documentName: string | undefined, delay = 10000) {
@@ -150,6 +182,10 @@ class ProviderManager {
   openSynced(documentName: string, timeoutMs: number) {
     return new Promise<HocuspocusProvider | null>((resolve) => {
       const provider = this.register(documentName, {nested: true})
+      if (!provider.isAttached) {
+        this.unregister(documentName)
+        return resolve(null)
+      }
       if (provider.synced) {
         resolve(provider)
         return
@@ -174,6 +210,7 @@ class ProviderManager {
     if (!prevProviderEntry) return
     if (prevProviderEntry.count === 0) {
       prevProviderEntry.provider.destroy()
+      this.disconnectIfIdle()
       delete this.providers[documentName!]
       this.authenticationFailures.delete(documentName)
     }
@@ -184,6 +221,7 @@ class ProviderManager {
     this.providers = {}
     this.authenticationFailures.clear()
     entries.forEach((e) => e.provider.destroy())
+    this.disconnectIfIdle()
     return Promise.all(entries.map((e) => e.persistence?.clearData()))
   }
 }
