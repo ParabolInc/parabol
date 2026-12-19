@@ -4,7 +4,9 @@ import type {PollChoiceList_poll$key} from '~/__generated__/PollChoiceList_poll.
 import useVotePollMutation from '~/mutations/useVotePollMutation'
 import getNextPollVote from '~/utils/polls/getNextPollVote'
 import getPollWinnerIds from '~/utils/polls/getPollWinnerIds'
+import isScalePoll from '~/utils/polls/isScalePoll'
 import PollChoice from './PollChoice'
+import PollScale from './PollScale'
 
 interface Props {
   pollRef: PollChoiceList_poll$key
@@ -52,6 +54,18 @@ const PollChoiceList = ({pollRef}: Props) => {
     if (isClosed) return
     const optionIds = getNextPollVote(viewerOptionIds, optionId, allowMultiple)
     votePoll({variables: {pollId, optionIds}})
+  }
+  if (isScalePoll(options.map((option) => option.title))) {
+    return (
+      <PollScale
+        title={title}
+        options={options}
+        viewerOptionIds={viewerOptionIds}
+        isClosed={isClosed}
+        isMultiple={allowMultiple}
+        onVote={vote}
+      />
+    )
   }
   return (
     <div
