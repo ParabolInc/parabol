@@ -7,9 +7,10 @@ export const isAutoEndDue = sql<boolean>`
   AND ("scheduledEndTime" IS NULL OR "scheduledEndTime" < CURRENT_TIMESTAMP)
 `
 
-// A sweep claims against the promised end date too, so a meeting rescued between the sweep's select
-// and this claim is left open. Ending it cannot be undone, so the claim itself has to be the guard.
-// Every other claim clears the date, so one still on an ended meeting says the sweep ended it
+// If two callers try to end the same meeting, the first to set endedAt wins.
+// The sweep rechecks the deadline in that update in case someone resumed or
+// rescheduled the meeting. It keeps autoEndsAt so History can show that Parabol
+// ended the meeting. All other callers clear it.
 const claimMeetingEnd = async (meetingId: string, requireAutoEndDue = false) => {
   const {numUpdatedRows} = await getKysely()
     .updateTable('NewMeeting')

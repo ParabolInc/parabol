@@ -23,18 +23,12 @@ const takeBackMark = async (meetingIds: string[]) => {
 }
 
 /**
- * Tells each recipient, once per team, that the meetings just marked will end on their own.
- * The notice is the only warning anyone gets, so a mark whose notice cannot be written is taken back:
- * the meeting is still idle, so the next run marks it again and retries. A team that fails does not
- * stop the others.
+ * Send each person one warning per team. If we can't save a team's warnings, clear
+ * that team's deadlines so the next sweep can try again. If we can't look up the
+ * recipients, clear the deadlines for the whole batch.
  *
- * That covers a notice that fails, not a process that dies. The mark has committed by the time the
- * notices are written, and insertAndPublishNotifications cannot join a transaction, so a crash
- * between the two leaves a marked meeting nobody was told about, and it still ends on its date.
- *
- * What it is handed is what the mark wrote, and a rescue can land any time after that commits. The
- * meetings are read again right before the notices are written, so a rescue that has landed by then
- * is left out. One that lands later is left to the notification, which reads the deadline when shown
+ * We save deadlines and warnings separately. A crash between those writes can
+ * leave a meeting scheduled to end without anyone getting a warning.
  */
 const notifyMarkedMeetings = async (markedMeetings: MarkedMeeting[]): Promise<MarkedMeeting[]> => {
   if (markedMeetings.length === 0) return []
@@ -42,6 +36,8 @@ const notifyMarkedMeetings = async (markedMeetings: MarkedMeeting[]): Promise<Ma
   const dataLoader = getNewDataLoader('notifyMarkedMeetings')
   try {
     const meetingIdsByRecipient = await getIdleMeetingRecipients(markedMeetingIds, dataLoader)
+    // Someone may have resumed a meeting while we looked up recipients. Skip it here.
+    // If they resume it later, the notification shows the current deadline.
     const stillMarkedMeetings = await getKysely()
       .selectFrom('NewMeeting')
       .select(['id', 'teamId'])

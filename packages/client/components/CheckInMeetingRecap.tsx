@@ -31,12 +31,12 @@ const CheckInMeetingRecap = (props: Props) => {
     suffix: false,
     smallDiff: 'less than a minute'
   })
-  const lead = getEndedByLabel({autoEndsAt, endedAt})
+  const recapIntro = getEndedByLabel({autoEndsAt, endedAt})
     ? 'It generated '
     : `It lasted ${meetingDuration} and generated `
   return (
     <>
-      {lead}
+      {recapIntro}
       <span className='font-semibold'>{`${taskCount} ${plural(taskCount, 'task')}`}</span>
       {', '}
       <span className='font-semibold'>{`${agendaItemCount} ${plural(agendaItemCount, 'agenda item')}`}</span>

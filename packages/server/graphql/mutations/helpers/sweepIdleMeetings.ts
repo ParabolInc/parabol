@@ -1,3 +1,14 @@
+/**
+ * A sweep is one pass through idle meetings at the end of processRecurrence.
+ *
+ * After 60 days without activity, we mark a meeting by setting autoEndsAt to 30 days
+ * from now. We then send a warning. If someone resumes work, touchMeetingActivity
+ * clears the mark. Simply opening the meeting leaves the deadline in place.
+ *
+ * Once the deadline passes, the sweep tries to claim the meeting by setting endedAt.
+ * That update checks that the meeting is still open and due to end. Only the caller
+ * that claims it creates the summary and tells the team it ended.
+ */
 import {GraphQLError, type GraphQLResolveInfo} from 'graphql'
 import {sql} from 'kysely'
 import {
@@ -43,29 +54,13 @@ export interface EndedMeeting {
 
 const days = (count: number) => sql`${count}::int * interval '1 day'`
 
-// processRecurrence runs every 5 minutes and checkSequential makes a slow run block every later one,
-// so both phases take the same small bite and leave the remainder to the next run, which the
-// predicates still match. The mark is capped for a reason beyond its own cost: giving the backlog
-// its deadlines a batch at a time staggers them, so they never all come due in one run 30 days later
+// If processRecurrence runs too long, the next run gets skipped. Small batches
+// keep each pass short and spread out the deadlines when we have a backlog.
 export const SWEEP_BATCH_SIZE = 25
 const SWEEP_CONCURRENCY = 5
 
-/**
- * Promises an end date to every meeting nobody has touched for IDLE_DAYS_TO_MARK.
- *
- * It is one statement, never a select followed by an update. A rescue sets lastActivityAt to now
- * and autoEndsAt to null, but autoEndsAt was already null, so it leaves no trace a second statement
- * could notice; re-checking lastActivityAt in the statement that writes is what closes that window.
- * The autoEndsAt IS NULL clause is the whole of the idempotency: a date already promised is never
- * recomputed, so a change to the grace period cannot move a date somebody was already told.
- *
- * A meeting whose team has nobody left never enters the machine at all. It is in no one's meeting
- * list, so there is nothing to clean up, and there would be nobody to tell about a deadline either.
- *
- * The notice is written before this returns, and a mark whose notice failed is taken back. What is
- * returned is the meetings that still carry a deadline: those whose notices were written, and those
- * with nobody left on their team to tell.
- */
+// Leave existing deadlines alone, even if the grace period has changed.
+// Skip teams with no members because there's nobody to warn.
 export const markIdleMeetings = async (): Promise<MarkedMeeting[]> => {
   const isIdleAndUnmarked = sql<boolean>`
     "endedAt" IS NULL
@@ -80,17 +75,16 @@ export const markIdleMeetings = async (): Promise<MarkedMeeting[]> => {
   const markedMeetings = await getKysely()
     .updateTable('NewMeeting')
     .set({autoEndsAt: sql<Date>`CURRENT_TIMESTAMP + ${days(AUTO_END_GRACE_DAYS)}`})
-    // the subquery only bounds the batch. Every predicate is repeated here, where the write happens,
-    // because that is what Postgres re-checks when a rescue commits while this statement is blocked.
-    // Ordering by team bounds, but does not remove, the splitting: a backlog drain leaves at most one
-    // team straddling the batch boundary, instead of telling several of them a different count a run
     .where('id', 'in', ({selectFrom}) =>
       selectFrom('NewMeeting')
         .select('id')
         .where(isIdleAndUnmarked)
+        // Group meetings by team so fewer people get separate warnings across batches.
         .orderBy('teamId')
         .limit(SWEEP_BATCH_SIZE)
     )
+    // Postgres rechecks this condition after waiting for a row lock. Without it,
+    // we could mark a meeting that someone just updated.
     .where(isIdleAndUnmarked)
     .returning(['id', 'teamId', 'meetingType', 'name', 'autoEndsAt'])
     .execute()
@@ -99,23 +93,13 @@ export const markIdleMeetings = async (): Promise<MarkedMeeting[]> => {
   )
 }
 
-/**
- * The claim is the end path's only refusal, and it is also its first write, so its CONFLICT means
- * nothing was written. The row cannot say that: the claim reports both of its reasons as CONFLICT,
- * and one of them is a person having ended the meeting first, which leaves the same ended row a
- * throw after the claim would. Only the error tells them apart.
- */
+// A conflict means the sweep never claimed the meeting. Checking endedAt alone
+// can't tell us whether someone else ended it or our own attempt failed halfway.
 const isClaimRefusal = (error: unknown) =>
   error instanceof GraphQLError && error.extensions.code === 'CONFLICT'
 
-/**
- * Rescues a meeting the end path abandoned after claiming it.
- *
- * Called only for a throw that is not the claim's, so the claim did happen. A row ended with no
- * summary page will never match `endedAt IS NULL` again: no later run, and no human, would ever give
- * it one. So the page is created here and the meeting is still reported as ended, which is what lets
- * the notification reach the team instead of the meeting vanishing silently.
- */
+// Once endedAt is set, future sweeps skip this meeting. If we failed after claiming
+// it, try to create any missing summary now and still include it in the end notice.
 const finalizeClaimedMeeting = async (
   meeting: AnyMeeting,
   context: InternalContext,
@@ -159,14 +143,12 @@ const endMarkedMeeting = async (
   const tags = {meetingId, meetingType}
   const dataLoader = getNewDataLoader('sweepIdleMeetings.endMarkedMeetings')
   try {
-    // the rule needs no owner, so a departed facilitator hands off to whoever is still on the team
+    // The summary needs an author. If the meeting has no facilitator, use the team's default.
     const sweepFacilitatorId =
       facilitatorUserId ?? (await getDefaultTeamFacilitator(teamId, dataLoader))
     if (!sweepFacilitatorId) {
-      // the meeting names no facilitator and the team has nobody left to stand in for one. Dropping
-      // it out of the machine promises nothing: it only re-enters if the team is revived, and then
-      // its clock resumes. A meeting that still names a facilitator is ended even on an emptied
-      // team, which is harmless, since it is in nobody's meeting list either way
+      // Nobody can author the summary. Clear the deadline so anyone who rejoins
+      // gets a full warning period before the meeting ends.
       await getKysely()
         .updateTable('NewMeeting')
         .set({autoEndsAt: null})
@@ -183,8 +165,7 @@ const endMarkedMeeting = async (
       rol: 'impersonate'
     })
     const context = {authToken, dataLoader, ip: '127.0.0.1', socketId: mutatorId}
-    // isAutoEnd suppresses what belongs to a person ending a meeting rather than to a sweep: the
-    // team reset, the summary email and the chat & push notifications announcing the end
+    // Skip the usual task and agenda reset, summary email, chat messages and push notifications.
     const endArgs = {context, info, isSeriesEnd: false, isAutoEnd: true}
     try {
       switch (meeting.meetingType) {
@@ -204,13 +185,11 @@ const endMarkedMeeting = async (
           await safeEndTeamPrompt({...endArgs, meeting})
           break
         default:
-          // a new meeting type with no end path would otherwise be reported as ended every run
           throw new GraphQLError(`Unhandled meeting type: ${meetingType}`, {
             extensions: {code: 'INTERNAL_SERVER_ERROR'}
           })
       }
     } catch (e) {
-      // a refused claim is logged at info, and leaves the meeting to whoever rescued or ended it
       logMeetingEndFailure(e, {tags})
       if (isClaimRefusal(e)) return null
       return await finalizeClaimedMeeting(meeting, context, info)
@@ -231,16 +210,8 @@ const endMarkedMeeting = async (
   }
 }
 
-/**
- * Ends every meeting whose promised date has passed.
- *
- * The select cannot be the guard: a rescue between it and the end clears autoEndsAt, and a meeting
- * cannot be reopened. Each end claims its row with that condition carried into the atomic claim, so
- * a meeting rescued in that window claims nothing and is skipped instead of ended.
- *
- * Before this returns it tries to tell the people the ended meetings mattered to. A failure to do so
- * is logged and takes nothing back, since the meetings are already ended.
- */
+// Each safeEnd helper checks the deadline again when it claims the meeting.
+// A failed notification can't undo an end, so we report every meeting we ended.
 export const endMarkedMeetings = async (
   info: GraphQLResolveInfo,
   mutatorId?: string
@@ -252,8 +223,8 @@ export const endMarkedMeetings = async (
     .limit(SWEEP_BATCH_SIZE)
     .execute()
   const endedMeetings: EndedMeeting[] = []
-  // A team's first summaries would race to create separate Meeting Summaries pages.
-  // End one meeting at a time per team, with up to SWEEP_CONCURRENCY teams in flight.
+  // Process teams in parallel, but end one meeting at a time for each team.
+  // Otherwise two meetings could each create the team's first Meeting Summaries page.
   const meetingsByTeam = [...Map.groupBy(dueMeetings, ({teamId}) => teamId).values()]
   for (let index = 0; index < meetingsByTeam.length; index += SWEEP_CONCURRENCY) {
     const batch = meetingsByTeam.slice(index, index + SWEEP_CONCURRENCY)

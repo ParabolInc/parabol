@@ -1,9 +1,10 @@
 """
-A meeting that was due to end itself has had activity, so Parabol will no longer end it
+Tells teammates that someone resumed an idle meeting. The team subscription
+updates the meetings list even for people who haven't joined the meeting.
 """
 type MeetingRescuedPayload {
   """
-  The meeting, no longer marked to end
+  The meeting whose automatic end date was cleared.
   """
   meeting: NewMeeting!
 }
