@@ -456,6 +456,7 @@
           "UpdateTemplateScopePayload": "./types/UpdateTemplateScopePayload#UpdateTemplateScopePayloadSource",
           "VoteForPokerStoryPayload": "./types/VoteForPokerStoryPayload#VoteForPokerStoryPayloadSource",
           "VoteForReflectionGroupPayload": "./types/VoteForReflectionGroupPayload#VoteForReflectionGroupPayloadSource",
+          "VotePollPayload": "./types/VotePollPayload#VotePollPayloadSource",
           "VotePhaseCompletePayload": "./types/VotePhaseCompletePayload#VotePhaseCompletePayloadSource"
         },
         "showUnusedMappers": false

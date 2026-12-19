@@ -1,8 +1,16 @@
+import {sql} from 'kysely'
 import TeamMemberId from 'parabol-client/shared/gqlIds/TeamMemberId'
 import {Polls} from 'parabol-client/types/constEnums'
 import getKysely from '../postgres/getKysely'
 import {CipherId} from '../utils/CipherId'
-import {addTeammate, sendIntranet, sendPublic, signUp} from './common'
+import {
+  addTeammate,
+  sendIntranet,
+  sendPublic,
+  signUp,
+  subscribeToNotifications,
+  waitUntil
+} from './common'
 
 const START_CHECK_IN = `
   mutation StartCheckIn($teamId: ID!) {
@@ -564,6 +572,302 @@ test('a leftover poll with no question is left out and the thread still loads', 
   const thread = await readThreadAs({cookie: discussion.cookie}, discussion.discussionId)
 
   expect(thread.map(({id}) => id)).toEqual([created.data.createPoll.poll.id])
+})
+
+const VOTE_POLL_FIELDS = `
+  poll {
+    id
+    viewerOptionIds
+    voters {
+      id
+    }
+    options {
+      id
+      voteCount
+      voteUserIds
+      voters {
+        id
+      }
+    }
+  }
+`
+
+const VOTE_POLL = `
+  mutation VotePoll($pollId: ID!, $optionIds: [ID!]!) {
+    votePoll(pollId: $pollId, optionIds: $optionIds) {
+      ${VOTE_POLL_FIELDS}
+    }
+  }
+`
+
+const JOIN_MEETING = `
+  mutation JoinMeeting($meetingId: ID!) {
+    joinMeeting(meetingId: $meetingId) {
+      meetingId
+    }
+  }
+`
+
+const votePoll = (viewerAuth: ViewerAuth, pollId: string, optionIds: string[]) =>
+  sendPublic({query: VOTE_POLL, variables: {pollId, optionIds}, ...viewerAuth})
+
+const readStoredVotes = async (pollId: number) => {
+  const rows = await getKysely()
+    .selectFrom('PollOption')
+    .select('voteUserIds')
+    .where('pollId', '=', pollId)
+    .orderBy('id')
+    .execute()
+  return rows.map(({voteUserIds}) => voteUserIds)
+}
+
+const readOptionIds = async (pollId: number) => {
+  const rows = await getKysely()
+    .selectFrom('PollOption')
+    .select('id')
+    .where('pollId', '=', pollId)
+    .orderBy('id')
+    .execute()
+  return rows.map(({id}) => CipherId.toClient(id, 'pollOption'))
+}
+
+const createPollIn = async (
+  discussion: Awaited<ReturnType<typeof startCheckInDiscussion>>,
+  overrides: Record<string, unknown> = {}
+) => {
+  const created = await createPoll(discussion, overrides)
+  expect(created.errors).toBeUndefined()
+  const pollClientId: string = created.data.createPoll.poll.id
+  const pollId = CipherId.fromClient(pollClientId)[0]
+  return {pollClientId, pollId, optionIds: await readOptionIds(pollId)}
+}
+
+const startLonePoll = async (overrides: Record<string, unknown> = {}) => {
+  const discussion = await startCheckInDiscussion()
+  return {
+    discussion,
+    viewerId: discussion.userId,
+    viewerAuth: {cookie: discussion.cookie},
+    ...(await createPollIn(discussion, overrides))
+  }
+}
+
+test('a vote moves when you pick another choice and clears with []', async () => {
+  const {viewerId, viewerAuth, firstTeammateId, pollId, optionIds, castVotes} = await startPoll()
+  await castVotes([[firstTeammateId], []])
+  const pollClientId = CipherId.toClient(pollId, 'poll')
+
+  const firstVote = await votePoll(viewerAuth, pollClientId, [optionIds[0]!])
+  const storedAfterFirstVote = await readStoredVotes(pollId)
+  const movedVote = await votePoll(viewerAuth, pollClientId, [optionIds[1]!])
+  const storedAfterMovedVote = await readStoredVotes(pollId)
+  const clearedVote = await votePoll(viewerAuth, pollClientId, [])
+  const storedAfterClearedVote = await readStoredVotes(pollId)
+
+  expect(firstVote.errors).toBeUndefined()
+  expect(firstVote.data.votePoll.poll.viewerOptionIds).toEqual([optionIds[0]])
+  expect(
+    firstVote.data.votePoll.poll.options.map(({voteCount}: {voteCount: number}) => voteCount)
+  ).toEqual([2, 0])
+  expect(storedAfterFirstVote).toEqual([[firstTeammateId, viewerId], []])
+  expect(movedVote.errors).toBeUndefined()
+  expect(movedVote.data.votePoll.poll.viewerOptionIds).toEqual([optionIds[1]])
+  expect(storedAfterMovedVote).toEqual([[firstTeammateId], [viewerId]])
+  expect(clearedVote.errors).toBeUndefined()
+  expect(clearedVote.data.votePoll.poll.viewerOptionIds).toEqual([])
+  expect(storedAfterClearedVote).toEqual([[firstTeammateId], []])
+})
+
+test('a pick-many poll keeps every choice in one vote', async () => {
+  const {viewerId, viewerAuth, pollClientId, pollId, optionIds} = await startLonePoll({
+    allowMultiple: true
+  })
+
+  const res = await votePoll(viewerAuth, pollClientId, optionIds)
+
+  expect(res.errors).toBeUndefined()
+  expect(res.data.votePoll.poll.viewerOptionIds).toEqual(optionIds)
+  expect(await readStoredVotes(pollId)).toEqual([[viewerId], [viewerId]])
+})
+
+test('two choices on a pick-one poll is BAD_USER_INPUT; an option from another poll is BAD_USER_INPUT', async () => {
+  const pickOne = await startLonePoll({threadSortOrder: 1})
+  const otherPoll = await createPollIn(pickOne.discussion, {threadSortOrder: 2})
+  const {viewerAuth, pollClientId, optionIds} = pickOne
+
+  const codes = {
+    twoChoices: getErrorCode(await votePoll(viewerAuth, pollClientId, optionIds)),
+    otherPollOption: getErrorCode(
+      await votePoll(viewerAuth, pollClientId, [otherPoll.optionIds[0]!])
+    ),
+    pollIdAsOption: getErrorCode(await votePoll(viewerAuth, pollClientId, [pollClientId]))
+  }
+
+  expect(codes).toEqual({
+    twoChoices: 'BAD_USER_INPUT',
+    otherPollOption: 'BAD_USER_INPUT',
+    pollIdAsOption: 'BAD_USER_INPUT'
+  })
+  expect(await readStoredVotes(pickOne.pollId)).toEqual([[], []])
+})
+
+test('voting on a closed poll, a deleted poll, or after the meeting ended is CONFLICT', async () => {
+  const closedPoll = await startLonePoll({threadSortOrder: 1})
+  const {discussion, viewerId, viewerAuth} = closedPoll
+  const deletedPoll = await createPollIn(discussion, {threadSortOrder: 2})
+  const openPoll = await createPollIn(discussion, {threadSortOrder: 3})
+  await getKysely()
+    .updateTable('Poll')
+    .set({endedAt: new Date(), closedById: viewerId})
+    .where('id', '=', closedPoll.pollId)
+    .execute()
+  await getKysely()
+    .updateTable('Poll')
+    .set({deletedAt: new Date()})
+    .where('id', '=', deletedPoll.pollId)
+    .execute()
+  const closedCode = getErrorCode(
+    await votePoll(viewerAuth, closedPoll.pollClientId, [closedPoll.optionIds[0]!])
+  )
+  const deletedCode = getErrorCode(
+    await votePoll(viewerAuth, deletedPoll.pollClientId, [deletedPoll.optionIds[0]!])
+  )
+  const ended = await sendPublic({
+    query: END_CHECK_IN,
+    variables: {meetingId: discussion.meetingId},
+    cookie: discussion.cookie
+  })
+  expect(ended.errors).toBeUndefined()
+  const endedMeetingCode = getErrorCode(
+    await votePoll(viewerAuth, openPoll.pollClientId, [openPoll.optionIds[0]!])
+  )
+
+  expect({closedCode, deletedCode, endedMeetingCode}).toEqual({
+    closedCode: 'CONFLICT',
+    deletedCode: 'CONFLICT',
+    endedMeetingCode: 'CONFLICT'
+  })
+  const storedVotes = await Promise.all(
+    [closedPoll, deletedPoll, openPoll].map(({pollId}) => readStoredVotes(pollId))
+  )
+  expect(storedVotes.flat(2)).toEqual([])
+})
+
+test('a vote that waits on a closing poll is CONFLICT once the close lands', async () => {
+  const {viewerId, viewerAuth, pollClientId, pollId, optionIds} = await startLonePoll()
+  const isVoteWaitingOnPollLock = async () => {
+    const {rows} = await sql<{pid: number}>`
+      SELECT pid FROM pg_stat_activity
+      WHERE wait_event_type = 'Lock' AND query LIKE '%from "Poll"%for update%'
+    `.execute(getKysely())
+    return rows.length > 0
+  }
+
+  const vote = await getKysely()
+    .transaction()
+    .execute(async (trx) => {
+      await trx.selectFrom('Poll').select('id').where('id', '=', pollId).forUpdate().execute()
+      await trx
+        .updateTable('Poll')
+        .set({endedAt: new Date(), closedById: viewerId})
+        .where('id', '=', pollId)
+        .execute()
+      const pendingVote = votePoll(viewerAuth, pollClientId, [optionIds[0]!])
+      await waitUntil(isVoteWaitingOnPollLock)
+      return {pendingVote}
+    })
+
+  expect(getErrorCode(await vote.pendingVote)).toBe('CONFLICT')
+  expect(await readStoredVotes(pollId)).toEqual([[], []])
+})
+
+test('a choice left over without a title is not offered and the poll still loads', async () => {
+  const {discussion, viewerAuth, pollId, optionIds} = await startLonePoll()
+  await getKysely().insertInto('PollOption').values({pollId, title: null}).execute()
+
+  const poll = await readPollAs(viewerAuth, discussion.discussionId, pollId)
+
+  expect(poll.options.map(({id}) => id)).toEqual(optionIds)
+})
+
+test('a non-member is FORBIDDEN and a malformed poll id is NOT_FOUND', async () => {
+  const {discussion, viewerAuth, pollClientId, pollId, optionIds} = await startLonePoll()
+  const nonMember = await addTeammate(discussion.teamId)
+
+  const codes = {
+    nonMember: getErrorCode(
+      await votePoll({bearerToken: nonMember.bearerToken}, pollClientId, [optionIds[0]!])
+    ),
+    malformedId: getErrorCode(await votePoll(viewerAuth, 'poll:not-a-number', [optionIds[0]!])),
+    wrongEntity: getErrorCode(await votePoll(viewerAuth, optionIds[0]!, [optionIds[0]!]))
+  }
+
+  expect(codes).toEqual({
+    nonMember: 'FORBIDDEN',
+    malformedId: 'NOT_FOUND',
+    wrongEntity: 'NOT_FOUND'
+  })
+  expect(await readStoredVotes(pollId)).toEqual([[], []])
+})
+
+test('on an anonymous poll, the payload another member receives has null option voters', async () => {
+  const discussion = await startCheckInDiscussion()
+  const member = await addTeammate(discussion.teamId)
+  const joined = await sendPublic({
+    query: JOIN_MEETING,
+    variables: {meetingId: discussion.meetingId},
+    bearerToken: member.bearerToken
+  })
+  expect(joined.errors).toBeUndefined()
+  const {pollClientId, optionIds} = await createPollIn(discussion, {isAnonymous: true})
+  const [ownerChoiceId, memberChoiceId] = optionIds
+  const memberVote = await votePoll({bearerToken: member.bearerToken}, pollClientId, [
+    memberChoiceId!
+  ])
+  expect(memberVote.errors).toBeUndefined()
+  const memberStream = await subscribeToNotifications(
+    member.bearerToken,
+    `
+      subscription PollVotes {
+        meetingSubscription(meetingId: "${discussion.meetingId}") {
+          fieldName
+          VotePollPayload {
+            ${VOTE_POLL_FIELDS}
+          }
+        }
+      }
+    `
+  )
+
+  const vote = await votePoll({cookie: discussion.cookie}, pollClientId, [ownerChoiceId!])
+  const message = await memberStream.waitFor(
+    ({payload}) => !!payload?.data?.meetingSubscription?.VotePollPayload
+  )
+  memberStream.socket.close()
+
+  expect(vote.errors).toBeUndefined()
+  expect(vote.data.votePoll.poll.options.map(({voters}: {voters: unknown}) => voters)).toEqual([
+    null,
+    null
+  ])
+  const publishedPoll = message.payload.data.meetingSubscription.VotePollPayload.poll
+  expect(publishedPoll.id).toBe(pollClientId)
+  expect(publishedPoll.viewerOptionIds).toEqual([memberChoiceId])
+  expect(publishedPoll.voters.map(({id}: {id: string}) => id)).toEqual(
+    [discussion.userId, member.userId].sort()
+  )
+  expect(
+    publishedPoll.options.map(
+      ({voteCount, voteUserIds, voters}: PollAsSeen['options'][number]) => ({
+        voteCount,
+        voteUserIds,
+        voters
+      })
+    )
+  ).toEqual([
+    {voteCount: 1, voteUserIds: [], voters: null},
+    {voteCount: 1, voteUserIds: [], voters: null}
+  ])
 })
 
 const HARD_DELETE_USER = `
