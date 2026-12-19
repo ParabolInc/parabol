@@ -23,7 +23,8 @@ const resolveThreadableConnection = async (
     dataLoader.get('tasksByDiscussionId').load(discussionId),
     dataLoader.get('pollsByDiscussionId').load(discussionId)
   ])
-  const threadables = [...comments, ...tasks, ...polls] as ThreadableSource[]
+  const titledPolls = polls.filter(({title}) => title !== null)
+  const threadables = [...comments, ...tasks, ...titledPolls] as ThreadableSource[]
   const threadablesByParentId = {} as {
     [parentId: string]: ThreadableSource[]
   }

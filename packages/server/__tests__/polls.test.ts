@@ -272,6 +272,8 @@ const READ_THREAD = `
                 id
               }
               ... on Poll {
+                title
+                deletedAt
                 closedAt
                 closedBy {
                   id
@@ -305,6 +307,8 @@ type ThreadItemAsSeen = {
 }
 
 type PollAsSeen = ThreadItemAsSeen & {
+  title: string
+  deletedAt: string | null
   closedAt: string | null
   closedBy: {id: string} | null
   viewerOptionIds: string[]
@@ -504,6 +508,13 @@ test('a deleted poll with no replies is left out; with a reply it stays', async 
   const withReplyId: string = withReply.data.createPoll.poll.id
   const replyId = await replyTo(discussion, withReplyId)
   await getKysely()
+    .updateTable('PollOption')
+    .set({voteUserIds: [discussion.userId]})
+    .where('pollId', 'in', (eb) =>
+      eb.selectFrom('Poll').select('id').where('discussionId', '=', discussion.discussionId)
+    )
+    .execute()
+  await getKysely()
     .updateTable('Poll')
     .set({deletedAt: new Date()})
     .where('discussionId', '=', discussion.discussionId)
@@ -511,7 +522,46 @@ test('a deleted poll with no replies is left out; with a reply it stays', async 
 
   const thread = await readThreadAs({cookie: discussion.cookie}, discussion.discussionId)
 
-  expect(thread.map(({id, replies}) => ({id, replies}))).toEqual([
-    {id: withReplyId, replies: [{__typename: 'Comment', id: replyId}]}
+  expect(
+    thread.map(({id, replies, title, deletedAt, options, voters, viewerOptionIds}) => ({
+      id,
+      replies,
+      title,
+      isDeleted: deletedAt !== null,
+      options,
+      voters,
+      viewerOptionIds
+    }))
+  ).toEqual([
+    {
+      id: withReplyId,
+      replies: [{__typename: 'Comment', id: replyId}],
+      title: '[deleted]',
+      isDeleted: true,
+      options: [],
+      voters: [],
+      viewerOptionIds: []
+    }
   ])
+})
+
+test('a leftover poll with no question is left out and the thread still loads', async () => {
+  const discussion = await startCheckInDiscussion()
+  const created = await createPoll(discussion, {threadSortOrder: 2})
+  expect(created.errors).toBeUndefined()
+  await getKysely()
+    .insertInto('Poll')
+    .values({
+      createdById: discussion.userId,
+      teamId: discussion.teamId,
+      meetingId: discussion.meetingId,
+      discussionId: discussion.discussionId,
+      threadSortOrder: 1,
+      title: null
+    })
+    .execute()
+
+  const thread = await readThreadAs({cookie: discussion.cookie}, discussion.discussionId)
+
+  expect(thread.map(({id}) => id)).toEqual([created.data.createPoll.poll.id])
 })

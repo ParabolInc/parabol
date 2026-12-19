@@ -848,6 +848,14 @@ const permissionMap: PermissionMap<Resolvers> = {
     '*': hasScope('tasks:read'),
     id: allow
   },
+  Poll: {
+    '*': hasScope('comments:read'),
+    id: allow
+  },
+  PollOption: {
+    '*': hasScope('comments:read'),
+    id: allow
+  },
   RetroReflectionGroup: {
     smartTitle: isSuperUser,
     voterIds: isSuperUser

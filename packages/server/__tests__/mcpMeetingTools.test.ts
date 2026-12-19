@@ -1332,6 +1332,7 @@ test('add_comment puts a comment after a poll in the thread, and get_discussion 
     id: expect.any(String),
     createdByUser: {preferredName: await getPreferredName(cookie)},
     title: 'Q?',
+    deletedAt: null,
     options: [{title: 'Yes'}, {title: 'No'}]
   })
   expect(commentNode).toMatchObject({__typename: 'Comment', plaintextContent: 'After the poll'})
