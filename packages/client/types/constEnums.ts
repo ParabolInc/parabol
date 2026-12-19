@@ -505,12 +505,12 @@ export enum AriaLabels {
 }
 
 export enum Polls {
-  MAX_OPTIONS = 4,
+  MAX_OPTIONS = 6,
   MIN_OPTIONS = 2,
   MAX_TITLE_LENGTH = 100,
   MIN_TITLE_LENGTH = 2,
   MIN_OPTION_TITLE_LENGTH = 1,
-  MAX_OPTION_TITLE_LENGTH = 30
+  MAX_OPTION_TITLE_LENGTH = 80
 }
 
 export enum PollsAriaLabels {
