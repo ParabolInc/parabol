@@ -43,7 +43,7 @@ const PollSettingsMenu = (props: Props) => {
           Anonymous votes
         </MenuItemCheckbox>
         <MenuItemCheckbox
-          checked={!isAnonymous && hideResults}
+          checked={isAnonymous || hideResults}
           disabled={isAnonymous}
           onCheckedChange={(isChecked) => onChange({...draft, hideResults: isChecked === true})}
         >

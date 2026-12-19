@@ -1,4 +1,4 @@
-import type {Dispatch, SetStateAction} from 'react'
+import {type Dispatch, type SetStateAction, useEffect, useRef} from 'react'
 import type {DiscussionComposerTab} from '../components/DiscussionComposerTabs'
 import emptyPollDraft from '../utils/polls/emptyPollDraft'
 import type {PollDraftValues} from '../utils/polls/getPollDraftError'
@@ -28,6 +28,10 @@ interface Options {
 const useDiscussionComposerTab = (options: Options) => {
   const {discussionId, isPollShown, taskDraft, setTaskDraft, pollDraft, setPollDraft} = options
   const {openPollDraft, focusComment} = options
+  const latestPollDraftRef = useRef(pollDraft)
+  useEffect(() => {
+    latestPollDraftRef.current = pollDraft
+  })
   const hasTaskDraft = taskDraft?.discussionId === discussionId
   const pollDraftValues =
     isPollShown && pollDraft?.discussionId === discussionId ? pollDraft.values : null
@@ -42,7 +46,8 @@ const useDiscussionComposerTab = (options: Options) => {
     focusComment()
   }
   const closePollDraft = () => {
-    setPollDraft?.(null)
+    if (latestPollDraftRef.current?.discussionId !== discussionId) return
+    setPollDraft?.((draft) => (draft?.discussionId === discussionId ? null : draft))
     focusComment()
   }
   const changeTab = (tab: DiscussionComposerTab) => {

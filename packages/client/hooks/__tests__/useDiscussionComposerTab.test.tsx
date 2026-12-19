@@ -13,15 +13,21 @@ let root: Root
 let composerTab: ReturnType<typeof useDiscussionComposerTab>
 const focusComment = jest.fn()
 
-const ComposerHarness = ({isPollShown}: {isPollShown: boolean}) => {
+const ComposerHarness = ({
+  isPollShown,
+  discussionId
+}: {
+  isPollShown: boolean
+  discussionId: string
+}) => {
   const [taskDraft, setTaskDraft] = useState<TaskDraft | null>(null)
   const [pollDraft, setPollDraft] = useState<PollDraftState | null>(null)
   const openPollDraft = (values: PollDraftValues) => {
     setTaskDraft((draft) => draft && {...draft, isOpen: false})
-    setPollDraft({discussionId: 'disc1', values, isOpen: true})
+    setPollDraft({discussionId, values, isOpen: true})
   }
   composerTab = useDiscussionComposerTab({
-    discussionId: 'disc1',
+    discussionId,
     isPollShown,
     taskDraft,
     setTaskDraft,
@@ -33,8 +39,10 @@ const ComposerHarness = ({isPollShown}: {isPollShown: boolean}) => {
   return null
 }
 
-const render = async (isPollShown = true) => {
-  await act(async () => root.render(<ComposerHarness isPollShown={isPollShown} />))
+const render = async (isPollShown = true, discussionId = 'disc1') => {
+  await act(async () =>
+    root.render(<ComposerHarness isPollShown={isPollShown} discussionId={discussionId} />)
+  )
 }
 const run = async (callback: () => void) => {
   await act(async () => callback())
@@ -93,4 +101,20 @@ test('stays on Comment when the Poll tab is not shown', async () => {
   await run(() => composerTab.changeTab('poll'))
   expect(composerTab.activeTab).toBe('comment')
   expect(composerTab.pollDraftValues).toBeNull()
+})
+
+test('a poll that starts late leaves the draft of the next discussion alone', async () => {
+  await render()
+  await run(() => composerTab.changeTab('poll'))
+  await run(() => composerTab.changePollDraft({...emptyPollDraft, title: 'Ship it?'}))
+  const closeFirstDraft = composerTab.closePollDraft
+  await render(true, 'disc2')
+  await run(() => composerTab.changeTab('poll'))
+  const nextDraft = {...emptyPollDraft, title: 'Lunch?', options: ['Tacos', 'Pizza']}
+  await run(() => composerTab.changePollDraft(nextDraft))
+  focusComment.mockClear()
+  await run(() => closeFirstDraft())
+  expect(composerTab.activeTab).toBe('poll')
+  expect(composerTab.pollDraftValues).toEqual(nextDraft)
+  expect(focusComment).not.toHaveBeenCalled()
 })
