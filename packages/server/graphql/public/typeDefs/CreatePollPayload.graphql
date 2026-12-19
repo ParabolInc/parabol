@@ -4,6 +4,11 @@ immediately display or interact with the poll without a follow-up query.
 """
 type CreatePollPayload {
   """
+  The identifier of the newly created poll, in the format `poll:<database-generated-id>`.
+  """
+  pollId: ID! @deprecated(reason: "Use poll.id", deletionDate: "2027-03-01")
+
+  """
   The fully hydrated Poll object that was just created, including its title, voting options, the
   discussion it belongs to, the team it is scoped to, and authorship metadata. Use this field to
   render the poll UI immediately after creation rather than refetching it separately.
