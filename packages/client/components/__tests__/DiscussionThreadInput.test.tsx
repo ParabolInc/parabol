@@ -57,6 +57,10 @@ jest.mock('../../mutations/useAddCommentMutation', () => ({
   __esModule: true,
   default: () => [mockCommitAddComment, mockSubmitting]
 }))
+jest.mock('../../mutations/useSuggestPollMutation', () => ({
+  __esModule: true,
+  default: () => [() => {}, false]
+}))
 jest.mock('../../mutations/CreateTaskMutation', () => ({
   __esModule: true,
   default: (...args: unknown[]) => mockCreateTask(...args)
@@ -67,7 +71,7 @@ const discussion = {
   meetingId: 'meeting1',
   isAnonymousComment: false,
   editingTaskId: null,
-  team: {id: 'team1'},
+  team: {id: 'team1', organization: {useAI: true}},
   replyingTo: null
 }
 const viewer = {

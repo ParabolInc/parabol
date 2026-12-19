@@ -21,8 +21,7 @@ import {
 } from './teamHealthDemoTeammates'
 import {type DemoTopic, demoTopics} from './teamHealthDemoTopics'
 
-const {MEETING_ID, TEAM_ID} = TeamHealthDemo
-const ORG_ID = 'teamHealthDemoOrgId'
+const {MEETING_ID, TEAM_ID, ORG_ID} = TeamHealthDemo
 const CHECK_INTERVAL_DAYS = 14
 const SORT_STEP = 1000
 

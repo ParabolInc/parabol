@@ -16,6 +16,7 @@ import {snackOnError} from '~/mutations/handlers/snackOnError'
 import useAddCommentMutation from '~/mutations/useAddCommentMutation'
 import {SORT_STEP} from '~/utils/constants'
 import type {PollDraftValues} from '~/utils/polls/getPollDraftError'
+import getPollSuggestDisabledReason from '~/utils/polls/getPollSuggestDisabledReason'
 import useClickAway from '../hooks/useClickAway'
 import useCreateDiscussionTask from '../hooks/useCreateDiscussionTask'
 import useDiscussionComposerTab, {
@@ -25,6 +26,7 @@ import useDiscussionComposerTab, {
 import useEventCallback from '../hooks/useEventCallback'
 import useInitialLocalState from '../hooks/useInitialLocalState'
 import usePollComposerShown from '../hooks/usePollComposerShown'
+import usePollSuggestion from '../hooks/usePollSuggestion'
 import {useTipTapCommentEditor} from '../hooks/useTipTapCommentEditor'
 import {useTipTapTypingStatus} from '../hooks/useTipTapTypingStatus'
 import {plaintextToTipTap} from '../shared/tiptap/plaintextToTipTap'
@@ -36,6 +38,7 @@ import DiscussionComposerTabs from './DiscussionComposerTabs'
 import DiscussionTaskDraft from './DiscussionTaskDraft'
 import type {DiscussionThreadables} from './DiscussionThreadList'
 import PollDraft from './Poll/PollDraft'
+import PollSuggestButton from './Poll/PollSuggestButton'
 import SendCommentButton from './SendCommentButton'
 import {TipTapEditor} from './TipTapEditor/TipTapEditor'
 
@@ -117,6 +120,9 @@ const DiscussionThreadInput = (props: Props) => {
         editingTaskId
         team {
           id
+          organization {
+            useAI
+          }
         }
         replyingTo {
           id
@@ -141,7 +147,7 @@ const DiscussionThreadInput = (props: Props) => {
     team,
     replyingTo
   } = discussion
-  const {id: teamId} = team
+  const {id: teamId, organization} = team
   const activeReplyTarget = replyTarget === undefined ? replyingTo : replyTarget
   const atmosphere = useAtmosphere()
   const clearReplyingTo = useEventCallback((onlyIfReplyingToId?: string) => {
@@ -257,7 +263,8 @@ const DiscussionThreadInput = (props: Props) => {
     focusComment: () => editor?.commands.focus('end')
   })
   const {activeTab, hasTaskDraft, pollDraftValues, changeTab} = composerTab
-  const {closeTaskDraft, closePollDraft, changePollDraft} = composerTab
+  const {closeTaskDraft, closePollDraft, changePollDraft, suggestPollDraft} = composerTab
+  const [suggestPoll, isSuggesting] = usePollSuggestion(discussionId, suggestPollDraft)
   const createTask = (content: string, userId: string) => {
     addTask(content, userId)
     closeTaskDraft()
@@ -326,7 +333,14 @@ const DiscussionThreadInput = (props: Props) => {
           draft={pollDraftValues}
           onChange={changePollDraft}
           onSubmitted={closePollDraft}
-          suggestSlot={null}
+          suggestSlot={
+            <PollSuggestButton
+              useAI={organization.useAI}
+              isSuggesting={isSuggesting}
+              onSuggest={suggestPoll}
+            />
+          }
+          canSuggest={!getPollSuggestDisabledReason(organization.useAI)}
           getMaxSortOrder={getMaxSortOrder}
         />
       )}
