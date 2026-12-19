@@ -28,7 +28,7 @@ const Poll: PollResolvers = {
   },
   voters: async ({id: pollId}, _args, {dataLoader}) => {
     const options = await dataLoader.get('pollOptions').load(pollId)
-    const voterIds = [...new Set(options.flatMap(({voteUserIds}) => voteUserIds))]
+    const voterIds = [...new Set(options.flatMap(({voteUserIds}) => voteUserIds))].sort()
     return (await dataLoader.get('users').loadMany(voterIds)).filter(isValid)
   }
 }

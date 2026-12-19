@@ -437,3 +437,18 @@ test('with hideResults, counts stay null for voters until closed', async () => {
   expect(closedPoll.options.map(({voteCount}) => voteCount)).toEqual([1, 1])
   expect(closedPollForNonVoter.options.map(({voteCount}) => voteCount)).toEqual([1, 1])
 })
+
+test('on an anonymous poll, the turnout order does not depend on who picked what', async () => {
+  const {viewerId, firstTeammateId, secondTeammateId, pollId, castVotes} = await startPoll({
+    isAnonymous: true
+  })
+
+  await castVotes([[secondTeammateId, viewerId], [firstTeammateId]])
+  const firstSpread = await readPollAs(viewerId, pollId)
+  await castVotes([[firstTeammateId], [viewerId, secondTeammateId]])
+  const secondSpread = await readPollAs(viewerId, pollId)
+
+  const firstVoterIds = firstSpread.voters.map(({id}) => id)
+  expect(firstVoterIds).toEqual([viewerId, firstTeammateId, secondTeammateId].sort())
+  expect(secondSpread.voters.map(({id}) => id)).toEqual(firstVoterIds)
+})
