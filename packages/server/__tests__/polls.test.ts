@@ -285,6 +285,7 @@ const READ_THREAD = `
                 options {
                   id
                   pollId
+                  updatedAt
                   voteCount
                   voteUserIds
                   voters {
@@ -316,6 +317,7 @@ type PollAsSeen = ThreadItemAsSeen & {
   options: {
     id: string
     pollId: string
+    updatedAt: string
     voteCount: number | null
     voteUserIds: string[]
     voters: {id: string}[] | null
@@ -625,14 +627,16 @@ test('hard-deleting a user who started a poll and voted in it keeps the poll and
   expect(deleted.errors).toBeUndefined()
   expect(authors.errors).toBeUndefined()
   expect(authors.data.viewer.discussion.thread.edges).toEqual([
-    {node: {id: CipherId.toClient(pollId, 'poll'), createdBy: null, createdByUser: null}}
+    {
+      node: {
+        id: CipherId.toClient(pollId, 'poll'),
+        createdBy: null,
+        createdByUser: {id: 'aGhostUser'}
+      }
+    }
   ])
   expect(poll.options.map(({voteCount}) => voteCount)).toEqual([1, 1])
   expect(poll.voters.map(({id}) => id).sort()).toEqual([viewerId, secondTeammateId].sort())
-  const optionUpdates = await getKysely()
-    .selectFrom('PollOption')
-    .select('updatedAt')
-    .where('pollId', '=', pollId)
-    .execute()
-  expect(new Set(optionUpdates.map(({updatedAt}) => updatedAt.getTime())).size).toBe(1)
+  // Different timestamps would reveal which choice lost a vote.
+  expect(poll.options[0]!.updatedAt).toEqual(poll.options[1]!.updatedAt)
 })
