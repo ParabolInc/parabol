@@ -1,4 +1,3 @@
-import useSuggestPollMutation from '../../mutations/useSuggestPollMutation'
 import {Button} from '../../ui/Button/Button'
 import {cn} from '../../ui/cn'
 import AutoAwesome from '../../ui/icons/AutoAwesome'
@@ -6,48 +5,38 @@ import {Spinner} from '../../ui/Spinner/Spinner'
 import {Tooltip} from '../../ui/Tooltip/Tooltip'
 import {TooltipContent} from '../../ui/Tooltip/TooltipContent'
 import {TooltipTrigger} from '../../ui/Tooltip/TooltipTrigger'
-import type {PollSuggestion} from '../../utils/polls/mergePollSuggestion'
+import getPollSuggestDisabledReason from '../../utils/polls/getPollSuggestDisabledReason'
 import {pollQuickStartClassName} from './PollDraftQuickStarts'
 
 interface Props {
-  discussionId: string
   useAI: boolean
-  onSuggest: (suggestion: PollSuggestion) => void
+  isSuggesting: boolean
+  onSuggest: () => void
 }
 
 const PollSuggestButton = (props: Props) => {
-  const {discussionId, useAI, onSuggest} = props
-  const [suggestPoll, submitting] = useSuggestPollMutation()
-  const disabledReason = !window.__ACTION__.hasOpenAI
-    ? "AI isn't set up on this Parabol server."
-    : !useAI
-      ? 'AI features are turned off for your organization.'
-      : null
-  const isDisabled = !!disabledReason || submitting
+  const {useAI, isSuggesting, onSuggest} = props
+  const disabledReason = getPollSuggestDisabledReason(useAI)
   const suggest = () => {
-    if (isDisabled) return
-    suggestPoll({
-      variables: {discussionId},
-      onCompleted: ({suggestPoll: suggestion}) => onSuggest(suggestion)
-    })
+    if (disabledReason || isSuggesting) return
+    onSuggest()
   }
-  const iconClassName = 'h-3.5 w-3.5 text-grape-500 dark:text-grape-300'
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <Button
           aria-disabled={!!disabledReason}
-          aria-busy={submitting}
+          aria-busy={isSuggesting}
           onClick={suggest}
           className={cn(
             pollQuickStartClassName,
-            'aria-busy:cursor-default aria-busy:opacity-70 aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-surface-input'
+            'aria-busy:cursor-default aria-busy:opacity-70 aria-busy:hover:bg-surface-input aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-surface-input'
           )}
         >
-          {submitting ? (
-            <Spinner className={iconClassName} />
+          {isSuggesting ? (
+            <Spinner className='h-3.5 w-3.5 text-grape-600 dark:text-fg-primary' />
           ) : (
-            <AutoAwesome className={iconClassName} />
+            <AutoAwesome className='h-3.5 w-3.5 text-grape-500 dark:text-grape-300' />
           )}
           Suggest choices
         </Button>

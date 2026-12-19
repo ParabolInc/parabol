@@ -511,12 +511,24 @@ describe('mergePollSuggestion', () => {
     expect(mergePollSuggestion(draft, suggestion).title).toBe(suggestion.title)
   })
 
-  test('fills only the blank rows of a draft with a typed choice, in order', () => {
-    const draft = {...blankDraft, title: 'Our question', options: ['Do nothing', '', '']}
+  test('fills the blank rows of a draft with a typed choice, then adds the rest', () => {
+    const draft = {...blankDraft, title: 'Our question', options: ['Do nothing', '']}
     expect(mergePollSuggestion(draft, suggestion)).toEqual({
       ...draft,
-      options: ['Do nothing', 'Pin the runner image', 'Retry flaky tests']
+      options: ['Do nothing', 'Pin the runner image', 'Retry flaky tests', 'Move the cache key']
     })
+  })
+
+  test('adds suggested choices after five typed ones only up to six rows', () => {
+    const draft = {...blankDraft, options: ['a', 'b', 'c', 'd', 'e', '']}
+    expect(mergePollSuggestion(draft, suggestion).options).toEqual([
+      'a',
+      'b',
+      'c',
+      'd',
+      'e',
+      'Pin the runner image'
+    ])
   })
 
   test('leaves rows blank when the suggestion runs out', () => {
@@ -552,13 +564,17 @@ describe('mergePollSuggestion', () => {
   test('never goes past six choices', () => {
     const many = {title: 'Q?', options: ['1', '2', '3', '4', '5', '6', '7']}
     expect(mergePollSuggestion(blankDraft, many).options).toHaveLength(6)
-    const fullDraft = {...blankDraft, options: ['a', 'b', 'c', 'd', 'e', '']}
-    expect(mergePollSuggestion(fullDraft, many).options).toEqual(['a', 'b', 'c', 'd', 'e', '1'])
+    const fullDraft = {...blankDraft, options: ['a', 'b', 'c', 'd', 'e', 'f']}
+    expect(mergePollSuggestion(fullDraft, many).options).toEqual(fullDraft.options)
   })
 
-  test('keeps a full draft as it is', () => {
+  test('adds suggested choices to a draft without blank rows', () => {
     const draft = {...blankDraft, title: 'Our question', options: ['a', 'b']}
-    expect(mergePollSuggestion(draft, suggestion)).toEqual(draft)
+    expect(mergePollSuggestion(draft, suggestion).options).toEqual([
+      'a',
+      'b',
+      ...suggestion.options
+    ])
   })
 
   test('trims suggested text and cuts it to the length limits', () => {

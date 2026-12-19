@@ -18,11 +18,13 @@ interface Props {
   onChange: (draft: PollDraftValues) => void
   onSubmitted: () => void
   suggestSlot: ReactNode
+  canSuggest: boolean
   getMaxSortOrder: () => number
 }
 
 const PollDraft = (props: Props) => {
-  const {discussionId, draft, onChange, onSubmitted, suggestSlot, getMaxSortOrder} = props
+  const {discussionId, draft, onChange, onSubmitted, suggestSlot, canSuggest, getMaxSortOrder} =
+    props
   const [createPoll, submitting] = useCreatePollMutation()
   const formRef = useRef<HTMLDivElement>(null)
   const questionRef = useRef<HTMLInputElement>(null)
@@ -75,7 +77,7 @@ const PollDraft = (props: Props) => {
         allowMultiple={draft.allowMultiple}
         onChange={(options) => onChange({...draft, options})}
       />
-      {(isDraftBlank || (hasBlankChoice && suggestSlot)) && (
+      {(isDraftBlank || (hasBlankChoice && canSuggest && !!suggestSlot)) && (
         <PollDraftQuickStarts
           isDraftBlank={isDraftBlank}
           suggestSlot={suggestSlot}

@@ -16,6 +16,7 @@ import {snackOnError} from '~/mutations/handlers/snackOnError'
 import useAddCommentMutation from '~/mutations/useAddCommentMutation'
 import {SORT_STEP} from '~/utils/constants'
 import type {PollDraftValues} from '~/utils/polls/getPollDraftError'
+import getPollSuggestDisabledReason from '~/utils/polls/getPollSuggestDisabledReason'
 import useClickAway from '../hooks/useClickAway'
 import useCreateDiscussionTask from '../hooks/useCreateDiscussionTask'
 import useDiscussionComposerTab, {
@@ -25,6 +26,7 @@ import useDiscussionComposerTab, {
 import useEventCallback from '../hooks/useEventCallback'
 import useInitialLocalState from '../hooks/useInitialLocalState'
 import usePollComposerShown from '../hooks/usePollComposerShown'
+import usePollSuggestion from '../hooks/usePollSuggestion'
 import {useTipTapCommentEditor} from '../hooks/useTipTapCommentEditor'
 import {useTipTapTypingStatus} from '../hooks/useTipTapTypingStatus'
 import {plaintextToTipTap} from '../shared/tiptap/plaintextToTipTap'
@@ -262,6 +264,7 @@ const DiscussionThreadInput = (props: Props) => {
   })
   const {activeTab, hasTaskDraft, pollDraftValues, changeTab} = composerTab
   const {closeTaskDraft, closePollDraft, changePollDraft, suggestPollDraft} = composerTab
+  const [suggestPoll, isSuggesting] = usePollSuggestion(discussionId, suggestPollDraft)
   const createTask = (content: string, userId: string) => {
     addTask(content, userId)
     closeTaskDraft()
@@ -332,11 +335,12 @@ const DiscussionThreadInput = (props: Props) => {
           onSubmitted={closePollDraft}
           suggestSlot={
             <PollSuggestButton
-              discussionId={discussionId}
               useAI={organization.useAI}
-              onSuggest={suggestPollDraft}
+              isSuggesting={isSuggesting}
+              onSuggest={suggestPoll}
             />
           }
+          canSuggest={!getPollSuggestDisabledReason(organization.useAI)}
           getMaxSortOrder={getMaxSortOrder}
         />
       )}

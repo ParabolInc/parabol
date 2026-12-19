@@ -31,9 +31,10 @@ const mergePollSuggestion = (
     while (options.length < Polls.MIN_OPTIONS) options.push('')
     return {...draft, title, options}
   }
-  const options = draft.options
-    .map((option) => (option.trim() ? option : (suggestedChoices.shift() ?? option)))
-    .slice(0, Polls.MAX_OPTIONS)
+  const filledOptions = draft.options.map((option) =>
+    option.trim() ? option : (suggestedChoices.shift() ?? option)
+  )
+  const options = [...filledOptions, ...suggestedChoices].slice(0, Polls.MAX_OPTIONS)
   return {...draft, title, options}
 }
 
