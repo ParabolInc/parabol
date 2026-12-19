@@ -1,0 +1,14 @@
+"""
+A poll the AI drafted from a discussion. Nothing is saved: the client fills its draft from it
+"""
+type SuggestPollPayload {
+  """
+  The suggested question
+  """
+  title: String!
+
+  """
+  The suggested choices, between 2 and 4
+  """
+  options: [String!]!
+}
