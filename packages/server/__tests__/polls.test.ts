@@ -754,12 +754,11 @@ test('voting on a closed poll, a deleted poll, or after the meeting ended is CON
   const deletedCode = getErrorCode(
     await votePoll(viewerAuth, deletedPoll.pollClientId, [deletedPoll.optionIds[0]!])
   )
-  const ended = await sendPublic({
-    query: END_CHECK_IN,
-    variables: {meetingId: discussion.meetingId},
-    cookie: discussion.cookie
-  })
-  expect(ended.errors).toBeUndefined()
+  await getKysely()
+    .updateTable('NewMeeting')
+    .set({endedAt: new Date()})
+    .where('id', '=', discussion.meetingId)
+    .execute()
   const endedMeetingCode = getErrorCode(
     await votePoll(viewerAuth, openPoll.pollClientId, [openPoll.optionIds[0]!])
   )
@@ -1086,6 +1085,43 @@ test('a poll left open when the meeting ended can still be closed', async () => 
   const storedPoll = await readStoredPoll(pollId)
   expect(storedPoll.endedAt).not.toBeNull()
   expect(storedPoll.closedById).toBe(viewerId)
+})
+
+const endCheckIn = (meetingId: string, cookie: string) =>
+  sendPublic({query: END_CHECK_IN, variables: {meetingId}, cookie})
+
+test('ending the check-in closes its open poll with no closer', async () => {
+  const {discussion, viewerAuth, pollId} = await startLonePoll()
+
+  const ended = await endCheckIn(discussion.meetingId, discussion.cookie)
+
+  expect(ended.errors).toBeUndefined()
+  const poll = await readPollAs(viewerAuth, discussion.discussionId, pollId)
+  expect(poll.closedAt).not.toBeNull()
+  expect(poll.closedBy).toBeNull()
+  const storedPoll = await readStoredPoll(pollId)
+  expect(storedPoll.endedAt).not.toBeNull()
+  expect(storedPoll.closedById).toBeNull()
+})
+
+test('ending the meeting leaves a deleted poll and an already closed poll as they were', async () => {
+  const closedPoll = await startLonePoll({threadSortOrder: 1})
+  const {discussion, viewerAuth} = closedPoll
+  const deletedPoll = await createPollIn(discussion, {threadSortOrder: 2})
+  const openPoll = await createPollIn(discussion, {threadSortOrder: 3})
+  expect((await closePoll(viewerAuth, closedPoll.pollClientId)).errors).toBeUndefined()
+  expect((await deletePoll(viewerAuth, deletedPoll.pollClientId)).errors).toBeUndefined()
+  const storedClosedBefore = await readStoredPoll(closedPoll.pollId)
+  const storedDeletedBefore = await readStoredPoll(deletedPoll.pollId)
+
+  const ended = await endCheckIn(discussion.meetingId, discussion.cookie)
+
+  expect(ended.errors).toBeUndefined()
+  expect(await readStoredPoll(closedPoll.pollId)).toEqual(storedClosedBefore)
+  expect(await readStoredPoll(deletedPoll.pollId)).toEqual(storedDeletedBefore)
+  expect(storedClosedBefore.closedById).toBe(discussion.userId)
+  expect(storedDeletedBefore.endedAt).toBeNull()
+  expect((await readStoredPoll(openPoll.pollId)).endedAt).not.toBeNull()
 })
 
 test('after closing, every member sees counts', async () => {
