@@ -4,7 +4,7 @@ import {type Kysely, sql} from 'kysely'
 export async function up(db: Kysely<any>): Promise<void> {
   await sql`
     ALTER TABLE "Poll"
-      ADD COLUMN IF NOT EXISTS "closedById" varchar(100) REFERENCES "User"("id"),
+      ADD COLUMN IF NOT EXISTS "closedById" varchar(100) REFERENCES "User"("id") ON DELETE SET NULL,
       ADD COLUMN IF NOT EXISTS "allowMultiple" boolean NOT NULL DEFAULT false,
       ADD COLUMN IF NOT EXISTS "isAnonymous" boolean NOT NULL DEFAULT false,
       ADD COLUMN IF NOT EXISTS "hideResults" boolean NOT NULL DEFAULT false
