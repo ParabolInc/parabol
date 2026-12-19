@@ -5,6 +5,7 @@ import type {ThreadedPollBase_discussion$key} from '~/__generated__/ThreadedPoll
 import type {ThreadedPollBase_poll$key} from '~/__generated__/ThreadedPollBase_poll.graphql'
 import type {ThreadedPollBase_viewer$key} from '~/__generated__/ThreadedPollBase_viewer.graphql'
 import useAtmosphere from '../hooks/useAtmosphere'
+import anonymousAvatar from '../styles/theme/images/anonymous-avatar.svg'
 import deletedAvatar from '../styles/theme/images/deleted-avatar-placeholder.svg'
 import relativeDate from '../utils/date/relativeDate'
 import DiscussionThreadInput from './DiscussionThreadInput'
@@ -35,7 +36,7 @@ const ThreadedPollBase = (props: Props) => {
         id
         createdAt
         deletedAt
-        createdByUser {
+        createdByUserNullable: createdByUser {
           picture
           preferredName
         }
@@ -64,7 +65,7 @@ const ThreadedPollBase = (props: Props) => {
     viewerRef
   )
   const atmosphere = useAtmosphere()
-  const {id: pollId, createdAt, deletedAt, createdByUser} = poll
+  const {id: pollId, createdAt, deletedAt, createdByUserNullable} = poll
   const {id: discussionId, replyingTo} = discussion
   const pollMeetingRef = useContext(PollMeetingContext)
   const onReply = () => {
@@ -74,7 +75,7 @@ const ThreadedPollBase = (props: Props) => {
       store.get(discussionId)?.setLinkedRecord(pollRecord, 'replyingTo')
     })
   }
-  const picture = deletedAt ? deletedAvatar : createdByUser.picture
+  const picture = deletedAt ? deletedAvatar : (createdByUserNullable?.picture ?? anonymousAvatar)
   return (
     <ThreadedItemWrapper isReply={false}>
       <ThreadedAvatarColumn isReply={false} picture={picture} />
@@ -84,7 +85,7 @@ const ThreadedPollBase = (props: Props) => {
         ) : (
           <>
             <ThreadedItemHeaderDescription
-              title={createdByUser.preferredName}
+              title={createdByUserNullable?.preferredName ?? 'Anonymous'}
               subTitle={`started a poll · ${relativeDate(createdAt)}`}
             >
               <div className='pr-3 font-semibold text-fg-secondary'>

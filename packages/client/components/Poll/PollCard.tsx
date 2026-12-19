@@ -34,9 +34,7 @@ const PollCard = (props: Props) => {
           id
           preferredName
         }
-        createdByUser {
-          id
-        }
+        pollAuthorId: createdBy
         viewerOptionIds
         options {
           title
@@ -65,7 +63,7 @@ const PollCard = (props: Props) => {
     isClosed,
     closedByName: closedBy?.preferredName ?? null,
     isClosedByViewer: closedBy?.id === viewerId,
-    isViewerAuthor: poll.createdByUser.id === viewerId,
+    isViewerAuthor: poll.pollAuthorId === viewerId,
     areResultsHeldUntilClose: isAnonymous || hideResults,
     allowMultiple,
     hasViewerVoted: poll.viewerOptionIds.length > 0
