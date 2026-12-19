@@ -1,5 +1,6 @@
 import {commitLocalUpdate, Environment, Network, RecordSource, Store} from 'relay-runtime'
 import type Atmosphere from '../../Atmosphere'
+import {handleRemoveReply} from '../DeleteCommentMutation'
 import {deletePollMeetingUpdater} from '../useDeletePollMutation'
 import getConnectionNodeIds from './getConnectionNodeIds'
 
@@ -76,5 +77,18 @@ describe('deletePollMeetingUpdater', () => {
     expect(environment.getStore().getSource().get(repliedPollId)?.deletedAt).toBe(
       '2026-12-19T10:00:00.000Z'
     )
+  })
+
+  it('takes a deleted poll out of the thread once its last reply is removed', () => {
+    const environment = createEnvironment()
+    deletePoll(environment, repliedPollId)
+    commitLocalUpdate(environment, (store) => handleRemoveReply(replyId, repliedPollId, store))
+    expect(getConnectionNodeIds(environment, connId)).toEqual([lonePollId])
+  })
+
+  it('keeps a live poll in the thread when its last reply is removed', () => {
+    const environment = createEnvironment()
+    commitLocalUpdate(environment, (store) => handleRemoveReply(replyId, repliedPollId, store))
+    expect(getConnectionNodeIds(environment, connId)).toEqual([lonePollId, repliedPollId])
   })
 })

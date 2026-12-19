@@ -39,7 +39,8 @@ export const getPollBlocks = async (
         choiceTitle,
         voteCount: voteUserIds.length
       }))
-      const totalVotes = countedChoices.reduce((sum, {voteCount}) => sum + voteCount, 0)
+      // A pick-any voter counts in several choices, so a share is of the people who voted
+      const voterCount = new Set(choices.flatMap(({voteUserIds}) => voteUserIds)).size
       const topVoteCount = Math.max(...countedChoices.map(({voteCount}) => voteCount))
       return [
         {type: 'paragraph', content: [{type: 'text', text: title}]},
@@ -47,7 +48,7 @@ export const getPollBlocks = async (
           type: 'bulletList',
           attrs: {tight: true},
           content: countedChoices.map(({choiceTitle, voteCount}) => {
-            const percent = totalVotes === 0 ? 0 : Math.round((voteCount / totalVotes) * 100)
+            const percent = voterCount === 0 ? 0 : Math.round((voteCount / voterCount) * 100)
             return makeChoiceItem(
               `${choiceTitle} · ${voteCount} ${plural(voteCount, 'vote')} (${percent}%)`,
               topVoteCount > 0 && voteCount === topVoteCount

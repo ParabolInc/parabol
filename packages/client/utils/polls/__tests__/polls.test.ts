@@ -113,39 +113,68 @@ describe('isScalePoll', () => {
 describe('formatPollResults', () => {
   test('lists each choice with its votes and share of the vote', () => {
     expect(
-      formatPollResults('Which fix?', [
-        {title: 'Pin the runner image', voteCount: 4},
-        {title: 'Retry flaky tests', voteCount: 1}
-      ])
+      formatPollResults(
+        'Which fix?',
+        [
+          {title: 'Pin the runner image', voteCount: 4},
+          {title: 'Retry flaky tests', voteCount: 1}
+        ],
+        5
+      )
     ).toBe('Which fix?\nPin the runner image: 4 votes (80%)\nRetry flaky tests: 1 vote (20%)')
   })
 
   test('rounds each share on its own', () => {
     expect(
-      formatPollResults('Lunch?', [
-        {title: 'Pizza', voteCount: 1},
-        {title: 'Tacos', voteCount: 1},
-        {title: 'Soup', voteCount: 1}
-      ])
+      formatPollResults(
+        'Lunch?',
+        [
+          {title: 'Pizza', voteCount: 1},
+          {title: 'Tacos', voteCount: 1},
+          {title: 'Soup', voteCount: 1}
+        ],
+        3
+      )
     ).toBe('Lunch?\nPizza: 1 vote (33%)\nTacos: 1 vote (33%)\nSoup: 1 vote (33%)')
   })
 
   test('shows 0% when no one has voted', () => {
     expect(
-      formatPollResults('Ship it?', [
-        {title: 'Yes', voteCount: 0},
-        {title: 'No', voteCount: 0}
-      ])
+      formatPollResults(
+        'Ship it?',
+        [
+          {title: 'Yes', voteCount: 0},
+          {title: 'No', voteCount: 0}
+        ],
+        0
+      )
     ).toBe('Ship it?\nYes: 0 votes (0%)\nNo: 0 votes (0%)')
   })
 
   test('lists only the choice titles while results are hidden', () => {
     expect(
-      formatPollResults('Ship it?', [
-        {title: 'Yes', voteCount: null},
-        {title: 'No', voteCount: null}
-      ])
+      formatPollResults(
+        'Ship it?',
+        [
+          {title: 'Yes', voteCount: null},
+          {title: 'No', voteCount: null}
+        ],
+        2
+      )
     ).toBe('Ship it?\nYes\nNo')
+  })
+
+  test('counts a share of the voters when they can pick several choices', () => {
+    expect(
+      formatPollResults(
+        'Which days?',
+        [
+          {title: 'Monday', voteCount: 4},
+          {title: 'Tuesday', voteCount: 2}
+        ],
+        4
+      )
+    ).toBe('Which days?\nMonday: 4 votes (100%)\nTuesday: 2 votes (50%)')
   })
 })
 
