@@ -64,15 +64,20 @@ const createPoll: MutationResolvers['createPoll'] = async (
   if (!meetingId) {
     throw new GraphQLError('Meeting not found', {extensions: {code: 'NOT_FOUND'}})
   }
-  const meeting = await dataLoader.get('newMeetings').loadNonNull(meetingId)
-  if (meeting.endedAt) {
-    throw new GraphQLError('Meeting has already ended', {extensions: {code: 'CONFLICT'}})
-  }
-
   // RESOLUTION
   const pollId = await getKysely()
     .transaction()
     .execute(async (trx) => {
+      // Meeting end must either close this poll or finish before we check endedAt.
+      const meeting = await trx
+        .selectFrom('NewMeeting')
+        .select('endedAt')
+        .where('id', '=', meetingId)
+        .forShare()
+        .executeTakeFirstOrThrow()
+      if (meeting.endedAt) {
+        throw new GraphQLError('Meeting has already ended', {extensions: {code: 'CONFLICT'}})
+      }
       const {id} = await trx
         .insertInto('Poll')
         .values({

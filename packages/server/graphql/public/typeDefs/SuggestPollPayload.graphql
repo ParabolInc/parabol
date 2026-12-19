@@ -1,5 +1,5 @@
 """
-A poll the AI drafted from a discussion. Nothing is saved: the client fills its draft from it
+An unsaved poll draft based on the discussion.
 """
 type SuggestPollPayload {
   """

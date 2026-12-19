@@ -1,9 +1,10 @@
-import {sql} from 'kysely'
+import {sql, type Transaction} from 'kysely'
 import TeamMemberId from 'parabol-client/shared/gqlIds/TeamMemberId'
 import {Polls} from 'parabol-client/types/constEnums'
 import {getNewDataLoader} from '../dataloader/getNewDataLoader'
 import {getPollBlocks} from '../graphql/mutations/helpers/summaryPage/getPollBlocks'
 import getKysely from '../postgres/getKysely'
+import type {DB} from '../postgres/types/pg'
 import {CipherId} from '../utils/CipherId'
 import {
   addTeammate,
@@ -13,6 +14,7 @@ import {
   subscribeToNotifications,
   waitUntil
 } from './common'
+import {waitForSubscriptionPayload} from './notificationFixtures'
 
 const START_CHECK_IN = `
   mutation StartCheckIn($teamId: ID!) {
@@ -295,6 +297,7 @@ const READ_THREAD = `
                 options {
                   id
                   pollId
+                  updatedAt
                   voteCount
                   voteUserIds
                   voters {
@@ -326,6 +329,7 @@ type PollAsSeen = ThreadItemAsSeen & {
   options: {
     id: string
     pollId: string
+    updatedAt: string
     voteCount: number | null
     voteUserIds: string[]
     voters: {id: string}[] | null
@@ -776,16 +780,40 @@ test('voting on a closed poll, a deleted poll, or after the meeting ended is CON
   expect(storedVotes.flat(2)).toEqual([])
 })
 
-test('a vote that waits on a closing poll is CONFLICT once the close lands', async () => {
-  const {viewerId, viewerAuth, pollClientId, pollId, optionIds} = await startLonePoll()
-  const isVoteWaitingOnPollLock = async () => {
+const waitForBlockedRequest = async (trx: Transaction<DB>) => {
+  const {
+    rows: [connection]
+  } = await sql<{pid: number}>`SELECT pg_backend_pid() AS pid`.execute(trx)
+  await waitUntil(async () => {
     const {rows} = await sql<{pid: number}>`
       SELECT pid FROM pg_stat_activity
-      WHERE wait_event_type = 'Lock' AND query LIKE '%from "Poll"%for update%'
+      WHERE wait_event_type = 'Lock' AND ${connection!.pid} = ANY(pg_blocking_pids(pid))
     `.execute(getKysely())
     return rows.length > 0
-  }
+  })
+}
 
+test('a poll cannot start while its meeting is ending', async () => {
+  const discussion = await startCheckInDiscussion()
+  const {pendingPoll} = await getKysely()
+    .transaction()
+    .execute(async (trx) => {
+      await trx
+        .updateTable('NewMeeting')
+        .set({endedAt: new Date()})
+        .where('id', '=', discussion.meetingId)
+        .execute()
+      const pendingPoll = createPoll(discussion)
+      await waitForBlockedRequest(trx)
+      return {pendingPoll}
+    })
+
+  expect(getErrorCode(await pendingPoll)).toBe('CONFLICT')
+  expect(await countPolls(discussion.discussionId)).toBe(0)
+})
+
+test('a vote waiting for a poll to close is rejected once it closes', async () => {
+  const {viewerId, viewerAuth, pollClientId, pollId, optionIds} = await startLonePoll()
   const vote = await getKysely()
     .transaction()
     .execute(async (trx) => {
@@ -796,7 +824,7 @@ test('a vote that waits on a closing poll is CONFLICT once the close lands', asy
         .where('id', '=', pollId)
         .execute()
       const pendingVote = votePoll(viewerAuth, pollClientId, [optionIds[0]!])
-      await waitUntil(isVoteWaitingOnPollLock)
+      await waitForBlockedRequest(trx)
       return {pendingVote}
     })
 
@@ -1126,37 +1154,6 @@ test('ending the meeting leaves a deleted poll and an already closed poll as the
   expect((await readStoredPoll(openPoll.pollId)).endedAt).not.toBeNull()
 })
 
-test('ending the meeting tells another member that its open poll closed', async () => {
-  const {discussion, bystanderAuth, authorPoll} = await startMeetingWithMembers()
-  const {pollClientId} = await authorPoll(1)
-  const bystanderStream = await subscribeToNotifications(
-    bystanderAuth.bearerToken,
-    `
-      subscription PollClosedByMeetingEnd {
-        meetingSubscription(meetingId: "${discussion.meetingId}") {
-          fieldName
-          ClosePollPayload {
-            ${POLL_ACTION_FIELDS}
-          }
-        }
-      }
-    `
-  )
-
-  const ended = await endCheckIn(discussion.meetingId, discussion.cookie)
-  const closeMessage = await bystanderStream.waitFor(
-    ({payload}) => !!payload?.data?.meetingSubscription?.ClosePollPayload
-  )
-  bystanderStream.socket.close()
-
-  expect(ended.errors).toBeUndefined()
-  const closedPoll = closeMessage.payload.data.meetingSubscription.ClosePollPayload.poll
-  expect(closedPoll.id).toBe(pollClientId)
-  expect(closedPoll.closedAt).not.toBeNull()
-  expect(closedPoll.closedBy).toBeNull()
-  expect(closedPoll.options.map(({voteCount}: {voteCount: number}) => voteCount)).toEqual([0, 0])
-})
-
 test('after closing, every member sees counts', async () => {
   const {
     discussion,
@@ -1235,19 +1232,21 @@ test('a deleted poll with a reply still shows in the thread as deleted', async (
   ])
 })
 
-test('another member receives the close and the delete on the meeting channel', async () => {
-  const {discussion, facilitatorAuth, bystanderAuth, authorPoll} = await startMeetingWithMembers()
+test.each([
+  ['closing the poll', 'ClosePollPayload', closePoll],
+  ['deleting the poll', 'DeletePollPayload', deletePoll],
+  ['ending the meeting', 'ClosePollPayload', null]
+] as const)('%s updates the poll for another member', async (_, fieldName, action) => {
+  const {discussion, facilitatorId, facilitatorAuth, bystanderAuth, authorPoll} =
+    await startMeetingWithMembers()
   const {pollClientId} = await authorPoll(1)
-  const bystanderStream = await subscribeToNotifications(
+  const {socket, waitFor} = await subscribeToNotifications(
     bystanderAuth.bearerToken,
     `
       subscription PollActions {
         meetingSubscription(meetingId: "${discussion.meetingId}") {
           fieldName
-          ClosePollPayload {
-            ${POLL_ACTION_FIELDS}
-          }
-          DeletePollPayload {
+          ${fieldName} {
             ${POLL_ACTION_FIELDS}
           }
         }
@@ -1255,25 +1254,31 @@ test('another member receives the close and the delete on the meeting channel', 
     `
   )
 
-  const close = await closePoll(facilitatorAuth, pollClientId)
-  const closeMessage = await bystanderStream.waitFor(
-    ({payload}) => !!payload?.data?.meetingSubscription?.ClosePollPayload
-  )
-  const remove = await deletePoll(facilitatorAuth, pollClientId)
-  const deleteMessage = await bystanderStream.waitFor(
-    ({payload}) => !!payload?.data?.meetingSubscription?.DeletePollPayload
-  )
-  bystanderStream.socket.close()
-
-  expect(close.errors).toBeUndefined()
-  expect(remove.errors).toBeUndefined()
-  const closedPoll = closeMessage.payload.data.meetingSubscription.ClosePollPayload.poll
-  expect(closedPoll.id).toBe(pollClientId)
-  expect(closedPoll.closedAt).not.toBeNull()
-  expect(closedPoll.options.map(({voteCount}: {voteCount: number}) => voteCount)).toEqual([0, 0])
-  const deletedPoll = deleteMessage.payload.data.meetingSubscription.DeletePollPayload.poll
-  expect(deletedPoll.id).toBe(pollClientId)
-  expect(deletedPoll.title).toBe('[deleted]')
+  try {
+    const result = action
+      ? await action(facilitatorAuth, pollClientId)
+      : await endCheckIn(discussion.meetingId, discussion.cookie)
+    expect(result.errors).toBeUndefined()
+    const payload = await waitForSubscriptionPayload(
+      waitFor,
+      'meetingSubscription',
+      fieldName,
+      undefined,
+      3000
+    )
+    expect(payload?.poll).toMatchObject({
+      id: pollClientId,
+      ...(fieldName === 'DeletePollPayload'
+        ? {title: '[deleted]', deletedAt: expect.any(String), options: []}
+        : {
+            closedAt: expect.any(String),
+            closedBy: action ? {id: facilitatorId} : null,
+            options: [{voteCount: 0}, {voteCount: 0}]
+          })
+    })
+  } finally {
+    socket.close()
+  }
 })
 
 test('the summary page lists the polls the meeting ended with and leaves out a deleted one', async () => {
@@ -1365,14 +1370,16 @@ test('hard-deleting a user who started a poll and voted in it keeps the poll and
   expect(deleted.errors).toBeUndefined()
   expect(authors.errors).toBeUndefined()
   expect(authors.data.viewer.discussion.thread.edges).toEqual([
-    {node: {id: CipherId.toClient(pollId, 'poll'), createdBy: null, createdByUser: null}}
+    {
+      node: {
+        id: CipherId.toClient(pollId, 'poll'),
+        createdBy: null,
+        createdByUser: {id: 'aGhostUser'}
+      }
+    }
   ])
   expect(poll.options.map(({voteCount}) => voteCount)).toEqual([1, 1])
   expect(poll.voters.map(({id}) => id).sort()).toEqual([viewerId, secondTeammateId].sort())
-  const optionUpdates = await getKysely()
-    .selectFrom('PollOption')
-    .select('updatedAt')
-    .where('pollId', '=', pollId)
-    .execute()
-  expect(new Set(optionUpdates.map(({updatedAt}) => updatedAt.getTime())).size).toBe(1)
+  // Different timestamps would reveal which choice lost a vote.
+  expect(poll.options[0]!.updatedAt).toEqual(poll.options[1]!.updatedAt)
 })

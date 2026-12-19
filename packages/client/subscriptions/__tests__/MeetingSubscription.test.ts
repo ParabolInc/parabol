@@ -136,6 +136,40 @@ describe('MeetingSubscription', () => {
     expect(warnSpy).not.toHaveBeenCalled()
   })
 
+  it('keeps replies when another member deletes a poll', () => {
+    const deletedAt = '2026-12-19T10:00:00Z'
+    const atmosphere = createTestAtmosphere({
+      meetingSubscription: {
+        ...selectedPayloadFields,
+        fieldName: 'DeletePollPayload',
+        DeletePollPayload: {
+          poll: {
+            id: 'poll1',
+            discussionId: 'discussion1',
+            title: '[deleted]',
+            deletedAt,
+            viewerOptionIds: [],
+            voters: [],
+            options: [],
+            replies: []
+          }
+        }
+      }
+    })
+    atmosphere.commitUpdate((store) => {
+      const reply = store.create('reply1', 'Comment').setValue('reply1', 'id')
+      const poll = store.create('poll1', 'Poll').setValue('poll1', 'id')
+      poll.setLinkedRecords([reply], 'replies')
+      store.create('discussion1', 'Discussion').setLinkedRecord(poll, 'replyingTo')
+    })
+
+    MeetingSubscription(atmosphere, {meetingId}, {navigate: jest.fn()})
+
+    const source = atmosphere.getStore().getSource()
+    expect(source.get('poll1')).toMatchObject({deletedAt, replies: {__refs: ['reply1']}})
+    expect(source.get('discussion1')?.replyingTo).toBeNull()
+  })
+
   it('only warns of a payload a newer server publishes under a field this client never selected', async () => {
     setConnectedServerVersion('3.0.0')
     const atmosphere = createTestAtmosphere({
