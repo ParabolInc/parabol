@@ -1,6 +1,8 @@
 import {sql} from 'kysely'
 import TeamMemberId from 'parabol-client/shared/gqlIds/TeamMemberId'
 import {Polls} from 'parabol-client/types/constEnums'
+import {getNewDataLoader} from '../dataloader/getNewDataLoader'
+import {getPollBlocks} from '../graphql/mutations/helpers/summaryPage/getPollBlocks'
 import getKysely from '../postgres/getKysely'
 import {CipherId} from '../utils/CipherId'
 import {
@@ -1272,6 +1274,36 @@ test('another member receives the close and the delete on the meeting channel', 
   const deletedPoll = deleteMessage.payload.data.meetingSubscription.DeletePollPayload.poll
   expect(deletedPoll.id).toBe(pollClientId)
   expect(deletedPoll.title).toBe('[deleted]')
+})
+
+test('the summary page lists the polls the meeting ended with and leaves out a deleted one', async () => {
+  const {discussion, viewerAuth, pollClientId, optionIds} = await startLonePoll({
+    title: 'Where to eat?',
+    options: [{title: 'Tacos'}, {title: 'Ramen'}, {title: 'Pizza'}]
+  })
+  const deletedPoll = await createPollIn(discussion, {threadSortOrder: 2})
+  expect((await votePoll(viewerAuth, pollClientId, [optionIds[0]!])).errors).toBeUndefined()
+  expect((await deletePoll(viewerAuth, deletedPoll.pollClientId)).errors).toBeUndefined()
+  expect((await endCheckIn(discussion.meetingId, discussion.cookie)).errors).toBeUndefined()
+
+  const dataLoader = getNewDataLoader('polls.test')
+  const blocks = await getPollBlocks(discussion.meetingId, dataLoader)
+  dataLoader.dispose()
+
+  expect(JSON.stringify(blocks)).not.toContain(discussion.userId)
+  const [heading, question, choices] = blocks
+  expect(heading?.content?.[0]?.text).toBe('1 Poll')
+  expect(question?.content?.[0]?.text).toBe('Where to eat?')
+  expect(
+    choices?.content?.map(({content}) => {
+      const textNode = content?.[0]?.content?.[0]
+      return [textNode?.text, textNode?.marks?.[0]?.type]
+    })
+  ).toEqual([
+    ['Tacos · 1 vote (100%)', 'bold'],
+    ['Ramen · 0 votes (0%)', undefined],
+    ['Pizza · 0 votes (0%)', undefined]
+  ])
 })
 
 const HARD_DELETE_USER = `

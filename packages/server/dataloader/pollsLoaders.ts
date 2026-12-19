@@ -38,6 +38,23 @@ export const polls = (parent: RootDataLoader) => {
   )
 }
 
+export const pollsByMeetingId = (parent: RootDataLoader) => {
+  return new DataLoader<string, Poll[], string>(
+    async (meetingIds) => {
+      const rows = await getKysely()
+        .selectFrom('Poll')
+        .selectAll()
+        .where('meetingId', 'in', meetingIds)
+        .orderBy('id')
+        .execute()
+      return meetingIds.map((meetingId) => rows.filter((row) => row.meetingId === meetingId))
+    },
+    {
+      ...parent.dataLoaderOptions
+    }
+  )
+}
+
 export const pollsByDiscussionId = (parent: RootDataLoader) => {
   return new DataLoader<string, Poll[], string>(
     async (discussionIds) => {
