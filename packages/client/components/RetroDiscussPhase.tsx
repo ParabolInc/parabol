@@ -41,6 +41,7 @@ const RetroDiscussPhase = (props: Props) => {
         ...ReflectionGroup_meeting
         ...StageTimerDisplay_meeting
         ...DiscussionDrawerTranscripts_meeting
+        ...PollCard_meeting
         ...RetroMeetingSettings_meeting
         ...RetroSettingsSubviews_meeting
         id
@@ -167,6 +168,7 @@ const RetroDiscussPhase = (props: Props) => {
             onToggle={toggleDrawer}
             allowedThreadables={allowedThreadables}
             meetingRef={meeting}
+            pollMeetingRef={meeting}
             showLastTopicLine={showLastTopicLine}
             settingsContent={
               <RetroMeetingSettings meetingRef={meeting} onOpenSubview={setActiveTab} />

@@ -49,22 +49,27 @@ const PollTurnout = (props: Props) => {
   return (
     <>
       {members.length > 0 && (
-        <span className='inline-flex' aria-hidden>
+        <span className='inline-flex items-center' aria-hidden>
           {members.slice(0, MAX_SHOWN_MEMBERS).map(({id, user}) => (
             <Tooltip key={id}>
               <TooltipTrigger asChild>
-                <Avatar
-                  picture={user.picture}
-                  alt={user.preferredName}
-                  className={cn(
-                    '-ml-0.75 size-5 ring-2 ring-surface-card transition-[opacity,transform] duration-200 ease-out first:ml-0 motion-reduce:transition-none',
-                    voterIds.has(user.id) ? 'scale-100 opacity-100' : 'scale-[.88] opacity-45'
-                  )}
-                />
+                <span className='-ml-0.75 flex first:ml-0'>
+                  <Avatar
+                    picture={user.picture}
+                    alt={user.preferredName}
+                    className={cn(
+                      'size-5 ring-2 ring-surface-card transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none',
+                      voterIds.has(user.id) ? 'scale-100 opacity-100' : 'scale-[.88] opacity-45'
+                    )}
+                  />
+                </span>
               </TooltipTrigger>
               <TooltipContent>{user.preferredName}</TooltipContent>
             </Tooltip>
           ))}
+          {members.length > MAX_SHOWN_MEMBERS && (
+            <span className='ml-1 font-semibold'>{`+${members.length - MAX_SHOWN_MEMBERS}`}</span>
+          )}
         </span>
       )}
       <span className='min-w-0 flex-1 font-semibold text-fg-primary'>{turnoutText}</span>

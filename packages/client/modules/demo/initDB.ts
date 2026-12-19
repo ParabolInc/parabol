@@ -482,7 +482,6 @@ export class DemoDiscussion {
   id: string
   thread = new DemoDiscussionThread()
   commentCount = 0
-  stage = null
   team = {
     id: demoTeamId,
     organization: initDemoOrg()

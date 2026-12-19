@@ -1,5 +1,5 @@
 import graphql from 'babel-plugin-relay/macro'
-import type {ReactNode} from 'react'
+import {type ReactNode, useContext} from 'react'
 import {commitLocalUpdate, useFragment} from 'react-relay'
 import type {ThreadedPollBase_discussion$key} from '~/__generated__/ThreadedPollBase_discussion.graphql'
 import type {ThreadedPollBase_poll$key} from '~/__generated__/ThreadedPollBase_poll.graphql'
@@ -10,6 +10,7 @@ import relativeDate from '../utils/date/relativeDate'
 import DiscussionThreadInput from './DiscussionThreadInput'
 import type {DiscussionThreadables} from './DiscussionThreadList'
 import PollCard from './Poll/PollCard'
+import PollMeetingContext from './Poll/PollMeetingContext'
 import ThreadedAvatarColumn from './ThreadedAvatarColumn'
 import ThreadedItemHeaderDescription from './ThreadedItemHeaderDescription'
 import ThreadedItemWrapper from './ThreadedItemWrapper'
@@ -50,11 +51,6 @@ const ThreadedPollBase = (props: Props) => {
         replyingTo {
           id
         }
-        stage {
-          meeting {
-            ...PollCard_meeting
-          }
-        }
       }
     `,
     discussionRef
@@ -69,7 +65,8 @@ const ThreadedPollBase = (props: Props) => {
   )
   const atmosphere = useAtmosphere()
   const {id: pollId, createdAt, deletedAt, createdByUser} = poll
-  const {id: discussionId, replyingTo, stage} = discussion
+  const {id: discussionId, replyingTo} = discussion
+  const pollMeetingRef = useContext(PollMeetingContext)
   const onReply = () => {
     commitLocalUpdate(atmosphere, (store) => {
       const pollRecord = store.get(pollId)
@@ -94,7 +91,7 @@ const ThreadedPollBase = (props: Props) => {
                 <ThreadedReplyButton onReply={onReply} />
               </div>
             </ThreadedItemHeaderDescription>
-            <PollCard pollRef={poll} meetingRef={stage?.meeting ?? null} footer={null} />
+            <PollCard pollRef={poll} meetingRef={pollMeetingRef} footer={null} />
           </>
         )}
         {repliesList}

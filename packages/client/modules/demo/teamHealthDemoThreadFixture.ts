@@ -95,7 +95,6 @@ const createDiscussion = (topic: DemoTopic): DemoDiscussion => {
     meetingId: MEETING_ID,
     teamId: TEAM_ID,
     team: {id: TEAM_ID},
-    stage: null,
     commentors: [],
     thread: {
       edges: nodes.map((node) => ({cursor: node.id, node})),

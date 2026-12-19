@@ -31,6 +31,7 @@ const ActionMeetingAgendaItems = (props: Props) => {
         ...StageTimerDisplay_meeting
         ...StageTimerControl_meeting
         ...DiscussionDrawerTranscripts_meeting
+        ...PollCard_meeting
         id
         showSidebar
         endedAt
@@ -102,6 +103,7 @@ const ActionMeetingAgendaItems = (props: Props) => {
           onToggle={toggleDrawer}
           allowedThreadables={allowedThreadables}
           meetingRef={meeting}
+          pollMeetingRef={meeting}
         />
       </ResponsiveDashSidebar>
     </MeetingContent>

@@ -76,7 +76,7 @@ const PollCard = (props: Props) => {
       aria-label={`Poll: ${title}`}
       className={cn(
         'mt-1.5 mr-3 flex flex-col gap-2.5 rounded-lg border border-hairline-strong px-3 pt-3 pb-2.5',
-        isClosed ? 'bg-surface-app dark:bg-grape-850' : 'bg-surface-card'
+        isClosed ? 'bg-surface-app' : 'bg-surface-card'
       )}
     >
       <div className='flex items-center gap-1.5 font-semibold text-fg-secondary text-xs'>
