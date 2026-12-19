@@ -32,6 +32,7 @@ const ActionMeetingAgendaItems = (props: Props) => {
         ...StageTimerControl_meeting
         ...DiscussionDrawerTranscripts_meeting
         ...PollCard_meeting
+        ...DiscussionThreadInput_meeting
         id
         showSidebar
         endedAt

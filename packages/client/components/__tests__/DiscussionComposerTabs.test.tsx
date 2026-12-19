@@ -10,13 +10,14 @@ const onChange = jest.fn()
 
 const render = async (
   activeTab: DiscussionComposerTab,
-  {isTaskDisabled = false, isPollShown = false} = {}
+  {isTaskDisabled = false, isPollDisabled = false, isPollShown = false} = {}
 ) => {
   await act(async () =>
     root.render(
       <DiscussionComposerTabs
         activeTab={activeTab}
         isTaskDisabled={isTaskDisabled}
+        isPollDisabled={isPollDisabled}
         isPollShown={isPollShown}
         onChange={onChange}
       />
@@ -141,6 +142,15 @@ test('arrow keys skip a disabled Task tab and still reach Poll', async () => {
 test('arrow keys skip the Poll tab while it is hidden', async () => {
   await render('comment')
   await focusAndPress('comment', 'ArrowLeft')
+  expect(happyWindow.document.activeElement).toBe(getTab('task'))
+  await pressKey(getTab('task'), 'ArrowRight')
+  expect(happyWindow.document.activeElement).toBe(getTab('comment'))
+})
+
+test('a disabled Poll tab is shown but skipped by arrow keys', async () => {
+  await render('comment', {isPollDisabled: true, isPollShown: true})
+  expect(getTab('poll').disabled).toBe(true)
+  await focusAndPress('comment', 'ArrowRight')
   expect(happyWindow.document.activeElement).toBe(getTab('task'))
   await pressKey(getTab('task'), 'ArrowRight')
   expect(happyWindow.document.activeElement).toBe(getTab('comment'))

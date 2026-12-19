@@ -1,6 +1,8 @@
 import formatPollResults from '../formatPollResults'
 import getNextPollVote from '../getNextPollVote'
+import getPollDraftChoices from '../getPollDraftChoices'
 import getPollDraftError, {type PollDraftValues} from '../getPollDraftError'
+import getPollDraftSummary from '../getPollDraftSummary'
 import getPollKindLabel from '../getPollKindLabel'
 import getPollStatusNote from '../getPollStatusNote'
 import getPollWinnerIds from '../getPollWinnerIds'
@@ -260,5 +262,58 @@ describe('getPollDraftError', () => {
       hideResults: true
     }
     expect(getPollDraftError(draftWithSettings)).toBeNull()
+  })
+})
+
+describe('getPollDraftChoices', () => {
+  test('trims each choice and drops blank rows, keeping the order', () => {
+    expect(getPollDraftChoices([' Tacos ', '', 'Pizza', '   ', '\tSushi\n'])).toEqual([
+      'Tacos',
+      'Pizza',
+      'Sushi'
+    ])
+  })
+
+  test('returns nothing for a draft of blank rows', () => {
+    expect(getPollDraftChoices(['', ' ', '\n'])).toEqual([])
+  })
+
+  test('sends the choices the draft check counted', () => {
+    const options = ['Yes', '  ', 'No', '']
+    const draft = {
+      title: 'Ship it?',
+      options,
+      allowMultiple: false,
+      isAnonymous: false,
+      hideResults: false
+    }
+    expect(getPollDraftError(draft)).toBeNull()
+    expect(getPollDraftChoices(options)).toEqual(['Yes', 'No'])
+  })
+})
+
+describe('getPollDraftSummary', () => {
+  const draft: PollDraftValues = {
+    title: '',
+    options: ['', ''],
+    allowMultiple: false,
+    isAnonymous: false,
+    hideResults: false
+  }
+
+  test('reads pick one with names shown by default', () => {
+    expect(getPollDraftSummary(draft)).toBe('Pick one · Names shown')
+  })
+
+  test('reflects pick any and hidden results', () => {
+    expect(getPollDraftSummary({...draft, allowMultiple: true, hideResults: true})).toBe(
+      'Pick any · Names shown · Results at close'
+    )
+  })
+
+  test('says an anonymous poll shows results at close', () => {
+    expect(getPollDraftSummary({...draft, isAnonymous: true})).toBe(
+      'Pick one · Anonymous · Results at close'
+    )
   })
 })

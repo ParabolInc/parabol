@@ -8,18 +8,19 @@ export type DiscussionComposerTab = 'comment' | 'task' | 'poll'
 interface Props {
   activeTab: DiscussionComposerTab
   isTaskDisabled: boolean
+  isPollDisabled: boolean
   isPollShown: boolean
   onChange: (tab: DiscussionComposerTab) => void
 }
 
 const DiscussionComposerTabs = (props: Props) => {
-  const {activeTab, isTaskDisabled, isPollShown, onChange} = props
+  const {activeTab, isTaskDisabled, isPollDisabled, isPollShown, onChange} = props
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
     e.preventDefault()
     const enabledTabs: DiscussionComposerTab[] = ['comment']
     if (!isTaskDisabled) enabledTabs.push('task')
-    if (isPollShown) enabledTabs.push('poll')
+    if (isPollShown && !isPollDisabled) enabledTabs.push('poll')
     const focusedTab = (e.target as HTMLElement).dataset.tab
     const focusedIndex = enabledTabs.findIndex((tab) => tab === focusedTab)
     const step = e.key === 'ArrowRight' ? 1 : -1
@@ -64,6 +65,7 @@ const DiscussionComposerTabs = (props: Props) => {
           data-tab='poll'
           aria-selected={activeTab === 'poll'}
           tabIndex={activeTab === 'poll' ? 0 : -1}
+          disabled={isPollDisabled}
           onClick={() => onChange('poll')}
           className={underlineTabClassName}
         >

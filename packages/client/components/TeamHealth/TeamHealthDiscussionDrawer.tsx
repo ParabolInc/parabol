@@ -23,6 +23,7 @@ const TeamHealthDiscussionDrawer = (props: Props) => {
       fragment TeamHealthDiscussionDrawer_meeting on TeamHealthMeeting {
         ...DiscussionDrawerTranscripts_meeting
         ...PollCard_meeting
+        ...DiscussionThreadInput_meeting
         id
         rightDrawerOpen
       }

@@ -1,4 +1,5 @@
 import {Polls} from '../../types/constEnums'
+import getPollDraftChoices from './getPollDraftChoices'
 
 export type PollDraftValues = {
   title: string
@@ -14,9 +15,7 @@ const getPollDraftError = (draft: PollDraftValues): string | null => {
   if (title.length > Polls.MAX_TITLE_LENGTH) {
     return `Keep the question to ${Polls.MAX_TITLE_LENGTH} characters or fewer`
   }
-  const choices = draft.options
-    .map((option) => option.trim())
-    .filter((choice) => choice.length >= Polls.MIN_OPTION_TITLE_LENGTH)
+  const choices = getPollDraftChoices(draft.options)
   if (choices.length < Polls.MIN_OPTIONS) return `Add at least ${Polls.MIN_OPTIONS} choices`
   if (choices.length > Polls.MAX_OPTIONS) return `Use ${Polls.MAX_OPTIONS} choices or fewer`
   if (choices.some((choice) => choice.length > Polls.MAX_OPTION_TITLE_LENGTH)) {

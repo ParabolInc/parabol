@@ -513,14 +513,6 @@ export enum Polls {
   MAX_OPTION_TITLE_LENGTH = 80
 }
 
-export enum PollsAriaLabels {
-  POLL_TITLE_EDITOR = 'Poll Editor',
-  POLL_OPTION_EDITOR = 'Poll Option Editor',
-  POLL_SUBMIT_VOTE = 'Submit poll vote',
-  POLL_START = 'Start a poll',
-  POLL_ADD_OPTION = 'Add a poll option'
-}
-
 export enum AIExplainer {
   STARTER = `AI generated summaries 🤖 are a premium feature, but we'll share a few summaries with you so you can see what they're like.`,
   PREMIUM_MEETING = `Our friendly AI 🤖 is here to save you time by summarizing your meeting`,
