@@ -9,6 +9,7 @@ const Poll: PollResolvers = {
     if (!closedById) return null
     return (await dataLoader.get('users').load(closedById)) ?? null
   },
+  createdBy: ({createdById}) => createdById,
   createdByUser: ({createdById}, _args, {dataLoader}) => {
     return dataLoader.get('users').loadNonNull(createdById)
   },

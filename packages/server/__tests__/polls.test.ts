@@ -1,13 +1,5 @@
-import {readdirSync, readFileSync} from 'node:fs'
-import path from 'node:path'
-import {addResolversToSchema} from '@graphql-tools/schema'
-import {buildSchema, execute, parse} from 'graphql'
 import TeamMemberId from 'parabol-client/shared/gqlIds/TeamMemberId'
 import {Polls} from 'parabol-client/types/constEnums'
-import AuthToken from '../database/types/AuthToken'
-import {getNewDataLoader} from '../dataloader/getNewDataLoader'
-import Poll from '../graphql/public/types/Poll'
-import PollOption from '../graphql/public/types/PollOption'
 import getKysely from '../postgres/getKysely'
 import {CipherId} from '../utils/CipherId'
 import {addTeammate, sendPublic, signUp} from './common'
@@ -256,56 +248,64 @@ test('createPoll refuses a discussion that does not exist', async () => {
   expect(getErrorCode(res)).toBe('NOT_FOUND')
 })
 
-const typeDefsDir = path.join(__dirname, '../graphql/public/typeDefs')
-const typeDefsSdl = readdirSync(typeDefsDir)
-  .filter((fileName) => fileName.endsWith('.graphql') && !fileName.startsWith('_x'))
-  .map((fileName) => readFileSync(path.join(typeDefsDir, fileName), 'utf8'))
-const pollSchema = addResolversToSchema({
-  schema: buildSchema(
-    [...typeDefsSdl, 'extend type Query { pollForTest(pollId: Int!): Poll }'].join('\n'),
-    {assumeValidSDL: true}
-  ),
-  resolvers: {
-    Query: {
-      pollForTest: (
-        _source: unknown,
-        {pollId}: {pollId: number},
-        {dataLoader}: {dataLoader: ReturnType<typeof getNewDataLoader>}
-      ) => dataLoader.get('polls').load(pollId)
-    },
-    Poll,
-    PollOption
+const ADD_COMMENT = `
+  mutation AddComment($comment: AddCommentInput!) {
+    addComment(comment: $comment) {
+      comment {
+        id
+      }
+    }
   }
-})
+`
 
-const READ_POLL = parse(`
-  query ReadPoll($pollId: Int!) {
-    pollForTest(pollId: $pollId) {
-      id
-      closedAt
-      closedBy {
-        id
-      }
-      viewerOptionIds
-      voters {
-        id
-      }
-      options {
-        id
-        pollId
-        voteCount
-        voteUserIds
-        voters {
-          id
+const READ_THREAD = `
+  query ReadThread($discussionId: ID!) {
+    viewer {
+      discussion(id: $discussionId) {
+        thread {
+          edges {
+            node {
+              __typename
+              id
+              replies {
+                __typename
+                id
+              }
+              ... on Poll {
+                closedAt
+                closedBy {
+                  id
+                }
+                viewerOptionIds
+                voters {
+                  id
+                }
+                options {
+                  id
+                  pollId
+                  voteCount
+                  voteUserIds
+                  voters {
+                    id
+                  }
+                }
+              }
+            }
+          }
         }
       }
     }
   }
-`)
+`
 
-type PollAsSeen = {
+type ThreadItemAsSeen = {
+  __typename: string
   id: string
-  closedAt: Date | null
+  replies: {__typename: string; id: string}[]
+}
+
+type PollAsSeen = ThreadItemAsSeen & {
+  closedAt: string | null
   closedBy: {id: string} | null
   viewerOptionIds: string[]
   voters: {id: string}[]
@@ -318,17 +318,20 @@ type PollAsSeen = {
   }[]
 }
 
-const readPollAs = async (viewerId: string, pollId: number) => {
-  const dataLoader = getNewDataLoader('polls.test')
-  const res = await execute({
-    schema: pollSchema,
-    document: READ_POLL,
-    variableValues: {pollId},
-    contextValue: {authToken: new AuthToken({sub: viewerId, tms: []}), dataLoader}
-  })
-  dataLoader.dispose()
+type ViewerAuth = {cookie?: string; bearerToken?: string}
+
+const readThreadAs = async (viewerAuth: ViewerAuth, discussionId: string) => {
+  const res = await sendPublic({query: READ_THREAD, variables: {discussionId}, ...viewerAuth})
   expect(res.errors).toBeUndefined()
-  return (res.data as {pollForTest: PollAsSeen}).pollForTest
+  const edges: {node: PollAsSeen}[] = res.data.viewer.discussion.thread.edges
+  return edges.map(({node}) => node)
+}
+
+const readPollAs = async (viewerAuth: ViewerAuth, discussionId: string, pollId: number) => {
+  const thread = await readThreadAs(viewerAuth, discussionId)
+  const poll = thread.find(({id}) => id === CipherId.toClient(pollId, 'poll'))
+  if (!poll) throw new Error(`Poll ${pollId} is not in the thread`)
+  return poll
 }
 
 const startPoll = async (overrides: Record<string, unknown> = {}) => {
@@ -361,22 +364,27 @@ const startPoll = async (overrides: Record<string, unknown> = {}) => {
           .execute()
       )
     )
+  const readPoll = (viewerAuth: ViewerAuth) =>
+    readPollAs(viewerAuth, discussion.discussionId, pollId)
   return {
     viewerId: discussion.userId,
+    viewerAuth: {cookie: discussion.cookie},
     firstTeammateId: firstTeammate.userId,
     secondTeammateId: secondTeammate.userId,
+    secondTeammateAuth: {bearerToken: secondTeammate.bearerToken},
     pollId,
     optionIds: optionRowIds.map((optionRowId) => CipherId.toClient(optionRowId, 'pollOption')),
-    castVotes
+    castVotes,
+    readPoll
   }
 }
 
 test('a member who has not voted sees null counts and the turnout', async () => {
-  const {viewerId, firstTeammateId, secondTeammateId, pollId, optionIds, castVotes} =
+  const {viewerAuth, firstTeammateId, secondTeammateId, pollId, optionIds, castVotes, readPoll} =
     await startPoll()
   await castVotes([[firstTeammateId], [secondTeammateId]])
 
-  const poll = await readPollAs(viewerId, pollId)
+  const poll = await readPoll(viewerAuth)
 
   expect(poll.id).toBe(CipherId.toClient(pollId, 'poll'))
   expect(poll.options.map(({id}) => id)).toEqual(optionIds)
@@ -397,8 +405,8 @@ test('after voting, counts show; on an anonymous poll option voters stay null', 
     [anonymous.firstTeammateId]
   ])
 
-  const namedPoll = await readPollAs(named.viewerId, named.pollId)
-  const anonymousPoll = await readPollAs(anonymous.viewerId, anonymous.pollId)
+  const namedPoll = await named.readPoll(named.viewerAuth)
+  const anonymousPoll = await anonymous.readPoll(anonymous.viewerAuth)
 
   expect(namedPoll.options.map(({voteCount}) => voteCount)).toEqual([2, 1])
   expect(namedPoll.options.map(({voters}) => voters?.map(({id}) => id))).toEqual([
@@ -415,19 +423,18 @@ test('after voting, counts show; on an anonymous poll option voters stay null', 
 })
 
 test('with hideResults, counts stay null for voters until closed', async () => {
-  const {viewerId, firstTeammateId, secondTeammateId, pollId, castVotes} = await startPoll({
-    hideResults: true
-  })
+  const {viewerId, viewerAuth, firstTeammateId, secondTeammateAuth, pollId, castVotes, readPoll} =
+    await startPoll({hideResults: true})
   await castVotes([[viewerId], [firstTeammateId]])
 
-  const openPoll = await readPollAs(viewerId, pollId)
+  const openPoll = await readPoll(viewerAuth)
   await getKysely()
     .updateTable('Poll')
     .set({endedAt: new Date(), closedById: viewerId})
     .where('id', '=', pollId)
     .execute()
-  const closedPoll = await readPollAs(viewerId, pollId)
-  const closedPollForNonVoter = await readPollAs(secondTeammateId, pollId)
+  const closedPoll = await readPoll(viewerAuth)
+  const closedPollForNonVoter = await readPoll(secondTeammateAuth)
 
   expect(openPoll.closedAt).toBeNull()
   expect(openPoll.closedBy).toBeNull()
@@ -439,16 +446,72 @@ test('with hideResults, counts stay null for voters until closed', async () => {
 })
 
 test('on an anonymous poll, the turnout order does not depend on who picked what', async () => {
-  const {viewerId, firstTeammateId, secondTeammateId, pollId, castVotes} = await startPoll({
-    isAnonymous: true
-  })
+  const {viewerId, viewerAuth, firstTeammateId, secondTeammateId, castVotes, readPoll} =
+    await startPoll({isAnonymous: true})
 
   await castVotes([[secondTeammateId, viewerId], [firstTeammateId]])
-  const firstSpread = await readPollAs(viewerId, pollId)
+  const firstSpread = await readPoll(viewerAuth)
   await castVotes([[firstTeammateId], [viewerId, secondTeammateId]])
-  const secondSpread = await readPollAs(viewerId, pollId)
+  const secondSpread = await readPoll(viewerAuth)
 
   const firstVoterIds = firstSpread.voters.map(({id}) => id)
   expect(firstVoterIds).toEqual([viewerId, firstTeammateId, secondTeammateId].sort())
   expect(secondSpread.voters.map(({id}) => id)).toEqual(firstVoterIds)
+})
+
+const paragraph = (text: string) =>
+  JSON.stringify({type: 'doc', content: [{type: 'paragraph', content: [{type: 'text', text}]}]})
+
+const replyTo = async (
+  {discussionId, cookie}: {discussionId: string; cookie: string},
+  threadParentId: string
+) => {
+  const res = await sendPublic({
+    query: ADD_COMMENT,
+    variables: {comment: {content: paragraph('Count me in'), discussionId, threadParentId}},
+    cookie
+  })
+  expect(res.errors).toBeUndefined()
+  return res.data.addComment.comment.id as string
+}
+
+test('a reply to a poll appears in poll.replies', async () => {
+  const discussion = await startCheckInDiscussion()
+  const created = await createPoll(discussion)
+  expect(created.errors).toBeUndefined()
+  const pollClientId: string = created.data.createPoll.poll.id
+
+  const replyId = await replyTo(discussion, pollClientId)
+
+  const thread = await readThreadAs({cookie: discussion.cookie}, discussion.discussionId)
+  expect(thread.map(({__typename, id, replies}) => ({__typename, id, replies}))).toEqual([
+    {__typename: 'Poll', id: pollClientId, replies: [{__typename: 'Comment', id: replyId}]}
+  ])
+  const storedReply = await getKysely()
+    .selectFrom('Comment')
+    .select('threadParentId')
+    .where('id', '=', replyId)
+    .executeTakeFirstOrThrow()
+  expect(storedReply.threadParentId).toBe(pollClientId)
+})
+
+test('a deleted poll with no replies is left out; with a reply it stays', async () => {
+  const discussion = await startCheckInDiscussion()
+  const withReply = await createPoll(discussion, {threadSortOrder: 1})
+  const withoutReply = await createPoll(discussion, {threadSortOrder: 2})
+  expect(withReply.errors).toBeUndefined()
+  expect(withoutReply.errors).toBeUndefined()
+  const withReplyId: string = withReply.data.createPoll.poll.id
+  const replyId = await replyTo(discussion, withReplyId)
+  await getKysely()
+    .updateTable('Poll')
+    .set({deletedAt: new Date()})
+    .where('discussionId', '=', discussion.discussionId)
+    .execute()
+
+  const thread = await readThreadAs({cookie: discussion.cookie}, discussion.discussionId)
+
+  expect(thread.map(({id, replies}) => ({id, replies}))).toEqual([
+    {id: withReplyId, replies: [{__typename: 'Comment', id: replyId}]}
+  ])
 })

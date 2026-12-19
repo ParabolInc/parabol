@@ -1,19 +1,29 @@
-import type {Comment, Task} from '../../postgres/types'
+import type {Comment, Poll, Task} from '../../postgres/types'
+import {CipherId} from '../../utils/CipherId'
 import type {DataLoaderWorker} from './../graphql'
 import type {ThreadableSource} from '../public/types/Threadable'
+
+const isPoll = (threadable: ThreadableSource): threadable is ThreadableSource & Poll =>
+  'allowMultiple' in threadable
+
+const getThreadableKey = (threadable: ThreadableSource) =>
+  isPoll(threadable) ? CipherId.toClient(threadable.id, 'poll') : String(threadable.id)
+
+const isThreadableActive = (threadable: ThreadableSource) => {
+  if (isPoll(threadable)) return threadable.deletedAt === null
+  return !!((threadable as Task).status || (threadable as Comment).isActive)
+}
 
 const resolveThreadableConnection = async (
   discussionId: string,
   {dataLoader}: {dataLoader: DataLoaderWorker}
 ) => {
-  const [comments, tasks] = await Promise.all([
+  const [comments, tasks, polls] = await Promise.all([
     dataLoader.get('commentsByDiscussionId').load(discussionId),
-    dataLoader
-      .get('tasksByDiscussionId')
-      .load(discussionId)
-    // dataLoader.get('pollsByDiscussionId').load(discussionId)
+    dataLoader.get('tasksByDiscussionId').load(discussionId),
+    dataLoader.get('pollsByDiscussionId').load(discussionId)
   ])
-  const threadables = [...comments, ...tasks] as ThreadableSource[]
+  const threadables = [...comments, ...tasks, ...polls] as ThreadableSource[]
   const threadablesByParentId = {} as {
     [parentId: string]: ThreadableSource[]
   }
@@ -25,8 +35,7 @@ const resolveThreadableConnection = async (
     const {threadParentId} = threadable
     if (!threadParentId) {
       rootThreadables.push(threadable)
-    } else if ((threadable as Task).status || (threadable as Comment).isActive) {
-      // if it's a task or it's a non-deleted comment, add it
+    } else if (isThreadableActive(threadable)) {
       threadablesByParentId[threadParentId] = threadablesByParentId[threadParentId] || []
       threadablesByParentId[threadParentId]!.push(threadable)
     }
@@ -34,11 +43,8 @@ const resolveThreadableConnection = async (
 
   rootThreadables.sort((a, b) => (a.threadSortOrder < b.threadSortOrder ? -1 : 1))
   rootThreadables.forEach((threadable) => {
-    const {id: threadableId} = threadable
-    const replies = threadablesByParentId[threadableId]
-    const isActive = (threadable as Task).status || (threadable as Comment).isActive
-    // (threadable as Poll).deletedAt === null
-    if (!isActive && !replies) return
+    const replies = threadablesByParentId[getThreadableKey(threadable)]
+    if (!isThreadableActive(threadable) && !replies) return
     filteredThreadables.push(threadable)
     if (replies) {
       replies.sort((a, b) => (a.threadSortOrder < b.threadSortOrder ? -1 : 1))
