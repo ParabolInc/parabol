@@ -22,6 +22,7 @@ const TeamHealthDiscussionDrawer = (props: Props) => {
     graphql`
       fragment TeamHealthDiscussionDrawer_meeting on TeamHealthMeeting {
         ...DiscussionDrawerTranscripts_meeting
+        ...PollCard_meeting
         id
         rightDrawerOpen
       }
@@ -42,6 +43,7 @@ const TeamHealthDiscussionDrawer = (props: Props) => {
         onToggle={toggleDrawer}
         allowedThreadables={allowedThreadables}
         meetingRef={meeting}
+        pollMeetingRef={meeting}
         meetingId={meetingId}
         autoFocus={false}
       />

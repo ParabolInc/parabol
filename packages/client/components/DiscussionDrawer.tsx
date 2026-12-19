@@ -1,6 +1,7 @@
 import type {ReactNode} from 'react'
 import {Close} from '~/ui/icons'
 import type {DiscussionDrawerTranscripts_meeting$key} from '../__generated__/DiscussionDrawerTranscripts_meeting.graphql'
+import type {PollCard_meeting$key} from '../__generated__/PollCard_meeting.graphql'
 import useLastNonNull from '../hooks/useLastNonNull'
 import useSessionStorageState from '../hooks/useSessionStorageState'
 import {GlobalBanner} from '../types/constEnums'
@@ -8,6 +9,7 @@ import DiscussionDrawerThread from './DiscussionDrawerThread'
 import DiscussionDrawerTranscripts from './DiscussionDrawerTranscripts'
 import type {DiscussionThreadables} from './DiscussionThreadList'
 import PlainButton from './PlainButton/PlainButton'
+import PollMeetingContext from './Poll/PollMeetingContext'
 import Tab from './Tab/Tab'
 import Tabs from './Tabs/Tabs'
 
@@ -18,6 +20,7 @@ interface Props {
   onToggle: () => void
   allowedThreadables: DiscussionThreadables[]
   meetingRef?: DiscussionDrawerTranscripts_meeting$key | null
+  pollMeetingRef?: PollCard_meeting$key | null
   // When provided, the selected tab is persisted to sessionStorage scoped to this meeting.
   meetingId?: string
   // Content passed inside the thread above thread items (e.g. TeamPrompt's prompt + reactjis).
@@ -46,6 +49,7 @@ const DiscussionDrawer = ({
   onToggle,
   allowedThreadables,
   meetingRef,
+  pollMeetingRef,
   meetingId,
   threadHeader,
   answerContent,
@@ -120,13 +124,15 @@ const DiscussionDrawer = ({
       ) : activeTabId === 'transcription' ? (
         <DiscussionDrawerTranscripts meetingRef={meetingRef} />
       ) : activeTabId === 'discussion' && discussionId ? (
-        <DiscussionDrawerThread
-          discussionId={discussionId}
-          allowedThreadables={allowedThreadables}
-          header={threadHeader}
-          autoFocus={autoFocus}
-          showLastTopicLine={showLastTopicLine}
-        />
+        <PollMeetingContext.Provider value={pollMeetingRef ?? null}>
+          <DiscussionDrawerThread
+            discussionId={discussionId}
+            allowedThreadables={allowedThreadables}
+            header={threadHeader}
+            autoFocus={autoFocus}
+            showLastTopicLine={showLastTopicLine}
+          />
+        </PollMeetingContext.Provider>
       ) : null}
     </div>
   )

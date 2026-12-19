@@ -36,6 +36,7 @@ const RetroMeetingDrawer = (props: Props) => {
     graphql`
       fragment RetroMeetingDrawer_meeting on RetrospectiveMeeting {
         ...DiscussionDrawerTranscripts_meeting
+        ...PollCard_meeting
         ...RetroWorkDrawer_meeting
         ...RetroMeetingSettings_meeting
         ...RetroSettingsSubviews_meeting
@@ -78,6 +79,7 @@ const RetroMeetingDrawer = (props: Props) => {
           allowedThreadables={discussionId && canComment ? ['comment', 'task', 'poll'] : []}
           autoFocus={false}
           meetingRef={meeting}
+          pollMeetingRef={meeting}
           meetingId={meetingId}
           answerContent={showAnswer ? <IcebreakerAnswerTab meetingRef={meeting} /> : undefined}
           workContent={showInspiration ? <RetroWorkDrawer meetingRef={meeting} /> : undefined}

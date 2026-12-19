@@ -81,20 +81,7 @@ const subscription = graphql`
         ...CreatePollMutation_meeting @relay(mask: false)
       }
       VotePollPayload {
-        poll {
-          id
-          viewerOptionIds
-          voters {
-            id
-          }
-          options {
-            id
-            voteCount
-            voters {
-              id
-            }
-          }
-        }
+        ...useVotePollMutation_meeting @relay(mask: false)
       }
       ClosePollPayload {
         poll {
