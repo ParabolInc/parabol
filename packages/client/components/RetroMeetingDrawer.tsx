@@ -37,7 +37,7 @@ const RetroMeetingDrawer = (props: Props) => {
       fragment RetroMeetingDrawer_meeting on RetrospectiveMeeting {
         ...DiscussionDrawerTranscripts_meeting
         ...PollCard_meeting
-        ...DiscussionThreadInput_meeting
+        ...usePollComposerShown_meeting
         ...RetroWorkDrawer_meeting
         ...RetroMeetingSettings_meeting
         ...RetroSettingsSubviews_meeting

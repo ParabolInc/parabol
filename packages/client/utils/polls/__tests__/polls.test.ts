@@ -1,5 +1,6 @@
 import formatPollResults from '../formatPollResults'
 import getNextPollVote from '../getNextPollVote'
+import getPollCardActions, {type PollCardState} from '../getPollCardActions'
 import getPollClosedNote from '../getPollClosedNote'
 import getPollDraftChoices from '../getPollDraftChoices'
 import getPollDraftError, {type PollDraftValues} from '../getPollDraftError'
@@ -283,5 +284,54 @@ describe('getPollDraftSummary', () => {
     expect(getPollDraftSummary({...draft, isAnonymous: true})).toBe(
       'Pick one · Anonymous · Results at close'
     )
+  })
+})
+
+describe('getPollCardActions', () => {
+  const authorOfFreshPoll: PollCardState = {
+    isAuthor: true,
+    isFacilitator: false,
+    hasVotes: false,
+    hasReplies: false,
+    isClosed: false,
+    isMeetingEnded: false,
+    canOpenDraft: true
+  }
+
+  test('the author of an open poll with no votes or replies can edit, close and delete it', () => {
+    expect(getPollCardActions(authorOfFreshPoll)).toEqual({
+      canEdit: true,
+      canClose: true,
+      canDelete: true
+    })
+  })
+
+  test('a vote, a reply, or a hidden Poll tab takes Edit away', () => {
+    expect(getPollCardActions({...authorOfFreshPoll, hasVotes: true}).canEdit).toBe(false)
+    expect(getPollCardActions({...authorOfFreshPoll, hasReplies: true}).canEdit).toBe(false)
+    expect(getPollCardActions({...authorOfFreshPoll, canOpenDraft: false}).canEdit).toBe(false)
+  })
+
+  test('the facilitator can close and delete but not edit someone else’s poll', () => {
+    const facilitatorView = {...authorOfFreshPoll, isAuthor: false, isFacilitator: true}
+    expect(getPollCardActions(facilitatorView)).toEqual({
+      canEdit: false,
+      canClose: true,
+      canDelete: true
+    })
+  })
+
+  test('a closed poll or an ended meeting can only be deleted', () => {
+    const closedActions = {canEdit: false, canClose: false, canDelete: true}
+    expect(getPollCardActions({...authorOfFreshPoll, isClosed: true})).toEqual(closedActions)
+    expect(getPollCardActions({...authorOfFreshPoll, isMeetingEnded: true})).toEqual(closedActions)
+  })
+
+  test('a plain member gets none of these', () => {
+    expect(getPollCardActions({...authorOfFreshPoll, isAuthor: false})).toEqual({
+      canEdit: false,
+      canClose: false,
+      canDelete: false
+    })
   })
 })

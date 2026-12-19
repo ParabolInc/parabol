@@ -1,5 +1,5 @@
 import graphql from 'babel-plugin-relay/macro'
-import {type ReactNode, useContext} from 'react'
+import type {ReactNode} from 'react'
 import {useFragment} from 'react-relay'
 import type {PollCard_meeting$key} from '~/__generated__/PollCard_meeting.graphql'
 import type {PollCard_poll$key} from '~/__generated__/PollCard_poll.graphql'
@@ -11,9 +11,9 @@ import getPollKindLabel from '~/utils/polls/getPollKindLabel'
 import PollCardMenu from './PollCardMenu'
 import PollChoiceList from './PollChoiceList'
 import PollCloseButton from './PollCloseButton'
-import PollDraftOpenContext from './PollDraftOpenContext'
 import PollStatusChip from './PollStatusChip'
 import PollTurnout from './PollTurnout'
+import usePollCardActions from './usePollCardActions'
 
 interface Props {
   pollRef: PollCard_poll$key
@@ -46,6 +46,9 @@ const PollCard = (props: Props) => {
         voters {
           id
         }
+        replies {
+          id
+        }
       }
     `,
     pollRef
@@ -61,19 +64,9 @@ const PollCard = (props: Props) => {
     meetingRef
   )
   const {viewerId} = useAtmosphere()
-  const openPollDraft = useContext(PollDraftOpenContext)
-  const {id: pollId, title, allowMultiple, isAnonymous, hideResults, closedBy, options} = poll
+  const {actions, editPoll, closePoll, isClosing} = usePollCardActions(poll, meeting)
+  const {title, allowMultiple, isAnonymous, closedBy, options} = poll
   const isClosed = !!poll.closedAt
-  const isMeetingEnded = !!meeting?.endedAt
-  const isAuthor = viewerId === poll.pollAuthorId
-  const canManage = isAuthor || viewerId === meeting?.facilitatorUserId
-  const editPoll =
-    isAuthor && openPollDraft
-      ? () => {
-          const choices = options.map((option) => option.title)
-          openPollDraft({title, options: choices, allowMultiple, isAnonymous, hideResults})
-        }
-      : null
   const kindLabel = getPollKindLabel(
     options.map((option) => option.title),
     allowMultiple
@@ -95,10 +88,10 @@ const PollCard = (props: Props) => {
       </div>
       <PollCardMenu
         pollRef={poll}
-        canManage={canManage}
-        hasVotes={poll.voters.length > 0}
-        isMeetingEnded={isMeetingEnded}
+        actions={actions}
         onEdit={editPoll}
+        onClose={closePoll}
+        isClosing={isClosing}
       />
       <div className='wrap-anywhere font-semibold text-[15px] text-fg-primary leading-[21px]'>
         {title}
@@ -106,7 +99,7 @@ const PollCard = (props: Props) => {
       <PollChoiceList pollRef={poll} />
       <div className='flex flex-wrap items-center gap-x-2 gap-y-1 border-hairline border-t pt-2.5 text-fg-secondary text-xs'>
         <PollTurnout pollRef={poll} meetingRef={meeting ?? null} />
-        {canManage && !isClosed && !isMeetingEnded && <PollCloseButton pollId={pollId} />}
+        {actions.canClose && <PollCloseButton isClosing={isClosing} onClose={closePoll} />}
         {footer}
         {isClosed && <span className='basis-full'>{getPollClosedNote(closedBy, viewerId)}</span>}
       </div>

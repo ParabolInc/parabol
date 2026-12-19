@@ -2,7 +2,7 @@ import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {PollCardMenu_poll$key} from '~/__generated__/PollCardMenu_poll.graphql'
 import useAtmosphere from '~/hooks/useAtmosphere'
-import useClosePollMutation from '~/mutations/useClosePollMutation'
+import {snackOnError} from '~/mutations/handlers/snackOnError'
 import useDeletePollMutation from '~/mutations/useDeletePollMutation'
 import {cn} from '~/ui/cn'
 import {ContentCopy, DeleteOutline, Edit, Lock, MoreVert} from '~/ui/icons'
@@ -11,23 +11,23 @@ import {MenuContent} from '~/ui/Menu/MenuContent'
 import {MENU_ITEM_ICON, MenuItem} from '~/ui/Menu/MenuItem'
 import {MenuSeparator} from '~/ui/Menu/MenuSeparator'
 import formatPollResults from '~/utils/polls/formatPollResults'
+import type {PollCardActions} from '~/utils/polls/getPollCardActions'
 
 interface Props {
   pollRef: PollCardMenu_poll$key
-  canManage: boolean
-  hasVotes: boolean
-  isMeetingEnded: boolean
-  onEdit: (() => void) | null
+  actions: PollCardActions
+  onEdit: () => void
+  onClose: () => void
+  isClosing: boolean
 }
 
 const PollCardMenu = (props: Props) => {
-  const {pollRef, canManage, hasVotes, isMeetingEnded, onEdit} = props
+  const {pollRef, actions, onEdit, onClose, isClosing} = props
   const poll = useFragment(
     graphql`
       fragment PollCardMenu_poll on Poll {
         id
         title
-        closedAt
         options {
           title
           voteCount
@@ -37,25 +37,26 @@ const PollCardMenu = (props: Props) => {
     pollRef
   )
   const atmosphere = useAtmosphere()
-  const [closePoll] = useClosePollMutation()
   const [deletePoll] = useDeletePollMutation()
   const {id: pollId, title, options} = poll
-  const isOpen = !poll.closedAt && !isMeetingEnded
   const copyResults = () => {
     const results = formatPollResults(
       title,
       options.map((option) => ({title: option.title, voteCount: option.voteCount ?? null}))
     )
-    navigator.clipboard.writeText(results).then(() => {
-      atmosphere.eventEmitter.emit('addSnackbar', {
-        key: `copyPollResults:${pollId}`,
-        autoDismiss: 3,
-        message: 'Copied the poll results'
-      })
-    })
+    navigator.clipboard.writeText(results).then(
+      () => {
+        atmosphere.eventEmitter.emit('addSnackbar', {
+          key: `copyPollResults:${pollId}`,
+          autoDismiss: 3,
+          message: 'Copied the poll results'
+        })
+      },
+      snackOnError(atmosphere, 'copyPollResultsError')
+    )
   }
   const editPoll = () => {
-    deletePoll({variables: {pollId}, onCompleted: () => onEdit?.()})
+    deletePoll({variables: {pollId}, onCompleted: onEdit})
   }
   return (
     <Menu
@@ -70,14 +71,14 @@ const PollCardMenu = (props: Props) => {
       }
     >
       <MenuContent align='end' aria-label='Poll options' className='z-menu min-w-[232px]'>
-        {canManage && isOpen && !hasVotes && onEdit && (
+        {actions.canEdit && (
           <MenuItem onSelect={editPoll}>
             <Edit className={MENU_ITEM_ICON} />
             Edit poll
           </MenuItem>
         )}
-        {canManage && isOpen && (
-          <MenuItem onSelect={() => closePoll({variables: {pollId}})}>
+        {actions.canClose && (
+          <MenuItem isDisabled={isClosing} onSelect={onClose}>
             <Lock className={MENU_ITEM_ICON} />
             Close poll
           </MenuItem>
@@ -86,7 +87,7 @@ const PollCardMenu = (props: Props) => {
           <ContentCopy className={MENU_ITEM_ICON} />
           Copy results
         </MenuItem>
-        {canManage && (
+        {actions.canDelete && (
           <>
             <MenuSeparator />
             <MenuItem onSelect={() => deletePoll({variables: {pollId}})}>

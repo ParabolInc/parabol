@@ -6,6 +6,7 @@ import {useCoverable} from '~/hooks/useControlBarCovers'
 import {MeetingControlBarEnum} from '~/types/constEnums'
 import type {DiscussionThreadQuery} from '../__generated__/DiscussionThreadQuery.graphql'
 import type {PollDraftState, TaskDraft} from '../hooks/useDiscussionComposerTab'
+import usePollComposerShown from '../hooks/usePollComposerShown'
 import {cn} from '../ui/cn'
 import getDiscussionThreadCounts from '../utils/getDiscussionThreadCounts'
 import type {PollDraftValues} from '../utils/polls/getPollDraftError'
@@ -105,6 +106,7 @@ const DiscussionThread = (props: Props) => {
       undefined,
       isDrawer
     ) || allowedThreadables.length === 0
+  const isPollComposerShown = usePollComposerShown(allowedThreadables)
   const {discussion} = viewer
   const commentors = discussion?.commentors ?? []
   const commentorNames = useMemo(
@@ -162,7 +164,7 @@ const DiscussionThread = (props: Props) => {
           onChange={changeFilter}
         />
       )}
-      <PollDraftOpenContext.Provider value={openPollDraft}>
+      <PollDraftOpenContext.Provider value={isPollComposerShown ? openPollDraft : null}>
         <DiscussionThreadList
           filter={filter}
           hiddenCommentCount={counts.comments}

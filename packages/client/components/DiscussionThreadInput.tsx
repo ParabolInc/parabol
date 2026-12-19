@@ -4,21 +4,18 @@ import {
   type Dispatch,
   type RefObject,
   type SetStateAction,
-  useContext,
   useEffect,
   useRef,
   useState
 } from 'react'
 import {commitLocalUpdate, useFragment} from 'react-relay'
 import type {DiscussionThreadInput_discussion$key} from '~/__generated__/DiscussionThreadInput_discussion.graphql'
-import type {DiscussionThreadInput_meeting$key} from '~/__generated__/DiscussionThreadInput_meeting.graphql'
 import type {DiscussionThreadInput_viewer$key} from '~/__generated__/DiscussionThreadInput_viewer.graphql'
 import useAtmosphere from '~/hooks/useAtmosphere'
 import {snackOnError} from '~/mutations/handlers/snackOnError'
 import useAddCommentMutation from '~/mutations/useAddCommentMutation'
 import {SORT_STEP} from '~/utils/constants'
 import dndNoise from '~/utils/dndNoise'
-import isDemoRoute from '~/utils/isDemoRoute'
 import type {PollDraftValues} from '~/utils/polls/getPollDraftError'
 import useClickAway from '../hooks/useClickAway'
 import useDiscussionComposerTab, {
@@ -27,6 +24,7 @@ import useDiscussionComposerTab, {
 } from '../hooks/useDiscussionComposerTab'
 import useEventCallback from '../hooks/useEventCallback'
 import useInitialLocalState from '../hooks/useInitialLocalState'
+import usePollComposerShown from '../hooks/usePollComposerShown'
 import {useTipTapCommentEditor} from '../hooks/useTipTapCommentEditor'
 import {useTipTapTypingStatus} from '../hooks/useTipTapTypingStatus'
 import CreateTaskMutation from '../mutations/CreateTaskMutation'
@@ -39,7 +37,6 @@ import DiscussionComposerTabs from './DiscussionComposerTabs'
 import DiscussionTaskDraft from './DiscussionTaskDraft'
 import type {DiscussionThreadables} from './DiscussionThreadList'
 import PollDraft from './Poll/PollDraft'
-import PollMeetingContext from './Poll/PollMeetingContext'
 import SendCommentButton from './SendCommentButton'
 import {TipTapEditor} from './TipTapEditor/TipTapEditor'
 
@@ -133,14 +130,6 @@ const DiscussionThreadInput = (props: Props) => {
       }
     `,
     discussionRef
-  )
-  const meeting = useFragment<DiscussionThreadInput_meeting$key>(
-    graphql`
-      fragment DiscussionThreadInput_meeting on NewMeeting {
-        endedAt
-      }
-    `,
-    useContext(PollMeetingContext)
   )
   const {picture} = viewer
   const isReply = !!props.isReply
@@ -262,13 +251,8 @@ const DiscussionThreadInput = (props: Props) => {
   const {taskDraft, onTaskDraftChange: setTaskDraft} = props
   const {pollDraft, onPollDraftChange: setPollDraft, onPollDraftOpen: openPollDraft} = props
   const hasTabs = allowTasks && !isReply && !!setTaskDraft
-  const isPollShown =
-    hasTabs &&
-    allowedThreadables.includes('poll') &&
-    !isDemoRoute() &&
-    !meeting?.endedAt &&
-    !!setPollDraft &&
-    !!openPollDraft
+  const isPollComposerShown = usePollComposerShown(allowedThreadables)
+  const isPollShown = hasTabs && isPollComposerShown && !!setPollDraft && !!openPollDraft
   const composerTab = useDiscussionComposerTab({
     discussionId,
     isPollShown,
