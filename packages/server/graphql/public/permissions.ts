@@ -255,7 +255,7 @@ const permissionMap: PermissionMap<Resolvers> = {
     suggestPoll: and(
       hasScope('comments:read'),
       isMeetingMember<'Mutation.suggestPoll'>('args.discussionId', 'discussions'),
-      rateLimit({perMinute: 10, perHour: 60})
+      rateLimit({perMinute: 10, perHour: 60, cache: 'no_cache'})
     ),
     createReflection: isTeamMemberOfMeeting<'Mutation.createReflection'>('args.input.meetingId'),
     createStripeSubscription: and(

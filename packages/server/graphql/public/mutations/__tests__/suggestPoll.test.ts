@@ -134,7 +134,10 @@ describe('suggestPoll', () => {
     delete process.env.OPEN_AI_API_KEY
     await expect(
       resolve({}, {discussionId: 'discussion1'}, buildContext(), info)
-    ).rejects.toMatchObject({extensions: {code: 'FORBIDDEN'}})
+    ).rejects.toMatchObject({
+      message: 'AI is turned off for this Parabol instance',
+      extensions: {code: 'FORBIDDEN'}
+    })
     expect(mockSuggestPoll).not.toHaveBeenCalled()
   })
 
@@ -204,5 +207,24 @@ describe('suggestPoll permissions', () => {
     })
     expect(res.errors).toBeUndefined()
     expect(res.data).toEqual({suggestPoll: {title: 'Ship it?', options: ['Yes', 'No']}})
+  })
+
+  it('one request that aliases suggestPoll 11 times is rate limited on the 11th', async () => {
+    mockSuggestPoll.mockResolvedValue({title: 'Ship it?', options: ['Yes', 'No']})
+    const aliasNames = Array.from({length: 11}, (_, idx) => `suggestion${idx + 1}`)
+    const aliasedRequest = parse(
+      `mutation SuggestManyPolls { ${aliasNames
+        .map((aliasName) => `${aliasName}: suggestPoll(discussionId: "discussion1") { title }`)
+        .join(' ')} }`
+    )
+    const res = await execute({
+      schema: schemaWithRules,
+      document: aliasedRequest,
+      contextValue: buildContext({authToken: {sub: 'viewer1', aud: 'action'}})
+    })
+    expect(mockSuggestPoll).toHaveBeenCalledTimes(10)
+    expect(res.errors).toHaveLength(1)
+    expect(res.errors?.[0]?.path).toEqual(['suggestion11'])
+    expect(res.errors?.[0]?.extensions?.code).toBe('TOO_MANY_REQUESTS')
   })
 })
