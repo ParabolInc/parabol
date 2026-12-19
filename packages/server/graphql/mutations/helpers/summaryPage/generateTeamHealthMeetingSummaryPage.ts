@@ -2,6 +2,7 @@ import type {JSONContent} from '@tiptap/core'
 import type {TeamHealthMeeting} from '../../../../postgres/types/Meeting'
 import type {InternalContext} from '../../../graphql'
 import {getInsightsBlocks} from './getInsightsBlocks'
+import {getPollBlocks} from './getPollBlocks'
 import {getSubtitleBlock} from './getSubtitleBlock'
 import {getTaskBlocks} from './getTaskBlocks'
 import {getTeamHealthDiscussionBlocks} from './getTeamHealthDiscussionBlocks'
@@ -20,6 +21,7 @@ export const generateTeamHealthMeetingSummaryPage = async function* (
     getTeamHealthMetaBlock(meeting, dataLoader),
     getInsightsBlocks(meetingId, dataLoader),
     getTaskBlocks(meetingId, dataLoader),
+    getPollBlocks(meetingId, dataLoader),
     getTeamHealthDiscussionBlocks(meeting, dataLoader),
     getTeamHealthSummaryTable(meetingId, dataLoader)
   ] as Promise<JSONContent[] | null>[]
