@@ -1,5 +1,4 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
-import {RouterProvider} from '@tanstack/react-router'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import type {KickedOutPane_notification$key} from '../../../../__generated__/KickedOutPane_notification.graphql'
@@ -7,10 +6,10 @@ import type {KickedOutPane_viewer$key} from '../../../../__generated__/KickedOut
 import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
 import {HOUR} from '../../../../utils/date/relativeDate'
-import sleep from '../../../../utils/sleep'
 import type {NotificationBurst} from '../../groupNotificationBursts'
 import KickedOutPane from '../KickedOutPane'
 import paneObjectCardClassName from '../paneObjectCardClassName'
+import {clickThroughRouter, renderRouter} from './setUpPaneInRouter'
 
 let mockIsActivitiesEnabled = true
 const mockSetNotificationStatus = jest.fn()
@@ -94,10 +93,7 @@ const renderPane = async (teamName: string, burst: NotificationBurst | null) => 
     },
     initialEntry: '/inbox'
   })
-  await act(async () => {
-    root.render(<RouterProvider router={router} />)
-    await sleep(10)
-  })
+  await renderRouter(root, router)
   return {router}
 }
 
@@ -164,10 +160,7 @@ test.each([
   expect(meetingsLink.textContent).toBe(label)
   expect(meetingsLink.getAttribute('href')).toBe('/meetings')
   expect(container.querySelector('.bg-surface-cta')).toBeNull()
-  await act(async () => {
-    meetingsLink.click()
-    await sleep(10)
-  })
+  await clickThroughRouter(router, meetingsLink)
   expect(router.state.location.pathname).toBe('/meetings')
   expect(mockSetNotificationStatus).not.toHaveBeenCalled()
 })

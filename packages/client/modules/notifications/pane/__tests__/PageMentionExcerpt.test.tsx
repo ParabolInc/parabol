@@ -2,7 +2,6 @@ import '../../../../tiptap/extensions/__tests__/installHappyDom'
 import {act, type ReactNode} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
-import sleep from '../../../../utils/sleep'
 import PageMentionExcerpt from '../PageMentionExcerpt'
 
 const mockBlocks = {isLoading: false}
@@ -44,10 +43,7 @@ afterEach(() => {
 })
 
 const renderExcerpt = async (excerpt: string | null) => {
-  await act(async () => {
-    root.render(<PageMentionExcerpt excerpt={excerpt} />)
-    await sleep(10)
-  })
+  await act(async () => root.render(<PageMentionExcerpt excerpt={excerpt} />))
 }
 
 test("holds one line of the excerpt's space while it loads", async () => {

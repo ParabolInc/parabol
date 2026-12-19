@@ -66,7 +66,8 @@ test('an organization with a picture shows it', async () => {
 test('a person whose picture never loads falls back to the default user image', async () => {
   const avatar = await renderAvatar({kind: 'person', picture: 'sam.png'})
   await act(async () => {
-    await sleep(250)
+    const deadline = Date.now() + 1000
+    while (avatar.querySelectorAll('img').length < 2 && Date.now() < deadline) await sleep(10)
   })
   const [, fallbackImage] = [...avatar.querySelectorAll('img')]
   expect(fallbackImage!.getAttribute('src')).toBe('avatar-user.svg')

@@ -1,5 +1,4 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
-import {RouterProvider} from '@tanstack/react-router'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import type {TeamArchivedPane_notification$key} from '../../../../__generated__/TeamArchivedPane_notification.graphql'
@@ -7,9 +6,9 @@ import type {TeamArchivedPane_viewer$key} from '../../../../__generated__/TeamAr
 import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
 import {HOUR} from '../../../../utils/date/relativeDate'
-import sleep from '../../../../utils/sleep'
 import type {NotificationContent} from '../../content/NotificationContent'
 import TeamArchivedPane from '../TeamArchivedPane'
+import {renderRouter} from './setUpPaneInRouter'
 
 jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
 jest.mock('react-relay', () => ({
@@ -83,10 +82,7 @@ const renderPane = async (viewer: object = viewerOnAcme, archivedTeam = archived
     },
     initialEntry: '/inbox'
   })
-  await act(async () => {
-    root.render(<RouterProvider router={router} />)
-    await sleep(10)
-  })
+  await renderRouter(root, router)
 }
 
 const teamSection = () => container.querySelector('section')!

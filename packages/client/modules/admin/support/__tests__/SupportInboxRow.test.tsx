@@ -4,7 +4,6 @@ import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import type {SupportInboxRow_thread$key} from '../../../../__generated__/SupportInboxRow_thread.graphql'
 import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
-import sleep from '../../../../utils/sleep'
 import SupportInboxRow from '../SupportInboxRow'
 
 jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
@@ -74,10 +73,8 @@ const renderRow = async (
     },
     initialEntry: '/admin/support/supportThread:abc'
   })
-  await act(async () => {
-    root.render(<RouterProvider router={router} />)
-    await sleep(10)
-  })
+  await router.load()
+  await act(async () => root.render(<RouterProvider router={router} />))
   return container.querySelector('a')!
 }
 

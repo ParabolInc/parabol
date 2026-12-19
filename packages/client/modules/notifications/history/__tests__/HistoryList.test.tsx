@@ -173,6 +173,7 @@ beforeEach(() => {
 afterEach(async () => {
   try {
     await act(async () => root.unmount())
+    await act(() => jest.advanceTimersByTimeAsync(0))
     container.remove()
     jest.useRealTimers()
     expect(consoleError.mock.calls).toEqual([])

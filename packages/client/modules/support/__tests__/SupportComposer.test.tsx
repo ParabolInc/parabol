@@ -16,9 +16,13 @@ import {
 import type Atmosphere from '../../../Atmosphere'
 import type {CommentAttachmentsConfig} from '../../../tiptap/extensions/attachments/getCommentAttachmentExtensions'
 import uploadCommentAttachmentFiles from '../../../tiptap/extensions/attachments/uploadCommentAttachmentFiles'
-import {handleServerEmbedMessage} from '../../../tiptap/extensions/fileBlock/embedManager'
+import {
+  clearEmbedEntries,
+  handleServerEmbedMessage
+} from '../../../tiptap/extensions/fileBlock/embedManager'
 import {fileUploadSettledMeta} from '../../../tiptap/extensions/fileUpload/onUploadTipTapFile'
 import {getUpload, startUpload} from '../../../tiptap/extensions/fileUpload/uploadRegistry'
+import waitUntilInAct from '../../../utils/__tests__/waitUntilInAct'
 import SupportComposer from '../SupportComposer'
 import {discardPendingMessage, getPendingMessages} from '../supportSendQueue'
 import type {SupportComposerQueueOptions} from '../useSupportComposerQueue'
@@ -65,6 +69,7 @@ afterEach(() => {
   act(() => root.unmount())
   container.remove()
   document.body.innerHTML = ''
+  clearEmbedEntries()
 })
 
 interface RenderOptions {
@@ -648,13 +653,16 @@ const HOSTED_FILE_SRC = `https://parabol.test/assets/Support/${THREAD_CODE}/asse
 const attachFileButton = () =>
   container.querySelector<HTMLButtonElement>('button[aria-label="Attach a file"]')
 
-const pickFiles = async (files: File[], target: ParentNode = container) => {
-  const input = target.querySelector<HTMLInputElement>('input[type="file"]')!
+const pickFiles = async (editor: Editor, files: File[]) => {
+  const input = container.querySelector<HTMLInputElement>('input[type="file"]')!
   Object.defineProperty(input, 'files', {value: files, configurable: true})
+  const attachmentCountBefore = getAttachmentList(editor).length
   await act(async () => {
     input.dispatchEvent(new Event('change', {bubbles: true}))
-    await new Promise((resolve) => setTimeout(resolve, 10))
   })
+  await waitUntilInAct(
+    () => getAttachmentList(editor).length === attachmentCountBefore + files.length
+  )
 }
 
 const getAttachmentList = (editor: Editor) => {
@@ -736,7 +744,7 @@ test('Attach a file adds a picked PDF as a file row with its name and uploads it
   const input = container.querySelector<HTMLInputElement>('input[type="file"]')!
   expect(input.multiple).toBe(true)
   expect(input.accept).toBe('')
-  await pickFiles([new File(['%PDF-1.4'], 'Plans-Acme.pdf', {type: 'application/pdf'})])
+  await pickFiles(editor, [new File(['%PDF-1.4'], 'Plans-Acme.pdf', {type: 'application/pdf'})])
   expect(getAttachmentList(editor)).toEqual(['file Plans-Acme.pdf'])
   expect(container.textContent).toContain('Uploading 1 file · You can send now')
   expect(uploadCommits().map(({variables}) => variables)).toEqual([
@@ -746,7 +754,7 @@ test('Attach a file adds a picked PDF as a file row with its name and uploads it
 
 test('a PNG picked through Attach a file is added as an image', async () => {
   const {editor} = renderComposer({attachments: FILE_ATTACHMENTS})
-  await pickFiles([new File(['png'], 'shot.png', {type: 'image/png'})])
+  await pickFiles(editor, [new File(['png'], 'shot.png', {type: 'image/png'})])
   const [attachment] = getAttachmentList(editor)
   expect(attachment).toMatch(/^image blob:/)
 })
@@ -755,7 +763,7 @@ test('a file the browser gives no type is added as a file row and still uploads 
   jest.mocked(commitMutationReal).mockClear()
   const {editor} = renderComposer({attachments: FILE_ATTACHMENTS})
   const harFile = new File(['{}'], 'session.har', {type: ''})
-  await pickFiles([harFile])
+  await pickFiles(editor, [harFile])
   expect(getAttachmentList(editor)).toEqual(['file session.har'])
   const [upload] = uploadCommits()
   expect(upload!.variables).toMatchObject({scope: 'Support', scopeKey: ATTACHMENTS.scopeKey})
@@ -778,8 +786,8 @@ test('a PNG and a ZIP dropped together are both added, in drop order', async () 
   })
   await act(async () => {
     container.querySelector('.ProseMirror')!.parentElement!.dispatchEvent(dropEvent)
-    await new Promise((resolve) => setTimeout(resolve, 10))
   })
+  await waitUntilInAct(() => getAttachmentList(editor).length === 2)
   expect(getAttachmentList(editor)).toEqual([
     'image blob:https://parabol.test/shot.png',
     'file logs.zip'
@@ -912,7 +920,7 @@ describe('sending through the queue', () => {
     const screenshot = beginUpload()
     await setDoc(editor, [{type: 'imageBlock', attrs: {src: screenshot.localSrc}}])
     act(() => root.unmount())
-    await act(() => new Promise((resolve) => setTimeout(resolve, 10)))
+    await waitUntilInAct(() => !getUpload(screenshot.localSrc))
     expect(getUpload(screenshot.localSrc)).toBeUndefined()
     root = createRoot(container)
   })
@@ -1088,19 +1096,17 @@ describe('sending through the queue', () => {
     }
     await insert(editor, 'Two shots')
     const makeImage = (name: string) => new File(['png'], name, {type: 'image/png'})
-    await act(async () => {
+    act(() => {
       uploadCommentAttachmentFiles(editor, [makeImage('one.png'), makeImage('two.png')], false)
-      await new Promise((resolve) => setTimeout(resolve))
     })
+    await waitUntilInAct(() => commitsOf('useUploadUserAssetMutation').length > 0)
     const [firstUpload] = commitsOf('useUploadUserAssetMutation')
     await pressEnter()
     expect(editor.isEditable).toBe(false)
     await act(async () => firstUpload!.onCompleted(null, [{message: 'Upload failed'}]))
     expect(findImagePos(editor)).toBeGreaterThan(-1)
-    await act(async () => {
-      landSecondImage()
-      await new Promise((resolve) => setTimeout(resolve))
-    })
+    act(() => landSecondImage())
+    await waitUntilInAct(() => editor.isEmpty)
     expect(editor.isEmpty).toBe(true)
     const [queuedMessage] = getPendingMessages(sendQueue.threadId)
     expect(queuedMessage!.localSrcs).toHaveLength(2)

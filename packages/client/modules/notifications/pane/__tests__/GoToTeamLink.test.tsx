@@ -1,11 +1,11 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
-import {Outlet, RouterProvider} from '@tanstack/react-router'
+import {Outlet} from '@tanstack/react-router'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
-import sleep from '../../../../utils/sleep'
 import GoToTeamLink from '../GoToTeamLink'
+import {clickThroughRouter, renderRouter} from './setUpPaneInRouter'
 
 let root: Root
 let container: HTMLElement
@@ -41,18 +41,8 @@ const renderLink = async () => {
     ),
     initialEntry: '/inbox'
   })
-  await act(async () => {
-    root.render(<RouterProvider router={router} />)
-    await sleep(10)
-  })
+  await renderRouter(root, router)
   return router
-}
-
-const click = async (element: HTMLElement) => {
-  await act(async () => {
-    element.click()
-    await sleep(10)
-  })
 }
 
 test('opens the team', async () => {
@@ -61,7 +51,7 @@ test('opens the team', async () => {
   expect(link.getAttribute('href')).toBe('/team/team1')
   expect(link.textContent).toBe('Go to Platform')
 
-  await click(link)
+  await clickThroughRouter(router, link)
 
   expect(router.state.location.pathname).toBe('/team/team1')
 })

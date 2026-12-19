@@ -1,13 +1,12 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
-import {RouterProvider} from '@tanstack/react-router'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import type {MeetingStageTimeLimitEndPane_notification$key} from '../../../../__generated__/MeetingStageTimeLimitEndPane_notification.graphql'
 import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
-import sleep from '../../../../utils/sleep'
 import type {NotificationContent} from '../../content/NotificationContent'
 import MeetingStageTimeLimitEndPane from '../MeetingStageTimeLimitEndPane'
+import {renderRouter} from './setUpPaneInRouter'
 
 let mockViewerId: string
 
@@ -117,10 +116,7 @@ const renderPane = async (meeting: object = retroMeeting) => {
     routes: {'/inbox': <MeetingStageTimeLimitEndPane notification={notification} />},
     initialEntry: '/inbox'
   })
-  await act(async () => {
-    root.render(<RouterProvider router={router} />)
-    await sleep(10)
-  })
+  await renderRouter(root, router)
 }
 
 const drawerToggle = () => container.querySelector<HTMLButtonElement>('[aria-controls]')!

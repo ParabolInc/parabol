@@ -3,6 +3,7 @@ import {act} from 'react'
 import {createRoot} from 'react-dom/client'
 import type {NotificationDetailPicker_notification$key} from '../../../../__generated__/NotificationDetailPicker_notification.graphql'
 import type {NotificationDetailPicker_viewer$key} from '../../../../__generated__/NotificationDetailPicker_viewer.graphql'
+import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
 import type {NotificationBurst} from '../../groupNotificationBursts'
 import NotificationDetailPicker from '../NotificationDetailPicker'
 
@@ -85,6 +86,10 @@ jest.mock('../NotificationGenericPane', () => ({
     return 'Generic pane'
   }
 }))
+
+afterAll(async () => {
+  await happyWindow.happyDOM.close()
+})
 
 const renderPickedPane = (pickerData: object, burst: NotificationBurst | null = null) => {
   const container = document.createElement('div')

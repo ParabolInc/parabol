@@ -4,7 +4,6 @@ import {act, useRef} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
-import sleep from '../../../utils/sleep'
 import getNotificationRowElementId from '../getNotificationRowElementId'
 import getSelectedNotificationId from '../getSelectedNotificationId'
 import useNotificationHotkeys from '../useNotificationHotkeys'
@@ -78,7 +77,6 @@ const renderHarness = async (initialEntry: string, isWide = true) => {
   })
   await act(async () => {
     root.render(<RouterProvider router={router} />)
-    await sleep(10)
   })
   return {router}
 }

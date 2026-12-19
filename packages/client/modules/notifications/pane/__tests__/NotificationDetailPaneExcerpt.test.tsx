@@ -1,13 +1,6 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
-import {act, Suspense} from 'react'
-import {loadQuery, RelayEnvironmentProvider} from 'react-relay'
 import type {PayloadError} from 'relay-runtime'
-import notificationDetailPaneQuery, {
-  type NotificationDetailPaneQuery
-} from '../../../../__generated__/NotificationDetailPaneQuery.graphql'
-import createHandAnsweredEnvironment from '../../../../mutations/__tests__/createHandAnsweredEnvironment'
-import sleep from '../../../../utils/sleep'
-import NotificationDetailPane from '../NotificationDetailPane'
+import renderNotificationPaneAnswered from './renderNotificationPaneAnswered'
 import setUpPaneInRouter from './setUpPaneInRouter'
 
 const mockExcerpt = {isLoading: false, failure: null as Error | null}
@@ -146,29 +139,8 @@ const fieldError = (
   extensions: {code}
 })
 
-const renderPaneAnswered = async (response: ReturnType<typeof makeResponse>) => {
-  const {environment, sentVariables, answer} = createHandAnsweredEnvironment({})
-  const queryRef = loadQuery<NotificationDetailPaneQuery>(
-    environment,
-    notificationDetailPaneQuery,
-    {
-      notificationId: 'notification1'
-    }
-  )
-  await renderPaneInRouter(
-    <RelayEnvironmentProvider environment={environment}>
-      <Suspense fallback={null}>
-        <NotificationDetailPane queryRef={queryRef} burst={null} />
-      </Suspense>
-    </RelayEnvironmentProvider>
-  )
-  expect(container.innerHTML).toBe('')
-  await act(async () => {
-    answer(response)
-    await sleep(10)
-  })
-  return sentVariables
-}
+const renderPaneAnswered = (response: ReturnType<typeof makeResponse>) =>
+  renderNotificationPaneAnswered(renderPaneInRouter, container, response)
 
 const excerpt = () => container.querySelector('[data-markdown]')
 const mentionExcerpt = () => container.querySelector('[data-mention-markdown]')

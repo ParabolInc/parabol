@@ -12,6 +12,7 @@ import type {SupportStartOrg} from '../../../../hooks/useSupportStartOrgs'
 import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
 import typeIntoInput from '../../../../utils/__tests__/typeIntoInput'
+import waitUntilInAct from '../../../../utils/__tests__/waitUntilInAct'
 import sleep from '../../../../utils/sleep'
 import makeInboxNotification from '../../__tests__/makeInboxNotification'
 import pressLetterKey from '../../__tests__/pressLetterKey'
@@ -304,6 +305,7 @@ beforeEach(() => {
 afterEach(async () => {
   try {
     await act(async () => root.unmount())
+    await act(() => sleep(0))
     destroyTestRouters()
     container.remove()
     expect(consoleError.mock.calls).toEqual([])
@@ -888,17 +890,24 @@ const getMenuItem = (name: string) =>
   Array.from(document.querySelectorAll<HTMLElement>('[role=menuitemradio]')).find(
     ({textContent}) => textContent === name
   )!
-const clickAndSettle = (element: HTMLElement) =>
-  act(async () => {
-    element.click()
-    await sleep(60)
-  })
+const clickUntil = async (element: HTMLElement, isDone: () => boolean) => {
+  await act(async () => element.click())
+  await waitUntilInAct(isDone)
+}
+const isFocusInOpenMenu = () => {
+  const menu = getMenu()
+  return !!menu && menu !== document.activeElement && menu.contains(document.activeElement)
+}
+const openPicker = (pillName: string) => clickUntil(getPill(pillName), isFocusInOpenMenu)
+const pickMenuItem = (name: string) => clickUntil(getMenuItem(name), () => !getMenu())
+const clearFilters = () =>
+  clickUntil(getButtonNamed('Clear filters')!, () => getPressedPill() === 'All')
 
 test('a team picked while the kind’s rows still show is named at once, over the kind’s rows, busy until the team’s rows land', async () => {
   mockHistory.shownHistory = historyAboutEveryKind()
   const {router} = await renderAt('/inbox/history?about=team')
-  await clickAndSettle(getPill('Team'))
-  await clickAndSettle(getMenuItem('C Team'))
+  await openPicker('Team')
+  await pickMenuItem('C Team')
   expect(router.state.location.search).toEqual({about: 'team', teamId: 'team1'})
   expect(getPickerLabel()).toBe('C Team')
   expect(getShownRowIds()).toEqual(['event1', 'teamNote'])
@@ -924,7 +933,7 @@ test('a second team picked is named at once while the first team’s rows stay, 
 
 test('Clear filters on an empty team presses All at once while the list keeps its Clear filters, until everything lands', async () => {
   const {router} = await renderAt('/inbox/history?about=team&teamId=team1')
-  await clickAndSettle(getButtonNamed('Clear filters')!)
+  await clearFilters()
   expect(router.state.location.search).toEqual({})
   expect(getPressedPill()).toBe('All')
   expect(getButtonNamed('Clear filters')).toBeDefined()
@@ -938,8 +947,8 @@ test('Clear filters on an empty team presses All at once while the list keeps it
 
 test('Team right after Clear filters opens the Team picker, which stays open when the rows land', async () => {
   const {router} = await renderAt('/inbox/history?about=team&teamId=team1')
-  await clickAndSettle(getButtonNamed('Clear filters')!)
-  await clickAndSettle(getPill('Team'))
+  await clearFilters()
+  await openPicker('Team')
   expect(router.state.location.search).toEqual({about: 'team'})
   expect(getPressedPill()).toBe('Team')
   expect(getMenu()!.getAttribute('aria-label')).toBe('Teams')
@@ -951,8 +960,8 @@ test('Team right after Clear filters opens the Team picker, which stays open whe
 test('a Page found only by search stays picked, by name, after its rows land', async () => {
   mockHistory.pageOptions = [{id: 'p7', name: 'Launch notes', detail: null, isLocked: false}]
   const {router} = await renderAt('/inbox/history?about=page')
-  await clickAndSettle(getPill('Page'))
-  await clickAndSettle(getMenuItem('Launch notes'))
+  await openPicker('Page')
+  await pickMenuItem('Launch notes')
   expect(router.state.location.search).toEqual({about: 'page', pageId: 'p7'})
   expect(getPickerLabel()).toBe('Launch notes')
   mockHistory.pageOptions = []
@@ -964,8 +973,9 @@ test('a Page found only by search stays picked, by name, after its rows land', a
 
 test('typing in the Page picker searches Pages', async () => {
   await renderAt('/inbox/history?about=page')
-  await clickAndSettle(getPill('Page'))
+  await openPicker('Page')
   await act(async () => typeIntoInput(document.querySelector('input[name="search"]')!, 'road'))
+  await waitUntilInAct(() => mockSearchPages.mock.calls.length > 0)
   expect(mockSearchPages).toHaveBeenLastCalledWith('road')
 })
 
@@ -995,8 +1005,8 @@ test('picking a team with a meeting open keeps it, and its pane stays mounted as
   mockHistory.shownHistory = historyAboutEveryKind()
   const {router} = await renderAt('/inbox/history?about=team&meeting=event1')
   expect(getMeetingPane()!.getAttribute('data-meeting-pane')).toBe('event1')
-  await clickAndSettle(getPill('Team'))
-  await clickAndSettle(getMenuItem('C Team'))
+  await openPicker('Team')
+  await pickMenuItem('C Team')
   expect(router.state.location.search).toEqual({
     about: 'team',
     teamId: 'team1',
@@ -1016,7 +1026,7 @@ test('the X on a picked team keeps an open meeting and its pane', async () => {
   mockHistory.shownHistory = historyAboutEveryKind()
   const {router} = await renderAt('/inbox/history?about=team&teamId=team1&meeting=event1')
   const showAllTeams = container.querySelector<HTMLElement>('button[aria-label="Show all teams"]')!
-  await clickAndSettle(showAllTeams)
+  await clickUntil(showAllTeams, () => getPickerLabel() === 'All teams')
   expect(router.state.location.search).toEqual({about: 'team', meeting: 'event1'})
   expectMeetingPaneKept()
 })
@@ -1024,7 +1034,7 @@ test('the X on a picked team keeps an open meeting and its pane', async () => {
 test('Clear filters keeps an open meeting and its pane', async () => {
   mockHistory.shownHistory = historyAboutEveryKind()
   const {router} = await renderAt('/inbox/history?about=team&teamId=team1&meeting=event1')
-  await clickAndSettle(getButtonNamed('Clear filters')!)
+  await clearFilters()
   expect(router.state.location.search).toEqual({meeting: 'event1'})
   expectMeetingPaneKept()
 })
@@ -1039,8 +1049,8 @@ test('healing a picked Page the rows don’t know keeps an open meeting and its 
 test('picking a team with a notification open keeps its pane', async () => {
   mockHistory.shownHistory = historyAboutEveryKind()
   const {router} = await renderAt('/inbox/history?about=team&notification=teamNote')
-  await clickAndSettle(getPill('Team'))
-  await clickAndSettle(getMenuItem('Ops'))
+  await openPicker('Team')
+  await pickMenuItem('Ops')
   expect(router.state.location.search).toEqual({
     about: 'team',
     teamId: 'team2',
@@ -1052,8 +1062,8 @@ test('picking a team with a notification open keeps its pane', async () => {
 test('J and K do nothing while a scoped load is pending with a meeting open', async () => {
   mockHistory.shownHistory = historyAboutEveryKind()
   const {router} = await renderAt('/inbox/history?about=team&teamId=team1&meeting=event1')
-  await clickAndSettle(getPill('Team'))
-  await clickAndSettle(getMenuItem('Ops'))
+  await openPicker('Team')
+  await pickMenuItem('Ops')
   expect(isListBusy()).toBe(true)
   await pressLetterKey('j')
   await pressLetterKey('k')
@@ -1110,8 +1120,8 @@ test('picking a team with a meeting open keeps it open, and J selects the first 
     makeScopedNotificationRow('opsReply', {kind: 'team', option: {id: 'team2', name: 'Ops'}})
   ])
   const {router} = await renderAt('/inbox/history?about=team&meeting=event1')
-  await clickAndSettle(getPill('Team'))
-  await clickAndSettle(getMenuItem('C Team'))
+  await openPicker('Team')
+  await pickMenuItem('C Team')
   await changeHistory(
     loadedHistory([
       makeNotificationRow('n1'),

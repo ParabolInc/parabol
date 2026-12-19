@@ -5,7 +5,6 @@ import {createRoot, type Root} from 'react-dom/client'
 import type {NotificationListRow_notification$key} from '../../../__generated__/NotificationListRow_notification.graphql'
 import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
-import sleep from '../../../utils/sleep'
 import getOpenTeamTasksAction from '../content/getOpenTeamTasksAction'
 import type {NotificationContent} from '../content/NotificationContent'
 import type {NotificationBurst} from '../groupNotificationBursts'
@@ -37,8 +36,8 @@ jest.mock('../../../ui/Avatar/AvatarImage', () => ({
     jest.requireActual('react').createElement('img', {src, alt})
 }))
 
-const now = Date.parse('2026-12-03T12:00:00.000Z')
-const twoHoursAgo = '2026-12-03T10:00:00.000Z'
+const now = Date.parse('2026-12-03T12:00:00')
+const twoHoursAgo = '2026-12-03T10:00:00'
 
 const openDiscussionContent: NotificationContent = {
   avatar: {kind: 'person', picture: null},
@@ -118,7 +117,6 @@ const renderRow = async ({
   })
   await act(async () => {
     root.render(<RouterProvider router={router} />)
-    await sleep(10)
   })
   const row = container.querySelector('a')!
   const sentence = row.querySelector('b')!.parentElement!
@@ -220,7 +218,6 @@ test('selecting a row adds a history entry', async () => {
   const {router, row} = await renderRow({replace: false})
   await act(async () => {
     row.click()
-    await sleep(10)
   })
   expect(router.history.length).toBe(2)
   expect(router.state.location.search).toEqual({notification: 'notification1'})
@@ -230,7 +227,6 @@ test('selecting a row replaces the current history entry when asked', async () =
   const {router, row} = await renderRow({replace: true})
   await act(async () => {
     row.click()
-    await sleep(10)
   })
   expect(router.history.length).toBe(1)
   expect(router.state.location.search).toEqual({notification: 'notification1'})
@@ -251,7 +247,6 @@ test('clicking the action label selects the row and never runs the action', asyn
   })
   await act(async () => {
     metaLine.querySelector<HTMLElement>('.text-accent-strong')!.click()
-    await sleep(10)
   })
   expect(onAct).not.toHaveBeenCalled()
   expect(router.state.location.search).toEqual({notification: 'notification1'})
@@ -319,7 +314,6 @@ test('a History row links to its selection in History', async () => {
   expect(row.id).toBe('notification-row-notification1')
   await act(async () => {
     row.click()
-    await sleep(10)
   })
   expect(router.state.location.pathname).toBe('/inbox/history')
   expect(router.state.location.search).toEqual({notification: 'notification1'})
@@ -329,7 +323,6 @@ test('selecting a History notification row clears a selected meeting', async () 
   const {router, row} = await renderHistoryRow({initialSearch: '?meeting=event1'})
   await act(async () => {
     row.click()
-    await sleep(10)
   })
   expect(router.state.location.search).toEqual({notification: 'notification1'})
 })

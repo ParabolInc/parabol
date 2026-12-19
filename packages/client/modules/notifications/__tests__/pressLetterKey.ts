@@ -1,5 +1,4 @@
 import {act} from 'react'
-import sleep from '../../../utils/sleep'
 
 const pressLetterKey = async (letter: string, target: Element = document.body) => {
   const keyDownCode = letter.toUpperCase().charCodeAt(0)
@@ -21,7 +20,6 @@ const pressLetterKey = async (letter: string, target: Element = document.body) =
         bubbles: true
       })
     )
-    await sleep(10)
   })
 }
 
