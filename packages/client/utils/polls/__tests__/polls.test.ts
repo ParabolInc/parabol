@@ -6,6 +6,7 @@ import getPollDraftChoices from '../getPollDraftChoices'
 import getPollDraftError, {type PollDraftValues} from '../getPollDraftError'
 import getPollDraftSummary from '../getPollDraftSummary'
 import getPollKindLabel from '../getPollKindLabel'
+import getPollScaleAverage from '../getPollScaleAverage'
 import getPollTaskChoices from '../getPollTaskChoices'
 import getPollWinnerIds from '../getPollWinnerIds'
 import isScalePoll from '../isScalePoll'
@@ -402,5 +403,42 @@ describe('getPollTaskChoices', () => {
     expect(getPollTaskChoices({...closedPoll, taskTitles: ['Add retries', 'Ask ops']})).toEqual([
       {id: 'a', title: 'Pin the runner image'}
     ])
+  })
+})
+
+describe('getPollScaleAverage', () => {
+  const scale = (counts: (number | null)[]) =>
+    counts.map((voteCount, index) => ({title: String(index + 1), voteCount}))
+
+  test('is null for a poll with no votes', () => {
+    expect(getPollScaleAverage(scale([0, 0, 0, 0, 0]))).toBeNull()
+  })
+
+  test('is null while counts are hidden', () => {
+    expect(getPollScaleAverage(scale([null, null, null, null, null]))).toBeNull()
+  })
+
+  test('shows a single vote with one decimal', () => {
+    expect(getPollScaleAverage(scale([0, 0, 0, 1, 0]))).toBe('4.0')
+  })
+
+  test('weights each number by its votes', () => {
+    expect(getPollScaleAverage(scale([0, 1, 1, 2, 1]))).toBe('3.6')
+    expect(getPollScaleAverage(scale([1, 0, 0, 0, 1]))).toBe('3.0')
+  })
+
+  test('rounds halves up', () => {
+    expect(getPollScaleAverage(scale([0, 0, 11, 9, 0]))).toBe('3.5')
+    expect(getPollScaleAverage(scale([0, 0, 3, 1, 0]))).toBe('3.3')
+    expect(getPollScaleAverage(scale([1, 2, 0, 0, 0]))).toBe('1.7')
+  })
+
+  test('uses the numbers in the choice titles', () => {
+    expect(
+      getPollScaleAverage([
+        {title: '0', voteCount: 1},
+        {title: '10', voteCount: 1}
+      ])
+    ).toBe('5.0')
   })
 })
