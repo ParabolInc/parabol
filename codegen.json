@@ -129,6 +129,7 @@
           "CheckInStage": "./types/CheckInStage#CheckInStageSource",
           "ClickUpIntegration": "./types/ClickUpIntegration#ClickUpIntegrationSource",
           "ClickUpTask": "./types/ClickUpTask#ClickUpTaskSource",
+          "ClosePollPayload": "./types/ClosePollPayload#ClosePollPayloadSource",
           "Comment": "../../postgres/types/index#Comment as CommentDB",
           "Company": "./types/Company#CompanySource",
           "CreditCard": "../../postgres/types/index#CreditCard as CreditCardDB",
@@ -141,6 +142,7 @@
           "CreateTaskIntegrationPayload": "./types/CreateTaskIntegrationPayload#CreateTaskIntegrationPayloadSource",
           "CreateTaskPayload": "./types/CreateTaskPayload#CreateTaskPayloadSource",
           "DeleteCommentPayload": "./types/DeleteCommentPayload#DeleteCommentPayloadSource",
+          "DeletePollPayload": "./types/DeletePollPayload#DeletePollPayloadSource",
           "Discussion": "../../postgres/types/index#Discussion as DiscussionDB",
           "DismissSuggestedActionPayload": "./types/DismissSuggestedActionPayload#DismissSuggestedActionPayloadSource",
           "DomainJoinRequest": "./types/DomainJoinRequest#DomainJoinRequestSource",
@@ -456,6 +458,7 @@
           "UpdateTemplateScopePayload": "./types/UpdateTemplateScopePayload#UpdateTemplateScopePayloadSource",
           "VoteForPokerStoryPayload": "./types/VoteForPokerStoryPayload#VoteForPokerStoryPayloadSource",
           "VoteForReflectionGroupPayload": "./types/VoteForReflectionGroupPayload#VoteForReflectionGroupPayloadSource",
+          "VotePollPayload": "./types/VotePollPayload#VotePollPayloadSource",
           "VotePhaseCompletePayload": "./types/VotePhaseCompletePayload#VotePhaseCompletePayloadSource"
         },
         "showUnusedMappers": false

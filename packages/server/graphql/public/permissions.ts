@@ -20,6 +20,8 @@ import {isNotificationOwner} from './rules/isNotificationOwner'
 import {isNull} from './rules/isNull'
 import {isOrgTier} from './rules/isOrgTier'
 import {isOwnStaffSupportMessage} from './rules/isOwnStaffSupportMessage'
+import {isPollAuthorOrFacilitator} from './rules/isPollAuthorOrFacilitator'
+import {isPollMeetingMember} from './rules/isPollMeetingMember'
 import {isReactableInMeeting} from './rules/isReactableInMeeting'
 import {isReportTeamHealthCheck} from './rules/isReportTeamHealthCheck'
 import {isRestoringOwnTrashedPage} from './rules/isRestoringOwnTrashedPage'
@@ -241,6 +243,15 @@ const permissionMap: PermissionMap<Resolvers> = {
       rateLimit({perMinute: 10, perHour: 50})
     ),
     createPoll: isMeetingMember<'Mutation.createPoll'>('args.newPoll.discussionId', 'discussions'),
+    votePoll: isPollMeetingMember<'Mutation.votePoll'>('args.pollId'),
+    closePoll: and(
+      isPollMeetingMember<'Mutation.closePoll'>('args.pollId'),
+      isPollAuthorOrFacilitator<'Mutation.closePoll'>('args.pollId')
+    ),
+    deletePoll: and(
+      isPollMeetingMember<'Mutation.deletePoll'>('args.pollId'),
+      isPollAuthorOrFacilitator<'Mutation.deletePoll'>('args.pollId')
+    ),
     createReflection: isTeamMemberOfMeeting<'Mutation.createReflection'>('args.input.meetingId'),
     createStripeSubscription: and(
       isViewerOnOrg<'Mutation.createStripeSubscription'>('args.orgId'),

@@ -1,0 +1,9 @@
+"""
+The payload returned by the deletePoll mutation
+"""
+type DeletePollPayload {
+  """
+  The deleted poll, with its question, choices and votes hidden
+  """
+  poll: Poll!
+}
