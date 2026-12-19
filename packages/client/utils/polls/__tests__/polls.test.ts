@@ -10,6 +10,7 @@ import getPollScaleAverage from '../getPollScaleAverage'
 import getPollTaskChoices from '../getPollTaskChoices'
 import getPollWinnerIds from '../getPollWinnerIds'
 import isScalePoll from '../isScalePoll'
+import mergePollSuggestion from '../mergePollSuggestion'
 
 describe('getNextPollVote', () => {
   test('picking a choice on a pick-one poll replaces the vote', () => {
@@ -471,5 +472,99 @@ describe('getPollScaleAverage', () => {
         false
       )
     ).toBeNull()
+  })
+})
+
+describe('mergePollSuggestion', () => {
+  const blankDraft: PollDraftValues = {
+    title: '',
+    options: ['', ''],
+    allowMultiple: true,
+    isAnonymous: false,
+    hideResults: false
+  }
+  const suggestion = {
+    title: 'Which fix do we take into this sprint?',
+    options: ['Pin the runner image', 'Retry flaky tests', 'Move the cache key']
+  }
+
+  test('fills an empty draft with the question and replaces the blank rows', () => {
+    expect(mergePollSuggestion(blankDraft, suggestion)).toEqual({
+      ...blankDraft,
+      title: suggestion.title,
+      options: suggestion.options
+    })
+  })
+
+  test('replaces blank rows even when there are more of them than suggested choices', () => {
+    const draft = {...blankDraft, options: ['', ' ', '', '']}
+    expect(mergePollSuggestion(draft, suggestion).options).toEqual(suggestion.options)
+  })
+
+  test('keeps a typed question', () => {
+    const draft = {...blankDraft, title: 'Our question'}
+    expect(mergePollSuggestion(draft, suggestion).title).toBe('Our question')
+  })
+
+  test('treats a blank question as empty', () => {
+    const draft = {...blankDraft, title: '   '}
+    expect(mergePollSuggestion(draft, suggestion).title).toBe(suggestion.title)
+  })
+
+  test('fills only the blank rows of a draft with a typed choice, in order', () => {
+    const draft = {...blankDraft, title: 'Our question', options: ['Do nothing', '', '']}
+    expect(mergePollSuggestion(draft, suggestion)).toEqual({
+      ...draft,
+      options: ['Do nothing', 'Pin the runner image', 'Retry flaky tests']
+    })
+  })
+
+  test('leaves rows blank when the suggestion runs out', () => {
+    const draft = {...blankDraft, options: ['', 'Do nothing', '', '', '']}
+    expect(mergePollSuggestion(draft, suggestion).options).toEqual([
+      'Pin the runner image',
+      'Do nothing',
+      'Retry flaky tests',
+      'Move the cache key',
+      ''
+    ])
+  })
+
+  test('skips a suggested choice that repeats a typed one, ignoring case and spaces', () => {
+    const draft = {...blankDraft, options: ['  pin THE runner image ', '', '']}
+    expect(mergePollSuggestion(draft, suggestion).options).toEqual([
+      '  pin THE runner image ',
+      'Retry flaky tests',
+      'Move the cache key'
+    ])
+  })
+
+  test('skips suggested choices that repeat each other or are blank', () => {
+    const repeats = {title: 'Q?', options: ['Yes', ' yes ', '', 'No']}
+    expect(mergePollSuggestion(blankDraft, repeats).options).toEqual(['Yes', 'No'])
+  })
+
+  test('keeps at least two rows when the suggestion has fewer distinct choices', () => {
+    const lone = {title: 'Q?', options: ['Yes', 'YES']}
+    expect(mergePollSuggestion(blankDraft, lone).options).toEqual(['Yes', ''])
+  })
+
+  test('never goes past six choices', () => {
+    const many = {title: 'Q?', options: ['1', '2', '3', '4', '5', '6', '7']}
+    expect(mergePollSuggestion(blankDraft, many).options).toHaveLength(6)
+    const fullDraft = {...blankDraft, options: ['a', 'b', 'c', 'd', 'e', '']}
+    expect(mergePollSuggestion(fullDraft, many).options).toEqual(['a', 'b', 'c', 'd', 'e', '1'])
+  })
+
+  test('keeps a full draft as it is', () => {
+    const draft = {...blankDraft, title: 'Our question', options: ['a', 'b']}
+    expect(mergePollSuggestion(draft, suggestion)).toEqual(draft)
+  })
+
+  test('trims suggested text and cuts it to the length limits', () => {
+    const long = {title: ` ${'q'.repeat(120)} `, options: [` ${'c'.repeat(90)} `, 'Short']}
+    const merged = mergePollSuggestion(blankDraft, long)
+    expect(merged.title).toHaveLength(100)
+    expect(merged.options).toEqual(['c'.repeat(80), 'Short'])
   })
 })

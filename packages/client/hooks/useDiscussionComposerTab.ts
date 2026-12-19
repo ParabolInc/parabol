@@ -2,6 +2,7 @@ import {type Dispatch, type SetStateAction, useEffect, useRef} from 'react'
 import type {DiscussionComposerTab} from '../components/DiscussionComposerTabs'
 import emptyPollDraft from '../utils/polls/emptyPollDraft'
 import type {PollDraftValues} from '../utils/polls/getPollDraftError'
+import mergePollSuggestion, {type PollSuggestion} from '../utils/polls/mergePollSuggestion'
 
 export interface TaskDraft {
   discussionId: string
@@ -67,6 +68,13 @@ const useDiscussionComposerTab = (options: Options) => {
   const changePollDraft = (values: PollDraftValues) => {
     setPollDraft?.({discussionId, values, isOpen: true})
   }
+  const suggestPollDraft = (suggestion: PollSuggestion) => {
+    setPollDraft?.((draft) =>
+      draft?.discussionId === discussionId
+        ? {...draft, values: mergePollSuggestion(draft.values, suggestion)}
+        : draft
+    )
+  }
   return {
     activeTab,
     hasTaskDraft,
@@ -74,7 +82,8 @@ const useDiscussionComposerTab = (options: Options) => {
     changeTab,
     closeTaskDraft,
     closePollDraft,
-    changePollDraft
+    changePollDraft,
+    suggestPollDraft
   }
 }
 

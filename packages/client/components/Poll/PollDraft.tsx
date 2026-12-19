@@ -31,6 +31,7 @@ const PollDraft = (props: Props) => {
   }, [])
   const draftError = getPollDraftError(draft)
   const isDraftBlank = draft.options.every((option) => !option.trim())
+  const hasBlankChoice = draft.options.some((option) => !option.trim())
   const start = () => {
     if (draftError || submitting) return
     const {title, options, allowMultiple, isAnonymous, hideResults} = draft
@@ -74,8 +75,9 @@ const PollDraft = (props: Props) => {
         allowMultiple={draft.allowMultiple}
         onChange={(options) => onChange({...draft, options})}
       />
-      {isDraftBlank && (
+      {(isDraftBlank || (hasBlankChoice && suggestSlot)) && (
         <PollDraftQuickStarts
+          isDraftBlank={isDraftBlank}
           suggestSlot={suggestSlot}
           onPick={(options) => {
             onChange({...draft, options})

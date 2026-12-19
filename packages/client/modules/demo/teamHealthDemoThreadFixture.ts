@@ -18,7 +18,7 @@ import {
 } from './teamHealthDemoTeammates'
 import {type DemoTopic, demoTopics} from './teamHealthDemoTopics'
 
-const {MEETING_ID, TEAM_ID} = TeamHealthDemo
+const {MEETING_ID, TEAM_ID, ORG_ID} = TeamHealthDemo
 const MINUTES_BETWEEN_COMMENTS = 7
 
 const toUser = ({id, picture, preferredName}: DemoTeammate) => ({id, picture, preferredName})
@@ -94,7 +94,7 @@ const createDiscussion = (topic: DemoTopic): DemoDiscussion => {
     id: discussionId,
     meetingId: MEETING_ID,
     teamId: TEAM_ID,
-    team: {id: TEAM_ID},
+    team: {id: TEAM_ID, organization: {id: ORG_ID, useAI: false}},
     commentors: [],
     thread: {
       edges: nodes.map((node) => ({cursor: node.id, node})),

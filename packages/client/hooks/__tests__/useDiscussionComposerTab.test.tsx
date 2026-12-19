@@ -118,3 +118,23 @@ test('a poll that starts late leaves the draft of the next discussion alone', as
   expect(composerTab.pollDraftValues).toEqual(nextDraft)
   expect(focusComment).not.toHaveBeenCalled()
 })
+
+test('a suggestion merges into the draft as it is when the answer arrives', async () => {
+  await render()
+  await run(() => composerTab.changeTab('poll'))
+  const suggestPollDraft = composerTab.suggestPollDraft
+  const typedDraft = {...emptyPollDraft, title: 'Ship it?', options: ['Now', '']}
+  await run(() => composerTab.changePollDraft(typedDraft))
+  await run(() => suggestPollDraft({title: 'Release this week?', options: ['now', 'Next week']}))
+  expect(composerTab.pollDraftValues).toEqual({...typedDraft, options: ['Now', 'Next week']})
+})
+
+test('a suggestion that arrives late leaves the draft of the next discussion alone', async () => {
+  await render()
+  await run(() => composerTab.changeTab('poll'))
+  const suggestFirstDraft = composerTab.suggestPollDraft
+  await render(true, 'disc2')
+  await run(() => composerTab.changeTab('poll'))
+  await run(() => suggestFirstDraft({title: 'Ship it?', options: ['Yes', 'No']}))
+  expect(composerTab.pollDraftValues).toEqual(emptyPollDraft)
+})
