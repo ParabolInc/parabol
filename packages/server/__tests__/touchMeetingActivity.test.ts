@@ -6,7 +6,8 @@ import type {NewMeetingPhase} from '../postgres/types/NewMeetingPhase.d'
 import getPhase from '../utils/getPhase'
 import getPubSub from '../utils/getPubSub'
 import {Logger} from '../utils/Logger'
-import {addTeammate, sendPublic, signUp, subscribeToNotifications} from './common'
+import {addTeammate, getSocketToken, sendPublic, signUp, subscribeToNotifications} from './common'
+import {waitForSubscriptionPayload} from './notificationFixtures'
 
 afterAll(async () => {
   const pubSub = getPubSub()
@@ -1011,6 +1012,9 @@ const MEETING_RESCUED = `
   subscription MeetingRescued {
     teamSubscription {
       fieldName
+      StartRetrospectivePayload {
+        meetingId
+      }
       MeetingRescuedPayload {
         meeting {
           id
@@ -1022,26 +1026,48 @@ const MEETING_RESCUED = `
   }
 `
 
-const rescuedMeetingOf = (message: {payload?: any}) =>
-  message.payload?.data?.teamSubscription?.MeetingRescuedPayload?.meeting
+type TeamStream = Awaited<ReturnType<typeof subscribeToNotifications>>
 
-test('the team is told when activity rescues a marked meeting, and the meeting arrives unmarked', async () => {
+const expectRescue = async (stream: TeamStream, meetingId: string) => {
+  const rescue = await waitForSubscriptionPayload(
+    stream.waitFor,
+    'teamSubscription',
+    'MeetingRescuedPayload'
+  )
+  const {lastActivityAt} = await getKysely()
+    .selectFrom('NewMeeting')
+    .select('lastActivityAt')
+    .where('id', '=', meetingId)
+    .executeTakeFirstOrThrow()
+  expect(rescue).toEqual({
+    meeting: {id: meetingId, autoEndsAt: null, lastActivityAt: lastActivityAt.toISOString()}
+  })
+  expect(Date.now() - lastActivityAt.getTime()).toBeLessThan(60_000)
+  const rescues = stream.messages.filter(
+    ({payload}) => payload?.data?.teamSubscription?.fieldName === 'MeetingRescuedPayload'
+  )
+  expect(rescues).toHaveLength(1)
+}
+
+test('a teammate outside the meeting sees its deadline clear when someone adds a reflection', async () => {
   const viewer = await signUp()
   const teammate = await addTeammate(viewer.teamId)
-  const {meetingId, promptId} = await startRetro(viewer)
-  await seedIdleClock(meetingId, {lastActivityAt: daysAgo(70), autoEndsAt: daysFromNow(20)})
-  const teammateStream = await subscribeToNotifications(teammate.bearerToken, MEETING_RESCUED)
+  const stream = await subscribeToNotifications(teammate.bearerToken, MEETING_RESCUED)
   try {
+    const {meetingId, promptId} = await startRetro(viewer)
+    expect(
+      await waitForSubscriptionPayload(
+        stream.waitFor,
+        'teamSubscription',
+        'StartRetrospectivePayload'
+      )
+    ).toEqual({meetingId})
+    await seedIdleClock(meetingId, {lastActivityAt: daysAgo(70), autoEndsAt: daysFromNow(20)})
     const res = await createReflection(viewer, meetingId, promptId)
     expect(res.errors).toBeUndefined()
-    const rescueMessage = await teammateStream.waitFor(
-      (message) => rescuedMeetingOf(message)?.id === meetingId
-    )
-    const rescuedMeeting = rescuedMeetingOf(rescueMessage)
-    expect(rescuedMeeting.autoEndsAt).toBeNull()
-    expect(Date.now() - new Date(rescuedMeeting.lastActivityAt).getTime()).toBeLessThan(60_000)
+    await expectRescue(stream, meetingId)
   } finally {
-    teammateStream.socket.close()
+    stream.socket.close()
   }
 })
 
@@ -1053,15 +1079,13 @@ test('only the marked meeting sends a rescue when both meetings get activity', a
     lastActivityAt: daysAgo(70),
     autoEndsAt: daysFromNow(20)
   })
-  const token = viewer.cookie.split('__Host-Http-authToken=')[1]!.split(';')[0]!
-  const stream = await subscribeToNotifications(token, MEETING_RESCUED)
+  const stream = await subscribeToNotifications(getSocketToken(viewer.cookie), MEETING_RESCUED)
   try {
     for (const {meetingId, promptId} of [unmarkedMeeting, markedMeeting]) {
       const res = await createReflection(viewer, meetingId, promptId)
       expect(res.errors).toBeUndefined()
     }
-    await stream.waitFor((message) => rescuedMeetingOf(message)?.id === markedMeeting.meetingId)
-    expect(stream.messages.map(rescuedMeetingOf).filter(Boolean)).toHaveLength(1)
+    await expectRescue(stream, markedMeeting.meetingId)
   } finally {
     stream.socket.close()
   }
@@ -1074,9 +1098,8 @@ test('joining a marked meeting sends no rescue', async () => {
     lastActivityAt: daysAgo(70),
     autoEndsAt: daysFromNow(20)
   })
-  const token = viewer.cookie.split('__Host-Http-authToken=')[1]!.split(';')[0]!
   const teammate = await addTeammate(viewer.teamId)
-  const stream = await subscribeToNotifications(token, MEETING_RESCUED)
+  const stream = await subscribeToNotifications(getSocketToken(viewer.cookie), MEETING_RESCUED)
   try {
     const joinResult = await sendPublic({
       query: JOIN_MEETING,
@@ -1087,8 +1110,7 @@ test('joining a marked meeting sends no rescue', async () => {
     const {promptId, meetingId: controlId} = controlMeeting
     const reflectionResult = await createReflection(viewer, controlId, promptId)
     expect(reflectionResult.errors).toBeUndefined()
-    await stream.waitFor((message) => rescuedMeetingOf(message)?.id === controlId)
-    expect(stream.messages.map(rescuedMeetingOf).filter(Boolean)).toHaveLength(1)
+    await expectRescue(stream, controlId)
     expect(await getAutoEndsAt(meetingId)).not.toBeNull()
   } finally {
     stream.socket.close()
