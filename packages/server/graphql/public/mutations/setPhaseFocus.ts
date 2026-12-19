@@ -5,6 +5,7 @@ import isPhaseComplete from 'parabol-client/utils/meetings/isPhaseComplete'
 import getKysely from '../../../postgres/getKysely'
 import getPhase from '../../../utils/getPhase'
 import publish from '../../../utils/publish'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 
 const setPhaseFocus: MutationResolvers['setPhaseFocus'] = async (
@@ -42,6 +43,7 @@ const setPhaseFocus: MutationResolvers['setPhaseFocus'] = async (
     .where('id', '=', meetingId)
     .execute()
   dataLoader.clearAll('newMeetings')
+  await touchMeetingActivity(dataLoader, meetingId)
   const data = {meetingId}
   publish(SubscriptionChannel.MEETING, meetingId, 'SetPhaseFocusPayload', data, subOptions)
   return data

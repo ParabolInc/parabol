@@ -5,6 +5,7 @@ import {
   replaceIcebreakerQuestion,
   saveIcebreaker
 } from '../../mutations/helpers/changeIcebreakerQuestion'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 
 const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = async (
@@ -12,12 +13,15 @@ const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = 
   {meetingId, roundId, checkInQuestion},
   context
 ) => {
-  const state = await loadIcebreaker(meetingId, roundId, context.dataLoader)
+  const {dataLoader} = context
+  const state = await loadIcebreaker(meetingId, roundId, dataLoader)
   const {meeting, phase, round} = state
   // Formatting changes and blur events keep the current round and its answers.
   if (checkInQuestion && isSameIcebreakerQuestion(checkInQuestion, round.question)) {
     phase.checkInQuestion = checkInQuestion
-    return saveIcebreaker(meeting, context)
+    const sameQuestionData = await saveIcebreaker(meeting, context)
+    await touchMeetingActivity(dataLoader, meetingId)
+    return sameQuestionData
   }
   const next = checkInQuestion
     ? {
@@ -27,7 +31,9 @@ const updateNewCheckInQuestion: MutationResolvers['updateNewCheckInQuestion'] = 
         isAIWritten: round.isAIWritten
       }
     : await dealQuestion(state, 'question')
-  return replaceIcebreakerQuestion(state, next, context)
+  const replacedQuestionData = await replaceIcebreakerQuestion(state, next, context)
+  await touchMeetingActivity(dataLoader, meetingId)
+  return replacedQuestionData
 }
 
 export default updateNewCheckInQuestion

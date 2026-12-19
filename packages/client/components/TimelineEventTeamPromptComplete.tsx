@@ -1,6 +1,7 @@
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {TimelineEventTeamPromptComplete_timelineEvent$key} from '../__generated__/TimelineEventTeamPromptComplete_timelineEvent.graphql'
+import MeetingEndedByParabol from '../modules/activities/MeetingEndedByParabol'
 import getMeetingSummaryLinkOptions from '../utils/meetings/getMeetingSummaryLinkOptions'
 import meetingDiscussionLinks from '../utils/meetings/meetingDiscussionLinks'
 import StandupMeetingRecap from './StandupMeetingRecap'
@@ -31,6 +32,7 @@ const TimelineEventTeamPromptComplete = (props: Props) => {
             }
           }
           summaryPageId
+          ...MeetingEndedByParabol_meeting
           ...StandupMeetingRecap_meeting
         }
         team {
@@ -60,6 +62,7 @@ const TimelineEventTeamPromptComplete = (props: Props) => {
       title={<TimelineEventTitle>{`${meetingName} with ${teamName}`}</TimelineEventTitle>}
     >
       <TimelineEventBody>
+        <MeetingEndedByParabol meeting={meeting} variant='full' className='mb-2' />
         <StandupMeetingRecap meeting={meeting} />
         <br />
         {locked ? (

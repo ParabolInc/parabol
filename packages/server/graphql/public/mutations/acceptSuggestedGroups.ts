@@ -4,6 +4,7 @@ import getPhase from '../../../utils/getPhase'
 import getRedis from '../../../utils/getRedis'
 import publish from '../../../utils/publish'
 import acceptSuggestedGroupsForMeeting from '../../mutations/helpers/acceptSuggestedGroupsForMeeting'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 
 const LOCK_TTL_MS = 30_000
@@ -40,6 +41,7 @@ const acceptSuggestedGroups: MutationResolvers['acceptSuggestedGroups'] = async 
     if (acceptedCount === 0) {
       throw new GraphQLError("There's nothing left to accept", {extensions: {code: 'CONFLICT'}})
     }
+    await touchMeetingActivity(dataLoader, meetingId)
     const data = {meetingId, acceptedCount}
     const operationId = dataLoader.share()
     publish(SubscriptionChannel.MEETING, meetingId, 'AcceptSuggestedGroupsPayload', data, {

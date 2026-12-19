@@ -3,6 +3,7 @@ import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import getKysely from '../../../postgres/getKysely'
 import getPhase from '../../../utils/getPhase'
 import publish from '../../../utils/publish'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 
 const dragTeamHealthResultStage: MutationResolvers['dragTeamHealthResultStage'] = async (
@@ -34,6 +35,7 @@ const dragTeamHealthResultStage: MutationResolvers['dragTeamHealthResultStage'] 
     .execute()
   dataLoader.clearAll('newMeetings')
 
+  await touchMeetingActivity(dataLoader, meetingId)
   const data = {meetingId, teamId, stage: {...draggedStage, meetingId, teamId}}
   publish(
     SubscriptionChannel.MEETING,

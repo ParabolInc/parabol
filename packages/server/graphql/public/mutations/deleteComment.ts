@@ -4,6 +4,7 @@ import {PARABOL_AI_USER_ID} from '../../../../client/utils/constants'
 import getKysely from '../../../postgres/getKysely'
 import {getUserId} from '../../../utils/authorization'
 import publish from '../../../utils/publish'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 
 const deleteComment: MutationResolvers['deleteComment'] = async (
@@ -43,6 +44,7 @@ const deleteComment: MutationResolvers['deleteComment'] = async (
     .where('id', '=', commentId)
     .execute()
   dataLoader.clearAll('comments')
+  await touchMeetingActivity(dataLoader, meetingId)
   const data = {commentId}
 
   if (meetingId) {

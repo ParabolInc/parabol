@@ -384,3 +384,63 @@ describe('team health card', () => {
     )
   })
 })
+
+describe('a meeting Parabol ended', () => {
+  const endedBySweep = {autoEndsAt: '2026-12-10T09:00:00', endedAt: '2026-12-10T09:05:00'}
+  const endedByPersonBeforeItsDate = {
+    autoEndsAt: '2026-12-11T09:00:00',
+    endedAt: '2026-12-10T09:05:00'
+  }
+  const baseMeeting = {
+    id: 'meeting6',
+    name: 'Idle Meeting',
+    createdAt: '2026-12-01T10:00:00',
+    reflectionCount: 1,
+    topicCount: 1,
+    agendaItemCount: 1,
+    responseCount: 1,
+    storyCount: 1,
+    commentCount: 0,
+    taskCount: 0,
+    summaryPageId: 'page:1234',
+    locked: false,
+    organization: organizationWithMembership
+  }
+  const cards = [
+    ['retro', <TimelineEventCompletedRetroMeeting key='retro' timelineEvent={timelineEventRef} />],
+    [
+      'check-in',
+      <TimelineEventCompletedActionMeeting key='check-in' timelineEvent={timelineEventRef} />
+    ],
+    ['standup', <TimelineEventTeamPromptComplete key='standup' timelineEvent={timelineEventRef} />],
+    ['poker', <TimelineEventPokerComplete key='poker' timelineEvent={timelineEventRef} />],
+    [
+      'team health',
+      <TimelineEventTeamHealthComplete key='team health' timelineEvent={timelineEventRef} />
+    ]
+  ] as const
+
+  test.each(cards)('the %s card gives the reason, ahead of what happened', (_label, card) => {
+    renderMarkup(card, {team, meeting: {...baseMeeting, ...endedBySweep}})
+    const body = container.querySelector('.pb-4')!
+    expect(body.firstElementChild!.textContent).toBe('Ended by Parabol because it had gone idle')
+    expect(body.firstElementChild!.querySelector('img')!.getAttribute('alt')).toBe('')
+    expect(body.textContent).not.toMatch(/lasted|\d+ (second|minute|hour|day|week|month|year)/)
+  })
+
+  test('the check-in card gives its totals, not how long the meeting lasted', () => {
+    renderMarkup(cards[1][1], {team, meeting: {...baseMeeting, ...endedBySweep}})
+    expect(container.querySelector('.pb-4')!.textContent).toContain(
+      'Ended by Parabol because it had gone idleIt generated 0 tasks, 1 agenda item and 0 comments.'
+    )
+  })
+
+  test.each(cards)('the %s card says nothing when a person ended it', (_label, card) => {
+    const markup = renderMarkup(card, {
+      team,
+      meeting: {...baseMeeting, ...endedByPersonBeforeItsDate}
+    })
+    expect(markup).not.toContain('Parabol because')
+    expect(container.querySelector('img')).toBeNull()
+  })
+})

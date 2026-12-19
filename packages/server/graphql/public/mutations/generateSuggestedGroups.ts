@@ -7,6 +7,7 @@ import getRedis from '../../../utils/getRedis'
 import publish from '../../../utils/publish'
 import canAccessAI from '../../mutations/helpers/canAccessAI'
 import computeSuggestedGroups from '../../mutations/helpers/computeSuggestedGroups'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import upsertSuggestedGrouping from '../../mutations/helpers/upsertSuggestedGrouping'
 import type {MutationResolvers} from '../resolverTypes'
 
@@ -103,6 +104,7 @@ const generateSuggestedGroups: MutationResolvers['generateSuggestedGroups'] = as
       dataLoader
     )
 
+    await touchMeetingActivity(dataLoader, meetingId)
     suggestedGroupsDuration.observe(
       {mode, cache: cacheHit ? 'hit' : 'miss'},
       (Date.now() - startedAt) / 1000

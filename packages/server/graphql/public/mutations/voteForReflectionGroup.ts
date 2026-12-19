@@ -7,6 +7,7 @@ import {getUserId} from '../../../utils/authorization'
 import publish from '../../../utils/publish'
 import safelyCastVote from '../../mutations/helpers/safelyCastVote'
 import safelyWithdrawVote from '../../mutations/helpers/safelyWithdrawVote'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 
 const voteForReflectionGroup: MutationResolvers['voteForReflectionGroup'] = async (
@@ -50,6 +51,7 @@ const voteForReflectionGroup: MutationResolvers['voteForReflectionGroup'] = asyn
     await safelyCastVote(meetingId, viewerId, reflectionGroupId)
   }
   dataLoader.clearAll('meetingMembers')
+  await touchMeetingActivity(dataLoader, meetingId)
 
   const data = {meetingId, userId: viewerId, reflectionGroupId}
   publish(SubscriptionChannel.MEETING, meetingId, 'VoteForReflectionGroupPayload', data, subOptions)

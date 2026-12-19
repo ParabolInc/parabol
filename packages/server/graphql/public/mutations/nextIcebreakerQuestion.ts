@@ -11,6 +11,7 @@ import {
 } from '../../mutations/helpers/changeIcebreakerQuestion'
 import {generateIcebreakerQuestionForTeam} from '../../mutations/helpers/generateIcebreakerQuestionForTeam'
 import {isGifSearchAvailable} from '../../mutations/helpers/getOpeningIcebreakerCardKinds'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 
 const nextIcebreakerQuestion: MutationResolvers['nextIcebreakerQuestion'] = async (
@@ -47,7 +48,9 @@ const nextIcebreakerQuestion: MutationResolvers['nextIcebreakerQuestion'] = asyn
   dataLoader.get('newMeetings').clear(meetingId)
   dataLoader.get('icebreakerResponsesByMeetingId').clear(meetingId)
   const current = await loadIcebreaker(meetingId, roundId, dataLoader)
-  return replaceIcebreakerQuestion(current, next, context, confirmReset)
+  const data = await replaceIcebreakerQuestion(current, next, context, confirmReset)
+  await touchMeetingActivity(dataLoader, meetingId)
+  return data
 }
 
 export default nextIcebreakerQuestion

@@ -1,4 +1,6 @@
 import DiscussionMentionedContent from '../content/DiscussionMentionedContent'
+import MeetingAutoEndedContent from '../content/MeetingAutoEndedContent'
+import MeetingEndingSoonContent from '../content/MeetingEndingSoonContent'
 import MeetingStageTimeLimitEndContent from '../content/MeetingStageTimeLimitEndContent'
 import ResponseMentionedContent from '../content/ResponseMentionedContent'
 import ResponseRepliedContent from '../content/ResponseRepliedContent'
@@ -7,6 +9,7 @@ import TeamHealthResponseDueContent from '../content/TeamHealthResponseDueConten
 import {captureNotificationContent} from './captureNotificationContent'
 
 let mockFragmentData: object
+const mockNavigate = jest.fn()
 
 jest.mock('babel-plugin-relay/macro', () => ({
   __esModule: true,
@@ -16,10 +19,183 @@ jest.mock('react-relay', () => ({
   ...jest.requireActual('react-relay'),
   useFragment: () => mockFragmentData
 }))
+jest.mock('@tanstack/react-router', () => ({
+  ...jest.requireActual('@tanstack/react-router'),
+  useNavigate: () => mockNavigate
+}))
 jest.mock('../../../utils/meetings/fromStageIdToUrl', () => ({
   __esModule: true,
   default: () => '/meet/meeting1/discuss/1'
 }))
+
+const endingSoonMeeting = {
+  id: 'idle1',
+  name: 'Sprint 12 Retro',
+  autoEndsAt: '2027-01-17T12:00:00',
+  team: {name: 'C Team'}
+}
+
+test.each([
+  [
+    'a meeting that will end on its own',
+    {meetingCount: 1, meeting: endingSoonMeeting},
+    {
+      messageText:
+        'Sprint 12 Retro on C Team will end on Jan 17, 2027 unless someone does something in it. Opening it isn’t enough.',
+      boldTexts: ['Sprint 12 Retro'],
+      place: 'C Team',
+      action: {label: 'Go to meeting', href: '/meet/idle1'}
+    }
+  ],
+  [
+    'several meetings that will end on their own',
+    {meetingCount: 3, meeting: endingSoonMeeting},
+    {
+      messageText:
+        'Sprint 12 Retro and 2 other meetings on C Team will end on Jan 17, 2027 unless someone does something in them. Opening them isn’t enough.',
+      place: 'C Team',
+      action: {label: 'See your meetings', href: '/meetings'}
+    }
+  ],
+  [
+    'one other meeting that will end on its own',
+    {meetingCount: 2, meeting: endingSoonMeeting},
+    {
+      messageText:
+        'Sprint 12 Retro and 1 other meeting on C Team will end on Jan 17, 2027 unless someone does something in them. Opening them isn’t enough.'
+    }
+  ],
+  [
+    'a meeting that has had activity since',
+    {meetingCount: 1, meeting: {...endingSoonMeeting, autoEndsAt: null}},
+    {
+      messageText: 'Sprint 12 Retro had activity, so it will stay open.',
+      action: {label: 'Go to meeting', href: '/meet/idle1'}
+    }
+  ],
+  [
+    'several meetings, the named one having had activity since',
+    {meetingCount: 3, meeting: {...endingSoonMeeting, autoEndsAt: null}},
+    {
+      messageText:
+        'Sprint 12 Retro had activity, so it will stay open. The 2 other meetings in this notice may still end.',
+      action: {label: 'See your meetings', href: '/meetings'}
+    }
+  ]
+])('the ending-soon notice for %s', (_name, fragmentData, expected) => {
+  mockFragmentData = fragmentData
+  const {content, messageText, boldTexts} = captureNotificationContent((render) => (
+    <MeetingEndingSoonContent notification={{} as never}>{render}</MeetingEndingSoonContent>
+  ))
+  expect({...content, messageText, boldTexts}).toMatchObject(expected)
+})
+
+test('an ending-soon notice names no number of days and no month in the future', () => {
+  mockFragmentData = {meetingCount: 1, meeting: endingSoonMeeting}
+  const {messageText} = captureNotificationContent((render) => (
+    <MeetingEndingSoonContent notification={{} as never}>{render}</MeetingEndingSoonContent>
+  ))
+  expect(messageText).not.toMatch(/\d+ days|next month|60|90/)
+})
+
+const autoEndedMeeting = {
+  id: 'idle1',
+  name: 'Sprint 12 Retro',
+  summaryPageId: 'page:7',
+  team: {name: 'C Team'}
+}
+
+test.each([
+  [
+    'a meeting that was ended',
+    {meetingCount: 1, meeting: autoEndedMeeting},
+    {
+      messageText:
+        'Parabol ended Sprint 12 Retro on C Team because it had gone idle. Its summary is filed under Meeting Summaries.',
+      boldTexts: ['Sprint 12 Retro'],
+      place: 'C Team',
+      action: {label: 'Read the summary', onAct: expect.any(Function)}
+    }
+  ],
+  [
+    'several meetings that were ended',
+    {meetingCount: 3, meeting: autoEndedMeeting},
+    {
+      messageText:
+        'Parabol ended Sprint 12 Retro and 2 other meetings on C Team because they had gone idle. Their summaries are filed under Meeting Summaries.',
+      action: {label: 'Read the summaries', onAct: expect.any(Function)}
+    }
+  ],
+  [
+    'one other meeting that was ended',
+    {meetingCount: 2, meeting: autoEndedMeeting},
+    {
+      messageText:
+        'Parabol ended Sprint 12 Retro and 1 other meeting on C Team because they had gone idle. Their summaries are filed under Meeting Summaries.'
+    }
+  ],
+  [
+    'a meeting whose summary page was never made',
+    {meetingCount: 1, meeting: {...autoEndedMeeting, summaryPageId: null}},
+    {
+      messageText: 'Parabol ended Sprint 12 Retro on C Team because it had gone idle.',
+      action: {label: 'Read the summary', onAct: expect.any(Function)}
+    }
+  ]
+])('the auto-ended notice for %s', (_name, fragmentData, expected) => {
+  mockFragmentData = fragmentData
+  const {content, messageText, boldTexts} = captureNotificationContent((render) => (
+    <MeetingAutoEndedContent notification={{} as never}>{render}</MeetingAutoEndedContent>
+  ))
+  expect({...content, messageText, boldTexts}).toMatchObject(expected)
+})
+
+test.each([
+  ['one meeting', 1],
+  ['several meetings', 5]
+])(
+  'an auto-ended notice for %s says nothing false about how long it was idle or what the end did',
+  (_name, meetingCount) => {
+    mockFragmentData = {meetingCount, meeting: autoEndedMeeting}
+    const {messageText, content} = captureNotificationContent((render) => (
+      <MeetingAutoEndedContent notification={{} as never}>{render}</MeetingAutoEndedContent>
+    ))
+    expect(messageText).not.toMatch(/\d+ days|\b60\b|\b90\b|month|year|archiv|clear|agenda|undo/i)
+    expect(content.action).not.toBeNull()
+  }
+)
+
+test.each([
+  ['one meeting', 1],
+  ['several meetings', 5]
+])(
+  'an auto-ended notice for %s does not claim nobody did anything in it',
+  (_name, meetingCount) => {
+    mockFragmentData = {meetingCount, meeting: autoEndedMeeting}
+    const {messageText} = captureNotificationContent((render) => (
+      <MeetingAutoEndedContent notification={{} as never}>{render}</MeetingAutoEndedContent>
+    ))
+    expect(messageText).not.toMatch(/nobody|no one|anything/i)
+  }
+)
+
+test.each([
+  ['the summary page', autoEndedMeeting, {to: '/pages/$pageSlug', params: {pageSlug: '7'}}],
+  [
+    'the summary route when the page was never made',
+    {...autoEndedMeeting, summaryPageId: null},
+    {to: '/new-summary/$meetingId', params: {meetingId: 'idle1'}}
+  ]
+])('the auto-ended notice opens %s through the shared summary link', (_name, meeting, expected) => {
+  mockNavigate.mockClear()
+  mockFragmentData = {meetingCount: 1, meeting}
+  const {content} = captureNotificationContent((render) => (
+    <MeetingAutoEndedContent notification={{} as never}>{render}</MeetingAutoEndedContent>
+  ))
+  if (!content.action || !('onAct' in content.action)) throw new Error('expected an onAct action')
+  content.action.onAct(() => {})
+  expect(mockNavigate).toHaveBeenCalledWith(expected)
+})
 
 test.each([
   [

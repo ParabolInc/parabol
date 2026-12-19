@@ -103,6 +103,7 @@ interface PastMeetingFixture {
   canUpgrade?: boolean
   summaryPageId?: string | null
   summaryPage?: typeof retroSummaryPage | null
+  autoEndsAt?: string | null
 }
 
 const makeTimelineEvent = ({
@@ -112,13 +113,15 @@ const makeTimelineEvent = ({
   locked = false,
   canUpgrade = true,
   summaryPageId = 'page:7',
-  summaryPage = retroSummaryPage
+  summaryPage = retroSummaryPage,
+  autoEndsAt = null
 }: PastMeetingFixture = {}) => {
   const meeting = {
     id: 'm1',
     name: 'Sprint 41 Retro',
     meetingType,
     endedAt: '2026-11-19T15:30:00',
+    autoEndsAt,
     locked,
     summaryPageId,
     meetingMembers: ['u1', 'u2', 'u3', 'u4', 'u5', 'u6', 'u7'].map((id) => ({id})),
@@ -231,6 +234,23 @@ test('the open retro board: header, actions, what happened and the dated summary
     getSection('What happened').querySelector('[data-recap]')!.getAttribute('data-recap')
   ).toBe('retrospective')
   expect(resolvedLine()).toBeNull()
+})
+
+test('a meeting Parabol ended gives the reason under the subline', async () => {
+  await renderPane(makeTimelineEvent({autoEndsAt: '2026-11-19T15:00:00'}))
+  expect(subline()).toBe(
+    'Retrospective · Ended Nov 19 · 7 membersEnded by Parabol because it had gone idle'
+  )
+  expect(container.querySelector('h2 + p img')!.getAttribute('alt')).toBe('')
+})
+
+test.each([
+  ['a person ended it before its date', '2026-11-20T15:00:00'],
+  ['it never had an end date', null]
+])('a meeting with no Parabol end gives no reason: %s', async (_label, autoEndsAt) => {
+  await renderPane(makeTimelineEvent({autoEndsAt}))
+  expect(subline()).toBe('Retrospective · Ended Nov 19 · 7 members')
+  expect(container.querySelector('h2 + p img')).toBeNull()
 })
 
 test('the summary is the real Page preview with a Created footer', async () => {

@@ -6,6 +6,7 @@ import type {NewMeetingPhase} from '../../../postgres/types/NewMeetingPhase'
 import {getUserId} from '../../../utils/authorization'
 import getPhase from '../../../utils/getPhase'
 import publish from '../../../utils/publish'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 
 export const removeVoteForUserId = async (userId: string, stageId: string, meetingId: string) => {
@@ -118,6 +119,7 @@ const voteForPokerStory: MutationResolvers['voteForPokerStory'] = async (
   }
   dataLoader.get('newMeetings').clear(meetingId)
 
+  await touchMeetingActivity(dataLoader, meetingId)
   const data = {meetingId, stageId}
   publish(SubscriptionChannel.MEETING, meetingId, 'VoteForPokerStoryPayload', data, subOptions)
   return data

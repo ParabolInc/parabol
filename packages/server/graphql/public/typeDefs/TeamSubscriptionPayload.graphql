@@ -16,6 +16,7 @@ type TeamSubscriptionPayload {
   EndTeamPromptPayload: EndTeamPromptPayload
   AddTeamHealthTemplateQuestionPayload: AddTeamHealthTemplateQuestionPayload
   RemoveTeamHealthTemplateQuestionPayload: RemoveTeamHealthTemplateQuestionPayload
+  MeetingRescuedPayload: MeetingRescuedPayload
   NavigateMeetingPayload: NavigateMeetingPayload
   PushInvitationPayload: PushInvitationPayload
   PromoteToTeamLeadPayload: PromoteToTeamLeadPayload

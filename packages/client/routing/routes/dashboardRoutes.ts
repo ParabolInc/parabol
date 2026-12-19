@@ -3,9 +3,6 @@ import dashboardQuery, {type DashboardQuery} from '../../__generated__/Dashboard
 import historyRouteQuery, {
   type HistoryRouteQuery
 } from '../../__generated__/HistoryRouteQuery.graphql'
-import idleMeetingsRouteQuery, {
-  type IdleMeetingsRouteQuery
-} from '../../__generated__/IdleMeetingsRouteQuery.graphql'
 import meetingsDashRouteQuery, {
   type MeetingsDashRouteQuery
 } from '../../__generated__/MeetingsDashRouteQuery.graphql'
@@ -25,7 +22,6 @@ import reportsRedirectQuery, {
 import shareTopicModalQuery, {
   type ShareTopicModalQuery
 } from '../../__generated__/ShareTopicModalQuery.graphql'
-import getIsActivitiesEnabled from '../../modules/activities/getIsActivitiesEnabled'
 import getIsNotificationsEnabled from '../../modules/notifications/getIsNotificationsEnabled'
 import {
   getHistoryScopeVariables,
@@ -73,29 +69,12 @@ export const meetingsRoute = createRoute({
     () => import(/* webpackChunkName: 'MeetingsDash' */ '../../components/MeetingsDashRoute')
   )
 })
-export const meetingsIdleRoute = createRoute({
+export const meetingsIdleRedirectRoute = createRoute({
   getParentRoute: () => dashboardLayoutRoute,
   path: 'meetings/idle',
-  // the page always asks for fresh data, so a preload would only fetch it twice
-  preload: false,
-  loader: async ({context: {atmosphere, queryRefs}}) => {
-    const queryRef = await queryRefs.load<IdleMeetingsRouteQuery>(
-      idleMeetingsRouteQuery,
-      {},
-      {fetchPolicy: 'network-only'}
-    )
-    const flagRead = await atmosphere.fetchQuery<IdleMeetingsRouteQuery>(idleMeetingsRouteQuery, {})
-    if (flagRead instanceof Error || !getIsActivitiesEnabled(flagRead.viewer.organizations)) {
-      throw redirect({to: '/meetings', search: true, replace: true})
-    }
-    return {queryRef}
-  },
-  component: lazyRouteComponent(
-    () =>
-      import(
-        /* webpackChunkName: 'IdleMeetingsRoute' */ '../../modules/activities/IdleMeetingsRoute'
-      )
-  )
+  beforeLoad: () => {
+    throw redirect({to: '/meetings', search: true, replace: true})
+  }
 })
 export const notificationsRoute = createRoute({
   getParentRoute: () => dashboardLayoutRoute,

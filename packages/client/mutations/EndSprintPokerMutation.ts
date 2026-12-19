@@ -24,6 +24,7 @@ graphql`
     meeting {
       id
       endedAt
+      autoEndsAt
       teamId
       commentCount
       storyCount

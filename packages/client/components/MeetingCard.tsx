@@ -10,6 +10,8 @@ import useMeetingMemberAvatars from '../hooks/useMeetingMemberAvatars'
 import {useMeetingSeriesDate} from '../hooks/useMeetingSeriesDate'
 import useMeetingTurnStatus from '../hooks/useMeetingTurnStatus'
 import useStartSeriesNow from '../hooks/useStartSeriesNow'
+import isMeetingEndingSoon from '../modules/activities/isMeetingEndingSoon'
+import MeetingEndingSoonPill from '../modules/activities/MeetingEndingSoonPill'
 import {Breakpoint, ElementWidth} from '../types/constEnums'
 import {cn} from '../ui/cn'
 import {Menu} from '../ui/Menu/Menu'
@@ -30,6 +32,7 @@ import AvatarList from './AvatarList'
 import CardButton from './CardButton'
 import EditRecurrenceDialog from './EditRecurrenceDialog'
 import IconLabel from './IconLabel'
+import MeetingCardIdleRow from './MeetingCardIdleRow'
 import MeetingCardOptionsMenuRoot from './MeetingCardOptionsMenuRoot'
 import MeetingCardPresence from './MeetingCardPresence'
 import MeetingSeriesManager from './MeetingSeriesManager'
@@ -59,6 +62,7 @@ const MeetingCard = (props: Props) => {
         meetingType
         locked
         endedAt
+        autoEndsAt
         phases {
           phaseType
           stages {
@@ -107,6 +111,7 @@ const MeetingCard = (props: Props) => {
     facilitatorStageId,
     meetingSeries,
     endedAt,
+    autoEndsAt,
     locked,
     isViewerComplete
   } = meeting
@@ -142,6 +147,7 @@ const MeetingCard = (props: Props) => {
 
   const isRecurring = !!(meetingSeries && !meetingSeries.cancelledAt)
   const isCompleted = !!endedAt
+  const isEndingSoon = isMeetingEndingSoon({autoEndsAt, endedAt})
   const meetingPhase = getMeetingPhase(phases, facilitatorStageId)
   const meetingPhaseLabel = isCompleted
     ? 'Completed'
@@ -226,15 +232,20 @@ const MeetingCard = (props: Props) => {
             <span className='absolute top-2 left-2 font-semibold text-white text-xs'>
               {MeetingTypeToReadable[meetingType]}
             </span>
-            {isRecurring && (
-              <span
-                className={cn(
-                  'absolute top-2 right-2 rounded-[64px] bg-[#fffc] px-2 py-1 font-medium text-[11px] leading-3',
-                  meetingTypeToLabelClass[meetingType]
+            {(isRecurring || isEndingSoon) && (
+              <div className='absolute top-2 right-2 flex items-center gap-1'>
+                {isEndingSoon && autoEndsAt && <MeetingEndingSoonPill autoEndsAt={autoEndsAt} />}
+                {isRecurring && (
+                  <span
+                    className={cn(
+                      'rounded-[64px] bg-[#fffc] px-2 py-1 font-medium text-[11px] leading-3',
+                      meetingTypeToLabelClass[meetingType]
+                    )}
+                  >
+                    Recurring
+                  </span>
                 )}
-              >
-                Recurring
-              </span>
+              </div>
             )}
             <Link to='/meet/$meetingId' params={{meetingId}} tabIndex={-1} aria-hidden='true'>
               <img
@@ -332,7 +343,14 @@ const MeetingCard = (props: Props) => {
                 )}
               </span>
             </Link>
-            {showViewerTurn ? (
+            {isEndingSoon && connectedUsers.length === 0 ? (
+              <MeetingCardIdleRow
+                canRespond={showViewerTurn && isViewerTurn}
+                meetingId={meetingId}
+                meetingName={isRecurring ? meetingSeries.title : name}
+                meetingType={meetingType}
+              />
+            ) : showViewerTurn ? (
               <MeetingCardPresence
                 users={connectedUsers}
                 isViewerTurn={isViewerTurn}

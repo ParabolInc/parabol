@@ -3,6 +3,7 @@ import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import isPhaseComplete from 'parabol-client/utils/meetings/isPhaseComplete'
 import getKysely from '../../../postgres/getKysely'
 import publish from '../../../utils/publish'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 
 const updateReflectionGroupTitle: MutationResolvers['updateReflectionGroupTitle'] = async (
@@ -53,6 +54,7 @@ const updateReflectionGroupTitle: MutationResolvers['updateReflectionGroupTitle'
     .where('id', '=', reflectionGroupId)
     .execute()
 
+  await touchMeetingActivity(dataLoader, meetingId)
   const data = {meetingId, reflectionGroupId}
   publish(
     SubscriptionChannel.MEETING,

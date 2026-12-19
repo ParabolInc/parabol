@@ -3,6 +3,7 @@ import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import isPhaseComplete from 'parabol-client/utils/meetings/isPhaseComplete'
 import {isTeamMember} from '../../../utils/authorization'
 import publish from '../../../utils/publish'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import removeReflectionFromGroup from '../../mutations/helpers/updateReflectionLocation/removeReflectionFromGroup'
 import type {MutationResolvers} from '../resolverTypes'
 
@@ -69,6 +70,7 @@ const ungroupReflection: MutationResolvers['ungroupReflection'] = async (
     await removeReflectionFromGroup(reflectionId!, context)
   }
 
+  await touchMeetingActivity(dataLoader, meetingId)
   const data = {meetingId}
   publish(SubscriptionChannel.MEETING, meetingId, 'UngroupReflectionPayload', data, subOptions)
   return data

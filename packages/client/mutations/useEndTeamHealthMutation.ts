@@ -17,6 +17,7 @@ graphql`
     meeting {
       id
       endedAt
+      autoEndsAt
       summaryPageId
     }
     team {

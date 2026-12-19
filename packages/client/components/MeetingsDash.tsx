@@ -231,17 +231,8 @@ graphql`
     teamId
     name
     createdAt
-    updatedAt
-    scheduledEndTime
-    meetingType
-    facilitatorStageId
-    phases {
-      phaseType
-      stages {
-        id
-        isComplete
-      }
-    }
+    autoEndsAt
+    endedAt
   }
 `
 

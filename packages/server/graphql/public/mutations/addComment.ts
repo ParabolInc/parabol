@@ -14,6 +14,7 @@ import {convertToTipTap} from '../../../utils/convertToTipTap'
 import publish from '../../../utils/publish'
 import type {DataLoaderWorker} from '../../graphql'
 import {IntegrationNotifier} from '../../mutations/helpers/notifications/IntegrationNotifier'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 import getNextThreadSortOrder from './helpers/getNextThreadSortOrder'
 
@@ -88,6 +89,7 @@ const addComment: MutationResolvers['addComment'] = async (
     })
     .returning('id')
     .execute()
+  await touchMeetingActivity(dataLoader, meetingId)
 
   if (discussion.discussionTopicType === 'teamPromptResponse') {
     const {userId: responseUserId} = TeamMemberId.split(discussion.discussionTopicId)

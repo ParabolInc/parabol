@@ -2,6 +2,7 @@ import type {GraphQLResolveInfo} from 'graphql'
 import {Threshold} from 'parabol-client/types/constEnums'
 import type {GQLContext} from '../../../graphql'
 import importTasksForPoker from '../../../mutations/helpers/importTasksForPoker'
+import touchMeetingActivity from '../../../mutations/helpers/touchMeetingActivity'
 import updatePokerScope from '../updatePokerScope'
 
 jest.mock('../../../../utils/RedisLockQueue', () => {
@@ -43,6 +44,10 @@ jest.mock('../../../../utils/getRedis', () => {
   }
 })
 jest.mock('../../../../utils/publish', () => ({__esModule: true, default: jest.fn()}))
+jest.mock('../../../mutations/helpers/touchMeetingActivity', () => ({
+  __esModule: true,
+  default: jest.fn()
+}))
 jest.mock('../../../mutations/helpers/importTasksForPoker', () => ({
   __esModule: true,
   default: jest.fn(async (additiveUpdates: {serviceTaskId: string}[]) =>
@@ -148,6 +153,8 @@ describe('updatePokerScope', () => {
     const res = await run([{service: 'jira', serviceTaskId: 'cloud1:WEB-12', action: 'DELETE'}])
     expect(writtenStages().map(({id}) => id)).toEqual(['stageParabol'])
     expect(res).toEqual({meetingId, newStageIds: []})
+    expect(touchMeetingActivity).toHaveBeenCalledTimes(1)
+    expect(touchMeetingActivity).toHaveBeenCalledWith(expect.anything(), meetingId)
   })
 
   it('moves the facilitator to a surviving stage when consecutive stages are removed', async () => {
@@ -207,6 +214,7 @@ describe('updatePokerScope', () => {
     )
     expect(setPayloads).toHaveLength(0)
     expect(events).toEqual(['lock', 'load', 'unlock'])
+    expect(touchMeetingActivity).not.toHaveBeenCalled()
   })
 
   it('guards an ended meeting', async () => {
@@ -217,6 +225,7 @@ describe('updatePokerScope', () => {
       )
     ).rejects.toThrow('Meeting already ended')
     expect(events).toEqual(['lock', 'load', 'unlock'])
+    expect(touchMeetingActivity).not.toHaveBeenCalled()
   })
 
   it('rejects an over-limit scope before any side effect runs', async () => {

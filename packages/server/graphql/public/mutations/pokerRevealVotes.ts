@@ -11,6 +11,7 @@ import getPhase from '../../../utils/getPhase'
 import {Logger} from '../../../utils/Logger'
 import publish from '../../../utils/publish'
 import {generatePokerAIEstimate} from '../../mutations/helpers/generatePokerAIEstimate'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 
 const pokerRevealVotes: MutationResolvers['pokerRevealVotes'] = async (
@@ -100,6 +101,7 @@ const pokerRevealVotes: MutationResolvers['pokerRevealVotes'] = async (
     .where('id', '=', meetingId)
     .execute()
   dataLoader.clearAll('newMeetings')
+  await touchMeetingActivity(dataLoader, meetingId)
 
   // generate an AI estimate and publish it async once ready; the helper no-ops if an
   // AI comment already exists for this discussion (e.g. votes revealed again after a reset)

@@ -1,0 +1,10 @@
+"""
+Tells teammates that someone resumed an idle meeting. The team subscription
+updates the meetings list even for people who haven't joined the meeting.
+"""
+type MeetingRescuedPayload {
+  """
+  The meeting whose automatic end date was cleared.
+  """
+  meeting: NewMeeting!
+}

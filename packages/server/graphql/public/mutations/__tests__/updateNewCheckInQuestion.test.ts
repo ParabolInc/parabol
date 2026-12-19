@@ -23,6 +23,12 @@ jest.mock('../../../../postgres/queries/dealIcebreakerCard', () => ({
   )
 }))
 const mockMeetingUpdates: Record<string, unknown>[] = []
+// the DB is a stub here, so the idle-clock write it makes has nothing to run against;
+// meetingActivityMutations.test.ts is what holds these resolvers to recording activity
+jest.mock('../../../mutations/helpers/touchMeetingActivity', () => ({
+  __esModule: true,
+  default: jest.fn().mockResolvedValue(undefined)
+}))
 jest.mock('../../../../utils/publish', () => ({__esModule: true, default: jest.fn()}))
 jest.mock('../../../mutations/helpers/generateIcebreakerQuestionForTeam', () => ({
   generateIcebreakerQuestionForTeam: jest.fn()

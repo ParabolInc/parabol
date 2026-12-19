@@ -16,7 +16,11 @@ import {IntegrationNotifier} from './notifications/IntegrationNotifier'
 import {publishSummaryPage} from './summaryPage/publishSummaryPage'
 import updateQualAIMeetingsCount from './updateQualAIMeetingsCount'
 
-const summarizeTeamPrompt = async (meeting: TeamPromptMeeting, context: InternalContext) => {
+const summarizeTeamPrompt = async (
+  meeting: TeamPromptMeeting,
+  context: InternalContext,
+  isAutoEnd: boolean
+) => {
   const {dataLoader} = context
   const pg = getKysely()
 
@@ -24,9 +28,13 @@ const summarizeTeamPrompt = async (meeting: TeamPromptMeeting, context: Internal
   await pg.updateTable('NewMeeting').set({summary}).where('id', '=', meeting.id).execute()
 
   // wait for whole meeting summary to be generated before sending summary email and updating qualAIMeetingCount
-  updateQualAIMeetingsCount(meeting.id, meeting.teamId, dataLoader)
+  updateQualAIMeetingsCount(meeting.id, meeting.teamId, dataLoader).catch((e) =>
+    logError(e instanceof Error ? e : new Error(`updateQualAIMeetingsCount failed: ${e}`), {
+      tags: {meetingId: meeting.id, op: 'updateQualAIMeetingsCount'}
+    })
+  )
   // wait for meeting stats to be generated before sending Slack notification
-  IntegrationNotifier.endMeeting(dataLoader, meeting.id, meeting.teamId)
+  if (!isAutoEnd) IntegrationNotifier.endMeeting(dataLoader, meeting.id, meeting.teamId)
   return summary
 }
 
@@ -34,12 +42,14 @@ const safeEndTeamPrompt = async ({
   meeting,
   context,
   info,
-  isSeriesEnd
+  isSeriesEnd,
+  isAutoEnd = false
 }: {
   meeting: TeamPromptMeeting
   context: InternalContext
   info: GraphQLResolveInfo
   isSeriesEnd: boolean
+  isAutoEnd?: boolean
 }) => {
   const pg = getKysely()
   const {socketId: mutatorId, dataLoader} = context
@@ -48,7 +58,7 @@ const safeEndTeamPrompt = async ({
   const {id: meetingId, teamId} = meeting
 
   // RESOLUTION
-  await claimMeetingEnd(meetingId)
+  await claimMeetingEnd(meetingId, isAutoEnd)
   const [insights, team, teamMembers] = await Promise.all([
     gatherInsights(meeting, dataLoader),
     dataLoader.get('teams').loadNonNull(teamId),
@@ -77,7 +87,7 @@ const safeEndTeamPrompt = async ({
   meetingsEnded.inc({meeting_type: meeting.meetingType})
   const [page] = await Promise.all([
     publishSummaryPage(meetingId, context, info, {
-      lastActivityAt: meeting.updatedAt,
+      lastActivityAt: meeting.lastActivityAt,
       isSeriesEnd
     }).catch((e) => {
       logError(e instanceof Error ? e : new Error(`publishSummaryPage failed: ${e}`), {
@@ -85,7 +95,7 @@ const safeEndTeamPrompt = async ({
       })
       return null
     }),
-    pg.insertInto('TimelineEvent').values(events).execute()
+    events.length ? pg.insertInto('TimelineEvent').values(events).execute() : undefined
   ])
   if (page) meeting.summaryPageId = page.id
   const data = {
@@ -101,13 +111,13 @@ const safeEndTeamPrompt = async ({
   )
   publish(SubscriptionChannel.TEAM, teamId, 'EndTeamPromptPayload', data, subOptions)
   // the AI summary can take seconds, so the meeting ends without it, like a retro does
-  summarizeTeamPrompt(meeting, context).catch((e) => {
+  summarizeTeamPrompt(meeting, context, isAutoEnd).catch((e) => {
     logError(e instanceof Error ? e : new Error(`summarizeTeamPrompt failed: ${e}`), {
       tags: {meetingId, op: 'summarizeTeamPrompt'}
     })
   })
   // do not await sending the email
-  if (page) sendSummaryEmail(meetingId, page.id, context, info).catch(Logger.log)
+  if (page && !isAutoEnd) sendSummaryEmail(meetingId, page.id, context, info).catch(Logger.log)
   return data
 }
 

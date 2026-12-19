@@ -12,6 +12,8 @@ const toNotificationRef = (notification: object) =>
 
 test.each([
   ['NotificationMeetingStageTimeLimitEnd', {}],
+  ['NotifyMeetingAutoEnded', {}],
+  ['NotifyMeetingEndingSoon', {}],
   ['NotifyTeamHealthResponseDue', {}],
   ['NotifyDiscussionMentioned', {author: null}],
   ['NotifyResponseMentioned', {response: {user: {preferredName: 'Lee Park'}}}],

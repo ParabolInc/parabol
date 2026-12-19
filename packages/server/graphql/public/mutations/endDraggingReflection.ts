@@ -3,6 +3,7 @@ import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import isPhaseComplete from 'parabol-client/utils/meetings/isPhaseComplete'
 import {getUserId} from '../../../utils/authorization'
 import publish from '../../../utils/publish'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import addReflectionToGroup from '../../mutations/helpers/updateReflectionLocation/addReflectionToGroup'
 import removeReflectionFromGroup from '../../mutations/helpers/updateReflectionLocation/removeReflectionFromGroup'
 import type {MutationResolvers} from '../resolverTypes'
@@ -38,6 +39,7 @@ const endDraggingReflection: MutationResolvers['endDraggingReflection'] = async 
   } else if (dropTargetType === 'REFLECTION_GROUP' && dropTargetId) {
     newReflectionGroupId = await addReflectionToGroup(reflectionId, dropTargetId, context)
   }
+  if (newReflectionGroupId) await touchMeetingActivity(dataLoader, meetingId)
   const data = {
     meetingId,
     reflectionId,
