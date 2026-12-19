@@ -64,14 +64,16 @@ if (typeof resolve !== 'function') throw new Error('resolver must be a function'
 
 const originalOpenAIKey = process.env.OPEN_AI_API_KEY
 
-describe('suggestPoll', () => {
-  beforeEach(() => {
-    process.env.OPEN_AI_API_KEY = 'sk-test-not-a-real-key'
-  })
-  afterAll(() => {
-    process.env.OPEN_AI_API_KEY = originalOpenAIKey
-  })
+beforeEach(() => {
+  process.env.OPEN_AI_API_KEY = 'sk-test-not-a-real-key'
+})
 
+afterEach(() => {
+  if (originalOpenAIKey === undefined) delete process.env.OPEN_AI_API_KEY
+  else process.env.OPEN_AI_API_KEY = originalOpenAIKey
+})
+
+describe('suggestPoll', () => {
   it('returns the trimmed suggestion without publishing', async () => {
     mockSuggestPoll.mockResolvedValueOnce({
       title: '  Should we ship on Friday?  ',
@@ -98,7 +100,7 @@ describe('suggestPoll', () => {
     })
   })
 
-  it('sends only live comments, newest first up to the character cap', async () => {
+  it('keeps the most recent live comments in chronological order within the character limit', async () => {
     mockSuggestPoll.mockResolvedValueOnce({title: 'Ship it?', options: ['Yes', 'No']})
     const comments = [
       buildComment('c1', 'old '.repeat(500)),
@@ -121,7 +123,7 @@ describe('suggestPoll', () => {
     ).rejects.toMatchObject({extensions: {code: 'SERVICE_UNAVAILABLE'}})
   })
 
-  it('an org with useAI false is FORBIDDEN, and the error says AI is off for the organization', async () => {
+  it('explains when the organization has turned off AI', async () => {
     const res = resolve({}, {discussionId: 'discussion1'}, buildContext({useAI: false}), info)
     await expect(res).rejects.toMatchObject({
       message: expect.stringMatching(/AI.*off.*organization/i),
@@ -181,10 +183,6 @@ const SUGGEST_POLL = parse(
 )
 
 describe('suggestPoll permissions', () => {
-  beforeEach(() => {
-    process.env.OPEN_AI_API_KEY = 'sk-test-not-a-real-key'
-  })
-
   it('an access token without comments:read is FORBIDDEN', async () => {
     const authToken = {sub: 'viewer1', aud: 'mcp', scope: ['comments:write']}
     const res = await execute({
