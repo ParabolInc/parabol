@@ -4,6 +4,8 @@ import doc from '../support/__tests__/doc'
 import resolveSupportRule from '../support/__tests__/resolveSupportRule'
 import {
   CUSTOMER_TEXT,
+  insertSupportOrg,
+  insertSupportUser,
   type SeededSupportThread,
   seedSupportThread
 } from '../support/__tests__/supportSeed'
@@ -35,11 +37,8 @@ import {
 } from './supportTestHelpers'
 
 const pg = getKysely()
-const originalSupportChatEnabled = process.env.SUPPORT_CHAT_ENABLED
 
 afterAll(async () => {
-  if (originalSupportChatEnabled === undefined) delete process.env.SUPPORT_CHAT_ENABLED
-  else process.env.SUPPORT_CHAT_ENABLED = originalSupportChatEnabled
   await pg.destroy()
 })
 
@@ -65,7 +64,7 @@ const waitForMemberAdded = async (
 ) => {
   let timer: NodeJS.Timeout | undefined
   const timeout = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), 5000)
+    timer = setTimeout(() => resolve(null), 3000)
   })
   const message = await Promise.race([
     waitFor(
@@ -996,7 +995,7 @@ test('a member adds a teammate, who hears about it live and can then open the th
   const list = await sendPublic({query: SUPPORT_THREADS, cookie: teammate.cookie})
   expect(list.errors).toBeUndefined()
   expect(list.data.viewer.supportThreads.map(({id}: {id: string}) => id)).toEqual([threadId])
-}, 30_000)
+})
 
 test('someone from another organization cannot be added', async () => {
   const {customer, threadId} = await seedForNewCustomer()
@@ -1105,18 +1104,29 @@ test('someone outside the thread cannot add people to it', async () => {
 })
 
 test('adding is rate limited per person', async () => {
-  process.env.SUPPORT_CHAT_ENABLED = 'true'
-  const {customer, threadId} = await seedForNewCustomer()
+  const [customerId, staffId] = await Promise.all([
+    insertSupportUser('Customer'),
+    insertSupportUser('Staff')
+  ])
+  const orgId = await insertSupportOrg([{userId: customerId}])
+  const {threadId} = await seedSupportThread({orgId, customerId, staffId})
   const rateLimiter = new InMemoryRateLimiter({scheduleGc: false})
   const results = []
-  for (let count = 0; count < 11; count++) {
-    results.push(
-      await resolveSupportRule('Mutation', 'addSupportThreadMember', {
-        authToken: new AuthToken({sub: customer.userId, tms: [customer.teamId]}),
-        args: {threadId: SupportThreadId.join(threadId), userId: customer.userId},
-        rateLimiter
-      })
-    )
+  const originalSupportChatEnabled = process.env.SUPPORT_CHAT_ENABLED
+  process.env.SUPPORT_CHAT_ENABLED = 'true'
+  try {
+    for (let count = 0; count < 11; count++) {
+      results.push(
+        await resolveSupportRule('Mutation', 'addSupportThreadMember', {
+          authToken: new AuthToken({sub: customerId, tms: []}),
+          args: {threadId: SupportThreadId.join(threadId), userId: customerId},
+          rateLimiter
+        })
+      )
+    }
+  } finally {
+    if (originalSupportChatEnabled === undefined) delete process.env.SUPPORT_CHAT_ENABLED
+    else process.env.SUPPORT_CHAT_ENABLED = originalSupportChatEnabled
   }
   expect(results.slice(0, 10)).toEqual(Array(10).fill(true))
   expect(results[10]).toMatchObject({extensions: {code: 'TOO_MANY_REQUESTS'}})
@@ -1136,7 +1146,7 @@ test.each([
       .where('id', '=', staff.userId)
       .execute()
     const teammate = await joinOrg(customer)
-    const superUser = isInThread ? staff : await signUp()
+    const superUser = isInThread ? staff : {userId: await insertSupportUser('SuperUser')}
     const id = SupportThreadId.join(threadId)
     const {socket, waitFor} = await subscribeToNotifications(
       getSocketToken(teammate.cookie),
@@ -1195,6 +1205,5 @@ test.each([
     expect(serialized).not.toContain(superUser.userId)
     expect(serialized).not.toContain(staffPicture)
     expect(serialized).not.toContain('Trial extension approved')
-  },
-  30_000
+  }
 )

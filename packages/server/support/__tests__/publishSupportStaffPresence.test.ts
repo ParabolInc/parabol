@@ -51,8 +51,9 @@ beforeAll(async () => {
   await seedSupportThread({orgId, customerId: openCustomerId, staffId: otherStaffId})
 })
 
-beforeEach(() => {
+beforeEach(async () => {
   jest.mocked(publish).mockClear()
+  await pg.updateTable('User').set({rol: 'su'}).where('id', '=', staffId).execute()
 })
 
 afterAll(async () => {
@@ -92,5 +93,4 @@ test('a staffer who is no longer a superuser publishes nothing', async () => {
   await pg.updateTable('User').set({rol: null}).where('id', '=', staffId).execute()
   await publishSupportStaffPresence(staffId, true)
   expect(getPublishCalls()).toHaveLength(1)
-  await pg.updateTable('User').set({rol: 'su'}).where('id', '=', staffId).execute()
 })

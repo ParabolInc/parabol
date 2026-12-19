@@ -379,39 +379,43 @@ test('a filtered cursor pages without a skip', async () => {
   )
 })
 
-test.each(['teamIds', 'orgIds'] as const)(
-  'a %s scope that asks for nothing is refused',
-  async (listName) => {
-    const viewer = await signUp()
-    const scope = listName === 'teamIds' ? {teamIds: [viewer.teamId]} : {orgIds: [viewer.orgId]}
+describe('refused requests', () => {
+  let viewer: TestUser
+  beforeAll(async () => {
+    viewer = await signUp()
+  })
 
-    expect(
-      await errorOf(viewer, {first: 5, scope, meetingTypes: [], includeNotifications: false})
-    ).toMatchObject({
-      message: 'History needs meetings or notifications to show',
-      extensions: {code: 'BAD_USER_INPUT'}
-    })
-  }
-)
+  test.each(['teamIds', 'orgIds'] as const)(
+    'a %s scope that asks for nothing is refused',
+    async (listName) => {
+      const scope = listName === 'teamIds' ? {teamIds: [viewer.teamId]} : {orgIds: [viewer.orgId]}
 
-test.each<[string, (viewer: TestUser) => Promise<Record<string, unknown>>]>([
-  ['no scope', async () => ({meetingTypes: ['retrospective']})],
-  [
-    'a Page scope',
-    async (viewer) => ({
-      scope: {pageIds: [await createPage(viewer.cookie, viewer.teamId)]},
-      includeNotifications: true
-    })
-  ],
-  ['support conversations', async () => ({scope: {supportThreads: true}, meetingTypes: []})]
-])(
-  'meetingTypes or includeNotifications without a team or organization is refused: %s',
-  async (_scopeName, variablesFor) => {
-    const viewer = await signUp()
+      expect(
+        await errorOf(viewer, {first: 5, scope, meetingTypes: [], includeNotifications: false})
+      ).toMatchObject({
+        message: 'History needs meetings or notifications to show',
+        extensions: {code: 'BAD_USER_INPUT'}
+      })
+    }
+  )
 
-    expect(await errorOf(viewer, {first: 5, ...(await variablesFor(viewer))})).toMatchObject({
-      message: 'meetingTypes and includeNotifications need a team or organization scope',
-      extensions: {code: 'BAD_USER_INPUT'}
-    })
-  }
-)
+  test.each<[string, (viewer: TestUser) => Promise<Record<string, unknown>>]>([
+    ['no scope', async () => ({meetingTypes: ['retrospective']})],
+    [
+      'a Page scope',
+      async (viewer) => ({
+        scope: {pageIds: [await createPage(viewer.cookie, viewer.teamId)]},
+        includeNotifications: true
+      })
+    ],
+    ['support conversations', async () => ({scope: {supportThreads: true}, meetingTypes: []})]
+  ])(
+    'meetingTypes or includeNotifications without a team or organization is refused: %s',
+    async (_scopeName, variablesFor) => {
+      expect(await errorOf(viewer, {first: 5, ...(await variablesFor(viewer))})).toMatchObject({
+        message: 'meetingTypes and includeNotifications need a team or organization scope',
+        extensions: {code: 'BAD_USER_INPUT'}
+      })
+    }
+  )
+})

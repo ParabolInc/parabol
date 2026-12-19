@@ -6,6 +6,7 @@ import {
   type Auth,
   impersonationTokenFor,
   insertNotifications,
+  insertSessionUser,
   LIMITED_TOKEN_ERROR,
   notificationIdOf,
   removeMember,
@@ -91,7 +92,7 @@ type StatusPayload = {
 
 test('marks one notification read and returns the new count', async () => {
   const viewer = await signUp()
-  const other = await signUp()
+  const other = await insertSessionUser('Other')
   const unreadIds = await insertNotifications(viewer.userId, [
     archivedRow(viewer, other, 'UNREAD'),
     archivedRow(viewer, other, 'UNREAD'),
@@ -113,7 +114,7 @@ test('marks one notification read and returns the new count', async () => {
 
 test('marks the listed notifications and returns only the ones it changed', async () => {
   const viewer = await signUp()
-  const other = await signUp()
+  const other = await insertSessionUser('Other')
   const [firstUnreadId, secondUnreadId, readId] = await insertNotifications(viewer.userId, [
     archivedRow(viewer, other, 'UNREAD'),
     archivedRow(viewer, other, 'UNREAD'),
@@ -139,7 +140,7 @@ test('marks the listed notifications and returns only the ones it changed', asyn
 
 test('marks every unread notification before the time read and leaves clicked ones clicked', async () => {
   const viewer = await signUp()
-  const other = await signUp()
+  const other = await insertSessionUser('Other')
   const [oldestUnreadId, olderUnreadId, oldClickedId, newUnreadId] = await insertNotifications(
     viewer.userId,
     [
@@ -165,7 +166,7 @@ test('marks every unread notification before the time read and leaves clicked on
 
 test('mark all clears an unread notification whose details no longer load', async () => {
   const viewer = await signUp()
-  const other = await signUp()
+  const other = await insertSessionUser('Other')
   const meetingId = await startTeamPrompt(viewer)
   const [brokenId] = await insertNotifications(viewer.userId, [
     {type: 'RESPONSE_REPLIED', meetingId, authorId: other.userId, status: 'UNREAD'}
@@ -182,7 +183,7 @@ test('mark all clears an unread notification whose details no longer load', asyn
 
 test('reading a clicked notification keeps it clicked', async () => {
   const viewer = await signUp()
-  const other = await signUp()
+  const other = await insertSessionUser('Other')
   const [clickedId] = await insertNotifications(viewer.userId, [
     archivedRow(viewer, other, 'CLICKED')
   ])
@@ -207,7 +208,7 @@ test('reading a clicked notification keeps it clicked', async () => {
 
 test('the same call twice changes nothing the second time', async () => {
   const viewer = await signUp()
-  const other = await signUp()
+  const other = await insertSessionUser('Other')
   const unreadIds = await insertNotifications(viewer.userId, [
     archivedRow(viewer, other, 'UNREAD'),
     archivedRow(viewer, other, 'UNREAD')
@@ -225,7 +226,7 @@ test('the same call twice changes nothing the second time', async () => {
 
 test("someone else's ids are ignored", async () => {
   const viewer = await signUp()
-  const other = await signUp()
+  const other = await insertSessionUser('Other')
   const othersIds = await insertNotifications(other.userId, [
     archivedRow(other, viewer, 'UNREAD'),
     archivedRow(other, viewer, 'UNREAD')
@@ -266,7 +267,7 @@ test('a notification about a team the viewer left stays as it is', async () => {
 
 test('the arguments name exactly one way to pick notifications', async () => {
   const viewer = await signUp()
-  const other = await signUp()
+  const other = await insertSessionUser('Other')
   const [unreadId] = await insertNotifications(viewer.userId, [
     archivedRow(viewer, other, 'UNREAD')
   ])
@@ -321,12 +322,12 @@ test('a call with no session is refused', async () => {
 
 test('other tabs hear what changed and the new count', async () => {
   const viewer = await signUp()
-  const other = await signUp()
-  const [markedId] = await insertNotifications(viewer.userId, [
+  const other = await insertSessionUser('Other')
+  const [markedId, laterMarkedId] = await insertNotifications(viewer.userId, [
     archivedRow(viewer, other, 'UNREAD'),
     archivedRow(viewer, other, 'UNREAD')
   ])
-  const {socket, waitFor} = await subscribeToNotifications(
+  const {socket, waitFor, messages} = await subscribeToNotifications(
     await tokenFor(viewer.userId),
     STATUS_SUBSCRIPTION
   )
@@ -343,19 +344,28 @@ test('other tabs hear what changed and the new count', async () => {
   })
 
   await setStatus({notificationIds: [markedId], status: 'READ'}, {cookie: viewer.cookie})
-  const repeatedPayload = await waitForNotificationPayload<StatusPayload>(
+  await setStatus({notificationIds: [laterMarkedId], status: 'READ'}, {cookie: viewer.cookie})
+  await waitForNotificationPayload<StatusPayload>(
     waitFor,
     'SetNotificationStatusPayload',
-    ({notifications}) => notifications.length === 0,
-    1000
+    ({notifications}) => notifications[0]?.id === laterMarkedId
   )
-  expect(repeatedPayload).toBeNull()
   socket.close()
+  const statusPayloadsHeard = messages.flatMap(({type, payload}) => {
+    const subscriptionPayload = payload?.data?.notificationSubscription
+    return type === 'next' && subscriptionPayload?.fieldName === 'SetNotificationStatusPayload'
+      ? [subscriptionPayload.SetNotificationStatusPayload as StatusPayload]
+      : []
+  })
+  expect(statusPayloadsHeard.map(({notifications}) => notifications)).toEqual([
+    [{id: markedId, status: 'READ'}],
+    [{id: laterMarkedId, status: 'READ'}]
+  ])
 })
 
 test("someone else's id, an unknown id and a NUL id get the same error", async () => {
   const viewer = await signUp()
-  const other = await signUp()
+  const other = await insertSessionUser('Other')
   const [othersId] = await insertNotifications(other.userId, [archivedRow(other, viewer, 'UNREAD')])
 
   for (const notificationId of [othersId, 'noSuchNotification', 'no\u0000Such']) {
@@ -373,7 +383,7 @@ test("someone else's id, an unknown id and a NUL id get the same error", async (
 
 test('a token limited to a team is refused whichever way it picks', async () => {
   const viewer = await signUp()
-  const other = await signUp()
+  const other = await insertSessionUser('Other')
   const [ownId] = await insertNotifications(viewer.userId, [archivedRow(viewer, other, 'UNREAD')])
   const limitedToken = await createPersonalAccessToken(['USERS_WRITE', 'USERS_READ'], {
     cookie: viewer.cookie,
@@ -397,7 +407,7 @@ test('a token limited to a team is refused whichever way it picks', async () => 
 
 test('an impersonation session is refused whichever way it picks', async () => {
   const viewer = await signUp()
-  const other = await signUp()
+  const other = await insertSessionUser('Other')
   const [ownId] = await insertNotifications(viewer.userId, [archivedRow(viewer, other, 'UNREAD')])
   const [othersId] = await insertNotifications(other.userId, [archivedRow(other, viewer, 'UNREAD')])
   const impersonationAuth = {bearerToken: await impersonationTokenFor(viewer.userId)}
@@ -420,7 +430,7 @@ test('an impersonation session is refused whichever way it picks', async () => {
 
 test("the person's own token and an unrestricted access token still mark", async () => {
   const viewer = await signUp()
-  const other = await signUp()
+  const other = await insertSessionUser('Other')
   const [firstId, secondId, oldId] = await insertNotifications(viewer.userId, [
     archivedRow(viewer, other, 'UNREAD'),
     archivedRow(viewer, other, 'UNREAD'),

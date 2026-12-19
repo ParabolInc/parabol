@@ -1,8 +1,12 @@
+import TeamMemberId from 'parabol-client/shared/gqlIds/TeamMemberId'
 import AuthToken from '../database/types/AuthToken'
 import getKysely from '../postgres/getKysely'
-import {type SeededSupportThread, seedSupportThread} from '../support/__tests__/supportSeed'
+import {
+  insertSupportUser,
+  type SeededSupportThread,
+  seedSupportThread
+} from '../support/__tests__/supportSeed'
 import {type PersonalAccessTokenGrants, signUp, toAuthCookie} from './common'
-import {joinNewTeam} from './notificationFixtures'
 
 const pg = getKysely()
 
@@ -37,8 +41,17 @@ export const allGrants: PersonalAccessTokenGrants = {
   grantedPageIds: null
 }
 
+const insertStaffUser = async () => {
+  const userId = await insertSupportUser('Staff')
+  return {
+    userId,
+    email: `${userId}@example.com`,
+    cookie: toAuthCookie(new AuthToken({sub: userId, tms: []}))
+  }
+}
+
 export const seedForNewCustomer = async () => {
-  const [customer, staff] = await Promise.all([signUp(), signUp()])
+  const [customer, staff] = await Promise.all([signUp(), insertStaffUser()])
   const seededThread = await seedSupportThread({
     orgId: customer.orgId,
     customerId: customer.userId,
@@ -47,8 +60,23 @@ export const seedForNewCustomer = async () => {
   return {customer, staff, ...seededThread}
 }
 
-export const joinOrg = async (customer: Awaited<ReturnType<typeof signUp>>) =>
-  (await joinNewTeam(customer, await signUp())).teammate
+export const joinOrg = async (customer: {orgId: string; teamId: string}) => {
+  const userId = await insertSupportUser('Teammate')
+  await pg
+    .insertInto('OrganizationUser')
+    .values({id: `${customer.orgId}:${userId}`, orgId: customer.orgId, userId})
+    .execute()
+  await pg
+    .insertInto('TeamMember')
+    .values({
+      id: TeamMemberId.join(customer.teamId, userId),
+      teamId: customer.teamId,
+      userId,
+      isLead: false
+    })
+    .execute()
+  return {userId, cookie: toAuthCookie(new AuthToken({sub: userId, tms: [customer.teamId]}))}
+}
 
 export const countMemberRows = async (threadId: number, userId: string) => {
   const {count} = await pg

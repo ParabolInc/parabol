@@ -143,11 +143,16 @@ test('a notification that belongs to no event users choose is never pushed', asy
 
 test('turning the app way off stops the in-app notification and leaves the push', async () => {
   await setNotificationWay({userId, teamId: null, event: 'MENTIONED', way: 'app', isOn: false})
+  const pushSent = new Promise<void>((resolve) => {
+    sendPushNotifications.mockImplementationOnce(async () => {
+      resolve()
+    })
+  })
 
   const insertedNotifications = await insertAndPublishNotifications([
     {...mention, id: generateUID()}
   ])
-  await new Promise((resolve) => setTimeout(resolve, 200))
+  await pushSent
 
   expect(insertedNotifications).toEqual([])
   expect(sendPushNotifications).toHaveBeenCalledWith(
