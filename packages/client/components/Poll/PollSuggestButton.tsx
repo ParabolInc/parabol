@@ -34,7 +34,7 @@ const PollSuggestButton = (props: Props) => {
           )}
         >
           {isSuggesting ? (
-            <Spinner className='h-3.5 w-3.5 text-grape-600 dark:text-fg-primary' />
+            <Spinner className='h-3.5 w-3.5 text-fg-primary' />
           ) : (
             <AutoAwesome className='h-3.5 w-3.5 text-grape-500 dark:text-grape-300' />
           )}
