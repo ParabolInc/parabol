@@ -4,7 +4,7 @@ immediately display or interact with the poll without a follow-up query.
 """
 type CreatePollPayload {
   """
-  The identifier of the newly created poll, in the format `poll:<database-generated-id>`.
+  The identifier of the newly created poll, the same as poll.id.
   """
   pollId: ID! @deprecated(reason: "Use poll.id", deletionDate: "2027-03-01")
 

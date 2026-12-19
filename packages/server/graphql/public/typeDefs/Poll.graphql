@@ -3,7 +3,7 @@ A poll created during the meeting
 """
 type Poll implements Threadable {
   """
-  Poll id in a format of `poll:idGeneratedByDatabase`
+  The opaque id of the poll
   """
   id: ID!
 
@@ -86,4 +86,29 @@ type Poll implements Threadable {
   True if results stay hidden from everyone until the poll is closed
   """
   hideResults: Boolean!
+
+  """
+  When the poll was closed, or null while it is open
+  """
+  closedAt: DateTime
+
+  """
+  The user who closed the poll, or null if it is open or closed when the meeting ended
+  """
+  closedBy: User
+
+  """
+  When the poll was deleted, or null if it was not
+  """
+  deletedAt: DateTime
+
+  """
+  Everyone who has voted, once each. Shown on anonymous polls too, for turnout
+  """
+  voters: [User!]!
+
+  """
+  The ids of the options the viewer voted for
+  """
+  viewerOptionIds: [ID!]!
 }

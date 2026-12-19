@@ -3,7 +3,7 @@ Poll options for a given poll
 """
 type PollOption {
   """
-  Poll option id in a format of `pollOption:idGeneratedByDatabase`
+  The opaque id of the poll option
   """
   id: ID!
 
@@ -18,7 +18,7 @@ type PollOption {
   updatedAt: DateTime!
 
   """
-  The foreign key of the poll this option belongs to in a format of `poll:idGeneratedByDatabase`
+  The id of the poll this option belongs to, the same as poll.id
   """
   pollId: ID!
 
@@ -28,9 +28,19 @@ type PollOption {
   poll: Poll!
 
   """
-  The ids of the users who voted for this option
+  Always empty
   """
-  voteUserIds: [ID!]!
+  voteUserIds: [ID!]! @deprecated(reason: "Use voters", deletionDate: "2027-03-01")
+
+  """
+  How many people picked this option, or null while the results are hidden from the viewer
+  """
+  voteCount: Int
+
+  """
+  The people who picked this option, or null while the results are hidden from the viewer or the poll is anonymous
+  """
+  voters: [User!]
 
   """
   Poll option title

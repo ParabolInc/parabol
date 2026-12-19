@@ -1,6 +1,15 @@
+import {readdirSync, readFileSync} from 'node:fs'
+import path from 'node:path'
+import {addResolversToSchema} from '@graphql-tools/schema'
+import {buildSchema, execute, parse} from 'graphql'
 import TeamMemberId from 'parabol-client/shared/gqlIds/TeamMemberId'
 import {Polls} from 'parabol-client/types/constEnums'
+import AuthToken from '../database/types/AuthToken'
+import {getNewDataLoader} from '../dataloader/getNewDataLoader'
+import Poll from '../graphql/public/types/Poll'
+import PollOption from '../graphql/public/types/PollOption'
 import getKysely from '../postgres/getKysely'
+import {CipherId} from '../utils/CipherId'
 import {addTeammate, sendPublic, signUp} from './common'
 
 const START_CHECK_IN = `
@@ -34,6 +43,7 @@ const END_CHECK_IN = `
 const CREATE_POLL = `
   mutation CreatePoll($newPoll: CreatePollInput!) {
     createPoll(newPoll: $newPoll) {
+      pollId
       poll {
         id
         title
@@ -73,14 +83,15 @@ const startCheckInDiscussion = async () => {
     .select('id')
     .where('meetingId', '=', meetingId)
     .executeTakeFirstOrThrow()
-  const teammateOutsideMeeting = await addTeammate(teamId)
-  return {cookie, userId, teamId, meetingId, discussionId, teammateOutsideMeeting}
+  return {cookie, userId, teamId, meetingId, discussionId}
 }
 
-type CheckInDiscussion = Awaited<ReturnType<typeof startCheckInDiscussion>>
-
 const createPoll = (
-  {cookie, discussionId}: Pick<CheckInDiscussion, 'cookie' | 'discussionId'>,
+  {
+    discussionId,
+    cookie,
+    bearerToken
+  }: {discussionId: string; cookie?: string; bearerToken?: string},
   overrides: Record<string, unknown> = {}
 ) =>
   sendPublic({
@@ -94,7 +105,8 @@ const createPoll = (
         ...overrides
       }
     },
-    cookie
+    cookie,
+    bearerToken
   })
 
 const getErrorCode = (res: Awaited<ReturnType<typeof sendPublic>>) =>
@@ -120,7 +132,8 @@ test('createPoll stores the question, every choice in order and the settings', a
   })
 
   expect(res.errors).toBeUndefined()
-  const {poll} = res.data.createPoll
+  const {poll, pollId} = res.data.createPoll
+  expect(pollId).toBe(poll.id)
   expect(poll.title).toBe('When do we launch?')
   expect(poll.options.map(({title}: {title: string}) => title)).toEqual(choices)
   expect(poll.allowMultiple).toBe(true)
@@ -212,20 +225,9 @@ test('createPoll accepts 6 choices and an 80-character choice', async () => {
 
 test('createPoll refuses someone who is on the team but not in the meeting', async () => {
   const discussion = await startCheckInDiscussion()
-  const {bearerToken} = discussion.teammateOutsideMeeting
+  const {bearerToken} = await addTeammate(discussion.teamId)
 
-  const res = await sendPublic({
-    query: CREATE_POLL,
-    variables: {
-      newPoll: {
-        discussionId: discussion.discussionId,
-        threadSortOrder: 1,
-        title: 'Should we hire a designer?',
-        options: [{title: 'Yes'}, {title: 'No'}]
-      }
-    },
-    bearerToken
-  })
+  const res = await createPoll({discussionId: discussion.discussionId, bearerToken})
 
   expect(getErrorCode(res)).toBe('FORBIDDEN')
   expect(await countPolls(discussion.discussionId)).toBe(0)
@@ -244,4 +246,194 @@ test('createPoll refuses an ended meeting', async () => {
 
   expect(getErrorCode(res)).toBe('CONFLICT')
   expect(await countPolls(discussion.discussionId)).toBe(0)
+})
+
+test('createPoll refuses a discussion that does not exist', async () => {
+  const {cookie} = await startCheckInDiscussion()
+
+  const res = await createPoll({discussionId: 'missingDiscussion', cookie})
+
+  expect(getErrorCode(res)).toBe('NOT_FOUND')
+})
+
+const typeDefsDir = path.join(__dirname, '../graphql/public/typeDefs')
+const typeDefsSdl = readdirSync(typeDefsDir)
+  .filter((fileName) => fileName.endsWith('.graphql') && !fileName.startsWith('_x'))
+  .map((fileName) => readFileSync(path.join(typeDefsDir, fileName), 'utf8'))
+const pollSchema = addResolversToSchema({
+  schema: buildSchema(
+    [...typeDefsSdl, 'extend type Query { pollForTest(pollId: Int!): Poll }'].join('\n'),
+    {assumeValidSDL: true}
+  ),
+  resolvers: {
+    Query: {
+      pollForTest: (
+        _source: unknown,
+        {pollId}: {pollId: number},
+        {dataLoader}: {dataLoader: ReturnType<typeof getNewDataLoader>}
+      ) => dataLoader.get('polls').load(pollId)
+    },
+    Poll,
+    PollOption
+  }
+})
+
+const READ_POLL = parse(`
+  query ReadPoll($pollId: Int!) {
+    pollForTest(pollId: $pollId) {
+      id
+      closedAt
+      closedBy {
+        id
+      }
+      viewerOptionIds
+      voters {
+        id
+      }
+      options {
+        id
+        pollId
+        voteCount
+        voteUserIds
+        voters {
+          id
+        }
+      }
+    }
+  }
+`)
+
+type PollAsSeen = {
+  id: string
+  closedAt: Date | null
+  closedBy: {id: string} | null
+  viewerOptionIds: string[]
+  voters: {id: string}[]
+  options: {
+    id: string
+    pollId: string
+    voteCount: number | null
+    voteUserIds: string[]
+    voters: {id: string}[] | null
+  }[]
+}
+
+const readPollAs = async (viewerId: string, pollId: number) => {
+  const dataLoader = getNewDataLoader('polls.test')
+  const res = await execute({
+    schema: pollSchema,
+    document: READ_POLL,
+    variableValues: {pollId},
+    contextValue: {authToken: new AuthToken({sub: viewerId, tms: []}), dataLoader}
+  })
+  dataLoader.dispose()
+  expect(res.errors).toBeUndefined()
+  return (res.data as {pollForTest: PollAsSeen}).pollForTest
+}
+
+const startPoll = async (overrides: Record<string, unknown> = {}) => {
+  const discussion = await startCheckInDiscussion()
+  const [firstTeammate, secondTeammate] = await Promise.all([
+    addTeammate(discussion.teamId),
+    addTeammate(discussion.teamId)
+  ])
+  const created = await createPoll(discussion, overrides)
+  expect(created.errors).toBeUndefined()
+  const {id: pollId} = await getKysely()
+    .selectFrom('Poll')
+    .select('id')
+    .where('discussionId', '=', discussion.discussionId)
+    .executeTakeFirstOrThrow()
+  const optionRows = await getKysely()
+    .selectFrom('PollOption')
+    .select('id')
+    .where('pollId', '=', pollId)
+    .orderBy('id')
+    .execute()
+  const optionRowIds = optionRows.map(({id}) => id)
+  const castVotes = (voteUserIdsByOption: string[][]) =>
+    Promise.all(
+      optionRowIds.map((optionRowId, idx) =>
+        getKysely()
+          .updateTable('PollOption')
+          .set({voteUserIds: voteUserIdsByOption[idx] ?? []})
+          .where('id', '=', optionRowId)
+          .execute()
+      )
+    )
+  return {
+    viewerId: discussion.userId,
+    firstTeammateId: firstTeammate.userId,
+    secondTeammateId: secondTeammate.userId,
+    pollId,
+    optionIds: optionRowIds.map((optionRowId) => CipherId.toClient(optionRowId, 'pollOption')),
+    castVotes
+  }
+}
+
+test('a member who has not voted sees null counts and the turnout', async () => {
+  const {viewerId, firstTeammateId, secondTeammateId, pollId, optionIds, castVotes} =
+    await startPoll()
+  await castVotes([[firstTeammateId], [secondTeammateId]])
+
+  const poll = await readPollAs(viewerId, pollId)
+
+  expect(poll.id).toBe(CipherId.toClient(pollId, 'poll'))
+  expect(poll.options.map(({id}) => id)).toEqual(optionIds)
+  expect(poll.options.map(({pollId: optionPollId}) => optionPollId)).toEqual([poll.id, poll.id])
+  expect(poll.options.map(({voteCount}) => voteCount)).toEqual([null, null])
+  expect(poll.options.map(({voters}) => voters)).toEqual([null, null])
+  expect(poll.options.map(({voteUserIds}) => voteUserIds)).toEqual([[], []])
+  expect(poll.voters.map(({id}) => id).sort()).toEqual([firstTeammateId, secondTeammateId].sort())
+  expect(poll.viewerOptionIds).toEqual([])
+})
+
+test('after voting, counts show; on an anonymous poll option voters stay null', async () => {
+  const named = await startPoll({allowMultiple: true})
+  const anonymous = await startPoll({allowMultiple: true, isAnonymous: true})
+  await named.castVotes([[named.viewerId, named.firstTeammateId], [named.firstTeammateId]])
+  await anonymous.castVotes([
+    [anonymous.viewerId, anonymous.firstTeammateId],
+    [anonymous.firstTeammateId]
+  ])
+
+  const namedPoll = await readPollAs(named.viewerId, named.pollId)
+  const anonymousPoll = await readPollAs(anonymous.viewerId, anonymous.pollId)
+
+  expect(namedPoll.options.map(({voteCount}) => voteCount)).toEqual([2, 1])
+  expect(namedPoll.options.map(({voters}) => voters?.map(({id}) => id))).toEqual([
+    [named.viewerId, named.firstTeammateId],
+    [named.firstTeammateId]
+  ])
+  expect(namedPoll.viewerOptionIds).toEqual([named.optionIds[0]])
+  expect(namedPoll.voters).toHaveLength(2)
+  expect(anonymousPoll.options.map(({voteCount}) => voteCount)).toEqual([2, 1])
+  expect(anonymousPoll.options.map(({voters}) => voters)).toEqual([null, null])
+  expect(anonymousPoll.options.map(({voteUserIds}) => voteUserIds)).toEqual([[], []])
+  expect(anonymousPoll.viewerOptionIds).toEqual([anonymous.optionIds[0]])
+  expect(anonymousPoll.voters).toHaveLength(2)
+})
+
+test('with hideResults, counts stay null for voters until closed', async () => {
+  const {viewerId, firstTeammateId, secondTeammateId, pollId, castVotes} = await startPoll({
+    hideResults: true
+  })
+  await castVotes([[viewerId], [firstTeammateId]])
+
+  const openPoll = await readPollAs(viewerId, pollId)
+  await getKysely()
+    .updateTable('Poll')
+    .set({endedAt: new Date(), closedById: viewerId})
+    .where('id', '=', pollId)
+    .execute()
+  const closedPoll = await readPollAs(viewerId, pollId)
+  const closedPollForNonVoter = await readPollAs(secondTeammateId, pollId)
+
+  expect(openPoll.closedAt).toBeNull()
+  expect(openPoll.closedBy).toBeNull()
+  expect(openPoll.options.map(({voteCount}) => voteCount)).toEqual([null, null])
+  expect(closedPoll.closedAt).not.toBeNull()
+  expect(closedPoll.closedBy).toEqual({id: viewerId})
+  expect(closedPoll.options.map(({voteCount}) => voteCount)).toEqual([1, 1])
+  expect(closedPollForNonVoter.options.map(({voteCount}) => voteCount)).toEqual([1, 1])
 })
