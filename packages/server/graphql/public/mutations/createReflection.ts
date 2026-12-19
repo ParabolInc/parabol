@@ -12,6 +12,7 @@ import {getUserId} from '../../../utils/authorization'
 import {convertToTipTap} from '../../../utils/convertToTipTap'
 import publish from '../../../utils/publish'
 import {embedRetroReflection} from '../../mutations/helpers/embedRetroReflection'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import updateGroupTitle from '../../mutations/helpers/updateGroupTitle'
 import type {MutationResolvers} from '../resolverTypes'
 
@@ -110,6 +111,7 @@ const createReflection: MutationResolvers['createReflection'] = async (
       .execute()
     dataLoader.clearAll('newMeetings')
   }
+  await touchMeetingActivity(dataLoader, meetingId)
 
   const data = {
     meetingId,

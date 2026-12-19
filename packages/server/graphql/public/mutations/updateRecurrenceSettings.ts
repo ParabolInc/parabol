@@ -13,6 +13,7 @@ import type {DataLoaderWorker} from '../../graphql'
 import isValid from '../../isValid'
 import canAdminMeetingSeries from '../../mutations/helpers/canAdminMeetingSeries'
 import {updateGcalSeries} from '../../mutations/helpers/createGcalEvent'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 
 export const createMeetingSeries = async (params: {
@@ -213,6 +214,7 @@ export const applySeriesRecurrence = async (
           activeMeetings.map(({id}) => id)
         )
         .execute()
+      await Promise.all(activeMeetings.map(({id}) => touchMeetingActivity(dataLoader, id)))
     }
   }
 
@@ -298,6 +300,7 @@ const updateRecurrenceSettings: MutationResolvers['updateRecurrenceSettings'] = 
         .set({scheduledEndTime: getNextRRuleDate(rrule)})
         .where('id', '=', meetingId)
         .execute()
+      await touchMeetingActivity(dataLoader, meetingId)
     }
   } else {
     if (!rrule) {
@@ -309,6 +312,7 @@ const updateRecurrenceSettings: MutationResolvers['updateRecurrenceSettings'] = 
     await startNewMeetingSeries(meeting, rrule, name, {
       templateId: meeting.templateId
     })
+    await touchMeetingActivity(dataLoader, meetingId)
   }
 
   dataLoader.clearAll(['newMeetings', 'meetingSeries'])

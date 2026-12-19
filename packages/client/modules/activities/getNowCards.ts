@@ -1,5 +1,6 @@
 import type {MeetingsDashActiveMeetings$data} from '~/__generated__/MeetingsDashActiveMeetings.graphql'
 import getMeetingSeriesGroups, {type MeetingSeriesGroup} from '~/utils/getMeetingSeriesGroups'
+import isMeetingEndingSoon from './isMeetingEndingSoon'
 
 export type NowTeam = Omit<MeetingsDashActiveMeetings$data, ' $fragmentType'>
 type OwnSeries = NowTeam['activeMeetingSeries'][number]
@@ -15,7 +16,6 @@ export interface NowCardsInput {
   teams: readonly NowTeam[]
   viewerId: string
   teamFilterIds: readonly string[] | null
-  isIdle: (meeting: NowMeeting) => boolean
 }
 
 const newestFirst = (a: {createdAt: string}, b: {createdAt: string}) =>
@@ -58,7 +58,7 @@ const toGroupCard = (group: MeetingSeriesGroup<NowSeries>): NowCard => {
   return {kind: 'seriesGroup', key: `group-${group.groupId}`, group}
 }
 
-const getNowCards = ({teams, viewerId, teamFilterIds, isIdle}: NowCardsInput): NowCard[] => {
+const getNowCards = ({teams, viewerId, teamFilterIds}: NowCardsInput): NowCard[] => {
   const allSeries = getAllSeries(teams)
   const seriesGroups = getMeetingSeriesGroups(
     allSeries.filter((series) => series.ownerUserId === viewerId)
@@ -89,7 +89,7 @@ const getNowCards = ({teams, viewerId, teamFilterIds, isIdle}: NowCardsInput): N
     ...filteredGroups.map(toGroupCard),
     ...scheduledSeries.filter(isInFilteredTeam).map(toScheduledSeriesCard),
     ...meetings.filter(isInFilteredTeam).map(toMeetingCard)
-  ].filter((card) => card.kind !== 'meeting' || !isIdle(card.meeting))
+  ].filter((card) => card.kind !== 'meeting' || !isMeetingEndingSoon(card.meeting))
 }
 
 export default getNowCards

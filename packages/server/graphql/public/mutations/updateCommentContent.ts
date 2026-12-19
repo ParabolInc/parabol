@@ -7,6 +7,7 @@ import getKysely from '../../../postgres/getKysely'
 import {getUserId} from '../../../utils/authorization'
 import {convertToTipTap} from '../../../utils/convertToTipTap'
 import publish from '../../../utils/publish'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 
 const updateCommentContent: MutationResolvers['updateCommentContent'] = async (
@@ -50,6 +51,7 @@ const updateCommentContent: MutationResolvers['updateCommentContent'] = async (
   // :TODO: (jmtaber129): diff new and old comment content for mentions and handle notifications
   // appropriately.
 
+  await touchMeetingActivity(dataLoader, meetingId)
   const data = {commentId}
   if (meetingId) {
     publish(SubscriptionChannel.MEETING, meetingId, 'UpdateCommentContentPayload', data, subOptions)

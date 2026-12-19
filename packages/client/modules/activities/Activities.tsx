@@ -7,20 +7,16 @@ import StartMeetingFAB from '../../components/StartMeetingFAB'
 import useAtmosphere from '../../hooks/useAtmosphere'
 import useBreakpoint from '../../hooks/useBreakpoint'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
-import useFocusRescue from '../../hooks/useFocusRescue'
 import useIsNewActivityEnabled from '../../hooks/useIsNewActivityEnabled'
 import {Breakpoint} from '../../types/constEnums'
 import {cn} from '../../ui/cn'
 import {useQueryParameterParser} from '../../utils/useQueryParameterParser'
 import ActivitiesEmpty from './ActivitiesEmpty'
 import ActivitiesHistoryLink from './ActivitiesHistoryLink'
+import EndingSoonSection from './EndingSoonSection'
 import getActivitiesNow from './getActivitiesNow'
-import IdleEndedBanner from './IdleEndedBanner'
-import IdleNudge from './IdleNudge'
-import {useIdleEndRun} from './idleEndRun'
 import NowCardList from './NowCardList'
 import NowHeader from './NowHeader'
-import useIdleEndResult from './useIdleEndResult'
 
 interface Props {
   viewerRef: Activities_viewer$key
@@ -46,20 +42,9 @@ const Activities = (props: Props) => {
   const {preferredName, teams} = viewer
   const {viewerId} = useAtmosphere()
   const {teamIds} = useQueryParameterParser(viewerId)
-  const {idleEndResult, hasLandedWithResult, dismissIdleEndResult} = useIdleEndResult()
-  const nowHeadingRef = useFocusRescue<HTMLHeadingElement>(!!idleEndResult)
-  const isIdleEndRunning = !!useIdleEndRun()
-  const {nowCards, idleMeetingCount, isNowQuiet, idleNudgeCounts, isIdleLinkShown} = useMemo(
-    () =>
-      getActivitiesNow({
-        teams,
-        viewerId,
-        teamFilterIds: teamIds,
-        now: Date.now(),
-        hasLandedWithResult,
-        isIdleEndRunning
-      }),
-    [teams, viewerId, teamIds, hasLandedWithResult, isIdleEndRunning]
+  const {nowCards, endingSoonMeetings, isNowQuiet} = useMemo(
+    () => getActivitiesNow({teams, viewerId, teamFilterIds: teamIds}),
+    [teams, viewerId, teamIds]
   )
   const isDesktop = useBreakpoint(Breakpoint.SIDEBAR_LEFT)
   useDocumentTitle('Activities | Parabol', 'Activities')
@@ -68,19 +53,13 @@ const Activities = (props: Props) => {
     <div className={cn('mx-auto flex w-full max-w-266 flex-col', isDesktop ? 'pb-16' : 'pb-20')}>
       <h1 className='sr-only'>Activities</h1>
       <MeetingsDashHeader viewerRef={viewer} />
-      {idleEndResult && (
-        <IdleEndedBanner idleEndResult={idleEndResult} onDismiss={dismissIdleEndResult} />
-      )}
-      {idleNudgeCounts && <IdleNudge idleNudgeCounts={idleNudgeCounts} />}
-      <NowHeader
-        isNowQuiet={isNowQuiet}
-        idleMeetingCount={idleMeetingCount}
-        isIdleLinkShown={isIdleLinkShown}
-        headingRef={nowHeadingRef}
-      />
+      <NowHeader isNowQuiet={isNowQuiet} />
       {nowCards.length > 0 && <NowCardList nowCards={nowCards} />}
       {nowCards.length === 0 && !isNowQuiet && (
         <ActivitiesEmpty name={preferredName} isTeamFilterSelected={!!teamIds} />
+      )}
+      {endingSoonMeetings.length > 0 && (
+        <EndingSoonSection endingSoonMeetings={endingSoonMeetings} />
       )}
       <ActivitiesHistoryLink viewerRef={viewer} />
       <StartMeetingFAB isNewActivityEnabled={isNewActivityEnabled} />

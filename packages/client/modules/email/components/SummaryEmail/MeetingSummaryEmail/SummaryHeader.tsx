@@ -1,5 +1,6 @@
 import graphql from 'babel-plugin-relay/macro'
 import type {SummaryHeader_meeting$key} from 'parabol-client/__generated__/SummaryHeader_meeting.graphql'
+import getEndedByLabel from 'parabol-client/modules/activities/getEndedByLabel'
 import {PALETTE} from 'parabol-client/styles/paletteV3'
 import {FONT_FAMILY} from 'parabol-client/styles/typographyV2'
 import makeDateString from 'parabol-client/utils/makeDateString'
@@ -34,6 +35,14 @@ const dateLabel: React.CSSProperties = {
   paddingTop: 8
 }
 
+const endedByLabel: React.CSSProperties = {
+  color: PALETTE.SLATE_700,
+  fontFamily: FONT_FAMILY.SANS_SERIF,
+  fontSize: '15px',
+  fontWeight: 400,
+  paddingTop: 8
+}
+
 const teamLink: React.CSSProperties = {
   color: PALETTE.SKY_500,
   fontFamily: FONT_FAMILY.SANS_SERIF,
@@ -61,6 +70,8 @@ const SummaryHeader = (props: Props) => {
     graphql`
       fragment SummaryHeader_meeting on NewMeeting {
         createdAt
+        endedAt
+        autoEndsAt
         name
         team {
           name
@@ -69,7 +80,8 @@ const SummaryHeader = (props: Props) => {
     `,
     meetingRef
   )
-  const {createdAt, name: meetingName, team} = meeting
+  const {createdAt, endedAt, autoEndsAt, name: meetingName, team} = meeting
+  const endedByText = getEndedByLabel({autoEndsAt, endedAt}, 'full')
   const {name: teamName} = team
   const meetingDate = makeDateString(createdAt, {showDay: true})
   return (
@@ -113,6 +125,13 @@ const SummaryHeader = (props: Props) => {
             )}
           </td>
         </tr>
+        {endedByText && (
+          <tr>
+            <td align='center' style={endedByLabel}>
+              {endedByText}
+            </td>
+          </tr>
+        )}
       </tbody>
     </table>
   )

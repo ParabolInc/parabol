@@ -7,7 +7,7 @@ const HeadingProbe = (props: {isFocusHolderShown: boolean}) => {
   const headingRef = useFocusRescue<HTMLHeadingElement>(props.isFocusHolderShown)
   return (
     <h1 ref={headingRef} tabIndex={-1}>
-      End idle meetings
+      Heading
     </h1>
   )
 }
@@ -34,13 +34,13 @@ const renderProbe = (isFocusHolderShown: boolean) => {
   return {container, render}
 }
 
-test('moves focus to the heading when the bar or banner goes while focus was lost to the body', () => {
+test('moves focus to the heading when the focus holder goes while focus was lost to the body', () => {
   const {container, render} = renderProbe(true)
   render(false)
   expect(document.activeElement).toBe(container.querySelector('h1'))
 })
 
-test('leaves focus alone when it is somewhere else, or when no bar or banner was shown', () => {
+test('leaves focus alone when it is somewhere else, or when no focus holder was shown', () => {
   const {container, render} = renderProbe(true)
   const otherButton = document.createElement('button')
   container.appendChild(otherButton)

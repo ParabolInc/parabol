@@ -1,6 +1,7 @@
 import {GraphQLError} from 'graphql'
 import {setIcebreakerRound} from '../../../utils/icebreakerRound'
 import {loadIcebreaker, saveIcebreaker} from '../../mutations/helpers/changeIcebreakerQuestion'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 
 const restoreIcebreakerRound: MutationResolvers['restoreIcebreakerRound'] = async (
@@ -38,7 +39,9 @@ const restoreIcebreakerRound: MutationResolvers['restoreIcebreakerRound'] = asyn
   if (stages.some(({id}) => id === replacedRound.facilitatorStageId)) {
     meeting.facilitatorStageId = replacedRound.facilitatorStageId
   }
-  return saveIcebreaker(meeting, context)
+  const data = await saveIcebreaker(meeting, context)
+  await touchMeetingActivity(context.dataLoader, meetingId)
+  return data
 }
 
 export default restoreIcebreakerRound

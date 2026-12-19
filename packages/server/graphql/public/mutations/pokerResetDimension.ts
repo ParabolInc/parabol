@@ -5,6 +5,7 @@ import isPhaseComplete from 'parabol-client/utils/meetings/isPhaseComplete'
 import getKysely from '../../../postgres/getKysely'
 import getPhase from '../../../utils/getPhase'
 import publish from '../../../utils/publish'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 
 const pokerResetDimension: MutationResolvers['pokerResetDimension'] = async (
@@ -63,6 +64,7 @@ const pokerResetDimension: MutationResolvers['pokerResetDimension'] = async (
   ])
   dataLoader.clearAll('newMeetings')
 
+  await touchMeetingActivity(dataLoader, meetingId)
   const data = {meetingId, stageId}
   publish(SubscriptionChannel.MEETING, meetingId, 'PokerResetDimensionPayload', data, subOptions)
   return data

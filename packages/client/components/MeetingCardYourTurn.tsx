@@ -7,16 +7,21 @@ interface Props {
   meetingId: string
   meetingName: string
   meetingType: MeetingTypeEnum
+  label?: string
 }
 
 const MeetingCardYourTurn = (props: Props) => {
-  const {meetingId, meetingName, meetingType} = props
+  const {meetingId, meetingName, meetingType, label} = props
   return (
     <div className='flex min-w-0 flex-1 items-center justify-between gap-2'>
-      <span className='flex items-center gap-1'>
-        <RecordVoiceOver className='text-[16px]' />
-        Your turn
-      </span>
+      {label ? (
+        <span>{label}</span>
+      ) : (
+        <span className='flex items-center gap-1'>
+          <RecordVoiceOver className='text-[16px]' />
+          Your turn
+        </span>
+      )}
       <Button
         asChild
         variant='dialogPrimary'

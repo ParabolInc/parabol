@@ -4,6 +4,8 @@ import type {NotificationContentPicker_notification$key} from '~/__generated__/N
 import type {NotificationBurst} from '../groupNotificationBursts'
 import DiscussionMentionedContent from './DiscussionMentionedContent'
 import KickedOutContent from './KickedOutContent'
+import MeetingAutoEndedContent from './MeetingAutoEndedContent'
+import MeetingEndingSoonContent from './MeetingEndingSoonContent'
 import MeetingStageTimeLimitEndContent from './MeetingStageTimeLimitEndContent'
 import type {NotificationContentRender} from './NotificationContent'
 import PageAccessGrantedContent from './PageAccessGrantedContent'
@@ -33,6 +35,8 @@ const NotificationContentPicker = ({notification: notificationRef, burst, childr
         type
         ...DiscussionMentionedContent_notification @alias
         ...KickedOutContent_notification @alias
+        ...MeetingAutoEndedContent_notification @alias
+        ...MeetingEndingSoonContent_notification @alias
         ...MeetingStageTimeLimitEndContent_notification @alias
         ...PageAccessGrantedContent_notification @alias
         ...PageAccessRequestedContent_notification @alias
@@ -54,6 +58,8 @@ const NotificationContentPicker = ({notification: notificationRef, burst, childr
   const {
     DiscussionMentionedContent_notification: discussionMentioned,
     KickedOutContent_notification: kickedOut,
+    MeetingAutoEndedContent_notification: meetingAutoEnded,
+    MeetingEndingSoonContent_notification: meetingEndingSoon,
     MeetingStageTimeLimitEndContent_notification: meetingStageTimeLimitEnd,
     PageAccessGrantedContent_notification: pageAccessGranted,
     PageAccessRequestedContent_notification: pageAccessRequested,
@@ -80,6 +86,16 @@ const NotificationContentPicker = ({notification: notificationRef, burst, childr
       <KickedOutContent notification={kickedOut} burst={burst}>
         {children}
       </KickedOutContent>
+    )
+  if (meetingAutoEnded)
+    return (
+      <MeetingAutoEndedContent notification={meetingAutoEnded}>{children}</MeetingAutoEndedContent>
+    )
+  if (meetingEndingSoon)
+    return (
+      <MeetingEndingSoonContent notification={meetingEndingSoon}>
+        {children}
+      </MeetingEndingSoonContent>
     )
   if (meetingStageTimeLimitEnd)
     return (

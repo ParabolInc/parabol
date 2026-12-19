@@ -4,6 +4,7 @@ import {ESTIMATE_TASK_SORT_ORDER} from '../../../../client/utils/constants'
 import getKysely from '../../../postgres/getKysely'
 import getPhase from '../../../utils/getPhase'
 import publish from '../../../utils/publish'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 
 const dragEstimatingTask: MutationResolvers['dragEstimatingTask'] = async (
@@ -64,6 +65,7 @@ const dragEstimatingTask: MutationResolvers['dragEstimatingTask'] = async (
     .where('id', '=', meetingId)
     .execute()
   dataLoader.clearAll('newMeetings')
+  await touchMeetingActivity(dataLoader, meetingId)
   const data = {meetingId, stageIds}
   publish(SubscriptionChannel.MEETING, meetingId, 'DragEstimatingTaskPayload', data, subOptions)
   return data

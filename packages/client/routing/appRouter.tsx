@@ -1,7 +1,6 @@
 import {createBrowserHistory, createRouter, lazyRouteComponent} from '@tanstack/react-router'
 import NavigationProgress from '../components/NavigationProgress'
 import type {TeamInviteeResult} from '../hooks/useTeamInviteeDrafts'
-import type {IdleEndResult} from '../modules/activities/idleEndRun'
 import type {NavigateFn} from '../types/relayMutations'
 import matchReportedRoute from '../utils/matchReportedRoute'
 import {noteRouteResolved, startNavigation} from '../utils/navigationTimings'
@@ -67,8 +66,6 @@ declare module '@tanstack/react-router' {
   }
   interface HistoryState {
     edit?: boolean
-    idleEndResult?: IdleEndResult
-    idleRetryMeetingIds?: readonly string[]
     inviteResults?: readonly TeamInviteeResult[]
     isSignInRequired?: boolean
     notificationsArrivalKey?: string

@@ -8,6 +8,7 @@ import type {RetroMeetingPhase} from '../../../postgres/types/NewMeetingPhase'
 import getPhase from '../../../utils/getPhase'
 import publish from '../../../utils/publish'
 import {primePhases} from '../../mutations/helpers/createNewMeetingPhases'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 
 const resetRetroMeetingToGroupStage: MutationResolvers['resetRetroMeetingToGroupStage'] = async (
@@ -120,6 +121,7 @@ const resetRetroMeetingToGroupStage: MutationResolvers['resetRetroMeetingToGroup
     'tasks',
     'meetingMembers'
   ])
+  await touchMeetingActivity(dataLoader, meetingId)
   const data = {meetingId}
   publish(
     SubscriptionChannel.MEETING,

@@ -1,6 +1,8 @@
 import type {RefObject} from 'react'
+import type {MeetingEndedByParabol_meeting$key} from '../../../__generated__/MeetingEndedByParabol_meeting.graphql'
 import type {MeetingTypeEnum} from '../../../__generated__/SummarySheet_meeting.graphql'
 import MeetingTypeIconTile from '../../../components/MeetingTypeIconTile'
+import MeetingEndedByParabol from '../../activities/MeetingEndedByParabol'
 import PaneHeaderFrame from '../pane/PaneHeaderFrame'
 import getPastMeetingSubline from './getPastMeetingSubline'
 
@@ -9,14 +11,23 @@ interface Props {
   meetingName: string
   teamName: string
   endedAt: string | null
+  meetingRef: MeetingEndedByParabol_meeting$key
   memberCount: number
   eventCreatedAt: string
   headingRef: RefObject<HTMLHeadingElement | null>
 }
 
 const PastMeetingPaneHeader = (props: Props) => {
-  const {meetingType, meetingName, teamName, endedAt, memberCount, eventCreatedAt, headingRef} =
-    props
+  const {
+    meetingType,
+    meetingName,
+    teamName,
+    endedAt,
+    meetingRef,
+    memberCount,
+    eventCreatedAt,
+    headingRef
+  } = props
   return (
     <PaneHeaderFrame
       leading={
@@ -31,11 +42,12 @@ const PastMeetingPaneHeader = (props: Props) => {
           <b>{meetingName}</b> with <b>{teamName}</b>
         </>
       }
-      subline={getPastMeetingSubline(
-        {meetingType, endedAt, memberCount},
-        eventCreatedAt,
-        Date.now()
-      )}
+      subline={
+        <>
+          {getPastMeetingSubline({meetingType, endedAt, memberCount}, eventCreatedAt, Date.now())}
+          <MeetingEndedByParabol meeting={meetingRef} variant='full' className='mt-1' />
+        </>
+      }
       headingRef={headingRef}
     />
   )

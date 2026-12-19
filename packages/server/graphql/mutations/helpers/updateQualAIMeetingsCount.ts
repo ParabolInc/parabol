@@ -1,3 +1,4 @@
+import {sql} from 'kysely'
 import getKysely from '../../../postgres/getKysely'
 import getPhase from '../../../utils/getPhase'
 import type {DataLoaderWorker} from '../../graphql'
@@ -26,10 +27,13 @@ const updateQualAIMeetingsCount = async (
       MIN_AI_QUESTION_ANSWERS
   if (!usedAISummary && !answeredAIQuestion) return
   const {qualAIMeetingsCount} = team
-  const updates = {
-    qualAIMeetingsCount: qualAIMeetingsCount + 1
-  }
-  await getKysely().updateTable('Team').set(updates).where('id', '=', teamId).execute()
+  // the increment runs in the database: a sweep ends many of one team's meetings at once, and
+  // reading the count here to add one in JS would collapse all of them into a single +1
+  await getKysely()
+    .updateTable('Team')
+    .set({qualAIMeetingsCount: sql<number>`"qualAIMeetingsCount" + 1`})
+    .where('id', '=', teamId)
+    .execute()
   team.qualAIMeetingsCount = qualAIMeetingsCount + 1
 }
 

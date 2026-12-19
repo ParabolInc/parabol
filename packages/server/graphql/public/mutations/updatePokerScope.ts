@@ -14,6 +14,7 @@ import publish from '../../../utils/publish'
 import RedisLockQueue from '../../../utils/RedisLockQueue'
 import getNextFacilitatorStageAfterStageRemoved from '../../mutations/helpers/getNextFacilitatorStageAfterStageRemoved'
 import importTasksForPoker from '../../mutations/helpers/importTasksForPoker'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 
 const updatePokerScope: MutationResolvers['updatePokerScope'] = async (
@@ -175,6 +176,7 @@ const updatePokerScope: MutationResolvers['updatePokerScope'] = async (
       await getKysely().insertInto('Discussion').values(newDiscussions).execute()
     }
     dataLoader.clearAll(['newMeetings'])
+    await touchMeetingActivity(dataLoader, meetingId)
     const data = {meetingId, newStageIds}
     publish(SubscriptionChannel.MEETING, meetingId, 'UpdatePokerScopePayload', data, subOptions)
     return data

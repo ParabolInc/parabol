@@ -113,6 +113,16 @@ interface NewMeeting {
   team: Team! @scope(name: TEAMS_READ)
 
   """
+  The last time there was activity that changes the meeting summary. Unlike updatedAt, it moves only on that activity, not on every write to the meeting
+  """
+  lastActivityAt: DateTime!
+
+  """
+  The date the sweep will end this meeting. Null when no notice has been given
+  """
+  autoEndsAt: DateTime
+
+  """
   The last time a meeting was updated (stage completed, finished, etc)
   """
   updatedAt: DateTime

@@ -4,6 +4,7 @@ import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import getKysely from '../../../postgres/getKysely'
 import getPhase from '../../../utils/getPhase'
 import publish from '../../../utils/publish'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 
 const revealTeamHealthVotes: MutationResolvers['revealTeamHealthVotes'] = async (
@@ -44,6 +45,7 @@ const revealTeamHealthVotes: MutationResolvers['revealTeamHealthVotes'] = async 
     .where('id', '=', meetingId)
     .execute()
   stage.isRevealed = true
+  await touchMeetingActivity(dataLoader, meetingId)
 
   const data = {
     meetingId,

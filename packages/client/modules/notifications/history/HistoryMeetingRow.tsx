@@ -3,6 +3,7 @@ import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {HistoryMeetingRow_timelineEvent$key} from '../../../__generated__/HistoryMeetingRow_timelineEvent.graphql'
 import MeetingTypeIconTile from '../../../components/MeetingTypeIconTile'
+import MeetingEndedByParabol from '../../activities/MeetingEndedByParabol'
 import getNotificationRowElementId from '../getNotificationRowElementId'
 import getNotificationRowLinkClassName from '../getNotificationRowLinkClassName'
 import getSelectionSearch from '../getSelectionSearch'
@@ -28,6 +29,7 @@ const HistoryMeetingRow = ({timelineEvent: timelineEventRef, isSelected, now, re
           meeting {
             name
             meetingType
+            ...MeetingEndedByParabol_meeting
             reflectionCount
             topicCount
             taskCount
@@ -37,6 +39,7 @@ const HistoryMeetingRow = ({timelineEvent: timelineEventRef, isSelected, now, re
           meeting {
             name
             meetingType
+            ...MeetingEndedByParabol_meeting
             agendaItemCount
             commentCount
             taskCount
@@ -46,6 +49,7 @@ const HistoryMeetingRow = ({timelineEvent: timelineEventRef, isSelected, now, re
           meeting {
             name
             meetingType
+            ...MeetingEndedByParabol_meeting
             responseCount
             commentCount
             taskCount
@@ -55,6 +59,7 @@ const HistoryMeetingRow = ({timelineEvent: timelineEventRef, isSelected, now, re
           meeting {
             name
             meetingType
+            ...MeetingEndedByParabol_meeting
             storyCount
             commentCount
           }
@@ -63,6 +68,7 @@ const HistoryMeetingRow = ({timelineEvent: timelineEventRef, isSelected, now, re
           meeting {
             name
             meetingType
+            ...MeetingEndedByParabol_meeting
           }
         }
       }
@@ -94,6 +100,7 @@ const HistoryMeetingRow = ({timelineEvent: timelineEventRef, isSelected, now, re
         <div className='mt-0.5 text-[13px] text-fg-secondary leading-[18px]'>
           <div className='wrap-break-word'>{placeLine}</div>
           {countsLine && <div className='wrap-break-word'>{countsLine}</div>}
+          <MeetingEndedByParabol meeting={meeting} variant='short' />
         </div>
       </div>
     </Link>

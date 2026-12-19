@@ -20,24 +20,34 @@ import {publishSummaryPage} from './summaryPage/publishSummaryPage'
 import syncRetrosWithTeamHealthCheck from './syncRetrosWithTeamHealthCheck'
 import updateQualAIMeetingsCount from './updateQualAIMeetingsCount'
 
-const summarizeTeamHealth = async (meeting: TeamHealthMeeting, context: InternalContext) => {
+const summarizeTeamHealth = (
+  meeting: TeamHealthMeeting,
+  context: InternalContext,
+  isAutoEnd: boolean
+) => {
   const {dataLoader} = context
   // wait for the meeting to be marked as ended before updating qualAIMeetingCount
-  updateQualAIMeetingsCount(meeting.id, meeting.teamId, dataLoader)
+  updateQualAIMeetingsCount(meeting.id, meeting.teamId, dataLoader).catch((e) =>
+    logError(e instanceof Error ? e : new Error(`updateQualAIMeetingsCount failed: ${e}`), {
+      tags: {meetingId: meeting.id, op: 'updateQualAIMeetingsCount'}
+    })
+  )
   // wait for meeting stats to be generated before sending Slack notification
-  IntegrationNotifier.endMeeting(dataLoader, meeting.id, meeting.teamId)
+  if (!isAutoEnd) IntegrationNotifier.endMeeting(dataLoader, meeting.id, meeting.teamId)
 }
 
 const safeEndTeamHealth = async ({
   meeting,
   context,
   info,
-  isSeriesEnd
+  isSeriesEnd,
+  isAutoEnd = false
 }: {
   meeting: TeamHealthMeeting
   context: InternalContext
   info: GraphQLResolveInfo
   isSeriesEnd: boolean
+  isAutoEnd?: boolean
 }) => {
   const pg = getKysely()
   const {socketId: mutatorId, dataLoader} = context
@@ -46,7 +56,7 @@ const safeEndTeamHealth = async ({
   const {id: meetingId, teamId} = meeting
 
   // RESOLUTION
-  await claimMeetingEnd(meetingId)
+  await claimMeetingEnd(meetingId, isAutoEnd)
   await saveRevealedTeamHealthMeeting(meeting, dataLoader)
   const [insights, phases, team, teamMembers] = await Promise.all([
     gatherInsights(meeting, dataLoader),
@@ -91,7 +101,7 @@ const safeEndTeamHealth = async ({
   meetingsEnded.inc({meeting_type: meeting.meetingType})
   const [page] = await Promise.all([
     publishSummaryPage(meetingId, context, info, {
-      lastActivityAt: meeting.updatedAt,
+      lastActivityAt: meeting.lastActivityAt,
       isSeriesEnd
     }).catch((e) => {
       logError(e instanceof Error ? e : new Error(`publishSummaryPage failed: ${e}`), {
@@ -99,11 +109,11 @@ const safeEndTeamHealth = async ({
       })
       return null
     }),
-    pg.insertInto('TimelineEvent').values(events).execute(),
+    events.length ? pg.insertInto('TimelineEvent').values(events).execute() : undefined,
     categorySummariesQueued
   ])
   if (page) meeting.summaryPageId = page.id
-  await summarizeTeamHealth(meeting, context)
+  summarizeTeamHealth(meeting, context, isAutoEnd)
   const data = {
     meetingId,
     teamId
@@ -118,7 +128,7 @@ const safeEndTeamHealth = async ({
   publish(SubscriptionChannel.TEAM, teamId, 'EndTeamHealthPayload', data, subOptions)
   syncRetrosWithTeamHealthCheck(meetingId).catch(logError)
   // do not await sending the email
-  if (page) sendSummaryEmail(meetingId, page.id, context, info).catch(Logger.log)
+  if (page && !isAutoEnd) sendSummaryEmail(meetingId, page.id, context, info).catch(Logger.log)
   return data
 }
 

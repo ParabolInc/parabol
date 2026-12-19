@@ -9,6 +9,7 @@ import {getUserId} from '../../../utils/authorization'
 import getGroupedReactjis from '../../../utils/getGroupedReactjis'
 import publish from '../../../utils/publish'
 import type {GQLContext} from '../../graphql'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers, ReactableEnum} from '../resolverTypes'
 import {getReactableType} from '../types/Reactable'
 
@@ -101,6 +102,7 @@ const addReactjiToReactable: MutationResolvers['addReactjiToReactable'] = async 
   await updatePG(tableName)
   dataLoader.clearAll(['comments', 'teamPromptResponses', 'retroReflections'])
 
+  if (meetingId) await touchMeetingActivity(dataLoader, meetingId)
   const data = {reactableId: reactableDBId as any, reactableType}
 
   if (meetingId) {

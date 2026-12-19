@@ -108,6 +108,7 @@ const makeResponse = (summaryPage: object, errors?: PayloadError[]) => ({
           name: 'Sprint 41 Retro',
           meetingType: 'teamHealth',
           endedAt: '2026-11-19T15:30:00',
+          autoEndsAt: null,
           locked: false,
           summaryPageId: 'page:7',
           meetingMembers: ['u1', 'u2'].map((id) => ({__typename: 'MeetingMember', id})),

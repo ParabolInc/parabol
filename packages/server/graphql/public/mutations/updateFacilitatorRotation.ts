@@ -2,6 +2,7 @@ import {GraphQLError} from 'graphql'
 import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import getKysely from '../../../postgres/getKysely'
 import publish from '../../../utils/publish'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 import getRotationOrder from './helpers/getRotationOrder'
 import setFacilitatorRotation from './helpers/setFacilitatorRotation'
@@ -55,6 +56,7 @@ const updateFacilitatorRotation: MutationResolvers['updateFacilitatorRotation'] 
       .where('id', '=', meetingId)
       .execute()
     dataLoader.clearAll('newMeetings')
+    await touchMeetingActivity(dataLoader, meetingId)
   }
 
   const data = {teamId, meetingId: isHandoff ? meetingId : null}

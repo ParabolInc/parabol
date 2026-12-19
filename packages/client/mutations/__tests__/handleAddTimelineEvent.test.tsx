@@ -54,6 +54,7 @@ const standupMeeting = {
   name: 'Daily Standup',
   meetingType: 'teamPrompt',
   endedAt: '2026-12-07T10:00:00.000Z',
+  autoEndsAt: null,
   responseCount: 4,
   commentCount: 2,
   taskCount: 1,
@@ -321,6 +322,7 @@ const makeEndedEvent = (typename: string, meeting: {id: string}) => ({
 
 const endedMeetingBase = {
   endedAt: '2026-12-07T11:00:00.000Z',
+  autoEndsAt: null,
   teamId: 't1',
   locked: false,
   summaryPageId: null,

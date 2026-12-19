@@ -1,6 +1,7 @@
 import type {GraphQLResolveInfo} from 'graphql'
 import type {GQLContext} from '../../../graphql'
 import {IntegrationNotifier} from '../../../mutations/helpers/notifications/IntegrationNotifier'
+import touchMeetingActivity from '../../../mutations/helpers/touchMeetingActivity'
 import createTeamPromptMentionNotifications from '../helpers/publishTeamPromptMentions'
 import shareTeamPromptResponses from '../shareTeamPromptResponses'
 
@@ -38,6 +39,10 @@ jest.mock('../../../mutations/helpers/notifications/IntegrationNotifier', () => 
   }
 }))
 jest.mock('../../../../utils/publish', () => ({__esModule: true, default: jest.fn()}))
+jest.mock('../../../mutations/helpers/touchMeetingActivity', () => ({
+  __esModule: true,
+  default: jest.fn()
+}))
 jest.mock('../helpers/publishTeamPromptMentions', () => ({
   __esModule: true,
   default: jest.fn(async () => [])
@@ -137,6 +142,8 @@ describe('shareTeamPromptResponses', () => {
       viewerId
     )
     expect(res).toEqual({meetingId, userId: viewerId})
+    expect(touchMeetingActivity).toHaveBeenCalledTimes(1)
+    expect(touchMeetingActivity).toHaveBeenCalledWith(expect.anything(), meetingId)
   })
 
   it('fires nothing when every answer is already shared', async () => {
@@ -147,6 +154,7 @@ describe('shareTeamPromptResponses', () => {
     expect(updatedIdBatches).toEqual([])
     expect(createMentions).not.toHaveBeenCalled()
     expect(standupResponseSubmitted).not.toHaveBeenCalled()
+    expect(touchMeetingActivity).not.toHaveBeenCalled()
     expect(res).toEqual({meetingId, userId: viewerId})
   })
 
@@ -159,6 +167,7 @@ describe('shareTeamPromptResponses', () => {
     expect(updatedIdBatches).toEqual([[1, 2]])
     expect(createMentions).not.toHaveBeenCalled()
     expect(standupResponseSubmitted).not.toHaveBeenCalled()
+    expect(touchMeetingActivity).not.toHaveBeenCalled()
     expect(res).toEqual({meetingId, userId: viewerId})
   })
 

@@ -26,7 +26,11 @@ import {publishSummaryPage} from './summaryPage/publishSummaryPage'
 import updateQualAIMeetingsCount from './updateQualAIMeetingsCount'
 import updateTeamGroupingBriefing from './updateTeamGroupingBriefing'
 
-const summarizeRetroMeeting = async (meeting: RetrospectiveMeeting, context: InternalContext) => {
+const summarizeRetroMeeting = async (
+  meeting: RetrospectiveMeeting,
+  context: InternalContext,
+  isAutoEnd: boolean
+) => {
   const {dataLoader} = context
   const {id: meetingId, teamId} = meeting
   const pg = getKysely()
@@ -46,21 +50,27 @@ const summarizeRetroMeeting = async (meeting: RetrospectiveMeeting, context: Int
   }
   dataLoader.clearAll('newMeetings')
   // wait for whole meeting summary to be generated before sending summary email and updating qualAIMeetingCount
-  updateQualAIMeetingsCount(meetingId, teamId, dataLoader)
+  updateQualAIMeetingsCount(meetingId, teamId, dataLoader).catch((e) =>
+    logError(e instanceof Error ? e : new Error(`updateQualAIMeetingsCount failed: ${e}`), {
+      tags: {meetingId, op: 'updateQualAIMeetingsCount'}
+    })
+  )
   // wait for meeting stats to be generated before sending Slack notification
-  IntegrationNotifier.endMeeting(dataLoader, meetingId, teamId)
+  if (!isAutoEnd) IntegrationNotifier.endMeeting(dataLoader, meetingId, teamId)
 }
 
 const safeEndRetrospective = async ({
   meeting,
   context,
   info,
-  isSeriesEnd
+  isSeriesEnd,
+  isAutoEnd = false
 }: {
   meeting: RetrospectiveMeeting
   context: InternalContext
   info: GraphQLResolveInfo
   isSeriesEnd: boolean
+  isAutoEnd?: boolean
 }) => {
   const {socketId: mutatorId, dataLoader} = context
   const {id: meetingId, phases, facilitatorStageId, teamId} = meeting
@@ -68,7 +78,7 @@ const safeEndRetrospective = async ({
   const subOptions = {mutatorId, operationId}
 
   // RESOLUTION
-  await claimMeetingEnd(meetingId)
+  await claimMeetingEnd(meetingId, isAutoEnd)
   // a retro that reached Team Health keeps the check it showed, completed or not
   const teamHealthStage = getRetroTeamHealthPhase(phases)?.stages[0]
   if (teamHealthStage?.startAt && !teamHealthStage.isComplete) {
@@ -108,9 +118,12 @@ const safeEndRetrospective = async ({
     .where('id', '=', meetingId)
     .executeTakeFirst()
   dataLoader.clearAll('newMeetings')
-  const doneTasksArchived = archivesDoneTasks
-    ? archiveDoneTasksForMeeting(teamId, meetingId)
-    : Promise.resolve<string[]>([])
+  // archiveDoneTasksForMeeting reaches every done task the team owns, not just this meeting's, so a
+  // team that is busy elsewhere keeps its work when one dormant retro is swept away
+  const doneTasksArchived =
+    archivesDoneTasks && !isAutoEnd
+      ? archiveDoneTasksForMeeting(teamId, meetingId)
+      : Promise.resolve<string[]>([])
   const events = teamMembers.map(
     (teamMember) =>
       new TimelineEventRetroComplete({
@@ -122,8 +135,10 @@ const safeEndRetrospective = async ({
   )
   const removeTryRetroSuggestedAction = async () => {
     if (!team.isOnboardTeam) return
-    const teamLead = teamMembers.find((teamMember) => teamMember.isLead)!
-    const teamLeadUserId = teamLead.userId
+    // an onboarding team that never finished onboarding can have no lead, and throwing here would
+    // leave the meeting ended with no summary page
+    const teamLeadUserId = teamMembers.find((teamMember) => teamMember.isLead)?.userId
+    if (!teamLeadUserId) return
 
     const removedSuggestedActionId = await removeSuggestedAction(teamLeadUserId, 'tryRetroMeeting')
     if (removedSuggestedActionId) {
@@ -139,7 +154,7 @@ const safeEndRetrospective = async ({
   const [page, updatedTaskIds] = await Promise.all([
     // the promise only creates the initial page, the page blocks are generated and sent after resolving
     publishSummaryPage(meetingId, context, info, {
-      lastActivityAt: meeting.updatedAt,
+      lastActivityAt: meeting.lastActivityAt,
       isSeriesEnd,
       contentReady: doneTasksArchived
     }).catch((e) => {
@@ -149,7 +164,7 @@ const safeEndRetrospective = async ({
       return null
     }),
     doneTasksArchived,
-    getKysely().insertInto('TimelineEvent').values(events).execute(),
+    events.length ? getKysely().insertInto('TimelineEvent').values(events).execute() : undefined,
     removeTryRetroSuggestedAction()
   ])
   if (page) meeting.summaryPageId = page.id
@@ -163,10 +178,10 @@ const safeEndRetrospective = async ({
   publish(SubscriptionChannel.TEAM, teamId, 'EndRetrospectivePayload', data, subOptions)
   // wait for removeEmptyTasks before summarizeRetroMeeting
   // don't await these, but put them after both "publish" calls so the dataloader has the same data
-  summarizeRetroMeeting(meeting, context).catch(Logger.log)
+  summarizeRetroMeeting(meeting, context, isAutoEnd).catch(Logger.log)
   updateTeamGroupingBriefing(teamId).catch(Logger.log)
   // do not await sending the email
-  if (page) sendSummaryEmail(meetingId, page.id, context, info).catch(Logger.log)
+  if (page && !isAutoEnd) sendSummaryEmail(meetingId, page.id, context, info).catch(Logger.log)
   meetingsEnded.inc({meeting_type: meeting.meetingType})
 
   return data

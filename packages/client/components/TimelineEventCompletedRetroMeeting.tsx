@@ -1,6 +1,7 @@
 import graphql from 'babel-plugin-relay/macro'
 import {useFragment} from 'react-relay'
 import type {TimelineEventCompletedRetroMeeting_timelineEvent$key} from '../__generated__/TimelineEventCompletedRetroMeeting_timelineEvent.graphql'
+import MeetingEndedByParabol from '../modules/activities/MeetingEndedByParabol'
 import getMeetingSummaryLinkOptions from '../utils/meetings/getMeetingSummaryLinkOptions'
 import meetingDiscussionLinks from '../utils/meetings/meetingDiscussionLinks'
 import RetroMeetingRecap from './RetroMeetingRecap'
@@ -31,6 +32,7 @@ const TimelineEventCompletedRetroMeeting = (props: Props) => {
             }
           }
           summaryPageId
+          ...MeetingEndedByParabol_meeting
           ...RetroMeetingRecap_meeting
         }
         team {
@@ -55,6 +57,7 @@ const TimelineEventCompletedRetroMeeting = (props: Props) => {
       title={<TimelineEventTitle>{`${meetingName} with ${teamName} Complete`}</TimelineEventTitle>}
     >
       <TimelineEventBody>
+        <MeetingEndedByParabol meeting={meeting} variant='full' className='mb-2' />
         <RetroMeetingRecap meeting={meeting} />
         <br />
         {locked ? (

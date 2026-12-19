@@ -4,7 +4,6 @@ export const REPORTED_ROUTES = [
   '/signin',
   '/create-account',
   '/meetings',
-  '/meetings/idle',
   '/inbox',
   '/inbox/history',
   '/me',

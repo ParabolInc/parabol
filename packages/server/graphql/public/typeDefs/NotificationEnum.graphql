@@ -96,4 +96,14 @@ enum NotificationEnum {
   A Team Health cycle the viewer has not finished responding to is about to close
   """
   TEAM_HEALTH_RESPONSE_DUE
+
+  """
+  Meetings will end on their own unless someone changes something in them. Sent to each meeting's facilitator and anyone who added something to it, or, when none of them is still on the team, the team's lead (otherwise its longest-standing member)
+  """
+  MEETING_ENDING_SOON
+
+  """
+  Meetings were ended because they had gone idle. Sent to each meeting's facilitator and anyone who added something to it, or, when none of them is still on the team, the team's lead (otherwise its longest-standing member)
+  """
+  MEETING_AUTO_ENDED
 }

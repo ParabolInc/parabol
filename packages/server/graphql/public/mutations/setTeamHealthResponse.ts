@@ -11,6 +11,7 @@ import canAccessAI from '../../mutations/helpers/canAccessAI'
 import paraphraseTeamHealthResponse, {
   PENDING_PARAPHRASE
 } from '../../mutations/helpers/paraphraseTeamHealthResponse'
+import touchMeetingActivity from '../../mutations/helpers/touchMeetingActivity'
 import type {MutationResolvers} from '../resolverTypes'
 
 const setTeamHealthResponse: MutationResolvers['setTeamHealthResponse'] = async (
@@ -122,6 +123,7 @@ const setTeamHealthResponse: MutationResolvers['setTeamHealthResponse'] = async 
     }).catch(logError)
   }
 
+  await touchMeetingActivity(dataLoader, meetingId)
   const data = {
     meetingId,
     teamId,

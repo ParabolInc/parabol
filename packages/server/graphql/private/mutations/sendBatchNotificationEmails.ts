@@ -11,6 +11,12 @@ import {Logger} from '../../../utils/Logger'
 import isValid from '../../isValid'
 import type {MutationResolvers} from '../resolverTypes'
 
+const DIGEST_EXCLUDED_TYPES = [
+  'PAGE_MENTIONED',
+  'MEETING_ENDING_SOON',
+  'MEETING_AUTO_ENDED'
+] as const
+
 const sendBatchNotificationEmails: MutationResolvers['sendBatchNotificationEmails'] = async (
   _source,
   _args,
@@ -29,7 +35,7 @@ const sendBatchNotificationEmails: MutationResolvers['sendBatchNotificationEmail
     .distinct()
     .where('createdAt', '>', yesterday)
     .where('status', '=', 'UNREAD')
-    .where('type', '!=', 'PAGE_MENTIONED')
+    .where('type', 'not in', DIGEST_EXCLUDED_TYPES)
     .execute()
 
   // :TODO: (jmtaber129): Filter out team invitations for users who are already on the team.
@@ -56,7 +62,7 @@ const sendBatchNotificationEmails: MutationResolvers['sendBatchNotificationEmail
           .where('userId', '=', user.id)
           .where('createdAt', '>', yesterday)
           .where('status', '=', 'UNREAD')
-          .where('type', '!=', 'PAGE_MENTIONED')
+          .where('type', 'not in', DIGEST_EXCLUDED_TYPES)
           .where(isNotificationVisible(tms))
           .execute()
         const emailedNotifications = await filterNotificationsByWay(
