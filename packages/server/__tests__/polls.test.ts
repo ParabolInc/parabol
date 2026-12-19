@@ -401,7 +401,7 @@ test('a member who has not voted sees null counts and the turnout', async () => 
   expect(poll.viewerOptionIds).toEqual([])
 })
 
-test('after voting, counts show; on an anonymous poll option voters stay null', async () => {
+test('after voting, counts show; an open anonymous poll keeps counts and option voters hidden', async () => {
   const named = await startPoll({allowMultiple: true})
   const anonymous = await startPoll({allowMultiple: true, isAnonymous: true})
   await named.castVotes([[named.viewerId, named.firstTeammateId], [named.firstTeammateId]])
@@ -420,7 +420,7 @@ test('after voting, counts show; on an anonymous poll option voters stay null', 
   ])
   expect(namedPoll.viewerOptionIds).toEqual([named.optionIds[0]])
   expect(namedPoll.voters).toHaveLength(2)
-  expect(anonymousPoll.options.map(({voteCount}) => voteCount)).toEqual([2, 1])
+  expect(anonymousPoll.options.map(({voteCount}) => voteCount)).toEqual([null, null])
   expect(anonymousPoll.options.map(({voters}) => voters)).toEqual([null, null])
   expect(anonymousPoll.options.map(({voteUserIds}) => voteUserIds)).toEqual([[], []])
   expect(anonymousPoll.viewerOptionIds).toEqual([anonymous.optionIds[0]])
@@ -645,6 +645,28 @@ const startLonePoll = async (overrides: Record<string, unknown> = {}) => {
   }
 }
 
+test('an anonymous poll shows its counts once closed, but never who picked what', async () => {
+  const {discussion, viewerId, viewerAuth, pollClientId, pollId, optionIds} = await startLonePoll({
+    isAnonymous: true
+  })
+  const vote = await votePoll(viewerAuth, pollClientId, [optionIds[0]!])
+  expect(vote.errors).toBeUndefined()
+
+  const openPoll = await readPollAs(viewerAuth, discussion.discussionId, pollId)
+  await getKysely()
+    .updateTable('Poll')
+    .set({endedAt: new Date(), closedById: viewerId})
+    .where('id', '=', pollId)
+    .execute()
+  const closedPoll = await readPollAs(viewerAuth, discussion.discussionId, pollId)
+
+  expect(openPoll.options.map(({voteCount}) => voteCount)).toEqual([null, null])
+  expect(openPoll.viewerOptionIds).toEqual([optionIds[0]])
+  expect(openPoll.voters.map(({id}) => id)).toEqual([viewerId])
+  expect(closedPoll.options.map(({voteCount}) => voteCount)).toEqual([1, 0])
+  expect(closedPoll.options.map(({voters}) => voters)).toEqual([null, null])
+})
+
 test('a vote moves when you pick another choice and clears with []', async () => {
   const {viewerId, viewerAuth, firstTeammateId, pollId, optionIds, castVotes} = await startPoll()
   await castVotes([[firstTeammateId], []])
@@ -803,7 +825,7 @@ test('a non-member is FORBIDDEN and a malformed poll id is NOT_FOUND', async () 
   expect(await readStoredVotes(pollId)).toEqual([[], []])
 })
 
-test('on an anonymous poll, the payload another member receives has null option voters', async () => {
+test('on an open anonymous poll, the payload another member receives has null counts and voters', async () => {
   const discussion = await startCheckInDiscussion()
   const member = await addTeammate(discussion.teamId)
   const joined = await sendPublic({
@@ -858,7 +880,7 @@ test('on an anonymous poll, the payload another member receives has null option 
       })
     )
   ).toEqual([
-    {voteCount: 1, voteUserIds: [], voters: null},
-    {voteCount: 1, voteUserIds: [], voters: null}
+    {voteCount: null, voteUserIds: [], voters: null},
+    {voteCount: null, voteUserIds: [], voters: null}
   ])
 })

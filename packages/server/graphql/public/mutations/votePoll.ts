@@ -49,7 +49,10 @@ const votePoll: MutationResolvers['votePoll'] = async (
         .select(['endedAt', 'deletedAt'])
         .where('id', '=', pollId)
         .forUpdate()
-        .executeTakeFirstOrThrow()
+        .executeTakeFirst()
+      if (!lockedPoll) {
+        throw new GraphQLError('Poll not found', {extensions: {code: 'NOT_FOUND'}})
+      }
       if (lockedPoll.deletedAt) {
         throw new GraphQLError('Poll was deleted', {extensions: {code: 'CONFLICT'}})
       }
@@ -60,7 +63,10 @@ const votePoll: MutationResolvers['votePoll'] = async (
         .selectFrom('NewMeeting')
         .select('endedAt')
         .where('id', '=', meetingId)
-        .executeTakeFirstOrThrow()
+        .executeTakeFirst()
+      if (!meeting) {
+        throw new GraphQLError('Meeting not found', {extensions: {code: 'INTERNAL_SERVER_ERROR'}})
+      }
       if (meeting.endedAt) {
         throw new GraphQLError('Meeting has already ended', {extensions: {code: 'CONFLICT'}})
       }
