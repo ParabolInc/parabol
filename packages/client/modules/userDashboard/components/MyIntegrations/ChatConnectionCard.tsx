@@ -37,20 +37,19 @@ const ChatConnectionCard = ({definition, connections, provider, viewerTeams}: Pr
     setOpenDialog(dialog)
   }
   // signing in again from the viewer's settings renews the login and moves no channel
-  const reconnect = ({name}: ChatConnection) =>
-    provider &&
-    connect(provider, {
+  const reconnect = (loginProvider: LoginProvider) => (connection: ChatConnection) =>
+    connect(loginProvider, {
       teamId: null,
       onConnected: () =>
         atmosphere.eventEmitter.emit('addSnackbar', {
           key: 'chatToolReconnected',
-          message: `${name} is connected again`,
+          message: `${connection.name} is connected again`,
           autoDismiss: 5
         })
     })
   const optionsOf = (connection: ChatConnection) =>
     getChatConnectionOptions(connection, {
-      onReconnect: reconnect,
+      onReconnect: provider && reconnect(provider),
       onChangeWebhookUrl: openConnectionDialog('changeWebhookUrl'),
       onDisconnect: openConnectionDialog('disconnect')
     })

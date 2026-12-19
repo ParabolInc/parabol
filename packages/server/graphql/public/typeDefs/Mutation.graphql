@@ -1080,22 +1080,6 @@ type Mutation {
   ): SetStageTimerPayload! @scope(name: MEETINGS_WRITE)
 
   """
-  Turn an event on or off for a channel the Mattermost plugin linked to a team
-  """
-  setTeamNotificationSetting(
-    """
-    The unique id for the setting
-    """
-    id: ID!
-
-    """
-    Event type to modify
-    """
-    event: SlackNotificationEventEnum!
-    isEnabled: Boolean!
-  ): SetTeamNotificationSettingPayload! @scope(name: TEAMS_WRITE)
-
-  """
   Broadcast that the viewer started dragging a reflection
   """
   startDraggingReflection(
@@ -1850,7 +1834,9 @@ type Mutation {
   ): AddIntegrationPayload! @scope(name: TEAMS_WRITE)
 
   """
-  Link a Mattermost channel to a team to receive meeting notifications
+  Make a Mattermost channel where the viewer's Mattermost posts for a team, as the Parabol plugin on the team's
+  Mattermost server links it. The channel replaces any other Mattermost channel the viewer had for the team, and
+  the viewer's own notification settings choose what is posted there
   """
   linkMattermostChannel(
     """
@@ -1864,13 +1850,18 @@ type Mutation {
     channelId: ID!
 
     """
+    The channel's name, to show in the viewer's settings. Omit it to keep the one already stored
+    """
+    channelName: String
+
+    """
     The token the Mattermost plugin expects on each notification it receives for the channel. Omit it to keep the one already stored
     """
     webhookToken: String
   ): LinkMattermostChannelPayload! @scope(name: TEAMS_WRITE)
 
   """
-  Remove a previously linked channel from the team
+  Stop a team posting to a channel the Parabol plugin linked to it, whoever on the team linked it
   """
   unlinkMattermostChannel(
     """

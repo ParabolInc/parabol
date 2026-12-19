@@ -23,6 +23,7 @@ const DisconnectChatDialog = ({isOpen, onClose, definition, connection, viewerTe
   if (!connection) return null
   const {name, detail} = getChatConnectionLabel(connection, viewerTeams)
   const {connectionId, provider} = connection
+  const hasChosenChannels = !!definition.capabilities.notify.fetchChannels
   // a webhook is its team's, so it goes for everyone who turned it on. A login is the viewer's own
   const disconnect = () => {
     if (provider) {
@@ -39,8 +40,8 @@ const DisconnectChatDialog = ({isOpen, onClose, definition, connection, viewerTe
         <p className='m-0 text-fg-secondary text-sm leading-5'>
           {!provider ? (
             <>
-              Parabol stops posting to {placeName} on all of your teams and forgets the channels you
-              chose there.
+              Parabol stops posting to {placeName} on all of your teams
+              {hasChosenChannels && ' and forgets the channels you chose there'}.
             </>
           ) : (
             <>

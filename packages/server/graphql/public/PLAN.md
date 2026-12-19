@@ -70,7 +70,7 @@ Items already in `permissions.ts` with specific rules (beyond the `'*': isAuthen
 - [x] inviteToTeam
 - [x] joinMeeting — extracted `isTeamMemberOfMeeting('args.meetingId')`
 - [x] joinTeam
-- [x] linkMattermostChannel — extracted `isTeamMember('args.teamId')`
+- [x] linkMattermostChannel — extracted `isTeamMember('args.teamId')` and `isTeamMattermostPlugin('args.teamId')`
 - [x] loginWithGoogle
 - [x] loginWithMicrosoft
 - [x] loginWithPassword
@@ -134,7 +134,6 @@ Items already in `permissions.ts` with specific rules (beyond the `'*': isAuthen
 - [x] setTaskEstimate
 - [x] setTaskHighlight
 - [x] setTeamHealthVote
-- [ ] setTeamNotificationSetting — args.id is a GraphQL composite ID requiring `TeamNotificationSettingsId.split()` before dataloader lookup; not directly expressible as a rule
 - [x] shareTopic
 - [x] signOut
 - [x] signUpWithPassword
@@ -262,7 +261,6 @@ Items already in `permissions.ts` with specific rules (beyond the `'*': isAuthen
 - [ ] JiraServerRemoteProject
 - [ ] LinearIntegration
 - [ ] MSTeamsIntegration
-- [ ] MattermostIntegration
 - [ ] MeetingMember
 - [ ] MeetingSeries
 - [ ] MeetingTemplate
@@ -339,7 +337,6 @@ Items already in `permissions.ts` with specific rules (beyond the `'*': isAuthen
 - [ ] TeamMemberIntegrationAuthOAuth2
 - [ ] TeamMemberIntegrationAuthWebhook
 - [ ] TeamMemberIntegrations
-- [ ] TeamNotificationSettings
 - [ ] TeamPromptMeeting
 - [ ] TeamPromptMeetingMember
 - [ ] TeamPromptMeetingSettings

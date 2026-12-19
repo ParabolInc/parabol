@@ -182,12 +182,6 @@ const subscription = graphql`
       SetMeetingSettingsPayload {
         ...SetMeetingSettingsMutation_team @relay(mask: false)
       }
-      SetTeamNotificationSettingPayload {
-        teamNotificationSettings {
-          id
-          events
-        }
-      }
       StartCheckInPayload {
         ...StartCheckInMutation_team @relay(mask: false)
       }

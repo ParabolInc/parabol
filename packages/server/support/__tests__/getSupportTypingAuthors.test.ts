@@ -3,6 +3,7 @@ import parabolMark from '../../../../static/images/brand/mark-color@3x.png'
 import AuthToken from '../../database/types/AuthToken'
 import {getNewDataLoader} from '../../dataloader/getNewDataLoader'
 import generateUID from '../../generateUID'
+import buildTestSchema from '../../graphql/__tests__/buildTestSchema'
 import SetSupportTypingPayload from '../../graphql/public/types/SetSupportTypingPayload'
 import SupportThread from '../../graphql/public/types/SupportThread'
 import getKysely from '../../postgres/getKysely'
@@ -14,7 +15,6 @@ import setSupportTypingState, {
   getSupportTypingSocketKey,
   type SupportTypingKind
 } from '../setSupportTypingState'
-import buildSupportTestSchema from './buildSupportTestSchema'
 import {
   cleanUpSupportSeeds,
   insertSupportOrg,
@@ -25,7 +25,7 @@ import {
 const pg = getKysely()
 const redis = getRedis()
 const originalSupportChatEnabled = process.env.SUPPORT_CHAT_ENABLED
-const schema = buildSupportTestSchema({SetSupportTypingPayload, SupportThread})
+const schema = buildTestSchema({SetSupportTypingPayload, SupportThread})
 const TYPING_EVENT = parse(`subscription {
   notificationSubscription {
     SetSupportTypingPayload { thread { typingAuthors { userId name picture isStaff } } }

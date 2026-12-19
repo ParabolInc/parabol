@@ -1,11 +1,11 @@
 import {parse, subscribe} from 'graphql'
 import AuthToken from '../../../../database/types/AuthToken'
-import buildSupportTestSchema from '../../../../support/__tests__/buildSupportTestSchema'
 import getPubSub from '../../../../utils/getPubSub'
 import getRedis from '../../../../utils/getRedis'
+import buildTestSchema from '../../../__tests__/buildTestSchema'
 import supportSubscription from '../supportSubscription'
 
-const schema = buildSupportTestSchema({Subscription: {supportSubscription}})
+const schema = buildTestSchema({Subscription: {supportSubscription}})
 const SUPPORT_SUBSCRIPTION = parse('subscription { supportSubscription { fieldName } }')
 const staffToken = new AuthToken({sub: 'staff', tms: [], rol: 'su'})
 const originalSupportChatEnabled = process.env.SUPPORT_CHAT_ENABLED

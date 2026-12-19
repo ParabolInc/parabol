@@ -5,11 +5,11 @@ import {hydrateDataLoader} from '../../../../dataloader/hydrateDataLoader'
 import {serializeDataLoader} from '../../../../dataloader/serializeDataLoader'
 import generateUID from '../../../../generateUID'
 import getKysely from '../../../../postgres/getKysely'
-import buildSupportTestSchema from '../../../../support/__tests__/buildSupportTestSchema'
 import doc from '../../../../support/__tests__/doc'
 import insertSupportMessage from '../../../../support/insertSupportMessage'
 import parseSupportMessageContent from '../../../../support/parseSupportMessageContent'
 import SupportThreadId from '../../../../support/SupportThreadId'
+import buildTestSchema from '../../../__tests__/buildTestSchema'
 import type {GQLContext} from '../../../graphql'
 import addSupportThreadMember from '../../mutations/addSupportThreadMember'
 import type {MutationAddSupportThreadMemberArgs, ResolverFn} from '../../resolverTypes'
@@ -32,7 +32,7 @@ const addMember = addSupportThreadMember as ResolverFn<
   MutationAddSupportThreadMemberArgs
 >
 
-const schema = buildSupportTestSchema({
+const schema = buildTestSchema({
   AddSupportThreadMemberPayload,
   SupportThread,
   SupportMessage

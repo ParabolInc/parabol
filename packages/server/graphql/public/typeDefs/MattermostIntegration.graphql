@@ -1,14 +1,9 @@
 """
-What the Mattermost plugin set up for a team. A Mattermost webhook is a chat connection like any other (see NotificationSettings)
+The channels the Mattermost plugin linked to a team. Read MattermostIntegrationService instead
 """
 type MattermostIntegration {
   """
-  What a channel the plugin linked to the team is sent. Null when the channel is not linked
-  """
-  teamNotificationSettings(channel: ID): TeamNotificationSettings
-
-  """
-  Every channel the plugin linked to the team
+  Every channel the plugin linked to the team, whoever on the team linked it
   """
   linkedChannels: [ID!]!
 }

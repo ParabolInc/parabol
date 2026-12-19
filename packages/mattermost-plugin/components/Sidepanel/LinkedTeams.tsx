@@ -4,6 +4,7 @@ import {useMemo} from 'react'
 import {useDispatch} from 'react-redux'
 import {useLazyLoadQuery} from 'react-relay'
 import {useCurrentChannel} from '../../hooks/useCurrentChannel'
+import isTeamLinkedToChannel from '../../isTeamLinkedToChannel'
 import {openLinkTeamModal} from '../../reducers'
 import TeamRow from './TeamRow'
 
@@ -16,14 +17,7 @@ const LinkedTeams = () => {
         viewer {
           teams {
             id
-            viewerTeamMember {
-              id
-              integrations {
-                mattermost {
-                  linkedChannels
-                }
-              }
-            }
+            ...isTeamLinkedToChannel_team
             ...TeamRow_team
           }
         }
@@ -33,11 +27,7 @@ const LinkedTeams = () => {
   )
   const linkedTeams = useMemo(() => {
     const {viewer} = data
-    return viewer.teams.filter(
-      (team) =>
-        channel &&
-        team.viewerTeamMember?.integrations.mattermost.linkedChannels.includes(channel.id)
-    )
+    return viewer.teams.filter((team) => channel && isTeamLinkedToChannel(team, channel.id))
   }, [data, channel])
 
   const handleLink = () => {

@@ -6,6 +6,10 @@ import {
 } from '../platform/NotifierIntegrationDefinition'
 import {isMattermostWebhookDisabled, loadMattermostNotifiers} from './MattermostNotifier'
 
+/**
+ * A Mattermost login is a webhook someone made, or a channel someone linked from the Parabol plugin.
+ * Both post to one channel only, so neither has a channel to choose; the plugin's channels are linked from Mattermost
+ */
 export class MattermostServerIntegration extends NotifierIntegrationDefinition {
   readonly service = mattermostIntegrationMeta.service
   readonly title = mattermostIntegrationMeta.title
@@ -13,7 +17,9 @@ export class MattermostServerIntegration extends NotifierIntegrationDefinition {
   readonly capabilities: NotifierCapabilities = {
     notify: {
       loadNotifiers: loadMattermostNotifiers,
-      getConnectionName: (_auth, provider) => getWebhookName(provider?.webhookUrl, this.title)
+      getConnectionName: (auth, provider) =>
+        (auth.service === 'mattermost' && auth.meta?.channelName) ||
+        getWebhookName(provider?.webhookUrl ?? provider?.serverBaseUrl, this.title)
     }
   }
 

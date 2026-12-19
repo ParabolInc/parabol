@@ -53,6 +53,10 @@ const getOwnedChannel = async (
   if (provider.authStrategy === 'webhook') {
     return {service, integrationId, channelId: null, channelName: null}
   }
+  // the Mattermost plugin gave its token for the one channel it was linked from
+  if (provider.authStrategy === 'sharedSecret') {
+    return {service, integrationId, channelId: integrationAuth.providerUserId, channelName: null}
+  }
   if (!channelId) {
     throw new GraphQLError('Choose a channel', {extensions: {code: 'BAD_USER_INPUT'}})
   }

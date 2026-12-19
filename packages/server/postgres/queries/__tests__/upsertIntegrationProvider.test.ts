@@ -178,17 +178,6 @@ test.each<{label: string; provider: Provider}>([
       scope: 'global',
       serverBaseUrl: 'https://zoom.example.com'
     }
-  },
-  {
-    label: 'a shared secret provider',
-    provider: {
-      service: 'mattermost',
-      authStrategy: 'sharedSecret',
-      scope: 'team',
-      teamId,
-      sharedSecret: 'secret',
-      serverBaseUrl: 'https://mattermost.example.com'
-    }
   }
 ])('a new server keeps $label connected', async ({provider}) => {
   const providerId = await saveProvider(provider)
@@ -231,17 +220,30 @@ describe('an org’s Mattermost plugin server', () => {
     serverBaseUrl: 'https://mattermost.example.com'
   } as const satisfies Provider
 
-  const saveChannelLink = (providerId: number) =>
-    pg
-      .insertInto('TeamNotificationSettings')
-      .values({providerId, teamId, channelId: 'channel1', webhookToken: 'channel-token'})
+  const saveChannelLink = async (providerId: number) => {
+    const {id: integrationId} = await pg
+      .insertInto('Integration')
+      .values({
+        userId,
+        providerId,
+        service: 'mattermost',
+        providerUserId: 'channel1',
+        accessToken: 'channel-token'
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow()
+    await pg
+      .insertInto('NotificationChannel')
+      .values({userId, teamId, service: 'mattermost', integrationId, channelId: 'channel1'})
       .execute()
+  }
 
   const readChannelLinks = (providerId: number) =>
     pg
-      .selectFrom('TeamNotificationSettings')
-      .select(['channelId', 'webhookToken'])
-      .where('providerId', '=', providerId)
+      .selectFrom('Integration')
+      .leftJoin('NotificationChannel', 'NotificationChannel.integrationId', 'Integration.id')
+      .select(['Integration.isActive', 'Integration.accessToken', 'NotificationChannel.channelId'])
+      .where('Integration.providerId', '=', providerId)
       .execute()
 
   test('a new server drops the channels the old one issued, with their tokens', async () => {
@@ -250,7 +252,9 @@ describe('an org’s Mattermost plugin server', () => {
 
     await saveProvider({...mattermostOrgProvider, serverBaseUrl: 'https://evil.example.com'})
 
-    expect(await readChannelLinks(providerId)).toEqual([])
+    expect(await readChannelLinks(providerId)).toEqual([
+      {isActive: false, accessToken: null, channelId: null}
+    ])
   })
 
   test.each(['https://mattermost.example.com', 'https://mattermost.example.com/'])(
@@ -262,7 +266,7 @@ describe('an org’s Mattermost plugin server', () => {
       await saveProvider({...mattermostOrgProvider, serverBaseUrl})
 
       expect(await readChannelLinks(providerId)).toEqual([
-        {channelId: 'channel1', webhookToken: 'channel-token'}
+        {isActive: true, accessToken: 'channel-token', channelId: 'channel1'}
       ])
     }
   )

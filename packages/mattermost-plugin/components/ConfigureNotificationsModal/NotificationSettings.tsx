@@ -1,84 +1,77 @@
 import graphql from 'babel-plugin-relay/macro'
 import type {
-  NotificationSettings_teamSettings$key,
-  SlackNotificationEventEnum
-} from 'parabol-client/__generated__/NotificationSettings_teamSettings.graphql'
+  NotificationEventEnum,
+  NotificationSettings_service$key
+} from 'parabol-client/__generated__/NotificationSettings_service.graphql'
 import type {NotificationSettingsMutation} from 'parabol-client/__generated__/NotificationSettingsMutation.graphql'
 import Toggle from 'parabol-client/components/Toggle/Toggle'
-import {MeetingLabels} from 'parabol-client/types/constEnums'
+import {notificationEventCopy} from 'parabol-client/modules/userDashboard/components/MyNotifications/notificationEvents'
 import {useFragment, useMutation} from 'react-relay'
+import type {RecordSourceSelectorProxy} from 'relay-runtime'
 
-const EVENTS = [
+const MATTERMOST_EVENTS: readonly NotificationEventEnum[] = [
   'meetingStart',
   'meetingEnd',
   'MEETING_STAGE_TIME_LIMIT_START',
-  'MEETING_STAGE_TIME_LIMIT_END'
-  //TODO these are not implemented yet:
-  //'STANDUP_RESPONSE_SUBMITTED',
-  //'TOPIC_SHARED',
-] as SlackNotificationEventEnum[]
-
-const labelLookup = {
-  meetingEnd: 'Meeting End',
-  meetingStart: 'Meeting Start',
-  MEETING_STAGE_TIME_LIMIT_END: `Meeting ${MeetingLabels.TIME_LIMIT} Ended`,
-  MEETING_STAGE_TIME_LIMIT_START: `Meeting ${MeetingLabels.TIME_LIMIT} Started`,
-  TOPIC_SHARED: `Topic Shared`,
-  STANDUP_RESPONSE_SUBMITTED: 'Standup Response Submitted'
-} as Record<SlackNotificationEventEnum, string>
+  'MEETING_STAGE_TIME_LIMIT_END',
+  'TEAM_HEALTH_RESPONSE_DUE'
+]
 
 interface Props {
-  settings: NotificationSettings_teamSettings$key
+  serviceRef: NotificationSettings_service$key
+  teamId: string
 }
 
 const NotificationSettings = (props: Props) => {
-  const {settings: settingsRef} = props
-  const settings = useFragment(
+  const {serviceRef, teamId} = props
+  const service = useFragment(
     graphql`
-      fragment NotificationSettings_teamSettings on TeamNotificationSettings {
+      fragment NotificationSettings_service on MattermostIntegrationService {
         id
-        events
+        notificationEvents
       }
     `,
-    settingsRef
+    serviceRef
   )
-  const {events} = settings
+  const {id: serviceId, notificationEvents} = service
 
-  const [updateSettings, isUpdating] = useMutation<NotificationSettingsMutation>(graphql`
+  const [setNotificationWay, isUpdating] = useMutation<NotificationSettingsMutation>(graphql`
     mutation NotificationSettingsMutation(
-      $id: ID!
-      $event: SlackNotificationEventEnum!
-      $isEnabled: Boolean!
+      $event: NotificationEventEnum!
+      $isOn: Boolean!
+      $teamId: ID!
     ) {
-      setTeamNotificationSetting(id: $id, event: $event, isEnabled: $isEnabled) {
-        teamNotificationSettings {
-          ...NotificationSettings_teamSettings
+      setNotificationWay(way: mattermost, event: $event, isOn: $isOn, teamId: $teamId) {
+        user {
+          id
         }
       }
     }
   `)
-  const setNotificationSetting = (event: SlackNotificationEventEnum, isEnabled: boolean) => {
-    if (isUpdating) {
-      return
+  const toggleEvent = (event: NotificationEventEnum, isOn: boolean) => {
+    if (isUpdating) return
+    const nextEvents = isOn
+      ? [...notificationEvents, event]
+      : notificationEvents.filter((onEvent) => onEvent !== event)
+    const setServiceEvents = (store: RecordSourceSelectorProxy) => {
+      store.get(serviceId)?.setValue(nextEvents, 'notificationEvents')
     }
-    updateSettings({
-      variables: {
-        id: settings.id,
-        event,
-        isEnabled
-      }
+    setNotificationWay({
+      variables: {event, isOn, teamId},
+      optimisticUpdater: setServiceEvents,
+      updater: setServiceEvents
     })
   }
 
   return (
     <div className='px-1'>
-      {EVENTS.map((event) => {
-        const label = labelLookup[event]
-        const active = events.includes(event)
+      <p>These are your own settings, so they only change what your link to this channel posts.</p>
+      {MATTERMOST_EVENTS.map((event) => {
+        const isOn = notificationEvents.includes(event)
         return (
-          <div className='flex items-center py-2'>
-            <div className='mr-4 w-full'>{label}</div>
-            <Toggle active={active} onClick={() => setNotificationSetting(event, !active)} />
+          <div key={event} className='flex items-center py-2'>
+            <div className='mr-4 w-full'>{notificationEventCopy[event].label}</div>
+            <Toggle active={isOn} onClick={() => toggleEvent(event, !isOn)} />
           </div>
         )
       })}

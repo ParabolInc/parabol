@@ -5,7 +5,8 @@ import type {
   Integrationproviderserviceenum
 } from '../types/pg'
 import deactivateAuthsOnServerChange, {
-  dropChannelLinksOnServerChange
+  dropChannelLinksOnServerChange,
+  removeChannelLoginsOnServerChange
 } from './deactivateAuthsOnServerChange'
 
 interface IUpsertIntegrationProviderInput {
@@ -41,6 +42,9 @@ const upsertIntegrationProvider = async (provider: IUpsertIntegrationProviderInp
         )
         .with('droppedChannelLinks', () =>
           dropChannelLinksOnServerChange(trx, currentProviderQuery, provider)
+        )
+        .with('removedChannelLogins', () =>
+          removeChannelLoginsOnServerChange(trx, currentProviderQuery, provider)
         )
         .insertInto('IntegrationProvider')
         .values(provider)

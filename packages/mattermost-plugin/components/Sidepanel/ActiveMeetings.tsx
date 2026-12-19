@@ -4,6 +4,7 @@ import {useMemo} from 'react'
 import {useDispatch} from 'react-redux'
 import {useLazyLoadQuery} from 'react-relay'
 import {useCurrentChannel} from '../../hooks/useCurrentChannel'
+import isTeamLinkedToChannel from '../../isTeamLinkedToChannel'
 import {openStartActivityModal} from '../../reducers'
 import LoadingSpinner from '../LoadingSpinner'
 import MeetingRow from './MeetingRow'
@@ -26,14 +27,7 @@ const ActiveMeetings = () => {
         viewer {
           teams {
             ...ActiveMeetings_team @relay(mask: false)
-            viewerTeamMember {
-              id
-              integrations {
-                mattermost {
-                  linkedChannels
-                }
-              }
-            }
+            ...isTeamLinkedToChannel_team
           }
         }
       }
@@ -49,11 +43,7 @@ const ActiveMeetings = () => {
 
   const linkedTeams = useMemo(() => {
     const {viewer} = data
-    return viewer.teams.filter(
-      (team) =>
-        channel &&
-        team.viewerTeamMember?.integrations.mattermost.linkedChannels.includes(channel.id)
-    )
+    return viewer.teams.filter((team) => channel && isTeamLinkedToChannel(team, channel.id))
   }, [data, channel])
 
   const handleStart = () => {

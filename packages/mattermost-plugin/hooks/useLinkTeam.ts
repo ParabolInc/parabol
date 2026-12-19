@@ -4,20 +4,35 @@ import {useCallback} from 'react'
 import {useMutation} from 'react-relay'
 import {useCurrentChannel} from './useCurrentChannel'
 
-graphql`
-  fragment useLinkTeam_success on LinkMattermostChannelPayload {
-    teamId
-    linkedChannels
-  }
-`
-
 export const useLinkTeam = () => {
   const currentChannel = useCurrentChannel()
 
   const [mutation, isLoading] = useMutation<useLinkTeamMutation>(graphql`
-    mutation useLinkTeamMutation($teamId: ID!, $channelId: ID!, $webhookToken: String) {
-      linkMattermostChannel(teamId: $teamId, channelId: $channelId, webhookToken: $webhookToken) {
-        ...useLinkTeam_success @alias
+    mutation useLinkTeamMutation(
+      $teamId: ID!
+      $channelId: ID!
+      $channelName: String
+      $webhookToken: String
+    ) {
+      linkMattermostChannel(
+        teamId: $teamId
+        channelId: $channelId
+        channelName: $channelName
+        webhookToken: $webhookToken
+      ) {
+        teamMember {
+          id
+          services {
+            id
+            ... on MattermostIntegrationService {
+              linkedChannelIds
+              notificationChannel {
+                id
+                channelId
+              }
+            }
+          }
+        }
       }
     }
   `)
@@ -34,20 +49,8 @@ export const useLinkTeam = () => {
         mutation({
           variables: {
             teamId,
-            channelId: currentChannel.id
-          },
-          updater: (store) => {
-            const payload = store.getRootField('linkMattermostChannel')
-            if (!payload) return
-            const teamId = payload.getValue('teamId') as string
-            const linkedChannels = payload.getValue('linkedChannels')
-            const team = store.get(teamId)
-            if (!team || !linkedChannels) return
-            team
-              .getLinkedRecord('viewerTeamMember')
-              ?.getLinkedRecord('integrations')
-              ?.getLinkedRecord('mattermost')
-              ?.setValue(linkedChannels, 'linkedChannels')
+            channelId: currentChannel.id,
+            channelName: currentChannel.name
           },
           onCompleted: (data) => {
             resolve(data)

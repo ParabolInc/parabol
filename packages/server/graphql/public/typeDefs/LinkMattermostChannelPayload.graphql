@@ -3,17 +3,7 @@ The result of linking a Mattermost channel to a team for notifications
 """
 type LinkMattermostChannelPayload {
   """
-  The ID of the team the channel was linked to
+  The viewer on the team. Their Mattermost service now posts there for the team
   """
-  teamId: ID!
-
-  """
-  The IDs of all currently linked Mattermost channels for this team
-  """
-  linkedChannels: [ID!]!
-
-  """
-  The notification settings that were added
-  """
-  teamNotificationSettings: TeamNotificationSettings!
+  teamMember: TeamMember!
 }
