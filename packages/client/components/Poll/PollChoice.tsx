@@ -54,7 +54,7 @@ const PollChoice = (props: Props) => {
       )}
       <span
         className={cn(
-          'relative inline-flex size-4.5 shrink-0 items-center justify-center border-[1.5px] text-white',
+          'relative inline-flex size-4.5 shrink-0 items-center justify-center border-[1.5px] text-white dark:text-grape-950',
           role === 'checkbox' ? 'rounded-sm' : 'rounded-full',
           isSelected ? 'border-accent bg-accent' : 'border-hairline-control bg-surface-input'
         )}
