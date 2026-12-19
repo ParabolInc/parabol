@@ -5,6 +5,7 @@ import {getAgendaItemBlocks} from './getAgendaItemBlocks'
 import {getCheckinMetaBlock} from './getCheckinMetaBlock'
 import {getCheckinSummaryTable} from './getCheckinSummaryTable'
 import {getParticipantBlocks} from './getParticipantBlocks'
+import {getPollBlocks} from './getPollBlocks'
 import {getSubtitleBlock} from './getSubtitleBlock'
 import {getTaskBlocks} from './getTaskBlocks'
 
@@ -19,6 +20,7 @@ export const generateCheckinMeetingSummaryPage = async function* (
     getSubtitleBlock(meeting, dataLoader),
     getCheckinMetaBlock(meeting, dataLoader),
     getTaskBlocks(meetingId, dataLoader),
+    getPollBlocks(meetingId, dataLoader),
     getAgendaItemBlocks(meetingId, dataLoader),
     getParticipantBlocks(meetingId, dataLoader),
     getCheckinSummaryTable(meetingId, dataLoader)
