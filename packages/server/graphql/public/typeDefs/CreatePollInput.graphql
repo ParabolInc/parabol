@@ -17,13 +17,13 @@ input CreatePollInput {
   threadSortOrder: Int!
 
   """
-  The question being posed to voters. Leading and trailing whitespace is trimmed; the result must be between 2 and 100 characters.
+  The poll question must be 2–100 characters after trimming whitespace.
   """
   title: String!
 
   """
   The choices presented to participants. Must contain between 2 and 6 items (inclusive).
-  Each choice is trimmed and must be between 1 and 80 characters, and no two choices may match when compared without regard to case.
+  Each choice must be 1–80 characters after trimming whitespace. Choices must be unique regardless of case.
   The order of items in this list determines display order.
   """
   options: [PollOptionInput!]!

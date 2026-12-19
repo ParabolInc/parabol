@@ -21,7 +21,8 @@ const Poll = (props: Props) => {
     graphql`
       fragment Poll_poll on Poll {
         id
-        createdByUserNullable: createdByUser {
+        pollAuthorId: createdBy
+        createdByUser {
           id
           preferredName
           picture
@@ -30,9 +31,9 @@ const Poll = (props: Props) => {
     `,
     pollRef
   )
-  const {id, createdByUserNullable} = poll
-  const picture = createdByUserNullable?.picture ?? anonymousAvatar
-  const preferredName = createdByUserNullable?.preferredName ?? 'Anonymous'
+  const {id, pollAuthorId, createdByUser} = poll
+  const picture = pollAuthorId ? createdByUser.picture : anonymousAvatar
+  const preferredName = pollAuthorId ? createdByUser.preferredName : 'Anonymous'
   const pollState = getPollState(id)
   const isNewPoll = pollState === 'creating'
 
