@@ -36,6 +36,7 @@ export const ThreadedItem = (props: Props) => {
         ...ThreadedTaskBase_viewer
         ...ThreadedCommentBase_viewer
         ...ThreadedRepliesList_viewer
+        ...ThreadedPollBase_viewer
       }
     `,
     viewerRef
@@ -97,6 +98,9 @@ export const ThreadedItem = (props: Props) => {
         allowedThreadables={allowedThreadables}
         pollRef={ThreadedPollBase_poll}
         discussionRef={discussion}
+        viewerRef={viewer}
+        repliesList={repliesList}
+        getMaxSortOrder={getMaxSortOrder}
       />
     )
   }

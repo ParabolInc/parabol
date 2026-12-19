@@ -2,7 +2,6 @@ import graphql from 'babel-plugin-relay/macro'
 import {commitMutation} from 'react-relay'
 import type {CreatePollMutation_meeting$data} from '~/__generated__/CreatePollMutation_meeting.graphql'
 import type {CreatePollMutation as TCreatePollMutation} from '../__generated__/CreatePollMutation.graphql'
-import type {ThreadedPollBase_poll$data} from '../__generated__/ThreadedPollBase_poll.graphql'
 import type {LocalHandlers, SharedUpdater, StandardMutation} from '../types/relayMutations'
 import getDiscussionThreadConn from './connections/getDiscussionThreadConn'
 import safePutNodeInConn from './handlers/safePutNodeInConn'
@@ -48,7 +47,7 @@ export const createPollMeetingUpdater: SharedUpdater<CreatePollMutation_meeting$
 }
 
 interface Handlers extends LocalHandlers {
-  localPoll: ThreadedPollBase_poll$data
+  localPoll: {id: string}
 }
 
 const CreatePollMutation: StandardMutation<TCreatePollMutation, Handlers> = (
