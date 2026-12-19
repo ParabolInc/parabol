@@ -6,7 +6,6 @@ import {getUserId} from '../../../utils/authorization'
 import {CipherId} from '../../../utils/CipherId'
 import publish from '../../../utils/publish'
 import type {MutationResolvers} from '../resolverTypes'
-import {loadPollFromClientId} from '../rules/loadPollFromClientId'
 
 const votePoll: MutationResolvers['votePoll'] = async (
   _source,
@@ -16,12 +15,9 @@ const votePoll: MutationResolvers['votePoll'] = async (
   const viewerId = getUserId(authToken)
   const operationId = dataLoader.share()
   const subOptions = {mutatorId, operationId}
-  const poll = await loadPollFromClientId(pollClientId, dataLoader)
-  if (poll instanceof GraphQLError) throw poll
-  const {id: pollId, meetingId, allowMultiple} = poll
-  if (!meetingId) {
-    throw new GraphQLError('Poll is not in a meeting', {extensions: {code: 'NOT_FOUND'}})
-  }
+  const [pollId] = CipherId.fromClient(pollClientId)
+  const poll = await dataLoader.get('polls').loadNonNull(pollId)
+  const meetingId = poll.meetingId!
 
   const decodedOptionIds = [...new Set(optionClientIds)].map((optionClientId) => {
     const [optionId, , entity] = CipherId.fromClient(optionClientId)
@@ -37,7 +33,7 @@ const votePoll: MutationResolvers['votePoll'] = async (
       extensions: {code: 'BAD_USER_INPUT'}
     })
   }
-  if (!allowMultiple && chosenOptionIds.length > 1) {
+  if (!poll.allowMultiple && chosenOptionIds.length > 1) {
     throw new GraphQLError('This poll takes one choice', {extensions: {code: 'BAD_USER_INPUT'}})
   }
 

@@ -2,12 +2,12 @@ import plural from '../plural'
 
 const formatPollResults = (
   title: string,
-  options: readonly {title: string; voteCount: number | null}[]
+  options: readonly {title: string; voteCount: number | null}[],
+  voterCount: number
 ): string => {
-  const totalVotes = options.reduce((sum, {voteCount}) => sum + (voteCount ?? 0), 0)
   const lines = options.map(({title: optionTitle, voteCount}) => {
     if (voteCount === null) return optionTitle
-    const percent = totalVotes === 0 ? 0 : Math.round((voteCount / totalVotes) * 100)
+    const percent = voterCount === 0 ? 0 : Math.round((voteCount / voterCount) * 100)
     return `${optionTitle}: ${voteCount} ${plural(voteCount, 'vote')} (${percent}%)`
   })
   return [title, ...lines].join('\n')

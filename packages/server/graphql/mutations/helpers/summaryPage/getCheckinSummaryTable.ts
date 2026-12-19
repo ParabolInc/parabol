@@ -1,4 +1,5 @@
 import type {DataLoaderInstance} from '../../../../dataloader/RootDataLoader'
+import {CipherId} from '../../../../utils/CipherId'
 import omitPrivateTasks from '../../../../utils/omitPrivateTasks'
 import {getSummaryTable} from './getSummaryTable'
 
@@ -23,9 +24,10 @@ const getCheckinRowData = async (meetingId: string, dataLoader: DataLoaderInstan
       const {id, content} = agendaItem
       const discussion = discussions.find((d) => d.discussionTopicId === id)
       if (!discussion) return []
-      const [tasks, comments] = await Promise.all([
+      const [tasks, comments, polls] = await Promise.all([
         dataLoader.get('tasksByDiscussionId').load(discussion.id),
-        dataLoader.get('commentsByDiscussionId').load(discussion.id)
+        dataLoader.get('commentsByDiscussionId').load(discussion.id),
+        dataLoader.get('pollsByDiscussionId').load(discussion.id)
       ])
 
       const allItems = [
@@ -38,7 +40,9 @@ const getCheckinRowData = async (meetingId: string, dataLoader: DataLoaderInstan
       const findDiscussionThread = (threadParentId: string | null) => {
         if (!threadParentId) return ''
         const foundItem = allItems.find(({id}) => id === threadParentId)
-        return foundItem?.plaintextContent ?? ''
+        if (foundItem) return foundItem.plaintextContent
+        const poll = polls.find(({id}) => CipherId.toClient(id, 'poll') === threadParentId)
+        return (!poll?.deletedAt && poll?.title) || ''
       }
 
       const rows = await Promise.all(

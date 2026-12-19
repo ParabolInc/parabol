@@ -72,6 +72,25 @@ test('two polls produce a heading and bullets in choice order, with the tied top
   ])
 })
 
+test('a pick-any poll shows each choice as a share of the people who voted', async () => {
+  const dataLoader = makeDataLoader(
+    {meeting1: [{id: 1, title: 'Which days?', deletedAt: null}]},
+    {
+      1: [
+        {title: 'Monday', voteUserIds: ['a', 'b', 'c', 'd']},
+        {title: 'Tuesday', voteUserIds: ['a', 'b']},
+        {title: 'Friday', voteUserIds: []}
+      ]
+    }
+  )
+  const blocks = await getPollBlocks('meeting1', dataLoader)
+  expect(choiceLines(blocks[2])).toEqual([
+    {text: 'Monday · 4 votes (100%)', isBold: true},
+    {text: 'Tuesday · 2 votes (50%)', isBold: undefined},
+    {text: 'Friday · 0 votes (0%)', isBold: undefined}
+  ])
+})
+
 test('no polls produce []', async () => {
   const dataLoader = makeDataLoader({}, {})
   expect(await getPollBlocks('meeting1', dataLoader)).toEqual([])
