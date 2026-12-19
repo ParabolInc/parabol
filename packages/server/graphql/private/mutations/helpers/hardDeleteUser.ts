@@ -70,7 +70,14 @@ export const hardDeleteUser = async (
   await pg
     .updateTable('PollOption')
     .set({voteUserIds: sql`array_remove("voteUserIds", ${userIdToDelete})`})
-    .where(sql<boolean>`${userIdToDelete} = ANY("voteUserIds")`)
+    .where(
+      'pollId',
+      'in',
+      pg
+        .selectFrom('PollOption')
+        .select('pollId')
+        .where(sql<boolean>`${userIdToDelete} = ANY("voteUserIds")`)
+    )
     .execute()
 
   // User needs to be deleted after children
