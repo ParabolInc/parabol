@@ -19,7 +19,16 @@ jest.mock('../hocusPocus', () => ({
 
 jest.mock('../utils/embeddingResponder', () => ({embeddingResponder: {}}))
 
-// A retro can request an AI briefing that writes to Postgres after the sweep finishes.
+// Keep summary page creation real. Stub the background AI jobs so they can't
+// query Postgres after Jest closes the pool.
+jest.mock('../graphql/mutations/helpers/generateRetroSummary', () => ({
+  generateRetroSummary: jest.fn().mockResolvedValue(null)
+}))
+
+jest.mock('../graphql/mutations/helpers/updateQualAIMeetingsCount', () =>
+  jest.fn().mockResolvedValue(undefined)
+)
+
 jest.mock('../graphql/mutations/helpers/updateTeamGroupingBriefing', () =>
   jest.fn().mockResolvedValue(undefined)
 )
