@@ -114,7 +114,7 @@ const permissionMap: PermissionMap<Resolvers> = {
     ),
     askReportQuestion: and(
       or(isSuperUser, isViewerOnOrg<'Mutation.askReportQuestion'>('args.orgId')),
-      rateLimit({perMinute: 10, perHour: 100})
+      rateLimit({perMinute: 10, perHour: 100, cache: 'no_cache'})
     ),
     pinReport: and(
       or(isSuperUser, isViewerBillingLeader<'Mutation.pinReport'>('args.orgId')),
@@ -327,11 +327,11 @@ const permissionMap: PermissionMap<Resolvers> = {
     // The rate limit is what guards the LLM cost of regenerating with a custom instruction.
     acceptSuggestedGroups: and(
       isMeetingFacilitator<'Mutation.acceptSuggestedGroups'>('args.meetingId'),
-      rateLimit({perMinute: 10, perHour: 60})
+      rateLimit({perMinute: 10, perHour: 60, cache: 'no_cache'})
     ),
     generateSuggestedGroups: and(
       isTeamMemberOfMeeting<'Mutation.generateSuggestedGroups'>('args.meetingId'),
-      rateLimit({perMinute: 10, perHour: 60})
+      rateLimit({perMinute: 10, perHour: 60, cache: 'no_cache'})
     ),
     invalidateSessions: and(isAuthenticated, hasTokenAudience(['action'])),
     inviteToTeam: and(
@@ -354,7 +354,10 @@ const permissionMap: PermissionMap<Resolvers> = {
       rateLimit({perMinute: 50, perHour: 500})
     ),
     markWhatsNewRead: and(isAuthenticated, hasUnrestrictedGrant),
-    modifyCheckInQuestion: isMeetingFacilitator<'Mutation.modifyCheckInQuestion'>('args.meetingId'),
+    modifyCheckInQuestion: and(
+      isMeetingFacilitator<'Mutation.modifyCheckInQuestion'>('args.meetingId'),
+      rateLimit({perMinute: 30, perHour: 300, cache: 'no_cache'})
+    ),
     movePokerTemplateDimension: isTeamMember<'Mutation.movePokerTemplateDimension'>(
       'args.dimensionId',
       'templateDimensions'
@@ -377,7 +380,7 @@ const permissionMap: PermissionMap<Resolvers> = {
     navigateMeeting: isMeetingFacilitator<'Mutation.navigateMeeting'>('args.meetingId'),
     nextIcebreakerQuestion: and(
       isMeetingFacilitator<'Mutation.nextIcebreakerQuestion'>('args.meetingId'),
-      rateLimit({perMinute: 30, perHour: 300})
+      rateLimit({perMinute: 30, perHour: 300, cache: 'no_cache'})
     ),
     patchPageContent: and(
       isAuthenticated,
@@ -797,7 +800,7 @@ const permissionMap: PermissionMap<Resolvers> = {
   },
   Query: {
     '*': isAuthenticated,
-    getDemoGroupTitle: rateLimit({perMinute: 15, perHour: 150}),
+    getDemoGroupTitle: rateLimit({perMinute: 15, perHour: 150, cache: 'no_cache'}),
     massInvitation: rateLimit({perMinute: 60, perHour: 1800}),
     public: rateLimit({perMinute: 20, perHour: 100}),
     resolveEmbedUrl: and(isAuthenticated, rateLimit({perMinute: 30, perHour: 300})),
