@@ -1,5 +1,4 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
-import {RouterProvider} from '@tanstack/react-router'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import type {TeamArchivedPane_notification$key} from '../../../../__generated__/TeamArchivedPane_notification.graphql'
@@ -7,10 +6,9 @@ import type {TeamArchivedPane_viewer$key} from '../../../../__generated__/TeamAr
 import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
 import {HOUR} from '../../../../utils/date/relativeDate'
-import sleep from '../../../../utils/sleep'
 import type {NotificationContent} from '../../content/NotificationContent'
-import paneObjectCardClassName from '../paneObjectCardClassName'
 import TeamArchivedPane from '../TeamArchivedPane'
+import {renderRouter} from './setUpPaneInRouter'
 
 jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
 jest.mock('react-relay', () => ({
@@ -84,10 +82,7 @@ const renderPane = async (viewer: object = viewerOnAcme, archivedTeam = archived
     },
     initialEntry: '/inbox'
   })
-  await act(async () => {
-    root.render(<RouterProvider router={router} />)
-    await sleep(10)
-  })
+  await renderRouter(root, router)
 }
 
 const teamSection = () => container.querySelector('section')!
@@ -105,27 +100,9 @@ test('shows the team tile, its name, Archived and the organization with its past
   expect(tileWrapper.tagName).toBe('DIV')
   const tile = tileWrapper.firstElementChild!
   expect(tile.textContent).toBe('GR')
-  expect(tile.className.split(' ')).toEqual(
-    expect.arrayContaining(['h-10', 'w-10', 'rounded-md', 'text-base'])
-  )
-  const teamCard = tileWrapper.parentElement!
-  expect(teamCard.className).toContain(paneObjectCardClassName)
   const nameRow = archivedTag().parentElement!
   expect(nameRow.firstChild!.textContent).toBe('Growth')
-  expect(archivedTag().className).toContain('bg-surface-well')
   expect(pastActivitiesLine().textContent).toBe('Acme · 12 past activities')
-})
-
-test('wraps a long one-word team name inside the card', async () => {
-  const longOneWordTeamName = 'Interdepartmentalplatformreliabilityengineering'
-  await renderPane(viewerOnAcme, {...archivedGrowthTeam, name: longOneWordTeamName})
-  const teamName = archivedTag().previousElementSibling!
-  expect(teamName.textContent).toBe(longOneWordTeamName)
-  expect(teamName.className.split(' ')).toContain('min-w-0')
-  const teamText = archivedTag().parentElement!.parentElement!
-  expect(teamText.className.split(' ')).toEqual(
-    expect.arrayContaining(['min-w-0', 'wrap-break-word'])
-  )
 })
 
 test('leaves the organization out when the viewer is no longer on it', async () => {
@@ -136,13 +113,6 @@ test('leaves the organization out when the viewer is no longer on it', async () 
 test('explains that no one can start activities on the team', async () => {
   await renderPane()
   expect(paneNote()!.textContent).toBe('No one can start activities on Growth now.')
-  expect(paneNote()!.className).toContain('mt-6')
   expect(paneNote()!.querySelector("svg[aria-hidden='true']")).not.toBeNull()
   expect(container.querySelector('a, button')).toBeNull()
-})
-
-test('shows the time alone under the sentence', async () => {
-  await renderPane()
-  expect(container.querySelector('h2')!.textContent).toBe('Maya archived the team Growth')
-  expect(container.querySelector('h2 + p')!.textContent).toBe('2 hours ago')
 })

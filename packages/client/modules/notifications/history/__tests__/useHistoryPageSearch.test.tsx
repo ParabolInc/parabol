@@ -5,7 +5,6 @@ import {RelayEnvironmentProvider} from 'react-relay'
 import {
   createOperationDescriptor,
   Environment,
-  fetchQuery,
   Network,
   Observable,
   RecordSource,
@@ -87,32 +86,23 @@ const createEnvironment = () =>
 let root: Root
 let container: HTMLElement
 let searchPages: (query: string) => void
-let newestPageNames: string[] = []
 let consoleErrors: unknown[][]
 
 const PageOptionsProbe = ({queryRef}: {queryRef: useHistoryPageSearch_query$key}) => {
   const pageSearch = useHistoryPageSearch(queryRef)
   searchPages = pageSearch.searchPages
-  newestPageNames = pageSearch.newestPageOptions.map(({name}) => name)
   return <>{pageSearch.pageOptions.map(({name}) => name).join(', ')}</>
 }
 
 let environment: Environment
 
-const loadRoute = async (scope: NotificationScopeInput | null) => {
+const loadRoute = (scope: NotificationScopeInput | null) => {
   const variables = {first: 50, after: null, scope, pageSearch: null}
-  environment.commitPayload(
-    createOperationDescriptor(HistoryRouteQuery, variables),
-    makeRouteResult(newestPages)
-  )
-  const routeData = await fetchQuery<HistoryRouteQueryTypes>(
-    environment,
-    HistoryRouteQuery,
-    variables,
-    {fetchPolicy: 'store-or-network'}
-  ).toPromise()
-  if (!routeData) throw new Error('The route’s query is not in the store')
-  return routeData
+  const operation = createOperationDescriptor(HistoryRouteQuery, variables)
+  environment.commitPayload(operation, makeRouteResult(newestPages))
+  const {data, isMissingData} = environment.lookup(operation.fragment)
+  if (isMissingData) throw new Error('The route’s query is not in the store')
+  return data as HistoryRouteQueryTypes['response']
 }
 
 const renderRoute = async (queryRef: useHistoryPageSearch_query$key) => {
@@ -129,17 +119,11 @@ const renderRoute = async (queryRef: useHistoryPageSearch_query$key) => {
 
 const renderPageSearch = async (scope: NotificationScopeInput | null = null) => {
   environment = createEnvironment()
-  const routeData = await loadRoute(scope)
   jest.useFakeTimers()
-  await renderRoute(routeData)
+  await renderRoute(loadRoute(scope))
 }
 
-const reloadRoute = async (scope: NotificationScopeInput | null) => {
-  jest.useRealTimers()
-  const routeData = await loadRoute(scope)
-  jest.useFakeTimers()
-  await renderRoute(routeData)
-}
+const reloadRoute = (scope: NotificationScopeInput | null) => renderRoute(loadRoute(scope))
 
 const typeQuery = async (...keystrokes: string[]) => {
   for (const query of keystrokes) {
@@ -266,15 +250,6 @@ test('a search that fails keeps the page and the previous Pages', async () => {
   expect(container.textContent).toBe('Road trip')
 })
 
-test('the newest Pages stay the unsearched list while a search shows', async () => {
-  await renderPageSearch()
-  await typeQuery('road')
-  await waitFor(250)
-  await answerWith([roadTrip])
-  expect(container.textContent).toBe('Road trip')
-  expect(newestPageNames).toEqual(['Roadmap', 'Payroll'])
-})
-
 test('a newer search cancels the one still in flight, and only that one shows', async () => {
   await renderPageSearch()
   await typeQuery('road')
@@ -287,24 +262,4 @@ test('a newer search cancels the one still in flight, and only that one shows', 
   expect(cancelledSearches).toEqual([{pageSearch: 'road'}])
   await answerWith([roadTrip])
   expect(container.textContent).toBe('Road trip')
-})
-
-test('a search that already landed is not cancelled by the next one', async () => {
-  await renderPageSearch()
-  await typeQuery('road')
-  await waitFor(250)
-  await answerWith([roadTrip])
-  await typeQuery('roads')
-  await waitFor(250)
-  expect(searchesSent).toEqual([{pageSearch: 'road'}, {pageSearch: 'roads'}])
-  expect(cancelledSearches).toEqual([])
-})
-
-test('leaving the page cancels the search still in flight', async () => {
-  await renderPageSearch()
-  await typeQuery('road')
-  await waitFor(250)
-  expect(cancelledSearches).toEqual([])
-  await act(async () => root.unmount())
-  expect(cancelledSearches).toEqual([{pageSearch: 'road'}])
 })

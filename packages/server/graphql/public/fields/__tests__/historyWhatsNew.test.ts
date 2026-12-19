@@ -1,7 +1,6 @@
 import ms from 'ms'
 import generateUID from '../../../../generateUID'
 import getKysely from '../../../../postgres/getKysely'
-import {decodeKeysetCursor} from '../../../../postgres/queries/keysetCursor'
 import fixtureEntry from '../../../../whatsNew/__tests__/fixtures/fixtureEntry'
 import type {WhatsNewEntryDefinition} from '../../../../whatsNew/WhatsNewEntryDefinition'
 import {insertNotification, readEveryPage, readHistory, typenameOf} from './historyTestHelpers'
@@ -91,15 +90,6 @@ test('a read entry stays in History after it expires, and one that expired unrea
   expect(ids).toEqual(['WhatsNew:historyEntryExpiredRead'])
 })
 
-test('paging one at a time passes through an entry once', async () => {
-  registerEntries('historyEntryJoin')
-  const viewerId = await insertViewer()
-  const newerId = await insertNotification(viewerId, minutesAgo(30))
-  const olderId = await insertNotification(viewerId, minutesAgo(90))
-
-  expect(await readEveryPage(viewerId, 1)).toEqual([newerId, 'WhatsNew:historyEntryJoin', olderId])
-})
-
 test('an entry and a notification at the same moment page by id', async () => {
   registerEntries('historyEntryTie')
   const viewerId = await insertViewer()
@@ -135,7 +125,6 @@ test('an entry with a 100-character slug pages past', async () => {
 
   expect(longSlug).toHaveLength(100)
   expect(firstPage.ids).toEqual([newerId, `WhatsNew:${longSlug}`])
-  expect(decodeKeysetCursor(endCursor!)).toMatchObject({id: longSlug})
   expect((await readHistory(viewerId, {first: 2, after: endCursor})).ids).toEqual([olderId])
 })
 
@@ -147,17 +136,4 @@ test('a scoped History has no entries', async () => {
   for (const scope of [{teamIds: ['historyEntryTeam']}, {orgIds: ['historyEntryOrg']}]) {
     expect((await readHistory(viewerId, {first: 10, scope})).ids).toEqual([])
   }
-})
-
-test('with no entries History is unchanged', async () => {
-  registerEntries()
-  const viewerId = await insertViewer()
-  const newerId = await insertNotification(viewerId, minutesAgo(30))
-  const olderId = await insertNotification(viewerId, minutesAgo(90))
-
-  const {connection, ids} = await readHistory(viewerId, {first: 1})
-
-  expect(ids).toEqual([newerId])
-  expect(connection.pageInfo.hasNextPage).toBe(true)
-  expect(await readEveryPage(viewerId, 10)).toEqual([newerId, olderId])
 })

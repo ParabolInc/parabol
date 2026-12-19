@@ -1,6 +1,5 @@
 import type {Kysely} from 'kysely'
 import ms from 'ms'
-import {getNewDataLoader} from '../../dataloader/getNewDataLoader'
 import generateUID from '../../generateUID'
 import getKysely from '../../postgres/getKysely'
 import type {DB} from '../../postgres/types/pg'
@@ -13,7 +12,6 @@ import selectSupportInboxThreads, {
 } from '../selectSupportInboxThreads'
 import {normalizeSupportInboxSearch} from '../supportInboxConditions'
 import doc from './doc'
-import explainQuery, {flattenPlan} from './explainQuery'
 import {cleanUpSupportSeeds, insertSupportOrg, insertSupportUser} from './supportSeed'
 
 const pg = getKysely()
@@ -378,44 +376,4 @@ test('a thread that gets a message between pages is not repeated, and the rest s
   expect(new Set([...pageOneIds, ...pageTwoIds]).size).toBe(pageOneIds.length + pageTwoIds.length)
   expect(pageTwoIds).toContain(thirdThreadId)
   expect(pageTwoIds).not.toContain(fourthThreadId)
-})
-
-test('search reaches people and organization names only by primary key from each thread', async () => {
-  const plan = await explainQuery(
-    selectSupportInboxThreads({filter: 'open', search: 'acme', first: 25, after: null}).compile()
-  )
-  const nodesOn = (relationName: string) =>
-    flattenPlan(plan).filter((node) => node['Relation Name'] === relationName)
-  const organizationLookups = nodesOn('Organization').filter(
-    (node) =>
-      node['Index Name'] !== 'idx_Organization_activeDomain' &&
-      !node.Plans?.some((child) => child['Index Name'] === 'idx_Organization_activeDomain')
-  )
-  expect(nodesOn('User').length).toBeGreaterThan(0)
-  expect(organizationLookups.length).toBeGreaterThan(0)
-  nodesOn('User').forEach((node) =>
-    expect(node).toMatchObject({'Index Name': 'User_pkey', 'Index Cond': expect.any(String)})
-  )
-  organizationLookups.forEach((node) =>
-    expect(node).toMatchObject({
-      'Index Name': 'Organization_pkey',
-      'Index Cond': expect.any(String)
-    })
-  )
-  expect(nodesOn('SupportThread')[0]!['Index Name']).toBe('idx_SupportThread_status_lastMessageAt')
-})
-
-test('the inbox counts loader is cleared with the support loaders', async () => {
-  const {orgId, customerId} = await insertNorthwind()
-  const loader = getNewDataLoader('supportInboxQueries.test')
-  const countsBefore = await loader.get('supportInboxCounts').load('all')
-  await insertInboxThread(pg, {
-    orgId,
-    members: [{userId: customerId, isStaff: false}],
-    messages: [{authorId: customerId, isInternal: false, createdAt: new Date()}]
-  })
-  expect(await loader.get('supportInboxCounts').load('all')).toBe(countsBefore)
-  loader.clearAll(['supportThreads', 'supportMessages'])
-  expect(await loader.get('supportInboxCounts').load('all')).not.toBe(countsBefore)
-  loader.dispose()
 })

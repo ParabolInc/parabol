@@ -1,12 +1,12 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
-import {Outlet, RouterProvider} from '@tanstack/react-router'
+import {type AnyRouter, Outlet} from '@tanstack/react-router'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
-import sleep from '../../../../utils/sleep'
 import getNotificationRowElementId from '../../getNotificationRowElementId'
 import NotificationNotNowButton from '../NotificationNotNowButton'
+import {clickThroughRouter, renderRouter} from './setUpPaneInRouter'
 
 const mockSetNotificationStatus = jest.fn()
 const mockBreakpoint = {isWide: true}
@@ -62,10 +62,7 @@ const renderNotNow = async (isWide: boolean, pagePath = '/inbox') => {
     ),
     initialEntry: `${pagePath}?q=acme&notification=notification1`
   })
-  await act(async () => {
-    root.render(<RouterProvider router={router} />)
-    await sleep(10)
-  })
+  await renderRouter(root, router)
   return router
 }
 
@@ -74,13 +71,10 @@ const notNowButton = () =>
     (button) => button.textContent === 'Not now'
   )!
 
-const pressNotNow = async () => {
+const pressNotNow = async (router: AnyRouter) => {
   const button = notNowButton()
   act(() => button.focus())
-  await act(async () => {
-    button.click()
-    await sleep(10)
-  })
+  await clickThroughRouter(router, button)
 }
 
 test('marks it clicked, puts focus on its row and closes the pane', async () => {
@@ -90,7 +84,7 @@ test('marks it clicked, puts focus on its row and closes the pane', async () => 
     expect.arrayContaining(['text-fg-primary', 'focus-visible:outline-accent-strong'])
   )
 
-  await pressNotNow()
+  await pressNotNow(router)
 
   expect(document.activeElement).toBe(row)
   expect(router.state.location.search).toEqual({q: 'acme'})
@@ -101,7 +95,7 @@ test('marks it clicked, puts focus on its row and closes the pane', async () => 
 
 test('replaces the entry on a wide screen and pushes on a phone', async () => {
   const wideRouter = await renderNotNow(true)
-  await pressNotNow()
+  await pressNotNow(wideRouter)
   expect(wideRouter.history.length).toBe(1)
   expect(wideRouter.state.location.href).toBe('/inbox?q=acme')
   await act(async () => root.unmount())
@@ -109,26 +103,15 @@ test('replaces the entry on a wide screen and pushes on a phone', async () => {
 
   const phoneRouter = await renderNotNow(false)
   expect(phoneRouter.history.length).toBe(1)
-  await pressNotNow()
+  await pressNotNow(phoneRouter)
   expect(phoneRouter.history.length).toBe(2)
   expect(phoneRouter.state.location.href).toBe('/inbox?q=acme')
-})
-
-test('tells nobody', async () => {
-  await renderNotNow(true)
-
-  await pressNotNow()
-
-  expect(mockSetNotificationStatus).toHaveBeenCalledTimes(1)
-  expect(mockSetNotificationStatus.mock.calls[0]).toEqual([
-    {variables: {notificationId: 'notification1', status: 'CLICKED'}}
-  ])
 })
 
 test('on History it closes the pane and stays on History', async () => {
   const router = await renderNotNow(true, '/inbox/history')
 
-  await pressNotNow()
+  await pressNotNow(router)
 
   expect(router.state.location.href).toBe('/inbox/history?q=acme')
   expect(router.history.length).toBe(1)

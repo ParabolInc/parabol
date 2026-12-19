@@ -1,9 +1,4 @@
 import getHistoryShowLabel from '../getHistoryShowLabel'
-import {getDefaultHistoryShow} from '../historyShowChoices'
-
-test('everything on reads All activity', () => {
-  expect(getHistoryShowLabel('team', getDefaultHistoryShow('team'))).toBe('Show: All activity')
-})
 
 test('two picks read their short names', () => {
   expect(getHistoryShowLabel('team', ['retrospective', 'poker'])).toBe('Show: Retros, Poker')

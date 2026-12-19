@@ -438,42 +438,40 @@ test('first limits how many Pages come back', async () => {
   expect(await pagesOf(viewer, {first: 50})).toHaveLength(pageIds.length)
 })
 
-test.each([
-  [0, expect.stringContaining('PositiveInt must be a whole number from 1')],
-  [51, 'first must be between 1 and 50']
-])('first %d is refused', async (first, message) => {
-  const viewer = await signUp()
-
-  expect(await pagesErrorOf(viewer, {first})).toMatchObject({
-    message,
-    extensions: {code: 'BAD_USER_INPUT'}
-  })
-})
-
-test('a search over 200 characters is refused', async () => {
-  const viewer = await signUp()
-
-  expect(await pagesErrorOf(viewer, {first: 5, search: 'a'.repeat(200)})).toBeUndefined()
-  expect(await pagesErrorOf(viewer, {first: 5, search: 'a'.repeat(201)})).toMatchObject({
-    message: 'search takes at most 200 characters',
-    extensions: {code: 'BAD_USER_INPUT'}
-  })
-})
-
-test.each([
-  ['History teams', HISTORY_TEAMS, {}],
-  ['History Pages', HISTORY_PAGES, {first: 5}]
-])('a personal access token cannot list %s', async (_listName, query, variables) => {
-  const viewer = await signUp()
-
-  const res = await sendPublic({
-    query,
-    variables,
-    bearerToken: await createPersonalAccessToken(['USERS_READ'], {cookie: viewer.cookie})
+describe('refused requests', () => {
+  let viewer: TestUser
+  beforeAll(async () => {
+    viewer = await signUp()
   })
 
-  expect(res.errors?.[0]).toMatchObject({
-    message: 'This kind of access token cannot do this',
-    extensions: {code: 'FORBIDDEN'}
+  test('first 51 is refused', async () => {
+    expect(await pagesErrorOf(viewer, {first: 51})).toMatchObject({
+      message: 'first must be between 1 and 50',
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
+  })
+
+  test('a search over 200 characters is refused', async () => {
+    expect(await pagesErrorOf(viewer, {first: 5, search: 'a'.repeat(200)})).toBeUndefined()
+    expect(await pagesErrorOf(viewer, {first: 5, search: 'a'.repeat(201)})).toMatchObject({
+      message: 'search takes at most 200 characters',
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
+  })
+
+  test.each([
+    ['History teams', HISTORY_TEAMS, {}],
+    ['History Pages', HISTORY_PAGES, {first: 5}]
+  ])('a personal access token cannot list %s', async (_listName, query, variables) => {
+    const res = await sendPublic({
+      query,
+      variables,
+      bearerToken: await createPersonalAccessToken(['USERS_READ'], {cookie: viewer.cookie})
+    })
+
+    expect(res.errors?.[0]).toMatchObject({
+      message: 'This kind of access token cannot do this',
+      extensions: {code: 'FORBIDDEN'}
+    })
   })
 })

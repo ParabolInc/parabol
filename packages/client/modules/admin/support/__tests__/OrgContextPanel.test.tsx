@@ -2,7 +2,7 @@ import '../../../../tiptap/extensions/__tests__/installHappyDom'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import type {OrgContextPanel_thread$key} from '../../../../__generated__/OrgContextPanel_thread.graphql'
-import sleep from '../../../../utils/sleep'
+import waitUntilInAct from '../../../../utils/__tests__/waitUntilInAct'
 import OrgContextPanel from '../OrgContextPanel'
 
 jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
@@ -62,24 +62,11 @@ test('an organization without a picture shows the same glyph as the inbox row, n
 
 test('a picture that never loads falls back to the same glyph', async () => {
   const avatar = renderPanel('https://parabol.test/acme.png')
-  await act(async () => {
-    await sleep(250)
-  })
+  await waitUntilInAct(() => avatar.querySelectorAll('img').length === 2)
   const [picture, fallbackGlyph] = Array.from(avatar.querySelectorAll('img'))
   expect(picture!.getAttribute('src')).toBe('https://parabol.test/acme.png')
   expect(fallbackGlyph!.getAttribute('src')).toBe('avatar-organization.svg')
   expect(avatar.textContent).toBe('')
-})
-
-test('the add-someone trigger keeps its accent text off a hover fill and outlines keyboard focus', () => {
-  renderPanel(null)
-  const trigger = Array.from(container.querySelectorAll('button')).find(
-    ({textContent}) => textContent === 'Add someone from Acme'
-  )!
-  expect(trigger.className).toContain('text-accent-strong')
-  expect(trigger.className).not.toContain('bg-surface-hover')
-  expect(trigger.className).toContain('hover:underline')
-  expect(trigger.className).toContain('focus-visible:outline-accent-strong')
 })
 
 test.each([

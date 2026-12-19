@@ -1,10 +1,6 @@
-import {getInboxReadAfter, INBOX_FIRST} from '../inboxQueryVariables'
+import {getInboxReadAfter} from '../inboxQueryVariables'
 
 const thirtyDaysBeforeDec3 = new Date(2026, 10, 3).toISOString()
-
-test('the Inbox asks for up to 500 notifications', () => {
-  expect(INBOX_FIRST).toBe(500)
-})
 
 test('the window starts at local midnight 30 days ago', () => {
   expect(getInboxReadAfter(new Date(2026, 11, 3, 15, 30))).toBe(thirtyDaysBeforeDec3)

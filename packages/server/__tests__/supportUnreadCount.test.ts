@@ -60,7 +60,7 @@ test("addSupportMessage from staff publishes the customer's new count", async ()
     user: {id: customer.userId, unreadNotificationCount: 3}
   })
   expect(await readCount({cookie: customer.cookie})).toBe(3)
-}, 30_000)
+})
 
 test('setSupportThreadSeen returns the lower count', async () => {
   const {customer, threadId, staffReplyId} = await seedCustomerWithOneNotification()

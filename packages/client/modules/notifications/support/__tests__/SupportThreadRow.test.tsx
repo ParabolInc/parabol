@@ -60,6 +60,7 @@ beforeEach(() => {
 afterEach(async () => {
   try {
     await act(async () => root.unmount())
+    await act(() => sleep(0))
     destroyTestRouters()
     container.remove()
     expect(consoleError.mock.calls).toEqual([])
@@ -105,12 +106,8 @@ test('reads Maya · Parabol Support, Open, the last message, the time and 2 with
   expect(title!.textContent).toBe('Maya · Parabol Support')
   expect(statusWord!.textContent).toBe('Open')
   expect(snippet!.textContent).toBe('Done. Your trial is extended to Dec 14.')
-  expect(snippet!.className).toContain('truncate')
   expect(side.textContent).toBe('2 minutes ago22 unread messages')
-  const badge = side.querySelector('[aria-hidden]')!
-  expect(badge.textContent).toBe('2')
-  expect(badge.className).toContain('bg-surface-selected')
-  expect(badge.className).toContain('text-fg-selected')
+  expect(side.querySelector('[aria-hidden]')!.textContent).toBe('2')
   expect(side.querySelector('.sr-only')!.textContent).toBe('2 unread messages')
   expect(row.textContent).toBe(
     'Maya · Parabol SupportOpenDone. Your trial is extended to Dec 14.2 minutes ago22 unread messages'
@@ -169,8 +166,6 @@ test('Resolved as plain text', async () => {
   const {topLine} = await renderRow({...openThread, status: 'resolved', unreadCount: 1})
   const statusWord = topLine.lastElementChild!
   expect(statusWord.textContent).toBe('Resolved')
-  expect(statusWord.className).toContain('text-fg-secondary')
-  expect(statusWord.className).not.toMatch(/bg-|accent|font-semibold/)
   expect(statusWord.querySelector('svg')).toBeNull()
 })
 
@@ -183,7 +178,6 @@ test('the online dot only while online, labelled Maya is online', async () => {
   const onlineDot = onlineAvatarFrame.querySelector('[role=img]')!
   expect(onlineDot.getAttribute('aria-label')).toBe('Maya is online')
   expect(onlineDot.getAttribute('aria-hidden')).toBeNull()
-  expect(onlineDot.className).toContain('bg-grass-700')
   await act(async () => root.unmount())
   root = createRoot(container)
   const {avatarFrame: typingAvatarFrame} = await renderRow({

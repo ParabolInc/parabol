@@ -1,13 +1,12 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
-import {RouterProvider} from '@tanstack/react-router'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import type {TeamHealthResponseDuePane_notification$key} from '../../../../__generated__/TeamHealthResponseDuePane_notification.graphql'
 import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
-import sleep from '../../../../utils/sleep'
 import type {NotificationContent} from '../../content/NotificationContent'
 import TeamHealthResponseDuePane from '../TeamHealthResponseDuePane'
+import {renderRouter} from './setUpPaneInRouter'
 
 let mockContent: NotificationContent
 
@@ -111,10 +110,7 @@ const renderPane = async (content: NotificationContent, meeting: object) => {
     },
     initialEntry: '/inbox'
   })
-  await act(async () => {
-    root.render(<RouterProvider router={router} />)
-    await sleep(10)
-  })
+  await renderRouter(root, router)
 }
 
 const activitySection = () => container.querySelector('section')!
@@ -184,9 +180,6 @@ test('after answering, offers See Team Health beside the responded line', async 
   )
   const [seeTeamHealthLink] = seeTeamHealthLinks()
   expect(seeTeamHealthLink!.getAttribute('href')).toBe('/meet/m1/result/1')
-  expect(seeTeamHealthLink!.className).toContain('border-hairline-strong')
-  expect(seeTeamHealthLink!.className).toContain('focus-visible:outline-accent-strong')
-  expect(seeTeamHealthLink!.parentElement!.className).toContain('sidebar-left:pl-14')
   expect(container.textContent).not.toContain('Share your responses')
   expect(container.querySelector('.bg-surface-cta')).toBeNull()
 })

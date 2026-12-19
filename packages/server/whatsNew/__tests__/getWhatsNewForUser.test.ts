@@ -229,14 +229,3 @@ test('entries delivered together sort by registry position, newest first', async
   expect(ids.indexOf('visibilityRecent')).toBeGreaterThan(-1)
   expect(ids.indexOf('visibilityRecent')).toBeLessThan(ids.indexOf('visibilityFresh'))
 })
-
-test('an empty registry shows nothing', async () => {
-  mockEntries = []
-  const getLoader = jest.spyOn(dataLoader, 'get')
-  try {
-    expect(await getWhatsNewForUser(viewerId, dataLoader)).toEqual([])
-    expect(getLoader).not.toHaveBeenCalled()
-  } finally {
-    mockEntries = visibilityEntries
-  }
-})

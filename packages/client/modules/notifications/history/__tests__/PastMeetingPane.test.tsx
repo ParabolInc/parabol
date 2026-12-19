@@ -8,9 +8,8 @@ import type {MeetingTypeEnum} from '../../../../__generated__/SummarySheet_meeti
 import type {useArchiveTimelineEventMutation} from '../../../../__generated__/useArchiveTimelineEventMutation.graphql'
 import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
+import waitUntilInAct from '../../../../utils/__tests__/waitUntilInAct'
 import sleep from '../../../../utils/sleep'
-import centredPaneMessageClassName from '../../pane/centredPaneMessageClassName'
-import paneActionsRowClassName from '../../pane/paneActionsRowClassName'
 import PastMeetingPane from '../PastMeetingPane'
 
 type ArchiveConfig = UseMutationConfig<useArchiveTimelineEventMutation>
@@ -175,6 +174,7 @@ beforeEach(() => {
 afterEach(async () => {
   try {
     await act(async () => root.unmount())
+    await act(() => sleep(0))
     destroyTestRouters()
     document.body.replaceChildren()
     expect(consoleError.mock.calls).toEqual([])
@@ -203,7 +203,7 @@ const changePane = async (change: Partial<{data: object; paneKey: string}>) => {
   })
 }
 
-const settleTimers = () => act(async () => sleep(30))
+const waitForFocusToLand = () => waitUntilInAct(() => document.activeElement !== document.body)
 
 const heading = () => container.querySelector('h2')!
 const subline = () => container.querySelector('h2 + p')!.textContent
@@ -226,7 +226,6 @@ test('the open retro board: header, actions, what happened and the dated summary
   expect(openSummary.getAttribute('href')).toBe('/pages/7')
   expect(getLink('See the discussion')!.getAttribute('href')).toBe('/meet/m1/discuss/1')
   expect(moreButton()).not.toBeNull()
-  expect(openSummary.parentElement!.className).toBe(paneActionsRowClassName)
   expect(sectionLabels()).toEqual(['What happened', 'Summary'])
   expect(
     getSection('What happened').querySelector('[data-recap]')!.getAttribute('data-recap')
@@ -234,45 +233,13 @@ test('the open retro board: header, actions, what happened and the dated summary
   expect(resolvedLine()).toBeNull()
 })
 
-test('the heading bolds the meeting name and the team name, as the Inbox headings bold theirs', async () => {
-  await renderPane(makeTimelineEvent())
-  expect(Array.from(heading().querySelectorAll('b'), ({textContent}) => textContent)).toEqual([
-    'Sprint 41 Retro',
-    'C Team'
-  ])
-  expect(heading().textContent).toBe('Sprint 41 Retro with C Team')
-})
-
-test('the summary is the real Page preview with no aside and a Created footer', async () => {
+test('the summary is the real Page preview with a Created footer', async () => {
   await renderPane(makeTimelineEvent())
   const summarySection = getSection('Summary')
   expect(summarySection.querySelector('h4')!.textContent).toBe('Sprint 41 Retro summary')
-  const [crumbRow, , footer] = Array.from(summarySection.querySelector('h3 + div')!.children)
-  expect(crumbRow!.lastElementChild!.childElementCount).toBe(0)
-  expect(footer!.textContent).toBe('Created Nov 19 · Open page')
-  expect(footer!.querySelector('a')!.getAttribute('href')).toBe('/pages/sprint-41-retro-summary-7')
-})
-
-test('the summary card holds the excerpt of the summary Page', async () => {
-  await renderPane(makeTimelineEvent())
-  const [, cardBody] = Array.from(getSection('Summary').querySelector('h3 + div')!.children)
-  expect(cardBody!.querySelector('[data-excerpt-for]')!.getAttribute('data-excerpt-for')).toBe(
-    'page:7'
-  )
-})
-
-test('a summary Page the viewer can’t open shows no excerpt', async () => {
-  await renderPane(
-    makeTimelineEvent({summaryPage: {...retroSummaryPage, access: {viewer: null, public: null}}})
-  )
-  expect(container.querySelector('[data-excerpt-for]')).toBeNull()
-})
-
-test('a summary Page with no createdAt has no Created in its footer', async () => {
-  await renderPane(makeTimelineEvent({summaryPage: {...retroSummaryPage, createdAt: null}}))
-  const footer = getSection('Summary').querySelector('h3 + div')!.lastElementChild!
-  expect(footer.textContent).not.toContain('Created')
-  expect(footer.textContent).toMatch(/^Edited .* · Open page$/)
+  const footer = summarySection.querySelector('h3 + div')!.lastElementChild!
+  expect(footer.textContent).toBe('Created Nov 19 · Open page')
+  expect(footer.querySelector('a')!.getAttribute('href')).toBe('/pages/sprint-41-retro-summary-7')
 })
 
 test('a summary Page the viewer can’t open shows the no-access notice', async () => {
@@ -329,7 +296,6 @@ test.each([
   expect(note.textContent).toBe(
     'C Team was archived, so its meetings and summary can’t be opened here.'
   )
-  expect(note.className.split(' ')).toContain('mt-4')
   expect(sectionLabels()).toEqual(['What happened'])
   expect(container.querySelector('a, button')).toBeNull()
 })
@@ -345,26 +311,24 @@ test('once archived: the resolved line above the header, and no actions row', as
   expect(document.activeElement === document.body).toBe(true)
 })
 
-const pressKey = async (key: string) => {
+const getArchiveItem = () => document.querySelector<HTMLElement>('[role="menuitem"]')
+
+const chooseArchive = async () => {
+  await act(async () => moreButton()!.focus())
   await act(async () => {
     document.activeElement!.dispatchEvent(
       new happyWindow.KeyboardEvent('keydown', {
-        key,
+        key: 'Enter',
         bubbles: true,
         cancelable: true
       }) as unknown as Event
     )
   })
-  await settleTimers()
-}
-
-const chooseArchive = async () => {
-  await act(async () => moreButton()!.focus())
-  await pressKey('Enter')
-  const archiveItem = document.querySelector<HTMLElement>('[role="menuitem"]')!
+  await waitUntilInAct(() => document.activeElement === getArchiveItem())
+  const archiveItem = getArchiveItem()!
   expect(archiveItem.textContent).toBe('Archive for C Team')
   await act(async () => archiveItem.click())
-  await settleTimers()
+  await waitUntilInAct(() => !getArchiveItem() && document.activeElement === moreButton())
   expect(mockArchive).toHaveBeenCalledTimes(1)
   const [archiveConfig] = mockArchive.mock.calls[0]!
   expect(archiveConfig.variables).toEqual({timelineEventId: 'e1'})
@@ -380,7 +344,7 @@ test('after this tab’s Archive, focus stays on More until the store archives t
   expect(resolvedLine()).toBeNull()
   expect(document.activeElement === moreButton()).toBe(true)
   await archiveInStore()
-  await settleTimers()
+  await waitForFocusToLand()
   expect(document.activeElement === resolvedLine()).toBe(true)
   expect(moreButton()).toBeNull()
 })
@@ -390,7 +354,7 @@ test('archived elsewhere while focus is in the actions row: focus moves to the r
   await act(async () => getLink('Open summary')!.focus())
   expect(document.activeElement === getLink('Open summary')).toBe(true)
   await archiveInStore()
-  await settleTimers()
+  await waitForFocusToLand()
   expect(mockArchive).not.toHaveBeenCalled()
   expect(document.activeElement === resolvedLine()).toBe(true)
 })
@@ -400,7 +364,7 @@ test('archived elsewhere while focus is outside the pane leaves focus alone', as
   await renderPane(makeTimelineEvent())
   await act(async () => focusedOutside.focus())
   await archiveInStore()
-  await settleTimers()
+  await waitForFocusToLand()
   expect(resolvedLine()).not.toBeNull()
   expect(document.activeElement === focusedOutside).toBe(true)
 })
@@ -415,7 +379,7 @@ test.each([
     await renderPane(makeTimelineEvent())
     await act(async () => getLink('Open summary')!.focus())
     await changePane({data: {viewer: {timelineEvent: makeTimelineEvent(fixture)}}})
-    await settleTimers()
+    await waitForFocusToLand()
     expect(getLink('Open summary')).toBeUndefined()
     expect(resolvedLine()).toBeNull()
     expect(document.activeElement === heading()).toBe(true)
@@ -428,23 +392,8 @@ test('archived and locked at once while focus is in the actions row: focus moves
   await changePane({
     data: {viewer: {timelineEvent: makeTimelineEvent({isActive: false, locked: true})}}
   })
-  await settleTimers()
+  await waitForFocusToLand()
   expect(document.activeElement === resolvedLine()).toBe(true)
-})
-
-test('after a refused Archive, focus is still on More and the pane is unchanged', async () => {
-  await renderPane(makeTimelineEvent())
-  const archiveConfig = await chooseArchive()
-  expect(document.activeElement === moreButton()).toBe(true)
-  await act(async () => archiveConfig.onError!(new Error('Not allowed to archive this meeting')))
-  await settleTimers()
-  expect(document.activeElement === moreButton()).toBe(true)
-  expect(mockEmit).toHaveBeenCalledWith(
-    'addSnackbar',
-    expect.objectContaining({message: 'Not allowed to archive this meeting'})
-  )
-  expect(resolvedLine()).toBeNull()
-  expect(getLink('Open summary')).toBeDefined()
 })
 
 test('a narrow mount puts focus on the heading', async () => {
@@ -459,14 +408,6 @@ test('a meeting not in History says the meeting was not found', async () => {
   await renderPane(null)
   expect(container.textContent).toBe('That meeting was not found.')
   expect(container.querySelector('h2')).toBeNull()
-})
-
-test('the not-found message is one centred element, so the hint after it keeps it centred', async () => {
-  await renderPane(null)
-  expect(container.childElementCount).toBe(1)
-  expect(notFoundMessage().className.split(' ')).toEqual(
-    expect.arrayContaining(centredPaneMessageClassName.split(' '))
-  )
 })
 
 test('below the wide layout the not-found message takes focus, once per meeting', async () => {

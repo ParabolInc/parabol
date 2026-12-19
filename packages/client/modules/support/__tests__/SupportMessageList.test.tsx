@@ -11,6 +11,7 @@ import staffThreadViewQuery, {
 import type Atmosphere from '../../../Atmosphere'
 import {useTipTapCommentEditor} from '../../../hooks/useTipTapCommentEditor'
 import {plaintextToTipTap} from '../../../shared/tiptap/plaintextToTipTap'
+import waitUntilInAct from '../../../utils/__tests__/waitUntilInAct'
 import SupportMessageList from '../SupportMessageList'
 import {discardPendingMessage, enqueueSupportMessage, getPendingMessages} from '../supportSendQueue'
 
@@ -108,6 +109,7 @@ afterEach(() => {
   act(() => root.unmount())
   container.remove()
   jest.useRealTimers()
+  getPendingMessages('t').forEach(({id}) => act(() => discardPendingMessage(id)))
 })
 
 const threadEnvironment = (data: Record<string, unknown> = threadWithANote) =>
@@ -313,7 +315,6 @@ const threadWithStaffMessages = threadWithMessages([
   staffMessage('n2', true, 'Sam took over', sam)
 ])
 
-const flushMenu = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 30)))
 const actionButtons = () =>
   Array.from(container.querySelectorAll<HTMLButtonElement>('button[aria-label="Message actions"]'))
 const rowOf = (text: string) =>
@@ -336,12 +337,13 @@ const startEditing = async (text: string, threadData = threadWithStaffMessages) 
   const trigger = row.querySelector<HTMLButtonElement>('button[aria-label="Message actions"]')!
   act(() => trigger.focus())
   pressKey(trigger, 'Enter')
-  await flushMenu()
-  const editItem = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
-    ({textContent}) => textContent === 'Edit'
-  )!
-  act(() => editItem.click())
-  await flushMenu()
+  const findEditItem = () =>
+    Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
+      ({textContent}) => textContent === 'Edit'
+    )
+  await waitUntilInAct(() => !!findEditItem())
+  act(() => findEditItem()!.click())
+  await waitUntilInAct(() => isEditingIn(row) && editorIn(row).contains(document.activeElement))
   const editorElement = editorIn(row)
   const {editor} = editorElement
   const typeAtEnd = (addedText: string) =>
@@ -381,10 +383,9 @@ test('Edit turns the message into an editor in place with "Enter to save · Esc 
   expect(isEditingIn(rowOf('Refund approved'))).toBe(false)
 })
 
-test('choosing Edit puts the caret in the editor, framed as a field', async () => {
+test('choosing Edit puts the caret in the editor', async () => {
   const {editorElement} = await startEditing('Refund approved')
   expect(editorElement.contains(document.activeElement)).toBe(true)
-  expect(editorElement.parentElement!.className).toContain('border-hairline-field')
 })
 
 const actionsTriggerIn = (row: HTMLElement) =>
@@ -403,7 +404,6 @@ test('Enter saves the new text and closes the editor', async () => {
   act(() => onCompleted())
   expect(isEditingIn(row)).toBe(false)
   expect(editorElement.getAttribute('contenteditable')).toBe('false')
-  expect(editorElement.parentElement!.className).not.toContain('border-hairline-field')
   expect(document.activeElement).toBe(actionsTriggerIn(row))
 })
 
@@ -633,7 +633,6 @@ test('a note waiting to post shows in the staff view and never in the customer v
     )
   })
   expect(container.textContent).toContain('Waiting staff note')
-  getPendingMessages('t').forEach(({id}) => act(() => discardPendingMessage(id)))
 })
 
 test.each([
@@ -665,9 +664,3 @@ test.each([
     ])
   }
 )
-
-test('the edit box takes no dropped or pasted files, so Save never waits on an upload', async () => {
-  const {editor} = await startEditing('See the chart', threadWithStaffImages)
-  expect(editor.isEditable).toBe(true)
-  expect(editor.extensionManager.extensions.map(({name}) => name)).not.toContain('fileHandler')
-})

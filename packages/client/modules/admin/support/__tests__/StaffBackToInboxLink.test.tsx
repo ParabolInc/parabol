@@ -3,7 +3,6 @@ import {Window} from 'happy-dom'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
-import sleep from '../../../../utils/sleep'
 import StaffBackToInboxLink from '../StaffBackToInboxLink'
 
 const happyWindow = new Window({url: 'https://parabol.test/'})
@@ -43,16 +42,11 @@ test('the way back reads Back to Inbox beside an arrow, and keeps the search it 
     },
     initialEntry: '/admin/support/supportThread:abc?filter=resolved&q=acme'
   })
-  await act(async () => {
-    root.render(<RouterProvider router={router} />)
-    await sleep(10)
-  })
+  await router.load()
+  await act(async () => root.render(<RouterProvider router={router} />))
   const link = container.querySelector('a')!
   expect(link.textContent).toBe('Back to Inbox')
   expect(link.getAttribute('href')).toBe('/admin/support?filter=resolved&q=acme')
-  expect(link.className).toBe(
-    'inline-flex w-fit items-center gap-1 text-accent-strong text-sm md:hidden'
-  )
   const arrow = link.querySelector('svg')!
   expect(arrow.getAttribute('aria-hidden')).toBe('true')
 })

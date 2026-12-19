@@ -3,9 +3,9 @@ import * as RadixTooltip from '@radix-ui/react-tooltip'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
+import waitUntilInAct from '../../../../utils/__tests__/waitUntilInAct'
+import sleep from '../../../../utils/sleep'
 import ScopePicker from '../ScopePicker'
-
-const tick = (ms = 30) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const TEAMS = [
   {id: 't1', name: 'A Team'},
@@ -38,10 +38,8 @@ beforeEach(() => {
 })
 
 afterEach(async () => {
-  await act(async () => {
-    root.unmount()
-    await tick()
-  })
+  await act(async () => root.unmount())
+  await act(() => sleep(0))
   container.remove()
   document.body.replaceChildren()
 })
@@ -83,11 +81,8 @@ test('the trigger reads the pick, or All teams', async () => {
 
 test('the trigger’s name starts with its kind', async () => {
   await renderPicker({pickedId: 't3'})
-  const kindPrefix = trigger().querySelector('.sr-only')!
-  expect(kindPrefix.textContent).toBe('Team: ')
   expect(trigger().hasAttribute('aria-label')).toBe(false)
   expect(trigger().textContent).toBe('Team: C Team')
-  expect(trigger().type).toBe('button')
 })
 
 test('an X named Show all teams clears the pick, only once something is picked', async () => {
@@ -98,13 +93,6 @@ test('an X named Show all teams clears the pick, only once something is picked',
   await act(async () => clearButton()!.click())
   expect(onPick).toHaveBeenCalledTimes(1)
   expect(onPick).toHaveBeenCalledWith(null)
-})
-
-test('the X is a square outline icon button with no padding, as ReportRating’s is', async () => {
-  await renderPicker({pickedId: 't3'})
-  const clearButtonClassNames = clearButton()!.className.split(' ')
-  expect(clearButtonClassNames).toEqual(expect.arrayContaining(['p-0', 'h-9', 'aspect-square']))
-  expect(clearButtonClassNames).not.toContain('px-4')
 })
 
 test('the X hands focus to the trigger, so it never lands on the page', async () => {
@@ -125,10 +113,7 @@ test('opens and closes through isOpen', async () => {
   await renderPicker({pickedId: null, isOpen: false})
   expect(menu()).toBeNull()
   await renderPicker({pickedId: null, isOpen: true})
-  await act(async () => {
-    await tick(60)
-  })
-  expect(menu()).not.toBeNull()
+  await waitUntilInAct(() => menu() !== null)
   expect(trigger().getAttribute('aria-expanded')).toBe('true')
   await act(async () => {
     document.activeElement!.dispatchEvent(
@@ -138,14 +123,11 @@ test('opens and closes through isOpen', async () => {
         cancelable: true
       }) as unknown as Event
     )
-    await tick(60)
   })
+  await waitUntilInAct(() => onOpenChange.mock.calls.length > 0)
   expect(onOpenChange).toHaveBeenCalledWith(false)
   await renderPicker({pickedId: null, isOpen: false})
-  await act(async () => {
-    await tick(60)
-  })
-  expect(menu()).toBeNull()
+  await waitUntilInAct(() => menu() === null)
 })
 
 test('pressing Enter on the trigger asks to open', async () => {
@@ -159,8 +141,8 @@ test('pressing Enter on the trigger asks to open', async () => {
         cancelable: true
       }) as unknown as Event
     )
-    await tick(60)
   })
+  await waitUntilInAct(() => onOpenChange.mock.calls.length > 0)
   expect(onOpenChange).toHaveBeenCalledWith(true)
 })
 
@@ -175,8 +157,6 @@ test.each([
 ])('passes the first-item focus on: focus lands on $focusTarget', async (focusCase) => {
   const {shouldFocusFirstItem, getFocusTarget} = focusCase
   await renderPicker({pickedId: null, isOpen: true, shouldFocusFirstItem})
-  await act(async () => {
-    await tick(60)
-  })
+  await waitUntilInAct(() => !!menu()?.contains(document.activeElement))
   expect(document.activeElement).toBe(getFocusTarget())
 })

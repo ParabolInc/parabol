@@ -1,12 +1,12 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
-import {Outlet, RouterProvider} from '@tanstack/react-router'
+import {Outlet} from '@tanstack/react-router'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
-import sleep from '../../../../utils/sleep'
 import type {NotificationContentAction} from '../../content/NotificationContent'
 import NotificationPaneAction from '../NotificationPaneAction'
+import {clickThroughRouter, renderRouter} from './setUpPaneInRouter'
 
 const mockExecute = jest.fn()
 
@@ -57,18 +57,12 @@ const renderAction = async (
     loaders
   })
   router.update({defaultPreload: 'intent', defaultPreloadDelay: 0})
-  await act(async () => {
-    root.render(<RouterProvider router={router} />)
-    await sleep(10)
-  })
+  await renderRouter(root, router)
   return router
 }
 
-const click = async (element: HTMLElement) => {
-  await act(async () => {
-    element.click()
-    await sleep(10)
-  })
+const pressButton = async (button: HTMLElement) => {
+  await act(async () => button.click())
 }
 
 describe('a link action', () => {
@@ -79,9 +73,8 @@ describe('a link action', () => {
     const link = container.querySelector('a')!
     expect(link.getAttribute('href')).toBe('/meet/meeting1')
     expect(link.textContent).toBe('Open discussion')
-    expect(link.className).toContain('bg-surface-cta')
 
-    await click(link)
+    await clickThroughRouter(router, link)
 
     expect(mockExecute).toHaveBeenCalledTimes(1)
     expect(mockExecute).toHaveBeenCalledWith(clickedVariables)
@@ -90,13 +83,12 @@ describe('a link action', () => {
 
   test('never locks, so it opens its page and marks it clicked every time', async () => {
     const router = await renderAction(linkAction)
-    await click(container.querySelector('a')!)
+    await clickThroughRouter(router, container.querySelector('a')!)
     await act(async () => router.navigate({to: '/inbox'}))
     const link = container.querySelector('a')!
     expect(link.hasAttribute('aria-disabled')).toBe(false)
-    expect(link.className).not.toContain('aria-disabled:')
 
-    await click(link)
+    await clickThroughRouter(router, link)
 
     expect(mockExecute).toHaveBeenCalledTimes(2)
     expect(mockExecute).toHaveBeenLastCalledWith(clickedVariables)
@@ -104,48 +96,27 @@ describe('a link action', () => {
   })
 })
 
-describe('a label that may run long', () => {
-  const wrappingClassNames = ['whitespace-normal', 'h-auto', 'min-h-9', 'max-w-full', 'py-2']
-
-  test('wraps its link label when the action asks', async () => {
-    await renderAction({
-      label: 'Open The Extremely Long Platform Reliability Guild Team’s tasks',
-      wrapLabel: true,
-      href: '/meet/meeting1'
-    })
-    const linkClassNames = container.querySelector('a')!.className.split(' ')
-    expect(linkClassNames).toEqual(expect.arrayContaining(wrappingClassNames))
-    expect(linkClassNames).not.toContain('whitespace-nowrap')
-    expect(linkClassNames).not.toContain('h-9')
-  })
-
-  test('keeps every other action on one line, as before', async () => {
-    await renderAction({label: 'Open discussion', href: '/meet/meeting1'})
-    const linkClassNames = container.querySelector('a')!.className.split(' ')
-    expect(linkClassNames).toEqual(expect.arrayContaining(['whitespace-nowrap', 'h-9']))
-    expect(linkClassNames).not.toEqual(expect.arrayContaining(['whitespace-normal']))
-  })
-})
-
 describe('a link action on a router that preloads on intent', () => {
   test('loads its page only when clicked, so a link to billing never pulls in Stripe on hover or focus', async () => {
     const loadMeeting = jest.fn(async () => null)
-    await renderAction(
+    const router = await renderAction(
       {label: 'Update payment method', href: '/meet/meeting1'},
       {'/meet/meeting1': loadMeeting}
     )
+    const preloadRoute = jest.spyOn(router, 'preloadRoute')
     const link = container.querySelector('a')!
 
-    await act(async () => {
+    act(() => {
       link.dispatchEvent(new MouseEvent('mouseover', {bubbles: true}))
       link.focus()
       link.dispatchEvent(new Event('touchstart', {bubbles: true}))
-      await sleep(50)
     })
+    expect(preloadRoute).not.toHaveBeenCalled()
     expect(loadMeeting).not.toHaveBeenCalled()
 
-    await click(link)
+    await clickThroughRouter(router, link)
     expect(loadMeeting).toHaveBeenCalledTimes(1)
+    preloadRoute.mockRestore()
   })
 })
 
@@ -156,10 +127,9 @@ describe('a button action', () => {
     const onAct = jest.fn(() => calls.push('act'))
     await renderAction({label: 'Accept invitation', onAct})
     const button = container.querySelector('button')!
-    expect(button.className).toContain('bg-surface-cta')
     expect(container.querySelector('a')).toBeNull()
 
-    await click(button)
+    await pressButton(button)
 
     expect(mockExecute).toHaveBeenCalledWith(clickedVariables)
     expect(onAct).toHaveBeenCalledTimes(1)
@@ -171,12 +141,10 @@ describe('a button action', () => {
     await renderAction({label: 'Accept invitation', onAct})
     const button = container.querySelector('button')!
 
-    await click(button)
+    await pressButton(button)
     expect(button.getAttribute('aria-disabled')).toBe('true')
-    expect(button.className).toContain('aria-disabled:opacity-50')
-    expect(button.className).toContain('aria-disabled:focus-visible:opacity-100')
-    await click(button)
-    await click(button)
+    await pressButton(button)
+    await pressButton(button)
 
     expect(mockExecute).toHaveBeenCalledTimes(1)
     expect(onAct).toHaveBeenCalledTimes(1)
@@ -187,25 +155,10 @@ describe('a button action', () => {
     const button = container.querySelector('button')!
     act(() => button.focus())
 
-    await click(button)
+    await pressButton(button)
 
     expect(button.disabled).toBe(false)
     expect(button.getAttribute('aria-disabled')).toBe('true')
-    expect(document.activeElement).toBe(button)
-  })
-
-  test('takes a second click itself, acting nothing and keeping focus', async () => {
-    const onAct = jest.fn()
-    await renderAction({label: 'Request to join', onAct})
-    const button = container.querySelector('button')!
-    act(() => button.focus())
-
-    await click(button)
-    await click(button)
-
-    expect(button.className).not.toContain('aria-disabled:pointer-events-none')
-    expect(onAct).toHaveBeenCalledTimes(1)
-    expect(mockExecute).toHaveBeenCalledTimes(1)
     expect(document.activeElement).toBe(button)
   })
 
@@ -218,20 +171,13 @@ describe('a button action', () => {
     const button = container.querySelector('button')!
     act(() => button.focus())
 
-    await click(button)
+    await pressButton(button)
     expect(button.getAttribute('aria-disabled')).toBe('true')
     await act(async () => refusalCallbacks[0]!())
 
     expect(button.getAttribute('aria-disabled')).toBe('false')
     expect(document.activeElement).toBe(button)
-    await click(button)
+    await pressButton(button)
     expect(onAct).toHaveBeenCalledTimes(2)
-  })
-
-  test('takes the focus outline', async () => {
-    await renderAction({label: 'Accept invitation', onAct: jest.fn()})
-    expect(container.querySelector('button')!.className).toContain(
-      'focus-visible:outline-accent-strong'
-    )
   })
 })

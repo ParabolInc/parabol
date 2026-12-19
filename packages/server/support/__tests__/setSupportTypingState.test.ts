@@ -1,4 +1,5 @@
 import SUPPORT_TYPING_TTL from 'parabol-client/shared/SUPPORT_TYPING_TTL'
+import generateUID from '../../generateUID'
 import getRedis from '../../utils/getRedis'
 import setSupportTypingState, {
   getSupportTypingKey,
@@ -7,18 +8,13 @@ import setSupportTypingState, {
 } from '../setSupportTypingState'
 
 const redis = getRedis()
-const threadId = 987_654_321
-const userId = 'supportTypist'
-const socketId = 'setTypingSocket'
+const threadId = 1_000_000_000 + Math.floor(Math.random() * 1_000_000_000)
+const userId = `supportTypist-${generateUID()}`
+const socketId = `setTypingSocket-${generateUID()}`
 const replyKey = getSupportTypingKey(threadId, 'reply')
 const noteKey = getSupportTypingKey(threadId, 'note')
 const socketKey = getSupportTypingSocketKey(socketId)
 const member = getSupportTypingMember(socketId, userId)
-
-const getThreadListsOfEverySocket = async () => {
-  const socketKeys = await redis.keys(getSupportTypingSocketKey('*'))
-  return (await Promise.all(socketKeys.map((key) => redis.smembers(key)))).flat()
-}
 
 afterEach(async () => {
   await redis.del(replyKey, noteKey, socketKey)
@@ -80,7 +76,13 @@ test('every key it writes expires, and so does every entry', async () => {
 test('a call with no socket writes no socket index', async () => {
   await setSupportTypingState(threadId, userId, null, 'reply')
   expect(await redis.zrange(replyKey, 0, -1)).toEqual([`http:${userId}`])
-  expect(await getThreadListsOfEverySocket()).not.toContain(String(threadId))
+  expect(
+    await redis.exists(
+      getSupportTypingSocketKey('http'),
+      getSupportTypingSocketKey('null'),
+      getSupportTypingSocketKey('undefined')
+    )
+  ).toBe(0)
 })
 
 test('an entry whose expiry passed counts as new when it starts again', async () => {

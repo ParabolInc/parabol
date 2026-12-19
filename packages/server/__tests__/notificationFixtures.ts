@@ -5,6 +5,7 @@ import AuthToken from '../database/types/AuthToken'
 import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
 import type {Notification} from '../postgres/types/pg'
+import {insertSupportOrg, insertSupportUser} from '../support/__tests__/supportSeed'
 import encodeAuthToken from '../utils/encodeAuthToken'
 import {getActiveTeamIds} from '../utils/getActiveTeamIds'
 import {
@@ -14,7 +15,8 @@ import {
   sendPublic,
   signUp,
   signUpWithEmail,
-  type subscribeToNotifications
+  type subscribeToNotifications,
+  toAuthCookie
 } from './common'
 
 export const SECRET_TEXT = 'Only this team may read this thread'
@@ -123,7 +125,7 @@ const REQUEST_TO_JOIN_DOMAIN = `
 `
 
 export type Auth = {cookie?: string; bearerToken?: string}
-export type TestUser = Awaited<ReturnType<typeof signUp>>
+export type TestUser = Omit<Awaited<ReturnType<typeof signUp>>, 'password'>
 export type NotificationFixtureRow = Omit<Insertable<Notification>, 'id' | 'userId'> & {id?: string}
 
 export const send = async (query: string, variables: Record<string, unknown>, auth: Auth) => {
@@ -164,7 +166,7 @@ export const waitForSubscriptionPayload = async <T = Record<string, unknown>>(
   subscriptionName: 'notificationSubscription' | 'teamSubscription',
   fieldName: string,
   matches: (payload: T) => boolean = () => true,
-  timeoutMs = 5000
+  timeoutMs = 3000
 ): Promise<T | null> => {
   let timer: NodeJS.Timeout | undefined
   const timeout = new Promise<null>((resolve) => {
@@ -260,17 +262,47 @@ export const joinNewTeam = async (owner: TestUser, invitee: TestUser) => {
   return {teamId, teammate}
 }
 
-export const setUpMentionTeam = async () => {
-  const [owner, member, outsider] = await Promise.all([signUp(), signUp(), signUp()])
-  await getKysely()
-    .insertInto('TeamMember')
-    .values({
-      id: TeamMemberId.join(owner.teamId, member.userId),
-      teamId: owner.teamId,
-      userId: member.userId,
-      isLead: false
-    })
+export const insertSessionUser = async (label: string, joinedTeamIds: string[] = []) => {
+  const userId = await insertSupportUser(label)
+  const orgId = await insertSupportOrg([{userId}])
+  const teamId = `team${label}|${generateUID()}`
+  const pg = getKysely()
+  await pg
+    .insertInto('Team')
+    .values({id: teamId, name: `Team ${teamId}`, orgId, createdBy: userId})
     .execute()
+  const teamIds = [teamId, ...joinedTeamIds]
+  await pg
+    .insertInto('TeamMember')
+    .values(
+      teamIds.map((memberTeamId) => ({
+        id: TeamMemberId.join(memberTeamId, userId),
+        teamId: memberTeamId,
+        userId,
+        isLead: memberTeamId === teamId
+      }))
+    )
+    .execute()
+  return {
+    userId,
+    email: `${userId}@example.com`,
+    teamId,
+    orgId,
+    cookie: toAuthCookie(new AuthToken({sub: userId, tms: teamIds}))
+  }
+}
+
+export const setUpTaskTeam = async () => {
+  const owner = await signUp()
+  const [member, outsider] = await Promise.all([
+    insertSessionUser('Member', [owner.teamId]),
+    insertSessionUser('Outsider')
+  ])
+  return {owner, member, outsider}
+}
+
+export const setUpMentionTeam = async () => {
+  const {owner, member, outsider} = await setUpTaskTeam()
   const meetingId = await startTeamPrompt(owner)
   await send(JOIN_MEETING, {meetingId}, {cookie: owner.cookie})
   const {id: discussionId} = await getKysely()

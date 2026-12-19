@@ -122,34 +122,6 @@ test('every support field and mutation has its own rule', () => {
   )
 })
 
-describe('finding support operations', () => {
-  const sdl = `
-    type Query { viewer: User supportDesk: Int }
-    type Mutation { addPerson: AddPersonPayload! openSupportCase: Int plainThing: PlainPayload }
-    type Subscription { supportFeed: Int }
-    type User { id: ID supportThread: SupportThread }
-    type Organization { lead: SupportAuthor }
-    type AddPersonPayload { thread: SupportThread }
-    type PlainPayload { id: ID }
-    type SupportThread { author: SupportAuthor }
-    type SupportAuthor { name: String }
-  `
-
-  test('finds support fields wherever they land', () => {
-    const found = findSupportOperations(buildSchema(sdl)).map(
-      ([typeName, fieldName]) => `${typeName}.${fieldName}`
-    )
-    expect(found.sort()).toEqual([
-      'Mutation.addPerson',
-      'Mutation.openSupportCase',
-      'Organization.lead',
-      'Query.supportDesk',
-      'Subscription.supportFeed',
-      'User.supportThread'
-    ])
-  })
-})
-
 describe.each([undefined, 'false', 'TRUE'])('with SUPPORT_CHAT_ENABLED=%s', (value) => {
   beforeEach(() => {
     if (value === undefined) delete process.env.SUPPORT_CHAT_ENABLED

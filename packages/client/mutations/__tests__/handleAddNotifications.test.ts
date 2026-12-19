@@ -140,21 +140,6 @@ test.each([
   }
 )
 
-test('the Inbox edge is a NotificationListEdge, and both new edges have a null cursor', () => {
-  const environment = createEnvironment([bellConnection, inboxConnection])
-  addNewNotification(environment)
-  expect(readEdges(environment, inboxConnection)![0]).toMatchObject({
-    __typename: 'NotificationListEdge',
-    cursor: null,
-    node: {__ref: newNotificationId}
-  })
-  expect(readEdges(environment, bellConnection)![0]).toMatchObject({
-    __typename: 'NotificationEdge',
-    cursor: null,
-    node: {__ref: newNotificationId}
-  })
-})
-
 const removalFromTeam1 = {
   __typename: 'NotifyKickedOut',
   __isNotification: 'NotifyKickedOut',
@@ -245,51 +230,6 @@ describe('History', () => {
     await happyWindow.happyDOM.close()
   })
 
-  test.each(historySearches)(
-    'a removal from team t1 lands first in History, once, even when delivered twice, with $about',
-    ({search}) => {
-      window.history.replaceState(null, '', `/inbox/history${search}`)
-      const otherErrors = recordErrorsBesidesUnsentSubscriptionFields()
-      const environment = createHistoryEnvironment()
-      deliverNotification(environment, removalFromTeam1)
-      deliverNotification(environment, removalFromTeam1)
-      expect(getConnectionNodeIds(environment, historyConnectionId)).toEqual([
-        removalFromTeam1.id,
-        seededRetroEvent.id
-      ])
-      expect(readHistoryEdge(environment, removalFromTeam1.id)).toEqual({
-        typename: 'HistoryEdge',
-        cursor: null
-      })
-      expect(readInsertedNotificationRow(environment)).toEqual({
-        isMissingData: false,
-        fragmentsMissingData: [],
-        insertedRow: {id: removalFromTeam1.id, type: 'KICKED_OUT', status: 'UNREAD'}
-      })
-      expect(otherErrors).toEqual([])
-    }
-  )
-
-  test.each(historySearches)(
-    'a mention in a team t2 meeting lands first in History, with $about',
-    ({search}) => {
-      window.history.replaceState(null, '', `/inbox/history${search}`)
-      const otherErrors = recordErrorsBesidesUnsentSubscriptionFields()
-      const environment = createHistoryEnvironment()
-      deliverNotification(environment, mentionInTeam2Meeting)
-      expect(getConnectionNodeIds(environment, historyConnectionId)).toEqual([
-        mentionInTeam2Meeting.id,
-        seededRetroEvent.id
-      ])
-      expect(readInsertedNotificationRow(environment)).toEqual({
-        isMissingData: false,
-        fragmentsMissingData: [],
-        insertedRow: {id: mentionInTeam2Meeting.id, type: 'RESPONSE_MENTIONED', status: 'UNREAD'}
-      })
-      expect(otherErrors).toEqual([])
-    }
-  )
-
   const createTeamHistoryEnvironment = (teamIds: string[]) => {
     const environment = createHistoryEnvironment()
     for (const teamId of teamIds) seedHistoryPage(environment, teamId)
@@ -313,6 +253,11 @@ describe('History', () => {
       ])
       expect(readTeamNodeIds(environment, 't1')).toEqual([removalFromTeam1.id, seededRetroEvent.id])
       expect(readTeamNodeIds(environment, 't2')).toEqual([seededRetroEvent.id])
+      expect(readInsertedNotificationRow(environment)).toEqual({
+        isMissingData: false,
+        fragmentsMissingData: [],
+        insertedRow: {id: removalFromTeam1.id, type: 'KICKED_OUT', status: 'UNREAD'}
+      })
       const {isMissingData, historyNodes} = lookUpTeamHistoryPage(environment, 't1')
       expect(isMissingData).toBe(false)
       expect(listFragmentsMissingData(environment, historyNodes)).toEqual([])
@@ -336,6 +281,11 @@ describe('History', () => {
         seededRetroEvent.id
       ])
       expect(readTeamNodeIds(environment, 't1')).toEqual([seededRetroEvent.id])
+      expect(readInsertedNotificationRow(environment)).toEqual({
+        isMissingData: false,
+        fragmentsMissingData: [],
+        insertedRow: {id: mentionInTeam2Meeting.id, type: 'RESPONSE_MENTIONED', status: 'UNREAD'}
+      })
       expect(otherErrors).toEqual([])
     }
   )

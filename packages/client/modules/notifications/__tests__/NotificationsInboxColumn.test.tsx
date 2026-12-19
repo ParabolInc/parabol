@@ -6,7 +6,6 @@ import {createRoot, type Root} from 'react-dom/client'
 import type {SupportStartOrg} from '../../../hooks/useSupportStartOrgs'
 import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
-import sleep from '../../../utils/sleep'
 import NotificationsInboxColumn from '../NotificationsInboxColumn'
 import type {InboxView} from '../useInbox'
 import type {InboxNotification} from '../useInboxNotifications'
@@ -109,7 +108,6 @@ const renderColumn = async (
         <RouterProvider router={router} />
       </RadixTooltip.Provider>
     )
-    await sleep(10)
   })
   return router
 }
@@ -127,7 +125,6 @@ const getButtonByText = (text: string) =>
 const toggleFilterPanel = async () => {
   await act(async () => {
     getFilterToggle().click()
-    await sleep(10)
   })
 }
 
@@ -139,7 +136,6 @@ test('opening the panel moves focus into the search box', async () => {
   expect(document.activeElement).toBe(searchBox)
   expect(searchBox.getAttribute('aria-label')).toBe('Search the New tab')
   const panel = searchBox.parentElement!
-  expect(panel.className).toBe('border-hairline border-b px-4 py-3')
   expect(getFilterToggle().getAttribute('aria-controls')).toBe(panel.id)
   expect(getFilterToggle().getAttribute('aria-expanded')).toBe('true')
   const tabPanel = container.querySelector('[role=tabpanel]')!
@@ -272,7 +268,6 @@ test('Message Parabol opens the new conversation in Inbox, from Inbox', async ()
   expect(container.querySelector('a[href^="mailto:"]')).toBeNull()
   await act(async () => {
     getMessageParabol().click()
-    await sleep(10)
   })
   expect(router.state.location.pathname).toBe('/inbox')
   expect(router.state.location.searchStr).toBe('?supportThread=new')

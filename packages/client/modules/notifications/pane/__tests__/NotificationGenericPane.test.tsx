@@ -1,5 +1,4 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
-import {RouterProvider} from '@tanstack/react-router'
 import {act, type ComponentProps} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import type {NotificationGenericPane_notification$key} from '../../../../__generated__/NotificationGenericPane_notification.graphql'
@@ -7,9 +6,9 @@ import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests_
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
 import {CALLOUT_TONE_STYLES} from '../../../../tiptap/extensions/callout/calloutToneStyles'
 import {HOUR} from '../../../../utils/date/relativeDate'
-import sleep from '../../../../utils/sleep'
 import type {NotificationContent} from '../../content/NotificationContent'
 import NotificationGenericPane from '../NotificationGenericPane'
+import {renderRouter} from './setUpPaneInRouter'
 
 let mockContent: NotificationContent
 let mockContentBurst: unknown
@@ -90,10 +89,7 @@ const renderPane = async (
     routes: {'/inbox': <NotificationGenericPane notification={notification} {...slots} />},
     initialEntry: '/inbox'
   })
-  await act(async () => {
-    root.render(<RouterProvider router={router} />)
-    await sleep(10)
-  })
+  await renderRouter(root, router)
 }
 
 const mainActions = () => container.querySelectorAll('.bg-surface-cta')
@@ -170,7 +166,6 @@ test('keeps the second action when the notification is resolved, and drops the m
   expect(container.querySelector('[role=status]')!.textContent).toBe('Marked done')
   expect(secondaryActions()).toHaveLength(1)
   expect(secondaryActions()[0]!.textContent).toBe('See more')
-  expect(secondaryActions()[0]!.parentElement!.className).toContain('sidebar-left:pl-14')
   expect(mainActions()).toHaveLength(0)
   expect(container.textContent).not.toContain('Open discussion')
 })
@@ -184,7 +179,6 @@ test("draws the pane's own main action in place of the content's", async () => {
   expect(buttons).toHaveLength(1)
   const paneMainAction = buttons[0]!
   expect(paneMainAction.textContent).toBe('Add to 2 teams')
-  expect(paneMainAction.parentElement!.className).toContain('sidebar-left:pl-14')
   expect(paneMainAction.compareDocumentPosition(secondaryActions()[0]!)).toBe(
     Node.DOCUMENT_POSITION_FOLLOWING
   )
@@ -202,7 +196,6 @@ test("drops the pane's own main action once resolved", async () => {
   expect(container.textContent).not.toContain('Add to 2 teams')
   expect(mainActions()).toHaveLength(0)
   expect(secondaryActions()).toHaveLength(1)
-  expect(secondaryActions()[0]!.parentElement!.className).toContain('sidebar-left:pl-14')
 })
 
 test('draws no main action when the pane passes null', async () => {
@@ -210,7 +203,6 @@ test('draws no main action when the pane passes null', async () => {
   expect(container.querySelector('h2')).not.toBeNull()
   expect(mainActions()).toHaveLength(0)
   expect(container.querySelector('a, button')).toBeNull()
-  expect(container.querySelector('.sidebar-left\\:pl-14')).toBeNull()
 })
 
 test("shows the pane's own place under the sentence", async () => {

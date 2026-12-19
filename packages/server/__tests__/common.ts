@@ -83,21 +83,30 @@ const persistFunction = (text: string) => {
   return id
 }
 
-export const persistQuery = async (query: string) => {
-  const pg = getKysely()
+const persistedDocIdsByQuery = new Map<string, Promise<string>>()
+
+const insertPersistedQuery = async (query: string) => {
   const id = persistFunction(query.trim())
-  const record = {
-    id,
-    query,
-    createdAt: new Date()
-  }
-  await pg
+  await getKysely()
     .insertInto('QueryMap')
-    .values(record)
+    .values({id, query, createdAt: new Date()})
     .onConflict((oc) => oc.doNothing())
     .execute()
   return id
 }
+
+export const persistQuery = (query: string) => {
+  const persistedDocId = persistedDocIdsByQuery.get(query)
+  if (persistedDocId) return persistedDocId
+  const docIdPromise = insertPersistedQuery(query).catch((error) => {
+    persistedDocIdsByQuery.delete(query)
+    throw error
+  })
+  persistedDocIdsByQuery.set(query, docIdPromise)
+  return docIdPromise
+}
+
+const SYNC_DEADLINE_MS = 3000
 
 export async function sendTipTap<T>(
   {cookie, pageId}: {cookie: string; pageId: string},
@@ -116,13 +125,29 @@ export async function sendTipTap<T>(
     document: doc
   })
   provider.attach()
-  return new Promise<T>((resolve) => {
-    provider.on('synced', async () => {
-      const res = await cb(provider.document)
-      // no great way to get these in an afterAll or globalTeardown, so we destroy them per-request
+  return new Promise<T>((resolve, reject) => {
+    const syncTimer = setTimeout(() => {
+      closeConnection()
+      reject(new Error(`Page ${pageId} did not sync within ${SYNC_DEADLINE_MS}ms`))
+    }, SYNC_DEADLINE_MS)
+    const closeConnection = () => {
+      clearTimeout(syncTimer)
       socket.destroy()
       provider.destroy()
-      resolve(res)
+    }
+    provider.on('authenticationFailed', ({reason}: {reason: string}) => {
+      closeConnection()
+      reject(new Error(`Page connection refused: ${reason}`))
+    })
+    provider.on('synced', async () => {
+      clearTimeout(syncTimer)
+      try {
+        resolve(await cb(provider.document))
+      } catch (error) {
+        reject(error)
+      } finally {
+        closeConnection()
+      }
     })
   })
 }
@@ -635,12 +660,14 @@ export const readPageContent = async (
   return res.data?.public?.page?.content as string | null | undefined
 }
 
-export const waitUntil = async (isDone: () => boolean | Promise<boolean>) => {
-  for (let attempt = 0; attempt < 50; attempt++) {
+export const waitUntil = async (isDone: () => boolean | Promise<boolean>, deadlineMs = 2500) => {
+  const deadline = Date.now() + deadlineMs
+  while (Date.now() < deadline) {
     if (await isDone()) return
     await new Promise((resolve) => setTimeout(resolve, 100))
   }
-  throw new Error('Timed out waiting for the condition')
+  if (await isDone()) return
+  throw new Error(`Timed out after ${deadlineMs}ms waiting for the condition`)
 }
 
 export const getUserTeams = async (userId: string) => {

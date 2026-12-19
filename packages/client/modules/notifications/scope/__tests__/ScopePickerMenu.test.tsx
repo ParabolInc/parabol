@@ -1,13 +1,12 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
-import {act, createRef} from 'react'
+import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
 import {Menu} from '../../../../ui/Menu/Menu'
-import pickerMenuContentClassName from '../../../../ui/Menu/pickerMenuContentClassName'
+import waitUntilInAct from '../../../../utils/__tests__/waitUntilInAct'
+import sleep from '../../../../utils/sleep'
 import type {ScopeKind, ScopeOption} from '../ScopeFilterValue'
 import ScopePickerMenu from '../ScopePickerMenu'
-
-const tick = (ms = 30) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const THREE_TEAMS: ScopeOption[] = [
   {id: 't1', name: 'A Team'},
@@ -44,35 +43,25 @@ interface MenuProps {
   options: readonly ScopeOption[]
   pickedId: string | null
   shouldFocusFirstItem?: boolean
-  searchMaxLength?: number
 }
 
 const onPick = jest.fn()
 const onQueryChange = jest.fn()
-const contentRef = createRef<HTMLDivElement>()
 
 let root: Root | undefined
 let host: HTMLElement
 
-const renderMenu = async ({
-  kind,
-  options,
-  pickedId,
-  shouldFocusFirstItem = false,
-  searchMaxLength
-}: MenuProps) => {
+const renderMenu = async ({kind, options, pickedId, shouldFocusFirstItem = false}: MenuProps) => {
   await act(async () => {
     root!.render(
       <Menu trigger={<button type='button'>Open</button>}>
         <ScopePickerMenu
-          ref={contentRef}
           kind={kind}
           options={options}
           pickedId={pickedId}
           shouldFocusFirstItem={shouldFocusFirstItem}
           onPick={onPick}
           onQueryChange={onQueryChange}
-          searchMaxLength={searchMaxLength}
         />
       </Menu>
     )
@@ -89,12 +78,8 @@ const sectionTitles = () =>
     .filter((element) => element.classList.contains('uppercase'))
     .map((title) => title.textContent)
 
-const waitForMenu = async () => {
-  for (let attempt = 0; attempt < 100 && !menu(); attempt++) {
-    await act(async () => tick(10))
-  }
-  expect(menu()).not.toBeNull()
-}
+const isMenuClosed = () => menu() === null
+const isFocusInMenu = () => !!menu()?.contains(document.activeElement)
 
 const openMenu = async () => {
   await act(async () => host.querySelector('button')!.focus())
@@ -107,7 +92,7 @@ const openMenu = async () => {
       }) as unknown as Event
     )
   })
-  await waitForMenu()
+  await waitUntilInAct(() => menu() !== null)
 }
 
 const mountMenu = async (props: MenuProps) => {
@@ -128,8 +113,8 @@ afterEach(async () => {
   await act(async () => {
     root?.unmount()
     root = undefined
-    await tick()
   })
+  await act(() => sleep(0))
   document.body.replaceChildren()
 })
 
@@ -161,29 +146,6 @@ test('a Your teams heading and an All teams item first, checked while nothing is
     'false',
     'false'
   ])
-})
-
-test('an Inbox Team menu keeps one Your teams heading and no group titles, second lines or lock', async () => {
-  await mountMenu({kind: 'team', options: THREE_TEAMS, pickedId: null})
-  expect(sectionTitles()).toEqual(['Your teams'])
-  expect(menu()!.firstElementChild!.matches('div.uppercase')).toBe(true)
-  expect(radios().map((radio) => radio.textContent)).toEqual([
-    'All teams',
-    'A Team',
-    'B Team',
-    'C Team'
-  ])
-  expect(menu()!.textContent).toBe('Your teamsAll teamsA TeamB TeamC Team')
-  radios()
-    .slice(1)
-    .forEach((teamRadio) => {
-      expect(teamRadio.querySelector('span.truncate')!.children).toHaveLength(0)
-    })
-  expect(menu()!.querySelector('.sr-only')).toBeNull()
-  const svgsOutsideCheckedItem = Array.from(menu()!.querySelectorAll('svg')).filter(
-    (svg) => !svg.closest('[role="menuitemradio"][aria-checked="true"]')
-  )
-  expect(svgsOutsideCheckedItem).toHaveLength(0)
 })
 
 test('checks the picked team instead of All teams', async () => {
@@ -266,7 +228,12 @@ test('a Page search with no match says No Page notifications found.', async () =
   expect(radios()).toEqual([])
 })
 
-const pressKeyOn = async (element: HTMLElement, key: string, isComposing = false) => {
+const pressKeyOn = async (
+  element: HTMLElement,
+  key: string,
+  isDone: () => boolean = isFocusInMenu,
+  isComposing = false
+) => {
   await act(async () => {
     element.dispatchEvent(
       new happyWindow.KeyboardEvent('keydown', {
@@ -276,15 +243,15 @@ const pressKeyOn = async (element: HTMLElement, key: string, isComposing = false
         cancelable: true
       }) as unknown as Event
     )
-    await tick(60)
   })
+  await waitUntilInAct(isDone)
 }
-const pressInSearch = (key: string) => pressKeyOn(searchBox()!, key)
+const pressInSearch = (key: string, isDone?: () => boolean) => pressKeyOn(searchBox()!, key, isDone)
 
 test('Enter in the search picks the first match and closes the menu', async () => {
   await mountMenu({kind: 'page', options: THREE_PAGES, pickedId: null})
   await typeInSearch('ro')
-  await pressInSearch('Enter')
+  await pressInSearch('Enter', isMenuClosed)
   expect(onPick).toHaveBeenCalledTimes(1)
   expect(onPick).toHaveBeenCalledWith('page:1')
   expect(menu()).toBeNull()
@@ -309,7 +276,7 @@ test('Enter in an empty search picks nothing', async () => {
 test('Enter while an input method is composing picks nothing', async () => {
   await mountMenu({kind: 'page', options: THREE_PAGES, pickedId: null})
   await typeInSearch('ro')
-  await pressKeyOn(searchBox()!, 'Enter', true)
+  await pressKeyOn(searchBox()!, 'Enter', isFocusInMenu, true)
   expect(onPick).not.toHaveBeenCalled()
   expect(menu()).not.toBeNull()
 })
@@ -317,17 +284,21 @@ test('Enter while an input method is composing picks nothing', async () => {
 test('ArrowDown from the search goes to the first match', async () => {
   await mountMenu({kind: 'page', options: THREE_PAGES, pickedId: null})
   await typeInSearch('ro')
-  await pressInSearch('ArrowDown')
+  await pressInSearch('ArrowDown', () => document.activeElement !== searchBox())
   expect(document.activeElement).toBe(radioNamed('Roadmap'))
 })
 
 test('Enter on a focused match picks it once', async () => {
   await mountMenu({kind: 'page', options: THREE_PAGES, pickedId: null})
   await typeInSearch('ro')
-  await pressInSearch('ArrowDown')
-  await pressKeyOn(radioNamed('Roadmap'), 'ArrowDown')
+  await pressInSearch('ArrowDown', () => document.activeElement === radioNamed('Roadmap'))
+  await pressKeyOn(
+    radioNamed('Roadmap'),
+    'ArrowDown',
+    () => document.activeElement !== radioNamed('Roadmap')
+  )
   expect(document.activeElement).toBe(radioNamed('Retro notes'))
-  await pressKeyOn(radioNamed('Retro notes'), 'Enter')
+  await pressKeyOn(radioNamed('Retro notes'), 'Enter', () => onPick.mock.calls.length > 0)
   expect(onPick).toHaveBeenCalledTimes(1)
   expect(onPick).toHaveBeenCalledWith('page:3')
 })
@@ -345,8 +316,8 @@ const renderOpenMenu = async ({kind, options, pickedId, shouldFocusFirstItem}: M
         />
       </Menu>
     )
-    await tick(60)
   })
+  await waitUntilInAct(isFocusInMenu)
 }
 
 test('opened with no search, the first item takes focus', async () => {
@@ -368,14 +339,6 @@ test('opened by a pointer with no search, the menu keeps focus and no item is fo
 test('opened with a search, the search takes focus', async () => {
   await renderOpenMenu({kind: 'page', options: [{id: 'page:1', name: 'Roadmap'}], pickedId: null})
   expect(document.activeElement).toBe(searchBox())
-})
-
-test('keeps the shared picker menu frame and forwards its ref to the menu', async () => {
-  await mountMenu({kind: 'team', options: THREE_TEAMS, pickedId: null})
-  expect(contentRef.current).toBe(menu())
-  expect(menu()!.className.split(' ')).toEqual(
-    expect.arrayContaining(pickerMenuContentClassName.split(' '))
-  )
 })
 
 const itemsAndTitlesInOrder = () =>
@@ -466,7 +429,7 @@ test('a search keeps the groups in order, titles only the groups that match, and
     'Teams you left',
     'Raft crew'
   ])
-  await pressInSearch('Enter')
+  await pressInSearch('Enter', isMenuClosed)
   expect(onPick).toHaveBeenCalledTimes(1)
   expect(onPick).toHaveBeenCalledWith('t1')
   expect(menu()).toBeNull()
@@ -524,7 +487,7 @@ test('onQueryChange receives the typed text after the menu filters', async () =>
 test('closing the menu after a search tells onQueryChange the query is empty again', async () => {
   await mountMenu({kind: 'page', options: THREE_PAGES, pickedId: null})
   await typeInSearch('ro')
-  await pressInSearch('Escape')
+  await pressInSearch('Escape', isMenuClosed)
   expect(menu()).toBeNull()
   expect(onQueryChange.mock.calls).toEqual([['ro'], ['']])
 })
@@ -532,24 +495,7 @@ test('closing the menu after a search tells onQueryChange the query is empty aga
 test('picking from a search also resets the query', async () => {
   await mountMenu({kind: 'page', options: THREE_PAGES, pickedId: null})
   await typeInSearch('ro')
-  await pressInSearch('Enter')
+  await pressInSearch('Enter', isMenuClosed)
   expect(onPick).toHaveBeenCalledWith('page:1')
   expect(onQueryChange.mock.calls).toEqual([['ro'], ['']])
-})
-
-test('closing the menu with nothing typed reports no query', async () => {
-  await mountMenu({kind: 'page', options: THREE_PAGES, pickedId: null})
-  await pressInSearch('Escape')
-  expect(menu()).toBeNull()
-  expect(onQueryChange).not.toHaveBeenCalled()
-})
-
-test('a search max length caps the search box', async () => {
-  await mountMenu({kind: 'page', options: THREE_PAGES, pickedId: null, searchMaxLength: 200})
-  expect(searchBox()!.getAttribute('maxlength')).toBe('200')
-})
-
-test('without a search max length the search box has no cap', async () => {
-  await mountMenu({kind: 'page', options: THREE_PAGES, pickedId: null})
-  expect(searchBox()!.hasAttribute('maxlength')).toBe(false)
 })

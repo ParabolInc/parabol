@@ -2,6 +2,7 @@ import '../../../../tiptap/extensions/__tests__/installHappyDom'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import type {NotificationStatusEnum} from '../../../../__generated__/useSetNotificationStatusMutation.graphql'
+import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
 import type {NotificationBurst} from '../../groupNotificationBursts'
 import useMarkReadAfterDwell, {READ_DWELL_MS} from '../useMarkReadAfterDwell'
 
@@ -52,8 +53,9 @@ beforeAll(() => {
   })
 })
 
-afterAll(() => {
+afterAll(async () => {
   Reflect.deleteProperty(document, 'visibilityState')
+  await happyWindow.happyDOM.close()
 })
 
 beforeEach(() => {

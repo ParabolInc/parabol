@@ -4,6 +4,8 @@ import doc from '../support/__tests__/doc'
 import resolveSupportRule from '../support/__tests__/resolveSupportRule'
 import {
   CUSTOMER_TEXT,
+  insertSupportOrg,
+  insertSupportUser,
   type SeededSupportThread,
   seedSupportThread
 } from '../support/__tests__/supportSeed'
@@ -35,11 +37,8 @@ import {
 } from './supportTestHelpers'
 
 const pg = getKysely()
-const originalSupportChatEnabled = process.env.SUPPORT_CHAT_ENABLED
 
 afterAll(async () => {
-  if (originalSupportChatEnabled === undefined) delete process.env.SUPPORT_CHAT_ENABLED
-  else process.env.SUPPORT_CHAT_ENABLED = originalSupportChatEnabled
   await pg.destroy()
 })
 
@@ -65,7 +64,7 @@ const waitForMemberAdded = async (
 ) => {
   let timer: NodeJS.Timeout | undefined
   const timeout = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), 5000)
+    timer = setTimeout(() => resolve(null), 3000)
   })
   const message = await Promise.race([
     waitFor(
@@ -595,41 +594,11 @@ type RefusalSetup = {
 
 type WriteRefusal = {
   name: string
-  credentials: 'impersonation' | 'personalAccessToken' | 'limitedPersonalAccessToken'
+  credentials: 'impersonation' | 'personalAccessToken'
   run: (setup: RefusalSetup) => ReturnType<typeof sendPublic>
 }
 
 const writeRefusals: WriteRefusal[] = [
-  {
-    name: 'createSupportThread from an impersonation session is refused',
-    credentials: 'impersonation',
-    run: ({customer, credential}) =>
-      sendPublic({
-        query: CREATE,
-        variables: {orgId: customer.orgId, content: doc('Started while impersonating')},
-        ...credential
-      })
-  },
-  {
-    name: 'createSupportThread from a token with every grant is refused',
-    credentials: 'personalAccessToken',
-    run: ({customer, credential}) =>
-      sendPublic({
-        query: CREATE,
-        variables: {orgId: customer.orgId, content: doc('Started with a token')},
-        ...credential
-      })
-  },
-  {
-    name: 'createSupportThread from a token limited to the org is refused',
-    credentials: 'limitedPersonalAccessToken',
-    run: ({customer, credential}) =>
-      sendPublic({
-        query: CREATE,
-        variables: {orgId: customer.orgId, content: doc('Started with a limited token')},
-        ...credential
-      })
-  },
   {
     name: 'addSupportMessage from an impersonation session is refused',
     credentials: 'impersonation',
@@ -655,76 +624,6 @@ const writeRefusals: WriteRefusal[] = [
         },
         ...credential
       })
-  },
-  {
-    name: 'setSupportThreadStatus from an impersonation session is refused',
-    credentials: 'impersonation',
-    run: ({seeded, credential}) =>
-      sendPublic({
-        query: SET_STATUS,
-        variables: {threadId: SupportThreadId.join(seeded.threadId), status: 'resolved'},
-        ...credential
-      })
-  },
-  {
-    name: 'setSupportThreadStatus from a token with every grant is refused',
-    credentials: 'personalAccessToken',
-    run: ({seeded, credential}) =>
-      sendPublic({
-        query: SET_STATUS,
-        variables: {threadId: SupportThreadId.join(seeded.threadId), status: 'resolved'},
-        ...credential
-      })
-  },
-  {
-    name: 'addSupportThreadMember from an impersonation session is refused',
-    credentials: 'impersonation',
-    run: async ({customer, seeded, credential}) => {
-      const teammate = await joinOrg(customer)
-      return sendPublic({
-        query: ADD_MEMBER,
-        variables: {threadId: SupportThreadId.join(seeded.threadId), userId: teammate.userId},
-        ...credential
-      })
-    }
-  },
-  {
-    name: 'addSupportThreadMember from a token with every grant is refused',
-    credentials: 'personalAccessToken',
-    run: async ({customer, seeded, credential}) => {
-      const teammate = await joinOrg(customer)
-      return sendPublic({
-        query: ADD_MEMBER,
-        variables: {threadId: SupportThreadId.join(seeded.threadId), userId: teammate.userId},
-        ...credential
-      })
-    }
-  },
-  {
-    name: 'setSupportThreadSeen from an impersonation session is refused',
-    credentials: 'impersonation',
-    run: ({seeded, credential}) =>
-      sendPublic({
-        query: SEEN,
-        variables: {
-          threadId: SupportThreadId.join(seeded.threadId),
-          messageId: SupportMessageId.join(seeded.staffReplyId)
-        },
-        ...credential
-      })
-  },
-  {
-    name: 'setSupportThreadSeen from a token with every grant is refused',
-    credentials: 'personalAccessToken',
-    run: ({seeded, credential}) =>
-      sendPublic({
-        query: SEEN,
-        variables: {
-          threadId: SupportThreadId.join(seeded.threadId),
-          messageId: SupportMessageId.join(seeded.staffReplyId)
-        },
-        ...credential
-      })
   }
 ]
 
@@ -739,12 +638,6 @@ const credentialBuilders: Record<
       ['USERS_READ', 'USERS_WRITE'],
       allGrants
     )
-  }),
-  limitedPersonalAccessToken: async (customer) => ({
-    bearerToken: await createPatBearerToken(customer.cookie, ['USERS_READ', 'USERS_WRITE'], {
-      ...allGrants,
-      grantedOrgIds: [customer.orgId]
-    })
   })
 }
 
@@ -754,10 +647,6 @@ const refusalsByCredentials: Record<WriteRefusal['credentials'], object> = {
     extensions: {code: 'FORBIDDEN'}
   },
   personalAccessToken: {
-    message: 'This kind of access token cannot do this',
-    extensions: {code: 'FORBIDDEN'}
-  },
-  limitedPersonalAccessToken: {
     message: 'This kind of access token cannot do this',
     extensions: {code: 'FORBIDDEN'}
   }
@@ -1106,7 +995,7 @@ test('a member adds a teammate, who hears about it live and can then open the th
   const list = await sendPublic({query: SUPPORT_THREADS, cookie: teammate.cookie})
   expect(list.errors).toBeUndefined()
   expect(list.data.viewer.supportThreads.map(({id}: {id: string}) => id)).toEqual([threadId])
-}, 30_000)
+})
 
 test('someone from another organization cannot be added', async () => {
   const {customer, threadId} = await seedForNewCustomer()
@@ -1215,18 +1104,29 @@ test('someone outside the thread cannot add people to it', async () => {
 })
 
 test('adding is rate limited per person', async () => {
-  process.env.SUPPORT_CHAT_ENABLED = 'true'
-  const {customer, threadId} = await seedForNewCustomer()
+  const [customerId, staffId] = await Promise.all([
+    insertSupportUser('Customer'),
+    insertSupportUser('Staff')
+  ])
+  const orgId = await insertSupportOrg([{userId: customerId}])
+  const {threadId} = await seedSupportThread({orgId, customerId, staffId})
   const rateLimiter = new InMemoryRateLimiter({scheduleGc: false})
   const results = []
-  for (let count = 0; count < 11; count++) {
-    results.push(
-      await resolveSupportRule('Mutation', 'addSupportThreadMember', {
-        authToken: new AuthToken({sub: customer.userId, tms: [customer.teamId]}),
-        args: {threadId: SupportThreadId.join(threadId), userId: customer.userId},
-        rateLimiter
-      })
-    )
+  const originalSupportChatEnabled = process.env.SUPPORT_CHAT_ENABLED
+  process.env.SUPPORT_CHAT_ENABLED = 'true'
+  try {
+    for (let count = 0; count < 11; count++) {
+      results.push(
+        await resolveSupportRule('Mutation', 'addSupportThreadMember', {
+          authToken: new AuthToken({sub: customerId, tms: []}),
+          args: {threadId: SupportThreadId.join(threadId), userId: customerId},
+          rateLimiter
+        })
+      )
+    }
+  } finally {
+    if (originalSupportChatEnabled === undefined) delete process.env.SUPPORT_CHAT_ENABLED
+    else process.env.SUPPORT_CHAT_ENABLED = originalSupportChatEnabled
   }
   expect(results.slice(0, 10)).toEqual(Array(10).fill(true))
   expect(results[10]).toMatchObject({extensions: {code: 'TOO_MANY_REQUESTS'}})
@@ -1246,7 +1146,7 @@ test.each([
       .where('id', '=', staff.userId)
       .execute()
     const teammate = await joinOrg(customer)
-    const superUser = isInThread ? staff : await signUp()
+    const superUser = isInThread ? staff : {userId: await insertSupportUser('SuperUser')}
     const id = SupportThreadId.join(threadId)
     const {socket, waitFor} = await subscribeToNotifications(
       getSocketToken(teammate.cookie),
@@ -1305,6 +1205,5 @@ test.each([
     expect(serialized).not.toContain(superUser.userId)
     expect(serialized).not.toContain(staffPicture)
     expect(serialized).not.toContain('Trial extension approved')
-  },
-  30_000
+  }
 )

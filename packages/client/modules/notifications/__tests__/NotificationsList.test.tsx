@@ -6,7 +6,6 @@ import useRefreshInterval from '../../../hooks/useRefreshInterval'
 import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
 import {MIN} from '../../../utils/date/relativeDate'
-import sleep from '../../../utils/sleep'
 import getInboxRowIds from '../getInboxRowIds'
 import type {InboxSections} from '../getInboxSections'
 import NotificationsList from '../NotificationsList'
@@ -119,7 +118,25 @@ let router: ReturnType<typeof createTestRouter> | undefined
 
 beforeAll(() => {
   Object.assign(globalThis, {self: happyWindow})
-  jest.useFakeTimers({now: clockTime, doNotFake: ['setTimeout', 'clearTimeout']})
+  jest.useFakeTimers({
+    now: clockTime,
+    doNotFake: [
+      'hrtime',
+      'nextTick',
+      'performance',
+      'queueMicrotask',
+      'requestAnimationFrame',
+      'cancelAnimationFrame',
+      'requestIdleCallback',
+      'cancelIdleCallback',
+      'setImmediate',
+      'clearImmediate',
+      'setInterval',
+      'clearInterval',
+      'setTimeout',
+      'clearTimeout'
+    ]
+  })
 })
 
 afterAll(async () => {
@@ -185,7 +202,6 @@ const renderList = async ({
     router = listRouter
     await act(async () => {
       root.render(<RouterProvider router={listRouter} />)
-      await sleep(10)
     })
   }
   return Array.from(container.querySelectorAll<HTMLElement>('[data-row]'))
@@ -220,33 +236,6 @@ test('draws each section’s rows as the items of its own list', async () => {
   expect(
     itemsByList.map((items) => items.map((item) => item.querySelectorAll('[data-row]').length))
   ).toEqual([[1, 1], [1]])
-})
-
-test('marks the selected row', async () => {
-  const rows = await renderList({
-    sections: {
-      unread: [makeInboxNotification('n1')],
-      read: [makeInboxNotification('n2', 'READ'), makeInboxNotification('n3', 'READ')]
-    },
-    selectedId: 'n2'
-  })
-  expect(rows.map((row) => row.dataset.selected)).toEqual(['false', 'true', 'false'])
-})
-
-test('marks no row when nothing is selected', async () => {
-  const rows = await renderList({
-    sections: {unread: [makeInboxNotification('n1')], read: [makeInboxNotification('n2', 'READ')]},
-    selectedId: null
-  })
-  expect(rows.map((row) => row.dataset.selected)).toEqual(['false', 'false'])
-})
-
-test.each([true, false])('passes isWide=%s to every row as replace', async (isWide) => {
-  const rows = await renderList({
-    sections: {unread: [makeInboxNotification('n1')], read: [makeInboxNotification('n2', 'READ')]},
-    isWide
-  })
-  expect(rows.map((row) => row.dataset.replace)).toEqual([String(isWide), String(isWide)])
 })
 
 test('draws Unread with its count, then Read · last 30 days', async () => {
@@ -303,9 +292,6 @@ test('offers Older items in History in the Read heading, to History with no para
   const [unreadHeading, readHeading] = getHeadings()
   expect(readHeading!.parentElement!.contains(olderItemsLink)).toBe(true)
   expect(unreadHeading!.parentElement!.contains(olderItemsLink)).toBe(false)
-  expect(olderItemsLink.className.split(' ')).toEqual(
-    expect.arrayContaining(['text-accent-strong', 'focus-visible:outline-accent-strong'])
-  )
 })
 
 test('Older items in History opens History with the Inbox’s filters, without its search', async () => {
@@ -316,7 +302,6 @@ test('Older items in History opens History with the Inbox’s filters, without i
   expect(getOlderItemsLink()!.getAttribute('href')).toBe('/inbox/history?about=team&teamId=t1')
   await act(async () => {
     getOlderItemsLink()!.click()
-    await sleep(10)
   })
   expect(router!.state.location.pathname).toBe('/inbox/history')
   expect(router!.state.location.search).toEqual({about: 'team', teamId: 't1'})

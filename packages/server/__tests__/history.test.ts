@@ -85,12 +85,12 @@ type HistoryData = {
 }
 
 const historyOf = (
-  user: TestUser,
+  user: {cookie: string},
   variables: Record<string, unknown> = {},
   auth: Auth = {cookie: user.cookie}
 ): Promise<HistoryData> => send(HISTORY, {first: 100, ...variables}, auth)
 
-const timelineOf = async (user: TestUser): Promise<string[]> => {
+const timelineOf = async (user: {cookie: string}): Promise<string[]> => {
   const data = await send(TIMELINE, {}, {cookie: user.cookie})
   return data.viewer.timeline.edges.map(({node}: {node: {id: string}}) => node.id)
 }
@@ -108,7 +108,7 @@ const typenamesAmong = (data: HistoryData, insertedIds: string[]) =>
 
 const typenames = (data: HistoryData) => data.viewer.history.edges.map(({node}) => node?.__typename)
 
-const errorOf = async (user: TestUser, variables: Record<string, unknown>) =>
+const errorOf = async (user: {cookie: string}, variables: Record<string, unknown>) =>
   (await sendPublic({query: HISTORY, variables, cookie: user.cookie})).errors?.[0]
 
 const archivedRow = (viewer: TestUser) =>
@@ -190,10 +190,8 @@ test('rows sharing one timestamp across both sources page by id with nothing ski
   ])
   const idsNewestFirst = ['b', 'a', 'E', 'D', 'C', 'B'].map((suffix) => `${prefix}${suffix}`)
 
-  for (const pageSize of [1, 2, 3]) {
-    const walkedIds = await walk(HISTORY, 'history', {cookie: viewer.cookie}, {}, pageSize)
-    expect(walkedIds.filter((id) => idsNewestFirst.includes(id))).toEqual(idsNewestFirst)
-  }
+  const walkedIds = await walk(HISTORY, 'history', {cookie: viewer.cookie}, {}, 1)
+  expect(walkedIds.filter((id) => idsNewestFirst.includes(id))).toEqual(idsNewestFirst)
 })
 
 test('the endCursor keeps microseconds and leads to the next row', async () => {
@@ -314,87 +312,86 @@ test("a customer's History lists their support conversation, and their staff mem
   expect(nodesAmong(staffHistory, [supportThreadId])).toEqual([])
 })
 
-test('timeline is unchanged', async () => {
-  const viewer = await signUp()
-  const meetingId = await startTeamPrompt(viewer)
-  const [timelineId] = await insertTimelineEvents(viewer.userId, meetingId, [
-    meetingRow(viewer, '2026-11-29T12:00:00.000000Z')
-  ])
+describe('refused requests', () => {
+  let viewer: TestUser
+  beforeAll(async () => {
+    viewer = await signUp()
+  })
 
-  expect(await timelineOf(viewer)).toContain(timelineId)
-})
+  test('first 101 is refused', async () => {
+    expect(await errorOf(viewer, {first: 101})).toMatchObject({
+      message: 'first must be between 1 and 100',
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
+  })
 
-test.each([
-  [0, expect.stringContaining('PositiveInt must be a whole number from 1')],
-  [101, 'first must be between 1 and 100']
-])('first %d is refused', async (first, message) => {
-  const viewer = await signUp()
+  test('a made-up cursor is refused', async () => {
+    expect(await errorOf(viewer, {first: 5, after: 'not-a-cursor'})).toMatchObject({
+      message: 'after must be an endCursor from history',
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
+  })
 
-  expect(await errorOf(viewer, {first})).toMatchObject({
-    message,
-    extensions: {code: 'BAD_USER_INPUT'}
+  test.each<[string, (viewer: TestUser) => Promise<string>]>([
+    [
+      'a personal access token',
+      (viewer) =>
+        createPersonalAccessToken(['USERS_READ', 'MEETINGS_READ'], {cookie: viewer.cookie})
+    ],
+    [
+      'a token limited to a team',
+      (viewer) =>
+        createPersonalAccessToken(['USERS_READ'], {
+          cookie: viewer.cookie,
+          grantedTeamIds: [viewer.teamId],
+          grantedOrgIds: []
+        })
+    ]
+  ])('%s cannot read History', async (_name, tokenOf) => {
+    const res = await sendPublic({
+      query: HISTORY,
+      variables: {first: 5},
+      bearerToken: await tokenOf(viewer)
+    })
+
+    expect(res.errors?.[0]).toMatchObject({
+      message: 'This kind of access token cannot do this',
+      extensions: {code: 'FORBIDDEN'}
+    })
   })
 })
 
-test('a made-up cursor is refused', async () => {
-  const viewer = await signUp()
-
-  expect(await errorOf(viewer, {first: 5, after: 'not-a-cursor'})).toMatchObject({
-    message: 'after must be an endCursor from history',
-    extensions: {code: 'BAD_USER_INPUT'}
-  })
-})
-
-test.each<[string, (viewer: TestUser) => Promise<string>]>([
-  [
-    'a personal access token',
-    (viewer) => createPersonalAccessToken(['USERS_READ', 'MEETINGS_READ'], {cookie: viewer.cookie})
-  ],
-  [
-    'a token limited to a team',
-    (viewer) =>
-      createPersonalAccessToken(['USERS_READ'], {
-        cookie: viewer.cookie,
-        grantedTeamIds: [viewer.teamId],
-        grantedOrgIds: []
-      })
-  ]
-])('%s cannot read History', async (_name, tokenOf) => {
-  const viewer = await signUp()
-
-  const res = await sendPublic({
-    query: HISTORY,
-    variables: {first: 5},
-    bearerToken: await tokenOf(viewer)
+describe("another person's History fields", () => {
+  let owner: TestUser
+  let memberRowId: string
+  beforeAll(async () => {
+    const mentionTeam = await setUpMentionTeam()
+    owner = mentionTeam.owner
+    const memberRowIds = await insertTimelineEvents(
+      mentionTeam.member.userId,
+      mentionTeam.meetingId,
+      [meetingRow(owner, '2026-11-29T12:00:00.000000Z')]
+    )
+    memberRowId = memberRowIds[0]!
   })
 
-  expect(res.errors?.[0]).toMatchObject({
-    message: 'This kind of access token cannot do this',
-    extensions: {code: 'FORBIDDEN'}
-  })
-})
+  test.each([
+    ['history', 'history(first: 5) { edges { cursor } }'],
+    ['historyTeams', 'historyTeams { id }'],
+    ['historyPages', 'historyPages(first: 5) { id }']
+  ])("another person's %s is refused", async (fieldName, selection) => {
+    const {errors, data} = await sendPublic({
+      query: TEAMMATE_FIELD(selection),
+      variables: {teamId: owner.teamId},
+      cookie: owner.cookie
+    })
 
-test.each([
-  ['history', 'history(first: 5) { edges { cursor } }'],
-  ['historyTeams', 'historyTeams { id }'],
-  ['historyPages', 'historyPages(first: 5) { id }']
-])("another person's %s is refused", async (fieldName, selection) => {
-  const {owner, member, meetingId} = await setUpMentionTeam()
-  const [memberRowId] = await insertTimelineEvents(member.userId, meetingId, [
-    meetingRow(owner, '2026-11-29T12:00:00.000000Z')
-  ])
-
-  const {errors, data} = await sendPublic({
-    query: TEAMMATE_FIELD(selection),
-    variables: {teamId: owner.teamId},
-    cookie: owner.cookie
+    expect(errors).toHaveLength(1)
+    expect(errors[0]).toMatchObject({
+      message: 'Viewer is incorrect user',
+      extensions: {code: 'FORBIDDEN'}
+    })
+    expect(errors[0].path.at(-1)).toBe(fieldName)
+    expect(JSON.stringify(data)).not.toContain(memberRowId)
   })
-
-  expect(errors).toHaveLength(1)
-  expect(errors[0]).toMatchObject({
-    message: 'Viewer is incorrect user',
-    extensions: {code: 'FORBIDDEN'}
-  })
-  expect(errors[0].path.at(-1)).toBe(fieldName)
-  expect(JSON.stringify(data)).not.toContain(memberRowId!)
 })

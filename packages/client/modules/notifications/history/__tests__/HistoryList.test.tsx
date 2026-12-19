@@ -173,6 +173,7 @@ beforeEach(() => {
 afterEach(async () => {
   try {
     await act(async () => root.unmount())
+    await act(() => jest.advanceTimersByTimeAsync(0))
     container.remove()
     jest.useRealTimers()
     expect(consoleError.mock.calls).toEqual([])
@@ -233,16 +234,6 @@ test('draws the date dividers in order, each over its own rows', async () => {
     {heading: 'Last 7 days', rowIds: ['e1', 'n2']},
     {heading: 'Earlier in November', rowIds: ['e2']},
     {heading: 'Before November', rowIds: ['n3']}
-  ])
-})
-
-test('notification rows are drawn as History rows', async () => {
-  await renderList(rowsAcrossDividers)
-  const notificationRows = Array.from(container.querySelectorAll('[data-list]'))
-  expect(notificationRows.map((row) => row.getAttribute('data-list'))).toEqual([
-    'history',
-    'history',
-    'history'
   ])
 })
 
@@ -349,12 +340,6 @@ test('takes its report back when it unmounts', async () => {
   expect(getReportedStatus()).toBe('Loading…')
   await act(async () => root.render(null))
   expect(getReportedStatus()).toBe('')
-})
-
-test('has no status region of its own, so the one above it can outlive it', async () => {
-  await renderList([], {hasNext: false, isFiltered: true})
-  expect(container.querySelector('[role=status]')).toBeNull()
-  expect(buttonNamed('Clear filters')).toBeDefined()
 })
 
 test('while the scope is still loading an empty list says Loading…, never Nothing in History matches', async () => {

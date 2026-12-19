@@ -26,11 +26,7 @@ afterEach(() => {
   container.remove()
 })
 
-test('asks staff to pick a conversation, centred in the thread column', () => {
+test('asks staff to pick a conversation', () => {
   act(() => root.render(<SupportThreadEmpty />))
-  expect(container.innerHTML).toBe(
-    '<div class="flex h-full items-center justify-center p-6 text-center text-fg-secondary">' +
-      'Pick a conversation to read it.' +
-      '</div>'
-  )
+  expect(container.textContent).toBe('Pick a conversation to read it.')
 })

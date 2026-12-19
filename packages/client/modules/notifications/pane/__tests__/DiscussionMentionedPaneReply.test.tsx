@@ -10,6 +10,8 @@ import createHandAnsweredEnvironment from '../../../../mutations/__tests__/creat
 import {SORT_STEP} from '../../../../utils/constants'
 import GraphQLServerError from '../../../../utils/relay/GraphQLServerError'
 import DiscussionMentionedPane from '../DiscussionMentionedPane'
+// the pane loads its reply box lazily; loading it with the file keeps that cost out of the first test's timeout
+import '../NotificationReplyComposer'
 import setUpPaneInRouter from './setUpPaneInRouter'
 
 interface RowRender {

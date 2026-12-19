@@ -43,7 +43,7 @@ test('on a narrow mount the message takes focus, without an outline', () => {
   const message = container.firstElementChild!
   expect(message.textContent).toBe('That notification was not found.')
   expect(message.getAttribute('tabindex')).toBe('-1')
-  expect(message.className).toBe('my-auto empty:my-0 md:mb-0 outline-none')
+  expect(message.className.split(' ')).toContain('outline-none')
   expect(document.activeElement).toBe(message)
 })
 

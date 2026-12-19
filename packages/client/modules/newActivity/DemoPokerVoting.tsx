@@ -5,14 +5,14 @@ import TipBanner from '../../components/TipBanner'
 import {cn} from '../../ui/cn'
 import {Check} from '../../ui/icons'
 import DemoPokerAvatarRow from './DemoPokerAvatarRow'
-import DemoPokerRevealButton, {type RevealButtonInteraction} from './DemoPokerRevealButton'
-import DemoPokerRevealPointer from './DemoPokerRevealPointer'
+import DemoPokerRevealButton from './DemoPokerRevealButton'
+import DemoPressPointer, {type DemoPressInteraction} from './DemoPressPointer'
 import type {DemoPerson} from './demoSampleData'
 
 interface Props {
   voters: readonly DemoPerson[]
   memberCount: number
-  revealInteraction: RevealButtonInteraction
+  revealInteraction: DemoPressInteraction
 }
 
 const DemoPokerVoting = ({voters, memberCount, revealInteraction}: Props) => {
@@ -38,7 +38,12 @@ const DemoPokerVoting = ({voters, memberCount, revealInteraction}: Props) => {
             </motion.div>
           )}
         </AnimatePresence>
-        <DemoPokerRevealPointer interaction={revealInteraction} />
+        {/* the facilitator's own pointer comes up from their card in the deck onto Reveal Votes */}
+        <DemoPressPointer
+          interaction={revealInteraction}
+          from={{x: 290, y: 170}}
+          className='top-[34px] left-[118px]'
+        />
       </div>
       <div
         className={cn(

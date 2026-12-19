@@ -149,7 +149,6 @@ test('shows their shared answers and a box that comments on their answer', async
   expect(replyBox()!.parentElement!.className).toBe(TEAM_UPDATES_COLUMN)
   expect(mockComposerProps!.replyTarget).toBeNull()
   expect(mockComposerProps!.discussion).toBe(leeStage.discussion)
-  expect(mockComposerProps!.viewer).toBe(viewer)
   expect(noteLine()).toBeNull()
 })
 

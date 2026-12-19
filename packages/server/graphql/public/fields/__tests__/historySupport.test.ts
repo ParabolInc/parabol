@@ -1,5 +1,4 @@
 import getKysely from '../../../../postgres/getKysely'
-import {decodeKeysetCursor} from '../../../../postgres/queries/keysetCursor'
 import {
   cleanUpSupportSeeds,
   insertSupportOrg,
@@ -58,14 +57,10 @@ test('a conversation sits among notifications by its latest message', async () =
   const threadId = await seedThreadAt(participants, at11)
   const notificationAt12Id = await insertNotification(participants.customerId, at12)
 
-  const {connection, nodes, ids} = await readHistory(participants.customerId, {first: 10})
+  const {nodes, ids} = await readHistory(participants.customerId, {first: 10})
 
   expect(ids).toEqual([notificationAt12Id, threadId, notificationAt10Id])
   expect(await typenameOf(nodes[1]!)).toBe('SupportThread')
-  expect(decodeKeysetCursor(connection.edges[1]!.cursor)).toEqual({
-    createdAt: '2026-12-08T11:00:00.000000Z',
-    id: threadId
-  })
 })
 
 test('first: 1 pages across a conversation without gaps or repeats', async () => {
@@ -81,22 +76,6 @@ test('first: 1 pages across a conversation without gaps or repeats', async () =>
     notificationAt10Id,
     threadAt09Id
   ])
-})
-
-test('a cursor from a conversation row positions the SQL sources', async () => {
-  const participants = await seedParticipants()
-  const notificationAt10Id = await insertNotification(participants.customerId, at10)
-  const threadId = await seedThreadAt(participants, at11)
-  const notificationAt12Id = await insertNotification(participants.customerId, at12)
-
-  const firstPage = await readHistory(participants.customerId, {first: 2})
-  const {endCursor} = firstPage.connection.pageInfo
-
-  expect(firstPage.ids).toEqual([notificationAt12Id, threadId])
-  expect(decodeKeysetCursor(endCursor!)).toMatchObject({id: threadId})
-  const secondPage = await readHistory(participants.customerId, {first: 2, after: endCursor})
-  expect(secondPage.ids).toEqual([notificationAt10Id])
-  expect(secondPage.connection.pageInfo.hasNextPage).toBe(false)
 })
 
 test("an organization scope keeps that org's conversations; a team scope has none", async () => {

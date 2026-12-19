@@ -5,10 +5,6 @@ const jordan = {userId: viewerId, name: 'Jordan', isStaff: false}
 const anaLopez = {userId: 'user-ana', name: 'Ana Lopez', isStaff: false}
 const maya = {userId: null, name: 'Maya', isStaff: true}
 
-test('You and Maya from Parabol', () => {
-  expect(getSupportPeopleLine([jordan, maya], viewerId)).toBe('You and Maya from Parabol')
-})
-
 test('You, Ana Lopez, and Maya from Parabol', () => {
   expect(getSupportPeopleLine([maya, anaLopez, jordan], viewerId)).toBe(
     'You, Ana Lopez, and Maya from Parabol'

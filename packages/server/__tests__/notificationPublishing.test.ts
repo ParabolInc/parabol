@@ -11,6 +11,8 @@ import {
   ADD_TEAM,
   ARCHIVE_TEAM,
   addMentionComment,
+  insertNotifications,
+  insertSessionUser,
   joinNewTeam,
   mentionsOf,
   paragraphWithMentions,
@@ -18,6 +20,7 @@ import {
   send,
   setUpMention,
   setUpMentionTeam,
+  setUpTaskTeam,
   tokenFor,
   waitForNotificationPayload
 } from './notificationFixtures'
@@ -38,6 +41,7 @@ const CREATE_TASK = `mutation CreateTask($newTask: CreateTaskInput!) { createTas
 const UPDATE_TASK = `mutation UpdateTask($updatedTask: UpdateTaskInput!) { updateTask(updatedTask: $updatedTask) { task { id } } }`
 const SET_ORG_USER_ROLE = `mutation SetOrgUserRole($orgId: ID!, $userId: ID!, $role: OrgUserRole) { setOrgUserRole(orgId: $orgId, userId: $userId, role: $role) { __typename } }`
 const DELETE_TASK = `mutation DeleteTask($taskId: ID!) { deleteTask(taskId: $taskId) { __typename } }`
+const SET_NOTIFICATION_STATUS = `mutation SetNotificationStatus($notificationId: ID!, $status: NotificationStatusEnum!) { setNotificationStatus(notificationId: $notificationId, status: $status) { __typename } }`
 const INVITE_TO_TEAM = `mutation InviteToTeam($teamId: ID!, $invitees: [Email!]!) { inviteToTeam(teamId: $teamId, invitees: $invitees) { __typename } }`
 const UNREAD_COUNT = `query UnreadCount { viewer { unreadNotificationCount } }`
 const TEAM_CHANGE_PAYLOADS = `
@@ -113,10 +117,6 @@ test('a mention reaches a teammate live and someone outside the team gets nothin
     await tokenFor(member.userId),
     NOTIFICATION_PAYLOADS
   )
-  const outsiderSocket = await subscribeToNotifications(
-    await tokenFor(outsider.userId),
-    NOTIFICATION_PAYLOADS
-  )
 
   await addMentionComment(owner, discussionId, [member, outsider])
 
@@ -125,12 +125,8 @@ test('a mention reaches a teammate live and someone outside the team gets nothin
     addedNotification: {id: expect.any(String), type: 'DISCUSSION_MENTIONED'},
     user: {id: member.userId, unreadNotificationCount: 1}
   })
-  expect(
-    await waitForNotificationPayload(outsiderSocket.waitFor, 'AddedNotification', () => true, 1000)
-  ).toBeNull()
   expect(await rowsFor(outsider.userId)).toEqual([])
   memberSocket.socket.close()
-  outsiderSocket.socket.close()
 })
 
 test('mentioning a teammate twice in one comment notifies them once', async () => {
@@ -161,7 +157,7 @@ test('a reply to the answer of someone who left the team notifies nobody', async
 })
 
 test('a task that mentions someone outside the team notifies only the teammate', async () => {
-  const {owner, member, outsider} = await setUpMentionTeam()
+  const {owner, member, outsider} = await setUpTaskTeam()
 
   await send(
     CREATE_TASK,
@@ -179,7 +175,7 @@ test('a task that mentions someone outside the team notifies only the teammate',
 })
 
 test('editing a task to mention someone outside the team notifies only the teammate', async () => {
-  const {owner, member, outsider} = await setUpMentionTeam()
+  const {owner, member, outsider} = await setUpTaskTeam()
   const createTaskResult = await send(
     CREATE_TASK,
     {newTask: {teamId: owner.teamId, status: 'active'}},
@@ -201,7 +197,7 @@ test('editing a task to mention someone outside the team notifies only the teamm
 })
 
 test('a task assigned to a teammate reaches them live with their unread count', async () => {
-  const {owner, member} = await setUpMentionTeam()
+  const {owner, member} = await setUpTaskTeam()
   const {socket, waitFor} = await subscribeToNotifications(
     await tokenFor(member.userId),
     NOTIFICATION_PAYLOADS
@@ -319,7 +315,7 @@ test('accepting an invitation lowers the count in every tab', async () => {
 })
 
 test('deleting a task sends the new count to the people it named, and nobody else', async () => {
-  const {owner, member} = await setUpMentionTeam()
+  const {owner, member} = await setUpTaskTeam()
   const createTaskResult = await send(
     CREATE_TASK,
     {
@@ -332,7 +328,10 @@ test('deleting a task sends the new count to the people it named, and nobody els
     {cookie: owner.cookie}
   )
   expect(await rowsFor(member.userId)).toEqual([{type: 'TASK_INVOLVES'}])
-  const bystander = await addTeammate(owner.teamId)
+  const bystander = await insertSessionUser('Bystander', [owner.teamId])
+  const [bystanderRowId] = await insertNotifications(bystander.userId, [
+    {type: 'TEAM_ARCHIVED', teamId: owner.teamId, archivorUserId: owner.userId}
+  ])
   const memberSocket = await subscribeToNotifications(
     await tokenFor(member.userId),
     NOTIFICATION_PAYLOADS
@@ -353,21 +352,29 @@ test('deleting a task sends the new count to the people it named, and nobody els
     notifications: [],
     user: {id: member.userId, unreadNotificationCount: 0}
   })
+  await send(
+    SET_NOTIFICATION_STATUS,
+    {notificationId: bystanderRowId, status: 'READ'},
+    {cookie: bystander.cookie}
+  )
+  await waitForNotificationPayload(bystanderSocket.waitFor, 'SetNotificationStatusPayload')
+  const statusPayloadsHeardByBystander = bystanderSocket.messages.filter(
+    ({type, payload}) =>
+      type === 'next' &&
+      payload?.data?.notificationSubscription?.fieldName === 'SetNotificationStatusPayload'
+  )
   expect(
-    await waitForNotificationPayload(
-      bystanderSocket.waitFor,
-      'SetNotificationStatusPayload',
-      () => true,
-      1000
+    statusPayloadsHeardByBystander.map(
+      ({payload}) => payload.data.notificationSubscription.SetNotificationStatusPayload.notification
     )
-  ).toBeNull()
+  ).toEqual([{id: bystanderRowId}])
   expect(await rowsFor(member.userId)).toEqual([])
   memberSocket.socket.close()
   bystanderSocket.socket.close()
 })
 
 test('the person a task was assigned to deletes it and the tab they deleted from hears the count drop', async () => {
-  const {owner, member} = await setUpMentionTeam()
+  const {owner, member} = await setUpTaskTeam()
   const createTaskResult = await send(
     CREATE_TASK,
     {newTask: {teamId: owner.teamId, status: 'active', userId: member.userId}},

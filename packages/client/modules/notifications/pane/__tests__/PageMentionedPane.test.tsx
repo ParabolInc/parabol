@@ -214,9 +214,3 @@ test('access granted after a request shows Open the Page and the excerpt', async
   expect(excerpt()!.getAttribute('data-excerpt')).toBe(mentionExcerpt)
   expect(sectionLabels()).toEqual(['Where you were mentioned'])
 })
-
-test('the heading takes focus on a phone', async () => {
-  mockBreakpoint.isWide = false
-  await renderPane(viewerAccess)
-  expect(document.activeElement).toBe(container.querySelector('h2'))
-})

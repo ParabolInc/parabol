@@ -1,3 +1,4 @@
+import {getNewDataLoader} from '../../../../../dataloader/getNewDataLoader'
 import generateUID from '../../../../../generateUID'
 import {setVapidEnv} from '../../../../../notifications/__tests__/webPushTestKeys'
 import sendPushNotificationsReal from '../../../../../notifications/sendPushNotifications'
@@ -10,7 +11,14 @@ jest.mock('../../../../../notifications/sendPushNotifications', () => ({
   __esModule: true,
   default: jest.fn()
 }))
+jest.mock('../../../../../dataloader/getNewDataLoader', () => {
+  const actual = jest.requireActual('../../../../../dataloader/getNewDataLoader')
+  return {...actual, getNewDataLoader: jest.fn(actual.getNewDataLoader)}
+})
 const sendPushNotifications = jest.mocked(sendPushNotificationsReal)
+const {getNewDataLoader: actualGetNewDataLoader} = jest.requireActual<
+  typeof import('../../../../../dataloader/getNewDataLoader')
+>('../../../../../dataloader/getNewDataLoader')
 
 const pg = getKysely()
 const uid = generateUID()
@@ -28,9 +36,23 @@ const callerDataLoader = {} as DataLoaderWorker
 let restoreEnv: () => void
 let meetingSeriesId: number
 
-const pushedUserIds = async () => {
-  await new Promise((resolve) => setTimeout(resolve, 300))
-  return sendPushNotifications.mock.calls.flatMap(([recipientUserIds]) => recipientUserIds).sort()
+const pushedUserIds = () =>
+  sendPushNotifications.mock.calls.flatMap(([recipientUserIds]) => recipientUserIds).sort()
+
+const runPush = async (startPush: () => Promise<void>) => {
+  const pushFinished = new Promise<void>((resolve) => {
+    jest.mocked(getNewDataLoader).mockImplementationOnce((source) => {
+      const pushDataLoader = actualGetNewDataLoader(source)
+      const dispose = pushDataLoader.dispose.bind(pushDataLoader)
+      jest.spyOn(pushDataLoader, 'dispose').mockImplementation(() => {
+        dispose()
+        resolve()
+      })
+      return pushDataLoader
+    })
+  })
+  await startPush()
+  await pushFinished
 }
 
 const meetingRow = (id: string) => ({
@@ -110,9 +132,9 @@ afterAll(async () => {
 })
 
 test('a meeting starting is pushed to its team, apart from who started it, who muted it and who left', async () => {
-  await PushNotifier.startMeeting(callerDataLoader, meetingId, teamId)
+  await runPush(() => PushNotifier.startMeeting(callerDataLoader, meetingId, teamId))
 
-  expect(await pushedUserIds()).toEqual([memberId])
+  expect(pushedUserIds()).toEqual([memberId])
   expect(sendPushNotifications).toHaveBeenCalledWith([memberId], {
     title: 'Sprint 12 retro started',
     url: `/meet/${meetingId}`,
@@ -121,14 +143,14 @@ test('a meeting starting is pushed to its team, apart from who started it, who m
 })
 
 test('a recurring meeting starts by itself, so its facilitator hears too', async () => {
-  await PushNotifier.startMeeting(callerDataLoader, seriesMeetingId, teamId)
+  await runPush(() => PushNotifier.startMeeting(callerDataLoader, seriesMeetingId, teamId))
 
-  expect(await pushedUserIds()).toEqual([facilitatorId, memberId].sort())
+  expect(pushedUserIds()).toEqual([facilitatorId, memberId].sort())
 })
 
 test('a meeting ending is off by default and reaches whoever turned it on', async () => {
-  await PushNotifier.endMeeting(callerDataLoader, meetingId, teamId)
-  expect(await pushedUserIds()).toEqual([])
+  await runPush(() => PushNotifier.endMeeting(callerDataLoader, meetingId, teamId))
+  expect(pushedUserIds()).toEqual([])
 
   await setNotificationWay({
     userId: facilitatorId,
@@ -137,9 +159,9 @@ test('a meeting ending is off by default and reaches whoever turned it on', asyn
     way: 'push',
     isOn: true
   })
-  await PushNotifier.endMeeting(callerDataLoader, meetingId, teamId)
+  await runPush(() => PushNotifier.endMeeting(callerDataLoader, meetingId, teamId))
 
-  expect(await pushedUserIds()).toEqual([facilitatorId])
+  expect(pushedUserIds()).toEqual([facilitatorId])
   expect(sendPushNotifications).toHaveBeenCalledWith(
     [facilitatorId],
     expect.objectContaining({url: `/new-summary/${meetingId}`})
@@ -159,9 +181,11 @@ test('a standup response is not pushed to the person who posted it', async () =>
     )
   )
 
-  await PushNotifier.standupResponseSubmitted(callerDataLoader, meetingId, teamId, memberId)
+  await runPush(() =>
+    PushNotifier.standupResponseSubmitted(callerDataLoader, meetingId, teamId, memberId)
+  )
 
-  expect(await pushedUserIds()).toEqual([facilitatorId])
+  expect(pushedUserIds()).toEqual([facilitatorId])
 })
 
 test('a member who turned meeting starts off for this team gets none', async () => {
@@ -173,7 +197,7 @@ test('a member who turned meeting starts off for this team gets none', async () 
     isOn: false
   })
 
-  await PushNotifier.startMeeting(callerDataLoader, meetingId, teamId)
+  await runPush(() => PushNotifier.startMeeting(callerDataLoader, meetingId, teamId))
 
-  expect(await pushedUserIds()).toEqual([])
+  expect(pushedUserIds()).toEqual([])
 })

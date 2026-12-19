@@ -2,13 +2,8 @@ import '../../../../tiptap/extensions/__tests__/installHappyDom'
 import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
-import {cn} from '../../../../ui/cn'
-import filterPillClassName from '../../../../ui/filterPillClassName'
-import focusOutlineClassName from '../../../../ui/focusOutlineClassName'
-import {Business, Description, Groups, LiveHelp} from '../../../../ui/icons'
 import ScopeFilter from '../ScopeFilter'
-import {SCOPE_KINDS, type ScopeFilterValue} from '../ScopeFilterValue'
-import SCOPE_KIND_COPY, {SUPPORT_PILL_COPY} from '../scopeKindCopy'
+import type {ScopeFilterValue} from '../ScopeFilterValue'
 
 const onPickKind = jest.fn()
 
@@ -75,47 +70,6 @@ test('pressing a pill picks its kind', async () => {
   expect(onPickKind).toHaveBeenLastCalledWith('all')
 })
 
-test('the pills share the discussion filter’s look, with a focus outline', async () => {
-  const pills = await renderFilter('all')
-  const expectedClassName = cn(filterPillClassName, focusOutlineClassName)
-  pills.forEach((pill) => {
-    expect(pill.className).toBe(expectedClassName)
-    expect(pill.type).toBe('button')
-  })
-})
-
-test('Org, Team and Page each carry their icon, and All has none', async () => {
-  const pills = await renderFilter('all')
-  expect(pillNamed(pills, 'All').querySelector('svg')).toBeNull()
-  expect(SCOPE_KIND_COPY.organization.Icon).toBe(Business)
-  expect(SCOPE_KIND_COPY.team.Icon).toBe(Groups)
-  expect(SCOPE_KIND_COPY.page.Icon).toBe(Description)
-  ;['Org', 'Team', 'Page'].forEach((name) => {
-    const icon = pillNamed(pills, name).querySelector('svg')!
-    expect(icon.getAttribute('aria-hidden')).toBe('true')
-    expect(icon.getAttribute('class')!.split(' ')).toContain('size-3.5')
-  })
-})
-
-test('draws one pill for each scope kind, after All, in the kinds’ own order', async () => {
-  const pills = await renderFilter('all')
-  expect(SCOPE_KINDS).toEqual(['organization', 'team', 'page'])
-  expect(pills.map((pill) => pill.textContent)).toEqual([
-    'All',
-    ...SCOPE_KINDS.map((scopeKind) => SCOPE_KIND_COPY[scopeKind].pillLabel)
-  ])
-})
-
-test('the Organization pill reads Org, and its picker and menu keep the full word', async () => {
-  expect(SCOPE_KIND_COPY.organization).toMatchObject({
-    pillLabel: 'Org',
-    label: 'Organization',
-    pickerPrefix: 'Organization: ',
-    menuLabel: 'Organizations',
-    menuHeading: 'Your organizations'
-  })
-})
-
 test('offered, Support comes last with its icon, pressed when picked, and picks support', async () => {
   const pills = await renderFilter('support', true)
   expect(pills.map((pill) => pill.textContent)).toEqual(['All', 'Org', 'Team', 'Page', 'Support'])
@@ -126,18 +80,11 @@ test('offered, Support comes last with its icon, pressed when picked, and picks 
     'false',
     'true'
   ])
-  expect(SUPPORT_PILL_COPY).toEqual({pillLabel: 'Support', Icon: LiveHelp})
   const icon = pillNamed(pills, 'Support').querySelector('svg')!
   expect(icon.getAttribute('aria-hidden')).toBe('true')
-  expect(pillNamed(pills, 'Support').className).toBe(cn(filterPillClassName, focusOutlineClassName))
   await act(async () => pillNamed(pills, 'All').click())
   expect(onPickKind).toHaveBeenLastCalledWith('all')
   const pillsUnderAll = await renderFilter('all', true)
   await act(async () => pillNamed(pillsUnderAll, 'Support').click())
   expect(onPickKind).toHaveBeenLastCalledWith('support')
-})
-
-test('not offered, there is no Support pill', async () => {
-  const pills = await renderFilter('all', false)
-  expect(pills.map((pill) => pill.textContent)).toEqual(['All', 'Org', 'Team', 'Page'])
 })

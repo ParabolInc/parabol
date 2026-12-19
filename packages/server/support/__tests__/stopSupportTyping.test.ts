@@ -1,5 +1,6 @@
 import AuthToken from '../../database/types/AuthToken'
 import {getNewDataLoader} from '../../dataloader/getNewDataLoader'
+import generateUID from '../../generateUID'
 import getKysely from '../../postgres/getKysely'
 import getRedis from '../../utils/getRedis'
 import {getUserSocketCount} from '../../utils/getUserSocketCount'
@@ -22,8 +23,8 @@ jest.mock('../../utils/getUserSocketCount', () => ({getUserSocketCount: jest.fn(
 
 const pg = getKysely()
 const redis = getRedis()
-const tabASocketId = 'stopTypingTabA'
-const tabBSocketId = 'stopTypingTabB'
+const tabASocketId = `stopTypingTabA-${generateUID()}`
+const tabBSocketId = `stopTypingTabB-${generateUID()}`
 
 let customerId: string
 let staffId: string

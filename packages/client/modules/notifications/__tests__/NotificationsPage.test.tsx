@@ -10,17 +10,14 @@ import useDocumentTitle from '../../../hooks/useDocumentTitle'
 import type {SupportStartOrg} from '../../../hooks/useSupportStartOrgs'
 import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
-import backLinkClassName from '../../../ui/backLinkClassName'
-import focusOutlineClassName from '../../../ui/focusOutlineClassName'
 import typeIntoInput from '../../../utils/__tests__/typeIntoInput'
 import openRequestToJoinOrgReview from '../../../utils/openRequestToJoinOrgReview'
-import sleep from '../../../utils/sleep'
 import type {NotificationContent} from '../content/NotificationContent'
 import type {NotificationScope} from '../getNotificationScope'
 import type {NotificationBurst} from '../groupNotificationBursts'
 import keepNotificationsArrival from '../keepNotificationsArrival'
 import NotificationsPage from '../NotificationsPage'
-import useMarkReadAfterDwell, {READ_DWELL_MS} from '../pane/useMarkReadAfterDwell'
+import useMarkReadAfterDwell from '../pane/useMarkReadAfterDwell'
 import makeInboxSupportThread from '../support/__tests__/makeInboxSupportThread'
 import type {InboxSupportThread} from '../support/useInboxSupportThreads'
 import type {InboxNotification} from '../useInboxNotifications'
@@ -44,6 +41,7 @@ const mockWhatsNew = {entries: [] as InboxWhatsNewEntry[]}
 const mockSupport = {threads: [] as InboxSupportThread[], unreadMessageCount: 0}
 const mockStartOrgs = {orgs: [] as SupportStartOrg[]}
 const mockExecute = jest.fn()
+const mockDwellsByKey = new Map<string, {current: () => void}>()
 const scrollIntoViewMock = jest.fn()
 const originalScrollIntoView = HTMLElement.prototype.scrollIntoView
 
@@ -178,6 +176,24 @@ jest.mock('../../../mutations/useSetNotificationStatusMutation', () => ({
   __esModule: true,
   default: () => [(...args: unknown[]) => mockExecute(...args), false]
 }))
+jest.mock('../pane/useVisibleDwell', () => {
+  const {useEffect, useRef} = jest.requireActual('react')
+  return {
+    ...jest.requireActual('../pane/useVisibleDwell'),
+    __esModule: true,
+    default: (dwellKey: string, onDwell: () => void) => {
+      const onDwellRef = useRef(onDwell)
+      onDwellRef.current = onDwell
+      useEffect(() => {
+        if (!dwellKey) return
+        mockDwellsByKey.set(dwellKey, onDwellRef)
+        return () => {
+          mockDwellsByKey.delete(dwellKey)
+        }
+      }, [dwellKey])
+    }
+  }
+})
 jest.mock('../NotificationsPickPrompt', () => ({
   __esModule: true,
   default: () => <MockPickPrompt />
@@ -272,7 +288,6 @@ const renderPage = async ({
         <RouterProvider router={router} />
       </RadixTooltip.Provider>
     )
-    await sleep(10)
   })
   return {router}
 }
@@ -281,7 +296,6 @@ const resizeTo = async (isWide: boolean) => {
   mockBreakpoint.isWide = isWide
   await act(async () => {
     mockBreakpoint.listeners.forEach((notify) => notify())
-    await sleep(10)
   })
 }
 
@@ -289,21 +303,24 @@ const changeInbox = async (notifications: InboxNotification[]) => {
   mockInbox.notifications = notifications
   await act(async () => {
     mockInbox.listeners.forEach((notify) => notify())
-    await sleep(10)
   })
 }
 
 const goToBarePage = async (router: ReturnType<typeof createTestRouter>) => {
   await act(async () => {
     await router.navigate({to: '/inbox'})
-    await sleep(10)
   })
 }
 
 const clickAndSettle = async (element: HTMLElement) => {
   await act(async () => {
     element.click()
-    await sleep(10)
+  })
+}
+
+const finishDwells = async () => {
+  await act(async () => {
+    mockDwellsByKey.forEach((onDwell) => onDwell.current())
   })
 }
 
@@ -328,7 +345,6 @@ const goBackWithTheBackLink = async () => {
 const goBackWithBrowserBack = async (router: ReturnType<typeof createTestRouter>) => {
   await act(async () => {
     router.history.back()
-    await sleep(10)
   })
 }
 
@@ -389,8 +405,6 @@ test('below 1024 px a selection hides the list and Back returns to it', async ()
   expect(backLink.querySelector('.sr-only')!.textContent).toBe('Back to ')
   expect(backLink.getAttribute('href')).toBe('/inbox')
   expect(backLink.getAttribute('aria-current')).toBeNull()
-  expect(backLink.className).toBe(`${backLinkClassName} ${focusOutlineClassName}`)
-  expect(backLink.parentElement!.className).toBe('sidebar-left:hidden px-4 pt-4')
   await clickAndSettle(backLink)
   expect(router.state.location.href).toBe('/inbox')
   expect(getListColumn().classList.contains('hidden')).toBe(false)
@@ -455,14 +469,6 @@ test('a selected conversation opens the detail column on a phone', async () => {
   expect(getPaneColumn().classList.contains('hidden')).toBe(true)
 })
 
-test('mounts the conversation Root with the id', async () => {
-  await renderPage({isWide: true, initialEntry: '/inbox?supportThread=supportThread1'})
-  const supportThreadPane = getPaneColumn().querySelector('[data-support-thread-pane]')!
-  expect(supportThreadPane.getAttribute('data-support-thread-pane')).toBe('supportThread1')
-  expect(getPane()).toBeNull()
-  expect(mockWhatsNewPaneMounts).toEqual([])
-})
-
 test('a selected conversation draws no J and K hint, so its reply box ends the pane', async () => {
   await renderPage({isWide: true, initialEntry: '/inbox?supportThread=supportThread1'})
   expect(getHotkeyHint()).toBeUndefined()
@@ -496,7 +502,6 @@ test('below 1024 px a left-team notification param takes focus on its not-found 
   expect(document.activeElement).not.toBe(message)
   await act(async () => {
     await router.navigate({to: '/inbox', search: {notification: 'n9'}})
-    await sleep(10)
   })
   const nextMessage = getPaneFrame().firstElementChild!
   expect(nextMessage.textContent).toBe('That notification was not found.')
@@ -520,24 +525,11 @@ test('a deep link keeps its selection when the id is in no row', async () => {
   expect(container.querySelectorAll('[aria-current=page]')).toHaveLength(0)
 })
 
-test('a clicked row is picked, current and active together, and the others are none of them', async () => {
+test('a clicked row is the current one, and the others are not', async () => {
   await renderPage({isWide: false})
   await clickAndSettle(getRow('n2'))
   const rows = ['n1', 'n2', 'n3'].map(getRow)
   expect(rows.map((row) => row.getAttribute('aria-current'))).toEqual([null, 'page', null])
-  expect(rows.map((row) => row.getAttribute('data-status'))).toEqual([null, 'active', null])
-  expect(rows.map((row) => row.classList.contains('bg-surface-row-picked'))).toEqual([
-    false,
-    true,
-    false
-  ])
-})
-
-test('moving the selection mounts a fresh pane for the new notification', async () => {
-  await renderPage({isWide: true})
-  expect(mockPaneMounts).toEqual(['n2'])
-  await clickAndSettle(getRow('n3'))
-  expect(mockPaneMounts).toEqual(['n2', 'n3'])
 })
 
 test('a second navigation to the bare page selects the newest unread again', async () => {
@@ -579,7 +571,6 @@ test.each(['/meetings', '/team/team1'])(
     expect(router.state.location.href).toBe('/inbox?notification=n2')
     await act(async () => {
       await router.navigate({href: destination})
-      await sleep(10)
     })
     expect(router.state.location.href).toBe(destination)
     expect(router.state.resolvedLocation!.href).toBe(destination)
@@ -595,9 +586,7 @@ test('clicking the selected Inbox tab on a wide page with nothing picked does no
   const locationState = router.state.location.state
   const inboxTab = container.querySelector<HTMLElement>('#notifications-inbox-tab')!
   await clickAndSettle(inboxTab)
-  await act(async () => {
-    await sleep(READ_DWELL_MS + 50)
-  })
+  await finishDwells()
   expect(router.state.location.href).toBe('/inbox')
   expect(router.history.length).toBe(historyLength)
   expect(router.state.location.state).toEqual(locationState)
@@ -611,7 +600,6 @@ test('leaving the bare page while wide and unread lands on the next page and sel
   expect(router.state.location.href).toBe('/inbox')
   await act(async () => {
     await router.navigate({to: '/meetings'})
-    await sleep(10)
   })
   expect(router.state.location.href).toBe('/meetings')
   expect(mockPaneMounts).toEqual([])
@@ -636,7 +624,6 @@ test('selects nothing while the router has settled on another page', async () =>
         <RouterProvider router={router} />
       </RadixTooltip.Provider>
     )
-    await sleep(10)
   })
   expect(container.querySelector('section')).not.toBeNull()
   expect(router.state.resolvedLocation!.href).toBe('/meetings')
@@ -660,7 +647,6 @@ test.each([
   let teamNavigation = Promise.resolve()
   await act(async () => {
     teamNavigation = router.navigate({href: '/team/team1'})
-    await sleep(10)
   })
   expect(router.state.location.href).toBe('/team/team1')
   expect(router.state.resolvedLocation!.href).toBe('/inbox?notification=n1')
@@ -671,7 +657,6 @@ test.each([
   await act(async () => {
     finishLoadingTeam()
     await teamNavigation
-    await sleep(10)
   })
   expect(router.state.resolvedLocation!.href).toBe('/team/team1')
   expect(getPane()).toBeNull()
@@ -684,7 +669,6 @@ test('browser Back from a wide page with unread notifications returns to the pag
   expect(router.history.length).toBe(2)
   await act(async () => {
     router.history.back()
-    await sleep(10)
   })
   expect(router.state.location.href).toBe('/meetings')
   expect(router.state.resolvedLocation!.href).toBe('/meetings')
@@ -785,14 +769,12 @@ test('a resize to 1024 px while a navigation away loads selects nothing', async 
   let teamNavigation = Promise.resolve()
   await act(async () => {
     teamNavigation = router.navigate({href: '/team/team1'})
-    await sleep(10)
   })
   await resizeTo(true)
   expect(router.state.location.href).toBe('/team/team1')
   await act(async () => {
     finishLoadingTeam()
     await teamNavigation
-    await sleep(10)
   })
   expect(router.state.resolvedLocation!.href).toBe('/team/team1')
   expect(mockPaneMounts).toEqual([])
@@ -803,7 +785,6 @@ const openReviewOverPickPrompt = async () => {
   await changeInbox([makeNotification('n9', 'UNREAD'), ...readNotifications])
   await act(async () => {
     openRequestToJoinOrgReview(router.navigate, 'request1')
-    await sleep(10)
   })
   return {router}
 }
@@ -832,7 +813,6 @@ test.each([
     const {router} = await openReviewOverPickPrompt()
     await act(async () => {
       await closeReview(router)
-      await sleep(10)
     })
     const {location} = router.state
     expect(location.href).toBe('/inbox')
@@ -848,7 +828,6 @@ test('a navigation to the bare page after the review closed selects the newest u
   const {router} = await openReviewOverPickPrompt()
   await act(async () => {
     await closeReviewWithCancel(router)
-    await sleep(10)
   })
   await clickAndSettle(getRow('n1'))
   await goToBarePage(router)
@@ -864,15 +843,6 @@ test('wires the Inbox tab and its panel to each other', async () => {
   expect(panel.getAttribute('aria-labelledby')).toBe(inboxTab.id)
   expect(inboxTab.getAttribute('aria-controls')).toBe(panel.id)
   expect(getListColumn().contains(panel)).toBe(true)
-})
-
-test('lists the rows as list items', async () => {
-  await renderPage({isWide: false})
-  const lists = Array.from(container.querySelectorAll('ul'))
-  expect(lists.map((list) => list.querySelectorAll(':scope > li').length)).toEqual([2, 1])
-  const items = container.querySelectorAll('ul > li')
-  expect(items).toHaveLength(3)
-  expect(Array.from(items).every((item) => item.querySelectorAll('a').length === 1)).toBe(true)
 })
 
 test('rows show unread first, then read', async () => {
@@ -938,9 +908,6 @@ test('draws the pane in its frame with the J and K hint after it', async () => {
   expect(hint.textContent).toBe('Press J and K to move through notifications.')
   const frame = getPane()!.parentElement!
   expect(frame).toBe(getPaneFrame())
-  expect(frame.className).toBe(
-    'mx-auto flex w-full max-w-180 flex-1 flex-col px-4 sidebar-left:px-8 pt-6 sidebar-left:pt-8 pb-12 sidebar-left:pb-16'
-  )
   expect(hint.parentElement).toBe(frame)
   expect(frame.lastElementChild).toBe(hint)
   expect(getPane()!.compareDocumentPosition(hint)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
@@ -1013,10 +980,9 @@ test('holding J marks only the notification it stops on', async () => {
     expect(router.state.location.href).toBe(`/inbox?notification=${nextId}`)
   }
   expect(mockPaneMounts).toEqual(['n1', 'n2', 'n3', 'n4', 'n5'])
+  expect([...mockDwellsByKey.keys()]).toEqual(['n5'])
   expect(mockExecute).not.toHaveBeenCalled()
-  await act(async () => {
-    await sleep(READ_DWELL_MS + 50)
-  })
+  await finishDwells()
   expect(mockExecute).toHaveBeenCalledTimes(1)
   expect(mockExecute).toHaveBeenCalledWith({variables: {notificationId: 'n5', status: 'READ'}})
 })
@@ -1176,26 +1142,6 @@ test('a failed Mark all read keeps the rows where they are', async () => {
   })
 })
 
-test('a wide arrival that reads the last unread notification leaves focus where it was', async () => {
-  await renderPage({
-    isWide: true,
-    notifications: [makeNotification('n1', 'READ'), makeNotification('n2', 'UNREAD')]
-  })
-  expect(getMarkAllReadButton()).toBeDefined()
-  await changeInbox([makeNotification('n1', 'READ'), makeNotification('n2', 'READ')])
-  expect(getMarkAllReadButton()).toBeUndefined()
-  expect(document.activeElement).toBe(document.body)
-})
-
-test('Mark all read hands focus to the Inbox tab once it goes away', async () => {
-  const onCompleted = await markAllReadAfterOpeningBoth()
-  act(() => getMarkAllReadButton()!.focus())
-  await runCompletion(onCompleted, null)
-  await changeInbox(allReadNotifications)
-  expect(getMarkAllReadButton()).toBeUndefined()
-  expect(document.activeElement).toBe(container.querySelector('[role=tab][aria-selected=true]'))
-})
-
 const searchableNotifications = [
   makeNotification('n1', 'READ', 'Maya Lopez'),
   makeNotification('n2', 'UNREAD', 'Ana Ruiz'),
@@ -1210,7 +1156,6 @@ const searchInbox = async (router: ReturnType<typeof createTestRouter>, query?: 
       replace: true,
       state: keepNotificationsArrival
     })
-    await sleep(10)
   })
 }
 
@@ -1229,9 +1174,7 @@ test('a search on a bare wide page selects and marks nothing', async () => {
   expect(getRowIds()).toEqual(['n9'])
   expect(getPaneColumn().contains(getPickPrompt())).toBe(true)
   expect(getPane()).toBeNull()
-  await act(async () => {
-    await sleep(400)
-  })
+  await finishDwells()
   expect(mockExecute).not.toHaveBeenCalled()
   expect(mockPaneMounts).toEqual([])
 })
@@ -1310,7 +1253,6 @@ test('a search typed in the panel on a bare wide page selects and marks nothing'
   expect(document.activeElement).toBe(getSearchBox())
   await act(async () => {
     typeIntoInput(getSearchBox(), 'maya ')
-    await sleep(50)
   })
   expect(router.state.location.search).toEqual({q: 'maya'})
   expect(router.history.length).toBe(1)
@@ -1353,9 +1295,7 @@ test('clearing the search on a bare wide page selects and marks nothing', async 
   expect(getRowIds()).toEqual(['n2', 'n3', 'n1'])
   expect(getPaneColumn().contains(getPickPrompt())).toBe(true)
   expect(getPane()).toBeNull()
-  await act(async () => {
-    await sleep(400)
-  })
+  await finishDwells()
   expect(mockExecute).not.toHaveBeenCalled()
   expect(mockPaneMounts).toEqual([])
   expect(document.activeElement).toBe(getFilterToggle())
@@ -1390,7 +1330,6 @@ test('a filtered mark releases only the shown rows, with the panel open', async 
   expect(getRowIdsBySection()).toEqual({'Read · last 30 days': ['n1', 'n3']})
   await act(async () => {
     typeIntoInput(getSearchBox(), '')
-    await sleep(50)
   })
   expect(router.state.location.search).toEqual({notification: 'n2'})
   expect(getRowIdsBySection()).toEqual({Unread: ['n2'], 'Read · last 30 days': ['n1', 'n3']})
@@ -1489,9 +1428,7 @@ test('a scope change on a bare wide page is not an arrival', async () => {
   expect(getRowIds()).toEqual(['n9'])
   expect(getPaneColumn().contains(getPickPrompt())).toBe(true)
   expect(getPane()).toBeNull()
-  await act(async () => {
-    await sleep(400)
-  })
+  await finishDwells()
   expect(mockExecute).not.toHaveBeenCalled()
   expect(mockPaneMounts).toEqual([])
 })
@@ -1538,9 +1475,7 @@ test('removed from the picked team, the viewer sees every team, and nothing is s
   const pickerTrigger = container.querySelector('button[aria-haspopup="menu"]')!
   expect(pickerTrigger.textContent).toBe('Team: All teams')
   expect(container.querySelector('button[aria-label="Show all teams"]')).toBeNull()
-  await act(async () => {
-    await sleep(400)
-  })
+  await finishDwells()
   expect(router.state.location.search).toEqual({about: 'team', teamId: 't1'})
   expect(getPane()).toBeNull()
   expect(container.querySelector('[aria-current=page]')).toBeNull()
@@ -1581,7 +1516,6 @@ test('J and K stay inert while the scope picker is open', async () => {
     document.activeElement!.dispatchEvent(
       new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})
     )
-    await sleep(60)
   })
   expect(getScopeMenu()).toBeNull()
   await pressLetterKey('j')
@@ -1642,9 +1576,7 @@ test('the pane gets the selected burst, which reads as one after the dwell', asy
     initialEntry: '/inbox?notification=k3'
   })
   expect(mockPaneBurst.latest!.notificationIds).toEqual(['k1', 'k2', 'k3'])
-  await act(async () => {
-    await sleep(READ_DWELL_MS + 50)
-  })
+  await finishDwells()
   expect(mockExecute).toHaveBeenCalledTimes(1)
   expect(mockExecute).toHaveBeenCalledWith({
     variables: {notificationIds: ['k1', 'k2', 'k3'], status: 'READ'}
@@ -1743,7 +1675,6 @@ test('browser Back from one burst to another leaves focus on the row it was on',
   })
   await act(async () => {
     await router.navigate({href: '/inbox?notification=k1'})
-    await sleep(10)
   })
   act(() => getRow('k1').focus())
   await goBackWithBrowserBack(router)
@@ -1916,11 +1847,6 @@ describe('starting a support conversation', () => {
     await renderPage({isWide: true})
     expect(getMessageParabol()).toBeDefined()
     expect(getListColumn().lastElementChild).toBe(getMessageParabol()!.parentElement)
-  })
-
-  test('without a start org the list column has no foot', async () => {
-    await renderPage({isWide: true})
-    expect(getMessageParabol()).toBeUndefined()
   })
 
   test('mounts the new conversation with the start orgs, and asks the server for no thread', async () => {

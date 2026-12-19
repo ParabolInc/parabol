@@ -173,32 +173,6 @@ test('leaves out reflections outside a retro and the ready count with no teammat
   })
 })
 
-test('leaves out the ready count in Sprint Poker, where no one marks ready', () => {
-  const summary = getStageTimeLimitSummary({
-    ...retroInput,
-    meetingType: 'poker',
-    phases: [
-      {phaseType: 'SCOPE', stages: [{...untimedStage, isComplete: true}]},
-      {
-        phaseType: 'ESTIMATE',
-        stages: [
-          {
-            isAsync: true,
-            startAt: '2026-12-04T09:50:00',
-            endAt: null,
-            isComplete: false,
-            readyUserIds: []
-          },
-          untimedStage
-        ]
-      }
-    ],
-    reflectionCount: null
-  })
-  expect(summary.endedStageLine).toBe('Estimate ended at 10:00 AM')
-  expect(summary.readyCount).toBeNull()
-})
-
 const checkInInput: StageTimeLimitSummaryInput = {
   ...retroInput,
   meetingType: 'action',

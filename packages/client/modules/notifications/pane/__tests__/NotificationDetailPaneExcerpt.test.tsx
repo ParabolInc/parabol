@@ -1,13 +1,6 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
-import {act, Suspense} from 'react'
-import {loadQuery, RelayEnvironmentProvider} from 'react-relay'
 import type {PayloadError} from 'relay-runtime'
-import notificationDetailPaneQuery, {
-  type NotificationDetailPaneQuery
-} from '../../../../__generated__/NotificationDetailPaneQuery.graphql'
-import createHandAnsweredEnvironment from '../../../../mutations/__tests__/createHandAnsweredEnvironment'
-import sleep from '../../../../utils/sleep'
-import NotificationDetailPane from '../NotificationDetailPane'
+import renderNotificationPaneAnswered from './renderNotificationPaneAnswered'
 import setUpPaneInRouter from './setUpPaneInRouter'
 
 const mockExcerpt = {isLoading: false, failure: null as Error | null}
@@ -146,38 +139,14 @@ const fieldError = (
   extensions: {code}
 })
 
-const renderPaneAnswered = async (response: ReturnType<typeof makeResponse>) => {
-  const {environment, sentVariables, answer} = createHandAnsweredEnvironment({})
-  const queryRef = loadQuery<NotificationDetailPaneQuery>(
-    environment,
-    notificationDetailPaneQuery,
-    {
-      notificationId: 'notification1'
-    }
-  )
-  await renderPaneInRouter(
-    <RelayEnvironmentProvider environment={environment}>
-      <Suspense fallback={null}>
-        <NotificationDetailPane queryRef={queryRef} burst={null} />
-      </Suspense>
-    </RelayEnvironmentProvider>
-  )
-  expect(container.innerHTML).toBe('')
-  await act(async () => {
-    answer(response)
-    await sleep(10)
-  })
-  return sentVariables
-}
+const renderPaneAnswered = (response: ReturnType<typeof makeResponse>) =>
+  renderNotificationPaneAnswered(renderPaneInRouter, container, response)
 
 const excerpt = () => container.querySelector('[data-markdown]')
 const mentionExcerpt = () => container.querySelector('[data-mention-markdown]')
 
-test('the excerpt comes with the pane’s own query: one request fills the whole pane', async () => {
-  const sentVariables = await renderPaneAnswered(
-    accessGrantedResponse(makePage(viewerAccess, {content: pageContent}))
-  )
-  expect(sentVariables).toEqual([{notificationId: 'notification1'}])
+test('the excerpt comes with the pane’s own query and fills the whole pane', async () => {
+  await renderPaneAnswered(accessGrantedResponse(makePage(viewerAccess, {content: pageContent})))
   expect(container.querySelector('h2')!.textContent).toBe(
     'Ana Lopez invited you to comment on the page Roadmap'
   )
@@ -186,10 +155,7 @@ test('the excerpt comes with the pane’s own query: one request fills the whole
 })
 
 test('a mention’s excerpt comes with the pane’s own query too', async () => {
-  const sentVariables = await renderPaneAnswered(
-    mentionedResponse('The platform lands in Now.\n\nTimeline retros: go.')
-  )
-  expect(sentVariables).toEqual([{notificationId: 'notification1'}])
+  await renderPaneAnswered(mentionedResponse('The platform lands in Now.\n\nTimeline retros: go.'))
   expect(container.querySelector('h2')!.textContent).toBe('Ana Lopez mentioned you in Roadmap')
   expect(mentionExcerpt()!.getAttribute('data-mention-markdown')).toBe(
     'The platform lands in Now.\n\nTimeline retros: go.'

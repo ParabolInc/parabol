@@ -2,6 +2,7 @@ import {execute, parse} from 'graphql'
 import parabolMark from '../../../../static/images/brand/mark-color@3x.png'
 import AuthToken from '../../database/types/AuthToken'
 import {getNewDataLoader} from '../../dataloader/getNewDataLoader'
+import generateUID from '../../generateUID'
 import buildTestSchema from '../../graphql/__tests__/buildTestSchema'
 import SetSupportTypingPayload from '../../graphql/public/types/SetSupportTypingPayload'
 import SupportThread from '../../graphql/public/types/SupportThread'
@@ -38,8 +39,17 @@ let staffId: string
 let rowlessStaffId: string
 let otherStaffId: string
 
-const socketIds = ['socketS', 'socketT', 'socketT2', 'socketC']
-const getCraftedSocketId = () => `socketC:${otherStaffId}`
+const staffSocketId = `typingAuthorsStaff-${generateUID()}`
+const rowlessStaffSocketId = `typingAuthorsRowlessStaff-${generateUID()}`
+const rowlessStaffSecondTabSocketId = `typingAuthorsRowlessStaffSecondTab-${generateUID()}`
+const customerSocketId = `typingAuthorsCustomer-${generateUID()}`
+const socketIds = [
+  staffSocketId,
+  rowlessStaffSocketId,
+  rowlessStaffSecondTabSocketId,
+  customerSocketId
+]
+const getCraftedSocketId = () => `${customerSocketId}:${otherStaffId}`
 
 const typeIn = (userId: string, socketId: string, kind: SupportTypingKind | null) =>
   setSupportTypingState(threadId, userId, socketId, kind)
@@ -74,9 +84,9 @@ beforeAll(async () => {
 })
 
 beforeEach(async () => {
-  await typeIn(staffId, 'socketS', 'note')
-  await typeIn(rowlessStaffId, 'socketT', 'reply')
-  await typeIn(customerId, 'socketC', 'reply')
+  await typeIn(staffId, staffSocketId, 'note')
+  await typeIn(rowlessStaffId, rowlessStaffSocketId, 'reply')
+  await typeIn(customerId, customerSocketId, 'reply')
 })
 
 afterEach(async () => {
@@ -135,21 +145,21 @@ test('staff see everyone writing, notes included, but not themselves', async () 
 })
 
 test("an expired entry isn't listed, even while another typist keeps the set alive", async () => {
-  await typeIn(rowlessStaffId, 'socketT', 'reply')
+  await typeIn(rowlessStaffId, rowlessStaffSocketId, 'reply')
   const replyKey = getSupportTypingKey(threadId, 'reply')
-  const customerMember = getSupportTypingMember('socketC', customerId)
+  const customerMember = getSupportTypingMember(customerSocketId, customerId)
   await redis.zadd(replyKey, Date.now() - 1000, customerMember)
   expect(await readTypingUserIds(staffId, 'su')).toEqual([rowlessStaffId])
   expect(await redis.zscore(replyKey, customerMember)).toBeNull()
 })
 
 test('a person typing in two tabs is listed once', async () => {
-  await typeIn(rowlessStaffId, 'socketT2', 'reply')
+  await typeIn(rowlessStaffId, rowlessStaffSecondTabSocketId, 'reply')
   expect(await readTypingUserIds(customerId)).toEqual([rowlessStaffId])
 })
 
 test("a socket id holding a colon and another person's id still names the real typist", async () => {
-  await typeIn(customerId, 'socketC', null)
+  await typeIn(customerId, customerSocketId, null)
   await typeIn(customerId, getCraftedSocketId(), 'reply')
   expect(await readTypingUserIds(staffId, 'su')).toEqual([customerId, rowlessStaffId].sort())
 })

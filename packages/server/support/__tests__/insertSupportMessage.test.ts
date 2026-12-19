@@ -95,17 +95,15 @@ const expectTimesToFollowWriteOrder = async (messageIds: number[]) => {
   expect((await getThread()).lastMessageAt).toEqual(writtenSecond!.createdAt)
 }
 
-const waitUntilASendIsWaitingOnTheThread = async () => {
-  for (let attempt = 0; attempt < 200; attempt++) {
+const waitUntilBackendWaitsOnALock = async (getPid: () => number) => {
+  for (let attempt = 0; attempt < 80; attempt++) {
     const {rows} = await sql<{waiting: number}>`
       SELECT count(*)::int AS waiting FROM pg_stat_activity
-      WHERE datname = current_database()
-        AND wait_event_type = 'Lock'
-        AND query ILIKE '%"SupportThread"%for update%'`.execute(pg)
+      WHERE pid = ${getPid()} AND wait_event_type = 'Lock'`.execute(pg)
     if (rows[0]!.waiting > 0) return
     await sleep(25)
   }
-  throw new Error('No send waited on the thread row')
+  throw new Error('The second send never waited on a lock')
 }
 
 beforeAll(async () => {
@@ -263,10 +261,15 @@ test('two identical sends at once are one message', async () => {
 test('a send that waits on a send still in flight is replayed, not written again', async () => {
   const content = parseSupportMessageContent(doc('Sent while the first was in flight'), [])
   let secondSend: ReturnType<typeof send> | undefined
+  let secondSendPid = 0
   const first = await pg.transaction().execute(async (trx) => {
     const firstSend = await insertSupportMessage(trx, newMessage(content))
-    secondSend = send(content)
-    await waitUntilASendIsWaitingOnTheThread()
+    secondSend = pg.transaction().execute(async (secondTrx) => {
+      const {rows} = await sql<{pid: number}>`SELECT pg_backend_pid() AS pid`.execute(secondTrx)
+      secondSendPid = rows[0]!.pid
+      return insertSupportMessage(secondTrx, newMessage(content))
+    })
+    await waitUntilBackendWaitsOnALock(() => secondSendPid)
     return firstSend
   })
   expect(first.isReplay).toBe(false)

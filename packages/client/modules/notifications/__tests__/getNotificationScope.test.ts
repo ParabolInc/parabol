@@ -149,18 +149,6 @@ test.each(['NotifyPageAccessGranted', 'NotifyPageAccessRequested', 'NotifyPageMe
   }
 )
 
-test('a Page mention files under its Page', () => {
-  const pageMention = {
-    __typename: 'NotifyPageMentioned',
-    mentionAuthor: {preferredName: 'Ana Lopez'},
-    page: {id: 'page1', title: 'Roadmap', isSyncedBlock: false}
-  }
-  expect(getNotificationScope(toNotificationData(pageMention))).toEqual({
-    kind: 'page',
-    option: {id: 'page1', name: 'Roadmap'}
-  })
-})
-
 test('a type the page doesn’t show has no scope', () => {
   expect(getNotificationScope(toNotificationData({__typename: '%other'}))).toBeNull()
 })

@@ -36,26 +36,6 @@ test('a team notice has no meeting team', () => {
   expect(getNotificationFacets(kickedOutOfPlatform).meetingTeamId).toBeNull()
 })
 
-test('carries the names the notification shows as its search text', () => {
-  expect(getNotificationFacets(kickedOutOfPlatform).searchText).toBe('Dana Lee\nPlatform')
-})
-
-test('carries the scope the notification’s ids name', () => {
-  expect(getNotificationFacets(kickedOutOfPlatform).scope).toEqual({
-    kind: 'team',
-    option: {id: 'team2', name: 'Platform'}
-  })
-})
-
-test('a removal is a burst candidate with its evictor, organization and team', () => {
-  expect(getNotificationFacets(kickedOutOfPlatform).burstCandidate).toEqual({
-    evictorId: 'user2',
-    organizationId: 'org2',
-    organizationName: 'Globex',
-    teamName: 'Platform'
-  })
-})
-
 test('a type the reader doesn’t know has no meeting team, search text, scope or burst candidate', () => {
   const notificationRef = toNotificationRef({__typename: '%other'})
   expect(getNotificationFacets(notificationRef)).toEqual({

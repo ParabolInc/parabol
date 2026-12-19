@@ -211,16 +211,6 @@ test('a refused Grant view can be pressed again', async () => {
   expect(mockAnswerPageAccessRequest).toHaveBeenCalledTimes(2)
 })
 
-test('a long link in the note wraps inside the pane', async () => {
-  const longLinkReason = `See docs.acme.co/${'q4-budget-'.repeat(20)}draft`
-  await renderPane({
-    access: {...pendingAccess, pendingRequests: [{...rileyRequest, reason: longLinkReason}]}
-  })
-  const note = container.querySelector('section p')!
-  expect(note.textContent).toBe(`“${longLinkReason}”`)
-  expect(note.className.split(' ')).toContain('wrap-break-word')
-})
-
 test("shows the lock and no buttons when the Page can't be opened", async () => {
   await renderPane({access: {viewer: null, public: null, pendingRequests: [], users: []}})
   expect(answerButtons()).toBeNull()

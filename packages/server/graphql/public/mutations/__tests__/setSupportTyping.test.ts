@@ -1,6 +1,7 @@
 import type {GraphQLResolveInfo} from 'graphql'
 import AuthToken from '../../../../database/types/AuthToken'
 import {getNewDataLoader} from '../../../../dataloader/getNewDataLoader'
+import generateUID from '../../../../generateUID'
 import getKysely from '../../../../postgres/getKysely'
 import resolveSupportRule from '../../../../support/__tests__/resolveSupportRule'
 import {
@@ -26,7 +27,8 @@ jest.mock('../../../../utils/publish', () => ({__esModule: true, default: jest.f
 const pg = getKysely()
 const redis = getRedis()
 const info = {} as GraphQLResolveInfo
-const subOptions = {mutatorId: 'mutatorSocket', operationId: expect.any(String)}
+const mutatorSocketId = `setSupportTypingSocket-${generateUID()}`
+const subOptions = {mutatorId: mutatorSocketId, operationId: expect.any(String)}
 const originalSupportChatEnabled = process.env.SUPPORT_CHAT_ENABLED
 const typingThreadIds: number[] = []
 
@@ -51,7 +53,7 @@ const withDataLoader = async <T>(
 const setTyping = (args: MutationSetSupportTypingArgs, authToken: AuthToken) =>
   withDataLoader((dataLoader) => {
     if (typeof setSupportTyping !== 'function') throw new Error('expected a resolver function')
-    const context = {authToken, dataLoader, socketId: 'mutatorSocket'} as GQLContext
+    const context = {authToken, dataLoader, socketId: mutatorSocketId} as GQLContext
     return Promise.resolve(setSupportTyping({}, args, context, info))
   })
 
@@ -99,7 +101,7 @@ afterAll(async () => {
   if (originalSupportChatEnabled === undefined) delete process.env.SUPPORT_CHAT_ENABLED
   else process.env.SUPPORT_CHAT_ENABLED = originalSupportChatEnabled
   await redis.del(
-    getSupportTypingSocketKey('mutatorSocket'),
+    getSupportTypingSocketKey(mutatorSocketId),
     ...typingThreadIds.flatMap((threadId) => [
       getSupportTypingKey(threadId, 'reply'),
       getSupportTypingKey(threadId, 'note')

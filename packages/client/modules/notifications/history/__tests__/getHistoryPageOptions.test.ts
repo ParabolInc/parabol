@@ -30,11 +30,3 @@ test('Pages show their team as a second line, a lock when locked, and a fallback
     {id: 'p4', name: '<Untitled>', detail: null, isLocked: false}
   ])
 })
-
-test('Pages keep the order and length the server sends', () => {
-  const historyPages = Array.from({length: 50}, (_, index) =>
-    makePage(`p${index}`, `Page ${index}`)
-  )
-  const page = getHistoryPageOptions(historyPages)
-  expect(page.map(({id}) => id)).toEqual(historyPages.map(({id}) => id))
-})

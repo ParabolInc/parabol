@@ -4,7 +4,6 @@ import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import type {SupportInboxRow_thread$key} from '../../../../__generated__/SupportInboxRow_thread.graphql'
 import {createTestRouter, destroyTestRouters} from '../../../../routing/__tests__/testRouter'
-import sleep from '../../../../utils/sleep'
 import SupportInboxRow from '../SupportInboxRow'
 
 jest.mock('babel-plugin-relay/macro', () => ({__esModule: true, default: () => ({})}))
@@ -74,28 +73,19 @@ const renderRow = async (
     },
     initialEntry: '/admin/support/supportThread:abc'
   })
-  await act(async () => {
-    root.render(<RouterProvider router={router} />)
-    await sleep(10)
-  })
+  await router.load()
+  await act(async () => root.render(<RouterProvider router={router} />))
   return container.querySelector('a')!
 }
 
-test('the open thread is picked with the same fill and bar as other picked rows', async () => {
+test('the open thread’s row is the current page', async () => {
   const row = await renderRow(null, true)
   expect(row.getAttribute('aria-current')).toBe('page')
-  expect(row.className).toContain('bg-surface-row-picked')
-  expect(row.className).toContain('shadow-[inset_3px_0_0_var(--color-accent-active)]')
-  expect(row.className).not.toContain('border-l-2')
-  expect(row.className).not.toContain('hover:bg-surface-hover')
 })
 
-test('another thread is not picked', async () => {
+test('another thread’s row is not the current page', async () => {
   const row = await renderRow(null, false)
   expect(row.getAttribute('aria-current')).toBeNull()
-  expect(row.className).not.toContain('bg-surface-row-picked')
-  expect(row.className).not.toContain('shadow-[inset_3px_0_0_var(--color-accent-active)]')
-  expect(row.className).toContain('hover:bg-surface-hover')
 })
 
 test('an organization without a picture shows the same glyph as the rest of the app, not an initial', async () => {

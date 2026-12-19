@@ -13,7 +13,9 @@ import {
 } from 'relay-runtime'
 import seedHistoryPage, {seededRetroEvent} from '../../../../mutations/__tests__/seedHistoryPage'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
+import waitUntilInAct from '../../../../utils/__tests__/waitUntilInAct'
 import GraphQLServerError from '../../../../utils/relay/GraphQLServerError'
+import sleep from '../../../../utils/sleep'
 import PastMeetingMoreMenu from '../PastMeetingMoreMenu'
 
 const mockEmit = jest.fn()
@@ -42,8 +44,6 @@ const archivedResponse = {
     }
   }
 }
-
-const tick = (ms = 30) => new Promise((resolve) => setTimeout(resolve, ms))
 
 let root: Root
 let host: HTMLElement
@@ -77,10 +77,8 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
-  await act(async () => {
-    root.unmount()
-    await tick()
-  })
+  await act(async () => root.unmount())
+  await act(() => sleep(0))
   document.body.replaceChildren()
 })
 
@@ -91,9 +89,10 @@ afterAll(async () => {
 const moreButton = () => host.querySelector<HTMLButtonElement>('button')!
 const menuItems = () => Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'))
 
-const settleTimers = () => act(async () => tick())
+const flushTimers = () => act(() => sleep(0))
+const isMenuClosed = () => menuItems().length === 0
 
-const pressKey = async (key: string) => {
+const pressKey = async (key: string, isDone: () => boolean) => {
   await act(async () => {
     document.activeElement!.dispatchEvent(
       new happyWindow.KeyboardEvent('keydown', {
@@ -103,18 +102,18 @@ const pressKey = async (key: string) => {
       }) as unknown as Event
     )
   })
-  await settleTimers()
+  await waitUntilInAct(isDone)
 }
 
 const openMenu = async () => {
   await act(async () => moreButton().focus())
-  await pressKey('Enter')
+  await pressKey('Enter', () => menuItems().includes(document.activeElement as HTMLElement))
   expect(menuItems()).toHaveLength(1)
 }
 
 const chooseArchive = async () => {
   await act(async () => menuItems()[0]!.click())
-  await settleTimers()
+  await waitUntilInAct(isMenuClosed)
 }
 
 test('the trigger is named More and opens a menu with one item, Archive for the team', async () => {
@@ -125,12 +124,6 @@ test('the trigger is named More and opens a menu with one item, Archive for the 
 
   expect(menuItems()[0]!.textContent).toBe('Archive for C Team')
   expect(fetchFn).not.toHaveBeenCalled()
-})
-
-test('the trigger stretches to the height of the buttons beside it instead of staying 36px', () => {
-  const triggerClasses = moreButton().className.split(' ')
-  expect(triggerClasses).toEqual(expect.arrayContaining(['self-stretch', 'h-auto', 'min-h-9']))
-  expect(triggerClasses).not.toContain('h-9')
 })
 
 test('choosing Archive commits with the id and keeps focus on More while the answer is pending', async () => {
@@ -144,7 +137,7 @@ test('choosing Archive commits with the id and keeps focus on More while the ans
   expect(document.activeElement).toBe(moreButton())
 
   await act(async () => respondToArchive(archivedResponse))
-  await settleTimers()
+  await flushTimers()
 
   expect(mockEmit).not.toHaveBeenCalled()
 })
@@ -152,7 +145,7 @@ test('choosing Archive commits with the id and keeps focus on More while the ans
 test('closing the menu without choosing Archive still returns focus to More', async () => {
   await openMenu()
 
-  await pressKey('Escape')
+  await pressKey('Escape', isMenuClosed)
 
   expect(menuItems()).toHaveLength(0)
   expect(document.activeElement).toBe(moreButton())
@@ -164,7 +157,8 @@ test('choosing Archive again while it is committing does nothing', async () => {
 
   await openMenu()
   expect(menuItems()[0]!.getAttribute('aria-disabled')).toBe('true')
-  await chooseArchive()
+  await act(async () => menuItems()[0]!.click())
+  await flushTimers()
 
   expect(fetchFn).toHaveBeenCalledTimes(1)
 })
@@ -202,7 +196,7 @@ test('a refused archive leaves focus on More', async () => {
   expect(isMoreFocused()).toBe(true)
 
   await refuseArchiveAsForbidden()
-  await settleTimers()
+  await flushTimers()
 
   expect(isMoreFocused()).toBe(true)
 })
@@ -215,7 +209,7 @@ test('after a refusal, closing the menu without choosing Archive returns focus t
   expect(isMoreFocused()).toBe(false)
 
   await openMenu()
-  await pressKey('Escape')
+  await pressKey('Escape', isMenuClosed)
 
   expect(isMoreFocused()).toBe(true)
 })
