@@ -1,4 +1,6 @@
-# Show the comments, tasks and polls in one discussion, in thread order; __typename says whether each item is a Comment, a Task or a Poll. A poll shows its question and choices. A deleted comment or poll reads [deleted], a deleted poll has no choices, and an anonymous or deleted comment has no author. Replies to comments and polls are left out. Needs users:read, comments:read and tasks:read.
+# List top-level comments, tasks and polls in thread order. Use __typename to identify each item.
+# Deleted comments and polls show [deleted]. Deleted polls omit choices. Anonymous and deleted comments omit authors.
+# Requires users:read, comments:read and tasks:read.
 query GetDiscussion(
   # The discussion id, from list_discussions, get_standup, get_poker_meeting or get_team_health_meeting
   $discussionId: ID!

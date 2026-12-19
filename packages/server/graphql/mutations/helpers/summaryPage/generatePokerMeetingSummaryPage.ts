@@ -5,6 +5,7 @@ import type {InternalContext} from '../../../graphql'
 import {getParticipantBlocks} from './getParticipantBlocks'
 import {getPokerMetaBlock} from './getPokerMetaBlock'
 import {getPokerTable} from './getPokerTable'
+import {getPollBlocks} from './getPollBlocks'
 import {getSubtitleBlock} from './getSubtitleBlock'
 
 export const generatePokerMeetingSummaryPage = async function* (
@@ -20,6 +21,7 @@ export const generatePokerMeetingSummaryPage = async function* (
     getPokerMetaBlock(meeting, dataLoader),
     // getInsightsBlocks(meetingId, dataLoader),
     getPokerTable(meetingId, context, info),
+    getPollBlocks(meetingId, dataLoader),
     getParticipantBlocks(meetingId, dataLoader)
   ] as Promise<JSONContent[] | null>[]
   for (const promise of promises) {

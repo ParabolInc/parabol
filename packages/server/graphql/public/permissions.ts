@@ -252,6 +252,11 @@ const permissionMap: PermissionMap<Resolvers> = {
       isPollMeetingMember<'Mutation.deletePoll'>('args.pollId'),
       isPollAuthorOrFacilitator<'Mutation.deletePoll'>('args.pollId')
     ),
+    suggestPoll: and(
+      hasScope('comments:read'),
+      isMeetingMember<'Mutation.suggestPoll'>('args.discussionId', 'discussions'),
+      rateLimit({perMinute: 10, perHour: 60, cache: 'no_cache'})
+    ),
     createReflection: isTeamMemberOfMeeting<'Mutation.createReflection'>('args.input.meetingId'),
     createStripeSubscription: and(
       isViewerOnOrg<'Mutation.createStripeSubscription'>('args.orgId'),

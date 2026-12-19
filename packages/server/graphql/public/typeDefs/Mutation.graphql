@@ -1578,6 +1578,16 @@ type Mutation {
   ): DeletePollPayload! @scope(name: COMMENTS_WRITE)
 
   """
+  Ask the AI for a poll question and choices from a discussion's topic and comments. Nothing is saved
+  """
+  suggestPoll(
+    """
+    The id of the discussion the poll is for
+    """
+    discussionId: ID!
+  ): SuggestPollPayload! @scope(name: COMMENTS_WRITE)
+
+  """
   Adds a new Integration Provider configuration
   """
   addIntegrationProvider(

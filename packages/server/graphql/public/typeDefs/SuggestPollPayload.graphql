@@ -1,0 +1,14 @@
+"""
+An unsaved poll draft based on the discussion.
+"""
+type SuggestPollPayload {
+  """
+  The suggested question
+  """
+  title: String!
+
+  """
+  The suggested choices, between 2 and 4
+  """
+  options: [String!]!
+}
