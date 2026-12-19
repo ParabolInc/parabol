@@ -5,13 +5,14 @@ import useAtmosphere from '~/hooks/useAtmosphere'
 import {useCoverable} from '~/hooks/useControlBarCovers'
 import {MeetingControlBarEnum} from '~/types/constEnums'
 import type {DiscussionThreadQuery} from '../__generated__/DiscussionThreadQuery.graphql'
+import type {PollDraftState, TaskDraft} from '../hooks/useDiscussionComposerTab'
 import {cn} from '../ui/cn'
 import getDiscussionThreadCounts from '../utils/getDiscussionThreadCounts'
+import type {PollDraftValues} from '../utils/polls/getPollDraftError'
 import DiscussionLastTopicLine from './DiscussionLastTopicLine'
 import DiscussionThreadFilter, {type DiscussionThreadFilterValue} from './DiscussionThreadFilter'
-import DiscussionThreadInput, {type TaskDraft} from './DiscussionThreadInput'
+import DiscussionThreadInput from './DiscussionThreadInput'
 import DiscussionThreadList, {type DiscussionThreadables} from './DiscussionThreadList'
-import {isLocalPoll} from './Poll/local/newPoll'
 
 interface Props {
   meetingContentRef?: RefObject<HTMLDivElement | null>
@@ -90,6 +91,7 @@ const DiscussionThread = (props: Props) => {
     value: DiscussionThreadFilterValue
   } | null>(null)
   const [taskDraft, setTaskDraft] = useState<TaskDraft | null>(null)
+  const [pollDraft, setPollDraft] = useState<PollDraftState | null>(null)
   const isExpanded =
     useCoverable(
       'threads',
@@ -115,7 +117,6 @@ const DiscussionThread = (props: Props) => {
   const getMaxSortOrder = () => {
     return Math.max(0, ...threadables.map((threadable) => threadable.threadSortOrder || 0))
   }
-  const isCreatingPoll = threadables.some(isLocalPoll)
   const counts = getDiscussionThreadCounts(threadables)
   const allowTasks = allowedThreadables.includes('task')
   const filter: DiscussionThreadFilterValue =
@@ -124,7 +125,13 @@ const DiscussionThread = (props: Props) => {
     setFilterChoice({discussionId: discussion.id, value})
   const addTask = () => {
     changeFilter('all')
+    setPollDraft((draft) => draft && {...draft, isOpen: false})
     setTaskDraft({discussionId: discussion.id, isOpen: true})
+  }
+  const openPollDraft = (values: PollDraftValues) => {
+    changeFilter('all')
+    setTaskDraft((draft) => draft && {...draft, isOpen: false})
+    setPollDraft({discussionId: discussion.id, values, isOpen: true})
   }
   const isLastTopicWithoutTasks = !!showLastTopicLine && counts.tasks === 0
   const isTaskTabOpen = taskDraft?.discussionId === discussion.id && taskDraft.isOpen
@@ -174,10 +181,12 @@ const DiscussionThread = (props: Props) => {
           getMaxSortOrder={getMaxSortOrder}
           discussion={discussion}
           viewer={viewer}
-          isCreatingPoll={isCreatingPoll}
           autoFocus={autoFocus}
           taskDraft={taskDraft}
           onTaskDraftChange={setTaskDraft}
+          pollDraft={pollDraft}
+          onPollDraftChange={setPollDraft}
+          onPollDraftOpen={openPollDraft}
         />
       </div>
     </div>

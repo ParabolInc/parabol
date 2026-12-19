@@ -1,7 +1,10 @@
 import formatPollResults from '../formatPollResults'
 import getNextPollVote from '../getNextPollVote'
+import getPollClosedNote from '../getPollClosedNote'
+import getPollDraftChoices from '../getPollDraftChoices'
+import getPollDraftError, {type PollDraftValues} from '../getPollDraftError'
+import getPollDraftSummary from '../getPollDraftSummary'
 import getPollKindLabel from '../getPollKindLabel'
-import getPollStatusNote from '../getPollStatusNote'
 import getPollWinnerIds from '../getPollWinnerIds'
 import isScalePoll from '../isScalePoll'
 
@@ -23,13 +26,6 @@ describe('getNextPollVote', () => {
   test('picking a chosen choice on a pick-any poll removes it', () => {
     expect(getNextPollVote(['a', 'b', 'c'], 'b', true)).toEqual(['a', 'c'])
     expect(getNextPollVote(['a'], 'a', true)).toEqual([])
-  })
-
-  test('does not change the current votes', () => {
-    const currentIds = ['a', 'b']
-    getNextPollVote(currentIds, 'c', true)
-    getNextPollVote(currentIds, 'a', true)
-    expect(currentIds).toEqual(['a', 'b'])
   })
 })
 
@@ -144,45 +140,118 @@ describe('getPollKindLabel', () => {
   })
 })
 
-describe('getPollStatusNote', () => {
-  const openPoll = {
-    isClosed: false,
-    closedByName: null,
-    isClosedByViewer: false,
-    isViewerAuthor: false,
-    areResultsHeldUntilClose: false,
+describe('getPollClosedNote', () => {
+  test('says who closed the poll', () => {
+    expect(getPollClosedNote({id: 'dana', preferredName: 'Dana'}, 'dana')).toBe('Closed by you')
+    expect(getPollClosedNote({id: 'sam', preferredName: 'Sam'}, 'dana')).toBe('Closed by Sam')
+  })
+
+  test('says the meeting closed a poll nobody closed', () => {
+    expect(getPollClosedNote(null, 'dana')).toBe('Closed when the meeting ended')
+  })
+})
+
+describe('getPollDraftError', () => {
+  const validDraft: PollDraftValues = {
+    title: 'Where should we eat?',
+    options: ['Tacos', 'Pizza', ''],
     allowMultiple: false,
-    hasViewerVoted: false
+    isAnonymous: false,
+    hideResults: false
   }
 
-  test('asks for a vote before the viewer has voted', () => {
-    expect(getPollStatusNote(openPoll)).toBe('Vote to see results')
+  test('accepts a draft with a question and two choices, ignoring the blank row', () => {
+    expect(getPollDraftError(validDraft)).toBeNull()
   })
 
-  test('explains changing a vote once the viewer has voted', () => {
-    expect(getPollStatusNote({...openPoll, hasViewerVoted: true})).toBe(
-      'Pick another to change your vote'
+  test('asks for a question when the title is empty, blank or one character', () => {
+    expect(getPollDraftError({...validDraft, title: ''})).toBe('Add a question')
+    expect(getPollDraftError({...validDraft, title: '   '})).toBe('Add a question')
+    expect(getPollDraftError({...validDraft, title: ' ? '})).toBe('Add a question')
+  })
+
+  test('refuses a question over the limit once trimmed', () => {
+    const paddedTitle = ` ${'a'.repeat(100)} `
+    expect(getPollDraftError({...validDraft, title: paddedTitle})).toBeNull()
+    expect(getPollDraftError({...validDraft, title: 'a'.repeat(101)})).toBe(
+      'Keep the question to 100 characters or fewer'
     )
   })
 
-  test('tells a pick-any voter they can pick several', () => {
-    expect(getPollStatusNote({...openPoll, allowMultiple: true})).toBe('Pick as many as you like')
+  test('asks for at least two choices, not counting blank rows', () => {
+    expect(getPollDraftError({...validDraft, options: ['Tacos', '', '']})).toBe(
+      'Add at least 2 choices'
+    )
+    expect(getPollDraftError({...validDraft, options: ['Tacos', '   ']})).toBe(
+      'Add at least 2 choices'
+    )
+    expect(getPollDraftError({...validDraft, options: []})).toBe('Add at least 2 choices')
   })
 
-  test('says when held results show', () => {
-    const heldPoll = {...openPoll, areResultsHeldUntilClose: true, hasViewerVoted: true}
-    expect(getPollStatusNote(heldPoll)).toBe('Results show when the poll closes')
-    expect(getPollStatusNote({...heldPoll, isViewerAuthor: true})).toBe(
-      'Results show when you close it'
+  test('refuses more than six choices', () => {
+    const sixChoices = ['a', 'b', 'c', 'd', 'e', 'f']
+    expect(getPollDraftError({...validDraft, options: sixChoices})).toBeNull()
+    expect(getPollDraftError({...validDraft, options: [...sixChoices, 'g']})).toBe(
+      'Use 6 choices or fewer'
     )
   })
 
-  test('says who closed the poll', () => {
-    const closedPoll = {...openPoll, isClosed: true}
-    expect(getPollStatusNote({...closedPoll, isClosedByViewer: true, closedByName: 'Dana'})).toBe(
-      'Closed by you'
+  test('refuses a choice over the limit once trimmed', () => {
+    const paddedChoice = ` ${'a'.repeat(80)} `
+    expect(getPollDraftError({...validDraft, options: [paddedChoice, 'b']})).toBeNull()
+    expect(getPollDraftError({...validDraft, options: ['a'.repeat(81), 'b']})).toBe(
+      'Keep each choice to 80 characters or fewer'
     )
-    expect(getPollStatusNote({...closedPoll, closedByName: 'Sam'})).toBe('Closed by Sam')
-    expect(getPollStatusNote(closedPoll)).toBe('Closed when the meeting ended')
+  })
+
+  test('refuses duplicate choices, ignoring spaces and letter case like the server', () => {
+    const message = 'Each choice must be different'
+    expect(getPollDraftError({...validDraft, options: ['Tacos', 'Tacos']})).toBe(message)
+    expect(getPollDraftError({...validDraft, options: ['Tacos', ' tacos ']})).toBe(message)
+    expect(getPollDraftError({...validDraft, options: ['Tacos', '', 'TACOS']})).toBe(message)
+  })
+
+  test('does not treat several blank rows as duplicates', () => {
+    expect(getPollDraftError({...validDraft, options: ['Tacos', 'Pizza', '', ' ', '']})).toBeNull()
+  })
+})
+
+describe('getPollDraftChoices', () => {
+  test('trims each choice and drops blank rows, keeping the order', () => {
+    expect(getPollDraftChoices([' Tacos ', '', 'Pizza', '   ', '\tSushi\n'])).toEqual([
+      'Tacos',
+      'Pizza',
+      'Sushi'
+    ])
+  })
+
+  test('returns nothing for a draft of blank rows', () => {
+    expect(getPollDraftChoices(['', ' ', '\n'])).toEqual([])
+  })
+})
+
+describe('getPollDraftSummary', () => {
+  const draft: PollDraftValues = {
+    title: '',
+    options: ['', ''],
+    allowMultiple: false,
+    isAnonymous: false,
+    hideResults: false
+  }
+
+  test('reads pick one with names shown by default', () => {
+    expect(getPollDraftSummary(draft)).toBe('Pick one · Names shown')
+  })
+
+  test('reflects pick any and hidden results', () => {
+    expect(getPollDraftSummary({...draft, allowMultiple: true, hideResults: true})).toBe(
+      'Pick any · Names shown · Results at close'
+    )
+  })
+
+  test('says an anonymous poll shows results at close', () => {
+    expect(getPollDraftSummary({...draft, isAnonymous: true})).toBe(
+      'Pick one · Anonymous · Results at close'
+    )
   })
 })

@@ -4,19 +4,27 @@ import {
   type Dispatch,
   type RefObject,
   type SetStateAction,
+  useContext,
   useEffect,
   useRef,
   useState
 } from 'react'
 import {commitLocalUpdate, useFragment} from 'react-relay'
 import type {DiscussionThreadInput_discussion$key} from '~/__generated__/DiscussionThreadInput_discussion.graphql'
+import type {DiscussionThreadInput_meeting$key} from '~/__generated__/DiscussionThreadInput_meeting.graphql'
 import type {DiscussionThreadInput_viewer$key} from '~/__generated__/DiscussionThreadInput_viewer.graphql'
 import useAtmosphere from '~/hooks/useAtmosphere'
 import {snackOnError} from '~/mutations/handlers/snackOnError'
 import useAddCommentMutation from '~/mutations/useAddCommentMutation'
 import {SORT_STEP} from '~/utils/constants'
 import dndNoise from '~/utils/dndNoise'
+import isDemoRoute from '~/utils/isDemoRoute'
+import type {PollDraftValues} from '~/utils/polls/getPollDraftError'
 import useClickAway from '../hooks/useClickAway'
+import useDiscussionComposerTab, {
+  type PollDraftState,
+  type TaskDraft
+} from '../hooks/useDiscussionComposerTab'
 import useEventCallback from '../hooks/useEventCallback'
 import useInitialLocalState from '../hooks/useInitialLocalState'
 import {useTipTapCommentEditor} from '../hooks/useTipTapCommentEditor'
@@ -25,13 +33,13 @@ import CreateTaskMutation from '../mutations/CreateTaskMutation'
 import {plaintextToTipTap} from '../shared/tiptap/plaintextToTipTap'
 import anonymousAvatar from '../styles/theme/images/anonymous-avatar.svg'
 import {cn} from '../ui/cn'
-import AddPollButton from './AddPollButton'
 import AddTaskButton from './AddTaskButton'
 import Avatar from './Avatar/Avatar'
-import DiscussionComposerTabs, {type DiscussionComposerTab} from './DiscussionComposerTabs'
+import DiscussionComposerTabs from './DiscussionComposerTabs'
 import DiscussionTaskDraft from './DiscussionTaskDraft'
 import type {DiscussionThreadables} from './DiscussionThreadList'
-import {createLocalPoll} from './Poll/local/newPoll'
+import PollDraft from './Poll/PollDraft'
+import PollMeetingContext from './Poll/PollMeetingContext'
 import SendCommentButton from './SendCommentButton'
 import {TipTapEditor} from './TipTapEditor/TipTapEditor'
 
@@ -64,7 +72,6 @@ interface Props {
   viewer: DiscussionThreadInput_viewer$key
   isReply?: boolean
   isDisabled?: boolean
-  isCreatingPoll?: boolean
   // false where the discussion changes as a side effect of navigating the meeting rather than
   // because the viewer went looking for the thread, e.g. team health advancing to the next question
   autoFocus?: boolean
@@ -73,6 +80,9 @@ interface Props {
   editorRef?: RefObject<Editor | null>
   taskDraft?: TaskDraft | null
   onTaskDraftChange?: Dispatch<SetStateAction<TaskDraft | null>>
+  pollDraft?: PollDraftState | null
+  onPollDraftChange?: Dispatch<SetStateAction<PollDraftState | null>>
+  onPollDraftOpen?: (draft: PollDraftValues) => void
 }
 
 export interface ReplyTarget {
@@ -81,18 +91,12 @@ export interface ReplyTarget {
   readonly createdByUser: {readonly id: string; readonly preferredName: string} | null | undefined
 }
 
-export interface TaskDraft {
-  discussionId: string
-  isOpen: boolean
-}
-
 const DiscussionThreadInput = (props: Props) => {
   const {
     allowedThreadables,
     getMaxSortOrder,
     discussion: discussionRef,
     viewer: viewerRef,
-    isCreatingPoll,
     autoFocus = true,
     shouldScrollIntoView = true,
     replyTarget,
@@ -130,6 +134,14 @@ const DiscussionThreadInput = (props: Props) => {
     `,
     discussionRef
   )
+  const meeting = useFragment<DiscussionThreadInput_meeting$key>(
+    graphql`
+      fragment DiscussionThreadInput_meeting on NewMeeting {
+        endedAt
+      }
+    `,
+    useContext(PollMeetingContext)
+  )
   const {picture} = viewer
   const isReply = !!props.isReply
   const isDisabled = !!props.isDisabled
@@ -163,7 +175,6 @@ const DiscussionThreadInput = (props: Props) => {
 
   const allowTasks = allowedThreadables.includes('task')
   const allowComments = allowedThreadables.includes('comment')
-  const allowPolls = false // TODO: change to "allowedThreadables.includes('poll')" once feature is done
   const onSubmit = useEventCallback(() => {
     if (!allowComments || submitting || !editor || editor.isEmpty) return
     addComment(JSON.stringify(editor.getJSON()))
@@ -249,33 +260,34 @@ const DiscussionThreadInput = (props: Props) => {
     CreateTaskMutation(atmosphere, {newTask}, {})
   }
   const {taskDraft, onTaskDraftChange: setTaskDraft} = props
+  const {pollDraft, onPollDraftChange: setPollDraft, onPollDraftOpen: openPollDraft} = props
   const hasTabs = allowTasks && !isReply && !!setTaskDraft
-  const hasTaskDraft = taskDraft?.discussionId === discussionId
-  const activeTab: DiscussionComposerTab = hasTaskDraft && taskDraft.isOpen ? 'task' : 'comment'
-  const closeTaskDraft = () => {
-    setTaskDraft?.(null)
-    editor?.commands.focus('end')
-  }
-  const changeTab = (tab: DiscussionComposerTab) => {
-    if (tab === 'task') {
-      setTaskDraft?.({discussionId, isOpen: true})
-      return
-    }
-    setTaskDraft?.((draft) => draft && {...draft, isOpen: false})
-    editor?.commands.focus('end')
-  }
+  const isPollShown =
+    hasTabs &&
+    allowedThreadables.includes('poll') &&
+    !isDemoRoute() &&
+    !meeting?.endedAt &&
+    !!setPollDraft &&
+    !!openPollDraft
+  const composerTab = useDiscussionComposerTab({
+    discussionId,
+    isPollShown,
+    taskDraft,
+    setTaskDraft,
+    pollDraft,
+    setPollDraft,
+    openPollDraft,
+    focusComment: () => editor?.commands.focus('end')
+  })
+  const {activeTab, hasTaskDraft, pollDraftValues, changeTab} = composerTab
+  const {closeTaskDraft, closePollDraft, changePollDraft} = composerTab
   const createTask = (content: string, userId: string) => {
     addTask(content, userId)
     closeTaskDraft()
   }
 
-  const addPoll = () => {
-    const threadSortOrder = getMaxSortOrder() + SORT_STEP + dndNoise()
-    createLocalPoll(atmosphere, discussionId, threadSortOrder)
-  }
-
-  const isActionsContainerVisible = (allowTasks && isReply) || allowPolls
-  const isActionsContainerDisabled = !!editingTaskId || isCreatingPoll
+  const isActionsContainerVisible = allowTasks && isReply
+  const isActionsContainerDisabled = !!editingTaskId
   const avatar = isAnonymousComment ? anonymousAvatar : picture
   const inputBottomRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -307,14 +319,16 @@ const DiscussionThreadInput = (props: Props) => {
       {hasTabs && (
         <DiscussionComposerTabs
           activeTab={activeTab}
-          isTaskDisabled={!!isActionsContainerDisabled}
+          isTaskDisabled={isActionsContainerDisabled}
+          isPollDisabled={isActionsContainerDisabled}
+          isPollShown={isPollShown}
           onChange={changeTab}
         />
       )}
       <div
         role={hasTabs ? 'tabpanel' : undefined}
         aria-label={hasTabs ? 'Comment' : undefined}
-        className={cn('flex items-center justify-center p-1', activeTab === 'task' && 'hidden')}
+        className={cn('flex items-center justify-center p-1', activeTab !== 'comment' && 'hidden')}
       >
         <Avatar picture={avatar} onClick={toggleAnonymous} className='m-2 h-8 w-8 transition-all' />
         <TipTapEditor className='flex max-h-80 grow overflow-auto leading-4' editor={editor} />
@@ -329,12 +343,19 @@ const DiscussionThreadInput = (props: Props) => {
           onCreate={createTask}
         />
       )}
+      {activeTab === 'poll' && pollDraftValues && (
+        <PollDraft
+          discussionId={discussionId}
+          draft={pollDraftValues}
+          onChange={changePollDraft}
+          onSubmitted={closePollDraft}
+          suggestSlot={null}
+          getMaxSortOrder={getMaxSortOrder}
+        />
+      )}
       {isActionsContainerVisible && (
         <div className='flex items-center justify-center border-t-[1px] border-t-hairline border-solid py-1'>
-          {allowTasks && isReply && (
-            <AddTaskButton onClick={() => addTask()} disabled={isActionsContainerDisabled} />
-          )}
-          {allowPolls && <AddPollButton onClick={addPoll} disabled={isActionsContainerDisabled} />}
+          <AddTaskButton onClick={() => addTask()} disabled={isActionsContainerDisabled} />
         </div>
       )}
       <div ref={inputBottomRef}></div>
