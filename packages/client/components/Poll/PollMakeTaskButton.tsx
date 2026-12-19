@@ -28,7 +28,7 @@ const PollMakeTaskButton = ({pollRef, discussionRef, getMaxSortOrder}: Props) =>
         }
         replies {
           ... on Task {
-            plaintextContent
+            title
           }
         }
       }
@@ -51,9 +51,7 @@ const PollMakeTaskButton = ({pollRef, discussionRef, getMaxSortOrder}: Props) =>
     meetingId,
     teamId
   )
-  const taskTitles = poll.replies.flatMap(({plaintextContent}) =>
-    plaintextContent == null ? [] : [plaintextContent]
-  )
+  const taskTitles = poll.replies.flatMap(({title}) => (title == null ? [] : [title]))
   const choices = getPollTaskChoices({
     isClosed: !!poll.closedAt,
     options: poll.options.map((option) => ({...option, voteCount: option.voteCount ?? null})),

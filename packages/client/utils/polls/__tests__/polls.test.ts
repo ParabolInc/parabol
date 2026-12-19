@@ -389,6 +389,15 @@ describe('getPollTaskChoices', () => {
     ).toEqual([])
   })
 
+  test('offers nothing once the winning task is archived or private', () => {
+    expect(
+      getPollTaskChoices({...closedPoll, taskTitles: ['Pin the runner image\n\n@archived']})
+    ).toEqual([])
+    expect(
+      getPollTaskChoices({...closedPoll, taskTitles: ['Pin the runner image\n\n@private']})
+    ).toEqual([])
+  })
+
   test('still offers the winner when another task replies to the poll', () => {
     expect(getPollTaskChoices({...closedPoll, taskTitles: ['Add retries', 'Ask ops']})).toEqual([
       {id: 'a', title: 'Pin the runner image'}

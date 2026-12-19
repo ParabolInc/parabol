@@ -7,14 +7,21 @@ interface PollTaskState {
   taskTitles: readonly string[]
 }
 
+const getFirstLine = (text: string) => {
+  const [firstLine = ''] = text.trim().split('\n')
+  return firstLine.trim()
+}
+
 const getPollTaskChoices = ({isClosed, options, taskTitles}: PollTaskState) => {
   if (!isClosed || isScalePoll(options.map(({title}) => title))) return []
   const winnerIds = getPollWinnerIds(options)
   const winningChoices = options
     .filter(({id}) => winnerIds.includes(id))
     .map(({id, title}) => ({id, title}))
-  const existingTaskTitles = new Set(taskTitles.map((title) => title.trim()))
-  const hasWinnerTask = winningChoices.some(({title}) => existingTaskTitles.has(title.trim()))
+  const existingTaskTitles = new Set(taskTitles.map(getFirstLine))
+  const hasWinnerTask = winningChoices.some(({title}) =>
+    existingTaskTitles.has(getFirstLine(title))
+  )
   return hasWinnerTask ? [] : winningChoices
 }
 
