@@ -34,7 +34,7 @@ describe('OpenAIServerManager.suggestPoll', () => {
     expect(userMessage.role).toBe('user')
     expect(JSON.parse(userMessage.content)).toEqual({topic, comments})
     expect(request.response_format).toEqual({type: 'json_object'})
-    expect(request.max_completion_tokens).toBeLessThanOrEqual(500)
+    expect(request.max_completion_tokens).toBe(1000)
   })
 
   it('returns null when the answer is not the expected shape', async () => {
