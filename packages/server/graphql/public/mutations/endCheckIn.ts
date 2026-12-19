@@ -25,6 +25,7 @@ import publish from '../../../utils/publish'
 import type {DataLoaderWorker} from '../../graphql'
 import isValid from '../../isValid'
 import claimMeetingEnd from '../../mutations/helpers/claimMeetingEnd'
+import closeOpenPolls from '../../mutations/helpers/closeOpenPolls'
 import gatherInsights from '../../mutations/helpers/gatherInsights'
 import {IntegrationNotifier} from '../../mutations/helpers/notifications/IntegrationNotifier'
 import removeEmptyTasks from '../../mutations/helpers/removeEmptyTasks'
@@ -152,6 +153,7 @@ const endCheckIn: MutationResolvers['endCheckIn'] = async (_source, {meetingId},
 
   // RESOLUTION
   await claimMeetingEnd(meetingId)
+  await closeOpenPolls(meetingId)
   const currentStageRes = findStageById(phases, facilitatorStageId)
   if (currentStageRes) {
     const {stage} = currentStageRes
