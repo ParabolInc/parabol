@@ -1,0 +1,9 @@
+"""
+The payload returned by the votePoll mutation
+"""
+type VotePollPayload {
+  """
+  The poll after the vote, with counts and voters as the viewer is allowed to see them
+  """
+  poll: Poll!
+}

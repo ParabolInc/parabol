@@ -14,6 +14,7 @@ import logError from '../../../utils/logError'
 import publish from '../../../utils/publish'
 import type {InternalContext} from '../../graphql'
 import claimMeetingEnd from './claimMeetingEnd'
+import closeOpenPolls from './closeOpenPolls'
 import gatherInsights, {gatherRetroInsights} from './gatherInsights'
 import {generateRetroSummary} from './generateRetroSummary'
 import generateWholeMeetingSentimentScore from './generateWholeMeetingSentimentScore'
@@ -69,6 +70,7 @@ const safeEndRetrospective = async ({
 
   // RESOLUTION
   await claimMeetingEnd(meetingId)
+  await closeOpenPolls(meetingId, dataLoader)
   // a retro that reached Team Health keeps the check it showed, completed or not
   const teamHealthStage = getRetroTeamHealthPhase(phases)?.stages[0]
   if (teamHealthStage?.startAt && !teamHealthStage.isComplete) {

@@ -78,7 +78,7 @@ type Poll implements Threadable {
   allowMultiple: Boolean!
 
   """
-  True if nobody can see which voter picked which option
+  True if nobody can see which voter picked which option. Counts stay hidden until the poll is closed
   """
   isAnonymous: Boolean!
 

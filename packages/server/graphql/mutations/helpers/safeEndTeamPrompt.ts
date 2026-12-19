@@ -10,6 +10,7 @@ import logError from '../../../utils/logError'
 import publish from '../../../utils/publish'
 import type {InternalContext} from '../../graphql'
 import claimMeetingEnd from './claimMeetingEnd'
+import closeOpenPolls from './closeOpenPolls'
 import gatherInsights from './gatherInsights'
 import generateStandupMeetingSummary from './generateStandupMeetingSummary'
 import {IntegrationNotifier} from './notifications/IntegrationNotifier'
@@ -49,6 +50,7 @@ const safeEndTeamPrompt = async ({
 
   // RESOLUTION
   await claimMeetingEnd(meetingId)
+  await closeOpenPolls(meetingId, dataLoader)
   const [insights, team, teamMembers] = await Promise.all([
     gatherInsights(meeting, dataLoader),
     dataLoader.get('teams').loadNonNull(teamId),

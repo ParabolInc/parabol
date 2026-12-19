@@ -2,6 +2,7 @@ import dayjs from 'dayjs'
 import MeetingSeriesId from 'parabol-client/shared/gqlIds/MeetingSeriesId'
 import {toDateTime} from 'parabol-client/shared/rruleUtil'
 import AuthToken from '../database/types/AuthToken'
+import generateUID from '../generateUID'
 import getKysely from '../postgres/getKysely'
 import encodeAuthToken from '../utils/encodeAuthToken'
 import {sendPublic, signUp} from './common'
@@ -291,6 +292,53 @@ test.each(meetingKinds)(
     expect(await selectEndedAt(meetingId)).not.toBeNull()
     expect(await countEndRows(meetingId)).toMatchObject({summaryPages: 1, timelineEvents: 1})
     expect(await selectSummaryTitle(meetingId)).not.toContain('Invalid')
+  },
+  60000
+)
+
+const insertOpenPoll = async (meetingId: string, teamId: string, userId: string) => {
+  const pg = getKysely()
+  const discussionId = generateUID()
+  await pg
+    .insertInto('Discussion')
+    .values({
+      id: discussionId,
+      meetingId,
+      teamId,
+      discussionTopicType: 'teamPromptResponse',
+      discussionTopicId: generateUID()
+    })
+    .execute()
+  const {id} = await pg
+    .insertInto('Poll')
+    .values({
+      createdById: userId,
+      teamId,
+      meetingId,
+      discussionId,
+      threadSortOrder: 1,
+      title: 'Ship it on Friday?'
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  return id
+}
+
+test.each(meetingKinds)(
+  'ending a $meetingType closes its open poll with no closer',
+  async ({start, endQuery}) => {
+    const owner = await signUp()
+    const meetingId = await start(owner)
+    const pollId = await insertOpenPoll(meetingId, owner.teamId, owner.userId)
+    const ended = await sendPublic({query: endQuery, variables: {meetingId}, cookie: owner.cookie})
+    expect(ended.errors).toBeUndefined()
+    const poll = await getKysely()
+      .selectFrom('Poll')
+      .select(['endedAt', 'closedById'])
+      .where('id', '=', pollId)
+      .executeTakeFirstOrThrow()
+    expect(poll.endedAt).not.toBeNull()
+    expect(poll.closedById).toBeNull()
   },
   60000
 )

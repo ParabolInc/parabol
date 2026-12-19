@@ -14,6 +14,7 @@ import logError from '../../../utils/logError'
 import publish from '../../../utils/publish'
 import isValid from '../../isValid'
 import claimMeetingEnd from '../../mutations/helpers/claimMeetingEnd'
+import closeOpenPolls from '../../mutations/helpers/closeOpenPolls'
 import gatherInsights from '../../mutations/helpers/gatherInsights'
 import {IntegrationNotifier} from '../../mutations/helpers/notifications/IntegrationNotifier'
 import removeEmptyTasks from '../../mutations/helpers/removeEmptyTasks'
@@ -45,6 +46,7 @@ const endSprintPoker: MutationResolvers['endSprintPoker'] = async (
 
   // RESOLUTION
   await claimMeetingEnd(meetingId)
+  await closeOpenPolls(meetingId, dataLoader)
   const estimatePhase = getPhase(phases, 'ESTIMATE')
   const {stages: estimateStages} = estimatePhase
   if (estimateStages.length > 0) {
