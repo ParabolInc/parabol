@@ -2,7 +2,7 @@ import TeamMemberId from 'parabol-client/shared/gqlIds/TeamMemberId'
 import {Polls} from 'parabol-client/types/constEnums'
 import getKysely from '../postgres/getKysely'
 import {CipherId} from '../utils/CipherId'
-import {addTeammate, sendPublic, signUp} from './common'
+import {addTeammate, sendIntranet, sendPublic, signUp} from './common'
 
 const START_CHECK_IN = `
   mutation StartCheckIn($teamId: ID!) {
@@ -564,4 +564,69 @@ test('a leftover poll with no question is left out and the thread still loads', 
   const thread = await readThreadAs({cookie: discussion.cookie}, discussion.discussionId)
 
   expect(thread.map(({id}) => id)).toEqual([created.data.createPoll.poll.id])
+})
+
+const HARD_DELETE_USER = `
+  mutation HardDeleteUser($userId: ID!) {
+    hardDeleteUser(userId: $userId) {
+      user {
+        id
+      }
+    }
+  }
+`
+
+const READ_POLL_AUTHORS = `
+  query ReadPollAuthors($discussionId: ID!) {
+    viewer {
+      discussion(id: $discussionId) {
+        thread {
+          edges {
+            node {
+              id
+              createdBy
+              createdByUser {
+                id
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+`
+
+test('hard-deleting a user who started a poll and voted in it keeps the poll and drops their vote', async () => {
+  const {viewerId, viewerAuth, firstTeammateId, secondTeammateId, pollId, castVotes, readPoll} =
+    await startPoll()
+  await getKysely()
+    .updateTable('Poll')
+    .set({createdById: firstTeammateId})
+    .where('id', '=', pollId)
+    .execute()
+  await castVotes([[firstTeammateId, viewerId], [secondTeammateId]])
+
+  const deleted = await sendIntranet({
+    query: HARD_DELETE_USER,
+    variables: {userId: firstTeammateId}
+  })
+  const poll = await readPoll(viewerAuth)
+  const {discussionId} = await getKysely()
+    .selectFrom('Poll')
+    .select('discussionId')
+    .where('id', '=', pollId)
+    .executeTakeFirstOrThrow()
+  const authors = await sendPublic({
+    query: READ_POLL_AUTHORS,
+    variables: {discussionId},
+    ...viewerAuth
+  })
+
+  expect(deleted.errors).toBeUndefined()
+  expect(authors.errors).toBeUndefined()
+  expect(authors.data.viewer.discussion.thread.edges).toEqual([
+    {node: {id: CipherId.toClient(pollId, 'poll'), createdBy: null, createdByUser: null}}
+  ])
+  expect(poll.options.map(({voteCount}) => voteCount)).toEqual([1, 1])
+  expect(poll.voters.map(({id}) => id).sort()).toEqual([viewerId, secondTeammateId].sort())
 })

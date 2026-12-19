@@ -18,9 +18,9 @@ type Poll implements Threadable {
   createdBy: ID
 
   """
-  The user that created the item
+  The user that created the item. Null when their account was deleted
   """
-  createdByUser: User!
+  createdByUser: User
 
   """
   the replies to this threadable item

@@ -13,7 +13,7 @@ const Poll: PollResolvers = {
   },
   createdBy: ({createdById}) => createdById,
   createdByUser: ({createdById}, _args, {dataLoader}) => {
-    return dataLoader.get('users').loadNonNull(createdById)
+    return createdById ? dataLoader.get('users').loadNonNull(createdById) : null
   },
   id: ({id}) => CipherId.toClient(id, 'poll'),
   options: ({id: pollId, deletedAt}, _args, {dataLoader}) => {

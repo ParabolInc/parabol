@@ -1,3 +1,4 @@
+import {sql} from 'kysely'
 import {DataLoaderInstance} from '../../../../dataloader/RootDataLoader'
 import getKysely from '../../../../postgres/getKysely'
 import {blacklistEveryJWT} from '../../../../utils/blacklistJWT'
@@ -65,6 +66,12 @@ export const hardDeleteUser = async (
       .where('createdBy', '=', userIdToDelete)
       .execute()
   }
+
+  await pg
+    .updateTable('PollOption')
+    .set({voteUserIds: sql`array_remove("voteUserIds", ${userIdToDelete})`})
+    .where(sql<boolean>`${userIdToDelete} = ANY("voteUserIds")`)
+    .execute()
 
   // User needs to be deleted after children
   await pg.deleteFrom('User').where('id', '=', userIdToDelete).execute()
