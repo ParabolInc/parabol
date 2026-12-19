@@ -869,7 +869,7 @@ Return JSON of the form: {"title": "<the question>", "options": ["<a choice>", "
           ],
           response_format: {type: 'json_object'},
           reasoning_effort: 'low',
-          max_completion_tokens: 500
+          max_completion_tokens: 1000
         },
         {timeout: ms('30s'), maxRetries: 1}
       )
