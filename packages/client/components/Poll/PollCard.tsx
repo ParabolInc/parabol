@@ -8,26 +8,34 @@ import {cn} from '~/ui/cn'
 import {PollOutlined} from '~/ui/icons'
 import getPollClosedNote from '~/utils/polls/getPollClosedNote'
 import getPollKindLabel from '~/utils/polls/getPollKindLabel'
+import PollCardMenu from './PollCardMenu'
 import PollChoiceList from './PollChoiceList'
+import PollCloseButton from './PollCloseButton'
 import PollStatusChip from './PollStatusChip'
 import PollTurnout from './PollTurnout'
+import usePollCardActions from './usePollCardActions'
 
 interface Props {
   pollRef: PollCard_poll$key
   meetingRef: PollCard_meeting$key | null
+  hasReplies: boolean
   footer: ReactNode
 }
 
 const PollCard = (props: Props) => {
-  const {pollRef, meetingRef, footer} = props
+  const {pollRef, meetingRef, hasReplies, footer} = props
   const poll = useFragment(
     graphql`
       fragment PollCard_poll on Poll {
         ...PollChoiceList_poll
         ...PollTurnout_poll
+        ...PollCardMenu_poll
+        id
+        pollAuthorId: createdBy
         title
         allowMultiple
         isAnonymous
+        hideResults
         closedAt
         closedBy {
           id
@@ -35,6 +43,9 @@ const PollCard = (props: Props) => {
         }
         options {
           title
+        }
+        voters {
+          id
         }
       }
     `,
@@ -44,11 +55,14 @@ const PollCard = (props: Props) => {
     graphql`
       fragment PollCard_meeting on NewMeeting {
         ...PollTurnout_meeting
+        facilitatorUserId
+        endedAt
       }
     `,
     meetingRef
   )
   const {viewerId} = useAtmosphere()
+  const {actions, editPoll, closePoll, isClosing} = usePollCardActions(poll, meeting, hasReplies)
   const {title, allowMultiple, isAnonymous, closedBy, options} = poll
   const isClosed = !!poll.closedAt
   const kindLabel = getPollKindLabel(
@@ -61,21 +75,29 @@ const PollCard = (props: Props) => {
       role='group'
       aria-label={`Poll: ${title}`}
       className={cn(
-        'mt-1.5 mr-3 flex flex-col gap-2.5 rounded-lg border border-hairline-strong px-3 pt-3 pb-2.5',
+        'relative mt-1.5 mr-3 flex flex-col gap-2.5 rounded-lg border border-hairline-strong px-3 pt-3 pb-2.5',
         isClosed ? 'bg-surface-app' : 'bg-surface-card'
       )}
     >
-      <div className='flex items-center gap-1.5 font-semibold text-fg-secondary text-xs'>
+      <div className='flex items-center gap-1.5 pr-7 font-semibold text-fg-secondary text-xs'>
         <PollOutlined className='text-base' />
         <span>{`Poll · ${kindLabel}`}</span>
         <PollStatusChip status={status} />
       </div>
+      <PollCardMenu
+        pollRef={poll}
+        actions={actions}
+        onEdit={editPoll}
+        onClose={closePoll}
+        isClosing={isClosing}
+      />
       <div className='wrap-anywhere font-semibold text-[15px] text-fg-primary leading-[21px]'>
         {title}
       </div>
       <PollChoiceList pollRef={poll} />
       <div className='flex flex-wrap items-center gap-x-2 gap-y-1 border-hairline border-t pt-2.5 text-fg-secondary text-xs'>
         <PollTurnout pollRef={poll} meetingRef={meeting ?? null} />
+        {actions.canClose && <PollCloseButton isClosing={isClosing} onClose={closePoll} />}
         {footer}
         {isClosed && <span className='basis-full'>{getPollClosedNote(closedBy, viewerId)}</span>}
       </div>

@@ -6,6 +6,7 @@ import {useCoverable} from '~/hooks/useControlBarCovers'
 import {MeetingControlBarEnum} from '~/types/constEnums'
 import type {DiscussionThreadQuery} from '../__generated__/DiscussionThreadQuery.graphql'
 import type {PollDraftState, TaskDraft} from '../hooks/useDiscussionComposerTab'
+import usePollComposerShown from '../hooks/usePollComposerShown'
 import {cn} from '../ui/cn'
 import getDiscussionThreadCounts from '../utils/getDiscussionThreadCounts'
 import type {PollDraftValues} from '../utils/polls/getPollDraftError'
@@ -13,6 +14,7 @@ import DiscussionLastTopicLine from './DiscussionLastTopicLine'
 import DiscussionThreadFilter, {type DiscussionThreadFilterValue} from './DiscussionThreadFilter'
 import DiscussionThreadInput from './DiscussionThreadInput'
 import DiscussionThreadList, {type DiscussionThreadables} from './DiscussionThreadList'
+import PollDraftOpenContext from './Poll/PollDraftOpenContext'
 
 interface Props {
   meetingContentRef?: RefObject<HTMLDivElement | null>
@@ -68,6 +70,9 @@ const DiscussionThread = (props: Props) => {
                     isActive
                     authorId: createdBy
                   }
+                  ... on Poll {
+                    deletedAt
+                  }
                   replies {
                     __typename
                     ... on Comment {
@@ -101,6 +106,7 @@ const DiscussionThread = (props: Props) => {
       undefined,
       isDrawer
     ) || allowedThreadables.length === 0
+  const isPollComposerShown = usePollComposerShown(allowedThreadables)
   const {discussion} = viewer
   const commentors = discussion?.commentors ?? []
   const commentorNames = useMemo(
@@ -158,19 +164,21 @@ const DiscussionThread = (props: Props) => {
           onChange={changeFilter}
         />
       )}
-      <DiscussionThreadList
-        filter={filter}
-        hiddenCommentCount={counts.comments}
-        onAddTask={addTask}
-        onShowAll={() => changeFilter('all')}
-        discussion={discussion}
-        allowedThreadables={allowedThreadables}
-        commentorNames={commentorNames}
-        threadables={threadables}
-        viewer={viewer}
-        header={header}
-        emptyState={emptyState}
-      />
+      <PollDraftOpenContext.Provider value={isPollComposerShown ? openPollDraft : null}>
+        <DiscussionThreadList
+          filter={filter}
+          hiddenCommentCount={counts.comments}
+          onAddTask={addTask}
+          onShowAll={() => changeFilter('all')}
+          discussion={discussion}
+          allowedThreadables={allowedThreadables}
+          commentorNames={commentorNames}
+          threadables={threadables}
+          viewer={viewer}
+          header={header}
+          emptyState={emptyState}
+        />
+      </PollDraftOpenContext.Provider>
       <div className={cn(filter === 'tasks' && 'hidden')}>
         {isLastTopicWithoutTasks && !isTaskTabOpen && (
           <DiscussionLastTopicLine onAddTask={addTask} />

@@ -42,7 +42,7 @@ const RetroDiscussPhase = (props: Props) => {
         ...StageTimerDisplay_meeting
         ...DiscussionDrawerTranscripts_meeting
         ...PollCard_meeting
-        ...DiscussionThreadInput_meeting
+        ...usePollComposerShown_meeting
         ...RetroMeetingSettings_meeting
         ...RetroSettingsSubviews_meeting
         id

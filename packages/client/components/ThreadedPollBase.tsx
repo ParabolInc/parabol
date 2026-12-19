@@ -11,6 +11,7 @@ import relativeDate from '../utils/date/relativeDate'
 import DiscussionThreadInput from './DiscussionThreadInput'
 import type {DiscussionThreadables} from './DiscussionThreadList'
 import PollCard from './Poll/PollCard'
+import PollMakeTaskButton from './Poll/PollMakeTaskButton'
 import PollMeetingContext from './Poll/PollMeetingContext'
 import ThreadedAvatarColumn from './ThreadedAvatarColumn'
 import ThreadedItemHeaderDescription from './ThreadedItemHeaderDescription'
@@ -33,6 +34,7 @@ const ThreadedPollBase = (props: Props) => {
     graphql`
       fragment ThreadedPollBase_poll on Poll {
         ...PollCard_poll
+        ...PollMakeTaskButton_poll
         id
         createdAt
         deletedAt
@@ -40,6 +42,9 @@ const ThreadedPollBase = (props: Props) => {
         createdByUser {
           picture
           preferredName
+        }
+        replies {
+          id
         }
       }
     `,
@@ -49,6 +54,7 @@ const ThreadedPollBase = (props: Props) => {
     graphql`
       fragment ThreadedPollBase_discussion on Discussion {
         ...DiscussionThreadInput_discussion
+        ...PollMakeTaskButton_discussion
         id
         replyingTo {
           id
@@ -66,7 +72,7 @@ const ThreadedPollBase = (props: Props) => {
     viewerRef
   )
   const atmosphere = useAtmosphere()
-  const {id: pollId, createdAt, deletedAt, pollAuthorId, createdByUser} = poll
+  const {id: pollId, createdAt, deletedAt, pollAuthorId, createdByUser, replies} = poll
   const {id: discussionId, replyingTo} = discussion
   const pollMeetingRef = useContext(PollMeetingContext)
   const onReply = () => {
@@ -93,7 +99,20 @@ const ThreadedPollBase = (props: Props) => {
                 <ThreadedReplyButton onReply={onReply} />
               </div>
             </ThreadedItemHeaderDescription>
-            <PollCard pollRef={poll} meetingRef={pollMeetingRef} footer={null} />
+            <PollCard
+              pollRef={poll}
+              meetingRef={pollMeetingRef}
+              hasReplies={replies.length > 0}
+              footer={
+                allowedThreadables.includes('task') && (
+                  <PollMakeTaskButton
+                    pollRef={poll}
+                    discussionRef={discussion}
+                    getMaxSortOrder={getMaxSortOrder}
+                  />
+                )
+              }
+            />
           </>
         )}
         {repliesList}
