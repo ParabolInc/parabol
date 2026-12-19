@@ -38,7 +38,8 @@ const ThreadedPollBase = (props: Props) => {
         id
         createdAt
         deletedAt
-        createdByUserNullable: createdByUser {
+        pollAuthorId: createdBy
+        createdByUser {
           picture
           preferredName
         }
@@ -71,7 +72,7 @@ const ThreadedPollBase = (props: Props) => {
     viewerRef
   )
   const atmosphere = useAtmosphere()
-  const {id: pollId, createdAt, deletedAt, createdByUserNullable, replies} = poll
+  const {id: pollId, createdAt, deletedAt, pollAuthorId, createdByUser, replies} = poll
   const {id: discussionId, replyingTo} = discussion
   const pollMeetingRef = useContext(PollMeetingContext)
   const onReply = () => {
@@ -81,7 +82,7 @@ const ThreadedPollBase = (props: Props) => {
       store.get(discussionId)?.setLinkedRecord(pollRecord, 'replyingTo')
     })
   }
-  const picture = deletedAt ? deletedAvatar : (createdByUserNullable?.picture ?? anonymousAvatar)
+  const picture = deletedAt ? deletedAvatar : pollAuthorId ? createdByUser.picture : anonymousAvatar
   return (
     <ThreadedItemWrapper isReply={false}>
       <ThreadedAvatarColumn isReply={false} picture={picture} />
@@ -91,7 +92,7 @@ const ThreadedPollBase = (props: Props) => {
         ) : (
           <>
             <ThreadedItemHeaderDescription
-              title={createdByUserNullable?.preferredName ?? 'Anonymous'}
+              title={pollAuthorId ? createdByUser.preferredName : 'Anonymous'}
               subTitle={`started a poll · ${relativeDate(createdAt)}`}
             >
               <div className='pr-3 font-semibold text-fg-secondary'>

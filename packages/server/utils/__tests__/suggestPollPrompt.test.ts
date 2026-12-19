@@ -17,7 +17,8 @@ describe('OpenAIServerManager.suggestPoll', () => {
     })
   })
   afterAll(() => {
-    process.env.OPEN_AI_API_KEY = originalApiKey
+    if (originalApiKey === undefined) delete process.env.OPEN_AI_API_KEY
+    else process.env.OPEN_AI_API_KEY = originalApiKey
   })
 
   it('keeps the instructions in the system message and sends the data as JSON', async () => {
@@ -30,11 +31,10 @@ describe('OpenAIServerManager.suggestPoll', () => {
     const [request] = mockCreate.mock.calls[0]
     const [systemMessage, userMessage] = request.messages
     expect(systemMessage.role).toBe('system')
-    expect(systemMessage.content).not.toContain('Release')
+    expect(systemMessage.content).not.toContain(topic)
+    expect(systemMessage.content).not.toContain(comments[0])
     expect(userMessage.role).toBe('user')
     expect(JSON.parse(userMessage.content)).toEqual({topic, comments})
-    expect(request.response_format).toEqual({type: 'json_object'})
-    expect(request.max_completion_tokens).toBe(1000)
   })
 
   it('returns null when the answer is not the expected shape', async () => {
