@@ -1,5 +1,4 @@
 import {GraphQLError} from 'graphql'
-import MeetingMemberId from 'parabol-client/shared/gqlIds/MeetingMemberId'
 import {Polls, SubscriptionChannel} from 'parabol-client/types/constEnums'
 import getKysely from '../../../postgres/getKysely'
 import {getUserId} from '../../../utils/authorization'
@@ -14,7 +13,9 @@ const createPoll: MutationResolvers['createPoll'] = async (
   const viewerId = getUserId(authToken)
   const operationId = dataLoader.share()
   const subOptions = {mutatorId, operationId}
-  const {discussionId, threadSortOrder, title, options} = newPoll
+  const {discussionId, threadSortOrder, allowMultiple, isAnonymous, hideResults} = newPoll
+  const title = newPoll.title.trim()
+  const optionTitles = newPoll.options.map((option) => option.title.trim())
 
   // VALIDATION
   if (title.length < Polls.MIN_TITLE_LENGTH) {
@@ -29,43 +30,50 @@ const createPoll: MutationResolvers['createPoll'] = async (
       {extensions: {code: 'BAD_USER_INPUT'}}
     )
   }
-  if (options.length === 0) {
-    throw new GraphQLError('No poll options provided', {extensions: {code: 'BAD_USER_INPUT'}})
-  }
-  if (options.length < Polls.MIN_OPTIONS) {
+  if (optionTitles.length < Polls.MIN_OPTIONS) {
     throw new GraphQLError(
-      `Poll has to have at least ${Polls.MIN_OPTIONS} options, provided ${options.length}`,
+      `Poll has to have at least ${Polls.MIN_OPTIONS} options, provided ${optionTitles.length}`,
       {extensions: {code: 'BAD_USER_INPUT'}}
     )
   }
-  if (options.length > Polls.MAX_OPTIONS) {
+  if (optionTitles.length > Polls.MAX_OPTIONS) {
     throw new GraphQLError(
-      `Poll can have at most ${Polls.MAX_OPTIONS} options, provided ${options.length}`,
+      `Poll can have at most ${Polls.MAX_OPTIONS} options, provided ${optionTitles.length}`,
       {extensions: {code: 'BAD_USER_INPUT'}}
     )
   }
-  if (options.some((option) => option.title.length === 0)) {
+  if (optionTitles.some((optionTitle) => optionTitle.length < Polls.MIN_OPTION_TITLE_LENGTH)) {
     throw new GraphQLError('All options need a title', {extensions: {code: 'BAD_USER_INPUT'}})
   }
-  const discussion = await dataLoader.get('discussions').load(discussionId)
-  if (!discussion) {
-    throw new GraphQLError('Invalid discussion thread', {extensions: {code: 'BAD_USER_INPUT'}})
+  if (optionTitles.some((optionTitle) => optionTitle.length > Polls.MAX_OPTION_TITLE_LENGTH)) {
+    throw new GraphQLError(
+      `Poll option titles can be at most ${Polls.MAX_OPTION_TITLE_LENGTH} characters`,
+      {extensions: {code: 'BAD_USER_INPUT'}}
+    )
   }
+  const lowerCasedOptionTitles = new Set(
+    optionTitles.map((optionTitle) => optionTitle.toLowerCase())
+  )
+  if (lowerCasedOptionTitles.size !== optionTitles.length) {
+    throw new GraphQLError('Poll options must be different from each other', {
+      extensions: {code: 'BAD_USER_INPUT'}
+    })
+  }
+  const discussion = await dataLoader.get('discussions').loadNonNull(discussionId)
   const {meetingId, teamId} = discussion
   if (!meetingId) {
     throw new GraphQLError('Meeting not found', {extensions: {code: 'NOT_FOUND'}})
   }
-  const meetingMemberId = MeetingMemberId.join(meetingId, viewerId)
-  const viewerMeetingMember = await dataLoader.get('meetingMembers').load(meetingMemberId)
-  if (!viewerMeetingMember) {
-    throw new GraphQLError('Not a member of the meeting', {extensions: {code: 'FORBIDDEN'}})
+  const meeting = await dataLoader.get('newMeetings').loadNonNull(meetingId)
+  if (meeting.endedAt) {
+    throw new GraphQLError('Meeting has already ended', {extensions: {code: 'CONFLICT'}})
   }
 
   // RESOLUTION
-  // this is broken, but we're not using polls, so not fixing it!
-  const insertPollResult = await getKysely()
-    .with('poll', (qc) =>
-      qc
+  const pollId = await getKysely()
+    .transaction()
+    .execute(async (trx) => {
+      const {id} = await trx
         .insertInto('Poll')
         .values({
           createdById: viewerId,
@@ -73,26 +81,19 @@ const createPoll: MutationResolvers['createPoll'] = async (
           meetingId,
           discussionId,
           threadSortOrder,
-          title
+          title,
+          allowMultiple: allowMultiple ?? false,
+          isAnonymous: isAnonymous ?? false,
+          hideResults: hideResults ?? false
         })
-        .returningAll()
-    )
-    .insertInto('PollOption')
-    .columns(['title', 'pollId'])
-    .expression((eb) =>
-      eb
-        .selectFrom('poll')
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        .select((eb) => [eb.val(options as any).as('userId'), eb.ref('poll.id').as('pollId')])
-    )
-    .returning('PollOption.pollId')
-    .execute()
-
-  if (insertPollResult.length === 0) {
-    throw new GraphQLError(`Couldn't create a poll`, {extensions: {code: 'INTERNAL_SERVER_ERROR'}})
-  }
-
-  const {pollId} = insertPollResult[0]!
+        .returning('id')
+        .executeTakeFirstOrThrow()
+      await trx
+        .insertInto('PollOption')
+        .values(optionTitles.map((optionTitle) => ({pollId: id, title: optionTitle})))
+        .execute()
+      return id
+    })
 
   const data = {pollId}
   publish(SubscriptionChannel.MEETING, meetingId, 'CreatePollPayload', data, subOptions)

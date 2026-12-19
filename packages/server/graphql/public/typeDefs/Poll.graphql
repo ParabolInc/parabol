@@ -71,4 +71,19 @@ type Poll implements Threadable {
   A list of all the poll options related to this poll
   """
   options: [PollOption!]!
+
+  """
+  True if each voter can pick more than one option
+  """
+  allowMultiple: Boolean!
+
+  """
+  True if nobody can see which voter picked which option
+  """
+  isAnonymous: Boolean!
+
+  """
+  True if results stay hidden from everyone until the poll is closed
+  """
+  hideResults: Boolean!
 }
