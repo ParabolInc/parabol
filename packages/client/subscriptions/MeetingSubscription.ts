@@ -96,6 +96,37 @@ const subscription = graphql`
           }
         }
       }
+      ClosePollPayload {
+        poll {
+          id
+          closedAt
+          closedBy {
+            id
+            preferredName
+          }
+          options {
+            id
+            voteCount
+            voters {
+              id
+            }
+          }
+        }
+      }
+      DeletePollPayload {
+        poll {
+          id
+          title
+          deletedAt
+          viewerOptionIds
+          voters {
+            id
+          }
+          options {
+            id
+          }
+        }
+      }
       CreateReflectionPayload {
         ...CreateReflectionMutation_meeting @relay(mask: false)
       }
