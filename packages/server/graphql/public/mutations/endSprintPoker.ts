@@ -46,7 +46,7 @@ const endSprintPoker: MutationResolvers['endSprintPoker'] = async (
 
   // RESOLUTION
   await claimMeetingEnd(meetingId)
-  await closeOpenPolls(meetingId)
+  await closeOpenPolls(meetingId, dataLoader)
   const estimatePhase = getPhase(phases, 'ESTIMATE')
   const {stages: estimateStages} = estimatePhase
   if (estimateStages.length > 0) {

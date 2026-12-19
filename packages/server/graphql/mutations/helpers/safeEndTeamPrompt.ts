@@ -50,7 +50,7 @@ const safeEndTeamPrompt = async ({
 
   // RESOLUTION
   await claimMeetingEnd(meetingId)
-  await closeOpenPolls(meetingId)
+  await closeOpenPolls(meetingId, dataLoader)
   const [insights, team, teamMembers] = await Promise.all([
     gatherInsights(meeting, dataLoader),
     dataLoader.get('teams').loadNonNull(teamId),

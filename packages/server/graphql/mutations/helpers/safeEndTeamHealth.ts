@@ -48,7 +48,7 @@ const safeEndTeamHealth = async ({
 
   // RESOLUTION
   await claimMeetingEnd(meetingId)
-  await closeOpenPolls(meetingId)
+  await closeOpenPolls(meetingId, dataLoader)
   await saveRevealedTeamHealthMeeting(meeting, dataLoader)
   const [insights, phases, team, teamMembers] = await Promise.all([
     gatherInsights(meeting, dataLoader),

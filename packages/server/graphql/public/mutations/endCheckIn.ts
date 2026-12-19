@@ -153,7 +153,7 @@ const endCheckIn: MutationResolvers['endCheckIn'] = async (_source, {meetingId},
 
   // RESOLUTION
   await claimMeetingEnd(meetingId)
-  await closeOpenPolls(meetingId)
+  await closeOpenPolls(meetingId, dataLoader)
   const currentStageRes = findStageById(phases, facilitatorStageId)
   if (currentStageRes) {
     const {stage} = currentStageRes

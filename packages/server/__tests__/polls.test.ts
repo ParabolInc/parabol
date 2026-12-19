@@ -1124,6 +1124,37 @@ test('ending the meeting leaves a deleted poll and an already closed poll as the
   expect((await readStoredPoll(openPoll.pollId)).endedAt).not.toBeNull()
 })
 
+test('ending the meeting tells another member that its open poll closed', async () => {
+  const {discussion, bystanderAuth, authorPoll} = await startMeetingWithMembers()
+  const {pollClientId} = await authorPoll(1)
+  const bystanderStream = await subscribeToNotifications(
+    bystanderAuth.bearerToken,
+    `
+      subscription PollClosedByMeetingEnd {
+        meetingSubscription(meetingId: "${discussion.meetingId}") {
+          fieldName
+          ClosePollPayload {
+            ${POLL_ACTION_FIELDS}
+          }
+        }
+      }
+    `
+  )
+
+  const ended = await endCheckIn(discussion.meetingId, discussion.cookie)
+  const closeMessage = await bystanderStream.waitFor(
+    ({payload}) => !!payload?.data?.meetingSubscription?.ClosePollPayload
+  )
+  bystanderStream.socket.close()
+
+  expect(ended.errors).toBeUndefined()
+  const closedPoll = closeMessage.payload.data.meetingSubscription.ClosePollPayload.poll
+  expect(closedPoll.id).toBe(pollClientId)
+  expect(closedPoll.closedAt).not.toBeNull()
+  expect(closedPoll.closedBy).toBeNull()
+  expect(closedPoll.options.map(({voteCount}: {voteCount: number}) => voteCount)).toEqual([0, 0])
+})
+
 test('after closing, every member sees counts', async () => {
   const {
     discussion,
