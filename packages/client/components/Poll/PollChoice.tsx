@@ -68,6 +68,7 @@ const PollChoice = (props: Props) => {
         )}
       >
         {label}
+        {isWinner && <span className='sr-only'>, most votes</span>}
       </span>
       {hasResults && (
         <span className='relative inline-flex shrink-0 items-center gap-2 text-fg-secondary text-xs tabular-nums'>
