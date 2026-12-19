@@ -308,6 +308,7 @@ const DiscussionThreadInput = (props: Props) => {
         <DiscussionComposerTabs
           activeTab={activeTab}
           isTaskDisabled={!!isActionsContainerDisabled}
+          isPollShown={false}
           onChange={changeTab}
         />
       )}
