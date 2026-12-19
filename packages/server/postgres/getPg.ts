@@ -25,7 +25,7 @@ const getPg = (schema?: string) => {
 
 export const closePg = async () => {
   if (pool) {
-    await pool.end()
+    if (!pool.ending) await pool.end()
     pool = undefined
   }
 }
