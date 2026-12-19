@@ -64,6 +64,7 @@ const createPoll: MutationResolvers['createPoll'] = async (
   if (!meetingId) {
     throw new GraphQLError('Meeting not found', {extensions: {code: 'NOT_FOUND'}})
   }
+
   // RESOLUTION
   const pollId = await getKysely()
     .transaction()
