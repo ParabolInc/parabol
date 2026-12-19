@@ -72,7 +72,7 @@ const PollTurnout = (props: Props) => {
           )}
         </span>
       )}
-      <span className='min-w-0 flex-1 font-semibold text-fg-primary'>{turnoutText}</span>
+      <span className='flex-1 whitespace-nowrap font-semibold text-fg-primary'>{turnoutText}</span>
     </>
   )
 }

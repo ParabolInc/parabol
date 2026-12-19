@@ -7,6 +7,7 @@ import {
 import {deleteCommentMeetingUpdater} from '~/mutations/DeleteCommentMutation'
 import {addCommentMeetingUpdater} from '~/mutations/useAddCommentMutation'
 import {createPollMeetingUpdater} from '~/mutations/useCreatePollMutation'
+import {deletePollMeetingUpdater} from '~/mutations/useDeletePollMutation'
 import {shareTeamPromptResponsesMeetingUpdater} from '~/mutations/useShareTeamPromptResponsesMutation'
 import {upsertTeamPromptResponseMeetingUpdater} from '~/mutations/useUpsertTeamPromptResponseMutation'
 import Atmosphere from '../Atmosphere'
@@ -84,35 +85,10 @@ const subscription = graphql`
         ...useVotePollMutation_meeting @relay(mask: false)
       }
       ClosePollPayload {
-        poll {
-          id
-          closedAt
-          closedBy {
-            id
-            preferredName
-          }
-          options {
-            id
-            voteCount
-            voters {
-              id
-            }
-          }
-        }
+        ...useClosePollMutation_meeting @relay(mask: false)
       }
       DeletePollPayload {
-        poll {
-          id
-          title
-          deletedAt
-          viewerOptionIds
-          voters {
-            id
-          }
-          options {
-            id
-          }
-        }
+        ...useDeletePollMutation_meeting @relay(mask: false)
       }
       CreateReflectionPayload {
         ...CreateReflectionMutation_meeting @relay(mask: false)
@@ -259,6 +235,7 @@ const onNextHandlers = {
 
 const updateHandlers = {
   CreatePollPayload: createPollMeetingUpdater,
+  DeletePollPayload: deletePollMeetingUpdater,
   AddCommentPayload: addCommentMeetingUpdater,
   CreateReflectionPayload: createReflectionMeetingUpdater,
   DeleteCommentPayload: deleteCommentMeetingUpdater,

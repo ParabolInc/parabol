@@ -36,6 +36,13 @@ test('a deleted comment does not count, but its replies do', () => {
   expect(counts).toMatchObject({all: 2, tasks: 1, comments: 1})
 })
 
+test('a deleted poll does not count, but its replies do', () => {
+  const counts = getDiscussionThreadCounts([
+    {...poll, deletedAt: '2026-12-19T10:00:00.000Z', replies: [comment()]}
+  ])
+  expect(counts).toMatchObject({all: 1, comments: 1})
+})
+
 test('polls count toward All only', () => {
   expect(getDiscussionThreadCounts([poll, task])).toMatchObject({all: 2, tasks: 1, comments: 0})
 })

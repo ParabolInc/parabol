@@ -13,6 +13,7 @@ import DiscussionLastTopicLine from './DiscussionLastTopicLine'
 import DiscussionThreadFilter, {type DiscussionThreadFilterValue} from './DiscussionThreadFilter'
 import DiscussionThreadInput from './DiscussionThreadInput'
 import DiscussionThreadList, {type DiscussionThreadables} from './DiscussionThreadList'
+import PollDraftOpenContext from './Poll/PollDraftOpenContext'
 
 interface Props {
   meetingContentRef?: RefObject<HTMLDivElement | null>
@@ -67,6 +68,9 @@ const DiscussionThread = (props: Props) => {
                   ... on Comment {
                     isActive
                     authorId: createdBy
+                  }
+                  ... on Poll {
+                    deletedAt
                   }
                   replies {
                     __typename
@@ -158,19 +162,21 @@ const DiscussionThread = (props: Props) => {
           onChange={changeFilter}
         />
       )}
-      <DiscussionThreadList
-        filter={filter}
-        hiddenCommentCount={counts.comments}
-        onAddTask={addTask}
-        onShowAll={() => changeFilter('all')}
-        discussion={discussion}
-        allowedThreadables={allowedThreadables}
-        commentorNames={commentorNames}
-        threadables={threadables}
-        viewer={viewer}
-        header={header}
-        emptyState={emptyState}
-      />
+      <PollDraftOpenContext.Provider value={openPollDraft}>
+        <DiscussionThreadList
+          filter={filter}
+          hiddenCommentCount={counts.comments}
+          onAddTask={addTask}
+          onShowAll={() => changeFilter('all')}
+          discussion={discussion}
+          allowedThreadables={allowedThreadables}
+          commentorNames={commentorNames}
+          threadables={threadables}
+          viewer={viewer}
+          header={header}
+          emptyState={emptyState}
+        />
+      </PollDraftOpenContext.Provider>
       <div className={cn(filter === 'tasks' && 'hidden')}>
         {isLastTopicWithoutTasks && !isTaskTabOpen && (
           <DiscussionLastTopicLine onAddTask={addTask} />
