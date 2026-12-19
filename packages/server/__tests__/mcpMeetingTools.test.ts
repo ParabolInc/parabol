@@ -1293,13 +1293,21 @@ test('add_comment joins a check-in and comments, at the end of the thread or as 
   })
 })
 
-test('add_comment puts a comment after a poll in the thread, as the web client does', async () => {
+test('add_comment puts a comment after a poll in the thread, and get_discussion returns the poll’s question within a starter’s budget', async () => {
   const owner = await startCheckInWithAgendaItem()
   const {discussionId, meetingId, teamId, userId, cookie} = owner
-  const token = await createPersonalAccessToken(['MEETINGS_WRITE', 'COMMENTS_WRITE'], {cookie})
-  await getKysely()
+  const token = await createPersonalAccessToken(COMMENT_SCOPES, {cookie})
+  const {id: pollId} = await getKysely()
     .insertInto('Poll')
     .values({createdById: userId, teamId, meetingId, discussionId, threadSortOrder: 9, title: 'Q?'})
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  await getKysely()
+    .insertInto('PollOption')
+    .values([
+      {pollId, title: 'Yes', voteUserIds: [userId]},
+      {pollId, title: 'No'}
+    ])
     .execute()
   const added = await callToolForData(token, 'add_comment', {
     meetingId,
@@ -1312,6 +1320,22 @@ test('add_comment puts a comment after a poll in the thread, as the web client d
     .where('id', '=', added.addComment.comment.id)
     .executeTakeFirstOrThrow()
   expect(stored.threadSortOrder).toBe(10)
+
+  const before = await getChargedCost(userId)
+  const discussion = await callToolForData(token, 'get_discussion', {discussionId})
+  expect((await getChargedCost(userId)) - before).toBeLessThanOrEqual(500)
+  const [pollNode, commentNode] = discussion.viewer.discussion.thread.edges.map(
+    ({node}: {node: unknown}) => node
+  )
+  expect(pollNode).toEqual({
+    __typename: 'Poll',
+    id: expect.any(String),
+    createdByUser: {preferredName: await getPreferredName(cookie)},
+    title: 'Q?',
+    deletedAt: null,
+    options: [{title: 'Yes'}, {title: 'No'}]
+  })
+  expect(commentNode).toMatchObject({__typename: 'Comment', plaintextContent: 'After the poll'})
 })
 
 test("finding a check-in discussion and commenting, or reading two meetings and commenting, fit a starter user's query budget", async () => {

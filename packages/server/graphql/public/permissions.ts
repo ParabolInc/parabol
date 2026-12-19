@@ -240,7 +240,7 @@ const permissionMap: PermissionMap<Resolvers> = {
       hasReachableDuplicatePlacement,
       rateLimit({perMinute: 10, perHour: 50})
     ),
-    createPoll: isTeamMember<'Mutation.createPoll'>('args.newPoll.discussionId', 'discussions'),
+    createPoll: isMeetingMember<'Mutation.createPoll'>('args.newPoll.discussionId', 'discussions'),
     createReflection: isTeamMemberOfMeeting<'Mutation.createReflection'>('args.input.meetingId'),
     createStripeSubscription: and(
       isViewerOnOrg<'Mutation.createStripeSubscription'>('args.orgId'),
@@ -846,6 +846,14 @@ const permissionMap: PermissionMap<Resolvers> = {
   },
   Task: {
     '*': hasScope('tasks:read'),
+    id: allow
+  },
+  Poll: {
+    '*': hasScope('comments:read'),
+    id: allow
+  },
+  PollOption: {
+    '*': hasScope('comments:read'),
     id: allow
   },
   RetroReflectionGroup: {

@@ -11,6 +11,7 @@ export const pollOptions = (parent: RootDataLoader) => {
         .selectFrom('PollOption')
         .selectAll()
         .where('pollId', 'in', pollIds)
+        .orderBy('id')
         .execute()
       return pollIds.map((pollId) => rows.filter((row) => row.pollId === pollId))
     },
@@ -21,14 +22,14 @@ export const pollOptions = (parent: RootDataLoader) => {
 }
 
 export const polls = (parent: RootDataLoader) => {
-  return new NullableDataLoader<number, Poll | null, string>(
+  return new NullableDataLoader<number, Poll, string>(
     async (pollIds) => {
       const rows = await getKysely()
         .selectFrom('Poll')
         .selectAll()
         .where('id', 'in', pollIds)
         .execute()
-      return pollIds.map((pollId) => rows.find((row) => row.id === pollId) || null)
+      return pollIds.map((pollId) => rows.find((row) => row.id === pollId))
     },
     {
       ...parent.dataLoaderOptions

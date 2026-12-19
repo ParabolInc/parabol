@@ -1,4 +1,4 @@
-import PollId from 'parabol-client/shared/gqlIds/PollId'
+import {CipherId} from '../../../utils/CipherId'
 import type {CreatePollPayloadResolvers} from '../resolverTypes'
 
 export type CreatePollPayloadSource = {
@@ -6,7 +6,7 @@ export type CreatePollPayloadSource = {
 }
 
 const CreatePollPayload: CreatePollPayloadResolvers = {
-  pollId: ({pollId}) => PollId.join(pollId),
+  pollId: ({pollId}) => CipherId.toClient(pollId, 'poll'),
   poll: ({pollId}, _args, {dataLoader}) => {
     return dataLoader.get('polls').loadNonNull(pollId)
   }
