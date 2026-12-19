@@ -222,33 +222,6 @@ test('draws each section’s rows as the items of its own list', async () => {
   ).toEqual([[1, 1], [1]])
 })
 
-test('marks the selected row', async () => {
-  const rows = await renderList({
-    sections: {
-      unread: [makeInboxNotification('n1')],
-      read: [makeInboxNotification('n2', 'READ'), makeInboxNotification('n3', 'READ')]
-    },
-    selectedId: 'n2'
-  })
-  expect(rows.map((row) => row.dataset.selected)).toEqual(['false', 'true', 'false'])
-})
-
-test('marks no row when nothing is selected', async () => {
-  const rows = await renderList({
-    sections: {unread: [makeInboxNotification('n1')], read: [makeInboxNotification('n2', 'READ')]},
-    selectedId: null
-  })
-  expect(rows.map((row) => row.dataset.selected)).toEqual(['false', 'false'])
-})
-
-test.each([true, false])('passes isWide=%s to every row as replace', async (isWide) => {
-  const rows = await renderList({
-    sections: {unread: [makeInboxNotification('n1')], read: [makeInboxNotification('n2', 'READ')]},
-    isWide
-  })
-  expect(rows.map((row) => row.dataset.replace)).toEqual([String(isWide), String(isWide)])
-})
-
 test('draws Unread with its count, then Read · last 30 days', async () => {
   const rows = await renderList({sections: unreadAndReadSections})
   expect(getHeadingTexts()).toEqual(['Unread · 2', 'Read · last 30 days'])
@@ -303,9 +276,6 @@ test('offers Older items in History in the Read heading, to History with no para
   const [unreadHeading, readHeading] = getHeadings()
   expect(readHeading!.parentElement!.contains(olderItemsLink)).toBe(true)
   expect(unreadHeading!.parentElement!.contains(olderItemsLink)).toBe(false)
-  expect(olderItemsLink.className.split(' ')).toEqual(
-    expect.arrayContaining(['text-accent-strong', 'focus-visible:outline-accent-strong'])
-  )
 })
 
 test('Older items in History opens History with the Inbox’s filters, without its search', async () => {

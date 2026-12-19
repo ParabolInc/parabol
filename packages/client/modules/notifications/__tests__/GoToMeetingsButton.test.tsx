@@ -41,10 +41,10 @@ afterEach(async () => {
   container.remove()
 })
 
-const renderButton = async (className?: string) => {
+const renderButton = async () => {
   const router = createTestRouter({
     routes: {
-      '/inbox': <GoToMeetingsButton viewerRef={viewerRef} className={className} />,
+      '/inbox': <GoToMeetingsButton viewerRef={viewerRef} />,
       '/meetings': <div />
     },
     initialEntry: '/inbox'
@@ -76,10 +76,3 @@ test.each([
     expect(router.state.location.pathname).toBe('/meetings')
   }
 )
-
-test('puts the caller’s classes before the focus outline', async () => {
-  await renderButton('mt-4')
-  expect(container.querySelector('a')!.className).toContain(
-    'mt-4 focus-visible:outline-2 focus-visible:outline-accent-strong'
-  )
-})

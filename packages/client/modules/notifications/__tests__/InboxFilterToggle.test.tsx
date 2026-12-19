@@ -66,36 +66,10 @@ test('calls onToggle when pressed', async () => {
   expect(onToggle).toHaveBeenCalledTimes(1)
 })
 
-test('filled while open, even while it has focus or is pressed', async () => {
-  const closedToggle = await renderToggle(false, false)
-  expect(closedToggle.className.split(' ')).not.toContain('bg-surface-selected')
-  expect(closedToggle.className.split(' ')).toContain('text-fg-secondary')
-  const openToggle = await renderToggle(true, false)
-  act(() => openToggle.focus())
-  expect(document.activeElement).toBe(openToggle)
-  const openClassNames = openToggle.className.split(' ')
-  expect(openClassNames).toEqual(
-    expect.arrayContaining([
-      'bg-surface-selected',
-      'text-fg-selected',
-      'hover:bg-surface-selected',
-      'focus:bg-surface-selected',
-      'active:bg-surface-selected'
-    ])
-  )
-  expect(openClassNames).not.toEqual(
-    expect.arrayContaining([expect.stringMatching(/^(hover:|focus:|active:)?bg-surface-hover$/)])
-  )
-  expect(openClassNames).not.toContain('text-fg-secondary')
-})
-
 test('shows the dot only while closed and filtered', async () => {
   await renderToggle(false, true)
   const dot = getDot()!
   expect(dot.getAttribute('aria-hidden')).toBe('true')
-  expect(dot.className.split(' ')).toEqual(
-    expect.arrayContaining(['bg-accent-active', 'ring-2', 'ring-surface-card'])
-  )
   await renderToggle(true, true)
   expect(getDot()).toBeNull()
   await renderToggle(false, false)

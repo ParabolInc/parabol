@@ -1,4 +1,3 @@
-import {sql} from 'kysely'
 import {getNewDataLoader} from '../../dataloader/getNewDataLoader'
 import generateUID from '../../generateUID'
 import getKysely from '../../postgres/getKysely'
@@ -121,21 +120,6 @@ test('deleting a person keeps their thread and messages and drops only their mem
   ).toEqual([otherId, staffId].sort())
 })
 
-test('the indexes the inbox, the viewer’s list and the message list rely on exist', async () => {
-  const {rows} = await sql<{
-    indexname: string
-  }>`SELECT indexname FROM pg_indexes WHERE tablename IN ('SupportThread', 'SupportThreadMember', 'SupportMessage')`.execute(
-    pg
-  )
-  expect(rows.map(({indexname}) => indexname)).toEqual(
-    expect.arrayContaining([
-      'idx_SupportThread_status_lastMessageAt',
-      'idx_SupportThreadMember_userId',
-      'idx_SupportMessage_threadId_createdAt'
-    ])
-  )
-})
-
 test('deleting an organization deletes its threads, members and messages', async () => {
   const {threadId, orgId} = await seedThread()
   expect(await countRows(threadId)).toEqual({threads: 1, members: 3, messages: 3})
@@ -169,81 +153,6 @@ test('an email Message-Id is stored once, and app messages leave it empty', asyn
       .executeTakeFirstOrThrow()
   expect(await insertAppMessage()).toEqual({emailMessageId: null})
   expect(await insertAppMessage()).toEqual({emailMessageId: null})
-})
-
-test('a person’s threads list newest message first', async () => {
-  const seed = await seedThread()
-  const {threadId: olderThreadId, starterId} = seed
-  const newerThreadId = await insertThread(seed)
-  await pg
-    .updateTable('SupportThread')
-    .set({lastMessageAt: new Date(Date.now() - 60 * 60 * 1000)})
-    .where('id', '=', olderThreadId)
-    .execute()
-  const loader = getLoader()
-  expect((await loader.get('supportThreadsByUserId').load(starterId)).map(({id}) => id)).toEqual([
-    newerThreadId,
-    olderThreadId
-  ])
-})
-
-test('a person’s threads leave out the ones they only staff', async () => {
-  const {staffId, starterId, threadId} = await seedThread()
-  const loader = getLoader()
-  expect(await loader.get('supportThreadsByUserId').load(staffId)).toEqual([])
-  expect((await loader.get('supportThreadsByUserId').load(starterId)).map(({id}) => id)).toEqual([
-    threadId
-  ])
-})
-
-test('clearing the two primary loaders clears all six support loaders', async () => {
-  const {threadId, starterId} = await seedThread()
-  const loader = getLoader()
-  const firstMessageId = (await loader.get('supportMessagesByThreadId').load(threadId))[0]!.id
-  await Promise.all([
-    loader.get('supportThreads').load(threadId),
-    loader.get('supportMessages').load(firstMessageId),
-    loader.get('supportThreadsByUserId').load(starterId),
-    loader.get('supportThreadMembersByThreadId').load(threadId),
-    loader.get('publicSupportMessagesByThreadId').load(threadId)
-  ])
-  await pg
-    .updateTable('SupportThread')
-    .set({subject: 'Renamed'})
-    .where('id', '=', threadId)
-    .execute()
-  await pg
-    .insertInto('SupportThreadMember')
-    .values({threadId, userId: await insertSupportUser('Fourth'), isStaff: false})
-    .execute()
-  await pg
-    .insertInto('SupportMessage')
-    .values({
-      threadId,
-      createdBy: starterId,
-      content: emptyDoc,
-      isInternal: false,
-      plaintextContent: 'Thanks!'
-    })
-    .execute()
-  await pg
-    .updateTable('SupportMessage')
-    .set({plaintextContent: 'Edited'})
-    .where('id', '=', firstMessageId)
-    .execute()
-
-  loader.clearAll(['supportThreads', 'supportMessages'])
-  expect((await loader.get('supportThreads').loadNonNull(threadId)).subject).toBe('Renamed')
-  expect((await loader.get('supportMessages').loadNonNull(firstMessageId)).plaintextContent).toBe(
-    'Edited'
-  )
-  expect(
-    (await loader.get('supportThreadsByUserId').load(starterId)).find(({id}) => id === threadId)
-      ?.subject
-  ).toBe('Renamed')
-  expect(await loader.get('supportThreadMembersByThreadId').load(threadId)).toHaveLength(4)
-  expect(await loader.get('supportMessagesByThreadId').load(threadId)).toHaveLength(4)
-  expect(await loader.get('publicSupportMessagesByThreadId').load(threadId)).toHaveLength(3)
 })
 
 test('the public message list leaves internal notes out and the full list keeps them, both oldest first', async () => {

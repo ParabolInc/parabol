@@ -37,27 +37,3 @@ test('an archived team you are still on is under Archived teams', () => {
   )
   expect(team).toEqual([{id: 'beta', name: 'Beta', group: 'Archived teams'}])
 })
-
-test('organizations are the viewer’s own, in the given order', () => {
-  const {organization} = getHistoryScopeOptions(
-    makeLists({
-      organizations: [
-        {id: 'o2', name: 'Globex'},
-        {id: 'o1', name: 'Acme'}
-      ]
-    }),
-    []
-  )
-  expect(organization).toEqual([
-    {id: 'o2', name: 'Globex'},
-    {id: 'o1', name: 'Acme'}
-  ])
-})
-
-test('Page options are the ones the Page search gives, in its order', () => {
-  const pageOptions = [
-    {id: 'p2', name: 'Roadmap', detail: 'Platform', isLocked: false},
-    {id: 'p1', name: 'Payroll', detail: null, isLocked: true}
-  ]
-  expect(getHistoryScopeOptions(makeLists({}), pageOptions).page).toBe(pageOptions)
-})

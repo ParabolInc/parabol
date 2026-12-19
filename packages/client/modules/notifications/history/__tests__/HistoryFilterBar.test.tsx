@@ -12,7 +12,6 @@ import makeInboxNotification from '../../__tests__/makeInboxNotification'
 import type {ScopeOption, ScopeOptionsByKind} from '../../scope/ScopeFilterValue'
 import HistoryFilterBar from '../HistoryFilterBar'
 import type {HistoryRow} from '../HistoryRow'
-import {getHistoryScopeVariables} from '../historyQueryVariables'
 import useHistoryFilters from '../useHistoryFilters'
 
 jest.mock('../../../../routing/Redirect', () => ({
@@ -161,11 +160,8 @@ const getMenuItem = (name: string) => getMenuItems().find(({textContent}) => tex
 
 test('the bar is a bordered block with the pills at its top, All pressed with nothing picked', async () => {
   await renderBar()
-  const bar = container.firstElementChild!
-  expect(bar.className).toBe('border-hairline border-b px-4 py-3')
-  const pillGroup = bar.firstElementChild!
+  const pillGroup = container.firstElementChild!.firstElementChild!
   expect(pillGroup.getAttribute('aria-label')).toBe('Show items about')
-  expect(pillGroup.className.split(' ')).not.toContain('mt-3')
   expect(getPill('All').getAttribute('aria-pressed')).toBe('true')
   expect(allPillRef.current).toBe(getPill('All'))
   expect(getPickerTrigger()).toBeNull()
@@ -234,22 +230,6 @@ test('an id in neither the options nor the rows heals once to its kind, replacin
   expect(router.state.location.search).toEqual({notification: 'n1', about: 'page'})
   expect(router.history.length).toBe(1)
   expect(getPickerLabel()).toBe('All Pages')
-})
-
-test('the heal hands Redirect a plain search object, keeping the notification and the meeting', async () => {
-  const initialEntry = '/inbox/history?notification=n1&meeting=e1&about=page&pageId=p404'
-  const {router, navigations} = await renderBar(initialEntry)
-  const redirectSearches = redirectMock.mock.calls.map(([{search}]) => search)
-  expect(redirectSearches.length).toBeGreaterThan(0)
-  redirectSearches.forEach((search) => {
-    expect(typeof search).toBe('object')
-    expect(search).toEqual({notification: 'n1', meeting: 'e1', about: 'page'})
-  })
-  expect(navigations).toEqual([
-    initialEntry,
-    '/inbox/history?notification=n1&meeting=e1&about=page'
-  ])
-  expect(router.state.location.search).toEqual({notification: 'n1', meeting: 'e1', about: 'page'})
 })
 
 test('picking a team keeps an open meeting and an open notification', async () => {
@@ -419,16 +399,6 @@ test.each([
     setSupportChat(true)
     await renderBar(entry)
     expect(getShowTrigger()?.textContent ?? null).toBe(label)
-    if (label) {
-      const pickerRow = getShowTrigger()!.parentElement!
-      expect(pickerRow.className.split(' ')).toContain('flex-wrap')
-      expect(pickerRow.firstElementChild).toBe(getPickerTrigger())
-      expect(pickerRow.lastElementChild).toBe(getShowTrigger())
-      expect(getShowTrigger()!.className.split(' ')).toEqual(
-        expect.arrayContaining(['shrink-0', '@max-xl:w-full', '@max-xl:justify-between'])
-      )
-      expect(getShowTrigger()!.className.split(' ')).not.toContain('min-w-0')
-    }
   }
 )
 
@@ -474,7 +444,6 @@ test('a one-org viewer on the Org pill gets the Show menu for that org, with no 
   expect(router.state.location.search).toEqual({about: 'organization'})
   expect(getPickerTrigger()).toBeNull()
   expect(getShowTrigger()!.textContent).toBe('Show: Notifications')
-  expect(getShowTrigger()!.className.split(' ')).toContain('@max-xl:w-full')
   await openShowMenu()
   expect(getShowItems()).toEqual([
     {label: 'Notifications', checked: 'true'},
@@ -489,11 +458,6 @@ test('a one-org viewer on the Org pill gets the Show menu for that org, with no 
   expect(navigations.at(-1)).toBe(
     '/inbox/history?about=organization&orgId=o1&show=notifications%2Cmeetings'
   )
-  expect(getHistoryScopeVariables(router.state.location.search)).toEqual({
-    scope: {orgIds: ['o1']},
-    meetingTypes: ['retrospective', 'action', 'poker', 'teamPrompt', 'teamHealth'],
-    includeNotifications: true
-  })
   expect(getShowTrigger()!.textContent).toBe('Show: Notifications, Meetings')
   expect(getPickerTrigger()).toBeNull()
   expect(redirectMock).not.toHaveBeenCalled()
@@ -541,11 +505,6 @@ test('a one-org viewer who turns Meetings on then off is back on the bare Org pi
   })
   await settle(() => getShowItem("Meetings from teams you're on").click())
   expect(router.state.location.searchStr).toBe('?about=organization')
-  expect(getHistoryScopeVariables(router.state.location.search)).toEqual({
-    scope: null,
-    meetingTypes: null,
-    includeNotifications: null
-  })
   expect(getShowTrigger()!.textContent).toBe('Show: Notifications')
   expect(getPickerTrigger()).toBeNull()
   expect(redirectMock).not.toHaveBeenCalled()

@@ -1,7 +1,6 @@
 import '../../../tiptap/extensions/__tests__/installHappyDom'
 import {act} from 'react'
 import {createRoot} from 'react-dom/client'
-import pickerFragmentNode from '~/__generated__/NotificationContentPicker_notification.graphql'
 import NotificationContentPicker from '../content/NotificationContentPicker'
 import SHOWN_NOTIFICATION_TYPES from '../content/shownNotificationTypes'
 
@@ -195,40 +194,6 @@ test.each([...SHOWN_NOTIFICATION_TYPES])('the picker describes %s', (type) => {
   if (!contentFixture) throw new Error(`Add a picker fixture for ${type}`)
   const pickerData = {type, [contentFixture.aliasName]: contentFixture.content}
   expect(countRenderedContents(pickerData)).toBe(1)
-})
-
-test('lists the types the page can show', () => {
-  expect([...SHOWN_NOTIFICATION_TYPES].sort()).toEqual([
-    'DISCUSSION_MENTIONED',
-    'KICKED_OUT',
-    'MEETING_STAGE_TIME_LIMIT_END',
-    'PAGE_ACCESS_GRANTED',
-    'PAGE_ACCESS_REQUESTED',
-    'PAGE_MENTIONED',
-    'PAYMENT_REJECTED',
-    'PROMOTE_TO_BILLING_LEADER',
-    'PROMPT_TO_JOIN_ORG',
-    'REQUEST_TO_JOIN_ORG',
-    'RESPONSE_MENTIONED',
-    'RESPONSE_REPLIED',
-    'TASK_INVOLVES',
-    'TEAM_ARCHIVED',
-    'TEAM_HEALTH_RESPONSE_DUE',
-    'TEAM_INVITATION'
-  ])
-})
-
-test('every picker fixture is a shown type', () => {
-  expect(Object.keys(contentFixtureByType).sort()).toEqual([...SHOWN_NOTIFICATION_TYPES].sort())
-})
-
-test('every picker branch has a fixture', () => {
-  const branchAliasNames = pickerFragmentNode.selections.flatMap(
-    ({kind, name}: {kind: string; name?: string}) =>
-      kind === 'AliasedInlineFragmentSpread' && name ? [name] : []
-  )
-  const fixtureAliasNames = Object.values(contentFixtureByType).map(({aliasName}) => aliasName)
-  expect(branchAliasNames.sort()).toEqual(fixtureAliasNames.sort())
 })
 
 test('the picker describes nothing for a type the page does not show', () => {

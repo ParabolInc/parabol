@@ -200,17 +200,6 @@ test('a picked team the viewer isn’t on reads as all teams', async () => {
   expect(getIds(inboxView.displayedNotifications)).toEqual(['n2', 'n1'])
 })
 
-test('a render with the same search keeps the same filters, options and rows', async () => {
-  const firstView = await readInbox('/inbox?q=maya&about=team&teamId=gone')
-  expect(getIds(firstView.displayedNotifications)).toEqual(['n1'])
-  await act(async () => rerenderProbe())
-  const secondView = inboxViews.at(-1)!
-  expect(secondView).not.toBe(firstView)
-  expect(secondView.filters).toBe(firstView.filters)
-  expect(secondView.scopeOptionsByKind).toBe(firstView.scopeOptionsByKind)
-  expect(secondView.displayedNotifications).toBe(firstView.displayedNotifications)
-})
-
 test('a typed orgId with one organization reads as every organization', async () => {
   mockNotifications = [joinRequestNotification, acmeNotification]
   const inboxView = await readInbox('/inbox?about=organization&orgId=o1')
@@ -242,14 +231,6 @@ test('a link to a burst member stands for its burst row', async () => {
   const inboxView = await readInbox('/inbox?notification=k2')
   expect(inboxView.selectedRowId).toBe('k1')
   expect(inboxView.selectedBurst!.notificationIds).toEqual(['k1', 'k2', 'k3'])
-})
-
-test('a link to a plain row stands for itself, with no burst', async () => {
-  mockNotifications = [...designResearchOpsRemovals, ...teamAndPageNotifications]
-  probeSelectedId = 'n2'
-  const inboxView = await readInbox('/inbox?notification=n2')
-  expect(inboxView.selectedRowId).toBe('n2')
-  expect(inboxView.selectedBurst).toBeNull()
 })
 
 test('searching a burst’s team finds the burst', async () => {

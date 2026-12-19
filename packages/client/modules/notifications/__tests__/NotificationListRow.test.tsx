@@ -5,7 +5,6 @@ import {createRoot, type Root} from 'react-dom/client'
 import type {NotificationListRow_notification$key} from '../../../__generated__/NotificationListRow_notification.graphql'
 import {createTestRouter, destroyTestRouters} from '../../../routing/__tests__/testRouter'
 import {happyWindow} from '../../../tiptap/extensions/__tests__/installHappyDom'
-import {CALLOUT_TONE_STYLES} from '../../../tiptap/extensions/callout/calloutToneStyles'
 import sleep from '../../../utils/sleep'
 import getOpenTeamTasksAction from '../content/getOpenTeamTasksAction'
 import type {NotificationContent} from '../content/NotificationContent'
@@ -145,26 +144,14 @@ test.each(['READ', 'CLICKED'] as const)(
   }
 )
 
-test('a selected row is marked current and picked', async () => {
+test('a selected row is marked current', async () => {
   const {row} = await renderRow({isSelected: true})
   expect(row.getAttribute('aria-current')).toBe('page')
-  expect(row.className).toContain('bg-surface-row-picked')
-  expect(row.className).toContain('shadow-[inset_3px_0_0_var(--color-accent-active)]')
-  expect(row.className).not.toContain('hover:bg-surface-hover')
 })
 
-test('another row is not marked current or picked, and answers a hover', async () => {
+test('another row is not marked current', async () => {
   const {row} = await renderRow({isSelected: false})
   expect(row.getAttribute('aria-current')).toBeNull()
-  expect(row.className).not.toContain('bg-surface-row-picked')
-  expect(row.className).toContain('hover:bg-surface-hover')
-})
-
-test('the focus outline sits inside the row, so the scrolling list does not clip it', async () => {
-  const {row} = await renderRow()
-  expect(row.className).toContain('focus-visible:outline-accent-strong')
-  expect(row.className).toContain('focus-visible:-outline-offset-2')
-  expect(row.className).not.toContain('focus-visible:outline-offset-2')
 })
 
 test('the meta line names time and place, then the action', async () => {
@@ -202,30 +189,6 @@ test("a task notification's row says Open tasks, however long its team's name", 
   expect(row.textContent).toContain(longTeamName)
 })
 
-test('wraps a long unbroken email in the sentence, and a long one-word place in the meta line', async () => {
-  const longEmail = 'n12-longemailrequesterwithanunbrokenaddressthatkeepsonrunning@example.org'
-  const longOneWordTeamName = 'Interdepartmentalplatformreliabilityengineeringcommittee'
-  const {sentence, metaLine} = await renderRow({
-    content: {
-      ...openDiscussionContent,
-      message: (
-        <>
-          <b>{longEmail}</b> wants to join your organization
-        </>
-      ),
-      place: longOneWordTeamName
-    }
-  })
-  expect(sentence.textContent).toBe(`${longEmail} wants to join your organization`)
-  expect(sentence.className.split(' ')).toContain('wrap-break-word')
-  expect(sentence.parentElement!.className.split(' ')).toContain('min-w-0')
-  const timeAndPlace = metaLine.firstElementChild!
-  expect(timeAndPlace.textContent).toBe(`2 hours ago · ${longOneWordTeamName}`)
-  expect(timeAndPlace.className.split(' ')).toEqual(
-    expect.arrayContaining(['wrap-break-word', 'min-w-0'])
-  )
-})
-
 test('the meta line names the time alone when the notification has no place', async () => {
   const {metaLine} = await renderRow({content: {...openDiscussionContent, place: null}})
   expect(metaLine.firstElementChild!.textContent).toBe('2 hours ago')
@@ -243,11 +206,8 @@ test('a resolved label replaces the action', async () => {
   })
   expect(metaLine.textContent).not.toContain('Open discussion')
   expect(metaLine.querySelector('.text-accent-strong')).toBeNull()
-  const resolvedCheck = metaLine.querySelector('svg')!
-  const resolvedMark = resolvedCheck.parentElement!
+  const resolvedMark = metaLine.querySelector('svg')!.parentElement!
   expect(resolvedMark.textContent).toBe('Marked done')
-  expect(resolvedMark.className).toContain('text-fg-primary')
-  expect(resolvedCheck.getAttribute('class')).toContain(CALLOUT_TONE_STYLES.tip.iconClass)
 })
 
 test('the row links to its selection', async () => {

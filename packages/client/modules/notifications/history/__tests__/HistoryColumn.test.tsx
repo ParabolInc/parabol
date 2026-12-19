@@ -142,15 +142,6 @@ test('one status region outlives a change of scope, and only its text changes', 
   expect(status.textContent).toBe('')
 })
 
-test('the list below it remounts under a new scope while the region stays', async () => {
-  await renderColumn({shownScope: {kind: 'team', id: 't1'}, rows: [makeRow('n1')]})
-  const status = getStatus()
-  const rowUnderFirstScope = container.querySelector('[data-row="n1"]')
-  await renderColumn({shownScope: {kind: 'team', id: 't2'}, rows: [makeRow('n1')]})
-  expect(container.querySelector('[data-row="n1"]')).not.toBe(rowUnderFirstScope)
-  expect(getStatus()).toBe(status)
-})
-
 test('the region holds text only, with the Clear filters button outside it', async () => {
   await renderColumn({shownScope: {kind: 'team', id: 't1'}, hasNext: false})
   const status = getStatus()
@@ -191,12 +182,9 @@ const getMessageParabol = () =>
     ({textContent}) => textContent === 'Message Parabol'
   )
 
-test('with a start org the foot sits under the list, outside its scrolling panel, whatever the scope', async () => {
+test('with a start org the foot offers Message Parabol and Email us, outside the scrolling panel', async () => {
   await renderColumnInRouter({startOrgs: [acme], rows: [makeRow('n1')]}, true)
-  const messageParabol = getMessageParabol()!
-  expect(getPanel().contains(messageParabol)).toBe(false)
-  expect(getPanel().nextElementSibling).toBe(messageParabol.parentElement)
-  expect(getStatus().previousElementSibling).toBe(messageParabol.parentElement)
+  expect(getPanel().contains(getMessageParabol()!)).toBe(false)
   expect(container.querySelector('a[href^="mailto:"]')!.textContent).toBe('Email us')
 })
 

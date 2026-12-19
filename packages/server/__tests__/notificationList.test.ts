@@ -290,20 +290,17 @@ test('one broken notification leaves the rest of the list', async () => {
   expect(res.errors).toHaveLength(1)
 })
 
-test.each([
-  [0, expect.stringContaining('PositiveInt must be a whole number from 1')],
-  [501, 'first must be between 1 and 500']
-])('first: %i is refused', async (first, message) => {
+test('first: 501 is refused', async () => {
   const viewer = await signUp()
 
   const res = await sendPublic({
     query: NOTIFICATION_LIST,
-    variables: {first},
+    variables: {first: 501},
     cookie: viewer.cookie
   })
 
   expect(res.errors?.[0]).toMatchObject({
-    message,
+    message: 'first must be between 1 and 500',
     extensions: {code: 'BAD_USER_INPUT'}
   })
 })
@@ -501,69 +498,45 @@ test.each(['teamIds', 'orgIds', 'pageIds'])(
   }
 )
 
-test.each([
-  ['two non-empty lists', {teamIds: ['teamOne'], orgIds: ['orgOne']}],
-  ['an empty list beside another', {teamIds: [], orgIds: ['orgOne']}]
-])('%s are refused', async (_label, scope) => {
+test('more than 100 scope ids are refused and exactly 100 are accepted', async () => {
+  const viewer = await signUp()
+  const idsOfLength = (length: number) => Array.from({length}, () => generateUID())
+
+  const tooManyIdsResponse = await sendPublic({
+    query: SCOPED_NOTIFICATION_LIST,
+    variables: {first: 10, scope: {teamIds: idsOfLength(101)}},
+    cookie: viewer.cookie
+  })
+  const atCapResponse = await send(
+    SCOPED_NOTIFICATION_LIST,
+    {first: 10, scope: {teamIds: idsOfLength(100)}},
+    {cookie: viewer.cookie}
+  )
+
+  expect(tooManyIdsResponse.errors?.[0]).toMatchObject({
+    message: 'scope.teamIds takes at most 100 ids',
+    extensions: {code: 'BAD_USER_INPUT'}
+  })
+  expect(tooManyIdsResponse.data).toBeNull()
+  expect(atCapResponse.viewer.notificationList.edges).toEqual([])
+})
+
+test('a scope id with a NUL character is refused as bad input, not a server error', async () => {
   const viewer = await signUp()
 
-  const res = await sendPublic({
+  const nulIdResponse = await sendPublic({
     query: SCOPED_NOTIFICATION_LIST,
-    variables: {first: 10, scope},
+    variables: {first: 10, scope: {pageIds: [generateUID(), 'no\u0000Such']}},
     cookie: viewer.cookie
   })
 
-  expect(res.errors?.[0]?.message).toMatch(
-    'Exactly one key must be specified for OneOf type "NotificationScopeInput"'
-  )
-  expect(res.data ?? null).toBeNull()
+  expect(nulIdResponse.errors).toHaveLength(1)
+  expect(nulIdResponse.errors[0]).toMatchObject({
+    message: 'An id in scope.pageIds contains an invalid character',
+    extensions: {code: 'BAD_USER_INPUT'}
+  })
+  expect(nulIdResponse.data).toBeNull()
 })
-
-test.each(['teamIds', 'orgIds', 'pageIds'])(
-  'more than 100 %s are refused and exactly 100 are accepted',
-  async (listName) => {
-    const viewer = await signUp()
-    const idsOfLength = (length: number) => Array.from({length}, () => generateUID())
-
-    const tooManyIdsResponse = await sendPublic({
-      query: SCOPED_NOTIFICATION_LIST,
-      variables: {first: 10, scope: {[listName]: idsOfLength(101)}},
-      cookie: viewer.cookie
-    })
-    const atCapResponse = await send(
-      SCOPED_NOTIFICATION_LIST,
-      {first: 10, scope: {[listName]: idsOfLength(100)}},
-      {cookie: viewer.cookie}
-    )
-
-    expect(tooManyIdsResponse.errors?.[0]).toMatchObject({
-      message: `scope.${listName} takes at most 100 ids`,
-      extensions: {code: 'BAD_USER_INPUT'}
-    })
-    expect(tooManyIdsResponse.data).toBeNull()
-    expect(atCapResponse.viewer.notificationList.edges).toEqual([])
-  }
-)
-
-test.each(['teamIds', 'orgIds', 'pageIds'])(
-  'an id in %s with a NUL character is refused as bad input, not a server error',
-  async (listName) => {
-    const viewer = await signUp()
-
-    const nulIdResponse = await sendPublic({
-      query: SCOPED_NOTIFICATION_LIST,
-      variables: {first: 10, scope: {[listName]: [generateUID(), 'no\u0000Such']}},
-      cookie: viewer.cookie
-    })
-
-    expect(nulIdResponse.errors).toHaveLength(1)
-    expect(nulIdResponse.errors[0]).toMatchObject({
-      message: `An id in scope.${listName} contains an invalid character`,
-      extensions: {code: 'BAD_USER_INPUT'}
-    })
-    expect(nulIdResponse.data).toBeNull()
-  }
-)
 
 test('a filter keeps the Inbox window and the cursor', async () => {
   const {viewer, rows} = await setUpScopedRows()

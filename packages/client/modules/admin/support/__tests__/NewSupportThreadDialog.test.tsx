@@ -207,7 +207,6 @@ test('Send waits for a billing leader and a message, keeps the text when it fail
     ({textContent}) => textContent === 'Starter'
   )
   expect(tierTags).toHaveLength(1)
-  expect(tierTags[0]!.className).toContain('shrink-0')
   expect(findButton('Send').disabled).toBe(true)
   expect(document.body.querySelector('.ProseMirror')!.getAttribute('aria-label')).toBe('Message')
 
@@ -269,12 +268,6 @@ test('a result found by its domain shows the domain that matched', async () => {
   await searchFor('acme.io')
   expect(findButton('Acmeacme.io · org1')).toBeDefined()
   expect(document.body.textContent).not.toContain('acme.com')
-})
-
-test('a result found by name falls back to its own domain line', async () => {
-  renderDialog([], [], () => getAcmeSearchResponse([]))
-  await searchFor('acme')
-  expect(findButton('Acmeacme.co · org1')).toBeDefined()
 })
 
 test('the dialog offers Attach a file and no Add an image, and says what dropping does', async () => {

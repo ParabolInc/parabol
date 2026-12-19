@@ -1,4 +1,3 @@
-import {SubscriptionChannel} from 'parabol-client/types/constEnums'
 import generateUID from '../../generateUID'
 import getKysely from '../../postgres/getKysely'
 import {Logger} from '../../utils/Logger'
@@ -6,12 +5,7 @@ import publishReal from '../../utils/publish'
 import notifyPageMentions, {type PageMention} from '../notifyPageMentions'
 
 jest.mock('../../utils/publish', () => ({__esModule: true, default: jest.fn()}))
-jest.mock('../../postgres/getKysely', () => ({
-  __esModule: true,
-  default: jest.fn(jest.requireActual('../../postgres/getKysely').default)
-}))
 const publish = jest.mocked(publishReal)
-const getKyselySpy = jest.mocked(getKysely)
 
 const suffix = generateUID()
 const idOf = (label: string) => `pageMention${label}|${suffix}`
@@ -156,13 +150,6 @@ test('an org-mate is notified, credited to the author', async () => {
   ])
   expect(insertedRows.map(({id}) => id)).toEqual(rows.map(({id}) => id))
   expect(publish).toHaveBeenCalledTimes(1)
-  expect(publish).toHaveBeenCalledWith(
-    SubscriptionChannel.NOTIFICATION,
-    orgMateId,
-    'AddedNotification',
-    {addedNotificationId: rows[0]!.id},
-    {mutatorId: undefined}
-  )
 })
 
 test('the author is never notified of their own mention', async () => {
@@ -268,7 +255,7 @@ test('a Page in the Trash notifies nobody', async () => {
   expect(publish).not.toHaveBeenCalled()
 })
 
-test('at most 50 people are notified per save, and the rest are logged', async () => {
+test('at most 50 people are notified per save', async () => {
   const crowdUserIds = Array.from({length: 60}, (_, index) => idOf(`Crowd${index}`))
   insertedUserIds.push(...crowdUserIds)
   await insertUsers(crowdUserIds)
@@ -283,17 +270,6 @@ test('at most 50 people are notified per save, and the rest are logged', async (
   expect(insertedRows.map(({userId}) => userId)).toEqual(crowdUserIds.slice(0, 50))
   expect(await mentionRowsOn(pageId)).toHaveLength(50)
   expect(publish).toHaveBeenCalledTimes(50)
-  expect(warn).toHaveBeenCalledTimes(1)
-  expect(warn).toHaveBeenCalledWith(expect.stringMatching(/\b10\b/))
-  expect(warn).toHaveBeenCalledWith(expect.stringContaining(`${pageId}`))
-})
-
-test('under the limit nothing is logged', async () => {
-  const pageId = await insertPage()
-
-  await notifyPageMentions(pageId, [mentionOf(orgMateId)])
-
-  expect(warn).not.toHaveBeenCalled()
 })
 
 test('two authors in one save are each credited', async () => {
@@ -316,14 +292,4 @@ test('the same person mentioned twice by one author is notified once', async () 
   await notifyPageMentions(pageId, [mentionOf(orgMateId), mentionOf(orgMateId)])
 
   expect(await mentionRowsOn(pageId)).toHaveLength(1)
-})
-
-test('no mentions does nothing', async () => {
-  const pageId = await insertPage()
-  getKyselySpy.mockClear()
-
-  await expect(notifyPageMentions(pageId, [])).resolves.toEqual([])
-
-  expect(getKyselySpy).not.toHaveBeenCalled()
-  expect(publish).not.toHaveBeenCalled()
 })

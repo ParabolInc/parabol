@@ -151,7 +151,6 @@ test('shows the mention in its topic, a reply box and the meeting', async () => 
   expect(topicSection!.contains(replyBox())).toBe(true)
   expect(mockComposerProps!.replyTarget).toMatchObject({id: 'comment2', createdByUser: kai})
   expect(mockComposerProps!.discussion).toBe(threadProps().discussion)
-  expect(mockComposerProps!.viewer).toBe(viewer)
   expect(sectionNote()).toBeNull()
   expect(meetingSection!.querySelector('[data-part="meeting card"]')).not.toBeNull()
   expect(mockMeetingCardMeeting).toMatchObject({id: 'meeting1', name: 'Sprint 42 Retro'})

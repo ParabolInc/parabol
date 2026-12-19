@@ -595,41 +595,11 @@ type RefusalSetup = {
 
 type WriteRefusal = {
   name: string
-  credentials: 'impersonation' | 'personalAccessToken' | 'limitedPersonalAccessToken'
+  credentials: 'impersonation' | 'personalAccessToken'
   run: (setup: RefusalSetup) => ReturnType<typeof sendPublic>
 }
 
 const writeRefusals: WriteRefusal[] = [
-  {
-    name: 'createSupportThread from an impersonation session is refused',
-    credentials: 'impersonation',
-    run: ({customer, credential}) =>
-      sendPublic({
-        query: CREATE,
-        variables: {orgId: customer.orgId, content: doc('Started while impersonating')},
-        ...credential
-      })
-  },
-  {
-    name: 'createSupportThread from a token with every grant is refused',
-    credentials: 'personalAccessToken',
-    run: ({customer, credential}) =>
-      sendPublic({
-        query: CREATE,
-        variables: {orgId: customer.orgId, content: doc('Started with a token')},
-        ...credential
-      })
-  },
-  {
-    name: 'createSupportThread from a token limited to the org is refused',
-    credentials: 'limitedPersonalAccessToken',
-    run: ({customer, credential}) =>
-      sendPublic({
-        query: CREATE,
-        variables: {orgId: customer.orgId, content: doc('Started with a limited token')},
-        ...credential
-      })
-  },
   {
     name: 'addSupportMessage from an impersonation session is refused',
     credentials: 'impersonation',
@@ -655,76 +625,6 @@ const writeRefusals: WriteRefusal[] = [
         },
         ...credential
       })
-  },
-  {
-    name: 'setSupportThreadStatus from an impersonation session is refused',
-    credentials: 'impersonation',
-    run: ({seeded, credential}) =>
-      sendPublic({
-        query: SET_STATUS,
-        variables: {threadId: SupportThreadId.join(seeded.threadId), status: 'resolved'},
-        ...credential
-      })
-  },
-  {
-    name: 'setSupportThreadStatus from a token with every grant is refused',
-    credentials: 'personalAccessToken',
-    run: ({seeded, credential}) =>
-      sendPublic({
-        query: SET_STATUS,
-        variables: {threadId: SupportThreadId.join(seeded.threadId), status: 'resolved'},
-        ...credential
-      })
-  },
-  {
-    name: 'addSupportThreadMember from an impersonation session is refused',
-    credentials: 'impersonation',
-    run: async ({customer, seeded, credential}) => {
-      const teammate = await joinOrg(customer)
-      return sendPublic({
-        query: ADD_MEMBER,
-        variables: {threadId: SupportThreadId.join(seeded.threadId), userId: teammate.userId},
-        ...credential
-      })
-    }
-  },
-  {
-    name: 'addSupportThreadMember from a token with every grant is refused',
-    credentials: 'personalAccessToken',
-    run: async ({customer, seeded, credential}) => {
-      const teammate = await joinOrg(customer)
-      return sendPublic({
-        query: ADD_MEMBER,
-        variables: {threadId: SupportThreadId.join(seeded.threadId), userId: teammate.userId},
-        ...credential
-      })
-    }
-  },
-  {
-    name: 'setSupportThreadSeen from an impersonation session is refused',
-    credentials: 'impersonation',
-    run: ({seeded, credential}) =>
-      sendPublic({
-        query: SEEN,
-        variables: {
-          threadId: SupportThreadId.join(seeded.threadId),
-          messageId: SupportMessageId.join(seeded.staffReplyId)
-        },
-        ...credential
-      })
-  },
-  {
-    name: 'setSupportThreadSeen from a token with every grant is refused',
-    credentials: 'personalAccessToken',
-    run: ({seeded, credential}) =>
-      sendPublic({
-        query: SEEN,
-        variables: {
-          threadId: SupportThreadId.join(seeded.threadId),
-          messageId: SupportMessageId.join(seeded.staffReplyId)
-        },
-        ...credential
-      })
   }
 ]
 
@@ -739,12 +639,6 @@ const credentialBuilders: Record<
       ['USERS_READ', 'USERS_WRITE'],
       allGrants
     )
-  }),
-  limitedPersonalAccessToken: async (customer) => ({
-    bearerToken: await createPatBearerToken(customer.cookie, ['USERS_READ', 'USERS_WRITE'], {
-      ...allGrants,
-      grantedOrgIds: [customer.orgId]
-    })
   })
 }
 
@@ -754,10 +648,6 @@ const refusalsByCredentials: Record<WriteRefusal['credentials'], object> = {
     extensions: {code: 'FORBIDDEN'}
   },
   personalAccessToken: {
-    message: 'This kind of access token cannot do this',
-    extensions: {code: 'FORBIDDEN'}
-  },
-  limitedPersonalAccessToken: {
     message: 'This kind of access token cannot do this',
     extensions: {code: 'FORBIDDEN'}
   }

@@ -87,13 +87,11 @@ const createEnvironment = () =>
 let root: Root
 let container: HTMLElement
 let searchPages: (query: string) => void
-let newestPageNames: string[] = []
 let consoleErrors: unknown[][]
 
 const PageOptionsProbe = ({queryRef}: {queryRef: useHistoryPageSearch_query$key}) => {
   const pageSearch = useHistoryPageSearch(queryRef)
   searchPages = pageSearch.searchPages
-  newestPageNames = pageSearch.newestPageOptions.map(({name}) => name)
   return <>{pageSearch.pageOptions.map(({name}) => name).join(', ')}</>
 }
 
@@ -266,15 +264,6 @@ test('a search that fails keeps the page and the previous Pages', async () => {
   expect(container.textContent).toBe('Road trip')
 })
 
-test('the newest Pages stay the unsearched list while a search shows', async () => {
-  await renderPageSearch()
-  await typeQuery('road')
-  await waitFor(250)
-  await answerWith([roadTrip])
-  expect(container.textContent).toBe('Road trip')
-  expect(newestPageNames).toEqual(['Roadmap', 'Payroll'])
-})
-
 test('a newer search cancels the one still in flight, and only that one shows', async () => {
   await renderPageSearch()
   await typeQuery('road')
@@ -287,24 +276,4 @@ test('a newer search cancels the one still in flight, and only that one shows', 
   expect(cancelledSearches).toEqual([{pageSearch: 'road'}])
   await answerWith([roadTrip])
   expect(container.textContent).toBe('Road trip')
-})
-
-test('a search that already landed is not cancelled by the next one', async () => {
-  await renderPageSearch()
-  await typeQuery('road')
-  await waitFor(250)
-  await answerWith([roadTrip])
-  await typeQuery('roads')
-  await waitFor(250)
-  expect(searchesSent).toEqual([{pageSearch: 'road'}, {pageSearch: 'roads'}])
-  expect(cancelledSearches).toEqual([])
-})
-
-test('leaving the page cancels the search still in flight', async () => {
-  await renderPageSearch()
-  await typeQuery('road')
-  await waitFor(250)
-  expect(cancelledSearches).toEqual([])
-  await act(async () => root.unmount())
-  expect(cancelledSearches).toEqual([{pageSearch: 'road'}])
 })

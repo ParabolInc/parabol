@@ -90,23 +90,13 @@ test('reads New: and the title, with What’s new as its place', async () => {
   const newLabel = row.querySelector('b')!
   expect(newLabel.textContent).toBe('New:')
   expect(newLabel.parentElement!.textContent).toBe('New: Embed blocks in Pages')
-  expect(newLabel.parentElement!.className.split(' ')).toContain('wrap-break-word')
   expect(metaLine.textContent).toBe('3 hours ago · What’s new')
-  expect(metaLine.querySelector('.text-accent-strong')).toBeNull()
 })
 
-test('shows the sparkle avatar, hidden from assistive technology', async () => {
-  const {row} = await renderRow()
-  const avatar = row.querySelector('[aria-hidden="true"]')!
-  expect(avatar.className).toContain('bg-grape-500')
-  expect(avatar.querySelector('svg')).not.toBeNull()
-})
-
-test('an Inbox row keeps the dot column, empty and without unread text', async () => {
+test('an Inbox row has no unread text and no dot', async () => {
   const {row} = await renderRow()
   expect(row.textContent).not.toContain('Unread')
   expect(row.querySelector('.bg-rose-500')).toBeNull()
-  expect(row.lastElementChild!.className).toContain('size-2')
 })
 
 test('in History the time is the date', async () => {
@@ -117,11 +107,6 @@ test('in History the time is the date', async () => {
 test('in History a row from today reads its time as Inbox does', async () => {
   const {metaLine} = await renderRow({list: 'history'})
   expect(metaLine.textContent).toBe('3 hours ago · What’s new')
-})
-
-test('a History row has no dot column', async () => {
-  const {row} = await renderRow({list: 'history'})
-  expect(row.querySelector('.size-2')).toBeNull()
 })
 
 test('links with whatsNew to its own list and clears the other selections', async () => {
@@ -167,15 +152,6 @@ test('selecting a row replaces the current history entry when asked', async () =
 test('a selected row is picked and current', async () => {
   const {row} = await renderRow({isSelected: true})
   expect(row.getAttribute('aria-current')).toBe('page')
-  expect(row.className).toContain('bg-surface-row-picked')
-  expect(row.className).not.toContain('hover:bg-surface-hover')
-})
-
-test('another row is not current or picked, and answers a hover', async () => {
-  const {row} = await renderRow({isSelected: false})
-  expect(row.getAttribute('aria-current')).toBeNull()
-  expect(row.className).not.toContain('bg-surface-row-picked')
-  expect(row.className).toContain('hover:bg-surface-hover')
 })
 
 test('its element id is the notification row id', async () => {

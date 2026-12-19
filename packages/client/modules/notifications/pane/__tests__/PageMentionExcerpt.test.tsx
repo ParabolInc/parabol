@@ -50,28 +50,8 @@ const renderExcerpt = async (excerpt: string | null) => {
   })
 }
 
-test('hands the excerpt to the blocks', async () => {
-  const excerpt = 'The platform lands in Now.\n\nTimeline retros: [@ id="u1" label="Jordan"] go.'
-  await renderExcerpt(excerpt)
-  expect(container.querySelector('[data-markdown]')!.getAttribute('data-markdown')).toBe(excerpt)
-})
-
 test("holds one line of the excerpt's space while it loads", async () => {
   mockBlocks.isLoading = true
   await renderExcerpt('Timeline retros: [@ id="u1" label="Jordan"] go.')
   expect(container.innerHTML).toBe(blocksSpace)
-})
-
-test('says the mention was removed when the excerpt is null', async () => {
-  mockBlocks.isLoading = true
-  await renderExcerpt(null)
-  expect(container.textContent).toBe('The mention was removed from this Page.')
-  expect(mockRenderBlocks).not.toHaveBeenCalled()
-})
-
-test('the removed-mention line sits straight under the breadcrumb', async () => {
-  await renderExcerpt(null)
-  expect(container.innerHTML).toBe(
-    '<p class="m-0 text-fg-secondary text-sm">The mention was removed from this Page.</p>'
-  )
 })

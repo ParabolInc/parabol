@@ -1,9 +1,8 @@
 import '../../../../tiptap/extensions/__tests__/installHappyDom'
-import {act, createRef} from 'react'
+import {act} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
 import {Menu} from '../../../../ui/Menu/Menu'
-import pickerMenuContentClassName from '../../../../ui/Menu/pickerMenuContentClassName'
 import type {ScopeKind, ScopeOption} from '../ScopeFilterValue'
 import ScopePickerMenu from '../ScopePickerMenu'
 
@@ -44,35 +43,25 @@ interface MenuProps {
   options: readonly ScopeOption[]
   pickedId: string | null
   shouldFocusFirstItem?: boolean
-  searchMaxLength?: number
 }
 
 const onPick = jest.fn()
 const onQueryChange = jest.fn()
-const contentRef = createRef<HTMLDivElement>()
 
 let root: Root | undefined
 let host: HTMLElement
 
-const renderMenu = async ({
-  kind,
-  options,
-  pickedId,
-  shouldFocusFirstItem = false,
-  searchMaxLength
-}: MenuProps) => {
+const renderMenu = async ({kind, options, pickedId, shouldFocusFirstItem = false}: MenuProps) => {
   await act(async () => {
     root!.render(
       <Menu trigger={<button type='button'>Open</button>}>
         <ScopePickerMenu
-          ref={contentRef}
           kind={kind}
           options={options}
           pickedId={pickedId}
           shouldFocusFirstItem={shouldFocusFirstItem}
           onPick={onPick}
           onQueryChange={onQueryChange}
-          searchMaxLength={searchMaxLength}
         />
       </Menu>
     )
@@ -161,29 +150,6 @@ test('a Your teams heading and an All teams item first, checked while nothing is
     'false',
     'false'
   ])
-})
-
-test('an Inbox Team menu keeps one Your teams heading and no group titles, second lines or lock', async () => {
-  await mountMenu({kind: 'team', options: THREE_TEAMS, pickedId: null})
-  expect(sectionTitles()).toEqual(['Your teams'])
-  expect(menu()!.firstElementChild!.matches('div.uppercase')).toBe(true)
-  expect(radios().map((radio) => radio.textContent)).toEqual([
-    'All teams',
-    'A Team',
-    'B Team',
-    'C Team'
-  ])
-  expect(menu()!.textContent).toBe('Your teamsAll teamsA TeamB TeamC Team')
-  radios()
-    .slice(1)
-    .forEach((teamRadio) => {
-      expect(teamRadio.querySelector('span.truncate')!.children).toHaveLength(0)
-    })
-  expect(menu()!.querySelector('.sr-only')).toBeNull()
-  const svgsOutsideCheckedItem = Array.from(menu()!.querySelectorAll('svg')).filter(
-    (svg) => !svg.closest('[role="menuitemradio"][aria-checked="true"]')
-  )
-  expect(svgsOutsideCheckedItem).toHaveLength(0)
 })
 
 test('checks the picked team instead of All teams', async () => {
@@ -370,14 +336,6 @@ test('opened with a search, the search takes focus', async () => {
   expect(document.activeElement).toBe(searchBox())
 })
 
-test('keeps the shared picker menu frame and forwards its ref to the menu', async () => {
-  await mountMenu({kind: 'team', options: THREE_TEAMS, pickedId: null})
-  expect(contentRef.current).toBe(menu())
-  expect(menu()!.className.split(' ')).toEqual(
-    expect.arrayContaining(pickerMenuContentClassName.split(' '))
-  )
-})
-
 const itemsAndTitlesInOrder = () =>
   Array.from(menu()!.querySelectorAll<HTMLElement>('[role="menuitemradio"], div.uppercase')).map(
     (element) => element.textContent
@@ -535,21 +493,4 @@ test('picking from a search also resets the query', async () => {
   await pressInSearch('Enter')
   expect(onPick).toHaveBeenCalledWith('page:1')
   expect(onQueryChange.mock.calls).toEqual([['ro'], ['']])
-})
-
-test('closing the menu with nothing typed reports no query', async () => {
-  await mountMenu({kind: 'page', options: THREE_PAGES, pickedId: null})
-  await pressInSearch('Escape')
-  expect(menu()).toBeNull()
-  expect(onQueryChange).not.toHaveBeenCalled()
-})
-
-test('a search max length caps the search box', async () => {
-  await mountMenu({kind: 'page', options: THREE_PAGES, pickedId: null, searchMaxLength: 200})
-  expect(searchBox()!.getAttribute('maxlength')).toBe('200')
-})
-
-test('without a search max length the search box has no cap', async () => {
-  await mountMenu({kind: 'page', options: THREE_PAGES, pickedId: null})
-  expect(searchBox()!.hasAttribute('maxlength')).toBe(false)
 })

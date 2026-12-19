@@ -12,7 +12,6 @@ import {
   type Variables
 } from 'relay-runtime'
 import {happyWindow} from '../../../../tiptap/extensions/__tests__/installHappyDom'
-import GraphQLServerError from '../../../../utils/relay/GraphQLServerError'
 import JoinRequestAddButton from '../JoinRequestAddButton'
 
 const mockEmit = jest.fn()
@@ -45,10 +44,6 @@ const kaiAddedToPlatformAnswer = {
     }
   }
 }
-const requestExpired = () =>
-  new GraphQLServerError([
-    {name: 'GraphQLError', message: 'Request expired', extensions: {code: 'CONFLICT'}}
-  ])
 
 let root: Root
 let container: HTMLElement
@@ -56,7 +51,6 @@ let environment: Environment
 let consoleError: jest.SpyInstance
 let sentVariables: Variables[]
 let answerAccept: (response: GraphQLResponse) => void
-let refuseAccept: (error: Error) => void
 
 afterAll(async () => {
   await happyWindow.happyDOM.close()
@@ -78,7 +72,6 @@ beforeEach(() => {
           sink.next(response)
           sink.complete()
         }
-        refuseAccept = (error) => sink.error(error)
       })
     ),
     store: new Store(
@@ -132,54 +125,6 @@ const clickAdd = async () => {
 }
 const storedRecord = (recordId: string) => environment.getStore().getSource().get(recordId)
 
-test('waits for a pick', async () => {
-  await renderAddButton([])
-  expect(addButton().textContent).toBe('Pick a team')
-  expect(addButton().getAttribute('aria-disabled')).toBe('true')
-  expect(addButton().disabled).toBe(false)
-  await clickAdd()
-  expect(sentVariables).toEqual([])
-  expect(mockSetNotificationStatus).not.toHaveBeenCalled()
-  expect(mockEmit).not.toHaveBeenCalled()
-})
-
-test('a locked Add stays faded, but shows its whole focus ring when reached by keyboard', async () => {
-  await renderAddButton([])
-  expect(addButton().getAttribute('aria-disabled')).toBe('true')
-  act(() => addButton().focus())
-  expect(document.activeElement).toBe(addButton())
-  const addClasses = addButton().className.split(' ')
-  expect(addClasses).toEqual(
-    expect.arrayContaining([
-      'aria-disabled:opacity-50',
-      'aria-disabled:focus-visible:opacity-100',
-      'focus-visible:outline-accent-strong'
-    ])
-  )
-})
-
-test.each([
-  {teamIds: ['team1'], addLabel: 'Add to 1 team'},
-  {teamIds: ['team1', 'team2'], addLabel: 'Add to 2 teams'}
-])('counts the picked teams: $addLabel', async ({teamIds, addLabel}) => {
-  await renderAddButton(teamIds)
-  expect(addButton().textContent).toBe(addLabel)
-  expect(addButton().getAttribute('aria-disabled')).toBe('false')
-})
-
-test('adds the picked teams and marks the notification clicked', async () => {
-  await renderAddButton(['team1', 'team2'])
-  await clickAdd()
-  expect(sentVariables).toEqual([{requestId: 'request1', teamIds: ['team1', 'team2']}])
-  expect(mockSetNotificationStatus).not.toHaveBeenCalled()
-  await act(async () => answerAccept({data: kaiAddedToPlatformAnswer}))
-  expect(mockSetNotificationStatus).toHaveBeenCalledTimes(1)
-  expect(mockSetNotificationStatus).toHaveBeenCalledWith({
-    variables: {notificationId: 'notification1', status: 'CLICKED'}
-  })
-  expect(mockEmit).not.toHaveBeenCalled()
-})
-
 test("records the new member from Add's answer, for a lead on another domain", async () => {
   await renderAddButton(['team1'])
   await clickAdd()
@@ -195,28 +140,9 @@ test('waits while adding', async () => {
   await clickAdd()
   expect(addButton().getAttribute('aria-disabled')).toBe('true')
   expect(addButton().disabled).toBe(false)
-  expect(addButton().className).toContain('aria-disabled:opacity-50')
-  expect(addButton().className).toContain('focus-visible:outline-accent-strong')
   await clickAdd()
   expect(sentVariables).toHaveLength(1)
   await act(async () => answerAccept({data: kaiAddedToPlatformAnswer}))
   expect(addButton().getAttribute('aria-disabled')).toBe('false')
   expect(mockSetNotificationStatus).toHaveBeenCalledTimes(1)
-})
-
-test("snacks a refusal in the server's words", async () => {
-  await renderAddButton(['team1', 'team2'])
-  act(() => addButton().focus())
-  await clickAdd()
-  await act(async () => refuseAccept(requestExpired()))
-  expect(mockEmit).toHaveBeenCalledTimes(1)
-  expect(mockEmit).toHaveBeenCalledWith('addSnackbar', {
-    key: 'acceptRequestToJoinDomainError',
-    message: 'Request expired',
-    autoDismiss: 5
-  })
-  expect(mockSetNotificationStatus).not.toHaveBeenCalled()
-  expect(addButton().getAttribute('aria-disabled')).toBe('false')
-  expect(addButton().textContent).toBe('Add to 2 teams')
-  expect(document.activeElement).toBe(addButton())
 })

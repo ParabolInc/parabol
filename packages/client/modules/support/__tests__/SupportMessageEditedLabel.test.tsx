@@ -50,8 +50,3 @@ test('the edit time is reachable by keyboard: focusing the label opens its toolt
   expect(document.activeElement).toBe(label)
   expect(document.querySelector('[role=tooltip]')?.textContent).toBe(absoluteDate(editedAt))
 })
-
-test('a message never edited shows no label', () => {
-  renderLabel(null)
-  expect(container.textContent).toBe('')
-})

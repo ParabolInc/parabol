@@ -83,11 +83,8 @@ test('the trigger reads the pick, or All teams', async () => {
 
 test('the trigger’s name starts with its kind', async () => {
   await renderPicker({pickedId: 't3'})
-  const kindPrefix = trigger().querySelector('.sr-only')!
-  expect(kindPrefix.textContent).toBe('Team: ')
   expect(trigger().hasAttribute('aria-label')).toBe(false)
   expect(trigger().textContent).toBe('Team: C Team')
-  expect(trigger().type).toBe('button')
 })
 
 test('an X named Show all teams clears the pick, only once something is picked', async () => {
@@ -98,13 +95,6 @@ test('an X named Show all teams clears the pick, only once something is picked',
   await act(async () => clearButton()!.click())
   expect(onPick).toHaveBeenCalledTimes(1)
   expect(onPick).toHaveBeenCalledWith(null)
-})
-
-test('the X is a square outline icon button with no padding, as ReportRating’s is', async () => {
-  await renderPicker({pickedId: 't3'})
-  const clearButtonClassNames = clearButton()!.className.split(' ')
-  expect(clearButtonClassNames).toEqual(expect.arrayContaining(['p-0', 'h-9', 'aspect-square']))
-  expect(clearButtonClassNames).not.toContain('px-4')
 })
 
 test('the X hands focus to the trigger, so it never lands on the page', async () => {

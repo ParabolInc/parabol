@@ -163,8 +163,6 @@ test.each([
   const meetingsLink = links[0]!
   expect(meetingsLink.textContent).toBe(label)
   expect(meetingsLink.getAttribute('href')).toBe('/meetings')
-  expect(meetingsLink.className).toContain('border-hairline-strong')
-  expect(meetingsLink.parentElement!.className).toContain('sidebar-left:pl-14')
   expect(container.querySelector('.bg-surface-cta')).toBeNull()
   await act(async () => {
     meetingsLink.click()
@@ -172,12 +170,4 @@ test.each([
   })
   expect(router.state.location.pathname).toBe('/meetings')
   expect(mockSetNotificationStatus).not.toHaveBeenCalled()
-})
-
-test.each([
-  {caseName: 'a single removal', teamName: 'Platform', burst: null},
-  {caseName: 'a burst', teamName: 'Design', burst: designResearchOpsBurst}
-])('shows the time alone under the sentence: $caseName', async ({teamName, burst}) => {
-  await renderPane(teamName, burst)
-  expect(container.querySelector('h2 + p')!.textContent).toBe('2 hours ago')
 })

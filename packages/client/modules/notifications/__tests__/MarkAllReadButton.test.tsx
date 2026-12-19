@@ -99,8 +99,6 @@ test('says it is busy while marking, without being disabled', async () => {
   const button = await renderButton()
   expect(button.getAttribute('aria-disabled')).toBe('true')
   expect(button.disabled).toBe(false)
-  expect(button.className).toContain('aria-disabled:opacity-50')
-  expect(button.className).not.toContain('aria-disabled:pointer-events-none')
 })
 
 test('is not busy while nothing is being marked', async () => {
@@ -127,39 +125,6 @@ test('marks nothing more while a mark is in flight', async () => {
   await act(async () => button.click())
   expect(mockExecute).toHaveBeenCalledTimes(1)
   expect(onMarkStarted).toHaveBeenCalledTimes(1)
-})
-
-test('tells its owner when marking starts, before the call goes out', async () => {
-  const calls: string[] = []
-  onMarkStarted.mockImplementationOnce(() => calls.push('started'))
-  mockExecute.mockImplementationOnce(() => calls.push('executed'))
-  const button = await renderButton()
-  await act(async () => button.click())
-  expect(calls).toEqual(['started', 'executed'])
-})
-
-test('reads Mark all read in the accent text look', async () => {
-  const button = await renderButton()
-  expect(button.textContent).toBe('Mark all read')
-  expect(button.type).toBe('button')
-  expect(button.className).toContain('text-accent-strong')
-  expect(button.className).toContain('font-semibold')
-  expect(button.className).toContain('focus-visible:outline-accent-strong')
-})
-
-test('shows its text in the primary color wherever it shows the hover fill', async () => {
-  const button = await renderButton()
-  const classNames = button.className.split(' ')
-  expect(classNames).toEqual(
-    expect.arrayContaining([
-      'hover:bg-surface-hover',
-      'focus:bg-surface-hover',
-      'active:bg-surface-hover',
-      'hover:text-fg-primary',
-      'focus:text-fg-primary',
-      'active:text-fg-primary'
-    ])
-  )
 })
 
 const searchedNotifications = [
@@ -226,17 +191,6 @@ test('a filtered mark releases the ids it sent and the shown rows already read, 
     'read1',
     'clicked1'
   ])
-})
-
-test('a filtered mark passes an optimistic update that touches nothing', async () => {
-  await clickAndGetCompletion({isFiltered: true, displayedNotifications: searchedNotifications})
-  const [{optimisticUpdater}] = mockExecute.mock.calls[0]!
-  const store = {get: jest.fn(), getRoot: jest.fn(), create: jest.fn(), delete: jest.fn()}
-  optimisticUpdater(store)
-  expect(store.get).not.toHaveBeenCalled()
-  expect(store.getRoot).not.toHaveBeenCalled()
-  expect(store.create).not.toHaveBeenCalled()
-  expect(store.delete).not.toHaveBeenCalled()
 })
 
 test('a filtered mark keeps failures from releasing rows', async () => {

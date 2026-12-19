@@ -170,7 +170,6 @@ test('keeps the second action when the notification is resolved, and drops the m
   expect(container.querySelector('[role=status]')!.textContent).toBe('Marked done')
   expect(secondaryActions()).toHaveLength(1)
   expect(secondaryActions()[0]!.textContent).toBe('See more')
-  expect(secondaryActions()[0]!.parentElement!.className).toContain('sidebar-left:pl-14')
   expect(mainActions()).toHaveLength(0)
   expect(container.textContent).not.toContain('Open discussion')
 })
@@ -184,7 +183,6 @@ test("draws the pane's own main action in place of the content's", async () => {
   expect(buttons).toHaveLength(1)
   const paneMainAction = buttons[0]!
   expect(paneMainAction.textContent).toBe('Add to 2 teams')
-  expect(paneMainAction.parentElement!.className).toContain('sidebar-left:pl-14')
   expect(paneMainAction.compareDocumentPosition(secondaryActions()[0]!)).toBe(
     Node.DOCUMENT_POSITION_FOLLOWING
   )
@@ -202,7 +200,6 @@ test("drops the pane's own main action once resolved", async () => {
   expect(container.textContent).not.toContain('Add to 2 teams')
   expect(mainActions()).toHaveLength(0)
   expect(secondaryActions()).toHaveLength(1)
-  expect(secondaryActions()[0]!.parentElement!.className).toContain('sidebar-left:pl-14')
 })
 
 test('draws no main action when the pane passes null', async () => {
@@ -210,7 +207,6 @@ test('draws no main action when the pane passes null', async () => {
   expect(container.querySelector('h2')).not.toBeNull()
   expect(mainActions()).toHaveLength(0)
   expect(container.querySelector('a, button')).toBeNull()
-  expect(container.querySelector('.sidebar-left\\:pl-14')).toBeNull()
 })
 
 test("shows the pane's own place under the sentence", async () => {

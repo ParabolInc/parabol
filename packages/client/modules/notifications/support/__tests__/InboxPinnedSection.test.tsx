@@ -9,19 +9,12 @@ import makeInboxSupportThread from './makeInboxSupportThread'
 interface RowProps {
   thread: {id: string}
   isSelected: boolean
-  now: number
-  replace: boolean
 }
 
 jest.mock('../SupportThreadRow', () => ({
   __esModule: true,
-  default: ({thread, isSelected, now, replace}: RowProps) => (
-    <div
-      data-row={thread.id}
-      data-selected={String(isSelected)}
-      data-now={String(now)}
-      data-replace={String(replace)}
-    />
+  default: ({thread, isSelected}: RowProps) => (
+    <div data-row={thread.id} data-selected={String(isSelected)} />
   )
 }))
 
@@ -73,8 +66,6 @@ test('draws Pinned as a list named by its heading, one row per conversation in o
     'supportThread:second'
   ])
   expect(rows.map((row) => row.dataset.selected)).toEqual(['false', 'true'])
-  expect(rows.map((row) => row.dataset.now)).toEqual([String(now), String(now)])
-  expect(rows.map((row) => row.dataset.replace)).toEqual(['false', 'false'])
 })
 
 test('draws nothing with no pinned conversation', async () => {

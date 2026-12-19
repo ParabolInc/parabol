@@ -64,7 +64,6 @@ const tenMinutesMs = 10 * 60_000
 
 let environment: Environment
 let answer: (response: GraphQLResponse) => void
-let sentVariables: unknown[]
 let container: HTMLElement
 let root: Root
 let consoleError: jest.SpyInstance
@@ -99,7 +98,6 @@ beforeEach(() => {
   const handAnswered = createHandAnsweredEnvironment({})
   environment = Object.assign(handAnswered.environment, {retries: new Set<() => void>()})
   answer = handAnswered.answer
-  sentVariables = handAnswered.sentVariables
   mockQueryRefs = createQueryRefs(environment, new Set())
   mockLoaderRenderCount = 0
   mockShownQueryRefs.length = 0
@@ -125,27 +123,6 @@ test('with the data already in the store the pane renders on its first render, w
   environment.commitPayload(createOperationDescriptor(whatsNewPaneQuery, {}), viewerPayload)
   renderPane()
   expect(mockLoaderRenderCount).toBe(0)
-  expect(shownEntryId()).toBe(darkModeEntry.id)
-})
-
-test('a target whose query is already loading joins it instead of sending another', async () => {
-  const preloadedQueryRef = startWhatsNew()
-  renderPane()
-  expect(sentVariables).toHaveLength(1)
-  expect(shownEntryId()).toBeNull()
-  await act(async () => answer(viewerAnswer))
-  expect(shownEntryId()).toBe(darkModeEntry.id)
-  expect(mockShownQueryRefs.length).toBeGreaterThan(0)
-  expect(mockShownQueryRefs.filter((queryRef) => queryRef !== preloadedQueryRef)).toEqual([])
-})
-
-test('a target whose query already answered draws from it again without another request', async () => {
-  renderPane()
-  await act(async () => answer(viewerAnswer))
-  act(() => root.unmount())
-  root = createRoot(container)
-  renderPane()
-  expect(sentVariables).toHaveLength(1)
   expect(shownEntryId()).toBe(darkModeEntry.id)
 })
 

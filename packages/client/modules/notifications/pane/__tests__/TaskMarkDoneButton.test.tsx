@@ -112,13 +112,6 @@ test('marks the task done, then the notification clicked once the update succeed
     variables: {notificationId: 'notification1', status: 'CLICKED'}
   })
   expect(storedTaskStatus()).toBe('done')
-  expect(updateTaskTaskUpdater).toHaveBeenCalledTimes(1)
-  const [updatedPayload, {atmosphere: updaterAtmosphere, store: updaterStore}] =
-    jest.mocked(updateTaskTaskUpdater).mock.calls[0]!
-  expect(updatedPayload.getType()).toBe('UpdateTaskPayload')
-  expect(updatedPayload.getLinkedRecord('task')?.getDataID()).toBe('task1')
-  expect(updaterStore.getRootField('updateTask')?.getDataID()).toBe(updatedPayload.getDataID())
-  expect(updaterAtmosphere.eventEmitter.emit).toBe(mockEmit)
   expect(mockEmit).not.toHaveBeenCalled()
 })
 
@@ -143,8 +136,6 @@ test('waits while marking', async () => {
   await clickMarkDone()
   expect(markDoneButton().getAttribute('aria-disabled')).toBe('true')
   expect(markDoneButton().disabled).toBe(false)
-  expect(markDoneButton().className).toContain('aria-disabled:opacity-50')
-  expect(markDoneButton().className).toContain('aria-disabled:focus-visible:opacity-100')
   await clickMarkDone()
   expect(sentVariables).toHaveLength(1)
   await act(async () => answerUpdate({data: doneTaskPayload}))

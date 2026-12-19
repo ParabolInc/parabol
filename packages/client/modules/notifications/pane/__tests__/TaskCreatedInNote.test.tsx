@@ -46,7 +46,6 @@ test('names the meeting and the topic', () => {
     'Created in Sprint 41 Retro from the topic “Flaky CI pipeline”.'
   )
   expect(container.querySelector('b')!.textContent).toBe('Sprint 41 Retro')
-  expect(container.querySelector('p')!.className).toContain('mt-6')
   expect(container.querySelector("svg[aria-hidden='true']")).not.toBeNull()
 })
 

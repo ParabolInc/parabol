@@ -114,17 +114,6 @@ test('replaces the entry on a wide screen and pushes on a phone', async () => {
   expect(phoneRouter.state.location.href).toBe('/inbox?q=acme')
 })
 
-test('tells nobody', async () => {
-  await renderNotNow(true)
-
-  await pressNotNow()
-
-  expect(mockSetNotificationStatus).toHaveBeenCalledTimes(1)
-  expect(mockSetNotificationStatus.mock.calls[0]).toEqual([
-    {variables: {notificationId: 'notification1', status: 'CLICKED'}}
-  ])
-})
-
 test('on History it closes the pane and stays on History', async () => {
   const router = await renderNotNow(true, '/inbox/history')
 

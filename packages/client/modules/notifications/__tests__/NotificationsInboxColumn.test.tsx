@@ -139,7 +139,6 @@ test('opening the panel moves focus into the search box', async () => {
   expect(document.activeElement).toBe(searchBox)
   expect(searchBox.getAttribute('aria-label')).toBe('Search the New tab')
   const panel = searchBox.parentElement!
-  expect(panel.className).toBe('border-hairline border-b px-4 py-3')
   expect(getFilterToggle().getAttribute('aria-controls')).toBe(panel.id)
   expect(getFilterToggle().getAttribute('aria-expanded')).toBe('true')
   const tabPanel = container.querySelector('[role=tabpanel]')!

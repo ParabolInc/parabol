@@ -185,7 +185,6 @@ test('shows your shared answers, their reply and a box that starts with their na
   expect(thread()!.contains(replyBox())).toBe(true)
   expect(mockComposerProps!.replyTarget).toMatchObject({id: 'comment9', createdByUser: ana})
   expect(mockComposerProps!.discussion).toBe(viewerStage.discussion)
-  expect(mockComposerProps!.viewer).toBe(viewer)
   expect(noteLine()).toBeNull()
 })
 

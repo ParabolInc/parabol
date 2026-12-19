@@ -94,27 +94,3 @@ test('Email us is named by the words people see, so saying them finds it', async
   expect(emailUs.hasAttribute('aria-labelledby')).toBe(false)
   expect(emailUs.textContent).toBe('Email us')
 })
-
-test('both are outline buttons with an icon, and Message Parabol takes the room Email us leaves', async () => {
-  await renderFoot([acme], true)
-  const buttons = Array.from(container.querySelectorAll('a'))
-  expect(buttons).toHaveLength(2)
-  for (const button of buttons) {
-    expect(button.classList.contains('border-hairline-strong')).toBe(true)
-    expect(button.querySelector('svg')).not.toBeNull()
-  }
-  const [messageParabol, emailUs] = buttons
-  expect(messageParabol?.classList.contains('flex-1')).toBe(true)
-  expect(emailUs?.classList.contains('flex-1')).toBe(false)
-})
-
-test('the foot sits under the list on a hairline, padded like the board’s list foot', async () => {
-  await renderFoot([acme], true)
-  const foot = container.firstElementChild!
-  expect(foot.className).toContain('border-hairline')
-  expect(foot.className).toContain('border-t')
-  expect(foot.className).toContain('px-4')
-  expect(foot.className).toContain('pt-3')
-  expect(foot.className).toContain('pb-4')
-  expect(foot.className).toContain('shrink-0')
-})

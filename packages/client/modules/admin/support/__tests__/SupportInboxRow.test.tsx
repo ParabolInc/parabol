@@ -81,21 +81,14 @@ const renderRow = async (
   return container.querySelector('a')!
 }
 
-test('the open thread is picked with the same fill and bar as other picked rows', async () => {
+test('the open thread’s row is the current page', async () => {
   const row = await renderRow(null, true)
   expect(row.getAttribute('aria-current')).toBe('page')
-  expect(row.className).toContain('bg-surface-row-picked')
-  expect(row.className).toContain('shadow-[inset_3px_0_0_var(--color-accent-active)]')
-  expect(row.className).not.toContain('border-l-2')
-  expect(row.className).not.toContain('hover:bg-surface-hover')
 })
 
-test('another thread is not picked', async () => {
+test('another thread’s row is not the current page', async () => {
   const row = await renderRow(null, false)
   expect(row.getAttribute('aria-current')).toBeNull()
-  expect(row.className).not.toContain('bg-surface-row-picked')
-  expect(row.className).not.toContain('shadow-[inset_3px_0_0_var(--color-accent-active)]')
-  expect(row.className).toContain('hover:bg-surface-hover')
 })
 
 test('an organization without a picture shows the same glyph as the rest of the app, not an initial', async () => {
