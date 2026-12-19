@@ -6,6 +6,7 @@ import getPollDraftChoices from '../getPollDraftChoices'
 import getPollDraftError, {type PollDraftValues} from '../getPollDraftError'
 import getPollDraftSummary from '../getPollDraftSummary'
 import getPollKindLabel from '../getPollKindLabel'
+import getPollTaskChoices from '../getPollTaskChoices'
 import getPollWinnerIds from '../getPollWinnerIds'
 import isScalePoll from '../isScalePoll'
 
@@ -333,5 +334,64 @@ describe('getPollCardActions', () => {
       canClose: false,
       canDelete: false
     })
+  })
+})
+
+describe('getPollTaskChoices', () => {
+  const closedPoll = {
+    isClosed: true,
+    options: [
+      {id: 'a', title: 'Pin the runner image', voteCount: 3},
+      {id: 'b', title: 'Add retries', voteCount: 1}
+    ],
+    taskTitles: []
+  }
+
+  test('offers the winning choice of a closed poll', () => {
+    expect(getPollTaskChoices(closedPoll)).toEqual([{id: 'a', title: 'Pin the runner image'}])
+  })
+
+  test('offers every choice in a 2-way tie', () => {
+    const tiedOptions = [
+      {id: 'a', title: 'Pin the runner image', voteCount: 2},
+      {id: 'b', title: 'Add retries', voteCount: 2},
+      {id: 'c', title: 'Do nothing', voteCount: 1}
+    ]
+    expect(getPollTaskChoices({...closedPoll, options: tiedOptions})).toEqual([
+      {id: 'a', title: 'Pin the runner image'},
+      {id: 'b', title: 'Add retries'}
+    ])
+  })
+
+  test('offers nothing on an open poll', () => {
+    expect(getPollTaskChoices({...closedPoll, isClosed: false})).toEqual([])
+  })
+
+  test('offers nothing when no one voted', () => {
+    const emptyOptions = closedPoll.options.map((option) => ({...option, voteCount: 0}))
+    expect(getPollTaskChoices({...closedPoll, options: emptyOptions})).toEqual([])
+  })
+
+  test('offers nothing on a 1-to-5 poll', () => {
+    const scaleOptions = ['1', '2', '3', '4', '5'].map((title, idx) => ({
+      id: title,
+      title,
+      voteCount: idx
+    }))
+    expect(getPollTaskChoices({...closedPoll, options: scaleOptions})).toEqual([])
+  })
+
+  test('offers nothing once a winning choice is a task', () => {
+    expect(getPollTaskChoices({...closedPoll, taskTitles: ['Pin the runner image']})).toEqual([])
+    const tiedOptions = closedPoll.options.map((option) => ({...option, voteCount: 2}))
+    expect(
+      getPollTaskChoices({...closedPoll, options: tiedOptions, taskTitles: [' Add retries ']})
+    ).toEqual([])
+  })
+
+  test('still offers the winner when another task replies to the poll', () => {
+    expect(getPollTaskChoices({...closedPoll, taskTitles: ['Add retries', 'Ask ops']})).toEqual([
+      {id: 'a', title: 'Pin the runner image'}
+    ])
   })
 })

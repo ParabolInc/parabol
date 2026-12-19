@@ -292,7 +292,7 @@ test('files a task under the comment it is handed', async () => {
   expect(mockCreateTask).toHaveBeenCalledWith(
     expect.anything(),
     {newTask: expect.objectContaining({threadParentId: 'comment2'})},
-    {}
+    expect.anything()
   )
 })
 

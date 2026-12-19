@@ -15,9 +15,9 @@ import useAtmosphere from '~/hooks/useAtmosphere'
 import {snackOnError} from '~/mutations/handlers/snackOnError'
 import useAddCommentMutation from '~/mutations/useAddCommentMutation'
 import {SORT_STEP} from '~/utils/constants'
-import dndNoise from '~/utils/dndNoise'
 import type {PollDraftValues} from '~/utils/polls/getPollDraftError'
 import useClickAway from '../hooks/useClickAway'
+import useCreateDiscussionTask from '../hooks/useCreateDiscussionTask'
 import useDiscussionComposerTab, {
   type PollDraftState,
   type TaskDraft
@@ -27,7 +27,6 @@ import useInitialLocalState from '../hooks/useInitialLocalState'
 import usePollComposerShown from '../hooks/usePollComposerShown'
 import {useTipTapCommentEditor} from '../hooks/useTipTapCommentEditor'
 import {useTipTapTypingStatus} from '../hooks/useTipTapTypingStatus'
-import CreateTaskMutation from '../mutations/CreateTaskMutation'
 import {plaintextToTipTap} from '../shared/tiptap/plaintextToTipTap'
 import anonymousAvatar from '../styles/theme/images/anonymous-avatar.svg'
 import {cn} from '../ui/cn'
@@ -233,20 +232,14 @@ const DiscussionThreadInput = (props: Props) => {
     editor?.commands.clearOnSubmit()
     editor?.commands.focus('end')
   }
+  const [createDiscussionTask] = useCreateDiscussionTask(discussionId, meetingId, teamId)
   const addTask = (content?: string, userId = viewerId) => {
-    const threadParentId = activeReplyTarget?.threadParentId ?? activeReplyTarget?.id
-    const newTask = {
-      status: 'active',
-      sortOrder: dndNoise(),
+    createDiscussionTask({
       content,
-      discussionId,
-      meetingId,
-      threadParentId,
-      threadSortOrder: getMaxSortOrder() + SORT_STEP,
       userId,
-      teamId
-    } as const
-    CreateTaskMutation(atmosphere, {newTask}, {})
+      threadParentId: activeReplyTarget?.threadParentId ?? activeReplyTarget?.id,
+      threadSortOrder: getMaxSortOrder() + SORT_STEP
+    })
   }
   const {taskDraft, onTaskDraftChange: setTaskDraft} = props
   const {pollDraft, onPollDraftChange: setPollDraft, onPollDraftOpen: openPollDraft} = props
