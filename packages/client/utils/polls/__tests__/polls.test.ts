@@ -1,5 +1,6 @@
 import formatPollResults from '../formatPollResults'
 import getNextPollVote from '../getNextPollVote'
+import getPollDraftError, {type PollDraftValues} from '../getPollDraftError'
 import getPollKindLabel from '../getPollKindLabel'
 import getPollStatusNote from '../getPollStatusNote'
 import getPollWinnerIds from '../getPollWinnerIds'
@@ -184,5 +185,80 @@ describe('getPollStatusNote', () => {
     )
     expect(getPollStatusNote({...closedPoll, closedByName: 'Sam'})).toBe('Closed by Sam')
     expect(getPollStatusNote(closedPoll)).toBe('Closed when the meeting ended')
+  })
+})
+
+describe('getPollDraftError', () => {
+  const validDraft: PollDraftValues = {
+    title: 'Where should we eat?',
+    options: ['Tacos', 'Pizza', ''],
+    allowMultiple: false,
+    isAnonymous: false,
+    hideResults: false
+  }
+
+  test('accepts a draft with a question and two choices, ignoring the blank row', () => {
+    expect(getPollDraftError(validDraft)).toBeNull()
+  })
+
+  test('asks for a question when the title is empty, blank or one character', () => {
+    expect(getPollDraftError({...validDraft, title: ''})).toBe('Add a question')
+    expect(getPollDraftError({...validDraft, title: '   '})).toBe('Add a question')
+    expect(getPollDraftError({...validDraft, title: ' ? '})).toBe('Add a question')
+  })
+
+  test('refuses a question over the limit once trimmed', () => {
+    const paddedTitle = ` ${'a'.repeat(100)} `
+    expect(getPollDraftError({...validDraft, title: paddedTitle})).toBeNull()
+    expect(getPollDraftError({...validDraft, title: 'a'.repeat(101)})).toBe(
+      'Keep the question to 100 characters or fewer'
+    )
+  })
+
+  test('asks for at least two choices, not counting blank rows', () => {
+    expect(getPollDraftError({...validDraft, options: ['Tacos', '', '']})).toBe(
+      'Add at least 2 choices'
+    )
+    expect(getPollDraftError({...validDraft, options: ['Tacos', '   ']})).toBe(
+      'Add at least 2 choices'
+    )
+    expect(getPollDraftError({...validDraft, options: []})).toBe('Add at least 2 choices')
+  })
+
+  test('refuses more than six choices', () => {
+    const sixChoices = ['a', 'b', 'c', 'd', 'e', 'f']
+    expect(getPollDraftError({...validDraft, options: sixChoices})).toBeNull()
+    expect(getPollDraftError({...validDraft, options: [...sixChoices, 'g']})).toBe(
+      'Use 6 choices or fewer'
+    )
+  })
+
+  test('refuses a choice over the limit once trimmed', () => {
+    const paddedChoice = ` ${'a'.repeat(80)} `
+    expect(getPollDraftError({...validDraft, options: [paddedChoice, 'b']})).toBeNull()
+    expect(getPollDraftError({...validDraft, options: ['a'.repeat(81), 'b']})).toBe(
+      'Keep each choice to 80 characters or fewer'
+    )
+  })
+
+  test('refuses duplicate choices, ignoring spaces and letter case like the server', () => {
+    const message = 'Each choice must be different'
+    expect(getPollDraftError({...validDraft, options: ['Tacos', 'Tacos']})).toBe(message)
+    expect(getPollDraftError({...validDraft, options: ['Tacos', ' tacos ']})).toBe(message)
+    expect(getPollDraftError({...validDraft, options: ['Tacos', '', 'TACOS']})).toBe(message)
+  })
+
+  test('does not treat several blank rows as duplicates', () => {
+    expect(getPollDraftError({...validDraft, options: ['Tacos', 'Pizza', '', ' ', '']})).toBeNull()
+  })
+
+  test('does not look at the settings', () => {
+    const draftWithSettings = {
+      ...validDraft,
+      allowMultiple: true,
+      isAnonymous: true,
+      hideResults: true
+    }
+    expect(getPollDraftError(draftWithSettings)).toBeNull()
   })
 })
