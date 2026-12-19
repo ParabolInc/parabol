@@ -5,6 +5,13 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 This CHANGELOG follows conventions [outlined here](http://keepachangelog.com/).
 
+## [16.27.0](https://github.com/ParabolInc/parabol/compare/v16.26.0...v16.27.0) (2026-12-19)
+
+
+### Added
+
+* **new-activity:** show the new Icebreaker phase in the start page demo ([#14731](https://github.com/ParabolInc/parabol/issues/14731)) ([21c3111](https://github.com/ParabolInc/parabol/commit/21c3111ca4e58d7ae91a504d6d373754c71b5054))
+
 ## [16.26.0](https://github.com/ParabolInc/parabol/compare/v16.25.1...v16.26.0) (2026-12-18)
 
 
