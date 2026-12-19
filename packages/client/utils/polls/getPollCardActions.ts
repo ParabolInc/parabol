@@ -15,11 +15,12 @@ export interface PollCardActions {
 }
 
 const getPollCardActions = (state: PollCardState): PollCardActions => {
-  const {isAuthor, isFacilitator, hasVotes, hasReplies, isClosed, isMeetingEnded} = state
+  const {isAuthor, isFacilitator, hasVotes, hasReplies, isClosed, isMeetingEnded, canOpenDraft} =
+    state
   const canManage = isAuthor || isFacilitator
   const isOpen = !isClosed && !isMeetingEnded
   return {
-    canEdit: isAuthor && isOpen && !hasVotes && !hasReplies && state.canOpenDraft,
+    canEdit: isAuthor && isOpen && !hasVotes && !hasReplies && canOpenDraft,
     canClose: canManage && isOpen,
     canDelete: canManage
   }

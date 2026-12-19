@@ -18,11 +18,12 @@ import usePollCardActions from './usePollCardActions'
 interface Props {
   pollRef: PollCard_poll$key
   meetingRef: PollCard_meeting$key | null
+  hasReplies: boolean
   footer: ReactNode
 }
 
 const PollCard = (props: Props) => {
-  const {pollRef, meetingRef, footer} = props
+  const {pollRef, meetingRef, hasReplies, footer} = props
   const poll = useFragment(
     graphql`
       fragment PollCard_poll on Poll {
@@ -46,9 +47,6 @@ const PollCard = (props: Props) => {
         voters {
           id
         }
-        replies {
-          id
-        }
       }
     `,
     pollRef
@@ -64,7 +62,7 @@ const PollCard = (props: Props) => {
     meetingRef
   )
   const {viewerId} = useAtmosphere()
-  const {actions, editPoll, closePoll, isClosing} = usePollCardActions(poll, meeting)
+  const {actions, editPoll, closePoll, isClosing} = usePollCardActions(poll, meeting, hasReplies)
   const {title, allowMultiple, isAnonymous, closedBy, options} = poll
   const isClosed = !!poll.closedAt
   const kindLabel = getPollKindLabel(

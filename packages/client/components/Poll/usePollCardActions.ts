@@ -8,7 +8,8 @@ import PollDraftOpenContext from './PollDraftOpenContext'
 
 const usePollCardActions = (
   poll: PollCard_poll$data,
-  meeting: PollCard_meeting$data | null | undefined
+  meeting: PollCard_meeting$data | null | undefined,
+  hasReplies: boolean
 ) => {
   const {viewerId} = useAtmosphere()
   const openPollDraft = useContext(PollDraftOpenContext)
@@ -18,7 +19,7 @@ const usePollCardActions = (
     isAuthor: viewerId === poll.pollAuthorId,
     isFacilitator: viewerId === meeting?.facilitatorUserId,
     hasVotes: poll.voters.length > 0,
-    hasReplies: poll.replies.length > 0,
+    hasReplies,
     isClosed: !!poll.closedAt,
     isMeetingEnded: !!meeting?.endedAt,
     canOpenDraft: !!openPollDraft

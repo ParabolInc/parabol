@@ -40,6 +40,9 @@ const ThreadedPollBase = (props: Props) => {
           picture
           preferredName
         }
+        replies {
+          id
+        }
       }
     `,
     pollRef
@@ -65,7 +68,7 @@ const ThreadedPollBase = (props: Props) => {
     viewerRef
   )
   const atmosphere = useAtmosphere()
-  const {id: pollId, createdAt, deletedAt, createdByUserNullable} = poll
+  const {id: pollId, createdAt, deletedAt, createdByUserNullable, replies} = poll
   const {id: discussionId, replyingTo} = discussion
   const pollMeetingRef = useContext(PollMeetingContext)
   const onReply = () => {
@@ -92,7 +95,12 @@ const ThreadedPollBase = (props: Props) => {
                 <ThreadedReplyButton onReply={onReply} />
               </div>
             </ThreadedItemHeaderDescription>
-            <PollCard pollRef={poll} meetingRef={pollMeetingRef} footer={null} />
+            <PollCard
+              pollRef={poll}
+              meetingRef={pollMeetingRef}
+              hasReplies={replies.length > 0}
+              footer={null}
+            />
           </>
         )}
         {repliesList}
