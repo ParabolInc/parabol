@@ -17,24 +17,21 @@ export const getPollBlocks = async (
   dataLoader: DataLoaderInstance
 ): Promise<JSONContent[]> => {
   const polls = await dataLoader.get('pollsByMeetingId').load(meetingId)
-  const titledPolls = polls.flatMap(({id, title, deletedAt}) =>
-    title && !deletedAt ? [{id, title}] : []
-  )
+  const livePolls = polls.filter(({deletedAt}) => !deletedAt)
+  if (livePolls.length === 0) return []
   const pollsWithChoices = await Promise.all(
-    titledPolls.map(async ({id, title}) => ({
+    livePolls.map(async ({id, title}) => ({
       title,
       choices: await dataLoader.get('pollOptions').load(id)
     }))
   )
-  const shownPolls = pollsWithChoices.filter(({choices}) => choices.length > 0)
-  if (shownPolls.length === 0) return []
   return [
     {
       type: 'heading',
       attrs: {level: 2},
-      content: [{type: 'text', text: `${shownPolls.length} ${plural(shownPolls.length, 'Poll')}`}]
+      content: [{type: 'text', text: `${livePolls.length} ${plural(livePolls.length, 'Poll')}`}]
     },
-    ...shownPolls.flatMap(({title, choices}): JSONContent[] => {
+    ...pollsWithChoices.flatMap(({title, choices}): JSONContent[] => {
       const countedChoices = choices.map(({title: choiceTitle, voteUserIds}) => ({
         choiceTitle,
         voteCount: voteUserIds.length
