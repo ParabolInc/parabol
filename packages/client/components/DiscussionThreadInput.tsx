@@ -256,7 +256,7 @@ const DiscussionThreadInput = (props: Props) => {
     openPollDraft,
     focusComment: () => editor?.commands.focus('end')
   })
-  const {activeTab, hasTaskDraft, pollDraftValues, changeTab} = composerTab
+  const {activeTab, hasTaskDraft, pollDraftValues, editedPollId, changeTab} = composerTab
   const {closeTaskDraft, closePollDraft, changePollDraft} = composerTab
   const createTask = (content: string, userId: string) => {
     addTask(content, userId)
@@ -322,10 +322,12 @@ const DiscussionThreadInput = (props: Props) => {
       )}
       {activeTab === 'poll' && pollDraftValues && (
         <PollDraft
+          key={editedPollId}
           discussionId={discussionId}
+          editedPollId={editedPollId}
           draft={pollDraftValues}
           onChange={changePollDraft}
-          onSubmitted={closePollDraft}
+          onClose={closePollDraft}
           suggestSlot={null}
           getMaxSortOrder={getMaxSortOrder}
         />

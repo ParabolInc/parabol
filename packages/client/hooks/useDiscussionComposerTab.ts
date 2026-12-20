@@ -12,6 +12,10 @@ export interface PollDraftState {
   discussionId: string
   values: PollDraftValues
   isOpen: boolean
+  // the posted poll that starting this draft replaces
+  editedPollId?: string
+  // the viewer's own draft, set aside until the edit ends
+  unsentValues?: PollDraftValues
 }
 
 interface Options {
@@ -33,8 +37,9 @@ const useDiscussionComposerTab = (options: Options) => {
     latestPollDraftRef.current = pollDraft
   })
   const hasTaskDraft = taskDraft?.discussionId === discussionId
-  const pollDraftValues =
-    isPollShown && pollDraft?.discussionId === discussionId ? pollDraft.values : null
+  const shownPollDraft = isPollShown && pollDraft?.discussionId === discussionId ? pollDraft : null
+  const pollDraftValues = shownPollDraft?.values ?? null
+  const editedPollId = shownPollDraft?.editedPollId
   const activeTab: DiscussionComposerTab =
     hasTaskDraft && taskDraft.isOpen
       ? 'task'
@@ -46,8 +51,13 @@ const useDiscussionComposerTab = (options: Options) => {
     focusComment()
   }
   const closePollDraft = () => {
-    if (latestPollDraftRef.current?.discussionId !== discussionId) return
-    setPollDraft?.((draft) => (draft?.discussionId === discussionId ? null : draft))
+    const isClosingDraft = (draft: PollDraftState | null | undefined) =>
+      draft?.discussionId === discussionId && draft.editedPollId === editedPollId
+    if (!isClosingDraft(latestPollDraftRef.current)) return
+    setPollDraft?.((draft) => {
+      if (!isClosingDraft(draft)) return draft
+      return draft?.unsentValues ? {discussionId, values: draft.unsentValues, isOpen: false} : null
+    })
     focusComment()
   }
   const changeTab = (tab: DiscussionComposerTab) => {
@@ -65,12 +75,18 @@ const useDiscussionComposerTab = (options: Options) => {
     focusComment()
   }
   const changePollDraft = (values: PollDraftValues) => {
-    setPollDraft?.({discussionId, values, isOpen: true})
+    setPollDraft?.((draft) => ({
+      ...(draft?.discussionId === discussionId && draft),
+      discussionId,
+      values,
+      isOpen: true
+    }))
   }
   return {
     activeTab,
     hasTaskDraft,
     pollDraftValues,
+    editedPollId,
     changeTab,
     closeTaskDraft,
     closePollDraft,
