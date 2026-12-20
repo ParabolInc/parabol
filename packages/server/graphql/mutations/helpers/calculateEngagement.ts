@@ -8,8 +8,8 @@ import isValid from '../../isValid'
 
 /**
  * at the end of a meeting, calculate the engagement:
- * **retro**: meeting member who did at least 1 of facilitated, added team health response, reflection, discussion, reaction, task / total meeting members
- *   - **not included**: voting, grouping
+ * **retro**: meeting member who did at least 1 of facilitated, added team health response, reflection, discussion, reaction, task, poll / total meeting members
+ *   - **not included**: voting (polls too), grouping
  * **check-in**: ignore as every member will have a solo update phase
  * **sprint poker**: meeting members facilitated, voted discussed or reacted / total meeting members
  * **standup**: replied, commented or reacted / all members
@@ -83,13 +83,17 @@ const calculateEngagement = async (meeting: AnyMeeting, dataLoader: DataLoaderWo
   const discussionIds = stages
     .map((stage) => 'discussionId' in stage && stage.discussionId)
     .filter(isValid) as string[]
-  const [discussions, tasks] = await Promise.all([
+  const [discussions, tasks, polls] = await Promise.all([
     (await dataLoader.get('commentsByDiscussionId').loadMany(discussionIds)).filter(isValid),
-    (await dataLoader.get('tasksByDiscussionId').loadMany(discussionIds)).filter(isValid)
+    (await dataLoader.get('tasksByDiscussionId').loadMany(discussionIds)).filter(isValid),
+    dataLoader.get('pollsByMeetingId').load(meetingId)
   ])
   const threadables = [...discussions.flat(), ...tasks.flat()]
   threadables.forEach(({createdBy}) => {
     createdBy && passiveMembers.delete(createdBy)
+  })
+  polls.forEach(({createdById}) => {
+    createdById && passiveMembers.delete(createdById)
   })
 
   discussions.forEach((comments) => {

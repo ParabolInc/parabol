@@ -1,4 +1,5 @@
 import graphql from 'babel-plugin-relay/macro'
+import {useRef} from 'react'
 import {useFragment} from 'react-relay'
 import type {PollCardMenu_poll$key} from '~/__generated__/PollCardMenu_poll.graphql'
 import useAtmosphere from '~/hooks/useAtmosphere'
@@ -59,8 +60,10 @@ const PollCardMenu = (props: Props) => {
       snackOnError(atmosphere, 'copyPollResultsError')
     )
   }
-  const editPoll = () => {
-    deletePoll({variables: {pollId}, onCompleted: onEdit})
+  const isEditChosenRef = useRef(false)
+  const chooseEdit = () => {
+    isEditChosenRef.current = true
+    onEdit()
   }
   return (
     <Menu
@@ -74,9 +77,17 @@ const PollCardMenu = (props: Props) => {
         </button>
       }
     >
-      <MenuContent align='end' aria-label='Poll options' className='min-w-[232px]'>
+      <MenuContent
+        align='end'
+        aria-label='Poll options'
+        className='min-w-[232px]'
+        onCloseAutoFocus={(event) => {
+          if (isEditChosenRef.current) event.preventDefault()
+          isEditChosenRef.current = false
+        }}
+      >
         {actions.canEdit && (
-          <MenuItem className='min-h-8 md:min-h-7' onSelect={editPoll}>
+          <MenuItem className='min-h-8 md:min-h-7' onSelect={chooseEdit}>
             <Edit className={MENU_ITEM_ICON} />
             Edit poll
           </MenuItem>

@@ -3,6 +3,7 @@ import {act, useState} from 'react'
 import {createRoot, type Root} from 'react-dom/client'
 import emptyPollDraft from '../../utils/polls/emptyPollDraft'
 import type {PollDraftValues} from '../../utils/polls/getPollDraftError'
+import getPollEditDraft from '../../utils/polls/getPollEditDraft'
 import useDiscussionComposerTab, {
   type PollDraftState,
   type TaskDraft
@@ -11,6 +12,7 @@ import useDiscussionComposerTab, {
 const happyWindow = new Window({url: 'https://parabol.test/'})
 let root: Root
 let composerTab: ReturnType<typeof useDiscussionComposerTab>
+let editPoll: (pollId: string, values: PollDraftValues) => void
 const focusComment = jest.fn()
 
 const ComposerHarness = ({
@@ -24,8 +26,15 @@ const ComposerHarness = ({
   const [pollDraft, setPollDraft] = useState<PollDraftState | null>(null)
   const openPollDraft = (values: PollDraftValues) => {
     setTaskDraft((draft) => draft && {...draft, isOpen: false})
-    setPollDraft({discussionId, values, isOpen: true})
+    setPollDraft((draft) => ({
+      ...(draft?.discussionId === discussionId && draft),
+      discussionId,
+      values,
+      isOpen: true
+    }))
   }
+  editPoll = (pollId, values) =>
+    setPollDraft((draft) => getPollEditDraft(draft, discussionId, pollId, values))
   composerTab = useDiscussionComposerTab({
     discussionId,
     isPollShown,
@@ -137,4 +146,60 @@ test('a suggestion that arrives late leaves the draft of the next discussion alo
   await run(() => composerTab.changeTab('poll'))
   await run(() => suggestFirstDraft({title: 'Ship it?', options: ['Yes', 'No']}))
   expect(composerTab.pollDraftValues).toEqual(emptyPollDraft)
+})
+
+const postedPoll = {...emptyPollDraft, title: 'Ship it?', options: ['Yes', 'No']}
+
+test('an edit still replaces its poll after typing and switching tabs', async () => {
+  await render()
+  await run(() => editPoll('poll1', postedPoll))
+  const editedValues = {...postedPoll, title: 'Ship it today?'}
+  await run(() => composerTab.changePollDraft(editedValues))
+  await run(() => composerTab.changeTab('comment'))
+  await run(() => composerTab.changeTab('poll'))
+  expect(composerTab.editedPollId).toBe('poll1')
+  expect(composerTab.pollDraftValues).toEqual(editedValues)
+})
+
+test('editing the same poll again keeps what was typed', async () => {
+  await render()
+  await run(() => editPoll('poll1', postedPoll))
+  const editedValues = {...postedPoll, title: 'Ship it today?'}
+  await run(() => composerTab.changePollDraft(editedValues))
+  await run(() => composerTab.changeTab('comment'))
+  await run(() => editPoll('poll1', postedPoll))
+  expect(composerTab.activeTab).toBe('poll')
+  expect(composerTab.pollDraftValues).toEqual(editedValues)
+})
+
+test('an unsent draft comes back once the edit ends', async () => {
+  await render()
+  await run(() => composerTab.changeTab('poll'))
+  const unsentDraft = {...emptyPollDraft, title: 'Lunch?', options: ['Tacos', 'Pizza']}
+  await run(() => composerTab.changePollDraft(unsentDraft))
+  await run(() => editPoll('poll1', postedPoll))
+  await run(() => editPoll('poll2', {...postedPoll, title: 'Retro on Friday?'}))
+  await run(() => composerTab.closePollDraft())
+  expect(composerTab.activeTab).toBe('comment')
+  expect(composerTab.editedPollId).toBeUndefined()
+  expect(composerTab.pollDraftValues).toEqual(unsentDraft)
+})
+
+test('an edit that starts late leaves a newer edit alone', async () => {
+  await render()
+  await run(() => editPoll('poll1', postedPoll))
+  const closeFirstEdit = composerTab.closePollDraft
+  await run(() => editPoll('poll2', {...postedPoll, title: 'Retro on Friday?'}))
+  await run(() => closeFirstEdit())
+  expect(composerTab.editedPollId).toBe('poll2')
+  expect(composerTab.activeTab).toBe('poll')
+})
+
+test('a suggestion that arrives after Edit leaves the edited poll alone', async () => {
+  await render()
+  await run(() => composerTab.changeTab('poll'))
+  const suggestUnsentDraft = composerTab.suggestPollDraft
+  await run(() => editPoll('poll1', postedPoll))
+  await run(() => suggestUnsentDraft({title: 'Lunch?', options: ['Tacos', 'Pizza']}))
+  expect(composerTab.pollDraftValues).toEqual(postedPoll)
 })

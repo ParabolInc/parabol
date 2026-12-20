@@ -13,6 +13,10 @@ export interface PollDraftState {
   discussionId: string
   values: PollDraftValues
   isOpen: boolean
+  // the posted poll that starting this draft replaces
+  editedPollId?: string
+  // the viewer's own draft, set aside until the edit ends
+  unsentValues?: PollDraftValues
 }
 
 interface Options {
@@ -34,8 +38,9 @@ const useDiscussionComposerTab = (options: Options) => {
     latestPollDraftRef.current = pollDraft
   })
   const hasTaskDraft = taskDraft?.discussionId === discussionId
-  const pollDraftValues =
-    isPollShown && pollDraft?.discussionId === discussionId ? pollDraft.values : null
+  const shownPollDraft = isPollShown && pollDraft?.discussionId === discussionId ? pollDraft : null
+  const pollDraftValues = shownPollDraft?.values ?? null
+  const editedPollId = shownPollDraft?.editedPollId
   const activeTab: DiscussionComposerTab =
     hasTaskDraft && taskDraft.isOpen
       ? 'task'
@@ -46,9 +51,14 @@ const useDiscussionComposerTab = (options: Options) => {
     setTaskDraft?.(null)
     focusComment()
   }
+  const isShownPollDraft = (draft: PollDraftState | null | undefined) =>
+    draft?.discussionId === discussionId && draft.editedPollId === editedPollId
   const closePollDraft = () => {
-    if (latestPollDraftRef.current?.discussionId !== discussionId) return
-    setPollDraft?.((draft) => (draft?.discussionId === discussionId ? null : draft))
+    if (!isShownPollDraft(latestPollDraftRef.current)) return
+    setPollDraft?.((draft) => {
+      if (!isShownPollDraft(draft)) return draft
+      return draft?.unsentValues ? {discussionId, values: draft.unsentValues, isOpen: false} : null
+    })
     focusComment()
   }
   const changeTab = (tab: DiscussionComposerTab) => {
@@ -66,11 +76,16 @@ const useDiscussionComposerTab = (options: Options) => {
     focusComment()
   }
   const changePollDraft = (values: PollDraftValues) => {
-    setPollDraft?.({discussionId, values, isOpen: true})
+    setPollDraft?.((draft) => ({
+      ...(draft?.discussionId === discussionId && draft),
+      discussionId,
+      values,
+      isOpen: true
+    }))
   }
   const suggestPollDraft = (suggestion: PollSuggestion) => {
     setPollDraft?.((draft) =>
-      draft?.discussionId === discussionId
+      draft && isShownPollDraft(draft)
         ? {...draft, values: mergePollSuggestion(draft.values, suggestion)}
         : draft
     )
@@ -79,6 +94,7 @@ const useDiscussionComposerTab = (options: Options) => {
     activeTab,
     hasTaskDraft,
     pollDraftValues,
+    editedPollId,
     changeTab,
     closeTaskDraft,
     closePollDraft,
