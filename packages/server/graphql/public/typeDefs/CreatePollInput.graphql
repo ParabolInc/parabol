@@ -1,7 +1,7 @@
 """
 Input for the createPoll mutation. Creates a new poll inside a discussion thread during a meeting.
-Polls let meeting participants vote on a question with 2–4 predefined options.
-The caller must be an active member of the meeting that owns the discussion.
+Polls let meeting participants vote on a question with 2–6 predefined choices.
+The caller must be an active member of the meeting that owns the discussion, and the meeting must not have ended.
 """
 input CreatePollInput {
   """
@@ -17,13 +17,29 @@ input CreatePollInput {
   threadSortOrder: Int!
 
   """
-  The question being posed to voters. Must be between 2 and 100 characters.
+  The poll question must be 2–100 characters after trimming whitespace.
   """
   title: String!
 
   """
-  The voting options presented to participants. Must contain between 2 and 4 items (inclusive).
-  Every option must have a non-empty title. The order of items in this list determines display order.
+  The choices presented to participants. Must contain between 2 and 6 items (inclusive).
+  Each choice must be 1–80 characters after trimming whitespace. Choices must be unique regardless of case.
+  The order of items in this list determines display order.
   """
   options: [PollOptionInput!]!
+
+  """
+  When true, each voter can pick more than one choice.
+  """
+  allowMultiple: Boolean = false
+
+  """
+  When true, nobody (the author included) can see which voter picked which choice.
+  """
+  isAnonymous: Boolean = false
+
+  """
+  When true, results stay hidden from everyone until the poll is closed.
+  """
+  hideResults: Boolean = false
 }

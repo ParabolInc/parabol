@@ -3,6 +3,7 @@ import type * as React from 'react'
 import {useFragment} from 'react-relay'
 import type {Poll_poll$key} from '~/__generated__/Poll_poll.graphql'
 import {cn} from '~/ui/cn'
+import anonymousAvatar from '../../styles/theme/images/anonymous-avatar.svg'
 import ThreadedAvatarColumn from '../ThreadedAvatarColumn'
 import ThreadedItemHeaderDescription from '../ThreadedItemHeaderDescription'
 import ThreadedItemWrapper from '../ThreadedItemWrapper'
@@ -20,6 +21,7 @@ const Poll = (props: Props) => {
     graphql`
       fragment Poll_poll on Poll {
         id
+        pollAuthorId: createdBy
         createdByUser {
           id
           preferredName
@@ -29,10 +31,9 @@ const Poll = (props: Props) => {
     `,
     pollRef
   )
-  const {
-    id,
-    createdByUser: {picture, preferredName}
-  } = poll
+  const {id, pollAuthorId, createdByUser} = poll
+  const picture = pollAuthorId ? createdByUser.picture : anonymousAvatar
+  const preferredName = pollAuthorId ? createdByUser.preferredName : 'Anonymous'
   const pollState = getPollState(id)
   const isNewPoll = pollState === 'creating'
 

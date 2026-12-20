@@ -13,6 +13,7 @@ const MISSING_SCOPE = 'Access token is missing required scope'
 const COMMENT_TEXT = 'A comment only comments:read may see'
 const REPLY_TEXT = 'A reply only comments:read may see'
 const TASK_TEXT = 'A task made in the discussion'
+const POLL_TEXT = 'A poll only comments:read may see'
 
 const paragraph = (text: string) =>
   JSON.stringify({type: 'doc', content: [{type: 'paragraph', content: [{type: 'text', text}]}]})
@@ -139,6 +140,34 @@ const THREAD_TASK_REPLIES = `
                             plaintextContent
                           }
                         }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+`
+
+const threadPollsQuery = (pollFields: string) => `
+  query ThreadPolls($meetingId: ID!) {
+    viewer {
+      meeting(meetingId: $meetingId) {
+        phases {
+          ... on TeamPromptResponsesPhase {
+            stages {
+              discussion {
+                thread {
+                  edges {
+                    node {
+                      __typename
+                      id
+                      ... on Poll {
+                        ${pollFields}
                       }
                     }
                   }
@@ -282,7 +311,7 @@ const setUpThread = async () => {
     },
     ownerAuth
   )
-  return {owner, meetingId}
+  return {owner, meetingId, discussionId}
 }
 
 const expectMissingScope = (
@@ -319,6 +348,44 @@ test('a token without comments:read gets FORBIDDEN on comments reached through a
   const res = await sendPublic({query: THREAD_WITH_COMMENTS, variables: {meetingId}, bearerToken})
 
   expectMissingCommentsRead(res)
+})
+
+test('a token without comments:read gets FORBIDDEN on a poll in a thread, and the thread still loads', async () => {
+  const {owner, meetingId, discussionId} = await setUpThread()
+  const {id: pollId} = await getKysely()
+    .insertInto('Poll')
+    .values({
+      createdById: owner.userId,
+      teamId: owner.teamId,
+      meetingId,
+      discussionId,
+      threadSortOrder: 2,
+      title: POLL_TEXT
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  await getKysely().insertInto('PollOption').values({pollId, title: POLL_TEXT}).execute()
+  const bearerToken = await createPersonalAccessToken(
+    ['USERS_READ', 'MEETINGS_READ', 'TASKS_READ'],
+    {cookie: owner.cookie}
+  )
+
+  for (const pollFields of ['title', 'options { title }']) {
+    const res = await sendPublic({
+      query: threadPollsQuery(pollFields),
+      variables: {meetingId},
+      bearerToken
+    })
+    expectMissingScope(res, 'comments:read', [POLL_TEXT])
+  }
+  const data = await send(threadPollsQuery('__typename'), {meetingId}, {bearerToken})
+  const [stage] = data.viewer.meeting.phases.find((phase: object) => 'stages' in phase).stages
+  const nodes = stage.discussion.thread.edges.map(({node}: {node: object}) => node)
+  expect(nodes).toEqual([
+    {__typename: 'Comment', id: expect.any(String)},
+    {__typename: 'Task', id: expect.any(String)},
+    {__typename: 'Poll', id: expect.any(String)}
+  ])
 })
 
 test('tasks in a thread stay readable with tasks:read and no comments:read', async () => {
