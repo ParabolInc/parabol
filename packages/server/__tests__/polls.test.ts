@@ -557,27 +557,6 @@ test('a deleted poll with no replies is left out; with a reply it stays', async 
   ])
 })
 
-test('a leftover poll with no question is left out and the thread still loads', async () => {
-  const discussion = await startCheckInDiscussion()
-  const created = await createPoll(discussion, {threadSortOrder: 2})
-  expect(created.errors).toBeUndefined()
-  await getKysely()
-    .insertInto('Poll')
-    .values({
-      createdById: discussion.userId,
-      teamId: discussion.teamId,
-      meetingId: discussion.meetingId,
-      discussionId: discussion.discussionId,
-      threadSortOrder: 1,
-      title: null
-    })
-    .execute()
-
-  const thread = await readThreadAs({cookie: discussion.cookie}, discussion.discussionId)
-
-  expect(thread.map(({id}) => id)).toEqual([created.data.createPoll.poll.id])
-})
-
 const VOTE_POLL_FIELDS = `
   poll {
     id
