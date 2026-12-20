@@ -559,27 +559,6 @@ test('a deleted poll with no replies is left out; with a reply it stays', async 
   ])
 })
 
-test('a leftover poll with no question is left out and the thread still loads', async () => {
-  const discussion = await startCheckInDiscussion()
-  const created = await createPoll(discussion, {threadSortOrder: 2})
-  expect(created.errors).toBeUndefined()
-  await getKysely()
-    .insertInto('Poll')
-    .values({
-      createdById: discussion.userId,
-      teamId: discussion.teamId,
-      meetingId: discussion.meetingId,
-      discussionId: discussion.discussionId,
-      threadSortOrder: 1,
-      title: null
-    })
-    .execute()
-
-  const thread = await readThreadAs({cookie: discussion.cookie}, discussion.discussionId)
-
-  expect(thread.map(({id}) => id)).toEqual([created.data.createPoll.poll.id])
-})
-
 const VOTE_POLL_FIELDS = `
   poll {
     id
@@ -830,15 +809,6 @@ test('a vote waiting for a poll to close is rejected once it closes', async () =
 
   expect(getErrorCode(await vote.pendingVote)).toBe('CONFLICT')
   expect(await readStoredVotes(pollId)).toEqual([[], []])
-})
-
-test('a choice left over without a title is not offered and the poll still loads', async () => {
-  const {discussion, viewerAuth, pollId, optionIds} = await startLonePoll()
-  await getKysely().insertInto('PollOption').values({pollId, title: null}).execute()
-
-  const poll = await readPollAs(viewerAuth, discussion.discussionId, pollId)
-
-  expect(poll.options.map(({id}) => id)).toEqual(optionIds)
 })
 
 test('a non-member is FORBIDDEN and a malformed poll id is NOT_FOUND', async () => {

@@ -2,8 +2,8 @@ import type {JSONContent} from '@tiptap/core'
 import type {DataLoaderInstance} from '../../../../../dataloader/RootDataLoader'
 import {getPollBlocks} from '../getPollBlocks'
 
-type StubPoll = {id: number; title: string | null; deletedAt: Date | null}
-type StubChoice = {title: string | null; voteUserIds: string[]}
+type StubPoll = {id: number; title: string; deletedAt: Date | null}
+type StubChoice = {title: string; voteUserIds: string[]}
 
 const makeDataLoader = (
   pollsByMeetingId: Record<string, StubPoll[]>,
@@ -114,17 +114,15 @@ test('a poll with no votes shows 0% on every choice and bolds nothing', async ()
   ])
 })
 
-test('skips legacy polls without a title and deleted polls', async () => {
+test('skips deleted polls', async () => {
   const dataLoader = makeDataLoader(
     {
       meeting1: [
-        {id: 1, title: null, deletedAt: null},
         {id: 2, title: 'Removed', deletedAt: new Date('2026-12-18T12:00:00.000Z')},
         {id: 3, title: 'Kept', deletedAt: null}
       ]
     },
     {
-      1: [{title: 'Old', voteUserIds: ['a']}],
       2: [{title: 'Gone', voteUserIds: ['a']}],
       3: [
         {title: 'Up', voteUserIds: ['a']},
@@ -135,14 +133,6 @@ test('skips legacy polls without a title and deleted polls', async () => {
   const blocks = await getPollBlocks('meeting1', dataLoader)
   expect(textOf(blocks[0]!)).toBe('1 Poll')
   expect(blocks.filter(({type}) => type === 'paragraph').map(textOf)).toEqual(['Kept'])
-})
-
-test('only legacy polls produce []', async () => {
-  const dataLoader = makeDataLoader(
-    {meeting1: [{id: 1, title: null, deletedAt: null}]},
-    {1: [{title: 'Old', voteUserIds: ['a']}]}
-  )
-  expect(await getPollBlocks('meeting1', dataLoader)).toEqual([])
 })
 
 test('never writes who voted', async () => {
