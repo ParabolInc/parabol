@@ -11,7 +11,6 @@ export const pollOptions = (parent: RootDataLoader) => {
         .selectFrom('PollOption')
         .selectAll()
         .where('pollId', 'in', pollIds)
-        .where('title', 'is not', null)
         .orderBy('id')
         .execute()
       return pollIds.map((pollId) => rows.filter((row) => row.pollId === pollId))

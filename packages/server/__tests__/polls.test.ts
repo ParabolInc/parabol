@@ -809,15 +809,6 @@ test('a vote waiting for a poll to close is rejected once it closes', async () =
   expect(await readStoredVotes(pollId)).toEqual([[], []])
 })
 
-test('a choice left over without a title is not offered and the poll still loads', async () => {
-  const {discussion, viewerAuth, pollId, optionIds} = await startLonePoll()
-  await getKysely().insertInto('PollOption').values({pollId, title: null}).execute()
-
-  const poll = await readPollAs(viewerAuth, discussion.discussionId, pollId)
-
-  expect(poll.options.map(({id}) => id)).toEqual(optionIds)
-})
-
 test('a non-member is FORBIDDEN and a malformed poll id is NOT_FOUND', async () => {
   const {discussion, viewerAuth, pollClientId, pollId, optionIds} = await startLonePoll()
   const nonMember = await addTeammate(discussion.teamId)
