@@ -1,5 +1,6 @@
 import {type ReactNode, useEffect, useRef} from 'react'
 import useCreatePollMutation from '../../mutations/useCreatePollMutation'
+import useDeletePollMutation from '../../mutations/useDeletePollMutation'
 import {Polls} from '../../types/constEnums'
 import {cn} from '../../ui/cn'
 import {Input} from '../../ui/Input/Input'
@@ -8,6 +9,7 @@ import getPollDraftChoices from '../../utils/polls/getPollDraftChoices'
 import getPollDraftError, {type PollDraftValues} from '../../utils/polls/getPollDraftError'
 import getPollDraftSummary from '../../utils/polls/getPollDraftSummary'
 import PollDraftChoices, {pollDraftFieldClassName} from './PollDraftChoices'
+import PollDraftEditNotice from './PollDraftEditNotice'
 import PollDraftQuickStarts from './PollDraftQuickStarts'
 import PollDraftStartButton from './PollDraftStartButton'
 import PollSettingsMenu from './PollSettingsMenu'
@@ -16,16 +18,18 @@ interface Props {
   discussionId: string
   draft: PollDraftValues
   onChange: (draft: PollDraftValues) => void
-  onSubmitted: () => void
+  editedPollId?: string
+  onClose: () => void
   suggestSlot: ReactNode
   canSuggest: boolean
   getMaxSortOrder: () => number
 }
 
 const PollDraft = (props: Props) => {
-  const {discussionId, draft, onChange, onSubmitted, suggestSlot, canSuggest, getMaxSortOrder} =
-    props
+  const {discussionId, draft, onChange, editedPollId, onClose, suggestSlot, canSuggest} = props
+  const {getMaxSortOrder} = props
   const [createPoll, submitting] = useCreatePollMutation()
+  const [deletePoll] = useDeletePollMutation()
   const formRef = useRef<HTMLDivElement>(null)
   const questionRef = useRef<HTMLInputElement>(null)
   useEffect(() => {
@@ -46,7 +50,13 @@ const PollDraft = (props: Props) => {
       isAnonymous,
       hideResults: !isAnonymous && hideResults
     }
-    createPoll({variables: {newPoll}, onCompleted: onSubmitted})
+    createPoll({
+      variables: {newPoll},
+      onCompleted: () => {
+        if (editedPollId) deletePoll({variables: {pollId: editedPollId}})
+        onClose()
+      }
+    })
   }
   const focusFirstChoice = () => {
     formRef.current?.querySelector<HTMLInputElement>('input[aria-label="Choice 1"]')?.focus()
@@ -58,6 +68,7 @@ const PollDraft = (props: Props) => {
       aria-label='Poll'
       className='flex flex-col gap-2 px-3 pt-2.5 pb-3'
     >
+      {editedPollId && <PollDraftEditNotice isSubmitting={submitting} onCancel={onClose} />}
       <Input
         ref={questionRef}
         aria-label='Question'

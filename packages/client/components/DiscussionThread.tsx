@@ -10,11 +10,12 @@ import usePollComposerShown from '../hooks/usePollComposerShown'
 import {cn} from '../ui/cn'
 import getDiscussionThreadCounts from '../utils/getDiscussionThreadCounts'
 import type {PollDraftValues} from '../utils/polls/getPollDraftError'
+import getPollEditDraft from '../utils/polls/getPollEditDraft'
 import DiscussionLastTopicLine from './DiscussionLastTopicLine'
 import DiscussionThreadFilter, {type DiscussionThreadFilterValue} from './DiscussionThreadFilter'
 import DiscussionThreadInput from './DiscussionThreadInput'
 import DiscussionThreadList, {type DiscussionThreadables} from './DiscussionThreadList'
-import PollDraftOpenContext from './Poll/PollDraftOpenContext'
+import PollEditContext from './Poll/PollEditContext'
 
 interface Props {
   meetingContentRef?: RefObject<HTMLDivElement | null>
@@ -137,7 +138,17 @@ const DiscussionThread = (props: Props) => {
   const openPollDraft = (values: PollDraftValues) => {
     changeFilter('all')
     setTaskDraft((draft) => draft && {...draft, isOpen: false})
-    setPollDraft({discussionId: discussion.id, values, isOpen: true})
+    setPollDraft((draft) => ({
+      ...(draft?.discussionId === discussion.id && draft),
+      discussionId: discussion.id,
+      values,
+      isOpen: true
+    }))
+  }
+  const editPoll = (pollId: string, values: PollDraftValues) => {
+    changeFilter('all')
+    setTaskDraft((draft) => draft && {...draft, isOpen: false})
+    setPollDraft((draft) => getPollEditDraft(draft, discussion.id, pollId, values))
   }
   const isLastTopicWithoutTasks = !!showLastTopicLine && counts.tasks === 0
   const isTaskTabOpen = taskDraft?.discussionId === discussion.id && taskDraft.isOpen
@@ -164,7 +175,7 @@ const DiscussionThread = (props: Props) => {
           onChange={changeFilter}
         />
       )}
-      <PollDraftOpenContext.Provider value={isPollComposerShown ? openPollDraft : null}>
+      <PollEditContext.Provider value={isPollComposerShown ? editPoll : null}>
         <DiscussionThreadList
           filter={filter}
           hiddenCommentCount={counts.comments}
@@ -178,7 +189,7 @@ const DiscussionThread = (props: Props) => {
           header={header}
           emptyState={emptyState}
         />
-      </PollDraftOpenContext.Provider>
+      </PollEditContext.Provider>
       <div className={cn(filter === 'tasks' && 'hidden')}>
         {isLastTopicWithoutTasks && !isTaskTabOpen && (
           <DiscussionLastTopicLine onAddTask={addTask} />
