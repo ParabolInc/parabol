@@ -194,3 +194,12 @@ test('an edit that starts late leaves a newer edit alone', async () => {
   expect(composerTab.editedPollId).toBe('poll2')
   expect(composerTab.activeTab).toBe('poll')
 })
+
+test('a suggestion that arrives after Edit leaves the edited poll alone', async () => {
+  await render()
+  await run(() => composerTab.changeTab('poll'))
+  const suggestUnsentDraft = composerTab.suggestPollDraft
+  await run(() => editPoll('poll1', postedPoll))
+  await run(() => suggestUnsentDraft({title: 'Lunch?', options: ['Tacos', 'Pizza']}))
+  expect(composerTab.pollDraftValues).toEqual(postedPoll)
+})

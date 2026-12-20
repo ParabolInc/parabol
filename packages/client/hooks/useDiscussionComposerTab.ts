@@ -51,12 +51,12 @@ const useDiscussionComposerTab = (options: Options) => {
     setTaskDraft?.(null)
     focusComment()
   }
+  const isShownPollDraft = (draft: PollDraftState | null | undefined) =>
+    draft?.discussionId === discussionId && draft.editedPollId === editedPollId
   const closePollDraft = () => {
-    const isClosingDraft = (draft: PollDraftState | null | undefined) =>
-      draft?.discussionId === discussionId && draft.editedPollId === editedPollId
-    if (!isClosingDraft(latestPollDraftRef.current)) return
+    if (!isShownPollDraft(latestPollDraftRef.current)) return
     setPollDraft?.((draft) => {
-      if (!isClosingDraft(draft)) return draft
+      if (!isShownPollDraft(draft)) return draft
       return draft?.unsentValues ? {discussionId, values: draft.unsentValues, isOpen: false} : null
     })
     focusComment()
@@ -85,7 +85,7 @@ const useDiscussionComposerTab = (options: Options) => {
   }
   const suggestPollDraft = (suggestion: PollSuggestion) => {
     setPollDraft?.((draft) =>
-      draft?.discussionId === discussionId
+      draft && isShownPollDraft(draft)
         ? {...draft, values: mergePollSuggestion(draft.values, suggestion)}
         : draft
     )
