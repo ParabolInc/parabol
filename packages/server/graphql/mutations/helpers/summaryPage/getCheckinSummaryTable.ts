@@ -42,7 +42,7 @@ const getCheckinRowData = async (meetingId: string, dataLoader: DataLoaderInstan
         const foundItem = allItems.find(({id}) => id === threadParentId)
         if (foundItem) return foundItem.plaintextContent
         const poll = polls.find(({id}) => CipherId.toClient(id, 'poll') === threadParentId)
-        return (!poll?.deletedAt && poll?.title) || ''
+        return poll && !poll.deletedAt ? poll.title : ''
       }
 
       const rows = await Promise.all(

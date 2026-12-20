@@ -23,7 +23,7 @@ const Poll: PollResolvers = {
   team: ({teamId}, _args, {dataLoader}) => {
     return dataLoader.get('teams').loadNonNull(teamId)
   },
-  title: ({title, deletedAt}) => (deletedAt ? TOMBSTONE_TEXT : (title ?? '')),
+  title: ({title, deletedAt}) => (deletedAt ? TOMBSTONE_TEXT : title),
   viewerOptionIds: async ({id: pollId, deletedAt}, _args, {authToken, dataLoader}) => {
     if (deletedAt) return []
     const viewerId = getUserId(authToken)
