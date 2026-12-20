@@ -9,7 +9,7 @@ const PollDraftEditNotice = (props: Props) => {
   const {isSubmitting, onCancel} = props
   return (
     <div className='flex items-center gap-2 text-fg-secondary text-xs leading-4'>
-      <span className='min-w-0 flex-1'>Starting this replaces your poll and any votes on it</span>
+      <span className='min-w-0 flex-1'>Starting replaces your poll and its votes</span>
       <Button
         variant='flat'
         size='sm'
