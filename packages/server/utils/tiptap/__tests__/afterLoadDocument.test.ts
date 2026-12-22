@@ -1,8 +1,13 @@
-import type {afterLoadDocumentPayload} from '@hocuspocus/server'
+import type {afterLoadDocumentPayload, Extension} from '@hocuspocus/server'
+import type RedisClient from 'ioredis'
 import * as Y from 'yjs'
+import {appendRow, getRowData} from '../../../../client/tiptap/extensions/database/data'
 import {CipherId} from '../../CipherId'
-import {afterLoadDocument} from '../afterLoadDocument'
+import {afterLoadDocument, afterUnloadDocument} from '../afterLoadDocument'
+import type {YjsContext} from '../authenticateYjsConnection'
 import {takeNewPageMentions} from '../pageMentionTracker'
+import {RedisServerAffinity} from '../RedisServerAffinity'
+import {SafeHocuspocus} from '../SafeHocuspocus'
 import {asUser, mentionElement, paragraphElement} from './yjsMentionFixtures'
 
 const {getData: actualGetData} = jest.requireActual<
@@ -72,4 +77,61 @@ test('a load that fails after the page check leaves nothing tracking mentions', 
 
   addMentionAsEditor(document, 'ben')
   expect(takeNewPageMentions(documentName, document)).toEqual([])
+})
+
+test('a page reopened while its unload is still finishing is observed and keeps renewing its lock', async () => {
+  const documentName = nextPageDocumentName()
+  const unloadStartSignal = Promise.withResolvers<void>()
+  const slowUnsubscribe: Extension = {
+    priority: 1001,
+    afterUnloadDocument: async () => {
+      unloadStartSignal.resolve()
+      await new Promise((resolve) => setImmediate(resolve))
+    }
+  }
+  let onLockRefresh = () => {}
+  const fakeRedis = {
+    subscribe: () => Promise.resolve(),
+    on: () => {},
+    del: () => Promise.resolve(1),
+    publish: () => Promise.resolve(1),
+    set: () => {
+      onLockRefresh()
+      return Promise.resolve('OK')
+    }
+  }
+  const affinity = new RedisServerAffinity({
+    redis: {duplicate: () => fakeRedis} as unknown as RedisClient,
+    serverId: 'server1',
+    lockTTL: 20,
+    pack: (message) => JSON.stringify(message),
+    unpack: (packedMessage) => JSON.parse(packedMessage.toString())
+  })
+  const hocuspocus = new SafeHocuspocus<YjsContext>({
+    quiet: true,
+    afterLoadDocument,
+    afterUnloadDocument,
+    extensions: [slowUnsubscribe, affinity]
+  })
+
+  const firstConnection = await hocuspocus.openDirectConnection(documentName, {userId: EDITOR_ID})
+  const firstDisconnect = firstConnection.disconnect()
+  await unloadStartSignal.promise
+  const reopenedConnection = await hocuspocus.openDirectConnection(documentName, {
+    userId: EDITOR_ID
+  })
+  await firstDisconnect
+  await hocuspocus.unloadingDocuments.get(documentName)
+
+  let addedRowId = ''
+  await reopenedConnection.transact((document) => {
+    addedRowId = appendRow(document)
+  })
+  const addedRow = getRowData(reopenedConnection.document!, addedRowId)
+  expect(addedRow?.get('_createdBy')).toBe(EDITOR_ID)
+
+  await new Promise<void>((resolve) => {
+    onLockRefresh = resolve
+  })
+  await reopenedConnection.disconnect()
 })

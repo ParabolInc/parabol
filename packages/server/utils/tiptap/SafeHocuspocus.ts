@@ -15,6 +15,14 @@ const UNAWAITED_HOOKS = new Set<HookName>([
 ])
 
 export class SafeHocuspocus<Context> extends Hocuspocus<Context> {
+  // Hocuspocus removes a document from `documents` before its afterUnloadDocument hooks finish. A load
+  // of the same name that starts in between would share name-keyed state with the unload still running
+  async createDocument(...args: Parameters<Hocuspocus<Context>['createDocument']>) {
+    const [documentName] = args
+    if (!this.documents.has(documentName)) await this.unloadingDocuments.get(documentName)
+    return super.createDocument(...args)
+  }
+
   hooks<T extends HookName>(
     name: T,
     payload: HookPayloadByName<Context>[T],
