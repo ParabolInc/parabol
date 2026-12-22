@@ -1,4 +1,4 @@
-import type {onConfigurePayload} from '@hocuspocus/server'
+import type {onConfigurePayload, onLoadDocumentPayload} from '@hocuspocus/server'
 import {GraphQLError} from 'graphql'
 import type RedisClient from 'ioredis'
 import {getLogContext, runWithLogContext} from '../../requestLogContext'
@@ -28,6 +28,29 @@ test('the document lock refresh does not log as the socket that loaded the docum
   const contextSeenByLockRefresh = await firstRefresh.promise
   await affinity.releaseLock('page:1')
   expect(contextSeenByLockRefresh).toBeUndefined()
+})
+
+test('loading a document writes its lock at once, without waiting for the first refresh', async () => {
+  const lockOwnerByKey = new Map<string, string>()
+  const fakeRedis = {
+    subscribe: () => Promise.resolve(),
+    on: () => {},
+    del: (key: string) => Promise.resolve(Number(lockOwnerByKey.delete(key))),
+    set: (key: string, serverId: string) => {
+      lockOwnerByKey.set(key, serverId)
+      return Promise.resolve('OK')
+    }
+  }
+  const affinity = new RedisServerAffinity({
+    redis: {duplicate: () => fakeRedis} as unknown as RedisClient,
+    serverId: 'server1',
+    pack: (message) => JSON.stringify(message),
+    unpack: (packedMessage) => JSON.parse(packedMessage.toString())
+  })
+  await affinity.onLoadDocument({documentName: 'page:1'} as onLoadDocumentPayload)
+  const lockOwnerAfterLoad = lockOwnerByKey.get('rsaLock:page:1')
+  await affinity.releaseLock('page:1')
+  expect(lockOwnerAfterLoad).toBe('server1')
 })
 
 test('a proxied socket handles its messages as its own user, ip and tab session', async () => {
