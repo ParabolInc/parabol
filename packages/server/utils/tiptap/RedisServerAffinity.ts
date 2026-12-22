@@ -347,14 +347,14 @@ export class RedisServerAffinity<TCE extends CustomEvents> implements Extension 
     // Clear any existing interval to prevent leaking it when called more than once
     // (e.g. both onLoadDocument and lockDocument call this for the same document)
     clearInterval(this.locks[documentName])
+    const renewLock = () => {
+      this.pub.set(this.getKey(documentName), this.serverId, 'PX', this.lockTTL).catch(Logger.error)
+    }
     // The lock outlives the socket or operation that loaded the document, so it must not keep their log context
-    this.locks[documentName] = runWithoutLogContext(() =>
-      setInterval(() => {
-        this.pub
-          .set(this.getKey(documentName), this.serverId, 'PX', this.lockTTL)
-          .catch(Logger.error)
-      }, this.lockTTL / 2)
-    )
+    this.locks[documentName] = runWithoutLogContext(() => {
+      renewLock()
+      return setInterval(renewLock, this.lockTTL / 2)
+    })
   }
 
   async releaseLock(documentName: string) {
